@@ -730,17 +730,77 @@ describe("Logs", () => {
     render(<Chart />);
     expect(screen.queryByRole("status")).toBeNull();
     const chart = screen.getByRole("img", { name: "Temperatures" });
-    fireEvent.pointerMove(chart, { clientX: 42 + 425 });
+    // The pointer near the top of the chart, by the graphics card's line.
+    fireEvent.pointerMove(chart, { clientX: 42 + 425, clientY: 8 });
     const tip = screen.getByRole("status");
     expect(tip.textContent).toMatch(/^\d+:\d\d:\d\d [AP]MProcessor5\d°CGraphics card60°C$/);
-    // A dot on each line where the pointer is, and a line down through them.
-    expect(chart.querySelectorAll(".ln-dot")).toHaveLength(2);
+    // One dot, on the line nearest the pointer, which the readout picks out, and a line down through it.
+    expect([...chart.querySelectorAll(".ln-dot")].map((d) => d.getAttribute("class"))).toEqual(["ln-dot c-brass"]);
+    expect(tip.querySelector(".ln-tip-row.on")!.textContent).toBe("Graphics card60°C");
     expect(chart.querySelector(".ln-cross")).not.toBeNull();
     fireEvent.pointerLeave(chart.closest(".ln")!);
     expect(screen.queryByRole("status")).toBeNull();
     // The bars by each row are lowest to highest on the chart's own scale, with its two ends named, and a dot for now.
     const head = chart.closest(".ln-lane")!.querySelector("th.ln-track-h")!;
     expect(head.textContent).toMatch(/^\d+°Lowest to highestLast\d+°$/);
+  });
+
+  it("keeps a live chart's pointer line under the pointer as the readings slide by", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const start = Date.now();
+      const at = (n: number) => Array.from({ length: n }, (_, k) => ({ t: start + k * 2000, v: [50 + (k % 5)] }));
+      const lanes = [{ title: "Temperatures", type: "temperature" as const, series: [{ i: 0, cls: "c-ink", name: "Processor" }] }];
+      function Chart({ n }: { n: number }) {
+        const [cursor, setCursor] = React.useState<number | null>(null);
+        return <Lanes points={at(n)} lanes={lanes} t0={start} t1={start + (n - 1) * 2000} cursor={cursor} onCursor={setCursor} live liveSpan={5 * 60_000} rows={[{ last: 50, min: 50, max: 54 }]} />;
+      }
+      // The line down from the pointer, where it is on screen.
+      const crossX = () => {
+        const line = screen.getByRole("img", { name: "Temperatures" }).querySelector(".ln-cross")!;
+        const m = line.closest("g.ln-move")?.getAttribute("transform")?.match(/matrix\(([^)]*)\)/)?.[1].split(",").map(Number);
+        return (m ? m[0] : 1) * Number(line.getAttribute("x1")) + (m ? m[4] : 0);
+      };
+      vi.setSystemTime(start + 200 * 2000 + 50);
+      const { rerender } = render(<Chart n={201} />);
+      fireEvent.pointerMove(screen.getByRole("img", { name: "Temperatures" }), { clientX: 42 + 400, clientY: 40 });
+      const x0 = crossX();
+      for (let k = 0; k < 5; k++) {
+        vi.setSystemTime(Date.now() + 2000);
+        rerender(<Chart n={202 + k} />);
+        expect(Math.abs(crossX() - x0)).toBeLessThan(1);
+      }
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("shows the pointer's line, dot and time only on the chart it's over, and one marker on each row's bar", () => {
+    const t0 = Date.now() - 60_000;
+    const points = Array.from({ length: 30 }, (_, k) => ({ t: t0 + k * 2000, v: [50 + (k % 4), 60, 48, 52, 56, 30, 20] }));
+    const lanes = [
+      { title: "Temperatures", type: "temperature" as const, series: [{ i: 0, cls: "c-ink", name: "Package" }, { i: 1, cls: "c-brass", name: "Core max" }],
+        more: [{ i: 2, cls: "c-faint", name: "Core 1" }, { i: 3, cls: "c-faint", name: "Core 2" }, { i: 4, cls: "c-faint", name: "Core 3" }] },
+      { title: "Usage", type: "load" as const, series: [{ i: 5, cls: "c-ink", name: "Processor" }, { i: 6, cls: "c-brass", name: "Graphics card" }] },
+    ];
+    const rows = [{ last: 53, min: 50, max: 53 }, { last: 60, min: 60, max: 60 }, { last: 48, min: 48, max: 48 }, { last: 52, min: 52, max: 52 }, { last: 56, min: 56, max: 56 }, { last: 30, min: 30, max: 30 }, { last: 20, min: 20, max: 20 }];
+    function Chart() {
+      const [cursor, setCursor] = React.useState<number | null>(null);
+      return <Lanes points={points} lanes={lanes} t0={t0} t1={t0 + 58_000} cursor={cursor} onCursor={setCursor} rows={rows} />;
+    }
+    render(<Chart />);
+    const temps = screen.getByRole("img", { name: "Temperatures" }), usage = screen.getByRole("img", { name: "Usage" });
+    const laneOf = (el: Element) => el.closest<HTMLElement>(".ln-lane")!;
+    fireEvent.pointerMove(temps, { clientX: 42 + 425, clientY: 40 });
+    // The chart under the pointer has the line, one dot and the time; the other chart has none, and its rows keep saying "Last".
+    expect(temps.querySelectorAll(".ln-cross")).toHaveLength(1);
+    expect(temps.querySelectorAll(".ln-dot")).toHaveLength(1);
+    expect(laneOf(temps).querySelectorAll(".ln-when")).toHaveLength(1);
+    expect(usage.querySelectorAll(".ln-cross, .ln-dot")).toHaveLength(0);
+    expect(laneOf(usage).querySelectorAll(".ln-when")).toHaveLength(0);
+    expect(within(laneOf(usage).querySelector("table")!).getAllByRole("columnheader")[1].textContent).toBe("Last");
+    // The cores' row has one marker on its bar, at the highest of them, as its reading says.
+    const cores = within(laneOf(temps).querySelector("table")!).getByRole("rowheader", { name: /Cores/ }).closest("tr")!;
+    expect(cores.querySelectorAll(".ln-now")).toHaveLength(1);
+    expect(cores.querySelector(".ln-track span")!.getAttribute("title")).toMatch(/48°C to 56°C, at .+ 56°C$/);
   });
 
   it("lists what a search finds with a box to tick each, ticks every one found at once, and charts the ticked ones", () => {
