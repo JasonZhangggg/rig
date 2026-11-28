@@ -172,6 +172,8 @@ export interface Ctx {
   go: (r: Route) => void;
   toast: (msg: string, undo?: string) => void;
   ask: (q: string) => void;
+  /** Asks a failed answer's question again, in place of the question and the failed answer. Does nothing while Rig is answering. */
+  retry: (messageId: string) => void;
   /** Starts a fresh conversation. Does nothing while Rig is answering. */
   clearChat: () => void;
   /** Opens the review sheet with the current values filled in. Nothing changes until the person confirms. */
@@ -509,36 +511,47 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const patchScript = (messageId: string, patch: Partial<NonNullable<ChatMessage["script"]>>) =>
       setData((d) => ({ ...d, chat: d.chat.map((m) => (m.id === messageId && m.script ? { ...m, script: { ...m.script, ...patch } } : m)) }));
 
+    /** Sends a question, first taking `drop` (a failed question and its answer) out of the chat. */
+    const send = (q: string, drop: string[] = []) => {
+      if (!q.trim() || dataNow.current.answering) return;
+      if (location.hash !== "#chat") location.hash = "chat";
+      const mine: ChatMessage = { id: uid(), from: "you", text: q.trim() };
+      const reply: ChatMessage = { id: uid(), from: "rig", text: "", pending: true };
+      const history = [...dataNow.current.chat.filter((m) => !m.error && !drop.includes(m.id)), mine];
+      setData((d) => ({ ...d, chat: [...d.chat.filter((m) => !drop.includes(m.id)), mine, reply], answering: true }));
+      chatAbort.current?.abort();
+      const ab = new AbortController();
+      chatAbort.current = ab;
+      const edit = (f: (m: ChatMessage) => ChatMessage) => !ab.signal.aborted && setData((d) => ({ ...d, chat: d.chat.map((m) => (m.id === reply.id ? f(m) : m)) }));
+      client.chat(pcId, history, (e) => {
+        if (e.type === "text") edit((m) => ({ ...m, text: m.text + e.text }));
+        else if (e.type === "sources") edit((m) => ({ ...m, sources: [...(m.sources ?? []), ...e.sources] }));
+        else if (e.type === "steps") edit((m) => ({ ...m, steps: e.steps, ...(e.firmwareSetup ? { firmwareSetup: true } : {}) }));
+        else if (e.type === "proposal") edit((m) => ({ ...m, proposal: e.proposal }));
+        else if (e.type === "recording") edit((m) => ({ ...m, recording: e.request }));
+        else if (e.type === "probe") edit((m) => ({ ...m, probe: e.op === "add" ? { op: "add", id: e.probe.id, label: e.probe.label, error: e.error } : { op: "remove", id: e.id, error: e.error } }));
+        else if (e.type === "script") edit((m) => ({ ...m, script: { probe: e.probe, status: "waiting" } }));
+        else if (e.type === "seal") edit((m) => ({ ...m, seal: e.seal }));
+        else if (e.type === "error") edit((m) => ({ ...m, error: true, text: m.text || e.message }));
+      }, ab.signal)
+        .catch((err: unknown) => edit((m) => ({ ...m, error: true, text: m.text || `Rig couldn't answer just now. ${err instanceof Error ? err.message : ""} Check your internet connection and send it again.`.replace(/\s+/g, " ").trim() })))
+        .finally(() => { if (ab.signal.aborted) return; edit((m) => ({ ...m, pending: false })); setData((d) => ({ ...d, answering: false })); });
+      requestAnimationFrame(() => document.querySelector(".chat-composer")?.scrollIntoView({ block: "end" }));
+    };
+
     const ctx: Actions = {
       client, host, set, toast,
       go: (r) => { location.hash = r; },
       pickPC: (id) => set({ pcId: id, selected: null }),
 
-      ask: (q) => {
-        if (!q.trim() || dataNow.current.answering) return;
-        if (location.hash !== "#chat") location.hash = "chat";
-        const mine: ChatMessage = { id: uid(), from: "you", text: q.trim() };
-        const reply: ChatMessage = { id: uid(), from: "rig", text: "", pending: true };
-        const history = [...dataNow.current.chat.filter((m) => !m.error), mine];
-        setData((d) => ({ ...d, chat: [...d.chat, mine, reply], answering: true }));
-        chatAbort.current?.abort();
-        const ab = new AbortController();
-        chatAbort.current = ab;
-        const edit = (f: (m: ChatMessage) => ChatMessage) => !ab.signal.aborted && setData((d) => ({ ...d, chat: d.chat.map((m) => (m.id === reply.id ? f(m) : m)) }));
-        client.chat(pcId, history, (e) => {
-          if (e.type === "text") edit((m) => ({ ...m, text: m.text + e.text }));
-          else if (e.type === "sources") edit((m) => ({ ...m, sources: [...(m.sources ?? []), ...e.sources] }));
-          else if (e.type === "steps") edit((m) => ({ ...m, steps: e.steps, ...(e.firmwareSetup ? { firmwareSetup: true } : {}) }));
-          else if (e.type === "proposal") edit((m) => ({ ...m, proposal: e.proposal }));
-          else if (e.type === "recording") edit((m) => ({ ...m, recording: e.request }));
-          else if (e.type === "probe") edit((m) => ({ ...m, probe: e.op === "add" ? { op: "add", id: e.probe.id, label: e.probe.label, error: e.error } : { op: "remove", id: e.id, error: e.error } }));
-          else if (e.type === "script") edit((m) => ({ ...m, script: { probe: e.probe, status: "waiting" } }));
-          else if (e.type === "seal") edit((m) => ({ ...m, seal: e.seal }));
-          else if (e.type === "error") edit((m) => ({ ...m, error: true, text: m.text || e.message }));
-        }, ab.signal)
-          .catch((err: unknown) => edit((m) => ({ ...m, error: true, text: m.text || `Rig couldn't answer just now. ${err instanceof Error ? err.message : ""} Check your internet connection and send it again.`.replace(/\s+/g, " ").trim() })))
-          .finally(() => { if (ab.signal.aborted) return; edit((m) => ({ ...m, pending: false })); setData((d) => ({ ...d, answering: false })); });
-        requestAnimationFrame(() => document.querySelector(".chat-composer")?.scrollIntoView({ block: "end" }));
+      ask: (q) => send(q),
+
+      retry: (messageId) => {
+        const chat = dataNow.current.chat;
+        const at = chat.findIndex((m) => m.id === messageId);
+        const question = chat.slice(0, at).reverse().find((m) => m.from === "you");
+        if (at < 0 || !chat[at].error || !question) return;
+        send(question.text, [question.id, messageId]);
       },
 
       clearChat: () => { if (!dataNow.current.answering) setData((d) => ({ ...d, chat: [] })); },
