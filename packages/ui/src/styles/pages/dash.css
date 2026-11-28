@@ -55,7 +55,7 @@
 .dw-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: clip; overflow-clip-margin: 10px; }
 .dw-body > * { flex: 1; min-height: 0; }
 .dash[data-cols="1"] .dw-body { overflow: visible; }
-.dash[data-cols="1"] .dw[data-kind="pc"] { height: clamp(580px, 160vw, 720px); }
+.dash[data-cols="1"] .dw[data-kind="model"] { height: clamp(580px, 160vw, 720px); }
 .dash[data-cols="1"] .f-pc .stage-slot { inset: 0 0 -20px; }
 .dash[data-cols="1"] .dw[data-kind="evenings"] .pl-tl-row { flex: none; height: 50px; }
 .dash[data-cols="1"] .dw[data-kind="temps"] .pl-caps { min-height: 300px; }
@@ -327,7 +327,9 @@
 .dgal-scale { position: absolute; top: 50%; left: 50%; transform-origin: center; pointer-events: none; }
 .dgal-scale > .dw { height: 100%; box-shadow: 0 1px 2px rgba(27, 27, 31, .06); }
 .dgal-scale .dw-body:not(:has(> .f-pc)) { container: wbox / size; }
-.dgal-3d { position: absolute; inset: 6px; }
+/* The card is too small for part labels, so only a picked part would get one, as on Home. */
+.dgal-3d { position: absolute; inset: 6px; --labels: picked; --fit-inset: 12px; }
+.dgal-3d canvas { display: block; width: 100%; height: 100%; }
 .dgal-meta { display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 18px; }
 .dgal-meta > span { flex: 1; min-width: 0; display: grid; gap: 3px; }
 .dgal-meta b { font-size: 15px; font-weight: 600; }

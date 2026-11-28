@@ -84,7 +84,7 @@
   .pbp-head { flex-direction: column; }
 }
 
-/* In the phone's list the tile takes its content's height, not the 3D view's fixed one. */
-.dash[data-cols="1"] .dw[data-kind="pc"]:has(.f-pbp) { height: auto; }
+/* In the phone's list the tile takes its content's height. */
+.dash[data-cols="1"] .dw[data-kind="pc"] { height: auto; }
 .dash[data-cols="1"] .f-pbp { height: auto; }
 .dash[data-cols="1"] .pbp-list { flex: none; }
