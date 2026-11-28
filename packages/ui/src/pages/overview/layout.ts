@@ -900,8 +900,9 @@ export function parseDashboard(text: string | null): Dashboard {
   // The 3D widget kept its place under the PC widget's name; the part by part list it was one style of starts hidden.
   const moved = saved.some((w) => w && typeof w === "object" && savedIn3D(w as Record<string, unknown>));
   const rename = (v: unknown) => (moved && Array.isArray(v) ? v.map((c) => (c === "pc" ? "model" : c && typeof c === "object" && (c as Cell).i === "pc" ? { ...c, i: "model" } : c)) : v);
-  // A Home saved before the 3D widget existed gets it at the top, the way a new Home has it.
+  // A Home saved before the 3D widget existed gets it across the top, with the rest kept as it was below it.
   const arrived = !seen.has("model") && saved.length > 0;
+  const BAND = 6;
   for (const k of KIND_ORDER) if (!seen.has(k)) parsed.push({ ...defaultWidget(k), size: KINDS[k].size, ...(k === "pc" && moved ? { hidden: true } : {}) });
   const order = parsed.filter((w) => !w.hidden).sort((a, b) => Number(arrived && b.id === "model") - Number(arrived && a.id === "model"));
   const shown = order.map((w) => w.id);
@@ -912,7 +913,7 @@ export function parseDashboard(text: string | null): Dashboard {
     const rl = r.layouts && typeof r.layouts === "object" ? (r.layouts as Record<string, unknown>) : {};
     for (const bp of ["lg", "md"] as Bp[]) {
       const cells = parseCells(rename(rl[bp]), shown.filter((i) => !(arrived && i === "model")), COLS[bp]);
-      if (cells) layouts[bp] = arrived ? dragFlow(addCell(cells, "model", COLS[bp]), "model", 0, 0, COLS[bp]) : cells;
+      if (cells) layouts[bp] = arrived ? [{ i: "model", x: 0, y: 0, w: COLS[bp], h: BAND }, ...cells.map((c) => ({ ...c, y: c.y + BAND }))] : cells;
     }
     layouts.lg ??= packOrder(shown.map((i) => ({ i })), 12);
     const rp = rename(r.phone);

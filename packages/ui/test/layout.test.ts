@@ -80,6 +80,17 @@ describe("the saved layout", () => {
     expect(compactUp(lg, 12)).toEqual(lg);
   });
 
+  it("gives a Home saved before the 3D PC existed the 3D PC across the top, and keeps its tiles as they were under it", () => {
+    const lg = [{ i: "todo", x: 0, y: 0, w: 12, h: 6 }, { i: "health", x: 0, y: 6, w: 4, h: 3 }, { i: "storage", x: 4, y: 6, w: 4, h: 3 }, { i: "fans", x: 8, y: 6, w: 4, h: 3 }];
+    const d = parseDashboard(JSON.stringify({ v: 2, widgets: lg.map((c) => ({ id: c.i, kind: c.i })), layouts: { lg }, phone: lg.map((c) => c.i), spacing: "normal" }));
+    const got = d.layouts.lg!;
+    expect(at(got, "model")).toMatchObject({ x: 0, y: 0, w: 12 });
+    const below = at(got, "model").h;
+    for (const c of lg) expect(at(got, c.i)).toMatchObject({ x: c.x, y: c.y + below });
+    expect(d.phone!.slice(0, 5)).toEqual(["model", ...lg.map((c) => c.i)]);
+    expect(overlapping(got)).toBe(false);
+  });
+
   it("lays out a first version layout in its order and at its sizes", () => {
     const v1 = { v: 1, widgets: [
       { id: "fans", kind: "fans", size: "l" }, { id: "pc", kind: "pc", size: "m" }, { id: "health", kind: "health", size: "m", hidden: true },

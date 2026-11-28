@@ -2,7 +2,8 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPr
 import { createPortal } from "react-dom";
 import { KINDS, kindBlurb, kindTitle, presetCells, type Kind, type Widget } from "./layout";
 import { PCPreview } from "../../components/PCPreview";
-import { useApp, useMachineWord } from "../../state";
+import { useApp, useAppearance, useMachineWord } from "../../state";
+import { sceneThemeFor } from "../../themes";
 import type { TileBox } from "./widgets";
 
 /** Where a widget is being dragged to, in screen pixels, or null once it leaves the page. */
@@ -31,12 +32,14 @@ function gridSize() {
 
 const FRAME_H = 172;
 
-/** The 3D widget's preview is the PC itself, turning, drawn once for the machine on screen rather than on every reading. */
+/** The 3D widget's preview is the PC itself, turning, in Home's colors, built again only when its parts or colors change. */
 function ModelPreview() {
   const { pc } = useApp();
-  const id = `${pc.id}:${pc.kind}`;
-  const once = useMemo(() => pc, [id]);
-  return <PCPreview pc={once} className="dgal-3d" />;
+  const themeKey = JSON.stringify(sceneThemeFor(useAppearance()));
+  const shape = `${pc.id}|${pc.kind}|${Object.keys(pc.parts ?? {}).join()}`;
+  const once = useMemo(() => pc, [shape]); // eslint-disable-line react-hooks/exhaustive-deps
+  const theme = useMemo(() => JSON.parse(themeKey), [themeKey]);
+  return <PCPreview pc={once} theme={theme} className="dgal-3d" />;
 }
 
 /** One widget drawn as it would sit on Home, shrunk to fit its card. It can't be pressed or focused. */
