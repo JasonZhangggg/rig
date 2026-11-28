@@ -34,7 +34,7 @@ export function Chat() {
           <>
             <h1 className="sr-only">Ask Rig about {pc.name}</h1>
             <div className="thread" aria-live="polite">
-              {data.chat.map((m) => <Message key={m.id} m={m} />)}
+              {data.chat.map((m, i) => <Message key={m.id} m={m} last={i === data.chat.length - 1} />)}
             </div>
           </>
         )}
@@ -72,7 +72,7 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean) {
   }, [chat.length, last?.text, last?.steps, last?.sources, last?.proposal, last?.script, last?.restart, answering]);
 }
 
-function Message({ m }: { m: ChatMessage }) {
+function Message({ m, last }: { m: ChatMessage; last: boolean }) {
   const inUnit = useTempText();
   if (m.from === "you") return <div className="msg you"><div className="bubble">{m.text}</div></div>;
   const text = inUnit(m.text);
@@ -88,7 +88,21 @@ function Message({ m }: { m: ChatMessage }) {
         {m.recording && <RecordingCard request={m.recording} />}
         {m.probe && <ProbeNote m={m} />}
         {m.script && <ScriptCard m={m} />}
+        {m.error && !m.pending && last && <Retry id={m.id} />}
       </div>
+    </div>
+  );
+}
+
+/** Under the newest answer when it failed: asks the same question again. */
+function Retry({ id }: { id: string }) {
+  const { retry } = useActions();
+  return (
+    <div className="msg-retry">
+      <button type="button" className="btn sm" onClick={() => retry(id)}>
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        Retry
+      </button>
     </div>
   );
 }

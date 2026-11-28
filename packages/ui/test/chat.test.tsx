@@ -63,3 +63,52 @@ describe("Ask", () => {
     expect(screen.getByRole("heading", { name: /What's going on with Atlas\?/ })).toBeTruthy();
   });
 });
+
+describe("A failed answer", () => {
+  it("can be asked again with Retry, which replaces the failed try", async () => {
+    const client = new DemoClient();
+    const asked: { from: string; text: string }[][] = [];
+    client.chat = async (_pc, history, on) => {
+      asked.push(history.map((m) => ({ from: m.from, text: m.text })));
+      if (asked.length === 1) on({ type: "error", message: "Something went wrong on Rig's side while answering. Try again." });
+      else on({ type: "text", text: "Yes, it's safe to restart now." });
+      on({ type: "done" });
+    };
+    render(<RigApp client={client} />);
+    await screen.findByText(/Things to look at/i);
+    await act(async () => { location.hash = "chat"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    const box = await screen.findByRole("textbox", { name: "Message" });
+    const q = "A Windows update has waited 13 days for a restart. Is it safe to restart now?";
+    fireEvent.change(box, { target: { value: q } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await screen.findByText(/Something went wrong on Rig's side/);
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    await screen.findByText("Yes, it's safe to restart now.");
+    expect(screen.queryByText(/Something went wrong on Rig's side/)).toBeNull();
+    expect(screen.getAllByText(q, { selector: ".bubble" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(asked[1]).toEqual(asked[0]);
+    expect(asked[1].filter((m) => m.text === q)).toHaveLength(1);
+  });
+
+  it("offers Retry only on the newest answer", async () => {
+    const client = new DemoClient();
+    let n = 0;
+    client.chat = async (_pc, _history, on) => {
+      if (n++ === 0) on({ type: "error", message: "Rig is busy right now. Try again in a minute." });
+      else on({ type: "text", text: "Here's what I found." });
+      on({ type: "done" });
+    };
+    render(<RigApp client={client} />);
+    await screen.findByText(/Things to look at/i);
+    await act(async () => { location.hash = "chat"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    const box = await screen.findByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: "First" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await screen.findByRole("button", { name: "Retry" });
+    fireEvent.change(box, { target: { value: "Second" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await screen.findByText("Here's what I found.");
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
+});

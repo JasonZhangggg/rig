@@ -484,23 +484,30 @@ describe("advisor round: taint, client support and resume notes", () => {
     expect(seen).toHaveLength(1);
   });
 
-  it("keeps bulky outside text out of the resume note, and the big body limit for resumes only", async () => {
+  it("goes on after the PC's reads with the history exactly as Claude wrote it, long pages and thinking included", async () => {
+    // Claude's thinking is only valid over the history it was written on: an earlier turn cut or changed makes the
+    // next request fail, which the person saw as "Rig couldn't answer that".
     const page = "Step one. ".repeat(3000);
     const big = { ...webFetch, content: { ...webFetch.content, content: { ...webFetch.content.content, source: { type: "text", media_type: "text/plain", data: page } } } };
-    const { live, seen, raw, s } = await chatSetup([
-      { blocks: [big], text: "The page says to check the theme.", tool: { name: "read_pc", input: { kind: "registry", key: THEME } } },
+    const thinking = { type: "thinking", thinking: "", signature: "sig-bound-to-this-history" };
+    const cited = { type: "text", text: "The update fixes a sign-in bug.", citations: [{ type: "web_search_result_location", url: "https://support.microsoft.com/kb", title: "KB", cited_text: "fixes", encrypted_index: "x" }] };
+    const { live, seen } = await chatSetup([
+      { blocks: [thinking, big, cited, thinking], tool: { name: "read_pc", input: { kind: "registry", key: THEME } } },
       { text: "Done." },
     ]);
-    const stop = of(await live(ask("Is dark mode on?")), "reads")[0];
-    expect(stop.resume.length).toBeLessThan(page.length / 2);
-    const note = (await open<{ progress: { messages: unknown[]; tainted: boolean } }>(SECRET, stop.resume))!;
-    const kept = JSON.stringify(note.progress.messages);
-    expect(kept).toContain("Rig left out the rest, 30000 characters");
-    expect(kept).not.toContain(page);
+    const stop = of(await live(ask("A Windows update has waited 13 days for a restart. Is it safe to restart now?")), "reads")[0];
+    const note = (await open<{ progress: { tainted: boolean } }>(SECRET, stop.resume))!;
     expect(note.progress.tainted).toBe(true);
-    await live(ask("Is dark mode on?"), { resume: stop.resume, results: [{ id: "tu_1", ok: true, text: "{}" }] });
-    expect(JSON.stringify(seen[1].messages)).toContain("Rig left out the rest");
+    const rest = await live(ask("A Windows update has waited 13 days for a restart. Is it safe to restart now?"), { resume: stop.resume, results: [{ id: "tu_1", ok: true, text: "{}" }] });
+    expect(of(rest, "error")).toHaveLength(0);
+    expect(said(rest)).toContain("Done.");
+    const before = [...seen[0].messages, { role: "assistant", content: [thinking, big, cited, thinking, { type: "tool_use", id: "tu_1", name: "read_pc", input: { kind: "registry", key: THEME } }] }];
+    expect(seen[1].messages.slice(0, before.length)).toEqual(before);
+    expect(seen[1].params).toMatchObject({ thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } } });
+  });
 
+  it("takes a big body only for a resume", async () => {
+    const { raw, live, s } = await chatSetup([{ text: "." }]);
     const huge = "x".repeat(2 * 1024 * 1024 + 10);
     const plain = await raw({ messages: [{ from: "you", text: huge }], view: s.view, facts: s.facts, reads: true });
     expect(plain.status).toBe(413);

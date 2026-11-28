@@ -22,7 +22,6 @@ import {
 } from "@rig/core";
 import type { PageMatch } from "./db";
 import { excerpt, shortTitle } from "./manuals";
-import { sha256 } from "./seal";
 
 export const MODEL = "claude-opus-5-5";
 const MAX_ROUNDS = 6;
@@ -822,53 +821,6 @@ function fenceLook(read: PcRead, look: ScreenLookReply | undefined, pcName: stri
   return { type: "tool_result", tool_use_id: read.id, ...(isLook(look) ? {} : { is_error: true }), content: `${head}\n<pc-data>\n${fence(lookText(look))}\n</pc-data>\n${next}` };
 }
 
-/** A tool result or page longer than this is left out of a resume note, all but its start. */
-const KEEP_CHARS = 1500;
-/** Our own tools whose results can be long text from outside: manual pages and recordings. */
-const BULKY = new Set(["search_manuals", "read_recording"]);
-
-async function leftOut(text: string): Promise<string> {
-  return `${text.slice(0, KEEP_CHARS)}\n... (Rig left out the rest, ${text.length} characters, sha256 ${await sha256(text)}, to keep this answer small. You read it in full earlier in this answer: go by what you took from it.)`;
-}
-
-/**
- * The messages as they go into a resume note: web pages' text, and long manual and recording results, cut to their start
- * with a note to the model. Citations go too, since they point into the text that was cut. Nothing is changed in place.
- */
-export async function compact(messages: Anthropic.Beta.BetaMessageParam[]): Promise<Anthropic.Beta.BetaMessageParam[]> {
-  const names = new Map<string, string>();
-  const out: Anthropic.Beta.BetaMessageParam[] = [];
-  for (const m of messages) {
-    if (!Array.isArray(m.content)) { out.push(m); continue; }
-    const content = [];
-    for (const b of m.content) {
-      if (b.type === "tool_use") names.set(b.id, b.name);
-      if (b.type === "text" && b.citations) { const { citations: _c, ...rest } = b; content.push(rest); continue; }
-      if (b.type === "web_fetch_tool_result" && b.content.type === "web_fetch_result") {
-        const doc = b.content.content as { source?: { type?: string; data?: string } };
-        if (doc.source?.type === "text" && typeof doc.source.data === "string" && doc.source.data.length > KEEP_CHARS) {
-          content.push({ ...b, content: { ...b.content, content: { ...b.content.content, source: { ...doc.source, data: await leftOut(doc.source.data) } } } } as typeof b);
-          continue;
-        }
-      }
-      if (b.type === "tool_result" && typeof b.content === "string" && b.content.length > KEEP_CHARS && BULKY.has(names.get(b.tool_use_id) ?? "")) {
-        content.push({ ...b, content: await leftOut(b.content) });
-        continue;
-      }
-      content.push(b);
-    }
-    out.push({ ...m, content } as Anthropic.Beta.BetaMessageParam);
-  }
-  return out;
-}
-
-/** The round's own results, cut like compact() does, by the tool calls in the last assistant message. */
-async function compactResults(results: Anthropic.Beta.BetaToolResultBlockParam[], messages: Anthropic.Beta.BetaMessageParam[]): Promise<Anthropic.Beta.BetaToolResultBlockParam[]> {
-  const last = messages[messages.length - 1];
-  const names = new Map(Array.isArray(last?.content) ? last.content.flatMap((b) => (b.type === "tool_use" ? [[b.id, b.name] as const] : [])) : []);
-  return Promise.all(results.map(async (r) => (typeof r.content === "string" && r.content.length > KEEP_CHARS && BULKY.has(names.get(r.tool_use_id) ?? "") ? { ...r, content: await leftOut(r.content) } : r)));
-}
-
 /** Tools whose results are free text someone else wrote. Reading one taints the chat. */
 function taints(u: Anthropic.Beta.BetaToolUseBlock): boolean {
   if (u.name === "search_manuals" || u.name === "read_recording") return true;
@@ -921,11 +873,14 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
         model: MODEL,
         max_tokens: 64000,
         output_config: { effort: "medium" },
+        // Claude's thinking is checked against the history it was written on. The history stays as it was written,
+        // so nothing should fail the check; if something ever does, Claude goes on without that thinking instead of failing.
+        thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } },
         system,
         tools,
         messages,
         // If the model declines, the API answers with a fallback model in the same call.
-        betas: ["server-side-fallback-2026-07-01"],
+        betas: ["server-side-fallback-2026-07-01", "thinking-binding-controls-2026-08-01"],
         fallbacks: "default",
       }, { signal });
 
@@ -938,6 +893,8 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
         if (e instanceof Anthropic.APIError) throw e;
         continue; // a tool input that couldn't be parsed, or a dropped connection: ask again
       }
+      const dropped = msg.input_transformations?.filter((t) => t.type === "thinking_dropped") ?? [];
+      if (dropped.length) console.warn("chat: Claude went on without some of its thinking", JSON.stringify(dropped));
 
       for (const b of msg.content) {
         if (b.type === "text") for (const c of b.citations ?? []) {
@@ -1062,9 +1019,10 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
       }
       if (reads.length && ctx.pause) {
         // Stop here: the app on the PC runs the reads and sends this back with what they found.
-        // Bulky outside text (web pages, manual pages, recordings) stays out of the note; the model is told it was left out.
+        // The messages go into the note exactly as Claude wrote them: its thinking is only valid over the history it was
+        // written on, so cutting a web page or a citation out of an earlier turn makes the next request fail.
         const resumeWith = await ctx.pause({
-          ...p, round: round + 1, resumes: p.resumes + 1, messages: await compact(messages), results: await compactResults(results, messages),
+          ...p, round: round + 1, resumes: p.resumes + 1, messages, results,
           reads, added, text, sources: [...sources],
         });
         await emit({ type: "reads", reads, resume: resumeWith });
@@ -1080,6 +1038,8 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
     await seal(text || ended);
   } catch (e) {
     if (signal?.aborted) return;
+    // The person sees plain words; the log keeps what actually went wrong.
+    console.error("chat: answer failed", e instanceof Anthropic.APIError ? `${e.status ?? ""} ${e.message}` : e);
     const message = errorMessage(e);
     await emit({ type: "error", message });
     // An answer that stopped part way still gets a seal, over the text it stopped with.
@@ -1133,6 +1093,8 @@ export async function customLog(
 export function errorMessage(e: unknown): string {
   if (e instanceof Anthropic.RateLimitError) return "Rig is busy right now. Try again in a minute.";
   if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return "Rig's chat isn't set up on the server yet.";
+  if (e instanceof Anthropic.APIConnectionError) return "Rig lost its connection to its answer service part way. Try again.";
   if (e instanceof Anthropic.APIError && (e.status ?? 0) >= 500) return "Rig couldn't reach its answer service. Try again in a minute.";
-  return "Rig couldn't answer that. Try again.";
+  if (e instanceof Anthropic.BadRequestError && /prompt is too long|too many tokens|context/i.test(e.message)) return "This chat got too long for Rig to answer in. Start a new chat and ask again.";
+  return "Something went wrong on Rig's side while answering. Try again, and if it happens again, start a new chat.";
 }
