@@ -295,7 +295,8 @@ const NAMED = 4;
 
 /**
  * Sensor lanes on one time axis, as the live view shows them: a lane per kind of reading, and one crosshair through them
- * all, with each named line's value at that moment in its lane's head.
+ * all, with each named line's value at that moment in its lane's head. With rows, each lane is a chart of its own, and
+ * only the one under the pointer shows a crosshair.
  */
 export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, bands = [], marks = [], compact, gapMs = 90_000, live, liveSpan, rows }: {
   points: readonly RecordedPoint[]; lanes: Lane[]; t0: number; t1: number; cursor: number | null; onCursor: (t: number | null) => void;
@@ -320,6 +321,8 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
   const [hover, setHover] = useState<number | null>(null);
   // The lane the pointer is over, which shows the readings at that moment beside the pointer.
   const [over, setOver] = useState<number | null>(null);
+  // Where the pointer is on that lane's chart, in pixels from the chart's left and top.
+  const [pt, setPt] = useState<{ x: number; y: number } | null>(null);
   const pin = (i: number) => setPinned((o) => { const n = new Set(o); if (n.has(i)) n.delete(i); else n.add(i); return n; });
   const toggle = (title: string) => setOpen((o) => { const n = new Set(o); if (n.has(title)) n.delete(title); else n.add(title); return n; });
   // The usual time between readings.
@@ -347,7 +350,14 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
   const pad = { l: compact ? 34 : 42, r: 8 };
   const iw = Math.max(40, w - pad.l - pad.r);
   const x = (t: number) => pad.l + ((t - t0) / (t1 - t0 || 1)) * iw;
-  const at = cursor != null ? nearest(cursor, points) : null;
+  // Live, the crosshair stays under the pointer while the lines slide beneath it, so its moment moves on with them.
+  const shift = live ? Math.max(0, Math.min(Date.now() - end, 8000)) : 0;
+  const seen = shift ? win(end + shift) : { t0, t1 };
+  const under = pt != null ? seen.t0 + (pt.x / iw) * (seen.t1 - seen.t0) : 0;
+  // Off the readings' ends, as while the chart fills in, the crosshair keeps to the nearest reading instead.
+  const still = !!live && pt != null && cursor != null && points.length > 0 && under >= points[0].t && under <= points[points.length - 1].t;
+  const cur = still ? under : cursor;
+  const at = cur != null ? nearest(cur, points) : null;
   // Live, the heads show the newest reading until the pointer picks a moment.
   const latest = live && !at ? points[points.length - 1] ?? null : null;
   const head = at ?? latest;
@@ -357,13 +367,14 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
   const shown = marks.filter((m) => m.t >= t0 && m.t <= t1);
   const move = (e: PointerEvent<HTMLDivElement>) => {
     // Over the rows, they show the reading now, not at a moment on the chart.
-    if ((e.target as Element).closest?.(".ln-rows")) { if (cursor != null) onCursor(null); setOver(null); return; }
+    if ((e.target as Element).closest?.(".ln-rows")) { if (cursor != null) onCursor(null); setOver(null); setPt(null); return; }
     const lane = (e.target as Element).closest?.<HTMLElement>(".ln-lane");
     const r = (lane ?? e.currentTarget).getBoundingClientRect();
+    const top = lane?.querySelector(".ln-svg")?.getBoundingClientRect().top ?? r.top;
     const px = e.clientX - r.left - pad.l;
     const v = view.current;
     setOver(lane ? Number(lane.dataset.li) : null);
-    if (px >= 0 && px <= iw) onCursor(v.t0 + (px / iw) * (v.t1 - v.t0));
+    if (px >= 0 && px <= iw) { onCursor(v.t0 + (px / iw) * (v.t1 - v.t0)); setPt({ x: px, y: e.clientY - top }); }
   };
 
   // Readings further apart than a few of their usual steps (the PC was off or asleep) leave a gap.
@@ -405,13 +416,16 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
   }), [points, lanes, t0, t1, w, compact, gap, open, pinned, rows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The time along the bottom; with rows, under each lane's chart, so each one reads on its own.
-  const axisAt = (key: string) => (
+  // Where the crosshair is drawn: under the pointer while live, else at the reading it picked.
+  const atX = at ? (still ? pad.l + pt!.x : x(at.t)) : 0;
+  const glide = live && !still ? at?.t : undefined;
+  const axisAt = (key: string, mine = true) => (
     <svg width={w} height={22} className="ln-axis" aria-hidden="true">
         {live && <defs><clipPath id={`${clip}-${key}`}><rect x={pad.l - 30} y={0} width={iw + 38} height={22} /></clipPath></defs>}
         <g clipPath={live ? `url(#${clip}-${key})` : undefined}>
           {ticksFor(live ? t0 - (t1 - t0) / 10 : t0, t1, iw, live).map((t) => <text key={t} x={x(t)} y={14} data-t={live ? t : undefined} className="chart-tick" textAnchor="middle">{live ? (t1 - t0 > 5 * 60_000 ? clock(t) : clockSec(t)).replace(/\s?[AP]M$/i, "") : tickLabel(t, t1 - t0)}</text>)}
         </g>
-        {at && <g className="ln-when" transform={`translate(${x(at.t)},0)`} data-t={live ? at.t : undefined}><rect x={-42} y={0} width={84} height={20} rx={10} /><text x={0} y={14} textAnchor="middle">{t1 - t0 < 30 * 60_000 ? clockSec(at.t) : clock(at.t)}</text></g>}
+        {at && mine && <g className="ln-when" transform={`translate(${atX},0)`} data-t={glide}><rect x={-42} y={0} width={84} height={20} rx={10} /><text x={0} y={14} textAnchor="middle">{t1 - t0 < 30 * 60_000 ? clockSec(at.t) : clock(at.t)}</text></g>}
       </svg>
   );
   // Pointing at a row, or picking rows out, draws their lines over the others.
@@ -419,11 +433,18 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
   const focus = (paths: { i: number }[]) => paths.some((p) => picked(p.i));
   if (!points.length) return null;
   return (
-    <div ref={ref} className={`ln${cols === 2 ? " two" : ""}`} onPointerMove={move} onPointerDown={move} onPointerLeave={() => { onCursor(null); setOver(null); }}>
+    <div ref={ref} className={`ln${cols === 2 ? " two" : ""}`} onPointerMove={move} onPointerDown={move} onPointerLeave={() => { onCursor(null); setOver(null); setPt(null); }}>
       {drawn.map(({ lane, h, y, grid, paths, sc, fams }, li) => {
         // The lines the readout beside the pointer names: the lane's key lines, and any picked out.
-        const told = at ? paths.filter((p, k) => (k < NAMED || pinned.has(p.i)) && at.v[p.i] != null) : [];
-        const tipX = at ? x(at.t) : 0;
+        // With rows, only the chart under the pointer shows the crosshair, its time and the readout.
+        const mine = !rows || over === li;
+        const told = at && mine ? paths.filter((p, k) => (k < NAMED || pinned.has(p.i)) && at.v[p.i] != null) : [];
+        const valOf = (p: (typeof paths)[number]) => (at ? lineAt(p.vs, still ? cur! : at.t) ?? at.v[p.i]! : 0);
+        // One dot, on the line nearest the pointer, so it's plain which reading the pointer is on.
+        const near = told.length && pt && over === li
+          ? told.reduce((b, p) => (Math.abs(y(valOf(p)) - pt.y) < Math.abs(y(valOf(b)) - pt.y) ? p : b))
+          : told[0];
+        const tipX = atX;
         return (
         <div key={lane.title} className="ln-lane" data-li={li}>
           <div className="ln-head" style={{ paddingLeft: pad.l }}>
@@ -460,13 +481,12 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
             <g clipPath={live ? `url(#${clip}-${li})` : undefined}>
               <g className="ln-move" data-was={sc.was}>
                 {[...paths].reverse().map((p) => <path key={p.i} d={p.d} className={`ln-line ${p.cls}${focus(paths) ? (picked(p.i) ? " on" : " dim") : ""}`} />)}
-                {at && <line x1={x(at.t)} x2={x(at.t)} y1={0} y2={h} className="ln-cross" />}
-                {at && told.map((p) => {
-                  const v = lineAt(p.vs, at.t) ?? at.v[p.i]!;
-                  return <circle key={p.i} cx={x(at.t)} cy={y(v)} r={3.5} className={`ln-dot ${p.cls}`} />;
-                })}
+                {at && mine && !still && <line x1={x(at.t)} x2={x(at.t)} y1={0} y2={h} className="ln-cross" />}
+                {at && !still && near && <circle cx={x(at.t)} cy={y(valOf(near))} r={3.5} className={`ln-dot ${near.cls}`} />}
               </g>
             </g>
+            {at && mine && still && <line x1={atX} x2={atX} y1={0} y2={h} className="ln-cross" />}
+            {at && still && near && <circle cx={atX} cy={y(valOf(near))} r={3.5} className={`ln-dot ${near.cls}`} />}
             {li === 0 && shown.filter((m) => m.n != null).map((m) => (
               <g key={`n${m.t}`} className={`ln-flag${m.look ? " look" : ""}`}>
                 <circle cx={x(m.t)} cy={9} r={8} /><text x={x(m.t)} y={13} textAnchor="middle">{m.n}</text>
@@ -474,16 +494,16 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
             ))}
           </svg>
           {at && over === li && told.length > 0 && (
-            <div className={`ln-tip${tipX > pad.l + iw * 0.6 ? " left" : ""}`} style={{ left: tipX }} data-t={live ? at.t : undefined} role="status">
+            <div className={`ln-tip${tipX > pad.l + iw * 0.6 ? " left" : ""}`} style={{ left: tipX }} data-t={glide} role="status">
               <span className="ln-tip-when">{t1 - t0 < 30 * 60_000 ? clockSec(at.t) : clock(at.t)}</span>
               {told.map((p) => (
-                <span key={p.i} className="ln-tip-row"><i className={`ln-sw ${p.cls}`} /><span className="ln-tip-name">{p.name}</span><b className="num">{reading(temp, lane.type, at.v[p.i])}</b></span>
+                <span key={p.i} className={`ln-tip-row${p === near ? " on" : ""}`}><i className={`ln-sw ${p.cls}`} /><span className="ln-tip-name">{p.name}</span><b className="num">{reading(temp, lane.type, at.v[p.i])}</b></span>
               ))}
             </div>
           )}
           </div>
-          {rows && axisAt(`a${li}`)}
-          {rows && <SensorRows lane={lane} drawn={paths} fams={fams} rows={rows} sc={sc} at={at} live={live} compact={compact} pinned={pinned} onPin={pin} onHover={setHover}
+          {rows && axisAt(`a${li}`, mine)}
+          {rows && <SensorRows lane={lane} drawn={paths} fams={fams} rows={rows} sc={sc} at={mine ? at : null} live={live} compact={compact} pinned={pinned} onPin={pin} onHover={setHover}
             isOpen={(k) => open.has(`${lane.title}|${k}`)} onOpen={(g) => {
               toggle(`${lane.title}|${g.key}`);
               // Closing a group lets go of the members picked out in it.
@@ -539,12 +559,12 @@ function SensorRows({ lane, drawn, fams, rows, sc, at, live, compact, pinned, on
   const clsOf = (i: number) => drawn.find((d) => d.i === i)?.cls ?? "c-none";
   // Each row's lowest to highest as a bar on the chart's own scale, with a dot where it is now, as the part rows above
   // draw it; the column's head names both ends of the scale, so the bars read as values, not as time.
-  const track = (min: number | null, max: number | null, nows: number[]) => !compact && (
+  const track = (min: number | null, max: number | null, now: number | null) => !compact && (
     <td className="ln-track" aria-hidden="true">
       {min != null && max != null && <span className={near(max) ? "look" : undefined}
-        title={`${reading(temp, lane.type, min)} to ${reading(temp, lane.type, max)}${nows.length ? `, ${word.toLowerCase() === "now" ? "now" : word === "Last" ? "last" : `at ${word}`} ${reading(temp, lane.type, Math.max(...nows))}` : ""}`}>
+        title={`${reading(temp, lane.type, min)} to ${reading(temp, lane.type, max)}${now != null ? `, ${word.toLowerCase() === "now" ? "now" : word === "Last" ? "last" : `at ${word}`} ${reading(temp, lane.type, now)}` : ""}`}>
         <i className="ln-span" style={{ left: `${pos(min)}%`, width: `${Math.max(0.5, pos(max) - pos(min))}%` }} />
-        {nows.map((v, k) => <i key={k} className="ln-now" style={{ left: `${pos(v)}%` }} />)}
+        {now != null && <i className="ln-now" style={{ left: `${pos(now)}%` }} />}
       </span>}
     </td>
   );
@@ -558,7 +578,7 @@ function SensorRows({ lane, drawn, fams, rows, sc, at, live, compact, pinned, on
         <td className="num">{reading(temp, lane.type, now)}</td>
         <td className="num faint">{reading(temp, lane.type, st.min)}</td>
         <td className={`num${near(st.max) ? " look" : " faint"}`}>{reading(temp, lane.type, st.max)}</td>
-        {track(st.min, st.max, now == null ? [] : [now])}
+        {track(st.min, st.max, now)}
       </tr>
     );
   };
@@ -582,6 +602,8 @@ function SensorRows({ lane, drawn, fams, rows, sc, at, live, compact, pinned, on
           const mins = g.members.map((m) => stat(m.i).min).filter((v): v is number => v != null);
           const maxs = g.members.map((m) => stat(m.i).max).filter((v): v is number => v != null);
           const min = mins.length ? Math.min(...mins) : null, max = maxs.length ? Math.max(...maxs) : null;
+          // A group's marker is its highest now, the same figure as its reading.
+          const top = nows.length ? Math.max(...nows) : null;
           return [
             <tr key={g.key} className="ln-group">
               <th scope="row">
@@ -590,10 +612,10 @@ function SensorRows({ lane, drawn, fams, rows, sc, at, live, compact, pinned, on
                   {g.label}{" "}<span className="faint">{g.members.length}</span>
                 </button>
               </th>
-              <td className="num" title="The highest of them">{nows.length ? reading(temp, lane.type, Math.max(...nows)) : "–"}</td>
+              <td className="num" title="The highest of them">{top != null ? reading(temp, lane.type, top) : "–"}</td>
               <td className="num faint">{reading(temp, lane.type, min)}</td>
               <td className={`num${near(max) ? " look" : " faint"}`}>{reading(temp, lane.type, max)}</td>
-              {track(min, max, nows)}
+              {track(min, max, top)}
             </tr>,
             ...(open ? g.members.map((m) => row(m, true)) : []),
           ];

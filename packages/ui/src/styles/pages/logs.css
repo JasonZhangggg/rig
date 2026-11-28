@@ -246,6 +246,7 @@
 .ln-tip-row { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .ln-tip-name { flex: 1; color: var(--text-2); }
 .ln-tip-row b { margin-left: 12px; font-weight: 600; }
+.ln-tip-row.on .ln-tip-name { color: var(--text); font-weight: 600; }
 .ln-line, .ln-cross { vector-effect: non-scaling-stroke; }
 .ln-track .look .ln-span { background: color-mix(in srgb, var(--look) 60%, transparent); }
 .ln-sw { display: inline-block; width: 12px; height: 3px; border-radius: 2px; background: var(--c, var(--line-strong)); flex: none; }
