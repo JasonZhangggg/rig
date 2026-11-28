@@ -1,11 +1,17 @@
 // The layout model alone, with no page: a saved layout read defensively, the wide and tablet grids, dragging and
 // resizing, and a seeded run of thousands of changes that must never leave a gap or an overlap. No page is drawn, so it's quick.
 import { describe, expect, it } from "vitest";
-import { KINDS, KIND_ORDER, LAYOUT_VERSION, STEP, addCell, arrange, cellsFor, chosenOf, clampCell, compactUp, defaultDashboard, dragFlow, holes, limits, orderOf, parseDashboard, presetCells, resizeFlow, serialize, settle, stepTarget, stickyCell, type Cell, type Kind, type SizeName } from "../src/pages/overview/layout";
+import { KINDS, KIND_ORDER, LAYOUT_VERSION, STEP, addCell, packOrder, arrange, cellsFor, chosenOf, clampCell, compactUp, defaultDashboard, dragFlow, holes, limits, orderOf, parseDashboard, presetCells, resizeFlow, serialize, settle, stepTarget, stickyCell, type Cell, type Kind, type SizeName } from "../src/pages/overview/layout";
 
 const at = (cells: Cell[], i: string) => cells.find((c) => c.i === i)!;
 // Empty cells with a tile somewhere below them; a ragged bottom edge doesn't count.
 const gaps = (cells: Cell[], cols = 12) => { let n = 0; for (let x = 0; x < cols; x++) { const col = cells.filter((c) => c.x <= x && x < c.x + c.w); n += Math.max(0, ...col.map((c) => c.y + c.h)) - col.reduce((s, c) => s + c.h, 0); } return n; };
+/** The grid's moves are tried on the Home that has one big tile at the top left, the 3D PC, with the part by part list hidden. */
+const oneBig = () => {
+  const d = defaultDashboard();
+  const widgets = d.widgets.map((w) => (w.kind === "pc" ? { ...w, hidden: true } : w));
+  return { ...d, widgets, layouts: { lg: packOrder(widgets.filter((w) => !w.hidden).map((w) => ({ i: w.id })), 12) } };
+};
 const overlapping = (cells: Cell[]) => cells.some((a) => cells.some((b) => a !== b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h));
 
 describe("the saved layout", () => {
@@ -19,11 +25,12 @@ describe("the saved layout", () => {
   it("starts with the PC biggest at the top left, Health and Things to look at beside it, and no gaps", () => {
     const d = defaultDashboard();
     const lg = d.layouts.lg!;
-    expect(orderOf(lg)).toEqual(["pc", "health", "todo", "temps", "fans", "evenings", "storage", "asks"]);
-    expect(at(lg, "pc")).toEqual({ i: "pc", x: 0, y: 0, w: 8, h: 8 });
+    expect(orderOf(lg)).toEqual(["model", "health", "todo", "pc", "storage", "asks", "temps", "fans", "evenings"]);
+    expect(at(lg, "model")).toEqual({ i: "model", x: 0, y: 0, w: 8, h: 8 });
+    expect(at(lg, "pc")).toMatchObject({ x: 0, y: 8, w: 8, h: 8 });
     expect(at(lg, "health")).toMatchObject({ x: 8, y: 0 });
-    expect(holes(lg, 12)).toBe(0);
-    expect(holes(cellsFor(d, "md"), 8)).toBe(0);
+    expect(gaps(lg)).toBe(0);
+    expect(gaps(cellsFor(d, "md"), 8)).toBe(0);
   });
 
   it("stores no density or corners, which Settings sets now, and still reads an older copy that has them", () => {
@@ -55,17 +62,18 @@ describe("the saved layout", () => {
       ] },
     };
     const d = parseDashboard(JSON.stringify(stored));
-    expect(d.widgets.map((w) => w.kind)).toEqual(["fans", "pc", ...KIND_ORDER.filter((k) => k !== "fans" && k !== "pc")]);
-    const [fans, pc] = d.widgets;
+    expect(d.widgets.map((w) => w.kind)).toEqual(["fans", "model", ...KIND_ORDER.filter((k) => k !== "fans" && k !== "model")]);
+    expect(d.widgets.find((w) => w.kind === "pc")?.hidden).toBe(true);
+    const [fans, model] = d.widgets;
     expect(fans).toMatchObject({ tone: "dark", style: "rings", opts: { span: "7", live: true, off: ["Fan 2"] } });
-    expect(pc).toMatchObject({ tone: "light", style: "chips" });
+    expect(model).toMatchObject({ tone: "light", style: "chips" });
     expect(d).not.toHaveProperty("density");
     expect(d.spacing).toBe("tight");
     const lg = d.layouts.lg!;
-    expect(lg.map((c) => c.i).sort()).toEqual(["asks", "evenings", "fans", "health", "pc", "storage", "temps", "todo"]);
-    expect(at(lg, "pc")).toMatchObject({ x: 0, y: 0, h: 5 });
-    expect(at(lg, "pc").w).toBeGreaterThanOrEqual(5);
-    expect(at(lg, "fans")).toMatchObject({ x: at(lg, "pc").w, y: 0 });
+    expect(lg.map((c) => c.i).sort()).toEqual(["asks", "evenings", "fans", "health", "model", "storage", "temps", "todo"]);
+    expect(at(lg, "model")).toMatchObject({ x: 0, y: 0, h: 5 });
+    expect(at(lg, "model").w).toBeGreaterThanOrEqual(5);
+    expect(at(lg, "fans")).toMatchObject({ x: at(lg, "model").w, y: 0 });
     expect(chosenOf(at(lg, "fans"))).toEqual({ w: 5, h: 5 });
     expect(at(lg, "todo").w).toBe(12);
     expect(overlapping(lg)).toBe(false);
@@ -81,9 +89,9 @@ describe("the saved layout", () => {
     const lg = d.layouts.lg!;
     const order = orderOf(lg);
     expect(order[0]).toBe("fans");
-    expect(order.indexOf("pc")).toBeLessThan(order.indexOf("temps"));
+    expect(order.indexOf("model")).toBeLessThan(order.indexOf("temps"));
     expect(at(lg, "fans")).toMatchObject({ x: 0, y: 0, w: 7, h: 5 });
-    expect(chosenOf(at(lg, "pc"))).toEqual({ w: 6, h: 6 });
+    expect(chosenOf(at(lg, "model"))).toEqual({ w: 6, h: 6 });
     expect(lg.some((c) => c.i === "health")).toBe(false);
     expect(lg.some((c) => c.i === "live")).toBe(true);
     expect(d.v).toBe(LAYOUT_VERSION);
@@ -92,7 +100,7 @@ describe("the saved layout", () => {
 });
 
 describe("the wide and tablet grids", () => {
-  const d = defaultDashboard();
+  const d = oneBig();
 
   it("lets the tablet grid follow a change on the wide grid", () => {
     const md = dragFlow(cellsFor(d, "md"), "fans", 0, 0, 8);
@@ -112,12 +120,12 @@ describe("the wide and tablet grids", () => {
     const wider = resizeFlow(cellsFor(next, "md"), "storage", 4, 3, 8);
     const lg = arrange(next, "md", wider).layouts.lg!;
     expect(chosenOf(at(lg, "storage")).w).toBe(6);
-    expect(chosenOf(at(lg, "pc"))).toEqual(chosenOf(at(d.layouts.lg!, "pc")));
+    expect(chosenOf(at(lg, "model"))).toEqual(chosenOf(at(d.layouts.lg!, "model")));
   });
 });
 
 describe("the grid while dragging", () => {
-  const base = defaultDashboard().layouts.lg!;
+  const base = oneBig().layouts.lg!;
 
   it("never overlaps tiles and always packs them upward, wherever a tile is dragged", () => {
     for (const c of base) {
@@ -134,9 +142,9 @@ describe("the grid while dragging", () => {
 
   it("takes Fans into the top row beside the PC without leaving a gap, and puts everything back when dragged home", () => {
     const up = dragFlow(base, "fans", 7, 0, 12);
-    expect(at(up, "pc")).toEqual(at(base, "pc"));
+    expect(at(up, "model")).toEqual(at(base, "model"));
     expect(at(up, "fans")).toMatchObject({ x: 8, y: 0 });
-    expect(holes(up, 12)).toBe(0);
+    expect(gaps(up)).toBe(0);
     const home = at(base, "fans");
     expect(dragFlow(base, "fans", home.x, home.y, 12)).toEqual(base);
   });
@@ -144,8 +152,8 @@ describe("the grid while dragging", () => {
   it("keeps a big tile in place when a small one is dragged across its edge, and goes beside it instead", () => {
     for (const [x, y] of [[7, 3], [6, 2], [5, 2], [7, 6]]) {
       const out = dragFlow(base, "fans", x, y, 12);
-      expect(at(out, "pc")).toEqual(at(base, "pc"));
-      expect(holes(out, 12)).toBe(0);
+      expect(at(out, "model")).toEqual(at(base, "model"));
+      expect(gaps(out)).toBe(0);
     }
     expect(at(dragFlow(base, "fans", 6, 2, 12), "fans")).toMatchObject({ x: 8, y: 2 });
   });
@@ -161,8 +169,8 @@ describe("the grid while dragging", () => {
   });
 
   it("keeps a big tile its size when the slot is narrower than it may go, and when it swaps with a tile on its own row", () => {
-    const pc = dragFlow(base, "pc", 8, 0, 12, undefined, 9);
-    expect(at(pc, "pc").w).toBe(at(base, "pc").w);
+    const pc = dragFlow(base, "model", 8, 0, 12, undefined, 9);
+    expect(at(pc, "model").w).toBe(at(base, "model").w);
     const fans = at(base, "fans"), swap = dragFlow(base, "temps", fans.x - 2, fans.y, 12, undefined, fans.x + 2);
     expect(at(swap, "temps").w).toBe(at(base, "temps").w);
     expect(gaps(swap)).toBe(0);
@@ -170,7 +178,7 @@ describe("the grid while dragging", () => {
 
   it("takes a big tile dragged past the end of Home to the end, under the pointer, instead of sending it back", () => {
     const end = Math.max(...base.map((c) => c.y + c.h));
-    for (const [id, x, y] of [["temps", 0, end - 2], ["temps", 0, end + 6], ["temps", 5, end + 1], ["pc", 0, end + 1]] as const) {
+    for (const [id, x, y] of [["temps", 0, end - 2], ["temps", 0, end + 6], ["temps", 5, end + 1], ["model", 0, end + 1]] as const) {
       const out = dragFlow(base, id, x, y, 12), me = at(out, id);
       expect(me.y).toBeGreaterThan(at(base, id).y);
       expect(Math.max(...out.filter((c) => c.i !== id).map((c) => c.y + c.h))).toBeLessThanOrEqual(me.y + me.h);
@@ -182,8 +190,8 @@ describe("the grid while dragging", () => {
   it("puts a small tile held over the middle of a big one at its foot, not at the end of the page", () => {
     for (const [x, y] of [[0, 1], [1, 3], [2, 4]]) {
       const out = dragFlow(base, "health", x, y, 12);
-      expect(at(out, "pc")).toEqual(at(base, "pc"));
-      expect(at(out, "health")).toMatchObject({ x: 0, y: at(base, "pc").h });
+      expect(at(out, "model")).toEqual(at(base, "model"));
+      expect(at(out, "health")).toMatchObject({ x: 0, y: at(base, "model").h });
       expect(gaps(out)).toBe(0);
     }
   });
@@ -227,8 +235,8 @@ describe("the grid while dragging", () => {
   });
 
   it("keeps the PC from getting small", () => {
-    const out = resizeFlow(base, "pc", 2, 2, 12);
-    expect(at(out, "pc")).toMatchObject({ w: 5, h: 5 });
+    const out = resizeFlow(base, "model", 2, 2, 12);
+    expect(at(out, "model")).toMatchObject({ w: 5, h: 5 });
   });
 
   // The drag as the grid runs it: where the held tile is, in cells, becomes a cell, and the cell becomes a layout.

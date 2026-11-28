@@ -30,16 +30,16 @@ describe("customizing Home", () => {
 
   it("moves a widget with the arrow keys and resizes it with shift, saying what changed", async () => {
     await customize();
-    expect(tile("Fans").getAttribute("aria-label")).toBe("Fans, Medium, place 5 of 8");
+    expect(tile("Fans").getAttribute("aria-label")).toBe("Fans, Medium, place 8 of 9");
     fireEvent.keyDown(tile("Fans"), { key: "ArrowLeft" });
-    expect(tile("Fans").getAttribute("aria-label")).toBe("Fans, Medium, place 4 of 8");
-    expect(said()).toBe("Fans moved to place 4 of 8.");
+    expect(tile("Fans").getAttribute("aria-label")).toBe("Fans, Medium, place 7 of 9");
+    expect(said()).toBe("Fans moved to place 7 of 9.");
     fireEvent.keyDown(tile("Fans"), { key: "ArrowLeft" });
     expect(said()).toBe("Fans can't move further left.");
     fireEvent.keyDown(tile("Fans"), { key: "ArrowRight", shiftKey: true });
-    expect(tile("Fans").getAttribute("aria-label")).toBe("Fans, 6 columns by 5 rows, place 4 of 8");
+    expect(tile("Fans").getAttribute("aria-label")).toBe("Fans, 6 columns by 5 rows, place 7 of 9");
     expect(said()).toBe("Fans is now 6 columns by 5 rows.");
-    expect(stored().layouts.lg).toContainEqual({ i: "fans", x: 0, y: 8, w: 6, h: 5 });
+    expect(stored().layouts.lg).toContainEqual({ i: "fans", x: 0, y: 16, w: 6, h: 5 });
     fireEvent.keyDown(tile("Fans"), { key: "Escape" });
     expect(screen.queryByRole("toolbar", { name: "Customize Home" })).toBeNull();
     expect(screen.queryByRole("group", { name: /^Fans, / })).toBeNull();
@@ -59,12 +59,12 @@ describe("customizing Home", () => {
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Fans" })).toBeNull());
     expect(said()).toBe("Fans hidden. Add it back from Add widget.");
     expect(gaps(stored().layouts.lg)).toBe(0);
-    expect(document.activeElement?.getAttribute("aria-label")).toMatch(/place 5 of 7$/);
+    expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Evenings, .*place 8 of 8$/);
     fireEvent.click(screen.getByRole("button", { name: /^Add widget/ }));
     const library = within(screen.getByRole("dialog", { name: "Add widget" }));
     fireEvent.click(library.getByRole("button", { name: "Add Fans" }));
     expect(await screen.findByRole("heading", { name: "Fans" })).toBeTruthy();
-    expect(tile("Fans").getAttribute("aria-label")).toBe("Fans, Medium, place 8 of 8");
+    expect(tile("Fans").getAttribute("aria-label")).toBe("Fans, Medium, place 9 of 9");
   });
 
   it("hides the focused widget with Delete and moves focus to the one that takes its place, or the last one", async () => {
@@ -72,11 +72,11 @@ describe("customizing Home", () => {
     tile("Fans").focus();
     fireEvent.keyDown(tile("Fans"), { key: "Delete" });
     await waitFor(() => expect(screen.queryByRole("group", { name: /^Fans, / })).toBeNull());
-    expect(document.activeElement?.getAttribute("aria-label")).toMatch(/place 5 of 7$/);
-    const last = screen.getAllByRole("group").find((g) => /place 7 of 7$/.test(g.getAttribute("aria-label")!))!;
+    expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Evenings, .*place 8 of 8$/);
+    const last = screen.getAllByRole("group").find((g) => /place 8 of 8$/.test(g.getAttribute("aria-label")!))!;
     last.focus();
     fireEvent.keyDown(last, { key: "Backspace" });
-    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toMatch(/place 6 of 6$/));
+    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toMatch(/place 7 of 7$/));
   });
 
   it("resizes Health taller and shorter from its bottom edge, the tile and its landing spot agreeing and the tiles below moving out of the way", async () => {
@@ -116,9 +116,9 @@ describe("customizing Home", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(tile("Storage")).toBeTruthy();
     expect(said()).toBe("Undone.");
-    expect(tile("Fans").getAttribute("aria-label")).toMatch(/place 4 of 8$/);
+    expect(tile("Fans").getAttribute("aria-label")).toMatch(/place 7 of 9$/);
     fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-    expect(tile("Fans").getAttribute("aria-label")).toMatch(/place 5 of 8$/);
+    expect(tile("Fans").getAttribute("aria-label")).toMatch(/place 8 of 9$/);
   });
 
   it("changes what a widget shows when its style and tone change, and sizes and moves it without dragging", async () => {
@@ -166,7 +166,7 @@ describe("customizing Home", () => {
     expect(stored()).toMatchObject({ v: LAYOUT_VERSION });
     cleanup();
     await customize();
-    expect(tile("Fans").getAttribute("aria-label")).toBe("Fans, Medium, place 4 of 8");
+    expect(tile("Fans").getAttribute("aria-label")).toBe("Fans, Medium, place 7 of 9");
     expect(screen.getByRole("img", { name: /^Health \d+ of 100$/ }).classList.contains("f-hnum")).toBe(true);
   });
 

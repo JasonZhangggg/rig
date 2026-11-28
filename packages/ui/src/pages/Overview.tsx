@@ -12,7 +12,7 @@ import { TempsCard, type TempsStyle } from "./overview/TempsCard";
 import { dashboardKey, useDashboard } from "./overview/useDashboard";
 import { WeekCard, type EveningsStyle } from "./overview/WeekCard";
 import { ChangesWidget, DriversWidget, DrivesWidget, EventsWidget, GamesWidget, LogsWidget, ManualsWidget, SafetyWidget, TrendWidget, UpgradeWidget } from "./overview/more";
-import { Arrow, AsksWidget, HealthWidget, LiveWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, checkupQuestion, scored, sourceItems, useHomeIssues, useOpenIssue, type TileBox } from "./overview/widgets";
+import { Arrow, AsksWidget, HealthWidget, LiveWidget, ModelWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, checkupQuestion, scored, sourceItems, useHomeIssues, useOpenIssue, type TileBox } from "./overview/widgets";
 import { focusSection } from "./settings/sections";
 import { firstName, greeting } from "./shared";
 import { dateText } from "../dateText";
@@ -138,7 +138,8 @@ export function Overview() {
     const compact = box.size === "s" || box.rows < fullRows(w.kind);
     const o = w.opts;
     switch (w.kind as Kind) {
-      case "pc": return <PCWidget {...props} views={views} points={points} />;
+      case "model": return <ModelWidget {...props} views={views} />;
+      case "pc": return <PCWidget {...props} points={points} />;
       case "health": return <HealthWidget {...props} />;
       case "todo": return <TodoWidget {...props} />;
       case "asks": return <AsksWidget {...props} />;

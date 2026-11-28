@@ -54,13 +54,12 @@ export interface HeroViews { heat: boolean; exploded: boolean; toggleHeat: () =>
 
 const SPEC_PARTS = ["cpu", "gpu", "ram"];
 
-export function PCWidget({ style, opts, editing, views, box, points }: WidgetProps & { views: HeroViews; points: HistoryPoint[] | null }) {
-  if (style === "parts") return <PartByPart points={points} names={on(opts, "specs")} box={box} />;
-  return <PCModel style={style} opts={opts} editing={editing} views={views} />;
+export function PCWidget({ opts, box, points }: WidgetProps & { points: HistoryPoint[] | null }) {
+  return <PartByPart points={points} names={on(opts, "specs")} box={box} />;
 }
 
 /** The PC in 3D, its part names beside it and its temperatures large under it. */
-function PCModel({ style, opts, editing, views }: Pick<WidgetProps, "style" | "opts" | "editing"> & { views: HeroViews }) {
+export function ModelWidget({ style, opts, editing, views }: Pick<WidgetProps, "style" | "opts" | "editing"> & { views: HeroViews }) {
   const { pc, set, go } = useApp();
   const temp = useTemp();
   const specs = on(opts, "specs") ? SPEC_PARTS.flatMap((id) => { const p = pc.parts?.[id]; return p ? [{ id, type: shortType(p.type), name: p.name }] : []; }) : [];

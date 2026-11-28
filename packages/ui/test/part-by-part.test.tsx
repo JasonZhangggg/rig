@@ -1,5 +1,5 @@
 // Home's PC widget, part by part: a row per part with what it does, its reading now against its usual while you play,
-// and how it's doing. New Homes start with it; a Home saved with the PC in 3D keeps the 3D view.
+// and how it's doing. New Homes start with it under the 3D view; a Home saved with the PC in 3D keeps the 3D view.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postcss from "postcss";
@@ -28,13 +28,13 @@ describe("Your PC, part by part", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
-  it("starts a new Home with each part on a line of its own, in plain words, instead of the 3D view", async () => {
+  it("starts a new Home with each part on a line of its own, in plain words, under the 3D view", async () => {
     render(<RigApp client={new DemoClient()} />);
     const { heading, widget } = await partByPart();
     // Thursday morning at the desktop, the day after Cyberpunk took the card to its limit.
     expect(heading.textContent).toBe("Right now Atlas is resting, and every part is calm");
     expect(await widget.findByText("One part ran hot this week: the graphics card, in Cyberpunk 2077.")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Open 3D view" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Open 3D view" })).toBeTruthy();
     const rows = within(widget.getByRole("list", { name: "Parts" })).getAllByRole("button");
     expect(rows.map((r) => r.querySelector(".pbp-name b")!.firstChild!.textContent)).toEqual(["Graphics card", "Processor", "Memory", "Main drive", "Motherboard", "Fans", "Power supply", "Case"]);
     const card = within(rows[0]);
@@ -140,29 +140,40 @@ describe("Your PC, part by part", () => {
     expect(widget.queryByText(/ran hot/)).toBeNull();
   });
 
-  it("keeps a Home saved with the 3D view, and switches between the two from the widget's options", async () => {
+  it("keeps a Home saved with the 3D view in a 3D widget of its own, and adds part by part back from the library", async () => {
     localStorage.setItem(KEY, JSON.stringify({ v: 2, widgets: [{ id: "pc", kind: "pc", style: "showcase" }], spacing: "normal" }));
     render(<RigApp client={new DemoClient()} />);
     expect(await screen.findByRole("link", { name: "Open 3D view" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: /^Right now / })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Customize Home" }));
-    fireEvent.click(screen.getByRole("button", { name: "Your PC options" }));
-    const panel = within(screen.getByRole("dialog", { name: "Your PC options" }));
+    expect(screen.getByRole("group", { name: /^Your PC in 3D, / }).getAttribute("aria-label")).toMatch(/place 1 of /);
+    fireEvent.click(screen.getByRole("button", { name: "Your PC in 3D options" }));
+    const panel = within(screen.getByRole("dialog", { name: "Your PC in 3D options" }));
     expect(panel.getByRole("switch", { name: "Turn slowly" })).toBeTruthy();
-    fireEvent.click(panel.getByRole("button", { name: "Part by part" }));
+    expect(panel.getByRole("switch", { name: "Show heat and exploded buttons" })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: /^Add widget/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Add widget" })).getByRole("button", { name: "Add Your PC, part by part" }));
     await partByPart();
-    expect(stored().widgets.find((w: { kind: string }) => w.kind === "pc").style).toBe("parts");
-    // The 3D view's own switches leave; part names still apply.
-    expect(panel.queryByRole("switch", { name: "Turn slowly" })).toBeNull();
-    expect(panel.queryByRole("switch", { name: "Show heat and exploded buttons" })).toBeNull();
-    fireEvent.click(panel.getByRole("switch", { name: "Show part names" }));
-    await waitFor(() => expect(screen.queryByText("RTX 4070 SUPER")).toBeNull());
+    expect(screen.getByRole("link", { name: "Open 3D view" })).toBeTruthy();
+    expect(stored().widgets.filter((w: { hidden?: boolean }) => !w.hidden).map((w: { kind: string }) => w.kind)).toEqual(expect.arrayContaining(["model", "pc"]));
+  });
+
+  it("puts the 3D view at the top of a Home saved before it had one", async () => {
+    localStorage.setItem(KEY, JSON.stringify({ v: 2, widgets: [{ id: "fans", kind: "fans" }, { id: "pc", kind: "pc", style: "parts" }], spacing: "normal" }));
+    render(<RigApp client={new DemoClient()} />);
+    await partByPart();
+    expect(screen.getByRole("link", { name: "Open 3D view" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Customize Home" }));
+    expect(screen.getByRole("group", { name: /^Your PC in 3D, / }).getAttribute("aria-label")).toMatch(/place 1 of /);
+    expect(screen.getByRole("group", { name: /^Fans, / })).toBeTruthy();
   });
 
   it("keeps a PC widget saved before it had styles in 3D", async () => {
     localStorage.setItem(KEY, JSON.stringify({ v: 1, widgets: [{ id: "pc", kind: "pc", hidden: false, size: "l" }] }));
     render(<RigApp client={new DemoClient()} />);
     expect(await screen.findByRole("link", { name: "Open 3D view" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /^Right now / })).toBeNull();
   });
 });
 
