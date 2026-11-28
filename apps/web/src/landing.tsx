@@ -306,9 +306,11 @@ function Landing() {
         )}
       </section>
 
-      <div className="ip-band">
-        <Art load={fans} className="ip-band-art" />
-        <img src="/shots/home.jpg" alt="Rig's Home screen with the demo PC's readings" width="1440" height="900" />
+      <div className="ip-gut">
+        <div className="ip-band">
+          <Art load={fans} className="ip-band-art" />
+          <img src="/shots/home.jpg" alt="Rig's Home screen with the demo PC's readings" width="1440" height="900" />
+        </div>
       </div>
 
       <main>

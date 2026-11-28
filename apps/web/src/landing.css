@@ -1,9 +1,8 @@
 /* The install page: a centred download on the app's paper, the app's Home over a graphite
-   band of fans drawn in text characters as wide and tall as the window, then what's in the app
-   with a big window of each screen and small examples to try, questions, and a last download over
-   the motherboard, again a whole screen. The top rises in as the page opens; the app's Home grows
-   to full size and the art drifts as they scroll past; each screen of the app fades and settles in
-   as its item comes up. With reduced motion, none of it moves.
+   band of fans drawn in text characters, then what's in the app with a big window of each screen
+   and small examples to try, questions, and a last download over the motherboard. The top rises in
+   as the page opens, and each screen of the app fades and settles in as its item comes up. The art
+   is still. With reduced motion, none of it moves.
    Colours and type follow packages/ui/src/styles/tokens.css. */
 :root {
   --bg: #F2F0EC; --surface: #FFFFFF; --text: #1B1B1F; --text-2: #5E5D59; --text-3: #6E6D68;
@@ -55,10 +54,9 @@ code { font-size: .92em; padding: 1px 6px; border-radius: 6px; background: var(-
 .ip-meta { margin-top: 16px; color: var(--text-3); font-size: 13.5px; }
 
 /* The app over fans */
-.ip-band { position: relative; height: max(540px, 100svh); margin-top: 64px; background: var(--graphite); overflow: hidden; }
-.ip-band-art { position: absolute; left: -2%; right: -2%; top: -14%; }
-/* As big as the window allows, with room around it to see the art. */
-.ip-band img { position: absolute; left: 50%; top: 50%; width: min(1440px, 86vw, (100svh - 120px) * 1.6); translate: -50% -50%; border-radius: var(--r-sm); box-shadow: 0 40px 120px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .08); }
+.ip-band { position: relative; max-width: 1360px; height: clamp(320px, 48vw, 690px); margin: 56px auto 0; border-radius: var(--r); background: var(--graphite); overflow: hidden; }
+.ip-band-art { position: absolute; left: 0; right: 0; top: -12%; }
+.ip-band img { position: absolute; left: 50%; top: 10%; width: min(900px, 74%); transform: translateX(-50%); border-radius: var(--r-sm); box-shadow: 0 30px 80px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .08); }
 
 /* What's in the app */
 .ip-story { margin-top: 120px; }
@@ -138,8 +136,8 @@ code { font-size: .92em; padding: 1px 6px; border-radius: 6px; background: var(-
 .ip-qa details a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
 
 /* The last download */
-.ip-end { position: relative; display: flex; align-items: center; min-height: max(620px, 100svh); margin-top: 140px; overflow: hidden; background: var(--graphite); color: var(--on-dark); }
-.ip-end-art { position: absolute; right: -4%; top: 50%; width: max(min(1300px, 76%), 100svh * .9); translate: 0 -50%; }
+.ip-end { position: relative; display: flex; align-items: center; min-height: 620px; margin-top: 140px; overflow: hidden; background: var(--graphite); color: var(--on-dark); }
+.ip-end-art { position: absolute; right: -4%; top: 50%; width: min(1100px, 72%); translate: 0 -50%; }
 .ip-end-copy { position: relative; z-index: 1; width: 100%; padding-block: 120px; }
 .ip-end h2 { font-size: clamp(48px, 6.6vw, 84px); font-weight: 500; letter-spacing: -.045em; line-height: .96; }
 .ip-end p { margin-top: 18px; color: var(--on-dark-2); }
@@ -158,17 +156,6 @@ code { font-size: .92em; padding: 1px 6px; border-radius: 6px; background: var(-
 .ip-hero > :nth-child(2) { animation-delay: .07s; }
 .ip-hero > :nth-child(3) { animation-delay: .14s; }
 .ip-hero > :nth-child(4) { animation-delay: .21s; }
-.ip-band { animation: ip-open 1.2s .25s var(--ease) both; }
-
-/* Tied to the scroll where the browser can: the app's Home grows to full size as the band comes up, and the art drifts slower than the page. */
-@supports (animation-timeline: view()) {
-  @keyframes ip-grow { from { scale: .84; } }
-  @keyframes ip-drift { from { translate: 0 -5%; } to { translate: 0 5%; } }
-  @keyframes ip-drift-end { from { translate: 0 calc(-50% - 4%); } to { translate: 0 calc(-50% + 4%); } }
-  .ip-band img { animation: ip-grow linear both; animation-timeline: view(); animation-range: entry 0% cover 50%; }
-  .ip-band-art { animation: ip-drift linear both; animation-timeline: view(); }
-  .ip-end-art { animation: ip-drift-end linear both; animation-timeline: view(); }
-}
 
 /* Blocks fade in once as they scroll into view. */
 .ip-hide { opacity: 0; transform: translateY(18px); }
@@ -190,15 +177,15 @@ code { font-size: .92em; padding: 1px 6px; border-radius: 6px; background: var(-
   .ip-hide-sm { display: none !important; }
   .ip-hero { padding-top: 64px; }
   .ip-reads { gap: 10px; }
-  .ip-band { height: max(380px, 58svh); margin-top: 40px; }
-  .ip-band img { width: 92vw; }
+  .ip-band { margin-top: 40px; }
+  .ip-band img { width: 86%; }
   .ip-story { margin-top: 72px; }
   .ip-qa { margin-top: 80px; }
-  .ip-end { min-height: max(480px, 86svh); margin-top: 96px; }
+  .ip-end { min-height: 480px; margin-top: 96px; }
   .ip-end-copy { padding-block: 80px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ip-top, .ip-hero > *, .ip-band, .ip-band img, .ip-band-art, .ip-end-art { animation: none; }
+  .ip-top, .ip-hero > * { animation: none; }
   .ip-win img, .ip-step > *, .ip-reads i::after { transition: none; }
   .ip-win img { scale: 1; translate: 0 0; }
   .ip-tick > div, .ip-q::after { animation: none; }
