@@ -2,7 +2,7 @@
 // Stored per account on this device, parsed defensively so an old or broken copy never breaks Home.
 export const LAYOUT_VERSION = 2;
 
-export type Kind = "pc" | "health" | "todo" | "asks" | "temps" | "fans" | "evenings" | "storage" | "live" | "parts"
+export type Kind = "model" | "pc" | "health" | "todo" | "asks" | "temps" | "fans" | "evenings" | "storage" | "live" | "parts"
   | "trend" | "drives" | "changes" | "events" | "games" | "upgrade" | "drivers" | "logs" | "manuals" | "safety";
 export type SizeName = "s" | "m" | "l" | "wide" | "tall" | "full";
 export type Tone = "light" | "dark";
@@ -50,7 +50,7 @@ export type OptionDef =
   | OptionBase & { type: "choice"; value: string; choices: [string, string][] }
   | OptionBase & { type: "set"; value: string[]; source: Source };
 
-/** The PC widget's styles that draw the PC in 3D. */
+/** The 3D widget's styles. A PC widget saved in one of them, from before the 3D view was a widget of its own, becomes one. */
 const MODEL = ["showcase", "chips"];
 
 /** Words that name the machine take its noun ("PC" or "laptop", from machineWord in core). */
@@ -86,17 +86,22 @@ export const SIZE_LABEL: Record<SizeName, string> = { s: "Small", m: "Medium", l
 const days: [string, string][] = [["7", "7 days"], ["5", "5 days"], ["3", "3 days"]];
 
 export const KINDS: Record<Kind, KindMeta> = {
-  pc: {
-    title: (w) => `Your ${w}`, blurb: (w) => `Each part with how it's doing against its usual, or the ${w} in 3D.`,
+  model: {
+    title: (w) => `Your ${w} in 3D`, blurb: (w) => `The ${w} in 3D, turning slowly, with heat and exploded views and its temperatures.`,
     sizes: { m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
-    // Part by part comes first, so a new Home starts with it. A saved Home keeps the style it was saved with.
-    styles: [["parts", "Part by part"], ["showcase", "3D, big figures"], ["chips", "3D, chips"]], tone: "light", frame: "open", heavy: true,
+    styles: [["showcase", "Big figures"], ["chips", "Chips"]], tone: "light", frame: "open", heavy: true,
     options: [
-      { key: "reads", label: "Show temperatures", type: "toggle", value: true, styles: MODEL },
+      { key: "reads", label: "Show temperatures", type: "toggle", value: true },
       { key: "specs", label: "Show part names", type: "toggle", value: true },
-      { key: "views", label: "Show heat and exploded buttons", type: "toggle", value: true, styles: MODEL },
-      { key: "spin", label: "Turn slowly", type: "toggle", value: true, styles: MODEL },
+      { key: "views", label: "Show heat and exploded buttons", type: "toggle", value: true },
+      { key: "spin", label: "Turn slowly", type: "toggle", value: true },
     ],
+  },
+  pc: {
+    title: (w) => `Your ${w}, part by part`, blurb: "Each part with how it's doing against its usual.",
+    sizes: { m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
+    styles: [["parts", "Part by part"]], tone: "light", frame: "open",
+    options: [{ key: "specs", label: "Show part names", type: "toggle", value: true }],
   },
   health: {
     title: "Health", blurb: (w) => `One score for how the ${w} is doing, and why.`,
@@ -277,7 +282,7 @@ export const KINDS: Record<Kind, KindMeta> = {
 };
 
 /** Default order: the PC leads, then what needs attention, then the week, then the rest. Storage, a card, sits above Ask Rig, whose short list then ends the column instead of leaving a gap above the card. */
-export const KIND_ORDER: Kind[] = ["pc", "health", "todo", "temps", "fans", "evenings", "storage", "asks", "live", "parts", "trend", "drives", "changes", "events", "games", "upgrade", "drivers", "safety", "logs", "manuals"];
+export const KIND_ORDER: Kind[] = ["model", "pc", "health", "todo", "temps", "fans", "evenings", "storage", "asks", "live", "parts", "trend", "drives", "changes", "events", "games", "upgrade", "drivers", "safety", "logs", "manuals"];
 
 const isKind = (k: unknown): k is Kind => typeof k === "string" && k in KINDS;
 export const kindOf = (i: string): Kind => (isKind(i) ? i : "storage");
@@ -752,7 +757,7 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
 
 export function defaultDashboard(): Dashboard {
   const widgets = KIND_ORDER.map(defaultWidget);
-  return { v: LAYOUT_VERSION, widgets, layouts: { lg: packOrder(widgets.filter((w) => !w.hidden).map((w) => ({ i: w.id })), 12) }, spacing: "normal" };
+  return { v: LAYOUT_VERSION, widgets, layouts: { lg: packOrder(widgets.filter((w) => !w.hidden).map((w) => ({ i: w.id })), 12).sort(byRow) }, spacing: "normal" };
 }
 
 /** A grid's cells for the widgets that show: its own if it has them, or the wide grid's order at this grid's width. */
@@ -824,9 +829,13 @@ function parseOpts(kind: Kind, raw: unknown): Record<string, OptValue> {
   return out;
 }
 
+/** A PC widget saved in a 3D style, or with no style from when 3D was its only one, is now the 3D widget. */
+const savedIn3D = (r: Record<string, unknown>) => r.kind === "pc" && (r.style === undefined || MODEL.includes(r.style as string));
+
 function parseWidget(raw: unknown): (Widget & { size: SizeName }) | null {
   if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, unknown>;
+  const r0 = raw as Record<string, unknown>;
+  const r = savedIn3D(r0) ? { ...r0, kind: "model", id: "model" } : r0;
   if (!isKind(r.kind)) return null;
   const m = KINDS[r.kind];
   const base = defaultWidget(r.kind);
@@ -835,8 +844,7 @@ function parseWidget(raw: unknown): (Widget & { size: SizeName }) | null {
     size: pick(r.size, Object.keys(m.sizes) as SizeName[], m.size),
     tone: pick(r.tone, ["light", "dark"] as const, base.tone),
     frame: pick(r.frame, ["tile", "open"] as const, base.frame),
-    // A PC widget saved without a style was saved when the 3D view was the only one, so it stays 3D.
-    style: pick(r.style, m.styles.map(([s]) => s), r.kind === "pc" && r.style === undefined ? "showcase" : base.style),
+    style: pick(r.style, m.styles.map(([s]) => s), base.style),
     hidden: typeof r.hidden === "boolean" ? r.hidden : base.hidden,
     opts: parseOpts(r.kind, r.opts),
   };
@@ -858,8 +866,9 @@ function parseCells(raw: unknown, shown: readonly string[], cols: number): Cell[
     // A size the person chose is kept only when it's a real size for this widget and inside its limits.
     const lim = limits(kindOf(i), cols);
     const chosen = (v: unknown, now: number, lo: number, hi: number): v is number => finite(v) && Number.isInteger(v) && v >= lo && v <= hi && v !== now;
-    if (chosen(cw, c.w, lim.minW, lim.maxW)) c.cw = cw;
-    if (chosen(ch, c.h, lim.minH, lim.maxH)) c.ch = ch;
+    // A tile is only ever stretched a step past its chosen size to close a gap, so one stored further out goes back to it.
+    if (chosen(cw, c.w, lim.minW, lim.maxW)) { c.cw = cw; if (c.w > cw + STEP) { c.w = cw; delete c.cw; } }
+    if (chosen(ch, c.h, lim.minH, lim.maxH)) { c.ch = ch; if (c.h > ch + STEP) { c.h = ch; delete c.ch; } }
     cells.push(c);
   }
   if (!cells.length) return undefined;
@@ -883,21 +892,32 @@ export function parseDashboard(text: string | null): Dashboard {
   if (r.v !== LAYOUT_VERSION && r.v !== 1) return fallback;
   const seen = new Set<Kind>();
   const parsed: (Widget & { size: SizeName })[] = [];
-  for (const w of Array.isArray(r.widgets) ? r.widgets : []) {
+  const saved = Array.isArray(r.widgets) ? r.widgets : [];
+  for (const w of saved) {
     const p = parseWidget(w);
     if (p && !seen.has(p.kind)) { seen.add(p.kind); parsed.push(p); }
   }
-  for (const k of KIND_ORDER) if (!seen.has(k)) parsed.push({ ...defaultWidget(k), size: KINDS[k].size });
-  const shown = parsed.filter((w) => !w.hidden).map((w) => w.id);
+  // The 3D widget kept its place under the PC widget's name; the part by part list it was one style of starts hidden.
+  const moved = saved.some((w) => w && typeof w === "object" && savedIn3D(w as Record<string, unknown>));
+  const rename = (v: unknown) => (moved && Array.isArray(v) ? v.map((c) => (c === "pc" ? "model" : c && typeof c === "object" && (c as Cell).i === "pc" ? { ...c, i: "model" } : c)) : v);
+  // A Home saved before the 3D widget existed gets it across the top, with the rest kept as it was below it.
+  const arrived = !seen.has("model") && saved.length > 0;
+  const BAND = 6;
+  for (const k of KIND_ORDER) if (!seen.has(k)) parsed.push({ ...defaultWidget(k), size: KINDS[k].size, ...(k === "pc" && moved ? { hidden: true } : {}) });
+  const order = parsed.filter((w) => !w.hidden).sort((a, b) => Number(arrived && b.id === "model") - Number(arrived && a.id === "model"));
+  const shown = order.map((w) => w.id);
   const layouts: Partial<Record<Bp, Cell[]>> = {};
   let phone: string[] | undefined;
-  if (r.v === 1) {
-    layouts.lg = packOrder(parsed.filter((w) => !w.hidden).map((w) => ({ i: w.id, size: w.size })), 12);
-  } else {
+  if (r.v === 1) layouts.lg = packOrder(order.map((w) => ({ i: w.id, size: w.size })), 12);
+  else {
     const rl = r.layouts && typeof r.layouts === "object" ? (r.layouts as Record<string, unknown>) : {};
-    for (const bp of ["lg", "md"] as Bp[]) { const cells = parseCells(rl[bp], shown, COLS[bp]); if (cells) layouts[bp] = cells; }
+    for (const bp of ["lg", "md"] as Bp[]) {
+      const cells = parseCells(rename(rl[bp]), shown.filter((i) => !(arrived && i === "model")), COLS[bp]);
+      if (cells) layouts[bp] = arrived ? [{ i: "model", x: 0, y: 0, w: COLS[bp], h: BAND }, ...cells.map((c) => ({ ...c, y: c.y + BAND }))] : cells;
+    }
     layouts.lg ??= packOrder(shown.map((i) => ({ i })), 12);
-    if (Array.isArray(r.phone)) phone = r.phone.filter((i): i is string => typeof i === "string" && shown.includes(i));
+    const rp = rename(r.phone);
+    if (Array.isArray(rp)) phone = [...(arrived ? ["model"] : []), ...rp.filter((i): i is string => typeof i === "string" && shown.includes(i))];
   }
   const widgets: Widget[] = parsed.map(({ size: _size, ...w }) => w);
   return syncLayouts({

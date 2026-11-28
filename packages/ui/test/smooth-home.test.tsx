@@ -63,7 +63,7 @@ describe("customizing Home smoothly", () => {
 
   it("dims the move arrows a widget can't use, and keeps focus on an arrow that still moves it", async () => {
     await customize();
-    const first = tiles().find((t) => t.getAttribute("aria-label")!.endsWith("place 1 of 8"))!;
+    const first = tiles().find((t) => t.getAttribute("aria-label")!.endsWith("place 1 of 9"))!;
     const name = titleOf(first);
     fireEvent.click(screen.getByRole("button", { name: `${name} options` }));
     const panel = within(screen.getByRole("dialog", { name: `${name} options` }));

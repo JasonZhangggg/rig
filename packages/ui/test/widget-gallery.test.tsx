@@ -40,6 +40,19 @@ describe("the Add widget library", () => {
     expect(screen.getAllByText("Drive health added.").length).toBeGreaterThan(0);
   });
 
+  it("offers the 3D PC once it's hidden, with the 3D view itself as its preview", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Customize Home" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hide Your PC in 3D" }));
+    const bar = screen.getByRole("toolbar", { name: "Customize Home" });
+    fireEvent.click(within(bar).getByRole("button", { name: /^Add widget/ }));
+    const lib = within(screen.getByRole("dialog", { name: "Add widget" }));
+    const card = lib.getByRole("button", { name: "Add Your PC in 3D" }).closest("li")!;
+    expect(card.querySelector(".dgal-prev .dgal-3d")).toBeTruthy();
+    fireEvent.click(lib.getByRole("button", { name: "Add Your PC in 3D" }));
+    expect(await screen.findByRole("link", { name: "Open 3D view" })).toBeTruthy();
+  });
+
   it("finds a widget by its name or what it shows", async () => {
     const lib = within((await open()).library);
     fireEvent.change(lib.getByRole("searchbox", { name: "Find a widget" }), { target: { value: "crashes" } });

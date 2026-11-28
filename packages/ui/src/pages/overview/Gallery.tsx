@@ -1,7 +1,9 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { KINDS, kindBlurb, kindTitle, presetCells, type Kind, type Widget } from "./layout";
-import { useMachineWord } from "../../state";
+import { PCPreview } from "../../components/PCPreview";
+import { useApp, useAppearance, useMachineWord } from "../../state";
+import { sceneThemeFor } from "../../themes";
 import type { TileBox } from "./widgets";
 
 /** Where a widget is being dragged to, in screen pixels, or null once it leaves the page. */
@@ -9,7 +11,7 @@ export type Point = { x: number; y: number };
 
 /** Shelves of the library, so a long list reads in a few groups. A kind with no shelf here goes under More. */
 const shelvesFor = (word: string): [string, Kind[]][] => [
-  [`Your ${word}`, ["pc", "health", "todo", "live", "parts", "asks"]],
+  [`Your ${word}`, ["model", "pc", "health", "todo", "live", "parts", "asks"]],
   ["Heat and fans", ["temps", "fans", "trend", "evenings"]],
   ["Storage", ["storage", "drives"]],
   ["What happened", ["changes", "events", "logs", "games"]],
@@ -30,25 +32,27 @@ function gridSize() {
 
 const FRAME_H = 172;
 
+/** The 3D widget's preview is the PC itself, turning, in Home's colors, built again only when its parts or colors change. */
+function ModelPreview() {
+  const { pc } = useApp();
+  const themeKey = JSON.stringify(sceneThemeFor(useAppearance()));
+  const shape = `${pc.id}|${pc.kind}|${Object.keys(pc.parts ?? {}).join()}`;
+  const once = useMemo(() => pc, [shape]); // eslint-disable-line react-hooks/exhaustive-deps
+  const theme = useMemo(() => JSON.parse(themeKey), [themeKey]);
+  return <PCPreview pc={once} theme={theme} className="dgal-3d" />;
+}
+
 /** One widget drawn as it would sit on Home, shrunk to fit its card. It can't be pressed or focused. */
 const Preview = memo(function Preview({ w, frame, render }: { w: Widget; frame: number; render: (w: Widget, box: TileBox) => ReactNode }) {
   const g = useMemo(gridSize, []);
   const kind = w.kind;
-  const word = useMachineWord();
   const [cw, ch] = presetCells(kind, KINDS[kind].size, 12);
   const colW = (g.width - g.gap * 11) / 12;
   const width = cw * colW + (cw - 1) * g.gap, height = ch * g.row + (ch - 1) * g.gap;
   const scale = Math.min((frame - 28) / width, (FRAME_H - 28) / height, 0.75);
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { body.current?.setAttribute("inert", ""); }, []);
-  if (KINDS[kind].heavy) {
-    return (
-      <div className="dgal-still" aria-hidden="true">
-        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round"><path d="M18 8h28v48H18z" /><path d="M24 16h16M24 22h16" strokeLinecap="round" /><circle cx="32" cy="40" r="7" /></svg>
-        <span>Your {word} in 3D, part by part</span>
-      </div>
-    );
-  }
+  if (KINDS[kind].heavy) return <ModelPreview />;
   const box: TileBox = { size: KINDS[kind].size, span: cw, rows: ch, cols: 12 };
   return (
     <div className="dgal-scale" aria-hidden="true" style={{ width, height, transform: `translate(-50%, -50%) scale(${scale})` } as CSSProperties}>
