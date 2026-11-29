@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { buildPC, coreLoad, coresOf, describeCall, fixSteps, findReadings, sensorKinds, HistoryWindow, keyReadings, livePoint, type Reading, findings, score, validateCall, type Inventory, type Snapshot, type SystemFacts } from "../src";
 import { DemoClient, fixtures, simulate } from "../src/demo";
 
+// The demo chat pauses on each step for the website. Tests don't wait for it.
+DemoClient.pace = 0;
+
 const atlas = () => structuredClone(fixtures.atlas.inv);
 const facts = () => structuredClone(fixtures.atlas.facts);
 const at8pm = Date.UTC(2026, 10, 17, 20, 0);

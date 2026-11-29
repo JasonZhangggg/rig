@@ -124,7 +124,7 @@ function fixesOnly(steps: Step[]): FixStep[] {
 const sampled = (from: number) => [from, from + HISTORY_WINDOW_MS / 2];
 
 export class DemoClient implements RigClient {
-  /** How long approval steps pretend to take, as a share of the website's pace. Tests set 0. */
+  /** How long approval steps and the chat's steps pretend to take, as a share of the website's pace. Tests set 0. */
   static pace = 1;
   readonly kind = "demo" as const;
   readonly caps = { local: true, applyChanges: true };
@@ -485,11 +485,11 @@ export class DemoClient implements RigClient {
       for (const w of text.split(/(?<= )/)) { if (signal?.aborted) return; onEvent({ type: "text", text: w }); await sleep(18); }
     };
     // What Rig is doing, a beat at a time, as the real answers show it.
-    const doing = async (text: string) => { if (signal?.aborted) return; onEvent({ type: "activity", text }); await sleep(700 * DemoClient.pace); };
+    const doing = async (text: string, brief?: true) => { if (signal?.aborted) return; onEvent({ type: "activity", text, ...(brief ? { brief } : {}) }); await sleep(700 * DemoClient.pace); };
     const ready = () => doing("Getting a change ready for you to review");
     const display = p.inv.displays.find((d) => d.refreshHz < d.maxRefreshHz);
     const card = demoCardFor(q);
-    await doing(`Looking over the readings from ${p.id.name ?? "your PC"}`);
+    await doing(`Looking over the readings from ${p.id.name ?? "your PC"}`, true);
     const refused = /steps to do this myself/.test(q) && demoCards.find((c) => c.steps);
     if (refused) {
       await doing("Writing out the steps");

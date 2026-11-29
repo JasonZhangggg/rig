@@ -6,22 +6,26 @@
 import { LOG_RULES } from "./logReads";
 import type { PcReadSpec } from "./reads";
 
-/** Makers' sites by their address, so a page reads as "Intel's support page" and not "intel.com". */
-const MAKERS: [RegExp, string][] = [
-  [/(^|\.)intel\./, "Intel"], [/(^|\.)nvidia\./, "NVIDIA"], [/(^|\.)amd\./, "AMD"], [/(^|\.)(microsoft|windows)\./, "Microsoft"],
-  [/(^|\.)asus\./, "ASUS"], [/(^|\.)msi\./, "MSI"], [/(^|\.)gigabyte\./, "Gigabyte"], [/(^|\.)aorus\./, "Gigabyte"],
-  [/(^|\.)asrock\./, "ASRock"], [/(^|\.)dell\./, "Dell"], [/(^|\.)alienware\./, "Alienware"], [/(^|\.)hp\./, "HP"], [/(^|\.)lenovo\./, "Lenovo"],
-  [/(^|\.)acer\./, "Acer"], [/(^|\.)razer\./, "Razer"], [/(^|\.)samsung\./, "Samsung"],
-  [/(^|\.)crucial\./, "Crucial"], [/(^|\.)micron\./, "Micron"], [/(^|\.)kingston\./, "Kingston"], [/(^|\.)corsair\./, "Corsair"],
-  [/(^|\.)(wd|westerndigital)\./, "Western Digital"], [/(^|\.)seagate\./, "Seagate"], [/(^|\.)logitech(g)?\./, "Logitech"],
-  [/(^|\.)evga\./, "EVGA"], [/(^|\.)noctua\./, "Noctua"], [/(^|\.)bequiet\./, "be quiet!"], [/(^|\.)nzxt\./, "NZXT"],
-  [/(^|\.)lian-li\./, "Lian Li"], [/(^|\.)fractal-design\./, "Fractal Design"], [/(^|\.)coolermaster\./, "Cooler Master"],
-  [/(^|\.)realtek\./, "Realtek"], [/(^|\.)qualcomm\./, "Qualcomm"], [/(^|\.)steampowered\./, "Steam"], [/(^|\.)framework\./, "Framework"],
+/** Makers' sites by the name they're registered under, so a page reads as "Intel's support page" and not "intel.com". */
+const MAKERS: [string, string][] = [
+  ["intel", "Intel"], ["nvidia", "NVIDIA"], ["amd", "AMD"], ["microsoft", "Microsoft"], ["windows", "Microsoft"], ["asus", "ASUS"], ["msi", "MSI"],
+  ["gigabyte", "Gigabyte"], ["aorus", "Gigabyte"], ["asrock", "ASRock"], ["dell", "Dell"], ["alienware", "Alienware"], ["hp", "HP"], ["lenovo", "Lenovo"],
+  ["acer", "Acer"], ["razer", "Razer"], ["samsung", "Samsung"], ["crucial", "Crucial"], ["micron", "Micron"], ["kingston", "Kingston"],
+  ["corsair", "Corsair"], ["wd", "Western Digital"], ["westerndigital", "Western Digital"], ["seagate", "Seagate"], ["logitech", "Logitech"],
+  ["logitechg", "Logitech"], ["evga", "EVGA"], ["noctua", "Noctua"], ["bequiet", "be quiet!"], ["nzxt", "NZXT"], ["lian-li", "Lian Li"],
+  ["fractal-design", "Fractal Design"], ["coolermaster", "Cooler Master"], ["realtek", "Realtek"], ["qualcomm", "Qualcomm"],
+  ["steampowered", "Steam"], ["frame", "Framework"], ["framework", "Framework"],
 ];
+
+/** The maker whose own site this is: its name must be the one just before the ending (intel.com, asus.co.uk), not anywhere in the address. */
+function makerOf(host: string): string | undefined {
+  const name = /(?:^|\.)([a-z0-9-]+)\.(?:com|net|org|co|[a-z]{2})(?:\.[a-z]{2})?$/.exec(host)?.[1];
+  return name ? MAKERS.find(([n]) => n === name)?.[1] : undefined;
+}
 
 /** The kind of page an address is, from words in its path. */
 function pageKind(path: string): string {
-  if (/driver|download/i.test(path)) return "driver downloads";
+  if (/driver|download/i.test(path)) return "driver download page";
   if (/\.pdf$|manual|user-?guide|datasheet/i.test(path)) return "manual";
   if (/spec|product/i.test(path)) return "product page";
   if (/support|kb|faq|help|answers?|troubleshoot/i.test(path)) return "support page";
@@ -37,7 +41,7 @@ export function pageActivity(url: string): string {
   if (/(^|\.)reddit\.com$/.test(host)) return "Reading a Reddit thread";
   if (/(^|\.)(tomshardware|anandtech|techpowerup|notebookcheck)\.com$/.test(host)) return `Reading a review on ${host}`;
   if (/(^|\.)wikipedia\.org$/.test(host)) return "Reading Wikipedia";
-  const maker = MAKERS.find(([re]) => re.test(host))?.[1];
+  const maker = makerOf(host);
   const kind = pageKind(u.pathname);
   if (maker) return kind === "site" ? `Reading ${maker}'s site` : `Reading ${maker}'s ${kind}`;
   return kind === "site" || kind === "product page" ? `Reading a page on ${host}` : `Reading a ${kind} on ${host}`;

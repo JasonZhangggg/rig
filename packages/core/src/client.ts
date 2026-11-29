@@ -63,8 +63,8 @@ export interface ChatMessage {
   probe?: { op: "add" | "remove"; id: string; label?: string; error?: string };
   /** A script Rig proposed. It runs only once the person approves it, here in Rig. */
   script?: { probe: ProbeSpec; status: "waiting" | "approved" | "declined"; error?: string };
-  /** What Rig did while it answered, in order, like "Reading Intel's support page". The last one is going on while it's pending. */
-  activity?: string[];
+  /** What Rig did while it answered, in order, like "Reading Intel's support page". The newest is going on while it's pending. */
+  activity?: ActivityStep[];
   pending?: boolean;
   error?: boolean;
   /**
@@ -73,6 +73,12 @@ export interface ChatMessage {
    */
   seal?: string;
 }
+
+/**
+ * One thing Rig did while answering. `at` is how much of the answer was written when it started, so words after it mean
+ * it's done. `brief` steps show only while Rig works, and stay out of the record on the finished answer.
+ */
+export interface ActivityStep { text: string; at: number; brief?: true }
 
 /** The chat answer a change came from. */
 export interface Provenance { proposalId: string; /** The chat message that showed the card. */ messageId?: string }
@@ -103,8 +109,11 @@ export const rangeMs: Record<Range, number> = { "24h": 864e5, "7d": 7 * 864e5, "
 /** Streamed while Rig answers. */
 export type ChatEvent =
   | { type: "text"; text: string }
-  /** One thing Rig is doing now, in plain words, like "Looking at your drivers". Apps from before this ignore it. */
-  | { type: "activity"; text: string }
+  /**
+   * One thing Rig is doing now, in plain words, like "Looking at your drivers". `brief`: only worth showing while Rig works.
+   * Apps from before this ignore it.
+   */
+  | { type: "activity"; text: string; brief?: true }
   | { type: "sources"; sources: Source[] }
   /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it. */
   | { type: "steps"; steps: string[]; firmwareSetup?: true }

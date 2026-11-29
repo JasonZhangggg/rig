@@ -81,7 +81,7 @@ function Message({ m, last }: { m: ChatMessage; last: boolean }) {
     <div className={`msg claude${m.error ? " error" : ""}`}>
       <span className="who-mark" aria-label="Rig">R</span>
       <div className="body">
-        <Activity steps={m.activity} live={!!m.pending} written={text.trim().length} />
+        <Activity steps={m.activity} live={!!m.pending} written={m.text.length} />
         {text.trim() ? <Answer text={text} /> : m.pending && !m.activity?.length ? <p className="typing" aria-label="Rig is thinking"><i /><i /><i /></p> : null}
         {m.steps && <ol className="steps">{m.steps.map((s) => <li key={s}>{inUnit(s)}</li>)}</ol>}
         {m.steps && m.firmwareSetup && <FirmwareRestart m={m} />}

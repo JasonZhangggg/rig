@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import type { ActivityStep } from "@rig/core";
 
 /** A tick beside a step Rig has done. */
 const Tick = () => (
@@ -13,38 +13,33 @@ const SHOWN = 5;
 
 /**
  * What Rig is doing while it answers, one plain line per step, and afterwards a short record of what it did, folded
- * away under the answer's top. An answer that only looked over the PC's readings has nothing to fold away.
+ * away at the answer's top. `written` is how much of the answer there is so far.
  */
-export function Activity({ steps, live, written }: { steps?: string[]; live: boolean; written: number }) {
-  // How much of the answer was written when the newest step came. Words after it mean that step is done.
-  const seen = useRef({ count: 0, at: 0 });
-  const count = steps?.length ?? 0;
-  if (count !== seen.current.count) seen.current = { count, at: written };
+export function Activity({ steps, live, written }: { steps?: ActivityStep[]; live: boolean; written: number }) {
   if (!steps?.length) return null;
-  const answered = written > 0;
-  const busy = live && (!answered || written <= seen.current.at);
-  const list = (shown: string[], from: number) => (
-    <ol className="activity-list">
+  const newest = steps[steps.length - 1];
+  // The newest step is going on until words come after it.
+  const busy = live && newest.at >= written;
+  const list = (shown: ActivityStep[], label?: string) => (
+    <ol className="activity-list" aria-label={label}>
       {shown.map((s, i) => {
-        const now = busy && from + i === steps.length - 1;
-        return <li key={from + i} className={now ? "now" : undefined} aria-current={now ? "step" : undefined}>{now ? <Spin /> : <Tick />}<span>{s}</span></li>;
+        const now = busy && s === newest;
+        return <li key={i} className={now ? "now" : undefined} aria-current={now ? "step" : undefined}>{now ? <Spin /> : <Tick />}<span>{s.text}</span></li>;
       })}
     </ol>
   );
   // Nothing written yet: the steps are the answer so far.
-  if (live && !answered) {
-    const from = Math.max(0, steps.length - SHOWN);
-    return <div className="activity working" role="status" aria-label="What Rig is doing">{list(steps.slice(from), from)}</div>;
-  }
-  if (!busy && steps.length < 2) return null;
-  const n = steps.length;
+  if (live && !written) return <div className="activity working">{list(steps.slice(-SHOWN), "What Rig is doing")}</div>;
+  // Afterwards, only what Rig actually went and did. Looking over the readings it already had isn't worth keeping.
+  const kept = steps.filter((s) => !s.brief);
+  if (!busy && !kept.length) return null;
   return (
     <details className="activity record">
       <summary>
-        {busy ? <><Spin /><span>{steps[n - 1]}</span></> : <span>Rig took {n} steps</span>}
+        {busy ? <><Spin /><span>{newest.text}</span></> : <span>What Rig did ({kept.length})</span>}
         <svg className="activity-chev" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </summary>
-      {list(steps, 0)}
+      {list(busy ? steps : kept)}
     </details>
   );
 }
