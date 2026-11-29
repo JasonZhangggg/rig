@@ -20,7 +20,7 @@ for (const [name, vp, scale] of [["desktop", { width: 1440, height: 900 }, 1], [
     await p.getByRole("button", { name: "Send" }).waitFor({ timeout: 30000 });
     await p.waitForTimeout(800);
     await p.screenshot({ path: `${out}/${tag}-${name}-done.png` });
-    const record = p.getByText(/^Rig took \d+ steps$/);
+    const record = p.getByText(/^What Rig did \(\d+\)$/);
     if (await record.count()) {
       await record.first().click();
       await p.waitForTimeout(500);
