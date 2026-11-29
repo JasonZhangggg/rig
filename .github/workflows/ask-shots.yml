@@ -1,0 +1,46 @@
+# Throwaway: tests and screenshots for the Ask steps PR. Lives only on claude/ask-steps-shots.
+name: Ask steps screenshots
+on:
+  push:
+    branches: [claude/ask-steps-shots]
+    paths: [".github/workflows/ask-shots.yml", "tools/shoot-ask.mjs", "tools/ask-shots.env"]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: npm install --no-save --prefix /tmp/pw playwright@1.63.0 && npx --prefix /tmp/pw playwright install --with-deps chromium
+      - run: cp tools/shoot-ask.mjs /tmp/pw/
+      - name: Shoot each ref, and test the branch
+        run: |
+          source tools/ask-shots.env
+          rm -rf shots; mkdir -p shots
+          for pair in $REFS; do
+            tag=${pair%%:*}; ref=${pair#*:}
+            rm -rf /tmp/src && git worktree add /tmp/src $ref
+            (cd /tmp/src && pnpm install --frozen-lockfile && pnpm --filter @rig/web build)
+            if [ "$tag" = "after" ]; then
+              (cd /tmp/src && { pnpm -r typecheck; echo "typecheck exit $?"; pnpm --filter @rig/core test; echo "core exit $?"; pnpm --filter @rig/server test; echo "server exit $?"; pnpm --filter @rig/ui test; echo "ui exit $?"; } > $GITHUB_WORKSPACE/shots/tests.txt 2>&1) || true
+            fi
+            (cd /tmp/src/apps/web && npx vite preview --port 4173 --strictPort > /tmp/vite-$tag.log 2>&1 &)
+            sleep 6
+            node /tmp/pw/shoot-ask.mjs http://localhost:4173 $PWD/shots $tag
+            pkill -f "vite preview" || true; sleep 2
+            git worktree remove --force /tmp/src
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
+      - name: Put the shots on this branch
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          rm -rf screens-out && mkdir screens-out && cp -r shots/* screens-out/
+          git add -A screens-out && git commit -m "Screenshots" && git push
