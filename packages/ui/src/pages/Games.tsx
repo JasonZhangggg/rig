@@ -69,7 +69,7 @@ export function Games() {
   const recorded = !!points?.length;
   return (
     <div className="page pg-focus">
-      <LogsHead sub={`What you played on ${pc.name} and how warm the ${part} ran while you did.`} right={(
+      <LogsHead right={(
         <div className="gm-tools">
           <button type="button" className="btn ghost sm" onClick={() => set({ canRun: "" })}>{CAN_RUN_ASK}</button>
           {seg}

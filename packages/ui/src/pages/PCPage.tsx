@@ -54,16 +54,14 @@ export function PCPage() {
   const closeUp = pc.kind === "tower";
   const fade = useCloseUpFade(picked === "motherboard" ? "motherboard" : picked === "gpu" && closeUp ? "gpu" : null);
   const list = Object.entries(parts);
-  const sub = view === "upgrades" ? `What would help ${pc.name} most, and parts that fit it.`
-    : view === "manuals" ? `Manuals for ${pc.name}'s parts, and its drivers and BIOS.`
-    : view === "safety" ? `Windows updates, virus protection, the firewall and backup on ${pc.name}.`
-    : partsSummary(list.map(([, v]) => v), pc.name, pc.online, unit);
+  // The Parts view says how the PC is doing; the other views' tabs already say what they hold.
+  const sub = view !== "pc" ? null : partsSummary(list.map(([, v]) => v), pc.name, pc.online, unit);
   return (
     <div className={`page pc-page${picked ? " is-part" : ""}`}>
       {picked ? <PartHead part={parts[picked]} /> : (
         <>
           <div className="page-head">
-            <div><h1>{pc.name}</h1><p className="sub">{sub}</p></div>
+            <div><h1>{pc.name}</h1>{sub && <p className="sub">{sub}</p>}</div>
             {view === "pc" && <button ref={customizeBtn} className="btn ghost sm" type="button" onClick={() => setCustomize(!customize)} aria-expanded={customize}>Customize</button>}
           </div>
           <nav className="lg-views pc-views" aria-label={`My ${machineWord(pc.kind)}`}>

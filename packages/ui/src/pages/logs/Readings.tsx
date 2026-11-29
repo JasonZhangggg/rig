@@ -147,7 +147,7 @@ export function Readings() {
 
   return (
     <div className="page lg-page rd-page">
-      <LogsHead sub={`Every sensor on ${pc.name}, from the last few minutes back to the last month.`} />
+      <LogsHead />
       {active && <NowRecording r={active} pcName={pc.name} />}
       <section className="rd-readings" aria-label="Readings">
         <div className="rd-bar">

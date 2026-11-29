@@ -89,7 +89,7 @@ export function EventLog() {
 
   return (
     <div className="page lg-page lv-page">
-      <LogsHead sub={online ? `Everything that happened on ${pc.name}, newest first, as it's logged.` : `${pc.name} is offline. Everything it logged in the last 30 days is below.`}
+      <LogsHead sub={online ? undefined : `${pc.name} is offline. Everything it logged in the last 30 days is below.`}
         right={<span className={`lv-badge${online ? " on" : ""}`}><i aria-hidden="true" />{online ? "Live" : "Offline"}</span>} />
       {data.recordings.find(isActive) && <NowRecording r={data.recordings.find(isActive)!} pcName={pc.name} />}
       {windows.length > 0 && <Counters groups={groups} events={windows} pick={pick} all={false} onPick={(p) => { setPick(p); reset(); }} />}

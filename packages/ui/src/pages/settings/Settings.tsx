@@ -25,7 +25,7 @@ export function Settings() {
   return (
     <div className="page set-page">
       <div className="page-head">
-        <div><h1>Settings</h1><p className="sub">How Rig looks and alerts you{ctx.client.kind === "desktop" ? ` on this ${word}` : ""}, your account and your data.</p></div>
+        <div><h1>Settings</h1></div>
       </div>
       <div className="set-layout">
         <nav className="set-nav" aria-label="Settings sections">
@@ -34,7 +34,7 @@ export function Settings() {
           {folded.map((s) => <button key={s.id} type="button" onClick={() => jump(s.id)}>{s.title}</button>)}
         </nav>
         <div className="set-list">
-          {main.map((s) => <SettingsSection key={s.id} id={s.id} title={s.title} intro={introOf(s, word)}><s.Body /></SettingsSection>)}
+          {main.map((s) => <SettingsSection key={s.id} id={s.id} title={s.title}><s.Body /></SettingsSection>)}
           {folded.length > 0 && (
             <div className="card set-folds">
               {folded.map((s) => (

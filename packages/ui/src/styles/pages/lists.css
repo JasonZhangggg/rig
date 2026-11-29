@@ -17,8 +17,6 @@
 :is(.ch-log, .ch-next) .row-more { grid-column: 1; align-items: stretch; }
 :is(.ch-log, .ch-next) .row-more .diff-wrap { border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
 
-.ch-how { display: flex; flex-direction: column; gap: 4px; max-width: 72ch; padding-top: 8px; font-size: 13px; }
-.ch-how-h { color: var(--text); font: var(--t-title); }
 
 /* Empty: what will show up here, a picture of one, then the way to the first fix.
    Alone on the page it sits in the middle of the space under the title; under waiting fixes it follows them. */
