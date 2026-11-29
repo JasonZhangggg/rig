@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import type { RecorderLink } from "@rig/core";
 import { defaultAppearance, parseAppearance, type Appearance } from "./appearance";
 import { appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
-import { alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type ChatMessage, type ChatStore, type ChatSummary, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert } from "@rig/core";
+import { alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type ChatMessage, type ChatStore, type ChatSummary, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert } from "@rig/core";
 
 export const routes: Route[] = ["overview", "pc", "chat", "changes", "upgrades", "games", "history", "logs", "recorded", "events", "manuals", "safety", "web", "signin", "settings"];
 
@@ -145,7 +145,8 @@ const storage = {
 /** Past chats in this browser, for the website: the desktop app keeps them in its own store on the PC. */
 const browserChats = (): ChatStore => kvChats({
   get: async <T,>(k: string) => { try { return JSON.parse(storage.get(`rig.${k}`) ?? "null") as T | null; } catch { return null; } },
-  set: async (k, v) => { if (v == null) storage.remove(`rig.${k}`); else storage.set(`rig.${k}`, JSON.stringify(v)); },
+  // Throws when the browser is full, so a chat it couldn't keep isn't listed as kept.
+  set: async (k, v) => { if (v == null) storage.remove(`rig.${k}`); else localStorage.setItem(`rig.${k}`, JSON.stringify(v)); },
 });
 
 /**
@@ -518,6 +519,8 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   // The chat on screen is saved each time it settles: after an answer, and when a card on it changes. Not while Rig is
   // still answering, and not a chat that was just opened as it was saved.
   const savedChat = useRef<ChatMessage[] | null>(null);
+  /** Saving failed once already, so the person has been told. */
+  const saveFailed = useRef(false);
   useEffect(() => {
     const { chat, chatFor, answering } = data;
     if (!chatFor || answering || !chat.length || chat === savedChat.current || chat.some((m) => m.pending)) return;
@@ -525,8 +528,14 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const id = data.chatId ?? chat[0].id;
     const now = new Date().toISOString();
     const summary: ChatSummary = { id, machineId: chatFor, title: chatTitle(chat), startedAt: data.chats.find((c) => c.id === id)?.startedAt ?? now, updatedAt: now };
-    setData((d) => (d.chatFor !== chatFor ? d : { ...d, chatId: id, chats: [summary, ...d.chats.filter((c) => c.id !== id)] }));
-    chatStore.save({ ...summary, messages: chat }).catch(() => {});
+    setData((d) => (d.chatFor !== chatFor ? d : { ...d, chatId: id, chats: [summary, ...d.chats.filter((c) => c.id !== id)].slice(0, CHATS_KEEP) }));
+    // The list then shows what the store really holds: without the oldest past the limit, and without this one if it couldn't be kept.
+    const relist = () => chatStore.list(chatFor).then((chats) => setData((d) => (d.chatFor !== chatFor ? d : { ...d, chats }))).catch(() => {});
+    chatStore.save({ ...summary, messages: chat }).then(relist, () => {
+      void relist();
+      if (!saveFailed.current) toast("Rig couldn't keep this chat on this device. Its storage may be full.");
+      saveFailed.current = true;
+    });
   }, [data.chat, data.chatFor, data.answering]);
 
   // The actions read the newest screen state and data through these, so they stay the same functions from one reading to the next.
@@ -540,11 +549,26 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     // Read when an action runs, never when it's made.
     const pcOf = () => dataNow.current.pc!;
 
-    const patchProposal = (proposalId: string, patch: Partial<NonNullable<ChatMessage["proposal"]>>) =>
-      setData((d) => ({ ...d, chat: d.chat.map((m) => (m.proposal?.id === proposalId ? { ...m, proposal: { ...m.proposal, ...patch } } : m)) }));
+    /** The chat on screen, so a card's result still lands in its own chat when the person opens another while it runs. */
+    type Home = { pc: string | null; id: string | null };
+    const chatOf = (d: Data) => d.chatId ?? d.chat[0]?.id ?? null;
+    const homeNow = (): Home => ({ pc: dataNow.current.chatFor, id: chatOf(dataNow.current) });
+    const patchChat = (home: Home, f: (m: ChatMessage) => ChatMessage) => {
+      const d = dataNow.current;
+      if (d.chatFor === home.pc && chatOf(d) === home.id) {
+        setData((d) => (d.chatFor === home.pc && chatOf(d) === home.id ? { ...d, chat: d.chat.map(f) } : d));
+        return;
+      }
+      if (!home.pc || !home.id) return;
+      const { pc, id } = home;
+      void chatStore.get(pc, id).then((c) => c && chatStore.save({ ...c, messages: c.messages.map(f) })).catch(() => {});
+    };
 
-    const patchScript = (messageId: string, patch: Partial<NonNullable<ChatMessage["script"]>>) =>
-      setData((d) => ({ ...d, chat: d.chat.map((m) => (m.id === messageId && m.script ? { ...m, script: { ...m.script, ...patch } } : m)) }));
+    const patchProposal = (proposalId: string, patch: Partial<NonNullable<ChatMessage["proposal"]>>, home = homeNow()) =>
+      patchChat(home, (m) => (m.proposal?.id === proposalId ? { ...m, proposal: { ...m.proposal, ...patch } } : m));
+
+    const patchScript = (messageId: string, patch: Partial<NonNullable<ChatMessage["script"]>>, home = homeNow()) =>
+      patchChat(home, (m) => (m.id === messageId && m.script ? { ...m, script: { ...m.script, ...patch } } : m));
 
     /** Sends a question, first taking `drop` (a failed question and its answer) out of the chat. */
     const send = (q: string, drop: string[] = []) => {
@@ -608,8 +632,12 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       deleteChat: async (id) => {
         const d0 = dataNow.current;
         if (d0.chatId === id && d0.answering) return;
-        setData((d) => ({ ...d, chats: d.chats.filter((c) => c.id !== id), ...(d.chatId === id ? { chat: [], chatId: null } : {}) }));
-        await chatStore.remove(pcId, id).catch(() => toast("Couldn't delete that chat. Try again in a moment."));
+        try { await chatStore.remove(pcId, id); } catch {
+          toast("Couldn't delete that chat. Try again in a moment.");
+          return;
+        }
+        if (uiNow.current.pcId !== pcId) return;
+        setData((d) => ({ ...d, chats: d.chats.filter((c) => c.id !== id), ...(d.chatId === id && !d.answering ? { chat: [], chatId: null } : {}) }));
       },
 
       review: (steps, meta) => once("review", async () => {
@@ -624,11 +652,12 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         const r = uiNow.current.review;
         if (!r || r.busy) return;
         set({ review: { ...r, busy: true, error: undefined } });
+        const home = homeNow();
         try {
           const from = r.proposalId ? { proposalId: r.proposalId, messageId: dataNow.current.chat.find((m) => m.proposal?.id === r.proposalId)?.id } : undefined;
           const change = await client.apply(pcId, r.steps, { title: r.title, why: r.why, by: r.by, from });
           setData((d) => ({ ...d, changes: [change, ...d.changes.filter((c) => c.id !== change.id)] }));
-          if (r.proposalId) patchProposal(r.proposalId, { status: "applied", changeId: change.id });
+          if (r.proposalId) patchProposal(r.proposalId, { status: "applied", changeId: change.id }, home);
           set({ review: null });
           toast(r.steps.length === 1 ? `Done: ${change.title}.` : `Done: ${change.title}. ${r.steps.length} settings changed.`, change.id);
         } catch (e) {
@@ -671,8 +700,9 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         if (!p) return;
         if (!client.caps.applyChanges || !client.previewStep || !client.applyStep || !client.undoStep) { toast(`Changes can only be made in the Rig app on ${pcOf().name}.`); return; }
         const at = <T,>(list: (T | null | undefined)[] | undefined, v: T | null) => p.steps.map((_, i) => (i === index ? v : list?.[i] ?? null));
+        const home = homeNow();
         const patch = (f: (q: NonNullable<ChatMessage["proposal"]>) => Partial<NonNullable<ChatMessage["proposal"]>>) =>
-          setData((d) => ({ ...d, chat: d.chat.map((m) => (m.proposal?.id === proposalId ? { ...m, proposal: { ...m.proposal, ...f(m.proposal) } } : m)) }));
+          patchChat(home, (m) => (m.proposal?.id === proposalId ? { ...m, proposal: { ...m.proposal, ...f(m.proposal) } } : m));
         const keep = (o: StepOutcome) => patch((q) => ({ outcomes: at(q.outcomes, o) }));
         const asked = p.steps[index];
         if (!asked || asked.kind === "fix") return;
@@ -706,7 +736,8 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         if (!m?.firmwareSetup) return;
         if (!client.caps.applyChanges || !client.previewStep || !client.applyStep || !client.undoStep) { toast(`Rig can restart into firmware setup only in the Rig app on ${pcOf().name}.`); return; }
         const was = m.restart ?? {};
-        const keep = (restart: NonNullable<ChatMessage["restart"]>) => setData((d) => ({ ...d, chat: d.chat.map((x) => (x.id === messageId ? { ...x, restart } : x)) }));
+        const home = homeNow();
+        const keep = (restart: NonNullable<ChatMessage["restart"]>) => patchChat(home, (x) => (x.id === messageId ? { ...x, restart } : x));
         const applied = was.outcome?.apply.outcome === "applied";
         try {
           if (act === "reset" && !applied) keep({});
@@ -739,15 +770,16 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         const rec = host.recorder;
         if (!sc || sc.status !== "waiting") return;
         if (!rec?.probes || !rec.approveAdmin) { toast(`Scripts run in the background recorder, in the Rig app on ${pcOf().name}.`); return; }
+        const home = homeNow();
         const s = sc.probe.source;
         try {
           if (s.kind === "script" && s.admin) await rec.approveAdmin(sc.probe);
           else await rec.probes({ op: "approve", probe: sc.probe });
-          patchScript(messageId, { status: "approved", error: undefined });
+          patchScript(messageId, { status: "approved", error: undefined }, home);
           void client.refreshBackground?.();
           toast("Approved. It runs in the background recorder; turn it off any time in Settings.");
         } catch (e) {
-          patchScript(messageId, { error: e instanceof Error ? e.message : "Rig couldn't approve the script." });
+          patchScript(messageId, { error: e instanceof Error ? e.message : "Rig couldn't approve the script." }, home);
         }
       }),
       declineScript: (messageId) => { patchScript(messageId, { status: "declined" }); toast("Okay, the script won't run."); },

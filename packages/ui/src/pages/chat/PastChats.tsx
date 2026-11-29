@@ -49,10 +49,28 @@ export function PastChats() {
     document.addEventListener("keydown", key, true);
     return () => { document.removeEventListener("click", click); document.removeEventListener("keydown", key, true); };
   }, [open]);
-  useEffect(() => { if (open && !chats.length) close(); }, [open, chats.length]);
+  useEffect(() => { if (open && !chats.length) close(false); }, [open, chats.length]);
   // Focus goes to the newest chat when the list opens, and to Keep when a delete asks.
   useEffect(() => { if (open) box.current?.querySelector<HTMLElement>(".past-open")?.focus(); }, [open]);
   useEffect(() => { if (asking) box.current?.querySelector<HTMLElement>(".past-ask .ghost")?.focus(); }, [asking]);
+  // After Keep, focus goes back to that row's bin; after Delete, to the next row, or to the message box when none is left.
+  const focusAfter = useRef<{ id: string | null; part: "past-open" | "past-del" } | null>(null);
+  useEffect(() => {
+    const f = focusAfter.current;
+    if (!f || (f.id && !chats.some((c) => c.id === f.id))) return;
+    focusAfter.current = null;
+    const row = [...(box.current?.querySelectorAll<HTMLElement>("li[data-id]") ?? [])].find((li) => li.dataset.id === f.id);
+    const el = f.id ? row?.querySelector<HTMLElement>(`.${f.part}`) : document.querySelector<HTMLElement>(".chat-composer textarea");
+    el?.focus();
+  }, [asking, chats]);
+  const keep = (id: string) => { focusAfter.current = { id, part: "past-del" }; setAsking(null); };
+  const remove = (id: string) => {
+    const at = chats.findIndex((c) => c.id === id);
+    const next = chats[at + 1] ?? chats[at - 1];
+    focusAfter.current = { id: next?.id ?? null, part: "past-open" };
+    setAsking(null);
+    void deleteChat(id);
+  };
   if (!chats.length) return null;
   const where = client.kind === "web" ? "in this browser" : `on this ${word}`;
   return (
@@ -66,12 +84,12 @@ export function PastChats() {
           <p className="past-head">Kept {where}</p>
           <ul>
             {chats.map((c) => (
-              <li key={c.id} className={c.id === chatId ? "is-open" : undefined}>
+              <li key={c.id} data-id={c.id} className={c.id === chatId ? "is-open" : undefined}>
                 {asking === c.id ? (
                   <div className="past-ask" role="group" aria-label={`Delete “${c.title}”?`}>
                     <span>Delete this chat?</span>
-                    <button type="button" className="btn sm danger" onClick={() => { setAsking(null); void deleteChat(c.id); }}>Delete</button>
-                    <button type="button" className="btn ghost sm" onClick={() => setAsking(null)}>Keep</button>
+                    <button type="button" className="btn sm danger" onClick={() => remove(c.id)}>Delete</button>
+                    <button type="button" className="btn ghost sm" onClick={() => keep(c.id)}>Keep</button>
                   </div>
                 ) : (
                   <>

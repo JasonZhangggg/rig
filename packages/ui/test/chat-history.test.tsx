@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
-import { kvChats, memoryKV, type ChatMessage } from "@rig/core";
+import { CHATS_KEEP, kvChats, memoryKV, type ChatMessage, type ChatStore } from "@rig/core";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -13,7 +13,7 @@ vi.mock("../src/styles/index.css", () => ({}));
 const { RigApp } = await import("../src/App");
 
 /** A demo PC that answers every question with "Answer to: <question>", and remembers what it was sent. */
-function client(store = kvChats(memoryKV())) {
+function client(store: ChatStore = kvChats(memoryKV())) {
   const c = new DemoClient();
   c.chatStore = store;
   const sent: ChatMessage[][] = [];
@@ -134,5 +134,66 @@ describe("Past chats", () => {
     first.unmount();
     await openAsk(make());
     expect(titles(openList())).toContain("What's using my memory?");
+  });
+});
+
+describe("Past chats when something goes wrong", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const msgs = (id: string): ChatMessage[] => [{ id: `${id}-q`, from: "you", text: `Q ${id}` }, { id: `${id}-a`, from: "rig", text: `A ${id}` }];
+
+  it("lists no more than the device keeps, dropping the oldest", async () => {
+    const store = kvChats(memoryKV());
+    for (let i = 0; i < CHATS_KEEP; i++) {
+      const t = new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString();
+      await store.save({ id: `c${i}`, machineId: "demo-atlas", title: `Q c${i}`, startedAt: t, updatedAt: t, messages: msgs(`c${i}`) });
+    }
+    await openAsk(client(store).c);
+    await send("One more");
+    await waitFor(async () => expect((await store.list("demo-atlas"))[0].title).toBe("One more"));
+    const list = openList();
+    await waitFor(() => expect(titles(list)).toHaveLength(CHATS_KEEP));
+    expect(titles(list)).not.toContain("Q c0");
+  });
+
+  it("keeps a chat in the list when deleting it fails, so it can be tried again", async () => {
+    const inner = kvChats(memoryKV());
+    const { c } = client({ ...inner, remove: async () => { throw new Error("disk busy"); } });
+    await openAsk(c);
+    await send("Private question");
+    const list = openList();
+    fireEvent.click(list.getByRole("button", { name: "Delete “Private question”" }));
+    fireEvent.click(list.getByRole("button", { name: "Delete" }));
+    await screen.findByText(/Couldn't delete that chat/);
+    expect(titles(list)).toContain("Private question");
+    expect(screen.getByText("Answer to: Private question")).toBeTruthy();
+  });
+
+  it("says so, and lists nothing, when the browser has no room to keep a chat", async () => {
+    const real = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, k: string, v: string) {
+      if (k.startsWith("rig.chat.")) throw new DOMException("full", "QuotaExceededError");
+      return real.call(this, k, v);
+    });
+    const make = () => { const x = client(); x.c.chatStore = undefined; x.c.conversation = () => []; return x.c; };
+    const first = await openAsk(make(), false);
+    await send("Big question");
+    await screen.findByText(/couldn't keep this chat on this device/);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Past chats" })).toBeNull());
+    first.unmount();
+    await openAsk(make(), false);
+    expect(screen.queryByRole("button", { name: "Past chats" })).toBeNull();
+  });
+
+  it("keeps keyboard focus in the list after Keep and Delete", async () => {
+    await openAsk(new DemoClient(), false);
+    const list = openList();
+    fireEvent.click(list.getByRole("button", { name: /^Delete “Is 85°/ }));
+    expect(document.activeElement).toBe(list.getByRole("button", { name: "Keep" }));
+    fireEvent.click(list.getByRole("button", { name: "Keep" }));
+    await waitFor(() => expect(document.activeElement).toBe(list.getByRole("button", { name: /^Delete “Is 85°/ })));
+    fireEvent.click(list.getByRole("button", { name: /^Delete “Is 85°/ }));
+    fireEvent.click(list.getByRole("button", { name: "Delete" }));
+    // The next row down takes focus.
+    await waitFor(() => expect(document.activeElement).toBe(row(list, /restart by itself/)));
   });
 });
