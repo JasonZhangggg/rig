@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import type { RecorderLink } from "@rig/core";
 import { defaultAppearance, parseAppearance, type Appearance } from "./appearance";
 import { appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
-import { alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type ChatMessage, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert } from "@rig/core";
+import { alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type ChatMessage, type ChatStore, type ChatSummary, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert } from "@rig/core";
 
 export const routes: Route[] = ["overview", "pc", "chat", "changes", "upgrades", "games", "history", "logs", "recorded", "events", "manuals", "safety", "web", "signin", "settings"];
 
@@ -97,6 +97,12 @@ export interface Data {
   pc: PC | null;
   changes: Change[];
   chat: ChatMessage[];
+  /** The PC the chat on screen is about, which a new PC's first draw can be ahead of. */
+  chatFor: string | null;
+  /** The saved id of the chat on screen, once it's saved. */
+  chatId: string | null;
+  /** The PC's past chats, the one used most recently first. */
+  chats: ChatSummary[];
   answering: boolean;
   /** The on-screen PC's recordings, newest first, kept live. */
   recordings: RecordingInfo[];
@@ -133,7 +139,14 @@ const KIND_KEY = "rig.kind";
 const storage = {
   get(k: string) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } },
+  remove(k: string) { try { localStorage.removeItem(k); } catch { /* storage unavailable */ } },
 };
+
+/** Past chats in this browser, for the website: the desktop app keeps them in its own store on the PC. */
+const browserChats = (): ChatStore => kvChats({
+  get: async <T,>(k: string) => { try { return JSON.parse(storage.get(`rig.${k}`) ?? "null") as T | null; } catch { return null; } },
+  set: async (k, v) => { if (v == null) storage.remove(`rig.${k}`); else storage.set(`rig.${k}`, JSON.stringify(v)); },
+});
 
 /**
  * What you've seen of one PC's changes, kept on this device: the newest change there was when you last opened Changes,
@@ -174,8 +187,12 @@ export interface Ctx {
   ask: (q: string) => void;
   /** Asks a failed answer's question again, in place of the question and the failed answer. Does nothing while Rig is answering. */
   retry: (messageId: string) => void;
-  /** Starts a fresh conversation. Does nothing while Rig is answering. */
+  /** Starts a fresh conversation. The one on screen is already saved. Does nothing while Rig is answering. */
   clearChat: () => void;
+  /** Opens a past chat to read or go on with. Does nothing while Rig is answering. */
+  openChat: (id: string) => Promise<void>;
+  /** Deletes a past chat from this device. Deleting the one on screen starts a fresh one. */
+  deleteChat: (id: string) => Promise<void>;
   /** Opens the review sheet with the current values filled in. Nothing changes until the person confirms. */
   review: (steps: Step[], meta: { title?: string; body?: string; cta?: string; by: "you" | "rig"; why?: string; proposalId?: string }) => Promise<void>;
   confirmReview: () => Promise<void>;
@@ -360,7 +377,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, sideMini: storage.get("rig.sideMini") === "1", recordingId: null,
     tempUnit: storedTempUnit(),
   }));
-  const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], chat: [], answering: false, recordings: [], unseenChanges: 0, live: [] });
+  const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [] });
   const [loaded, setLoaded] = useState(false);
   /** Why the first read failed or stalled, or null while it hasn't. */
   const [failed, setFailed] = useState<string | null>(null);
@@ -397,13 +414,16 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
    */
   const firstRead = useRef<{ list: Change[]; known: Set<string>; shown?: true } | null>(null);
 
+  /** Where past chats are kept: the app's own store on the PC, or this browser. */
+  const chatStore = useMemo(() => client.chatStore ?? browserChats(), [client]);
+
   // Live view of the chosen PC, its changes and a fresh chat
   useEffect(() => {
     if (!ui.pcId) return;
     storage.set("rig.pc", ui.pcId);
     const id = ui.pcId;
     firstRead.current = null;
-    setData((d) => ({ ...d, pc: d.pcs.find((p) => p.id === id && p.parts) ?? null, changes: [], chat: client.conversation?.(id) ?? [], recordings: [], unseenChanges: 0, live: [] }));
+    setData((d) => ({ ...d, pc: d.pcs.find((p) => p.id === id && p.parts) ?? null, changes: [], chat: client.conversation?.(id) ?? [], chatFor: id, chatId: null, chats: [], recordings: [], unseenChanges: 0, live: [] }));
     setUI((u) => ({ ...u, recordingId: null }));
     const stop = client.watch(id, (next) => setData((d) => {
       const pc = keepUnchanged(d.pc?.id === next.id ? d.pc : null, next);
@@ -413,9 +433,10 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     }));
     const stopRecordings = client.watchRecordings(id, (recordings) => setData((d) => ({ ...d, recordings })));
     let live = true;
+    chatStore.list(id).then((chats) => { if (live) setData((d) => ({ ...d, chats })); }).catch(() => {});
     client.changes(id).then((changes) => { if (!live) return; firstRead.current = { list: changes, known: new Set(changes.map((c) => c.id)) }; setData((d) => ({ ...d, changes })); }).catch(() => {});
     return () => { live = false; stop(); stopRecordings(); };
-  }, [client, ui.pcId]);
+  }, [client, chatStore, ui.pcId]);
 
   // The Changes badge counts only what you haven't seen, and opening Changes clears it.
   const onChanges = ui.route === "changes";
@@ -494,6 +515,20 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   useEffect(() => () => chatAbort.current?.abort(), []);
   const pcId = ui.pcId;
 
+  // The chat on screen is saved each time it settles: after an answer, and when a card on it changes. Not while Rig is
+  // still answering, and not a chat that was just opened as it was saved.
+  const savedChat = useRef<ChatMessage[] | null>(null);
+  useEffect(() => {
+    const { chat, chatFor, answering } = data;
+    if (!chatFor || answering || !chat.length || chat === savedChat.current || chat.some((m) => m.pending)) return;
+    savedChat.current = chat;
+    const id = data.chatId ?? chat[0].id;
+    const now = new Date().toISOString();
+    const summary: ChatSummary = { id, machineId: chatFor, title: chatTitle(chat), startedAt: data.chats.find((c) => c.id === id)?.startedAt ?? now, updatedAt: now };
+    setData((d) => (d.chatFor !== chatFor ? d : { ...d, chatId: id, chats: [summary, ...d.chats.filter((c) => c.id !== id)] }));
+    chatStore.save({ ...summary, messages: chat }).catch(() => {});
+  }, [data.chat, data.chatFor, data.answering]);
+
   // The actions read the newest screen state and data through these, so they stay the same functions from one reading to the next.
   const uiNow = useRef(ui);
   uiNow.current = ui;
@@ -554,7 +589,28 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         send(question.text, [question.id, messageId]);
       },
 
-      clearChat: () => { if (!dataNow.current.answering) setData((d) => ({ ...d, chat: [] })); },
+      clearChat: () => { if (!dataNow.current.answering) setData((d) => ({ ...d, chat: [], chatId: null })); },
+
+      openChat: async (id) => {
+        if (dataNow.current.answering) return;
+        const saved = await chatStore.get(pcId, id).catch(() => null);
+        if (uiNow.current.pcId !== pcId || dataNow.current.answering) return;
+        if (!saved) {
+          setData((d) => ({ ...d, chats: d.chats.filter((c) => c.id !== id) }));
+          toast("That chat isn't saved on this device any more.");
+          return;
+        }
+        savedChat.current = saved.messages;
+        setData((d) => ({ ...d, chat: saved.messages, chatId: saved.id }));
+        if (location.hash !== "#chat") location.hash = "chat";
+      },
+
+      deleteChat: async (id) => {
+        const d0 = dataNow.current;
+        if (d0.chatId === id && d0.answering) return;
+        setData((d) => ({ ...d, chats: d.chats.filter((c) => c.id !== id), ...(d.chatId === id ? { chat: [], chatId: null } : {}) }));
+        await chatStore.remove(pcId, id).catch(() => toast("Couldn't delete that chat. Try again in a moment."));
+      },
 
       review: (steps, meta) => once("review", async () => {
         if (!client.caps.applyChanges) { toast(`Changes can only be made in the Rig app on ${pcOf().name}.`); return; }
@@ -746,7 +802,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       },
     };
     return ctx;
-  }, [client, host, pcId, set, toast, once]);
+  }, [client, chatStore, host, pcId, set, toast, once]);
 
   const value = useMemo<Ctx | null>(() => (actions && data.pc ? { ...actions, ui, data, pc: data.pc } : null), [actions, ui, data]);
   const store = useRef<Store & { value: Ctx | null; fns: Set<() => void> }>(null!);

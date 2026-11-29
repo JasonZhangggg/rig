@@ -18,6 +18,7 @@ import type { PcRead } from "./reads";
 import type { ScreenLook } from "./screen";
 import type { CleanupRead } from "./freeSpace";
 import type { NetworkCheckReply } from "./network";
+import type { ChatStore } from "./chats";
 
 export interface Proposal {
   id: string;
@@ -230,6 +231,8 @@ export interface RigClient {
 
   /** A conversation to open the chat with (the demo's example). */
   conversation?(machineId: string): ChatMessage[];
+  /** Where past conversations are kept on this device. The screens keep them in the browser when a client has none. */
+  chatStore?: ChatStore;
   /** Has the helper read the current state for a command or native step and check it, so its card can show it. Only where changes can be made. */
   previewStep?(machineId: string, step: HelperStep, tainted: boolean): Promise<PreviewReply>;
   /** Runs a step the helper previewed, by the nonce from its preview. Only where changes can be made. */
