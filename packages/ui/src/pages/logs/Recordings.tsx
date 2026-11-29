@@ -1,12 +1,8 @@
-import { useState } from "react";
-import { isActive, type RecordingInfo } from "@rig/core";
+import type { RecordingInfo } from "@rig/core";
 import { Icon } from "../../components/common";
-import { useActions, useData, useMachineWord, useTempText } from "../../state";
-import { Progress } from "./RecordingCard";
+import { useActions, useData, useTempText } from "../../state";
 import { minutes, stateWord, whenRan } from "./words";
 import { dateText } from "../../dateText";
-
-const lengths = [15, 30, 60];
 
 /** What a recording came to, in a sentence. */
 function result(r: RecordingInfo, inUnit: (s: string) => string): string {
@@ -16,35 +12,11 @@ function result(r: RecordingInfo, inUnit: (s: string) => string): string {
   return r.headline ? inUnit(r.headline) : r.state === "cancelled" ? "Stopped early." : "Rig has the readings.";
 }
 
-/** The recording that's running now, with its progress and a way to stop it. */
-export function NowRecording({ r, pcName }: { r: RecordingInfo; pcName: string }) {
-  const { stopRecording, openRecording } = useActions();
-  const [stopping, setStopping] = useState(false);
-  const word = useMachineWord();
-  return (
-    <section className="card card-pad rec-now">
-      <div className="rec-now-head">
-        <div><span className="label">{r.state === "pending" ? `Waiting for ${pcName}` : "Recording now"}</span><h2 className="plain-h">{r.reason}</h2></div>
-        <div className="gm-actions">
-          <button type="button" className="btn sm" onClick={() => openRecording(r.id)}>Watch it</button>
-          <button type="button" className="btn ghost sm" disabled={stopping} onClick={() => { setStopping(true); void stopRecording(r.id).finally(() => setStopping(false)); }}>{stopping ? "Stopping…" : "Stop"}</button>
-        </div>
-      </div>
-      {r.state === "pending"
-        ? <p className="muted">It starts the next time the Rig app on {pcName} checks in, within about five minutes while the {word} is on.</p>
-        : <Progress r={r} />}
-    </section>
-  );
-}
-
 /** Recordings as results: what each watched for and what it found. Opening one shows its readings. */
 export function Recordings() {
-  const { startRecording, openRecording } = useActions();
+  const { openRecording } = useActions();
   const data = useData("recordings");
   const inUnit = useTempText();
-  const [length, setLength] = useState(30);
-  const [starting, setStarting] = useState(false);
-  const active = data.recordings.some(isActive);
   // The background recorder's logs have their own section below.
   const recordings = data.recordings.filter((r) => !r.background);
 
@@ -52,7 +24,7 @@ export function Recordings() {
     <section className="lg-section lg-recs" aria-labelledby="lg-recs-h">
       <h2 id="lg-recs-h" className="lg-h">Recordings</h2>
       {recordings.length === 0 ? (
-        <p className="muted lg-recs-empty">No recordings yet. When the log can't explain a black screen or a stutter, record a while to catch it.</p>
+        <p className="muted lg-recs-empty">No recordings yet. When the log can't explain a black screen or a stutter, pick Record at the top to catch it.</p>
       ) : (
         <ul className="rec-list">
           {recordings.map((r) => (
@@ -66,15 +38,6 @@ export function Recordings() {
             </li>
           ))}
         </ul>
-      )}
-      {!active && (
-        <div className="lg-start">
-          <span className="label">Record for</span>
-          <div className="seg" role="group" aria-label="How long to record">
-            {lengths.map((m) => <button key={m} type="button" aria-pressed={length === m} onClick={() => setLength(m)}>{m === 60 ? "1 hour" : `${m} min`}</button>)}
-          </div>
-          <button type="button" className="btn sm" disabled={starting} onClick={() => { setStarting(true); void startRecording(length, "A recording you started from Logs.").finally(() => setStarting(false)); }}>Start recording</button>
-        </div>
       )}
     </section>
   );

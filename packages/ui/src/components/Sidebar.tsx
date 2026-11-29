@@ -4,6 +4,7 @@ import { useActions, useApp, useAppSelector, useMachineWord, useUI } from "../st
 import { Icon } from "./common";
 import { homeOf, navIcon, navLabel } from "./Shell";
 import { arrowKeys, focusFirstItem, useModal } from "./modal";
+import { RecorderBlock, RecordingChip } from "../pages/logs/Recorder";
 
 // Settings isn't here: it opens from the account menu at the bottom.
 const groups = (word: string): [string, Route[]][] => [[`Your ${word}`, ["overview", "pc", "logs"]], ["Fix problems", ["chat", "changes"]]];
@@ -177,8 +178,8 @@ export function Sidebar({ children }: { children: ReactNode }) {
   const { set } = useActions();
   const ui = useUI();
   // Only what the sidebar shows, so a new reading doesn't draw it (or the page inside it) again.
-  const { name, nickname, issues, changes, recording } = useAppSelector((c) => ({
-    name: c.pc.name, nickname: c.pc.nickname, issues: c.pc.issues, changes: c.data.unseenChanges, recording: c.data.recordings.some((x) => x.state === "recording"),
+  const { name, nickname, issues, changes } = useAppSelector((c) => ({
+    name: c.pc.name, nickname: c.pc.nickname, issues: c.pc.issues, changes: c.data.unseenChanges,
   }));
   const [open, setOpen] = useState(false);
   const box = useOutside(open, () => setOpen(false));
@@ -188,14 +189,14 @@ export function Sidebar({ children }: { children: ReactNode }) {
   const mini = ui.sideMini;
   const warn = (issues ?? []).filter((i) => i.severity === "warn" || i.severity === "bad").length;
   const count = (r: Route) => r === "overview" && warn > 0 ? <em className="fp-count">{warn}</em>
-    : r === "changes" && changes > 0 ? <em className="fp-count" title={changes === 1 ? "1 change you haven't seen" : `${changes} changes you haven't seen`}>{changes}</em>
-    : r === "logs" && recording ? <em className="fp-count" title="Recording now">●</em> : null;
+    : r === "changes" && changes > 0 ? <em className="fp-count" title={changes === 1 ? "1 change you haven't seen" : `${changes} changes you haven't seen`}>{changes}</em> : null;
   return (
     <div className={`shell-fpanel${mini ? " mini" : ""}`}>
       <div className="fp-frame">
         <header className="fp-top">
           <span className="fp-logo" aria-hidden="true">R<i /></span>
           <span className="fp-brand-txt"><b>{label(homeOf(ui.route))}</b><small>{name} · {nickname}</small></span>
+          <RecordingChip />
           <button type="button" className="fp-menu-btn" ref={phone.button} onClick={phone.show} aria-label="Open menu" aria-expanded={phone.shown}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 6h13M3.5 10h13M3.5 14h13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
             {warn + changes > 0 && <i className="fp-menu-dot" />}
@@ -230,6 +231,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
               <Search /><span>Search or ask</span><kbd>Ctrl K</kbd>
             </button>
             <SetupCard />
+            <RecorderBlock />
           </div>
           <AccountBlock pick={phone.pick} />
         </aside>

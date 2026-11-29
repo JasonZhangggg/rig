@@ -1,21 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
-import { historyRecorded, isActive, joinRecordings, limitsOf, liveRecorded, machineWord, partByPart, recorded, type Range as HistoryRange, type Recorded, type Recording, type RecordingInfo } from "@rig/core";
+import { historyRecorded, joinRecordings, limitsOf, liveRecorded, machineWord, partByPart, recorded, type Range as HistoryRange, type Recorded, type Recording, type RecordingInfo } from "@rig/core";
 import { ChartNote } from "../../chart";
 import { Icon } from "../../components/common";
 import { useActions, useAppSelector, useData, useHistory, useStillPC, useUI } from "../../state";
 import { useOpenLog } from "../Logs";
 import { LogsHead } from "./Head";
 import { AllSensors, type Band, type ChartMark } from "./Lanes";
-import { CustomLogs, NowRecording, Recordings } from "./Recordings";
+import { CustomLogs, Recordings } from "./Recordings";
+import { RecorderCards } from "./Recorder";
 import { WeekStory } from "./Story";
 import { clock, dayName, isPhone } from "./words";
 
 const MIN = 60_000, HOUR = 36e5, DAY = 864e5;
 const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
-/** How far back the chart reaches. Live (the last 5 minutes) and the hour are the live readings, the rest what Rig logged. */
+/** How far back the chart reaches. Now (the last 5 minutes) and the hour are the live readings, the rest what Rig logged. */
 export type Span = "5m" | "1h" | "day" | "week" | "month";
-/** The stretches after Live. */
+/** The stretches after Now. */
 export const spanWords: [Span, string][] = [["1h", "Hour"], ["day", "Day"], ["week", "Week"], ["month", "Month"]];
 const spanMs: Record<Exclude<Span, "day">, number> = { "5m": 5 * MIN, "1h": HOUR, week: 7 * DAY, month: 30 * DAY };
 const isLive = (s: Span) => s === "5m" || s === "1h";
@@ -108,7 +109,7 @@ export function Readings() {
       // Until then the chart starts where the readings do, so they fill it instead of sitting at its right edge.
       return {
         r: r && r.sensors.length ? r : null, whole, from: since ? Math.min(since, to - 20_000) : from, to, title, live: full.online,
-        source: !full.online ? (last ? `Offline since ${clock(last.t)}` : "Offline") : every ? `A reading every ${every} s` : "Waiting for the next reading",
+        source: !full.online ? (last ? `Since ${clock(last.t)}` : "") : every ? `On screen · a reading every ${every} s` : "On screen · waiting for the next reading",
         note: since ? `Readings start at ${clock(since)}, when Rig opened. For earlier ones, pick Day.` : undefined,
         empty: !full.online ? `${pc.name} is offline, so there's nothing live to show. Pick Day or longer for what it logged.` : "Readings draw here as they come in.",
       };
@@ -132,14 +133,13 @@ export function Readings() {
     const r = points.length ? historyRecorded(thin(points, from, to - from), pc.kind) : null;
     return {
       r, whole: r ? historyRecorded(points, pc.kind) : null, from, to, title, source: "Every 10 minutes while Rig was open",
-      note: span !== "month" ? `Turn on the background recorder in Settings on this ${machineWord(pc.kind)} to keep every sensor every 30 seconds, even while Rig is closed.` : undefined,
+      note: span !== "month" ? `Turn on the background log on this ${machineWord(pc.kind)} to keep every sensor every 30 seconds, even while Rig is closed.` : undefined,
       empty: `Nothing logged on ${pc.name} in the last ${span === "month" ? "30 days" : span === "week" ? "7 days" : "24 hours"}.`,
     };
   }, [span, data.live, full.readings, full.online, recs, history, from, to, dayInfo, pc.name, pc.kind, logged]);
 
   if (opened) return opened;
   const pickSpan = (k: Span) => { setSpan(k); setPick(0); };
-  const active = data.recordings.find(isActive);
   const looks = isLive(span) ? [] : looksIn(data.recordings, from, to);
   const bands: Band[] = looks.map((l) => ({ from: l.startedAt!, to: l.finishedAt ?? l.startedAt!, kind: "look" }));
   const marks: ChartMark[] = looks.map((l) => ({ t: Date.parse(l.createdAt), look: true }));
@@ -148,11 +148,11 @@ export function Readings() {
   return (
     <div className="page lg-page rd-page">
       <LogsHead />
-      {active && <NowRecording r={active} pcName={pc.name} />}
+      <RecorderCards />
       <section className="rd-readings" aria-label="Readings">
         <div className="rd-bar">
           <div className="rd-when" role="group" aria-label="How far back">
-            <button type="button" className={`rd-live${span === "5m" ? " on" : ""}`} aria-pressed={span === "5m"} onClick={() => pickSpan("5m")}><i aria-hidden="true" />Live</button>
+            <button type="button" className={`rd-live${span === "5m" ? " on" : ""}`} aria-pressed={span === "5m"} onClick={() => pickSpan("5m")}>Now</button>
             <div className="seg rd-spans">
               {spanWords.map(([k, word]) => <button key={k} type="button" aria-pressed={span === k} onClick={() => pickSpan(k)}>{word}</button>)}
             </div>
@@ -167,7 +167,7 @@ export function Readings() {
           <h2 id="rd-h" className={`rc-day-name${dayInfo ? "" : " alone"}`}>{shown.title}</h2>
           {dayInfo && <button type="button" className="btn ghost sm icon" aria-label="Day after" disabled={pick <= 0} onClick={() => setPick(pick - 1)}><Icon d="M8 4l6 6-6 6" /></button>}
           <span className="rd-source">
-            {isLive(span) && <span className={`lv-badge${live ? " on" : ""}`}><i aria-hidden="true" />{live ? "Live" : "Offline"}</span>}
+            {isLive(span) && !live && <span className="lv-badge">Offline</span>}
             {shown.source && <span className="faint" aria-live="off">{shown.source}</span>}
           </span>
         </div>}

@@ -15,6 +15,7 @@ import type { SceneTheme } from "./scene";
 import { Overview } from "./pages/Overview";
 import { PCPage } from "./pages/PCPage";
 import { NetCheck } from "./components/NetCheck";
+import { CloseGuard } from "./components/CloseGuard";
 import { Chat } from "./pages/Chat";
 import { Changes } from "./pages/Changes";
 import { Games } from "./pages/Games";
@@ -202,6 +203,7 @@ function Root() {
       <CanItRunSheet />
       <Palette />
       <UpdateNotice />
+      <CloseGuard />
       <Toast />
     </>
   );
