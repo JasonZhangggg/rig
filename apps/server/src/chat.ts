@@ -16,7 +16,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import {
   PROBE_LIMITS, RECORD_DEFAULT_MINUTES, RECORD_MAX_MINUTES, RECORD_MIN_MINUTES, captureKinds, captures, catalog, checkProbe, checkRequest, describeCall,
   describeProbes, describeRecording, isActive, limitsOf, manualLink, probeKinds, probeMetrics, probeWhat, probeWhen, summarise, toRequest, validateCall,
-  appCommand, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, canonicalRecipe, checkRead, checkStep, commandShape, deviceCommand, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type PcRead, type PcReadResult, type Step, type Tier, type Touch,
+  appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, canonicalRecipe, checkRead, checkStep, commandShape, deviceCommand, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type PcRead, type PcReadResult, type Step, type Tier, type Touch,
   type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
   type ProbeStatus, type Reading, type RecordingRequest, type ScreenLook, type ScreenLookReply, type Source, type SystemFacts,
 } from "@rig/core";
@@ -821,6 +821,52 @@ function fenceLook(read: PcRead, look: ScreenLookReply | undefined, pcName: stri
   return { type: "tool_result", tool_use_id: read.id, ...(isLook(look) ? {} : { is_error: true }), content: `${head}\n<pc-data>\n${fence(lookText(look))}\n</pc-data>\n${next}` };
 }
 
+/**
+ * The plain line for one tool call, shown while Rig answers, like "Reading Intel's support page". The words are Rig's
+ * own, from the tool and what it asked for; only a web search's words and a manual search's are the model's, in quotes.
+ */
+export function activityFor(name: string, raw: unknown, ctx: Pick<ChatContext, "view" | "manuals" | "live" | "pause" | "startRecording">): string | null {
+  const input = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const word = machineWord(ctx.view.kind);
+  const str = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
+  // A look at the PC only happens from the Rig app on it; elsewhere it's refused, so it isn't a step.
+  const looks = !!ctx.live && !!ctx.pause;
+  const quoted = (v: string) => `“${v.length > 70 ? `${v.slice(0, 68).trimEnd()}…` : v}”`;
+  switch (name) {
+    case "web_search": return searchActivity(str(input.query));
+    case "web_fetch": return pageActivity(str(input.url));
+    case "read_pc": {
+      if (!looks) return null;
+      const spec = checkRead(input);
+      return typeof spec === "string" ? `Looking at your ${word}` : readActivity(spec, word);
+    }
+    case "drive_app": {
+      if (input.stage === "change") return "Getting a change ready for you to review";
+      if (!looks) return null;
+      const spec = checkRead({ kind: "screen", app: input.app, goal: input.goal });
+      return typeof spec === "string" ? "Looking in an app on your " + word : readActivity(spec, word);
+    }
+    case "search_manuals": {
+      const part = str(input.part);
+      const manual = part ? (ctx.manuals ?? []).find((m) => m.part === part || m.kind === part) : undefined;
+      const kind = manual ? manualKinds.find((k) => k.kind === manual.kind)?.label : undefined;
+      // "CPU cooler" keeps its capitals; "Motherboard" becomes "motherboard".
+      const label = kind && (/^[A-Z][a-z]/.test(kind) ? kind[0].toLowerCase() + kind.slice(1) : kind);
+      const which = label && manual?.kind !== "other" ? `your ${label} manual` : "your manuals";
+      const q = str(input.query);
+      return q ? `Searching ${which} for ${quoted(q)}` : `Searching ${which}`;
+    }
+    case "read_recording": return "Reading what the recording caught";
+    case "start_recording": return ctx.startRecording ? "Starting a recording" : null;
+    case "propose_change": return "Getting a change ready for you to review";
+    case "show_steps": return "Writing out the steps";
+    case "add_custom_log": return "Setting up a custom log";
+    case "remove_custom_log": return "Turning off a custom log";
+    case "propose_script": return "Writing a script for you to check";
+    default: return null;
+  }
+}
+
 /** Tools whose results are free text someone else wrote. Reading one taints the chat. */
 function taints(u: Anthropic.Beta.BetaToolUseBlock): boolean {
   if (u.name === "search_manuals" || u.name === "read_recording") return true;
@@ -866,8 +912,12 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
   // The seal covers what the app keeps for this answer: its text, or the error it shows when there's none.
   const seal = async (kept: string) => { if (ctx.seal && p.at) await emit({ type: "seal", seal: await ctx.seal(kept, p.tainted, p.at) }); };
   let ended = "";
+  // What Rig is doing, for the line the app shows while it answers. The same line twice in a row is shown once.
+  let lastDoing = "";
+  const doing = async (t: string | null, brief?: true) => { if (!t || t === lastDoing) return; lastDoing = t; await emit({ type: "activity", text: t, ...(brief ? { brief } : {}) }); };
 
   try {
+    if (!resume) await doing(`Looking over the readings from ${ctx.view.name}`, true);
     for (let round = p.round; round < MAX_ROUNDS; round++) {
       const stream = client.beta.messages.stream({
         model: MODEL,
@@ -884,9 +934,24 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
         fallbacks: "default",
       }, { signal });
 
+      // Each tool call is named for the person as soon as Claude has written it, before it runs.
+      const writing = new Map<number, { name: string; json: string; input: unknown }>();
       for await (const ev of stream) {
-        if (ev.type === "content_block_start" && ev.content_block.type === "text" && text) await say("\n\n");
+        if (ev.type === "content_block_start") {
+          const b = ev.content_block;
+          if (b.type === "text" && text) await say("\n\n");
+          if (b.type === "tool_use" || b.type === "server_tool_use") writing.set(ev.index, { name: b.name, json: "", input: b.input });
+        }
         if (ev.type === "content_block_delta" && ev.delta.type === "text_delta" && ev.delta.text) await say(ev.delta.text);
+        if (ev.type === "content_block_delta" && ev.delta.type === "input_json_delta") { const w = writing.get(ev.index); if (w) w.json += ev.delta.partial_json; }
+        if (ev.type === "content_block_stop") {
+          const w = writing.get(ev.index);
+          if (!w) continue;
+          writing.delete(ev.index);
+          let input = w.input;
+          try { if (w.json) input = JSON.parse(w.json); } catch { /* named from what it started with */ }
+          await doing(activityFor(w.name, input, ctx));
+        }
       }
       let msg: Anthropic.Beta.BetaMessage;
       try { msg = await stream.finalMessage(); } catch (e) {

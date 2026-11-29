@@ -124,7 +124,7 @@ function fixesOnly(steps: Step[]): FixStep[] {
 const sampled = (from: number) => [from, from + HISTORY_WINDOW_MS / 2];
 
 export class DemoClient implements RigClient {
-  /** How long approval steps pretend to take, as a share of the website's pace. Tests set 0. */
+  /** How long approval steps and the chat's steps pretend to take, as a share of the website's pace. Tests set 0. */
   static pace = 1;
   readonly kind = "demo" as const;
   readonly caps = { local: true, applyChanges: true };
@@ -484,28 +484,39 @@ export class DemoClient implements RigClient {
     const say = async (text: string) => {
       for (const w of text.split(/(?<= )/)) { if (signal?.aborted) return; onEvent({ type: "text", text: w }); await sleep(18); }
     };
+    // What Rig is doing, a beat at a time, as the real answers show it.
+    const doing = async (text: string, brief?: true) => { if (signal?.aborted) return; onEvent({ type: "activity", text, ...(brief ? { brief } : {}) }); await sleep(700 * DemoClient.pace); };
+    const ready = () => doing("Getting a change ready for you to review");
     const display = p.inv.displays.find((d) => d.refreshHz < d.maxRefreshHz);
     const card = demoCardFor(q);
+    await doing(`Looking over the readings from ${p.id.name ?? "your PC"}`, true);
     const refused = /steps to do this myself/.test(q) && demoCards.find((c) => c.steps);
     if (refused) {
+      await doing("Writing out the steps");
       await say("Here's how to do it yourself in Windows Security. Rig doesn't change anything.");
       onEvent({ type: "steps", steps: refused.steps! });
     } else if (card?.key === "restartToFirmware") {
+      await doing("Reading your BIOS settings");
       await say(card.says);
+      await doing("Writing out the steps");
       onEvent({ type: "steps", steps: card.steps!, firmwareSetup: true });
     } else if (card) {
       await say(card.says);
+      await ready();
       onEvent({ type: "proposal", proposal: demoProposal(card, uid()) });
     } else if (/recording|what did (it|rig) find/.test(q)) {
       await p.recorder.load();
       const done = p.recorder.list().find((r) => r.state === "done" || r.state === "cancelled");
       if (done?.id === DEMO_RECORDING_ID) {
+        await doing("Reading what the recording caught");
+        await doing("Checking Windows' logs for graphics driver resets");
         const rec = (await p.recorder.get(done.id))!;
         const reset = rec.events[0];
         const gpu = rec.samples.filter((s) => s.t < reset.t).at(-1)?.gpu ?? 85;
         const limit = limitsOf(this.view(id)).gpu ?? 88;
         const at = new Date(reset.t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
         await say(`Found it. At ${at} Windows logged that the graphics driver stopped responding and recovered. That's the black screen.\n\nIt wasn't random: the graphics card had been climbing for half an hour and was at ${gpu}°C, ${limit - gpu}° under its ${limit}°C limit, running flat out in Cyberpunk 2077. Its load fell to 4% for about twenty seconds, then the game carried on. The same reset is in the log from a week earlier, also on a Cyberpunk evening.\n\nA card that runs this close to its limit at the same settings usually has dust in the way. Clean the intake filters first; if it still happens, a clean install of the graphics driver is the next step.`);
+        await doing("Writing out the steps");
         onEvent({ type: "steps", steps: ["Shut down and unplug the PC.", "Take off the front panel and rinse or vacuum the mesh filter.", "Blow the dust out of the graphics card's fans with short bursts of air.", "Play again and check Logs: the card should stay under 80°C."] });
         onEvent({ type: "sources", sources: [{ label: "Recording, 45 minutes", kind: "Your PC" }, { label: "Windows event log", kind: "Your PC" }] });
       } else if (done) {
@@ -514,28 +525,39 @@ export class DemoClient implements RigClient {
         await say("There's no finished recording yet. When one finishes, I'll go through it here.");
       }
     } else if (DemoManuals.asksManual(q)) {
+      await doing("Searching your manuals");
       await this.shelf.answer(id, p.id.name ?? "your PC", q, say, onEvent);
     } else if (/crash|black|freez|restart|blue ?screen|reboot|shut ?down|flicker/.test(q)) {
       await p.recorder.load();
       if (p.recorder.active()) {
         await say("I'm already recording. Check back when it finishes and I'll go through what it caught.");
       } else {
+        await doing("Checking Windows' logs for crashes");
+        await doing("Starting a recording");
         const info = await this.startRecording(id, { reason: "Watch temperatures, load and Windows events to catch it happening.", minutes: 1, question: history[history.length - 1]?.text }, "rig");
         const back = new Date(info.endsAt!).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
         await say(`I can't tell from the latest readings alone, so I've started recording: temperatures, how hard each part works, the busiest apps and anything Windows logs. Nothing on the PC changes.\n\nOn your own PC I'd record for half an hour or more. This is the demo, so it's one minute: check back at ${back}.`);
         onEvent({ type: "recording", request: toRequest(info), queued: false });
       }
     } else if (/startup|slow|boot/.test(q)) {
+      await doing("Looking at your startup apps");
       const on = suggestedOff(p.facts.startupApps);
       await say(`${on.length} apps start with Windows that you can open yourself when you need them. Turning them off makes startup faster and frees memory. You can still open each one normally.`);
+      await ready();
       const steps = fixSteps(on.map((a) => ({ kind: "startup.app", name: a.name, enabled: false })));
       onEvent({ type: "proposal", proposal: { id: uid(), title: stepsTitle(steps), steps, tier: 1, rows: await this.preview(id, steps), status: "waiting" } });
     } else if (display && /screen|monitor|smooth|hz|refresh|fps|stutter/.test(q)) {
+      await doing("Looking at your displays");
       await say(`Your ${display.name} can run at ${display.maxRefreshHz} Hz, but Windows has it at ${display.refreshHz} Hz. That's a common default after a new cable or driver. Switching makes games and scrolling look smoother and changes nothing else.`);
+      await ready();
       const steps = fixSteps([{ kind: "display.refreshRate", display: display.name, hz: display.maxRefreshHz }]);
       onEvent({ type: "proposal", proposal: { id: uid(), title: `Run ${display.name} at ${display.maxRefreshHz} Hz`, steps, tier: 1, rows: await this.preview(id, steps), status: "waiting" } });
     } else if (/loud|hot|fan|temp|noise|dust/.test(q)) {
+      await doing("Looking at your temperatures");
+      await doing("Looking at your fans");
+      await doing("Reading your temperature history");
       await say("Some noise while gaming is normal. A steady rise in graphics card temperature at the same settings usually means dust on the intake filters, and cleaning them takes about five minutes.");
+      await doing("Writing out the steps");
       onEvent({ type: "steps", steps: ["Shut down and unplug the PC.", "Take off the front panel; most pull off from the bottom edge.", "Slide the mesh filter out and rinse or vacuum it.", "Let it dry fully, then put it back."] });
       onEvent({ type: "sources", sources: [{ label: "Your temperature history, 30 days", kind: "Your PC" }] });
     } else {

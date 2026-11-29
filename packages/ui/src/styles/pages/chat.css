@@ -167,3 +167,31 @@
 
 /* Answers read best at about 65 characters a line. */
 .msg.claude .body > :is(p, ul, ol) { max-width: 68ch; }
+
+/* What Rig is doing while it answers, and afterwards the record of it, folded at the top of the answer. */
+.activity { color: var(--text-3); font-size: 14px; line-height: 1.45; }
+.activity-list { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.activity-list li { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+.activity-list li > span { min-width: 0; overflow-wrap: anywhere; }
+.activity-list li.now { color: var(--text); }
+.activity-mark { flex: none; width: 14px; height: 14px; margin-top: 2px; }
+.activity-spin { box-sizing: border-box; border: 1.6px solid var(--line-strong); border-top-color: var(--text); border-radius: 50%; animation: rig-spin .8s linear infinite; }
+.activity.working { padding: 5px 0; }
+.activity.working li:not(.now) { animation: activity-in .25s var(--ease-out); }
+@keyframes activity-in { from { opacity: 0; transform: translateY(3px); } }
+.activity.record { margin-bottom: -4px; }
+.activity.record summary {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: -4px -8px; padding: 4px 8px; border-radius: 8px;
+  color: var(--text-2); font-weight: 500; list-style: none; cursor: pointer; user-select: none;
+}
+.activity.record summary::-webkit-details-marker { display: none; }
+.activity.record summary > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-chev { flex: none; color: var(--text-3); transition: transform .2s var(--ease-out); }
+.activity.record[open] .activity-chev { transform: rotate(90deg); }
+.activity.record[open] summary { margin-bottom: 6px; }
+.activity.record .activity-list { margin: 4px 0 2px; padding-left: 2px; border-left: 0; }
+@media (hover: hover) and (pointer: fine) { .activity.record summary:hover { background: var(--surface-2); color: var(--text); } }
+@media (prefers-reduced-motion: reduce) {
+  .activity-spin, .activity.working li { animation: none; }
+  .activity-chev { transition: none; }
+}

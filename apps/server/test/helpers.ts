@@ -33,6 +33,15 @@ export function fakeClaude(rounds: FakeRound[]) {
           content.push(...(r.blocks ?? []));
           const uses = [...(r.tool ? [r.tool] : []), ...(r.tools ?? [])];
           uses.forEach((u, n) => content.push({ type: "tool_use", id: n ? `tu_${i}_${n}` : `tu_${i}`, name: u.name, input: u.input }));
+          // Tool calls stream as Claude's do: the block opens empty, its input comes as JSON, then it closes.
+          content.forEach((b, index) => {
+            const block = b as { type: string; input?: unknown };
+            if (block.type === "text") return;
+            const call = block.type === "tool_use" || block.type === "server_tool_use";
+            events.push({ type: "content_block_start", index, content_block: call ? { ...block, input: {} } : block });
+            if (call) events.push({ type: "content_block_delta", index, delta: { type: "input_json_delta", partial_json: JSON.stringify(block.input ?? {}) } });
+            events.push({ type: "content_block_stop", index });
+          });
           const message = { content, stop_reason: r.stop ?? (uses.length ? "tool_use" : "end_turn") };
           return {
             async *[Symbol.asyncIterator]() { yield* events; if (r.fail) throw new Error("connection dropped"); },

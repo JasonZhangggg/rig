@@ -6,6 +6,9 @@ import {
 import { DemoClient, SimulatedLink, fixtures, renderSampleManual, sampleBoardManual, sampleLaptopGuide } from "../src/demo";
 import type { CloudClient } from "../src/cloud";
 
+// The demo chat pauses on each step for the website. Tests don't wait for it.
+DemoClient.pace = 0;
+
 const pages = (...texts: string[]): ManualPage[] => texts.map((text, i) => ({ n: i + 1, text }));
 const kinds = (ps: ManualPage[]) => findDiagrams(ps).map((d) => `${d.page}:${d.kind}`);
 

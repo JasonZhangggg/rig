@@ -10,6 +10,7 @@ import { Composer } from "./chat/Composer";
 import { FollowUps, notAsked, StarterGrid, useStarters } from "./chat/starters";
 import { Sources } from "./chat/Sources";
 import { Answer } from "./chat/Answer";
+import { Activity } from "./chat/Activity";
 
 export function Chat() {
   const { client, clearChat } = useActions();
@@ -69,7 +70,7 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean) {
     if (!stick.current || !chat.length) return;
     const el = document.scrollingElement ?? document.documentElement;
     el.scrollTop = el.scrollHeight;
-  }, [chat.length, last?.text, last?.steps, last?.sources, last?.proposal, last?.script, last?.restart, answering]);
+  }, [chat.length, last?.text, last?.activity?.length, last?.steps, last?.sources, last?.proposal, last?.script, last?.restart, answering]);
 }
 
 function Message({ m, last }: { m: ChatMessage; last: boolean }) {
@@ -80,7 +81,8 @@ function Message({ m, last }: { m: ChatMessage; last: boolean }) {
     <div className={`msg claude${m.error ? " error" : ""}`}>
       <span className="who-mark" aria-label="Rig">R</span>
       <div className="body">
-        {text.trim() ? <Answer text={text} /> : m.pending ? <p className="typing" aria-label="Rig is thinking"><i /><i /><i /></p> : null}
+        <Activity steps={m.activity} live={!!m.pending} written={m.text.length} />
+        {text.trim() ? <Answer text={text} /> : m.pending && !m.activity?.length ? <p className="typing" aria-label="Rig is thinking"><i /><i /><i /></p> : null}
         {m.steps && <ol className="steps">{m.steps.map((s) => <li key={s}>{inUnit(s)}</li>)}</ol>}
         {m.steps && m.firmwareSetup && <FirmwareRestart m={m} />}
         {m.sources && <Sources sources={m.sources} />}

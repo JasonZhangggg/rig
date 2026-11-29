@@ -112,3 +112,73 @@ describe("A failed answer", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 });
+
+describe("What Rig is doing", () => {
+  async function askWith(chat: DemoClient["chat"]) {
+    const client = new DemoClient();
+    client.chat = chat;
+    render(<RigApp client={client} />);
+    await screen.findByText(/Things to look at/i);
+    await act(async () => { location.hash = "chat"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    const box = await screen.findByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: "Is my graphics driver ok?" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+  }
+  const texts = (el: HTMLElement) => within(el).getAllByRole("listitem").map((li) => li.textContent);
+
+  it("shows each step as it happens, then folds what Rig did away above the answer", async () => {
+    let go!: () => void;
+    const gate = new Promise<void>((r) => { go = r; });
+    await askWith(async (_pc, _h, on) => {
+      on({ type: "activity", text: "Looking over the readings from Atlas", brief: true });
+      on({ type: "activity", text: "Reading Intel's support page" });
+      on({ type: "activity", text: "Looking at your drivers" });
+      await gate;
+      on({ type: "text", text: "Your driver is the newest one." });
+      on({ type: "done" });
+    });
+    const working = await screen.findByRole("list", { name: "What Rig is doing" });
+    expect(texts(working)).toEqual(["Looking over the readings from Atlas", "Reading Intel's support page", "Looking at your drivers"]);
+    // The newest step is the one going on now.
+    expect(within(working).getByRole("listitem", { current: "step" }).textContent).toBe("Looking at your drivers");
+    expect(screen.queryByLabelText("Rig is thinking")).toBeNull();
+
+    await act(async () => go());
+    await screen.findByText("Your driver is the newest one.");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeTruthy());
+    expect(screen.queryByRole("list", { name: "What Rig is doing" })).toBeNull();
+    const record = screen.getByText("What Rig did (2)").closest("details")!;
+    expect(record.open).toBe(false);
+    fireEvent.click(within(record).getByText("What Rig did (2)"));
+    expect(record.open).toBe(true);
+    expect(texts(record)).toEqual(["Reading Intel's support page", "Looking at your drivers"]);
+    expect(within(record).queryByRole("listitem", { current: "step" })).toBeNull();
+  });
+
+  it("shows a step that comes after Rig has started writing as the one going on", async () => {
+    let go!: () => void;
+    const gate = new Promise<void>((r) => { go = r; });
+    await askWith(async (_pc, _h, on) => {
+      on({ type: "text", text: "Let me check your drivers." });
+      on({ type: "activity", text: "Looking at your drivers" });
+      await gate;
+      on({ type: "text", text: " They're up to date." });
+      on({ type: "done" });
+    });
+    await screen.findByText("Looking at your drivers", { selector: "summary span" });
+    await act(async () => go());
+    await screen.findByText("What Rig did (1)");
+  });
+
+  it("keeps nothing extra on an answer that only looked over the readings", async () => {
+    await askWith(async (_pc, _h, on) => {
+      on({ type: "activity", text: "Looking over the readings from Atlas", brief: true });
+      on({ type: "text", text: "It's running cool." });
+      on({ type: "done" });
+    });
+    await screen.findByText("It's running cool.");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeTruthy());
+    expect(screen.queryByText(/What Rig did/)).toBeNull();
+    expect(screen.queryByText("Looking over the readings from Atlas")).toBeNull();
+  });
+});
