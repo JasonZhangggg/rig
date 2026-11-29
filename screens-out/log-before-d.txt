@@ -1,0 +1,11 @@
+ok before-d-home
+ok before-d-logs
+ok before-d-games
+ok before-d-events
+ok before-d-upgrades
+ok before-d-manuals
+ok before-d-safety
+ok before-d-settings
+ok before-d-changes
+ok before-d-web
+ok before-d-laptop-logs
