@@ -1,0 +1,704 @@
+Scope: 5 of 6 workspace projects
+packages/core typecheck$ tsc --noEmit
+packages/core typecheck: Done
+apps/server typecheck$ tsc --noEmit
+packages/ui typecheck$ tsc --noEmit
+apps/server typecheck: Done
+packages/ui typecheck: Done
+apps/desktop typecheck$ tsc --noEmit
+apps/web typecheck$ tsc --noEmit
+apps/desktop typecheck: Done
+apps/web typecheck: Done
+typecheck exit 0
+
+> @rig/core@0.2.8 test /tmp/src/packages/core
+> vitest run
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/tmp/src/packages/core[39m
+
+ [32m✓[39m test/check.test.ts [2m([22m[2m893 tests[22m[2m)[22m[33m 1171[2mms[22m[39m
+ [32m✓[39m test/local.test.ts [2m([22m[2m41 tests[22m[2m)[22m[33m 1583[2mms[22m[39m
+   [33m[2m✓[22m[39m LocalClient[2m > [22mkeeps at most five days of history for the account while signed out [33m846[2mms[22m[39m
+ [32m✓[39m test/recordings.test.ts [2m([22m[2m22 tests[22m[2m)[22m[33m 769[2mms[22m[39m
+   [33m[2m✓[22m[39m demo logs[2m > [22mgives Atlas a week of background log, with every sensor and a closer look at the driver reset [33m338[2mms[22m[39m
+ [32m✓[39m test/slowLoud.test.ts [2m([22m[2m26 tests[22m[2m)[22m[33m 729[2mms[22m[39m
+   [33m[2m✓[22m[39m reading the busiest apps[2m > [22mgives the demo desktop a game and a background scan to find, whenever it's checked [33m404[2mms[22m[39m
+ [32m✓[39m test/diagnose.test.ts [2m([22m[2m34 tests[22m[2m)[22m[90m 43[2mms[22m[39m
+ [32m✓[39m test/alerts.test.ts [2m([22m[2m32 tests[22m[2m)[22m[90m 85[2mms[22m[39m
+ [32m✓[39m test/shorthands.test.ts [2m([22m[2m18 tests[22m[2m)[22m[90m 87[2mms[22m[39m
+ [32m✓[39m test/network.test.ts [2m([22m[2m27 tests[22m[2m)[22m[33m 910[2mms[22m[39m
+   [33m[2m✓[22m[39m the connection check on each client[2m > [22mthe desktop starts the helper's check and waits for it to finish [33m817[2mms[22m[39m
+ [32m✓[39m test/background.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 354[2mms[22m[39m
+ [32m✓[39m test/battery.test.ts [2m([22m[2m15 tests[22m[2m)[22m[33m 498[2mms[22m[39m
+ [32m✓[39m test/shop.test.ts [2m([22m[2m24 tests[22m[2m)[22m[90m 38[2mms[22m[39m
+ [32m✓[39m test/laptopHeat.test.ts [2m([22m[2m15 tests[22m[2m)[22m[90m 47[2mms[22m[39m
+ [32m✓[39m test/logReads.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 21[2mms[22m[39m
+ [32m✓[39m test/core.test.ts [2m([22m[2m23 tests[22m[2m)[22m[33m 3871[2mms[22m[39m
+   [33m[2m✓[22m[39m demo client[2m > [22mapplies, undoes and redoes a change [33m463[2mms[22m[39m
+   [33m[2m✓[22m[39m demo client[2m > [22mfixes the screen refresh rate and the issue goes away [33m662[2mms[22m[39m
+   [33m[2m✓[22m[39m demo client[2m > [22mstreams a proposal in chat [33m2678[2mms[22m[39m
+ [32m✓[39m test/protection.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 91[2mms[22m[39m
+ [32m✓[39m test/partByPart.test.ts [2m([22m[2m12 tests[22m[2m)[22m[90m 23[2mms[22m[39m
+ [32m✓[39m test/probes.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 63[2mms[22m[39m
+ [32m✓[39m test/cloud.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 46[2mms[22m[39m
+ [32m✓[39m test/canItRun.test.ts [2m([22m[2m18 tests[22m[2m)[22m[33m 2799[2mms[22m[39m
+   [33m[2m✓[22m[39m the demo's requirements[2m > [22mfinds a sample by the game's name or a nickname [33m2766[2mms[22m[39m
+ [32m✓[39m test/manuals.test.ts [2m([22m[2m26 tests[22m[2m)[22m[33m 13109[2mms[22m[39m
+   [33m[2m✓[22m[39m manualTargets[2m > [22mfinds the demo tower's board and graphics card, and the laptop itself [33m463[2mms[22m[39m
+   [33m[2m✓[22m[39m demo manuals[2m > [22mstarts Atlas with its board manual read and Pebble with none [33m338[2mms[22m[39m
+   [33m[2m✓[22m[39m demo manuals[2m > [22mfinds the laptop's guide, reads it and saves it, and finds nothing for an unknown model [33m375[2mms[22m[39m
+   [33m[2m✓[22m[39m demo manuals[2m > [22manswers header and memory questions from the manual with a page link [33m11394[2mms[22m[39m
+ [32m✓[39m test/shorthand.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 59[2mms[22m[39m
+ [32m✓[39m test/sleeps.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 46[2mms[22m[39m
+ [32m✓[39m test/insights.test.ts [2m([22m[2m17 tests[22m[2m)[22m[90m 17[2mms[22m[39m
+ [32m✓[39m test/safety.test.ts [2m([22m[2m13 tests[22m[2m)[22m[33m 449[2mms[22m[39m
+   [33m[2m✓[22m[39m the demo's safety readings[2m > [22mread as a few minutes old: Atlas waits on a restart since yesterday, Pebble's virus definitions are 9 days old [33m422[2mms[22m[39m
+ [32m✓[39m test/chargeLimit.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 388[2mms[22m[39m
+   [33m[2m✓[22m[39m the charge limit on the PC view[2m > [22mshows the demo's two laptops: one held at 80%, one on the charger at 100% with its maker's app [33m339[2mms[22m[39m
+ [32m✓[39m test/weekStory.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 24[2mms[22m[39m
+ [32m✓[39m test/changes.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 32[2mms[22m[39m
+ [32m✓[39m test/screen.test.ts [2m([22m[2m46 tests[22m[2m)[22m[90m 18[2mms[22m[39m
+ [32m✓[39m test/demo.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 8935[2mms[22m[39m
+   [33m[2m✓[22m[39m demo history[2m > [22mgives the desktop a week of evening games, one hot evening and an update in the background [33m471[2mms[22m[39m
+   [33m[2m✓[22m[39m demo history[2m > [22mreads the same month as before for the PC page and the data download [33m451[2mms[22m[39m
+   [33m[2m✓[22m[39m demo alerts[2m > [22mshows the desktop's graphics card running hotter than it used to, and nothing on the laptop [33m636[2mms[22m[39m
+   [33m[2m✓[22m[39m the demo's approval cards[2m > [22mbrings each card up from its question, and a nonce works once [33m3784[2mms[22m[39m
+   [33m[2m✓[22m[39m the demo's approval cards[2m > [22mhas a graphics setting, a settings file, an app window change, a firmware change and a restart into firmware setup, each brought up, applied and undone like a command [33m2984[2mms[22m[39m
+ [32m✓[39m test/twoGraphicsChips.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 478[2mms[22m[39m
+ [32m✓[39m test/gpuPorts.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 19[2mms[22m[39m
+ [32m✓[39m test/fixes.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 69[2mms[22m[39m
+ [32m✓[39m test/reads.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 20[2mms[22m[39m
+ [32m✓[39m test/recipes.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 134[2mms[22m[39m
+ [32m✓[39m test/freeSpace.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 781[2mms[22m[39m
+   [33m[2m✓[22m[39m the demo's safe-to-clear places[2m > [22mhas about 38 GB on Atlas, two games not played in months, and Storage Sense off [33m742[2mms[22m[39m
+ [32m✓[39m test/drives.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 4219[2mms[22m[39m
+   [33m[2m✓[22m[39m measuring drives on this PC[2m > [22mmeasures the demo drives again [33m4169[2mms[22m[39m
+ [32m✓[39m test/app.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 74[2mms[22m[39m
+ [32m✓[39m test/gpu.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 30[2mms[22m[39m
+ [32m✓[39m test/firmware.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 19[2mms[22m[39m
+ [32m✓[39m test/games.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 15[2mms[22m[39m
+ [32m✓[39m test/caught.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 595[2mms[22m[39m
+   [33m[2m✓[22m[39m what a recording caught[2m > [22mtells the demo's black screen as heat, with the game's usual range, what it ruled out and when it happened before [33m579[2mms[22m[39m
+ [32m✓[39m test/appGpu.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 81[2mms[22m[39m
+ [32m✓[39m test/heatSooner.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 558[2mms[22m[39m
+   [33m[2m✓[22m[39m heatTrend[2m > [22mfinds heat arriving sooner in the demo, where dust builds up over the month [33m542[2mms[22m[39m
+ [32m✓[39m test/cables.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 10[2mms[22m[39m
+ [32m✓[39m test/boardUsage.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 49[2mms[22m[39m
+ [32m✓[39m test/startup.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 1032[2mms[22m[39m
+   [33m[2m✓[22m[39m startup apps on the PC view[2m > [22mturns a batch off in the demo, shows it on the view and undoes it [33m971[2mms[22m[39m
+ [32m✓[39m test/roomForGames.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 627[2mms[22m[39m
+   [33m[2m✓[22m[39m room for games[2m > [22mcounts the demo PC's drives in its own games [33m596[2mms[22m[39m
+ [32m✓[39m test/slowChecks.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 20[2mms[22m[39m
+ [32m✓[39m test/boardLayout.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 19[2mms[22m[39m
+ [32m✓[39m test/recorded.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 12[2mms[22m[39m
+ [32m✓[39m test/usualRange.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 14[2mms[22m[39m
+ [32m✓[39m test/build.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 10[2mms[22m[39m
+ [32m✓[39m test/summary.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 12[2mms[22m[39m
+ [32m✓[39m test/seen.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 25[2mms[22m[39m
+ [32m✓[39m test/settings.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 1416[2mms[22m[39m
+   [33m[2m✓[22m[39m makeExport[2m > [22mexports the demo PCs with a month of history [33m1388[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m55 passed[39m[22m[90m (55)[39m
+[2m      Tests [22m [1m[32m1637 passed[39m[22m[90m (1637)[39m
+[2m   Start at [22m 17:30:47
+[2m   Duration [22m 25.61s[2m (transform 1.85s, setup 0ms, collect 13.90s, tests 46.64s, environment 15ms, prepare 4.75s)[22m
+
+core exit 0
+
+> @rig/server@0.2.8 test /tmp/src/apps/server
+> vitest run
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/tmp/src/apps/server[39m
+
+[90mstderr[2m | test/api.test.ts[2m > [22m[2maccounts[2m > [22m[2mlimits sign-in tries per caller, not for everyone at once
+[22m[39m[2m2026-11-29T17:31:26.868Z[0m [33mWARN[0m [1m[Better Auth]:[0m User not found
+
+[90mstderr[2m | test/api.test.ts[2m > [22m[2maccounts[2m > [22m[2mlimits sign-in tries per caller, not for everyone at once
+[22m[39m[2m2026-11-29T17:31:27.020Z[0m [33mWARN[0m [1m[Better Auth]:[0m User not found
+
+[90mstderr[2m | test/api.test.ts[2m > [22m[2maccounts[2m > [22m[2mlimits sign-in tries per caller, not for everyone at once
+[22m[39m[2m2026-11-29T17:31:27.231Z[0m [33mWARN[0m [1m[Better Auth]:[0m User not found
+
+[90mstderr[2m | test/api.test.ts[2m > [22m[2maccounts[2m > [22m[2mlimits sign-in tries per caller, not for everyone at once
+[22m[39m[2m2026-11-29T17:31:27.414Z[0m [33mWARN[0m [1m[Better Auth]:[0m User not found
+
+ [32m✓[39m test/manuals.test.ts [2m([22m[2m25 tests[22m[2m)[22m[33m 62442[2mms[22m[39m
+   [33m[2m✓[22m[39m finding a manual[2m > [22masks Claude with web search, checks the address is the maker's PDF and adds it unread [33m4628[2mms[22m[39m
+   [33m[2m✓[22m[39m finding a manual[2m > [22mrefuses an address off the maker's site, tells Claude why, and says nothing was found [33m3127[2mms[22m[39m
+   [33m[2m✓[22m[39m finding a manual[2m > [22mrefuses a maker page that isn't a PDF, and a redirect that leaves the maker's site [33m2975[2mms[22m[39m
+   [33m[2m✓[22m[39m finding a manual[2m > [22mfollows a redirect within the maker's site and keeps the final address [33m2926[2mms[22m[39m
+   [33m[2m✓[22m[39m finding a manual[2m > [22mremembers what it found for everyone, and what it couldn't find for a week [33m3285[2mms[22m[39m
+   [33m[2m✓[22m[39m finding a manual[2m > [22mcounts a lookup that asks Claude against the day's questions, but not one from the cache [33m3029[2mms[22m[39m
+   [33m[2m✓[22m[39m finding a manual[2m > [22msays so when the server has no Claude key, and checks the part [33m3140[2mms[22m[39m
+   [33m[2m✓[22m[39m a manual's PDF[2m > [22mpasses the maker's PDF through [33m2734[2mms[22m[39m
+   [33m[2m✓[22m[39m a manual's PDF[2m > [22mrefuses what isn't a PDF, or is too big, when it's downloaded later [33m2896[2mms[22m[39m
+   [33m[2m✓[22m[39m a manual's PDF[2m > [22mre-checks the stored address against the maker before downloading [33m2854[2mms[22m[39m
+   [33m[2m✓[22m[39m a manual's PDF[2m > [22mhas no PDF for a file the person added [33m3440[2mms[22m[39m
+   [33m[2m✓[22m[39m reading and searching manuals[2m > [22msaves the pages, marks the manual read and lists its diagram pages [33m2913[2mms[22m[39m
+   [33m[2m✓[22m[39m reading and searching manuals[2m > [22mfinds pages from a plain question and from header names, best first [33m3245[2mms[22m[39m
+   [33m[2m✓[22m[39m reading and searching manuals[2m > [22mchecks page text and diagrams, and takes several megabytes for a long manual [33m6060[2mms[22m[39m
+   [33m[2m✓[22m[39m reading and searching manuals[2m > [22mkeeps one manual per part: adding again replaces the old one and its pages [33m2867[2mms[22m[39m
+   [33m[2m✓[22m[39m reading and searching manuals[2m > [22mremoves a manual with its pages [33m3218[2mms[22m[39m
+   [33m[2m✓[22m[39m reading and searching manuals[2m > [22mkeeps manuals private to the account [33m3223[2mms[22m[39m
+   [33m[2m✓[22m[39m the chat and manuals[2m > [22msearches the read manual and cites the page as a link into Rig [33m3024[2mms[22m[39m
+   [33m[2m✓[22m[39m the chat and manuals[2m > [22mtells the model when no manual has been read yet [33m2841[2mms[22m[39m
+ [32m✓[39m test/boardLayout.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 20822[2mms[22m[39m
+   [33m[2m✓[22m[39m reading a board's layout from its manual[2m > [22mreads the drawing once with Opus and shares it with every PC that has the board [33m4452[2mms[22m[39m
+   [33m[2m✓[22m[39m reading a board's layout from its manual[2m > [22mmakes a second PC wait for a read already running instead of reading again [33m3391[2mms[22m[39m
+   [33m[2m✓[22m[39m reading a board's layout from its manual[2m > [22mremembers a drawing it couldn't read for a week [33m3287[2mms[22m[39m
+   [33m[2m✓[22m[39m reading a board's layout from its manual[2m > [22mlets the next PC try again when the API itself fails [33m3224[2mms[22m[39m
+   [33m[2m✓[22m[39m reading a board's layout from its manual[2m > [22monly reads a motherboard manual found on the maker's site, and checks the picture [33m3412[2mms[22m[39m
+   [33m[2m✓[22m[39m reading a board's layout from its manual[2m > [22msays so when the server has no Claude key [33m3046[2mms[22m[39m
+ [32m✓[39m test/api.test.ts [2m([22m[2m33 tests[22m[2m)[22m[33m 104715[2mms[22m[39m
+   [33m[2m✓[22m[39m accounts[2m > [22msigns up on the website and reads the account [33m4772[2mms[22m[39m
+   [33m[2m✓[22m[39m accounts[2m > [22msigns the desktop app in with a code approved on the website [33m3460[2mms[22m[39m
+   [33m[2m✓[22m[39m accounts[2m > [22mlimits sign-in tries per caller, not for everyone at once [33m3357[2mms[22m[39m
+   [33m[2m✓[22m[39m accounts[2m > [22mlets the desktop app call from its own origin [33m2490[2mms[22m[39m
+   [33m[2m✓[22m[39m PCs[2m > [22mshows an uploaded PC on the website, with history, and keeps it private [33m3344[2mms[22m[39m
+   [33m[2m✓[22m[39m PCs[2m > [22mreads only what each page shows, so the website's refresh every 15 seconds stays small [33m2803[2mms[22m[39m
+   [33m[2m✓[22m[39m PCs[2m > [22mkeeps what the app left out of an upload because it hadn't changed, and asks for all of it for a PC it doesn't have [33m2949[2mms[22m[39m
+   [33m[2m✓[22m[39m PCs[2m > [22mkeeps fan speed, game and each part's readings per point, and still takes points from older apps [33m3060[2mms[22m[39m
+   [33m[2m✓[22m[39m PCs[2m > [22mshows changes an older app uploaded as fix steps [33m3057[2mms[22m[39m
+   [33m[2m✓[22m[39m PCs[2m > [22mkeeps the newest name, whether it was changed on the website or the PC [33m2634[2mms[22m[39m
+   [33m[2m✓[22m[39m PCs[2m > [22mkeeps which graphics card the person picked, and refuses anything but Rig's own part ids [33m2960[2mms[22m[39m
+   [33m[2m✓[22m[39m PCs[2m > [22mmarks a PC offline when it hasn't synced for a while [33m2629[2mms[22m[39m
+   [33m[2m✓[22m[39m chat[2m > [22mstreams an answer with a checked fix proposal [33m2772[2mms[22m[39m
+   [33m[2m✓[22m[39m chat[2m > [22msends a proposal for something not on this PC back to the model [33m3001[2mms[22m[39m
+   [33m[2m✓[22m[39m chat[2m > [22mshows steps for things the person does themselves [33m3121[2mms[22m[39m
+   [33m[2m✓[22m[39m chat[2m > [22msays when chat isn't set up, and holds to the daily allowance [33m6038[2mms[22m[39m
+   [33m[2m✓[22m[39m chat[2m > [22mrefuses a PC that isn't on the account [33m2943[2mms[22m[39m
+   [33m[2m✓[22m[39m recordings and Windows events[2m > [22mholds a request made on the web until the PC picks it up, then follows it to the end [33m3022[2mms[22m[39m
+   [33m[2m✓[22m[39m recordings and Windows events[2m > [22mcancels a request that was stopped before the PC saw it [33m3149[2mms[22m[39m
+   [33m[2m✓[22m[39m recordings and Windows events[2m > [22mkeeps recordings and events private to the account [33m3204[2mms[22m[39m
+   [33m[2m✓[22m[39m recordings and Windows events[2m > [22mcuts uploads to size, refuses junk and keeps the newest twenty [33m3894[2mms[22m[39m
+   [33m[2m✓[22m[39m recordings and Windows events[2m > [22mlets the chat start a recording when it lacks data, queued for the PC on the web [33m2800[2mms[22m[39m
+   [33m[2m✓[22m[39m recordings and Windows events[2m > [22mstarts right away for the app on the PC, and refuses a second one or a silly length [33m2854[2mms[22m[39m
+   [33m[2m✓[22m[39m recordings and Windows events[2m > [22mreads a finished recording back to the model as moments, not raw samples [33m2807[2mms[22m[39m
+   [33m[2m✓[22m[39m custom logs[2m > [22msets up a checked custom log for the app on the PC and tells the model what it reads [33m2962[2mms[22m[39m
+   [33m[2m✓[22m[39m custom logs[2m > [22monly proposes a script, one per answer, and never approves it [33m3043[2mms[22m[39m
+   [33m[2m✓[22m[39m custom logs[2m > [22mturns one off, and refuses custom logs from the website or past the limit [33m2712[2mms[22m[39m
+   [33m[2m✓[22m[39m your data[2m > [22mdownloads the account's PCs with all their history, events, recordings and manuals, and nobody else's [33m3689[2mms[22m[39m
+   [33m[2m✓[22m[39m your data[2m > [22mdeletes the account with its PCs, history, recordings, manuals, chat use and sign-ins, and leaves other accounts alone [33m3669[2mms[22m[39m
+   [33m[2m✓[22m[39m your data[2m > [22mrolls the whole deletion back if any part of it fails [33m3313[2mms[22m[39m
+   [33m[2m✓[22m[39m the site's address[2m > [22mmoves a page opened at the old address to the site, keeping where it was going [33m2735[2mms[22m[39m
+   [33m[2m✓[22m[39m the site's address[2m > [22mserves the website at its own address [33m2825[2mms[22m[39m
+   [33m[2m✓[22m[39m the site's address[2m > [22mstill answers installed apps that call the old address [33m2630[2mms[22m[39m
+ [32m✓[39m test/screen.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 22546[2mms[22m[39m
+   [33m[2m✓[22m[39m driving an app's window[2m > [22mlooks first, then shows a tier 3 card for a value the look offered, with the look on it [33m4180[2mms[22m[39m
+   [33m[2m✓[22m[39m driving an app's window[2m > [22mrefuses a change from a look it doesn't hold, or to a value the look didn't offer [33m5732[2mms[22m[39m
+   [33m[2m✓[22m[39m driving an app's window[2m > [22mcounts a look that isn't clean as outside text, for this answer and the ones after it [33m3082[2mms[22m[39m
+   [33m[2m✓[22m[39m driving an app's window[2m > [22mcounts a look the helper stopped on, or one Rig can't parse, as outside text unless the helper says it's clean [33m6354[2mms[22m[39m
+   [33m[2m✓[22m[39m driving an app's window[2m > [22mrefuses a look at a program by its path, from read_pc, or from the website, before asking the PC [33m3195[2mms[22m[39m
+ [32m✓[39m test/retail.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 6961[2mms[22m[39m
+   [33m[2m✓[22m[39m the Upgrades route with a Best Buy key[2m > [22madds Best Buy's listings, leaves the rest as demo, and never sends the key to the app [33m3796[2mms[22m[39m
+   [33m[2m✓[22m[39m the Upgrades route with a Best Buy key[2m > [22mwithout a key, asks Best Buy nothing [33m3126[2mms[22m[39m
+ [32m✓[39m test/chat.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 36[2mms[22m[39m
+ [32m✓[39m test/requirements.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 13266[2mms[22m[39m
+   [33m[2m✓[22m[39m a game's requirements[2m > [22mkeeps the lines Claude copied from a page it fetched, and shares them between accounts [33m4213[2mms[22m[39m
+   [33m[2m✓[22m[39m a game's requirements[2m > [22msends back a line that isn't on the page, and keeps the corrected report [33m3302[2mms[22m[39m
+   [33m[2m✓[22m[39m a game's requirements[2m > [22mrefuses a page Claude didn't fetch, and remembers a game it couldn't find [33m2940[2mms[22m[39m
+   [33m[2m✓[22m[39m a game's requirements[2m > [22mneeds an account and a name, and counts a lookup as one of the day's questions [33m2809[2mms[22m[39m
+ [32m✓[39m test/updates.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 43[2mms[22m[39m
+ [32m✓[39m test/activity.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 9900[2mms[22m[39m
+   [33m[2m✓[22m[39m what Rig says it's doing while it answers[2m > [22mnames each step in plain words as it happens, then the answer [33m4019[2mms[22m[39m
+   [33m[2m✓[22m[39m what Rig says it's doing while it answers[2m > [22msays what it's looking at on the PC, and doesn't say it again when the answer goes on after the PC's reads [33m3047[2mms[22m[39m
+   [33m[2m✓[22m[39m what Rig says it's doing while it answers[2m > [22mnever shows a page's own words, only whose site it's on [33m2832[2mms[22m[39m
+ [32m✓[39m test/dailyReset.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 71[2mms[22m[39m
+[90mstderr[2m | test/reads.test.ts[2m > [22m[2madvisor round: seals[2m > [22m[2mseals what the app keeps for a refused answer and for one that stopped part way
+[22m[39mchat: answer failed Error: connection dropped
+    at Object.[Symbol.asyncIterator] [90m(/tmp/src/apps/server/[39mtest/helpers.ts:47:80[90m)[39m
+    at Module.answer [90m(/tmp/src/apps/server/[39msrc/chat.ts:933:24[90m)[39m
+    at [90m/tmp/src/apps/server/[39msrc/app.ts:339:7
+    at run (file:///tmp/src/node_modules/[4m.pnpm[24m/hono@4.13.19/node_modules/[4mhono[24m/dist/helper/streaming/sse.js:28:3)
+
+ [32m✓[39m test/reads.test.ts [2m([22m[2m39 tests[22m[2m)[22m[33m 158307[2mms[22m[39m
+   [33m[2m✓[22m[39m looking at the PC before planning[2m > [22mstops for the PC's reads on the desktop, then goes on with what they found, fenced as data [33m4657[2mms[22m[39m
+   [33m[2m✓[22m[39m looking at the PC before planning[2m > [22manswers from the last upload on the website, and asks for an update from an older app [33m6209[2mms[22m[39m
+   [33m[2m✓[22m[39m looking at the PC before planning[2m > [22mrefuses a read that would change something or reach a secret [33m2998[2mms[22m[39m
+   [33m[2m✓[22m[39m looking at the PC before planning[2m > [22mcounts a command's output as outside text, carried through the resume [33m2859[2mms[22m[39m
+   [33m[2m✓[22m[39m looking at the PC before planning[2m > [22mrefuses a resume that was changed, has run out, or is for another PC [33m2945[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mproposes a tier 2 command with Rig's tier, not the model's [33m2777[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mrefuses a never-list command with its plain words, and offers nothing [33m2971[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mbuilds registry and service steps from their shorthands, and checks what they build [33m11313[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mbuilds firewall steps from their shorthand, with the tier the checker gives [33m8500[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mbuilds a policy step from its shorthand [33m2689[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mbuilds device steps from their shorthand and refuses parts Windows needs [33m5761[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mbuilds a driver step from its shorthand at tier 3 [33m5878[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mbuilds an app install from its shorthand at tier 2, and the card says it accepts the licence [33m3028[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mbuilds an app uninstall at tier 3 [33m3175[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mrefuses an app step it can't write safely, in plain words [33m3663[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mreads NVIDIA's settings without tainting the chat, and proposes a gpu step from Rig's table [33m3091[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22moffers a protection only for a while, as a red card, and never User Account Control or keeping one off [33m13713[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mbuilds a file edit as Rig's own step, with a row for each value, and refuses a never-list file [33m6115[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mreads firmware settings without tainting, proposes one from Rig's list at tier 3, and never turns protection off [33m2912[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mreads logs' facts with no approval and without tainting, strips anything else the PC sends, and taints only for messages [33m9144[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mwon't offer a firmware change after a web page, and offers the restart into firmware setup only in the app on the PC [33m5884[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mrefuses a change that can't be undone after a web page in the same answer, but not before [33m5839[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22mkeeps the chat tainted on later answers, from each answer's seal [33m3216[2mms[22m[39m
+   [33m[2m✓[22m[39m general command steps[2m > [22msends calls beside steps when every step is a fix, and still takes calls from older prompts [33m2997[2mms[22m[39m
+   [33m[2m✓[22m[39m advisor round: taint, client support and resume notes[2m > [22mtreats a read outside the clean list as outside text, and a clean one as not [33m8265[2mms[22m[39m
+   [33m[2m✓[22m[39m advisor round: taint, client support and resume notes[2m > [22mrefuses CIM classes off the list before asking the PC [33m1562[2mms[22m[39m
+   [33m[2m✓[22m[39m advisor round: taint, client support and resume notes[2m > [22moffers command steps only to an app that says it shows them, on the PC itself [33m4878[2mms[22m[39m
+   [33m[2m✓[22m[39m advisor round: taint, client support and resume notes[2m > [22mcaps how often one answer stops for reads [33m1690[2mms[22m[39m
+   [33m[2m✓[22m[39m advisor round: taint, client support and resume notes[2m > [22mgoes on after the PC's reads with the history exactly as Claude wrote it, long pages and thinking included [33m1713[2mms[22m[39m
+   [33m[2m✓[22m[39m advisor round: taint, client support and resume notes[2m > [22mtakes a big body only for a resume [33m1600[2mms[22m[39m
+   [33m[2m✓[22m[39m advisor round: seals[2m > [22mrefuses history from anyone but the person and Rig [33m1569[2mms[22m[39m
+   [33m[2m✓[22m[39m advisor round: seals[2m > [22mbinds each seal to its chat and to the question it answers [33m1747[2mms[22m[39m
+   [33m[2m✓[22m[39m advisor round: seals[2m > [22mseals what the app keeps for a refused answer and for one that stopped part way [33m3250[2mms[22m[39m
+   [33m[2m✓[22m[39m Rig's recipes[2m > [22mare listed for Claude with their ids, params and when they take effect [33m1609[2mms[22m[39m
+   [33m[2m✓[22m[39m Rig's recipes[2m > [22mgo to an app that shows them as the recipe step, with Rig's tier and sentence [33m1556[2mms[22m[39m
+   [33m[2m✓[22m[39m Rig's recipes[2m > [22mgo to an older app as the command they compile to [33m1652[2mms[22m[39m
+   [33m[2m✓[22m[39m Rig's recipes[2m > [22mrefuse a recipe Rig doesn't have or a value off its list, with plain words for Claude [33m1574[2mms[22m[39m
+   [33m[2m✓[22m[39m Rig's recipes[2m > [22mcan't be offered from the website, like any command step [33m1614[2mms[22m[39m
+   [33m[2m✓[22m[39m the no-speed-up log[2m > [22mcounts each general command proposal by a shape of Rig's own words, and keeps nothing else [33m1679[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m11 passed[39m[22m[90m (11)[39m
+[2m      Tests [22m [1m[32m131 passed[39m[22m[90m (131)[39m
+[2m   Start at [22m 17:31:13
+[2m   Duration [22m 160.80s[2m (transform 1.64s, setup 0ms, collect 12.84s, tests 399.11s, environment 3ms, prepare 1.32s)[22m
+
+server exit 0
+
+> @rig/ui@0.2.8 test /tmp/src/packages/ui
+> vitest run
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/tmp/src/packages/ui[39m
+
+[90mstderr[2m | test/pages.test.tsx[2m > [22m[2mMy PC[2m > [22m[2msums up the parts in a sentence and opens a part's details from the list
+[22m[39mTHREE.WebGLRenderer: Error creating WebGL context.
+
+ [32m✓[39m test/pages.test.tsx [2m([22m[2m25 tests[22m[2m)[22m[33m 9006[2mms[22m[39m
+   [33m[2m✓[22m[39m Changes[2m > [22mlists the fixes waiting for review above the timeline with its counts [33m849[2mms[22m[39m
+   [33m[2m✓[22m[39m Changes[2m > [22mstarts with the timeline when nothing waits for review [33m395[2mms[22m[39m
+   [33m[2m✓[22m[39m Changes[2m > [22mfilters the list from the counts [33m531[2mms[22m[39m
+   [33m[2m✓[22m[39m Changes[2m > [22msays what will show up when nothing has changed yet [33m492[2mms[22m[39m
+   [33m[2m✓[22m[39m Changes[2m > [22mpoints to the waiting fixes when nothing has changed yet but some wait for review [33m406[2mms[22m[39m
+   [33m[2m✓[22m[39m Upgrades[2m > [22mis a tab of My PC that leads with Rig's pick and opens the parts for it [33m517[2mms[22m[39m
+   [33m[2m✓[22m[39m Upgrades[2m > [22mchecks memory against Atlas: same kit fits, the wrong type is hidden until asked for [33m603[2mms[22m[39m
+   [33m[2m✓[22m[39m Upgrades[2m > [22mbuilds a list with a total and the power it needs [33m458[2mms[22m[39m
+   [33m[2m✓[22m[39m Upgrades[2m > [22msearches a kind of part, filters by maker and points to matches in other kinds [33m339[2mms[22m[39m
+   [33m[2m✓[22m[39m Upgrades[2m > [22madds a part Rig doesn't list to the list, marked as not checked [33m416[2mms[22m[39m
+   [33m[2m✓[22m[39m Upgrades[2m > [22mshows where a photo goes and says the demo has none [33m426[2mms[22m[39m
+   [33m[2m✓[22m[39m Upgrades[2m > [22mshows a real listing's photo and price, names where it's from, and keeps the rest marked demo [33m396[2mms[22m[39m
+   [33m[2m✓[22m[39m Upgrades[2m > [22mchecks a graphics card against the power supply once it knows the wattage [33m680[2mms[22m[39m
+   [33m[2m✓[22m[39m Upgrades[2m > [22msays Pebble's battery doesn't need replacing yet at 89% [33m356[2mms[22m[39m
+   [33m[2m✓[22m[39m Upgrades[2m > [22msays how a part's upgrade fits once, by its chip [33m318[2mms[22m[39m
+   [33m[2m✓[22m[39m Games[2m > [22mleads with the library, with recent sessions on request [33m382[2mms[22m[39m
+ [32m✓[39m test/change-cards.test.tsx [2m([22m[2m55 tests[22m[2m)[22m[33m 11644[2mms[22m[39m
+   [33m[2m✓[22m[39m the amber card[2m > [22mneeds two presses: Review, then Apply [33m572[2mms[22m[39m
+   [33m[2m✓[22m[39m in the demo[2m > [22mapplies a command from its card, shows the result, and logs it in Changes [33m2784[2mms[22m[39m
+   [33m[2m✓[22m[39m in the demo[2m > [22mreads the current settings first when the card came without them [33m2310[2mms[22m[39m
+   [33m[2m✓[22m[39m in the demo[2m > [22mreads and applies a recipe as the command it compiles to, and logs Rig's sentence in Changes [33m1964[2mms[22m[39m
+   [33m[2m✓[22m[39m in the demo[2m > [22manswers a refused card's ask for steps [33m1187[2mms[22m[39m
+   [33m[2m✓[22m[39m a fresh read starts the card over[2m > [22mputs an amber card back at Review after its preview expired [33m566[2mms[22m[39m
+ [32m✓[39m test/native-cards.test.tsx [2m([22m[2m25 tests[22m[2m)[22m[33m 3909[2mms[22m[39m
+   [33m[2m✓[22m[39m applying a native step through the app[2m > [22mgoes through the same calls as a command, and logs it in Changes [33m380[2mms[22m[39m
+   [33m[2m✓[22m[39m applying a native step through the app[2m > [22moffers the restart into firmware setup under the steps, counts down a minute, and cancels it [33m1435[2mms[22m[39m
+   [33m[2m✓[22m[39m applying a native step through the app[2m > [22mreads, applies and undoes from the card in the demo [33m1636[2mms[22m[39m
+[90mstderr[2m | test/manuals.test.tsx[2m > [22m[2mManuals[2m > [22m[2mopens Atlas's board manual from its name or the icon beside it, with Replace and Remove under the dots
+[22m[39mTHREE.WebGLRenderer: Error creating WebGL context.
+
+[90mstderr[2m | test/manuals.test.tsx[2m > [22m[2mManuals[2m > [22m[2mgroups the board manual's sections, with the group the part needs open and the rest folded
+[22m[39mTHREE.WebGLRenderer: Error creating WebGL context.
+
+[90mstderr[2m | test/manuals.test.tsx[2m > [22m[2mManuals[2m > [22m[2masks about the part from the box at the bottom of the Manual tab when Enter is pressed
+[22m[39mTHREE.WebGLRenderer: Error creating WebGL context.
+
+[90mstderr[2m | test/manuals.test.tsx[2m > [22m[2mManuals[2m > [22m[2masks for the graphics card's exact model, and offers a PDF when the maker has none
+[22m[39mTHREE.WebGLRenderer: Error creating WebGL context.
+
+ [32m✓[39m test/logs.test.tsx [2m([22m[2m41 tests[22m[2m)[22m[33m 24537[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mis in the sidebar, counts what went wrong and filters the events by a count [33m1593[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mfilters the events to a day from the strip, with what happened on hover [33m991[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mshows each event as a row with its time and kind, opens what Windows wrote under Details, and asks about it [33m745[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mgroups events by day, with how many on each [33m610[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mshows a finished recording as what it found, and opens it from the events it caught [33m540[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mleads a recording that caught the black screen with its most likely cause, what it ruled out and what to do [33m913[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mshows the conversation that started the recording, and lets you start and stop one [33m1183[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mshows a recording in °F when that's the unit picked [33m612[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mfinds the Logs screen and a recording from the search palette [33m1121[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mopens on what's happening now: readings that move as they come in, and every log entry on Events [33m6302[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mredraws today's readings when the background log gets a newer reading, even when its count stays the same [33m733[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mshows a day of the background log with every sensor, and opens its closer look from Events [33m1091[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mshows the day, the week or the month on the same chart, saying where the readings came from [33m978[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mlists each chart's sensors under it, like a hardware monitor, picks a line out from its row, and finds any sensor [33m848[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mdraws a day from Rig's history on a PC without the background log, and says how to get more [33m558[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mopens a custom log with its highest readings and a chart of them [33m893[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mtells the part rows the graphics chip is asleep over a stretch up to now [33m562[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mgoes from filling in to sliding without a jump, once the readings reach back five minutes [33m866[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mwords a laptop's part rows for a laptop, with its battery's charge and drain instead of a highest [33m2254[2mms[22m[39m
+ [32m✓[39m test/layout.test.ts [2m([22m[2m25 tests[22m[2m)[22m[33m 12894[2mms[22m[39m
+   [33m[2m✓[22m[39m the grid while dragging[2m > [22mkeeps the drop spot still while the pointer rests or shakes at any edge of the grid [33m691[2mms[22m[39m
+   [33m[2m✓[22m[39m the grid after any change[2m > [22mnever leaves a gap, an overlap or a tile past its limits after thousands of moves, resizes, hides and adds at 12 columns [33m6611[2mms[22m[39m
+   [33m[2m✓[22m[39m the grid after any change[2m > [22mnever leaves a gap, an overlap or a tile past its limits after thousands of moves, resizes, hides and adds at 8 columns [33m4438[2mms[22m[39m
+   [33m[2m✓[22m[39m the grid after any change[2m > [22mmends a damaged saved layout without a gap [33m850[2mms[22m[39m
+[90mstderr[2m | test/manuals.test.tsx[2m > [22m[2mManuals[2m > [22m[2mshows the board's manual on the motherboard's Manual tab
+[22m[39mTHREE.WebGLRenderer: Error creating WebGL context.
+
+ [32m✓[39m test/manuals.test.tsx [2m([22m[2m18 tests[22m[2m)[22m[33m 12885[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22mis a tab of My PC with every part's manual, search and drivers [33m1632[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22masks whether a driver is current even when the maker's download page is there too [33m753[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22mon a desktop, lists the graphics card driver and the BIOS, with no laptop maker's page [33m649[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22mon a laptop, leads with the maker's support page, then the graphics driver and the BIOS [33m534[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22mon a laptop, suggests a manual for a dock, monitor, mouse or charger, not a case or cooler [33m471[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22mlists each part's manual as a row, with no Ready badge and one box for opening a manual [33m388[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22mopens Atlas's board manual from its name or the icon beside it, with Replace and Remove under the dots [33m533[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22mgroups the board manual's sections, with the group the part needs open and the rest folded [33m712[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22masks about the part from the box at the bottom of the Manual tab when Enter is pressed [33m600[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22masks for the graphics card's exact model, and offers a PDF when the maker has none [33m453[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22mfinds and reads Pebble's service guide from the laptop's Manual tab [33m638[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22masks which case it is before looking, since Windows can't see the case [33m366[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22madds a manual for something that isn't a part, like the monitor, on the Manuals tab [33m301[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22mfinds manual pages from Ctrl K and opens the viewer at the page found [33m846[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22mlists the diagram pages in Ctrl K by name [33m650[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22mshows the board's manual on the motherboard's Manual tab [33m518[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22mpoints the memory part at the board manual's slot page [33m409[2mms[22m[39m
+   [33m[2m✓[22m[39m Manuals[2m > [22mopens a manual source from a chat answer at its page [33m2429[2mms[22m[39m
+[90mstderr[2m | test/settings.test.tsx[2m > [22m[2mSettings[2m > [22m[2mdeletes an account only after DELETE is typed
+[22m[39mError: Not implemented: navigation (except hash changes)
+    at module.exports (/tmp/src/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at navigateFetch (/tmp/src/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)
+    at exports.navigate (/tmp/src/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)
+    at LocationImpl.reload (/tmp/src/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/window/Location-impl.js:226:5)
+    at Location.reload (/tmp/src/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/generated/Location.js:102:36)
+    at run (/tmp/src/packages/ui/src/pages/settings/AccountSection.tsx:63:16) [90mundefined[39m
+
+ [32m✓[39m test/settings.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[33m 9726[2mms[22m[39m
+   [33m[2m✓[22m[39m Settings[2m > [22mopens from the account menu and shows the demo account, without deleting it [33m1492[2mms[22m[39m
+   [33m[2m✓[22m[39m Settings[2m > [22mis found by Ctrl K search [33m901[2mms[22m[39m
+   [33m[2m✓[22m[39m Settings[2m > [22mshows temperatures in °F everywhere once picked, and remembers it [33m1473[2mms[22m[39m
+   [33m[2m✓[22m[39m Settings[2m > [22mhas a Notifications section with a switch for each kind of alert, found by searching for alerts [33m686[2mms[22m[39m
+   [33m[2m✓[22m[39m Settings[2m > [22mdownloads the account's data as a JSON file [33m2129[2mms[22m[39m
+   [33m[2m✓[22m[39m Settings[2m > [22mdeletes an account only after DELETE is typed [33m427[2mms[22m[39m
+   [33m[2m✓[22m[39m Settings[2m > [22msays nothing was removed when deleting fails [33m408[2mms[22m[39m
+   [33m[2m✓[22m[39m Settings[2m > [22mturns starting with Windows on in the desktop app [33m415[2mms[22m[39m
+   [33m[2m✓[22m[39m Settings[2m > [22mshows the version from the root package.json, and on desktop the server it signs in to [33m608[2mms[22m[39m
+   [33m[2m✓[22m[39m Settings[2m > [22mfinds the version in Ctrl K search [33m669[2mms[22m[39m
+ [32m✓[39m test/games.test.tsx [2m([22m[2m14 tests[22m[2m)[22m[33m 5708[2mms[22m[39m
+   [33m[2m✓[22m[39m Games[2m > [22mis a tab of Logs, marked as the one open [33m819[2mms[22m[39m
+   [33m[2m✓[22m[39m Games[2m > [22mlists the week's games most played first and opens one [33m996[2mms[22m[39m
+   [33m[2m✓[22m[39m Games[2m > [22msorts the list by most played, hottest or most recent, and still opens a game [33m416[2mms[22m[39m
+   [33m[2m✓[22m[39m Games[2m > [22mholds the chart's readout at the peak of the session picked [33m595[2mms[22m[39m
+   [33m[2m✓[22m[39m Games[2m > [22mshows each session as ten-minute squares and says the card gets hot sooner as dust builds up [33m641[2mms[22m[39m
+   [33m[2m✓[22m[39m Games[2m > [22msays the card stayed cool, with no advice, for a game that never got near the limit [33m578[2mms[22m[39m
+   [33m[2m✓[22m[39m Games[2m > [22mshows no tuning for games without measurements [33m318[2mms[22m[39m
+ [32m✓[39m test/dashboard.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[33m 12044[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home[2m > [22mmoves a widget with the arrow keys and resizes it with shift, saying what changed [33m1550[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home[2m > [22mgives a chart its compact content once its tile is too short for the full one [33m983[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home[2m > [22mhides a widget from its corner, closes the gap, and adds it back from the library [33m1331[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home[2m > [22mhides the focused widget with Delete and moves focus to the one that takes its place, or the last one [33m729[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home[2m > [22mresizes Health taller and shorter from its bottom edge, the tile and its landing spot agreeing and the tiles below moving out of the way [33m737[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home[2m > [22mundoes the last change from the note, and with Ctrl Z [33m947[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home[2m > [22mchanges what a widget shows when its style and tone change, and sizes and moves it without dragging [33m1515[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home[2m > [22mputs everything back after asking first [33m1116[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home[2m > [22mkeeps the layout for the account across visits [33m1409[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home[2m > [22mcarries a first version layout over to the grid [33m380[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home[2m > [22menters customizing from a widget's handle, or a long press on it, and leaves with Escape [33m1344[2mms[22m[39m
+ [32m✓[39m test/battery.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[33m 5746[2mms[22m[39m
+   [33m[2m✓[22m[39m The battery on a laptop[2m > [22mshows the charge, the time left, today's story and ways to stretch it [33m907[2mms[22m[39m
+   [33m[2m✓[22m[39m The battery on a laptop[2m > [22mreviews a saver before anything changes, and it leaves the list once made [33m507[2mms[22m[39m
+   [33m[2m✓[22m[39m The battery on a laptop[2m > [22mopens a worn battery's finding on the battery's own replacement [33m882[2mms[22m[39m
+   [33m[2m✓[22m[39m The battery on a laptop[2m > [22mshows nothing of it on a desktop [33m507[2mms[22m[39m
+   [33m[2m✓[22m[39m Stopping charging short of full[2m > [22msays so on the laptop whose maker's app holds it at 80%, and offers nothing more [33m400[2mms[22m[39m
+   [33m[2m✓[22m[39m Stopping charging short of full[2m > [22mon the laptop that sits at 100% on the charger, names its maker's app and asks about it, since Rig can't set it there [33m460[2mms[22m[39m
+   [33m[2m✓[22m[39m Stopping charging short of full[2m > [22mon an HP, reviews the firmware change on its own card, sets it once approved, and lists it in Changes [33m798[2mms[22m[39m
+   [33m[2m✓[22m[39m How much battery each sleep used[2m > [22mlists the gaming laptop's bad night first, flagged, with what woke it and a next step [33m425[2mms[22m[39m
+   [33m[2m✓[22m[39m How much battery each sleep used[2m > [22msays so on Home in Things to look at, once [33m567[2mms[22m[39m
+ [32m✓[39m test/smooth-shell.test.tsx [2m([22m[2m14 tests[22m[2m)[22m[33m 6766[2mms[22m[39m
+   [33m[2m✓[22m[39m Upgrades tab[2m > [22mstarts on the kind of part Rig picked, with its pick already on top, and stays there [33m1049[2mms[22m[39m
+   [33m[2m✓[22m[39m Upgrades tab[2m > [22mkeeps the parts on screen when coming back to the tab [33m458[2mms[22m[39m
+   [33m[2m✓[22m[39m Upgrades tab[2m > [22msays it's checking while the free fix's review loads, and takes one press [33m441[2mms[22m[39m
+   [33m[2m✓[22m[39m Escape closes only what's on top[2m > [22mcloses search over the review sheet and leaves the sheet open [33m477[2mms[22m[39m
+   [33m[2m✓[22m[39m Escape closes only what's on top[2m > [22mcloses search over a manual and leaves the manual open [33m723[2mms[22m[39m
+   [33m[2m✓[22m[39m Escape closes only what's on top[2m > [22mcloses the PC menu and keeps the open part, with focus back on the menu's button [33m485[2mms[22m[39m
+   [33m[2m✓[22m[39m Search[2m > [22mkeeps the highlighted line in view as the arrow keys move it [33m580[2mms[22m[39m
+   [33m[2m✓[22m[39m Search[2m > [22mopens a Settings section while Settings is already open, and doesn't open it again next time [33m583[2mms[22m[39m
+   [33m[2m✓[22m[39m Presses that take a moment[2m > [22mclears the toast when Undo is pressed, so it can't be pressed twice [33m716[2mms[22m[39m
+   [33m[2m✓[22m[39m Presses that take a moment[2m > [22msays it's signing out, and says so when it can't [33m466[2mms[22m[39m
+   [33m[2m✓[22m[39m Presses that take a moment[2m > [22mholds the Start with Windows switch while Windows asks [33m332[2mms[22m[39m
+   [33m[2m✓[22m[39m Presses that take a moment[2m > [22mrenames the PC once when Done follows typing a name [33m432[2mms[22m[39m
+ [32m✓[39m test/smooth-home.test.tsx [2m([22m[2m13 tests[22m[2m)[22m[33m 9327[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home smoothly[2m > [22mputs focus back on Customize Home after Done without scrolling the page [33m1529[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home smoothly[2m > [22mkeeps focus on the widget customizing was finished from [33m1019[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home smoothly[2m > [22mdims the move arrows a widget can't use, and keeps focus on an arrow that still moves it [33m899[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home smoothly[2m > [22mshuts the bar's panels when their button is pressed again, and says which is open [33m763[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home smoothly[2m > [22mkeeps focus in the widget library after adding one, on the one that takes its place [33m1004[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home smoothly[2m > [22mkeeps focus in the library when an empty Home's Add widget button gives way to the bar's [33m884[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home smoothly[2m > [22mshuts a phone's options sheet on the tap's click, not as the finger lands [33m549[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home on a phone[2m > [22mkeeps the first widget on screen where it was when the list opens up for customizing [33m701[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home on a phone[2m > [22mkeeps focus on a widget moved down with the arrow keys [33m711[2mms[22m[39m
+   [33m[2m✓[22m[39m customizing Home on a phone[2m > [22mkeeps focus on a step button after a move, or moves it to the other one once the end is reached [33m1184[2mms[22m[39m
+ [32m✓[39m test/gpu-view.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 5191[2mms[22m[39m
+   [33m[2m✓[22m[39m The graphics card on My PC[2m > [22mopens on the Ports tab with the screen on its one HDMI output named [33m987[2mms[22m[39m
+   [33m[2m✓[22m[39m The graphics card on My PC[2m > [22msays one of the DisplayPort outputs is in use without saying which [33m519[2mms[22m[39m
+   [33m[2m✓[22m[39m The graphics card on My PC[2m > [22msays which card it is and where its list of outputs and plugs came from [33m479[2mms[22m[39m
+   [33m[2m✓[22m[39m The graphics card on My PC[2m > [22mnames a card from Windows' ids without asking [33m497[2mms[22m[39m
+   [33m[2m✓[22m[39m The graphics card on My PC[2m > [22masks once which card it is, and shows no outputs or plugs after "I'm not sure", only the screens and the plugs such cards come with [33m543[2mms[22m[39m
+   [33m[2m✓[22m[39m The graphics card on My PC[2m > [22mtakes a pick from the card's page and shows that card's own outputs and plugs [33m616[2mms[22m[39m
+   [33m[2m✓[22m[39m The graphics card on My PC[2m > [22moffers only the maker's models, and shows a picked RX 6700 XT's own power plugs with the screens [33m482[2mms[22m[39m
+   [33m[2m✓[22m[39m The graphics card on My PC[2m > [22mmarks the outputs on the card and zooms in on a click [33m451[2mms[22m[39m
+   [33m[2m✓[22m[39m The graphics card on My PC[2m > [22msays what's on an output when the card is pointed at, and lights its row [33m305[2mms[22m[39m
+   [33m[2m✓[22m[39m The graphics card on My PC[2m > [22mputs Reset view back to the whole card [33m309[2mms[22m[39m
+ [32m✓[39m test/part-by-part.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[33m 7387[2mms[22m[39m
+   [33m[2m✓[22m[39m Your PC, part by part[2m > [22mstarts a new Home with each part on a line of its own, in plain words, under the 3D view [33m1224[2mms[22m[39m
+   [33m[2m✓[22m[39m Your PC, part by part[2m > [22msays a laptop's processor at its limit in a game is working as built, in the headline and on its row [33m843[2mms[22m[39m
+   [33m[2m✓[22m[39m Your PC, part by part[2m > [22mreads a laptop's battery by its charge, and leaves out the parts Rig can never read [33m576[2mms[22m[39m
+   [33m[2m✓[22m[39m Your PC, part by part[2m > [22mkeeps a battery's usual 100% inside the end of its track [33m414[2mms[22m[39m
+   [33m[2m✓[22m[39m Your PC, part by part[2m > [22msays a battery held at one charge all week once, not three times [33m513[2mms[22m[39m
+   [33m[2m✓[22m[39m Your PC, part by part[2m > [22mwords the usual for work when the busy hours weren't games [33m492[2mms[22m[39m
+   [33m[2m✓[22m[39m Your PC, part by part[2m > [22mopens a part in My PC from its row [33m692[2mms[22m[39m
+   [33m[2m✓[22m[39m Your PC, part by part[2m > [22msays Rig is still learning each part's usual on a PC with no history yet [33m424[2mms[22m[39m
+   [33m[2m✓[22m[39m Your PC, part by part[2m > [22mkeeps a Home saved with the 3D view in a 3D widget of its own, and adds part by part back from the library [33m1149[2mms[22m[39m
+   [33m[2m✓[22m[39m Your PC, part by part[2m > [22mputs the 3D view at the top of a Home saved before it had one [33m621[2mms[22m[39m
+   [33m[2m✓[22m[39m Your PC, part by part[2m > [22mkeeps a PC widget saved before it had styles in 3D [33m421[2mms[22m[39m
+ [32m✓[39m test/protection.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[33m 3158[2mms[22m[39m
+   [33m[2m✓[22m[39m the Changes page while a protection is off[2m > [22mshows it with its countdown until it is back on, and turns it back on now [33m1144[2mms[22m[39m
+   [33m[2m✓[22m[39m the Changes page while a protection is off[2m > [22mkeeps it off only after a second card of its own, with the typed word [33m905[2mms[22m[39m
+   [33m[2m✓[22m[39m the Changes page while a protection is off[2m > [22mdrops the second card when the person says not now, and keeps nothing off [33m868[2mms[22m[39m
+ [32m✓[39m test/smooth-logs.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[33m 6760[2mms[22m[39m
+   [33m[2m✓[22m[39m Changes[2m > [22msays Undoing… on the button until the undo finishes [33m1021[2mms[22m[39m
+   [33m[2m✓[22m[39m Changes[2m > [22mkeeps a change's details open when another change that day is undone [33m757[2mms[22m[39m
+   [33m[2m✓[22m[39m Changes[2m > [22msays it's reading the settings while a waiting fix opens for review [33m747[2mms[22m[39m
+   [33m[2m✓[22m[39m Chat[2m > [22msays it's reading the settings while a proposal opens for review [33m1564[2mms[22m[39m
+   [33m[2m✓[22m[39m Chat[2m > [22msays Approving… and holds both buttons while Windows asks for permission [33m545[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22msays Stopping… on Stop until the recording has stopped [33m591[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22msays Stopping… on a recording's own page, and keeps its readings if a later read fails [33m670[2mms[22m[39m
+   [33m[2m✓[22m[39m Logs[2m > [22mshows a day's tip for a mouse but not after a tap [33m419[2mms[22m[39m
+   [33m[2m✓[22m[39m Games[2m > [22mgoes back to where the list was after All games [33m444[2mms[22m[39m
+ [32m✓[39m test/appearance.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[33m 4720[2mms[22m[39m
+   [33m[2m✓[22m[39m Appearance in Settings[2m > [22mstarts in Brass with the shipped tokens and nothing to reset [33m1112[2mms[22m[39m
+   [33m[2m✓[22m[39m Appearance in Settings[2m > [22mapplies a preset at once, everywhere, and remembers it after the app reopens [33m858[2mms[22m[39m
+   [33m[2m✓[22m[39m Appearance in Settings[2m > [22mtakes custom colors, warns about a dark one and fixes it, and resets to Brass [33m741[2mms[22m[39m
+   [33m[2m✓[22m[39m Appearance in Settings[2m > [22mkeeps the dark color, page, corners and density under More appearance options [33m513[2mms[22m[39m
+   [33m[2m✓[22m[39m Appearance in Settings[2m > [22mchanges the dark color, page, corners, density, text size and motion, and resets them all [33m728[2mms[22m[39m
+   [33m[2m✓[22m[39m Appearance in Settings[2m > [22mfollows a change made in another window [33m305[2mms[22m[39m
+ [32m✓[39m test/chat.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 7482[2mms[22m[39m
+   [33m[2m✓[22m[39m Ask[2m > [22moffers questions to start with before anything is asked [33m1163[2mms[22m[39m
+   [33m[2m✓[22m[39m Ask[2m > [22mshows what Rig can see now as one line of readings [33m648[2mms[22m[39m
+   [33m[2m✓[22m[39m Ask[2m > [22msends with Enter, keeps Shift and Enter for a new line, and shows Rig's answer [33m1883[2mms[22m[39m
+   [33m[2m✓[22m[39m Ask[2m > [22mstarts a new chat [33m1803[2mms[22m[39m
+   [33m[2m✓[22m[39m A failed answer[2m > [22mcan be asked again with Retry, which replaces the failed try [33m459[2mms[22m[39m
+   [33m[2m✓[22m[39m A failed answer[2m > [22moffers Retry only on the newest answer [33m539[2mms[22m[39m
+   [33m[2m✓[22m[39m What Rig is doing[2m > [22mshows each step as it happens, then folds them away above the answer [33m525[2mms[22m[39m
+   [33m[2m✓[22m[39m What Rig is doing[2m > [22mkeeps nothing extra on an answer that only looked over the readings [33m460[2mms[22m[39m
+ [32m✓[39m test/board-view.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[33m 5295[2mms[22m[39m
+   [33m[2m✓[22m[39m The motherboard on My PC[2m > [22mhas no Heat toggle on My PC [33m939[2mms[22m[39m
+   [33m[2m✓[22m[39m The motherboard on My PC[2m > [22mopens on the Slots tab, with each memory stick in its slot [33m575[2mms[22m[39m
+   [33m[2m✓[22m[39m The motherboard on My PC[2m > [22mcounts the M.2 drives without saying which slot, and says it can't see the front panel [33m440[2mms[22m[39m
+   [33m[2m✓[22m[39m The motherboard on My PC[2m > [22mlights a row's slots on the board while it's pointed at, and zooms in on a click [33m408[2mms[22m[39m
+   [33m[2m✓[22m[39m The motherboard on My PC[2m > [22msays what's in a slot when the board is pointed at, and lights its row [33m387[2mms[22m[39m
+   [33m[2m✓[22m[39m The motherboard on My PC[2m > [22mnames the pin under the pointer on a header [33m408[2mms[22m[39m
+   [33m[2m✓[22m[39m The motherboard on My PC[2m > [22mmarks the slots in use and the free ones on the board, and leaves unmarked what Rig can't place [33m513[2mms[22m[39m
+   [33m[2m✓[22m[39m The motherboard on My PC[2m > [22mturns and moves with the same mouse buttons as the whole PC, and goes back to all parts from inside the 3D view [33m456[2mms[22m[39m
+   [33m[2m✓[22m[39m The motherboard on My PC[2m > [22mhas a Cables tab with each power cable in the order to plug them in, drawn on the board [33m312[2mms[22m[39m
+   [33m[2m✓[22m[39m The motherboard on My PC[2m > [22mlights a cable on the board while its row is pointed at, zooms to its plug on a click, and takes the cables off on leaving the tab [33m302[2mms[22m[39m
+ [32m✓[39m test/overview.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[33m 6103[2mms[22m[39m
+   [33m[2m✓[22m[39m Home charts[2m > [22msays Rig is still learning on a PC with no history yet [33m1263[2mms[22m[39m
+   [33m[2m✓[22m[39m Home charts[2m > [22mleads each chart of the week with its headline number [33m671[2mms[22m[39m
+   [33m[2m✓[22m[39m Home charts[2m > [22mnames the game on each evening it was played [33m530[2mms[22m[39m
+   [33m[2m✓[22m[39m Home charts[2m > [22mbrings back the original styles by default: capsules, a dot grid and pills with initials [33m563[2mms[22m[39m
+   [33m[2m✓[22m[39m Home hero in 3D[2m > [22mnames each main part's model once and shows its temperature as a big figure by part kind, opening in My PC [33m787[2mms[22m[39m
+   [33m[2m✓[22m[39m Home hero in 3D[2m > [22mcounts what needs a look beside the heading and opens it from the greeting [33m501[2mms[22m[39m
+   [33m[2m✓[22m[39m Home hero in 3D[2m > [22mturns heat and the exploded view on in the hero, and puts the scene back on leaving [33m817[2mms[22m[39m
+   [33m[2m✓[22m[39m Home hero in 3D[2m > [22masks Rig a suggested question from the Ask Rig widget [33m472[2mms[22m[39m
+   [33m[2m✓[22m[39m Home hero in 3D[2m > [22msays there's nothing to look at on a PC without issues [33m464[2mms[22m[39m
+ [32m✓[39m test/storage-map.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[33m 5743[2mms[22m[39m
+   [33m[2m✓[22m[39m Storage map[2m > [22mopens the storage part on its drives, Windows' drive first [33m959[2mms[22m[39m
+   [33m[2m✓[22m[39m Storage map[2m > [22msplits each drive by what fills it, naming the biggest things [33m700[2mms[22m[39m
+   [33m[2m✓[22m[39m Storage map[2m > [22mshows each drive's health beside it, and says what Windows doesn't report [33m518[2mms[22m[39m
+   [33m[2m✓[22m[39m Storage map[2m > [22mmeasures again in the background, and says so while it runs [33m521[2mms[22m[39m
+   [33m[2m✓[22m[39m Storage map[2m > [22mcounts each drive's free space in the games on it, and offers one game to move to the roomier drive [33m528[2mms[22m[39m
+   [33m[2m✓[22m[39m Free up space[2m > [22mlists what's safe to clear under the drives, with what each frees and the steps behind Details [33m519[2mms[22m[39m
+   [33m[2m✓[22m[39m Free up space[2m > [22mlists games not played in months as uninstalls from their launcher, never as files to delete [33m442[2mms[22m[39m
+   [33m[2m✓[22m[39m Free up space[2m > [22mturns on Storage Sense only through its own card: read first, applied once approved, and in Changes after [33m1213[2mms[22m[39m
+   [33m[2m✓[22m[39m Free up space[2m > [22msays where it works on the website, and offers to ask instead [33m341[2mms[22m[39m
+ [32m✓[39m test/alerts.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 5095[2mms[22m[39m
+   [33m[2m✓[22m[39m alerts in Things to look at[2m > [22mshows the demo desktop's graphics card running hotter than it used to [33m1132[2mms[22m[39m
+   [33m[2m✓[22m[39m alerts in Things to look at[2m > [22mputs the most severe first and leaves out the issues an alert already covers [33m659[2mms[22m[39m
+   [33m[2m✓[22m[39m alerts in Things to look at[2m > [22mtakes the place of 'Nothing needs a look' [33m549[2mms[22m[39m
+   [33m[2m✓[22m[39m alerts in Things to look at[2m > [22mopens what's safe to clear, not the chat, when a drive is nearly full [33m678[2mms[22m[39m
+   [33m[2m✓[22m[39m alerts in Things to look at[2m > [22masks Rig about an alert when it's opened [33m688[2mms[22m[39m
+   [33m[2m✓[22m[39m alerts in Things to look at[2m > [22mshows an alert's temperatures in °F once picked, and asks in °F [33m543[2mms[22m[39m
+   [33m[2m✓[22m[39m alerts in Things to look at[2m > [22mcounts only the kinds left on in Home's status line [33m320[2mms[22m[39m
+   [33m[2m✓[22m[39m alerts in Things to look at[2m > [22mhides a kind that was turned off on this device [33m475[2mms[22m[39m
+[90mstderr[2m | test/laptop-agree.test.tsx[2m > [22m[2mTwo screens, one figure[2m > [22m[2mcalls demo-atlas's graphics "Graphics card" on Home, its own page and Logs
+[22m[39mTHREE.WebGLRenderer: Error creating WebGL context.
+
+[90mstderr[2m | test/navigation.test.tsx[2m > [22m[2mnavigation[2m > [22m[2mopens a part's own page when it's picked in Home's 3D view
+[22m[39mTHREE.WebGLRenderer: Error creating WebGL context.
+
+ [32m✓[39m test/navigation.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 4056[2mms[22m[39m
+   [33m[2m✓[22m[39m navigation[2m > [22mgroups the pages by what you came to do, and keeps Settings in the account menu [33m1321[2mms[22m[39m
+   [33m[2m✓[22m[39m navigation[2m > [22mopens Settings from the account menu on a phone, and Back then leaves Settings [33m705[2mms[22m[39m
+   [33m[2m✓[22m[39m navigation[2m > [22mfinds a page from everyday words and opens it [33m769[2mms[22m[39m
+   [33m[2m✓[22m[39m navigation[2m > [22mfinds things when the words are typed in any order [33m569[2mms[22m[39m
+   [33m[2m✓[22m[39m navigation[2m > [22mopens a part's own page when it's picked in Home's 3D view [33m451[2mms[22m[39m
+ [32m✓[39m test/laptop-agree.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[33m 11859[2mms[22m[39m
+   [33m[2m✓[22m[39m Two screens, one figure[2m > [22mgives demo-pebble's drive the same temperature on Home as on its own page [33m1385[2mms[22m[39m
+   [33m[2m✓[22m[39m Two screens, one figure[2m > [22mgives demo-atlas's drive the same temperature on Home as on its own page [33m872[2mms[22m[39m
+   [33m[2m✓[22m[39m Two screens, one figure[2m > [22mgives demo-pebble's processor the same usual range in games on Home as on its own page [33m621[2mms[22m[39m
+   [33m[2m✓[22m[39m Two screens, one figure[2m > [22mgives demo-comet's processor the same usual range in games on Home as on its own page [33m918[2mms[22m[39m
+   [33m[2m✓[22m[39m Two screens, one figure[2m > [22mgives demo-atlas's processor the same usual range in games on Home as on its own page [33m622[2mms[22m[39m
+   [33m[2m✓[22m[39m Two screens, one figure[2m > [22mgives the battery one time left on its page, not two [33m379[2mms[22m[39m
+   [33m[2m✓[22m[39m Two screens, one figure[2m > [22msays a night that drained the battery once on Home, where it can be acted on, and once on the battery's page [33m521[2mms[22m[39m
+   [33m[2m✓[22m[39m Two screens, one figure[2m > [22msays the same of a laptop's memory on its Upgrade tab and on Upgrades [33m492[2mms[22m[39m
+   [33m[2m✓[22m[39m Two screens, one figure[2m > [22mgives demo-comet's Slow or loud a headline that points to the reasons, not one that repeats the first [33m838[2mms[22m[39m
+   [33m[2m✓[22m[39m Two screens, one figure[2m > [22mgives demo-atlas's Slow or loud a headline that points to the reasons, not one that repeats the first [33m649[2mms[22m[39m
+   [33m[2m✓[22m[39m Two screens, one figure[2m > [22mcalls demo-comet's graphics "Graphics" on Home, its own page and Logs [33m2286[2mms[22m[39m
+   [33m[2m✓[22m[39m Two screens, one figure[2m > [22mcalls demo-atlas's graphics "Graphics card" on Home, its own page and Logs [33m2273[2mms[22m[39m
+ [32m✓[39m test/startup-apps.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 4307[2mms[22m[39m
+   [33m[2m✓[22m[39m Startup apps[2m > [22mopens from Home's finding with a switch for every app, and nothing to review yet [33m1171[2mms[22m[39m
+   [33m[2m✓[22m[39m Startup apps[2m > [22mreviews only the switches you flipped, and changes nothing until you approve [33m841[2mms[22m[39m
+   [33m[2m✓[22m[39m Startup apps[2m > [22msets every app Rig suggests turning off at once, then turns them off once approved [33m746[2mms[22m[39m
+   [33m[2m✓[22m[39m Startup apps[2m > [22mopens from Ctrl K [33m489[2mms[22m[39m
+   [33m[2m✓[22m[39m Startup apps[2m > [22masks Rig about them from the list [33m565[2mms[22m[39m
+   [33m[2m✓[22m[39m Startup apps[2m > [22mis read-only where the PC can't be changed from, like the website [33m494[2mms[22m[39m
+ [32m✓[39m test/signin.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 431[2mms[22m[39m
+ [32m✓[39m test/chat-answer.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 3430[2mms[22m[39m
+   [33m[2m✓[22m[39m Rig's answers[2m > [22mshow each list item on its own line, with its bold label, after streaming in [33m3412[2mms[22m[39m
+ [32m✓[39m test/polish.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 3519[2mms[22m[39m
+   [33m[2m✓[22m[39m Greeting[2m > [22mgreets a signed-in person by first name, and nobody in the demo [33m1484[2mms[22m[39m
+   [33m[2m✓[22m[39m When the server can't be reached[2m > [22msays so calmly on the website instead of showing sign-in, and tries again [33m425[2mms[22m[39m
+   [33m[2m✓[22m[39m Escape and focus[2m > [22mcloses the search palette from anywhere and puts focus back [33m493[2mms[22m[39m
+   [33m[2m✓[22m[39m Escape and focus[2m > [22mlets Tab move through the palette until something is typed [33m466[2mms[22m[39m
+   [33m[2m✓[22m[39m Escape and focus[2m > [22mcloses Customize, then the part's details, with Escape [33m601[2mms[22m[39m
+ [32m✓[39m test/app.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 3382[2mms[22m[39m
+   [33m[2m✓[22m[39m Rig app on demo data[2m > [22mrenders every screen [33m1472[2mms[22m[39m
+   [33m[2m✓[22m[39m Rig app on demo data[2m > [22msays when reading the PC stalls, and carries on after Try again [33m390[2mms[22m[39m
+   [33m[2m✓[22m[39m Rig app on demo data[2m > [22mkeeps the account at the bottom of the sidebar [33m383[2mms[22m[39m
+   [33m[2m✓[22m[39m Rig app on demo data[2m > [22mlogs a dust clean from the cooling part [33m336[2mms[22m[39m
+   [33m[2m✓[22m[39m Rig app on demo data[2m > [22mreviews a change before making it, then undoes it [33m579[2mms[22m[39m
+ [32m✓[39m test/can-it-run.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 10130[2mms[22m[39m
+   [33m[2m✓[22m[39m can it run a game[2m > [22mcompares the desktop with a game's recommended specs, part by part, and says where they came from [33m2057[2mms[22m[39m
+   [33m[2m✓[22m[39m can it run a game[2m > [22mnames the part that holds the laptop back, and says when it's below the minimum [33m2517[2mms[22m[39m
+   [33m[2m✓[22m[39m can it run a game[2m > [22mpoints to Upgrades for the part holding a desktop back [33m1471[2mms[22m[39m
+   [33m[2m✓[22m[39m can it run a game[2m > [22msays plainly when it couldn't find a game, or can't look from here [33m2084[2mms[22m[39m
+   [33m[2m✓[22m[39m can it run a game[2m > [22mopens from Ctrl K with the game typed there [33m1999[2mms[22m[39m
+ [32m✓[39m test/slow-loud.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 4731[2mms[22m[39m
+   [33m[2m✓[22m[39m why is it slow or loud[2m > [22mopens from Home and names what keeps the PC busy, with a step for each cause [33m1297[2mms[22m[39m
+   [33m[2m✓[22m[39m why is it slow or loud[2m > [22msays plainly when nothing looks wrong, and what it checked [33m798[2mms[22m[39m
+   [33m[2m✓[22m[39m why is it slow or loud[2m > [22mstill answers where the apps can't be read, and says what that needs [33m564[2mms[22m[39m
+   [33m[2m✓[22m[39m why is it slow or loud[2m > [22mopens from Ctrl K [33m871[2mms[22m[39m
+   [33m[2m✓[22m[39m why is it slow or loud[2m > [22mon the gaming laptop, says a game is on the built-in graphics and that it's on battery, and moves the game through review [33m1199[2mms[22m[39m
+ [32m✓[39m test/net-check.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 4934[2mms[22m[39m
+   [33m[2m✓[22m[39m Is it my PC or my internet?[2m > [22mchecks Atlas over its cable and says its side is fine [33m1577[2mms[22m[39m
+   [33m[2m✓[22m[39m Is it my PC or my internet?[2m > [22mfinds Pebble's weak Wi-Fi, says what to do, and asks Rig about it [33m974[2mms[22m[39m
+   [33m[2m✓[22m[39m Is it my PC or my internet?[2m > [22mstarts from the Ask page's questions too, without asking the chat [33m734[2mms[22m[39m
+   [33m[2m✓[22m[39m Is it my PC or my internet?[2m > [22mon the website, says the check runs from the Rig app on that PC [33m915[2mms[22m[39m
+   [33m[2m✓[22m[39m Is it my PC or my internet?[2m > [22msays when the check couldn't run, and offers to try again [33m732[2mms[22m[39m
+ [32m✓[39m test/laptop-words.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 4077[2mms[22m[39m
+   [33m[2m✓[22m[39m laptop words[2m > [22mnames a laptop a laptop in the sidebar, on My laptop and in search [33m1535[2mms[22m[39m
+   [33m[2m✓[22m[39m laptop words[2m > [22mnever calls Pebble a PC on the screens about it [33m883[2mms[22m[39m
+   [33m[2m✓[22m[39m laptop words[2m > [22mdraws a laptop in the sidebar and names the tab My laptop [33m574[2mms[22m[39m
+   [33m[2m✓[22m[39m laptop words[2m > [22msays Whole laptop in the Logs Show menu [33m515[2mms[22m[39m
+   [33m[2m✓[22m[39m laptop words[2m > [22mstill calls a desktop a PC [33m567[2mms[22m[39m
+ [32m✓[39m test/updates.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 3680[2mms[22m[39m
+   [33m[2m✓[22m[39m Updates[2m > [22mopens the app as usual when an update is ready, with a small notice instead of a dialog [33m1123[2mms[22m[39m
+   [33m[2m✓[22m[39m Updates[2m > [22mhides the notice on Not now, and keeps the Update button in Settings [33m951[2mms[22m[39m
+   [33m[2m✓[22m[39m Updates[2m > [22minstalls from the notice, and says Rig will close and open again [33m593[2mms[22m[39m
+   [33m[2m✓[22m[39m Updates[2m > [22msays when this is the newest version, and checks again on request [33m536[2mms[22m[39m
+   [33m[2m✓[22m[39m Updates[2m > [22mhas no Updates section or notice on the website [33m475[2mms[22m[39m
+ [32m✓[39m test/sceneLabels.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 95[2mms[22m[39m
+ [32m✓[39m test/week-story.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 2875[2mms[22m[39m
+   [33m[2m✓[22m[39m The week as a story[2m > [22msays what stood out, compares the week with the one before, and lists what happened [33m1668[2mms[22m[39m
+   [33m[2m✓[22m[39m The week as a story[2m > [22mfollows the temperature unit picked in Settings [33m1203[2mms[22m[39m
+ [32m✓[39m test/home-polish.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 5877[2mms[22m[39m
+   [33m[2m✓[22m[39m Home's panels[2m > [22moffers Undo after a style change in a widget's options, and Undo puts it back [33m1954[2mms[22m[39m
+   [33m[2m✓[22m[39m Home's panels[2m > [22msays which switch changed, so the Undo note is clear [33m1059[2mms[22m[39m
+   [33m[2m✓[22m[39m Home's panels[2m > [22mkeeps Tab inside an open panel [33m748[2mms[22m[39m
+   [33m[2m✓[22m[39m Home's panels[2m > [22mleaves corners and density to Settings and opens Appearance from Home's layout panel [33m884[2mms[22m[39m
+   [33m[2m✓[22m[39m Home's panels[2m > [22mkeeps the Add widget panel open on the bar once the empty Home's button goes [33m810[2mms[22m[39m
+   [33m[2m✓[22m[39m a new PC on Home[2m > [22mreads as new, not broken, before Rig has scored it or found its parts [33m419[2mms[22m[39m
+ [32m✓[39m test/boardLayout.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m test/smooth-state.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 3829[2mms[22m[39m
+   [33m[2m✓[22m[39m Steady interactions[2m > [22mkeeps the chart up while another range loads [33m1284[2mms[22m[39m
+   [33m[2m✓[22m[39m Steady interactions[2m > [22mnames the change it just made, with Undo beside it [33m694[2mms[22m[39m
+   [33m[2m✓[22m[39m Steady interactions[2m > [22mundoes once however many times Undo is pressed while it works [33m569[2mms[22m[39m
+   [33m[2m✓[22m[39m Steady interactions[2m > [22mdoesn't open search over another dialog [33m305[2mms[22m[39m
+   [33m[2m✓[22m[39m Steady interactions[2m > [22mgoes back to where the Logs list was scrolled after a recording [33m682[2mms[22m[39m
+ [32m✓[39m test/laptop-model.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 249[2mms[22m[39m
+ [32m✓[39m test/styles.test.mjs [2m([22m[2m4 tests[22m[2m)[22m[33m 563[2mms[22m[39m
+   [33m[2m✓[22m[39m stylesheet[2m > [22mstyles only classes that appear in the app's source [33m386[2mms[22m[39m
+ [32m✓[39m test/safety.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 2918[2mms[22m[39m
+   [33m[2m✓[22m[39m safe and up to date[2m > [22mshows the four rows on My PC's Safety tab, with a chip only on the one that needs a look [33m807[2mms[22m[39m
+   [33m[2m✓[22m[39m safe and up to date[2m > [22msays a fresh restart is waiting without calling it a problem [33m457[2mms[22m[39m
+   [33m[2m✓[22m[39m safe and up to date[2m > [22msays why and what to do in Details, and asks the chat from the row [33m320[2mms[22m[39m
+   [33m[2m✓[22m[39m safe and up to date[2m > [22mshows the Home widget when it's added, and opens the Safety tab from a row [33m709[2mms[22m[39m
+   [33m[2m✓[22m[39m safe and up to date[2m > [22misn't on a new Home, and the problem still shows in Things to look at [33m623[2mms[22m[39m
+ [32m✓[39m test/smooth-redraw.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 1713[2mms[22m[39m
+   [33m[2m✓[22m[39m Drawing again on a new reading[2m > [22mdraws only the live reading again when temperatures change [33m686[2mms[22m[39m
+   [33m[2m✓[22m[39m Drawing again on a new reading[2m > [22mhands the Upgrades tab the same ideas on a new reading [33m645[2mms[22m[39m
+   [33m[2m✓[22m[39m Drawing again on a new reading[2m > [22mdraws the PC's name and issues again when an issue comes or goes [33m379[2mms[22m[39m
+ [32m✓[39m test/scripts.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 2952[2mms[22m[39m
+   [33m[2m✓[22m[39m Scripts from the chat[2m > [22mshows the exact script and runs nothing until the person approves [33m1286[2mms[22m[39m
+   [33m[2m✓[22m[39m Scripts from the chat[2m > [22mapproves an admin script only through Windows' prompt [33m900[2mms[22m[39m
+   [33m[2m✓[22m[39m Scripts from the chat[2m > [22mlists custom logs in Settings with a switch and a way to turn one off [33m764[2mms[22m[39m
+[90mstderr[2m | test/temp-range.test.tsx[2m > [22m[2mTemperature range[2m > [22m[2mshows the graphics card against its limit and where it usually sits this week
+[22m[39mTHREE.WebGLRenderer: Error creating WebGL context.
+
+ [32m✓[39m test/temp-range.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1540[2mms[22m[39m
+   [33m[2m✓[22m[39m Temperature range[2m > [22mshows the graphics card against its limit and where it usually sits this week [33m1043[2mms[22m[39m
+   [33m[2m✓[22m[39m Temperature range[2m > [22mworks the same for the processor [33m494[2mms[22m[39m
+ [32m✓[39m test/laptop-polish.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 3308[2mms[22m[39m
+   [33m[2m✓[22m[39m Laptop polish[2m > [22mdoesn't call a battery that drained asleep warm in search [33m1529[2mms[22m[39m
+   [33m[2m✓[22m[39m Laptop polish[2m > [22mpoints a laptop's built-in parts to the laptop's own manual, not a cooler's or a card's [33m1183[2mms[22m[39m
+   [33m[2m✓[22m[39m Laptop polish[2m > [22mgives the fans the same figure on their page as their row on Home: the fastest fan [33m595[2mms[22m[39m
+ [32m✓[39m test/more-widgets.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 4805[2mms[22m[39m
+   [33m[2m✓[22m[39m widgets for every part of Rig[2m > [22mleaves Home as it was and offers each one in the Add widget library [33m2367[2mms[22m[39m
+   [33m[2m✓[22m[39m widgets for every part of Rig[2m > [22mshows the PC's changes, events, games, drives, drivers, logs and manuals [33m916[2mms[22m[39m
+   [33m[2m✓[22m[39m widgets for every part of Rig[2m > [22mopens the page behind a row [33m1068[2mms[22m[39m
+   [33m[2m✓[22m[39m widgets for every part of Rig[2m > [22msays what to do when a list is switched to show nothing [33m453[2mms[22m[39m
+ [32m✓[39m test/chart.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[90m 196[2mms[22m[39m
+ [32m✓[39m test/widget-gallery.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 4461[2mms[22m[39m
+   [33m[2m✓[22m[39m the Add widget library[2m > [22mputs the Customize bar above Home's widgets [33m1554[2mms[22m[39m
+   [33m[2m✓[22m[39m the Add widget library[2m > [22mshows each hidden widget as it will look, in groups, and adds one on Add [33m1196[2mms[22m[39m
+   [33m[2m✓[22m[39m the Add widget library[2m > [22moffers the 3D PC once it's hidden, with the 3D view itself as its preview [33m1096[2mms[22m[39m
+   [33m[2m✓[22m[39m the Add widget library[2m > [22mfinds a widget by its name or what it shows [33m612[2mms[22m[39m
+ [32m✓[39m test/start-problems.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 420[2mms[22m[39m
+ [32m✓[39m test/changes-badge.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 3344[2mms[22m[39m
+   [33m[2m✓[22m[39m the Changes count in the sidebar[2m > [22mshows nothing when there's nothing new, though the PC has changes [33m1093[2mms[22m[39m
+   [33m[2m✓[22m[39m the Changes count in the sidebar[2m > [22mcounts a change you haven't seen, and clears once you open Changes [33m1119[2mms[22m[39m
+   [33m[2m✓[22m[39m the Changes count in the sidebar[2m > [22mdoesn't count up for a change you made yourself, now or after Rig opens again [33m1131[2mms[22m[39m
+ [32m✓[39m test/manualCache.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 8[2mms[22m[39m
+ [32m✓[39m test/manualJumps.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 8[2mms[22m[39m
+ [32m✓[39m test/no-pcs-yet.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1390[2mms[22m[39m
+   [33m[2m✓[22m[39m no PCs yet[2m > [22mshows the PC once its app signs in, with no reload [33m875[2mms[22m[39m
+[90mstderr[2m | test/part-page.test.tsx[2m > [22m[2mA part on My PC[2m > [22m[2msizes the 3D view to the window height left under the title
+[22m[39mTHREE.WebGLRenderer: Error creating WebGL context.
+
+[90mstderr[2m | test/part-page.test.tsx[2m > [22m[2mA part on My PC[2m > [22m[2mleaves the 3D view's height to the page on a narrow window, where everything stacks
+[22m[39mTHREE.WebGLRenderer: Error creating WebGL context.
+
+ [32m✓[39m test/part-page.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1318[2mms[22m[39m
+   [33m[2m✓[22m[39m A part on My PC[2m > [22msizes the 3D view to the window height left under the title [33m873[2mms[22m[39m
+   [33m[2m✓[22m[39m A part on My PC[2m > [22mleaves the 3D view's height to the page on a narrow window, where everything stacks [33m444[2mms[22m[39m
+ [32m✓[39m test/sources.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[90m 156[2mms[22m[39m
+ [32m✓[39m test/fanSpin.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 522[2mms[22m[39m
+   [33m[2m✓[22m[39m a turning fan[2m > [22mnever shows what's behind it through the gaps between its blades [33m519[2mms[22m[39m
+ [32m✓[39m test/files.test.mjs [2m([22m[2m2 tests[22m[2m)[22m[90m 17[2mms[22m[39m
+ [32m✓[39m test/popover.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[90m 127[2mms[22m[39m
+ [32m✓[39m test/ascii-art.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m test/whileShown.test.ts [2m([22m[2m1 test[22m[2m)[22m[90m 8[2mms[22m[39m
+ [32m✓[39m test/chat-close.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 1113[2mms[22m[39m
+   [33m[2m✓[22m[39m an answer still coming in[2m > [22mstops when Rig closes [33m1112[2mms[22m[39m
+[90mstderr[2m | test/part-click-race.test.tsx[2m > [22m[2mClicking a part[2m > [22m[2mopens it even when clicked the instant the parts list appears
+[22m[39mTHREE.WebGLRenderer: Error creating WebGL context.
+
+ [32m✓[39m test/part-click-race.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 963[2mms[22m[39m
+   [33m[2m✓[22m[39m Clicking a part[2m > [22mopens it even when clicked the instant the parts list appears [33m962[2mms[22m[39m
+ [32m✓[39m test/health-why.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m test/scene.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m test/boardPins.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m test/fanHit.test.ts [2m([22m[2m1 test[22m[2m)[22m[90m 107[2mms[22m[39m
+ [32m✓[39m test/dateText.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 29[2mms[22m[39m
+ [32m✓[39m test/progress-bars.test.tsx [2m([22m[2m1 test[22m[2m)[22m[90m 87[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m69 passed[39m[22m[90m (69)[39m
+[2m      Tests [22m [1m[32m554 passed[39m[22m[90m (554)[39m
+[2m   Start at [22m 17:33:55
+[2m   Duration [22m 136.07s[2m (transform 3.60s, setup 25.09s, collect 30.99s, tests 284.69s, environment 43.01s, prepare 7.34s)[22m
+
+ui exit 0
