@@ -40,8 +40,6 @@
 .lg-recs-empty { font-size: 13px; }
 
 
-.lg-start { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
-.lg-start .seg button { height: 28px; padding: 0 12px; font-size: 13px; }
 
 /* Used by a recording's page: a fold for its readings, apps and events. */
 .lg-all { display: flex; flex-direction: column; gap: 10px; }
@@ -80,8 +78,6 @@
 .ev-text .muted { overflow-wrap: anywhere; }
 .ev-src { font-size: 12px; }
 
-.rec-now { display: flex; flex-direction: column; gap: 14px; }
-.rec-now-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .rec-progress { display: flex; flex-direction: column; gap: 8px; color: var(--text-2); font-size: 13px; }
 .rec-progress .bar { background: var(--s-track); }
 .rec-progress .bar i { background: var(--s-a); transition: transform 1s linear; }
@@ -268,10 +264,7 @@
 /* Live: every reading as it comes in, then the log as it's written. */
 .lv-page { gap: 24px; }
 .lv-badge { display: inline-flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 13px; font-weight: 600; }
-.lv-badge i { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
 .lv-badge.on { color: var(--text); }
-.lv-badge.on i { background: var(--look); animation: lv-beat 2s var(--ease-in-out) infinite; }
-@keyframes lv-beat { 50% { opacity: .35; } }
 .lv-feed { display: flex; flex-direction: column; gap: 10px; }
 .lv-feed { padding-top: 18px; border-top: 1px solid var(--line); }
 .lv-sech { align-items: center; }
@@ -287,7 +280,6 @@
 .rd-head { margin-top: 0; flex-wrap: wrap; }
 .rd-source { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-left: auto; }
 .rd-source .faint { font-size: 13px; }
-@media (prefers-reduced-motion: reduce) { .lv-badge.on i, .rd-live.on i { animation: none; } }
 
 @media (max-width: 760px) {
   .lv-sech { align-items: flex-start; flex-direction: column; }
@@ -415,10 +407,44 @@
 
 /* How far back: a Live switch, then the stretches Rig logged. */
 .rd-when { display: flex; align-items: center; gap: 10px; }
-.rd-live { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--text-2); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, transform 160ms var(--ease-out); }
+.rd-live { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 18px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--text-2); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, transform 160ms var(--ease-out); }
 .rd-live:active { transform: scale(.97); }
-.rd-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); transition: background-color 150ms ease; }
 @media (hover: hover) and (pointer: fine) { .rd-live:not(.on):hover { color: var(--text); background: var(--surface-2); } }
-.rd-live.on { color: var(--text); border-color: color-mix(in srgb, var(--look) 40%, var(--line)); background: color-mix(in srgb, var(--look) 8%, var(--surface)); }
-.rd-live.on i { background: var(--look); animation: lv-beat 2s var(--ease-in-out) infinite; }
+/* Now is what is on screen, not a recording, so it has no light: picked, it fills like any picked button. */
+.rd-live.on { color: var(--primary-text); border-color: var(--primary); background: var(--primary); }
 @media (max-width: 860px) { .rd-when { flex: 1 1 100%; gap: 8px; } .rd-when .seg button { padding: 0 11px; } }
+
+/* ---------- Recording and the background log ----------
+   Two things keep readings and they never share a look. A recording someone starts is the only red on the page: a dot
+   and a thin bar. The background log is a ring in ink. */
+.rc-pair { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; margin-bottom: 28px; }
+.rc-pair.one { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 900px) { .rc-pair { grid-template-columns: minmax(0, 1fr); } }
+.rc-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rc-cap { margin: 0; color: var(--text-3); font-size: 12.5px; }
+.rc-cap b { color: var(--text); font-weight: 600; }
+.rc-card { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.rc-card.log { background: var(--surface-2); }
+.rc-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rc-row > .rc-mark { flex: none; align-self: flex-start; margin-top: 3px; }
+.rc-row.idle .rc-txt { padding-left: 2px; }
+.rc-txt { flex: 1; display: grid; gap: 3px; min-width: 0; }
+.rc-txt b { color: var(--text); font-size: 15px; font-weight: 600; }
+.rc-txt span { color: var(--text-2); font-size: 13px; line-height: 1.4; }
+.rc-acts { flex: none; display: flex; align-items: center; gap: 8px; }
+.rc-bar { height: 4px; overflow: hidden; border-radius: var(--r-pill); background: var(--surface-2); margin-left: 28px; }
+.rc-bar i { display: block; height: 100%; border-radius: inherit; background: var(--rec); transition: transform 1s linear; }
+.rc-rec-menu { position: relative; }
+.rc-rec-btn { display: inline-flex; align-items: center; gap: 4px; }
+.rc-menu { min-width: 200px; }
+.rc-mark { stroke: var(--text); fill: var(--text); }
+.rc-mark :is(circle, path)[fill="none"] { fill: none; }
+.rc-mark.rec, .rc-mark.wait { fill: var(--rec); stroke: var(--rec); }
+.rc-mark.done path { stroke: var(--surface); }
+.rc-mark.off { stroke: var(--text-3); }
+.rc-mark.stop { stroke: var(--look-text); }
+.rc-close { width: min(460px, 100%); }
+@media (max-width: 560px) {
+  .rc-row { flex-wrap: wrap; }
+  .rc-acts { width: 100%; justify-content: flex-end; }
+}

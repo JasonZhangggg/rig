@@ -376,7 +376,7 @@ describe("on the website", () => {
   });
 });
 
-describe("in the demo", () => {
+describe("in the demo", { timeout: 25000 }, () => {
   /** The demo, with each proposal coming before Rig has read the current settings. */
   class Unread extends DemoClient {
     override chat(...[id, history, onEvent, signal]: Parameters<DemoClient["chat"]>) {

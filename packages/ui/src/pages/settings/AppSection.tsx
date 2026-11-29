@@ -3,6 +3,7 @@ import { probeWhen, type ProbeStatus, type RecorderStatus } from "@rig/core";
 import { useActions, useMachineWord } from "../../state";
 import { SettingRow } from "./parts";
 import { dateText } from "../../dateText";
+import { recorderStore } from "../logs/Recorder";
 
 const mb = (bytes: number) => (bytes >= 1 << 30 ? `${(bytes / (1 << 30)).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / (1 << 20)))} MB`);
 const ago = (t: number) => {
@@ -13,7 +14,7 @@ const ago = (t: number) => {
 /** One line on what the background recorder is doing. */
 function recorderLine(s: RecorderStatus | null): string {
   if (!s) return "Checking…";
-  if (!s.service) return "Off. Rig records only while its window is open. Turning this on asks Windows for permission.";
+  if (!s.service) return "Off. Without it, Rig keeps readings only while it's open. Turning this on asks Windows for permission.";
   if (s.service !== "running") return "Installed but not running. Turn it off and on again to restart it.";
   const size = s.bytes ? ` Its log takes ${mb(s.bytes)}${s.days ? ` for ${s.days} day${s.days === 1 ? "" : "s"}` : ""}, and days past 30 are deleted.` : "";
   return `On${s.lastT ? `, last wrote ${ago(s.lastT)}` : ""}.${size}`;
@@ -106,12 +107,14 @@ export function AppSection() {
     setBusy(true);
     try {
       await rec.set(!recording);
-      toast(recording ? "The background recorder is off, and its log is deleted." : "The background recorder is on.");
+      toast(recording ? "The background log is off, and what it wrote is deleted." : "The background log is on.");
     } catch (e) {
       toast(`Couldn't change that. ${e instanceof Error ? e.message : String(e)} Try again, and choose Yes if Windows asks for permission.`.replace(/\s+/g, " ").trim());
     } finally {
       setBusy(false);
       void refresh();
+      // The cards on Logs and the sidebar read it too.
+      recorderStore(rec).read();
     }
   };
 
@@ -121,7 +124,7 @@ export function AppSection() {
         <button type="button" className="switch set-toggle" role="switch" aria-checked={!!on} aria-labelledby="app-autostart" disabled={on == null || starting} onClick={flip}><i /></button>
       </SettingRow>
       {rec && status?.supported && (
-        <SettingRow id="app-recorder" title="Keep a log while Rig is closed" body={`A small background recorder writes down temperatures, usage, crashes, restarts and power loss, so Logs can show what happened even when Rig wasn't open. It stays on this ${word} and changes nothing on it.${recording ? " Turning it off deletes what it wrote." : ""} ${busy ? "Waiting for Windows…" : recorderLine(status)}`}>
+        <SettingRow id="app-recorder" title="Background log" body={`Keeps going while Rig is closed. A small background recorder writes down temperatures, usage, crashes, restarts and power loss every 30 seconds, so Logs can show what happened even when Rig wasn't open. Recordings you start are different: they run only while Rig is open. It stays on this ${word} and changes nothing on it.${recording ? " Turning it off deletes what it wrote." : ""} ${busy ? "Waiting for Windows…" : recorderLine(status)}`}>
           <button type="button" className="switch set-toggle" role="switch" aria-checked={recording} aria-labelledby="app-recorder" disabled={busy} onClick={() => (recording ? setAsking(true) : void flipRecorder())}><i /></button>
         </SettingRow>
       )}

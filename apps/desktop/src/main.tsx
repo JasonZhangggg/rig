@@ -9,6 +9,7 @@ import { quietWhenHidden } from "./quiet";
 import { tauriUpdates, watchForUpdates } from "./update";
 import { log, logUncaught } from "./log";
 import { installContextMenu } from "./contextmenu";
+import { closeGuard } from "./closing";
 
 // The Rig server. An installer build fails without VITE_RIG_API (see vite.config.ts); an empty one counts as missing.
 const api = (import.meta.env.VITE_RIG_API as string | undefined) || "http://localhost:8787/api";
@@ -43,7 +44,7 @@ function start() {
     // The background recorder only exists with the Windows helper, not with the pretend PC.
     const recorder = inTauri && link === tauriLink ? tauriRecorder : null;
     const client = new LocalClient(link, inTauri ? tauriStore : new MemoryStore(), cloud, inTauri ? { notify: notifyRecording, recorder, log, ...(link === tauriLink ? { approveStep } : {}) } : { log });
-    root.render(<RigApp client={client} host={inTauri ? { autostart: tauriAutostart, server: api, openLogs, updates: tauriUpdates, ...(recorder ? { recorder } : {}) } : undefined} />);
+    root.render(<RigApp client={client} host={inTauri ? { autostart: tauriAutostart, server: api, openLogs, updates: tauriUpdates, thisPC: () => client.id, closing: closeGuard(), ...(recorder ? { recorder } : {}) } : undefined} />);
     if (inTauri) { quietWhenHidden(client); client.start().then(() => notifyAlerts(client), () => {}); }
   }).catch((e: unknown) => {
     // Trying again starts the helper afresh, with the Windows prompt again, so there's no need to quit Rig first.

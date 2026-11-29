@@ -14,6 +14,10 @@ export interface AppHost {
   server?: string;
   /** Rig's background recorder, turned on and off in Settings. Windows only. */
   recorder?: Pick<RecorderLink, "status" | "set" | "probes" | "approveAdmin">;
+  /** The id of the PC this app runs on, so the background log and the close warning show only for it. */
+  thisPC?: () => string;
+  /** Closing Rig's window. `onRequest` hears each close first and returns true to keep the window open; `close` closes it anyway. */
+  closing?: { onRequest(ask: () => boolean): () => void; close(): Promise<void> };
   /** Opens the folder with Rig's debug log. */
   openLogs?: () => Promise<void>;
   /** Rig's own updates: checked quietly in the background, installed only when the person picks Update. */

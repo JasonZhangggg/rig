@@ -83,6 +83,8 @@
   .shell-fpanel.mini .fp-item { width: 46px; height: 46px; padding: 0; justify-content: center; position: relative; }
   .shell-fpanel.mini .fp-count { position: absolute; top: 2px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 10.5px; line-height: 18px; }
   .shell-fpanel.mini .fp-foot { display: flex; justify-content: center; padding-inline: 14px; }
+  .shell-fpanel.mini .fp-rec { display: none; }
+  .shell-fpanel.mini .fp-rec-mini { display: grid; }
   .shell-fpanel.mini .fp-me { width: auto; padding: 4px; }
   .shell-fpanel.mini .sh-menu { width: 240px; right: auto; }
 }
@@ -128,3 +130,24 @@
 .splash[role="status"] .fp-logo { animation: rig-pulse 1.6s ease-in-out infinite; }
 @keyframes rig-pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .splash[role="status"] .fp-logo { animation: none; } }
+
+/* ---------- Recorder block at the foot of the sidebar ----------
+   The same two as the cards on Logs: a recording someone started on top, the background log under it. */
+.fp-rec { margin-top: auto; display: flex; flex-direction: column; border-radius: calc(var(--r-sm) + 6px); background: var(--surface); box-shadow: 0 0 0 1px var(--line); overflow: visible; }
+.fp-setup + .fp-rec { margin-top: 10px; }
+.fp-rec-sec { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; }
+.fp-rec-sec.log { border-top: 1px solid var(--line); background: color-mix(in srgb, var(--surface-2) 60%, var(--surface)); border-radius: 0 0 calc(var(--r-sm) + 6px) calc(var(--r-sm) + 6px); }
+.fp-rec .rc-cap { font-size: 12px; }
+.fp-rec-row { display: flex; align-items: center; gap: 9px; min-height: 32px; font-size: 14px; }
+.fp-rec-row > a { flex: 1; min-width: 0; color: var(--text); text-decoration: none; }
+.fp-rec-row.idle > a { color: var(--text-2); }
+.fp-rec-row .btn.sm { height: 28px; padding: 0 11px; font-size: 13px; border-color: var(--line); }
+.fp-rec-sub { color: var(--text-3); font-size: 12.5px; line-height: 1.35; padding-left: 25px; }
+.fp-rec .rc-bar { margin-left: 25px; }
+.fp-rec-row.idle .rc-rec-menu .sh-menu { left: auto; right: -6px; }
+.fp-rec-mini { display: none; place-items: center; width: 46px; height: 46px; margin-top: auto; border-radius: var(--r-pill); }
+@media (hover: hover) and (pointer: fine) { .fp-rec-mini:hover { background: color-mix(in srgb, var(--text) 5%, transparent); } }
+.fp-rec-chip { display: none; }
+@media (max-width: 760px) {
+  .fp-rec-chip { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 0 6px; color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
+}

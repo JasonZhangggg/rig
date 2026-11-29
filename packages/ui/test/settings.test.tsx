@@ -165,7 +165,7 @@ describe("Settings", () => {
     render(<RigApp client={new DemoClient()} host={{ autostart: { get: async () => false, set: async () => {} }, recorder }} />);
     await open("settings");
     const app = within(await screen.findByRole("region", { name: "App" }));
-    for (const name of ["Start Rig with Windows", "Keep a log while Rig is closed"]) {
+    for (const name of ["Start Rig with Windows", "Background log"]) {
       const sw = await app.findByRole("switch", { name });
       expect(sw.className).toBe("switch set-toggle");
       expect(sw.textContent).toBe("");

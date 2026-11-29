@@ -15,6 +15,14 @@ const { cleanEvents, eventTitle } = await import("@rig/core");
 const { kindWord } = await import("../src/pages/logs/words");
 const { Lanes, AllSensors, shortName } = await import("../src/pages/logs/Lanes");
 
+/** The recording card at the top of Logs, apart from the sidebar's block. */
+const recCard = () => within(screen.getByRole("region", { name: "Recording · runs while Rig is open" }));
+/** Starts a recording from Logs: Record, then how long. */
+async function record(length = "30 minutes") {
+  fireEvent.click(await recCard().findByRole("button", { name: "Record" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: length }));
+}
+
 // jsdom has no PointerEvent; the strip's tip shows only for a mouse, so the test needs one that carries pointerType.
 if (typeof window.PointerEvent === "undefined") {
   class PointerEvent extends MouseEvent {
@@ -206,13 +214,15 @@ describe("Logs", () => {
     screen.getByRole("button", { name: "See what Rig found" });
 
     await open("recorded");
-    fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
-    await screen.findByText("Recording now");
-    await screen.findByText(/Ends at/);
-    expect(screen.queryByRole("button", { name: "Start recording" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
-    await waitFor(() => expect(screen.queryByText("Recording now")).toBeNull());
-    await screen.findByRole("button", { name: "Start recording" });
+    await record();
+    // A recording says it runs only while Rig is open, and is the only thing in red.
+    await recCard().findByText(/^Recording · \d+ min left$/);
+    recCard().getByText(/^Only while Rig is open · ends /);
+    recCard().getByRole("img", { name: "Recording" });
+    expect(recCard().queryByRole("button", { name: "Record" })).toBeNull();
+    fireEvent.click(recCard().getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(recCard().queryByText(/^Recording · /)).toBeNull());
+    await recCard().findByRole("button", { name: "Record" });
 
     // A recording that caught nothing keeps its plain page: what Rig found, and nothing made up about a cause.
     fireEvent.click(screen.getByRole("button", { name: /A recording you started from Logs/ }));
@@ -227,7 +237,8 @@ describe("Logs", () => {
     await screen.findByText(/Things to look at/i);
     await open("logs");
     await screen.findByText(/No recordings yet/);
-    screen.getByRole("button", { name: "Start recording" });
+    recCard().getByText("No recording");
+    recCard().getByRole("button", { name: "Record" });
     await open("events");
     await screen.findByText("Nothing logged on Pebble in the last 30 days.");
     expect(screen.queryByRole("group", { name: "Show only" })).toBeNull();
@@ -277,12 +288,13 @@ describe("Logs", () => {
     const readings = screen.getByRole("region", { name: "Readings" });
     const temps = await within(readings).findByRole("img", { name: "Temperatures" }, { timeout: 500 });
     within(readings).getByRole("heading", { name: "Last 5 minutes" });
-    within(readings).getByText("Live", { selector: ".lv-badge" });
-    within(readings).getByText(/A reading every 2 s/);
-    // A Live switch, then the stretches back to the month.
+    // What's on screen is not a recording, so it carries no record light.
+    expect(within(readings).queryByText("Live")).toBeNull();
+    within(readings).getByText(/^On screen · a reading every 2 s$/);
+    // Now, then the stretches back to the month.
     const spans = within(readings).getByRole("group", { name: "How far back" });
-    expect(within(spans).getAllByRole("button").map((b) => b.textContent)).toEqual(["Live", "Hour", "Day", "Week", "Month"]);
-    const liveSwitch = within(spans).getByRole("button", { name: "Live" });
+    expect(within(spans).getAllByRole("button").map((b) => b.textContent)).toEqual(["Now", "Hour", "Day", "Week", "Month"]);
+    const liveSwitch = within(spans).getByRole("button", { name: "Now" });
     expect(liveSwitch.getAttribute("aria-pressed")).toBe("true");
     // Rig has only been open a few seconds, so an hour of readings starts partway, and says when.
     fireEvent.click(within(spans).getByRole("button", { name: "Hour" }));
@@ -464,7 +476,7 @@ describe("Logs", () => {
     within(readings).getByRole("heading", { name: "Last 24 hours" });
     within(readings).getByText("Every 10 minutes while Rig was open");
     await within(readings).findByRole("img", { name: "Temperatures" });
-    within(readings).getByText(/Turn on the background recorder in Settings/);
+    within(readings).getByText(/Turn on the background log on this laptop/);
   });
 
   it("opens a custom log with its highest readings and a chart of them", async () => {

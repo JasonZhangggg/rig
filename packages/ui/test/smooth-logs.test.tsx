@@ -11,6 +11,14 @@ const { RigApp } = await import("../src/App");
 const { dayLabel } = await import("../src/pages/Changes");
 const { checkProbe } = await import("@rig/core");
 
+/** The recording card at the top of Logs, apart from the sidebar's block. */
+const recCard = () => within(screen.getByRole("region", { name: "Recording · runs while Rig is open" }));
+/** Starts a recording from Logs: Record, then how long. */
+async function record(length = "30 minutes") {
+  fireEvent.click(await recCard().findByRole("button", { name: "Record" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: length }));
+}
+
 /** A promise the test lets go of when it's ready, standing in for a slow helper or server. */
 function gate() {
   let open!: () => void;
@@ -154,22 +162,22 @@ describe("Logs", () => {
   it("says Stopping… on Stop until the recording has stopped", async () => {
     const client = await start();
     await go("logs");
-    fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
-    await screen.findByText("Recording now");
+    await record();
+    await recCard().findByText(/^Recording · /);
     const g = slow(client, "stopRecording");
-    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
-    const busy = screen.getByRole("button", { name: "Stopping…" }) as HTMLButtonElement;
+    fireEvent.click(recCard().getByRole("button", { name: "Stop" }));
+    const busy = recCard().getByRole("button", { name: "Stopping…" }) as HTMLButtonElement;
     expect(busy.disabled).toBe(true);
     await g.open();
-    await waitFor(() => expect(screen.queryByText("Recording now")).toBeNull());
+    await waitFor(() => expect(recCard().queryByText(/^Recording · /)).toBeNull());
   });
 
   it("says Stopping… on a recording's own page, and keeps its readings if a later read fails", async () => {
     const client = await start();
     await go("logs");
-    fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
-    await screen.findByText("Recording now");
-    fireEvent.click(screen.getByRole("button", { name: "Watch it" }));
+    await record();
+    await recCard().findByText(/^Recording · /);
+    fireEvent.click(recCard().getByRole("button", { name: "Watch it" }));
     await screen.findByText("What Rig found");
 
     const g = slow(client, "stopRecording");
