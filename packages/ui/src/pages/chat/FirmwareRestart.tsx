@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { dateText } from "../../dateText";
 import { RESTART_WORDS, type ChatMessage } from "@rig/core";
 import { ChangeList, nativeParts } from "../../components/change";
 import { useActions, useStillPC } from "../../state";
@@ -6,6 +7,8 @@ import { useActions, useStillPC } from "../../state";
 const part = nativeParts.restartToFirmware;
 const op = { name: "restartToFirmware" } as const;
 const SECONDS = 60;
+/** Long after the minute ran out, the card says when the restart was set, not that it's happening, as in a chat opened again days later. */
+const OVER_MS = 10 * 60e3;
 
 function useSecondsLeft(at: string | undefined, on: boolean): number {
   const [now, setNow] = useState(() => Date.now());
@@ -28,8 +31,9 @@ export function FirmwareRestart({ m }: { m: ChatMessage }) {
   const [ticked, setTicked] = useState(false);
   const r = m.restart ?? {};
   const a = r.outcome?.apply;
-  const counting = a?.outcome === "applied" && r.outcome?.undo?.outcome !== "undone";
-  const left = useSecondsLeft(r.at, counting);
+  const set = a?.outcome === "applied" && r.outcome?.undo?.outcome !== "undone";
+  const over = set && !!r.at && Date.now() - Date.parse(r.at) > OVER_MS;
+  const left = useSecondsLeft(r.at, set && !over);
   if (!client.caps.applyChanges) return null;
   const act = (what: Parameters<typeof firmwareRestart>[1]) => { setBusy(true); void firmwareRestart(m.id, what).finally(() => setBusy(false)); };
 
@@ -53,6 +57,17 @@ export function FirmwareRestart({ m }: { m: ChatMessage }) {
   const red = part.red!(op);
   const tick = part.confirm!(op, ready.read);
 
+  if (over) {
+    const t = Date.parse(r.at!);
+    return (
+      <div className="proposal restart-card">
+        <div className="proposal-head"><h3>{part.title(op)}</h3><span className="chip">Restart set</span></div>
+        <div className="cc-facts">
+          <p className="cc-note" role="status">Rig set {pc.name} to restart into firmware setup on {dateText(t, { month: "short", day: "numeric" })} at {dateText(t, { hour: "numeric", minute: "2-digit" })}.</p>
+        </div>
+      </div>
+    );
+  }
   if (a?.outcome === "applied") {
     const undo = r.outcome?.undo;
     return (

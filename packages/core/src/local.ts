@@ -35,6 +35,7 @@ import type { GameRequirements } from "./canItRun";
 import { shopFor } from "./shop";
 import { buildPC, type DayMax, type Identity } from "./view";
 import { SLOW_LOUD_APPS } from "./slowLoud";
+import { kvChats, type ChatStore } from "./chats";
 
 /** The elevated Windows helper (or a stand-in), one call at a time. */
 export interface HelperLink {
@@ -212,7 +213,11 @@ export class LocalClient implements RigClient {
   /** The looks the helper answered for the chat, by id, so a screen step is checked here against the look it names. */
   private looks = new Map<string, ScreenLook>();
 
+  /** Past Ask conversations, in the app's own store on this PC. */
+  readonly chatStore: ChatStore;
+
   constructor(private link: HelperLink, private store: LocalStore, private cloud: CloudClient | null, opts: LocalOptions = {}) {
+    this.chatStore = kvChats(store);
     this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ...opts };
     this.recorder = new Recorder({
       pcId: () => this.id, source: link, store, now: () => this.o.now(), limits: () => limitsOf(this.view()), chip: () => this.chip,

@@ -23,6 +23,8 @@ import { CHARGE_SETTING, chargeReadable, type ChargeRead } from "../chargeLimit"
 import { firmwareMakerOf } from "../firmware";
 import { demoSleepLog } from "./battery";
 import { MemoryStore } from "../local";
+import { kvChats, memoryKV, type ChatStore } from "../chats";
+import { demoPastChats } from "./chats";
 import { Recorder } from "../recorder";
 import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, toRequest, type Recording, type RecordingInfo } from "../recordings";
 import { cardChip, mainDrive } from "../limits";
@@ -137,6 +139,8 @@ export class DemoClient implements RigClient {
   readonly shelf = new DemoManuals();
   /** Nonces work once, as they do in the helper. */
   private used = new Set<string>();
+  /** Past Ask conversations, in memory. Atlas starts with a couple. Tests swap it, or take it away as on the website. */
+  chatStore?: ChatStore = kvChats(memoryKV());
 
   constructor() {
     const mk = (inv: Inventory, facts: SystemFacts, id: Identity, dust: number): DemoPC => {
@@ -159,6 +163,7 @@ export class DemoClient implements RigClient {
       "demo-pebble": mk(fixtures.pebble.inv, fixtures.pebble.facts, { name: "Pebble", accent: "#3C7BF0" }, 0),
       "demo-comet": mk(fixtures.comet.inv, fixtures.comet.facts, { name: "Comet", accent: "#7C5CE0" }, 0),
     };
+    for (const c of demoPastChats("demo-atlas", "Atlas", Date.now())) void this.chatStore?.save(c);
     const board = this.pcs["demo-atlas"].inv.board;
     this.shelf.seed("demo-atlas", { part: "motherboard", kind: "motherboard", maker: makerName(board.manufacturer), model: board.product, source: "detected" });
     const day = 864e5;

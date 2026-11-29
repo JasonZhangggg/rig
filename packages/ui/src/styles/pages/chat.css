@@ -18,8 +18,40 @@
 .chat-live li + li::before { content: "·"; margin: 0 9px; color: var(--text-3); }
 .chat-live b { color: var(--text-2); font-weight: 600; }
 .chat-live li.look, .chat-live li.look b { color: var(--look-text); }
-.chat-new { margin-left: auto; gap: 6px; }
-.chat-new svg { width: 15px; height: 15px; }
+.chat-acts { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.chat-new, .chat-past { gap: 6px; }
+.chat-new svg, .chat-past svg { width: 15px; height: 15px; }
+
+/* ---------- Past chats: a list under the button, newest first ---------- */
+.past-chats { position: relative; }
+.chat-past[aria-expanded="true"] { background: var(--surface-2); }
+.past-list { width: min(380px, calc(100vw - 32px)); max-height: min(460px, calc(100dvh - 140px)); padding: 6px; overflow-y: auto; overscroll-behavior: contain; }
+.past-head { margin: 0; padding: 6px 10px 8px; color: var(--text-3); font-size: 12.5px; }
+.past-list ul { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.past-list li { position: relative; display: flex; align-items: center; border-radius: calc(var(--r-sm) - 4px); }
+.past-list li.is-open { background: var(--sel); }
+.past-open {
+  flex: 1; min-width: 0; width: 100%; overflow: hidden; display: flex; flex-direction: column; gap: 2px; padding: 8px 40px 8px 10px; border: 0; border-radius: inherit;
+  background: transparent; color: var(--text); text-align: left; cursor: pointer;
+}
+.past-open b { max-width: 100%; overflow: hidden; font-size: 13.5px; font-weight: 500; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.past-open span { color: var(--text-3); font-size: 12px; line-height: 1.3; }
+.past-open:disabled { cursor: default; }
+.past-del {
+  position: absolute; right: 4px; top: 50%; width: 30px; height: 30px; display: grid; place-items: center; transform: translateY(-50%);
+  border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text-3); cursor: pointer;
+}
+.past-del svg { width: 16px; height: 16px; }
+.past-del:disabled { opacity: .4; cursor: default; }
+.past-ask { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 6px 6px 10px; font-size: 13.5px; }
+.past-ask span { margin-right: auto; color: var(--text); font-weight: 500; }
+@media (hover: hover) and (pointer: fine) {
+  .chat-past:hover { background: var(--surface-2); }
+  .past-open:not(:disabled):hover { background: var(--surface-2); }
+  .past-del:not(:disabled):hover { background: var(--surface-2); color: var(--look-text); }
+  /* The bin shows on the row you're pointing at, the open one, or the one in focus. */
+  .past-list li:not(:hover, :focus-within, .is-open) .past-del { opacity: 0; }
+}
 
 /* ---------- Empty state ---------- */
 .chat-page.is-empty .chat-main { --chat-col: 640px; justify-content: center; gap: 22px; padding: 48px 0 64px; }
@@ -147,6 +179,9 @@
 }
 @media (max-width: 560px) {
   .chat-bar .chat-live { order: 3; width: 100%; }
+  /* On a phone the list hangs from the bar, the width of the screen. */
+  .past-chats { position: static; }
+  .past-list { left: 12px; right: 12px; width: auto; top: calc(100% + 4px); }
   .msg.you { max-width: 90%; }
   .followups { flex-wrap: nowrap; overflow-x: auto; margin: 0 -26px; padding: 2px 26px; scrollbar-width: none; }
   .followups button { flex: none; }
