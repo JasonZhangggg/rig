@@ -24,7 +24,7 @@ export function AppearanceSection() {
   return (
     <>
       <div className="set-block">
-        <div className="set-text"><b id="look-colors">Colors</b><p className="muted">The colors that mark your readings on every screen and the 3D {word}.</p></div>
+        <div className="set-text"><b id="look-colors">Colors</b><p className="muted">Saved on this device.</p></div>
         <div className="look-presets" role="group" aria-labelledby="look-colors">
           {palettes.map((p) => (
             <PresetCard key={p.id} name={p.name} blurb={p.blurb} colors={p.colors} on={look.palette === p.id} onPick={() => setAppearance({ palette: p.id })} />

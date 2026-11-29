@@ -33,7 +33,7 @@
 .pbp-row b { font-weight: 600; }
 .pbp-name b { overflow: hidden; font-size: 14.5px; white-space: nowrap; text-overflow: ellipsis; }
 .pbp-name small { color: var(--text-2); font-size: 13px; font-weight: 500; }
-.pbp-name > span, .pbp-state > span { overflow: hidden; color: var(--text-2); font-size: 13px; line-height: 1.35; white-space: nowrap; text-overflow: ellipsis; }
+.pbp-state > span { overflow: hidden; color: var(--text-2); font-size: 13px; line-height: 1.35; white-space: nowrap; text-overflow: ellipsis; }
 .pbp-now { justify-items: end; text-align: right; }
 .pbp-now b { font-size: 17px; font-weight: 500; line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pbp-now b small { margin-left: 1px; color: var(--text-2); font-size: 12px; font-weight: 500; }

@@ -11,11 +11,11 @@ function PCArt({ pc }: { pc: PC }) {
 
 /** Every PC on the account. */
 export function Web() {
-  const { data, pickPC, go, toast } = useApp();
+  const { data, pickPC, go, toast, client } = useApp();
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Your PCs</h1></div>
+        <div><h1>Your PCs</h1>{client.kind !== "desktop" && <p className="sub">Each PC sends its readings here from the Rig app.</p>}</div>
         <button className="btn sm" type="button" onClick={() => toast("Install Rig on the other PC and sign in with the same account. It shows up here on its own.")}>Add a PC</button>
       </div>
       <div className="pc-cards">
