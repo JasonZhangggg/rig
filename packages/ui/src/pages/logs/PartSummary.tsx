@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { HOT_MARGIN, cpuLimitByDesign, type BatteryView, type PCKind, type PartsView, type Recorded, type SensorType } from "@rig/core";
 import { useTemp } from "../../state";
-import { ASLEEP, bandAt, batteryWord, partJob } from "../overview/PartByPart";
+import { ASLEEP, bandAt, batteryWord } from "../overview/PartByPart";
 import { value } from "./Lanes";
 import { clock, clockSec } from "./words";
 import { dateText } from "../../dateText";
@@ -89,7 +89,7 @@ function scaleOf(type: SensorType, seen: (number | undefined)[], limit: number |
 }
 
 /**
- * The kind of PC the rows are about, for a laptop's words, its battery now, and the parts asleep now (a laptop's
+ * The kind of PC the rows are about, whether it's a laptop, its battery now, and the parts asleep now (a laptop's
  * graphics chip switched off to save power) when the stretch runs up to now.
  */
 export interface Device { laptop: boolean; battery?: BatteryView; asleep?: readonly string[]; cpu?: CpuInfo }
@@ -123,7 +123,6 @@ function stateWord(l: PartLine): { text: string; look?: boolean } {
  */
 export function PartSummary({ lines, span, live, device, onPick }: { lines: PartLine[]; span: number; live?: boolean; device?: Device; onPick: (id: string) => void }) {
   const temp = useTemp();
-  const laptop = device?.laptop ?? false;
   const said = (l: PartLine, v: number) => value(temp, l.type, v);
   const when = (t: number) => (span <= 30 * 60_000 ? clockSec(t) : span <= 864e5 ? clock(t) : dateText(new Date(t), { weekday: "short", hour: "numeric", minute: "2-digit" }));
   const range = (l: PartLine, a: number, b: number) => (Math.round(a) === Math.round(b) ? said(l, b) : `${said(l, a)} to ${said(l, b)}`);
@@ -150,7 +149,7 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
           return (
             <li key={l.id}>
               <button type="button" className="pbp-row" onClick={() => onPick(l.id)}>
-                <span className="pbp-name"><b>{l.name}</b><span>{partJob(l.id, laptop)}</span></span>
+                <span className="pbp-name"><b>{l.name}</b></span>
                 <span className="pbp-now"><b className="num">{num}{unit && <small>{unit}</small>}</b></span>
                 <span className="pbp-week">
                   <Track l={l} />

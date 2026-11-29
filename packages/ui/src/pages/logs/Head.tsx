@@ -7,13 +7,13 @@ export const logViews: [Route, string][] = [["logs", "Readings"], ["events", "Ev
 const viewOf = (r: Route): Route => (r === "recorded" || r === "history" ? "logs" : r);
 export const isLogView = (r: Route) => logViews.some(([v]) => v === viewOf(r));
 
-/** The Logs page head, shared by its views: what this view shows, and a row to switch views. */
-export function LogsHead({ sub, right }: { sub: string; right?: ReactNode }) {
+/** The Logs page head, shared by its views, so it stays put as you switch: the title and a row to switch views. */
+export function LogsHead({ right }: { right?: ReactNode }) {
   const ui = useUI();
   return (
     <div className="lg-head">
       <div className="page-head">
-        <div><h1>Logs</h1><p className="sub">{sub}</p></div>
+        <div><h1>Logs</h1></div>
         {right}
       </div>
       <nav className="lg-views" aria-label="Logs">

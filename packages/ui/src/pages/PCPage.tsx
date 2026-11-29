@@ -54,10 +54,8 @@ export function PCPage() {
   const closeUp = pc.kind === "tower";
   const fade = useCloseUpFade(picked === "motherboard" ? "motherboard" : picked === "gpu" && closeUp ? "gpu" : null);
   const list = Object.entries(parts);
-  const sub = view === "upgrades" ? `What would help ${pc.name} most, and parts that fit it.`
-    : view === "manuals" ? `Manuals for ${pc.name}'s parts, and its drivers and BIOS.`
-    : view === "safety" ? `Windows updates, virus protection, the firewall and backup on ${pc.name}.`
-    : partsSummary(list.map(([, v]) => v), pc.name, pc.online, unit);
+  // How the PC is doing, on every tab, so the tabs stay put when you switch between them.
+  const sub = partsSummary(list.map(([, v]) => v), pc.name, pc.online, unit);
   return (
     <div className={`page pc-page${picked ? " is-part" : ""}`}>
       {picked ? <PartHead part={parts[picked]} /> : (

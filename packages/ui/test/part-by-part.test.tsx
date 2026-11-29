@@ -1,4 +1,4 @@
-// Home's PC widget, part by part: a row per part with what it does, its reading now against its usual while you play,
+// Home's PC widget, part by part: a row per part with its name, its reading now against its usual while you play,
 // and how it's doing. New Homes start with it under the 3D view; a Home saved with the PC in 3D keeps the 3D view.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -39,7 +39,9 @@ describe("Your PC, part by part", () => {
     expect(rows.map((r) => r.querySelector(".pbp-name b")!.firstChild!.textContent)).toEqual(["Graphics card", "Processor", "Memory", "Main drive", "Motherboard", "Fans", "Power supply", "Case"]);
     const card = within(rows[0]);
     expect(card.getByText("RTX 4070 SUPER")).toBeTruthy();
-    expect(card.getByText("Draws every frame of your games")).toBeTruthy();
+    // Each part is named, with no line under it on what the part does.
+    expect(rows[0].querySelector(".pbp-name")!.children).toHaveLength(1);
+    expect(widget.queryByText("Draws every frame of your games")).toBeNull();
     expect(card.getByText(/^usual \d+–\d+°$/)).toBeTruthy();
     expect(card.getByText("Calm")).toBeTruthy();
     expect(card.getByText(/^Hit \d+° in Cyberpunk 2077, [A-Z][a-z]{2} \d+$/).className).toBe("look");

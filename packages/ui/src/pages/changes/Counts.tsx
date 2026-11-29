@@ -17,11 +17,3 @@ export function Counts({ changes, filter, onFilter }: { changes: Change[]; filte
   );
 }
 
-export function HowChangesWork() {
-  return (
-    <section className="ch-how" aria-labelledby="ch-how-h">
-      <h2 id="ch-how-h" className="ch-how-h">How changes work</h2>
-      <p className="faint">Rig shows each setting as it is now and what it would become, and changes nothing until you say yes. The old values are saved, so Undo puts them back any time.</p>
-    </section>
-  );
-}

@@ -6,7 +6,7 @@ import { TURN_BACK_ON } from "../components/change/native";
 import { Countdown } from "../components/change/Revert";
 import { DayLabel, Row, Rows } from "../components/Rows";
 import { useActions, useAppSelector, useLatest, useMachineWord } from "../state";
-import { Counts, HowChangesWork, type Filter } from "./changes/Counts";
+import { Counts, type Filter } from "./changes/Counts";
 import { NoChanges } from "./changes/Empty";
 import { bySeverity, issueGo } from "./shared";
 import { dateText } from "../dateText";
@@ -49,7 +49,7 @@ export function Changes() {
   return (
     <div className={`page pg-focus${!any && !fixes.length ? " ch-is-empty" : ""}`}>
       <div className="page-head">
-        <div><h1>Changes</h1><p className="sub">Everything changed on {pc.name}, with the old values saved.</p></div>
+        <div><h1>Changes</h1></div>
       </div>
       <OffForNow />
       {fixes.length > 0 && <Waiting fixes={fixes} rows={rows} />}
@@ -64,7 +64,6 @@ export function Changes() {
           {byDay(list).map(([date, day]) => <Day key={date} changes={day} />)}
         </section>
       )}
-      {any && <HowChangesWork />}
     </div>
   );
 }

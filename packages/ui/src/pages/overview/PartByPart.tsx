@@ -6,23 +6,20 @@ import { isPlaceholderName } from "../partNames";
 import { useFit } from "./parts";
 import { Go, type TileBox } from "./widgets";
 
-/** Each part in plain words, and what it does for the person. */
-const PLAIN: Record<string, { label: string; job: string; laptopJob?: string }> = {
-  gpu: { label: "Graphics card", job: "Draws every frame of your games" },
-  cpu: { label: "Processor", job: "Runs your games and Windows" },
-  ram: { label: "Memory", job: "Keeps what's open close at hand" },
-  ssd: { label: "Main drive", job: "Holds Windows, your games and files" },
-  motherboard: { label: "Motherboard", job: "Connects every part and shares out power" },
-  board: { label: "Motherboard", job: "Connects every part and shares out power" },
-  fans: { label: "Fans", job: "Move air through the case", laptopJob: "Keep the laptop cool" },
-  battery: { label: "Battery", job: "Runs the laptop away from the wall" },
-  psu: { label: "Power supply", job: "Turns wall power into what each part needs" },
-  case: { label: "Case", job: "Holds every part and guides the air" },
-  chassis: { label: "Laptop", job: "Holds every part" },
+/** Each part in plain words. */
+const PLAIN: Record<string, { label: string }> = {
+  gpu: { label: "Graphics card" },
+  cpu: { label: "Processor" },
+  ram: { label: "Memory" },
+  ssd: { label: "Main drive" },
+  motherboard: { label: "Motherboard" },
+  board: { label: "Motherboard" },
+  fans: { label: "Fans" },
+  battery: { label: "Battery" },
+  psu: { label: "Power supply" },
+  case: { label: "Case" },
+  chassis: { label: "Laptop" },
 };
-
-/** What a part does for the person, in the words for this kind of PC. Logs' part rows say it the same way. */
-export const partJob = (id: string, laptop: boolean) => (laptop && PLAIN[id]?.laptopJob) || PLAIN[id]?.job || "";
 
 /** What a battery is doing, in a word or two. */
 export const batteryWord: Record<NonNullable<BatteryView["state"]>, string> = { discharging: "On battery", charging: "Charging", plugged: "Plugged in" };
@@ -158,11 +155,11 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
         </div>
         <button type="button" className="f-link" onClick={() => ask(`What's normal for each part of ${pc.name}, and how close does it get to its limits?`)}>What's normal?<Go /></button>
       </div>
-      <div className="pbp-cols" aria-hidden="true"><span>Part, and what it does for you</span><span>Now</span><span>This week</span><span>How it's doing</span></div>
+      <div className="pbp-cols" aria-hidden="true"><span>Part</span><span>Now</span><span>This week</span><span>How it's doing</span></div>
       <ul className="pbp-list" ref={list} aria-label="Parts">
         {view.rows.slice(0, fits).map((r) => {
           const p = pc.parts![r.id];
-          const plain = PLAIN[r.id] ?? { label: shortType(p.type), job: "" };
+          const plain = PLAIN[r.id] ?? { label: shortType(p.type) };
           const model = names && !isPlaceholderName(p.name) ? shortModel(p.model ?? p.name) : null;
           // Asleep, the part keeps its week: the usual band and highest from when it last worked.
           const asleep = r.now == null && !!p.asleep;
@@ -173,7 +170,6 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
               <button type="button" className={`pbp-row${r.state === "unread" && !asleep ? " unread" : ""}`} onClick={() => open(r.id)}>
                 <span className="pbp-name">
                   <b>{r.id === "gpu" ? graphicsWord(pc.kind) : plain.label}{model && <small> {model}</small>}</b>
-                  <span>{partJob(r.id, laptop) || plain.job}</span>
                 </span>
                 <span className="pbp-now">
                   <b>{num}{unit && <small>{unit === "rpm" ? ` ${unit}` : unit}</small>}</b>

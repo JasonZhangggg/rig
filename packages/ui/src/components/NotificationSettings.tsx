@@ -14,8 +14,8 @@ export function NotificationSettings({ desktop = false }: { desktop?: boolean })
     <>
       <p className="muted notify-note">
         {desktop
-          ? "Rig puts these at the top of Things to look at, and sends a Windows notification when one starts while Rig's window isn't in front."
-          : "Rig puts these at the top of Things to look at. The Rig app on each PC can also send a Windows notification."}
+          ? "Rig puts these at the top of Things to look at, and sends a Windows notification when one starts while Rig's window isn't in front. These switches are for this device."
+          : "Rig puts these at the top of Things to look at. The Rig app on each PC can also send a Windows notification. These switches are for this device."}
       </p>
       {alertRules.map((r) => {
         const on = !off.includes(r.kind);
