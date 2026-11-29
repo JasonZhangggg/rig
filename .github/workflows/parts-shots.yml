@@ -1,8 +1,9 @@
-# Throwaway: before and after screenshots of Logs' parts list. Lives only on claude/parts-list-names-only-shots.
+# Throwaway: screenshots for PR 161. Lives only on claude/parts-list-names-only-shots.
 name: Parts list screenshots
 on:
   push:
     branches: [claude/parts-list-names-only-shots]
+    paths: [".github/workflows/parts-shots.yml", "tools/shoot-*.mjs", "tools/shots.env"]
 permissions:
   contents: write
 jobs:
@@ -15,26 +16,29 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: npm install --no-save --prefix /tmp/pw playwright@1.63.0 && npx --prefix /tmp/pw playwright install --with-deps chromium
-      - run: cp tools/shoot-parts.mjs /tmp/pw/
-      - name: Before (main) and after (the PR branch)
+      - run: cp tools/shoot-*.mjs /tmp/pw/
+      - name: Shoot each ref
         run: |
-          for pair in "before:origin/main" "after:origin/claude/parts-list-names-only"; do
+          source tools/shots.env
+          rm -rf shots; mkdir -p shots
+          for pair in $REFS; do
             tag=${pair%%:*}; ref=${pair#*:}
             rm -rf /tmp/src && git worktree add /tmp/src $ref
             (cd /tmp/src && pnpm install --frozen-lockfile && pnpm --filter @rig/web build)
             (cd /tmp/src/apps/web && npx vite preview --port 4173 --strictPort > /tmp/vite-$tag.log 2>&1 &)
             sleep 6
-            node /tmp/pw/shoot-parts.mjs http://localhost:4173 $PWD/shots $tag
+            node /tmp/pw/shoot-routes.mjs http://localhost:4173 $PWD/shots $tag-d 1440 1 $ROUTES
+            [ -n "$PHONE" ] && node /tmp/pw/shoot-routes.mjs http://localhost:4173 $PWD/shots $tag-p 390 2 $PHONE
             pkill -f "vite preview" || true; sleep 2
             git worktree remove --force /tmp/src
           done
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: parts-shots, path: shots }
+        with: { name: shots, path: shots }
       - name: Put the shots on this branch
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898+github-actions[bot]@users.noreply.github.com"
           rm -rf screens-out && mkdir screens-out && cp -r shots/* screens-out/
-          git add screens-out && git commit -m "Parts list screenshots" && git push
+          git add -A screens-out && git commit -m "Screenshots" && git push
