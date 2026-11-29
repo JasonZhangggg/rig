@@ -891,15 +891,16 @@ describe("Logs", () => {
     expect(screen.queryByRole("region", { name: "Parts" })).toBeNull();
   });
 
-  it("words a laptop's part rows for a laptop, with its battery's charge and drain instead of a highest", async () => {
+  it("names each of a laptop's parts on its own, with its battery's charge and drain instead of a highest", async () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await open("logs");
     const parts = await screen.findByRole("region", { name: "Parts" }, { timeout: 10000 });
     const row = (name: string) => within(within(parts).getAllByRole("button").find((b) => b.querySelector("b")?.textContent === name)!);
-    expect(row("Fans").getByText("Keep the laptop cool")).toBeTruthy();
-    expect(within(parts).queryByText("Move air through the case")).toBeNull();
+    // Each row names its part and nothing under it: no line on what the part does.
+    for (const name of within(parts).getAllByRole("button").map((b) => b.querySelector(".pbp-name")!)) expect(name.children).toHaveLength(1);
+    expect(within(parts).queryByText("Keep the laptop cool")).toBeNull();
     // The fans' unit sits small beside the figure, so it keeps clear of the track.
     expect(row("Fans").getByText("rpm").tagName).toBe("SMALL");
     const battery = row("Battery");

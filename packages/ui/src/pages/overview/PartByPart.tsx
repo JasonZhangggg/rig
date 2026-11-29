@@ -21,7 +21,7 @@ const PLAIN: Record<string, { label: string; job: string; laptopJob?: string }> 
   chassis: { label: "Laptop", job: "Holds every part" },
 };
 
-/** What a part does for the person, in the words for this kind of PC. Logs' part rows say it the same way. */
+/** What a part does for the person, in the words for this kind of PC. */
 export const partJob = (id: string, laptop: boolean) => (laptop && PLAIN[id]?.laptopJob) || PLAIN[id]?.job || "";
 
 /** What a battery is doing, in a word or two. */
