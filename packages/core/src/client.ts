@@ -63,6 +63,8 @@ export interface ChatMessage {
   probe?: { op: "add" | "remove"; id: string; label?: string; error?: string };
   /** A script Rig proposed. It runs only once the person approves it, here in Rig. */
   script?: { probe: ProbeSpec; status: "waiting" | "approved" | "declined"; error?: string };
+  /** What Rig did while it answered, in order, like "Reading Intel's support page". The last one is going on while it's pending. */
+  activity?: string[];
   pending?: boolean;
   error?: boolean;
   /**
@@ -101,6 +103,8 @@ export const rangeMs: Record<Range, number> = { "24h": 864e5, "7d": 7 * 864e5, "
 /** Streamed while Rig answers. */
 export type ChatEvent =
   | { type: "text"; text: string }
+  /** One thing Rig is doing now, in plain words, like "Looking at your drivers". Apps from before this ignore it. */
+  | { type: "activity"; text: string }
   | { type: "sources"; sources: Source[] }
   /** `firmwareSetup`: the steps are done in firmware setup, so the app offers to restart into it. */
   | { type: "steps"; steps: string[]; firmwareSetup?: true }

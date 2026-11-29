@@ -112,3 +112,56 @@ describe("A failed answer", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 });
+
+describe("What Rig is doing", () => {
+  async function askWith(chat: DemoClient["chat"]) {
+    const client = new DemoClient();
+    client.chat = chat;
+    render(<RigApp client={client} />);
+    await screen.findByText(/Things to look at/i);
+    await act(async () => { location.hash = "chat"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    const box = await screen.findByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: "Is my graphics driver ok?" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+  }
+
+  it("shows each step as it happens, then folds them away above the answer", async () => {
+    let go!: () => void;
+    const gate = new Promise<void>((r) => { go = r; });
+    await askWith(async (_pc, _h, on) => {
+      on({ type: "activity", text: "Looking over the readings from Atlas" });
+      on({ type: "activity", text: "Reading Intel's support page" });
+      on({ type: "activity", text: "Looking at your drivers" });
+      await gate;
+      on({ type: "text", text: "Your driver is the newest one." });
+      on({ type: "done" });
+    });
+    const working = await screen.findByRole("status", { name: "What Rig is doing" });
+    expect(within(working).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Looking over the readings from Atlas", "Reading Intel's support page", "Looking at your drivers"]);
+    // The newest step is the one going on now.
+    expect(within(working).getByText("Looking at your drivers").closest("li")!.getAttribute("aria-current")).toBe("step");
+    expect(screen.queryByLabelText("Rig is thinking")).toBeNull();
+
+    await act(async () => go());
+    await screen.findByText("Your driver is the newest one.");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeTruthy());
+    expect(screen.queryByRole("status", { name: "What Rig is doing" })).toBeNull();
+    const record = screen.getByText("Rig took 3 steps").closest("details")!;
+    expect(record.open).toBe(false);
+    fireEvent.click(within(record).getByText("Rig took 3 steps"));
+    expect(within(record).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Looking over the readings from Atlas", "Reading Intel's support page", "Looking at your drivers"]);
+    expect(within(record).queryByRole("listitem", { current: "step" })).toBeNull();
+  });
+
+  it("keeps nothing extra on an answer that only looked over the readings", async () => {
+    await askWith(async (_pc, _h, on) => {
+      on({ type: "activity", text: "Looking over the readings from Atlas" });
+      on({ type: "text", text: "It's running cool." });
+      on({ type: "done" });
+    });
+    await screen.findByText("It's running cool.");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeTruthy());
+    expect(screen.queryByText(/Rig took/)).toBeNull();
+    expect(screen.queryByText("Looking over the readings from Atlas")).toBeNull();
+  });
+});

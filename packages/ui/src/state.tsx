@@ -525,6 +525,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       const edit = (f: (m: ChatMessage) => ChatMessage) => !ab.signal.aborted && setData((d) => ({ ...d, chat: d.chat.map((m) => (m.id === reply.id ? f(m) : m)) }));
       client.chat(pcId, history, (e) => {
         if (e.type === "text") edit((m) => ({ ...m, text: m.text + e.text }));
+        else if (e.type === "activity") edit((m) => ({ ...m, activity: [...(m.activity ?? []), e.text].slice(-20) }));
         else if (e.type === "sources") edit((m) => ({ ...m, sources: [...(m.sources ?? []), ...e.sources] }));
         else if (e.type === "steps") edit((m) => ({ ...m, steps: e.steps, ...(e.firmwareSetup ? { firmwareSetup: true } : {}) }));
         else if (e.type === "proposal") edit((m) => ({ ...m, proposal: e.proposal }));
