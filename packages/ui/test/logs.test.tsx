@@ -476,7 +476,7 @@ describe("Logs", () => {
     within(readings).getByRole("heading", { name: "Last 24 hours" });
     within(readings).getByText("Every 10 minutes while Rig was open");
     await within(readings).findByRole("img", { name: "Temperatures" });
-    within(readings).getByText(/Turn on the background log on this PC/);
+    within(readings).getByText(/Turn on the background log on this laptop/);
   });
 
   it("opens a custom log with its highest readings and a chart of them", async () => {
