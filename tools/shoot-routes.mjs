@@ -7,7 +7,8 @@ mkdirSync(out, { recursive: true });
 const log = [];
 for (const spec of routes) {
   const [name, rest] = spec.split("=");
-  const [hash, click] = rest.split("|");
+  const [hash, click0] = rest.split("|");
+  const click = click0?.replace(/_/g, " ");
   const browser = await chromium.launch({ args: ["--use-gl=angle", "--enable-unsafe-swiftshader"] });
   try {
     const ctx = await browser.newContext({ viewport: { width: +width, height: +width < 600 ? 844 : 900 }, deviceScaleFactor: +scale });
