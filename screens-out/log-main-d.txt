@@ -1,0 +1,16 @@
+ok main-d-home
+ok main-d-pc
+ok main-d-pc-gpu
+ok main-d-chat
+ok main-d-changes
+ok main-d-upgrades
+ok main-d-games
+ok main-d-logs
+ok main-d-history
+ok main-d-events
+ok main-d-manuals
+ok main-d-safety
+ok main-d-settings
+ok main-d-web
+ok main-d-laptop-home
+ok main-d-laptop-pc
