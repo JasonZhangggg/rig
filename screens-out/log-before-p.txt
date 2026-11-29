@@ -1,2 +1,0 @@
-ok before-p-home
-ok before-p-logs
