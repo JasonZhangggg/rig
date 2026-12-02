@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { formatTemp, HOT_MARGIN, type GameLibrary, type GameStats, type TempUnit } from "@rig/core";
 import { useTempUnit } from "../../state";
 import { Icon } from "../../components/common";
+import { useTip } from "../../components/Tip";
 import { initials } from "../overview/WeekCard";
 import { ago, hours, temp } from "./words";
 
@@ -31,6 +32,7 @@ export function sortGames(games: GameStats[], sort: GameSort) {
 export function Library({ library, when, sort, onSort, tuned, onOpen, children }: { library: GameLibrary; when: string; sort: GameSort; onSort: (s: GameSort) => void; tuned: (name: string) => boolean; onOpen: (name: string) => void; children?: ReactNode }) {
   const unit = useTempUnit();
   const top = Math.max(...library.games.map((g) => g.hours)) || 1;
+  const t = useTip();
   return (
     <section className="card" aria-labelledby="gm-list-h">
       <div className="card-head gm-list-head">
@@ -48,7 +50,13 @@ export function Library({ library, when, sort, onSort, tuned, onOpen, children }
                 <span className="gm-title"><b>{g.name}</b><LimitChip game={g} /></span>
                 <span className="faint">{sessionCount(g.sessions.length)}, last played {ago(g.lastPlayed)}{tuned(g.name) && <>, <span className="gm-tuned">settings to try</span></>}</span>
               </span>
-              <span className="gm-hours">
+              <span className="gm-hours" {...t.on({
+                title: g.name,
+                rows: [
+                  { name: "Of all play", value: `${Math.round((g.hours / (library.hours || 1)) * 100)}%` },
+                  { name: "Longest session", value: hours(Math.max(...g.sessions.map((x) => x.hours))) },
+                ],
+              })}>
                 <span className="bar"><i style={{ width: `${(g.hours / top) * 100}%` }} /></span>
                 <span className="num">{hours(g.hours)}</span>
               </span>
@@ -61,6 +69,7 @@ export function Library({ library, when, sort, onSort, tuned, onOpen, children }
           </li>
         ))}
       </ul>
+      {t.node}
       {children}
     </section>
   );

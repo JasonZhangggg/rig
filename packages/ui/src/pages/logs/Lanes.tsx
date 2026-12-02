@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as KeyEvent, type MutableRefObject, type PointerEvent, type RefObject } from "react";
 import { findReadings, machineWord, sensorGroups, type PartsView, type Recorded, type RecordedPoint, type SensorType } from "@rig/core";
+import { useTip } from "../../components/Tip";
 import { useTemp } from "../../state";
 import { clock, clockSec } from "./words";
 import { dateText } from "../../dateText";
@@ -559,10 +560,17 @@ function SensorRows({ lane, drawn, fams, rows, sc, at, live, compact, pinned, on
   const clsOf = (i: number) => drawn.find((d) => d.i === i)?.cls ?? "c-none";
   // Each row's lowest to highest as a bar on the chart's own scale, with a dot where it is now, as the part rows above
   // draw it; the column's head names both ends of the scale, so the bars read as values, not as time.
-  const track = (min: number | null, max: number | null, now: number | null) => !compact && (
+  const t = useTip();
+  const track = (name: string, min: number | null, max: number | null, now: number | null) => !compact && (
     <td className="ln-track" aria-hidden="true">
       {min != null && max != null && <span className={near(max) ? "look" : undefined}
-        title={`${reading(temp, lane.type, min)} to ${reading(temp, lane.type, max)}${now != null ? `, ${word.toLowerCase() === "now" ? "now" : word === "Last" ? "last" : `at ${word}`} ${reading(temp, lane.type, now)}` : ""}`}>
+        {...t.on({
+          title: name,
+          rows: [lane.type === "temperature" && lane.limit != null
+            ? { name: "Slows down at", value: reading(temp, lane.type, lane.limit) }
+            : { name: "Range", value: `${reading(temp, lane.type, min)} to ${reading(temp, lane.type, max)}` }],
+          note: near(max) ? "Its highest came close to that" : undefined,
+        })}>
         <i className="ln-span" style={{ left: `${pos(min)}%`, width: `${Math.max(0.5, pos(max) - pos(min))}%` }} />
         {now != null && <i className="ln-now" style={{ left: `${pos(now)}%` }} />}
       </span>}
@@ -578,7 +586,7 @@ function SensorRows({ lane, drawn, fams, rows, sc, at, live, compact, pinned, on
         <td className="num">{reading(temp, lane.type, now)}</td>
         <td className="num faint">{reading(temp, lane.type, st.min)}</td>
         <td className={`num${near(st.max) ? " look" : " faint"}`}>{reading(temp, lane.type, st.max)}</td>
-        {track(st.min, st.max, now)}
+        {track(s.name, st.min, st.max, now)}
       </tr>
     );
   };
@@ -586,7 +594,7 @@ function SensorRows({ lane, drawn, fams, rows, sc, at, live, compact, pinned, on
   return (
     <table className="ln-rows" aria-label={`${lane.title}, every sensor`} onPointerLeave={() => onHover(null)}>
       <thead><tr>
-        <th scope="col"><span className="sr-only">Sensor</span></th>
+        <th scope="col"><span className="sr-only">Sensor</span>{t.node}</th>
         <th scope="col">{word}</th><th scope="col">Lowest</th><th scope="col">Highest</th>
         {!compact && <th scope="col" className="ln-track-h" aria-hidden="true"><div>
           <span className="num">{endLabel(sc.lo)}</span>
@@ -615,7 +623,7 @@ function SensorRows({ lane, drawn, fams, rows, sc, at, live, compact, pinned, on
               <td className="num" title="The highest of them">{top != null ? reading(temp, lane.type, top) : "–"}</td>
               <td className="num faint">{reading(temp, lane.type, min)}</td>
               <td className={`num${near(max) ? " look" : " faint"}`}>{reading(temp, lane.type, max)}</td>
-              {track(min, max, top)}
+              {track(g.label, min, max, top)}
             </tr>,
             ...(open ? g.members.map((m) => row(m, true)) : []),
           ];

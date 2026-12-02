@@ -13,6 +13,7 @@ import { SafetyTab } from "./safety/SafetyTab";
 import { UpgradesTab } from "./upgrades/Shop";
 import { arrowKeys } from "../components/modal";
 import { Warm } from "../components/common";
+import { useTip } from "../components/Tip";
 import { BoardView } from "./board/BoardView";
 import { BoardUsage } from "./board/BoardUsage";
 import { BoardCables } from "./board/BoardCables";
@@ -282,13 +283,18 @@ const size = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${g
 function Space() {
   const { pc } = useApp();
   const st = pc.storage;
+  const t = useTip();
   if (!st) return <p className="muted">Reading drives…</p>;
   return (
     <div className="space">
       <div className="space-head"><span className="label">Space</span><span className="faint">{size(st.totalGb)}</span></div>
       <div className="space-bar" aria-hidden="true">
-        {st.slices.map((x) => <i key={x.label} className={x.label === "Free" ? "free" : undefined} style={{ flexGrow: x.gb }} />)}
+        {st.slices.map((x) => (
+          <i key={x.label} className={x.label === "Free" ? "free" : undefined} style={{ flexGrow: x.gb }}
+            {...t.on({ title: x.label, rows: [{ name: "Size", value: size(x.gb) }, { name: "Share", value: `${Math.round((x.gb / st.totalGb) * 100)}%` }] })} />
+        ))}
       </div>
+      {t.node}
       <table className="kv"><tbody>{st.slices.map((x) => <tr key={x.label}><th>{x.label}</th><td className="num">{size(x.gb)}</td></tr>)}</tbody></table>
     </div>
   );
@@ -345,12 +351,16 @@ function DetailTab({ part, id, tab }: { part: Part; id: string; tab: string }) {
   return <><table className="kv"><tbody>{part.specs.map(([k, v]) => <tr key={k}><th>{k}</th><td>{inUnit(v)}</td></tr>)}</tbody></table><SourceBadge part={part} /></>;
 }
 
+/** What a load figure means, in a few words. */
+const loadWords = (load: number) => (load < 15 ? "Mostly resting" : load < 50 ? "Light work" : load < 85 ? "Busy" : "Working flat out");
+
 /** What the part is doing now, as numbers you can read from across the room, and anything about it that needs you. */
 function Readings({ part, id, tab }: { part: Part; id: string; tab?: string }) {
   const { pc } = useApp();
   const temp = useTemp();
   const unit = useTempUnit();
   const inUnit = useTempText();
+  const t = useTip();
   const tiles: JSX.Element[] = [];
   const ranged = rangePart(id);
   if (part.temp !== undefined && part.limit && ranged) {
@@ -363,7 +373,10 @@ function Readings({ part, id, tab }: { part: Part; id: string; tab?: string }) {
         <span key={Math.round(part.temp)} className="big live-tick">{temp(part.temp)}</span>
         {part.limit ? (
           <span className="live-meter" role="img" aria-label={limitWords(part.temp, part.limit, unit)}>
-            <i><b style={{ transform: `translateX(${Math.min(100, (part.temp / part.limit) * 100) - 100}%)` }} /></i><span className="faint">{limitWords(part.temp, part.limit, unit)}</span>
+            <span className="live-hit" {...t.on({ title: "Temperature", rows: [{ name: "Now", value: temp(part.temp) }, { name: "Limit", value: temp(part.limit) }] })}>
+              <i><b style={{ transform: `translateX(${Math.min(100, (part.temp / part.limit) * 100) - 100}%)` }} /></i>
+            </span>
+            <span className="faint">{limitWords(part.temp, part.limit, unit)}</span>
           </span>
         ) : null}
       </div>,
@@ -379,15 +392,16 @@ function Readings({ part, id, tab }: { part: Part; id: string; tab?: string }) {
     );
   }
   if (part.tempMax !== undefined) tiles.push(<div key="m" className="live"><span className="label">Highest today</span><span className="big">{temp(part.tempMax)}</span></div>);
-  if (part.load !== undefined) tiles.push(<div key="l" className="live"><span className="label">Load</span><span key={part.load} className="big live-tick">{part.load}%</span><span className="bar live-load" aria-hidden="true"><i style={{ transform: `translateX(${part.load - 100}%)` }} /></span></div>);
+  if (part.load !== undefined) tiles.push(<div key="l" className="live"><span className="label">Load</span><span key={part.load} className="big live-tick">{part.load}%</span><span className="live-hit" {...t.on({ rows: [{ name: "Load", value: `${part.load}%` }], note: loadWords(part.load) })}><span className="bar live-load" aria-hidden="true"><i style={{ transform: `translateX(${part.load - 100}%)` }} /></span></span></div>);
   if (part.clock) tiles.push(<div key="c" className="live"><span className="label">Clock</span><span className="big">{part.clock}</span></div>);
   if (part.fan) tiles.push(<div key="f" className="live"><span className="label">Fan</span><span className="big">{part.fan.toLocaleString()} rpm</span></div>);
-  if (id === "battery" && pc.battery) tiles.push(...batteryTiles(pc.battery));
+  if (id === "battery" && pc.battery) tiles.push(...batteryTiles(pc.battery, t.on));
   // What needs a look, said over the tabs, unless the open tab is the one that finding points to and says it in full there.
   const issue = pc.issues?.find((i) => i.part === id);
   return (
     <>
       {tiles.length > 0 && <div className="live-grid">{tiles}</div>}
+      {t.node}
       {part.warn && !(issue?.tab && issue.tab === tab) && (
         <div className="callout warn part-warn">
           <span>{inUnit(issue?.title ?? `${temp(part.temp)}, ${limitWords(part.temp, part.limit, unit)}.`)}</span>

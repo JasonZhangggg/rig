@@ -75,6 +75,12 @@
 .sm-meter { display: block; height: 6px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
 .sm-meter i { display: block; height: 100%; border-radius: inherit; background: var(--f-apps); }
 .sm-meter.is-low i { background: var(--look); }
+/* The life meter's hover area runs past its 6px, so the pointer needn't land on it. */
+.sm-meter-hit { display: block; margin: -8px 0; padding: 8px 0; }
+@media (hover: hover) and (pointer: fine) {
+  .sm-block:has(i:hover) i:not(:hover) { opacity: .45; }
+  .sm-meter-hit:hover .sm-meter { background: color-mix(in srgb, var(--text) 9%, var(--surface-2)); }
+}
 .sm-unknown { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.4; }
 
 /* Free up space: what's safe to clear under the drives, as rows with what each frees on the right. */

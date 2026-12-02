@@ -204,13 +204,13 @@ describe("Logs", () => {
     fireEvent.focus(day);
     fireEvent.click(day);
     expect(day.getAttribute("aria-pressed")).toBe("true");
-    expect(within(strip).queryByRole("tooltip")).toBeNull();
+    expect(document.querySelector(".tip")).toBeNull();
     fireEvent.blur(day);
 
     fireEvent.pointerEnter(day, { pointerType: "mouse" });
-    expect(within(strip).getByRole("tooltip").textContent).toMatch(/Turned off without shutting down/);
+    expect(document.querySelector(".tip")!.textContent).toMatch(/Turned off without shutting down/);
     fireEvent.pointerLeave(day, { pointerType: "mouse" });
-    expect(within(strip).queryByRole("tooltip")).toBeNull();
+    expect(document.querySelector(".tip")).toBeNull();
   });
 });
 

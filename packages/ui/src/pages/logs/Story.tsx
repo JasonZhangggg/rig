@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { graphicsWord, insightContext, type PC, weekStory, type StoryMark, type WeekStory as Story } from "@rig/core";
 import { ChartNote } from "../../chart";
+import { useScrub } from "../../components/Tip";
 import { Row, Rows } from "../../components/Rows";
 import { useActions, useData, useHistory, useStillPC, useTemp, useTempText } from "../../state";
 import { useEvents } from "../Logs";
@@ -12,6 +13,7 @@ type Temp = ReturnType<typeof useTemp>;
 
 const MIN = 60_000, DAY = 864e5, WINDOW = 10 * MIN;
 const hours = (h: number) => `${Math.round(h * 2) / 2} h`;
+const played = (min: number) => (min < 60 ? `${min} min` : hours(min / 60));
 const flagText = (m: StoryMark, temp: Temp) => m.label.replace("{temp}", m.temp == null ? "" : temp(m.temp, { mark: "degree" }));
 
 /** The week on one screen: a sentence on what stood out, three figures against the week before, the week's chart and what happened. */
@@ -154,6 +156,35 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
   };
   const hotDeg = temp(story.hotLine, { mark: "degree" });
 
+  const perDay = useMemo(() => story.days.map((d) => {
+    let top: number | null = null, gameWindows = 0;
+    for (const p of story.points) {
+      if (p.t < d || p.t >= d + DAY) continue;
+      if (p.v != null && (top == null || p.v > top)) top = p.v;
+      if (p.game) gameWindows++;
+    }
+    return { top, games: gameWindows * (WINDOW / MIN) };
+  }), [story]);
+  const scrub = useScrub({
+    n: 7, w, h, x: (i) => (x(story.days[i]) + x(story.days[i] + DAY)) / 2, y: (i) => (perDay[i].top == null ? null : y(perDay[i].top!)),
+    tip: (i) => {
+      const { top, games } = perDay[i];
+      const title = i === 6 ? "Today" : dateText(new Date(story.days[i]), { weekday: "short", month: "short", day: "numeric" });
+      if (top == null) return { title, note: "Nothing logged" };
+      const under = Math.round(story.limit - top);
+      return {
+        title,
+        rows: [
+          { name: "Hottest", value: temp(top, { mark: "degree" }) },
+          ...(story.resting[i] != null ? [{ name: "Resting", value: temp(story.resting[i], { mark: "degree" }) }] : []),
+          ...(games > 0 ? [{ name: "Played", value: played(games) }] : []),
+        ],
+        note: top < story.hotLine ? undefined : under > 0 ? `${temp(under, { delta: true, mark: "degree" })} under its limit` : under === 0 ? "At its limit" : `${temp(-under, { delta: true, mark: "degree" })} over its limit`,
+      };
+    },
+  });
+  const on = scrub.i;
+
   return (
     <div className="ws-chart">
       <ul className="ws-key" aria-label="Key">
@@ -163,7 +194,8 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
         <li><i className="ws-sw ws-resting" />Resting temperature</li>
       </ul>
       <div ref={ref} className="ws-plot">
-        <svg width={w} height={h} role="img" aria-label={`${story.subject === "gpu" ? graphicsWord(kind) : "Processor"} temperature, last 7 days`}>
+        <svg width={w} height={h} role="img" aria-label={`${story.subject === "gpu" ? graphicsWord(kind) : "Processor"} temperature, last 7 days`} {...scrub.svgProps}>
+          {on != null && <rect x={x(story.days[on])} y={top - 4} width={x(story.days[on] + DAY) - x(story.days[on])} height={base - top + 4} className="ws-day-on" />}
           {grid.map((v) => (
             <g key={v}>
               <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} className="chart-grid" />
@@ -192,9 +224,10 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
             );
           })}
           {story.days.map((d, i) => (
-            <text key={d} x={(x(d) + x(d + DAY)) / 2} y={h - 6} className={`chart-tick ws-dayname${i === 6 ? " today" : ""}`} textAnchor="middle">{dayLabel(d, i)}</text>
+            <text key={d} x={(x(d) + x(d + DAY)) / 2} y={h - 6} className={`chart-tick ws-dayname${i === 6 ? " today" : ""}${i === on ? " on" : ""}`} textAnchor="middle">{dayLabel(d, i)}</text>
           ))}
         </svg>
+        {scrub.node}
       </div>
     </div>
   );
