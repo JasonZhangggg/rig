@@ -102,6 +102,20 @@ function boardManual(s: ManualStore, t: ManualTarget): Manual | undefined {
   return (s.get().manuals ?? []).find((m) => m.part === t.part && m.kind === "motherboard");
 }
 
+// A read that failed on the way (offline, or the server's reader had a moment) is tried again a few times.
+const RETRY_MS = [5_000, 20_000, 60_000];
+
+async function withRetries(t: ManualTarget, d: BoardLayoutDeps): Promise<BoardLayout | null> {
+  for (let i = 0; ; i++) {
+    try {
+      return await ensureBoardLayout(t, d);
+    } catch {
+      if (i >= RETRY_MS.length) return null;
+      await (d.wait ?? sleep)(RETRY_MS[i]);
+    }
+  }
+}
+
 // One run per PC and board while the app is open, however many screens ask.
 const runs = new Map<string, Promise<BoardLayout | null>>();
 
@@ -110,7 +124,7 @@ export function boardLayoutFor(t: ManualTarget, d: BoardLayoutDeps): Promise<Boa
   const key = `${d.pcId}|${boardKey(t.maker, t.model)}`;
   let run = runs.get(key);
   if (!run) {
-    run = ensureBoardLayout(t, d).catch(() => null);
+    run = withRetries(t, d);
     runs.set(key, run);
     // A miss can be tried again next time the app opens; a layout is kept anyway.
     void run.then((l) => { if (!l) setTimeout(() => runs.delete(key), 60_000); });

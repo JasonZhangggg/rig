@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoardLayout, BoardLayoutReply, Manual, ManualTarget, RigClient } from "@rig/core";
 
 vi.mock("../src/manuals/cache", () => ({ getCopy: async () => null, putCopy: async () => {} }));
-const { ensureBoardLayout, keptLayout } = await import("../src/manuals/boardLayout");
+const { boardLayoutFor, ensureBoardLayout, forgetRuns, keptLayout } = await import("../src/manuals/boardLayout");
 type Deps = Parameters<typeof ensureBoardLayout>[1];
 
 const target: ManualTarget = { part: "board", kind: "motherboard", maker: "Micro-Star International Co., Ltd.", model: "PRO B650-A WIFI (MS-7D78)", source: "detected" };
@@ -32,7 +32,7 @@ function world(shared: BoardLayoutReply[] = [{ status: "none" }], readReply: Boa
   return { calls, deps, setManuals: (m: Manual[]) => { manuals = m; } };
 }
 
-beforeEach(() => { localStorage.clear(); });
+beforeEach(() => { localStorage.clear(); forgetRuns(); });
 
 describe("the board's layout, read automatically", () => {
   it("finds the manual, reads its layout page once, and keeps it so the next launch does nothing", async () => {
@@ -70,6 +70,14 @@ describe("the board's layout, read automatically", () => {
     const w = world([{ status: "reading" }, { status: "reading" }, { status: "none" }]);
     expect(await ensureBoardLayout(target, w.deps)).toEqual(layout);
     expect(w.calls.at(-1)).toMatch(/^read m1 p27/);
+  });
+
+  it("tries again when the read fails on the way, as when the server's reader fails once", async () => {
+    const w = world();
+    let reads = 0;
+    const readOnce = w.deps.client.readBoardLayout!;
+    w.deps.client.readBoardLayout = async (...a) => { if (++reads === 1) throw new Error("502"); return readOnce(...a); };
+    expect(await boardLayoutFor(target, w.deps)).toEqual(layout);
   });
 
   it("reads a manual it has but hasn't read, and stops where there's no drawing to read", async () => {
