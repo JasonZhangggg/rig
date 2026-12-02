@@ -233,6 +233,8 @@ export interface RecordingInfo extends RecordingRequest {
   headline?: string;
   /** Made from Rig's background recorder on this PC, not started by anyone. Kept only on this PC. */
   background?: boolean;
+  /** Recorded by the background log, so it kept going while Rig was closed. Unset: recorded by the app, only while it was open. */
+  kept?: "log";
   /** Made from a custom log: what it is and what it wrote. */
   custom?: CustomInfo;
 }
@@ -364,7 +366,7 @@ export function cleanRecording(raw: unknown, pcId: string): Recording | null {
   return {
     ...req, pcId, state: r.state as RecordingState, intervalMs: interval && interval >= 1000 ? interval : intervalFor(req.minutes),
     startedAt: time(r.startedAt), endsAt: time(r.endsAt), finishedAt: time(r.finishedAt),
-    error: clip(r.error, 200) || undefined, headline: clip(r.headline, 200) || undefined,
+    error: clip(r.error, 200) || undefined, headline: clip(r.headline, 200) || undefined, ...(r.kept === "log" ? { kept: "log" as const } : {}),
     sampleCount: samples.length, eventCount: events.length, samples, events,
   };
 }

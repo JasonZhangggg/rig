@@ -20,7 +20,7 @@ import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage,
 import { HistoryWindow } from "./history";
 import { cardChip, mainDrive } from "./limits";
 import { HISTORY_WINDOW_MS, type Alert, type DiffRow, type Game, type HistoryPoint, type PC } from "./model";
-import { Recorder } from "./recorder";
+import { Recorder, LOG_INTERVAL_MS, type RecorderLog } from "./recorder";
 import { BACKGROUND_DAYS, BackgroundLog, backgroundRecordings, isBackground, type RecorderCursor, type RecorderLink } from "./background";
 import { CustomLog, customRecordings, type ProbeStatus } from "./probes";
 import { checkRead, READ_LIMITS, type PcRead, type PcReadResult, type PcReadSpec } from "./reads";
@@ -222,6 +222,7 @@ export class LocalClient implements RigClient {
     this.recorder = new Recorder({
       pcId: () => this.id, source: link, store, now: () => this.o.now(), limits: () => limitsOf(this.view()), chip: () => this.chip,
       onChange: () => this.emitRecordings(),
+      log: opts.recorder?.record ? this.recorderLog(opts.recorder) : null,
       onFinish: (r) => {
         this.o.notify({ title: "Rig finished recording", body: r.state === "failed" ? "It couldn't collect readings. Open Rig to see why." : "Open Logs in Rig to see what it found." });
         void this.sendRecording(r.id);
@@ -231,6 +232,17 @@ export class LocalClient implements RigClient {
     if (!cloud) (this as Partial<Record<"deleteAccount", unknown>>).deleteAccount = undefined;
     if (!link.storage) (this as Partial<Record<"measureDrives", unknown>>).measureDrives = undefined;
     if (!link.cleanupSizes) (this as Partial<Record<"cleanupSizes", unknown>>).cleanupSizes = undefined;
+  }
+
+  /** The background log as a recording sees it: on and writing, asked through the helper, read back from what's read of the log. */
+  private recorderLog(rec: RecorderLink): RecorderLog {
+    return {
+      ready: async () => { const st = await rec.status(); return !!st.supported && st.service === "running"; },
+      ask: (req) => rec.record!(req),
+      refresh: () => this.readBackground(true),
+      between: (from, to) => this.bg.between(from, to),
+      lastT: () => this.bg.lastT,
+    };
   }
 
   /** The graphics card's name, so every graphics reading and each app's graphics share is the card's own. */
@@ -339,8 +351,9 @@ export class LocalClient implements RigClient {
       await this.watchAlerts(now);
       await this.recorder.tick(this.snap);
       // Both only feed the screens, so they wait while the window is hidden; showing it again catches up.
+      // A recording the log keeps is read back from the log even while the window is hidden, so it finishes on time.
+      if (!this.quiet || this.recorder.active()?.kept === "log") void this.readBackground();
       if (!this.quiet) {
-        void this.readBackground();
         // The crash checks read Windows' event log; it's cached, so this reads it at most every few minutes.
         if (this.link.events) void this.windowsEvents().catch(() => {});
         void this.readStorage(now);
@@ -689,7 +702,9 @@ export class LocalClient implements RigClient {
     const rec = this.o.recorder;
     if (!rec) return Promise.resolve();
     if (this.bgReading) return this.bgReading;
-    if (!force && this.o.now() - this.bgAt < this.o.backgroundEveryMs) return Promise.resolve();
+    // While the log keeps a recording, it's read every few seconds so the recording's page keeps up.
+    const every = this.recorder.active()?.kept === "log" ? Math.min(this.o.backgroundEveryMs, 2 * LOG_INTERVAL_MS) : this.o.backgroundEveryMs;
+    if (!force && this.o.now() - this.bgAt < every) return Promise.resolve();
     this.bgReading = (async () => {
       const now = this.o.now();
       const from = now - BACKGROUND_DAYS * 864e5;

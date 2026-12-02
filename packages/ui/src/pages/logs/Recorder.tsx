@@ -1,6 +1,7 @@
-// Recordings and the background log, kept quiet. A recording is one you or the chat start: it runs for a set time, only
-// while Rig is open, and is the only thing drawn in red. The background log is Rig's Windows service: it keeps every
-// sensor every 30 seconds even while Rig is closed. Its switch is in Settings; the sidebar mentions it only if it stops.
+// Recordings and the background log, kept quiet. A recording is one you or the chat start: it runs for a set time and is
+// the only thing drawn in red. The background log is Rig's Windows service: it keeps every sensor every 30 seconds even
+// while Rig is closed, and keeps recordings too, so they go on when Rig closes. Where the log is off, Record asks to turn
+// it on. Its switch is in Settings; the sidebar mentions it only if it stops.
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { RecorderLink, RecorderStatus, RecordingInfo } from "@rig/core";
@@ -83,6 +84,9 @@ const lengths = [15, 30, 60];
 export function RecordMenu({ reason }: { reason: string }) {
   const { startRecording, toast } = useActions();
   const { active } = useMyRecording();
+  const rec = useRecorder();
+  // On this PC, where the background log can run but is off: recordings are kept by it, so Record asks to turn it on first.
+  const logOff = !!rec && rec.status.service !== "running" && rec.status.service !== "starting";
   const [open, setOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -99,6 +103,7 @@ export function RecordMenu({ reason }: { reason: string }) {
     setStarting(true);
     startRecording(m, reason).catch((e: unknown) => toast(`Couldn't start recording. ${e instanceof Error ? e.message : ""}`.trim())).finally(() => setStarting(false));
   };
+  const turnOn = () => void rec?.turnOn().catch((e: unknown) => toast(`Couldn't turn on the background log. ${e instanceof Error ? e.message : String(e)} Try again, and choose Yes if Windows asks for permission.`.replace(/\s+/g, " ").trim()));
   // One at a time: while one waits or runs, the sidebar line has it, with Stop.
   if (active && !starting) return null;
   return (
@@ -109,8 +114,17 @@ export function RecordMenu({ reason }: { reason: string }) {
       </button>
       {open && (
         <div className="sh-menu rc-menu" role="menu" aria-label="Start a recording" ref={focusFirstItem} onKeyDown={arrowKeys("menuitem")}>
-          <div className="sh-menu-head" role="presentation"><b>Start a recording</b><span>Runs while Rig is open</span></div>
-          {lengths.map((m) => <button key={m} type="button" role="menuitem" onClick={() => start(m)}>{minutes(m)}</button>)}
+          {logOff ? (
+            <>
+              <div className="sh-menu-head" role="presentation"><b>Start a recording</b><span>Recordings are kept by the background log</span></div>
+              <button type="button" role="menuitem" disabled={rec!.busy} onClick={turnOn}>{rec!.busy ? "Waiting…" : "Turn on the background log"}</button>
+            </>
+          ) : (
+            <>
+              <div className="sh-menu-head" role="presentation"><b>Start a recording</b></div>
+              {lengths.map((m) => <button key={m} type="button" role="menuitem" onClick={() => start(m)}>{minutes(m)}</button>)}
+            </>
+          )}
         </div>
       )}
     </div>
