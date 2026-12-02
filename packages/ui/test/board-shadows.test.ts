@@ -54,3 +54,16 @@ it("casts the pins' shadows again when a run of pins grows on the pin map", asyn
   expect(r.frames.slice(from)).toContain(true);
   view.dispose();
 });
+
+it("doesn't cast the shadows again when only the pointer or camera moves", async () => {
+  const board = resolveBuild({ board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" } }).board;
+  const view = createBoardScene(host, board);
+  const r = gl.renderers[0];
+  await vi.waitFor(() => expect(r.frames.length).toBeGreaterThan(0));
+  await new Promise((done) => setTimeout(done, 50));
+  const from = r.frames.length;
+  view.hover([board.items[0].id]);
+  await vi.waitFor(() => expect(r.frames.length).toBeGreaterThan(from));
+  expect(r.frames.slice(from)).not.toContain(true);
+  view.dispose();
+});

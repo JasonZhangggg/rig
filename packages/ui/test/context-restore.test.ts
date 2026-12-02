@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ThreeModule from "three";
 
 // A renderer without WebGL that remembers, for each frame, which lighting it was drawn with and whether shadows were cast.
-const gl = vi.hoisted(() => ({ renderers: [] as { frames: { env: unknown; shadows: boolean }[]; domElement: HTMLCanvasElement }[], bakes: 0 }));
+const gl = vi.hoisted(() => ({ renderers: [] as { frames: { env: unknown; shadows: boolean }[]; domElement: HTMLCanvasElement; givenBack: boolean }[], bakes: 0 }));
 vi.mock("three", async (real) => {
   const THREE = await real<typeof ThreeModule>();
   class FakeRenderer {
@@ -13,6 +13,8 @@ vi.mock("three", async (real) => {
     info = { render: { triangles: 0, calls: 0 } };
     debug = { checkShaderErrors: false };
     frames: { env: unknown; shadows: boolean }[] = [];
+    givenBack = false;
+    forceContextLoss() { this.givenBack = true; }
     constructor() {
       gl.renderers.push(this);
       // Anything else the views or three's helpers call on a renderer does nothing.
@@ -100,5 +102,21 @@ describe("a 3D view after the browser resets its graphics", () => {
     const bakes = gl.bakes;
     gl.renderers[0].domElement.dispatchEvent(new Event("webglcontextrestored"));
     expect(gl.bakes).toBe(bakes);
+  });
+});
+
+// The browser keeps about 16 graphics contexts and drops the oldest, which can be the 3D PC's, so a close-up that
+// was opened and closed again and again must hand its context back each time it closes.
+describe("a close-up once it is closed", () => {
+  it("gives the graphics card's context back to the browser", () => {
+    const shape = { ...gpus["msi-ventus2x-4070s-oc"], source: "picked" as const };
+    createGpuScene(host, shape, shape.ports!).dispose();
+    expect(gl.renderers[0].givenBack).toBe(true);
+  });
+
+  it("gives the motherboard's context back to the browser", () => {
+    const board = resolveBuild({ board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" } }).board;
+    createBoardScene(host, board).dispose();
+    expect(gl.renderers[0].givenBack).toBe(true);
   });
 });
