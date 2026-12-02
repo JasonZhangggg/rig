@@ -1,0 +1,429 @@
+//! Runs the Claude Code the person installed and signed in to, for Rig's AI in its "claude-code" mode. Rig only starts
+//! the `claude` program: Claude Code does its own sign-in, in a terminal Rig opens when asked, and Rig reads nothing from
+//! it. The page asks for a run in a typed request and this side builds the command line, so the page can't pass flags.
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::Duration;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::sync::oneshot;
+
+/// `claude --version` and `claude auth status` answer at once; this covers a slow first start of a Node install.
+const INFO_TIMEOUT: Duration = Duration::from_secs(20);
+/// How much of a run's stderr comes back, from its end.
+const STDERR_TAIL: usize = 4096;
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// What Claude Code says about itself (ClaudeCodeInfo in packages/core/src/ai.ts).
+#[derive(Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Info {
+    pub installed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub logged_in: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auth_method: Option<String>,
+}
+
+/// One headless run (ClaudeCodeRun in packages/core/src/ai.ts).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunRequest {
+    pub prompt: String,
+    pub system: String,
+    pub built_in: Vec<String>,
+    pub rig_tools: Option<RigTools>,
+    pub schema: Option<Value>,
+    #[serde(default)]
+    pub images: Vec<Image>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RigTools {
+    pub session: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Image {
+    pub data: String,
+    pub media_type: MediaType,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub enum MediaType {
+    #[serde(rename = "image/png")]
+    Png,
+    #[serde(rename = "image/jpeg")]
+    Jpeg,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Done {
+    pub code: i32,
+    pub stderr: String,
+}
+
+impl RunRequest {
+    /// Tool names and the session go on Claude Code's command line, so only plain names get there.
+    fn check(&self) -> Result<(), String> {
+        let plain = |s: &str| !s.is_empty() && s.len() <= 64 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') && !s.starts_with('-');
+        if let Some(bad) = self.built_in.iter().find(|t| !plain(t)) {
+            return Err(format!("\"{bad}\" isn't one of Claude Code's tools."));
+        }
+        if let Some(t) = &self.rig_tools {
+            if !plain(&t.session) {
+                return Err("That isn't a session Rig made.".into());
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Claude Code's arguments for a run. The prompt goes in on stdin (`input_line`), the system prompt and Rig's MCP server
+/// in files beside the run, so nothing the page wrote is parsed as a flag.
+fn run_args(req: &RunRequest, system_file: &Path, mcp_file: Option<&Path>) -> Vec<String> {
+    let mut args: Vec<String> = [
+        "-p", "--verbose", "--output-format", "stream-json", "--include-partial-messages", "--input-format", "stream-json",
+        "--no-session-persistence", "--permission-mode", "dontAsk", "--tools",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    args.push(req.built_in.join(","));
+    args.push("--system-prompt-file".into());
+    args.push(system_file.to_string_lossy().into());
+    // None of the person's own MCP servers: Rig's, when asked for, is the only one.
+    args.push("--strict-mcp-config".into());
+    let mut allowed = req.built_in.clone();
+    if let Some(mcp) = mcp_file {
+        args.extend(["--mcp-config".into(), mcp.to_string_lossy().into()]);
+        allowed.insert(0, "mcp__rig__*".into());
+    }
+    if !allowed.is_empty() {
+        args.push("--allowedTools".into());
+        args.push(allowed.join(","));
+    }
+    if let Some(schema) = &req.schema {
+        args.push("--json-schema".into());
+        args.push(schema.to_string());
+    }
+    args
+}
+
+/// Claude Code's MCP config for a run: Rig itself, as `Rig.exe --mcp --session <id>`.
+fn mcp_config(exe: &Path, session: &str) -> Value {
+    json!({ "mcpServers": { "rig": { "command": exe, "args": ["--mcp", "--session", session] } } })
+}
+
+/// The person's message as one stream-json line: the pictures, then the text.
+fn input_line(req: &RunRequest) -> String {
+    let mut content: Vec<Value> = req
+        .images
+        .iter()
+        .map(|i| json!({ "type": "image", "source": { "type": "base64", "media_type": i.media_type, "data": i.data } }))
+        .collect();
+    content.push(json!({ "type": "text", "text": req.prompt }));
+    let mut line = json!({ "type": "user", "message": { "role": "user", "content": content } }).to_string();
+    line.push('\n');
+    line
+}
+
+/// "2.1.334 (Claude Code)" → "2.1.334".
+fn parse_version(out: &str) -> Option<String> {
+    out.split_whitespace().next().filter(|v| v.chars().next().is_some_and(|c| c.is_ascii_digit())).map(str::to_string)
+}
+
+/// `claude auth status --json`: {"loggedIn": true, "authMethod": "claude.ai", ...}.
+fn parse_auth(out: &str) -> (Option<bool>, Option<String>) {
+    let Ok(v) = serde_json::from_str::<Value>(out.trim()) else { return (None, None) };
+    (v.get("loggedIn").and_then(Value::as_bool), v.get("authMethod").and_then(Value::as_str).map(str::to_string))
+}
+
+/// The first of `names` in a folder on PATH, then the first of `extra` that exists.
+fn search(path: Option<&OsStr>, names: &[&str], extra: &[PathBuf], exists: impl Fn(&Path) -> bool) -> Option<PathBuf> {
+    let on_path = path.into_iter().flat_map(std::env::split_paths).flat_map(|dir| names.iter().map(move |n| dir.join(n)));
+    on_path.chain(extra.iter().cloned()).find(|p| exists(p))
+}
+
+/// Where Claude Code's installers put it: the native installer in ~/.local/bin, npm in %APPDATA%\npm.
+fn install_places() -> Vec<PathBuf> {
+    let env = |k: &str| std::env::var_os(k).map(PathBuf::from);
+    if cfg!(windows) {
+        [env("USERPROFILE").map(|h| h.join(".local").join("bin").join("claude.exe")), env("APPDATA").map(|a| a.join("npm").join("claude.cmd"))]
+            .into_iter()
+            .flatten()
+            .collect()
+    } else {
+        env("HOME").map(|h| vec![h.join(".local/bin/claude"), h.join(".claude/local/claude")]).unwrap_or_default()
+    }
+}
+
+fn find() -> Option<PathBuf> {
+    let names: &[&str] = if cfg!(windows) { &["claude.exe", "claude.cmd"] } else { &["claude"] };
+    search(std::env::var_os("PATH").as_deref(), names, &install_places(), |p| p.is_file())
+}
+
+/// A command for Claude Code that shows no console window.
+fn command(exe: &Path) -> tokio::process::Command {
+    let mut c = tokio::process::Command::new(exe);
+    c.stdin(Stdio::null()).kill_on_drop(true);
+    #[cfg(windows)]
+    c.creation_flags(CREATE_NO_WINDOW);
+    c
+}
+
+async fn output(exe: &Path, args: &[&str]) -> Result<String, String> {
+    let out = tokio::time::timeout(INFO_TIMEOUT, command(exe).args(args).output())
+        .await
+        .map_err(|_| "Claude Code didn't answer in time.".to_string())?
+        .map_err(|e| e.to_string())?;
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+pub async fn info() -> Result<Info, String> {
+    let Some(exe) = find() else { return Ok(Info::default()) };
+    let version = output(&exe, &["--version"]).await.map_err(|e| {
+        log::warn!("claude: {} didn't start: {e}", exe.display());
+        format!("Claude Code is installed but didn't start. {e}")
+    })?;
+    // Signed out, `auth status` still prints its JSON (and exits 1).
+    let (logged_in, auth_method) = output(&exe, &["auth", "status", "--json"]).await.map(|o| parse_auth(&o)).unwrap_or_default();
+    Ok(Info { installed: true, version: parse_version(&version), logged_in, auth_method })
+}
+
+/// Opens a terminal window running Claude Code's own sign-in.
+#[cfg(windows)]
+pub fn open_sign_in() -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+    let exe = find().ok_or("Claude Code isn't installed.")?;
+    // cmd /k keeps the window open, so the person sees how the sign-in ended.
+    std::process::Command::new("cmd.exe")
+        .raw_arg(format!("/k \"\"{}\" auth login\"", exe.display()))
+        .creation_flags(CREATE_NEW_CONSOLE)
+        .spawn()
+        .map(|_| log::info!("claude: opened its sign-in"))
+        .map_err(|e| format!("Rig couldn't open a window for Claude Code's sign-in. {e}"))
+}
+
+#[cfg(not(windows))]
+pub fn open_sign_in() -> Result<(), String> {
+    Err("unsupported: Rig opens Claude Code's sign-in on Windows. Run `claude auth login` in a terminal.".into())
+}
+
+/// Runs in progress, so one can be stopped.
+#[derive(Default)]
+pub struct Runs(std::sync::Mutex<HashMap<String, oneshot::Sender<()>>>);
+
+impl Runs {
+    pub fn cancel(&self, id: &str) -> bool {
+        self.0.lock().unwrap().remove(id).is_some_and(|stop| stop.send(()).is_ok())
+    }
+}
+
+/// A folder for one run's files, removed when the run ends however it ends.
+struct RunDir(PathBuf);
+
+impl RunDir {
+    fn new() -> std::io::Result<Self> {
+        let token: String = (0..16).map(|_| format!("{:x}", rand::random::<u8>() & 0xf)).collect();
+        let dir = std::env::temp_dir().join(format!("rig-claude-{token}"));
+        std::fs::create_dir_all(&dir)?;
+        Ok(Self(dir))
+    }
+}
+
+impl Drop for RunDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Runs Claude Code headless, passing each line of its stream-json output to `on_line` as it comes.
+pub async fn run(runs: &Runs, id: String, req: RunRequest, on_line: impl Fn(String)) -> Result<Done, String> {
+    req.check()?;
+    let exe = find().ok_or("Claude Code isn't installed.")?;
+    let dir = RunDir::new().map_err(|e| e.to_string())?;
+    let system_file = dir.0.join("system.txt");
+    std::fs::write(&system_file, &req.system).map_err(|e| e.to_string())?;
+    let mcp_file = match &req.rig_tools {
+        Some(t) => {
+            let rig = std::env::current_exe().map_err(|e| e.to_string())?;
+            let file = dir.0.join("mcp.json");
+            std::fs::write(&file, mcp_config(&rig, &t.session).to_string()).map_err(|e| e.to_string())?;
+            Some(file)
+        }
+        None => None,
+    };
+
+    let started = std::time::Instant::now();
+    // In the run's own empty folder, so Claude Code picks up no project's files or settings.
+    let mut child = command(&exe)
+        .args(run_args(&req, &system_file, mcp_file.as_deref()))
+        .current_dir(&dir.0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Claude Code didn't start. {e}"))?;
+    log::info!("claude: run {id} started");
+
+    let mut stdin = child.stdin.take().expect("piped");
+    let line = input_line(&req);
+    tokio::spawn(async move {
+        let _ = stdin.write_all(line.as_bytes()).await;
+        let _ = stdin.shutdown().await;
+    });
+    let mut stderr = child.stderr.take().expect("piped");
+    let stderr = tokio::spawn(async move {
+        let mut buf = Vec::new();
+        let _ = stderr.read_to_end(&mut buf).await;
+        tail(&String::from_utf8_lossy(&buf), STDERR_TAIL).to_string()
+    });
+
+    let (stop, mut stopped) = oneshot::channel();
+    runs.0.lock().unwrap().insert(id.clone(), stop);
+    let mut lines = BufReader::new(child.stdout.take().expect("piped")).lines();
+    let mut cancelled = false;
+    loop {
+        tokio::select! {
+            l = lines.next_line() => match l {
+                Ok(Some(l)) => on_line(l),
+                _ => break,
+            },
+            _ = &mut stopped => {
+                cancelled = true;
+                kill_tree(&mut child).await;
+                break;
+            }
+        }
+    }
+    runs.0.lock().unwrap().remove(&id);
+    let code = child.wait().await.map(|s| s.code().unwrap_or(-1)).unwrap_or(-1);
+    let stderr = stderr.await.unwrap_or_default();
+    let ms = started.elapsed().as_millis();
+    if cancelled {
+        log::info!("claude: run {id} stopped after {ms} ms");
+    } else {
+        log::info!("claude: run {id} ended with {code} after {ms} ms");
+    }
+    Ok(Done { code, stderr })
+}
+
+/// Stops a run and what it started: an npm install runs Claude Code under cmd.exe and Node.
+async fn kill_tree(child: &mut tokio::process::Child) {
+    #[cfg(windows)]
+    if let Some(pid) = child.id() {
+        let mut c = tokio::process::Command::new("taskkill");
+        c.args(["/PID", &pid.to_string(), "/T", "/F"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        c.creation_flags(CREATE_NO_WINDOW);
+        let _ = c.status().await;
+    }
+    let _ = child.kill().await;
+}
+
+/// The last `max` bytes of `s`, cut at a character boundary.
+fn tail(s: &str, max: usize) -> &str {
+    let mut start = s.len().saturating_sub(max);
+    while !s.is_char_boundary(start) {
+        start += 1;
+    }
+    &s[start..]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn req(v: Value) -> RunRequest {
+        serde_json::from_value(v).unwrap()
+    }
+
+    #[test]
+    fn a_run_with_rigs_tools_and_a_schema() {
+        let r = req(json!({
+            "prompt": "Why is it hot?", "system": "You are Rig.", "builtIn": ["WebSearch", "WebFetch"],
+            "rigTools": { "session": "s-1" }, "schema": { "type": "object" }
+        }));
+        r.check().unwrap();
+        let args = run_args(&r, Path::new("/t/system.txt"), Some(Path::new("/t/mcp.json")));
+        assert_eq!(
+            args.join(" "),
+            "-p --verbose --output-format stream-json --include-partial-messages --input-format stream-json \
+             --no-session-persistence --permission-mode dontAsk --tools WebSearch,WebFetch --system-prompt-file /t/system.txt \
+             --strict-mcp-config --mcp-config /t/mcp.json --allowedTools mcp__rig__*,WebSearch,WebFetch --json-schema {\"type\":\"object\"}"
+        );
+    }
+
+    #[test]
+    fn a_run_with_no_tools_turns_every_tool_off() {
+        let r = req(json!({ "prompt": "Read this.", "system": "s", "builtIn": [] }));
+        let args = run_args(&r, Path::new("/t/system.txt"), None);
+        let at = args.iter().position(|a| a == "--tools").unwrap();
+        assert_eq!(args[at + 1], "");
+        assert!(!args.iter().any(|a| a == "--allowedTools" || a == "--mcp-config" || a == "--json-schema"));
+    }
+
+    #[test]
+    fn only_plain_tool_names_and_sessions_reach_the_command_line() {
+        assert!(req(json!({ "prompt": "", "system": "", "builtIn": ["--dangerously-skip-permissions"] })).check().is_err());
+        assert!(req(json!({ "prompt": "", "system": "", "builtIn": ["Bash(rm *)"] })).check().is_err());
+        assert!(req(json!({ "prompt": "", "system": "", "builtIn": [], "rigTools": { "session": "a b" } })).check().is_err());
+        assert!(req(json!({ "prompt": "", "system": "", "builtIn": ["WebFetch"], "rigTools": { "session": "abc_1-2" } })).check().is_ok());
+    }
+
+    #[test]
+    fn rigs_own_mcp_server_carries_the_session() {
+        let c = mcp_config(Path::new("/opt/Rig"), "s-1");
+        assert_eq!(c, json!({ "mcpServers": { "rig": { "command": "/opt/Rig", "args": ["--mcp", "--session", "s-1"] } } }));
+    }
+
+    #[test]
+    fn the_message_goes_in_as_one_line_with_its_pictures_first() {
+        let r = req(json!({
+            "prompt": "Where's the M.2 slot?\nThe second one.", "system": "s", "builtIn": [],
+            "images": [{ "data": "iVBOR", "mediaType": "image/png" }]
+        }));
+        let line = input_line(&r);
+        assert!(line.ends_with('\n') && line.matches('\n').count() == 1);
+        let v: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(v["type"], "user");
+        assert_eq!(v["message"]["content"][0], json!({ "type": "image", "source": { "type": "base64", "media_type": "image/png", "data": "iVBOR" } }));
+        assert_eq!(v["message"]["content"][1]["text"], "Where's the M.2 slot?\nThe second one.");
+    }
+
+    #[test]
+    fn reads_what_claude_code_says_about_itself() {
+        assert_eq!(parse_version("2.1.334 (Claude Code)\n").as_deref(), Some("2.1.334"));
+        assert_eq!(parse_version("error: something"), None);
+        assert_eq!(parse_auth(r#"{"loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty"}"#), (Some(true), Some("claude.ai".into())));
+        assert_eq!(parse_auth(r#"{"loggedIn": false}"#), (Some(false), None));
+        assert_eq!(parse_auth("Not logged in"), (None, None));
+    }
+
+    #[test]
+    fn finds_claude_on_path_before_its_install_places() {
+        let path = std::env::join_paths(["/a", "/b"]).unwrap();
+        let extra = [PathBuf::from("/home/me/.local/bin/claude")];
+        let only = |want: &'static [&'static str]| move |p: &Path| want.iter().any(|w| Path::new(w) == p);
+        assert_eq!(search(Some(&path), &["claude"], &extra, only(&["/b/claude", "/home/me/.local/bin/claude"])), Some("/b/claude".into()));
+        assert_eq!(search(Some(&path), &["claude"], &extra, only(&["/home/me/.local/bin/claude"])), Some(extra[0].clone()));
+        assert_eq!(search(None, &["claude"], &extra, only(&[])), None);
+    }
+
+    #[test]
+    fn keeps_the_end_of_stderr() {
+        assert_eq!(tail("abcdef", 3), "def");
+        assert_eq!(tail("ab", 3), "ab");
+        assert_eq!(tail("aé", 1), "");
+    }
+}
