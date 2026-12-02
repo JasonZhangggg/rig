@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useActions } from "../state";
-import { isMine, useHere, useMyRecording, useRecorder } from "../pages/logs/Recorder";
+import { useHere, useMyRecording, useRecorder } from "../pages/logs/Recorder";
 import { useNow } from "../pages/logs/RecordingCard";
 import { clock } from "../pages/logs/words";
 import { useModal } from "./modal";
@@ -13,8 +13,8 @@ export function CloseGuard() {
   const { host } = useActions();
   const here = useHere();
   const rec = useRecorder();
-  const { all } = useMyRecording();
-  const running = here ? all.filter(isMine).find((r) => r.state === "recording") : undefined;
+  const { active } = useMyRecording();
+  const running = here && active?.state === "recording" ? active : undefined;
   const now = useNow(!!running);
   const latest = useRef(running);
   latest.current = running;

@@ -15,11 +15,12 @@ const { cleanEvents, eventTitle } = await import("@rig/core");
 const { kindWord } = await import("../src/pages/logs/words");
 const { Lanes, AllSensors, shortName } = await import("../src/pages/logs/Lanes");
 
-/** The recording card at the top of Logs, apart from the sidebar's block. */
-const recCard = () => within(screen.getByRole("region", { name: "Recording · runs while Rig is open" }));
+/** The one quiet recorder line at the foot of the sidebar. */
+const line = () => within(screen.getByLabelText("Recorder"));
+const findLine = async () => within(await screen.findByLabelText("Recorder"));
 /** Starts a recording from Logs: Record, then how long. */
 async function record(length = "30 minutes") {
-  fireEvent.click(await recCard().findByRole("button", { name: "Record" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Record" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: length }));
 }
 
@@ -215,21 +216,21 @@ describe("Logs", () => {
 
     await open("recorded");
     await record();
-    // A recording says it runs only while Rig is open, and is the only thing in red.
-    await recCard().findByText(/^Recording · \d+ min left$/);
-    recCard().getByText(/^Only while Rig is open · ends /);
-    recCard().getByRole("img", { name: "Recording" });
-    expect(recCard().queryByRole("button", { name: "Record" })).toBeNull();
-    fireEvent.click(recCard().getByRole("button", { name: "Stop" }));
-    await waitFor(() => expect(recCard().queryByText(/^Recording · /)).toBeNull());
-    await recCard().findByRole("button", { name: "Record" });
+    // While it runs, the sidebar says how long is left with Stop beside it, and Record steps aside.
+    await (await findLine()).findByText(/^\d+ min left$/);
+    line().getByRole("img", { name: "Recording" });
+    expect(screen.queryByRole("button", { name: "Record" })).toBeNull();
+    fireEvent.click(line().getByRole("button", { name: "Stop" }));
+    // Stopped by hand, so the line goes and Record is back.
+    await waitFor(() => expect(screen.queryByLabelText("Recorder")).toBeNull());
+    await screen.findByRole("button", { name: "Record" });
 
     // A recording that caught nothing keeps its plain page: what Rig found, and nothing made up about a cause.
-    fireEvent.click(screen.getByRole("button", { name: /A recording you started from Logs/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Nothing was recorded/ }));
     await screen.findByText("What Rig found");
     expect(screen.queryByText(/most likely/i)).toBeNull();
     expect(screen.queryByRole("region", { name: "What it ruled out" })).toBeNull();
-  });
+  }, 15000);
 
   it("says plainly when a PC has no events and no recordings", async () => {
     localStorage.setItem("rig.pc", "demo-pebble");
@@ -237,8 +238,9 @@ describe("Logs", () => {
     await screen.findByText(/Things to look at/i);
     await open("logs");
     await screen.findByText(/No recordings yet/);
-    recCard().getByText("No recording");
-    recCard().getByRole("button", { name: "Record" });
+    // Nothing running: no line in the sidebar, just Record at the end of the views row.
+    expect(screen.queryByLabelText("Recorder")).toBeNull();
+    screen.getByRole("button", { name: "Record" });
     await open("events");
     await screen.findByText("Nothing logged on Pebble in the last 30 days.");
     expect(screen.queryByRole("group", { name: "Show only" })).toBeNull();
@@ -476,7 +478,7 @@ describe("Logs", () => {
     within(readings).getByRole("heading", { name: "Last 24 hours" });
     within(readings).getByText("Every 10 minutes while Rig was open");
     await within(readings).findByRole("img", { name: "Temperatures" });
-    within(readings).getByText(/Turn on the background log on this laptop/);
+    within(readings).getByText(/Turn on the background log in Settings on this laptop/);
   });
 
   it("opens a custom log with its highest readings and a chart of them", async () => {

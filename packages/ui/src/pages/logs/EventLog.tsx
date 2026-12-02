@@ -5,7 +5,6 @@ import { useActions, useAppSelector, useData, useStillPC } from "../../state";
 import { useEvents, useOpenLog } from "../Logs";
 import { Counters, dayStart, EventRow, MINOR, Strip, type EventPick } from "./Events";
 import { LogsHead } from "./Head";
-import { RecorderCards } from "./Recorder";
 import { highlights, serious } from "./summary";
 import { clock, clockSec, dayName, shortDay, stateWord } from "./words";
 
@@ -91,7 +90,6 @@ export function EventLog() {
     <div className="page lg-page lv-page">
       <LogsHead
         right={online ? <span className="lv-badge on">On screen</span> : <span className="lv-badge">Offline</span>} />
-      <RecorderCards />
       {windows.length > 0 && <Counters groups={groups} events={windows} pick={pick} all={false} onPick={(p) => { setPick(p); reset(); }} />}
       <section className="lv-feed" aria-labelledby="lv-feed-h">
         <div className="rc-sech lv-sech">

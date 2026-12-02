@@ -1,9 +1,9 @@
-// A recording someone starts and Rig's background log are two different things, and every place they show keeps them
-// apart: a recording runs only while Rig is open and is the only red; the background log keeps going while Rig is closed.
+// A recording someone starts and Rig's background log, shown quietly: nothing when nothing is happening, one line at the
+// foot of the sidebar when a recording runs, waits, just finished, or the background log stopped. Record is on Logs.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
-import type { RecorderStatus } from "@rig/core";
+import type { RecorderStatus, RecordingInfo } from "@rig/core";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
@@ -29,76 +29,83 @@ function fakeWindow() {
   return w;
 }
 
-const recCard = () => within(screen.getByRole("region", { name: "Recording · runs while Rig is open" }));
-const logCard = () => within(screen.getByRole("region", { name: "Background log · runs even when Rig is closed" }));
-const block = () => within(screen.getByRole("group", { name: "Recorder" }));
+const line = () => within(screen.getByLabelText("Recorder"));
+const findLine = async () => within(await screen.findByLabelText("Recorder"));
+const noLine = () => expect(screen.queryByLabelText("Recorder")).toBeNull();
 
 async function start(host: object) {
   render(<RigApp client={new DemoClient()} host={host} />);
   await screen.findByText(/Things to look at/i);
 }
 
-describe("Recording and the background log", () => {
-  it("shows them side by side on Logs, each saying when it runs", async () => {
+describe("Recording and the background log, kept quiet", () => {
+  it("shows nothing when nothing is happening, with no recording cards on Logs", async () => {
     await start({ thisPC: () => "demo-atlas", recorder: fakeRecorder({ supported: true, service: "running", lastT: Date.now() - 20_000, days: 12 }) });
     await go("logs");
-    await recCard().findByText("No recording");
-    recCard().getByText(/Keep Rig open while it runs/);
-    await logCard().findByText("Background log is on");
-    logCard().getByText(/^Even when Rig is closed · every 30 s · last wrote \d+ s ago · kept 12 days$/);
-    // The background log is a ring, never the red dot.
-    logCard().getByRole("img", { name: "Background log on" });
-    expect(logCard().queryByRole("img", { name: "Recording" })).toBeNull();
+    await screen.findByRole("button", { name: "Record" });
+    noLine();
+    expect(screen.queryByText(/runs while Rig is open/)).toBeNull();
+    expect(screen.queryByText(/Background log/)).toBeNull();
   });
 
-  it("starts a recording from Record, with only how long to pick, and shows it in the sidebar too", async () => {
+  it("starts a recording from Record on Logs, then shows one line in the sidebar with Stop", async () => {
     await start({ thisPC: () => "demo-atlas", recorder: fakeRecorder({ supported: true, service: "running", lastT: Date.now() }) });
     await go("logs");
-    fireEvent.click(await recCard().findByRole("button", { name: "Record" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record" }));
     const menu = await screen.findByRole("menu", { name: "Start a recording" });
     expect(within(menu).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["15 minutes", "30 minutes", "1 hour"]);
     within(menu).getByText("Runs while Rig is open");
     fireEvent.click(within(menu).getByRole("menuitem", { name: "15 minutes" }));
-    await recCard().findByText(/^Recording · \d+ min left$/);
-    // The sidebar block: the recording with Stop on top, the background log under it.
-    await block().findByText(/^\d+ min left$/);
-    block().getByRole("button", { name: "Stop" });
-    block().getByText("On");
-    fireEvent.click(block().getByRole("button", { name: "Stop" }));
-    await waitFor(() => expect(recCard().queryByText(/^Recording · /)).toBeNull());
-    await block().findByText("None running");
+    await (await findLine()).findByText(/^\d+ min left$/);
+    line().getByRole("img", { name: "Recording" });
+    // One at a time: Record steps aside while it runs, and the running background log isn't mentioned.
+    expect(screen.queryByRole("button", { name: "Record" })).toBeNull();
+    expect(screen.queryByText(/Background log/)).toBeNull();
+    fireEvent.click(line().getByRole("button", { name: "Stop" }));
+    // Stopped by hand: the line goes, and Record is back.
+    await waitFor(noLine);
+    await screen.findByRole("button", { name: "Record" });
   });
 
-  it("turns the background log on from Logs when it's off", async () => {
-    const recorder = fakeRecorder({ supported: true, service: null });
-    await start({ thisPC: () => "demo-atlas", recorder });
-    await go("logs");
-    await logCard().findByText("Background log is off");
-    logCard().getByText(/Turn on to keep a record while Rig is closed/);
-    fireEvent.click(logCard().getByRole("button", { name: "Turn on" }));
-    await logCard().findByText("Background log is on");
-    expect(recorder.set).toHaveBeenCalledWith(true);
+  it("says when a recording ran to its end in the last hour, with its page a click away", async () => {
+    const client = new DemoClient();
+    const watch = client.watchRecordings.bind(client);
+    const t = Date.now();
+    const done: RecordingInfo = {
+      id: "rec-done", reason: "A recording you started from Logs.", question: "", minutes: 15, capture: ["events"], by: "you",
+      createdAt: new Date(t - 20 * 6e4).toISOString(), pcId: "demo-atlas", state: "done", intervalMs: 5000,
+      startedAt: t - 20 * 6e4, endsAt: t - 5 * 6e4, finishedAt: t - 5 * 6e4, sampleCount: 180, eventCount: 0,
+    };
+    client.watchRecordings = (id, cb) => watch(id, (list) => cb([done, ...list]));
+    render(<RigApp client={client} host={{ thisPC: () => "demo-atlas" }} />);
+    await screen.findByText(/Things to look at/i);
+    await (await findLine()).findByText("Recording done");
+    line().getByRole("img", { name: "Recording done" });
+    line().getByRole("button", { name: "See it" });
   });
 
-  it("restarts a background log that stopped, without turning it off first", async () => {
+  it("says when the background log has stopped, and restarts it without turning it off first", async () => {
     const recorder = fakeRecorder({ supported: true, service: "stopped", lastT: Date.now() - 2 * 864e5 });
     await start({ thisPC: () => "demo-atlas", recorder });
-    await go("logs");
-    await logCard().findByText("Background log stopped");
-    logCard().getByText("It last wrote 2 days ago, so nothing is kept while Rig is closed.");
-    fireEvent.click(logCard().getByRole("button", { name: "Restart" }));
-    await logCard().findByText("Background log is on");
+    await (await findLine()).findByText("Background log stopped");
+    fireEvent.click(line().getByRole("button", { name: "Restart" }));
+    await waitFor(noLine);
     expect(recorder.set).toHaveBeenCalledTimes(1);
     expect(recorder.set).toHaveBeenCalledWith(true);
   });
 
-  it("leaves the background log out when the PC on screen isn't the one Rig runs on", async () => {
-    await start({ thisPC: () => "somewhere-else", recorder: fakeRecorder({ supported: true, service: "running", lastT: Date.now() }) });
+  it("says nothing about a background log that's off, or on another PC", async () => {
+    await start({ thisPC: () => "demo-atlas", recorder: fakeRecorder({ supported: true, service: null }) });
     await go("logs");
-    await recCard().findByText("No recording");
-    recCard().getByText(/Keep Rig on Atlas open while it runs/);
-    expect(screen.queryByRole("region", { name: "Background log · runs even when Rig is closed" })).toBeNull();
-  });
+    await screen.findByRole("button", { name: "Record" });
+    noLine();
+    cleanup();
+    location.hash = "";
+    await start({ thisPC: () => "somewhere-else", recorder: fakeRecorder({ supported: true, service: "stopped", lastT: Date.now() }) });
+    await go("logs");
+    await screen.findByRole("button", { name: "Record" });
+    noLine();
+  }, 15000);
 
   it("asks before Rig's window closes on a running recording, and says the background log keeps going", async () => {
     const win = fakeWindow();
@@ -108,9 +115,9 @@ describe("Recording and the background log", () => {
     await waitFor(() => expect(win.ask).not.toBeNull());
     expect(win.ask!()).toBe(false);
 
-    fireEvent.click(await recCard().findByRole("button", { name: "Record" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "30 minutes" }));
-    await recCard().findByText(/^Recording · /);
+    await (await findLine()).findByText(/^\d+ min left$/);
     let kept = false;
     act(() => { kept = win.ask!(); });
     expect(kept).toBe(true);
