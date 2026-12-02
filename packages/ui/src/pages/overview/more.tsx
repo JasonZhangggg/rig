@@ -1,7 +1,7 @@
 // Home widgets for the rest of Rig: the live chart, drive health, Changes, Windows events, games, upgrades, drivers,
 // logs and manuals. Each is a list of hairline rows under a heading, opening its page when a row is pressed.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, safetyRows, safetySummary, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity } from "@rig/core";
+import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity } from "@rig/core";
 import { useActions, useApp, useData, useHistory, useMachineWord, useTemp } from "../../state";
 import { useEvents } from "../Logs";
 import { ago, hours } from "../games/words";
@@ -13,6 +13,8 @@ import { useUpgrades } from "../upgrades/PCUpgrades";
 import type { OptValue } from "./layout";
 import { EmptyNote, useFit } from "./parts";
 import { Go, type WidgetProps } from "./widgets";
+import { useScrub, useTip, type TipContent } from "../../components/Tip";
+import { dateText } from "../../dateText";
 
 const on = (opts: Record<string, OptValue>, key: string) => opts[key] !== false;
 const fixed = (props: WidgetProps) => props.box.cols > 1;
@@ -37,6 +39,7 @@ export interface Line {
   sev?: Severity;
   /** A share from 0 to 1, drawn as a thin bar under the row. */
   meter?: number;
+  tip?: TipContent;
   onClick: () => void;
 }
 
@@ -44,6 +47,7 @@ export interface Line {
 function RowList({ lines, fit, watch, more, onMore }: { lines: Line[]; fit: boolean; watch: string; more: (rest: number) => string; onMore: () => void }) {
   const [list, fits] = useFit<HTMLUListElement>(lines.length, { on: fit, reserve: 36, min: 0, watch });
   const rest = lines.length - fits;
+  const t = useTip();
   return (
     <ul className="f-rows" ref={list}>
       {lines.slice(0, fits).map((l) => (
@@ -52,7 +56,7 @@ function RowList({ lines, fit, watch, more, onMore }: { lines: Line[]; fit: bool
             <span className="f-rows-main">
               <b>{l.sev && l.sev !== "ok" && <i className="f-dot" aria-hidden="true" />}<span>{l.title}</span></b>
               {l.meta && <small>{l.meta}</small>}
-              {l.meter != null && <i className="f-rows-meter" aria-hidden="true"><i style={{ width: `${Math.max(2, Math.min(100, l.meter * 100))}%` }} /></i>}
+              {l.meter != null && <i className="f-rows-meter" aria-hidden="true" {...(l.tip ? t.on(l.tip) : {})}><i style={{ width: `${Math.max(2, Math.min(100, l.meter * 100))}%` }} /></i>}
             </span>
             {l.value != null && <em>{l.value}</em>}
           </button>
@@ -63,6 +67,7 @@ function RowList({ lines, fit, watch, more, onMore }: { lines: Line[]; fit: bool
           <button type="button" className="f-link" onClick={onMore}>{more(rest)}<Go /></button>
         </li>
       )}
+      {t.node}
     </ul>
   );
 }
@@ -115,16 +120,34 @@ export function TrendWidget(props: WidgetProps) {
   const fmt = (v: number | null | undefined) => (v == null ? "No reading" : load ? `${Math.round(v)}%` : temp(v, { mark: "degree" }));
   const sub = `${load ? "Load" : "Temperatures"}, last ${minutes === 60 ? "hour" : `${minutes} minutes`}`;
   const enough = shown.length > 1 && values.length > 1 && series.length > 0;
+  const xOf = (t: number) => ((t - from) / (to - from || 1)) * 100;
+  const yOf = (v: number) => 40 - ((v - lo) / (hi - lo || 1)) * 40;
+  const color: Record<string, string> = { cpu: "var(--s-c-ink)", gpu: "var(--s-b)" };
+  const scrub = useScrub({
+    n: shown.length, w: 100, h: 40, x: (i) => xOf(shown[i].t),
+    y: (i) => { const v = series.map((s) => s.pick(shown[i])).filter((v): v is number => v != null); return v.length ? yOf(Math.max(...v)) : null; },
+    tip: (i) => ({
+      title: dateText(new Date(shown[i].t), { hour: "numeric", minute: "2-digit" }),
+      rows: series.map((s) => ({ name: s.label, value: fmt(s.pick(shown[i])), color: color[s.key] })),
+    }),
+  });
+  const at = scrub.i == null ? null : shown[scrub.i];
   return (
     <section className="f-trend" data-style={style}>
       <Head title="Last hour" sub={sub} />
       {enough ? (
         <>
-          <div className="f-trend-chart" role="img" aria-label={series.map((s) => `${s.label} ${fmt(s.pick(now))}`).join(", ")}>
-            <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+          <div className="f-trend-chart">
+            <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={series.map((s) => `${s.label} ${fmt(s.pick(now))}`).join(", ")} {...scrub.svgProps}>
               <line x1="0" x2="100" y1="20" y2="20" className="grid" />
               {series.map((s) => <path key={s.key} d={pathOf(shown, s.pick, from, to - from, lo, hi)} className={`ln ${s.key}`} />)}
+              {at && <line x1={xOf(at.t)} x2={xOf(at.t)} y1="0" y2="40" className="scrub-line" />}
             </svg>
+            {at && series.map((s) => {
+              const v = s.pick(at);
+              return v == null ? null : <i key={s.key} className={`f-trend-dot ${s.key}`} style={{ left: `calc(44px + (100% - 44px) * ${xOf(at.t) / 100})`, top: `${(yOf(v) / 40) * 100}%` }} aria-hidden="true" />;
+            })}
+            {scrub.node}
             <span className="f-trend-hi" aria-hidden="true">{fmt(hi)}</span>
             <span className="f-trend-lo" aria-hidden="true">{fmt(lo)}</span>
           </div>
@@ -146,6 +169,15 @@ export function TrendWidget(props: WidgetProps) {
 
 const size = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb)} GB`);
 
+/** A life left bar's card: what wore it, since the share itself sits beside the bar. */
+function driveTip(d: DriveMap): TipContent {
+  const rows = [
+    ...(d.writtenTb != null ? [{ name: "Written so far", value: `${Math.round(d.writtenTb * 10) / 10} TB` }] : []),
+    ...(d.errors ? [{ name: "Errors", value: String(d.errors) }] : []),
+  ];
+  return { title: d.model, rows: rows.length ? rows : [{ name: "Life left", value: `${d.lifeLeft}%` }] };
+}
+
 export function DrivesWidget(props: WidgetProps) {
   const { style, opts } = props;
   const { pc, set, go } = useApp();
@@ -163,6 +195,7 @@ export function DrivesWidget(props: WidgetProps) {
       value: style === "meters" && d.lifeLeft != null ? `${d.lifeLeft}% left` : on(opts, "temps") && d.temp != null ? temp(d.temp, { mark: "degree" }) : d.lifeLeft != null ? `${d.lifeLeft}% left` : undefined,
       sev: d.health.sev,
       meter: style === "meters" && d.lifeLeft != null ? d.lifeLeft / 100 : undefined,
+      tip: d.lifeLeft != null ? driveTip(d) : undefined,
       onClick: open,
     };
   });
@@ -420,6 +453,8 @@ export function SafetyWidget(props: WidgetProps) {
 
 // ----- Logs -----
 
+const clock = (t: number) => dateText(t, { hour: "numeric", minute: "2-digit" });
+
 export function LogsWidget(props: WidgetProps) {
   const { style, opts } = props;
   const { openRecording } = useActions();
@@ -438,6 +473,7 @@ export function LogsWidget(props: WidgetProps) {
       value: isActive(r) || r.state !== "done" ? stateWord[r.state] : undefined,
       sev: r.state === "failed" ? "warn" : undefined,
       meter: share,
+      tip: share != null ? { title: "Recording", rows: [{ name: "Started", value: clock(r.startedAt!) }, { name: "Ends", value: clock(r.endsAt!) }] } : undefined,
       onClick: () => openRecording(r.id),
     };
   });

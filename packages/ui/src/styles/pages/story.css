@@ -34,6 +34,9 @@
 .ws-rest-line { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .ws-rest-label { fill: var(--text); font: 600 12px var(--font); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
 .ws-dayname.today { fill: var(--text); font-weight: 600; }
+/* The day a hover, a tap or the arrow keys picked: a faint column, and its name in full ink. */
+.ws-day-on { fill: var(--text); opacity: .05; }
+.ws-dayname.on { fill: var(--text); }
 .ws-flag line { stroke: var(--text); stroke-width: 1; }
 .ws-flag rect { fill: var(--text); }
 .ws-flag text { fill: var(--text); font: 600 12px var(--font); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }

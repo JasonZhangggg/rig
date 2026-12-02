@@ -63,4 +63,16 @@
 /* On a phone the room left drops under the reading, so it needs no divider. */
 @media (max-width: 760px) { .trange-room { flex-basis: 100%; padding: 0; border-left: 0; } }
 
-@media (prefers-reduced-motion: reduce) { .trange-pin, .trange-mark { transition: none; } }
+/* Hover: the thin marks get a wider target, and the rest of the track fades back while one is pointed at. */
+.trange-track > i { transition: opacity .15s var(--ease-out); }
+.trange-track > .trange-mark { transition: left .6s var(--ease-out), opacity .15s var(--ease-out); }
+.trange-track > .trange-mark::before, .trange-track > .trange-peak::before { content: ""; position: absolute; inset: 0 -6px; }
+.trange-track > .trange-peak::before { inset: -7px -6px; }
+@media (hover: hover) and (pointer: fine) {
+  .trange-track:has(> i:hover) > i:not(:hover) { opacity: .5; }
+  .trange-zone:not(.near):hover { color: var(--text); }
+  .trange-zone:not(.near):hover::before { border-top-color: var(--text-2); }
+  .trange-zone:hover::before { border-top-width: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) { .trange-pin, .trange-track > i, .trange-track > .trange-mark { transition: none; } }

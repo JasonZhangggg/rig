@@ -21,6 +21,10 @@
 .gm-tuned { color: var(--text-2); font-weight: 500; }
 .gm-hours { display: grid; grid-template-columns: minmax(0, 1fr) 52px; align-items: center; gap: 10px; font-size: 13px; }
 .gm-hours .bar i { background: var(--good); }
+@media (hover: hover) and (pointer: fine) {
+  .gm-hours:hover .bar { background: var(--line); }
+  .game .bar-row:hover .bar { background: var(--line); }
+}
 .gm-temp { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--text-2); }
 .gm-temp b { color: var(--text); font-weight: 600; }
 .gm-go { color: var(--text-3); }
@@ -94,6 +98,7 @@
 .hq-warm { background: var(--hq-warm); }
 .hq-hot { background: var(--hq-hot); }
 .hq-none { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
+@media (hover: hover) and (pointer: fine) { .gm-heat-sq .hq:hover { outline: 1.5px solid var(--text); outline-offset: 1px; } }
 .gm-heat-peak { justify-self: end; font-size: 13px; font-weight: 600; color: var(--text-2); }
 .gm-heat-peak.look { color: var(--look-text); }
 

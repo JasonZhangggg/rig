@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { HOT_MARGIN, cpuLimitByDesign, type BatteryView, type PCKind, type PartsView, type Recorded, type SensorType } from "@rig/core";
+import { useTip, type TipContent } from "../../components/Tip";
 import { useTemp } from "../../state";
 import { ASLEEP, bandAt, batteryWord } from "../overview/PartByPart";
 import { value } from "./Lanes";
@@ -96,10 +97,10 @@ export interface Device { laptop: boolean; battery?: BatteryView; asleep?: reado
 
 const share = (l: PartLine, v: number) => Math.max(0, Math.min(100, ((v - l.scale.min) / (l.scale.max - l.scale.min || 1)) * 100));
 
-function Track({ l }: { l: PartLine }) {
+function Track({ l, tip }: { l: PartLine; tip: ReturnType<ReturnType<typeof useTip>["on"]> }) {
   const pos = (v: number) => `${share(l, v)}%`;
   return (
-    <span className="pbp-track" aria-hidden="true">
+    <span className="pbp-track" aria-hidden="true" {...tip}>
       {l.limit != null && l.limit < l.scale.max && <i className="pbp-zone" style={{ left: pos(l.limit) }} />}
       {l.usual && <i className="pbp-band" style={bandAt(share(l, l.usual.lo), share(l, l.usual.hi))} />}
       <i className="pbp-span" style={{ left: pos(l.lo), width: `max(2px, ${share(l, l.hi) - share(l, l.lo)}%)` } as CSSProperties} />
@@ -127,6 +128,17 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
   const when = (t: number) => (span <= 30 * 60_000 ? clockSec(t) : span <= 864e5 ? clock(t) : dateText(new Date(t), { weekday: "short", hour: "numeric", minute: "2-digit" }));
   const range = (l: PartLine, a: number, b: number) => (Math.round(a) === Math.round(b) ? said(l, b) : `${said(l, a)} to ${said(l, b)}`);
   const anyUsual = lines.some((l) => l.usual);
+  const t = useTip();
+  /** The track's marks in figures: where it is, its stretch, its usual and where it slows down. */
+  const trackTip = (l: PartLine): TipContent => ({
+    title: l.name,
+    rows: [
+      ...(l.now != null ? [{ name: live ? "Now" : "Last", value: said(l, l.now) }] : []),
+      { name: "Lowest to highest", value: range(l, l.lo, l.hi) },
+      ...(l.usual ? [{ name: "Usual this week", value: range(l, l.usual.lo, l.usual.hi) }] : []),
+      ...(l.limit != null ? [{ name: "Slows down at", value: said(l, l.limit) }] : []),
+    ],
+  });
   /** How it's doing, in a word, and the line under it. A battery says whether it's on battery and its drain, or how low it ran. */
   const doing = (l: PartLine): { head: { text: string; look?: boolean }; line: string; look?: boolean } => {
     if (l.id !== "battery") return { head: stateWord(l), line: `Highest ${said(l, l.hi)} at ${when(l.hiAt)}`, look: l.hiHot };
@@ -152,7 +164,7 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
                 <span className="pbp-name"><b>{l.name}</b></span>
                 <span className="pbp-now"><b className="num">{num}{unit && <small>{unit}</small>}</b></span>
                 <span className="pbp-week">
-                  <Track l={l} />
+                  <Track l={l} tip={t.on(trackTip(l))} />
                   <span>{range(l, l.lo, l.hi)}{l.usual ? `, usual ${range(l, l.usual.lo, l.usual.hi)}` : ""}</span>
                 </span>
                 <span className="pbp-state">
@@ -170,6 +182,7 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
         {anyUsual && <span><i className="k-band" />Its usual this week</span>}
         <span><i className="k-zone" />Where it slows itself down</span>
       </div>
+      {t.node}
     </section>
   );
 }

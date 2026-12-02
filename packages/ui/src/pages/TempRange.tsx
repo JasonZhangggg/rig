@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { HOT_MARGIN, formatTemp, headroom, standing, tempZones, usualRange, type Part, type RangePart, type Standing, type TempUnit, type UsualRange, type ZoneId } from "@rig/core";
 import { useHistory, useTempUnit } from "../state";
 import { dateText } from "../dateText";
+import { useTip, type TipContent } from "../components/Tip";
 
 /** The parts whose history Rig keeps, so a ribbon can show where they usually sit. */
 export const rangePart = (id: string): RangePart | null => (id === "gpu" || id === "cpu" ? id : null);
@@ -15,6 +16,8 @@ function dayWord(t: number, now = new Date()) {
   const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
   return same(d, now) ? "today" : same(d, y) ? "yesterday" : dateText(d, { weekday: "long" });
 }
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The headline and the line under it: how the temperature now compares with where this part usually sits. */
 export function rangeWords(s: Standing, temp: number, limit: number, r: UsualRange | null, unit: TempUnit): { title: string; sub: string } {
@@ -45,6 +48,7 @@ export function rangeWords(s: Standing, temp: number, limit: number, r: UsualRan
  */
 export function TempRange({ part, id }: { part: Part & { temp: number; limit: number }; id: RangePart }) {
   const unit = useTempUnit();
+  const tip = useTip();
   const history = useHistory("7d");
   const range = useMemo(() => (history?.length ? usualRange(history, id) : null), [history, id]);
   const { temp, limit } = part;
@@ -67,6 +71,11 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
   for (let c = Math.ceil(lo / 10) * 10; c < hi; c += 10) if (Math.abs(c - limit) > 3) ticks.push(c);
 
   const nowLeft = at(temp);
+  const span = (lo: number, hi: number) => (Math.round(lo) === Math.round(hi) ? t(lo) : `${formatTemp(lo, unit, { mark: "none" })} to ${t(hi)}`);
+  const one = (name: string, value: string, more: Omit<TipContent, "rows"> = {}, side?: "below") => tip.on({ rows: [{ name, value }], ...more }, side);
+  // Zone names sit under the track, so their card opens below them and leaves the track and its ticks in view.
+  const zoneTip = (z: (typeof zones)[number]) =>
+    z.id === "cool" ? one(zoneWords.cool, `Under ${t(z.to)}`, {}, "below") : one(zoneWords[z.id], span(z.from, z.id === "near" ? limit : z.to), {}, "below");
   const label = [
     `Now ${t(temp)}.`,
     range?.busy && `Usually ${t(range.busy.low)} to ${t(range.busy.high)} ${range.gaming ? "in games" : "when busy"}.`,
@@ -100,19 +109,23 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
       <div className="trange-ribbon" role="img" aria-label={label}>
         <div className="trange-pin" style={{ left: nowLeft }} aria-hidden="true"><span>Now</span></div>
         <div className="trange-track" aria-hidden="true">
-          {range?.resting && <i className="trange-band rest" style={{ left: at(range.resting.low), width: width(range.resting.low, Math.max(range.resting.high, range.resting.low + 1)) }} />}
-          {range?.busy && <i className="trange-band busy" style={{ left: at(range.busy.low), width: width(range.busy.low, Math.max(range.busy.high, range.busy.low + 1)) }} />}
-          <i className="trange-past" style={{ left: at(limit), width: width(limit, hi) }} />
-          {peak && <i className={`trange-peak${peak.temp >= limit - HOT_MARGIN ? " is-hot" : ""}`} style={{ left: at(peak.temp) }} />}
-          <i className="trange-mark" style={{ left: nowLeft }} />
+          {range?.resting && <i className="trange-band rest" style={{ left: at(range.resting.low), width: width(range.resting.low, Math.max(range.resting.high, range.resting.low + 1)) }}
+            {...one("Usual at rest", span(range.resting.low, range.resting.high))} />}
+          {range?.busy && <i className="trange-band busy" style={{ left: at(range.busy.low), width: width(range.busy.low, Math.max(range.busy.high, range.busy.low + 1)) }}
+            {...one(range.gaming ? "Usual in games" : "Usual when busy", span(range.busy.low, range.busy.high))} />}
+          <i className="trange-past" style={{ left: at(limit), width: width(limit, hi) }} {...one("Limit", t(limit), { note: "It slows itself down from here." })} />
+          {peak && <i className={`trange-peak${peak.temp >= limit - HOT_MARGIN ? " is-hot" : ""}`} style={{ left: at(peak.temp) }}
+            {...one("Hottest this week", t(peak.temp), peak.at ? { title: cap(dayWord(peak.at)) } : {})} />}
+          <i className="trange-mark" style={{ left: nowLeft }} {...one("Now", t(temp))} />
         </div>
         <div className="trange-ticks" aria-hidden="true">
           {ticks.map((c) => <span key={c} style={{ left: at(c) }}>{formatTemp(c, unit, { mark: "degree" })}</span>)}
           <span className="is-limit" style={{ left: at(limit) }}>{formatTemp(limit, unit, { mark: "degree" })}</span>
         </div>
         <div className="trange-zones" aria-hidden="true">
-          {zones.map((z) => <span key={z.id} className={`trange-zone ${z.id}`} style={{ left: at(z.from), width: width(z.from, z.to) }}>{zoneWords[z.id]}</span>)}
+          {zones.map((z) => <span key={z.id} className={`trange-zone ${z.id}`} style={{ left: at(z.from), width: width(z.from, z.to) }} {...zoneTip(z)}>{zoneWords[z.id]}</span>)}
         </div>
+        {tip.node}
       </div>
 
       {range && (range.busy || range.resting || peak) && (

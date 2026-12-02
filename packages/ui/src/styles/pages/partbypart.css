@@ -48,6 +48,11 @@
 .pbp-track::before { content: ""; position: absolute; inset: 6px 0; border-radius: var(--r-pill); background: var(--s-track); }
 .pbp-track.none::before { inset: 8.5px 0; height: 1px; border-radius: 0; background: repeating-linear-gradient(to right, var(--line-strong) 0 3px, transparent 3px 7px); }
 .pbp-track > i { position: absolute; display: block; }
+/* A taller hit area for the track's hover card. */
+.pbp-track:not(.none)::after { content: ""; position: absolute; inset: -6px 0; }
+@media (hover: hover) and (pointer: fine) {
+  .pbp-track:not(.none):hover::before { background: var(--line-strong); }
+}
 .pbp-zone {
   top: 6px; bottom: 6px; right: 0; border-radius: 0 var(--r-pill) var(--r-pill) 0;
   background: repeating-linear-gradient(-45deg, var(--look) 0 1.5px, transparent 1.5px 4.5px); opacity: .75;

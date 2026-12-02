@@ -1,5 +1,6 @@
 import type { FanReading, FanTrend } from "@rig/core";
-import { CardHead, EmptyNote, Legend } from "./parts";
+import { useTip, type TipContent } from "../../components/Tip";
+import { CardHead, EmptyNote, Legend, longWeekday } from "./parts";
 
 export type FansStyle = "dots" | "bars" | "rings";
 
@@ -57,25 +58,51 @@ function Stat({ fan, dir, tone }: Headline) {
 const describe = (trend: FanTrend) => `Fastest fan every six hours over the last ${Math.round(trend.columns.length / 4)} days, up to ${whole.format(trend.scale ?? 0)} rpm.`;
 const lit = (level: number | null, rpm: number | null) => (level == null || !rpm ? 0 : Math.max(1, Math.round(level * ROWS)));
 
+const PART_OF_DAY: Record<number, string> = { 0: "early morning", 6: "morning", 12: "afternoon", 18: "evening" };
+const atHour = new Intl.DateTimeFormat(undefined, { weekday: "long", hour: "numeric" });
+
+/** A slice's card: when it was, in words, and its fastest fan. */
+function sliceTip(trend: FanTrend, c: number): TipContent {
+  const col = trend.columns[c];
+  const when = new Date(col.from);
+  const part = when.getMinutes() === 0 ? PART_OF_DAY[when.getHours()] : undefined;
+  const title = part ? `${longWeekday(col.from)} ${part}` : atHour.format(when);
+  if (col.rpm == null) return { title, note: "No reading" };
+  const still = c === trend.columns.length - 1;
+  return {
+    title,
+    rows: [{ name: "Fastest fan", value: `${whole.format(col.rpm)} rpm` }],
+    note: still ? "So far" : col.rpm === trend.scale ? "The fastest of these days" : undefined,
+  };
+}
+
 /** One column of dots per six-hour slice, lit up to its fan speed. Slices without a reading stay dark. */
 function DotMatrix({ trend }: { trend: FanTrend }) {
+  const t = useTip();
   const gap = 18, r = 4.6;
   const w = trend.columns.length * gap, h = ROWS * gap;
   return (
     <svg className="pl-dots" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMax meet" role="img" aria-label={describe(trend)}>
       {trend.columns.map((col, c) => {
         const on = lit(col.level, col.rpm);
-        return Array.from({ length: ROWS }, (_, k) => {
-          const band = k >= on ? "off" : k >= ROWS - 2 ? "b" : k >= 2 ? "a" : "c";
-          return <circle key={`${c}-${k}`} cx={c * gap + gap / 2} cy={h - k * gap - gap / 2} r={r} className={`pl-dot ${band}`} />;
-        });
+        return (
+          <g key={c} {...t.on(sliceTip(trend, c))}>
+            <rect x={c * gap} y={0} width={gap} height={h} className="pl-hit" />
+            {Array.from({ length: ROWS }, (_, k) => {
+              const band = k >= on ? "off" : k >= ROWS - 2 ? "b" : k >= 2 ? "a" : "c";
+              return <circle key={k} cx={c * gap + gap / 2} cy={h - k * gap - gap / 2} r={r} className={`pl-dot ${band}`} />;
+            })}
+          </g>
+        );
       })}
+      {t.node}
     </svg>
   );
 }
 
 /** One bar per six-hour slice, as tall as its fastest fan. Slices without a reading keep only a tick on the baseline. */
 function SliceBars({ trend }: { trend: FanTrend }) {
+  const t = useTip();
   const gap = 12, h = 96;
   const w = trend.columns.length * gap;
   return (
@@ -84,14 +111,21 @@ function SliceBars({ trend }: { trend: FanTrend }) {
         const on = lit(col.level, col.rpm);
         const band = !on ? "off" : on > ROWS - 2 ? "b" : on > 2 ? "a" : "c";
         const bh = on ? Math.max(4, (col.level ?? 0) * h) : 2;
-        return <rect key={c} x={c * gap + 2} y={h - bh} width={gap - 4} height={bh} className={`pl-bar ${band}`} />;
+        return (
+          <g key={c} {...t.on(sliceTip(trend, c))}>
+            <rect x={c * gap} y={0} width={gap} height={h} className="pl-hit" />
+            <rect x={c * gap + 2} y={h - bh} width={gap - 4} height={bh} className={`pl-bar ${band}`} />
+          </g>
+        );
       })}
+      {t.node}
     </svg>
   );
 }
 
 /** A ring per fan, filled to its share of its own top speed. */
 function Rings({ fans }: { fans: readonly FanReading[] }) {
+  const t = useTip();
   const c = 2 * Math.PI * 30;
   return (
     <ul className="pl-rings">
@@ -99,7 +133,11 @@ function Rings({ fans }: { fans: readonly FanReading[] }) {
         const share = Math.min(1, load(f));
         const [value, unit] = rpmParts(f.rpm);
         return (
-          <li key={f.label} className={share > BUSY ? "warn" : undefined}>
+          <li key={f.label} className={share > BUSY ? "warn" : undefined} {...t.on({
+            title: f.label,
+            rows: [{ name: "Now", value: `${whole.format(f.rpm)} rpm` }, { name: "Top speed", value: `${whole.format(f.max)} rpm` }],
+            note: `${Math.round(load(f) * 100)}% of its top speed`,
+          })}>
             <span className="pl-ring">
               <svg viewBox="0 0 72 72" aria-hidden="true">
                 <circle cx="36" cy="36" r="30" className="tr" />
@@ -111,6 +149,7 @@ function Rings({ fans }: { fans: readonly FanReading[] }) {
           </li>
         );
       })}
+      {t.node}
     </ul>
   );
 }
