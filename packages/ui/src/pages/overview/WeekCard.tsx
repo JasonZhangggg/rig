@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 import type { EveningDay, EveningSession, SessionKind, WeekEvenings } from "@rig/core";
-import { CardHead, EmptyNote, Legend, hours, useGrowOnce, weekday, type LegendMark } from "./parts";
+import { useTip, type TipContent } from "../../components/Tip";
+import { dateText } from "../../dateText";
+import { CardHead, EmptyNote, Legend, hours, longWeekday, useGrowOnce, weekday, type LegendMark } from "./parts";
 
 export type EveningsStyle = "pills" | "thin";
 
@@ -29,11 +31,23 @@ const Task = () => <svg viewBox="0 0 24 24" width="14" height="14" fill="none" s
 
 const whatRan = (s: EveningSession) => s.game ?? (s.kind === "background" ? "Background task" : "Busy");
 
+/** A session's card: what ran, the evening, when it started and how long it ran. */
+const sessionTip = (s: EveningSession, day: number): TipContent => ({
+  title: whatRan(s),
+  rows: [
+    { name: longWeekday(day), value: dateText(s.from, { hour: "numeric", minute: "2-digit" }) },
+    { name: "Ran for", value: `${hours(s.hours)} h` },
+  ],
+  note: s.kind === "hot" ? "Ran hot" : undefined,
+});
+
+type MarkProps = { s: EveningSession; axis: number; on: ReturnType<typeof useTip>["on"]; day: number };
+
 /** The original pill: the game's initials in a dark badge and the hours at its end. */
-function Pill({ s, axis }: { s: EveningSession; axis: number }) {
+function Pill({ s, axis, on, day }: MarkProps) {
   const what = whatRan(s);
   return (
-    <span className={`pl-tl-pill ${s.kind}`} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%` }} title={`${what}, ${hours(s.hours)} h${kindText[s.kind]}`}>
+    <span className={`pl-tl-pill ${s.kind}`} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%` }} {...on(sessionTip(s, day))}>
       <i aria-hidden="true">{s.game ? initials(s.game) || s.game[0] : <Task />}</i>
       <span className="sr-only">{what}{kindText[s.kind]}, </span>
       <b>{hours(s.hours)}<span className="sr-only"> hours</span>{s.kind === "hot" && <span className="warm-mark" aria-hidden="true"><svg viewBox="0 0 10 10" width="8" height="8"><path d="M5 1.5 9 8.5H1z" fill="currentColor" /></svg></span>}</b>
@@ -42,10 +56,10 @@ function Pill({ s, axis }: { s: EveningSession; axis: number }) {
 }
 
 /** A thin bar per session with its game named above it. */
-function Bar({ s, axis }: { s: EveningSession; axis: number }) {
+function Bar({ s, axis, on, day }: MarkProps) {
   const what = whatRan(s);
   return (
-    <span className={`pl-tl-bar ${s.kind}`} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%` }} title={`${what}, ${hours(s.hours)} h${kindText[s.kind]}`}>
+    <span className={`pl-tl-bar ${s.kind}`} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%` }} {...on(sessionTip(s, day))}>
       <span className="pl-tl-label"><b>{hours(s.hours)} h</b> {what}{s.kind === "hot" && <span className="warm-mark" aria-hidden="true"><svg viewBox="0 0 10 10" width="8" height="8"><path d="M5 1.5 9 8.5H1z" fill="currentColor" /></svg></span>}<span className="sr-only">{kindText[s.kind]}</span></span>
     </span>
   );
@@ -53,6 +67,7 @@ function Bar({ s, axis }: { s: EveningSession; axis: number }) {
 
 /** One row per day with a mark for each session after 6 PM: where it started on the evening and how long it ran. */
 function Timeline({ days, style, grow }: { days: EveningDay[]; style: EveningsStyle; grow: boolean }) {
+  const t = useTip();
   const end = Math.max(0, ...days.flatMap((d) => d.sessions.map((s) => s.start + s.hours)));
   const axis = Math.min(MAX_HOURS, Math.max(MIN_HOURS, Math.ceil(end)));
   const Mark = style === "pills" ? Pill : Bar;
@@ -63,7 +78,7 @@ function Timeline({ days, style, grow }: { days: EveningDay[]; style: EveningsSt
           <li key={d.day} className="pl-tl-row" style={{ "--i": i } as CSSProperties}>
             <span className="pl-tl-day">{weekday(d.day)}</span>
             <span className="pl-tl-lane">
-              {d.sessions.map((s) => <Mark key={s.from} s={s} axis={axis} />)}
+              {d.sessions.map((s) => <Mark key={s.from} s={s} axis={axis} on={t.on} day={d.day} />)}
               {!d.sessions.length && <span className="sr-only">Nothing ran</span>}
             </span>
           </li>
@@ -73,6 +88,7 @@ function Timeline({ days, style, grow }: { days: EveningDay[]; style: EveningsSt
         <span />
         <span className="pl-tl-ticks">{Array.from({ length: axis + 1 }, (_, h) => <span key={h}>{h}</span>)}</span>
       </div>
+      {t.node}
     </div>
   );
 }

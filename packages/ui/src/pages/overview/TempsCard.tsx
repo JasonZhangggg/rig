@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { graphicsWord, tempMark, toUnit, type PC, type DayTemps, type TempSubject, type WeekTemps } from "@rig/core";
 import { useTemp, useTempUnit } from "../../state";
+import { useTip, type TipContent } from "../../components/Tip";
 import { CardHead, EmptyNote, Legend, longWeekday, useGrowOnce, weekday, type LegendMark } from "./parts";
 
 export type TempsStyle = "caps" | "rows" | "big";
@@ -43,9 +44,25 @@ function describe(days: DayTemps[], l: Record<Series, string>, series: Series[],
 
 interface ChartProps { days: DayTemps[]; subject: TempSubject; names: Record<Series, string>; series: Series[]; peak: number | null; grow: boolean }
 
-/** One column per day: a thin track holding peak, typical and idle as capsules, the cooler days lower. Missing figures leave a gap. */
-function CapsuleChart({ days, names, series, peak, grow }: ChartProps) {
+const keyColor: Record<Series, string> = { idle: "var(--s-c)", typical: "var(--s-mark-a)", peak: "var(--s-b)" };
+
+/** One day's card: the day, then each figure shown, idle to peak. */
+function useDayTip({ days, subject, series, peak }: Pick<ChartProps, "days" | "subject" | "series" | "peak">) {
+  const t = useTip();
   const temp = useTemp();
+  const last = days.length - 1;
+  const tip = (d: DayTemps, i: number): TipContent => {
+    const rows = series.filter((s) => d[s] != null).map((s) => ({ name: columns[subject][s], value: temp(d[s], { mark: "degree" }), color: keyColor[s] }));
+    const hottest = d.peak != null && d.peak === peak && series.includes("peak");
+    return { title: i === last ? "Today" : longWeekday(d.day), rows, note: !rows.length ? "No readings this day" : hottest ? `The hottest of the ${days.length} days` : undefined };
+  };
+  return { on: (d: DayTemps, i: number) => t.on(tip(d, i)), node: t.node };
+}
+
+/** One column per day: a thin track holding peak, typical and idle as capsules, the cooler days lower. Missing figures leave a gap. */
+function CapsuleChart({ days, subject, names, series, peak, grow }: ChartProps) {
+  const temp = useTemp();
+  const tip = useDayTip({ days, subject, series, peak });
   const bare = (v: number) => temp(v, { mark: "none" });
   const lead = leadOf(series);
   const tops = days.map((d) => d[lead]).filter((v): v is number => v != null);
@@ -60,12 +77,13 @@ function CapsuleChart({ days, names, series, peak, grow }: ChartProps) {
         const caps = order.flatMap((s) => (d[s] != null ? [<span key={s} className={`pl-cap ${marks[s]}${s === "peak" && d.peak === peak ? " top" : ""}`}>{bare(d[s]!)}</span>] : []));
         const lift = ((top - (d[lead] ?? low)) * perDeg) / MAX_LIFT;
         return (
-          <div key={d.day} className={`pl-cap-col${i === last ? " today" : ""}`} style={{ "--i": i, "--lift": lift.toFixed(3) } as CSSProperties}>
+          <div key={d.day} className={`pl-cap-col${i === last ? " today" : ""}`} style={{ "--i": i, "--lift": lift.toFixed(3) } as CSSProperties} {...tip.on(d, i)}>
             {hasReadings(d, series) && <div className="pl-cap-stack">{caps.flatMap((c, k) => (k ? [<i key={`dot${k}`} />, c] : [c]))}</div>}
             <small>{weekday(d.day)}</small>
           </div>
         );
       })}
+      {tip.node}
     </div>
   );
 }
@@ -107,8 +125,9 @@ function RangeRows({ days, subject, names, series, peak, grow }: ChartProps) {
 }
 
 /** Each day's lead figure large, with the others small under it. */
-function BigNumbers({ days, names, series, peak, grow }: ChartProps) {
+function BigNumbers({ days, subject, names, series, peak, grow }: ChartProps) {
   const temp = useTemp();
+  const tip = useDayTip({ days, subject, series, peak });
   const lead = leadOf(series);
   const rest = series.filter((s) => s !== lead);
   const last = days.length - 1;
@@ -117,31 +136,34 @@ function BigNumbers({ days, names, series, peak, grow }: ChartProps) {
   return (
     <div className={`pl-big${grow ? " grow" : ""}`} role="img" aria-label={describe(days, names, series, temp)} style={{ "--n": days.length } as CSSProperties}>
       {days.map((d, i) => (
-        <div key={d.day} className={`pl-big-day${i === last ? " today" : ""}`} style={{ "--i": i } as CSSProperties}>
+        <div key={d.day} className={`pl-big-day${i === last ? " today" : ""}`} style={{ "--i": i } as CSSProperties} {...tip.on(d, i)}>
           <small>{weekday(d.day)}</small>
           <i className={`pl-big-bar${lead === "peak" && d.peak != null && d.peak === peak ? " top" : ""}`}><i style={{ height: d[lead] == null ? 0 : `${Math.max(6, ((d[lead]! - lo) / Math.max(1, hi - lo)) * 100)}%` }} /></i>
           <b className={lead === "peak" && d.peak != null && d.peak === peak ? "top" : undefined}>{d[lead] == null ? "" : temp(d[lead], { mark: "degree" })}</b>
           {rest.map((s) => <span key={s}><i className={marks[s]} />{d[s] == null ? "" : temp(d[s], { mark: "degree" })}</span>)}
         </div>
       ))}
+      {tip.node}
     </div>
   );
 }
 
 /** A strip of the days' lead figures for a small tile, the hottest day marked. */
-function PeakStrip({ days, names, series, peak }: ChartProps) {
+function PeakStrip({ days, subject, names, series, peak }: ChartProps) {
   const temp = useTemp();
+  const tip = useDayTip({ days, subject, series, peak });
   const lead = leadOf(series);
   const vals = days.map((d) => d[lead]).filter((v): v is number => v != null);
   const lo = Math.min(...vals) - 8, hi = Math.max(...vals);
   return (
     <div className="pl-strip" role="img" aria-label={describe(days, names, [lead], temp)}>
-      {days.map((d) => (
-        <span key={d.day} className={d[lead] != null && d[lead] === peak ? "top" : undefined}>
+      {days.map((d, i) => (
+        <span key={d.day} className={d[lead] != null && d[lead] === peak ? "top" : undefined} {...tip.on(d, i)}>
           <i style={{ height: d[lead] == null ? 0 : `${Math.max(8, ((d[lead]! - lo) / Math.max(1, hi - lo)) * 100)}%` }} />
           <small>{weekday(d.day).slice(0, 2)}</small>
         </span>
       ))}
+      {tip.node}
     </div>
   );
 }

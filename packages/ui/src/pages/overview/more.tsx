@@ -1,7 +1,7 @@
 // Home widgets for the rest of Rig: the live chart, drive health, Changes, Windows events, games, upgrades, drivers,
 // logs and manuals. Each is a list of hairline rows under a heading, opening its page when a row is pressed.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, safetyRows, safetySummary, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity } from "@rig/core";
+import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity } from "@rig/core";
 import { useActions, useApp, useData, useHistory, useMachineWord, useTemp } from "../../state";
 import { useEvents } from "../Logs";
 import { ago, hours } from "../games/words";
@@ -13,7 +13,7 @@ import { useUpgrades } from "../upgrades/PCUpgrades";
 import type { OptValue } from "./layout";
 import { EmptyNote, useFit } from "./parts";
 import { Go, type WidgetProps } from "./widgets";
-import { useScrub } from "../../components/Tip";
+import { useScrub, useTip, type TipContent } from "../../components/Tip";
 import { dateText } from "../../dateText";
 
 const on = (opts: Record<string, OptValue>, key: string) => opts[key] !== false;
@@ -39,6 +39,8 @@ export interface Line {
   sev?: Severity;
   /** A share from 0 to 1, drawn as a thin bar under the row. */
   meter?: number;
+  /** What the bar's hover card says. */
+  tip?: TipContent;
   onClick: () => void;
 }
 
@@ -46,6 +48,7 @@ export interface Line {
 function RowList({ lines, fit, watch, more, onMore }: { lines: Line[]; fit: boolean; watch: string; more: (rest: number) => string; onMore: () => void }) {
   const [list, fits] = useFit<HTMLUListElement>(lines.length, { on: fit, reserve: 36, min: 0, watch });
   const rest = lines.length - fits;
+  const t = useTip();
   return (
     <ul className="f-rows" ref={list}>
       {lines.slice(0, fits).map((l) => (
@@ -54,7 +57,7 @@ function RowList({ lines, fit, watch, more, onMore }: { lines: Line[]; fit: bool
             <span className="f-rows-main">
               <b>{l.sev && l.sev !== "ok" && <i className="f-dot" aria-hidden="true" />}<span>{l.title}</span></b>
               {l.meta && <small>{l.meta}</small>}
-              {l.meter != null && <i className="f-rows-meter" aria-hidden="true"><i style={{ width: `${Math.max(2, Math.min(100, l.meter * 100))}%` }} /></i>}
+              {l.meter != null && <i className="f-rows-meter" aria-hidden="true" {...(l.tip ? t.on(l.tip) : {})}><i style={{ width: `${Math.max(2, Math.min(100, l.meter * 100))}%` }} /></i>}
             </span>
             {l.value != null && <em>{l.value}</em>}
           </button>
@@ -65,6 +68,7 @@ function RowList({ lines, fit, watch, more, onMore }: { lines: Line[]; fit: bool
           <button type="button" className="f-link" onClick={onMore}>{more(rest)}<Go /></button>
         </li>
       )}
+      {t.node}
     </ul>
   );
 }
@@ -166,6 +170,15 @@ export function TrendWidget(props: WidgetProps) {
 
 const size = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb)} GB`);
 
+/** A life left bar's card: what wore it, since the share itself sits beside the bar. */
+function driveTip(d: DriveMap): TipContent {
+  const rows = [
+    ...(d.writtenTb != null ? [{ name: "Written so far", value: `${Math.round(d.writtenTb * 10) / 10} TB` }] : []),
+    ...(d.errors ? [{ name: "Errors", value: String(d.errors) }] : []),
+  ];
+  return { title: d.model, rows: rows.length ? rows : [{ name: "Life left", value: `${d.lifeLeft}%` }] };
+}
+
 export function DrivesWidget(props: WidgetProps) {
   const { style, opts } = props;
   const { pc, set, go } = useApp();
@@ -183,6 +196,7 @@ export function DrivesWidget(props: WidgetProps) {
       value: style === "meters" && d.lifeLeft != null ? `${d.lifeLeft}% left` : on(opts, "temps") && d.temp != null ? temp(d.temp, { mark: "degree" }) : d.lifeLeft != null ? `${d.lifeLeft}% left` : undefined,
       sev: d.health.sev,
       meter: style === "meters" && d.lifeLeft != null ? d.lifeLeft / 100 : undefined,
+      tip: d.lifeLeft != null ? driveTip(d) : undefined,
       onClick: open,
     };
   });
@@ -440,6 +454,8 @@ export function SafetyWidget(props: WidgetProps) {
 
 // ----- Logs -----
 
+const clock = (t: number) => dateText(t, { hour: "numeric", minute: "2-digit" });
+
 export function LogsWidget(props: WidgetProps) {
   const { style, opts } = props;
   const { openRecording } = useActions();
@@ -458,6 +474,7 @@ export function LogsWidget(props: WidgetProps) {
       value: isActive(r) || r.state !== "done" ? stateWord[r.state] : undefined,
       sev: r.state === "failed" ? "warn" : undefined,
       meter: share,
+      tip: share != null ? { title: "Recording", rows: [{ name: "Started", value: clock(r.startedAt!) }, { name: "Ends", value: clock(r.endsAt!) }] } : undefined,
       onClick: () => openRecording(r.id),
     };
   });

@@ -627,7 +627,7 @@
 .f-rows > li > button > em { flex: none; color: var(--text-2); font-size: 14px; font-weight: 600; font-style: normal; font-variant-numeric: tabular-nums; }
 .f-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--s-b); }
 .f-rows button:is([data-sev="warn"], [data-sev="bad"]) > em { color: var(--warn); }
-.f-rows-meter { display: block; height: 5px; margin-top: 6px; border-radius: var(--r-pill); background: var(--s-track); overflow: hidden; }
+.f-rows-meter { position: relative; display: block; height: 5px; margin-top: 6px; border-radius: var(--r-pill); background: var(--s-track); }
 .f-rows-meter > i { display: block; height: 100%; border-radius: inherit; background: var(--s-c); }
 .f-rows button:is([data-sev="warn"], [data-sev="bad"]) .f-rows-meter > i { background: var(--s-b); }
 @media (hover: hover) and (pointer: fine) {
@@ -710,6 +710,36 @@
 }
 @container home (max-width: 440px) {
   .f-date { display: none; }
+}
+
+/* ----- Hover cards: the mark under the pointer keeps its strength while the others step back. ----- */
+.pl-hit { fill: transparent; }
+/* Thin marks get a taller invisible hit area, so the pointer needn't land on the pixels. */
+.pl-tl-bar::after, .f-rows-meter::after, .f-store-bar i::after { content: ""; position: absolute; inset: -6px 0; }
+.f-store-bar i { position: relative; }
+.pl-cap-col, .pl-big-day, .pl-strip > span, .pl-dots > g, .pl-bars > g, .pl-rings > li, .pl-tl-pill, .pl-tl-bar,
+.f-hparts > li, .f-store-bar i, .f-live-list > li { transition: opacity 150ms ease; }
+.f-ring[tabindex] { border-radius: 50%; }
+.f-hnum[tabindex] { border-radius: var(--r-sm); }
+.f-ring[tabindex]:focus-visible, .f-hnum[tabindex]:focus-visible { outline-offset: 4px; }
+@media (hover: hover) and (pointer: fine) {
+  .pl-caps:has(> .pl-cap-col:hover) > .pl-cap-col:not(:hover),
+  .pl-big:has(> .pl-big-day:hover) > .pl-big-day:not(:hover),
+  .pl-strip:has(> span:hover) > span:not(:hover),
+  .pl-dots:has(> g:hover) > g:not(:hover),
+  .pl-bars:has(> g:hover) > g:not(:hover),
+  .pl-rings:has(> li:hover) > li:not(:hover),
+  .pl-tl-rows:has(:is(.pl-tl-pill, .pl-tl-bar):hover) :is(.pl-tl-pill, .pl-tl-bar):not(:hover),
+  .f-hparts:has(> li:hover) > li:not(:hover),
+  .f-store-bar:has(> i:hover) > i:not(:hover),
+  .f-live[data-style="meters"] .f-live-list:has(> li:hover) > li:not(:hover) { opacity: .45; }
+  .f-ring:hover .tr, .f-store-ring:hover .tr { stroke: var(--line-strong); }
+  .f-hnum[tabindex]:hover i { box-shadow: 0 0 0 1px var(--line-strong); }
+  .f-rows-meter:hover { background: var(--line-strong); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-cap-col, .pl-big-day, .pl-strip > span, .pl-dots > g, .pl-bars > g, .pl-rings > li, .pl-tl-pill, .pl-tl-bar,
+  .f-hparts > li, .f-store-bar i, .f-live-list > li { transition: none; }
 }
 
 /* The phone's options sheet dims the page behind it; a press on the dimmed page closes the sheet. */
