@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { graphicsWord, partByPart, type BatteryView, type HistoryPoint, type PartRow, type PartsView } from "@rig/core";
 import { useApp, useTemp } from "../../state";
+import { useTip, type TipContent } from "../../components/Tip";
 import { shortType } from "../shared";
 import { isPlaceholderName } from "../partNames";
 import { useFit } from "./parts";
@@ -120,11 +121,25 @@ export function bandAt(lo: number, hi: number): CSSProperties {
   return hi > 50 ? { right: `${100 - hi}%`, width } : { left: `${lo}%`, width };
 }
 
-function Track({ r, asleep }: { r: PartRow; asleep: boolean }) {
+const longDay = new Intl.DateTimeFormat(undefined, { weekday: "long" });
+const dayWord = (t: number) => (new Date(t).toDateString() === new Date().toDateString() ? "Today" : longDay.format(t));
+
+/** What the track shows beyond the figures beside it: the week's highest (a battery's lowest), when it was, and where the part slows down. */
+function trackTip(r: PartRow, label: string, said: (r: PartRow, v: number) => string): TipContent | null {
+  const mark = r.id === "battery" ? r.low && { name: "Lowest this week", value: r.low.value, at: r.low.at, game: null } : r.high && { name: "Highest this week", ...r.high };
+  const rows = [
+    ...(mark ? [{ name: mark.name, value: said(r, mark.value), color: r.id === "battery" ? undefined : r.ranHot ? "var(--look-text)" : "var(--s-mark-a)" }] : []),
+    ...(r.limit != null && r.limit < r.scale.max ? [{ name: "Slows down at", value: said(r, r.limit) }] : []),
+  ];
+  if (!rows.length) return null;
+  return { title: label, rows, note: mark ? `${dayWord(mark.at)}${mark.game ? `, in ${mark.game}` : ""}` : undefined };
+}
+
+function Track({ r, asleep, on }: { r: PartRow; asleep: boolean; on?: ReturnType<ReturnType<typeof useTip>["on"]> }) {
   if ((r.state === "unread" && !asleep) || r.unit == null) return <span className="pbp-track none" aria-hidden="true" />;
   const pos = (v: number) => `${at(r, v)}%`;
   return (
-    <span className="pbp-track" aria-hidden="true">
+    <span className="pbp-track" aria-hidden="true" {...on}>
       {r.limit != null && r.limit < r.scale.max && <i className="pbp-zone" style={{ left: pos(r.limit) }} />}
       {r.usual && <i className="pbp-band" style={bandAt(at(r, r.usual.lo), at(r, r.usual.hi))} />}
       {r.high && <i className={`pbp-high${r.ranHot ? " look" : ""}`} style={{ left: pos(r.high.value) }} />}
@@ -137,6 +152,7 @@ function Track({ r, asleep }: { r: PartRow; asleep: boolean }) {
 export function PartByPart({ points, names, box }: { points: HistoryPoint[] | null; names: boolean; box: TileBox }) {
   const { pc, set, go, ask } = useApp();
   const fmt = useFormat();
+  const t = useTip();
   const view = partByPart(pc, points ?? []);
   const loading = points == null;
   const laptop = pc.kind === "laptop";
@@ -165,6 +181,7 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
           const asleep = r.now == null && !!p.asleep;
           const state = stateOf(r, asleep, pc.battery), week = loading && (r.state !== "unread" || asleep) ? null : weekOf(r, !view.usualWhen, fmt.said, asleep);
           const [num, unit] = r.now != null ? fmt.parts(r, r.now) : ["–", ""];
+          const tip = loading ? null : trackTip(r, r.id === "gpu" ? graphicsWord(pc.kind) : plain.label, fmt.said);
           return (
             <li key={r.id}>
               <button type="button" className={`pbp-row${r.state === "unread" && !asleep ? " unread" : ""}`} onClick={() => open(r.id)}>
@@ -175,7 +192,7 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
                   <b>{num}{unit && <small>{unit === "rpm" ? ` ${unit}` : unit}</small>}</b>
                 </span>
                 <span className="pbp-week">
-                  <Track r={r} asleep={asleep} />
+                  <Track r={r} asleep={asleep} on={tip ? t.on(tip) : undefined} />
                   {r.usual && !(r.id === "battery" && steady(r)) && <span>usual {fmt.range(r, r.usual.lo, r.usual.hi)}</span>}
                 </span>
                 <span className="pbp-state">
@@ -192,6 +209,7 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
           </li>
         )}
       </ul>
+      {t.node}
       <div className="pbp-key" aria-hidden="true">
         <span><i className="k-now" />Now</span>
         <span><i className="k-high" />Highest this week</span>

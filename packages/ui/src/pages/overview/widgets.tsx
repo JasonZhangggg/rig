@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
-import { coveredIssues, shownAlerts, shownSummary, type HistoryPoint, type Issue, type PC, type Stat } from "@rig/core";
+import { coveredIssues, shownAlerts, shownSummary, type HealthPart, type HistoryPoint, type Issue, type PC, type Stat } from "@rig/core";
 import { StageSlot } from "../../components/Stage";
+import { useTip, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
 import { alertIssue, bySeverity, dustIssue, issueGo, partIcon, shortType } from "../shared";
@@ -131,6 +132,18 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
   const parts = all.slice(0, fits);
   const value = known ? pc.health : null;
   const label = known ? `Health ${pc.health} of 100` : "Health not scored yet";
+  const t = useTip();
+  const inUnit = useTempText();
+  const low = (pc.breakdown ?? []).filter((b) => b.sev !== "ok").sort((a, b) => a.value - b.value);
+  const scoreTip: TipContent = low.length
+    ? { title: low.length === 1 ? "Lowest score" : "Lowest scores", rows: low.slice(0, 3).map((b) => ({ name: b.label, value: `${b.value}` })), note: low.length === 1 ? inUnit(low[0].note) : undefined }
+    : { title: "Health", note: "Every check passed" };
+  // The score is the areas' average, so an area's shortfall over their count is what it takes off the total.
+  const partTip = (p: HealthPart): TipContent => {
+    const cost = Math.round((100 - p.value) / Math.max(1, all.length));
+    return { title: p.label, rows: [{ name: "Score", value: `${p.value} of 100` }], note: cost > 0 ? `Takes ${cost} ${cost === 1 ? "point" : "points"} off the health score` : undefined };
+  };
+  const scoreOn = known ? { tabIndex: 0, ...t.on(scoreTip) } : {};
   const text = (
     <div className="f-health-text">
       <h2>Health</h2>
@@ -142,12 +155,12 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
     <section className={`f-health${known ? "" : " unscored"}`} data-style={style}>
       <div className="f-health-main">
         {style === "number" ? (
-          <div className="f-hnum" role="img" aria-label={label}>
+          <div className="f-hnum" role="img" aria-label={label} {...scoreOn}>
             <b>{value ?? "Soon"}</b><span>{known ? "of 100" : "Not scored yet"}</span>
             <i style={{ "--v": `${value ?? 0}%` } as CSSProperties} />
           </div>
         ) : (
-          <div className="f-ring" role="img" aria-label={label}>
+          <div className="f-ring" role="img" aria-label={label} {...scoreOn}>
             <svg viewBox="0 0 120 120" aria-hidden="true">
               <circle cx="60" cy="60" r="52" className="tr" />
               {value != null && <circle cx="60" cy="60" r="52" className="vl" strokeDasharray={`${(ringC * value) / 100} ${ringC}`} transform="rotate(-90 60 60)" />}
@@ -160,7 +173,7 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
       {all.length > 0 && (
         <ul className="f-hparts" ref={list}>
           {parts.map((p) => (
-            <li key={p.label} className={p.sev}>
+            <li key={p.label} className={p.sev} {...t.on(partTip(p))}>
               <span>{p.label}</span>
               <i aria-hidden="true"><i style={{ width: `${p.value}%` }} /></i>
               <b>{p.value}</b>
@@ -169,6 +182,7 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
           ))}
         </ul>
       )}
+      {t.node}
     </section>
   );
 }
@@ -249,6 +263,7 @@ const size = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${M
 
 export function StorageWidget({ style, opts, box }: WidgetProps) {
   const { pc } = useApp();
+  const t = useTip();
   const st = pc.storage;
   const [drives, fits] = useFit<HTMLUListElement>(st?.slices.length ?? 0, { on: fixed(box), min: 0, watch: style });
   if (!st || !st.totalGb) {
@@ -265,6 +280,8 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
   const slices = st.slices.filter((s) => s.label !== "Free");
   const c = 2 * Math.PI * 44;
   const list = on(opts, "list");
+  const shareOf = (gb: number) => `${Math.round((gb / st.totalGb) * 100)}%`;
+  const sliceTip = (label: string, gb: number): TipContent => ({ title: label, rows: [{ name: label === "Free" ? "Free" : "Used", value: size(gb) }, { name: "Of all space", value: shareOf(gb) }] });
   return (
     <section className="f-store" data-style={style}>
       <div className="pl-head">
@@ -272,7 +289,7 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
         {style !== "number" && <div className="pl-figure"><b>{pct}%</b><span>Used</span></div>}
       </div>
       {style === "ring" ? (
-        <div className="f-store-ring" role="img" aria-label={`${pct}% used, ${size(free)} free`}>
+        <div className="f-store-ring" role="img" aria-label={`${pct}% used, ${size(free)} free`} {...t.on({ title: "All drives", rows: [{ name: "Used", value: size(used) }, { name: "Free", value: size(free) }] })}>
           <svg viewBox="0 0 100 100" aria-hidden="true">
             <circle cx="50" cy="50" r="44" className="tr" />
             <circle cx="50" cy="50" r="44" className="vl" strokeDasharray={`${(c * pct) / 100} ${c}`} transform="rotate(-90 50 50)" />
@@ -283,8 +300,8 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
         <div className="f-store-num"><b>{size(free)}</b><span>free of {size(st.totalGb)}</span></div>
       ) : (
         <div className="f-store-bar" role="img" aria-label={`${pct}% used, ${size(free)} free`}>
-          {slices.map((s, i) => <i key={s.label} className={i ? "more" : undefined} style={{ flexGrow: s.gb }} />)}
-          {free > 0 && <i className="free" style={{ flexGrow: free }} />}
+          {slices.map((s, i) => <i key={s.label} className={i ? "more" : undefined} style={{ flexGrow: s.gb }} {...t.on(sliceTip(s.label, s.gb))} />)}
+          {free > 0 && <i className="free" style={{ flexGrow: free }} {...t.on(sliceTip("Free", free))} />}
         </div>
       )}
       {style === "bar" && <div className="f-store-free" aria-hidden="true"><b>{size(free)}</b><span>free of {size(st.totalGb)}</span></div>}
@@ -293,6 +310,7 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
           {st.slices.slice(0, fits).map((s) => <li key={s.label} className={s.label === "Free" ? "free" : undefined}><span>{s.label}</span><b>{size(s.gb)}</b></li>)}
         </ul>
       )}
+      {t.node}
     </section>
   );
 }
@@ -315,6 +333,17 @@ export function LiveWidget({ style, opts, box }: WidgetProps) {
   const stats = all.slice(0, fits);
   const limits = { CPU: pc.parts?.cpu?.limit, GPU: pc.parts?.gpu?.limit };
   const value = (s: Stat) => (s.unit === "°C" ? temp(s.value, { mark: "degree" }) : `${s.value}${s.unit}`);
+  const t = useTip();
+  const meterTip = (s: Stat): TipContent => {
+    const limit = s.unit === "°C" ? limits[s.label as "CPU" | "GPU"] : undefined;
+    if (limit == null) return { title: s.label, rows: [{ name: "Now", value: value(s) }], note: s.note || undefined };
+    const room = limit - s.value;
+    return {
+      title: s.label,
+      rows: [{ name: "Now", value: value(s) }, { name: "Slows down at", value: temp(limit, { mark: "degree" }) }],
+      note: room > 0 ? `${temp(room, { mark: "degree", delta: true })} under its limit` : "At its limit",
+    };
+  };
   return (
     <section className="f-live" data-style={style}>
       <div className="pl-head"><div><h2>Right now</h2><span className="f-faint">{pc.online ? "Live from " + pc.name : "Last readings from " + pc.name}</span></div></div>
@@ -323,7 +352,7 @@ export function LiveWidget({ style, opts, box }: WidgetProps) {
           {stats.map((s) => {
             const f = share(s, limits);
             return (
-              <li key={s.label} className={s.warn ? "hot" : undefined}>
+              <li key={s.label} className={s.warn ? "hot" : undefined} {...(style === "meters" && f != null ? t.on(meterTip(s)) : {})}>
                 <span>{s.label}</span>
                 <b>{value(s)}{s.warn && <Warm />}</b>
                 {style === "meters" && f != null && <i className="f-meter" aria-hidden="true"><i style={{ width: `${Math.min(100, f * 100)}%` }} /></i>}
@@ -331,6 +360,7 @@ export function LiveWidget({ style, opts, box }: WidgetProps) {
               </li>
             );
           })}
+          {t.node}
         </ul>
       ) : (
         <EmptyNote ghost={false}>{pc.stats?.length ? "Every reading is switched off. Turn some back on in this widget's options." : `Live readings show up here once ${pc.name} reports them.`}</EmptyNote>
