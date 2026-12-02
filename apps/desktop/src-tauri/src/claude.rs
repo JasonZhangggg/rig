@@ -70,6 +70,8 @@ pub enum MediaType {
 pub struct Done {
     pub code: i32,
     pub stderr: String,
+    /// Lines sent to the page, so it can wait for any still on their way when the run's answer comes first.
+    pub sent: u64,
 }
 
 impl RunRequest {
@@ -293,11 +295,14 @@ pub async fn run(runs: &Runs, id: String, req: RunRequest, on_line: impl Fn(Stri
     let (stop, mut stopped) = oneshot::channel();
     runs.0.lock().unwrap().insert(id.clone(), stop);
     let mut lines = BufReader::new(child.stdout.take().expect("piped")).lines();
-    let mut cancelled = false;
+    let (mut cancelled, mut sent) = (false, 0);
     loop {
         tokio::select! {
             l = lines.next_line() => match l {
-                Ok(Some(l)) => on_line(l),
+                Ok(Some(l)) => {
+                    sent += 1;
+                    on_line(l);
+                }
                 _ => break,
             },
             _ = &mut stopped => {
@@ -316,7 +321,7 @@ pub async fn run(runs: &Runs, id: String, req: RunRequest, on_line: impl Fn(Stri
     } else {
         log::info!("claude: run {id} ended with {code} after {ms} ms");
     }
-    Ok(Done { code, stderr })
+    Ok(Done { code, stderr, sent })
 }
 
 /// Stops a run and what it started: an npm install runs Claude Code under cmd.exe and Node.
