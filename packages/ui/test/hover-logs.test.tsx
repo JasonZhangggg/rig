@@ -149,12 +149,12 @@ describe("hover cards in Games", () => {
     expect(text()).toMatch(/^(First 10 min|.+ in)Hottest\d+°C$/);
   });
 
-  it("reads the tuned frame rate against now", async () => {
+  it("gives what tuning changes, since both frame rates are printed beside the bars", async () => {
     await openCyberpunk();
     const rows = document.querySelectorAll(".game .bar-row");
     mouse(rows[0]);
-    expect(text()).toMatch(/^NowAverage\d+ fpsWorst moments\d+ fps$/);
+    expect(text()).toMatch(/^What tuning changesAverage\+\d+ fpsWorst moments\+\d+ fps$/);
     mouse(rows[1]);
-    expect(text()).toMatch(/^With these settingsAverage\d+ fpsWorst moments\d+ fps\d+ fps more than now$/);
+    expect(text()).toMatch(/^What tuning changesAverage\+\d+ fps/);
   });
 });

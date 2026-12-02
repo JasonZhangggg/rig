@@ -9,13 +9,11 @@ export function Tuning({ game }: { game: Game }) {
   const max = Math.max(game.tuned?.avg ?? 0, game.now?.avg ?? 0);
   const t = useTip();
   const Bar = ({ v, tuned }: { v: number; tuned?: boolean }) => <div className={`bar${tuned ? " tuned" : ""}`}><i style={{ width: `${(v / max) * 100}%` }} /></div>;
-  const fps = (n: number) => `${n} fps`;
-  const nowTip = game.now && { title: "Now", rows: [{ name: "Average", value: fps(game.now.avg) }, { name: "Worst moments", value: fps(game.now.low) }] };
-  const gain = game.now && game.tuned ? game.tuned.avg - game.now.avg : 0;
-  const tunedTip = game.tuned && {
-    title: "With these settings",
-    rows: [{ name: "Average", value: fps(game.tuned.avg) }, { name: "Worst moments", value: fps(game.tuned.low) }],
-    note: gain > 0 ? `${gain} fps more than now` : undefined,
+  const plus = (n: number) => `${n > 0 ? "+" : ""}${n} fps`;
+  // Both bars print their averages, and the row below prints the worst moments, so the card gives the difference.
+  const gainTip = game.now && game.tuned && {
+    title: "What tuning changes",
+    rows: [{ name: "Average", value: plus(game.tuned.avg - game.now.avg) }, { name: "Worst moments", value: plus(game.tuned.low - game.now.low) }],
   };
   return (
     <section className="card">
@@ -23,8 +21,8 @@ export function Tuning({ game }: { game: Game }) {
       <div className="game">
         {game.now ? (
           <div className="bars">
-            <div className="bar-row" {...t.on(nowTip!)}><span className="muted">Now</span><Bar v={game.now.avg} /><span className="num">{game.now.avg} fps</span></div>
-            {tunedTip && <div className="bar-row" {...t.on(tunedTip)}><span>Tuned</span><Bar v={game.tuned!.avg} tuned /><span className="num"><b>{game.tuned!.avg}</b> fps</span></div>}
+            <div className="bar-row" {...(gainTip ? t.on(gainTip) : {})}><span className="muted">Now</span><Bar v={game.now.avg} /><span className="num">{game.now.avg} fps</span></div>
+            {gainTip && <div className="bar-row" {...t.on(gainTip, "below")}><span>Tuned</span><Bar v={game.tuned!.avg} tuned /><span className="num"><b>{game.tuned!.avg}</b> fps</span></div>}
             {game.tuned && <div className="bar-row"><span className="faint">Worst moments</span><span className="faint" style={{ fontSize: 12.5 }}>{game.now.low} → {game.tuned.low} fps, fewer stutters</span><span /></div>}
             {t.node}
           </div>
