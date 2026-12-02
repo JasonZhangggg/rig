@@ -1,0 +1,16 @@
+ok after board-gigabyte-b650i-itx errors=0
+ok after board-msi-z790i-itx errors=0
+ok after board-msi-tomahawk-ms7d75 errors=0
+ok after board-biostar-b650mt-matx errors=0
+ok after board-asus-x870i-itx errors=0
+ok after board-asrock-b650m-matx errors=0
+ok after board-asus-b650a-atx errors=0
+ok after card-arc-b580 errors=0
+ok after card-rtx-5090 errors=0
+ok after card-rtx-4090 errors=0
+ok after card-rx-7900xtx errors=0
+ok after card-gtx-1650 errors=0
+ok after manuals-arc-b580 errors=0 ROWS MSI MAG B650 TOMAHAWK WIFI Motherboard12 pagesFrom Sample made by Rig Open manual || Intel Arc B580 Graphics Graphics cardRig needs the card's exact model to find its manual. Find manual Add a PDF you have
+ok after manuals-780m-only errors=0 ROWS MSI MAG B650 TOMAHAWK WIFI Motherboard12 pagesFrom Sample made by Rig Open manual
+FAIL after manuals-asus-b650a-find: locator.click: Timeout 30000ms exceeded. errors=
+ok after home-780m-only errors=0
