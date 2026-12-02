@@ -9,6 +9,7 @@ import { useActions, useStillPC, useUI } from "../../state";
 import { partIcon } from "../shared";
 import type { PCUpgrades } from "./PCUpgrades";
 import { dateText } from "../../dateText";
+import { useScrub } from "../../components/Tip";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {})}`;
 
@@ -420,12 +421,25 @@ function PriceHistory({ points, demo }: { points: number[]; demo: boolean }) {
   const d = points.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
   const now = points[points.length - 1];
   const words = `Lowest price over 12 weeks${demo ? " (demo)" : ""}: low ${money(lo)}, high ${money(hi)}, ${money(now)} now.`;
+  const last = points.length - 1;
+  const scrub = useScrub({
+    n: points.length, x, w,
+    tip: (i) => ({
+      title: i === last ? "This week" : i === last - 1 ? "Last week" : `${last - i} weeks ago`,
+      rows: [{ name: "Best price", value: money(points[i]) }],
+      ...(points[i] === lo && hi > lo ? { note: "Lowest in 12 weeks" } : {}),
+    }),
+  });
+  const s = scrub.i;
   return (
     <figure className="shop-hist">
-      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={words}>
+      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={words} {...scrub.svgProps}>
+        {s != null && <line className="scrub-line" x1={x(s)} x2={x(s)} y1={0} y2={h} />}
         <path d={d} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
-        <circle cx={x(points.length - 1)} cy={y(now)} r="2.6" fill="currentColor" />
+        <circle cx={x(last)} cy={y(now)} r="2.6" fill="currentColor" />
+        {s != null && <circle className="shop-hist-dot" cx={x(s)} cy={y(points[s])} r="3.2" />}
       </svg>
+      {scrub.node}
       <figcaption className="faint">12 weeks: low {money(lo)}, high {money(hi)}{now === lo ? ". Lowest it's been." : ""}</figcaption>
     </figure>
   );

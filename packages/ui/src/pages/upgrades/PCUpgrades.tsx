@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { PC, Upgrade } from "@rig/core";
 import { ManualRef } from "../../manuals/ManualRef";
+import { useTip } from "../../components/Tip";
 import { useActions, useAppSelector, useStillPC } from "../../state";
 import { bestPick, ideaText, roomPart, type Pick } from "./pick";
 import { roomIn, type Room } from "./room";
@@ -51,16 +52,28 @@ function AskBuy({ u, primary }: { u: Upgrade; primary?: boolean }) {
 }
 
 function Meter({ r }: { r: Room }) {
+  const t = useTip();
   const m = r.meter;
   if (m?.kind === "slots") {
+    const rows = (used: boolean) => [{ name: "In use", value: String(m.used), on: used }, { name: "Free", value: String(m.total - m.used), on: !used }];
     return (
       <span className="up-slots" role="img" aria-label={`${m.used} of ${m.total} slots used`}>
-        {Array.from({ length: m.total }, (_, i) => <i key={i} className={i < m.used ? "on" : undefined} />)}
+        {Array.from({ length: m.total }, (_, i) => <i key={i} className={i < m.used ? "on" : undefined} {...t.on({ title: `Slot ${i + 1} of ${m.total}`, rows: rows(i < m.used) })} />)}
+        {t.node}
       </span>
     );
   }
   if (m?.kind === "share") {
-    return <span className="bar up-share" role="img" aria-label={`${Math.round((m.value / m.of) * 100)}% ${r.key === "battery" ? "of original capacity" : "used"}`}><i style={{ width: `${(m.value / m.of) * 100}%` }} /></span>;
+    const pct = Math.round((m.value / m.of) * 100);
+    const tip = r.key === "battery"
+      ? { title: "Battery", rows: [{ name: "Holds now", value: `${pct}%` }, { name: "Lost to wear", value: `${100 - pct}%` }] }
+      : { title: r.label, rows: [{ name: "Used", value: `${pct}%` }, { name: "Free", value: `${100 - pct}%` }] };
+    return (
+      <span className="live-hit" {...t.on(tip)}>
+        <span className="bar up-share" role="img" aria-label={`${pct}% ${r.key === "battery" ? "of original capacity" : "used"}`}><i style={{ width: `${(m.value / m.of) * 100}%` }} /></span>
+        {t.node}
+      </span>
+    );
   }
   return null;
 }

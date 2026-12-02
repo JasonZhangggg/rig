@@ -4,6 +4,7 @@ import { Row, RowFigure, Rows } from "../../components/Rows";
 import { useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
 import { ago } from "../games/words";
 import { FreeSpace } from "./FreeSpace";
+import { useTip, type TipContent } from "../../components/Tip";
 
 const size = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb).toLocaleString()} GB`);
 const mediaName: Record<DriveMap["media"], string> = { nvme: "NVMe SSD", ssd: "SATA SSD", hdd: "Hard drive", unknown: "Drive" };
@@ -61,12 +62,23 @@ const MAX_SLOTS = 16;
 function Drive({ d, all, noAdmin }: { d: DriveMap; all: DriveMap[]; noAdmin: boolean }) {
   const temp = useTemp();
   const [lit, setLit] = useState<string | null>(null);
+  const t = useTip();
   // Only a mouse lights a share: a tap on a phone would leave it lit.
   const hover = (kind: string) => ({
     onPointerEnter: (e: PointerEvent) => { if (e.pointerType === "mouse") setLit(kind); },
     onPointerLeave: () => setLit(null),
   });
+  // A share in the block: lit with its row in the list, and a card with its size and share of the drive.
+  const mark = (kind: string, tip: TipContent) => {
+    const card = t.on(tip), lights = hover(kind);
+    return {
+      ...card,
+      onPointerEnter: (e: PointerEvent) => { card.onPointerEnter(e); lights.onPointerEnter(e); },
+      onPointerLeave: (e: PointerEvent) => { card.onPointerLeave(e); lights.onPointerLeave(); },
+    };
+  };
   const total = d.fills.reduce((n, f) => n + f.gb, 0);
+  const share = (gb: number) => { const p = (gb / total) * 100; return p > 0 && p < 1 ? "Under 1%" : `${Math.round(p)}%`; };
   const shares = d.fills.filter((f) => f.kind !== "free");
   const free = d.fills.find((f) => f.kind === "free");
   const unscanned = shares.length === 1 && shares[0].label === "Used";
@@ -98,10 +110,12 @@ function Drive({ d, all, noAdmin }: { d: DriveMap; all: DriveMap[]; noAdmin: boo
         <>
           <div className={`sm-block${d.scanning && unscanned ? " is-scanning" : ""}`} role="img" aria-label={`${d.model}: ${summary}`}>
             {d.fills.map((f) => f.kind === "free" && slots ? (
-              <Slots key="free" n={slots} gb={room!.ref.gb} spare={room!.spareGb} />
+              <Slots key="free" n={slots} gb={room!.ref.gb} spare={room!.spareGb} on={t.on}
+                slot={{ title: `Room for one more ${one}`, rows: [{ name: room!.ref.name ? `Sized like ${room!.ref.name}` : "Each", value: size(room!.ref.gb) }] }}
+                rest={{ title: "Free", rows: [{ name: "Left over", value: size(room!.spareGb) }], note: `Not enough for another ${one}` }} />
             ) : (
               <i key={f.kind + f.label} className={`${fillClass[unscanned && f.kind === "other" ? "used" : f.kind]}${lit === f.kind ? " is-lit" : ""}`}
-                style={{ flexGrow: f.gb }} {...hover(f.kind)}>
+                style={{ flexGrow: f.gb }} {...mark(f.kind, { title: f.label, rows: [{ name: "Size", value: size(f.gb) }, { name: "Share", value: share(f.gb) }] })}>
                 {f.kind !== "free" && !unscanned && <span className="sm-in"><b>{f.label}</b>{size(f.gb)}</span>}
               </i>
             ))}
@@ -144,7 +158,7 @@ function Drive({ d, all, noAdmin }: { d: DriveMap; all: DriveMap[]; noAdmin: boo
             {d.lifeLeft != null && (
               <div className="sm-life">
                 <dt>Life left</dt>
-                <dd><span className="num">{d.lifeLeft}%</span><span className={`sm-meter${d.health.sev === "ok" ? "" : " is-low"}`} aria-hidden="true"><i style={{ width: `${d.lifeLeft}%` }} /></span></dd>
+                <dd><span className="num">{d.lifeLeft}%</span><span className="sm-meter-hit" {...t.on({ title: "Drive life", rows: [{ name: "Left", value: `${d.lifeLeft}%` }, { name: "Worn", value: `${100 - d.lifeLeft}%` }] })}><span className={`sm-meter${d.health.sev === "ok" ? "" : " is-low"}`} aria-hidden="true"><i style={{ width: `${d.lifeLeft}%` }} /></span></span></dd>
               </div>
             )}
             {d.writtenTb != null && <div><dt>Written so far</dt><dd className="num">{d.writtenTb.toFixed(1)} TB</dd></div>}
@@ -154,6 +168,7 @@ function Drive({ d, all, noAdmin }: { d: DriveMap; all: DriveMap[]; noAdmin: boo
           </dl>
         )}
       </div>
+      {t.node}
       {d.unknown.length > 0 && (
         <ul className="sm-unknown faint" aria-label={`What Windows doesn't tell Rig about ${d.model}`}>
           {d.unknown.map((u) => <li key={u}>{noAdmin && u.startsWith("Hours powered on") ? "Hours powered on: Rig needs admin rights to read them" : u}</li>)}
@@ -164,11 +179,11 @@ function Drive({ d, all, noAdmin }: { d: DriveMap; all: DriveMap[]; noAdmin: boo
 }
 
 /** The free space as dashed boxes, one per game of the drive's own size that still fits, then the spare. */
-function Slots({ n, gb, spare }: { n: number; gb: number; spare: number }) {
+function Slots({ n, gb, spare, slot, rest, on }: { n: number; gb: number; spare: number; slot: TipContent; rest: TipContent; on: (c: TipContent) => object }) {
   return (
     <>
-      {Array.from({ length: n }, (_, i) => <i key={`slot${i}`} className="f-slot" style={{ flexGrow: gb }} />)}
-      {spare > 0 && <i className="f-free" style={{ flexGrow: spare }} />}
+      {Array.from({ length: n }, (_, i) => <i key={`slot${i}`} className="f-slot" style={{ flexGrow: gb }} {...on(slot)} />)}
+      {spare > 0 && <i className="f-free" style={{ flexGrow: spare }} {...on(rest)} />}
     </>
   );
 }
