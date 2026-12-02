@@ -1,18 +1,21 @@
 //! Rig's desktop shell. The screens and all the logic live in TypeScript
 //! (packages/core and packages/ui); this side only does what a web page can't:
-//! start the elevated helper, keep data on disk, keep the sign-in token in
-//! the keychain, start with Windows when the person turns that on, read
-//! the background recorder's log, and install updates.
+//! start the elevated helper, keep data on disk, keep the sign-in token and
+//! the person's Anthropic key in the keychain, run the person's Claude Code,
+//! relay Rig's MCP tools to their Claude app, start with Windows when the
+//! person turns that on, read the background recorder's log, and install updates.
 
 mod claude;
 mod clipboard;
 mod helper;
+pub mod mcp;
 mod recorder;
 mod secrets;
 mod store;
 
 use serde_json::Value;
-use tauri::{Manager, State};
+use std::sync::Arc;
+use tauri::{Emitter, Manager, State};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 use tauri_plugin_opener::OpenerExt;
 
@@ -80,6 +83,22 @@ async fn claude_code_run(
 /// Stops a run. False when it had already ended.
 #[tauri::command]
 fn claude_code_cancel(runs: State<'_, claude::Runs>, id: String) -> bool { runs.cancel(&id) }
+
+/// What a Claude app runs to reach Rig's tools: this program with `--mcp`.
+#[tauri::command]
+fn mcp_launch() -> R<Value> { mcp::launch() }
+
+/// The page listens for the "mcp" event now: sends it the messages that waited, and answers who's connected.
+#[tauri::command]
+fn mcp_serve(server: State<'_, Arc<mcp::Server>>) -> Vec<mcp::PeerInfo> { server.serve() }
+
+/// A reply or a notification to one connected AI app.
+#[tauri::command]
+fn mcp_send(server: State<'_, Arc<mcp::Server>>, peer: String, message: Value) -> R<()> { server.send(&peer, &message) }
+
+/// Adds Rig to Claude Desktop's tools, after the person pressed the button.
+#[tauri::command]
+fn mcp_add_to_claude_desktop() -> R<&'static str> { mcp::add_to_claude_desktop() }
 
 /// Whether the background recorder is installed and running, and how much its log takes.
 #[tauri::command]
@@ -177,11 +196,18 @@ pub fn run() {
             app.manage(store::Store::open(&dir.join("rig.db"))?);
             app.manage(helper::Helper::default());
             app.manage(claude::Runs::default());
+            let handle = app.handle().clone();
+            let server = mcp::Server::new(move |e| {
+                let _ = handle.emit("mcp", e);
+            });
+            mcp::listen(server.clone());
+            app.manage(server);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             helper_call, kv_get, kv_set, history_add, history_since, changes_list, change_put, token_get, token_set,
             ai_key_get, ai_key_set, claude_code_info, claude_code_sign_in, claude_code_run, claude_code_cancel,
+            mcp_launch, mcp_serve, mcp_send, mcp_add_to_claude_desktop,
             recorder_status, recorder_read, recorder_set, recorder_read_custom, recorder_approve_script, command_approve, open_logs, clipboard_text
         ])
         .run(tauri::generate_context!())
