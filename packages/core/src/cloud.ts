@@ -6,9 +6,12 @@
 import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from "./manuals";
 import { changeOf, type Step, type StoredChange } from "./change";
 import {
-  ApiError, DELETE_WORD, desktopClientId, errorText, paths, readChatStream, readJson, unreachableText,
-  type AddManualRequest, type GameRequirementsRequest, type BoardLayoutReply, type ChatRequest, type ReadLayoutRequest, type DeleteAccountRequest, type MachineSync, type SaveManualPagesRequest, type SyncReply,
+  ApiError, DELETE_WORD, desktopClientId, errorText, paths, readJson, unreachableText,
+  type AddManualRequest, type GameRequirementsRequest, type GameRequirementsReply, type BoardLayoutReply, type FindManualReply, type FindManualRequest, type ReadLayoutRequest,
+  type DeleteAccountRequest, type MachineSync, type SaveLayoutRequest, type SaveManualPagesRequest, type SyncReply,
 } from "./api";
+import type { RigAi } from "./ai";
+import { askAi, chatRequest, lookUp, type AiData } from "./aiData";
 import type { DataExport } from "./export";
 import type { Identity } from "./view";
 import type { Account, Change, ChatEvent, ChatMessage, Log, Range, RigClient } from "./client";
@@ -16,9 +19,6 @@ import type { DiffRow, Game, HistoryPoint, PC, Upgrade } from "./model";
 import type { Shop } from "./shop";
 import type { GameRequirements } from "./canItRun";
 import type { PCEvent, Recording, RecordingInfo } from "./recordings";
-import type { ProbeStatus } from "./probes";
-import type { SystemFacts } from "./telemetry";
-import type { PcReadResult } from "./reads";
 import type { NetworkCheckReply } from "./network";
 
 const POLL_MS = 15_000;
@@ -65,6 +65,8 @@ export interface CloudOptions {
   google?: boolean;
   /** Debug log: each request with its status and timing, never its contents. */
   log?: Log;
+  /** The person's own AI, which answers and looks things up on this device. */
+  ai?: RigAi;
 }
 
 export class CloudClient implements RigClient {
@@ -210,9 +212,13 @@ export class CloudClient implements RigClient {
   upgrades(id: string) { return this.req<Upgrade[]>(paths.upgrades(id)); }
   shop(id: string) { return this.req<Shop | null>(paths.shop(id)); }
   games(id: string) { return this.req<Game[]>(paths.games(id)); }
+  /** What the account keeps for the game, or the person's AI looks it up and the server checks it against the page. */
   async gameRequirements(game: string): Promise<GameRequirements | null> {
-    const body: GameRequirementsRequest = { game };
-    return (await this.req<{ requirements: GameRequirements | null }>(paths.gameRequirements, { method: "POST", body: JSON.stringify(body) })).requirements;
+    const ask = (body: GameRequirementsRequest) => this.req<GameRequirementsReply>(paths.gameRequirements, { method: "POST", body: JSON.stringify(body) });
+    const kept = await ask({ game });
+    if (!kept.lookup) return kept.requirements;
+    const found = await lookUp(this.opts.ai, (ai) => ai.findRequirements(game));
+    return (await ask({ game, found })).requirements;
   }
   async changes(id: string): Promise<Change[]> { return (await this.req<StoredChange[]>(paths.changes(id))).map(changeOf); }
 
@@ -245,9 +251,13 @@ export class CloudClient implements RigClient {
 
   manuals(id: string) { return this.req<Manual[]>(paths.manuals(id)); }
 
+  /** A manual the account already knows for the part, or the person's AI finds one and the server checks it's the maker's PDF. */
   async findManual(id: string, target: ManualTarget): Promise<Manual | null> {
-    const r = await this.req<{ manual: Manual | null }>(paths.manualFind(id), { method: "POST", body: JSON.stringify(target) });
-    return r.manual;
+    const ask = (body: FindManualRequest) => this.req<FindManualReply>(paths.manualFind(id), { method: "POST", body: JSON.stringify(body) });
+    const known = await ask({ target });
+    if (!known.lookup) return known.manual;
+    const found = await lookUp(this.opts.ai, (ai) => ai.findManual(target));
+    return (await ask({ target, found })).manual;
   }
 
   addManualFile(id: string, target: ManualTarget, file: { name: string; bytes: number }) {
@@ -281,19 +291,51 @@ export class CloudClient implements RigClient {
   async removeManual(id: string, mid: string) { await this.req(paths.manual(id, mid), { method: "DELETE" }); }
 
   boardLayout(id: string, maker: string, model: string) { return this.req<BoardLayoutReply>(paths.boardLayout(id, maker, model)); }
-  readBoardLayout(id: string, mid: string, page: ReadLayoutRequest) {
-    return this.req<BoardLayoutReply>(paths.manualLayout(id, mid), { method: "POST", body: JSON.stringify(page) });
+  /**
+   * Claims the board's layout read on the server. When this device gets it, the person's AI reads the drawing and the
+   * server checks the reading's shape. A read the AI can't make here is left for the claim to run out, so another PC can.
+   */
+  async readBoardLayout(id: string, mid: string, page: ReadLayoutRequest): Promise<BoardLayoutReply> {
+    const save = (body: SaveLayoutRequest) => this.req<BoardLayoutReply>(paths.manualLayout(id, mid), { method: "POST", body: JSON.stringify(body) });
+    const ai = this.opts.ai;
+    const manual = ai && (await this.manuals(id)).find((m) => m.id === mid);
+    if (!ai || !manual) return { status: "none" };
+    const claim = await save({ page: page.page });
+    if (!claim.read) return claim;
+    let reading;
+    try { reading = await ai.readBoardLayout(page, { maker: manual.maker, model: manual.model }); } catch (e) {
+      this.opts.log?.("warn", `ai: couldn't read the board's layout: ${e instanceof Error ? e.message : String(e)}`);
+      return { status: "none" };
+    }
+    return save({ page: page.page, reading });
   }
 
-  /** Asks Rig. The desktop passes its live view and settings so answers use the latest readings. */
-  async chat(
-    machineId: string, history: ChatMessage[], onEvent: (e: ChatEvent) => void, signal?: AbortSignal,
-    live?: { view: PC; facts: SystemFacts; probes?: ProbeStatus[]; reads?: boolean; steps?: boolean }, resume?: { resume: string; results: PcReadResult[] },
-  ) {
-    const messages = history.map(({ from, text, seal }) => ({ from, text, ...(seal ? { seal } : {}) }));
-    const chatId = history.find((m) => m.from === "you")?.id;
-    const body: ChatRequest = { machineId, messages, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(chatId ? { chatId } : {}), ...live, ...resume };
-    const res = await this.send(paths.chat, { method: "POST", headers: { accept: "text/event-stream" }, body: JSON.stringify(body), signal });
-    await readChatStream(res, onEvent);
+  /** Asks Rig, with the person's own AI on this device. */
+  chat(machineId: string, history: ChatMessage[], onEvent: (e: ChatEvent) => void, signal?: AbortSignal) {
+    return askAi(this.opts.ai, chatRequest(machineId, history), onEvent, signal);
   }
+
+  /** What the person's AI reads from the account while it answers. */
+  readonly aiData: AiData = {
+    machine: async (id) => {
+      const view = await this.req<PC>(paths.machine(id)).catch((e) => { if (e instanceof ApiError && e.status === 404) return null; throw e; });
+      // The account keeps a PC's settings and parts, but the website can't read them yet: the answer uses its view.
+      return view && { view, facts: null, inventory: null };
+    },
+    events: (id) => this.events(id),
+    recordings: (id) => this.req<RecordingInfo[]>(paths.recordings(id)),
+    recording: (id, rid) => this.recording(id, rid),
+    record: async (id, req) => {
+      try {
+        return { info: await this.startRecording(id, { reason: req.reason, minutes: req.minutes, ...(req.question ? { question: req.question } : {}) }), created: true };
+      } catch (e) {
+        const busy = e instanceof ApiError && e.status === 409 && (await this.aiData.recordings(id)).find((r) => r.state === "pending" || r.state === "recording");
+        if (busy) return { info: busy, created: false };
+        throw e;
+      }
+    },
+    manuals: (id) => this.manuals(id),
+    searchManuals: (id, q, o) => this.searchManuals(id, q, o),
+    manualPage: (id, mid, n) => this.manualPage(id, mid, n),
+  };
 }
