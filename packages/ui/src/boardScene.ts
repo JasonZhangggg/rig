@@ -784,8 +784,8 @@ export function createBoardScene(
 
   // ---------- frame loop ----------
   // Drawn only when something changes (a drag, the camera gliding, a hover, a new size), so a board at rest costs nothing.
-  let w = 0, h = 0, raf = 0, lastMs = 0, frames = 0, ticking = false;
-  function invalidate() { if (!raf) raf = requestAnimationFrame(tick); }
+  let w = 0, h = 0, raf = 0, lastMs = 0, frames = 0, ticking = false, disposed = false;
+  function invalidate() { if (!raf && !disposed) raf = requestAnimationFrame(tick); }
   function resize() {
     w = container.clientWidth; h = container.clientHeight;
     renderer.setSize(w, h);
@@ -916,6 +916,7 @@ export function createBoardScene(
     reset() { cableFocus = null; cableLit = null; lightCables(null); highlight(null); },
     stats: () => ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, ms: lastMs, frames }),
     dispose() {
+      disposed = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
       clearFocus();
@@ -933,6 +934,8 @@ export function createBoardScene(
       });
       scene.environment?.dispose();
       renderer.dispose();
+      // The browser keeps about 16 contexts and drops the oldest, which can be the 3D PC, when close-ups opened again and again pile them up.
+      renderer.forceContextLoss();
       renderer.domElement.remove();
       callouts.dispose();
       layer.remove();
