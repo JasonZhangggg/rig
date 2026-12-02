@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
-import { HOT_MARGIN, SQUARE_MIN, type HeatBands, type HeatLevel, type HeatTrend, type SessionHeat, type TempSubject } from "@rig/core";
+import { HOT_MARGIN, SQUARE_MIN, type HeatBands, type HeatLevel, type HeatSquare, type HeatTrend, type SessionHeat, type TempSubject } from "@rig/core";
 import { Row, Rows } from "../../components/Rows";
+import { useTip, type TipContent } from "../../components/Tip";
 import { useActions, useStillPC, useTempUnit } from "../../state";
 import { day, gap, partName, temp, timeRange } from "./words";
 
@@ -42,6 +43,18 @@ export function HeatSooner({ game, trend, subject, limit, shown, onPick }: Props
   const every = cols > 5 * hour ? 2 * hour : hour;
   const ticks = Array.from({ length: Math.ceil(cols / every) }, (_, i) => i * every);
   const latest = sessions[sessions.length - 1];
+  const t = useTip();
+  /** A square's ten minutes: how far into the session, its hottest, and how near the limit when it was hot. */
+  const squareTip = (q: HeatSquare, i: number): TipContent => {
+    const title = i === 0 ? `First ${SQUARE_MIN} min` : `${minutes(i * SQUARE_MIN)} in`;
+    if (q.peak == null) return { title, note: "No reading" };
+    const under = limit - q.peak;
+    return {
+      title,
+      rows: [{ name: "Hottest", value: temp(q.peak, unit) }],
+      note: q.level !== "hot" ? undefined : under > 0 ? `${gap(under, unit)} under its limit` : under === 0 ? "At its limit" : `${gap(-under, unit)} over its limit`,
+    };
+  };
 
   return (
     <section className="gm-heat" aria-label="When it got hot">
@@ -60,7 +73,7 @@ export function HeatSooner({ game, trend, subject, limit, shown, onPick }: Props
                   <span>{s.hotAfter == null ? "Never hot" : s.hotAfter === 0 ? `Hot within ${SQUARE_MIN} min` : `Hot after ${minutes(s.hotAfter)}`}</span>
                 </span>
                 <span className="gm-heat-sq" aria-hidden="true">
-                  {s.squares.map((q) => <i key={q.at} className={q.level ? square[q.level] : "hq hq-none"} title={q.peak == null ? "No reading" : temp(q.peak, unit)} />)}
+                  {s.squares.map((q, i) => <i key={q.at} className={q.level ? square[q.level] : "hq hq-none"} {...t.on(squareTip(q, i))} />)}
                 </span>
                 <span className={`gm-heat-peak num${s.peak != null && s.peak >= bands.hot ? " look" : ""}`}><span className="sr-only">peak </span>{temp(s.peak, unit)}</span>
                 <span className="sr-only">, {timeRange(s.from, s.to)}{s === latest ? ", the latest" : ""}</span>
@@ -75,6 +88,7 @@ export function HeatSooner({ game, trend, subject, limit, shown, onPick }: Props
           </span>
         </div>
         <Legend bands={bands} />
+        {t.node}
       </div>
     </section>
   );
