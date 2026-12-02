@@ -24,7 +24,7 @@ const counters = () => {
     if (c && /webgl/.test(t) && !seen.has(c)) {
       seen.add(c);
       g.contexts++;
-      this.addEventListener("webglcontextlost", () => { g.lost++; });
+      this.addEventListener("webglcontextlost", () => { g.lost++; this.dataset.lost = "1"; });
     }
     return c;
   };
@@ -76,7 +76,7 @@ async function orbit(p, sel = "canvas", steps = 90) {
 /** Draw calls per second with nobody touching anything. */
 async function idle(p, ms = 3000) {
   await p.mouse.move(2, 2);
-  await p.waitForTimeout(1500);
+  await p.waitForTimeout(4000);
   const a = await gl(p);
   await p.waitForTimeout(ms);
   const b = await gl(p);
@@ -173,7 +173,7 @@ await step("churn", async () => {
   const { ctx, p } = await app("pc");
   await p.locator(".stage canvas").first().waitFor({ timeout: 60000 });
   await p.waitForTimeout(1500);
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 20; i++) {
     await p.getByRole("button", { name: i % 2 ? /^Graphics card/ : /^Motherboard/ }).first().click();
     await p.waitForTimeout(700);
     await p.getByRole("button", { name: "All parts" }).first().click();
@@ -181,10 +181,15 @@ await step("churn", async () => {
   }
   await p.waitForTimeout(1500);
   const g = await gl(p);
+  const pcLost = await p.evaluate(() => (document.querySelector(".stage canvas")?.dataset.lost ? 1 : 0));
+  const live = await p.evaluate(() => [...document.querySelectorAll("canvas")].filter((c) => !c.dataset.lost).length);
+  const still = await spread(p, ".stage canvas");
   const o = await orbit(p, ".stage canvas", 20);
+  await p.waitForTimeout(800);
   const pic = await spread(p, ".stage canvas");
+  if (Number(rep) === 1) await p.screenshot({ path: `${out}/shots/${tag}-churn.png` });
   await ctx.close();
-  return { contexts: g.contexts, lost: g.lost, drawnAfter: o.frames, spreadAfter: pic };
+  return { contexts: g.contexts, lost: g.lost, pcLost, live, stillSpread: still, drawnAfter: o.frames, spreadAfter: pic };
 });
 
 // The browser takes the GPU away and gives it back: does each view draw again?
@@ -201,11 +206,13 @@ await step("ctxloss", async () => {
     await handle.evaluate((c) => { const x = c.getContext("webgl2") ?? c.getContext("webgl"); const e = x?.getExtension("WEBGL_lose_context"); e?.loseContext(); window.__lose = e; });
     await p.waitForTimeout(400);
     await p.evaluate(() => window.__lose?.restoreContext());
-    await p.waitForTimeout(1500);
+    await p.waitForTimeout(2500);
+    const alone = await spread(p, sel);
+    if (Number(rep) === 1) await p.locator(sel).first().screenshot({ path: `${out}/shots/${tag}-ctxloss-${name}.png` });
     await orbit(p, sel, 20);
-    await p.waitForTimeout(500);
-    const after = await spread(p, sel);
-    out[`${name}Before`] = before; out[`${name}After`] = after; out[`${name}Back`] = after > before * 0.5 && after > 3 ? 1 : 0;
+    await p.waitForTimeout(800);
+    const touched = await spread(p, sel);
+    out[`${name}Before`] = before; out[`${name}Alone`] = alone; out[`${name}AloneRatio`] = +(alone / before).toFixed(2); out[`${name}Touched`] = touched;
     await ctx.close();
   }
   return out;
@@ -258,10 +265,11 @@ if (shots) {
   const big = { width: 1440, height: 900 };
   for (const [name, q] of [["proto-north", "build=north"], ["proto-o11", "build=o11"], ["proto-board", "board="], ["proto-board-msi", "board=&read=msi"]]) {
     await snap(name, async () => {
-      const ctx = await browser.newContext({ viewport: big, deviceScaleFactor: 2 });
+      const ctx = await browser.newContext({ viewport: big, deviceScaleFactor: 1 });
+      ctx.setDefaultTimeout(90000);
       const p = await ctx.newPage();
-      await p.goto(`${base}/proto/?${q}`);
-      await p.waitForFunction(() => window.__ready, null, { timeout: 60000 });
+      await p.goto(`${base}/proto/?${q}`, { timeout: 90000 });
+      await p.waitForFunction(() => window.__ready, null, { timeout: 90000 });
       await p.waitForTimeout(800);
       await p.screenshot({ path: `${out}/shots/${tag}-${name}.png` });
       await ctx.close();
