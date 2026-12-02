@@ -193,19 +193,21 @@ function PageView({ manual, page, zoom, file, onCount, retry }: { manual: Manual
     const measure = () => setWidth(Math.max(240, el.clientWidth - 2));
     measure();
     if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measure);
+    // A window being dragged wider reports a new size every frame; each would start a full redraw.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ro = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(measure, 100); });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => { clearTimeout(timer); ro.disconnect(); };
   }, [file.state]);
 
   useEffect(() => {
     if (file.state !== "ready" || !canvas.current || !width) return;
-    let live = true;
+    const stop = new AbortController();
     setDraw("drawing");
-    renderPage(file.bytes, page, canvas.current, Math.round(width * zoom))
-      .then((r) => { if (live) { onCount(r.pageCount); setDraw("ok"); } })
-      .catch((e: unknown) => { if (live && !isCancelled(e)) setDraw("error"); });
-    return () => { live = false; };
+    renderPage(file.bytes, page, canvas.current, Math.round(width * zoom), stop.signal)
+      .then((r) => { if (!stop.signal.aborted) { onCount(r.pageCount); setDraw("ok"); } })
+      .catch((e: unknown) => { if (!stop.signal.aborted && !isCancelled(e)) setDraw("error"); });
+    return () => stop.abort();
   }, [file, page, width, zoom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Without the file, show the text Rig read from the page.
