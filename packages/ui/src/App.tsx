@@ -27,12 +27,13 @@ import { DeviceApprove } from "./pages/DeviceApprove";
 import { Settings } from "./pages/settings/Settings";
 import { ManualViewer } from "./manuals/Viewer";
 import { useBoardLayout } from "./manuals/boardLayout";
+import { AiPicker } from "./ai/AiPicker";
 
 export interface RigAppProps {
   client: RigClient;
   /** Website: show the sign-in screen until there's an account. */
   requireAccount?: boolean;
-  /** Desktop: what the app itself can do, like starting with Windows. */
+  /** What the app around the screens can do, like starting with Windows. The website passes only `ai`. */
   host?: AppHost;
 }
 
@@ -203,6 +204,8 @@ function Root() {
       <CanItRunSheet />
       <Palette />
       <UpdateNotice />
+      {/* Over the app on first open, until a way is picked or put off. */}
+      <AiPicker />
       <CloseGuard />
       <Toast />
     </>

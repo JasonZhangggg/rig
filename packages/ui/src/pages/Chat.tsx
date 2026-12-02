@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { machineWord, type ChatMessage, type Proposal } from "@rig/core";
-import { ChangeCards } from "../components/change";
+import type { ChatMessage } from "@rig/core";
 import { useActions, useData, useStillPC, useTempText } from "../state";
 import { RecordingCard } from "./logs/RecordingCard";
 import { ChatBar } from "./chat/ChatBar";
@@ -11,8 +10,17 @@ import { FollowUps, notAsked, StarterGrid, useStarters } from "./chat/starters";
 import { Sources } from "./chat/Sources";
 import { Answer } from "./chat/Answer";
 import { Activity } from "./chat/Activity";
+import { ProposalCard } from "./chat/ProposalCard";
+import { AskInClaude } from "./chat/AskInClaude";
+import { AiFix } from "./chat/AiFix";
+import { AiWith } from "../ai/AiNeeded";
+import { useAi } from "../ai/store";
 
 export function Chat() {
+  return useAi().state.mode === "mcp" ? <AskInClaude /> : <AskRig />;
+}
+
+function AskRig() {
   const { client, clearChat } = useActions();
   const pc = useStillPC();
   const data = useData("answering", "chat");
@@ -41,8 +49,10 @@ export function Chat() {
         )}
         <div className="chat-dock">
           {!empty && <FollowUps starters={next} />}
+          <AiFix />
           <Composer ref={box} big={empty} />
           <p className="chat-rules">
+            <AiWith />
             Rig shows every change first and waits for your yes. Undo anything in <a href="#changes">Changes</a>, and stop a recording in <a href="#logs">Logs</a>.
             {!client.caps.applyChanges && <> Fixes are made from the Rig app on {pc.name}.</>}
           </p>
@@ -106,17 +116,5 @@ function Retry({ id }: { id: string }) {
         Retry
       </button>
     </div>
-  );
-}
-
-function ProposalCard({ p }: { p: Proposal }) {
-  const { client, ask, review, declineProposal, commandStep } = useActions();
-  const pc = useStillPC();
-  return (
-    <ChangeCards proposal={p} previews={p.previews} outcomes={p.outcomes} tainted={p.tainted} pcName={pc.name} word={machineWord(pc.kind)} canApply={client.caps.applyChanges}
-      onReviewFixes={() => review(p.steps.filter((s) => s.kind === "fix"), { title: p.title, by: "rig", why: p.why, proposalId: p.id })}
-      onDecline={() => declineProposal(p.id)}
-      onCommandStep={(index, act) => commandStep(p.id, index, act)}
-      onSteps={() => ask("Show me the steps to do this myself.")} />
   );
 }

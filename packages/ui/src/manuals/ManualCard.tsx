@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import type { DiagramKind, Manual, PartTarget } from "@rig/core";
 import { useActions } from "../state";
+import { AiNeeded, useAiBlock } from "../ai/AiNeeded";
 import { MoreMenu } from "../components/MoreMenu";
 import { openManual } from "./viewerState";
 import { ManualSections, OpenManualIcon } from "./ManualOutline";
@@ -50,6 +51,7 @@ export function ModelForm({ target, intro, cta = "Find manual", onFind, onCancel
 export function ManualCard({ row, store, compact, prefer, outline }: { row: Row; store: ManualStore; compact?: boolean; prefer?: DiagramKind[]; outline?: boolean }) {
   const { client } = useActions();
   const { target, manual: m, job } = row;
+  const block = useAiBlock();
   const [form, setForm] = useState<null | "exact" | "again">(null);
   const [confirm, setConfirm] = useState(false);
   const onDevice = store.get().onDevice;
@@ -88,6 +90,7 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
     );
   } else if (job?.step === "notfound" || job?.step === "error") {
     if (job.step === "notfound") line = `Rig couldn't find this manual on ${maker}'s site.`;
+    else if (job.ai && block) aside = <AiNeeded block={block} what="find this manual" ask={`Use Rig to find the manual for my ${target.maker} ${target.model}.`} />;
     else aside = <p className="callout warn">{job.message}</p>;
     actions = (
       <>

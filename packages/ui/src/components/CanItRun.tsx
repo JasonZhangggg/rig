@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { canItRun, machineWord, type GameRequirements, type HardwareFacts, type PartCheck, type RunAnswer } from "@rig/core";
+import { AiUnavailable, canItRun, machineWord, type GameRequirements, type HardwareFacts, type PartCheck, type RunAnswer } from "@rig/core";
 import { useApp, useUI } from "../state";
 import { dateText } from "../dateText";
 import { Row, RowFigure, Rows } from "./Rows";
 import { useModal } from "./modal";
+import { AiNeeded, useAiBlock } from "../ai/AiNeeded";
 
 /** The words that open the check, in Ctrl K and on the Games view. */
 export const CAN_RUN_ASK = "Can it run a game?";
@@ -22,6 +23,8 @@ type Look =
   | { step: "looking"; game: string }
   | { step: "done"; req: GameRequirements; answer: RunAnswer }
   | { step: "none"; game: string }
+  /** Rig's AI isn't set up to look it up. */
+  | { step: "noai"; game: string }
   | { step: "error"; message: string };
 
 function OpenCanItRun({ first }: { first: string }) {
@@ -34,6 +37,7 @@ function OpenCanItRun({ first }: { first: string }) {
   const [look, setLook] = useState<Look>({ step: "ask" });
   const [facts, setFacts] = useState<HardwareFacts | null | undefined>(undefined);
   const run = useRef(0);
+  const block = useAiBlock();
   const factsNow = useRef(facts);
   factsNow.current = facts;
 
@@ -49,13 +53,15 @@ function OpenCanItRun({ first }: { first: string }) {
     if (!g || !f) return;
     const n = ++run.current;
     if (!client.gameRequirements) { setLook({ step: "error", message: "Rig can't look up games from here. Ask Rig instead." }); return; }
+    if (block) { setLook({ step: "noai", game: g }); return; }
     setLook({ step: "looking", game: g });
     try {
       const req = await client.gameRequirements(g);
       if (n !== run.current) return;
       setLook(req ? { step: "done", req, answer: canItRun(f, req) } : { step: "none", game: g });
     } catch (e) {
-      if (n === run.current) setLook({ step: "error", message: e instanceof Error ? e.message : "Rig couldn't look the game up just now. Try again in a minute." });
+      if (n === run.current && e instanceof AiUnavailable) setLook({ step: "noai", game: g });
+      else if (n === run.current) setLook({ step: "error", message: e instanceof Error ? e.message : "Rig couldn't look the game up just now. Try again in a minute." });
     }
   };
   // A game named where the check was opened is looked up once Rig has the parts.
@@ -74,6 +80,7 @@ function OpenCanItRun({ first }: { first: string }) {
   const headline = facts === null ? `Rig hasn't read ${pc.name}'s parts yet`
     : look.step === "looking" ? `Reading ${look.game}'s requirements…`
     : look.step === "none" ? `Rig couldn't find ${look.game}'s requirements`
+    : look.step === "noai" ? `Rig's AI isn't ready to look up ${look.game}`
     : answer ? answer.headline
     : `Which game should Rig check on ${pc.name}?`;
   const word = machineWord(pc.kind);
@@ -81,7 +88,7 @@ function OpenCanItRun({ first }: { first: string }) {
     : look.step === "none" ? "Check the name, or ask Rig to look further."
     : look.step === "error" ? look.message
     : answer?.sub ?? (look.step === "ask" ? `Rig reads its minimum and recommended specs from the game's store or publisher page and compares them with this ${word}'s parts.` : undefined);
-  const gameName = look.step === "done" ? look.req.game : look.step === "looking" || look.step === "none" ? look.game : name.trim();
+  const gameName = look.step === "done" ? look.req.game : look.step === "looking" || look.step === "none" || look.step === "noai" ? look.game : name.trim();
 
   return (
     <div className="scrim" ref={box} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
@@ -98,6 +105,7 @@ function OpenCanItRun({ first }: { first: string }) {
               <button type="submit" className="btn sm" disabled={!name.trim() || !facts || look.step === "looking"}>Check</button>
             </form>
           )}
+          {look.step === "noai" && block && <AiNeeded block={block} what="look up a game's requirements" ask={`Use Rig to check whether ${pc.name} can run ${look.game}.`} onLeave={close} />}
           {answer && look.step === "done" && (
             <>
               <Rows label={`How ${pc.name} compares`}>
@@ -121,7 +129,7 @@ function OpenCanItRun({ first }: { first: string }) {
           )}
         </div>
         <div className="sheet-foot">
-          {facts && gameName && look.step !== "looking" && (
+          {facts && gameName && look.step !== "looking" && look.step !== "noai" && (
             <button type="button" className="btn ghost" onClick={() => { close(); ask(`Can ${pc.name} run ${gameName}? What settings should I use?`); }}>Ask Rig</button>
           )}
           <button type="button" className="btn ghost" onClick={close}>Close</button>

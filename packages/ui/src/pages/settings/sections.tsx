@@ -4,6 +4,7 @@
 import type { ComponentType } from "react";
 import type { Actions } from "../../state";
 import { AboutSection } from "./AboutSection";
+import { AiSection } from "./AiSection";
 import { AccountSection } from "./AccountSection";
 import { AppSection } from "./AppSection";
 import { AppearanceSection } from "./AppearanceSection";
@@ -33,6 +34,7 @@ export interface SettingsSectionDef {
 export const introOf = (s: SettingsSectionDef, word: string) => (typeof s.intro === "function" ? s.intro(word) : s.intro);
 
 export const settingsSections: SettingsSectionDef[] = [
+  { id: "ai", title: "AI", intro: "How Rig's AI runs on this device: in your Claude app, with Claude Code or with your own API key.", keywords: "ai claude mcp api key anthropic claude code claude desktop model assistant chat ask sign in subscription console token", show: ({ host }) => !!host.ai, Body: AiSection },
   { id: "appearance", title: "Appearance", intro: "Colors, the dark color, corners, spacing, text size and motion. Saved on this device.", keywords: "appearance look theme color colour colors accent accents palette brass sage cobalt coral lilac butter quiet clear custom color blind colorblind chrome graphite walnut ink forest plum page background warm stone mist corners rounded square density compact spacing text size bigger larger font zoom motion animation reduce reset", Body: AppearanceSection },
   { id: "units", title: "Units", intro: "How temperatures show on every screen.", keywords: "units temperature celsius fahrenheit degrees °c °f", Body: UnitsSection },
   { id: "notifications", title: "Notifications", intro: "Which problems Rig alerts you about on this device.", keywords: "notifications alerts alert notify warnings windows hot temperature fan stopped drive full disk space wearing recording finished logs", Body: NotificationsSection },
