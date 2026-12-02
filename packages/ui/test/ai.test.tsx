@@ -3,7 +3,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDemoAi, DemoClient, type DemoAiOptions } from "@rig/core/demo";
 
-vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
+vi.mock("../src/scene", () => ({
+  createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
+    new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
+}));
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
@@ -12,7 +15,9 @@ const fast: DemoAiOptions = { checkMs: 10, connectMs: 60, signInMs: 40 };
 const GOOD_KEY = "sk-ant-api03-abcdefghijklmnWXYZ";
 
 function open(opts: DemoAiOptions = {}) {
-  return render(<RigApp client={new DemoClient()} host={{ ai: createDemoAi({ ...fast, ...opts }) }} />);
+  const client = new DemoClient();
+  client.shelf.delay = 0;
+  return render(<RigApp client={client} host={{ ai: createDemoAi({ ...fast, ...opts }) }} />);
 }
 const picker = () => screen.findByRole("dialog", { name: "How should Rig's AI run?" });
 const go = async (route: string) => { await act(async () => { location.hash = route; window.dispatchEvent(new HashChangeEvent("hashchange")); }); };
@@ -253,6 +258,22 @@ describe("other AI features", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Set up Rig's AI" }));
     expect(await picker()).toBeTruthy();
   });
+
+  it("says how to set up Rig's AI instead of looking for a manual it can't find", async () => {
+    localStorage.setItem("rig.pc", "demo-pebble");
+    open();
+    fireEvent.click(within(await picker()).getByRole("button", { name: "Choose later" }));
+    await go("pc");
+    fireEvent.click(await screen.findByRole("button", { name: /^Laptop/ }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Manual" }));
+    const laptop = within(await screen.findByRole("article", { name: /^Laptop:/ }));
+    fireEvent.click(laptop.getByRole("button", { name: "Find manual" }));
+    expect(await laptop.findByText("Rig needs its AI to find this manual, and it isn't set up yet.")).toBeTruthy();
+    expect(laptop.getByRole("button", { name: "Add a PDF you have" })).toBeTruthy();
+    expect(laptop.queryByRole("button", { name: /Search again/ })).toBeNull();
+    fireEvent.click(laptop.getByRole("button", { name: "Set up Rig's AI" }));
+    expect(await picker()).toBeTruthy();
+  }, 15_000);
 
   it("offers a line to ask Claude instead, in MCP mode", async () => {
     localStorage.setItem("rig-ai-mode", "mcp");
