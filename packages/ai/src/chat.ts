@@ -121,7 +121,7 @@ export interface Streamer {
   beta: { messages: { stream: Anthropic.Beta.Messages["stream"] } };
 }
 
-const SYSTEM = `You are Rig, a friendly PC helper inside the Rig app. The person owns the PC described in the next block and is asking about it.
+export const SYSTEM = `You are Rig, a friendly PC helper inside the Rig app. The person owns the PC described in the next block and is asking about it.
 
 How to answer:
 - Lead with the answer in plain words. Most answers are two to five short sentences. No headings or tables. Use a short paragraph per idea, separated by a blank line. For a list, put each item on its own line starting with "- ", with a blank line before the list; use **bold** only for a short label. Rig shows that much as real lists and bold, and nothing else.
@@ -798,7 +798,7 @@ export function toMessages(history: ChatRequest["messages"]): Anthropic.Beta.Bet
   return out;
 }
 
-function sourceKind(url: string, title: string): Source["kind"] {
+export function sourceKind(url: string, title: string): Source["kind"] {
   if (/\.pdf($|\?)/i.test(url) || /manual|user guide|datasheet/i.test(title)) return "Manual";
   if (/support|driver|download|kb|faq/i.test(url)) return "Maker";
   return "Web";
@@ -1240,11 +1240,14 @@ export async function customLog(
   return `Sent to the PC: logging ${probeWhat(probe.source)} ${probeWhen(probe)} until ${ends} (id ${probe.id}). If the PC can't, the person sees why next to this answer. Tell them in a sentence what it reads, until when, and that it's in Logs.`;
 }
 
+/** What went wrong calling Claude with the person's own API key, in plain words with where to fix it. */
 export function errorMessage(e: unknown): string {
-  if (e instanceof Anthropic.RateLimitError) return "Rig is busy right now. Try again in a minute.";
-  if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return "Rig's chat isn't set up on the server yet.";
-  if (e instanceof Anthropic.APIConnectionError) return "Rig lost its connection to its answer service part way. Try again.";
-  if (e instanceof Anthropic.APIError && (e.status ?? 0) >= 500) return "Rig couldn't reach its answer service. Try again in a minute.";
+  if (e instanceof Anthropic.AuthenticationError) return "Anthropic says your API key isn't valid. Check it in Settings, or make a new one at console.anthropic.com.";
+  if (e instanceof Anthropic.PermissionDeniedError) return "Anthropic says your API key isn't allowed to do this. Check the key's workspace at console.anthropic.com.";
+  if (e instanceof Anthropic.APIError && /credit balance/i.test(e.message)) return "Your Anthropic account is out of credit. Add some at console.anthropic.com, then ask again.";
+  if (e instanceof Anthropic.RateLimitError) return "Anthropic is limiting how often your key can ask right now. Try again in a minute.";
+  if (e instanceof Anthropic.APIConnectionError) return "Rig lost its connection to Anthropic part way. Check your internet connection and try again.";
+  if (e instanceof Anthropic.APIError && (e.status ?? 0) >= 500) return "Anthropic isn't answering right now. Try again in a minute.";
   if (e instanceof Anthropic.BadRequestError && /prompt is too long|too many tokens|context/i.test(e.message)) return "This chat got too long for Rig to answer in. Start a new chat and ask again.";
-  return "Something went wrong on Rig's side while answering. Try again, and if it happens again, start a new chat.";
+  return "Something went wrong while answering. Try again, and if it happens again, start a new chat.";
 }

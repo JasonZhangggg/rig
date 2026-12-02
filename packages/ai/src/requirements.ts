@@ -10,13 +10,16 @@ import { MODEL, type Streamer } from "./chat";
 const MAX_ROUNDS = 5;
 const MAX_NAME = 100;
 
-const FINDER = `You find a PC game's system requirements for Rig, a PC helper app. Rig compares them with the person's PC in its own code, so copy them exactly.
+/** How to read a game's requirements, for any way Rig's AI runs. */
+export const REQUIREMENTS_RULES = `You find a PC game's system requirements for Rig, a PC helper app. Rig compares them with the person's PC in its own code, so copy them exactly.
 
-- Read the requirements on the game's own store page (Steam, the Epic Games Store, GOG, the Microsoft Store, EA, Ubisoft or Battle.net) or the publisher's or developer's own site. Not on a site that rates PCs or copies requirements from elsewhere. Fetch the page with web_fetch: Rig checks every line against the page you fetched.
+- Read the requirements on the game's own store page (Steam, the Epic Games Store, GOG, the Microsoft Store, EA, Ubisoft or Battle.net) or the publisher's or developer's own site. Not on a site that rates PCs or copies requirements from elsewhere. Fetch the page: Rig checks every line against it.
 - If a store page only shows an age check or doesn't list the requirements, try the publisher's own page for the game, or the store's news post where the publisher announced them.
 - Use the Windows requirements of the game itself (not a demo, an expansion or a bundle), for the newest version on PC.
 - Copy each line word for word as the page shows it: os, cpu and gpu are the text after "OS:", "Processor:" and "Graphics:". Leave a line out when the page doesn't give it. Never fill one in or guess.
-- memoryGb, vramGb and storageGb are the numbers the page gives in GB. vramGb only when the page asks for video memory separately. ssd only when the page asks for an SSD.
+- memoryGb, vramGb and storageGb are the numbers the page gives in GB. vramGb only when the page asks for video memory separately. ssd only when the page asks for an SSD.`;
+
+const FINDER = `${REQUIREMENTS_RULES}
 - Call report_requirements exactly once: found true with the game's name as the page gives it, the page's address and the minimum and recommended lines, or found false if you can't find them. If Rig says something doesn't match the page, fix it and report again.`;
 
 const levelSchema = {
@@ -27,21 +30,24 @@ const levelSchema = {
   },
 };
 
+/** A report of a game's requirements, as Claude writes it. */
+export const requirementsSchema = {
+  type: "object" as const,
+  properties: {
+    found: { type: "boolean" },
+    game: { type: "string", description: "The game's name as the page gives it." },
+    url: { type: "string", description: "The https address of the page you fetched the requirements from." },
+    minimum: { ...levelSchema, description: "The minimum requirements." },
+    recommended: { ...levelSchema, description: "The recommended requirements, when the page lists them." },
+  },
+  required: ["found"],
+};
+
 const reportTool: Anthropic.Beta.BetaToolUnion = {
   name: "report_requirements",
   description: "Report the game's requirements as the page you fetched lists them, or that you couldn't find them. Call it exactly once.",
   eager_input_streaming: true,
-  input_schema: {
-    type: "object",
-    properties: {
-      found: { type: "boolean" },
-      game: { type: "string", description: "The game's name as the page gives it." },
-      url: { type: "string", description: "The https address of the page you fetched the requirements from." },
-      minimum: { ...levelSchema, description: "The minimum requirements." },
-      recommended: { ...levelSchema, description: "The recommended requirements, when the page lists them." },
-    },
-    required: ["found"],
-  },
+  input_schema: requirementsSchema,
 };
 
 const finderTools: Anthropic.Beta.BetaToolUnion[] = [
@@ -63,7 +69,7 @@ const sourceLabel = (host: string): string => {
 };
 
 /** Checks one level against the page's text. A string says what doesn't match. */
-function checkLevel(raw: unknown, name: string, page: string): SpecLevel | string | undefined {
+function checkLevel(raw: unknown, name: string, page: string | null): SpecLevel | string | undefined {
   if (raw == null) return undefined;
   if (typeof raw !== "object") return `${name} must be an object.`;
   const r = raw as Record<string, unknown>;
@@ -72,7 +78,7 @@ function checkLevel(raw: unknown, name: string, page: string): SpecLevel | strin
     const v = r[k];
     if (v == null || v === "") continue;
     if (typeof v !== "string" || v.length > 300) return `${name}.${k} must be the page's line, as text.`;
-    if (!page.includes(flat(v))) return `${name}.${k} ("${v.slice(0, 80)}") isn't on the page as written. Copy the line word for word, or leave it out.`;
+    if (page !== null && !page.includes(flat(v))) return `${name}.${k} ("${v.slice(0, 80)}") isn't on the page as written. Copy the line word for word, or leave it out.`;
     out[k] = v.trim();
   }
   for (const k of ["memoryGb", "vramGb", "storageGb"] as const) {
@@ -80,11 +86,11 @@ function checkLevel(raw: unknown, name: string, page: string): SpecLevel | strin
     if (v == null) continue;
     if (typeof v !== "number" || !Number.isFinite(v) || v <= 0 || v > 2000) return `${name}.${k} must be a number of GB.`;
     const n = String(v).replace(/\.0+$/, "");
-    if (!new RegExp(`(^|[^0-9.])${n.replace(".", "\\.")} ?gb`).test(page)) return `${name}.${k} (${v} GB) isn't on the page. Give the number the page gives, or leave it out.`;
+    if (page !== null && !new RegExp(`(^|[^0-9.])${n.replace(".", "\\.")} ?gb`).test(page)) return `${name}.${k} (${v} GB) isn't on the page. Give the number the page gives, or leave it out.`;
     out[k] = v;
   }
   if (r.ssd === true) {
-    if (!/\bssd\b|solid.state/.test(page)) return `${name}.ssd: the page doesn't ask for an SSD.`;
+    if (page !== null && !/\bssd\b|solid.state/.test(page)) return `${name}.ssd: the page doesn't ask for an SSD.`;
     out.ssd = true;
   }
   return Object.keys(out).length ? out : undefined;
@@ -95,11 +101,12 @@ export interface RequirementsReport { game?: unknown; minimum?: unknown; recomme
 
 /**
  * Keeps a report only when every line and number is on the page it says it came from, as written. `page` is the page's
- * text, `url` its address and `game` the name the person typed, used when the report's own is missing. A string says
- * what doesn't match, in words for the model.
+ * text, or null when this device couldn't read it whole (Claude Code reads pages for itself): then only the shape is
+ * checked here, and Rig's server checks the lines against the page. `url` is its address and `game` the name the
+ * person typed, used when the report's own is missing. A string says what doesn't match, in words for the model.
  */
-export function checkRequirements(report: RequirementsReport, url: string, page: string, game: string, now: Date): GameRequirements | string {
-  const text = flat(page);
+export function checkRequirements(report: RequirementsReport, url: string, page: string | null, game: string, now: Date): GameRequirements | string {
+  const text = page === null ? null : flat(page);
   const minimum = checkLevel(report.minimum, "minimum", text);
   if (typeof minimum === "string") return minimum;
   const recommended = checkLevel(report.recommended, "recommended", text);
