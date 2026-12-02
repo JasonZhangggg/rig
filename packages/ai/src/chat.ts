@@ -20,8 +20,7 @@ import {
   type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
   type ProbeStatus, type Reading, type RecordingRequest, type ScreenLook, type ScreenLookReply, type Source, type SystemFacts,
 } from "@rig/core";
-import type { PageMatch } from "./db";
-import { excerpt, shortTitle } from "./manuals";
+import { excerpt, shortTitle, type PageMatch } from "./manuals";
 
 export const MODEL = "claude-opus-5-5";
 const MAX_ROUNDS = 6;

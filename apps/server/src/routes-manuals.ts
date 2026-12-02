@@ -5,15 +5,19 @@ import {
   MANUAL_MAX_BYTES, boardKey,
   type AddManualRequest, type BoardLayoutReply, type LayoutReading, type Manual, type ManualHit, type ReadLayoutRequest,
 } from "@rig/core";
-import { LAYOUT_MODEL, LAYOUT_RETRY_MS, LAYOUT_STALE_MS, readBoardLayout } from "./boardLayout";
+import { LAYOUT_MODEL, readBoardLayout, type Streamer } from "@rig/ai";
 import type { AppHono, C } from "./app";
-import type { Streamer } from "./chat";
 import type { BoardLayoutRow, MachineParts } from "./db";
 import type { Env } from "./env";
 import {
   MISS_DAYS, checkPages, checkTarget, findManualAddress, openPdf, pdfStream, sourceKey, trimSnippet,
   type Fetch, type Found,
 } from "./manuals";
+
+/** A layout read that started this long ago and never finished is tried again. */
+const LAYOUT_STALE_MS = 3 * 60_000;
+/** A failed layout read is tried again after this long, like a manual Rig couldn't find. */
+const LAYOUT_RETRY_MS = 7 * 864e5;
 
 export interface ManualDeps {
   validId: (id: string) => boolean;

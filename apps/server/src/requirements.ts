@@ -5,7 +5,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import type { GameRequirements, SpecLevel } from "@rig/core";
-import { MODEL, type Streamer } from "./chat";
+import { MODEL, type Streamer } from "@rig/ai";
 
 /** Found requirements are read again after this long, since games change them. */
 export const REQUIREMENTS_DAYS = 30;

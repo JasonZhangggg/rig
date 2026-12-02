@@ -15,10 +15,6 @@ import { readingProblem, readerKinds, type LayoutReading, type ReadItem } from "
 import { MODEL, type Streamer } from "./chat";
 
 export const LAYOUT_MODEL = MODEL;
-/** A read that started this long ago and never finished is tried again. */
-export const LAYOUT_STALE_MS = 3 * 60_000;
-/** A failed read is tried again after this long, like a manual Rig couldn't find. */
-export const LAYOUT_RETRY_MS = 7 * 864e5;
 
 const READER = `You read motherboard layout drawings for Rig, a PC helper app. The picture is a page of the board's manual with a drawing of the whole board seen from above, rear I/O edge on the left.
 

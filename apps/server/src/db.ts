@@ -8,6 +8,7 @@ import {
   type Change, type DataExport, type GameRequirements, type StoredChange, type Game, type HistoryPoint, type Identity, type Inventory, type MachineSync, type Manual, type ManualDiagram,
   type ManualKind, type ManualPage, type PC, type PCEvent, type Recording, type RecordingInfo, type RecordingRequest, type SystemFacts,
 } from "@rig/core";
+import type { PageMatch } from "@rig/ai";
 import type { Found } from "./manuals";
 import type { DB, RigTables } from "./sql";
 
@@ -79,7 +80,6 @@ function toManual(r: Selectable<RigTables["manuals"]>): Manual {
 }
 
 /** A page that matched a search, with its text and a snippet around the match. */
-export interface PageMatch { manualId: string; title: string; model: string; part: string; page: number; text: string; snippet: string }
 
 function withData(r: { info: unknown; data: unknown }): Recording {
   const data = (r.data ?? {}) as Partial<Pick<Recording, "samples" | "events">>;

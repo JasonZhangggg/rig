@@ -13,7 +13,7 @@ import { manualRoutes } from "./routes-manuals";
 import { REQUIREMENTS_DAYS, REQUIREMENTS_MISS_DAYS, checkGame, findRequirements, gameKey } from "./requirements";
 import { updateRoutes } from "./routes-updates";
 import { authOptions, desktopOrigins, makeAuth, type Auth } from "./auth";
-import { MAX_RESUMES, answer, type ChatContext, type Progress, type Streamer, type Turn } from "./chat";
+import { MAX_RESUMES, answer, type ChatContext, type Progress, type Streamer, type Turn } from "@rig/ai";
 import { open, sha256, sign } from "./seal";
 import { present, Store, type MachinePart } from "./db";
 import type { Env } from "./env";
