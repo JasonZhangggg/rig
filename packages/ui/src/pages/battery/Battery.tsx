@@ -7,10 +7,11 @@ import { useState } from "react";
 import { fixSteps, perHourText, sleepCause, sleepMeta, sleepTitle, sleepWhen, type BatterySaver, type BatteryView, type ChargeOffer, type HelperStep, type PreviewReply, type SleepView, type StepOutcome } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { Row, Rows } from "../../components/Rows";
+import type { TipContent } from "../../components/Tip";
 import { useActions, useApp, useAppSelector, useMachineWord } from "../../state";
 
 /** The battery's figures for the top of its page: the charge, and the time left or until full. */
-export function batteryTiles(b: BatteryView): JSX.Element[] {
+export function batteryTiles(b: BatteryView, tip: (c: TipContent) => object): JSX.Element[] {
   const tiles: JSX.Element[] = [];
   if (b.level != null) {
     const how = b.state === "discharging" && b.watts != null ? `Drawing ${b.watts} W`
@@ -21,7 +22,9 @@ export function batteryTiles(b: BatteryView): JSX.Element[] {
       <div key="charge" className="live">
         <span className="label">Charge</span>
         <span key={b.level} className="big live-tick">{b.level}%</span>
-        <span className="bar live-load" aria-hidden="true"><i style={{ transform: `translateX(${b.level - 100}%)` }} /></span>
+        <span className="live-hit" {...tip({ rows: [{ name: "Charge", value: `${b.level}%` }], ...(b.charge ? { note: b.charge.line } : {}) })}>
+          <span className="bar live-load" aria-hidden="true"><i style={{ transform: `translateX(${b.level - 100}%)` }} /></span>
+        </span>
         {how && <span className="faint batt-how">{how}</span>}
       </div>,
     );
