@@ -656,6 +656,8 @@
 .f-trend-chart .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .f-trend-chart .ln.cpu { stroke: var(--s-c-ink); }
 .f-trend-chart .ln.gpu { stroke: var(--s-b); }
+.f-trend-dot { position: absolute; width: 9px; height: 9px; border: 2px solid var(--surface); border-radius: 50%; background: var(--s-c-ink); translate: -50% -50%; pointer-events: none; }
+.f-trend-dot.gpu { background: var(--s-b); }
 .f-trend-hi, .f-trend-lo { position: absolute; left: 0; color: var(--text-3); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .f-trend-hi { top: -2px; }
 .f-trend-lo { bottom: -2px; }

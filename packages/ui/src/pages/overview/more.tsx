@@ -13,6 +13,8 @@ import { useUpgrades } from "../upgrades/PCUpgrades";
 import type { OptValue } from "./layout";
 import { EmptyNote, useFit } from "./parts";
 import { Go, type WidgetProps } from "./widgets";
+import { useScrub } from "../../components/Tip";
+import { dateText } from "../../dateText";
 
 const on = (opts: Record<string, OptValue>, key: string) => opts[key] !== false;
 const fixed = (props: WidgetProps) => props.box.cols > 1;
@@ -115,16 +117,33 @@ export function TrendWidget(props: WidgetProps) {
   const fmt = (v: number | null | undefined) => (v == null ? "No reading" : load ? `${Math.round(v)}%` : temp(v, { mark: "degree" }));
   const sub = `${load ? "Load" : "Temperatures"}, last ${minutes === 60 ? "hour" : `${minutes} minutes`}`;
   const enough = shown.length > 1 && values.length > 1 && series.length > 0;
+  const xOf = (t: number) => ((t - from) / (to - from || 1)) * 100;
+  const yOf = (v: number) => 40 - ((v - lo) / (hi - lo || 1)) * 40;
+  const color: Record<string, string> = { cpu: "var(--s-c-ink)", gpu: "var(--s-b)" };
+  const scrub = useScrub({
+    n: shown.length, w: 100, x: (i) => xOf(shown[i].t),
+    tip: (i) => ({
+      title: dateText(new Date(shown[i].t), { hour: "numeric", minute: "2-digit" }),
+      rows: series.map((s) => ({ name: s.label, value: fmt(s.pick(shown[i])), color: color[s.key] })),
+    }),
+  });
+  const at = scrub.i == null ? null : shown[scrub.i];
   return (
     <section className="f-trend" data-style={style}>
       <Head title="Last hour" sub={sub} />
       {enough ? (
         <>
-          <div className="f-trend-chart" role="img" aria-label={series.map((s) => `${s.label} ${fmt(s.pick(now))}`).join(", ")}>
-            <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+          <div className="f-trend-chart">
+            <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={series.map((s) => `${s.label} ${fmt(s.pick(now))}`).join(", ")} {...scrub.svgProps}>
               <line x1="0" x2="100" y1="20" y2="20" className="grid" />
               {series.map((s) => <path key={s.key} d={pathOf(shown, s.pick, from, to - from, lo, hi)} className={`ln ${s.key}`} />)}
+              {at && <line x1={xOf(at.t)} x2={xOf(at.t)} y1="0" y2="40" className="scrub-line" />}
             </svg>
+            {at && series.map((s) => {
+              const v = s.pick(at);
+              return v == null ? null : <i key={s.key} className={`f-trend-dot ${s.key}`} style={{ left: `calc(44px + (100% - 44px) * ${xOf(at.t) / 100})`, top: `${(yOf(v) / 40) * 100}%` }} aria-hidden="true" />;
+            })}
+            {scrub.node}
             <span className="f-trend-hi" aria-hidden="true">{fmt(hi)}</span>
             <span className="f-trend-lo" aria-hidden="true">{fmt(lo)}</span>
           </div>
