@@ -3,6 +3,7 @@
 // screen that shows a price says so (see Shop.demo).
 
 import type { Inventory } from "./telemetry";
+import { boardModel } from "./build";
 
 export type ShopCategory = "memory" | "storage" | "gpu" | "cpu" | "cooler" | "fans" | "psu";
 
@@ -164,7 +165,7 @@ export function hardwareFacts(inv: Inventory): HardwareFacts {
   const socket = socketOf(inv.cpu.name, laptop);
   const ddr: 4 | 5 | undefined = socket === "AM5" || socket === "LGA1851" ? 5 : socket === "AM4" ? 4 : speed ? (speed >= 4800 ? 5 : 4) : undefined;
   const gpu = inv.gpus.find((g) => !g.integrated);
-  const board = boards[inv.board.product];
+  const board = boards[boardModel(inv.board.product)];
   const cpuW = wattsOf(inv.cpu.name, cpuWatts, laptop ? 45 : 105);
   const gpuW = gpu ? wattsOf(gpu.name, gpuWatts, 200) : 0;
   const rest = laptop ? 20 : 75;

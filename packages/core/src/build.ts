@@ -210,8 +210,28 @@ const genericCooler: CoolerShape = { model: "Processor cooler", source: "generic
 
 /** The card's chip from the name Windows gives ("NVIDIA GeForce RTX 4070 SUPER" -> "RTX 4070 SUPER"). */
 export function gpuChip(name: string): string | undefined {
-  const m = /\b(RTX|GTX|RX|Arc)\s*([A-Z]?\d{3,4})(\s*(Ti SUPER|Ti|SUPER|XTX|XT|GRE))?/i.exec(name);
-  return m ? `${m[1].toUpperCase()} ${m[2].toUpperCase()}${m[4] ? " " + m[4].toUpperCase().replace("TI", "Ti") : ""}` : undefined;
+  // Intel's names carry trademark signs between the brand and the model ("Intel(R) Arc(TM) B580 Graphics").
+  const m = /\b(RTX|GTX|RX|Arc)\s*([A-Z]?\d{3,4})(\s*(Ti SUPER|Ti|SUPER|XTX|XT|GRE))?/i.exec(name.replace(/\((TM|R)\)/gi, ""));
+  const brand = m?.[1].toUpperCase() === "ARC" ? "Arc" : m?.[1].toUpperCase();
+  return m ? `${brand} ${m[2].toUpperCase()}${m[4] ? " " + m[4].toUpperCase().replace("TI", "Ti") : ""}` : undefined;
+}
+
+/**
+ * A board's model as Rig's tables key it: MSI boards' names in Windows end with MSI's own code in brackets
+ * ("MAG B650 TOMAHAWK WIFI (MS-7D75)"), which the boxes and spec pages leave off.
+ */
+export function boardModel(product: string): string {
+  return product.replace(/\s*\(MS-[0-9A-Z]+\)\s*$/i, "").trim().toUpperCase();
+}
+
+/**
+ * A board's size from its name. Mini-ITX boards end their chipset in I ("B650I", "X870-I") or say ITX; micro-ATX ones
+ * end it in M ("B650M", "B650MT") or say mATX. Anything else is drawn as ATX, the most common size.
+ */
+function formFromName(product: string): BoardShape["form"] {
+  if (/\bITX\b|-I\b|\b[ABHXZ]\d{3}E?I\b/i.test(product)) return "itx";
+  if (/\bM\b|M-|MATX|\dM\b|\b[ABHXZ]\d{3}E?M[A-Z]?\b/i.test(product)) return "matx";
+  return "atx";
 }
 
 /** The cards Rig knows for this chip and maker, for the "Which card is it?" picker. */
@@ -316,8 +336,8 @@ export function resolveBuild(input: BuildInput): BuildShape {
 
   // Board: a known layout by product name, or a typical one by size.
   const product = input.board?.product ?? "";
-  const known = boards[product.toUpperCase()];
-  const form: BoardShape["form"] = /\bITX\b|-I\b/i.test(product) ? "itx" : /\bM\b|M-|MATX|\dM\b/i.test(product) ? "matx" : "atx";
+  const known = boards[boardModel(product)];
+  const form = formFromName(product);
   const fromManual = input.boardLayout;
   const board: BoardShape = known ? { ...known, source: "detected" } : fromManual ? { ...fromManual, source: "detected" } : typicalBoard(form, product ? `${input.board?.manufacturer} ${product}` : "Motherboard", product ? "estimated" : "generic");
 

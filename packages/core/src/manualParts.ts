@@ -44,7 +44,7 @@ export function makerName(raw: string | undefined): string {
 
 // What firmware writes when the maker left a field empty.
 const placeholder = /^(to be filled.*|system (product )?name|default string|not applicable|none|n\/a|o\.?e\.?m\.?|base ?board.*|product name|x+|0+|\s*)$/i;
-const integratedGpu = /\b(uhd|iris|hd) graphics\b|^(intel\(r\) )?(arc )?graphics$|radeon\(tm\)? graphics$|^amd radeon graphics$|vega \d+ graphics|microsoft basic/i;
+const integratedGpu = /\b(uhd|iris|hd) graphics\b|^(intel\(r\) )?(arc )?graphics$|radeon(\(tm\))?( \d{3}m)? graphics$|^amd radeon graphics$|vega \d+ graphics|microsoft basic/i;
 
 const real = (s: string | undefined): s is string => !!s && !placeholder.test(s.trim());
 
@@ -73,7 +73,7 @@ export function manualTargets(pc: StillPC): PartTarget[] {
   }
   // A laptop's graphics chip is soldered to its board: the laptop's own manual covers it, and there's no card to name.
   const g = parts.gpu;
-  if (g && pc.kind !== "laptop" && !integratedGpu.test(g.name)) add("gpu", "gpu", g.maker, g.model ?? g.name, { askModel: true });
+  if (g && pc.kind !== "laptop" && !integratedGpu.test(g.name) && !pc.graphics?.find((x) => x.name === g.name)?.integrated) add("gpu", "gpu", g.maker, g.model ?? g.name, { askModel: true });
   for (const [key, kind] of [["case", "case"], ["psu", "psu"], ["cooler", "cooler"]] as const) {
     const p = parts[key];
     if (p?.model) add(key, kind, p.maker, p.model);
