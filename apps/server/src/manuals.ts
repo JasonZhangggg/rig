@@ -1,12 +1,10 @@
 // Manuals on the server: checking what the app sends, downloading a maker's
-// PDF safely, and checking the address Claude finds for the official manual.
+// PDF safely, and checking the address the person's AI found for the official manual.
 //
 // A found address is trusted only when it's https, on the maker's own domain
-// (the table in packages/core/src/makers.ts) and starts with %PDF. The address is never one that came
-// in a request: it comes from Claude through these checks, or from the
-// database, and is checked again before every download.
+// (the table in packages/core/src/makers.ts) and starts with %PDF. It's kept
+// only after these checks, and checked again before every download.
 
-import { findManualAddress, type Streamer } from "@rig/ai";
 import {
   MANUAL_MAX_BYTES, MANUAL_MAX_PAGES, MANUAL_PAGE_CHARS, addressProblem, makerId, manualKinds,
   type DiagramKind, type ManualDiagram, type ManualKind, type ManualPage, type ManualTarget,
@@ -179,7 +177,7 @@ export function trimSnippet(s: string, max = 220): string {
   return `${cut}${open ? "»" : ""}…`;
 }
 
-// ----- The finder -----
+// ----- A found manual -----
 
 /** Rig looks again for a manual it couldn't find after this long. */
 export const MISS_DAYS = 7;
@@ -192,19 +190,4 @@ export async function checkManualAddress(fetchFn: Fetch, maker: string, url: str
   if (!open.ok) return open.reason;
   await open.rest.cancel();
   return { url: open.url, host: open.host, bytes: open.bytes };
-}
-
-/** Asks Claude for the maker's manual, and keeps the address only when it opens as the maker's PDF. */
-export async function findManual(client: Streamer, fetchFn: Fetch, t: ManualTarget, signal?: AbortSignal): Promise<Found | null> {
-  let opened = null as Omit<Found, "title"> | null;
-  const found = await findManualAddress(client, t, {
-    signal,
-    check: async (c) => {
-      const r = await checkManualAddress(fetchFn, t.maker, c.url);
-      if (typeof r === "string") return r;
-      opened = r;
-      return null;
-    },
-  });
-  return found && opened ? { ...opened, title: found.title } : null;
 }

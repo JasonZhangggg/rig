@@ -1,24 +1,21 @@
-// Shared by the server tests: an app on an in-memory Postgres, accounts, a PC upload and a pretend Claude.
+// Shared by the server tests: an app on an in-memory Postgres, accounts and a PC upload.
 import { expect } from "vitest";
 import { buildPC, type ChatEvent, type MachineSync } from "@rig/core";
 import { SimulatedLink, fixtures } from "@rig/core/demo";
 import { createApp } from "../src/app";
-import type { Streamer } from "@rig/ai";
 import type { Env } from "../src/env";
 import type { Fetch } from "../src/manuals";
 import type { AuthTables, RigTables } from "../src/sql";
 import { testDb } from "./pglite";
 
-export { fakeClaude, type FakeRound } from "@rig/ai/testing";
-
 export const ORIGIN = "http://localhost:8787";
 
-export async function setup(env: Partial<Env> = {}, claude?: Streamer, fetch?: Fetch, wait?: (ms: number) => Promise<void>) {
+export async function setup(env: Partial<Env> = {}, fetch?: Fetch, wait?: (ms: number) => Promise<void>) {
   // Every query the server runs, so a test can check what a request reads.
   const queries: string[] = [];
   const db = await testDb<RigTables & AuthTables>((q) => queries.push(q));
-  const e: Env = { WEB_ORIGIN: ORIGIN, BETTER_AUTH_SECRET: "test-secret-that-is-long-enough-1234567890", ANTHROPIC_API_KEY: "test", CHAT_STATE_SECRET: "test-chat-state-secret-0123456789abcdef", ...env };
-  const app = createApp({ claude: () => claude!, database: () => ({ db, close: async () => {} }), fetch, wait });
+  const e: Env = { WEB_ORIGIN: ORIGIN, BETTER_AUTH_SECRET: "test-secret-that-is-long-enough-1234567890", ...env };
+  const app = createApp({ database: () => ({ db, close: async () => {} }), fetch, wait });
   const call = (path: string, init: RequestInit & { json?: unknown; cookie?: string; token?: string } = {}) => {
     const headers = new Headers(init.headers);
     if (init.json !== undefined) headers.set("content-type", "application/json");
