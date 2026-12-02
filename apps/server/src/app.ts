@@ -10,10 +10,10 @@ import { cors } from "hono/cors";
 import { streamSSE } from "hono/streaming";
 import { PROBE_LIMITS, checkRequest, cleanRecording, DELETE_WORD, probeKinds, type ProbeMetric, type ProbeStatus, exportFileName, rangeMs, screenLookReply, shopFor, suggestUpgrades, type ChatEvent, type DeleteAccountRequest, type PcReadResult, READ_LIMITS, type ChatRequest, type HistoryPoint, type Identity, type MachineSync, type Range, type ServerConfig, type GameRequirements, SYNC_SEND_ALL } from "@rig/core";
 import { manualRoutes } from "./routes-manuals";
-import { REQUIREMENTS_DAYS, REQUIREMENTS_MISS_DAYS, checkGame, findRequirements, gameKey } from "./requirements";
+import { REQUIREMENTS_DAYS, REQUIREMENTS_MISS_DAYS, checkGame, gameKey } from "./requirements";
 import { updateRoutes } from "./routes-updates";
 import { authOptions, desktopOrigins, makeAuth, type Auth } from "./auth";
-import { MAX_RESUMES, answer, type ChatContext, type Progress, type Streamer, type Turn } from "@rig/ai";
+import { MAX_RESUMES, answer, findRequirements, type ChatContext, type Progress, type Streamer, type Turn } from "@rig/ai";
 import { open, sha256, sign } from "./seal";
 import { present, Store, type MachinePart } from "./db";
 import type { Env } from "./env";
@@ -259,7 +259,7 @@ export function createApp(deps: AppDeps = {}) {
     }
     let found: GameRequirements | null;
     try {
-      found = await findRequirements(claude(c.env), t.game, now(), c.req.raw.signal);
+      found = (await findRequirements(claude(c.env), t.game, now(), c.req.raw.signal))?.requirements ?? null;
     } catch {
       return c.json({ message: "Rig couldn't look the game up just now. Try again in a minute." }, 502);
     }
