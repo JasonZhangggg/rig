@@ -15,6 +15,8 @@ import { ruleWords, rulesVersion } from "./check";
 import { emptyAlertState, stepAlerts, USUAL, withAlerts, type AlertState } from "./alerts";
 import { ApiError, SYNC_SEND_ALL, type BoardLayoutReply, type MachineSync, type ReadLayoutRequest, type SyncReply } from "./api";
 import type { CloudClient } from "./cloud";
+import type { RigAi } from "./ai";
+import { askAi, chatRequest, type AiData } from "./aiData";
 import { makeExport, type DataExport } from "./export";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type Log, type Range, type RigClient } from "./client";
 import { HistoryWindow } from "./history";
@@ -78,9 +80,6 @@ export const STEP_DIFFERS = "Rig's helper read this change differently than the 
 /** The battery charge limit is read this often at most: a firmware read asks the maker's class, which can be slow. */
 const CHARGE_READ_MS = 30 * 60_000;
 
-/** How many times one answer can stop to read the PC and go on. The server's round cap stops it first. */
-const MAX_READ_HOPS = 8;
-
 /** The folder scan is asked for this often, and every few seconds while one runs, so the map fills in when it's done. */
 export const SCAN_ASK_MS = 30 * 60_000;
 /** How often the app asks whether the connection check is done, and how long it waits before giving up. */
@@ -126,6 +125,8 @@ export interface LocalOptions {
    * stepHash. Rejects with APPROVE_DECLINED when the person chose No. Missing where Rig can't ask.
    */
   approveStep?: ((nonce: string, hash: string) => Promise<void>) | null;
+  /** The person's own AI, which answers on this device. */
+  ai?: RigAi | null;
 }
 
 const EVENTS_DAYS = 30;
@@ -218,7 +219,7 @@ export class LocalClient implements RigClient {
 
   constructor(private link: HelperLink, private store: LocalStore, private cloud: CloudClient | null, opts: LocalOptions = {}) {
     this.chatStore = kvChats(store);
-    this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ...opts };
+    this.o = { tickMs: 2000, quietTickMs: 10_000, historyEveryMs: HISTORY_WINDOW_MS, syncEveryMs: 5 * 60_000, factsEveryMs: 30_000, inventoryEveryMs: 10 * 60_000, now: Date.now, notify: () => {}, recorder: null, backgroundEveryMs: 60_000, log: () => {}, approveStep: null, ai: null, ...opts };
     this.recorder = new Recorder({
       pcId: () => this.id, source: link, store, now: () => this.o.now(), limits: () => limitsOf(this.view()), chip: () => this.chip,
       onChange: () => this.emitRecordings(),
@@ -1186,45 +1187,57 @@ export class LocalClient implements RigClient {
   }
 
   // ----- Chat -----
+  /** Asks the person's AI. About this PC, it gets the live view and reads the PC right away through the helper. */
   async chat(id: string, history: ChatMessage[], onEvent: (e: ChatEvent) => void, signal?: AbortSignal) {
-    if (!this.cloud || !(await this.signedIn())) {
-      onEvent({ type: "error", message: "Sign in to ask Rig. Answers come from Rig's servers, which read your parts' manuals." });
-      onEvent({ type: "done" });
-      return;
-    }
-    const here = await this.isLocal(id);
-    const probes = here ? await this.customLogs() : null;
-    const live = here && this.inv && this.facts ? { view: this.view(), facts: this.facts, ...(probes ? { probes } : {}), ...(this.link.read ? { reads: true } : {}), steps: true, recipes: true } : undefined;
-    // Rig reads recordings on the server, so it needs the latest ones before it answers.
-    if (live) for (const rid of [...this.unsent]) await this.sendRecording(rid);
+    const live = (await this.isLocal(id)) ? await this.liveAsk() : null;
     // Custom log changes are made here, on the PC, in the order they came; the answer's events wait for them.
     let applying: Promise<void> = Promise.resolve();
     const send = (f: () => void | Promise<void>) => { applying = applying.then(f).catch(() => {}); };
-    // When Rig wants to look at the PC, the stream ends with the reads; the answer goes on in the next request.
-    let resume: { resume: string; results: PcReadResult[] } | undefined;
-    for (let hop = 0; ; hop++) {
-      let reads: Extract<ChatEvent, { type: "reads" }> | null = null;
-      await this.cloud.chat(id, history, (e) => {
-        if (e.type === "reads") { if (live) reads = e; return; }
-        // A recording for this PC starts right away instead of waiting for the next sync.
-        if (e.type === "recording" && live) {
-          this.begin(e.request).catch(() => {});
-          send(() => onEvent({ ...e, queued: false }));
-        } else if (e.type === "probe" && live) {
-          send(async () => onEvent({ ...e, error: await this.applyProbe(e) }));
-        } else send(() => onEvent(e));
-      }, signal, live, resume);
-      await applying;
-      const asked = reads as Extract<ChatEvent, { type: "reads" }> | null;
-      if (!asked || signal?.aborted) return;
-      if (hop >= MAX_READ_HOPS) {
-        onEvent({ type: "error", message: `Rig kept asking to look at the ${this.word}, so it stopped. Ask again.` });
-        onEvent({ type: "done" });
-        return;
-      }
-      resume = { resume: asked.resume, results: await this.readForChat(asked.reads) };
-    }
+    await askAi(this.o.ai ?? undefined, chatRequest(id, history, live ?? undefined), (e) => {
+      if (e.type === "probe" && live) send(async () => onEvent({ ...e, error: await this.applyProbe(e) }));
+      else send(() => onEvent(e));
+    }, signal, live?.reads ? (reads) => this.readForChat(reads) : undefined);
+    await applying;
   }
+
+  /** What an ask about this PC sends with the conversation: its live view, and what the app here can show and do. */
+  private async liveAsk() {
+    if (!this.inv || !this.facts) return null;
+    const probes = await this.customLogs();
+    return { view: this.view(), facts: this.facts, ...(probes ? { probes } : {}), ...(this.link.read || this.link.step ? { reads: true } : {}), steps: true, recipes: true };
+  }
+
+  /** What the person's AI reads while it answers: this PC from here, other PCs from the account. */
+  readonly aiData: AiData = {
+    machine: async (id) => {
+      if (await this.isLocal(id)) return this.inv ? { view: this.view(), facts: this.facts, inventory: this.inv } : null;
+      return this.cloud && (await this.signedIn()) ? this.cloud.aiData.machine(id) : null;
+    },
+    events: (id) => this.events(id),
+    recordings: async (id) => ((await this.isLocal(id)) ? this.recordingList() : this.cloud && (await this.signedIn()) ? this.cloud.aiData.recordings(id) : []),
+    recording: (id, rid) => this.recording(id, rid),
+    record: async (id, req) => {
+      if (!(await this.isLocal(id))) {
+        if (!this.cloud || !(await this.signedIn())) throw new Error("Sign in to record on another PC.");
+        return this.cloud.aiData.record(id, req);
+      }
+      const busy = this.recorder.list().find((r) => r.state === "pending" || r.state === "recording");
+      return busy ? { info: busy, created: false } : { info: await this.begin(req), created: true };
+    },
+    manuals: (id) => this.manuals(id),
+    searchManuals: (id, q, o) => this.searchManuals(id, q, o),
+    manualPage: (id, mid, n) => this.manualPage(id, mid, n),
+    here: async () => {
+      await this.start().catch(() => {});
+      const live = await this.liveAsk();
+      if (!live) return null;
+      return {
+        req: chatRequest(this.id, [], live),
+        ...(live.reads ? { read: (reads: PcRead[]) => this.readForChat(reads) } : {}),
+        settle: async (e: ChatEvent) => (e.type === "probe" ? { ...e, error: await this.applyProbe(e) } : e),
+      };
+    },
+  };
 
   /** Runs the chat's reads through the helper, checked again here first. Each answers with what it found or why it couldn't. */
   private async readForChat(reads: PcRead[]): Promise<PcReadResult[]> {

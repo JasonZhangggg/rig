@@ -30,11 +30,14 @@ const MAX_FIND_ROUNDS = 5;
 /** The manual Claude found, before Rig checks the address. */
 export interface ManualCandidate { url: string; title: string }
 
-const FINDER = `You find manuals for Rig, a PC helper app. Find the official English user manual PDF for the exact model you're given, on the maker's own website.
+/** What makes the right manual, for any way Rig's AI runs. */
+export const MANUAL_RULES = `You find manuals for Rig, a PC helper app. Find the official English user manual PDF for the exact model you're given, on the maker's own website.
 
 - Prefer the full user manual over a quick start guide, a spec sheet or a brochure. For a motherboard or a laptop, that's the one with the board layout and the connectors.
 - The model has to match exactly, including suffixes like WIFI, II, Plus or the revision. A manual that covers a family of models is fine if this model is listed.
-- Give the direct address of the PDF file itself (it usually ends in .pdf), not a download or support page. It has to be https and on the maker's own domain. Don't guess or build addresses; use one you saw.
+- Give the direct address of the PDF file itself (it usually ends in .pdf), not a download or support page. It has to be https and on the maker's own domain. Don't guess or build addresses; use one you saw.`;
+
+const FINDER = `${MANUAL_RULES}
 - Call report_manual exactly once: found true with the address and the manual's title, or found false if you can't find it. If Rig says an address doesn't work, you may try another one.`;
 
 const reportManual: Anthropic.Beta.BetaToolUnion = {
@@ -60,6 +63,13 @@ const manualTools: Anthropic.Beta.BetaToolUnion[] = [
 
 const clip = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
+/** The part to find a manual for, as Claude is asked. */
+export function manualQuestion(t: ManualTarget): string {
+  const label = manualKinds.find((k) => k.kind === t.kind)?.label ?? t.kind;
+  const domains = makerDomains(t.maker);
+  return `Part: ${label}\nMaker: ${t.maker}\nModel: ${t.model}\n${domains ? `The maker's site: ${domains.join(" or ")} (subdomains count)` : "Use the maker's own site."}`;
+}
+
 /**
  * Asks Claude for the maker's official manual. `check` looks at each address Claude reports and says why it can't be
  * used, or null when it can; Claude hears why and may try another. Without one, an address only has to be https on the
@@ -70,12 +80,7 @@ export async function findManualAddress(
   client: Streamer, t: ManualTarget, opts: { signal?: AbortSignal; check?: (c: ManualCandidate) => Promise<string | null> } = {},
 ): Promise<ManualCandidate | null> {
   const check = opts.check ?? (async (c: ManualCandidate) => addressProblem(t.maker, c.url));
-  const label = manualKinds.find((k) => k.kind === t.kind)?.label ?? t.kind;
-  const domains = makerDomains(t.maker);
-  const messages: Anthropic.Beta.BetaMessageParam[] = [{
-    role: "user",
-    content: `Part: ${label}\nMaker: ${t.maker}\nModel: ${t.model}\n${domains ? `The maker's site: ${domains.join(" or ")} (subdomains count)` : "Use the maker's own site."}`,
-  }];
+  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: manualQuestion(t) }];
 
   for (let round = 0; round < MAX_FIND_ROUNDS; round++) {
     const stream = client.beta.messages.stream({

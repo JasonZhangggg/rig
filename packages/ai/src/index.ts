@@ -2,3 +2,8 @@ export * from "./chat";
 export * from "./manuals";
 export * from "./boardLayout";
 export * from "./requirements";
+export * from "./context";
+export * from "./apiKey";
+export * from "./claudeCode";
+export * from "./mcp";
+export * from "./engine";

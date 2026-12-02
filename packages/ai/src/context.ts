@@ -1,0 +1,59 @@
+// What an answer knows, built on the person's device from what the chat sends (a ChatRequest) and Rig's own data
+// (AiData). Nothing here is signed: the device runs the AI itself, so it reads the PC right away and keeps each answer's
+// taint as a plain mark on the answer.
+
+import type { AiData, ChatRequest, Manual, ReadNow } from "@rig/core";
+import type { ChatContext, Turn } from "./chat";
+import type { PageMatch } from "./manuals";
+
+/** Kept on each answer (ChatMessage.seal): whether the chat had read outside text by the end of it. */
+export const SEAL = { clean: "device:clean", tainted: "device:tainted" } as const;
+
+/**
+ * Whether an earlier answer in the chat read outside text. Only this device's clean mark counts as clean: an answer with
+ * none, the tainted mark, or an old server's seal counts as having read it, so a lost mark only makes the chat stricter.
+ */
+export function historyTainted(messages: ChatRequest["messages"]): boolean {
+  return messages.some((m) => m.from === "rig" && !!m.text?.trim() && m.seal !== SEAL.clean);
+}
+
+/** The answer's context and turn, or why Rig can't answer about this PC, in plain words. */
+export async function chatContext(req: ChatRequest, data: AiData, now: Date, read?: ReadNow): Promise<{ ctx: ChatContext; turn: Turn } | string> {
+  const id = req.machineId;
+  const known = await data.machine(id).catch(() => null);
+  // The Rig app on the PC sends its live view; elsewhere the answer is about the PC's last upload.
+  const base: Pick<ChatContext, "view" | "facts" | "inventory" | "live"> | null = req.view
+    ? { view: { ...req.view, online: true, lastSync: now.toISOString() }, facts: req.facts ?? known?.facts ?? null, inventory: known?.inventory ?? null, live: true }
+    : known && { view: known.view, facts: known.facts, inventory: known.inventory };
+  if (!base) return "Rig hasn't seen this PC yet. Open the Rig app on it while signed in, then ask again.";
+  const [events, recordings, manuals] = await Promise.all([
+    data.events(id).catch(() => []), data.recordings(id).catch(() => []), data.manuals(id).catch((): Manual[] => []),
+  ]);
+  const live = !!base.live;
+  const ctx: ChatContext = {
+    ...base, now, events, recordings, manuals,
+    ...(typeof req.tz === "string" && req.tz.length <= 64 ? { timeZone: req.tz } : {}),
+    ...(live && Array.isArray(req.probes) ? { probes: req.probes } : {}),
+    ...(live && req.steps === true ? { commandSteps: true, ...(req.recipes === true ? { recipeSteps: true } : {}) } : {}),
+    ...(live && read ? { readNow: read } : live ? { readsOff: "Rig's helper on this PC can't look at its settings yet. Update Rig." } : {}),
+    ...(known ? {
+      startRecording: (r) => data.record(id, r),
+      readRecording: (rid) => data.recording(id, rid),
+      searchManuals: (query, part) => searchManuals(data, id, manuals, query, part),
+    } satisfies Partial<ChatContext> : {}),
+    seal: async (_text, tainted) => (tainted ? SEAL.tainted : SEAL.clean),
+  };
+  return { ctx, turn: { history: req.messages, tainted: historyTainted(req.messages), chat: req.chatId ?? "device" } };
+}
+
+/** The chat's manual search over the client's: the best pages, each with its whole text. `part` is a part key or kind. */
+async function searchManuals(data: AiData, id: string, manuals: Manual[], query: string, part?: string): Promise<PageMatch[]> {
+  const only = part ? manuals.find((m) => m.indexed && (m.part === part || m.kind === part)) : undefined;
+  const hits = await data.searchManuals(id, query, { limit: 4, ...(only ? { manualId: only.id } : {}) });
+  const pages = await Promise.all(hits.map(async (h) => {
+    const page = await data.manualPage(id, h.manualId, h.page).catch(() => null);
+    const manual = manuals.find((m) => m.id === h.manualId);
+    return page && { manualId: h.manualId, title: h.title, model: manual?.model ?? "", part: h.part, page: h.page, text: page.text, snippet: h.snippet };
+  }));
+  return pages.filter((p): p is PageMatch => !!p);
+}

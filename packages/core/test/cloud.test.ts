@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CloudClient, serverDownText, unreachableText, wrongServerText, type ChatEvent, type ManualTarget } from "../src";
+import {
+  AiUnavailable, CloudClient, serverDownText, unreachableText, wrongServerText, type ChatEvent, type ChatRequest, type GameRequirements, type LayoutReading,
+  type ManualTarget, type ReadLayoutRequest, type RigAi,
+} from "../src";
 
 const client = () => new CloudClient({ base: "/api" });
 
@@ -94,7 +97,7 @@ describe("CloudClient manuals", () => {
       "GET /api/machines/pc%201/manuals/search?q=F_PANEL",
       "DELETE /api/machines/pc%201/manuals/m%201",
     ]);
-    expect(seen[1].body).toEqual(target);
+    expect(seen[1].body).toEqual({ target });
   });
 
   it("sends an added file's details and the pages read, and reads one page back", async () => {
@@ -124,24 +127,114 @@ describe("CloudClient manuals", () => {
   });
 });
 
+/** A pretend AI on this device: records what it was asked and answers with `found`. */
+function fakeAi(over: Partial<RigAi> = {}) {
+  const asked: { req?: ChatRequest; manual?: ManualTarget; game?: string; layout?: { page: ReadLayoutRequest; board: { maker: string; model: string } } } = {};
+  const ai: RigAi = {
+    status: async () => ({ mode: "api-key", state: "ready", end: "abcd" }),
+    ask: async (req, onEvent) => { asked.req = req; onEvent({ type: "text", text: "Hi." }); onEvent({ type: "done" }); },
+    findManual: async (t) => { asked.manual = t; return { url: "https://dlcdnets.asus.com/b650.pdf", title: "B650 manual" }; },
+    findRequirements: async (game) => { asked.game = game; return { requirements: requirements(game), url: "https://store.steampowered.com/app/1" }; },
+    readBoardLayout: async (page, board) => { asked.layout = { page, board }; return reading; },
+    ...over,
+  };
+  return { ai, asked };
+}
+const requirements = (game: string): GameRequirements => ({ game, minimum: { memoryGb: 8 }, source: { url: "https://store.steampowered.com/app/1", label: "Steam store page" }, readAt: "2026-12-02T00:00:00.000Z" });
+const reading: LayoutReading = { form: "atx", board: [0, 0, 100, 100], items: [["CPU_FAN1", "fan", 1, 1, 5, 5]] };
+
+/** Answers each request with what `answer` gives for it, and records method, address and body. */
+function serve(answer: (url: string, body: Record<string, unknown> | undefined) => Response) {
+  const seen: { method: string; url: string; body?: Record<string, unknown> }[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+    const body = init.body ? JSON.parse(init.body as string) : undefined;
+    seen.push({ method: init.method ?? "GET", url, body });
+    return answer(url, body);
+  });
+  return seen;
+}
+
 describe("CloudClient chat", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("sends each answer's seal back, and reads a proposal from an older server as fix steps", async () => {
-    const sent: unknown[] = [];
-    const proposal = { id: "p1", title: "Turn on Game Mode", rows: [], status: "waiting", calls: [{ kind: "windows.gameMode", enabled: true }] };
-    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
-      sent.push(JSON.parse(String(init.body)));
-      return new Response(`data: ${JSON.stringify({ type: "proposal", proposal })}\n\ndata: {"type":"done"}\n\n`, { headers: { "content-type": "text/event-stream" } });
-    });
+  it("asks the person's own AI with the conversation, each answer's mark and the chat's id, and never Rig's server", async () => {
+    const seen = serve(() => new Response(null, { status: 500 }));
+    const { ai, asked } = fakeAi();
     const events: ChatEvent[] = [];
-    await client().chat("pc", [{ id: "1", from: "you", text: "Hi" }, { id: "2", from: "rig", text: "Hello.", seal: "s1", sources: [] }, { id: "3", from: "you", text: "Faster?" }], (e) => events.push(e));
-    expect((sent[0] as { messages: unknown[] }).messages).toEqual([{ from: "you", text: "Hi" }, { from: "rig", text: "Hello.", seal: "s1" }, { from: "you", text: "Faster?" }]);
-    // The chat's id is its first question's, so the server can bind each answer's seal to this chat.
-    expect((sent[0] as { chatId?: string }).chatId).toBe("1");
-    const p = (events[0] as Extract<ChatEvent, { type: "proposal" }>).proposal;
-    expect(p.steps).toEqual([{ kind: "fix", call: { kind: "windows.gameMode", enabled: true } }]);
-    expect(p.tier).toBe(1);
+    await new CloudClient({ base: "/api", ai }).chat("pc", [{ id: "1", from: "you", text: "Hi" }, { id: "2", from: "rig", text: "Hello.", seal: "device:clean", sources: [] }, { id: "3", from: "you", text: "Faster?" }], (e) => events.push(e));
+    expect(asked.req?.messages).toEqual([{ from: "you", text: "Hi" }, { from: "rig", text: "Hello.", seal: "device:clean" }, { from: "you", text: "Faster?" }]);
+    expect(asked.req?.chatId).toBe("1");
+    expect(asked.req?.view).toBeUndefined();
+    expect(events).toEqual([{ type: "text", text: "Hi." }, { type: "done" }]);
+    expect(seen).toEqual([]);
+  });
+
+  it("says plainly what to do when no AI is chosen, or the chosen one can't answer", async () => {
+    const none: ChatEvent[] = [];
+    await client().chat("pc", [{ id: "1", from: "you", text: "Hi" }], (e) => none.push(e));
+    expect(none).toEqual([{ type: "error", message: "Choose how Rig's AI runs in Settings, then try again." }, { type: "done" }]);
+    const words = "You picked MCP, so ask Rig in Claude.";
+    const { ai } = fakeAi({ ask: async () => { throw new AiUnavailable({ mode: "mcp", state: "waiting" }, words); } });
+    const mcp: ChatEvent[] = [];
+    await new CloudClient({ base: "/api", ai }).chat("pc", [{ id: "1", from: "you", text: "Hi" }], (e) => mcp.push(e));
+    expect(mcp).toEqual([{ type: "error", message: words }, { type: "done" }]);
+  });
+});
+
+describe("CloudClient lookups with the person's own AI", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const target: ManualTarget = { part: "board", kind: "motherboard", maker: "ASUS", model: "ROG STRIX B650-A GAMING WIFI", source: "detected" };
+  const manual = { id: "m1", machineId: "pc", part: "board", kind: "motherboard", maker: "ASUS", model: "ROG STRIX B650-A GAMING WIFI", title: "B650 manual", source: "found", indexed: true, diagrams: [], addedAt: "2026-11-18T00:00:00.000Z" };
+
+  it("finds a manual the account doesn't know with the AI, and gives what the server kept after checking it", async () => {
+    const seen = serve((_url, body) => Response.json(body?.found ? { manual } : { manual: null, lookup: true }));
+    const { ai, asked } = fakeAi();
+    expect(await new CloudClient({ base: "/api", ai }).findManual("pc", target)).toEqual(manual);
+    expect(asked.manual).toEqual(target);
+    expect(seen.map((s) => s.body)).toEqual([{ target }, { target, found: { url: "https://dlcdnets.asus.com/b650.pdf", title: "B650 manual" } }]);
+  });
+
+  it("doesn't ask the AI for a manual the account already has", async () => {
+    serve(() => Response.json({ manual }));
+    const { ai, asked } = fakeAi();
+    expect(await new CloudClient({ base: "/api", ai }).findManual("pc", target)).toEqual(manual);
+    expect(asked.manual).toBeUndefined();
+  });
+
+  it("tells the server when the AI found nothing, and says what to do when no AI is chosen", async () => {
+    const seen = serve((_url, body) => Response.json(body && "found" in body ? { manual: null } : { manual: null, lookup: true }));
+    const { ai } = fakeAi({ findManual: async () => null });
+    expect(await new CloudClient({ base: "/api", ai }).findManual("pc", target)).toBeNull();
+    expect(seen[1].body).toEqual({ target, found: null });
+    await expect(client().findManual("pc", target)).rejects.toThrow("Choose how Rig's AI runs in Settings, then try again.");
+  });
+
+  it("looks up a game's requirements with the AI and keeps what the server checked", async () => {
+    const seen = serve((_url, body) => Response.json(body?.found ? { requirements: requirements("Hades II") } : { requirements: null, lookup: true }));
+    const { ai, asked } = fakeAi();
+    expect(await new CloudClient({ base: "/api", ai }).gameRequirements("Hades II")).toEqual(requirements("Hades II"));
+    expect(asked.game).toBe("Hades II");
+    expect(seen.map((s) => s.url)).toEqual(["/api/games/requirements", "/api/games/requirements"]);
+    expect(seen[1].body).toEqual({ game: "Hades II", found: { requirements: requirements("Hades II"), url: "https://store.steampowered.com/app/1" } });
+  });
+
+  it("reads a board's layout drawing with the AI when the server gives this PC the read", async () => {
+    const seen = serve((url, body) => (url.endsWith("/manuals") ? Response.json([manual]) : body?.reading ? Response.json({ status: "done" }) : Response.json({ status: "none", read: true })));
+    const { ai, asked } = fakeAi();
+    const page: ReadLayoutRequest = { page: 12, image: "aGk=", mediaType: "image/png", width: 800, height: 600 };
+    expect(await new CloudClient({ base: "/api", ai }).readBoardLayout("pc", "m1", page)).toEqual({ status: "done" });
+    expect(asked.layout).toEqual({ page, board: { maker: "ASUS", model: "ROG STRIX B650-A GAMING WIFI" } });
+    expect(seen.filter((s) => s.method === "POST").map((s) => s.body)).toEqual([{ page: 12 }, { page: 12, reading }]);
+  });
+
+  it("leaves a board's read to another PC when this one has it or can't read it", async () => {
+    const seen = serve((url) => (url.endsWith("/manuals") ? Response.json([manual]) : Response.json({ status: "reading" })));
+    const { ai, asked } = fakeAi();
+    const page: ReadLayoutRequest = { page: 12, image: "aGk=", mediaType: "image/png", width: 800, height: 600 };
+    expect(await new CloudClient({ base: "/api", ai }).readBoardLayout("pc", "m1", page)).toEqual({ status: "reading" });
+    expect(asked.layout).toBeUndefined();
+    expect(await client().readBoardLayout("pc", "m1", page)).toEqual({ status: "none" });
+    expect(seen.filter((s) => s.method === "POST")).toHaveLength(1);
   });
 });
 
