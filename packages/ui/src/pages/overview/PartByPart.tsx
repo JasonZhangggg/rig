@@ -121,8 +121,8 @@ export function bandAt(lo: number, hi: number): CSSProperties {
   return hi > 50 ? { right: `${100 - hi}%`, width } : { left: `${lo}%`, width };
 }
 
-const longDay = new Intl.DateTimeFormat(undefined, { weekday: "long" });
-const dayWord = (t: number) => (new Date(t).toDateString() === new Date().toDateString() ? "Today" : longDay.format(t));
+const shortDay = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
+const dayWord = (t: number) => (new Date(t).toDateString() === new Date().toDateString() ? "Today" : shortDay.format(t));
 
 /** What the track shows beyond the figures beside it: the week's highest (a battery's lowest), when it was, and where the part slows down. */
 function trackTip(r: PartRow, label: string, said: (r: PartRow, v: number) => string): TipContent | null {

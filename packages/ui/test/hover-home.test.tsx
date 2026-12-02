@@ -97,10 +97,20 @@ describe("hover cards on Home", () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findAllByText(/ran hot this week/);
     fireEvent.pointerEnter(document.querySelector(".pbp-track:not(.none)")!);
-    await waitFor(() => expect(card()).toMatch(/^Graphics cardHighest this week\d+°(Slows down at\d+°)?(Today|[A-Z][a-z]+day), in Cyberpunk 2077$/));
+    await waitFor(() => expect(card()).toMatch(/^Graphics cardHighest this week\d+°(Slows down at\d+°)?(Today|[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+), in Cyberpunk 2077$/));
   });
 
-  it("gives a drive's life left from its bar", async () => {
-    expect(await hover([{ kind: "drives", style: "meters" }], ".f-rows-meter", (els) => els[0])).toMatch(/Life left\d+%/);
+  it("says what wore a drive from its life left bar", async () => {
+    expect(await hover([{ kind: "drives", style: "meters" }], ".f-rows-meter", (els) => els[0])).toMatch(/^Samsung SSD 990 PRO 2TBWritten so far[\d.]+ TB$/);
+  });
+
+  it("says when a running log started and when it ends", async () => {
+    showOnly([{ kind: "logs" }]);
+    const client = new DemoClient();
+    await client.startRecording("demo-atlas", { reason: "Why is it loud?", minutes: 30 });
+    render(<RigApp client={client} host={{ thisPC: () => "demo-atlas" }} />);
+    await waitFor(() => expect(document.querySelector(".f-rows-meter")).not.toBeNull());
+    fireEvent.pointerEnter(document.querySelector(".f-rows-meter")!);
+    await waitFor(() => expect(card()).toMatch(/^RecordingStarted\d{1,2}:\d{2}\s?[AP]MEnds\d{1,2}:\d{2}\s?[AP]M$/));
   });
 });

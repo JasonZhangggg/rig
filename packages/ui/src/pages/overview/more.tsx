@@ -1,7 +1,7 @@
 // Home widgets for the rest of Rig: the live chart, drive health, Changes, Windows events, games, upgrades, drivers,
 // logs and manuals. Each is a list of hairline rows under a heading, opening its page when a row is pressed.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, safetyRows, safetySummary, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity } from "@rig/core";
+import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity } from "@rig/core";
 import { useActions, useApp, useData, useHistory, useMachineWord, useTemp } from "../../state";
 import { useEvents } from "../Logs";
 import { ago, hours } from "../games/words";
@@ -169,6 +169,15 @@ export function TrendWidget(props: WidgetProps) {
 
 const size = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb)} GB`);
 
+/** A life left bar's card: what wore it, since the share itself sits beside the bar. */
+function driveTip(d: DriveMap): TipContent {
+  const rows = [
+    ...(d.writtenTb != null ? [{ name: "Written so far", value: `${Math.round(d.writtenTb * 10) / 10} TB` }] : []),
+    ...(d.errors ? [{ name: "Errors", value: String(d.errors) }] : []),
+  ];
+  return { title: d.model, rows: rows.length ? rows : [{ name: "Life left", value: `${d.lifeLeft}%` }] };
+}
+
 export function DrivesWidget(props: WidgetProps) {
   const { style, opts } = props;
   const { pc, set, go } = useApp();
@@ -186,7 +195,7 @@ export function DrivesWidget(props: WidgetProps) {
       value: style === "meters" && d.lifeLeft != null ? `${d.lifeLeft}% left` : on(opts, "temps") && d.temp != null ? temp(d.temp, { mark: "degree" }) : d.lifeLeft != null ? `${d.lifeLeft}% left` : undefined,
       sev: d.health.sev,
       meter: style === "meters" && d.lifeLeft != null ? d.lifeLeft / 100 : undefined,
-      tip: d.lifeLeft != null ? { title: d.model, rows: [{ name: "Life left", value: `${d.lifeLeft}%` }, ...(d.writtenTb != null ? [{ name: "Written so far", value: `${d.writtenTb} TB` }] : [])] } : undefined,
+      tip: d.lifeLeft != null ? driveTip(d) : undefined,
       onClick: open,
     };
   });
