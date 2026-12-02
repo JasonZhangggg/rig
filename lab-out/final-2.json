@@ -1,0 +1,138 @@
+{
+ "tag": "final",
+ "rep": 2,
+ "cases": {
+  "pc-north": {
+   "readyMs": 4176,
+   "calls": 0,
+   "triangles": 0,
+   "buildMs": 199.30000000004657,
+   "frames": 35,
+   "frameP50": 816.6,
+   "frameP95": 1649.9,
+   "drawsPerFrame": 566,
+   "idleDraws": 566,
+   "contexts": 1,
+   "wallMs": 42039
+  },
+  "board-atlas": {
+   "readyMs": 3298,
+   "calls": 124,
+   "triangles": 23532,
+   "buildMs": 3.5,
+   "frames": 104,
+   "frameP50": 133.2,
+   "frameP95": 383.4,
+   "drawsPerFrame": 124,
+   "idleDraws": 206.7,
+   "contexts": 1,
+   "wallMs": 38892
+  },
+  "board-msi": {
+   "readyMs": 3293,
+   "calls": 130,
+   "triangles": 23058,
+   "buildMs": 3.800000000046566,
+   "frames": 104,
+   "frameP50": 150,
+   "frameP95": 233.3,
+   "drawsPerFrame": 130,
+   "idleDraws": 0,
+   "contexts": 1,
+   "wallMs": 24103
+  },
+  "app-pc": {
+   "frames": 45,
+   "frameP50": 150,
+   "frameP95": 266.7,
+   "drawsPerFrame": 606,
+   "idleDraws": 4242,
+   "wallMs": 19220
+  },
+  "app-gpu": {
+   "openMs": 2176,
+   "frames": 102,
+   "frameP50": 83.4,
+   "frameP95": 149.9,
+   "drawsPerFrame": 90,
+   "idleDraws": 0,
+   "canvases": 2,
+   "wallMs": 24742
+  },
+  "app-board": {
+   "openMs": 2157,
+   "frames": 97,
+   "frameP50": 83.3,
+   "frameP95": 166.7,
+   "drawsPerFrame": 136,
+   "idleDraws": 0,
+   "canvases": 2,
+   "wallMs": 21314
+  },
+  "app-laptop": {
+   "frames": 100,
+   "frameP50": 83.3,
+   "frameP95": 149.9,
+   "drawsPerFrame": 154,
+   "idleDraws": 2174.7,
+   "wallMs": 18579
+  },
+  "churn": {
+   "contexts": 21,
+   "lost": 20,
+   "pcLost": 0,
+   "live": 1,
+   "stillSpread": 47.2,
+   "drawnAfter": 21,
+   "spreadAfter": 32.4,
+   "wallMs": 119044
+  },
+  "ctxloss": {
+   "pcBefore": 47,
+   "pcAlone": 47,
+   "pcAloneRatio": 1,
+   "pcTouched": 32.7,
+   "gpuBefore": 68.9,
+   "gpuAlone": 68.9,
+   "gpuAloneRatio": 1,
+   "gpuTouched": 87.9,
+   "boardBefore": 73.6,
+   "boardAlone": 73.6,
+   "boardAloneRatio": 1,
+   "boardTouched": 89.4,
+   "wallMs": 60754
+  },
+  "manual": {
+   "firstMs": 3361,
+   "zoomMs": 127,
+   "zoomFail": 0,
+   "turnMs": 136,
+   "turnFail": 0,
+   "canvasMP": 16,
+   "wallMs": 6760
+  }
+ },
+ "errors": [],
+ "warnings": [
+  "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: deleteVertexArray: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: deleteVertexArray: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: deleteVertexArray: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+  "WebGL: INVALID_OPERATION: deleteVertexArray: object does not belong to this context"
+ ]
+}
