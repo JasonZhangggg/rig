@@ -34,11 +34,11 @@ Building the Windows installer: Actions, CI, Run workflow, then download `rig-wi
 | `apps/web` | The website: the install page, the demo and your PCs |
 | `apps/desktop` | The Tauri app: starts the helper, keeps history and the change log on disk |
 | `helper/RigHelper` | The C# helper that reads sensors and makes changes, with admin rights |
-| `apps/server` | Accounts, sync between the app and the website, and chat |
+| `apps/server` | Accounts, sync between the app and the website, manuals, and checks of what each person's AI found |
 
 ## Stack
 
-- **Server:** one Cloudflare Worker (Hono) with Postgres (Neon, through Hyperdrive), Better Auth for accounts, and the Claude API for chat. See [docs/deploy.md](docs/deploy.md).
+- **Server:** one Cloudflare Worker (Hono) with Postgres (Neon, through Hyperdrive), and Better Auth for accounts. It never calls Claude: Rig's AI runs on each person's device with their own Claude ([docs/architecture.md](docs/architecture.md#where-the-ai-runs)). See [docs/deploy.md](docs/deploy.md).
 - **Desktop:** [Tauri](https://tauri.app) 2 with a thin Rust core. The screens and logic are TypeScript and React, shared with the website.
 - **3D:** three.js.
 - **Hardware on Windows:** a C# helper built on [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor). It's the only part with admin rights.

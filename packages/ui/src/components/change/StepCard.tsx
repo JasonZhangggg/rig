@@ -74,7 +74,7 @@ function Frame({ tone, title, chips, place, lead, focus, children }: { tone: "t2
 }
 
 const OutsideText = () => (
-  <p className="cc-note cc-outside">Rig suggested this after reading outside text, like a web page. Check it's what you asked for.</p>
+  <p className="cc-note cc-outside">This was suggested after reading outside text, like a web page. Check it's what you asked for.</p>
 );
 
 const ElsewhereFoot = ({ pcName }: { pcName: string }) => (

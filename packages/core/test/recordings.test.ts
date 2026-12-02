@@ -3,7 +3,7 @@ import {
   LocalClient, MAX_SAMPLES, MemoryStore, Recorder, checkRequest, classifyEvent, cleanEvents, cleanRecording, describeRecording, intervalFor, newRecording, summarise,
   type PCEvent, type RawEvent, type Recording, type RecordingRequest, type RecordingSample,
 } from "../src";
-import { logTitle, recorded, type RecordingInfo } from "../src";
+import { logTitle, recorded, type RecordingInfo, type RigAi } from "../src";
 import { DemoClient, SimulatedLink, demoRecording, fixtures, simulate } from "../src/demo";
 import type { CloudClient } from "../src/cloud";
 
@@ -304,10 +304,18 @@ describe("the desktop client and recordings", () => {
       signedIn: async () => true, machines: async () => [], account: async () => null,
       sync: async () => reply,
       putRecording: async (_id: string, r: Recording) => { uploads.push(structuredClone(r)); },
-      chat: async (_id: string, _h: unknown, onEvent: (e: unknown) => void) => { for (const e of chatEvents) onEvent(e); },
     } as unknown as CloudClient;
-    const client = new LocalClient(new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts, { now: () => now }), new MemoryStore(), cloud,
-      { tickMs: 1e9, syncEveryMs: 1e9, now: () => now, notify: (n) => notes.push(n) });
+    // A pretend AI that starts each recording it says it started through Rig's data, as the real one does.
+    const ai = {
+      ask: async (_req: unknown, onEvent: (e: unknown) => void) => {
+        for (const e of chatEvents as { type: string; request?: RecordingRequest }[]) {
+          if (e.type === "recording") await client.aiData.record(client.id, e.request!);
+          onEvent(e);
+        }
+      },
+    } as unknown as RigAi;
+    const client: LocalClient = new LocalClient(new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts, { now: () => now }), new MemoryStore(), cloud,
+      { tickMs: 1e9, syncEveryMs: 1e9, now: () => now, notify: (n) => notes.push(n), ai });
     const pass = async (ms: number) => { for (const end = now + ms; now < end;) { now += 2000; await client.tick(); } };
     const req = (id: string): RecordingRequest => checkRequest({ reason: "Catch the stutter", minutes: 1 }, { id, by: "rig", now: new Date(now) }) as RecordingRequest;
     return { client, uploads, notes, pass, req, chatEvents, setReply: (r: typeof reply) => { reply = r; } };
@@ -319,9 +327,11 @@ describe("the desktop client and recordings", () => {
     const seen: unknown[] = [];
     let lists = 0;
     const stop = t.client.watchRecordings(t.client.id, () => { lists++; });
-    t.chatEvents.push({ type: "recording", request: t.req("chat0001"), queued: true }, { type: "done" });
+    t.chatEvents.push({ type: "recording", request: t.req("chat0001"), queued: false }, { type: "done" });
     await t.client.chat(t.client.id, [{ id: "1", from: "you", text: "Why does it stutter?" }], (e) => seen.push(e));
     expect(seen[0]).toMatchObject({ type: "recording", queued: false });
+    // A second ask while it records gets the one already running.
+    expect(await t.client.aiData.record(t.client.id, t.req("chat0002"))).toMatchObject({ created: false, info: { id: "chat0001" } });
     await vi.waitFor(() => expect(t.uploads.at(-1)).toMatchObject({ id: "chat0001", state: "recording" }));
     await t.pass(70_000);
     await vi.waitFor(() => expect(t.uploads.at(-1)).toMatchObject({ id: "chat0001", state: "done" }));

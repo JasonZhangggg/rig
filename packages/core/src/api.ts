@@ -3,14 +3,15 @@
 
 import type { Change, ChatEvent, ChatMessage } from "./client";
 import type { Game, HistoryPoint, PC } from "./model";
-import type { BoardLayout } from "./boardLayout";
-import type { ManualDiagram, ManualPage, ManualTarget } from "./manuals";
+import type { BoardLayout, LayoutReading } from "./boardLayout";
+import type { Manual, ManualDiagram, ManualPage, ManualTarget } from "./manuals";
 import type { PCEvent, RecordingRequest } from "./recordings";
 import type { ProbeStatus } from "./probes";
 import type { PcReadResult } from "./reads";
 import { fixSteps } from "./change";
 import type { Inventory, SystemFacts } from "./telemetry";
 import type { Identity } from "./view";
+import type { GameRequirements } from "./canItRun";
 
 /** What the desktop app uploads for its PC every few minutes and after a change. */
 /**
@@ -115,13 +116,19 @@ export const paths = {
 } as const;
 
 /**
- * A game's requirements (needs an account; shared between accounts, and a lookup that reads the web counts against the
- * daily chat allowance):
- * - POST   gameRequirements           body GameRequirementsRequest -> { requirements: GameRequirements | null }
+ * Rig's server never calls Claude. The person's own AI looks things up on their device (see ai.ts), and the server checks
+ * what it found before keeping it, because what it keeps is shared between accounts.
+ *
+ * A game's requirements (needs an account; shared between accounts):
+ * - POST   gameRequirements           body GameRequirementsRequest -> GameRequirementsReply. Without `found`: what's kept
+ *                                     for the game, or `lookup` when the device should look. With `found`: the server reads
+ *                                     the page itself, keeps only lines that are on it, and answers what it kept.
  *
  * Manuals on the server (all need an account, and the PC must be on it):
  * - GET    manuals(id)                -> Manual[]
- * - POST   manualFind(id)             body ManualTarget -> { manual: Manual | null } (counts against the daily chat allowance)
+ * - POST   manualFind(id)             body FindManualRequest -> FindManualReply. Without `found`: a manual already known for
+ *                                     the part, or `lookup`. With `found`: the server checks the address is the maker's own
+ *                                     and really a PDF, then adds it (null when it isn't).
  * - POST   manuals(id)                body AddManualRequest -> Manual (a file the person added; no PDF is sent)
  * - GET    manualPdf(id, mid)         -> the PDF bytes, fetched from the maker's address on the manual (404 for an added file)
  * - PUT    manualPages(id, mid)       body SaveManualPagesRequest -> Manual
@@ -129,15 +136,28 @@ export const paths = {
  * - GET    manualSearch(id, q, mid?)  -> ManualHit[]
  * - DELETE manual(id, mid)            -> 204
  * - GET    boardLayout(id, maker, model) -> BoardLayoutReply (the board model's shared layout, read once for everyone)
- * - POST   manualLayout(id, mid)      body ReadLayoutRequest -> BoardLayoutReply (reads the drawing unless it's read or being read)
+ * - POST   manualLayout(id, mid)      body SaveLayoutRequest -> BoardLayoutReply. Without `reading`: claims the read
+ *                                     ("reading" when another PC has it, "done" when it's read, otherwise `read` true, meaning
+ *                                     this device reads it now). With `reading`: the server checks its shape and keeps it.
+ *
+ * - POST   chat                       Old apps only: answers with one error event saying to update Rig.
  */
-export interface GameRequirementsRequest { game: string }
+export interface GameRequirementsRequest { game: string; found?: { url: string; requirements: GameRequirements } | null }
+export interface GameRequirementsReply { requirements: GameRequirements | null; lookup?: true }
+export interface FindManualRequest { target: ManualTarget; found?: { url: string; title: string } | null }
+export interface FindManualReply { manual: Manual | null; lookup?: true }
+export interface SaveLayoutRequest { page: number; reading?: LayoutReading | null }
 
 export interface AddManualRequest { target: ManualTarget; name: string; bytes: number }
 export interface SaveManualPagesRequest { pages: ManualPage[]; diagrams: ManualDiagram[] }
 
 /** Where a board model's layout stands: read (with it), being read by another PC, failed, or never tried. */
-export interface BoardLayoutReply { status: "done" | "reading" | "failed" | "none"; layout?: BoardLayout }
+export interface BoardLayoutReply {
+  status: "done" | "reading" | "failed" | "none";
+  layout?: BoardLayout;
+  /** This device claimed the read: read the page with the person's AI and send the reading. */
+  read?: true;
+}
 /** The manual's layout page as a picture, rendered by the app, with that page's and the next page's text. */
 export interface ReadLayoutRequest { page: number; image: string; mediaType: "image/png" | "image/jpeg"; width: number; height: number; text?: string }
 

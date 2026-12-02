@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.2.9",
   "type": "module",
-  "description": "Rig's server: accounts, PC sync and chat. Runs on Cloudflare Workers with Postgres.",
+  "description": "Rig's server: accounts, PC sync, manuals and what the person's own AI found. Runs on Cloudflare Workers with Postgres.",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
@@ -13,7 +13,7 @@
     "db:migrate": "vite-node scripts/migrate.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.9.0",
+    "@rig/ai": "workspace:*",
     "@rig/core": "workspace:*",
     "better-auth": "^1.7.25",
     "hono": "^4.13.19",

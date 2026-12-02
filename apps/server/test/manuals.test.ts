@@ -1,58 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MANUAL_MAX_BYTES, manualLink, type ChatEvent, type Manual, type ManualHit, type ManualPage, type ManualTarget } from "@rig/core";
-import { addressProblem, checkPages, makerHost, sourceKey, trimSnippet } from "../src/manuals";
+import { MANUAL_MAX_BYTES, type FindManualReply, type Manual, type ManualHit, type ManualPage, type ManualTarget } from "@rig/core";
+import { checkPages, sourceKey, trimSnippet } from "../src/manuals";
 import type { Fetch } from "../src/manuals";
 import type { Env } from "../src/env";
-import { fakeClaude, readEvents, setup, syncPayload } from "./helpers";
+import { setup, syncPayload } from "./helpers";
 
 afterEach(() => { vi.useRealTimers(); });
 
-describe("which sites a manual may come from", () => {
-  it("takes a known maker's own domain and its subdomains, and nothing that only looks like it", () => {
-    expect(makerHost("ASUS", "asus.com")).toBe(true);
-    expect(makerHost("ASUS", "dlcdnets.asus.com")).toBe(true);
-    expect(makerHost("ROG", "rog.asus.com")).toBe(true);
-    expect(makerHost("ASUSTeK COMPUTER INC.", "dlcdnets.asus.com")).toBe(true);
-    expect(makerHost("ASUS", "asus.com.evil.net")).toBe(false);
-    expect(makerHost("ASUS", "notasus.com")).toBe(false);
-    expect(makerHost("ASUS", "asus.co")).toBe(false);
-    expect(makerHost("ASUS", "msi.com")).toBe(false);
-    expect(makerHost("Gigabyte", "download.gigabyte.com")).toBe(true);
-    expect(makerHost("AORUS", "download.gigabyte.com")).toBe(true);
-    expect(makerHost("Gigabyte Technology Co., Ltd.", "gigabyte.com")).toBe(true);
-    expect(makerHost("Micro-Star International Co., Ltd.", "download.msi.com")).toBe(true);
-    expect(makerHost("Western Digital", "documents.westerndigital.com")).toBe(true);
-    expect(makerHost("WD", "wdc.com")).toBe(true);
-    expect(makerHost("be quiet!", "www.bequiet.com")).toBe(true);
-    expect(makerHost("G.SKILL", "gskill.com")).toBe(true);
-    expect(makerHost("Lian Li", "lian-li.com")).toBe(true);
-    expect(makerHost("Lian Li", "lianli.com")).toBe(false);
-    expect(makerHost("Framework", "frame.work")).toBe(true);
-    expect(makerHost("Noctua", "noctua.at")).toBe(true);
-    expect(makerHost("Noctua", "noctua.com")).toBe(false);
-  });
-
-  it("for a maker Rig doesn't know, wants the maker's name in the site's own name", () => {
-    expect(makerHost("Montech", "montech.com")).toBe(true);
-    expect(makerHost("Montech", "download.montechpc.com")).toBe(true);
-    expect(makerHost("Montech", "www.montech.com.tw")).toBe(true);
-    expect(makerHost("Montech", "montech.com.evil.net")).toBe(false);
-    expect(makerHost("Montech", "evil.net")).toBe(false);
-    expect(makerHost("Montech", "com.tw")).toBe(false);
-    expect(makerHost("XY", "xy.com")).toBe(false);
-    expect(makerHost("Montech", "10.0.0.1")).toBe(false);
-  });
-
-  it("wants https, no user name or port, and the host to be the maker's", () => {
-    expect(addressProblem("ASUS", "https://dlcdnets.asus.com/pub/m.pdf")).toBeNull();
-    expect(addressProblem("ASUS", "http://dlcdnets.asus.com/pub/m.pdf")).toMatch(/https/);
-    expect(addressProblem("ASUS", "https://dlcdnets.asus.com:8443/m.pdf")).toMatch(/port/);
-    expect(addressProblem("ASUS", "https://asus.com@evil.net/m.pdf")).toMatch(/user name/);
-    expect(addressProblem("ASUS", "https://evil.net/asus.com/m.pdf")).toMatch(/evil.net isn't ASUS's own site \(asus.com\)/);
-    expect(addressProblem("ASUS", "file:///etc/passwd")).toMatch(/https/);
-    expect(addressProblem("ASUS", "not a url")).toMatch(/web address/);
-  });
-
+describe("the manuals cache", () => {
   it("shares one cache entry between ways of writing the same maker and model", () => {
     const a = sourceKey({ kind: "motherboard", maker: "ASUS", model: "ROG STRIX B650-A GAMING WIFI" });
     expect(sourceKey({ kind: "motherboard", maker: "ASUSTeK COMPUTER INC.", model: "rog strix  b650-a gaming wifi" })).toBe(a);
@@ -100,24 +55,26 @@ function fakeWeb(routes: Record<string, () => Response>) {
 }
 const pdfAt = () => new Response(PDF, { headers: { "content-type": "application/pdf", "content-length": String(PDF.length) } });
 
-const report = (input: Record<string, unknown>) => ({ tool: { name: "report_manual", input } });
+const TITLE = "ROG STRIX B650-A GAMING WIFI user manual";
 
-async function manualSetup(rounds: Parameters<typeof fakeClaude>[0], routes: Record<string, () => Response> = { [BOARD_URL]: pdfAt }, env: Partial<Env> = {}) {
-  const claude = fakeClaude(rounds);
+async function manualSetup(routes: Record<string, () => Response> = { [BOARD_URL]: pdfAt }, env: Partial<Env> = {}) {
   const web = fakeWeb(routes);
-  const t = await setup(env, claude.client, web.fetch);
+  const t = await setup(env, web.fetch);
   const cookie = await t.signUp("ana@example.com");
   const s = await syncPayload();
   const id = s.inventory.machine.id;
   await t.call(`/api/machines/${id}/sync`, { method: "PUT", json: s, cookie });
   const base = `/api/machines/${id}/manuals`;
-  const find = async (target: ManualTarget = board, who = cookie) => t.call(`${base}/find`, { method: "POST", json: target, cookie: who });
-  const found = async (target: ManualTarget = board) => ((await (await find(target)).json()) as { manual: Manual | null }).manual;
+  /** What the person's AI on the device found: an address and title, null for nothing, or left out to ask what's known. */
+  type Found = { url: string; title: string } | null | undefined;
+  const find = async (target: ManualTarget = board, found?: Found, who = cookie) => t.call(`${base}/find`, { method: "POST", json: { target, ...(found !== undefined ? { found } : {}) }, cookie: who });
+  const ask = async (target: ManualTarget = board, found?: Found, who = cookie) => (await (await find(target, found, who)).json()) as FindManualReply;
+  const found = async (target: ManualTarget = board, f: Found = { url: BOARD_URL, title: TITLE }) => (await ask(target, f)).manual;
   const list = async () => (await t.call(base, { cookie })).json() as Promise<Manual[]>;
   const save = (mid: string, pages: ManualPage[], diagrams: unknown[] = []) => t.call(`${base}/${mid}/pages`, { method: "PUT", json: { pages, diagrams }, cookie });
   const search = async (q: string, extra = "") => (await t.call(`${base}/search?q=${encodeURIComponent(q)}${extra}`, { cookie })).json() as Promise<ManualHit[]>;
   const addFile = (target: ManualTarget, name = "manual.pdf", bytes = 1_000_000) => t.call(base, { method: "POST", json: { target, name, bytes }, cookie });
-  return { ...t, ...claude, web, cookie, s, id, base, find, found, list, save, search, addFile };
+  return { ...t, web, cookie, s, id, base, find, ask, found, list, save, search, addFile };
 }
 
 /** A few pages that read like a motherboard manual. */
@@ -130,112 +87,81 @@ const boardPages: ManualPage[] = [
 ];
 
 describe("finding a manual", () => {
-  it("asks Claude with web search, checks the address is the maker's PDF and adds it unread", async () => {
-    const { found, list, seen, web } = await manualSetup([report({ found: true, url: BOARD_URL, title: "ROG STRIX B650-A GAMING WIFI user manual" })]);
+  it("asks the device to look, then checks its address is the maker's PDF and adds the manual unread", async () => {
+    const { ask, found, list, web } = await manualSetup();
+    expect(await ask()).toEqual({ manual: null, lookup: true });
     const m = await found();
-    expect(m).toMatchObject({ part: "board", kind: "motherboard", maker: "ASUS", title: "ROG STRIX B650-A GAMING WIFI user manual", url: BOARD_URL, host: "dlcdnets.asus.com", source: "found", indexed: false, diagrams: [], bytes: PDF.length });
+    expect(m).toMatchObject({ part: "board", kind: "motherboard", maker: "ASUS", title: TITLE, url: BOARD_URL, host: "dlcdnets.asus.com", source: "found", indexed: false, diagrams: [], bytes: PDF.length });
     expect(await list()).toEqual([m]);
     expect(web.asked).toEqual([BOARD_URL]);
-
-    const p = seen[0].params as Record<string, unknown>;
-    expect(p).toMatchObject({ model: "claude-opus-5-5", max_tokens: 16000, output_config: { effort: "low" }, fallbacks: "default", betas: ["server-side-fallback-2026-07-01"] });
-    expect(p.tool_choice).toBeUndefined();
-    expect(p.tools).toEqual(expect.arrayContaining([
-      expect.objectContaining({ type: "web_search_20260209", max_uses: 5 }),
-      expect.objectContaining({ type: "web_fetch_20260209", max_uses: 3 }),
-      expect.objectContaining({ name: "report_manual", eager_input_streaming: true }),
-    ]));
-    expect(JSON.stringify(seen[0].messages)).toContain("Model: ROG STRIX B650-A GAMING WIFI");
-    expect(JSON.stringify(seen[0].messages)).toContain("asus.com");
   });
 
-  it("refuses an address off the maker's site, tells Claude why, and says nothing was found", async () => {
-    const { found, list, seen, web } = await manualSetup([
-      report({ found: true, url: "https://asus.com.evil.net/manual.pdf" }),
-      report({ found: false }),
-    ], { "https://asus.com.evil.net/manual.pdf": pdfAt });
-    expect(await found()).toBeNull();
+  it("refuses an address off the maker's site without opening it, and lets the next device look again", async () => {
+    const evil = "https://asus.com.evil.net/manual.pdf";
+    const { ask, found, list, web } = await manualSetup({ [evil]: pdfAt });
+    expect(await found(board, { url: evil, title: "ASUS manual" })).toBeNull();
     expect(web.asked).toEqual([]);
-    expect(JSON.stringify(seen[1].messages)).toContain("asus.com.evil.net isn't ASUS's own site");
     expect(await list()).toEqual([]);
+    expect(await ask()).toEqual({ manual: null, lookup: true });
   });
 
   it("refuses a maker page that isn't a PDF, and a redirect that leaves the maker's site", async () => {
     const page = "https://www.asus.com/support/download-center/";
     const hop = "https://dlcdnets.asus.com/redirect/manual.pdf";
-    const { found, seen, web } = await manualSetup([
-      report({ found: true, url: page }),
-      report({ found: true, url: hop }),
-      report({ found: true, url: BOARD_URL, title: "The manual" }),
-    ], {
+    const { found, list, web } = await manualSetup({
       [page]: () => new Response("<!doctype html><html>Downloads</html>", { headers: { "content-type": "text/html" } }),
       [hop]: () => new Response(null, { status: 302, headers: { location: "https://files.evil.net/manual.pdf" } }),
       [BOARD_URL]: pdfAt,
     });
-    expect((await found())?.url).toBe(BOARD_URL);
-    expect(JSON.stringify(seen[1].messages)).toContain("isn't a PDF file");
-    expect(JSON.stringify(seen[2].messages)).toContain("files.evil.net isn't ASUS's own site");
-    expect(web.asked).toEqual([page, hop, BOARD_URL]);
+    expect(await found(board, { url: page, title: "Downloads" })).toBeNull();
+    expect(await found(board, { url: hop, title: "Manual" })).toBeNull();
+    expect(web.asked).toEqual([page, hop]);
+    expect(await list()).toEqual([]);
   });
 
   it("follows a redirect within the maker's site and keeps the final address", async () => {
     const hop = "https://www.asus.com/manual/b650a";
-    const { found } = await manualSetup([report({ found: true, url: hop })], {
+    const { found } = await manualSetup({
       [hop]: () => new Response(null, { status: 301, headers: { location: BOARD_URL } }),
       [BOARD_URL]: pdfAt,
     });
-    expect(await found()).toMatchObject({ url: BOARD_URL, host: "dlcdnets.asus.com", title: "ASUS ROG STRIX B650-A GAMING WIFI user manual" });
+    expect(await found(board, { url: hop, title: "" })).toMatchObject({ url: BOARD_URL, host: "dlcdnets.asus.com", title: "ASUS ROG STRIX B650-A GAMING WIFI user manual" });
   });
 
-  it("remembers what it found for everyone, and what it couldn't find for a week", async () => {
+  it("remembers what was found for everyone, and what a device couldn't find for a week", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    const t = await manualSetup([
-      report({ found: true, url: BOARD_URL, title: "Board manual" }),
-      report({ found: false }),
-      report({ found: false }),
-    ]);
-    expect((await t.found())?.url).toBe(BOARD_URL);
-    expect(t.seen).toHaveLength(1);
+    const t = await manualSetup();
+    expect((await t.found(board, { url: BOARD_URL, title: "Board manual" }))?.url).toBe(BOARD_URL);
 
-    // Another account with the same board, written differently: no second search.
+    // Another account with the same board, written differently, gets it without looking.
     const other = await t.signUp("eve@example.com");
     await t.call(`/api/machines/${t.id}/sync`, { method: "PUT", json: t.s, cookie: other });
-    const res = await t.find({ ...board, maker: "ASUSTeK COMPUTER INC.", model: "rog strix b650-a gaming wifi" }, other);
-    expect(((await res.json()) as { manual: Manual }).manual).toMatchObject({ url: BOARD_URL, title: "Board manual" });
-    expect(t.seen).toHaveLength(1);
+    expect((await t.ask({ ...board, maker: "ASUSTeK COMPUTER INC.", model: "rog strix b650-a gaming wifi" }, undefined, other)).manual).toMatchObject({ url: BOARD_URL, title: "Board manual" });
 
     const psu: ManualTarget = { part: "extra:psu", kind: "psu", maker: "Corsair", model: "RM850x", source: "added" };
-    expect(await t.found(psu)).toBeNull();
-    expect(await t.found(psu)).toBeNull();
-    expect(t.seen).toHaveLength(2);
+    expect(await t.ask(psu)).toEqual({ manual: null, lookup: true });
+    expect(await t.ask(psu, null)).toEqual({ manual: null });
+    expect(await t.ask(psu)).toEqual({ manual: null });
     vi.setSystemTime(Date.now() + 8 * 864e5);
-    expect(await t.found(psu)).toBeNull();
-    expect(t.seen).toHaveLength(3);
+    expect(await t.ask(psu)).toEqual({ manual: null, lookup: true });
   });
 
-  it("counts a lookup that asks Claude against the day's questions, but not one from the cache", async () => {
-    const t = await manualSetup([report({ found: true, url: BOARD_URL })], undefined, { CHAT_DAILY_LIMIT: "1" });
-    expect((await t.find()).status).toBe(200);
-    const gpu: ManualTarget = { part: "gpu", kind: "gpu", maker: "MSI", model: "GeForce RTX 4070 VENTUS 2X", source: "detected" };
-    const over = await t.find(gpu);
-    expect(over.status).toBe(429);
-    expect(((await over.json()) as { message: string }).message).toMatch(/looking up a manual counts as one/);
-    expect((await t.find()).status).toBe(200);
-    expect(t.seen).toHaveLength(1);
-  });
-
-  it("says so when the server has no Claude key, and checks the part", async () => {
-    const t = await manualSetup([report({ found: false })], undefined, { ANTHROPIC_API_KEY: undefined });
-    expect((await t.find()).status).toBe(503);
+  it("checks the part and the address's shape, and asks an older app to update", async () => {
+    const t = await manualSetup();
     expect((await t.find({ ...board, kind: "toaster" as never })).status).toBe(400);
     expect((await t.find({ ...board, model: "  " })).status).toBe(400);
     expect((await t.find({ ...board, part: "../../etc" })).status).toBe(400);
+    expect((await t.find(board, { url: 42, title: "x" } as never)).status).toBe(400);
+    // Before the person's own AI, the app sent the part alone and Rig's server looked.
+    const old = await t.call(`${t.base}/find`, { method: "POST", json: board, cookie: t.cookie });
+    expect(old.status).toBe(400);
+    expect(((await old.json()) as { message: string }).message).toMatch(/needs an update/);
   });
 });
 
 describe("a manual's PDF", () => {
   it("passes the maker's PDF through", async () => {
-    const t = await manualSetup([report({ found: true, url: BOARD_URL })]);
+    const t = await manualSetup();
     const m = (await t.found())!;
     const res = await t.call(`${t.base}/${m.id}/pdf`, { cookie: t.cookie });
     expect(res.status).toBe(200);
@@ -244,7 +170,7 @@ describe("a manual's PDF", () => {
   });
 
   it("refuses what isn't a PDF, or is too big, when it's downloaded later", async () => {
-    const t = await manualSetup([report({ found: true, url: BOARD_URL })]);
+    const t = await manualSetup();
     let m = (await t.found())!;
     const pdf = () => t.call(`${t.base}/${m.id}/pdf`, { cookie: t.cookie });
 
@@ -252,11 +178,10 @@ describe("a manual's PDF", () => {
     const html = await pdf();
     expect(html.status).toBe(502);
     expect(((await html.json()) as { message: string }).message).toMatch(/isn't a PDF/);
-    // The shared cache forgets that address, so the next lookup searches again.
+    // The shared cache forgets that address, so the next device looks again.
     t.web.routes[BOARD_URL] = pdfAt;
-    expect(t.seen).toHaveLength(1);
+    expect(await t.ask()).toEqual({ manual: null, lookup: true });
     m = (await t.found())!;
-    expect(t.seen).toHaveLength(2);
 
     t.web.routes[BOARD_URL] = () => new Response(PDF, { headers: { "content-length": String(MANUAL_MAX_BYTES + 1) } });
     const big = await pdf();
@@ -281,7 +206,7 @@ describe("a manual's PDF", () => {
   });
 
   it("re-checks the stored address against the maker before downloading", async () => {
-    const t = await manualSetup([report({ found: true, url: BOARD_URL })]);
+    const t = await manualSetup();
     const m = (await t.found())!;
     // As if the row had been changed to point elsewhere.
     await t.db.updateTable("manuals").set({ url: "https://evil.net/manual.pdf" }).where("id", "=", m.id).execute();
@@ -292,7 +217,7 @@ describe("a manual's PDF", () => {
   });
 
   it("has no PDF for a file the person added", async () => {
-    const t = await manualSetup([]);
+    const t = await manualSetup();
     const m = await (await t.addFile({ part: "extra:case", kind: "case", maker: "Fractal Design", model: "North", source: "added" }, "North-manual.pdf", 4_000_000)).json() as Manual;
     expect(m).toMatchObject({ source: "added", title: "Fractal Design North manual", bytes: 4_000_000, indexed: false });
     expect(m.url).toBeUndefined();
@@ -306,7 +231,7 @@ describe("a manual's PDF", () => {
 
 describe("reading and searching manuals", () => {
   async function withPages() {
-    const t = await manualSetup([report({ found: true, url: BOARD_URL, title: "ROG STRIX B650-A GAMING WIFI user manual" })]);
+    const t = await manualSetup();
     const m = (await t.found())!;
     const res = await t.save(m.id, boardPages, [{ page: 12, kind: "board-layout", label: "Board layout" }, { page: 23, kind: "front-panel" }, { page: 41, kind: "fan-headers" }]);
     expect(res.status).toBe(200);
@@ -394,41 +319,6 @@ describe("reading and searching manuals", () => {
     expect((await call(`${base}/${m.id}/pages`, { method: "PUT", json: { pages: [{ n: 1, text: "mine now" }], diagrams: [] }, cookie: eve })).status).toBe(404);
     expect((await call(`${base}/${m.id}`, { method: "DELETE", cookie: eve })).status).toBe(404);
     expect((await call(base)).status).toBe(401);
-    expect((await call(`/api/machines/someone-elses/manuals/find`, { method: "POST", json: board, cookie: eve })).status).toBe(404);
-  });
-});
-
-describe("the chat and manuals", () => {
-  it("searches the read manual and cites the page as a link into Rig", async () => {
-    const t = await manualSetup([
-      report({ found: true, url: BOARD_URL, title: "ROG STRIX B650-A GAMING WIFI user manual" }),
-      { tool: { name: "search_manuals", input: { query: "front panel header", part: "motherboard" } } },
-      { text: "Page 23 of your board manual shows the F_PANEL header." },
-    ]);
-    const m = (await t.found())!;
-    await t.save(m.id, boardPages, [{ page: 23, kind: "front-panel" }]);
-    const res = await t.call("/api/chat", { method: "POST", json: { machineId: t.id, messages: [{ from: "you", text: "Where do the case's power button wires go?" }] }, cookie: t.cookie });
-    const events = await readEvents(res);
-
-    const system = JSON.stringify(t.seen[1].system);
-    expect(system).toContain("search_manuals first");
-    expect(system).toContain(`\\"id\\":\\"${m.id}\\"`);
-    // The diagram's kind, not its heading's words from the PDF.
-    expect(system).toContain("front-panel, page 23");
-    expect(t.seen[1].tools.map((x) => (x as { name: string }).name)).toContain("search_manuals");
-
-    const told = JSON.stringify(t.seen[2].messages.at(-1));
-    expect(told).toContain("ROG STRIX B650-A GAMING WIFI user manual, page 23");
-    expect(told).toContain("PWR_SW");
-
-    const sources = (events.find((e) => e.type === "sources") as Extract<ChatEvent, { type: "sources" }>).sources;
-    expect(sources[1]).toEqual({ label: "ROG STRIX B650-A GAMING WIFI manual, page 23", kind: "Manual", url: manualLink(m.id, 23) });
-    expect(sources[1].url).toBe(`rig:manual/${m.id}#page=23`);
-  });
-
-  it("tells the model when no manual has been read yet", async () => {
-    const t = await manualSetup([{ tool: { name: "search_manuals", input: { query: "F_PANEL" } } }, { text: "ok" }]);
-    await readEvents(await t.call("/api/chat", { method: "POST", json: { machineId: t.id, messages: [{ from: "you", text: "Front panel?" }] }, cookie: t.cookie }));
-    expect(JSON.stringify(t.seen[1].messages.at(-1))).toContain("add the manual on the part's Manual tab in My PC");
+    expect((await call(`/api/machines/someone-elses/manuals/find`, { method: "POST", json: { target: board }, cookie: eve })).status).toBe(404);
   });
 });

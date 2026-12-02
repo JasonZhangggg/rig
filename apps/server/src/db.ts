@@ -8,6 +8,7 @@ import {
   type Change, type DataExport, type GameRequirements, type StoredChange, type Game, type HistoryPoint, type Identity, type Inventory, type MachineSync, type Manual, type ManualDiagram,
   type ManualKind, type ManualPage, type PC, type PCEvent, type Recording, type RecordingInfo, type RecordingRequest, type SystemFacts,
 } from "@rig/core";
+import type { PageMatch } from "@rig/ai";
 import type { Found } from "./manuals";
 import type { DB, RigTables } from "./sql";
 
@@ -79,7 +80,6 @@ function toManual(r: Selectable<RigTables["manuals"]>): Manual {
 }
 
 /** A page that matched a search, with its text and a snippet around the match. */
-export interface PageMatch { manualId: string; title: string; model: string; part: string; page: number; text: string; snippet: string }
 
 function withData(r: { info: unknown; data: unknown }): Recording {
   const data = (r.data ?? {}) as Partial<Pick<Recording, "samples" | "events">>;
@@ -402,15 +402,6 @@ export class Store {
       t: Number(r.t), cpu: r.cpu, gpu: r.gpu, busy: r.busy, fan: r.fan, game: r.game,
       cpuLoad: r.cpu_load, gpuLoad: r.gpu_load, mem: r.mem, drive: r.drive, board: r.board,
     }));
-  }
-
-  /** Counts one question and says whether it's within today's allowance. */
-  async useChat(userId: string, limit: number, now = new Date()): Promise<boolean> {
-    const day = now.toISOString().slice(0, 10);
-    const r = await this.db.insertInto("chat_usage").values({ user_id: userId, day, count: 1 })
-      .onConflict((oc) => oc.columns(["user_id", "day"]).doUpdateSet({ count: sql<number>`chat_usage.count + 1` }))
-      .returning("count").executeTakeFirst();
-    return (r?.count ?? 1) <= limit;
   }
 
   /** Counts each general command proposal by its shape, words from Rig's own lists only. No user or PC. */

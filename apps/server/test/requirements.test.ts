@@ -1,92 +1,103 @@
-import { describe, expect, it } from "vitest";
-import type { GameRequirements } from "@rig/core";
-import { fakeClaude, setup, type FakeRound } from "./helpers";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { GameRequirementsReply } from "@rig/core";
+import type { Fetch } from "../src/manuals";
+import { setup } from "./helpers";
+
+afterEach(() => { vi.useRealTimers(); });
 
 const URL_ = "https://store.steampowered.com/app/1551360/Forza_Horizon_5/";
-const PAGE = `Forza Horizon 5 on Steam
-SYSTEM REQUIREMENTS
-MINIMUM:
-Requires a 64-bit processor and operating system
-**OS:** Windows 10 version 18362.0 or higher
-**Processor:** Intel i5-4460 or AMD Ryzen 3 1200
-**Memory:** 8 GB RAM
-**Graphics:** NVidia GTX 970, AMD RX 470, OR Intel Arc A380
-**Storage:** 110 GB available space
-RECOMMENDED:
-**Processor:** Intel i5-8400 or AMD Ryzen 5 1500X
-**Memory:** 16 GB RAM
-**Graphics:** NVidia GTX 1070, AMD RX 590, OR Intel Arc A750
-**Storage:** 110 GB available space`;
+const PAGE = `<!doctype html><html><head><title>Forza Horizon 5 on Steam</title><script>var lines = "Processor: Intel i9";</script></head><body>
+<div class="game_area_sys_req"><h2>System Requirements</h2>
+<ul><strong>MINIMUM:</strong><br><ul class="bb_ul"><li>Requires a 64-bit processor and operating system<br></li>
+<li><strong>OS:</strong> Windows 10 version 18362.0 or higher<br></li>
+<li><strong>Processor:</strong> Intel i5-4460 or AMD Ryzen 3 1200<br></li>
+<li><strong>Memory:</strong> 8 GB RAM<br></li>
+<li><strong>Graphics:</strong> NVidia GTX 970, AMD RX 470, OR Intel Arc A380<br></li>
+<li><strong>Storage:</strong> 110 GB available space</li></ul></ul>
+<ul><strong>RECOMMENDED:</strong><br><ul class="bb_ul">
+<li><strong>Processor:</strong> Intel i5-8400 or AMD Ryzen&nbsp;5 1500X<br></li>
+<li><strong>Memory:</strong> 16 GB RAM<br></li>
+<li><strong>Graphics:</strong> NVidia GTX 1070, AMD RX 590, OR Intel Arc A750<br></li>
+<li><strong>Storage:</strong> 110 GB available space</li></ul></ul></div></body></html>`;
 
-const fetched = (url = URL_, data = PAGE) => ({
-  type: "web_fetch_tool_result", tool_use_id: "srvtoolu_1",
-  content: { type: "web_fetch_result", url, content: { type: "document", source: { type: "text", media_type: "text/plain", data }, title: "Forza Horizon 5 on Steam" } },
-});
-const report = (input: Record<string, unknown>, blocks: unknown[] = [fetched()]): FakeRound => ({ blocks, tool: { name: "report_requirements", input } });
 const good = {
-  found: true, game: "Forza Horizon 5", url: URL_,
+  game: "Forza Horizon 5",
   minimum: { os: "Windows 10 version 18362.0 or higher", cpu: "Intel i5-4460 or AMD Ryzen 3 1200", gpu: "NVidia GTX 970, AMD RX 470, OR Intel Arc A380", memoryGb: 8, storageGb: 110 },
   recommended: { cpu: "Intel i5-8400 or AMD Ryzen 5 1500X", gpu: "NVidia GTX 1070, AMD RX 590, OR Intel Arc A750", memoryGb: 16, storageGb: 110 },
 };
 
-async function lookup(rounds: FakeRound[], env = {}) {
-  const claude = fakeClaude(rounds);
-  const t = await setup(env, claude.client);
+/** A pretend internet with the game's store page. Records every address asked for. */
+async function lookup(routes: Record<string, () => Response> = { [URL_]: () => new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8" } }) }) {
+  const asked: string[] = [];
+  const web: Fetch = async (url) => { asked.push(url); return routes[url]?.() ?? new Response("not found", { status: 404 }); };
+  const t = await setup({}, web);
   const cookie = await t.signUp("ana@example.com");
-  const ask = (game: string, who: string | undefined = cookie) => t.call("/api/games/requirements", { method: "POST", json: { game }, cookie: who });
-  const read = async (game: string, who?: string) => ((await (await ask(game, who)).json()) as { requirements: GameRequirements | null }).requirements;
-  return { ...t, ...claude, cookie, ask, read };
+  const ask = (game: string, found?: { url: string; requirements: unknown } | null, who: string | undefined = cookie) =>
+    t.call("/api/games/requirements", { method: "POST", json: { game, ...(found !== undefined ? { found } : {}) }, cookie: who });
+  const reply = async (game: string, found?: { url: string; requirements: unknown } | null, who?: string) => (await (await ask(game, found, who)).json()) as GameRequirementsReply;
+  return { ...t, asked, cookie, ask, reply };
 }
 
 describe("a game's requirements", () => {
-  it("keeps the lines Claude copied from a page it fetched, and shares them between accounts", async () => {
-    const t = await lookup([report(good)]);
-    const r = await t.read("forza horizon 5");
+  it("asks the device to look, reads the page itself, keeps the lines that are on it, and shares them between accounts", async () => {
+    const t = await lookup();
+    expect(await t.reply("forza horizon 5")).toEqual({ requirements: null, lookup: true });
+    const { requirements: r } = await t.reply("forza horizon 5", { url: URL_, requirements: good });
     expect(r).toMatchObject({
       game: "Forza Horizon 5", source: { url: URL_, label: "Steam store page" },
       minimum: { cpu: "Intel i5-4460 or AMD Ryzen 3 1200", memoryGb: 8, storageGb: 110 },
       recommended: { gpu: "NVidia GTX 1070, AMD RX 590, OR Intel Arc A750", memoryGb: 16 },
     });
-    expect(t.seen[0].tools).toEqual(expect.arrayContaining([
-      expect.objectContaining({ type: "web_fetch_20260209" }),
-      expect.objectContaining({ name: "report_requirements" }),
-    ]));
-    // The same game in other words, from another account, comes from what was read.
+    expect(t.asked).toEqual([URL_]);
+    // The same game in other words, from another account, comes from what was kept.
     const other = await t.signUp("bo@example.com");
-    expect((await t.read("Forza-Horizon 5", other))?.game).toBe("Forza Horizon 5");
-    expect(t.seen).toHaveLength(1);
+    expect((await t.reply("Forza-Horizon 5", undefined, other)).requirements).toEqual(r);
+    expect(t.asked).toHaveLength(1);
   });
 
-  it("sends back a line that isn't on the page, and keeps the corrected report", async () => {
-    const t = await lookup([
-      report({ ...good, minimum: { ...good.minimum, gpu: "NVIDIA GeForce GTX 970 4 GB" } }),
-      report({ ...good, minimum: { ...good.minimum, memoryGb: 12 } }, []),
-      report(good, []),
-    ]);
-    expect((await t.read("Forza Horizon 5"))?.minimum?.gpu).toBe("NVidia GTX 970, AMD RX 470, OR Intel Arc A380");
-    expect(JSON.stringify(t.seen[1].messages)).toContain("isn't on the page as written");
-    expect(JSON.stringify(t.seen[2].messages)).toContain("minimum.memoryGb (12 GB) isn't on the page");
+  it("keeps nothing when a line isn't on the page, or only in the page's code", async () => {
+    const t = await lookup();
+    for (const minimum of [{ ...good.minimum, gpu: "NVIDIA GeForce GTX 970 4 GB" }, { ...good.minimum, memoryGb: 12 }, { cpu: "Intel i9" }]) {
+      expect(await t.reply("Forza Horizon 5", { url: URL_, requirements: { minimum } })).toEqual({ requirements: null });
+    }
+    expect(await t.reply("Forza Horizon 5")).toEqual({ requirements: null, lookup: true });
   });
 
-  it("refuses a page Claude didn't fetch, and remembers a game it couldn't find", async () => {
-    const t = await lookup([report({ ...good, url: "https://requirements.example.com/forza" }), { tool: { name: "report_requirements", input: { found: false } } }]);
-    expect(await t.read("Forza Horizon 5")).toBeNull();
-    expect(JSON.stringify(t.seen[1].messages)).toContain("a page you fetched with web_fetch");
-    expect(await t.read("Forza Horizon 5")).toBeNull();
-    expect(t.seen).toHaveLength(2);
+  it("reads only https pages that answer as text, within a size limit", async () => {
+    const big = "https://example.com/big";
+    const pdf = "https://example.com/req.pdf";
+    const hop = "https://example.com/moved";
+    const t = await lookup({
+      [big]: () => new Response("x".repeat(4 * 1024 * 1024), { headers: { "content-type": "text/html" } }),
+      [pdf]: () => new Response(PAGE, { headers: { "content-type": "application/pdf" } }),
+      [hop]: () => new Response(null, { status: 302, headers: { location: "http://example.com/plain" } }),
+      "http://example.com/plain": () => new Response(PAGE, { headers: { "content-type": "text/html" } }),
+    });
+    for (const url of [big, pdf, hop]) expect(await t.reply("Forza Horizon 5", { url, requirements: good })).toEqual({ requirements: null });
+    expect(t.asked).toEqual([big, pdf, hop]);
+    expect((await t.ask("Forza Horizon 5", { url: "http://example.com/plain", requirements: good })).status).toBe(400);
   });
 
-  it("needs an account and a name, and counts a lookup as one of the day's questions", async () => {
-    const t = await lookup([report(good), { tool: { name: "report_requirements", input: { found: false } } }], { CHAT_DAILY_LIMIT: "1" });
-    expect((await t.ask("Forza Horizon 5", "")).status).toBe(401);
+  it("remembers a game the device couldn't find for a week, without undoing one that was found", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const t = await lookup();
+    expect(await t.reply("Some Indie Game", null)).toEqual({ requirements: null });
+    expect(await t.reply("Some Indie Game")).toEqual({ requirements: null });
+    const { requirements: kept } = await t.reply("Forza Horizon 5", { url: URL_, requirements: good });
+    expect((await t.reply("Forza Horizon 5", null)).requirements).toEqual(kept);
+    vi.setSystemTime(Date.now() + 8 * 864e5);
+    expect(await t.reply("Some Indie Game")).toEqual({ requirements: null, lookup: true });
+    expect((await t.reply("Forza Horizon 5")).requirements).toEqual(kept);
+  });
+
+  it("needs an account, a name, and what was found in Rig's shape", async () => {
+    const t = await lookup();
+    expect((await t.ask("Forza Horizon 5", undefined, "")).status).toBe(401);
     const bad = await t.ask(" ");
     expect(bad.status).toBe(400);
     expect(await bad.json()).toEqual({ message: "Type the game's name." });
-    expect((await t.ask("Forza Horizon 5")).status).toBe(200);
-    // Already read: no question used.
-    expect((await t.ask("Forza Horizon 5")).status).toBe(200);
-    const over = await t.ask("Another Game");
-    expect(over.status).toBe(429);
-    expect(((await over.json()) as { message: string }).message).toContain("looking up a game counts as one");
+    expect((await t.ask("Forza Horizon 5", { url: URL_, requirements: "8 GB" })).status).toBe(400);
+    expect((await t.ask("Forza Horizon 5", { url: "not an address", requirements: good })).status).toBe(400);
   });
 });
+

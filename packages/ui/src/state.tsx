@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { RecorderLink } from "@rig/core";
 import { defaultAppearance, parseAppearance, type Appearance } from "./appearance";
+import { aiStore, blockOf, type AiLink } from "./ai/store";
 import { appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
-import { alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type ChatMessage, type ChatStore, type ChatSummary, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert } from "@rig/core";
+import { AiUnavailable, alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type ChatMessage, type ChatStore, type ChatSummary, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal } from "@rig/core";
 
 export const routes: Route[] = ["overview", "pc", "chat", "changes", "upgrades", "games", "history", "logs", "recorded", "events", "manuals", "safety", "web", "signin", "settings"];
 
@@ -22,6 +23,8 @@ export interface AppHost {
   openLogs?: () => Promise<void>;
   /** Rig's own updates: checked quietly in the background, installed only when the person picks Update. */
   updates?: UpdatesHost;
+  /** Rig's AI, run the way the person picks on this device. Without it the screens use the client alone and never ask. */
+  ai?: AiLink;
 }
 
 /** Where Rig's own update stands. */
@@ -114,6 +117,8 @@ export interface Data {
   unseenChanges: number;
   /** The on-screen PC's readings as they came in, oldest first, the last ten minutes of them, for the live charts. */
   live: LivePoint[];
+  /** Changes Claude proposed from the person's own Claude app (MCP), as they stand here, by proposal id. */
+  claude: Record<string, Proposal>;
 }
 
 /** A live reading of the whole PC: its main readings as a history point, and every sensor's value by id. */
@@ -382,7 +387,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, sideMini: storage.get("rig.sideMini") === "1", recordingId: null,
     tempUnit: storedTempUnit(),
   }));
-  const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [] });
+  const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {} });
   const [loaded, setLoaded] = useState(false);
   /** Why the first read failed or stalled, or null while it hasn't. */
   const [failed, setFailed] = useState<string | null>(null);
@@ -568,8 +573,27 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       void chatStore.get(pc, id).then((c) => c && chatStore.save({ ...c, messages: c.messages.map(f) })).catch(() => {});
     };
 
-    const patchProposal = (proposalId: string, patch: Partial<NonNullable<ChatMessage["proposal"]>>, home = homeNow()) =>
-      patchChat(home, (m) => (m.proposal?.id === proposalId ? { ...m, proposal: { ...m.proposal, ...patch } } : m));
+    /** A change Claude proposed from the person's own Claude app. It lives apart from any chat, as it stands here. */
+    const claudeProposal = (id: string): Proposal | undefined =>
+      dataNow.current.claude[id] ?? host.ai?.ai.mcp?.activity().find((a) => a.proposal?.id === id)?.proposal;
+    /** A proposal by id: Claude's, or one on a message of the chat on screen. */
+    const proposalOf = (id: string): { p: Proposal; messageId?: string } | null => {
+      const c = claudeProposal(id);
+      if (c) return { p: c };
+      const m = dataNow.current.chat.find((x) => x.proposal?.id === id);
+      return m?.proposal ? { p: m.proposal, messageId: m.id } : null;
+    };
+    const patchProposal = (proposalId: string, patch: Partial<Proposal> | ((p: Proposal) => Partial<Proposal>), home = homeNow()) => {
+      const f = typeof patch === "function" ? patch : () => patch;
+      if (claudeProposal(proposalId)) {
+        setData((d) => {
+          const was = d.claude[proposalId] ?? claudeProposal(proposalId);
+          return was ? { ...d, claude: { ...d.claude, [proposalId]: { ...was, ...f(was) } } } : d;
+        });
+        return;
+      }
+      patchChat(home, (m) => (m.proposal?.id === proposalId ? { ...m, proposal: { ...m.proposal, ...f(m.proposal) } } : m));
+    };
 
     const patchScript = (messageId: string, patch: Partial<NonNullable<ChatMessage["script"]>>, home = homeNow()) =>
       patchChat(home, (m) => (m.id === messageId && m.script ? { ...m, script: { ...m.script, ...patch } } : m));
@@ -578,6 +602,10 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const send = (q: string, drop: string[] = []) => {
       if (!q.trim() || dataNow.current.answering) return;
       if (location.hash !== "#chat") location.hash = "chat";
+      // Rig's AI isn't set up, or runs in the person's Claude app: Ask shows how, with the question kept for them.
+      const ai = host.ai && aiStore(host.ai);
+      if (ai && blockOf(ai.get())) { ai.hold(q.trim()); return; }
+      ai?.dropHeld();
       const mine: ChatMessage = { id: uid(), from: "you", text: q.trim() };
       const reply: ChatMessage = { id: uid(), from: "rig", text: "", pending: true };
       const history = [...dataNow.current.chat.filter((m) => !m.error && !drop.includes(m.id)), mine];
@@ -598,9 +626,16 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         else if (e.type === "seal") edit((m) => ({ ...m, seal: e.seal }));
         else if (e.type === "error") edit((m) => ({ ...m, error: true, text: m.text || e.message }));
       }, ab.signal)
-        .catch((err: unknown) => edit((m) => ({ ...m, error: true, text: m.text || `Rig couldn't answer just now. ${err instanceof Error ? err.message : ""} Check your internet connection and send it again.`.replace(/\s+/g, " ").trim() })))
+        .catch((err: unknown) => edit((m) => ({ ...m, error: true, text: m.text || (err instanceof AiUnavailable ? aiUnavailable(err) : `Rig couldn't answer just now. ${err instanceof Error ? err.message : ""} Check your internet connection and send it again.`.replace(/\s+/g, " ").trim()) })))
         .finally(() => { if (ab.signal.aborted) return; edit((m) => ({ ...m, pending: false })); setData((d) => ({ ...d, answering: false })); });
       requestAnimationFrame(() => document.querySelector(".chat-composer")?.scrollIntoView({ block: "end" }));
+    };
+
+    /** Rig's AI stopped being ready while it answered: Ask's fix shows again once the way is checked. */
+    const aiUnavailable = (err: AiUnavailable) => {
+      const ai = host.ai && aiStore(host.ai);
+      if (ai && err.status.mode) void ai.check(err.status.mode);
+      return `${err.message} Fix it below, then send it again.`;
     };
 
     const ctx: Actions = {
@@ -659,7 +694,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         set({ review: { ...r, busy: true, error: undefined } });
         const home = homeNow();
         try {
-          const from = r.proposalId ? { proposalId: r.proposalId, messageId: dataNow.current.chat.find((m) => m.proposal?.id === r.proposalId)?.id } : undefined;
+          const from = r.proposalId ? { proposalId: r.proposalId, messageId: proposalOf(r.proposalId)?.messageId } : undefined;
           const change = await client.apply(pcId, r.steps, { title: r.title, why: r.why, by: r.by, from });
           setData((d) => ({ ...d, changes: [change, ...d.changes.filter((c) => c.id !== change.id)] }));
           if (r.proposalId) patchProposal(r.proposalId, { status: "applied", changeId: change.id }, home);
@@ -698,16 +733,15 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       },
 
       commandStep: (proposalId, index, act) => once(`command:${proposalId}:${index}`, async () => {
-        const message = dataNow.current.chat.find((m) => m.proposal?.id === proposalId);
-        const p = message?.proposal;
+        const found = proposalOf(proposalId);
+        const p = found?.p;
         const preview = p?.previews?.[index];
         const was = p?.outcomes?.[index];
         if (!p) return;
         if (!client.caps.applyChanges || !client.previewStep || !client.applyStep || !client.undoStep) { toast(`Changes can only be made in the Rig app on ${pcOf().name}.`); return; }
         const at = <T,>(list: (T | null | undefined)[] | undefined, v: T | null) => p.steps.map((_, i) => (i === index ? v : list?.[i] ?? null));
         const home = homeNow();
-        const patch = (f: (q: NonNullable<ChatMessage["proposal"]>) => Partial<NonNullable<ChatMessage["proposal"]>>) =>
-          patchChat(home, (m) => (m.proposal?.id === proposalId ? { ...m, proposal: { ...m.proposal, ...f(m.proposal) } } : m));
+        const patch = (f: (q: Proposal) => Partial<Proposal>) => patchProposal(proposalId, f, home);
         const keep = (o: StepOutcome) => patch((q) => ({ outcomes: at(q.outcomes, o) }));
         const asked = p.steps[index];
         if (!asked || asked.kind === "fix") return;
@@ -721,7 +755,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           }
           if (act === "apply" && preview?.outcome === "ready" && (!was || was.apply.outcome === "declined") && p.status !== "declined" && !waitingOn(p, index)) {
             if (stale(preview.expiresAt)) { patch((q) => ({ previews: at(q.previews, null) })); return; }
-            const apply = await client.applyStep(pcId, preview.nonce, { title: stepHeadline(asked, preview.verdict.commands, p.looks, machineWord(pcOf().kind)), why: p.why, by: "rig", from: { proposalId, messageId: message.id } });
+            const apply = await client.applyStep(pcId, preview.nonce, { title: stepHeadline(asked, preview.verdict.commands, p.looks, machineWord(pcOf().kind)), why: p.why, by: "rig", from: { proposalId, messageId: found?.messageId } });
             keep({ apply });
           } else if (act === "undo" && was?.apply.outcome === "applied" && was.undo?.outcome !== "undone") {
             keep({ ...was, undo: await client.undoStep(pcId, was.apply.undo.id) });
@@ -763,7 +797,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       }),
 
       declineProposal: (proposalId) => {
-        const p = dataNow.current.chat.find((m) => m.proposal?.id === proposalId)?.proposal;
+        const p = proposalOf(proposalId)?.p;
         const made = p ? appliedCount(p) : 0;
         patchProposal(proposalId, { status: "declined" });
         toast(!made ? "Okay, nothing was changed." : `Okay. ${made === 1 ? "The step you applied stays" : `The ${made} steps you applied stay`}; the rest won't run. Undo them in Changes.`);

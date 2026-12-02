@@ -1,18 +1,20 @@
-// A game's minimum and recommended requirements, read from the game's own store page or its publisher's site. Claude
-// looks with web search and fetch and reports the lines with one report_requirements call; Rig keeps a report only
-// when its page is one Claude read in this lookup and every line, and every number, is on that page as written.
-// Comparing them with a PC is Rig's own code (packages/core/src/canItRun.ts), never the model's.
+// A game's requirements, shared between accounts. The person's own AI finds the page on their device; the server reads
+// that page itself and keeps only the lines that are on it as written (checkRequirements in @rig/ai), so what everyone
+// shares comes from the page, never from what a device says it says.
 
-import Anthropic from "@anthropic-ai/sdk";
-import type { GameRequirements, SpecLevel } from "@rig/core";
-import { MODEL, type Streamer } from "./chat";
+import { checkRequirements } from "@rig/ai";
+import type { GameRequirements, GameRequirementsReply } from "@rig/core";
+import type { AppHono } from "./app";
+import type { Fetch } from "./manuals";
 
 /** Found requirements are read again after this long, since games change them. */
 export const REQUIREMENTS_DAYS = 30;
 /** Rig looks again for a game it couldn't find after this long. */
 export const REQUIREMENTS_MISS_DAYS = 7;
-const MAX_ROUNDS = 5;
 const MAX_NAME = 100;
+const PAGE_MAX_BYTES = 3 * 1024 * 1024;
+const PAGE_TIMEOUT_MS = 15_000;
+const MAX_REDIRECTS = 4;
 
 /** The name as typed, checked: plain text of a sensible length. */
 export function checkGame(raw: unknown): string | { game: string } {
@@ -25,145 +27,89 @@ export function checkGame(raw: unknown): string | { game: string } {
 /** The cache key: the name in lower case with only letters and digits, so "Counter-Strike 2" and "counter strike 2" share one. */
 export const gameKey = (game: string) => game.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
 
-const FINDER = `You find a PC game's system requirements for Rig, a PC helper app. Rig compares them with the person's PC in its own code, so copy them exactly.
-
-- Read the requirements on the game's own store page (Steam, the Epic Games Store, GOG, the Microsoft Store, EA, Ubisoft or Battle.net) or the publisher's or developer's own site. Not on a site that rates PCs or copies requirements from elsewhere. Fetch the page with web_fetch: Rig checks every line against the page you fetched.
-- If a store page only shows an age check or doesn't list the requirements, try the publisher's own page for the game, or the store's news post where the publisher announced them.
-- Use the Windows requirements of the game itself (not a demo, an expansion or a bundle), for the newest version on PC.
-- Copy each line word for word as the page shows it: os, cpu and gpu are the text after "OS:", "Processor:" and "Graphics:". Leave a line out when the page doesn't give it. Never fill one in or guess.
-- memoryGb, vramGb and storageGb are the numbers the page gives in GB. vramGb only when the page asks for video memory separately. ssd only when the page asks for an SSD.
-- Call report_requirements exactly once: found true with the game's name as the page gives it, the page's address and the minimum and recommended lines, or found false if you can't find them. If Rig says something doesn't match the page, fix it and report again.`;
-
-const levelSchema = {
-  type: "object",
-  properties: {
-    os: { type: "string" }, cpu: { type: "string" }, gpu: { type: "string" },
-    memoryGb: { type: "number" }, vramGb: { type: "number" }, storageGb: { type: "number" }, ssd: { type: "boolean" },
-  },
-};
-
-const reportTool: Anthropic.Beta.BetaToolUnion = {
-  name: "report_requirements",
-  description: "Report the game's requirements as the page you fetched lists them, or that you couldn't find them. Call it exactly once.",
-  eager_input_streaming: true,
-  input_schema: {
-    type: "object",
-    properties: {
-      found: { type: "boolean" },
-      game: { type: "string", description: "The game's name as the page gives it." },
-      url: { type: "string", description: "The https address of the page you fetched the requirements from." },
-      minimum: { ...levelSchema, description: "The minimum requirements." },
-      recommended: { ...levelSchema, description: "The recommended requirements, when the page lists them." },
-    },
-    required: ["found"],
-  },
-};
-
-const finderTools: Anthropic.Beta.BetaToolUnion[] = [
-  { type: "web_search_20260209", name: "web_search", max_uses: 4 },
-  { type: "web_fetch_20260209", name: "web_fetch", max_uses: 4, max_content_tokens: 20000 },
-  reportTool,
-];
-
-/** Text as it compares with a page: lower case, without trademark marks, one space between words. */
-const flat = (s: string) => s.toLowerCase().replace(/\((tm|r)\)|[®™*_`]/g, " ").replace(/\s+/g, " ").trim();
-
-const sourceLabel = (host: string): string => {
-  const h = host.replace(/^www\./, "");
-  if (h === "store.steampowered.com") return "Steam store page";
-  if (h.endsWith("epicgames.com")) return "Epic Games Store page";
-  if (h === "gog.com" || h.endsWith(".gog.com")) return "GOG store page";
-  if (h.endsWith("xbox.com") || h === "apps.microsoft.com") return "Microsoft Store page";
-  return h;
-};
-
-/** Checks one level against the page's text. A string says what doesn't match. */
-function checkLevel(raw: unknown, name: string, page: string): SpecLevel | string | undefined {
-  if (raw == null) return undefined;
-  if (typeof raw !== "object") return `${name} must be an object.`;
-  const r = raw as Record<string, unknown>;
-  const out: SpecLevel = {};
-  for (const k of ["os", "cpu", "gpu"] as const) {
-    const v = r[k];
-    if (v == null || v === "") continue;
-    if (typeof v !== "string" || v.length > 300) return `${name}.${k} must be the page's line, as text.`;
-    if (!page.includes(flat(v))) return `${name}.${k} ("${v.slice(0, 80)}") isn't on the page as written. Copy the line word for word, or leave it out.`;
-    out[k] = v.trim();
-  }
-  for (const k of ["memoryGb", "vramGb", "storageGb"] as const) {
-    const v = r[k];
-    if (v == null) continue;
-    if (typeof v !== "number" || !Number.isFinite(v) || v <= 0 || v > 2000) return `${name}.${k} must be a number of GB.`;
-    const n = String(v).replace(/\.0+$/, "");
-    if (!new RegExp(`(^|[^0-9.])${n.replace(".", "\\.")} ?gb`).test(page)) return `${name}.${k} (${v} GB) isn't on the page. Give the number the page gives, or leave it out.`;
-    out[k] = v;
-  }
-  if (r.ssd === true) {
-    if (!/\bssd\b|solid.state/.test(page)) return `${name}.ssd: the page doesn't ask for an SSD.`;
-    out.ssd = true;
-  }
-  return Object.keys(out).length ? out : undefined;
+/** What the device's AI found: an https address and the lines it read there. Null when it's not that shape. */
+function checkFound(raw: unknown): { url: string; requirements: Partial<GameRequirements> } | null {
+  const f = raw as { url?: unknown; requirements?: unknown } | null;
+  if (!f || typeof f !== "object" || typeof f.url !== "string" || f.url.length > 2000) return null;
+  if (!f.requirements || typeof f.requirements !== "object") return null;
+  try { if (new URL(f.url).protocol !== "https:") return null; } catch { return null; }
+  return { url: f.url, requirements: f.requirements as Partial<GameRequirements> };
 }
 
-/**
- * Asks Claude for the game's requirements and keeps them only when they're on a page it fetched. Null when nothing
- * valid was found. Throws only when the API itself fails, so a miss isn't cached for an outage.
- */
-export async function findRequirements(client: Streamer, game: string, now: Date, signal?: AbortSignal): Promise<GameRequirements | null> {
-  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: `Game: ${game}` }];
-  // Every page fetched in this lookup, by address, as text to check lines against.
-  const pages = new Map<string, string>();
+const entities: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " ", reg: "®", trade: "™", copy: "©" };
 
-  for (let round = 0; round < MAX_ROUNDS; round++) {
-    const stream = client.beta.messages.stream({
-      model: MODEL,
-      max_tokens: 16000,
-      output_config: { effort: "low" },
-      system: FINDER,
-      tools: finderTools,
-      messages,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-    }, { signal });
-    for await (const _ of stream) { /* nothing streams to the person; wait for the whole message */ }
-    let msg: Anthropic.Beta.BetaMessage;
-    try { msg = await stream.finalMessage(); } catch (e) {
-      if (e instanceof Anthropic.APIError) throw e;
-      continue;
-    }
+/** A web page as plain text, the way its lines read on screen. */
+export function pageText(html: string): string {
+  return html
+    .replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1\s*>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+      if (e[0] !== "#") return entities[e.toLowerCase()] ?? m;
+      const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+      return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : " ";
+    })
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
-    for (const b of msg.content) {
-      if (b.type === "web_fetch_tool_result" && b.content.type === "web_fetch_result") {
-        const doc = b.content.content as { source?: { type?: string; data?: string } };
-        if (doc.source?.type === "text" && typeof doc.source.data === "string") pages.set(b.content.url, flat(doc.source.data));
+/** The page at `address` as text, following redirects only to https, or null when it can't be read. */
+async function readPage(fetchFn: Fetch, address: string): Promise<string | null> {
+  const signal = AbortSignal.timeout(PAGE_TIMEOUT_MS);
+  let url = address;
+  try {
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      if (new URL(url).protocol !== "https:") return null;
+      const res = await fetchFn(url, { redirect: "manual", headers: { accept: "text/html,text/plain" }, signal });
+      const location = res.headers.get("location");
+      if (res.status >= 300 && res.status < 400 && location) { await res.body?.cancel(); url = new URL(location, url).href; continue; }
+      const type = res.headers.get("content-type") ?? "";
+      if (!res.ok || !res.body || !/^text\/(html|plain)\b/i.test(type)) { await res.body?.cancel(); return null; }
+      if (Number(res.headers.get("content-length")) > PAGE_MAX_BYTES) { await res.body.cancel(); return null; }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let text = "", bytes = 0;
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        bytes += value.length;
+        if (bytes > PAGE_MAX_BYTES) { await reader.cancel(); return null; }
+        text += decoder.decode(value, { stream: true });
       }
+      return pageText(text + decoder.decode());
     }
-
-    if (msg.stop_reason === "refusal") return null;
-    if (msg.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: msg.content }); continue; }
-    const uses = msg.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
-    if (msg.stop_reason !== "tool_use" || uses.length === 0) return null;
-
-    messages.push({ role: "assistant", content: msg.content });
-    const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
-    for (const u of uses) {
-      const fail = (content: string) => results.push({ type: "tool_result", tool_use_id: u.id, is_error: true, content });
-      if (u.name !== "report_requirements") { fail(`Unknown tool ${u.name}`); continue; }
-      const input = (u.input ?? {}) as Record<string, unknown>;
-      if (typeof input.found !== "boolean") { fail("found must be true or false."); continue; }
-      if (!input.found) return null;
-      const url = typeof input.url === "string" ? input.url.trim() : "";
-      const page = pages.get(url);
-      if (!/^https:\/\//.test(url) || page === undefined) { fail("url must be the address of a page you fetched with web_fetch in this lookup. Fetch the page, then report again."); continue; }
-      const minimum = checkLevel(input.minimum, "minimum", page);
-      if (typeof minimum === "string") { fail(minimum); continue; }
-      const recommended = checkLevel(input.recommended, "recommended", page);
-      if (typeof recommended === "string") { fail(recommended); continue; }
-      if (!minimum && !recommended) { fail("Give the minimum or the recommended lines from the page, or report found false."); continue; }
-      const name = typeof input.game === "string" && input.game.trim() && input.game.length <= MAX_NAME ? input.game.trim() : game;
-      return { game: name, ...(minimum ? { minimum } : {}), ...(recommended ? { recommended } : {}), source: { url, label: sourceLabel(new URL(url).hostname) }, readAt: now.toISOString() };
-    }
-    messages.push({ role: "user", content: results });
-  }
+  } catch { /* didn't answer in time, or not an address */ }
   return null;
+}
+
+export function gameRequirementsRoute(app: AppHono, d: { now: () => Date; fetch: Fetch }) {
+  app.post("/api/games/requirements", async (c) => {
+    const body = await c.req.json().catch(() => null) as { found?: unknown } | null;
+    const t = checkGame(body);
+    if (typeof t === "string") return c.json({ message: t }, 400);
+    const store = c.get("store");
+    const key = gameKey(t.game);
+    const now = d.now();
+
+    const cached = await store.gameRequirements(key);
+    const age = (at: string | Date) => now.getTime() - new Date(at).getTime();
+    const kept = cached && "found" in cached && age(cached.found.readAt) < REQUIREMENTS_DAYS * 864e5 ? cached.found : null;
+    if (body?.found === undefined) {
+      if (kept) return c.json<GameRequirementsReply>({ requirements: kept });
+      if (cached && "missedAt" in cached && age(cached.missedAt) < REQUIREMENTS_MISS_DAYS * 864e5) return c.json<GameRequirementsReply>({ requirements: null });
+      return c.json<GameRequirementsReply>({ requirements: null, lookup: true });
+    }
+    // One device not finding it doesn't undo what another found.
+    if (body.found === null) {
+      if (!kept) await store.saveGameRequirements(key, null, now);
+      return c.json<GameRequirementsReply>({ requirements: kept });
+    }
+    const found = checkFound(body.found);
+    if (!found) return c.json({ message: "found must be the page's https address and the requirements read there." }, 400);
+    const page = await readPage(d.fetch, found.url);
+    const read = page === null ? null : checkRequirements(found.requirements, found.url, page, t.game, now);
+    if (!read || typeof read === "string") return c.json<GameRequirementsReply>({ requirements: null });
+    await store.saveGameRequirements(key, read, now);
+    return c.json<GameRequirementsReply>({ requirements: read });
+  });
 }

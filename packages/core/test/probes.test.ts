@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CustomLog, LocalClient, MemoryStore, checkProbe, customRecordings, customTable, probeWhen, scriptHash, type ChatEvent, type ProbeEdit, type RecorderLink } from "../src";
+import { CustomLog, LocalClient, MemoryStore, checkProbe, customRecordings, customTable, probeWhen, scriptHash, type ChatEvent, type ChatRequest, type ProbeEdit, type RecorderLink, type RigAi } from "../src";
 import { SimulatedLink, fixtures } from "../src/demo";
-import type { CloudClient } from "../src/cloud";
 
 const NOW = Date.UTC(2026, 10, 18, 12);
 const fill = { id: "c-1", by: "chat" as const, now: NOW };
@@ -119,23 +118,22 @@ describe("LocalClient and custom logs from the chat", () => {
       readCustom: async () => ({ records: [], cursor: null, more: false }),
     };
     const sim = new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts, { now: () => NOW });
-    let sent: { probes?: unknown } | undefined;
+    let sent: ChatRequest | undefined;
     const add = checkProbe({ label: "Hot", source: { kind: "sensor", match: "GPU" } }, fill);
     const script = checkProbe({ label: "S", source: { kind: "script", text: "Get-Date" } }, { ...fill, id: "c-2" });
     if (typeof add === "string" || typeof script === "string") throw new Error("bad spec");
-    const cloud = {
-      signedIn: async () => true, sync: async () => ({}), putRecording: async () => {},
-      chat: async (_id: string, _h: unknown, onEvent: (e: ChatEvent) => void, _s: unknown, live?: { probes?: unknown }) => {
-        sent = live;
+    const ai = {
+      ask: async (req: ChatRequest, onEvent: (e: ChatEvent) => void) => {
+        sent = req;
         onEvent({ type: "probe", op: "add", probe: add });
         onEvent({ type: "probe", op: "add", probe: script });
         onEvent({ type: "probe", op: "remove", id: "c-old" });
         onEvent({ type: "script", probe: script });
         onEvent({ type: "done" });
       },
-    } as unknown as CloudClient;
+    } as unknown as RigAi;
     const client = new LocalClient({ ...sim, hello: () => sim.hello(), inventory: () => sim.inventory(), facts: () => sim.facts(), snapshot: () => sim.snapshot(), apply: (c) => sim.apply(c), events: async () => [] },
-      new MemoryStore(), cloud, { tickMs: 1e9, syncEveryMs: 1e9, now: () => NOW, recorder });
+      new MemoryStore(), null, { tickMs: 1e9, syncEveryMs: 1e9, now: () => NOW, recorder, ai });
     await client.start();
     const seen: ChatEvent[] = [];
     await client.chat(client.id, [{ id: "1", from: "you", text: "log it" }], (e) => seen.push(e));

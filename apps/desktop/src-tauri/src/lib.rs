@@ -1,17 +1,21 @@
 //! Rig's desktop shell. The screens and all the logic live in TypeScript
 //! (packages/core and packages/ui); this side only does what a web page can't:
-//! start the elevated helper, keep data on disk, keep the sign-in token in
-//! the keychain, start with Windows when the person turns that on, read
-//! the background recorder's log, and install updates.
+//! start the elevated helper, keep data on disk, keep the sign-in token and
+//! the person's Anthropic key in the keychain, run the person's Claude Code,
+//! relay Rig's MCP tools to their Claude app, start with Windows when the
+//! person turns that on, read the background recorder's log, and install updates.
 
+mod claude;
 mod clipboard;
 mod helper;
+pub mod mcp;
 mod recorder;
 mod secrets;
 mod store;
 
 use serde_json::Value;
-use tauri::{Manager, State};
+use std::sync::Arc;
+use tauri::{Emitter, Manager, State};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 use tauri_plugin_opener::OpenerExt;
 
@@ -41,10 +45,60 @@ fn changes_list(store: State<'_, store::Store>) -> R<Vec<Value>> { store.changes
 fn change_put(store: State<'_, store::Store>, change: Value) -> R<()> { store.put_change(&change) }
 
 #[tauri::command]
-fn token_get() -> R<Option<String>> { secrets::get() }
+fn token_get() -> R<Option<String>> { secrets::get(secrets::ACCOUNT) }
 
 #[tauri::command]
-fn token_set(token: Option<String>) -> R<()> { secrets::set(token.as_deref()) }
+fn token_set(token: Option<String>) -> R<()> { secrets::set(secrets::ACCOUNT, token.as_deref()) }
+
+/// The person's own Anthropic API key, for running Rig's AI with it.
+#[tauri::command]
+fn ai_key_get() -> R<Option<String>> { secrets::get(secrets::ANTHROPIC_KEY) }
+
+/// Keeps the key, or removes it when `key` is null.
+#[tauri::command]
+fn ai_key_set(key: Option<String>) -> R<()> { secrets::set(secrets::ANTHROPIC_KEY, key.as_deref()) }
+
+/// Whether Claude Code is installed on this PC, its version, and whether it's signed in.
+#[tauri::command]
+async fn claude_code_info() -> R<claude::Info> { claude::info().await }
+
+/// Opens a terminal running Claude Code's own sign-in. Rig reads nothing from it.
+#[tauri::command]
+fn claude_code_sign_in() -> R<()> { claude::open_sign_in() }
+
+/// Runs Claude Code headless, sending each line of its output to the page as it comes.
+#[tauri::command]
+async fn claude_code_run(
+    runs: State<'_, claude::Runs>,
+    id: String,
+    req: claude::RunRequest,
+    lines: tauri::ipc::Channel<String>,
+) -> R<claude::Done> {
+    claude::run(&runs, id, req, |line| {
+        let _ = lines.send(line);
+    })
+    .await
+}
+
+/// Stops a run. False when it had already ended.
+#[tauri::command]
+fn claude_code_cancel(runs: State<'_, claude::Runs>, id: String) -> bool { runs.cancel(&id) }
+
+/// What a Claude app runs to reach Rig's tools: this program with `--mcp`.
+#[tauri::command]
+fn mcp_launch() -> R<Value> { mcp::launch() }
+
+/// The page listens for the "mcp" event now: sends it the messages that waited, and answers who's connected.
+#[tauri::command]
+fn mcp_serve(server: State<'_, Arc<mcp::Server>>) -> Vec<mcp::PeerInfo> { server.serve() }
+
+/// A reply or a notification to one connected AI app.
+#[tauri::command]
+fn mcp_send(server: State<'_, Arc<mcp::Server>>, peer: String, message: Value) -> R<()> { server.send(&peer, &message) }
+
+/// Adds Rig to Claude Desktop's tools, after the person pressed the button.
+#[tauri::command]
+fn mcp_add_to_claude_desktop() -> R<&'static str> { mcp::add_to_claude_desktop() }
 
 /// Whether the background recorder is installed and running, and how much its log takes.
 #[tauri::command]
@@ -141,10 +195,19 @@ pub fn run() {
             std::fs::create_dir_all(&dir)?;
             app.manage(store::Store::open(&dir.join("rig.db"))?);
             app.manage(helper::Helper::default());
+            app.manage(claude::Runs::default());
+            let handle = app.handle().clone();
+            let server = mcp::Server::new(move |e| {
+                let _ = handle.emit("mcp", e);
+            });
+            mcp::listen(server.clone());
+            app.manage(server);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             helper_call, kv_get, kv_set, history_add, history_since, changes_list, change_put, token_get, token_set,
+            ai_key_get, ai_key_set, claude_code_info, claude_code_sign_in, claude_code_run, claude_code_cancel,
+            mcp_launch, mcp_serve, mcp_send, mcp_add_to_claude_desktop,
             recorder_status, recorder_read, recorder_set, recorder_read_custom, recorder_approve_script, command_approve, open_logs, clipboard_text
         ])
         .run(tauri::generate_context!())
