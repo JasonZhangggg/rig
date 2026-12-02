@@ -5,11 +5,11 @@
 // same colors on the pins in 3D so the two can be matched at a glance.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import type { BoardItem, BoardShape } from "@rig/core";
 import { makeBoard, pinNumber, type BoardNode } from "./board3d";
 import { canvasTex, isSharedTexture, rbox, realMaterial, type Kit } from "./parts3d";
 import { contrast, reducedMotion } from "./appearance";
+import { bakeRoom, redrawOnRestore } from "./room3d";
 import { createSceneLabels, type LabelItem, type LabelPoint } from "./sceneLabels";
 
 export { pinNumber } from "./board3d";
@@ -169,11 +169,7 @@ export function createBoardScene(
   container.appendChild(card);
 
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  scene.environment = pmrem.fromScene(room, 0.04).texture;
-  room.dispose();
-  pmrem.dispose();
+  scene.environment = bakeRoom(renderer);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x9a968c, 0.55));
   const key = new THREE.DirectionalLight(0xfff8ef, 1.8);
   key.position.set(-4.5, 5, 3);
@@ -905,6 +901,7 @@ export function createBoardScene(
     if (moving) invalidate();
   }
   invalidate();
+  const unRestore = redrawOnRestore(renderer, scene, invalidate);
 
   return {
     highlight,
@@ -919,6 +916,7 @@ export function createBoardScene(
       disposed = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      unRestore();
       clearFocus();
       hoverHalos.forEach(freeMesh);
       freeCables();
