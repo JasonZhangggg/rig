@@ -156,7 +156,6 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
   };
   const hotDeg = temp(story.hotLine, { mark: "degree" });
 
-  // A day's own figures, for the card that a hover, a tap or the arrow keys open over it.
   const perDay = useMemo(() => story.days.map((d) => {
     let top: number | null = null, gameWindows = 0;
     for (const p of story.points) {

@@ -39,7 +39,6 @@ export interface Line {
   sev?: Severity;
   /** A share from 0 to 1, drawn as a thin bar under the row. */
   meter?: number;
-  /** What the bar's hover card says. */
   tip?: TipContent;
   onClick: () => void;
 }
