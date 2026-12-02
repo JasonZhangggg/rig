@@ -404,15 +404,6 @@ export class Store {
     }));
   }
 
-  /** Counts one question and says whether it's within today's allowance. */
-  async useChat(userId: string, limit: number, now = new Date()): Promise<boolean> {
-    const day = now.toISOString().slice(0, 10);
-    const r = await this.db.insertInto("chat_usage").values({ user_id: userId, day, count: 1 })
-      .onConflict((oc) => oc.columns(["user_id", "day"]).doUpdateSet({ count: sql<number>`chat_usage.count + 1` }))
-      .returning("count").executeTakeFirst();
-    return (r?.count ?? 1) <= limit;
-  }
-
   /** Counts each general command proposal by its shape, words from Rig's own lists only. No user or PC. */
   async countShapes(shapes: string[], now = new Date()): Promise<void> {
     if (!shapes.length) return;

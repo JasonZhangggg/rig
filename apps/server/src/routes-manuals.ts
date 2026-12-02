@@ -2,15 +2,15 @@
 // needs an account, and the PC must be on it, like recordings.
 
 import {
-  MANUAL_MAX_BYTES, boardKey,
-  type AddManualRequest, type BoardLayoutReply, type LayoutReading, type Manual, type ManualHit, type ReadLayoutRequest,
+  MANUAL_MAX_BYTES, boardKey, readingProblem,
+  type AddManualRequest, type BoardLayoutReply, type FindManualReply, type FindManualRequest, type LayoutReading, type Manual, type ManualHit,
+  type SaveLayoutRequest,
 } from "@rig/core";
-import { LAYOUT_MODEL, readBoardLayout, type Streamer } from "@rig/ai";
+import { parseReading } from "@rig/ai";
 import type { AppHono, C } from "./app";
 import type { BoardLayoutRow, MachineParts } from "./db";
-import type { Env } from "./env";
 import {
-  MISS_DAYS, checkPages, checkTarget, findManual, openPdf, pdfStream, sourceKey, trimSnippet,
+  MISS_DAYS, checkManualAddress, checkPages, checkTarget, openPdf, pdfStream, sourceKey, trimSnippet,
   type Fetch, type Found,
 } from "./manuals";
 
@@ -24,11 +24,13 @@ export interface ManualDeps {
   machine: (c: C) => Promise<MachineParts<never> | null>;
   notFound: (c: C) => Response;
   now: () => Date;
-  claude: (env: Env) => Streamer;
   fetch: Fetch;
-  /** Questions (and manual lookups) each account gets per day. */
-  dailyLimit: (c: C) => number;
 }
+
+/** What an app from before the person's own AI gets from a route whose body changed. */
+const UPDATE_RIG = "This version of Rig needs an update. Update Rig, then try again.";
+/** The largest picture the app renders a layout page at, so no reading's position can be past it. */
+const LAYOUT_MAX_PX = 2600;
 
 const SEARCH_LIMIT = 20;
 const SEARCH_MAX = 50;
@@ -60,12 +62,14 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
     return c.json(rows.map((r): ManualHit => ({ manualId: r.manualId, title: r.title, part: r.part, page: r.page, snippet: trimSnippet(r.snippet) })));
   });
 
-  // Looks the part's manual up on the maker's site. What was found is shared
-  // between accounts; only a lookup that asks Claude counts against the day's questions.
+  // The person's AI looks the part's manual up on their device; the server keeps the address only when it's the maker's own
+  // PDF. What was found is shared between accounts.
   app.post(`${base}/find`, async (c) => {
     const m = await d.machine(c);
     if (!m) return d.notFound(c);
-    const t = checkTarget(await c.req.json().catch(() => null));
+    const body = await c.req.json().catch(() => null) as Partial<FindManualRequest> | null;
+    if (!body || typeof body !== "object" || body.target === undefined) return c.json({ message: UPDATE_RIG }, 400);
+    const t = checkTarget(body.target);
     if (typeof t === "string") return c.json({ message: t }, 400);
     const store = c.get("store");
     const user = c.get("user");
@@ -73,26 +77,28 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
     const cached = await store.manualSource(key);
     let found: Found | null;
     if (cached && "found" in cached) found = cached.found;
-    else if (cached && d.now().getTime() - cached.missedAt.getTime() < MISS_DAYS * 864e5) found = null;
-    else {
-      if (!c.env.ANTHROPIC_API_KEY) return c.json({ message: "Rig can't look up manuals on this server yet. You can add one from a PDF file instead." }, 503);
-      const limit = d.dailyLimit(c);
-      if (!(await store.useChat(user.id, limit, d.now()))) {
-        return c.json({ message: `You've used today's ${limit} questions, and looking up a manual counts as one. It resets at midnight UTC.` }, 429);
+    else if (body.found === undefined) {
+      if (cached && d.now().getTime() - cached.missedAt.getTime() < MISS_DAYS * 864e5) return c.json<FindManualReply>({ manual: null });
+      return c.json<FindManualReply>({ manual: null, lookup: true });
+    } else if (body.found === null) {
+      await store.saveManualSource(key, null, d.now());
+      return c.json<FindManualReply>({ manual: null });
+    } else {
+      const f = body.found as { url?: unknown; title?: unknown };
+      if (!f || typeof f !== "object" || typeof f.url !== "string" || f.url.length > 2000 || (f.title !== undefined && typeof f.title !== "string")) {
+        return c.json({ message: "found must be the manual's address and title." }, 400);
       }
-      try {
-        found = await findManual(d.claude(c.env), d.fetch, t, c.req.raw.signal);
-      } catch {
-        return c.json({ message: "Rig couldn't look for the manual just now. Try again in a minute." }, 502);
-      }
+      const opened = await checkManualAddress(d.fetch, t.maker, f.url);
+      // The device's AI picked a wrong address. That isn't a miss for everyone: the next device may find the right one.
+      if (typeof opened === "string") return c.json<FindManualReply>({ manual: null });
+      found = { ...opened, title: (f.title ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
       await store.saveManualSource(key, found, d.now());
     }
-    if (!found) return c.json({ manual: null });
     const manual = await store.putManual(user.id, m.id, {
       id: crypto.randomUUID(), part: t.part, kind: t.kind, maker: t.maker, model: t.model,
       title: found.title || `${t.maker} ${t.model} user manual`, url: found.url, host: found.host, source: "found", bytes: found.bytes,
     }, d.now());
-    return c.json({ manual });
+    return c.json<FindManualReply>({ manual });
   });
 
   // A PDF the person picked on their device. Only its details come here; the file stays there.
@@ -177,41 +183,51 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
     return c.json(reply(await c.get("store").boardLayout(boardKey(maker, model)), d.now()));
   });
 
-  // The app sends the manual's layout page as a picture. The board is the
-  // manual's, not the request's, and only a manual found on the maker's site
-  // counts, so what everyone shares comes from the maker's own manual.
+  // The person's AI reads the manual's layout page on their device. The board is the manual's, not the request's, and only a
+  // manual found on the maker's site counts, so what everyone shares comes from the maker's own manual. One device claims
+  // the read; only that account's reading is kept, and only when it has the shape of a board.
   app.post(`${base}/:mid/layout`, async (c) => {
     const m = await d.machine(c);
     if (!m) return d.notFound(c);
     const man = await manualOf(c, m);
     if (!man) return noManual(c);
     if (man.kind !== "motherboard" || man.source !== "found") return c.json({ message: "Rig reads layouts from a motherboard manual it found on the maker's site." }, 400);
-    const body = await c.req.json().catch(() => null) as Partial<ReadLayoutRequest> | null;
+    const body = await c.req.json().catch(() => null) as (Partial<SaveLayoutRequest> & { image?: unknown }) | null;
+    if (body?.image !== undefined) return c.json({ message: UPDATE_RIG }, 400);
     const page = body?.page;
     if (typeof page !== "number" || !Number.isInteger(page) || page < 1 || (man.pageCount && page > man.pageCount)) return c.json({ message: "page must be one of the manual's pages." }, 400);
-    if (body?.mediaType !== "image/png" && body?.mediaType !== "image/jpeg") return c.json({ message: "The page must be a PNG or JPEG picture." }, 400);
-    if (typeof body.image !== "string" || body.image.length < 100 || !/^[A-Za-z0-9+/=]+$/.test(body.image.slice(0, 2000))) return c.json({ message: "image must be the picture as base64." }, 400);
-    const w = body.width, h = body.height;
-    if (typeof w !== "number" || typeof h !== "number" || w < 200 || h < 200 || w > 2600 || h > 2600) return c.json({ message: "The picture must be 200 to 2600 pixels a side." }, 400);
-    const text = typeof body.text === "string" ? body.text.slice(0, 6000) : undefined;
 
     const store = c.get("store");
+    const user = c.get("user");
     const key = boardKey(man.maker, man.model);
     const now = d.now();
-    const had = reply(await store.boardLayout(key), now);
-    if (had.status !== "none") return c.json(had, had.status === "reading" ? 202 : 200);
-    if (!c.env.ANTHROPIC_API_KEY) return c.json({ message: "Rig can't read board layouts on this server yet." }, 503);
-    if (!(await store.claimBoardLayout(key, { maker: man.maker, model: man.model, page, userId: c.get("user").id }, now, LAYOUT_STALE_MS, LAYOUT_RETRY_MS))) {
-      return c.json(reply(await store.boardLayout(key), d.now()), 202);
+
+    if (body!.reading === undefined) {
+      const had = reply(await store.boardLayout(key), now);
+      if (had.status !== "none") return c.json(had, had.status === "reading" ? 202 : 200);
+      if (!(await store.claimBoardLayout(key, { maker: man.maker, model: man.model, page, userId: user.id }, now, LAYOUT_STALE_MS, LAYOUT_RETRY_MS))) {
+        return c.json(reply(await store.boardLayout(key), d.now()), 202);
+      }
+      return c.json<BoardLayoutReply>({ status: "reading", read: true });
     }
-    try {
-      const read = await readBoardLayout(d.claude(c.env), { image: body.image, mediaType: body.mediaType, width: w, height: h, text }, { maker: man.maker, model: man.model }, c.req.raw.signal);
-      await store.finishBoardLayout(key, { reading: read.reading ?? undefined, problem: read.problem, reader: LAYOUT_MODEL, inputTokens: read.inputTokens, outputTokens: read.outputTokens, ms: read.ms }, d.now());
-    } catch {
-      // The API failed: let the next PC try again rather than wait a week.
-      await store.finishBoardLayout(key, { problem: "api" }, new Date(0));
-      return c.json({ message: "Rig couldn't read the board's layout just now. It'll try again later." }, 502);
+
+    const row = await store.boardLayout(key);
+    if (row?.status !== "reading" || row.read_by !== user.id) return c.json({ message: "Another PC is reading this board's layout, or it's already read." }, 409);
+    if (body!.reading === null) await store.finishBoardLayout(key, { problem: "the device couldn't read it" }, now);
+    else {
+      const reading = cleanReading(body!.reading);
+      const problem = reading ? readingProblem(reading) : "not a layout reading";
+      await store.finishBoardLayout(key, problem ? { problem } : { reading }, now);
     }
     return c.json(reply(await store.boardLayout(key), d.now()));
   });
+}
+
+/** A reading as Rig keeps one: the reader's own cleaning, with every position on a picture Rig could have rendered. */
+function cleanReading(raw: unknown): LayoutReading | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = parseReading(JSON.stringify(raw));
+  if (!r) return null;
+  const onPicture = (n: number) => n >= 0 && n <= LAYOUT_MAX_PX;
+  return r.board.every(onPicture) && r.items.every((it) => it.slice(2).every((n) => onPicture(n as number))) ? r : null;
 }

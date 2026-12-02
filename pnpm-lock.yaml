@@ -69,9 +69,6 @@ importers:
 
   apps/server:
     dependencies:
-      '@anthropic-ai/sdk':
-        specifier: ^1.9.0
-        version: 1.9.0(zod@4.6.7)
       '@rig/ai':
         specifier: workspace:*
         version: link:../../packages/ai
