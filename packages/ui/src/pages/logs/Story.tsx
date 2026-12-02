@@ -167,7 +167,7 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
     return { top, games: gameWindows * (WINDOW / MIN) };
   }), [story]);
   const scrub = useScrub({
-    n: 7, w, x: (i) => (x(story.days[i]) + x(story.days[i] + DAY)) / 2,
+    n: 7, w, h, x: (i) => (x(story.days[i]) + x(story.days[i] + DAY)) / 2, y: (i) => (perDay[i].top == null ? null : y(perDay[i].top!)),
     tip: (i) => {
       const { top, games } = perDay[i];
       const title = i === 6 ? "Today" : dateText(new Date(story.days[i]), { weekday: "short", month: "short", day: "numeric" });

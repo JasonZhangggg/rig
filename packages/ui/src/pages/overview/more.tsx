@@ -121,7 +121,8 @@ export function TrendWidget(props: WidgetProps) {
   const yOf = (v: number) => 40 - ((v - lo) / (hi - lo || 1)) * 40;
   const color: Record<string, string> = { cpu: "var(--s-c-ink)", gpu: "var(--s-b)" };
   const scrub = useScrub({
-    n: shown.length, w: 100, x: (i) => xOf(shown[i].t),
+    n: shown.length, w: 100, h: 40, x: (i) => xOf(shown[i].t),
+    y: (i) => { const v = series.map((s) => s.pick(shown[i])).filter((v): v is number => v != null); return v.length ? yOf(Math.max(...v)) : null; },
     tip: (i) => ({
       title: dateText(new Date(shown[i].t), { hour: "numeric", minute: "2-digit" }),
       rows: series.map((s) => ({ name: s.label, value: fmt(s.pick(shown[i])), color: color[s.key] })),

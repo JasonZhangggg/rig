@@ -29,7 +29,9 @@ function place(a: Anchor, w: number, h: number) {
   if (a.side === "beside") {
     const right = a.left + 12;
     const left = right + w > vw - EDGE ? a.left - 12 - w : right;
-    return { left: Math.max(EDGE, left), top: Math.min(Math.max(EDGE, a.top), vh - h - EDGE) };
+    // A point (no height) centers the card on it; a plot's box lines the card up with its top.
+    const top = a.height ? a.top : a.top - h / 2;
+    return { left: Math.max(EDGE, left), top: Math.min(Math.max(EDGE, top), vh - h - EDGE) };
   }
   const cx = a.left + a.width / 2;
   const left = Math.min(Math.max(EDGE, cx - w / 2), vw - w - EDGE);
@@ -102,8 +104,9 @@ function useHideOnScroll(open: boolean, hide: () => void) {
 /**
  * A crosshair for a small line chart: the pointer (or the arrow keys) picks the nearest point across the plot,
  * and the card sits beside that point's line. `x(i)` is point i's x in the svg's own viewBox units, `w` that viewBox's width.
+ * Give `y(i)` and the viewBox height `h` to center the card on the point's height, so it doesn't cover labels along the top.
  */
-export function useScrub({ n, x, w, tip }: { n: number; x: (i: number) => number; w: number; tip: (i: number) => TipContent }) {
+export function useScrub({ n, x, w, y, h, tip }: { n: number; x: (i: number) => number; w: number; y?: (i: number) => number | null; h?: number; tip: (i: number) => TipContent }) {
   const [i, setI] = useState<number | null>(null);
   const svg = useRef<SVGSVGElement | null>(null);
   const hide = useCallback(() => setI(null), []);
@@ -133,7 +136,10 @@ export function useScrub({ n, x, w, tip }: { n: number; x: (i: number) => number
   let node: ReactNode = null;
   if (i != null && i < n && svg.current) {
     const r = svg.current.getBoundingClientRect();
-    const at: Anchor = { left: r.left + (x(i) / w) * r.width, top: r.top, width: 0, height: r.height, side: "beside" };
+    const py = y && h ? y(i) : null;
+    const at: Anchor = py == null
+      ? { left: r.left + (x(i) / w) * r.width, top: r.top, width: 0, height: r.height, side: "beside" }
+      : { left: r.left + (x(i) / w) * r.width, top: r.top + (py / h!) * r.height, width: 0, height: 0, side: "beside" };
     node = <TipCard at={at} tip={tip(i)} />;
   }
   return {

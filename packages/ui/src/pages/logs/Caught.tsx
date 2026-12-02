@@ -116,7 +116,7 @@ function ChartSvg({ samples: all, caught, limit, w, compact, unit, name }: { sam
     return over > 0 ? `${deg(over)} above your normal` : undefined;
   };
   const scrub = useScrub({
-    n: g?.samples.length ?? 0, w, x: (i) => g!.x(g!.samples[i].t),
+    n: g?.samples.length ?? 0, w, x: (i) => g!.x(g!.samples[i].t), h: g?.h, y: (i) => g!.y(g!.samples[i][part]!),
     tip: (i) => {
       const s = g!.samples[i];
       return { title: clock(s.t), rows: [{ name, value: temp(s[part], { mark: "degree" }) }], note: noteAt(s) };
