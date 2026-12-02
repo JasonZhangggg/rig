@@ -1,4 +1,5 @@
 # Throwaway: measurements and pictures for the visualization hill climb. Lives only on claude/viz-lab.
+# Each candidate runs in its own job next to the base, the two measured in turn on the same machine.
 name: Viz lab
 on:
   push:
@@ -6,11 +7,24 @@ on:
     paths: [".github/workflows/viz-lab.yml", "tools/viz-lab.mjs", "tools/viz-lab.env"]
 permissions:
   contents: write
-concurrency: { group: viz-lab, cancel-in-progress: false }
+concurrency: { group: viz-lab, cancel-in-progress: true }
 jobs:
-  lab:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    outputs: { cands: "${{ steps.p.outputs.cands }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          source tools/viz-lab.env
+          echo "cands=$(printf '%s\n' $CANDS | jq -R . | jq -sc .)" >> $GITHUB_OUTPUT
+  lab:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix: { cand: "${{ fromJson(needs.plan.outputs.cands) }}" }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -19,34 +33,49 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --no-save --prefix /tmp/pw playwright@1.63.0 pngjs@7.0.0 && npx --prefix /tmp/pw playwright install --with-deps chromium
       - run: cp tools/viz-lab.mjs /tmp/pw/
-      - name: Build each ref
+      - name: Build the base and the candidate
         run: |
           source tools/viz-lab.env
-          for pair in $REFS; do
+          c="${{ matrix.cand }}"
+          for pair in "base:$BASE" "$c"; do
             tag=${pair%%:*}; ref=${pair#*:}
             git worktree add /tmp/src-$tag origin/$ref
-            (cd /tmp/src-$tag && pnpm install --frozen-lockfile > /dev/null && pnpm --filter @rig/web build > /tmp/build-$tag.log 2>&1) || { echo "build failed: $tag"; tail -30 /tmp/build-$tag.log; }
+            (cd /tmp/src-$tag && pnpm install --frozen-lockfile > /dev/null && pnpm --filter @rig/web build > /tmp/build-$tag.log 2>&1) || { echo "build failed: $tag"; tail -30 /tmp/build-$tag.log; exit 1; }
+            echo "$tag" >> /tmp/tags
           done
-      - name: Measure, interleaved
+      - name: Measure, taking turns
         run: |
           source tools/viz-lab.env
-          rm -rf lab; mkdir -p lab
+          c="${{ matrix.cand }}"; ctag=${c%%:*}
+          mkdir -p lab
           port=4200
-          for pair in $REFS; do tag=${pair%%:*}; port=$((port+1)); (cd /tmp/src-$tag/apps/web && npx vite preview --port $port --strictPort > /tmp/vite-$tag.log 2>&1 &); echo "$tag $port" >> /tmp/ports; done
+          while read tag; do port=$((port+1)); (cd /tmp/src-$tag/apps/web && npx vite preview --port $port --strictPort > /tmp/vite-$tag.log 2>&1 &); echo "$tag $port" >> /tmp/ports; done < /tmp/tags
           sleep 8
           for r in $(seq 1 $REPS); do
+            # The order flips each round, so neither side always goes first.
+            if [ $((r % 2)) = 1 ]; then order=$(cat /tmp/ports); else order=$(tac /tmp/ports); fi
             while read tag port; do
               shot=""; [ "$r" = "1" ] && [ "$SHOTS" = "1" ] && shot=1
-              timeout 900 node /tmp/pw/viz-lab.mjs http://localhost:$port $PWD/lab $tag $r $shot > /dev/null 2> lab/$tag-$r.err || echo "lab failed $tag $r"
-            done < /tmp/ports
+              out=$tag; [ "$tag" = base ] && out=base-for-$ctag
+              timeout 1500 node /tmp/pw/viz-lab.mjs http://localhost:$port $PWD/lab $out $r $shot > /dev/null 2> lab/$out-$r.err || echo "lab failed $out $r"
+            done <<< "$order"
           done
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: lab, path: lab }
+        with: { name: "lab-${{ strategy.job-index }}", path: lab }
+  collect:
+    needs: lab
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: got, pattern: "lab-*" }
       - name: Put the results on this branch
-        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898+github-actions[bot]@users.noreply.github.com"
-          rm -rf lab-out && mkdir lab-out && cp -r lab/* lab-out/
-          git add -A lab-out && git commit -m "Lab results" && git push
+          source tools/viz-lab.env
+          rm -rf lab-out && mkdir -p lab-out/shots
+          for d in got/lab-*; do cp $d/*.json $d/*.err lab-out/ 2>/dev/null || true; cp $d/shots/*.png lab-out/shots/ 2>/dev/null || true; done
+          git add -A lab-out && git commit -m "Lab results: $ROUND" && git push

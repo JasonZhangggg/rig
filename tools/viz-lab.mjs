@@ -34,7 +34,8 @@ const counters = () => {
   requestAnimationFrame(tick);
 };
 
-const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const launch = () => chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+let browser = await launch();
 
 async function open(vp = { width: 1280, height: 800 }, scale = 1) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: scale });
@@ -56,14 +57,14 @@ const now = (p) => p.evaluate(() => performance.now());
 const gl = (p) => p.evaluate(() => ({ ...window.__gl }));
 
 /** Drags across the canvas for about 1.5 s and reads the frames drawn meanwhile. */
-async function orbit(p, sel = "canvas") {
+async function orbit(p, sel = "canvas", steps = 90) {
   const box = await p.locator(sel).first().boundingBox();
   const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
   await p.mouse.move(cx - 150, cy);
   await p.waitForTimeout(300);
   const t0 = await now(p);
   await p.mouse.down();
-  for (let i = 0; i < 90; i++) { await p.mouse.move(cx - 150 + i * 3.3, cy + Math.sin(i / 9) * 30); await p.waitForTimeout(16); }
+  for (let i = 0; i < steps; i++) { await p.mouse.move(cx - 150 + i * (300 / steps), cy + Math.sin(i / 9) * 30); await p.waitForTimeout(16); }
   await p.mouse.up();
   const t1 = await now(p);
   const ticks = (await ticksSince(p, t0)).filter(([t]) => t <= t1);
@@ -97,14 +98,14 @@ async function step(name, f) {
   catch (e) { result.cases[name] = { fail: String(e.message).split("\n")[0].slice(0, 200) }; }
 }
 
-async function proto(query, wait = "__ready") {
+async function proto(query, steps = 90) {
   const { ctx, p } = await open();
   const t0 = Date.now();
   await p.goto(`${base}/proto/?${query}`);
-  await p.waitForFunction((w) => window[w], wait, { timeout: 60000 });
+  await p.waitForFunction(() => window.__ready, null, { timeout: 60000 });
   const ready = Date.now() - t0;
   const stats = await p.evaluate(() => window.__stats);
-  const o = await orbit(p, "#stage canvas");
+  const o = await orbit(p, "#stage canvas", steps);
   const idleDraws = await idle(p);
   const g = await gl(p);
   await ctx.close();
@@ -127,7 +128,7 @@ async function closeUp(p, part) {
 
 // ---------- the cases ----------
 
-for (const b of ["north", "o11", "h5"]) await step(`pc-${b}`, () => proto(`build=${b}`));
+await step("pc-north", () => proto("build=north", 30));
 await step("board-atlas", () => proto("board="));
 await step("board-msi", () => proto("board=&read=msi"));
 
@@ -135,7 +136,7 @@ await step("app-pc", async () => {
   const { ctx, p } = await app("pc");
   await p.locator(".stage canvas").first().waitFor({ timeout: 60000 });
   await p.waitForTimeout(2500);
-  const o = await orbit(p, ".stage canvas");
+  const o = await orbit(p, ".stage canvas", 40);
   const idleDraws = await idle(p);
   await ctx.close();
   return { ...o, idleDraws };
@@ -149,7 +150,7 @@ for (const [name, part] of [["gpu", "Graphics card"], ["board", "Motherboard"]])
     const openMs = await closeUp(p, part);
     await p.waitForTimeout(1200);
     const canvases = await p.locator("canvas").count();
-    const sel = `canvas >> nth=${canvases - 1}`;
+    const sel = ".board-stage canvas";
     const o = await orbit(p, sel);
     const idleDraws = await idle(p);
     await ctx.close();
@@ -180,7 +181,7 @@ await step("churn", async () => {
   }
   await p.waitForTimeout(1500);
   const g = await gl(p);
-  const o = await orbit(p, ".stage canvas");
+  const o = await orbit(p, ".stage canvas", 20);
   const pic = await spread(p, ".stage canvas");
   await ctx.close();
   return { contexts: g.contexts, lost: g.lost, drawnAfter: o.frames, spreadAfter: pic };
@@ -194,17 +195,16 @@ await step("ctxloss", async () => {
     await p.locator(".stage canvas").first().waitFor({ timeout: 60000 });
     await p.waitForTimeout(1500);
     if (part) { await closeUp(p, part); await p.waitForTimeout(1000); }
-    const sel = part ? `canvas >> nth=${(await p.locator("canvas").count()) - 1}` : ".stage canvas";
+    const sel = part ? ".board-stage canvas" : ".stage canvas";
     const before = await spread(p, sel);
     const handle = await p.locator(sel).first().elementHandle();
     await handle.evaluate((c) => { const x = c.getContext("webgl2") ?? c.getContext("webgl"); const e = x?.getExtension("WEBGL_lose_context"); e?.loseContext(); window.__lose = e; });
     await p.waitForTimeout(400);
     await p.evaluate(() => window.__lose?.restoreContext());
     await p.waitForTimeout(1500);
-    await orbit(p, sel);
+    await orbit(p, sel, 20);
     await p.waitForTimeout(500);
-    const now2 = (await p.locator("canvas").count()) - 1;
-    const after = await spread(p, part ? `canvas >> nth=${now2}` : ".stage canvas");
+    const after = await spread(p, sel);
     out[`${name}Before`] = before; out[`${name}After`] = after; out[`${name}Back`] = after > before * 0.5 && after > 3 ? 1 : 0;
     await ctx.close();
   }
@@ -250,6 +250,8 @@ await step("manual", async () => {
 // ---------- pictures ----------
 
 if (shots) {
+  await browser.close().catch(() => {});
+  browser = await launch();
   const snap = async (name, f) => {
     try { await f(); } catch (e) { result.errors.push(`shot ${name}: ${String(e.message).split("\n")[0]}`); }
   };
@@ -282,6 +284,6 @@ if (shots) {
   }
 }
 
-await browser.close();
+await browser.close().catch(() => {});
 writeFileSync(`${out}/${tag}-${rep}.json`, JSON.stringify(result, null, 1));
 console.log(JSON.stringify(result));
