@@ -76,9 +76,11 @@ describe("hover cards on Home", () => {
     expect(await hover([{ kind: "health", style: "number" }], ".f-hnum")).toMatch(/^Lowest scores?Startup and speed\d+/);
   });
 
-  it("says what an area of health takes off the score", async () => {
+  it("says what an area of health takes off the score, not the score printed beside it", async () => {
     const text = await hover([{ kind: "health", opts: { breakdown: true } }], ".f-hparts > li", (els) => els.find((e) => e.textContent?.startsWith("Startup"))!);
-    expect(text).toMatch(/^Startup and speedScore\d+ of 100Takes \d+ points? off the health score$/);
+    expect(text).toMatch(/^Startup and speedOff the health score\d+ points?$/);
+    cleanup();
+    expect(await hover([{ kind: "health", opts: { breakdown: true } }], ".f-hparts > li", (els) => els.find((e) => e.textContent?.startsWith("Storage"))!)).toBe("StorageFull marks, nothing off the score");
   });
 
   it("gives a storage share in GB and against all the space", async () => {

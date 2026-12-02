@@ -141,7 +141,9 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
   // The score is the areas' average, so an area's shortfall over their count is what it takes off the total.
   const partTip = (p: HealthPart): TipContent => {
     const cost = Math.round((100 - p.value) / Math.max(1, all.length));
-    return { title: p.label, rows: [{ name: "Score", value: `${p.value} of 100` }], note: cost > 0 ? `Takes ${cost} ${cost === 1 ? "point" : "points"} off the health score` : undefined };
+    return cost > 0
+      ? { title: p.label, rows: [{ name: "Off the health score", value: `${cost} ${cost === 1 ? "point" : "points"}` }] }
+      : { title: p.label, note: "Full marks, nothing off the score" };
   };
   const scoreOn = known ? { tabIndex: 0, ...t.on(scoreTip) } : {};
   const text = (
