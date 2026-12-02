@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import type { ManualTarget } from "@rig/core";
+import { findManualAddress } from "../src/manuals";
+import { fakeClaude } from "../src/testing";
+
+const board: ManualTarget = { part: "board", kind: "motherboard", maker: "ASUS", model: "ROG STRIX B650-A GAMING WIFI", source: "detected" };
+const URL_ = "https://dlcdnets.asus.com/pub/ASUS/mb/E21369_ROG_STRIX_B650-A_GAMING_WIFI_UM.pdf";
+const report = (input: Record<string, unknown>) => ({ tool: { name: "report_manual", input } });
+
+describe("finding a manual's address", () => {
+  it("gives the address and title Claude found on the maker's site", async () => {
+    const claude = fakeClaude([report({ found: true, url: ` ${URL_} `, title: "ROG STRIX B650-A GAMING WIFI user manual" })]);
+    expect(await findManualAddress(claude.client, board)).toEqual({ url: URL_, title: "ROG STRIX B650-A GAMING WIFI user manual" });
+    expect(JSON.stringify(claude.seen[0].messages)).toContain("asus.com (subdomains count)");
+  });
+
+  it("tells Claude why an address off the maker's site can't be used, and takes the next one", async () => {
+    const claude = fakeClaude([report({ found: true, url: "https://manualslib.example.com/asus.pdf" }), report({ found: true, url: URL_ })]);
+    expect(await findManualAddress(claude.client, board)).toEqual({ url: URL_, title: "ASUS ROG STRIX B650-A GAMING WIFI user manual" });
+    expect(JSON.stringify(claude.seen[1].messages)).toContain("manualslib.example.com isn't ASUS's own site");
+  });
+
+  it("passes each address through the caller's check, and says nothing was found when Claude gives up", async () => {
+    const claude = fakeClaude([report({ found: true, url: URL_ }), report({ found: false })]);
+    const asked: string[] = [];
+    const found = await findManualAddress(claude.client, board, { check: async (c) => { asked.push(c.url); return "That address isn't a PDF file."; } });
+    expect(found).toBeNull();
+    expect(asked).toEqual([URL_]);
+    expect(JSON.stringify(claude.seen[1].messages)).toContain("Rig can't use that address: That address isn't a PDF file.");
+  });
+});

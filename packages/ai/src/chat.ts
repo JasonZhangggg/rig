@@ -6,22 +6,26 @@
 // proposal is shown to the person as a card; nothing changes until they say
 // yes in the app on that PC.
 //
-// The Worker keeps no state between requests. When Claude asks to read the
-// PC, the answer stops with a `reads` event carrying where it left off, signed;
-// the app runs the reads and sends that back with the results. Whether the
-// chat has read outside text (taint) is worked out here and carried the same
-// way, and across answers by each answer's signed seal.
+// When Claude asks to read the PC, the Rig app on it reads right away
+// (`readNow`) and the answer goes on. On Rig's server, which keeps no state
+// between requests, the answer instead stops with a `reads` event carrying
+// where it left off, signed; the app runs the reads and sends that back with
+// the results. Whether the chat has read outside text (taint) is worked out
+// here and carried the same way, and across answers by each answer's signed
+// seal.
+//
+// Rig's tools (`toolDefinitions`, run by `runTool`) are the same for every
+// host: this loop, and Claude Code or Claude Desktop over MCP.
 
 import Anthropic from "@anthropic-ai/sdk";
 import {
   PROBE_LIMITS, RECORD_DEFAULT_MINUTES, RECORD_MAX_MINUTES, RECORD_MIN_MINUTES, captureKinds, captures, catalog, checkProbe, checkRequest, describeCall,
   describeProbes, describeRecording, isActive, limitsOf, manualLink, probeKinds, probeMetrics, probeWhat, probeWhen, summarise, toRequest, validateCall,
-  appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, canonicalRecipe, checkRead, checkStep, commandShape, deviceCommand, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type PcRead, type PcReadResult, type Step, type Tier, type Touch,
+  appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, canonicalRecipe, checkRead, checkStep, commandShape, deviceCommand, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type PcRead, type PcReadResult, type PcReadSpec, type ReadNow, type Step, type Tier, type Touch,
   type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
   type ProbeStatus, type Reading, type RecordingRequest, type ScreenLook, type ScreenLookReply, type Source, type SystemFacts,
 } from "@rig/core";
-import type { PageMatch } from "./db";
-import { excerpt, shortTitle } from "./manuals";
+import { excerpt, shortTitle, type PageMatch } from "./manuals";
 
 export const MODEL = "claude-opus-5-5";
 const MAX_ROUNDS = 6;
@@ -55,7 +59,9 @@ export interface ChatContext {
   searchManuals?: (query: string, part?: string) => Promise<PageMatch[]>;
   /** Live reads: signs where the answer stopped, for the app on the PC to send back with the results. Missing when they can't be done from here. */
   pause?: (p: Progress) => Promise<string>;
-  /** Why the app on this PC can't do live reads, when the question came from it but `pause` is missing. */
+  /** Live reads made right away, by the Rig app on this PC, so the answer goes on without stopping. Used over `pause` when both are given. */
+  readNow?: ReadNow;
+  /** Why the app on this PC can't do live reads, when the question came from it but neither `pause` nor `readNow` is given. */
   readsOff?: string;
   /**
    * Signs a finished answer's text, whether the chat has read outside text by then, and where the answer is: the chat and
@@ -402,7 +408,8 @@ const stepKinds = ["fix", "recipe", ...Object.keys(shorthands), ...Object.keys(n
 // A screen step comes from drive_app, with the look it names.
 const stepList = stepKinds.filter((k) => k !== "screen").map((k) => `{${k}}`).join(", ");
 
-export const tools: Anthropic.Beta.BetaToolUnion[] = [
+/** Rig's own tools, the same for every host: Rig's own loop, and Claude Code or Claude Desktop over MCP. */
+export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
   {
     name: "propose_change",
     description: `Show the person a card proposing changes to their PC. They review and approve it in the Rig app; nothing changes before that. Each step is one of ${stepList}. Prefer a fix when one fits; these are the fixes:\n${catalogText}\nFor a common Windows setting, use one of Rig's recipes when one fits; these are the recipes:\n${recipeText}\nFor one registry value use {registry}, for values in a program's JSON or INI settings file {fileEdit}, for how a service starts {service}, for a firewall rule {firewall}, for a policy value {policy}, to turn a device off or on {device}, for a driver on disk {driver}, to install, update or uninstall an app {app}, for an NVIDIA graphics setting {gpu}, for a firmware (BIOS) setting from Rig's list {firmware}, and to turn Windows Firewall, Defender's real-time protection or SmartScreen off for a while {protection}, never a command, so that it comes back on by itself: Rig writes and checks the PowerShell for them, so prefer them to a hand-written command. For anything else use a command: look with read_pc first, write read as a script that only looks, list everything it touches, and give an undo when one exists. Rig sets the card's risk from the steps and refuses what it can't allow, with the reason.`,
@@ -578,6 +585,11 @@ export const tools: Anthropic.Beta.BetaToolUnion[] = [
       required: ["query"],
     },
   },
+];
+
+/** What Rig's own loop gives Claude: Rig's tools, and Anthropic's web search and fetch, which other hosts bring themselves. */
+export const tools: Anthropic.Beta.BetaToolUnion[] = [
+  ...toolDefinitions,
   { type: "web_search_20260209", name: "web_search", max_uses: 4 },
   { type: "web_fetch_20260209", name: "web_fetch", max_uses: 4, max_content_tokens: 20000 },
 ];
@@ -642,7 +654,7 @@ export function describePC(ctx: ChatContext): string {
     manuals: ctx.manuals?.map((m) => ({ id: m.id, part: m.part, kind: m.kind, pageCount: m.pageCount, indexed: m.indexed, diagrams: m.diagrams.map((d) => `${d.kind}, page ${d.page}`) })),
     recordings: ctx.recordings?.slice(0, 6).map((r) => ({ id: r.id, state: r.state, by: r.by, minutes: r.minutes, started: at(r.startedAt), ends: at(r.endsAt), problem: r.error })),
     customLogs: ctx.probes && describeProbes(ctx.probes).map((p) => { const { label: _label, ...rest } = p as { label?: string; ends: string }; return { ...rest, ends: at(Date.parse(rest.ends)) }; }),
-    liveReads: !!ctx.pause,
+    liveReads: !!(ctx.pause || ctx.readNow),
     commandSteps: !!ctx.commandSteps,
   };
   const block = `The PC (read by Rig, ${view.online ? "live" : `last seen ${view.lastSync}`}):\n${JSON.stringify(data)}`;
@@ -825,12 +837,12 @@ function fenceLook(read: PcRead, look: ScreenLookReply | undefined, pcName: stri
  * The plain line for one tool call, shown while Rig answers, like "Reading Intel's support page". The words are Rig's
  * own, from the tool and what it asked for; only a web search's words and a manual search's are the model's, in quotes.
  */
-export function activityFor(name: string, raw: unknown, ctx: Pick<ChatContext, "view" | "manuals" | "live" | "pause" | "startRecording">): string | null {
+export function activityFor(name: string, raw: unknown, ctx: Pick<ChatContext, "view" | "manuals" | "live" | "pause" | "readNow" | "startRecording">): string | null {
   const input = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const word = machineWord(ctx.view.kind);
   const str = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
   // A look at the PC only happens from the Rig app on it; elsewhere it's refused, so it isn't a step.
-  const looks = !!ctx.live && !!ctx.pause;
+  const looks = !!ctx.live && !!(ctx.pause || ctx.readNow);
   const quoted = (v: string) => `“${v.length > 70 ? `${v.slice(0, 68).trimEnd()}…` : v}”`;
   switch (name) {
     case "web_search": return searchActivity(str(input.query));
@@ -867,12 +879,173 @@ export function activityFor(name: string, raw: unknown, ctx: Pick<ChatContext, "
   }
 }
 
-/** Tools whose results are free text someone else wrote. Reading one taints the chat. */
-function taints(u: Anthropic.Beta.BetaToolUseBlock): boolean {
-  if (u.name === "search_manuals" || u.name === "read_recording") return true;
-  if (u.name !== "read_pc") return false;
-  const spec = checkRead(u.input);
+/** Whether a tool call's result is free text someone else wrote. Reading one taints the chat. */
+export function taints(name: string, input: unknown): boolean {
+  if (name === "search_manuals" || name === "read_recording") return true;
+  if (name !== "read_pc") return false;
+  const spec = checkRead(input);
   return typeof spec !== "string" && readTaints(spec);
+}
+
+/**
+ * What one answer has done with Rig's tools so far, or one MCP session over many calls. Rig's own code decides with it
+ * what the next call may do: once outside text has been read, no change that can't be undone; one card and one
+ * recording per answer; a screen step only from a look Rig made.
+ */
+export interface ToolSession {
+  /** Has read outside text. Sticky. */
+  tainted: boolean;
+  proposed: boolean;
+  recorded: boolean;
+  added: { logs: number; scripts: number };
+  sources: Map<string, Source>;
+  /** What the helper found in app windows so far. A screen step is checked against the look it names. */
+  looks: ScreenLook[];
+  /** The person's question, kept with a recording Rig starts for it. */
+  question: string;
+  /** The round of the answer this call is in, counted across stops; reads stop before MAX_ROUNDS. */
+  round: number;
+  /** How many times the answer has stopped for the PC's reads. */
+  resumes: number;
+}
+
+/** What a tool call gives back: the result for the model, or a read of the PC that the host runs (`runRead`) for it. */
+export type ToolOutcome = { content: string; isError?: boolean } | { read: PcReadSpec };
+
+const failed = (content: string): ToolOutcome => ({ content, isError: true });
+
+/**
+ * Runs one of Rig's tools (`toolDefinitions`) for any host. Every check is Rig's own: what may be proposed, recorded or
+ * logged, and whether the PC can be read from here. A read comes back for the host to run, since only it knows how.
+ */
+export async function runTool(name: string, raw: unknown, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>, now: Date): Promise<ToolOutcome> {
+  const input = (raw ?? {}) as Record<string, unknown>;
+  if (taints(name, input)) s.tainted = true;
+  switch (name) {
+    case "show_steps": {
+      const steps = Array.isArray(input.steps) ? input.steps.filter((x): x is string => typeof x === "string" && !!x.trim()).slice(0, 10) : [];
+      if (!steps.length) return failed("steps must be a list of short sentences");
+      await emit({ type: "steps", steps, ...(input.firmwareSetup === true && ctx.live && ctx.commandSteps ? { firmwareSetup: true as const } : {}) });
+      return { content: "Shown to the person as a numbered list. Don't repeat the steps in text." };
+    }
+    case "read_pc": {
+      const spec = checkRead(input);
+      return readPc(typeof spec !== "string" && spec.kind === "screen" ? "Look in an app's window with drive_app." : spec, ctx, s);
+    }
+    case "propose_change": return propose(input, ctx, s, emit);
+    case "drive_app":
+      if (input.stage === "look") return readPc(checkRead({ kind: "screen", app: input.app, goal: input.goal }), ctx, s);
+      if (input.stage === "change") return propose({ title: input.title, why: input.why, steps: [{ screen: { lookId: input.lookId, to: input.to, does: input.does } }] }, ctx, s, emit);
+      return failed("stage must be look or change.");
+    case "start_recording": return startRecording(input, ctx, s, emit, now);
+    case "read_recording": return readRecording(input, ctx, s);
+    case "add_custom_log": case "propose_script": case "remove_custom_log": {
+      const content = await customLog(name, input, ctx, now, s.added, emit);
+      return { content, ...(content.startsWith("Error: ") ? { isError: true } : {}) };
+    }
+    case "search_manuals": return searchManuals(input, ctx, s);
+    default: return failed(`Unknown tool ${name}`);
+  }
+}
+
+/** A read or a look the PC makes before the answer goes on, when it can be made from here. */
+function readPc(spec: PcReadSpec | string, ctx: ChatContext, s: ToolSession): ToolOutcome {
+  if (typeof spec === "string") return failed(spec);
+  if (!ctx.live) return failed(`This question came from the website, so Rig can't look at ${ctx.view.name} live. Answer from the PC block, which holds its last upload, and tell the person that looking live needs the Rig app on that PC.`);
+  if (!ctx.pause && !ctx.readNow) return failed(`${ctx.readsOff ?? "Rig can't look at this PC live right now."} Answer from the PC block.`);
+  if (s.round >= MAX_ROUNDS - 1 || s.resumes >= MAX_RESUMES) return failed("No more reads in this answer. Answer from what you have.");
+  return { read: spec };
+}
+
+/**
+ * The PC's answers to reads, fenced for the model in the order asked. A look's text is the app's: unless the helper
+ * found it clean, the session has read outside text from here on.
+ */
+function takeReads(reads: PcRead[], got: PcReadResult[], s: ToolSession, pcName: string): Anthropic.Beta.BetaToolResultBlockParam[] {
+  for (const r of reads) {
+    const res = r.kind === "screen" ? got.find((x) => x.id === r.id) : undefined;
+    if (!res?.ok) continue;
+    if (!res.look?.clean) s.tainted = true;
+    if (res.look && isLook(res.look)) s.looks = [...s.looks, res.look].slice(-8);
+  }
+  return reads.map((r) => fenceRead(r, got.find((x) => x.id === r.id), pcName));
+}
+
+/** Runs a read a tool asked for on the PC now, through `ctx.readNow`, and gives its answer as the model sees it. */
+export async function runRead(spec: PcReadSpec, id: string, ctx: ChatContext, s: ToolSession): Promise<{ content: string; isError?: boolean }> {
+  if (!ctx.readNow) return { content: `${ctx.readsOff ?? "Rig can't look at this PC live right now."} Answer from the PC block.`, isError: true };
+  const read = { ...spec, id };
+  const [r] = takeReads([read], await askNow(ctx.readNow, [read]), s, ctx.view.name);
+  return { content: r.content as string, ...(r.is_error ? { isError: true } : {}) };
+}
+
+/** A read that fails on the PC's side reads to the model as unanswered, like a read the PC never sent back. */
+const askNow = (read: ReadNow, reads: PcRead[]) => read(reads).catch((): PcReadResult[] => []);
+
+/** One card, from propose_change or drive_app. */
+async function propose(input: ProposeInput, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>): Promise<ToolOutcome> {
+  if (s.proposed) return failed("Only one card per answer. Mention the other idea in words.");
+  const shapes: string[] = [];
+  const checked = checkProposal(input, ctx, s.tainted, s.looks, shapes);
+  // The count is only for Jason; an answer never waits on it or fails for it.
+  if (shapes.length && ctx.countShapes) await ctx.countShapes(shapes).catch(() => {});
+  if (typeof checked === "string") return failed(checked);
+  const calls = checked.steps.flatMap((x) => (x.kind === "fix" ? [x.call] : []));
+  const looks = s.looks.filter((l) => checked.steps.some((x) => x.kind === "native" && x.op.name === "screen" && x.op.lookId === l.lookId));
+  const proposal: Proposal = {
+    id: uid(), title: checked.title, why: checked.why, steps: checked.steps, tier: checked.tier, rows: rowsFor(checked.steps, ctx), status: "waiting",
+    // Apps from before steps read the fixes from `calls`.
+    ...(calls.length === checked.steps.length ? { calls } : {}),
+    ...(looks.length ? { looks } : {}),
+  };
+  s.proposed = true;
+  await emit({ type: "proposal", proposal });
+  return { content: "Shown as a card with Review and Not now. Nothing has changed yet. Finish with at most one short sentence." };
+}
+
+async function startRecording(input: Record<string, unknown>, ctx: ChatContext, s: ToolSession, emit: (e: ChatEvent) => void | Promise<void>, now: Date): Promise<ToolOutcome> {
+  if (s.recorded) return failed("One recording per answer.");
+  if (!ctx.startRecording) return failed("Rig hasn't seen this PC on the account yet, so it can't record there. Tell the person to open the Rig app on it while signed in.");
+  const req = checkRequest({ reason: input.reason, minutes: input.duration_minutes, capture: input.capture, question: s.question }, { id: uid(), by: "rig", now });
+  if (typeof req === "string") return failed(req);
+  const { info, created } = await ctx.startRecording(req);
+  if (!created) return failed(`A recording is already ${info.state === "pending" ? "waiting for the PC to pick it up" : `running${info.endsAt ? ` until ${localTime(new Date(info.endsAt), ctx.timeZone)}` : ""}`} (id ${info.id}). Don't start another; tell the person to check back when it finishes, or read what it has so far with read_recording.`);
+  s.recorded = true;
+  const queued = !ctx.live;
+  await emit({ type: "recording", request: toRequest(info), queued });
+  const ends = localTime(new Date(now.getTime() + req.minutes * 60_000), ctx.timeZone);
+  return {
+    content: queued
+      ? `Queued for ${req.minutes} minutes. ${ctx.view.name} ${ctx.view.online ? "starts it the next time its Rig app checks in, within about five minutes, so it ends around" : "is offline right now; it starts when the Rig app on it is next open and signed in. If it were on now, it would end around"} ${ends}. A card with the live state and a Stop button is shown. Tell the person what you're recording, that nothing changes on the PC, and when to check back.`
+      : `Recording now for ${req.minutes} minutes. It ends at ${ends}. A card with a Stop button is shown. Tell the person what you're recording, that nothing changes on the PC, and to check back at that exact time.`,
+  };
+}
+
+async function readRecording(input: Record<string, unknown>, ctx: ChatContext, s: ToolSession): Promise<ToolOutcome> {
+  const list = ctx.recordings ?? [];
+  const wanted = typeof input.recording_id === "string" ? list.find((r) => r.id === input.recording_id) : list.find((r) => r.sampleCount > 0 || r.eventCount > 0) ?? list[0];
+  const rec = wanted && ctx.readRecording ? await ctx.readRecording(wanted.id) : null;
+  if (!rec) return failed(list.length ? `No recording with that id. Ids: ${list.map((r) => r.id).join(", ")}` : "There are no recordings on this PC yet.");
+  if (rec.state === "pending") return { content: `Recording ${rec.id} hasn't started yet: it's waiting for the Rig app on the PC to pick it up.` };
+  const limits = limitsOf(ctx.view);
+  const partial = isActive(rec) ? `Still recording${rec.endsAt ? ` until ${localTime(new Date(rec.endsAt), ctx.timeZone)}` : ""}; this is what the server has so far.\n` : "";
+  s.sources.set(`recording:${rec.id}`, { label: `Recording, ${rec.minutes} minutes`, kind: "Your PC" });
+  return { content: partial + describeRecording(rec, summarise(rec, limits), { timeZone: ctx.timeZone, limits }) };
+}
+
+async function searchManuals(input: Record<string, unknown>, ctx: ChatContext, s: ToolSession): Promise<ToolOutcome> {
+  const query = typeof input.query === "string" ? input.query.trim().slice(0, 200) : "";
+  if (!query) return failed("query is required");
+  const read = (ctx.manuals ?? []).filter((m) => m.indexed);
+  if (!read.length || !ctx.searchManuals) return { content: "Rig hasn't read any manuals for this PC yet. Answer from the maker's site, and mention they can add the manual on the part's Manual tab in My PC." };
+  const part = typeof input.part === "string" && read.some((m) => m.part === input.part || m.kind === input.part) ? input.part : undefined;
+  const pages = await ctx.searchManuals(query, part);
+  if (!pages.length) return { content: `Nothing in ${part ? "that manual" : "the manuals"} matched "${query}". Try other words the manual might use, or answer from the maker's site.` };
+  for (const pg of pages) {
+    const url = manualLink(pg.manualId, pg.page);
+    if (!s.sources.has(url)) s.sources.set(url, { label: `${shortTitle(pg)}, page ${pg.page}`, kind: "Manual", url });
+  }
+  return { content: pages.map((pg) => `${pg.title}, page ${pg.page} (part: ${pg.part}):\n${excerpt(pg.text, query)}`).join("\n\n---\n\n") };
 }
 
 /** Runs one answer, or the rest of one after the PC's reads, streaming events to the app. Never throws: problems become an error event. */
@@ -886,31 +1059,24 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
   };
   const messages = p.messages;
   if (!messages.length) { await emit({ type: "error", message: "Ask a question first." }); await emit({ type: "done" }); return; }
-  if (resume) {
-    // The PC's answers go back in the order the model asked.
+  const s: ToolSession = {
+    tainted: p.tainted, proposed: p.proposed, recorded: p.recorded, added: p.added, sources: new Map(p.sources),
+    looks: p.looks ?? [], question: p.question, round: p.round, resumes: p.resumes,
+  };
+  /** Tool results go back in the order the model asked for them. */
+  const inOrder = (results: Anthropic.Beta.BetaToolResultBlockParam[]) => {
     const last = messages[messages.length - 1];
     const order = Array.isArray(last?.content) ? last.content.flatMap((b) => (b.type === "tool_use" ? [b.id] : [])) : [];
-    const read = p.reads.map((r) => fenceRead(r, resume.results.find((x) => x.id === r.id), ctx.view.name));
-    // A look's text is the app's: unless the helper found it clean, the chat has read outside text from here on.
-    for (const r of p.reads) {
-      const got = r.kind === "screen" ? resume.results.find((x) => x.id === r.id) : undefined;
-      if (!got?.ok) continue;
-      if (!got.look?.clean) p.tainted = true;
-      if (got.look && isLook(got.look)) p.looks = [...(p.looks ?? []), got.look].slice(-8);
-    }
-    const all = [...p.results, ...read].sort((x, y) => order.indexOf(x.tool_use_id) - order.indexOf(y.tool_use_id));
-    messages.push({ role: "user", content: all });
-  }
+    return results.sort((x, y) => order.indexOf(x.tool_use_id) - order.indexOf(y.tool_use_id));
+  };
+  if (resume) messages.push({ role: "user", content: inOrder([...p.results, ...takeReads(p.reads, resume.results, s, ctx.view.name)]) });
 
   const system: Anthropic.Beta.BetaTextBlockParam[] = [{ type: "text", text: SYSTEM }, { type: "text", text: describePC(ctx) }];
-  const sources = new Map<string, Source>(p.sources);
   const now = ctx.now ?? new Date();
-  const question = p.question;
-  const added = p.added;
   let text = p.text;
   const say = async (t: string) => { text += t; await emit({ type: "text", text: t }); };
   // The seal covers what the app keeps for this answer: its text, or the error it shows when there's none.
-  const seal = async (kept: string) => { if (ctx.seal && p.at) await emit({ type: "seal", seal: await ctx.seal(kept, p.tainted, p.at) }); };
+  const seal = async (kept: string) => { if (ctx.seal && p.at) await emit({ type: "seal", seal: await ctx.seal(kept, s.tainted, p.at) }); };
   let ended = "";
   // What Rig is doing, for the line the app shows while it answers. The same line twice in a row is shown once.
   let lastDoing = "";
@@ -919,6 +1085,7 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
   try {
     if (!resume) await doing(`Looking over the readings from ${ctx.view.name}`, true);
     for (let round = p.round; round < MAX_ROUNDS; round++) {
+      s.round = round;
       const stream = client.beta.messages.stream({
         model: MODEL,
         max_tokens: 64000,
@@ -963,14 +1130,14 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
 
       for (const b of msg.content) {
         if (b.type === "text") for (const c of b.citations ?? []) {
-          if (c.type === "web_search_result_location" && c.url && !sources.has(c.url)) sources.set(c.url, { label: c.title ?? new URL(c.url).hostname, kind: sourceKind(c.url, c.title ?? ""), url: c.url });
+          if (c.type === "web_search_result_location" && c.url && !s.sources.has(c.url)) s.sources.set(c.url, { label: c.title ?? new URL(c.url).hostname, kind: sourceKind(c.url, c.title ?? ""), url: c.url });
         }
         // Pages from the web are text someone else wrote.
-        if (b.type === "web_search_tool_result" || b.type === "web_fetch_tool_result") p.tainted = true;
+        if (b.type === "web_search_tool_result" || b.type === "web_fetch_tool_result") s.tainted = true;
         if (b.type === "web_fetch_tool_result" && b.content.type === "web_fetch_result") {
           const url = b.content.url;
           const title = (b.content.content as { title?: string | null }).title ?? new URL(url).hostname;
-          if (!sources.has(url)) sources.set(url, { label: title, kind: sourceKind(url, title), url });
+          if (!s.sources.has(url)) s.sources.set(url, { label: title, kind: sourceKind(url, title), url });
         }
       }
 
@@ -983,112 +1150,30 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
       const uses = msg.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
       if (msg.stop_reason !== "tool_use" || uses.length === 0) break;
       // Taint before any proposal in the same round: the model may have asked for both at once.
-      if (uses.some(taints)) p.tainted = true;
+      if (uses.some((u) => taints(u.name, u.input))) s.tainted = true;
 
       messages.push({ role: "assistant", content: msg.content });
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
       const reads: PcRead[] = [];
-      /** A read or a look the PC makes before the answer goes on. */
-      const askPc = (u: Anthropic.Beta.BetaToolUseBlock, spec: ReturnType<typeof checkRead>) => {
-        const fail = (content: string) => results.push({ type: "tool_result", tool_use_id: u.id, is_error: true, content });
-        if (typeof spec === "string") return fail(spec);
-        if (!ctx.live) return fail(`This question came from the website, so Rig can't look at ${ctx.view.name} live. Answer from the PC block, which holds its last upload, and tell the person that looking live needs the Rig app on that PC.`);
-        if (!ctx.pause) return fail(`${ctx.readsOff ?? "Rig can't look at this PC live right now."} Answer from the PC block.`);
-        if (round >= MAX_ROUNDS - 1 || p.resumes >= MAX_RESUMES) return fail("No more reads in this answer. Answer from what you have.");
-        if (reads.length >= READ_LIMITS.perRound) return fail(`At most ${READ_LIMITS.perRound} reads at a time.`);
-        reads.push({ ...spec, id: u.id });
-      };
-      /** One card, from propose_change or drive_app. */
-      const propose = async (u: Anthropic.Beta.BetaToolUseBlock, input: ProposeInput) => {
-        if (p.proposed) return results.push({ type: "tool_result", tool_use_id: u.id, is_error: true, content: "Only one card per answer. Mention the other idea in words." });
-        const shapes: string[] = [];
-        const checked = checkProposal(input, ctx, p.tainted, p.looks, shapes);
-        // The count is only for Jason; an answer never waits on it or fails for it.
-        if (shapes.length && ctx.countShapes) await ctx.countShapes(shapes).catch(() => {});
-        if (typeof checked === "string") return results.push({ type: "tool_result", tool_use_id: u.id, is_error: true, content: checked });
-        const calls = checked.steps.flatMap((s) => (s.kind === "fix" ? [s.call] : []));
-        const looks = (p.looks ?? []).filter((l) => checked.steps.some((s) => s.kind === "native" && s.op.name === "screen" && s.op.lookId === l.lookId));
-        const proposal: Proposal = {
-          id: uid(), title: checked.title, why: checked.why, steps: checked.steps, tier: checked.tier, rows: rowsFor(checked.steps, ctx), status: "waiting",
-          // Apps from before steps read the fixes from `calls`.
-          ...(calls.length === checked.steps.length ? { calls } : {}),
-          ...(looks.length ? { looks } : {}),
-        };
-        p.proposed = true;
-        await emit({ type: "proposal", proposal });
-        results.push({ type: "tool_result", tool_use_id: u.id, content: "Shown as a card with Review and Not now. Nothing has changed yet. Finish with at most one short sentence." });
-      };
       for (const u of uses) {
-        const input = (u.input ?? {}) as Record<string, unknown>;
-        if (u.name === "show_steps") {
-          const steps = Array.isArray(input.steps) ? input.steps.filter((s): s is string => typeof s === "string" && !!s.trim()).slice(0, 10) : [];
-          if (!steps.length) { results.push({ type: "tool_result", tool_use_id: u.id, is_error: true, content: "steps must be a list of short sentences" }); continue; }
-          await emit({ type: "steps", steps, ...(input.firmwareSetup === true && ctx.live && ctx.commandSteps ? { firmwareSetup: true as const } : {}) });
-          results.push({ type: "tool_result", tool_use_id: u.id, content: "Shown to the person as a numbered list. Don't repeat the steps in text." });
-        } else if (u.name === "read_pc") {
-          const spec = checkRead(input);
-          askPc(u, typeof spec !== "string" && spec.kind === "screen" ? "Look in an app's window with drive_app." : spec);
-        } else if (u.name === "propose_change") {
-          await propose(u, input);
-        } else if (u.name === "drive_app") {
-          if (input.stage === "look") askPc(u, checkRead({ kind: "screen", app: input.app, goal: input.goal }));
-          else if (input.stage === "change") await propose(u, { title: input.title, why: input.why, steps: [{ screen: { lookId: input.lookId, to: input.to, does: input.does } }] });
-          else results.push({ type: "tool_result", tool_use_id: u.id, is_error: true, content: "stage must be look or change." });
-        } else if (u.name === "start_recording") {
-          const fail = (content: string) => results.push({ type: "tool_result", tool_use_id: u.id, is_error: true, content });
-          if (p.recorded) { fail("One recording per answer."); continue; }
-          if (!ctx.startRecording) { fail("Rig hasn't seen this PC on the account yet, so it can't record there. Tell the person to open the Rig app on it while signed in."); continue; }
-          const req = checkRequest({ reason: input.reason, minutes: input.duration_minutes, capture: input.capture, question }, { id: uid(), by: "rig", now });
-          if (typeof req === "string") { fail(req); continue; }
-          const { info, created } = await ctx.startRecording(req);
-          if (!created) { fail(`A recording is already ${info.state === "pending" ? "waiting for the PC to pick it up" : `running${info.endsAt ? ` until ${localTime(new Date(info.endsAt), ctx.timeZone)}` : ""}`} (id ${info.id}). Don't start another; tell the person to check back when it finishes, or read what it has so far with read_recording.`); continue; }
-          p.recorded = true;
-          const queued = !ctx.live;
-          await emit({ type: "recording", request: toRequest(info), queued });
-          const ends = localTime(new Date(now.getTime() + req.minutes * 60_000), ctx.timeZone);
-          results.push({
-            type: "tool_result", tool_use_id: u.id,
-            content: queued
-              ? `Queued for ${req.minutes} minutes. ${ctx.view.name} ${ctx.view.online ? "starts it the next time its Rig app checks in, within about five minutes, so it ends around" : "is offline right now; it starts when the Rig app on it is next open and signed in. If it were on now, it would end around"} ${ends}. A card with the live state and a Stop button is shown. Tell the person what you're recording, that nothing changes on the PC, and when to check back.`
-              : `Recording now for ${req.minutes} minutes. It ends at ${ends}. A card with a Stop button is shown. Tell the person what you're recording, that nothing changes on the PC, and to check back at that exact time.`,
-          });
-        } else if (u.name === "read_recording") {
-          const list = ctx.recordings ?? [];
-          const wanted = typeof input.recording_id === "string" ? list.find((r) => r.id === input.recording_id) : list.find((r) => r.sampleCount > 0 || r.eventCount > 0) ?? list[0];
-          const rec = wanted && ctx.readRecording ? await ctx.readRecording(wanted.id) : null;
-          if (!rec) { results.push({ type: "tool_result", tool_use_id: u.id, is_error: true, content: list.length ? `No recording with that id. Ids: ${list.map((r) => r.id).join(", ")}` : "There are no recordings on this PC yet." }); continue; }
-          if (rec.state === "pending") { results.push({ type: "tool_result", tool_use_id: u.id, content: `Recording ${rec.id} hasn't started yet: it's waiting for the Rig app on the PC to pick it up.` }); continue; }
-          const limits = limitsOf(ctx.view);
-          const partial = isActive(rec) ? `Still recording${rec.endsAt ? ` until ${localTime(new Date(rec.endsAt), ctx.timeZone)}` : ""}; this is what the server has so far.\n` : "";
-          sources.set(`recording:${rec.id}`, { label: `Recording, ${rec.minutes} minutes`, kind: "Your PC" });
-          results.push({ type: "tool_result", tool_use_id: u.id, content: partial + describeRecording(rec, summarise(rec, limits), { timeZone: ctx.timeZone, limits }) });
-        } else if (u.name === "add_custom_log" || u.name === "propose_script" || u.name === "remove_custom_log") {
-          const content = await customLog(u.name, input, ctx, now, added, emit);
-          results.push({ type: "tool_result", tool_use_id: u.id, content, ...(content.startsWith("Error: ") ? { is_error: true } : {}) });
-        } else if (u.name === "search_manuals") {
-          const query = typeof input.query === "string" ? input.query.trim().slice(0, 200) : "";
-          if (!query) { results.push({ type: "tool_result", tool_use_id: u.id, is_error: true, content: "query is required" }); continue; }
-          const read = (ctx.manuals ?? []).filter((m) => m.indexed);
-          if (!read.length || !ctx.searchManuals) { results.push({ type: "tool_result", tool_use_id: u.id, content: "Rig hasn't read any manuals for this PC yet. Answer from the maker's site, and mention they can add the manual on the part's Manual tab in My PC." }); continue; }
-          const part = typeof input.part === "string" && read.some((m) => m.part === input.part || m.kind === input.part) ? input.part : undefined;
-          const pages = await ctx.searchManuals(query, part);
-          if (!pages.length) { results.push({ type: "tool_result", tool_use_id: u.id, content: `Nothing in ${part ? "that manual" : "the manuals"} matched "${query}". Try other words the manual might use, or answer from the maker's site.` }); continue; }
-          for (const pg of pages) {
-            const url = manualLink(pg.manualId, pg.page);
-            if (!sources.has(url)) sources.set(url, { label: `${shortTitle(pg)}, page ${pg.page}`, kind: "Manual", url });
-          }
-          results.push({ type: "tool_result", tool_use_id: u.id, content: pages.map((pg) => `${pg.title}, page ${pg.page} (part: ${pg.part}):\n${excerpt(pg.text, query)}`).join("\n\n---\n\n") });
-        } else {
-          results.push({ type: "tool_result", tool_use_id: u.id, is_error: true, content: `Unknown tool ${u.name}` });
-        }
+        const out = await runTool(u.name, u.input, ctx, s, emit, now);
+        if (!("read" in out)) results.push({ type: "tool_result", tool_use_id: u.id, ...(out.isError ? { is_error: true } : {}), content: out.content });
+        else if (reads.length >= READ_LIMITS.perRound) results.push({ type: "tool_result", tool_use_id: u.id, is_error: true, content: `At most ${READ_LIMITS.perRound} reads at a time.` });
+        else reads.push({ ...out.read, id: u.id });
+      }
+      if (reads.length && ctx.readNow) {
+        // The Rig app on this PC reads right away, and the answer goes on in the same call.
+        results.push(...takeReads(reads, await askNow(ctx.readNow, reads), s, ctx.view.name));
+        messages.push({ role: "user", content: inOrder(results) });
+        continue;
       }
       if (reads.length && ctx.pause) {
         // Stop here: the app on the PC runs the reads and sends this back with what they found.
         // The messages go into the note exactly as Claude wrote them: its thinking is only valid over the history it was
         // written on, so cutting a web page or a citation out of an earlier turn makes the next request fail.
         const resumeWith = await ctx.pause({
-          ...p, round: round + 1, resumes: p.resumes + 1, messages, results,
-          reads, added, text, sources: [...sources],
+          ...p, round: round + 1, resumes: s.resumes + 1, messages, results, reads, text,
+          tainted: s.tainted, proposed: s.proposed, recorded: s.recorded, added: s.added, sources: [...s.sources], looks: s.looks,
         });
         await emit({ type: "reads", reads, resume: resumeWith });
         return;
@@ -1097,7 +1182,7 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
     }
 
     // Manual pages first: they're the person's own documents.
-    const found = [...sources.values()].sort((a, b) => Number(b.kind === "Manual" && !!b.url?.startsWith("rig:")) - Number(a.kind === "Manual" && !!a.url?.startsWith("rig:")));
+    const found = [...s.sources.values()].sort((a, b) => Number(b.kind === "Manual" && !!b.url?.startsWith("rig:")) - Number(a.kind === "Manual" && !!a.url?.startsWith("rig:")));
     const list = [{ label: `${ctx.view.name}'s readings`, kind: "Your PC" as const }, ...found.slice(0, 5)];
     await emit({ type: "sources", sources: list });
     await seal(text || ended);

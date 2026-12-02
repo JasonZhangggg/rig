@@ -1,0 +1,22 @@
+{
+  "name": "@rig/ai",
+  "private": true,
+  "version": "0.2.9",
+  "type": "module",
+  "description": "Rig's AI: the chat with Rig's tools, the manual and game finders and the board layout reader, run with the person's own Claude.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": { ".": "./src/index.ts", "./testing": "./src/testing.ts" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.9.0",
+    "@rig/core": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8"
+  }
+}

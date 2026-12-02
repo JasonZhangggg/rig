@@ -72,6 +72,9 @@ importers:
       '@anthropic-ai/sdk':
         specifier: ^1.9.0
         version: 1.9.0(zod@4.6.7)
+      '@rig/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@rig/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -146,6 +149,22 @@ importers:
       vite:
         specifier: ^6.0.0
         version: 6.4.6(@types/node@26.6.6)
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@26.6.6)(jsdom@25.0.1)
+
+  packages/ai:
+    dependencies:
+      '@anthropic-ai/sdk':
+        specifier: ^1.9.0
+        version: 1.9.0(zod@4.6.7)
+      '@rig/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      typescript:
+        specifier: ^5.6.3
+        version: 5.9.3
       vitest:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@26.6.6)(jsdom@25.0.1)
