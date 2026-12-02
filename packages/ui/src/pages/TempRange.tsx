@@ -72,9 +72,10 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
 
   const nowLeft = at(temp);
   const span = (lo: number, hi: number) => (Math.round(lo) === Math.round(hi) ? t(lo) : `${formatTemp(lo, unit, { mark: "none" })} to ${t(hi)}`);
-  const one = (name: string, value: string, more: Omit<TipContent, "rows"> = {}) => tip.on({ rows: [{ name, value }], ...more });
+  const one = (name: string, value: string, more: Omit<TipContent, "rows"> = {}, side?: "below") => tip.on({ rows: [{ name, value }], ...more }, side);
+  // Zone names sit under the track, so their card opens below them and leaves the track and its ticks in view.
   const zoneTip = (z: (typeof zones)[number]) =>
-    z.id === "cool" ? one(zoneWords.cool, `Under ${t(z.to)}`) : one(zoneWords[z.id], span(z.from, z.id === "near" ? limit : z.to));
+    z.id === "cool" ? one(zoneWords.cool, `Under ${t(z.to)}`, {}, "below") : one(zoneWords[z.id], span(z.from, z.id === "near" ? limit : z.to), {}, "below");
   const label = [
     `Now ${t(temp)}.`,
     range?.busy && `Usually ${t(range.busy.low)} to ${t(range.busy.high)} ${range.gaming ? "in games" : "when busy"}.`,

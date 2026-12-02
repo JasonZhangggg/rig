@@ -20,7 +20,7 @@ export interface TipContent {
 }
 
 /** Where the card points: a mark's box ("above" it), or a crosshair's line ("beside" it, like a readout). */
-interface Anchor { left: number; top: number; width: number; height: number; side: "above" | "beside" }
+interface Anchor { left: number; top: number; width: number; height: number; side: "above" | "below" | "beside" }
 
 const GAP = 8, EDGE = 8;
 
@@ -35,8 +35,9 @@ function place(a: Anchor, w: number, h: number) {
   }
   const cx = a.left + a.width / 2;
   const left = Math.min(Math.max(EDGE, cx - w / 2), vw - w - EDGE);
-  const above = a.top - GAP - h;
-  return { left, top: above >= EDGE ? above : Math.min(a.top + a.height + GAP, vh - h - EDGE) };
+  const above = a.top - GAP - h, below = a.top + a.height + GAP;
+  const fitsAbove = above >= EDGE, fitsBelow = below + h <= vh - EDGE;
+  return { left, top: (a.side === "below" ? !fitsBelow && fitsAbove : fitsAbove) ? above : Math.min(below, vh - h - EDGE) };
 }
 
 function TipCard({ at, tip }: { at: Anchor; tip: TipContent }) {
@@ -74,13 +75,14 @@ function boxOf(el: Element, side: Anchor["side"]): Anchor {
 export function useTip() {
   const [state, setState] = useState<{ at: Anchor; tip: TipContent } | null>(null);
   const hide = useCallback(() => setState(null), []);
-  const show = useCallback((el: Element, tip: TipContent) => setState({ at: boxOf(el, "above"), tip }), []);
+  const show = useCallback((el: Element, tip: TipContent, side: "above" | "below" = "above") => setState({ at: boxOf(el, side), tip }), []);
   useHideOnScroll(state != null, hide);
-  const on = (tip: TipContent) => ({
-    onPointerEnter: (e: PointerEvent<Element>) => show(e.currentTarget, tip),
-    onPointerDown: (e: PointerEvent<Element>) => { if (e.pointerType !== "mouse") show(e.currentTarget, tip); },
+  /** `side` "below" suits a mark whose label or neighbours sit above it. */
+  const on = (tip: TipContent, side: "above" | "below" = "above") => ({
+    onPointerEnter: (e: PointerEvent<Element>) => show(e.currentTarget, tip, side),
+    onPointerDown: (e: PointerEvent<Element>) => { if (e.pointerType !== "mouse") show(e.currentTarget, tip, side); },
     onPointerLeave: (e: PointerEvent<Element>) => { if (e.pointerType === "mouse") hide(); },
-    onFocus: (e: FocusEvent<Element>) => show(e.currentTarget, tip),
+    onFocus: (e: FocusEvent<Element>) => show(e.currentTarget, tip, side),
     onBlur: hide,
   });
   return { on, show, hide, open: state != null, node: state && <TipCard at={state.at} tip={state.tip} /> };
