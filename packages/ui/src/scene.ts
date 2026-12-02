@@ -4,7 +4,6 @@
 // Units: 1 unit = 100 mm.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
 import { formatTemp, resolveBuild, type PC, type Part, type TempUnit } from "@rig/core";
@@ -12,6 +11,7 @@ import { reducedMotion } from "./appearance";
 import { createSceneLabels, type LabelPoint } from "./sceneLabels";
 import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, makeCooler, makeFan, makeGpu, makeRam, mm, realMaterial, span, type Kit, type MakeMat, type MatOpts } from "./parts3d";
 import { makeBoard } from "./board3d";
+import { bakeRoom, redrawOnRestore } from "./room3d";
 import { makeCase, makePsu } from "./case3d";
 import { BOARD, LAPTOP, makeLaptopBody } from "./laptop3d";
 
@@ -113,12 +113,7 @@ export function createScene(
   const labels = createSceneLabels(layer, { onPick: (id) => select(id), onHover: (id) => hoverFromScene(id) });
 
   const scene = new THREE.Scene();
-  // The room is only needed to bake the lighting, so it and the baking buffers are freed straight after.
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  scene.environment = pmrem.fromScene(room, 0.04).texture;
-  room.dispose();
-  pmrem.dispose();
+  scene.environment = bakeRoom(renderer);
 
   const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 200);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -1161,6 +1156,7 @@ export function createScene(
   io?.observe(container);
   const onVisibility = () => { tabShown = !document.hidden; invalidate(); };
   document.addEventListener("visibilitychange", onVisibility);
+  const unRestore = redrawOnRestore(renderer, scene, invalidate);
   function tick() {
     raf = 0;
     if (!live()) return;
@@ -1277,6 +1273,7 @@ export function createScene(
       ro.disconnect();
       io?.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
+      unRestore();
       for (const k of inputs) window.removeEventListener(k, stir);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("blur", onBlur);
