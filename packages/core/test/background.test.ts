@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  BackgroundLog, LocalClient, MemoryStore, RIG_EVENT, backgroundRecordings, eventTitle, isBackground, thinned, toInfo,
-  type MachineSync, type RecorderCursor, type RecorderLink,
+  BackgroundLog, LocalClient, MemoryStore, RIG_EVENT, Recorder, backgroundRecordings, checkRequest, eventTitle, isBackground, thinned, toInfo,
+  type MachineSync, type RecordEdit, type RecorderCursor, type RecorderLink, type RecorderLog, type RecordingRequest,
 } from "../src";
 import { SimulatedLink, fixtures } from "../src/demo";
 import type { CloudClient } from "../src/cloud";
@@ -225,6 +225,25 @@ describe("LocalClient with the background recorder", () => {
     expect(synced.every((p) => (p.events ?? []).every((e) => e.source !== "Rig recorder"))).toBe(true);
   });
 
+  it("hands a recording to the background log when the log is on", async () => {
+    const sim = new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts, { now: () => T0 });
+    const asked: RecordEdit[] = [];
+    const recorder: RecorderLink = {
+      status: async () => ({ supported: true, service: "running" }),
+      read: async () => ({ records: [], cursor: null, more: false }),
+      set: async () => {},
+      record: async (req) => { asked.push(req); return {}; },
+    };
+    const client = new LocalClient(sim, new MemoryStore(), null, { tickMs: 1e9, syncEveryMs: 1e9, now: () => T0, recorder });
+    await client.start();
+    const info = await client.startRecording(client.id, { reason: "Catch the black screen", minutes: 30 });
+    expect(info).toMatchObject({ kept: "log", intervalMs: 5000, state: "recording" });
+    expect(asked).toEqual([{ op: "start", id: info.id, minutes: 30 }]);
+    await client.stopRecording(client.id, info.id);
+    expect(asked[1]).toEqual({ op: "stop", id: info.id });
+    client.stop();
+  });
+
   it("works the same without a recorder", async () => {
     const sim = new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts);
     const client = new LocalClient(sim, new MemoryStore(), null, { tickMs: 1e9 });
@@ -235,5 +254,101 @@ describe("LocalClient with the background recorder", () => {
     client.stop();
     expect(list).toEqual([]);
     expect(RIG_EVENT.unclean).toBe(10);
+  });
+});
+
+describe("Recordings kept by the background log", () => {
+  function setup(ready = true, fails = false) {
+    let now = T0;
+    const bg = new BackgroundLog();
+    bg.ingest([header(T0 - MIN)]);
+    const asked: RecordEdit[] = [];
+    let refreshed = 0;
+    const log: RecorderLog = {
+      ready: async () => ready,
+      ask: async (req) => { if (fails) throw new Error("The helper didn't answer."); asked.push(req); },
+      refresh: async () => { refreshed++; },
+      between: (a, b) => bg.between(a, b),
+      lastT: () => bg.lastT,
+    };
+    const store = new MemoryStore();
+    const make = () => new Recorder({ pcId: () => "pc", store, now: () => now, source: { events: async () => [] }, log });
+    /** The service reading up close every five seconds, from one time to another. */
+    const write = (from: number, to: number) => { const ls: unknown[] = []; for (let x = from; x <= to; x += 5 * SEC) ls.push(s(x, 60, 70, { d: 1 })); bg.ingest(ls); };
+    const req = (id: string, minutes = 15) => checkRequest({ reason: "Catch the black screen", minutes }, { id, by: "you", now: new Date(now) }) as RecordingRequest;
+    return { make, write, req, asked, refreshed: () => refreshed, jump: (ms: number) => { now += ms; } };
+  }
+
+  it("starts in the log, fills from it, keeps going while Rig is closed, and finishes once the log is read past the end", async () => {
+    const t = setup();
+    const r = t.make();
+    const info = await r.start(t.req("rec00001"));
+    expect(t.asked).toEqual([{ op: "start", id: "rec00001", minutes: 15 }]);
+    expect(info).toMatchObject({ kept: "log", intervalMs: 5000, state: "recording", endsAt: T0 + 15 * MIN });
+    t.jump(MIN);
+    t.write(T0, T0 + MIN);
+    await r.tick(null);
+    expect(r.active()!.sampleCount).toBe(13);
+
+    // Rig closes and opens again after the end. The log kept going, but Rig hasn't read it yet: it waits for that.
+    t.jump(20 * MIN);
+    const again = t.make();
+    await again.load();
+    await again.tick(null);
+    expect(again.active()).toMatchObject({ id: "rec00001", state: "recording" });
+    t.write(T0 + MIN + 5 * SEC, T0 + 16 * MIN);
+    await again.tick(null);
+    expect(again.active()).toBeNull();
+    const done = (await again.get("rec00001"))!;
+    expect(done).toMatchObject({ state: "done", kept: "log", finishedAt: T0 + 15 * MIN, intervalMs: 5000 });
+    expect(done.samples).toHaveLength(181);
+    expect(done.samples[0]).toMatchObject({ cpu: 60, gpu: 70 });
+    expect(done.samples[0].all).toBeUndefined();
+  });
+
+  it("stops in the log too, keeping what it has", async () => {
+    const t = setup();
+    const r = t.make();
+    await r.start(t.req("rec00001"));
+    t.jump(2 * MIN);
+    t.write(T0, T0 + 2 * MIN);
+    await r.stop("rec00001");
+    expect(t.asked[1]).toEqual({ op: "stop", id: "rec00001" });
+    expect(t.refreshed()).toBe(1);
+    expect(await r.get("rec00001")).toMatchObject({ state: "cancelled", sampleCount: 25 });
+  });
+
+  it("finishes with what's there if the log never catches up", async () => {
+    const t = setup();
+    const r = t.make();
+    await r.start(t.req("rec00001", 1));
+    t.write(T0, T0 + 30 * SEC);
+    t.jump(2 * MIN);
+    await r.tick(null);
+    expect(r.active()).not.toBeNull();
+    t.jump(3 * MIN);
+    await r.tick(null);
+    expect(await r.get("rec00001")).toMatchObject({ state: "done", sampleCount: 7 });
+  });
+
+  it("records in the app, as before, where the log is off or doesn't answer", async () => {
+    for (const [ready, fails] of [[false, false], [true, true]]) {
+      const t = setup(ready, fails);
+      const info = await t.make().start(t.req("rec00001"));
+      expect(info.kept).toBeUndefined();
+      expect(info.intervalMs).toBe(5000);
+      expect(t.asked).toEqual([]);
+    }
+  });
+
+  it("keeps a recording's readings when its day is over, but not the rest of that day's", () => {
+    const log = new BackgroundLog();
+    const yesterday = T0 - 864e5;
+    const lines: unknown[] = [header(yesterday - MIN), { k: "rec", t: yesterday, id: "rec00001", from: yesterday, until: yesterday + 15 * MIN }];
+    for (let x = yesterday - 30 * MIN; x <= yesterday + 30 * MIN; x += 30 * SEC) lines.push(s(x, 50, 60));
+    log.ingest(lines);
+    log.settle(T0);
+    expect(log.between(yesterday, yesterday + 15 * MIN)).toHaveLength(31);
+    expect(log.between(yesterday - 30 * MIN, yesterday - 5 * MIN)).toHaveLength(0);
   });
 });

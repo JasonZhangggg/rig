@@ -2,7 +2,7 @@
 // on-disk store and the OS keychain.
 
 import { invoke } from "@tauri-apps/api/core";
-import { scriptHash, type ActionCall, type StepRpc, type FixApplied, type FixNow, type PcReadSpec, HelperLink, HistoryPoint, Inventory, LocalStore, ProcessUse, RawEvent, RecorderCursor, RecorderLink, RecorderStatus, ProbeEdit, ProbeSpec, Snapshot, StorageScan, StoredChange, SystemFacts, type NetworkCheckState, CleanupSizes } from "@rig/core";
+import { scriptHash, type ActionCall, type StepRpc, type FixApplied, type FixNow, type PcReadSpec, HelperLink, HistoryPoint, Inventory, LocalStore, ProcessUse, RawEvent, RecorderCursor, RecorderLink, RecorderStatus, ProbeEdit, RecordEdit, ProbeSpec, Snapshot, StorageScan, StoredChange, SystemFacts, type NetworkCheckState, CleanupSizes } from "@rig/core";
 
 export const inTauri = "__TAURI_INTERNALS__" in window;
 
@@ -49,6 +49,7 @@ export const tauriRecorder: RecorderLink = {
   status: () => invoke<RecorderStatus>("recorder_status"),
   read: (from: number, cursor: RecorderCursor | null) => invoke("recorder_read", { from, cursor }),
   set: (on: boolean) => invoke<void>("recorder_set", { on }),
+  record: (req: RecordEdit) => call("recorder.record", req),
   probes: (req: ProbeEdit) => call<ProbeSpec[]>("recorder.probes", req),
   // The hash is of the script as shown; the helper refuses it if the text it's handed is any different.
   approveAdmin: async (probe: ProbeSpec) => {

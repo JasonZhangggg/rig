@@ -351,6 +351,31 @@ public static class Program
         if (!cond.Holds(85) || cond.Holds(84.9)) yield return "probe conditions compare wrongly";
         if (ProbeReader.Scalar(new byte[] { 1, 255 })?.ToJsonString() != "\"01FF\"" || ProbeReader.Scalar(42u)?.ToJsonString() != "42") yield return "probe values convert wrongly";
         foreach (var p in IdleProbeChecks(me)) yield return p;
+        foreach (var p in RecordChecks()) yield return p;
+    }
+
+    /// A recording asked for in record.json: one at a time, stopped early by moving its end, never longer than two hours.
+    static IEnumerable<string> RecordChecks()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), $"rig-selftest-{Guid.NewGuid():N}");
+        var problems = new List<string>();
+        try
+        {
+            long now = 1_700_000_000_000;
+            JsonNode Ask(string op, string id, double minutes = 0) => RecordAsk.Change(dir, new JsonObject { ["op"] = op, ["id"] = id, ["minutes"] = minutes }, now);
+            Ask("start", "rec-a", 15);
+            if (RecordAsk.Load(dir) is not { Id: "rec-a" } a || a.Until != now + 15 * 60_000) problems.Add("a recording asked for wasn't written to record.json");
+            try { Ask("start", "rec-b", 15); problems.Add("a second recording started while one ran"); } catch (RigException) { }
+            try { Ask("start", "../x", 15); problems.Add("a recording with an id Rig doesn't make was taken"); } catch (RigException) { }
+            try { Ask("stop", "rec-a"); } catch (Exception e) { problems.Add($"stopping a recording failed: {e.Message}"); }
+            if (RecordAsk.Load(dir) is not { Until: var until } || until != now) problems.Add("stopping a recording didn't move its end to now");
+            try { Ask("start", "rec-c", 600); problems.Add("a ten-hour recording was taken"); } catch (RigException) { }
+            var watch = new RecordWatch(dir);
+            if (watch.Current() is not { Id: "rec-a" } seen || !watch.NeedsMark(seen) || watch.NeedsMark(seen)) problems.Add("the recorder would mark a recording in its log more or less than once");
+        }
+        catch (Exception e) { problems.Add($"recording checks stopped: {e.Message}"); }
+        finally { try { Directory.Delete(dir, recursive: true); } catch { } }
+        return problems;
     }
 
     /// With no custom logs the recorder's custom-log thread rests instead of checking every second, and a new one still starts within a moment.
@@ -430,6 +455,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "fix.read" => Steps.Read(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),
         "apply" => Steps.Apply(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),
         "recorder.probes" => ProbeStore.Edit(p, hw),
+        "recorder.record" => RecordAsk.Edit(p),
         "read" => Reads.Read(p?["read"] as JsonObject, owner, commands.Value.WorkerRead),
         "protection.reverts" => Protections.Reverts(),
         "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "screen.look" or "firmware.after" => commands.Value.Handle(method, p),

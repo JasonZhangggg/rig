@@ -39,6 +39,9 @@ export interface RecorderStatus {
   mine?: string | null;
 }
 
+/** A recording kept by the background log: started or stopped through Rig's helper, which writes record.json for the recorder. */
+export type RecordEdit = { op: "start"; id: string; minutes: number } | { op: "stop"; id: string };
+
 /** Changes to the custom logs, made through Rig's helper for the Windows account the app runs as. */
 export type ProbeEdit =
   | { op: "list" }
@@ -53,6 +56,8 @@ export interface RecorderLink {
   read(fromMs: number, cursor: RecorderCursor | null): Promise<{ records: unknown[]; cursor: RecorderCursor | null; more: boolean }>;
   /** Turns it on or off. Windows asks for permission. */
   set(on: boolean): Promise<void>;
+  /** Starts or stops a recording the background log keeps. Missing on an older app. */
+  record?(req: RecordEdit): Promise<unknown>;
   /** Adds, changes or lists custom logs. Returns this account's list. */
   probes?(req: ProbeEdit): Promise<ProbeSpec[]>;
   /** Approves a script that runs as admin, behind Windows' own permission prompt. */
@@ -94,6 +99,8 @@ export class BackgroundLog {
   /** Windows events and the recorder's own (sleep, wake, battery, stopping suddenly). */
   events: RawEvent[] = [];
   anomalies: Anomaly[] = [];
+  /** Recordings someone asked the recorder for (record.json), by id: from when to when it reads up close. A stop moves `until`. */
+  asks = new Map<string, { from: number; until: number }>();
   /** Finished days, thinned, by the time their day starts. A week of full readings with their app lists would hold tens of MB. */
   settled = new Map<number, SettledDay>();
   /** Each finished day's recording, with what it was made from, so a new line today doesn't redo the week. */
@@ -186,9 +193,20 @@ export class BackgroundLog {
         case "anomaly":
           this.anomalies.push({ t, why: str(r.why), text: str(r.text) });
           break;
+        case "rec": {
+          const id = str(r.id), from = num(r.from), until = num(r.until);
+          if (id && from != null && until != null && until >= from) this.asks.set(id, { from, until });
+          break;
+        }
       }
     }
   }
+
+  /** The readings from one stretch, in order: what a recording kept by the log holds. */
+  between(from: number, to: number): BackgroundSample[] { return sorted(this.samples.filter((x) => x.t >= from && x.t <= to)); }
+
+  /** When the newest reading read so far was taken, or null before the first. */
+  get lastT(): number | null { let t: number | null = null; for (const x of this.samples) if (t == null || x.t > t) t = x.t; return t; }
 
   /** Keeps the battery's charge from a reading: one every few minutes, and every time it moves between the charger and the battery. */
   private charge(t: number, snap: Snapshot) {
@@ -208,6 +226,7 @@ export class BackgroundLog {
     this.samples = this.samples.filter((s) => s.t >= fromMs);
     this.events = this.events.filter((e) => e.t >= fromMs);
     this.anomalies = this.anomalies.filter((a) => a.t >= fromMs);
+    for (const [id, a] of this.asks) if (a.until < fromMs) this.asks.delete(id);
     for (const [day, d] of this.settled) {
       if (d.last < fromMs) { this.settled.delete(day); this.dayRecs.delete(day); continue; }
       if (d.first >= fromMs) continue;
@@ -223,7 +242,7 @@ export class BackgroundLog {
    */
   settle(now: number) {
     const today = startOfDay(now);
-    const looks = this.anomalies.map((a) => [a.t - LEAD_MS, a.t + LOOK_KEEP_MS] as const);
+    const looks = [...this.anomalies.map((a) => [a.t - LEAD_MS, a.t + LOOK_KEEP_MS] as const), ...[...this.asks.values()].map((a) => [a.from, a.until + 60_000] as const)];
     const near = (t: number) => looks.some(([a, b]) => t >= a && t <= b);
     const byDay = new Map<number, BackgroundSample[]>();
     for (const x of this.samples) {

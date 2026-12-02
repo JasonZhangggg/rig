@@ -54,7 +54,7 @@ describe("Recording and the background log, kept quiet", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Record" }));
     const menu = await screen.findByRole("menu", { name: "Start a recording" });
     expect(within(menu).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["15 minutes", "30 minutes", "1 hour"]);
-    within(menu).getByText("Runs while Rig is open");
+    expect(within(menu).queryByText(/while Rig is open/)).toBeNull();
     fireEvent.click(within(menu).getByRole("menuitem", { name: "15 minutes" }));
     await (await findLine()).findByText(/^\d+ min left$/);
     line().getByRole("img", { name: "Recording" });
@@ -106,6 +106,38 @@ describe("Recording and the background log, kept quiet", () => {
     await screen.findByRole("button", { name: "Record" });
     noLine();
   }, 15000);
+
+  it("asks to turn on the background log before a recording, since recordings are kept there", async () => {
+    const recorder = fakeRecorder({ supported: true, service: null });
+    await start({ thisPC: () => "demo-atlas", recorder });
+    await go("logs");
+    fireEvent.click(await screen.findByRole("button", { name: "Record" }));
+    const menu = await screen.findByRole("menu", { name: "Start a recording" });
+    within(menu).getByText("Recordings are kept by the background log");
+    expect(within(menu).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Turn on the background log"]);
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Turn on the background log" }));
+    await waitFor(() => expect(within(menu).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["15 minutes", "30 minutes", "1 hour"]));
+    expect(recorder.set).toHaveBeenCalledWith(true);
+  });
+
+  it("lets Rig's window close on a recording the background log keeps, since it goes on without Rig", async () => {
+    const client = new DemoClient();
+    const watch = client.watchRecordings.bind(client);
+    const t = Date.now();
+    const kept: RecordingInfo = {
+      id: "rec-log", reason: "A recording you started from Logs.", question: "", minutes: 30, capture: ["events"], by: "you",
+      createdAt: new Date(t - 6e4).toISOString(), pcId: "demo-atlas", state: "recording", intervalMs: 5000, kept: "log",
+      startedAt: t - 6e4, endsAt: t + 29 * 6e4, sampleCount: 12, eventCount: 0,
+    };
+    client.watchRecordings = (id, cb) => watch(id, (list) => cb([kept, ...list]));
+    const win = fakeWindow();
+    render(<RigApp client={client} host={{ thisPC: () => "demo-atlas", closing: win, recorder: fakeRecorder({ supported: true, service: "running", lastT: t }) }} />);
+    await screen.findByText(/Things to look at/i);
+    await (await findLine()).findByText("29 min left");
+    await waitFor(() => expect(win.ask).not.toBeNull());
+    expect(win.ask!()).toBe(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 
   it("asks before Rig's window closes on a running recording, and says the background log keeps going", async () => {
     const win = fakeWindow();

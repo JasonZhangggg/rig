@@ -141,6 +141,7 @@ public sealed class RecorderCore(string dataDir, Action? onSelfRemove = null)
         PowerNow();
         probes = new ProbeEngine(dataDir, Note, () => WriteStatus(state));
         probes.Start();
+        var asks = new RecordWatch(dataDir);
         // Opening the sensors and reading back a month of Windows' events leaves a few megabytes of garbage behind.
         // Hand it back once, so the recorder sits at its running size from the start rather than its startup peak.
         GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
@@ -180,7 +181,18 @@ public sealed class RecorderCore(string dataDir, Action? onSelfRemove = null)
                     lastRound = now;
                     var (kept, reading) = lastReading.Value;
                     var values = kept.Select(s => s.Value).ToArray();
-                    bool detail = now < detailUntil;
+                    // A recording someone asked for (record.json) is a closer look that lasts until its end.
+                    var ask = asks.Current();
+                    if (ask != null && asks.NeedsMark(ask))
+                    {
+                        var m = LogLine.Of("rec", now);
+                        m["id"] = ask.Id;
+                        m["from"] = ask.From;
+                        m["until"] = ask.Until;
+                        log.Write(m, essential: true, flush: true);
+                    }
+                    bool asked = ask != null && now >= ask.From - TickMs && now < ask.Until;
+                    bool detail = now < detailUntil || asked;
                     bool wantApps = detail || now - lastApps >= AppsEveryMs;
                     bool due = detail || now - lastSample >= SampleEveryMs;
                     List<ProcessDto>? top = due && wantApps ? SafeTop(fresh: detail) : null;
@@ -194,7 +206,7 @@ public sealed class RecorderCore(string dataDir, Action? onSelfRemove = null)
                     bool fromEvent = Interlocked.Exchange(ref pendingDetail, 0) == 1;
                     if (fired != null || fromEvent)
                     {
-                        if (!detail) detailFrom = now;
+                        if (now >= detailUntil) detailFrom = now;
                         detailUntil = Math.Min(now + DetailMs, detailFrom + MaxDetailMs);
                         if (fired is { } hit) Marker(now, hit.Why, hit.Text);
                         // What led up to it: the readings held in memory that aren't in the log yet.
