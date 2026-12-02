@@ -58,6 +58,20 @@ describe("the board's layout, read automatically", () => {
     expect(w.calls).toEqual(["look", "look", "look"]);
   });
 
+  it("keeps waiting while another PC's read runs past two minutes, and through a look that fails", async () => {
+    const w = world([...Array(11).fill({ status: "reading" }), { status: "done", layout }]);
+    let looks = 0;
+    const look = w.deps.client.boardLayout!;
+    w.deps.client.boardLayout = async (...a) => { if (++looks === 3) throw new Error("offline"); return look(...a); };
+    expect(await ensureBoardLayout(target, w.deps)).toEqual(layout);
+  });
+
+  it("reads the board itself when another PC's read never finished and the server let it go", async () => {
+    const w = world([{ status: "reading" }, { status: "reading" }, { status: "none" }]);
+    expect(await ensureBoardLayout(target, w.deps)).toEqual(layout);
+    expect(w.calls.at(-1)).toMatch(/^read m1 p27/);
+  });
+
   it("reads a manual it has but hasn't read, and stops where there's no drawing to read", async () => {
     const w = world();
     w.setManuals([unread]);
