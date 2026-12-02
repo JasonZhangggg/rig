@@ -1,119 +1,18 @@
-// Manuals on the server: checking what the app sends, which maker sites a
-// manual may come from, downloading a maker's PDF safely, and the finder,
-// which asks Claude (with web search) for the official manual's address.
+// Manuals on the server: checking what the app sends, downloading a maker's
+// PDF safely, and checking the address Claude finds for the official manual.
 //
 // A found address is trusted only when it's https, on the maker's own domain
-// (the table below) and starts with %PDF. The address is never one that came
+// (the table in packages/core/src/makers.ts) and starts with %PDF. The address is never one that came
 // in a request: it comes from Claude through these checks, or from the
 // database, and is checked again before every download.
 
-import Anthropic from "@anthropic-ai/sdk";
+import { findManualAddress, type Streamer } from "@rig/ai";
 import {
-  MANUAL_MAX_BYTES, MANUAL_MAX_PAGES, MANUAL_PAGE_CHARS, manualKinds,
+  MANUAL_MAX_BYTES, MANUAL_MAX_PAGES, MANUAL_PAGE_CHARS, addressProblem, makerId, manualKinds,
   type DiagramKind, type ManualDiagram, type ManualKind, type ManualPage, type ManualTarget,
 } from "@rig/core";
-import { MODEL, type Streamer } from "@rig/ai";
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
-
-// ----- Makers and their sites -----
-
-/** Each maker's names, as people and Windows write them, and the domains its manuals live on (subdomains count). */
-const makers: { names: string[]; domains: string[] }[] = [
-  { names: ["asus", "asustek", "rog", "republicofgamers", "tuf"], domains: ["asus.com"] },
-  { names: ["msi", "microstar"], domains: ["msi.com"] },
-  { names: ["gigabyte", "aorus"], domains: ["gigabyte.com"] },
-  { names: ["asrock"], domains: ["asrock.com"] },
-  { names: ["nzxt"], domains: ["nzxt.com"] },
-  { names: ["corsair"], domains: ["corsair.com"] },
-  { names: ["lianli"], domains: ["lian-li.com"] },
-  { names: ["fractal", "fractaldesign"], domains: ["fractal-design.com"] },
-  { names: ["bequiet"], domains: ["bequiet.com"] },
-  { names: ["coolermaster"], domains: ["coolermaster.com"] },
-  { names: ["seasonic", "seasonicelectronics"], domains: ["seasonic.com"] },
-  { names: ["evga"], domains: ["evga.com"] },
-  { names: ["thermaltake"], domains: ["thermaltake.com"] },
-  { names: ["noctua"], domains: ["noctua.at"] },
-  { names: ["arctic"], domains: ["arctic.de"] },
-  { names: ["deepcool"], domains: ["deepcool.com"] },
-  { names: ["phanteks"], domains: ["phanteks.com"] },
-  { names: ["dell", "alienware"], domains: ["dell.com"] },
-  { names: ["hp", "hewlettpackard", "hpinc", "omen"], domains: ["hp.com"] },
-  { names: ["lenovo"], domains: ["lenovo.com"] },
-  { names: ["acer", "predator"], domains: ["acer.com"] },
-  { names: ["razer"], domains: ["razer.com"] },
-  { names: ["samsung"], domains: ["samsung.com"] },
-  { names: ["lg"], domains: ["lg.com"] },
-  { names: ["benq"], domains: ["benq.com"] },
-  { names: ["nvidia"], domains: ["nvidia.com"] },
-  { names: ["amd", "advancedmicrodevices"], domains: ["amd.com"] },
-  { names: ["intel"], domains: ["intel.com"] },
-  { names: ["zotac"], domains: ["zotac.com"] },
-  { names: ["sapphire", "sapphiretechnology"], domains: ["sapphiretech.com"] },
-  { names: ["xfx"], domains: ["xfxforce.com"] },
-  { names: ["powercolor", "tul"], domains: ["powercolor.com"] },
-  { names: ["pny"], domains: ["pny.com"] },
-  { names: ["kingston", "hyperx"], domains: ["kingston.com"] },
-  { names: ["gskill"], domains: ["gskill.com"] },
-  { names: ["crucial", "micron"], domains: ["crucial.com"] },
-  { names: ["westerndigital", "wd", "wdc"], domains: ["westerndigital.com", "wdc.com"] },
-  { names: ["seagate"], domains: ["seagate.com"] },
-  { names: ["microsoft", "surface"], domains: ["microsoft.com"] },
-  { names: ["framework", "frameworkcomputer"], domains: ["frame.work"] },
-];
-
-/** Words in a company's name that say what kind of company it is, not which one. */
-const companyWords = /\b(inc|incorporated|co|corp|corporation|company|ltd|limited|llc|gmbh|ag|sa|plc|computer|computers|technology|technologies|tech|international|electronics|group|holdings)\b\.?/g;
-
-/** "ASUSTeK COMPUTER INC." -> "asustek", "be quiet!" -> "bequiet", "Micro-Star International Co., Ltd." -> "microstar". */
-export function makerKey(maker: string): string {
-  const plain = maker.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(companyWords, " ");
-  const key = plain.replace(/[^\p{L}\p{N}]/gu, "");
-  return key || maker.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-}
-
-/** The domains a known maker's manuals live on, or null for a maker Rig doesn't know. */
-export function makerDomains(maker: string): string[] | null {
-  const key = makerKey(maker);
-  return makers.find((m) => m.names.includes(key))?.domains ?? null;
-}
-
-/** Second-level names under a country code, so "foo.com.tw" counts as one site, not "com.tw". */
-const countrySecondLevel = new Set(["co", "com", "net", "org", "ac", "gov", "edu", "ne", "or"]);
-
-/** The part of a host name a company registers: "download.foo.com" -> "foo.com", "www.foo.com.tw" -> "foo.com.tw". */
-export function registrableDomain(host: string): string {
-  const labels = host.split(".");
-  const n = labels.length;
-  if (n >= 3 && labels[n - 1].length === 2 && countrySecondLevel.has(labels[n - 2])) return labels.slice(-3).join(".");
-  return labels.slice(-2).join(".");
-}
-
-/** Whether a host name is on the maker's own site. */
-export function makerHost(maker: string, host: string): boolean {
-  const h = host.toLowerCase().replace(/\.$/, "");
-  if (!/^[a-z0-9.-]+$/.test(h) || !h.includes(".") || /^[\d.]+$/.test(h)) return false;
-  const domains = makerDomains(maker);
-  if (domains) return domains.some((d) => h === d || h.endsWith(`.${d}`));
-  // A maker Rig doesn't know: the site's own name has to contain the maker's.
-  const name = makerKey(maker);
-  if (name.length < 3) return false;
-  const site = registrableDomain(h).split(".")[0].replace(/[^a-z0-9]/g, "");
-  return site.includes(name);
-}
-
-/** Why an address can't be used for this maker, or null when it can. */
-export function addressProblem(maker: string, address: string): string | null {
-  let u: URL;
-  try { u = new URL(address); } catch { return "That isn't a web address."; }
-  if (u.protocol !== "https:") return "The address has to start with https.";
-  if (u.username || u.password || u.port) return "The address has a user name, password or port in it.";
-  if (!makerHost(maker, u.hostname)) {
-    const domains = makerDomains(maker);
-    return `${u.hostname} isn't ${maker}'s own site${domains ? ` (${domains.join(" or ")})` : ""}.`;
-  }
-  return null;
-}
 
 // ----- Downloading a maker's PDF -----
 
@@ -235,9 +134,7 @@ export function checkTarget(input: unknown): ManualTarget | string {
 
 /** "kind|maker|model", the same for every way of writing the same maker and model. */
 export function sourceKey(t: Pick<ManualTarget, "kind" | "maker" | "model">): string {
-  const maker = makerKey(t.maker);
-  const known = makers.find((m) => m.names.includes(maker));
-  return `${t.kind}|${known ? known.names[0] : maker}|${t.model.toLowerCase().replace(/\s+/g, " ").trim()}`;
+  return `${t.kind}|${makerId(t.maker)}|${t.model.toLowerCase().replace(/\s+/g, " ").trim()}`;
 }
 
 /** The pages and diagrams of a PUT pages body, cut to size, or what's wrong with them. */
@@ -286,91 +183,28 @@ export function trimSnippet(s: string, max = 220): string {
 
 /** Rig looks again for a manual it couldn't find after this long. */
 export const MISS_DAYS = 7;
-const MAX_ROUNDS = 5;
 
 export interface Found { url: string; title: string; host: string; bytes?: number }
 
-const FINDER = `You find manuals for Rig, a PC helper app. Find the official English user manual PDF for the exact model you're given, on the maker's own website.
+/** Opens an address as the maker's PDF and closes it again: where it ends up after redirects, or why Rig can't use it. */
+export async function checkManualAddress(fetchFn: Fetch, maker: string, url: string): Promise<Omit<Found, "title"> | string> {
+  const open = await openPdf(fetchFn, maker, url, AbortSignal.timeout(20_000));
+  if (!open.ok) return open.reason;
+  await open.rest.cancel();
+  return { url: open.url, host: open.host, bytes: open.bytes };
+}
 
-- Prefer the full user manual over a quick start guide, a spec sheet or a brochure. For a motherboard or a laptop, that's the one with the board layout and the connectors.
-- The model has to match exactly, including suffixes like WIFI, II, Plus or the revision. A manual that covers a family of models is fine if this model is listed.
-- Give the direct address of the PDF file itself (it usually ends in .pdf), not a download or support page. It has to be https and on the maker's own domain. Don't guess or build addresses; use one you saw.
-- Call report_manual exactly once: found true with the address and the manual's title, or found false if you can't find it. If Rig says an address doesn't work, you may try another one.`;
-
-const reportTool: Anthropic.Beta.BetaToolUnion = {
-  name: "report_manual",
-  description: "Report the manual you found, or that you couldn't find one. Call it exactly once.",
-  eager_input_streaming: true,
-  input_schema: {
-    type: "object",
-    properties: {
-      found: { type: "boolean", description: "Whether you found the official manual PDF." },
-      url: { type: "string", description: "The direct https address of the PDF on the maker's site." },
-      title: { type: "string", description: "The manual's title, like \"ROG STRIX B650-A GAMING WIFI user manual\"." },
+/** Asks Claude for the maker's manual, and keeps the address only when it opens as the maker's PDF. */
+export async function findManual(client: Streamer, fetchFn: Fetch, t: ManualTarget, signal?: AbortSignal): Promise<Found | null> {
+  let opened = null as Omit<Found, "title"> | null;
+  const found = await findManualAddress(client, t, {
+    signal,
+    check: async (c) => {
+      const r = await checkManualAddress(fetchFn, t.maker, c.url);
+      if (typeof r === "string") return r;
+      opened = r;
+      return null;
     },
-    required: ["found"],
-  },
-};
-
-const finderTools: Anthropic.Beta.BetaToolUnion[] = [
-  { type: "web_search_20260209", name: "web_search", max_uses: 5 },
-  { type: "web_fetch_20260209", name: "web_fetch", max_uses: 3, max_content_tokens: 10000 },
-  reportTool,
-];
-
-/**
- * Asks Claude for the maker's manual, then checks the address it gives: on
- * the maker's site, and a PDF. Null when nothing valid was found. Throws only
- * when the API itself fails, so a miss isn't cached for an outage.
- */
-export async function findManualAddress(client: Streamer, fetchFn: Fetch, t: ManualTarget, signal?: AbortSignal): Promise<Found | null> {
-  const label = manualKinds.find((k) => k.kind === t.kind)?.label ?? t.kind;
-  const domains = makerDomains(t.maker);
-  const messages: Anthropic.Beta.BetaMessageParam[] = [{
-    role: "user",
-    content: `Part: ${label}\nMaker: ${t.maker}\nModel: ${t.model}\n${domains ? `The maker's site: ${domains.join(" or ")} (subdomains count)` : "Use the maker's own site."}`,
-  }];
-
-  for (let round = 0; round < MAX_ROUNDS; round++) {
-    const stream = client.beta.messages.stream({
-      model: MODEL,
-      max_tokens: 16000,
-      output_config: { effort: "low" },
-      system: FINDER,
-      tools: finderTools,
-      messages,
-      // If the model declines, the API answers with a fallback model in the same call.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-    }, { signal });
-    for await (const _ of stream) { /* nothing streams to the person; wait for the whole message */ }
-    let msg: Anthropic.Beta.BetaMessage;
-    try { msg = await stream.finalMessage(); } catch (e) {
-      if (e instanceof Anthropic.APIError) throw e;
-      continue; // a tool input that couldn't be parsed, or a dropped connection: ask again
-    }
-
-    if (msg.stop_reason === "refusal") return null;
-    if (msg.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: msg.content }); continue; }
-    const uses = msg.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
-    if (msg.stop_reason !== "tool_use" || uses.length === 0) return null;
-
-    messages.push({ role: "assistant", content: msg.content });
-    const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
-    for (const u of uses) {
-      const fail = (content: string) => results.push({ type: "tool_result", tool_use_id: u.id, is_error: true, content });
-      if (u.name !== "report_manual") { fail(`Unknown tool ${u.name}`); continue; }
-      const input = (u.input ?? {}) as Record<string, unknown>;
-      if (typeof input.found !== "boolean") { fail("found must be true or false."); continue; }
-      if (!input.found) return null;
-      if (typeof input.url !== "string" || input.url.length > 2048) { fail("url must be the PDF's address."); continue; }
-      const open = await openPdf(fetchFn, t.maker, input.url.trim(), AbortSignal.timeout(20_000));
-      if (!open.ok) { fail(`Rig can't use that address: ${open.reason} Find the PDF on ${t.maker}'s own site, or report found false.`); continue; }
-      await open.rest.cancel();
-      const title = clip(input.title, 160) || `${t.maker} ${t.model} user manual`;
-      return { url: open.url, title, host: open.host, bytes: open.bytes };
-    }
-    messages.push({ role: "user", content: results });
-  }
-  return null;
+  });
+  return found && opened ? { ...opened, title: found.title } : null;
 }

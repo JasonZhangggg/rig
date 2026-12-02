@@ -10,7 +10,7 @@ import type { AppHono, C } from "./app";
 import type { BoardLayoutRow, MachineParts } from "./db";
 import type { Env } from "./env";
 import {
-  MISS_DAYS, checkPages, checkTarget, findManualAddress, openPdf, pdfStream, sourceKey, trimSnippet,
+  MISS_DAYS, checkPages, checkTarget, findManual, openPdf, pdfStream, sourceKey, trimSnippet,
   type Fetch, type Found,
 } from "./manuals";
 
@@ -81,7 +81,7 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
         return c.json({ message: `You've used today's ${limit} questions, and looking up a manual counts as one. It resets at midnight UTC.` }, 429);
       }
       try {
-        found = await findManualAddress(d.claude(c.env), d.fetch, t, c.req.raw.signal);
+        found = await findManual(d.claude(c.env), d.fetch, t, c.req.raw.signal);
       } catch {
         return c.json({ message: "Rig couldn't look for the manual just now. Try again in a minute." }, 502);
       }
