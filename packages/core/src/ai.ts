@@ -2,7 +2,7 @@
 // Settings. Rig's own server never runs the AI: the answer, the manual and game lookups, and reading a board's layout all
 // run on the person's device, with their own Claude.
 
-import type { ChatEvent, ChatMessage } from "./client";
+import type { ChatEvent, ChatMessage, Proposal } from "./client";
 import type { ChatRequest, ReadLayoutRequest } from "./api";
 import type { GameRequirements } from "./canItRun";
 import type { LayoutReading } from "./boardLayout";
@@ -63,6 +63,8 @@ export interface ClaudeCodeRun {
   rigTools?: { session: string };
   /** Structured output: the run ends with JSON matching this schema. */
   schema?: object;
+  /** Pictures sent with the prompt (stream-json input), like a manual page for the board layout. */
+  images?: { data: string; mediaType: "image/png" | "image/jpeg" }[];
 }
 
 export interface ClaudeCodeHost {
@@ -110,6 +112,29 @@ export interface AiHost {
   mcp?: McpHost;
 }
 
+/**
+ * One thing a connected AI app did with Rig's tools in MCP mode, newest last. Ask shows these, with each proposed change
+ * as a card that's approved here, in Rig.
+ */
+export interface McpActivity {
+  id: string;
+  peer: string;
+  /** The AI app's own name, when it gave one. */
+  app?: string;
+  /** ISO time. */
+  at: string;
+  /** The tool it called, like "read_pc". */
+  tool: string;
+  /** What it did, in plain words, like "Looked at your drivers". */
+  text: string;
+  /** A change it proposed. Nothing changes until the person approves it here. */
+  proposal?: Proposal;
+  /** Steps it showed. */
+  steps?: string[];
+  /** Why Rig refused the call, in plain words. */
+  error?: string;
+}
+
 /** A read the chat asks for, run on this PC right now. Only the Rig app on the PC itself can. */
 export type ReadNow = (reads: PcRead[]) => Promise<PcReadResult[]>;
 
@@ -128,6 +153,13 @@ export interface RigAi {
   findRequirements(game: string, signal?: AbortSignal): Promise<{ requirements: GameRequirements; url: string } | null>;
   /** Reads a motherboard's layout drawing from a manual page. */
   readBoardLayout(page: ReadLayoutRequest, board: { maker: string; model: string }, signal?: AbortSignal): Promise<LayoutReading | null>;
+  /** MCP mode: what connected AI apps did, kept while Rig runs. Missing where MCP can't run (the website). */
+  mcp?: {
+    activity(): McpActivity[];
+    peers(): McpPeer[];
+    /** Calls back whenever either changes. Returns the unsubscribe. */
+    subscribe(fn: () => void): () => void;
+  };
 }
 
 /** Thrown when the chosen way can't run right now. `message` is plain words for the screen. */
