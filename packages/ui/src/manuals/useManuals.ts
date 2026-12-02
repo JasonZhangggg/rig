@@ -5,10 +5,11 @@
 // person moves around the app.
 
 import { useEffect, useSyncExternalStore } from "react";
-import { findDiagrams, MANUAL_MAX_BYTES, type Manual, type ManualTarget, type RigClient } from "@rig/core";
+import { AiUnavailable, findDiagrams, MANUAL_MAX_BYTES, type Manual, type ManualTarget, type RigClient } from "@rig/core";
 import { useActions, useStillPC } from "../state";
 import { dropCopy, getCopy, hasCopy, putCopy } from "./cache";
 import { readPdf } from "./pdf";
+import { useAiBlock } from "../ai/AiNeeded";
 
 export type Job =
   | { step: "finding" }
@@ -16,7 +17,8 @@ export type Job =
   | { step: "reading"; done: number; total: number }
   | { step: "saving" }
   | { step: "notfound" }
-  | { step: "error"; message: string };
+  /** `ai`: Rig's AI isn't set up to look manuals up. */
+  | { step: "error"; message: string; ai?: true };
 
 export interface ManualsState {
   /** Null until the list has loaded. */
@@ -30,6 +32,7 @@ export interface ManualsState {
   onDevice: string[];
 }
 
+const noAi: Job = { step: "error", message: "Rig's AI isn't set up to look manuals up.", ai: true };
 const message = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
 export class ManualStore {
@@ -38,6 +41,9 @@ export class ManualStore {
   private loading: Promise<void> | null = null;
 
   constructor(private client: RigClient, private pcId: string) {}
+
+  /** Whether Rig's AI can look manuals up now. Set by the screens; without it, Rig tries. */
+  aiReady: () => boolean = () => true;
 
   get = () => this.state;
   subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };
@@ -79,6 +85,7 @@ export class ManualStore {
   /** Looks the manual up on the maker's site, then downloads and reads it. */
   async find(t: ManualTarget): Promise<void> {
     if (!this.client.findManual) { this.job(t.part, { step: "error", message: "Rig can't look up manuals from here. Add a PDF you have instead." }); return; }
+    if (!this.aiReady()) { this.job(t.part, noAi); return; }
     this.job(t.part, { step: "finding" });
     try {
       const m = await this.client.findManual(this.pcId, t);
@@ -86,7 +93,7 @@ export class ManualStore {
       this.upsert(m);
       await this.read(m);
     } catch (e) {
-      this.job(t.part, { step: "error", message: message(e, "Rig couldn't look for the manual just now.") });
+      this.job(t.part, e instanceof AiUnavailable ? noAi : { step: "error", message: message(e, "Rig couldn't look for the manual just now.") });
     }
   }
 
@@ -157,6 +164,8 @@ export function useManuals(): ManualsState & { store: ManualStore } {
   const { client } = useActions();
   const pc = useStillPC();
   const store = manualStore(client, pc.id);
+  const block = useAiBlock();
+  store.aiReady = () => !block;
   const state = useSyncExternalStore(store.subscribe, store.get, store.get);
   useEffect(() => { void store.load(); }, [store]);
   return { ...state, store };

@@ -56,6 +56,7 @@ export { demoApply, demoCards, demoNativeCards, demoPreview, demoProposal, demoS
 export { sampleBoardManual, sampleLaptopGuide, render as renderSampleManual } from "./manuals";
 export { writePdf, PdfPage } from "./pdf";
 export { demoRequirements, demoRequirementsFor } from "./requirements";
+export { createDemoAi, resetDemoAi, DEMO_CLAUDE_CODE_VERSION, DEMO_MCP_APP, type DemoAiOptions } from "./ai";
 /** The fixtures' safety readings were taken at a fixed time. Moved so they read as a few minutes ago, and every age stays as written. */
 export function freshSecurity(facts: SystemFacts, now: number): SystemFacts {
   const s = facts.security;

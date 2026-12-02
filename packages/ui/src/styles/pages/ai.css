@@ -1,0 +1,143 @@
+/* Rig's AI: the three ways to run it as cards to pick from, each way's live setup under them, and Ask in Claude. */
+
+/* ---------- The first-open picker ---------- */
+/* The cards and setup scroll between the heading and the buttons, so Use and Choose later never leave the screen. */
+.sheet.ai-sheet { display: flex; flex-direction: column; width: min(880px, 100%); overflow: hidden; }
+.ai-sheet-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px 22px 4px; }
+.ai-foot { align-items: center; border-top: 1px solid var(--line); }
+.ai-foot-hint { margin-right: auto; color: var(--text-3); font-size: 13px; }
+
+/* ---------- The three ways ---------- */
+.ai-chooser { display: grid; gap: 14px; }
+.ai-ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ai-way {
+  display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 16px;
+  border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text);
+  font: inherit; text-align: left; cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 160ms var(--ease-out);
+}
+.ai-way:not([aria-disabled="true"]):active { transform: scale(.98); }
+.ai-way[aria-checked="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.ai-way[aria-disabled="true"] { background: var(--surface-2); color: var(--text-2); cursor: default; }
+@media (hover: hover) and (pointer: fine) { .ai-way:not([aria-checked="true"], [aria-disabled="true"]):hover { border-color: var(--line-strong); } }
+.ai-way-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
+.ai-way-art { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--surface-2); color: var(--text); transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out); }
+.ai-way[aria-checked="true"] .ai-way-art { background: var(--graphite); color: var(--primary-text); }
+.ai-way[aria-disabled="true"] .ai-way-art { background: var(--surface); color: var(--text-3); }
+.ai-way-icon { width: 22px; height: 22px; }
+.ai-way-title { font: var(--t-label); font-size: 15px; letter-spacing: -.01em; }
+.ai-way-line { color: var(--text-2); font-size: 13px; line-height: 1.45; }
+.ai-way-facts { display: grid; gap: 7px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.35; }
+.ai-way-facts > span { display: grid; gap: 1px; }
+.ai-way-facts i { color: var(--text-3); font-size: 11.5px; font-style: normal; font-weight: 500; }
+
+/* The picked way's setup grows in under the cards. */
+.ai-setup { display: grid; gap: 14px; padding: 16px 18px; border-radius: var(--r-sm); background: var(--surface-2); transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
+@starting-style { .ai-setup { opacity: 0; transform: translateY(6px); } }
+.ai-step { display: grid; gap: 8px; }
+.ai-step > b { font-size: 14px; font-weight: 600; }
+.ai-step + .ai-step { padding-top: 14px; border-top: 1px solid var(--line); }
+.ai-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ai-said { color: var(--text-2); font-size: 13px; }
+.ai-said:empty { display: none; }
+.ai-said.ok { color: var(--ok); }
+.ai-said.warn { color: var(--warn); }
+.ai-hand summary { color: var(--text-2); font-size: 13px; font-weight: 600; cursor: pointer; }
+.ai-hand[open] { display: grid; gap: 8px; }
+
+/* Whether Claude has connected: a calm pulse while waiting, a steady dot once it has. */
+.ai-conn { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+.ai-conn i { position: relative; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--expected); transition: background-color 300ms var(--ease-out); }
+.ai-conn:not(.on) i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: ai-pulse 2.4s var(--ease-out) infinite; }
+.ai-conn.on i { background: var(--good-mark); }
+@keyframes ai-pulse { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
+
+/* Claude Code's checklist. */
+.ai-checks { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ai-check { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 10px; }
+.ai-check-mark { display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border: 1.5px solid var(--line-strong); border-radius: 50%; color: var(--surface); transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out); }
+.ai-check.done .ai-check-mark { border-color: var(--good-mark); background: var(--good-mark); }
+.ai-check.wait .ai-check-mark { border-style: dashed; }
+.ai-check-text { display: grid; gap: 6px; min-width: 0; }
+.ai-check-text > b { font-size: 14px; font-weight: 600; }
+.ai-check-text a { color: var(--text); font-weight: 600; text-underline-offset: 2px; }
+.ai-again { margin-left: calc(-1 * var(--hang)); }
+.ai-terms { font-size: 12.5px; }
+
+/* The API key: only its last four characters once it's kept. */
+.ai-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ai-key-text { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
+.ai-key-text code,
+.ai-key-field .input,
+.copy-line code,
+.copy-line pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.ai-key-text code { font-size: 13px; letter-spacing: .04em; }
+.ai-key-acts { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.ai-key-form { display: grid; gap: 8px; }
+.ai-key-field { position: relative; display: flex; }
+.ai-key-field .input { flex: 1; min-width: 0; padding-right: 104px; font-size: 13px; }
+.ai-show { position: absolute; top: 5px; right: 5px; }
+.ai-link { color: var(--text); font-size: 13px; font-weight: 600; text-underline-offset: 3px; }
+
+/* ---------- Copying a line ---------- */
+.copy-line { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 4px 4px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.copy-line.block { align-items: flex-start; padding: 10px 6px 10px 12px; }
+.copy-line code,
+.copy-line pre { flex: 1; min-width: 0; margin: 0; overflow-x: auto; color: var(--text); font-size: 12.5px; font-weight: 500; line-height: 1.5; white-space: pre; }
+.copy-line pre { max-height: 180px; }
+.copy-btn { flex: none; }
+.copy-btn[data-said="copied"] { color: var(--ok); }
+
+/* ---------- Where Rig's AI is needed but not set up ---------- */
+.ai-needed { display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--r-sm); background: var(--surface-2); font-size: 14px; }
+.ai-fix { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
+@starting-style { .ai-fix { opacity: 0; transform: translateY(6px); } }
+.ai-fix-h { font: var(--t-label); font-size: 15px; }
+/* Which way answers, at the start of the line under the message box. */
+.chip.ai-with { margin-right: 8px; border: 0; font-family: inherit; vertical-align: 1px; cursor: pointer; transition: box-shadow 150ms ease; }
+@media (hover: hover) and (pointer: fine) { .chip.ai-with:hover { box-shadow: inset 0 0 0 1px var(--line-strong); } }
+
+/* ---------- Settings, AI ---------- */
+.ai-set { gap: 16px; }
+.ai-uses-h { font-size: 14px; font-weight: 600; }
+.ai-uses { display: grid; gap: 4px; margin: 0; padding-left: 18px; color: var(--text-2); font-size: 13.5px; }
+
+/* ---------- Ask in Claude ---------- */
+.ask-claude { display: flex; flex-direction: column; gap: 28px; max-width: 820px; }
+.ac-section { display: grid; gap: 12px; }
+.ac-section .card-head { padding-bottom: 0; }
+.ac-setup { display: grid; gap: 14px; padding: 16px 18px; border-radius: var(--r-sm); background: var(--surface-2); }
+.ac-empty { font-size: 14px; }
+.ac-feed { display: grid; margin: 0; padding: 0; list-style: none; }
+.ac-item { display: grid; gap: 10px; padding: 12px 0; transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out); }
+@starting-style { .ac-item { opacity: 0; transform: translateY(4px); } }
+.ac-item + .ac-item { border-top: 1px solid var(--line); }
+.ac-line { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: baseline; gap: 12px; font-size: 14px; }
+.ac-mark { align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--good-mark); }
+.ac-item.refused .ac-mark { background: var(--look); }
+.ac-time { color: var(--text-3); font-size: 12.5px; white-space: nowrap; }
+.ac-card,
+.ac-item > .steps,
+.ac-item > .callout { margin-left: 20px; }
+.ac-examples { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-setup, .ai-fix, .ac-item { transition: none; }
+  .ai-conn:not(.on) i::after { animation: none; }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 760px) {
+  .ai-ways { grid-template-columns: minmax(0, 1fr); }
+  .ai-way-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .scrim.ai-scrim { padding: 10px; }
+  .sheet.ai-sheet { max-height: calc(100dvh - 20px); }
+  .ai-sheet-body { padding: 8px 16px 4px; }
+  .ai-setup, .ac-setup { padding: 14px; }
+  .ai-key-acts { margin-left: 0; }
+  .ac-line { grid-template-columns: 8px minmax(0, 1fr); }
+  .ac-time { grid-column: 2; }
+  .ac-card,
+  .ac-item > .steps,
+  .ac-item > .callout { margin-left: 0; }
+}
