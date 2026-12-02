@@ -81,6 +81,8 @@ export interface McpPeer {
   id: string;
   /** The app's name from its MCP `initialize`, like "claude-ai". */
   app?: string;
+  /** Set when Rig started this connection itself for a Claude Code run (`rig --mcp --session <id>`): that run's id. */
+  session?: string;
   /** ISO time it connected. */
   since: string;
 }
