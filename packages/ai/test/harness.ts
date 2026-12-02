@@ -1,5 +1,8 @@
 // Rig's AI as a client uses it: createRigAi with the person's key (a pretend Claude), over one PC kept in memory.
-import { buildPC, type AiData, type AiHost, type AiMode, type ChatEvent, type ChatMessage, type ChatRequest, type PcRead, type PcReadResult, type Recording, type RecordingInfo } from "@rig/core";
+import {
+  buildPC, type AiData, type AiHost, type AiMode, type ChatEvent, type ChatMessage, type ChatRequest, type Manual, type ManualPage, type PcRead, type PcReadResult,
+  type Recording, type RecordingInfo,
+} from "@rig/core";
 import { SimulatedLink, fixtures } from "@rig/core/demo";
 import type { AnthropicClient } from "../src/apiKey";
 import { createRigAi, type AiDeps } from "../src/engine";
@@ -20,8 +23,14 @@ export async function atlas() {
   return { view, facts, inventory };
 }
 
-/** Rig's data for one PC, kept in memory. A recording the AI starts waits for the PC, like one filed from the website. */
-export function memoryData(pc: Awaited<ReturnType<typeof atlas>>, recordings: Recording[] = []): AiData {
+/** A read manual and its pages. */
+export type ReadManual = { manual: Manual; pages: ManualPage[] };
+
+/**
+ * Rig's data for one PC, kept in memory. A recording the AI starts waits for the PC, like one filed from the website.
+ * Manual search finds the pages that hold every word asked for.
+ */
+export function memoryData(pc: Awaited<ReturnType<typeof atlas>>, recordings: Recording[] = [], manuals: ReadManual[] = []): AiData {
   const recs = [...recordings];
   const mine = (id: string) => id === pc.view.id;
   return {
@@ -36,9 +45,15 @@ export function memoryData(pc: Awaited<ReturnType<typeof atlas>>, recordings: Re
       recs.unshift({ ...info, samples: [], events: [] });
       return { info, created: true };
     },
-    manuals: async () => [],
-    searchManuals: async () => [],
-    manualPage: async () => null,
+    manuals: async (id) => (mine(id) ? manuals.map((m) => m.manual) : []),
+    async searchManuals(id, query, opts) {
+      const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+      return manuals.filter((m) => mine(id) && (!opts?.manualId || m.manual.id === opts.manualId)).flatMap(({ manual, pages }) => pages
+        .filter((p) => words.every((w) => p.text.toLowerCase().includes(w)))
+        .map((p) => ({ manualId: manual.id, title: manual.title, part: manual.part, page: p.n, snippet: p.text.slice(0, 200) })))
+        .slice(0, opts?.limit ?? 10);
+    },
+    manualPage: async (id, mid, n) => (mine(id) ? manuals.find((m) => m.manual.id === mid)?.pages.find((p) => p.n === n) ?? null : null),
   };
 }
 
@@ -54,10 +69,10 @@ export function anthropic(rounds: FakeRound[], models: () => Promise<unknown> = 
 }
 
 /** Asks with the person's own key, from the Rig app on the PC (`live`) or from the website (`web`). */
-export async function chatSetup(rounds: FakeRound[], o: { reply?: (r: PcRead) => PcReadResult; recordings?: Recording[]; deps?: Partial<AiDeps> } = {}) {
+export async function chatSetup(rounds: FakeRound[], o: { reply?: (r: PcRead) => PcReadResult; recordings?: Recording[]; manuals?: ReadManual[]; deps?: Partial<AiDeps> } = {}) {
   const fake = anthropic(rounds);
   const pc = await atlas();
-  const data = memoryData(pc, o.recordings);
+  const data = memoryData(pc, o.recordings, o.manuals);
   const ai = createRigAi(host(), { data: () => data, now: () => new Date(), anthropic: () => fake.client, ...o.deps });
   const machineId = pc.view.id;
   /** Each batch of reads the PC was asked for. */
