@@ -1,7 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { createDemoAi, DemoClient, resetDemoAi } from "@rig/core/demo";
 import { RigApp } from "@rig/ui";
-import { CloudClient, paths, type ServerConfig } from "@rig/core";
+import { CloudClient, paths, type AiData, type ServerConfig } from "@rig/core";
+import { webAi } from "./ai";
 
 // /app/?demo runs on two made-up PCs with no account, and a pretend AI for every state of the AI picker: ?demo&ai=reset
 // forgets the demo's pick so the picker shows again, and ?demo&ai=web shows it as the website, with only the API key.
@@ -20,6 +21,8 @@ if (demo) {
   root.render(<RigApp client={new DemoClient()} host={{ ai }} />);
 } else {
   void fetch(`/api${paths.config}`).then((r) => (r.ok ? r.json() as Promise<ServerConfig> : null)).catch(() => null).then((config) => {
-    root.render(<RigApp client={new CloudClient({ base: "/api", google: config?.google })} requireAccount />);
+    const ai = webAi((): AiData => client.aiData);
+    const client = new CloudClient({ base: "/api", google: config?.google, ai: ai.ai });
+    root.render(<RigApp client={client} host={{ ai }} requireAccount />);
   });
 }

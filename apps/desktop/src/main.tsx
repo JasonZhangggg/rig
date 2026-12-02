@@ -1,9 +1,10 @@
 import { createRoot } from "react-dom/client";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { CloudClient, LocalClient, MemoryStore, type HelperLink } from "@rig/core";
-import { SimulatedLink, fixtures } from "@rig/core/demo";
+import { createRigAi } from "@rig/ai";
+import { CloudClient, LocalClient, MemoryStore, type AiData, type HelperLink } from "@rig/core";
+import { SimulatedLink, createDemoAi, fixtures } from "@rig/core/demo";
 import { RigApp, Splash } from "@rig/ui";
-import { approveStep, inTauri, openLogs, tauriAutostart, tauriLink, tauriRecorder, tauriStore, tauriToken } from "./tauri";
+import { approveStep, inTauri, openLogs, tauriAi, tauriAutostart, tauriLink, tauriRecorder, tauriStore, tauriToken } from "./tauri";
 import { notifyAlerts, notifyRecording } from "./notify";
 import { quietWhenHidden } from "./quiet";
 import { tauriUpdates, watchForUpdates } from "./update";
@@ -40,11 +41,13 @@ function start() {
   // The helper starts behind the Windows admin prompt, so the window says what's coming instead of staying blank.
   root.render(<Splash text="Starting Rig…" detail={inTauri ? "If Windows asks whether Rig can make changes, choose Yes so it can read every sensor." : undefined} />);
   pickLink().then((link) => {
-    const cloud = inTauri ? new CloudClient({ base: api, token: tauriToken, openUrl: (u) => void openUrl(u), log }) : null;
+    // The AI reads Rig's data from the client, which is made after it, so it reads the client only when it runs.
+    const ai = inTauri ? { host: tauriAi, ai: createRigAi(tauriAi, { data: (): AiData => client.aiData, now: () => new Date() }) } : createDemoAi();
+    const cloud = inTauri ? new CloudClient({ base: api, token: tauriToken, openUrl: (u) => void openUrl(u), log, ai: ai.ai }) : null;
     // The background recorder only exists with the Windows helper, not with the pretend PC.
     const recorder = inTauri && link === tauriLink ? tauriRecorder : null;
-    const client = new LocalClient(link, inTauri ? tauriStore : new MemoryStore(), cloud, inTauri ? { notify: notifyRecording, recorder, log, ...(link === tauriLink ? { approveStep } : {}) } : { log });
-    root.render(<RigApp client={client} host={inTauri ? { autostart: tauriAutostart, server: api, openLogs, updates: tauriUpdates, thisPC: () => client.id, closing: closeGuard(), ...(recorder ? { recorder } : {}) } : undefined} />);
+    const client = new LocalClient(link, inTauri ? tauriStore : new MemoryStore(), cloud, inTauri ? { notify: notifyRecording, recorder, log, ai: ai.ai, ...(link === tauriLink ? { approveStep } : {}) } : { log, ai: ai.ai });
+    root.render(<RigApp client={client} host={inTauri ? { autostart: tauriAutostart, server: api, openLogs, updates: tauriUpdates, thisPC: () => client.id, closing: closeGuard(), ai, ...(recorder ? { recorder } : {}) } : { ai }} />);
     if (inTauri) { quietWhenHidden(client); client.start().then(() => notifyAlerts(client), () => {}); }
   }).catch((e: unknown) => {
     // Trying again starts the helper afresh, with the Windows prompt again, so there's no need to quit Rig first.

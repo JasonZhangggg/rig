@@ -217,6 +217,9 @@ function structured(r: RunResult): Record<string, unknown> | null {
   try { const o = JSON.parse(r.result ?? ""); return o && typeof o === "object" ? o : null; } catch { return null; }
 }
 
+/** Under the 3 minutes Rig's server waits for a board's layout reading. */
+export const LAYOUT_LIMIT_MS = 150_000;
+
 const LOOK_UP = "Search with WebSearch and read pages with WebFetch.";
 const clip = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
@@ -290,9 +293,11 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
     },
 
     async readBoardLayout(page, board, signal) {
+      // Rig's server holds this board's read for this PC for 3 minutes, and takes a reading only while it does.
+      const inTime = AbortSignal.timeout(LAYOUT_LIMIT_MS);
       const r = await runToEnd(await ready(host), {
         prompt: layoutQuestion(page, board), system: READER, builtIn: [], images: [{ data: page.image, mediaType: page.mediaType }],
-      }, signal);
+      }, signal ? AbortSignal.any([signal, inTime]) : inTime);
       const reading = parseReading(r.result ?? "");
       return reading && !readingProblem(reading) ? reading : null;
     },

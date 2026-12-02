@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@fontsource-variable/inter-tight": "^5.3.0",
+    "@rig/ai": "workspace:*",
     "@rig/core": "workspace:*",
     "@rig/ui": "workspace:*",
     "react": "^18.3.1",
