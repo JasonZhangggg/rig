@@ -93,9 +93,9 @@ describe("Logs", () => {
     const day = within(strip).getByRole("button", { name: /1 entry: Turned off without shutting down/ });
 
     fireEvent.pointerEnter(day, { pointerType: "mouse" });
-    expect(within(strip).getByRole("tooltip").textContent).toMatch(/Turned off without shutting down/);
+    expect(document.querySelector(".tip")!.textContent).toMatch(/Turned off without shutting down/);
     fireEvent.pointerLeave(day, { pointerType: "mouse" });
-    expect(within(strip).queryByRole("tooltip")).toBeNull();
+    expect(document.querySelector(".tip")).toBeNull();
 
     const list = screen.getByRole("region", { name: "Log" });
     fireEvent.click(day);
@@ -812,7 +812,8 @@ describe("Logs", () => {
     // The cores' row has one marker on its bar, at the highest of them, as its reading says.
     const cores = within(laneOf(temps).querySelector("table")!).getByRole("rowheader", { name: /Cores/ }).closest("tr")!;
     expect(cores.querySelectorAll(".ln-now")).toHaveLength(1);
-    expect(cores.querySelector(".ln-track span")!.getAttribute("title")).toMatch(/48°C to 56°C, at .+ 56°C$/);
+    fireEvent.pointerEnter(cores.querySelector(".ln-track span")!, { pointerType: "mouse" });
+    expect(document.querySelector(".tip")!.textContent).toMatch(/^CoresLowest48°CHighest56°CAt .+56°C$/);
   });
 
   it("lists what a search finds with a box to tick each, ticks every one found at once, and charts the ticked ones", () => {

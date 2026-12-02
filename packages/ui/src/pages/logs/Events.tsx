@@ -1,6 +1,7 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { eventTitle, type PCEvent } from "@rig/core";
 import { Row } from "../../components/Rows";
+import { useTip, type TipContent } from "../../components/Tip";
 import { useActions, useData, useStillPC } from "../../state";
 import { serious, type Highlight } from "./summary";
 import { clock, clockSec, dayName, kindWord, shortDay } from "./words";
@@ -75,12 +76,25 @@ export function Strip({ items: events, day, onDay: pickDay }: { items: StripItem
   }, [events]);
   const selected = days.findIndex((d) => d.from === day);
   const [cursor, setCursor] = useState<number | null>(null);
-  const [tip, setTip] = useState<number | null>(null);
+  const t = useTip();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  // A tap is a pick, not a hover: on touch the tip would stick after the finger lifts, and the scrolling strip clips it.
+  // A tap is a pick, not a hover: on touch the card would cover the list it just filtered.
   const touched = useRef(false);
   const tabbable = cursor ?? (selected >= 0 ? selected : DAYS - 1);
-  const tipId = useId();
+  /** The day's date and up to three of its entries, each with its time, or how many times it came up that day. */
+  const tipOf = (d: (typeof days)[number]): TipContent => {
+    const title = dateText(new Date(d.from), { weekday: "short", month: "short", day: "numeric" });
+    if (!d.list.length) return { title, note: "Nothing logged" };
+    const seen = new Map<string, StripItem[]>();
+    for (const e of d.list) (seen.get(e.title) ?? seen.set(e.title, []).get(e.title)!).push(e);
+    const shown = [...seen].slice(0, 3);
+    const rest = d.list.length - shown.reduce((n, [, l]) => n + l.length, 0);
+    return {
+      title,
+      rows: shown.map(([name, l]) => ({ name, value: l.length === 1 ? clock(l[0].t) : `${l.length} times` })),
+      note: rest > 0 ? `and ${rest} more` : undefined,
+    };
+  };
 
   // One tab stop for the whole strip; the arrow keys walk the days.
   const move = (ev: KeyboardEvent, i: number) => {
@@ -91,7 +105,6 @@ export function Strip({ items: events, day, onDay: pickDay }: { items: StripItem
     setCursor(n);
     refs.current[n]?.focus();
   };
-  const shown = tip != null ? days[tip] : null;
 
   return (
     <div className={`ev-strip${selected >= 0 ? " picked" : ""}`} role="group" aria-label="Last 30 days" ref={(el) => { if (el && !el.dataset.scrolled) { el.dataset.scrolled = "1"; el.scrollLeft = el.scrollWidth; } }}>
@@ -106,28 +119,20 @@ export function Strip({ items: events, day, onDay: pickDay }: { items: StripItem
             tabIndex={i === tabbable ? 0 : -1}
             aria-pressed={i === selected}
             aria-label={`${shortDay(d.from)}, ${n === 0 ? "nothing logged" : n === 1 ? `1 entry: ${d.list[0].title}` : `${n} entries`}`}
-            aria-describedby={tip === i ? tipId : undefined}
             onClick={() => pickDay(i === selected ? null : d.from)}
             onKeyDown={(ev) => move(ev, i)}
             onPointerDown={(ev) => { touched.current = ev.pointerType !== "mouse"; }}
-            onFocus={() => { setCursor(i); if (!touched.current) setTip(i); }}
-            onBlur={() => { touched.current = false; setTip(null); }}
-            onPointerEnter={(ev) => { if (ev.pointerType === "mouse") setTip(i); }}
-            onPointerLeave={(ev) => { if (ev.pointerType === "mouse") setTip(null); }}
+            onFocus={(ev) => { setCursor(i); if (!touched.current) t.show(ev.currentTarget, tipOf(d)); }}
+            onBlur={() => { touched.current = false; t.hide(); }}
+            onPointerEnter={(ev) => { if (ev.pointerType === "mouse") t.show(ev.currentTarget, tipOf(d)); }}
+            onPointerLeave={(ev) => { if (ev.pointerType === "mouse") t.hide(); }}
           >
             <span className="ev-dots">{d.list.slice(0, 4).map((e) => <i key={e.key} className={e.bad ? "bad" : ""} />)}</span>
             <span className="ev-tick">{i === DAYS - 1 ? "Today" : i % 7 === 1 ? shortDay(d.from) : ""}</span>
           </button>
         );
       })}
-      {shown && tip != null && (
-        <div id={tipId} role="tooltip" className={`ev-tip${tip < 5 ? " start" : tip > DAYS - 6 ? " end" : ""}`} style={{ left: `${((tip + 0.5) / DAYS) * 100}%` }}>
-          <b>{dateText(new Date(shown.from), { weekday: "short", month: "short", day: "numeric" })}</b>
-          {shown.list.length === 0 ? <span className="faint">Nothing logged</span>
-            : shown.list.slice(0, 3).map((e) => <span key={e.key}>{e.title}</span>)}
-          {shown.list.length > 3 && <span className="faint">and {shown.list.length - 3} more</span>}
-        </div>
-      )}
+      {t.node}
     </div>
   );
 }
