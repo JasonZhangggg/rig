@@ -109,7 +109,7 @@ describe("hover cards in Logs", () => {
       const bar = table.querySelector(".ln-track > span");
       expect(bar).not.toBeNull();
       mouse(bar!);
-      expect(text()).toMatch(/^.+Lowest\d+°CHighest\d+°C(Now|Last|At .+)\d+°C$/);
+      expect(text()).toMatch(/^.+(Slows down at\d+°C|Range\d+°C to \d+°C)/);
     } finally {
       window.matchMedia = mm;
     }
@@ -138,7 +138,7 @@ describe("hover cards in Games", () => {
     render(<RigApp client={new DemoClient()} />);
     const list = await screen.findByRole("list", { name: "Games" });
     mouse(list.querySelector(".gm-hours")!);
-    expect(text()).toMatch(/^.+Played[\d.]+ hOf all play\d+%Longest session[\d.]+ h$/);
+    expect(text()).toMatch(/^.+Of all play\d+%Longest session[\d.]+ h$/);
   });
 
   it("reads a session's square: how far in, its hottest and how near the limit", async () => {

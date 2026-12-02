@@ -53,7 +53,6 @@ export function Library({ library, when, sort, onSort, tuned, onOpen, children }
               <span className="gm-hours" {...t.on({
                 title: g.name,
                 rows: [
-                  { name: "Played", value: hours(g.hours) },
                   { name: "Of all play", value: `${Math.round((g.hours / (library.hours || 1)) * 100)}%` },
                   { name: "Longest session", value: hours(Math.max(...g.sessions.map((x) => x.hours))) },
                 ],

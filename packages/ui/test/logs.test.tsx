@@ -813,7 +813,7 @@ describe("Logs", () => {
     const cores = within(laneOf(temps).querySelector("table")!).getByRole("rowheader", { name: /Cores/ }).closest("tr")!;
     expect(cores.querySelectorAll(".ln-now")).toHaveLength(1);
     fireEvent.pointerEnter(cores.querySelector(".ln-track span")!, { pointerType: "mouse" });
-    expect(document.querySelector(".tip")!.textContent).toMatch(/^CoresLowest48°CHighest56°CAt .+56°C$/);
+    expect(document.querySelector(".tip")!.textContent).toMatch(/^Cores(Slows down at\d+°C|Range48°C to 56°C)/);
   });
 
   it("lists what a search finds with a box to tick each, ticks every one found at once, and charts the ticked ones", () => {

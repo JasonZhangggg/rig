@@ -566,11 +566,10 @@ function SensorRows({ lane, drawn, fams, rows, sc, at, live, compact, pinned, on
       {min != null && max != null && <span className={near(max) ? "look" : undefined}
         {...t.on({
           title: name,
-          rows: [
-            { name: "Lowest", value: reading(temp, lane.type, min) },
-            { name: "Highest", value: reading(temp, lane.type, max) },
-            ...(now != null ? [{ name: word === "Now" || word === "Last" ? word : `At ${word}`, value: reading(temp, lane.type, now) }] : []),
-          ],
+          rows: [lane.type === "temperature" && lane.limit != null
+            ? { name: "Slows down at", value: reading(temp, lane.type, lane.limit) }
+            : { name: "Range", value: `${reading(temp, lane.type, min)} to ${reading(temp, lane.type, max)}` }],
+          note: near(max) ? "Its highest came close to that" : undefined,
         })}>
         <i className="ln-span" style={{ left: `${pos(min)}%`, width: `${Math.max(0.5, pos(max) - pos(min))}%` }} />
         {now != null && <i className="ln-now" style={{ left: `${pos(now)}%` }} />}
