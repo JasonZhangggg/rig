@@ -1,0 +1,137 @@
+{
+ "tag": "a",
+ "rep": 2,
+ "cases": {
+  "pc-north": {
+   "readyMs": 5980,
+   "calls": 0,
+   "triangles": 0,
+   "buildMs": 274.89999999990687,
+   "frames": 110,
+   "frameP50": 1366.6,
+   "frameP95": 2833.2,
+   "drawsPerFrame": 566,
+   "idleDraws": 188.7,
+   "contexts": 1,
+   "wallMs": 160182
+  },
+  "pc-o11": {
+   "readyMs": 5025,
+   "calls": 0,
+   "triangles": 0,
+   "buildMs": 248.30000000004657,
+   "frames": 113,
+   "frameP50": 1199.9,
+   "frameP95": 2533.2,
+   "drawsPerFrame": 699,
+   "idleDraws": 466,
+   "contexts": 1,
+   "wallMs": 169249
+  },
+  "pc-h5": {
+   "readyMs": 2970,
+   "calls": 0,
+   "triangles": 0,
+   "buildMs": 221.20000000018626,
+   "frames": 106,
+   "frameP50": 1133.2,
+   "frameP95": 2399.9,
+   "drawsPerFrame": 545,
+   "idleDraws": 545,
+   "contexts": 1,
+   "wallMs": 154153
+  },
+  "board-atlas": {
+   "readyMs": 3635,
+   "calls": 184,
+   "triangles": 23532,
+   "buildMs": 136.70000000018626,
+   "frames": 114,
+   "frameP50": 233.3,
+   "frameP95": 650,
+   "drawsPerFrame": 356,
+   "idleDraws": 1661.3,
+   "contexts": 1,
+   "wallMs": 56068
+  },
+  "board-msi": {
+   "readyMs": 3631,
+   "calls": 194,
+   "triangles": 23058,
+   "buildMs": 95.10000000009313,
+   "frames": 103,
+   "frameP50": 266.6,
+   "frameP95": 316.7,
+   "drawsPerFrame": 373,
+   "idleDraws": 2486.7,
+   "contexts": 1,
+   "wallMs": 34021
+  },
+  "app-pc": {
+   "frames": 105,
+   "frameP50": 216.7,
+   "frameP95": 433.2,
+   "drawsPerFrame": 606,
+   "idleDraws": 2424,
+   "wallMs": 39330
+  },
+  "app-gpu": {
+   "openMs": 3802,
+   "frames": 0,
+   "frameP50": 16.7,
+   "frameP95": 16.7,
+   "drawsPerFrame": null,
+   "idleDraws": 0,
+   "canvases": 2,
+   "wallMs": 22186
+  },
+  "app-board": {
+   "openMs": 4652,
+   "frames": 0,
+   "frameP50": 16.7,
+   "frameP95": 16.8,
+   "drawsPerFrame": null,
+   "idleDraws": 0,
+   "canvases": 2,
+   "wallMs": 18846
+  },
+  "app-laptop": {
+   "frames": 99,
+   "frameP50": 116.6,
+   "frameP95": 183.4,
+   "drawsPerFrame": 154,
+   "idleDraws": 1334.7,
+   "wallMs": 21679
+  },
+  "churn": {
+   "contexts": 13,
+   "lost": 0,
+   "drawnAfter": 103,
+   "spreadAfter": 33,
+   "wallMs": 116096
+  },
+  "ctxloss": {
+   "pcBefore": 47,
+   "pcAfter": 35,
+   "pcBack": 1,
+   "gpuBefore": 61,
+   "gpuAfter": 61,
+   "gpuBack": 1,
+   "boardBefore": 65.7,
+   "boardAfter": 66.5,
+   "boardBack": 1,
+   "wallMs": 91459
+  },
+  "manual": {
+   "firstMs": 4369,
+   "zoomMs": 324,
+   "zoomFail": 0,
+   "turnMs": 1085,
+   "turnFail": 0,
+   "canvasMP": 108.1,
+   "wallMs": 15412
+  }
+ },
+ "errors": [],
+ "warnings": []
+}

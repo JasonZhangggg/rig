@@ -1,0 +1,142 @@
+{
+ "tag": "a",
+ "rep": 1,
+ "cases": {
+  "pc-north": {
+   "readyMs": 6435,
+   "calls": 0,
+   "triangles": 0,
+   "buildMs": 263.8000000000029,
+   "frames": 114,
+   "frameP50": 1366.6,
+   "frameP95": 2916.5,
+   "drawsPerFrame": 566,
+   "idleDraws": 377.3,
+   "contexts": 1,
+   "wallMs": 170707
+  },
+  "pc-o11": {
+   "readyMs": 5175,
+   "calls": 0,
+   "triangles": 0,
+   "buildMs": 257.6000000000349,
+   "frames": 112,
+   "frameP50": 1183.3,
+   "frameP95": 2449.9,
+   "drawsPerFrame": 699,
+   "idleDraws": 466,
+   "contexts": 1,
+   "wallMs": 159859
+  },
+  "pc-h5": {
+   "readyMs": 4961,
+   "calls": 0,
+   "triangles": 0,
+   "buildMs": 233.39999999996508,
+   "frames": 110,
+   "frameP50": 1183.3,
+   "frameP95": 2433.2,
+   "drawsPerFrame": 545,
+   "idleDraws": 363.3,
+   "contexts": 1,
+   "wallMs": 162750
+  },
+  "board-atlas": {
+   "readyMs": 3397,
+   "calls": 184,
+   "triangles": 23532,
+   "buildMs": 10.79999999993015,
+   "frames": 113,
+   "frameP50": 250,
+   "frameP95": 650.1,
+   "drawsPerFrame": 356,
+   "idleDraws": 1780,
+   "contexts": 1,
+   "wallMs": 54086
+  },
+  "board-msi": {
+   "readyMs": 3376,
+   "calls": 194,
+   "triangles": 23058,
+   "buildMs": 105.5,
+   "frames": 104,
+   "frameP50": 250,
+   "frameP95": 333.3,
+   "drawsPerFrame": 373,
+   "idleDraws": 2362.3,
+   "contexts": 1,
+   "wallMs": 34395
+  },
+  "app-pc": {
+   "frames": 97,
+   "frameP50": 233.3,
+   "frameP95": 450,
+   "drawsPerFrame": 606,
+   "idleDraws": 2828,
+   "wallMs": 39066
+  },
+  "app-gpu": {
+   "openMs": 3991,
+   "frames": 0,
+   "frameP50": 16.7,
+   "frameP95": 16.7,
+   "drawsPerFrame": null,
+   "idleDraws": 0,
+   "canvases": 2,
+   "wallMs": 22538
+  },
+  "app-board": {
+   "openMs": 5088,
+   "frames": 0,
+   "frameP50": 16.7,
+   "frameP95": 16.8,
+   "drawsPerFrame": null,
+   "idleDraws": 0,
+   "canvases": 2,
+   "wallMs": 19582
+  },
+  "app-laptop": {
+   "frames": 97,
+   "frameP50": 116.6,
+   "frameP95": 216.6,
+   "drawsPerFrame": 154,
+   "idleDraws": 1334.7,
+   "wallMs": 21517
+  },
+  "churn": {
+   "contexts": 13,
+   "lost": 0,
+   "drawnAfter": 101,
+   "spreadAfter": 32.8,
+   "wallMs": 114753
+  },
+  "ctxloss": {
+   "pcBefore": 47,
+   "pcAfter": 34.9,
+   "pcBack": 1,
+   "gpuBefore": 61,
+   "gpuAfter": 61,
+   "gpuBack": 1,
+   "boardBefore": 65.7,
+   "boardAfter": 66.5,
+   "boardBack": 1,
+   "wallMs": 92098
+  },
+  "manual": {
+   "fail": "locator.count: Target page, context or browser has been closed"
+  }
+ },
+ "errors": [
+  "shot proto-north: browser.newContext: Protocol error (Target.createBrowserContext): Failed to create browser context.",
+  "shot proto-o11: browser.newContext: Target page, context or browser has been closed",
+  "shot proto-board: browser.newContext: Target page, context or browser has been closed",
+  "shot proto-board-msi: browser.newContext: Target page, context or browser has been closed",
+  "shot app-pc: browser.newContext: Target page, context or browser has been closed",
+  "shot app-gpu: browser.newContext: Target page, context or browser has been closed",
+  "shot app-board: browser.newContext: Target page, context or browser has been closed",
+  "shot app-laptop: browser.newContext: Target page, context or browser has been closed",
+  "shot app-home: browser.newContext: Target page, context or browser has been closed",
+  "shot phone-pc: browser.newContext: Target page, context or browser has been closed"
+ ],
+ "warnings": []
+}
