@@ -68,27 +68,59 @@ export async function readPdf(bytes: ArrayBuffer, onProgress?: (done: number, to
 
 const drawing = new WeakMap<HTMLCanvasElement, RenderTask>();
 
-/** Draws page n to fit `width` CSS pixels, sharp on high-density screens. Returns the page count. */
-export async function renderPage(bytes: ArrayBuffer, n: number, canvas: HTMLCanvasElement, width: number): Promise<{ pageCount: number; height: number }> {
+// Safari and iOS refuse canvases over 16,777,216 pixels and other browsers slow
+// to a crawl near there, so a page at high zoom on a sharp screen is drawn a
+// little softer rather than not at all.
+export const MAX_CANVAS_PIXELS = 16_000_000;
+const MAX_CANVAS_SIDE = 16_384;
+
+/** Device pixels per CSS pixel for a canvas of this CSS size: the screen's (at most 3), lowered to keep it within the browser's limits. */
+export function backingScale(cssWidth: number, cssHeight: number, dpr: number): number {
+  let ratio = Math.min(dpr > 0 ? dpr : 1, 3);
+  const area = cssWidth * cssHeight;
+  if (area > 0 && area * ratio * ratio > MAX_CANVAS_PIXELS) ratio = Math.sqrt(MAX_CANVAS_PIXELS / area);
+  const side = Math.max(cssWidth, cssHeight);
+  if (side > 0 && side * ratio > MAX_CANVAS_SIDE) ratio = MAX_CANVAS_SIDE / side;
+  return ratio;
+}
+
+const cancelled = () => Object.assign(new Error("Drawing stopped"), { name: "RenderingCancelledException" });
+
+/**
+ * Draws page n to fit `width` CSS pixels, sharp on high-density screens. Returns the page count.
+ * The page is drawn off screen and copied over when done, so the one showing stays up until then.
+ */
+export async function renderPage(bytes: ArrayBuffer, n: number, canvas: HTMLCanvasElement, width: number, signal?: AbortSignal): Promise<{ pageCount: number; height: number }> {
   const doc = await open(bytes);
   const page = await doc.getPage(Math.min(Math.max(1, n), doc.numPages));
+  if (signal?.aborted) throw cancelled();
   const base = page.getViewport({ scale: 1 });
   const scale = width / base.width;
-  const ratio = Math.min(window.devicePixelRatio || 1, 3);
+  const ratio = backingScale(base.width * scale, base.height * scale, window.devicePixelRatio || 1);
   const view = page.getViewport({ scale: scale * ratio });
   drawing.get(canvas)?.cancel();
-  canvas.width = Math.floor(view.width);
-  canvas.height = Math.floor(view.height);
-  canvas.style.width = `${Math.floor(view.width / ratio)}px`;
-  canvas.style.height = `${Math.floor(view.height / ratio)}px`;
-  const task = page.render({ canvas, viewport: view });
+  const off = document.createElement("canvas");
+  off.width = Math.floor(view.width);
+  off.height = Math.floor(view.height);
+  const task = page.render({ canvas: off, viewport: view });
   drawing.set(canvas, task);
+  const stop = () => task.cancel();
+  signal?.addEventListener("abort", stop);
   try {
     await task.promise;
+    canvas.width = off.width;
+    canvas.height = off.height;
+    canvas.style.width = `${Math.floor(base.width * scale)}px`;
+    canvas.style.height = `${Math.floor(base.height * scale)}px`;
+    canvas.getContext("2d")?.drawImage(off, 0, 0);
   } finally {
+    signal?.removeEventListener("abort", stop);
     if (drawing.get(canvas) === task) drawing.delete(canvas);
+    // A full-size canvas holds tens of megabytes; giving it no size frees them now.
+    off.width = off.height = 0;
+    page.cleanup();
   }
-  return { pageCount: doc.numPages, height: view.height / ratio };
+  return { pageCount: doc.numPages, height: base.height * scale };
 }
 
 /** True when an error is a drawing that was replaced by a newer one, not a real failure. */
