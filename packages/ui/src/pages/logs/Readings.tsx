@@ -7,7 +7,6 @@ import { useOpenLog } from "../Logs";
 import { LogsHead } from "./Head";
 import { AllSensors, type Band, type ChartMark } from "./Lanes";
 import { CustomLogs, Recordings } from "./Recordings";
-import { RecorderCards } from "./Recorder";
 import { WeekStory } from "./Story";
 import { clock, dayName, isPhone } from "./words";
 
@@ -133,7 +132,7 @@ export function Readings() {
     const r = points.length ? historyRecorded(thin(points, from, to - from), pc.kind) : null;
     return {
       r, whole: r ? historyRecorded(points, pc.kind) : null, from, to, title, source: "Every 10 minutes while Rig was open",
-      note: span !== "month" ? `Turn on the background log on this ${machineWord(pc.kind)} to keep every sensor every 30 seconds, even while Rig is closed.` : undefined,
+      note: span !== "month" ? `Turn on the background log in Settings on this ${machineWord(pc.kind)} to keep every sensor every 30 seconds, even while Rig is closed.` : undefined,
       empty: `Nothing logged on ${pc.name} in the last ${span === "month" ? "30 days" : span === "week" ? "7 days" : "24 hours"}.`,
     };
   }, [span, data.live, full.readings, full.online, recs, history, from, to, dayInfo, pc.name, pc.kind, logged]);
@@ -148,7 +147,6 @@ export function Readings() {
   return (
     <div className="page lg-page rd-page">
       <LogsHead />
-      <RecorderCards />
       <section className="rd-readings" aria-label="Readings">
         <div className="rd-bar">
           <div className="rd-when" role="group" aria-label="How far back">
