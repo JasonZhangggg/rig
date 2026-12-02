@@ -142,6 +142,9 @@ export function createBoardScene(
   renderer.toneMappingExposure = 1.1;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Nothing on the board moves but the cables, so the shadows are drawn again only when cables come or go, not on every frame.
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   if (getComputedStyle(container).position === "static") container.style.position = "relative";
   container.appendChild(renderer.domElement);
   const layer = document.createElement("div");
@@ -549,6 +552,7 @@ export function createBoardScene(
     });
     cableRoot?.removeFromParent();
     cableRoot = null;
+    renderer.shadowMap.needsUpdate = true;
     cables = [];
     tags.replaceChildren();
   }
@@ -682,6 +686,7 @@ export function createBoardScene(
     start.position.copy(route[0]);
     group.add(start);
     cableRoot!.add(group);
+    renderer.shadowMap.needsUpdate = true;
     const tag = document.createElement("button");
     tag.type = "button";
     tag.className = "cable-tag";
