@@ -25,7 +25,6 @@ const CLAUDE_CODE = `${SYSTEM}
 
 Here Rig's tools are named ${RIG_PREFIX} and the name above (${RIG_PREFIX}read_pc, ${RIG_PREFIX}propose_change and the rest). Search the web with WebSearch and read a page with WebFetch. Rig lists the pages you read under the answer itself, so don't end with a list of sources or links.`;
 
-const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
 /** How Claude Code says it's signed in, in plain words. */
 const ACCOUNTS: Record<string, string> = {
@@ -236,7 +235,8 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
         question: [...req.messages].reverse().find((m) => m.from === "you")?.text ?? "", round: 0, resumes: 0,
       };
       const stream = new AnswerStream(ctx, s, onEvent);
-      const session = uid();
+      // A peer with this id gets this answer's tools, so it can't be one another program could guess.
+      const session = crypto.randomUUID();
       runs.set(session, { ctx, s, emit: onEvent, now: deps.now(), wrote: (id) => stream.wrote(id) });
       let problem = "";
       onEvent({ type: "activity", text: `Looking over the readings from ${ctx.view.name}`, brief: true });
