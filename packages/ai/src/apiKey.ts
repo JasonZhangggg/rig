@@ -15,7 +15,10 @@ export interface AnthropicClient extends Streamer {
   models: { list(params?: { limit?: number }): PromiseLike<unknown> };
 }
 
-export const browserClient = (apiKey: string): AnthropicClient => new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+/** Anthropic's own address, set here so no setting around the app can send the key anywhere else. */
+const ANTHROPIC = "https://api.anthropic.com";
+
+export const browserClient = (apiKey: string): AnthropicClient => new Anthropic({ apiKey, baseURL: ANTHROPIC, dangerouslyAllowBrowser: true });
 
 /** A key that checked out stays good this long before Rig asks Anthropic again. */
 const GOOD_FOR_MS = 5 * 60_000;
@@ -34,7 +37,7 @@ export function apiKeyWay(host: AiHost, deps: AiDeps): Way {
   /** The finders throw on Anthropic's errors; the person sees them in plain words. */
   const plain = async <T>(f: () => Promise<T>): Promise<T> => {
     try { return await f(); } catch (e) {
-      if (e instanceof AiUnavailable || !(e instanceof Anthropic.APIError)) throw e;
+      if (e instanceof AiUnavailable || !(e instanceof Anthropic.APIError) || e instanceof Anthropic.APIUserAbortError) throw e;
       throw new Error(errorMessage(e));
     }
   };

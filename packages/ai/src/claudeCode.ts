@@ -206,6 +206,7 @@ async function runToEnd(cc: ClaudeCodeHost, run: ClaudeCodeRun, signal?: AbortSi
   const { code, stderr } = await cc.run(run, (raw) => {
     try { const m = JSON.parse(raw) as { type?: string }; if (m?.type === "result") result = m as RunResult; } catch { /* not a line of Claude Code's */ }
   }, signal);
+  signal?.throwIfAborted();
   const r = result as RunResult | null;
   if (!r || r.is_error || r.subtype !== "success" || (code !== 0 && !r.result)) throw new Error(runProblem(r, stderr));
   return r;
@@ -243,6 +244,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
         const { code, stderr } = await cc.run(
           { prompt, system: `${CLAUDE_CODE}\n\n${describePC(ctx)}`, builtIn: WEB, rigTools: { session } }, (l) => stream.line(l), signal,
         );
+        if (signal?.aborted) return;
         const r = stream.result;
         if (r?.stop_reason === "refusal") problem = "Rig can't help with that one.";
         else if (!r || r.is_error || r.subtype !== "success" || (code !== 0 && !stream.text)) problem = runProblem(r, stderr);
