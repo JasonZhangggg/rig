@@ -5,11 +5,11 @@
 // same colors on the pins in 3D so the two can be matched at a glance.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import type { BoardItem, BoardShape } from "@rig/core";
 import { makeBoard, pinNumber, type BoardNode } from "./board3d";
 import { canvasTex, isSharedTexture, rbox, realMaterial, type Kit } from "./parts3d";
 import { contrast, reducedMotion } from "./appearance";
+import { bakeRoom, redrawOnRestore } from "./room3d";
 import { createSceneLabels, type LabelItem, type LabelPoint } from "./sceneLabels";
 
 export { pinNumber } from "./board3d";
@@ -50,6 +50,9 @@ export interface CableDraw {
   /** The graphics card's size in mm, for the card's outline and where its plug sits. */
   card?: { length: number; height: number; thick: number };
 }
+
+/** One pin of one header, by its index in grid order. */
+interface PinAt { node: BoardNode; i: number }
 
 export interface PinGroup {
   /** What plugs in ("Power switch"), without its + or − mark. */
@@ -142,6 +145,9 @@ export function createBoardScene(
   renderer.toneMappingExposure = 1.1;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Nothing on the board moves but the cables, so the shadows are drawn again only when cables come or go, not on every frame.
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   if (getComputedStyle(container).position === "static") container.style.position = "relative";
   container.appendChild(renderer.domElement);
   const layer = document.createElement("div");
@@ -163,11 +169,7 @@ export function createBoardScene(
   container.appendChild(card);
 
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  scene.environment = pmrem.fromScene(room, 0.04).texture;
-  room.dispose();
-  pmrem.dispose();
+  scene.environment = bakeRoom(renderer);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x9a968c, 0.55));
   const key = new THREE.DirectionalLight(0xfff8ef, 1.8);
   key.position.set(-4.5, 5, 3);
@@ -228,7 +230,7 @@ export function createBoardScene(
   let pinCells: HTMLElement[] = [];
   const halos: THREE.Mesh[] = [];
   const pinMats: THREE.MeshStandardMaterial[] = [];
-  const pinOriginal = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+  let painted: BoardNode | null = null;
   interface Label { id: string; at: THREE.Object3D }
   let labels: Label[] = [];
   const target = new THREE.Vector3(), camGoal = new THREE.Vector3();
@@ -240,8 +242,9 @@ export function createBoardScene(
   function clearFocus() {
     halos.forEach(freeMesh);
     halos.length = 0;
-    for (const [mesh, m] of pinOriginal) mesh.material = m;
-    pinOriginal.clear();
+    painted?.pins?.unpaint();
+    painted = null;
+    renderer.shadowMap.needsUpdate = true;
     for (const m of pinMats) m.dispose();
     pinMats.length = 0;
     for (const l of labels) l.at.removeFromParent();
@@ -313,7 +316,7 @@ export function createBoardScene(
   // ---------- hover ----------
   // A softer glow than a pick, and the pin under the pointer stands up a little.
   let hoverHalos: THREE.Mesh[] = [], hoverKey = "";
-  let hoverPin: THREE.Mesh | null = null;
+  let hoverPin: PinAt | null = null;
   function freeMesh(h: THREE.Mesh) { h.removeFromParent(); h.geometry.dispose(); (h.material as THREE.Material).dispose(); }
   function hover(ids: string[]) {
     const key = ids.join("|");
@@ -323,13 +326,15 @@ export function createBoardScene(
     hoverHalos = nodes.filter((n) => ids.includes(n.item.id) && !focus.includes(n)).map((n) => makeHalo(n, 0.55));
     invalidate();
   }
-  function hoverPinAt(mesh: THREE.Mesh | null) {
-    if (mesh === hoverPin) return;
-    if (hoverPin && !hoverPin.userData.lit) hoverPin.scale.set(1, 1, 1);
-    hoverPin = mesh;
-    if (mesh) mesh.scale.set(1.5, 1.5, 1.2);
+  function hoverPinAt(pin: PinAt | null) {
+    if (pin?.node === hoverPin?.node && pin?.i === hoverPin?.i) return;
+    if (hoverPin && !hoverPin.node.pins!.isLit(hoverPin.i)) hoverPin.node.pins!.setScale(hoverPin.i, 1, 1, 1);
+    hoverPin = pin;
+    if (pin) pin.node.pins!.setScale(pin.i, 1.5, 1.5, 1.2);
+    // The pins are the only parts that grow and shrink, so their shadows are cast again with them.
+    renderer.shadowMap.needsUpdate = true;
     // The same pin on the pin map, when the map is for this header.
-    const mapped = mesh && focus.length === 1 && focus[0].pins.includes(mesh) ? (mesh.userData.pin as number) : -1;
+    const mapped = pin && focus.length === 1 && focus[0] === pin.node ? pin.i : -1;
     pinCells.forEach((c, i) => c.classList.toggle("is-hover", i === mapped));
     invalidate();
   }
@@ -374,10 +379,10 @@ export function createBoardScene(
     const mark = (g: PinGroup, on: boolean) => {
       for (const q of g.pins) {
         cells[q.index].classList.toggle("is-lit", on);
-        const mesh = n.pins[q.index];
-        if (mesh) { mesh.userData.lit = on; mesh.scale.set(on ? 1.35 : 1, on ? 1.35 : 1, on ? 1.12 : 1); }
+        if (n.pins) { n.pins.setLit(q.index, on); n.pins.setScale(q.index, on ? 1.35 : 1, on ? 1.35 : 1, on ? 1.12 : 1); }
       }
       grid.classList.toggle("has-lit", on);
+      renderer.shadowMap.needsUpdate = true;
       invalidate();
     };
     const tag = (g: PinGroup) => {
@@ -464,14 +469,12 @@ export function createBoardScene(
     const one = focus.length === 1 ? focus[0] : null;
     const groups = one ? pinGroups(one.item) : [];
     if (one && groups.length) {
-      for (const g of groups) {
+      const runs = groups.map((g) => {
         const m = realMaterial(g.color, { metal: 0.35, rough: 0.32, emissive: g.color, ei: 0.28 });
         pinMats.push(m);
-        for (const q of g.pins) {
-          const mesh = one.pins[q.index];
-          if (mesh) { pinOriginal.set(mesh, mesh.material); mesh.material = m; }
-        }
-      }
+        return { pins: g.pins.map((q) => q.index), material: m };
+      });
+      if (one.pins) { one.pins.paint(runs); painted = one; }
       showCard(one, groups);
     }
     // Labels: every lit item, or a few landmarks when nothing is picked. A header with a pin map is named by the map.
@@ -549,6 +552,7 @@ export function createBoardScene(
     });
     cableRoot?.removeFromParent();
     cableRoot = null;
+    renderer.shadowMap.needsUpdate = true;
     cables = [];
     tags.replaceChildren();
   }
@@ -682,6 +686,7 @@ export function createBoardScene(
     start.position.copy(route[0]);
     group.add(start);
     cableRoot!.add(group);
+    renderer.shadowMap.needsUpdate = true;
     const tag = document.createElement("button");
     tag.type = "button";
     tag.className = "cable-tag";
@@ -721,12 +726,13 @@ export function createBoardScene(
   renderer.domElement.addEventListener("pointerdown", (ev) => { down = { x: ev.clientX, y: ev.clientY }; });
   // The pins are tiny, so a pin a hair off the pointer still counts when the pointer is over its header.
   const pinNear = (n: BoardNode | undefined, p: THREE.Vector3) => {
-    if (!n) return null;
-    let best: THREE.Mesh | null = null, bd = PIN_REACH;
-    for (const m of n.pins) {
-      if (!m) continue;
-      const d = m.getWorldPosition(c1).distanceTo(p);
-      if (d < bd) { bd = d; best = m; }
+    const pins = n?.pins;
+    if (!n || !pins) return null;
+    let best: PinAt | null = null, bd = PIN_REACH;
+    for (let i = 0; i < pins.at.length; i++) {
+      if (!pins.present[i]) continue;
+      const d = pins.worldPos(i, c1).distanceTo(p);
+      if (d < bd) { bd = d; best = { node: n, i }; }
     }
     return best;
   };
@@ -738,7 +744,8 @@ export function createBoardScene(
     const hit = ray.intersectObject(built.group, true).find((h) => h.object.userData.id);
     const id = (hit?.object.userData.id as string | undefined) ?? null;
     const node = id ? nodes.find((n) => n.item.id === id) : undefined;
-    const pin = hit && node ? (hit.object.userData.pin !== undefined ? hit.object as THREE.Mesh : pinNear(node, hit.point)) : null;
+    const on = hit ? node?.pins?.pinOf(hit) : undefined;
+    const pin: PinAt | null = hit && node ? (on !== undefined ? { node, i: on } : pinNear(node, hit.point)) : null;
     return { id, pin, x: ev.clientX - r.left, y: ev.clientY - r.top };
   }
   renderer.domElement.addEventListener("pointermove", (ev) => {
@@ -749,9 +756,9 @@ export function createBoardScene(
     hoverPinAt(at.pin);
     hover(at.id ? [at.id] : []);
     renderer.domElement.style.cursor = at.id ? "pointer" : "";
-    const key = `${at.id}:${at.pin?.userData.pin ?? ""}`;
+    const key = `${at.id}:${at.pin?.i ?? ""}`;
     if (was !== hovered) invalidate();
-    if (opts.onHover && (key !== lastHover || at.id)) opts.onHover(at.id ? { id: at.id, pin: at.pin?.userData.pin as number | undefined, x: at.x, y: at.y } : null);
+    if (opts.onHover && (key !== lastHover || at.id)) opts.onHover(at.id ? { id: at.id, pin: at.pin?.i, x: at.x, y: at.y } : null);
     lastHover = key;
   });
   renderer.domElement.addEventListener("pointerleave", () => {
@@ -773,8 +780,8 @@ export function createBoardScene(
 
   // ---------- frame loop ----------
   // Drawn only when something changes (a drag, the camera gliding, a hover, a new size), so a board at rest costs nothing.
-  let w = 0, h = 0, raf = 0, lastMs = 0, frames = 0, ticking = false;
-  function invalidate() { if (!raf) raf = requestAnimationFrame(tick); }
+  let w = 0, h = 0, raf = 0, lastMs = 0, frames = 0, ticking = false, disposed = false;
+  function invalidate() { if (!raf && !disposed) raf = requestAnimationFrame(tick); }
   function resize() {
     w = container.clientWidth; h = container.clientHeight;
     renderer.setSize(w, h);
@@ -894,6 +901,7 @@ export function createBoardScene(
     if (moving) invalidate();
   }
   invalidate();
+  const unRestore = redrawOnRestore(renderer, scene, invalidate);
 
   return {
     highlight,
@@ -905,8 +913,10 @@ export function createBoardScene(
     reset() { cableFocus = null; cableLit = null; lightCables(null); highlight(null); },
     stats: () => ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, ms: lastMs, frames }),
     dispose() {
+      disposed = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      unRestore();
       clearFocus();
       hoverHalos.forEach(freeMesh);
       freeCables();
@@ -922,6 +932,8 @@ export function createBoardScene(
       });
       scene.environment?.dispose();
       renderer.dispose();
+      // The browser keeps about 16 contexts and drops the oldest, which can be the 3D PC, when close-ups opened again and again pile them up.
+      renderer.forceContextLoss();
       renderer.domElement.remove();
       callouts.dispose();
       layer.remove();

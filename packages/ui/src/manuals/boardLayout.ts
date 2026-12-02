@@ -14,7 +14,8 @@ import { manualStore, type ManualStore } from "./useManuals";
 const PREFIX = "rig-board-layout:";
 /** How long to wait between looks while another PC's read of the same board runs. */
 export const WAIT_MS = 15_000;
-const WAITS = 8;
+// Longer than the server's three minutes, after which a read that never finished is handed to the next PC that asks.
+const WAIT_LIMIT_MS = 4 * 60_000;
 
 export function keptLayout(maker: string, model: string): BoardLayout | null {
   try {
@@ -50,7 +51,7 @@ export function layoutPage(m: Manual): number | null {
  * Gets the board's layout once, by the cheapest route that has it. Null when
  * there's none to be had (not signed in, no manual, no drawing Rig can read).
  */
-export async function ensureBoardLayout(t: ManualTarget, d: BoardLayoutDeps): Promise<BoardLayout | null> {
+export async function ensureBoardLayout(t: ManualTarget, d: BoardLayoutDeps, takeover = true): Promise<BoardLayout | null> {
   const { client, pcId } = d;
   const wait = d.wait ?? sleep;
   const kept = keptLayout(t.maker, t.model);
@@ -61,7 +62,7 @@ export async function ensureBoardLayout(t: ManualTarget, d: BoardLayoutDeps): Pr
   const shared = await client.boardLayout(pcId, t.maker, t.model);
   if (shared.status === "done" && shared.layout) return done(shared.layout);
   if (shared.status === "failed") return null;
-  if (shared.status === "reading") return waitFor(t, d, wait);
+  if (shared.status === "reading") return waitFor(t, d, wait, takeover);
 
   // Nobody has read this board yet: the manual first (found once for everyone, read once per PC).
   await d.manuals.load();
@@ -81,21 +82,38 @@ export async function ensureBoardLayout(t: ManualTarget, d: BoardLayoutDeps): Pr
   const text = words.map((p) => p?.text ?? "").join("\n").trim().slice(0, 6000) || undefined;
   const r = await client.readBoardLayout(pcId, m.id, { page, ...pic, text });
   if (r.status === "done" && r.layout) return done(r.layout);
-  return r.status === "reading" ? waitFor(t, d, wait) : null;
+  return r.status === "reading" ? waitFor(t, d, wait, false) : null;
 }
 
-async function waitFor(t: ManualTarget, d: BoardLayoutDeps, wait: (ms: number) => Promise<void>): Promise<BoardLayout | null> {
-  for (let i = 0; i < WAITS; i++) {
+async function waitFor(t: ManualTarget, d: BoardLayoutDeps, wait: (ms: number) => Promise<void>, takeover: boolean): Promise<BoardLayout | null> {
+  for (let waited = 0; waited < WAIT_LIMIT_MS; waited += WAIT_MS) {
     await wait(WAIT_MS);
-    const r = await d.client.boardLayout!(d.pcId, t.maker, t.model);
+    // A look that fails (the network dropped for a moment) is tried again at the next turn.
+    const r = await d.client.boardLayout!(d.pcId, t.maker, t.model).catch(() => null);
+    if (!r || r.status === "reading") continue;
     if (r.status === "done" && r.layout) { keep(r.layout, t.maker, t.model); return r.layout; }
-    if (r.status !== "reading") return null;
+    // The other PC's read never finished and the server let it go: this PC reads the board itself.
+    return r.status === "none" && takeover ? ensureBoardLayout(t, d, false) : null;
   }
   return null;
 }
 
 function boardManual(s: ManualStore, t: ManualTarget): Manual | undefined {
   return (s.get().manuals ?? []).find((m) => m.part === t.part && m.kind === "motherboard");
+}
+
+// A read that failed on the way (offline, or the server's reader had a moment) is tried again a few times.
+const RETRY_MS = [5_000, 20_000, 60_000];
+
+async function withRetries(t: ManualTarget, d: BoardLayoutDeps): Promise<BoardLayout | null> {
+  for (let i = 0; ; i++) {
+    try {
+      return await ensureBoardLayout(t, d);
+    } catch {
+      if (i >= RETRY_MS.length) return null;
+      await (d.wait ?? sleep)(RETRY_MS[i]);
+    }
+  }
 }
 
 // One run per PC and board while the app is open, however many screens ask.
@@ -106,7 +124,7 @@ export function boardLayoutFor(t: ManualTarget, d: BoardLayoutDeps): Promise<Boa
   const key = `${d.pcId}|${boardKey(t.maker, t.model)}`;
   let run = runs.get(key);
   if (!run) {
-    run = ensureBoardLayout(t, d).catch(() => null);
+    run = withRetries(t, d);
     runs.set(key, run);
     // A miss can be tried again next time the app opens; a layout is kept anyway.
     void run.then((l) => { if (!l) setTimeout(() => runs.delete(key), 60_000); });

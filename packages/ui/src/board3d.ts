@@ -15,8 +15,8 @@ export interface BoardNode {
   group: THREE.Group;
   /** Every material the item uses, so the view can light or dim it. */
   mats: THREE.Material[];
-  /** Pin meshes by pin index (grid order), for headers with bare pins. */
-  pins: (THREE.Mesh | null)[];
+  /** The header's bare pins, when the board was built with them. */
+  pins: HeaderPins | null;
   /** Where each pin sits, in the item's own frame. */
   pinAt: THREE.Vector3[];
   /** Height of the item's top above the board. */
@@ -198,6 +198,87 @@ function sataFace() {
 }
 
 /**
+ * A header's bare pins, drawn as one instanced mesh so a board's pins cost a draw call per header rather than one
+ * per pin (twice, with the shadow pass). Pins are addressed by their index in grid order. While a header shows its
+ * pin map, its named runs of pins are painted: each run moves into an instanced mesh of its own material.
+ */
+export class HeaderPins {
+  /** Every mesh drawing this header's pins; the first holds the pins in their own gold. */
+  readonly meshes: THREE.InstancedMesh[];
+  private readonly scale: THREE.Vector3[];
+  private readonly lit = new Set<number>();
+  private holder: { mesh: THREE.InstancedMesh; pins: number[] }[] = [];
+
+  constructor(private readonly group: THREE.Group, private readonly geo: THREE.BufferGeometry, gold: THREE.Material, readonly at: THREE.Vector3[], readonly present: boolean[]) {
+    this.scale = at.map(() => new THREE.Vector3(1, 1, 1));
+    const pins = at.map((_, i) => i).filter((i) => present[i]);
+    const base = new THREE.InstancedMesh(geo, gold, pins.length);
+    base.castShadow = true;
+    group.add(base);
+    this.meshes = [base];
+    this.holder = [{ mesh: base, pins }];
+    this.layout();
+  }
+
+  /** The pin a raycast hit landed on, if it hit one of these pins. */
+  pinOf(hit: THREE.Intersection): number | undefined {
+    if (hit.instanceId === undefined) return undefined;
+    return this.holder.find((h) => h.mesh === hit.object)?.pins[hit.instanceId];
+  }
+
+  worldPos(i: number, out: THREE.Vector3) { return out.copy(this.at[i]).applyMatrix4(this.group.matrixWorld); }
+
+  setScale(i: number, x: number, y: number, z: number) {
+    if (!this.present[i]) return;
+    this.scale[i].set(x, y, z);
+    this.layout();
+  }
+  isLit(i: number) { return this.lit.has(i); }
+  setLit(i: number, on: boolean) { if (on) this.lit.add(i); else this.lit.delete(i); }
+
+  /** Draws each run of pins in its own material; pins in no run keep their gold. */
+  paint(runs: { pins: number[]; material: THREE.Material }[]) {
+    this.unpaint();
+    const base = this.holder[0];
+    const taken = new Set<number>();
+    for (const run of runs) {
+      const pins = run.pins.filter((i) => this.present[i] && !taken.has(i));
+      if (!pins.length) continue;
+      pins.forEach((i) => taken.add(i));
+      const mesh = new THREE.InstancedMesh(this.geo, run.material, pins.length);
+      mesh.castShadow = base.mesh.castShadow;
+      mesh.receiveShadow = base.mesh.receiveShadow;
+      Object.assign(mesh.userData, base.mesh.userData);
+      this.group.add(mesh);
+      this.meshes.push(mesh);
+      this.holder.push({ mesh, pins });
+    }
+    base.pins = base.pins.filter((i) => !taken.has(i));
+    this.layout();
+  }
+
+  unpaint() {
+    if (this.holder.length === 1) return;
+    for (const h of this.holder.slice(1)) { h.mesh.removeFromParent(); h.mesh.dispose(); }
+    this.meshes.length = 1;
+    this.holder = [{ mesh: this.meshes[0], pins: this.at.map((_, i) => i).filter((i) => this.present[i]) }];
+    this.layout();
+  }
+
+  private layout() {
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+    for (const { mesh, pins } of this.holder) {
+      mesh.count = pins.length;
+      pins.forEach((p, k) => mesh.setMatrixAt(k, m4.compose(this.at[p], q, this.scale[p])));
+      mesh.instanceMatrix.needsUpdate = true;
+      // Culling and picking go by the bounds of the instances, which move as pins grow and shrink.
+      mesh.boundingBox = null;
+      mesh.boundingSphere = null;
+    }
+  }
+}
+
+/**
  * The board and every part on it. `pins` draws each header pin (the board view); without it headers are
  * drawn as their plastic bases only (the tower, where pins are too small to see).
  */
@@ -219,7 +300,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
     g.position.set((it.u + it.w / 2) / 100, -(it.v + it.h / 2) / 100, 0);
     const mats: THREE.Material[] = [];
     const M = (c: THREE.ColorRepresentation, op?: MatOpts) => { const m = kit.M(c, op); mats.push(m); return m; };
-    const node: BoardNode = { item: it, group: g, mats, pins: [], pinAt: [], top: 0.05 };
+    const node: BoardNode = { item: it, group: g, mats, pins: null, pinAt: [], top: 0.05 };
     const black = () => M("#141517", { rough: 0.6 });
     switch (it.kind) {
       case "io": {
@@ -365,19 +446,10 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
           }
           const missing = p.missing ?? [];
           const gold = M("#d6b35e", { metal: 1, rough: 0.28 });
-          const pinGeo = new THREE.BoxGeometry(0.0064, 0.0064, 0.062);
           for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-            const i = r * cols + c;
-            const at = new THREE.Vector3((c - (cols - 1) / 2) * PITCH, ((rows - 1) / 2 - r) * PITCH, 0.056);
-            node.pinAt.push(at);
-            if (missing.includes(i) || !o.pins) { node.pins.push(null); continue; }
-            const pin = new THREE.Mesh(pinGeo, gold);
-            pin.position.copy(at);
-            pin.castShadow = true;
-            pin.userData.pin = i;
-            g.add(pin);
-            node.pins.push(pin);
+            node.pinAt.push(new THREE.Vector3((c - (cols - 1) / 2) * PITCH, ((rows - 1) / 2 - r) * PITCH, 0.056));
           }
+          if (o.pins) node.pins = new HeaderPins(g, new THREE.BoxGeometry(0.0064, 0.0064, 0.062), gold, node.pinAt, node.pinAt.map((_, i) => !missing.includes(i)));
           node.top = o.pins ? 0.088 : 0.03;
         } else {
           g.add(span(-W / 2, W / 2, -H / 2, H / 2, 0, 0.04, black(), 0.003));

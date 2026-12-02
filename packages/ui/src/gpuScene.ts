@@ -4,11 +4,11 @@
 // Drawn only while something moves, so a card at rest costs nothing.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { plugPinout, type GpuOutput, type GpuPlug, type GpuPorts, type GpuShape, type OutputKind, type PlugKind, type PlugPinout } from "@rig/core";
 import { canvasTex, gpuPlugAt, isSharedTexture, makeGpu, mm, realMaterial, type Kit } from "./parts3d";
 import { INTRO_DELAY, INTRO_FROM, INTRO_MS, pinInk, soft } from "./boardScene";
 import { reducedMotion } from "./appearance";
+import { bakeRoom, redrawOnRestore } from "./room3d";
 
 /** What the pointer is over: an output or a plug, and the pin when it's over one, with the pointer's place in the view. */
 export interface GpuHover { id: string; pin?: number; x: number; y: number }
@@ -90,10 +90,7 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
   container.appendChild(card);
 
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  scene.environment = pmrem.fromScene(room, 0.04).texture;
-  room.dispose(); pmrem.dispose();
+  scene.environment = bakeRoom(renderer);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x9a968c, 0.6));
   const key = new THREE.DirectionalLight(0xfff8ef, 1.7);
   key.position.set(-4, 5, 4);
@@ -439,8 +436,8 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
   });
 
   // ---------- frame loop ----------
-  let w = 0, h = 0, raf = 0, lastMs = 0, frames = 0, ticking = false, roomKey = "";
-  function invalidate() { if (!raf) raf = requestAnimationFrame(tick); }
+  let w = 0, h = 0, raf = 0, lastMs = 0, frames = 0, ticking = false, disposed = false, roomKey = "";
+  function invalidate() { if (!raf && !disposed) raf = requestAnimationFrame(tick); }
   function resize() {
     w = container.clientWidth; h = container.clientHeight;
     renderer.setSize(w, h);
@@ -515,6 +512,7 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
     if (moving) invalidate();
   }
   invalidate();
+  const unRestore = redrawOnRestore(renderer, scene, invalidate);
 
   return {
     focus,
@@ -523,8 +521,10 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
     reset() { focus(null); },
     stats: () => ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, ms: lastMs, frames }),
     dispose() {
+      disposed = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      unRestore();
       clearFocus();
       hoverHalos.forEach(freeMesh);
       controls.dispose();
@@ -538,6 +538,8 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
       });
       scene.environment?.dispose();
       renderer.dispose();
+      // The browser keeps about 16 contexts and drops the oldest, which can be the 3D PC, when close-ups opened again and again pile them up.
+      renderer.forceContextLoss();
       renderer.domElement.remove();
       card.remove();
     },
