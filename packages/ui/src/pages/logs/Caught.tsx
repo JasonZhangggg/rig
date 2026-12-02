@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { graphicsWord, RECORD_HOT_MARGIN, smoothed, toUnit, type Caught, type RecordingInfo, type PC, type RecordingSample } from "@rig/core";
 import { Row, Rows } from "../../components/Rows";
+import { useScrub } from "../../components/Tip";
 import { useActions, useData, useStillPC, useTemp, useTempText, useTempUnit } from "../../state";
 import { useWidth } from "./Lanes";
 import { clock, dayName, isPhone } from "./words";
@@ -102,6 +103,25 @@ function ChartSvg({ samples: all, caught, limit, w, compact, unit, name }: { sam
     const bands = lanes.flatMap((l) => { const u = caught.usual.find((r) => r.game === l.game); return u ? [{ from: l.from, to: l.to, u }] : []; });
     return { samples, lanes, showLane, laneH, pad, h, ih, t0, t1, x, y, yv, grid, ticks, line, areas, bands };
   }, [all, part, caught, limit, w, compact, unit]);
+  const deg = (c: number) => temp(c, { delta: true, mark: "degree" });
+  /** One short line when the moment ran close to the limit, or above the game's usual range. */
+  const noteAt = (s: RecordingSample) => {
+    const v = s[part]!;
+    if (limit != null && v >= limit - RECORD_HOT_MARGIN) {
+      const under = Math.round(limit - v);
+      return under > 0 ? `${deg(under)} under its limit` : under === 0 ? "At its limit" : `${deg(-under)} over its limit`;
+    }
+    const usual = caught.usual.find((u) => u.game === s.game);
+    const over = usual ? Math.round(v - usual.hi) : 0;
+    return over > 0 ? `${deg(over)} above your normal` : undefined;
+  };
+  const scrub = useScrub({
+    n: g?.samples.length ?? 0, w, x: (i) => g!.x(g!.samples[i].t),
+    tip: (i) => {
+      const s = g!.samples[i];
+      return { title: clock(s.t), rows: [{ name, value: temp(s[part], { mark: "degree" }) }], note: noteAt(s) };
+    },
+  });
   if (!g) return null;
   const { lanes, showLane, laneH, pad, h, ih, t0, t1, x, y, yv, grid, ticks, line, areas, bands } = g;
   const ev = caught.event.t;
@@ -113,56 +133,66 @@ function ChartSvg({ samples: all, caught, limit, w, compact, unit, name }: { sam
   const startS = start ? g.samples.find((s) => s.t >= start.from) : undefined;
   const band0 = bands[bands.length - 1];
   const label = `${name} temperature during the recording, with ${caught.moment.toLowerCase()} at ${clock(ev)}`;
+  const at = scrub.i == null ? null : g.samples[scrub.i];
   return (
-    <svg className="chart cg-svg" viewBox={`0 0 ${w} ${h}`} style={{ height: h }} role="img" aria-label={label}>
-      {showLane && (
-        <g className="cg-lane">
-          {!compact && <text x={pad.l - 8} y={15} textAnchor="end" className="chart-tick">Playing</text>}
-          {lanes.filter((l) => l.game).map((l) => {
-            const lx = x(l.from), lw = Math.max(2, x(l.to) - lx);
-            return (
-              <g key={l.from}>
-                <rect x={lx} y={0} width={lw} height={laneH} rx={4} className="cg-lane-bar" />
-                {lw > 90 && <text x={lx + 8} y={15} className="cg-lane-text">{l.game}</text>}
-              </g>
-            );
-          })}
-        </g>
-      )}
-      {bands.map((b) => <rect key={b.from} x={x(b.from)} y={y(b.u.hi)} width={Math.max(2, x(b.to) - x(b.from))} height={Math.max(2, y(b.u.lo) - y(b.u.hi))} className="cg-band" />)}
-      {grid.map((v) => (
-        <g key={v}>
-          <line x1={pad.l} x2={w - pad.r} y1={yv(v)} y2={yv(v)} className="chart-grid" />
-          <text x={pad.l - 8} y={yv(v) + 4} className="chart-tick" textAnchor="end">{v}°</text>
-        </g>
-      ))}
-      {ticks.map((t) => <text key={t} x={x(t)} y={h - 6} className="chart-tick" textAnchor={x(t) < pad.l + 30 ? "start" : x(t) > w - pad.r - 30 ? "end" : "middle"}>{clock(t)}</text>)}
-      {limit != null && (
-        <>
-          <line x1={pad.l} x2={w - pad.r} y1={y(limit)} y2={y(limit)} className="chart-limit" />
-          {!compact && <text x={pad.l + 6} y={y(limit) - 6} className="chart-tick chart-limit-label">{temp(limit)} safe limit</text>}
-        </>
-      )}
-      {areas.map((d, i) => d && <path key={i} d={d} className="cg-above" />)}
-      <path d={line} className="cg-line" vectorEffect="non-scaling-stroke" />
-      {band0 && !compact && x(band0.to) - Math.max(x(band0.from), evX + barW) > 260 && (
-        <text x={x(band0.to) - 8} y={y(band0.u.lo) + 16} textAnchor="end" className="cg-band-label">Your normal, {temp(band0.u.lo, { mark: "none" })} to {temp(band0.u.hi)}</text>
-      )}
-      {startS && !compact && Math.abs(x(startS.t) - evX) > 40 && (
-        <g className="cg-pin">
-          <line x1={x(startS.t)} x2={x(startS.t)} y1={y(startS[part]!)} y2={y(Math.min(startS[part]!, ...(caught.usual.map((u) => u.lo)))) + 20} />
-          <circle cx={x(startS.t)} cy={y(startS[part]!)} r={4} />
-          <text x={x(startS.t)} y={y(Math.min(startS[part]!, ...(caught.usual.map((u) => u.lo)))) + 34} textAnchor="middle">
-            <tspan className="cg-pin-b">{clock(startS.t)}</tspan> {caught.measure === "usual" ? "Goes above your normal" : "Comes near its limit"}
-          </text>
-        </g>
-      )}
-      <rect x={evX} y={pad.t - (compact ? 26 : 40)} width={barW} height={ih + (compact ? 26 : 40)} className="cg-moment" />
-      <text x={right ? evX - 8 : evX + barW + 8} y={pad.t - (compact ? 14 : 26)} textAnchor={right ? "end" : "start"} className="cg-moment-t">
-        {clock(ev)} · {caught.moment}
-      </text>
-      {!compact && <text x={right ? evX - 8 : evX + barW + 8} y={pad.t - 9} textAnchor={right ? "end" : "start"} className="cg-moment-s">{evLine2}</text>}
-    </svg>
+    <>
+      <svg className="chart cg-svg" viewBox={`0 0 ${w} ${h}`} style={{ height: h }} role="img" aria-label={label} {...scrub.svgProps}>
+        {showLane && (
+          <g className="cg-lane">
+            {!compact && <text x={pad.l - 8} y={15} textAnchor="end" className="chart-tick">Playing</text>}
+            {lanes.filter((l) => l.game).map((l) => {
+              const lx = x(l.from), lw = Math.max(2, x(l.to) - lx);
+              return (
+                <g key={l.from}>
+                  <rect x={lx} y={0} width={lw} height={laneH} rx={4} className="cg-lane-bar" />
+                  {lw > 90 && <text x={lx + 8} y={15} className="cg-lane-text">{l.game}</text>}
+                </g>
+              );
+            })}
+          </g>
+        )}
+        {bands.map((b) => <rect key={b.from} x={x(b.from)} y={y(b.u.hi)} width={Math.max(2, x(b.to) - x(b.from))} height={Math.max(2, y(b.u.lo) - y(b.u.hi))} className="cg-band" />)}
+        {grid.map((v) => (
+          <g key={v}>
+            <line x1={pad.l} x2={w - pad.r} y1={yv(v)} y2={yv(v)} className="chart-grid" />
+            <text x={pad.l - 8} y={yv(v) + 4} className="chart-tick" textAnchor="end">{v}°</text>
+          </g>
+        ))}
+        {ticks.map((t) => <text key={t} x={x(t)} y={h - 6} className="chart-tick" textAnchor={x(t) < pad.l + 30 ? "start" : x(t) > w - pad.r - 30 ? "end" : "middle"}>{clock(t)}</text>)}
+        {limit != null && (
+          <>
+            <line x1={pad.l} x2={w - pad.r} y1={y(limit)} y2={y(limit)} className="chart-limit" />
+            {!compact && <text x={pad.l + 6} y={y(limit) - 6} className="chart-tick chart-limit-label">{temp(limit)} safe limit</text>}
+          </>
+        )}
+        {areas.map((d, i) => d && <path key={i} d={d} className="cg-above" />)}
+        <path d={line} className="cg-line" vectorEffect="non-scaling-stroke" />
+        {band0 && !compact && x(band0.to) - Math.max(x(band0.from), evX + barW) > 260 && (
+          <text x={x(band0.to) - 8} y={y(band0.u.lo) + 16} textAnchor="end" className="cg-band-label">Your normal, {temp(band0.u.lo, { mark: "none" })} to {temp(band0.u.hi)}</text>
+        )}
+        {startS && !compact && Math.abs(x(startS.t) - evX) > 40 && (
+          <g className="cg-pin">
+            <line x1={x(startS.t)} x2={x(startS.t)} y1={y(startS[part]!)} y2={y(Math.min(startS[part]!, ...(caught.usual.map((u) => u.lo)))) + 20} />
+            <circle cx={x(startS.t)} cy={y(startS[part]!)} r={4} />
+            <text x={x(startS.t)} y={y(Math.min(startS[part]!, ...(caught.usual.map((u) => u.lo)))) + 34} textAnchor="middle">
+              <tspan className="cg-pin-b">{clock(startS.t)}</tspan> {caught.measure === "usual" ? "Goes above your normal" : "Comes near its limit"}
+            </text>
+          </g>
+        )}
+        <rect x={evX} y={pad.t - (compact ? 26 : 40)} width={barW} height={ih + (compact ? 26 : 40)} className="cg-moment" />
+        <text x={right ? evX - 8 : evX + barW + 8} y={pad.t - (compact ? 14 : 26)} textAnchor={right ? "end" : "start"} className="cg-moment-t">
+          {clock(ev)} · {caught.moment}
+        </text>
+        {!compact && <text x={right ? evX - 8 : evX + barW + 8} y={pad.t - 9} textAnchor={right ? "end" : "start"} className="cg-moment-s">{evLine2}</text>}
+        {at && (
+          <>
+            <line x1={x(at.t)} x2={x(at.t)} y1={pad.t} y2={pad.t + ih} className="scrub-line" />
+            <circle cx={x(at.t)} cy={y(at[part]!)} r={4} className="cg-dot" />
+          </>
+        )}
+      </svg>
+      {scrub.node}
+    </>
   );
 }
 
