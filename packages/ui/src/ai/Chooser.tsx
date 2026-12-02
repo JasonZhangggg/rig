@@ -1,12 +1,12 @@
-// The three ways as cards to pick from, each with its own live setup under the cards. The first-open picker and
-// Settings show this same component.
+// The three ways as one list to pick from. Picking a way opens its live setup under its own line, so the choice and
+// what it needs read as one thing. The first-open picker shows this; Settings and Ask show a way's setup on its own.
 
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { AI_MODES, type AiMode, type McpPeer } from "@rig/core";
 import { arrowKeys } from "../components/modal";
 import { CopyLine } from "../components/Copy";
-import type { AiState, AiStore } from "./store";
-import { WAYS, WayIcon, appName, keyHome, statusChip } from "./ways";
+import { usable, type AiState, type AiStore } from "./store";
+import { APP_ONLY, COSTS, WAYS, appName, keyHome, statusNote } from "./ways";
 
 export const CLAUDE_CODE_SETUP = "https://code.claude.com/docs/en/setup";
 export const ANTHROPIC_KEYS = "https://console.anthropic.com/settings/keys";
@@ -14,44 +14,99 @@ export const ANTHROPIC_KEYS = "https://console.anthropic.com/settings/keys";
 export const TRY_ASKING = "Use Rig to check why my PC is loud.";
 /** How long Rig keeps checking Claude Code after its sign-in opens. */
 const SIGN_IN_WATCH_MS = 3 * 60_000;
+/** How long a way's setup takes to fold away. Matches the transition in ai.css. */
+const FOLD_MS = 240;
+
+const radioKeys = arrowKeys("radio");
 
 export function AiChooser({ store, state, picked, onPick, label }: { store: AiStore; state: AiState; picked: AiMode | null; onPick: (m: AiMode) => void; label: string }) {
   const off = (m: AiMode) => state.status[m]?.state === "unsupported";
   const tabStop = picked && !off(picked) ? picked : AI_MODES.find((m) => !off(m));
+  // The ways that run here, under what they cost; then the ones that don't, under where they do.
+  const groups = [
+    ...COSTS.map((c) => ({ label: c.label, modes: c.modes.filter((m) => !off(m)) })),
+    { label: APP_ONLY, modes: AI_MODES.filter(off) },
+  ].filter((g) => g.modes.length);
+  // Arrow keys move the pick only from a way's own line, never from a field or a button inside its setup.
+  const keys = (e: KeyboardEvent<HTMLDivElement>) => { if ((e.target as HTMLElement).getAttribute("role") === "radio") radioKeys(e); };
   return (
-    <div className="ai-chooser">
-      <div className="ai-ways" role="radiogroup" aria-label={label} onKeyDown={arrowKeys("radio")}>
-        {AI_MODES.map((m) => <WayCard key={m} mode={m} state={state} picked={picked === m} off={off(m)} tabStop={tabStop === m} onPick={() => onPick(m)} />)}
-      </div>
-      {picked && !off(picked) && (
-        <section className="ai-setup" key={picked} aria-label={`Set up: ${WAYS[picked].title}`}>
-          {picked === "mcp" ? <McpSetup store={store} state={state} /> : picked === "claude-code" ? <ClaudeCodeSetup store={store} state={state} /> : <ApiKeySetup store={store} state={state} />}
-        </section>
+    <div className="ai-ways" role="radiogroup" aria-label={label} onKeyDown={keys}>
+      {groups.map((g) => (
+        <div className="ai-group" key={g.label}>
+          <p className="ai-group-label">{g.label}</p>
+          {g.modes.map((m) => <WayRow key={m} mode={m} store={store} state={state} picked={picked === m} off={off(m)} tabStop={tabStop === m} onPick={() => onPick(m)} />)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** True while `on`, and for `ms` after, so what folds away is still there to fold. */
+function useLinger(on: boolean, ms: number) {
+  const [kept, setKept] = useState(on);
+  useEffect(() => {
+    if (on) { setKept(true); return; }
+    const t = setTimeout(() => setKept(false), ms);
+    return () => clearTimeout(t);
+  }, [on, ms]);
+  return on || kept;
+}
+
+function WayRow({ mode, store, state, picked, off, tabStop, onPick }: { mode: AiMode; store: AiStore; state: AiState; picked: boolean; off: boolean; tabStop: boolean; onPick: () => void }) {
+  const id = useId();
+  const row = useRef<HTMLDivElement>(null);
+  const byPointer = useRef(false);
+  const way = WAYS[mode];
+  const open = picked && !off;
+  const shown = useLinger(open, FOLD_MS);
+  // A way picked with the mouse puts the cursor in its first field, ready to paste into. From the keyboard, focus
+  // stays on the list, so the arrow keys keep moving through it.
+  useEffect(() => {
+    if (open && byPointer.current && matchMedia?.("(pointer: fine)").matches) row.current?.querySelector<HTMLElement>(".ai-setup input")?.focus({ preventScroll: true });
+    byPointer.current = false;
+  }, [open]);
+  // A pick made from the keyboard opens at once: someone stepping through the list shouldn't wait on each one.
+  const pick = (e: MouseEvent<HTMLButtonElement>) => {
+    if (off) return;
+    byPointer.current = e.detail > 0;
+    e.currentTarget.closest(".ai-ways")?.toggleAttribute("data-instant", e.detail === 0);
+    onPick();
+  };
+  // Beside the name: that it's the one in use, or where it stands. An open way says that in its setup instead.
+  const note = state.mode === mode ? { text: "In use", tone: "plain" } : open ? null : statusNote(state.status[mode]);
+  return (
+    <div className="ai-way" ref={row}>
+      <button
+        type="button" role="radio" className="ai-way-pick" aria-checked={picked} aria-disabled={off || undefined} tabIndex={tabStop ? 0 : -1}
+        aria-labelledby={`${id}-t`} aria-describedby={`${id}-l${note ? ` ${id}-n` : ""}`} onClick={pick}
+      >
+        <span className="ai-radio" aria-hidden="true" />
+        <span className="ai-way-text">
+          <span className="ai-way-title" id={`${id}-t`}>{way.title}</span>
+          <span className="ai-way-line" id={`${id}-l`}>{way.line}</span>
+        </span>
+        {note && <span className={`ai-note ${note.tone}`} id={`${id}-n`}>{note.text}</span>}
+      </button>
+      {shown && (
+        <div className="ai-way-more" data-open={open || undefined} ref={(el) => { el?.toggleAttribute("inert", !open); }}>
+          <div className="ai-way-more-in">
+            <section className="ai-setup" aria-label={`Set up: ${way.title}`}>
+              <WaySetup mode={mode} store={store} state={state} lead={!usable(mode, state.status[mode])} first />
+            </section>
+          </div>
+        </div>
       )}
     </div>
   );
 }
 
-function WayCard({ mode, state, picked, off, tabStop, onPick }: { mode: AiMode; state: AiState; picked: boolean; off: boolean; tabStop: boolean; onPick: () => void }) {
-  const id = useId();
-  const way = WAYS[mode];
-  const chip = statusChip(state.status[mode]);
-  return (
-    <button
-      type="button" role="radio" className="ai-way" aria-checked={picked} aria-disabled={off || undefined} tabIndex={tabStop ? 0 : -1}
-      aria-labelledby={`${id}-t`} aria-describedby={`${id}-l`} onClick={() => { if (!off) onPick(); }}
-    >
-      <span className="ai-way-top">
-        <span className="ai-way-art"><WayIcon mode={mode} /></span>
-        {state.mode === mode ? <span className="chip ok no-dot">In use</span> : !off && <span className={`chip ${chip.tone}`}>{chip.text}</span>}
-      </span>
-      <span className="ai-way-title" id={`${id}-t`}>{way.title}</span>
-      <span className="ai-way-line" id={`${id}-l`}>{off ? "Runs from the Rig app on your Windows PC." : way.line}</span>
-      <span className="ai-way-facts">
-        {way.facts.map(([k, v]) => <span key={k}><i>{k}</i>{v}</span>)}
-      </span>
-    </button>
-  );
+/**
+ * One way's live setup. `lead` makes its own next step the dark button. The picker leads with it until the way can be
+ * used, then with its own Use button, so one dark button at a time says what's next. `first` is for someone setting
+ * the way up for the first time.
+ */
+export function WaySetup({ mode, store, state, lead, first }: { mode: AiMode; store: AiStore; state: AiState; lead?: boolean; first?: boolean }) {
+  return mode === "mcp" ? <McpSetup store={store} state={state} first={first} /> : mode === "claude-code" ? <ClaudeCodeSetup store={store} state={state} lead={lead} /> : <ApiKeySetup store={store} state={state} lead={lead} />;
 }
 
 /** Whether Claude has connected yet, kept live. Waiting has a calm pulse; connected names the app. */
@@ -69,9 +124,10 @@ type Added = "adding" | "added" | "already" | "no-app" | "failed";
 const ADDED: Record<Exclude<Added, "adding">, string> = {
   added: "Added. Restart Claude Desktop, and it connects to Rig.",
   already: "Rig is already in Claude Desktop. Restart Claude Desktop if it hasn't connected.",
-  "no-app": "Claude Desktop isn't installed on this PC. Install it and try again, or use Claude Code below.",
+  "no-app": "Claude Desktop isn't installed on this PC. Install it and try again, or use Claude Code.",
   failed: "Rig couldn't add itself to Claude Desktop. Add it by hand below.",
 };
+const BY_HAND = "In Claude Desktop, open Settings, then Developer, then Edit Config. Add this, save, and restart Claude Desktop.";
 
 /** What a Claude app runs to reach Rig, for its settings file and for Claude Code's own command. */
 function useLaunch(store: AiStore) {
@@ -89,10 +145,13 @@ function useLaunch(store: AiStore) {
   };
 }
 
-/** The setup snippets for both Claude apps. Settings shows them again once connected. */
+/** How to add Rig to a Claude app, one app at a time. */
 export function McpSnippets({ store }: { store: AiStore }) {
   const add = store.link.host.mcp?.addToClaudeDesktop;
+  const [app, setApp] = useState<"desktop" | "code">("desktop");
   const [added, setAdded] = useState<Added | null>(null);
+  const [hand, setHand] = useState(false);
+  const id = useId();
   const launch = useLaunch(store);
   const press = async () => {
     if (!add || added === "adding") return;
@@ -100,50 +159,64 @@ export function McpSnippets({ store }: { store: AiStore }) {
     try { setAdded(await add()); } catch { setAdded("failed"); }
   };
   const byHand = launch && <CopyLine block text={launch.json} what="Claude Desktop settings" />;
+  // Rig opens the lines to add by hand itself when its own button couldn't do it.
+  const byHandOpen = hand || added === "failed";
   return (
-    <>
-      <div className="ai-step">
-        <b>Claude Desktop</b>
-        {add ? (
-          <>
-            <div className="ai-row">
-              <button type="button" className="btn sm" aria-disabled={added === "adding"} onClick={() => void press()}>{added === "adding" ? "Adding…" : "Add to Claude Desktop"}</button>
-              <span className="ai-said" role="status">{added && added !== "adding" ? ADDED[added] : ""}</span>
+    <div className="ai-apps">
+      <div className="seg" role="group" aria-label="Which Claude app">
+        <button type="button" aria-pressed={app === "desktop"} onClick={() => setApp("desktop")}>Claude Desktop</button>
+        <button type="button" aria-pressed={app === "code"} onClick={() => setApp("code")}>Claude Code</button>
+      </div>
+      {app === "code" ? (
+        <>
+          <p className="ai-hint">Run this once in a terminal.</p>
+          {launch && <CopyLine text={launch.cli} what="Claude Code command" />}
+        </>
+      ) : add ? (
+        <>
+          <div className="ai-row">
+            <button type="button" className="btn sm" aria-disabled={added === "adding"} onClick={() => void press()}>{added === "adding" ? "Adding…" : "Add to Claude Desktop"}</button>
+            {byHand && <button type="button" className="btn ghost sm" aria-expanded={byHandOpen} aria-controls={id} onClick={() => setHand(!byHandOpen)}>Add it by hand</button>}
+          </div>
+          <p className="ai-said" role="status">{added && added !== "adding" ? ADDED[added] : ""}</p>
+          {byHand && byHandOpen && (
+            <div className="ai-hand" id={id}>
+              <p className="ai-hint">{BY_HAND}</p>
+              {byHand}
             </div>
-            {byHand && (
-              <details className="ai-hand" open={added === "failed" || added === "no-app" || undefined}>
-                <summary>Or add it by hand</summary>
-                <p className="faint">In Claude Desktop, open Settings, then Developer, then Edit Config. Add this, save, and restart Claude Desktop.</p>
-                {byHand}
-              </details>
-            )}
-          </>
-        ) : (
-          <>
-            <p className="faint">In Claude Desktop, open Settings, then Developer, then Edit Config. Add this, save, and restart Claude Desktop.</p>
-            {byHand}
-          </>
-        )}
-      </div>
-      <div className="ai-step">
-        <b>Claude Code</b>
-        <p className="faint">Run this once in a terminal.</p>
-        {launch && <CopyLine text={launch.cli} what="Claude Code command" />}
-      </div>
-    </>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="ai-hint">{BY_HAND}</p>
+          {byHand}
+        </>
+      )}
+    </div>
   );
 }
 
-function McpSetup({ store, state }: { store: AiStore; state: AiState }) {
+/**
+ * Whether Claude has connected, then how to add Rig to it. Once it has, the steps fold behind one button, and `first`
+ * offers a first question to ask.
+ */
+export function McpSetup({ store, state, first }: { store: AiStore; state: AiState; first?: boolean }) {
+  const connected = state.peers.length > 0;
+  // Steps that were open while waiting stay open when Claude connects, so nothing moves under the person's hands.
+  const [steps, setSteps] = useState(!connected);
   return (
     <>
-      <ConnectionLine peers={state.peers} />
-      <McpSnippets store={store} />
-      <div className="ai-step">
-        <b>Then try asking Claude</b>
-        <CopyLine text={TRY_ASKING} what="question for Claude" />
-        <p className="faint">Changes Claude proposes show up on Rig's Ask page. Nothing changes until you approve it here.</p>
+      <div className="ai-conn-row">
+        <ConnectionLine peers={state.peers} />
+        {!steps && <button type="button" className="btn ghost sm" onClick={() => setSteps(true)}>Add another Claude app</button>}
       </div>
+      {steps && <McpSnippets store={store} />}
+      {connected && first && (
+        <div className="ai-try">
+          <p className="ai-hint">Now ask Claude something, like this.</p>
+          <CopyLine words text={TRY_ASKING} what="question for Claude" />
+        </div>
+      )}
     </>
   );
 }
@@ -152,7 +225,7 @@ function Check({ done, title, children }: { done: boolean | null; title: string;
   return (
     <li className={`ai-check${done ? " done" : done === null ? " wait" : ""}`}>
       <span className="ai-check-mark" aria-hidden="true">
-        {done && <svg viewBox="0 0 16 16" width="12" height="12"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+        {done && <svg viewBox="0 0 16 16" width="10" height="10"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
       </span>
       <div className="ai-check-text">
         <b>{title}<span className="sr-only">{done ? ", done" : done === null ? ", checking" : ", not yet"}</span></b>
@@ -162,7 +235,7 @@ function Check({ done, title, children }: { done: boolean | null; title: string;
   );
 }
 
-export function ClaudeCodeSetup({ store, state }: { store: AiStore; state: AiState }) {
+export function ClaudeCodeSetup({ store, state, lead }: { store: AiStore; state: AiState; lead?: boolean }) {
   const was = state.status["claude-code"];
   const s = was?.mode === "claude-code" ? was : undefined;
   const checking = state.checking.includes("claude-code");
@@ -183,34 +256,40 @@ export function ClaudeCodeSetup({ store, state }: { store: AiStore; state: AiSta
       setFailed(`Rig couldn't open Claude Code's sign-in. ${e instanceof Error ? e.message : ""} In a terminal, run claude, then /login.`.replace(/\s+/g, " ").trim());
     }
   };
+  const again = <button type="button" className="btn ghost sm" aria-disabled={checking} onClick={() => { if (!checking) void store.check("claude-code"); }}>{checking ? "Checking…" : "Check again"}</button>;
   return (
     <>
       <ul className="ai-checks">
-        <Check done={!s ? null : installed} title={installed ? `Installed, version ${s.version}` : s?.state === "missing" ? "Not installed yet" : s?.state === "error" ? "Claude Code didn't answer" : "Installed"}>
-          {s?.state === "missing" && <p className="faint">Install it with Anthropic's own steps, then check again. <a href={CLAUDE_CODE_SETUP} target="_blank" rel="noreferrer">How to install Claude Code</a></p>}
-          {s?.state === "error" && <p className="faint">{s.message}</p>}
+        <Check done={!s ? null : installed} title={installed ? `Installed, version ${s.version}` : s?.state === "missing" ? "Not installed yet" : s?.state === "error" ? "Claude Code didn't answer" : "Looking for Claude Code…"}>
+          {s?.state === "missing" && (
+            <>
+              <p className="ai-hint">Install it with Anthropic's own steps, then check again.</p>
+              <div className="ai-row"><a className={`btn sm${lead ? " primary" : ""}`} href={CLAUDE_CODE_SETUP} target="_blank" rel="noreferrer">How to install Claude Code</a>{again}</div>
+            </>
+          )}
+          {s?.state === "error" && (
+            <>
+              <p className="ai-hint">{s.message}</p>
+              <div className="ai-row ai-hang">{again}</div>
+            </>
+          )}
         </Check>
-        <Check done={!s ? null : ready} title={ready ? `Signed in${s.account ? ` with your ${s.account}` : ""}` : "Signed in"}>
+        <Check done={!s ? null : ready} title={ready ? `Signed in${s.account ? ` with your ${s.account}` : ""}` : s?.state === "signed-out" ? "Not signed in yet" : "Signed in"}>
           {s?.state === "signed-out" && (
             <>
-              <div className="ai-row">
-                <button type="button" className="btn sm primary" onClick={() => void signIn()}>Sign in to Claude Code</button>
-              </div>
-              <p className="faint" role="status">{watching ? "Finish signing in in the window that opened. Rig notices on its own." : "Signing in happens in Claude Code itself. Rig never sees it."}</p>
+              <p className="ai-hint" role="status">{watching ? "Finish signing in in the window that opened. Rig notices on its own." : "Signing in happens in Claude Code itself. Rig never sees it."}</p>
+              <div className="ai-row"><button type="button" className={`btn sm${lead ? " primary" : ""}`} onClick={() => void signIn()}>Sign in to Claude Code</button>{again}</div>
               {failed && <p className="callout warn">{failed}</p>}
             </>
           )}
         </Check>
       </ul>
-      <div className="ai-row">
-        <button type="button" className="btn ghost sm ai-again" aria-disabled={checking} onClick={() => { if (!checking) void store.check("claude-code"); }}>{checking ? "Checking…" : "Check again"}</button>
-      </div>
-      <p className="faint ai-terms">Anthropic hasn't said clearly whether apps like Rig may run Claude Code for you.</p>
+      <p className="ai-hint ai-terms">Anthropic hasn't said clearly whether apps like Rig may run Claude Code for you.</p>
     </>
   );
 }
 
-export function ApiKeySetup({ store, state }: { store: AiStore; state: AiState }) {
+export function ApiKeySetup({ store, state, lead }: { store: AiStore; state: AiState; lead?: boolean }) {
   const id = useId();
   const s = state.status["api-key"];
   const checking = state.checking.includes("api-key");
@@ -221,10 +300,13 @@ export function ApiKeySetup({ store, state }: { store: AiStore; state: AiState }
   const [removing, setRemoving] = useState(false);
   const [sent, setSent] = useState(false);
   const form = !end || replacing;
+  const field = useRef<HTMLInputElement>(null);
   const check = async (e: FormEvent) => {
     e.preventDefault();
     const key = value.trim();
-    if (!key || sent) return;
+    // With nothing typed, Check key points at the field instead of sitting greyed out.
+    if (!key) { field.current?.focus(); return; }
+    if (sent) return;
     setSent(true);
     try {
       await store.setKey(key);
@@ -235,24 +317,34 @@ export function ApiKeySetup({ store, state }: { store: AiStore; state: AiState }
   };
   const remove = async () => { setRemoving(false); await store.setKey(null); };
   const busy = sent || (checking && !!end);
-  const said = busy ? "Checking with Anthropic…"
-    : s?.state === "ready" ? "It works. Rig answers with your key."
-    : s?.state === "bad-key" ? "Anthropic didn't accept this key. Check that it was copied whole, or make a new one."
+  const stands = busy ? { text: "Checking with Anthropic…", tone: "plain" }
+    : s?.state === "ready" ? { text: "It works", tone: "ok" }
+    : s?.state === "bad-key" ? { text: "Not accepted", tone: "warn" }
+    : s?.state === "unreachable" ? { text: "Couldn't check it", tone: "warn" }
+    : null;
+  const why = s?.state === "bad-key" ? "Anthropic didn't accept this key. Check that it was copied whole, or make a new one."
     : s?.state === "unreachable" ? "Rig couldn't reach Anthropic to check it. Your key is kept. Check your internet connection, then check again."
     : "";
+  // A key that works keeps its actions quietly beside it. One that doesn't says why first, then what to do about it.
+  const works = s?.state === "ready";
+  const acts = (
+    <>
+      {!works && <button type="button" className="btn ghost sm" aria-disabled={busy} onClick={() => { if (!busy) void store.check("api-key"); }}>Check again</button>}
+      <button type="button" className="btn ghost sm" onClick={() => setReplacing(true)}>Replace key</button>
+      <button type="button" className="btn ghost sm" onClick={() => setRemoving(true)}>Remove key</button>
+    </>
+  );
   return (
     <>
       {end && !replacing && (
         <div className="ai-key">
-          <span className="ai-key-text"><b>Your key</b><code>••••{end}</code></span>
-          <span className={`chip ${statusChip(s).tone}`}>{busy ? "Checking…" : statusChip(s).text}</span>
-          <span className="ai-key-acts">
-            {s?.state !== "ready" && <button type="button" className="btn ghost sm" aria-disabled={busy} onClick={() => { if (!busy) void store.check("api-key"); }}>Check again</button>}
-            <button type="button" className="btn ghost sm" onClick={() => setReplacing(true)}>Replace key</button>
-            <button type="button" className="btn ghost sm" onClick={() => setRemoving(true)}>Remove key</button>
-          </span>
+          <span className="ai-key-text">Your key <code>••••{end}</code></span>
+          <span className={`ai-note ${stands?.tone ?? "plain"}`} role="status">{stands?.text}</span>
+          {works && <span className="ai-key-acts">{acts}</span>}
         </div>
       )}
+      {why && <p className="ai-said" role="status">{why}</p>}
+      {end && !replacing && !works && <div className="ai-row">{acts}</div>}
       {removing && (
         <div className="set-danger" role="group" aria-labelledby={`${id}-rm`}>
           <b id={`${id}-rm`}>Remove your key from this device?</b>
@@ -265,23 +357,22 @@ export function ApiKeySetup({ store, state }: { store: AiStore; state: AiState }
       )}
       {form && (
         <form className="ai-key-form" onSubmit={(e) => void check(e)}>
-          <label className="label" htmlFor={id}>Anthropic API key</label>
+          <label className="sr-only" htmlFor={id}>Anthropic API key</label>
           <div className="ai-key-field">
             <input
-              id={id} className="input" type={show ? "text" : "password"} value={value} onChange={(e) => setValue(e.target.value)}
-              placeholder="sk-ant-…" autoComplete="off" spellCheck={false} autoCapitalize="off" autoFocus={replacing}
+              id={id} ref={field} className="input" type={show ? "text" : "password"} value={value} onChange={(e) => setValue(e.target.value)}
+              placeholder="Paste your key, sk-ant-…" autoComplete="off" spellCheck={false} autoCapitalize="off" autoFocus={replacing}
             />
             <button type="button" className="btn ghost sm ai-show" aria-controls={id} onClick={() => setShow(!show)}>{show ? "Hide key" : "Show key"}</button>
           </div>
-          <div className="ai-row">
-            <button type="submit" className="btn sm primary" aria-disabled={!value.trim() || sent}>{sent ? "Checking…" : "Check key"}</button>
-            {replacing && <button type="button" className="btn ghost sm" onClick={() => { setReplacing(false); setValue(""); }}>Cancel</button>}
-            <a className="ai-link" href={ANTHROPIC_KEYS} target="_blank" rel="noreferrer">Get a key from the Anthropic Console</a>
-          </div>
+          <button type="submit" className={`btn${lead ? " primary" : ""}`} aria-disabled={sent}>{sent ? "Checking…" : "Check key"}</button>
+          {replacing && <button type="button" className="btn ghost" onClick={() => { setReplacing(false); setValue(""); }}>Cancel</button>}
         </form>
       )}
-      <p className={`ai-said${s?.state === "ready" && !busy ? " ok" : s?.state === "bad-key" || s?.state === "unreachable" ? " warn" : ""}`} role="status">{said}</p>
-      <p className="faint">{keyHome(store.link.host.where)}</p>
+      <p className="ai-hint">
+        {keyHome(store.link.host.where)}
+        {form && <> <a href={ANTHROPIC_KEYS} target="_blank" rel="noreferrer">Get a key from the Anthropic Console</a></>}
+      </p>
     </>
   );
 }

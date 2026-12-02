@@ -4,42 +4,42 @@ import type { AiHost, AiMode, AiStatus } from "@rig/core";
 
 export interface Way {
   title: string;
-  /** One plain line on what it is. */
+  /** One plain line on where you ask. */
   line: string;
   /** The primary button that picks it. */
   use: string;
-  /** Where you ask, what it costs, what it needs. */
-  facts: [label: string, value: string][];
-  /** Drawn in a 24 by 24 box. */
-  icon: string;
+  /** Said in Settings while it's the way in use. */
+  runs: string;
 }
 
 export const WAYS: Record<AiMode, Way> = {
   mcp: {
     title: "In your Claude app",
-    line: "Ask in Claude Desktop or Claude Code. Rig adds its tools there, and you approve changes here.",
+    line: "Ask in Claude Desktop or Claude Code, and approve changes here in Rig.",
     use: "Use my Claude app",
-    facts: [["Where you ask", "In Claude"], ["What it costs", "Your Claude plan"], ["What it needs", "Claude Desktop or Claude Code"]],
-    icon: "M4 6.5A2.5 2.5 0 0 1 6.5 4h4A2.5 2.5 0 0 1 13 6.5v4a2.5 2.5 0 0 1-2.5 2.5h-4A2.5 2.5 0 0 1 4 10.5zM11 13.5A2.5 2.5 0 0 1 13.5 11h4a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-2.5 2.5h-4a2.5 2.5 0 0 1-2.5-2.5z",
+    runs: "Runs in your Claude app",
   },
   "claude-code": {
     title: "With Claude Code",
-    line: "Rig runs the Claude Code on this PC, signed in with your Claude account.",
+    line: "Ask here in Rig. Rig runs the Claude Code on this PC.",
     use: "Use Claude Code",
-    facts: [["Where you ask", "In Rig"], ["What it costs", "Your Claude plan"], ["What it needs", "Claude Code, signed in"]],
-    icon: "M3.5 5.5A1.5 1.5 0 0 1 5 4h14a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5zM7.5 9.5l3 2.5-3 2.5M12.5 15h4",
+    runs: "Runs with Claude Code",
   },
   "api-key": {
     title: "With an API key",
-    line: "Rig calls Claude with your own Anthropic API key, straight from this device.",
+    line: "Ask here in Rig, with your own Anthropic API key.",
     use: "Use my API key",
-    facts: [["Where you ask", "In Rig"], ["What it costs", "Pay as you go on your Anthropic account"], ["What it needs", "An Anthropic API key"]],
-    icon: "M14.5 13.5a5 5 0 1 0-4.6-3L4 16.5V20h3.5v-2h2v-2h2l1.1-1.1a5 5 0 0 0 1.9.6zM16 7.5h.01",
+    runs: "Runs with your API key",
   },
 };
 
-/** What runs on the person's AI, for Settings. */
-export const AI_USES = ["Answers in Ask", "Finding your parts' manuals", "Checking a game's requirements", "Reading the board drawing in a manual"];
+/** What a way costs. The picker says each once, over the ways it's true of. */
+export const COSTS: { label: string; modes: AiMode[] }[] = [
+  { label: "Uses your Claude plan", modes: ["mcp", "claude-code"] },
+  { label: "Billed by Anthropic as you use it", modes: ["api-key"] },
+];
+/** Over the ways the website can't run. */
+export const APP_ONLY = "Only in the Rig app on your Windows PC";
 
 /** Which way answers, for the line on Ask. */
 export const ANSWERING: Record<AiMode, string> = {
@@ -54,19 +54,21 @@ export const appName = (app?: string) => (!app ? "an AI app" : app === "claude-a
 /** A list of names in words: "A", "A and B", "A, B and C". */
 const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
-export type Tone = "ok" | "warn" | "info";
+export type Tone = "ok" | "warn" | "plain";
 
-/** Where a way stands, in two or three words for a badge. */
-export function statusChip(s: AiStatus | undefined): { text: string; tone: Tone } {
-  if (!s) return { text: "Checking…", tone: "info" };
-  if (s.state === "unsupported") return { text: "Rig app only", tone: "info" };
+/**
+ * Where a way stands, in two or three words beside its name. Null when there's nothing to say yet: a way nobody has
+ * set up reads as just its name.
+ */
+export function statusNote(s: AiStatus | undefined): { text: string; tone: Tone } | null {
+  if (!s || s.state === "unsupported") return null;
   switch (s.mode) {
     case "api-key":
-      return s.state === "ready" ? { text: "Key works", tone: "ok" } : s.state === "no-key" ? { text: "No key yet", tone: "info" } : s.state === "bad-key" ? { text: "Key not accepted", tone: "warn" } : { text: "Couldn't check", tone: "warn" };
+      return s.state === "ready" ? { text: "Key works", tone: "ok" } : s.state === "bad-key" ? { text: "Key not accepted", tone: "warn" } : s.state === "unreachable" ? { text: "Couldn't check key", tone: "warn" } : null;
     case "claude-code":
-      return s.state === "ready" ? { text: "Ready", tone: "ok" } : s.state === "signed-out" ? { text: "Signed out", tone: "warn" } : s.state === "missing" ? { text: "Not installed", tone: "warn" } : { text: "Not working", tone: "warn" };
+      return s.state === "ready" ? { text: "Signed in", tone: "ok" } : s.state === "signed-out" ? { text: "Signed out", tone: "plain" } : s.state === "missing" ? { text: "Not installed", tone: "plain" } : { text: "Not working", tone: "warn" };
     case "mcp":
-      return s.state === "connected" ? { text: "Connected", tone: "ok" } : { text: "Waiting for Claude", tone: "info" };
+      return s.state === "connected" ? { text: "Connected", tone: "ok" } : null;
   }
 }
 
@@ -91,15 +93,7 @@ export function statusLine(s: AiStatus): string {
 
 /** Where the key is kept, in the words of the device Rig runs on. */
 export function keyHome(where: AiHost["where"]): string {
-  if (where === "desktop") return "Your key stays on this PC, in Windows Credential Manager. Rig sends it only to Anthropic, and what you use is billed to your Anthropic account.";
-  if (where === "web") return "Your key stays in this browser. Rig sends it only to Anthropic, and what you use is billed to your Anthropic account.";
-  return "This is the demo, so the key stays in this browser and goes nowhere. In the Rig app it stays on your PC and goes only to Anthropic.";
-}
-
-export function WayIcon({ mode }: { mode: AiMode }) {
-  return (
-    <svg className="ai-way-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d={WAYS[mode].icon} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  if (where === "desktop") return "Your key stays on this PC, in Windows Credential Manager, and goes only to Anthropic.";
+  if (where === "web") return "Your key stays in this browser and goes only to Anthropic.";
+  return "This is the demo, so the key stays in this browser and goes nowhere.";
 }

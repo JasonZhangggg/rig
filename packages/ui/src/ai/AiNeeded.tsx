@@ -4,7 +4,7 @@ import { CopyLine } from "../components/Copy";
 import { focusSection } from "../pages/settings/focus";
 import { useActions } from "../state";
 import { blockOf, useAi, type AiBlock } from "./store";
-import { ANSWERING, statusChip, statusLine } from "./ways";
+import { ANSWERING, statusLine, statusNote } from "./ways";
 
 /** Why Rig's AI can't run in the app right now, or null when it can (or when the app has no AI to set up). */
 export function useAiBlock(): AiBlock | null {
@@ -29,7 +29,7 @@ export function AiNeeded({ block, what, ask, onLeave }: { block: AiBlock; what: 
     return (
       <div className="ai-needed">
         <p>Rig's AI runs in your Claude app, so ask Claude there to {what}.</p>
-        {ask && <CopyLine text={ask} what="question for Claude" />}
+        {ask && <CopyLine words text={ask} what="question for Claude" />}
       </div>
     );
   }
@@ -45,16 +45,15 @@ export function AiNeeded({ block, what, ask, onLeave }: { block: AiBlock; what: 
   );
 }
 
-/** Which way answers on Ask, as a small chip that opens Settings at AI. */
+/** Which way answers on Ask, as the first words of the line under the message box. They open Settings at AI. */
 export function AiWith() {
   const { state } = useAi();
   const settings = useOpenAiSettings();
   if (!state.mode) return null;
-  const s = state.status[state.mode];
-  const tone = !s ? "info" : statusChip(s).tone;
+  const warn = statusNote(state.status[state.mode])?.tone === "warn";
   return (
-    <button type="button" className={`chip ${tone} ai-with`} onClick={settings} title="Change how Rig's AI runs">
-      {ANSWERING[state.mode]}
-    </button>
+    <span className={`ai-with${warn ? " warn" : ""}`}>
+      <button type="button" className="linkish" onClick={settings} title="Change how Rig's AI runs">{ANSWERING[state.mode]}</button>.{" "}
+    </span>
   );
 }

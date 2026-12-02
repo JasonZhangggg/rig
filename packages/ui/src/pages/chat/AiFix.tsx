@@ -30,8 +30,8 @@ export function AiFix() {
           <p className="muted">In your Claude app, with Claude Code, or with your own Anthropic API key. Everything else in Rig works meanwhile.</p>
           <div className="ai-row"><button type="button" className="btn sm primary" onClick={() => store.openPicker()}>Choose how it runs</button></div>
         </>
-      ) : s.mode === "api-key" ? <ApiKeySetup store={store} state={state} />
-        : s.mode === "claude-code" && s.state !== "unsupported" ? <ClaudeCodeSetup store={store} state={state} />
+      ) : s.mode === "api-key" ? <ApiKeySetup store={store} state={state} lead />
+        : s.mode === "claude-code" && s.state !== "unsupported" ? <ClaudeCodeSetup store={store} state={state} lead />
         : <div className="ai-row"><button type="button" className="btn sm" onClick={settings}>Open AI settings</button></div>}
       {state.held && <p className="faint">Your question waits in the box below. Send it once this is set.</p>}
     </section>

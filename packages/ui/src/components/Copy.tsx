@@ -24,10 +24,10 @@ export function CopyButton({ text, label = "Copy", what, className = "btn ghost 
   );
 }
 
-/** A line of text to copy as it is, like a command or a question, with its copy button. */
-export function CopyLine({ text, what, block }: { text: string; what: string; block?: boolean }) {
+/** A line of text to copy as it is, like a command or a question, with its copy button. `words` is for a sentence to say, set as text and not as code. */
+export function CopyLine({ text, what, block, words }: { text: string; what: string; block?: boolean; words?: boolean }) {
   return (
-    <div className={`copy-line${block ? " block" : ""}`}>
+    <div className={`copy-line${block ? " block" : ""}${words ? " words" : ""}`}>
       {block ? <pre tabIndex={0} aria-label={what}>{text}</pre> : <code>{text}</code>}
       <CopyButton text={text} what={what} />
     </div>
