@@ -248,6 +248,7 @@ export function createBoardScene(
     halos.length = 0;
     painted?.pins?.unpaint();
     painted = null;
+    renderer.shadowMap.needsUpdate = true;
     for (const m of pinMats) m.dispose();
     pinMats.length = 0;
     for (const l of labels) l.at.removeFromParent();
@@ -334,6 +335,8 @@ export function createBoardScene(
     if (hoverPin && !hoverPin.node.pins!.isLit(hoverPin.i)) hoverPin.node.pins!.setScale(hoverPin.i, 1, 1, 1);
     hoverPin = pin;
     if (pin) pin.node.pins!.setScale(pin.i, 1.5, 1.5, 1.2);
+    // The pins are the only parts that grow and shrink, so their shadows are cast again with them.
+    renderer.shadowMap.needsUpdate = true;
     // The same pin on the pin map, when the map is for this header.
     const mapped = pin && focus.length === 1 && focus[0] === pin.node ? pin.i : -1;
     pinCells.forEach((c, i) => c.classList.toggle("is-hover", i === mapped));
@@ -383,6 +386,7 @@ export function createBoardScene(
         if (n.pins) { n.pins.setLit(q.index, on); n.pins.setScale(q.index, on ? 1.35 : 1, on ? 1.35 : 1, on ? 1.12 : 1); }
       }
       grid.classList.toggle("has-lit", on);
+      renderer.shadowMap.needsUpdate = true;
       invalidate();
     };
     const tag = (g: PinGroup) => {
