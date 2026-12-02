@@ -439,8 +439,18 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
   });
 
   // ---------- frame loop ----------
+  // Off screen or in a hidden tab the card draws nothing, and draws once when it shows again, as the 3D PC does (scene.ts).
   let w = 0, h = 0, raf = 0, lastMs = 0, frames = 0, ticking = false, roomKey = "";
-  function invalidate() { if (!raf) raf = requestAnimationFrame(tick); }
+  let onScreen = true, tabShown = !document.hidden, gone = false;
+  const live = () => onScreen && tabShown && !gone;
+  function invalidate() { if (!raf && live()) raf = requestAnimationFrame(tick); }
+  const io = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((entries) => {
+    onScreen = entries[entries.length - 1].isIntersecting;
+    invalidate();
+  });
+  io?.observe(container);
+  const onVisibility = () => { tabShown = !document.hidden; invalidate(); };
+  document.addEventListener("visibilitychange", onVisibility);
   function resize() {
     w = container.clientWidth; h = container.clientHeight;
     renderer.setSize(w, h);
@@ -490,6 +500,7 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
   const wasT = new THREE.Vector3(), wasP = new THREE.Vector3();
   function tick() {
     raf = 0;
+    if (!live()) return;
     offsetView();
     let moving = false;
     if (tweenStart >= 0) {
@@ -523,8 +534,12 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
     reset() { focus(null); },
     stats: () => ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, ms: lastMs, frames }),
     dispose() {
+      gone = true;
       cancelAnimationFrame(raf);
+      raf = 0;
       ro.disconnect();
+      io?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
       clearFocus();
       hoverHalos.forEach(freeMesh);
       controls.dispose();

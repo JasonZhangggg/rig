@@ -773,8 +773,18 @@ export function createBoardScene(
 
   // ---------- frame loop ----------
   // Drawn only when something changes (a drag, the camera gliding, a hover, a new size), so a board at rest costs nothing.
+  // Off screen or in a hidden tab it draws nothing at all, and draws once when it shows again, as the 3D PC does (scene.ts).
   let w = 0, h = 0, raf = 0, lastMs = 0, frames = 0, ticking = false;
-  function invalidate() { if (!raf) raf = requestAnimationFrame(tick); }
+  let onScreen = true, tabShown = !document.hidden, gone = false;
+  const live = () => onScreen && tabShown && !gone;
+  function invalidate() { if (!raf && live()) raf = requestAnimationFrame(tick); }
+  const io = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((entries) => {
+    onScreen = entries[entries.length - 1].isIntersecting;
+    invalidate();
+  });
+  io?.observe(container);
+  const onVisibility = () => { tabShown = !document.hidden; invalidate(); };
+  document.addEventListener("visibilitychange", onVisibility);
   function resize() {
     w = container.clientWidth; h = container.clientHeight;
     renderer.setSize(w, h);
@@ -788,7 +798,9 @@ export function createBoardScene(
   }
   // Panning stops at the board's edges, so the board can't be slid out of sight.
   scene.updateMatrixWorld(true);
-  const bounds = new THREE.Box3().setFromObject(built.pcb).expandByScalar(0.08);
+  // The board never moves or changes size, so its box is measured once.
+  const pcbBox = new THREE.Box3().setFromObject(built.pcb);
+  const bounds = pcbBox.clone().expandByScalar(0.08);
   const panShift = new THREE.Vector3();
   controls.addEventListener("change", () => {
     const t = controls.target;
@@ -832,7 +844,7 @@ export function createBoardScene(
     else camera.setViewOffset(w, h, (r - l) / 2, (b - t) / 2, w, h);
   }
 
-  const v = new THREE.Vector3(), c0 = new THREE.Vector3(), _pb = new THREE.Box3();
+  const v = new THREE.Vector3(), c0 = new THREE.Vector3();
   function layoutLabels() {
     const toScreen = (p: THREE.Vector3): [number, number, number] => { v.copy(p).project(camera); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h, v.z]; };
     const points: LabelPoint[] = labels.map((l) => {
@@ -841,10 +853,9 @@ export function createBoardScene(
       return { id: l.id, x, y, off: z > 1 };
     });
     // The board's outline on screen: the callout columns sit outside it.
-    _pb.setFromObject(built.pcb);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let k = 0; k < 8; k++) {
-      const [sx, sy] = toScreen(c0.set(k & 1 ? _pb.max.x : _pb.min.x, k & 2 ? _pb.max.y : _pb.min.y, k & 4 ? _pb.max.z : _pb.min.z));
+      const [sx, sy] = toScreen(c0.set(k & 1 ? pcbBox.max.x : pcbBox.min.x, k & 2 ? pcbBox.max.y : pcbBox.min.y, k & 4 ? pcbBox.max.z : pcbBox.min.z));
       x0 = Math.min(x0, sx); y0 = Math.min(y0, sy); x1 = Math.max(x1, sx); y1 = Math.max(y1, sy);
     }
     const right = card.hidden || offsetFor !== "right" ? w : w - card.offsetWidth - 24;
@@ -867,6 +878,7 @@ export function createBoardScene(
   const wasT = new THREE.Vector3(), wasP = new THREE.Vector3();
   function tick() {
     raf = 0;
+    if (!live()) return;
     offsetView();
     let moving = false;
     if (tweenStart >= 0) {
@@ -905,8 +917,12 @@ export function createBoardScene(
     reset() { cableFocus = null; cableLit = null; lightCables(null); highlight(null); },
     stats: () => ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, ms: lastMs, frames }),
     dispose() {
+      gone = true;
       cancelAnimationFrame(raf);
+      raf = 0;
       ro.disconnect();
+      io?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
       clearFocus();
       hoverHalos.forEach(freeMesh);
       freeCables();
