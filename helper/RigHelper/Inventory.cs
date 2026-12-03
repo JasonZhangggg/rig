@@ -51,6 +51,7 @@ public static class Inventory
         // Windows 11 still reports itself as 10 in some places; the build number settles it.
         if (int.TryParse(build.Split('.')[0], out int b) && b >= 22000) osName = osName.Replace("Windows 10", "Windows 11");
 
+        var disks = Disks(lhm, out var numbers);
         return new
         {
             machine = new
@@ -66,8 +67,8 @@ public static class Inventory
             gpus = Gpus(lhm),
             board = Board(),
             memory = Memory(),
-            disks = Disks(lhm),
-            volumes = Volumes(),
+            disks,
+            volumes = Volumes(numbers),
             battery,
             displays = Displays(),
         };
@@ -192,52 +193,67 @@ public static class Inventory
 
     static long? Opt(ManagementBaseObject? o, string p) { try { return o?[p] is null ? null : Convert.ToInt64(o[p]); } catch { return null; } }
 
-    static object Disks(List<IHardware> lhm)
+    /// Every physical drive (DiskList), with health from LibreHardwareMonitor and Windows' own counters where they have it.
+    static List<object> Disks(List<IHardware> lhm, out HashSet<int> numbers)
     {
-        var list = new List<object>();
         var rel = Reliability();
-        foreach (var d in Query("SELECT DeviceId, FriendlyName, Size, MediaType, BusType, HealthStatus FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage"))
+        var storage = Query("SELECT DeviceId, FriendlyName, Size, MediaType, BusType, HealthStatus FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage").ToList();
+        var health = storage.GroupBy(d => Str(d, "DeviceId")).ToDictionary(g => g.Key, g => g.First());
+        var drives = Query("SELECT Index, Model, Size, MediaType, InterfaceType, PNPDeviceID FROM Win32_DiskDrive")
+            .Select(d => new DiskList.Drive(Num(d, "Index"), Str(d, "Model"), Num(d, "Size"), Str(d, "MediaType"), Str(d, "InterfaceType"), Str(d, "PNPDeviceID"))).ToList();
+        var merged = DiskList.Merge(storage.Select(d => new DiskList.Storage(Str(d, "DeviceId"), Str(d, "FriendlyName"), Num(d, "Size"), Num(d, "MediaType"), Num(d, "BusType"))).ToList(), drives);
+        numbers = merged.Where(d => d.Number != null).Select(d => d.Number!.Value).ToHashSet();
+        var lhmDrives = lhm.Where(x => x.HardwareType == HardwareType.Storage).ToList();
+        var list = new List<object>();
+        foreach (var disk in merged)
         {
-            string model = Str(d, "FriendlyName");
-            long bus = Num(d, "BusType"), media = Num(d, "MediaType");
-            if (bus == 7 && media != 4) continue; // USB sticks and card readers
-            var h = lhm.FirstOrDefault(x => x.HardwareType == HardwareType.Storage && string.Equals(x.Name.Trim(), model, StringComparison.OrdinalIgnoreCase));
+            string model = disk.Model;
+            // LibreHardwareMonitor's own disk number, so two drives of the same model each get their own readings; by name when it has none.
+            var h = lhmDrives.FirstOrDefault(x => disk.Number != null && DiskList.LhmNumber(x.Identifier.ToString()) == disk.Number)
+                ?? lhmDrives.FirstOrDefault(x => DiskList.LhmNumber(x.Identifier.ToString()) == null && string.Equals(x.Name.Trim(), model, StringComparison.OrdinalIgnoreCase));
             double? used = h?.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Level && s.Name.Contains("Percentage Used", StringComparison.OrdinalIgnoreCase))?.Value;
             double? life = h?.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Level && s.Name.Contains("Remaining Life", StringComparison.OrdinalIgnoreCase))?.Value;
             double? writtenGb = h?.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Data && (s.Name.Contains("Data Written") || s.Name.Contains("Total Bytes Written")))?.Value;
-            string id = Str(d, "DeviceId");
+            string id = disk.Number?.ToString() ?? "";
             var counters = rel.GetValueOrDefault(id);
-            string kind = bus == 17 ? "nvme" : media == 4 ? "ssd" : media == 3 ? "hdd" : "unknown";
+            var d = disk.Storage != null ? health.GetValueOrDefault(disk.Storage.DeviceId) : null;
+            string kind = disk.Media;
             // Windows' own wear counter, when LibreHardwareMonitor can't read the drive's. Hard drives don't wear this way, and 0 often means "not counted".
             long? wear = kind is "nvme" or "ssd" && Opt(counters, "Wear") is long w0 and > 0 and <= 100 ? w0 : null;
             long? errors = Opt(counters, "ReadErrorsUncorrected") is long re && Opt(counters, "WriteErrorsUncorrected") is long we ? re + we : null;
             list.Add(new
             {
                 model,
-                sizeGb = Num(d, "Size") / 1_000_000_000,
+                sizeGb = disk.Size / 1_000_000_000,
                 media = kind,
-                number = int.TryParse(id, out int n) ? (int?)n : null,
+                number = disk.Number,
                 healthPercent = used is double u ? (int?)Math.Max(0, 100 - (int)Math.Round(u)) : life is double l ? (int?)Math.Round(l) : wear is long wr ? (int?)(100 - wr) : null,
                 powerOnHours = Opt(counters, "PowerOnHours") is long hours and > 0 ? (long?)hours : null,
                 errors,
                 writtenTb = writtenGb is double w ? (double?)Math.Round(w / 1000, 1) : null,
                 // Windows' own reading of the drive's self-test: 0 healthy, 1 warning, 2 unhealthy, 5 unknown.
-                status = d["HealthStatus"] is null ? null : Num(d, "HealthStatus") switch { 0 => "healthy", 1 => "warning", 2 => "unhealthy", _ => (string?)null },
+                status = d?["HealthStatus"] is null ? null : Num(d, "HealthStatus") switch { 0 => "healthy", 1 => "warning", 2 => "unhealthy", _ => (string?)null },
             });
         }
         return list;
     }
 
-    static object Volumes()
+    /// Lettered volumes: the PC's own, and any on a listed drive that Windows calls removable (some USB SSDs say so).
+    static object Volumes(HashSet<int> listed)
     {
         // Which disk each lettered partition is on. A volume spread over several disks has partitions on each, so it gets none.
-        var onDisk = Query("SELECT DiskNumber, DriveLetter FROM MSFT_Partition", @"root\Microsoft\Windows\Storage")
+        var parts = Query("SELECT DiskNumber, DriveLetter FROM MSFT_Partition", @"root\Microsoft\Windows\Storage")
             .Select(p => (letter: p["DriveLetter"] switch { char c => c, ushort u => (char)u, _ => '\0' }, disk: (int)Num(p, "DiskNumber")))
+            .ToList();
+        // When the Storage provider doesn't answer, the older list links each letter to its disk instead.
+        if (!parts.Any(p => char.IsLetter(p.letter)))
+            parts = DiskList.Letters(Query("SELECT Antecedent, Dependent FROM Win32_LogicalDiskToPartition").Select(x => (Str(x, "Antecedent"), Str(x, "Dependent"))));
+        var onDisk = parts
             .Where(p => char.IsLetter(p.letter))
             .GroupBy(p => char.ToUpperInvariant(p.letter))
             .ToDictionary(g => g.Key, g => g.Select(p => p.disk).Distinct().Count() == 1 ? (int?)g.First().disk : null);
         return DriveInfo.GetDrives()
-            .Where(d => d.DriveType == DriveType.Fixed && d.IsReady)
+            .Where(d => (d.DriveType == DriveType.Fixed || (d.DriveType == DriveType.Removable && onDisk.GetValueOrDefault(char.ToUpperInvariant(d.Name[0])) is int n && listed.Contains(n))) && d.IsReady)
             .Select(d => new
             {
                 letter = d.Name.TrimEnd('\\'),

@@ -95,6 +95,14 @@ describe("the storage map", () => {
     // D: wasn't in that scan, so it shows used and free.
     expect(pc.drives?.[1].fills.map((f) => f.label)).toEqual(["Used", "Free"]);
   });
+
+  it("names every other drive on the main drive's part, so none goes missing from My PC", () => {
+    const spec = (inv: Parameters<typeof buildPC>[0]) => buildPC(inv, null, null).parts?.ssd?.specs.find(([k]) => k === "Other drives")?.[1];
+    expect(spec(fixtures.atlas.inv)).toBe("ST4000DM004-2U9104 (4.0 TB hard drive)");
+    const three = { ...fixtures.atlas.inv, disks: [...fixtures.atlas.inv.disks, { model: "Crucial CT1000MX500SSD1", sizeGb: 1000, media: "unknown" as const, number: 2 }] };
+    expect(spec(three)).toBe("ST4000DM004-2U9104 (4.0 TB hard drive), Crucial CT1000MX500SSD1 (1.0 TB drive)");
+    expect(spec({ ...fixtures.atlas.inv, disks: [fixtures.atlas.inv.disks[0]] })).toBeUndefined();
+  });
 });
 
 describe("measuring drives on this PC", () => {
