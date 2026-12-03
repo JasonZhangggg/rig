@@ -4,7 +4,7 @@
 
 import type { FanReading, HistoryPoint, Issue, Part, PC, Reading, Stat, StorageSlice } from "./model";
 import { cpuLimit, cpuTemp, findings, gpuLimit, gpuTemp, score, summaryLine, type Finding, type HealthInput } from "./health";
-import { findSensor, type Inventory, type Sensor, type Snapshot, type StorageScan, type SystemFacts } from "./telemetry";
+import { findSensor, type Disk, type Inventory, type Sensor, type Snapshot, type StorageScan, type SystemFacts } from "./telemetry";
 import { cardChip, chipSensorName, gpuAsleep, gpuLoad, gpuSensor, graphicsCard, mainDrive, mainDriveTemp } from "./limits";
 import { driveMaps } from "./drives";
 import { batteryView, type PowerNow } from "./battery";
@@ -14,6 +14,9 @@ import { solderedMemory } from "./shop";
 import type { Picks } from "./build";
 import { graphicsWord, machineWord } from "./machineWord";
 import { makerName } from "./manualParts";
+
+const sizeText = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb)} GB`);
+const mediaText: Record<Disk["media"], string> = { nvme: "NVMe SSD", ssd: "SATA SSD", hdd: "Hard drive", unknown: "Drive" };
 
 /** What the person set for a PC in Rig: its name and color, the last dust clean, and the models they picked for parts Windows can't name. */
 export interface Identity { name?: string; accent?: string; cleanedAt?: string; picks?: Picks }
@@ -173,16 +176,19 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const st = mainDriveTemp(snap, disk?.model);
   if (disk) {
     const sys = inv.volumes.find((v) => v.letter.startsWith("C")) ?? inv.volumes[0];
+    const others = inv.disks.filter((d) => d !== disk);
     parts.ssd = {
       name: disk.model, type: "Storage", modelSource: "generic", temp: round(st?.value), tempMax: st ? round(Math.max(dayMax[st.id] ?? 0, st.value ?? 0)) : undefined,
       warn: warnPart.has("ssd"),
       specs: [
-        ["Size", disk.sizeGb >= 1000 ? `${(disk.sizeGb / 1000).toFixed(1)} TB` : `${Math.round(disk.sizeGb)} GB`],
-        ["Type", { nvme: "NVMe SSD", ssd: "SATA SSD", hdd: "Hard drive", unknown: "Drive" }[disk.media]],
+        ["Size", sizeText(disk.sizeGb)],
+        ["Type", mediaText[disk.media]],
         ...(disk.healthPercent != null ? [["Life left", `${disk.healthPercent}%`] as [string, string]] : []),
         ...(disk.status ? [["Windows health check", { healthy: "Healthy", warning: "Warning", unhealthy: "Failing" }[disk.status]] as [string, string]] : []),
         ...(disk.writtenTb != null ? [["Written so far", `${disk.writtenTb.toFixed(1)} TB`] as [string, string]] : []),
         ...(sys ? [["Free", `${Math.round(sys.freeGb)} GB on ${sys.letter}`] as [string, string]] : []),
+        // The part is the main drive, so the rest are named here; the Drives tab has each one in full.
+        ...(others.length ? [["Other drives", others.map((d) => `${d.model} (${sizeText(d.sizeGb)} ${mediaText[d.media].toLowerCase()})`).join(", ")] as [string, string]] : []),
       ],
       manual: [],
     };

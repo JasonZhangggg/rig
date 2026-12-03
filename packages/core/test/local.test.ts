@@ -96,7 +96,8 @@ describe("LocalClient", () => {
     await client.start();
     client.stop();
     expect(lines.some((l) => /^info start: reading this PC's parts took \d+ ms$/.test(l))).toBe(true);
-    expect(lines).toContain("error start: reading this PC's settings failed after 0 ms: Settings are slow.");
+    // The time is read from the real clock, so a slow machine can take a millisecond or two.
+    expect(lines.some((l) => /^error start: reading this PC's settings failed after \d+ ms: Settings are slow\.$/.test(l))).toBe(true);
     expect(lines.at(-1)).toMatch(/^info start: done in \d+ ms$/);
   });
 

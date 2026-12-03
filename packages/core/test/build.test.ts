@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveBuild, slotName } from "../src/build";
+import { placeDrives, resolveBuild, slotName } from "../src/build";
 
 const tomahawk = { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" };
 const vengeance = (slot: string) => ({ partNumber: "CMK32GX5M2B6000C30", slot });
@@ -42,5 +42,32 @@ describe("the 3D view's shape of a PC", () => {
     expect(["DIMM_A2", "A2", "DIMM B1", "DIMM-B2"].map(slotName)).toEqual(["A2", "A2", "B1", "B2"]);
     const b = resolveBuild({ memory: { modules: [{ slot: "Controller0-ChannelA-DIMM1" }, { slot: "Controller1-ChannelA-DIMM1" }] } });
     expect(b.memory.slots).toEqual(["A2", "B2"]);
+  });
+});
+
+describe("where the 3D view draws each drive", () => {
+  const atx = resolveBuild({}).board;
+  const tomahawk = resolveBuild({ board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" } }).board;
+  const nvme = (model: string, system = false) => ({ model, media: "nvme" as const, system });
+  const sata = (model: string, media: "ssd" | "hdd" | "unknown") => ({ model, media });
+  const where = (p: ReturnType<typeof placeDrives>) => p.map((d) => `${d.model}@${d.at.kind === "m2" ? d.at.slot.name : `bay${d.at.index}:${d.at.size}`}${d.main ? "*" : ""}`);
+
+  it("draws every drive inside: NVMe in the M.2 slots, SATA drives in the bay, Windows' drive carrying the label", () => {
+    const p = placeDrives([nvme("990 PRO", true), sata("ST4000DM004", "hdd"), sata("MX500", "ssd"), nvme("SN850X")], tomahawk);
+    expect(where(p)).toEqual(["990 PRO@M2_1*", "ST4000DM004@bay0:3.5", "MX500@bay1:2.5", "SN850X@M2_2"]);
+  });
+
+  it("gives a typical board more M.2 slots down the board for a second and third NVMe drive", () => {
+    const p = placeDrives([nvme("A"), nvme("B", true), nvme("C")], atx);
+    expect(where(p)).toEqual(["A@M2_1", "B@M2_2*", "C@M2_3"]);
+    expect(p.map((d) => (d.at.kind === "m2" ? d.at.slot.v : 0))).toEqual([132, 172, 212]);
+  });
+
+  it("leaves drives on a USB cable out, since they sit outside the case", () => {
+    expect(where(placeDrives([nvme("990 PRO", true), { ...sata("WD Elements", "unknown"), external: true }], atx))).toEqual(["990 PRO@M2_1*"]);
+  });
+
+  it("puts the main label on the first NVMe drive when Windows' drive isn't known", () => {
+    expect(where(placeDrives([sata("ST4000DM004", "hdd"), nvme("990 PRO")], atx))).toEqual(["ST4000DM004@bay0:3.5", "990 PRO@M2_1*"]);
   });
 });
