@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::ffi::OsStr;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
@@ -150,28 +150,116 @@ fn parse_auth(out: &str) -> (Option<bool>, Option<String>) {
     (v.get("loggedIn").and_then(Value::as_bool), v.get("authMethod").and_then(Value::as_str).map(str::to_string))
 }
 
-/// The first of `names` in a folder on PATH, then the first of `extra` that exists.
-fn search(path: Option<&OsStr>, names: &[&str], extra: &[PathBuf], exists: impl Fn(&Path) -> bool) -> Option<PathBuf> {
-    let on_path = path.into_iter().flat_map(std::env::split_paths).flat_map(|dir| names.iter().map(move |n| dir.join(n)));
+/// The first of `names` in a folder on one of `paths`, then the first of `extra` that exists.
+fn search(paths: &[OsString], names: &[&str], extra: &[PathBuf], exists: impl Fn(&Path) -> bool) -> Option<PathBuf> {
+    let on_path = paths.iter().flat_map(std::env::split_paths).flat_map(|dir| names.iter().map(move |n| dir.join(n)));
     on_path.chain(extra.iter().cloned()).find(|p| exists(p))
 }
 
-/// Where Claude Code's installers put it: the native installer in ~/.local/bin, npm in %APPDATA%\npm.
+/// Fills in each %NAME% that `lookup` knows, as Windows does for a PATH kept in the registry. Any other % stays.
+fn expand(s: &str, lookup: impl Fn(&str) -> Option<String>) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(start) = rest.find('%') {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 1..];
+        match after.find('%').map(|end| (end, lookup(&after[..end]))) {
+            Some((end, Some(value))) if end > 0 => {
+                out.push_str(&value);
+                rest = &after[end + 1..];
+            }
+            _ => {
+                out.push('%');
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Where Claude Code's installers and the usual package managers put it.
 fn install_places() -> Vec<PathBuf> {
     let env = |k: &str| std::env::var_os(k).map(PathBuf::from);
     if cfg!(windows) {
-        [env("USERPROFILE").map(|h| h.join(".local").join("bin").join("claude.exe")), env("APPDATA").map(|a| a.join("npm").join("claude.cmd"))]
-            .into_iter()
-            .flatten()
-            .collect()
+        let home = env("USERPROFILE");
+        let local = env("LOCALAPPDATA");
+        [
+            home.as_ref().map(|h| h.join(".local").join("bin").join("claude.exe")),
+            env("APPDATA").map(|a| a.join("npm").join("claude.cmd")),
+            local.as_ref().map(|l| l.join("Microsoft").join("WinGet").join("Links").join("claude.exe")),
+            home.as_ref().map(|h| h.join("scoop").join("shims").join("claude.exe")),
+            home.as_ref().map(|h| h.join(".bun").join("bin").join("claude.exe")),
+            local.as_ref().map(|l| l.join("pnpm").join("claude.cmd")),
+            local.as_ref().map(|l| l.join("Volta").join("bin").join("claude.exe")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     } else {
         env("HOME").map(|h| vec![h.join(".local/bin/claude"), h.join(".claude/local/claude")]).unwrap_or_default()
     }
 }
 
+/// PATH as Windows keeps it now, for the person and then the machine. Rig's own PATH is a copy taken when it started,
+/// usually when the person signed in, so it misses whatever an installer added since.
+#[cfg(windows)]
+fn saved_paths() -> Vec<OsString> {
+    use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+    const USER: &str = "Environment";
+    const MACHINE: &str = "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment";
+    // A name like NVM_SYMLINK may be saved but not yet in Rig's own environment.
+    let lookup = |name: &str| {
+        std::env::var(name).ok().or_else(|| registry::get(HKEY_CURRENT_USER, USER, name)).or_else(|| registry::get(HKEY_LOCAL_MACHINE, MACHINE, name))
+    };
+    [registry::get(HKEY_CURRENT_USER, USER, "Path"), registry::get(HKEY_LOCAL_MACHINE, MACHINE, "Path")]
+        .into_iter()
+        .flatten()
+        .map(|p| OsString::from(expand(&p, lookup)))
+        .collect()
+}
+
+#[cfg(not(windows))]
+fn saved_paths() -> Vec<OsString> {
+    Vec::new()
+}
+
+#[cfg(windows)]
+mod registry {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY, RRF_NOEXPAND, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ};
+
+    /// A text value, as saved: %NAME%s are left for `expand`.
+    pub fn get(root: HKEY, key: &str, name: &str) -> Option<String> {
+        let wide = |s: &str| OsStr::new(s).encode_wide().chain(Some(0)).collect::<Vec<u16>>();
+        let (key, name) = (wide(key), wide(name));
+        let flags = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND;
+        let mut bytes: u32 = 0;
+        let sized = unsafe { RegGetValueW(root, key.as_ptr(), name.as_ptr(), flags, std::ptr::null_mut(), std::ptr::null_mut(), &mut bytes) };
+        if sized != 0 || bytes == 0 {
+            return None;
+        }
+        let mut buf = vec![0u16; (bytes as usize).div_ceil(2)];
+        let read = unsafe { RegGetValueW(root, key.as_ptr(), name.as_ptr(), flags, std::ptr::null_mut(), buf.as_mut_ptr().cast(), &mut bytes) };
+        if read != 0 {
+            return None;
+        }
+        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        Some(String::from_utf16_lossy(&buf[..end]))
+    }
+}
+
 fn find() -> Option<PathBuf> {
     let names: &[&str] = if cfg!(windows) { &["claude.exe", "claude.cmd"] } else { &["claude"] };
-    search(std::env::var_os("PATH").as_deref(), names, &install_places(), |p| p.is_file())
+    let paths: Vec<OsString> = std::env::var_os("PATH").into_iter().chain(saved_paths()).collect();
+    let places = install_places();
+    let found = search(&paths, names, &places, |p| p.is_file());
+    match &found {
+        Some(exe) => log::info!("claude: found {}", exe.display()),
+        None => log::info!("claude: not found in {} PATH folders or {} install places", paths.iter().flat_map(std::env::split_paths).count(), places.len()),
+    }
+    found
 }
 
 /// A command for Claude Code that shows no console window.
@@ -420,9 +508,29 @@ mod tests {
         let path = std::env::join_paths(["/a", "/b"]).unwrap();
         let extra = [PathBuf::from("/home/me/.local/bin/claude")];
         let only = |want: &'static [&'static str]| move |p: &Path| want.iter().any(|w| Path::new(w) == p);
-        assert_eq!(search(Some(&path), &["claude"], &extra, only(&["/b/claude", "/home/me/.local/bin/claude"])), Some("/b/claude".into()));
-        assert_eq!(search(Some(&path), &["claude"], &extra, only(&["/home/me/.local/bin/claude"])), Some(extra[0].clone()));
-        assert_eq!(search(None, &["claude"], &extra, only(&[])), None);
+        assert_eq!(search(&[path.clone()], &["claude"], &extra, only(&["/b/claude", "/home/me/.local/bin/claude"])), Some("/b/claude".into()));
+        assert_eq!(search(&[path], &["claude"], &extra, only(&["/home/me/.local/bin/claude"])), Some(extra[0].clone()));
+        assert_eq!(search(&[], &["claude"], &extra, only(&[])), None);
+    }
+
+    #[test]
+    fn finds_claude_on_a_path_saved_after_rig_started() {
+        let started_with = std::env::join_paths(["/a"]).unwrap();
+        let saved_since = std::env::join_paths(["/c", "/d"]).unwrap();
+        let only = |want: &'static str| move |p: &Path| p == Path::new(want);
+        assert_eq!(search(&[started_with, saved_since], &["claude"], &[], only("/d/claude")), Some("/d/claude".into()));
+    }
+
+    #[test]
+    fn fills_in_names_in_a_saved_path() {
+        let lookup = |n: &str| match n {
+            "USERPROFILE" => Some(r"C:\Users\me".to_string()),
+            "NVM_SYMLINK" => Some(r"C:\nvm4w\nodejs".to_string()),
+            _ => None,
+        };
+        assert_eq!(expand(r"%USERPROFILE%\.local\bin;%NVM_SYMLINK%", lookup), r"C:\Users\me\.local\bin;C:\nvm4w\nodejs");
+        assert_eq!(expand(r"C:\100%\bin;%UNSET%\x;%", lookup), r"C:\100%\bin;%UNSET%\x;%");
+        assert_eq!(expand("%%USERPROFILE%", lookup), r"%C:\Users\me");
     }
 
     #[test]
