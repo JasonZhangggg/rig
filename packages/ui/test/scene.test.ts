@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
-const { fovFor, soloDistance } = await import("../src/scene");
+const { fovFor, insideDrives, soloDistance } = await import("../src/scene");
 
 const halfWidth = (aspect: number) => Math.tan((fovFor(aspect) * Math.PI) / 360) * aspect;
 
@@ -24,5 +24,15 @@ describe("3D stage framing", () => {
       expect(ssd).toBeGreaterThan(0.7);
       expect(ssd).toBeLessThan(1);
     }
+  });
+});
+
+describe("drives in the 3D view", () => {
+  it("draws every drive inside the case, and none on a USB cable or for volumes Rig couldn't place", () => {
+    const d = (model: string, over = {}) => ({ model, media: "hdd" as const, sizeGb: 2000, volumes: [], system: false, fills: [], health: { sev: "ok" as const, text: "Healthy" }, unknown: [], ...over });
+    const drives = [d("990 PRO", { media: "nvme", system: true }), d("ST4000DM004"), d("WD Elements", { external: true }), d("Other drives", { media: "unknown" })];
+    expect(insideDrives({ drives }).map((x) => x.model)).toEqual(["990 PRO", "ST4000DM004"]);
+    // Before the drives are read, the one drive every PC has.
+    expect(insideDrives({})).toHaveLength(1);
   });
 });

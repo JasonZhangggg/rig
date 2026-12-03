@@ -21,7 +21,10 @@ public static class DiskList
     public record Drive(long Index, string Model, long Size, string MediaType, string InterfaceType, string PnpId);
 
     /// One drive Rig lists. Storage is its MSFT_PhysicalDisk row when Windows' Storage list had it, for its health.
-    public record Disk(string Model, long Size, string Media, int? Number, Storage? Storage);
+    /// External: on a USB cable, outside the case.
+    public record Disk(string Model, long Size, string Media, int? Number, Storage? Storage, bool External = false);
+
+    static bool Usb(Drive? d) => d != null && (d.InterfaceType.Equals("USB", StringComparison.OrdinalIgnoreCase) || d.MediaType.Contains("External", StringComparison.OrdinalIgnoreCase));
 
     static bool Removable(Drive? d) => d != null && d.MediaType.Contains("Removable", StringComparison.OrdinalIgnoreCase);
     static bool Virtual(string model) => Regex.IsMatch(model, @"virtual disk|storage space", RegexOptions.IgnoreCase);
@@ -48,13 +51,13 @@ public static class DiskList
             // A flash stick or memory card. The old list says so outright; without it, a USB drive that isn't a hard drive or SSD.
             if (Removable(old) || (old == null && s.BusType == 7 && s.MediaType is not (3 or 4))) continue;
             if (number is int k && !seen.Add(k)) continue;
-            list.Add(new Disk(s.Name.Length > 0 ? s.Name : old?.Model ?? "Drive", s.Size, MediaOf(s), number, s));
+            list.Add(new Disk(s.Name.Length > 0 ? s.Name : old?.Model ?? "Drive", s.Size, MediaOf(s), number, s, s.BusType == 7 || Usb(old)));
         }
         foreach (var d in drives)
         {
             if (seen.Contains(d.Index) || d.Size <= 0 || Removable(d) || Virtual(d.Model)) continue;
             seen.Add(d.Index);
-            list.Add(new Disk(d.Model.Length > 0 ? d.Model : "Drive", d.Size, MediaOf(d), (int)d.Index, null));
+            list.Add(new Disk(d.Model.Length > 0 ? d.Model : "Drive", d.Size, MediaOf(d), (int)d.Index, null, Usb(d)));
         }
         return list.OrderBy(d => d.Number ?? int.MaxValue).ToList();
     }
@@ -87,13 +90,13 @@ public static class DiskList
         var vhd = new Storage("6", "Msft Virtual Disk", 64_000_000_000, 0, 15);
         var space = new Drive(7, "Microsoft Storage Space Device", 4_000_000_000_000, "Fixed hard disk media", "SCSI", @"STORAGE\DISK\{1A2B}");
 
-        string Show(List<Disk> l) => string.Join(", ", l.Select(d => $"{d.Number}:{d.Model}:{d.Media}"));
+        string Show(List<Disk> l) => string.Join(", ", l.Select(d => $"{d.Number}:{d.Model}:{d.Media}{(d.External ? ":usb" : "")}"));
         var cases = new (string what, Storage[] storage, Drive[] drives, string want)[]
         {
             ("an NVMe drive and a hard drive", [nvme, hdd], [nvmeOld, hddOld], "0:Samsung SSD 990 PRO 2TB:nvme, 1:WDC WD20EZBX-00AYRA0:hdd"),
             ("two drives when Windows' Storage list times out", [], [nvmeOld, hddOld], "0:Samsung SSD 990 PRO 2TB:nvme, 1:WDC WD20EZBX-00AYRA0:unknown"),
             ("a SATA SSD the Storage list left out", [nvme, hdd], [nvmeOld, hddOld, sata], "0:Samsung SSD 990 PRO 2TB:nvme, 1:WDC WD20EZBX-00AYRA0:hdd, 2:Crucial CT1000MX500SSD1:unknown"),
-            ("a USB hard drive that doesn't say it spins", [nvme, usbHdd], [nvmeOld, usbHddOld], "0:Samsung SSD 990 PRO 2TB:nvme, 3:WD Elements 25A3:unknown"),
+            ("a USB hard drive that doesn't say it spins", [nvme, usbHdd], [nvmeOld, usbHddOld], "0:Samsung SSD 990 PRO 2TB:nvme, 3:WD Elements 25A3:unknown:usb"),
             ("a flash stick, an empty card reader and virtual disks", [nvme, stick, vhd], [nvmeOld, stickOld, reader, space], "0:Samsung SSD 990 PRO 2TB:nvme"),
             ("a USB flash stick when the old list is missing", [nvme, stick], [], "0:Samsung SSD 990 PRO 2TB:nvme"),
             ("two identical drives", [nvme, nvme with { DeviceId = "1" }], [], "0:Samsung SSD 990 PRO 2TB:nvme, 1:Samsung SSD 990 PRO 2TB:nvme"),

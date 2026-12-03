@@ -94,7 +94,7 @@ function Drive({ d, all, noAdmin }: { d: DriveMap; all: DriveMap[]; noAdmin: boo
       <div className="sm-title">
         <div>
           <h3>{d.model}</h3>
-          <p className="faint">{[d.volumes.join(", "), mediaName[d.media], d.sizeGb ? size(d.sizeGb) : null].filter(Boolean).join(" · ")}</p>
+          <p className="faint">{[d.volumes.join(", "), mediaName[d.media], d.external ? "USB" : null, d.sizeGb ? size(d.sizeGb) : null].filter(Boolean).join(" · ")}</p>
         </div>
         <span className={`chip ${d.health.sev}`}>{d.health.text}</span>
       </div>

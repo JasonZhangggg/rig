@@ -232,6 +232,7 @@ public static class Inventory
                 errors,
                 writtenTb = writtenGb is double w ? (double?)Math.Round(w / 1000, 1) : null,
                 // Windows' own reading of the drive's self-test: 0 healthy, 1 warning, 2 unhealthy, 5 unknown.
+                external = disk.External ? (bool?)true : null,
                 status = d?["HealthStatus"] is null ? null : Num(d, "HealthStatus") switch { 0 => "healthy", 1 => "warning", 2 => "unhealthy", _ => (string?)null },
             });
         }

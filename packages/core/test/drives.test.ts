@@ -96,6 +96,11 @@ describe("the storage map", () => {
     expect(pc.drives?.[1].fills.map((f) => f.label)).toEqual(["Used", "Free"]);
   });
 
+  it("marks a drive on a USB cable, so the 3D view can leave it outside the case", () => {
+    const maps = driveMaps({ disks: [nvme(), hdd({ external: true })], volumes: [vol("C:", 1862, 726, 0), vol("E:", 3726, 1000, 1)] }, null);
+    expect(maps.map((m) => m.external ?? false)).toEqual([false, true]);
+  });
+
   it("names every other drive on the main drive's part, so none goes missing from My PC", () => {
     const spec = (inv: Parameters<typeof buildPC>[0]) => buildPC(inv, null, null).parts?.ssd?.specs.find(([k]) => k === "Other drives")?.[1];
     expect(spec(fixtures.atlas.inv)).toBe("ST4000DM004-2U9104 (4.0 TB hard drive)");

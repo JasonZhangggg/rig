@@ -56,6 +56,8 @@ export interface Disk {
   powerOnHours?: number;
   /** Read and write errors the drive couldn't correct, from the same counters. */
   errors?: number;
+  /** On a USB cable, outside the case. Missing from helpers before 0.2.10. */
+  external?: boolean;
 }
 
 export interface Volume {
