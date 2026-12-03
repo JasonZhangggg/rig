@@ -26,7 +26,7 @@ for (const [name, port] of [["before", 4173], ["after", 4174]]) {
   await page.goto(`http://localhost:${port}/app/?demo#pc`);
   await page.waitForTimeout(2500);
   await later();
-  try { await press(page.locator(".part-list button", { hasText: "Motherboard" })); await page.getByRole("tab", { name: "Slots" }).waitFor(); await page.waitForTimeout(6000); } catch (e) { console.log("no board", e.message); }
+  try { for (let i = 0; i < 4; i++) { await press(page.locator(".part-list button", { hasText: "Motherboard" })); try { await page.getByRole("tab", { name: "Slots" }).waitFor({ timeout: 8000 }); break; } catch { await page.waitForTimeout(3000); } } await page.waitForTimeout(6000); } catch (e) { console.log("no board", e.message); }
   await shot("board", null);
   await shot("slots", ".bu");
   await page.close();
