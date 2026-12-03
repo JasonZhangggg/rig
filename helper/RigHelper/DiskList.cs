@@ -2,8 +2,9 @@
 // list (MSFT_PhysicalDisk) knows each drive's kind and health, but its provider
 // is slow and can time out or be broken, which used to leave drives out. The
 // older list (Win32_DiskDrive) is quick and fills any drive the Storage list
-// missed. Flash sticks, card readers and virtual disks are left out; a hard
-// drive or SSD on a USB cable stays in. No Windows calls here, so the self-test
+// missed. Flash sticks, card readers and mounted disk-image files are left out;
+// a hard drive or SSD on a USB cable stays in, and so does a virtual machine's
+// own disk, which is all the drive it has. No Windows calls here, so the self-test
 // can check the rules with made-up readings.
 
 using System.Text.RegularExpressions;
@@ -13,7 +14,7 @@ namespace Rig.Helper;
 public static class DiskList
 {
     /// A row of MSFT_PhysicalDisk: DeviceId is Windows' disk number, MediaType 3 HDD and 4 SSD, BusType 7 USB,
-    /// 14 to 16 virtual (VHD files, Storage Spaces), 17 NVMe.
+    /// 15 a mounted disk-image file (VHD), 17 NVMe.
     public record Storage(string DeviceId, string Name, long Size, long MediaType, long BusType);
 
     /// A row of Win32_DiskDrive: Index is Windows' disk number, MediaType "Fixed hard disk media",
@@ -27,7 +28,6 @@ public static class DiskList
     static bool Usb(Drive? d) => d != null && (d.InterfaceType.Equals("USB", StringComparison.OrdinalIgnoreCase) || d.MediaType.Contains("External", StringComparison.OrdinalIgnoreCase));
 
     static bool Removable(Drive? d) => d != null && d.MediaType.Contains("Removable", StringComparison.OrdinalIgnoreCase);
-    static bool Virtual(string model) => Regex.IsMatch(model, @"virtual disk|storage space", RegexOptions.IgnoreCase);
 
     static string MediaOf(Storage s) => s.BusType == 17 ? "nvme" : s.MediaType == 4 ? "ssd" : s.MediaType == 3 ? "hdd" : "unknown";
 
@@ -43,11 +43,13 @@ public static class DiskList
         var byIndex = drives.GroupBy(d => d.Index).ToDictionary(g => g.Key, g => g.First());
         var list = new List<Disk>();
         var seen = new HashSet<long>();
+        var images = new HashSet<long>(); // mounted disk images, which the older list can't tell from a virtual machine's own disk
         foreach (var s in storage)
         {
             int? number = int.TryParse(s.DeviceId, out int n) ? n : null;
             var old = number is int i ? byIndex.GetValueOrDefault(i) : null;
-            if (s.Size <= 0 || s.BusType is 14 or 15 or 16 || Virtual(s.Name)) continue; // an empty card reader, or a virtual disk
+            if (s.BusType == 15) { if (number is int img) images.Add(img); continue; } // a VHD file on another drive, mounted
+            if (s.Size <= 0) continue; // an empty card reader
             // A flash stick or memory card. The old list says so outright; without it, a USB drive that isn't a hard drive or SSD.
             if (Removable(old) || (old == null && s.BusType == 7 && s.MediaType is not (3 or 4))) continue;
             if (number is int k && !seen.Add(k)) continue;
@@ -55,7 +57,7 @@ public static class DiskList
         }
         foreach (var d in drives)
         {
-            if (seen.Contains(d.Index) || d.Size <= 0 || Removable(d) || Virtual(d.Model)) continue;
+            if (seen.Contains(d.Index) || images.Contains(d.Index) || d.Size <= 0 || Removable(d)) continue;
             seen.Add(d.Index);
             list.Add(new Disk(d.Model.Length > 0 ? d.Model : "Drive", d.Size, MediaOf(d), (int)d.Index, null, Usb(d)));
         }
@@ -88,7 +90,11 @@ public static class DiskList
         var stickOld = new Drive(4, "SanDisk Cruzer Blade USB Device", 32_000_000_000, "Removable Media", "USB", @"USBSTOR\DISK&VEN_SANDISK&PROD_CRUZER_BLADE\4C53");
         var reader = new Drive(5, "Generic- SD/MMC USB Device", 0, "Removable Media", "USB", @"USBSTOR\DISK&VEN_GENERIC-&PROD_SD/MMC\058F");
         var vhd = new Storage("6", "Msft Virtual Disk", 64_000_000_000, 0, 15);
-        var space = new Drive(7, "Microsoft Storage Space Device", 4_000_000_000_000, "Fixed hard disk media", "SCSI", @"STORAGE\DISK\{1A2B}");
+        var vhdOld = new Drive(6, "Microsoft Virtual Disk", 64_000_000_000, "Fixed hard disk media", "SCSI", @"SCSI\DISK&VEN_MSFT&PROD_VIRTUAL_DISK\2&1F4ADFFE&0&000001");
+        // A Hyper-V virtual machine, like GitHub's Windows runners: both its disks are virtual, and both hold its letters.
+        var vm0 = new Drive(0, "Microsoft Virtual Disk", 160_000_000_000, "Fixed hard disk media", "SCSI", @"SCSI\DISK&VEN_MSFT&PROD_VIRTUAL_DISK\000000");
+        var vm1 = vm0 with { Index = 1, PnpId = @"SCSI\DISK&VEN_MSFT&PROD_VIRTUAL_DISK\000001" };
+        var vmStorage = new Storage("0", "Msft Virtual Disk", 160_000_000_000, 0, 10);
 
         string Show(List<Disk> l) => string.Join(", ", l.Select(d => $"{d.Number}:{d.Model}:{d.Media}{(d.External ? ":usb" : "")}"));
         var cases = new (string what, Storage[] storage, Drive[] drives, string want)[]
@@ -97,7 +103,9 @@ public static class DiskList
             ("two drives when Windows' Storage list times out", [], [nvmeOld, hddOld], "0:Samsung SSD 990 PRO 2TB:nvme, 1:WDC WD20EZBX-00AYRA0:unknown"),
             ("a SATA SSD the Storage list left out", [nvme, hdd], [nvmeOld, hddOld, sata], "0:Samsung SSD 990 PRO 2TB:nvme, 1:WDC WD20EZBX-00AYRA0:hdd, 2:Crucial CT1000MX500SSD1:unknown"),
             ("a USB hard drive that doesn't say it spins", [nvme, usbHdd], [nvmeOld, usbHddOld], "0:Samsung SSD 990 PRO 2TB:nvme, 3:WD Elements 25A3:unknown:usb"),
-            ("a flash stick, an empty card reader and virtual disks", [nvme, stick, vhd], [nvmeOld, stickOld, reader, space], "0:Samsung SSD 990 PRO 2TB:nvme"),
+            ("a flash stick, an empty card reader and a mounted disk image", [nvme, stick, vhd], [nvmeOld, stickOld, reader, vhdOld], "0:Samsung SSD 990 PRO 2TB:nvme"),
+            ("a virtual machine's own disks", [vmStorage, vmStorage with { DeviceId = "1" }], [vm0, vm1], "0:Msft Virtual Disk:unknown, 1:Msft Virtual Disk:unknown"),
+            ("a virtual machine's own disks when the Storage list times out", [], [vm0, vm1], "0:Microsoft Virtual Disk:unknown, 1:Microsoft Virtual Disk:unknown"),
             ("a USB flash stick when the old list is missing", [nvme, stick], [], "0:Samsung SSD 990 PRO 2TB:nvme"),
             ("two identical drives", [nvme, nvme with { DeviceId = "1" }], [], "0:Samsung SSD 990 PRO 2TB:nvme, 1:Samsung SSD 990 PRO 2TB:nvme"),
             ("the same drive listed twice", [nvme, nvme], [nvmeOld], "0:Samsung SSD 990 PRO 2TB:nvme"),
