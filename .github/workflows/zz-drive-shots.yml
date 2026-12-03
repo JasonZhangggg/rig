@@ -29,6 +29,6 @@ jobs:
           sleep 8; curl -sf http://localhost:4173/app/ > /dev/null && curl -sf http://localhost:4174/app/ > /dev/null
       - name: Screenshots
         run: |
-          cd tools/.shots && npm init -y > /dev/null && npm i playwright@1.49.1 && npx playwright install --with-deps chromium && node shots.mjs
+          cd tools/.shots && echo '{"name":"shots","private":true}' > package.json && npm i playwright@1.49.1 && npx playwright install --with-deps chromium && node shots.mjs
       - uses: actions/upload-artifact@v4
         with: { name: drive-shots, path: tools/.shots/out }
