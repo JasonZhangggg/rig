@@ -108,6 +108,9 @@ describe("the storage map", () => {
     expect(specs(fixtures.atlas.inv)).toEqual([["Drives in this PC", "2"], ["Drive 2", `ST4000DM004-2U9104, 4.0 TB hard drive${letters ? `, ${letters}` : ""}`]]);
     const three = { ...fixtures.atlas.inv, disks: [...fixtures.atlas.inv.disks, { model: "Crucial CT1000MX500SSD1", sizeGb: 1000, media: "unknown" as const, number: 2 }] };
     expect(specs(three).map(([k]) => k)).toEqual(["Drives in this PC", "Drive 2", "Drive 3"]);
+    // Kinds keep their capitals where they're names: NVMe and SSD, not "nvme ssd".
+    const fast = { ...fixtures.atlas.inv, disks: [...fixtures.atlas.inv.disks, { model: "WD_BLACK SN770 1TB", sizeGb: 1000, media: "nvme" as const, number: 2 }] };
+    expect(specs(fast)[2][1]).toBe("WD_BLACK SN770 1TB, 1.0 TB NVMe SSD");
     expect(specs(three)[2][1]).toBe("Crucial CT1000MX500SSD1, 1.0 TB drive");
     expect(specs({ ...fixtures.atlas.inv, disks: [fixtures.atlas.inv.disks[0]] })).toEqual([]);
   });

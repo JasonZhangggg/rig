@@ -194,7 +194,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
         ...(sys ? [["Free", `${Math.round(sys.freeGb)} GB on ${sys.letter}`] as [string, string]] : []),
         // The part is the main drive, so the rest each get a line here; the Drives tab has each one in full.
         ...(others.length ? [["Drives in this PC", `${others.length + 1}`] as [string, string]] : []),
-        ...others.map((d, i) => [`Drive ${i + 2}`, `${d.model}, ${sizeText(d.sizeGb)} ${mediaText[d.media].toLowerCase()}${d.external ? " on USB" : ""}${lettersOn(inv, d)}`] as [string, string]),
+        ...others.map((d, i) => [`Drive ${i + 2}`, `${d.model}, ${sizeText(d.sizeGb)} ${mediaText[d.media].replace(/^Hard drive$|^Drive$/, (m) => m.toLowerCase())}${d.external ? " on USB" : ""}${lettersOn(inv, d)}`] as [string, string]),
       ],
       manual: [],
     };
