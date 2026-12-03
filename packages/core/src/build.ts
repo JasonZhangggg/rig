@@ -13,6 +13,7 @@
 
 import { msiMagB650TomahawkWifi } from "./boards/msi-mag-b650-tomahawk-wifi";
 import { ports, type GpuPorts, type PlugKind } from "./gpuPorts";
+import { frontPanelName, headerPins } from "./headerPins";
 
 export type ShapeSource = "detected" | "picked" | "catalog" | "estimated" | "generic";
 
@@ -76,8 +77,18 @@ export interface BoardItem {
   label: string;
   kind: "socket" | "dimm" | "pcie" | "m2" | "power" | "fan" | "usb" | "front-panel" | "rgb" | "audio" | "sata" | "chipset" | "heatsink" | "io" | "other";
   u: number; v: number; w: number; h: number;
-  /** Pin grid for a header: columns along u, rows along v, pin 1 first. */
-  pins?: { cols: number; rows: number; missing?: number[]; names?: string[] };
+  /** Pin grid for a header: columns along u, rows along v, pin 1 first. names and missing are in grid order. */
+  pins?: {
+    cols: number; rows: number; missing?: number[]; names?: string[];
+    /**
+     * Where the names come from: this board's own record ("board"), the layout its maker uses on its boards ("maker"),
+     * the layout every board uses for this kind of header ("standard"), or the layout most boards use, for a maker
+     * Rig has no layout for ("typical").
+     */
+    from?: "board" | "maker" | "standard" | "typical";
+    /** The maker whose layout the names are, with from "maker". */
+    maker?: string;
+  };
 }
 
 export interface BoardShape {
@@ -175,7 +186,7 @@ export const boards: Record<string, Omit<BoardShape, "source">> = {
 const formSize = { atx: [244, 305], matx: [244, 244], itx: [170, 170], eatx: [277, 305] } as const;
 
 /** A typical ATX layout: where most boards put each thing, from the ATX spacing rules. */
-function typicalItems(form: BoardShape["form"]): BoardItem[] {
+function typicalItems(form: BoardShape["form"], maker?: string): BoardItem[] {
   const [w, h] = formSize[form];
   const sk = { u: form === "itx" ? 85 : 105, v: form === "itx" ? 60 : 72 };
   const dimmU = form === "itx" ? [132, 144] : [158, 168, 181, 191];
@@ -187,22 +198,28 @@ function typicalItems(form: BoardShape["form"]): BoardItem[] {
     ...dimmU.map((u, i) => ({ id: `dimm-${i}`, name: form === "itx" ? ["A2", "B2"][i] : ["A1", "A2", "B1", "B2"][i], label: "Memory slot", kind: "dimm" as const, u, v: 14, w: 6, h: 133 })),
     { id: "atx24", name: "ATX_PWR1", label: "24-pin power", kind: "power", u: w - 10, v: 96, w: 8, h: 52, pins: { cols: 2, rows: 12 } },
     { id: "eps", name: "CPU_PWR1", label: "Processor power (8-pin)", kind: "power", u: 30, v: 2, w: 19, h: 9, pins: { cols: 4, rows: 2 } },
-    { id: "cpu-fan", name: "CPU_FAN1", label: "Processor fan", kind: "fan", u: 150, v: 4, w: 10, h: 3, pins: { cols: 4, rows: 1, names: ["Ground", "+12V", "Speed", "PWM"] } },
+    { id: "cpu-fan", name: "CPU_FAN1", label: "Processor fan", kind: "fan", u: 150, v: 4, w: 10, h: 3, pins: headerPins("fan", { wide: true })! },
     { id: "pcie1", name: "PCI_E1", label: "Graphics card slot", kind: "pcie", u: 42, v: form === "itx" ? 140 : 156, w: 89, h: 7 },
   ];
   if (form !== "itx") {
     items.push(
       { id: "m2-1", name: "M2_1", label: "M.2 slot (processor)", kind: "m2", u: 48, v: 132, w: 80, h: 22 },
       { id: "chipset", name: "", label: "Chipset heatsink", kind: "chipset", u: 168, v: 196, w: 45, h: 45 },
-      { id: "fp", name: "JFP1", label: "Front panel header", kind: "front-panel", u: w - 30, v: h - 9, w: 13, h: 5, pins: { cols: 5, rows: 2, missing: [9] } },
+      // The front headers sit along the bottom edge on nearly every board: audio at the rear, USB 2 in the middle,
+      // the front panel at the front, and the 19-pin USB 3 header on the front edge where its cable reaches.
+      { id: "jaud", name: "", label: "Front audio header", kind: "audio", u: 6, v: h - 10, w: 13, h: 5, pins: headerPins("audio", { wide: true })! },
+      { id: "jusb1", name: "", label: "USB 2 front header", kind: "usb", u: 132, v: h - 10, w: 13, h: 5, pins: headerPins("usb2", { wide: true })! },
+      { id: "jusb3", name: "", label: "USB 3 front header (19-pin)", kind: "usb", u: w - 8, v: Math.min(186, h - 64), w: 6, h: 25, pins: { cols: 2, rows: 10, missing: [19] } },
     );
   }
+  // Every board has a front panel header, usually in its bottom front corner.
+  items.push({ id: "fp", name: frontPanelName(maker), label: "Front panel header", kind: "front-panel", u: w - 30, v: h - 9, w: 13, h: 5, pins: headerPins("fp", { maker, name: frontPanelName(maker), wide: true })! });
   return items.filter((i) => i.v + i.h <= h + 1);
 }
 
-function typicalBoard(form: BoardShape["form"], model: string, source: ShapeSource): BoardShape {
+function typicalBoard(form: BoardShape["form"], model: string, source: ShapeSource, maker?: string): BoardShape {
   const [w, h] = formSize[form];
-  return { model, source, form, w, h, color: "#24262a", items: typicalItems(form), layoutFrom: "A typical board this size" };
+  return { model, source, form, w, h, color: "#24262a", items: typicalItems(form, maker), layoutFrom: "A typical board this size" };
 }
 
 const genericCase: CaseShape = { model: "Your case", source: "generic", w: 227, h: 446, d: 464, front: "mesh", layout: "standard", color: "#e9e9e6", fans: { front: 2, top: 0, rear: 1, side: 0, bottom: 0, size: 120 } };
@@ -339,7 +356,7 @@ export function resolveBuild(input: BuildInput): BuildShape {
   const known = boards[boardModel(product)];
   const form = formFromName(product);
   const fromManual = input.boardLayout;
-  const board: BoardShape = known ? { ...known, source: "detected" } : fromManual ? { ...fromManual, source: "detected" } : typicalBoard(form, product ? `${input.board?.manufacturer} ${product}` : "Motherboard", product ? "estimated" : "generic");
+  const board: BoardShape = known ? { ...known, source: "detected" } : fromManual ? { ...fromManual, source: "detected" } : typicalBoard(form, product ? `${input.board?.manufacturer} ${product}` : "Motherboard", product ? "estimated" : "generic", input.board?.manufacturer);
 
   // Graphics card: the person's pick, the card Windows' ids name, the one card Rig knows for this chip and maker,
   // or a typical card of the chip. Outputs and power plugs come only with the first two, where the model is certain.

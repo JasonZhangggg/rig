@@ -3,6 +3,7 @@
 // manual's "Overview of Components" page, so they can be off by about 10 mm.
 // Units mm, from the top rear corner of the board: u toward the front, v down.
 import type { BoardShape } from "../build";
+import { headerPins } from "../headerPins";
 
 const fan = (id: string, name: string, label: string, u: number, v: number, rotate = false) => ({
   id, name, label, kind: "fan" as const, u, v, w: rotate ? 3 : 10, h: rotate ? 10 : 3,
@@ -41,16 +42,13 @@ export const msiMagB650TomahawkWifi: Omit<BoardShape, "source"> = {
     { id: "chipset", name: "", label: "Chipset heatsink", kind: "chipset", u: 150, v: 196, w: 70, h: 62 },
     { id: "m2-3", name: "M2_3", label: "M.2 slot (chipset)", kind: "m2", u: 60, v: 212, w: 80, h: 22 },
     { id: "pcie3", name: "PCI_E3", label: "PCIe x16 slot (x4 speed)", kind: "pcie", u: 42, v: 240, w: 89, h: 7 },
-    { id: "jaud", name: "JAUD1", label: "Front audio header", kind: "audio", u: 6, v: 295, w: 13, h: 5, pins: { cols: 5, rows: 2, missing: [7] } },
+    { id: "jaud", name: "JAUD1", label: "Front audio header", kind: "audio", u: 6, v: 295, w: 13, h: 5, pins: headerPins("audio", { wide: true })! },
     { id: "jrgb", name: "JRGB1", label: "12V RGB header", kind: "rgb", u: 30, v: 297, w: 10, h: 3, pins: { cols: 4, rows: 1, names: ["+12V", "Green", "Red", "Blue"] } },
     { id: "jargb1", name: "JARGB_V2_1", label: "5V ARGB header", kind: "rgb", u: 46, v: 297, w: 8, h: 3, pins: { cols: 4, rows: 1, missing: [2], names: ["+5V", "Data", "", "Ground"] } },
     { id: "jargb2", name: "JARGB_V2_2", label: "5V ARGB header", kind: "rgb", u: 60, v: 297, w: 8, h: 3, pins: { cols: 4, rows: 1, missing: [2], names: ["+5V", "Data", "", "Ground"] } },
-    { id: "jusb1", name: "JUSB1", label: "USB 2 front header", kind: "usb", u: 120, v: 295, w: 13, h: 5, pins: { cols: 5, rows: 2, missing: [8] } },
-    { id: "jusb2", name: "JUSB2", label: "USB 2 front header", kind: "usb", u: 140, v: 295, w: 13, h: 5, pins: { cols: 5, rows: 2, missing: [8] } },
-    {
-      id: "fp", name: "JFP1", label: "Front panel header", kind: "front-panel", u: 214, v: 294, w: 13, h: 5,
-      pins: { cols: 5, rows: 2, missing: [9], names: ["HDD LED +", "HDD LED −", "Reset", "Reset", "Reserved", "Power LED +", "Power LED −", "Power switch", "Power switch", ""] },
-    },
+    { id: "jusb1", name: "JUSB1", label: "USB 2 front header", kind: "usb", u: 120, v: 295, w: 13, h: 5, pins: headerPins("usb2", { wide: true })! },
+    { id: "jusb2", name: "JUSB2", label: "USB 2 front header", kind: "usb", u: 140, v: 295, w: 13, h: 5, pins: headerPins("usb2", { wide: true })! },
+    { id: "fp", name: "JFP1", label: "Front panel header", kind: "front-panel", u: 214, v: 294, w: 13, h: 5, pins: headerPins("fp", { maker: "MSI", name: "JFP1", wide: true })! },
     { id: "fp2", name: "JFP2", label: "Speaker and buzzer", kind: "front-panel", u: 230, v: 294, w: 8, h: 5, pins: { cols: 2, rows: 2 } },
   ],
 };

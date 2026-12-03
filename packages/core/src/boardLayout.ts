@@ -6,6 +6,7 @@
 
 import type { BoardItem, BoardShape } from "./build";
 import { slotName } from "./build";
+import { headerPins } from "./headerPins";
 import { makerName } from "./manualParts";
 
 /** The reader's kinds, as it is asked to name them. */
@@ -60,8 +61,6 @@ const kindOf: Record<ReaderKind, BoardItem["kind"]> = {
   tpm: "other", jumper: "other", battery: "other", chip: "chipset", "rear-io": "io", other: "other",
 };
 
-const fanPins = ["Ground", "+12V", "Speed", "PWM"];
-
 /** The plain name shown beside the printed one. */
 function plainLabel(kind: ReaderKind, name: string, nth: number): string {
   const n = name.toUpperCase();
@@ -92,16 +91,14 @@ function plainLabel(kind: ReaderKind, name: string, nth: number): string {
   }
 }
 
-/** A header's pin grid, laid along its long side. */
-function pinsFor(kind: ReaderKind, wide: boolean): BoardItem["pins"] {
+/** A header's pin grid, laid along its long side, with what each pin carries where Rig knows. */
+function pinsFor(kind: ReaderKind, wide: boolean, maker: string, name: string): BoardItem["pins"] {
   const grid = (long: number, short: number, extra: Omit<NonNullable<BoardItem["pins"]>, "cols" | "rows"> = {}) =>
     wide ? { cols: long, rows: short, ...extra } : { cols: short, rows: long, ...extra };
   switch (kind) {
-    case "fan": return grid(4, 1, { names: fanPins });
-    case "fp": return grid(5, 2, { missing: [9] });
+    case "fan": case "usb2": case "audio": return headerPins(kind, { wide }) ?? undefined;
+    case "fp": return headerPins("fp", { maker, name, wide }) ?? grid(5, 2, { missing: [9] });
     case "usb3": return grid(10, 2, { missing: [19] });
-    case "usb2": return grid(5, 2, { missing: [9] });
-    case "audio": return grid(5, 2, { missing: [8] });
     case "atx24": return grid(12, 2);
     case "eps": return grid(4, 2);
     default: return undefined;
@@ -164,7 +161,7 @@ export function layoutFromReading(layout: BoardLayout): Omit<BoardShape, "source
     let id = `${kind}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || nth}`;
     while (used.has(id)) id += "-b";
     used.add(id);
-    const pins = pinsFor(kind, w >= h);
+    const pins = pinsFor(kind, w >= h, layout.maker, printed);
     items.push({ id, name, label: plainLabel(kind, printed, nth), kind: kindOf[kind], u: round(u0), v: round(v0), w: round(w), h: round(h), ...(pins ? { pins } : {}) });
   }
   // The rear ports are seldom drawn as one part; the 3D view needs them.

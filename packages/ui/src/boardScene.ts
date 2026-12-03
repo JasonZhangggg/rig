@@ -98,6 +98,18 @@ export function pinGroups(item: BoardItem): PinGroup[] {
   return out.sort((a, b) => a.pins[0].number - b.pins[0].number);
 }
 
+/** The line under a pin map: where the names come from, how to read the map, and how the plug goes on. */
+export function pinNote(item: BoardItem, groups: PinGroup[]): string {
+  const p = item.pins;
+  const from = p?.from === "maker" && p.maker ? `${p.maker}'s layout for this header. `
+    : p?.from === "typical" ? "The layout most boards use. Check your board's manual before you plug in. " : "";
+  const read = "Seen from above. Pin 1 is square.";
+  const led = groups.some((g) => g.pins.some((q) => q.sign) && /LED/.test(g.name)) ? " On an LED plug, + is the colored wire." : "";
+  // USB 2 and audio take one plug: the blocked hole shows which way round it goes.
+  const keyed = (item.kind === "usb" || item.kind === "audio") && p?.missing?.length ? " The plug's blocked hole goes over the missing pin." : "";
+  return `${from}${read}${led}${keyed}`;
+}
+
 /** How far from a pin (in scene units, 1 = 100 mm) the pointer still counts as on it. */
 const PIN_REACH = 0.02;
 const reduced = () => { try { return reducedMotion(); } catch { return false; } };
@@ -442,9 +454,7 @@ export function createBoardScene(
     }
     const note = document.createElement("p");
     note.className = "po-note";
-    note.textContent = groups.some((g) => g.pins.some((q) => q.sign))
-      ? "Seen from above. Pin 1 is square. On an LED plug, + is the colored wire."
-      : "Seen from above. Pin 1 is square.";
+    note.textContent = pinNote(it, groups);
     card.append(...parts, note);
     card.hidden = false;
     cells.forEach((c, i) => { c.dataset.pin = String(i); });

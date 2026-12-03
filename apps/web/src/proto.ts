@@ -1,4 +1,5 @@
-// Real-PC 3D prototype: /proto/?build=<preset> for the PC, /proto/?board=<item kind or id> for the board.
+// Real-PC 3D prototype: /proto/?build=<preset> for the PC, /proto/?board=<item kind or id> for the board
+// (&read=msi|asrock for a layout read from a manual, &mb=<maker>|<model> for a board Rig only knows by name).
 // &hot=gpu makes one part read hot.
 import "@rig/ui/styles.css";
 import { coolers, gpus, layoutFromReading, resolveBuild, type BuildInput, type LayoutReading, type PC } from "@rig/core";
@@ -100,7 +101,10 @@ async function main() {
     const read = q.get("read");
     const fromManual = read === "msi" ? layoutFromReading({ maker: "MSI", model: "PRO B650-A WIFI", page: 27, reading: msiRead as LayoutReading })
       : read === "asrock" ? layoutFromReading({ maker: "ASRock", model: "B650M Pro RS WiFi", page: 10, reading: asrockRead as LayoutReading }) : undefined;
-    const board = fromManual ? resolveBuild({ board: { manufacturer: "", product: fromManual.model }, boardLayout: fromManual }).board : resolveBuild(presets.atlas.input).board;
+    // &mb=ASRock|H670M Pro RS: a board Rig has no layout for, drawn as a typical board of its maker and size.
+    const mb = q.get("mb")?.split("|");
+    const board = fromManual ? resolveBuild({ board: { manufacturer: "", product: fromManual.model }, boardLayout: fromManual }).board
+      : mb ? resolveBuild({ board: { manufacturer: mb[0], product: mb[1] ?? "" } }).board : resolveBuild(presets.atlas.input).board;
     const s = createBoardScene(stage, board);
     const sel = q.get("board")!;
     if (sel) s.highlight(board.items.some((i) => i.id === sel) ? { id: sel } : { kind: sel as never });
