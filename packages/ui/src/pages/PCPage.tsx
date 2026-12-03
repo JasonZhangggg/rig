@@ -197,11 +197,14 @@ export function partsSummary(parts: Part[], name: string, online: boolean, unit:
 /** One part in the list: what it is, its temperature as it moves, and a light on it in the 3D view while pointed at. */
 function PartRow({ id, part, lit }: { id: string; part: Part; lit: boolean }) {
   const temp = useTemp();
+  const { pc } = useApp();
+  // Storage is the drive Windows runs from; with more drives the row says so, so they aren't missed.
+  const more = id === "ssd" ? (pc.drives ?? []).filter((d) => d.model !== "Other drives").length - 1 : 0;
   return (
     <li>
       <button type="button" className={lit ? "is-lit" : undefined} onClick={() => getStage().scene.select(id)}
         onPointerEnter={() => hoverPart(id)} onPointerLeave={() => hoverPart(null)} onFocus={() => hoverPart(id)} onBlur={() => hoverPart(null)}>
-        <span className="part-txt"><span className="pt">{part.type}</span>{!isPlaceholderName(part.name) && <span className="pn">{part.name}</span>}</span>
+        <span className="part-txt"><span className="pt">{part.type}</span>{!isPlaceholderName(part.name) && <span className="pn">{part.name}{more > 0 && ` and ${more} more`}</span>}</span>
         {part.temp !== undefined ? (
           <span key={Math.round(part.temp)} className={`num part-temp${part.warn ? " look" : ""}`}>{temp(part.temp)}{part.warn && <Warm />}</span>
         ) : part.asleep && <span className="part-temp faint">Asleep</span>}
