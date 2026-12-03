@@ -12,10 +12,11 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 // The board view's calls, and its pointer, without WebGL.
-const board = vi.hoisted(() => ({ calls: [] as [string, unknown][], point: null as ((h: BoardHover | null) => void) | null }));
+const board = vi.hoisted(() => ({ calls: [] as [string, unknown][], point: null as ((h: BoardHover | null) => void) | null, shape: null as null | { form: string; source: string; layoutFrom?: string } }));
 vi.mock("../src/boardScene", async (real) => ({
   ...(await real<typeof import("../src/boardScene")>()),
-  createBoardScene: (_el: HTMLElement, _shape: unknown, opts: { onHover?: (h: BoardHover | null) => void }) => {
+  createBoardScene: (_el: HTMLElement, shape: typeof board.shape, opts: { onHover?: (h: BoardHover | null) => void }) => {
+    board.shape = shape;
     board.point = opts.onHover ?? null;
     const rec = (name: string) => (arg?: unknown) => { board.calls.push([name, arg]); };
     return {
@@ -38,15 +39,31 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-async function openBoard() {
+type DemoPCs = { pcs: Record<string, { inv: { board: { manufacturer: string; product: string } } }> };
+
+/** Opens the board on My PC. With `named`, the board as Windows names it on another PC: maker and product. */
+async function openBoard(named?: { manufacturer: string; product: string }) {
   location.hash = "pc";
-  render(<RigApp client={new DemoClient()} />);
+  const client = new DemoClient();
+  if (named) Object.assign((client as unknown as DemoPCs).pcs["demo-atlas"].inv.board, named);
+  render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }));
   await screen.findByRole("tab", { name: "Slots" });
 }
 const group = (title: string) => screen.getByRole("heading", { name: title }).closest("li")!;
 
 describe("The motherboard on My PC", () => {
+  it("draws MSI's Tomahawk from its own layout when Windows adds MSI's MS-7D75 code to its name", async () => {
+    await openBoard({ manufacturer: "Micro-Star International Co., Ltd.", product: "MAG B650 TOMAHAWK WIFI (MS-7D75)" });
+    expect(board.shape).toMatchObject({ form: "atx", source: "detected", layoutFrom: resolveBuild({ board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" } }).board.layoutFrom });
+  });
+
+  it("draws a mini-ITX board Rig has no layout for at mini-ITX size, with its two memory slots", async () => {
+    await openBoard({ manufacturer: "Gigabyte Technology Co., Ltd.", product: "B650I AORUS ULTRA" });
+    expect(board.shape).toMatchObject({ form: "itx", source: "estimated" });
+    expect(within(group("Memory")).getByText(/of 2 in use$/)).toBeTruthy();
+  });
+
   it("has no Heat toggle on My PC", async () => {
     location.hash = "pc";
     render(<RigApp client={new DemoClient()} />);
