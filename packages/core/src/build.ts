@@ -13,7 +13,7 @@
 
 import { msiMagB650TomahawkWifi } from "./boards/msi-mag-b650-tomahawk-wifi";
 import { ports, type GpuPorts, type PlugKind } from "./gpuPorts";
-import { frontPanelName, headerPins } from "./headerPins";
+import { frontPanelHeader, headerPins } from "./headerPins";
 
 export type ShapeSource = "detected" | "picked" | "catalog" | "estimated" | "generic";
 
@@ -81,11 +81,16 @@ export interface BoardItem {
   pins?: {
     cols: number; rows: number; missing?: number[]; names?: string[];
     /**
-     * Where the names come from: this board's own record ("board"), the layout its maker uses on its boards ("maker"),
-     * the layout every board uses for this kind of header ("standard"), or the layout most boards use, for a maker
-     * Rig has no layout for ("typical").
+     * Which row of a two-row header holds the odd pins (1, 3, 5…): the first unless 1. A header along the board's
+     * bottom edge has them in the row nearer the edge, the lower one, as its manual draws it.
      */
-    from?: "board" | "maker" | "standard" | "typical";
+    oddRow?: 1;
+    /**
+     * Where the names come from: this board's own record ("board"), the layout its maker uses on its boards ("maker"),
+     * the layout every board uses for this kind of header ("standard"), the layout most boards use, for a maker Rig
+     * has no layout for ("typical"), or nowhere: the maker wires it its own way and only the manual says how ("manual").
+     */
+    from?: "board" | "maker" | "standard" | "typical" | "manual";
     /** The maker whose layout the names are, with from "maker". */
     maker?: string;
   };
@@ -207,13 +212,14 @@ function typicalItems(form: BoardShape["form"], maker?: string): BoardItem[] {
       { id: "chipset", name: "", label: "Chipset heatsink", kind: "chipset", u: 168, v: 196, w: 45, h: 45 },
       // The front headers sit along the bottom edge on nearly every board: audio at the rear, USB 2 in the middle,
       // the front panel at the front, and the 19-pin USB 3 header on the front edge where its cable reaches.
-      { id: "jaud", name: "", label: "Front audio header", kind: "audio", u: 6, v: h - 10, w: 13, h: 5, pins: headerPins("audio", { wide: true })! },
-      { id: "jusb1", name: "", label: "USB 2 front header", kind: "usb", u: 132, v: h - 10, w: 13, h: 5, pins: headerPins("usb2", { wide: true })! },
+      { id: "jaud", name: "", label: "Front audio header", kind: "audio", u: 6, v: h - 10, w: 13, h: 5, pins: headerPins("audio", { wide: true, edge: true })! },
+      { id: "jusb1", name: "", label: "USB 2 front header", kind: "usb", u: 132, v: h - 10, w: 13, h: 5, pins: headerPins("usb2", { wide: true, edge: true })! },
       { id: "jusb3", name: "", label: "USB 3 front header (19-pin)", kind: "usb", u: w - 8, v: Math.min(186, h - 64), w: 6, h: 25, pins: { cols: 2, rows: 10, missing: [19] } },
     );
   }
   // Every board has a front panel header, usually in its bottom front corner.
-  items.push({ id: "fp", name: frontPanelName(maker), label: "Front panel header", kind: "front-panel", u: w - 30, v: h - 9, w: 13, h: 5, pins: headerPins("fp", { maker, name: frontPanelName(maker), wide: true })! });
+  const fp = frontPanelHeader(maker);
+  items.push({ id: "fp", name: fp.name, label: "Front panel header", kind: "front-panel", u: fp.w > 13 ? w - 2 - fp.w : w - 30, v: h - 9, w: fp.w, h: 5, pins: fp.pins });
   return items.filter((i) => i.v + i.h <= h + 1);
 }
 

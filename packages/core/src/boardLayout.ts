@@ -6,7 +6,7 @@
 
 import type { BoardItem, BoardShape } from "./build";
 import { slotName } from "./build";
-import { headerPins } from "./headerPins";
+import { headerPins, manualPins } from "./headerPins";
 import { makerName } from "./manualParts";
 
 /** The reader's kinds, as it is asked to name them. */
@@ -78,7 +78,7 @@ function plainLabel(kind: ReaderKind, name: string, nth: number): string {
     case "usb3": return "USB 3 front header (19-pin)";
     case "usbc": return "USB-C front header";
     case "usb2": return "USB 2 header";
-    case "fp": return "Front panel header";
+    case "fp": return /SPK|SPEAK|BUZ/.test(n) ? "Speaker header" : "Front panel header";
     case "audio": return "Front audio header";
     case "rgb": return /ARGB|ADD|JRAINBOW|ADDR|5V/.test(n) ? "ARGB header (5V)" : "RGB header (12V)";
     case "sata": return "SATA ports";
@@ -91,13 +91,23 @@ function plainLabel(kind: ReaderKind, name: string, nth: number): string {
   }
 }
 
-/** A header's pin grid, laid along its long side, with what each pin carries where Rig knows. */
-function pinsFor(kind: ReaderKind, wide: boolean, maker: string, name: string): BoardItem["pins"] {
+/**
+ * A header's pin grid, laid along its long side, with what each pin carries where Rig knows. edge: it lies along the
+ * board's bottom edge, where manuals put pin 1 in the row nearer the edge. A front panel header Rig has no layout for
+ * keeps its pins unnamed, so the pin map sends the reader to the manual.
+ */
+function pinsFor(kind: ReaderKind, wide: boolean, edge: boolean, maker: string, name: string, size: { w: number; h: number }): BoardItem["pins"] {
   const grid = (long: number, short: number, extra: Omit<NonNullable<BoardItem["pins"]>, "cols" | "rows"> = {}) =>
     wide ? { cols: long, rows: short, ...extra } : { cols: short, rows: long, ...extra };
   switch (kind) {
-    case "fan": case "usb2": case "audio": return headerPins(kind, { wide }) ?? undefined;
-    case "fp": return headerPins("fp", { maker, name, wide }) ?? grid(5, 2, { missing: [9] });
+    case "fan": case "usb2": case "audio": return headerPins(kind, { wide, edge }) ?? undefined;
+    case "fp": {
+      const named = headerPins("fp", { maker, name, wide, edge });
+      if (named) return named;
+      // How many pins along it, from its drawn length at 2.54 mm a pin; two rows deep.
+      const long = Math.max(2, Math.min(12, Math.round(Math.max(size.w, size.h) / 2.54)));
+      return manualPins(grid(long, 2), maker);
+    }
     case "usb3": return grid(10, 2, { missing: [19] });
     case "atx24": return grid(12, 2);
     case "eps": return grid(4, 2);
@@ -161,7 +171,7 @@ export function layoutFromReading(layout: BoardLayout): Omit<BoardShape, "source
     let id = `${kind}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || nth}`;
     while (used.has(id)) id += "-b";
     used.add(id);
-    const pins = pinsFor(kind, w >= h, layout.maker, printed);
+    const pins = pinsFor(kind, w >= h, v0 + h / 2 > H * 0.85, layout.maker, printed, { w, h });
     items.push({ id, name, label: plainLabel(kind, printed, nth), kind: kindOf[kind], u: round(u0), v: round(v0), w: round(w), h: round(h), ...(pins ? { pins } : {}) });
   }
   // The rear ports are seldom drawn as one part; the 3D view needs them.

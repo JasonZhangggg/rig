@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { placeDrives, resolveBuild, slotName } from "../src/build";
+import { pinIndex } from "../src/headerPins";
 
 const tomahawk = { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" };
 const vengeance = (slot: string) => ({ partNumber: "CMK32GX5M2B6000C30", slot });
@@ -8,7 +9,8 @@ describe("the 3D view's shape of a PC", () => {
   it("draws the detected board's own layout and the memory as tall as the kit, in the slots it's in", () => {
     const b = resolveBuild({ board: tomahawk, memory: { modules: [vengeance("DIMM_A2"), vengeance("DIMM_B2")] }, gpu: { name: "NVIDIA GeForce RTX 4070 SUPER" } });
     expect(b.board.source).toBe("detected");
-    expect(b.board.items.find((i) => i.name === "JFP1")?.pins?.names?.[0]).toBe("HDD LED +");
+    const jfp1 = b.board.items.find((i) => i.name === "JFP1")!.pins!;
+    expect(jfp1.names![pinIndex(jfp1, 1)]).toBe("HDD LED +");
     expect(b.memory).toMatchObject({ model: "Corsair Vengeance DDR5", height: 35, slots: ["A2", "B2"] });
     // Windows names the chip but not the card, so the card is a typical 4070 SUPER
     expect(b.gpu).toMatchObject({ source: "estimated", length: 270 });

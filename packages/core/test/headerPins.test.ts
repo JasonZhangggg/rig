@@ -59,6 +59,38 @@ describe("which pin is which on a board's headers", () => {
     const b = layoutFromReading({ maker: "ASRock", model: "B650M Pro RS WiFi", page: 10, reading: asrock as LayoutReading });
     const spk = b.items.find((i) => i.name === "SPK_PLED1")!;
     expect(Object.values(byNumber(spk).named)).not.toContain("Reset");
+    expect(spk.label).toBe("Speaker header");
+    expect(spk.pins?.from).toBe("manual");
+  });
+
+  it("puts pin 1 in the row nearer the board's edge, as the manual draws a header along the bottom edge", () => {
+    const b = resolveBuild({ board: { manufacturer: "ASRock", product: "H670M Pro RS" } }).board;
+    const fp = b.items.find((i) => i.kind === "front-panel")!;
+    const p = fp.pins!;
+    // The manual's PANEL1: PLED and PWRBTN along the top, HDLED and RESET along the bottom, pin 1 bottom left.
+    expect(p.names!.slice(0, p.cols)).toEqual(["Power LED +", "Power LED −", "Power switch", "Power switch", ""]);
+    expect(p.names!.slice(p.cols)).toEqual(["HDD LED +", "HDD LED −", "Reset", "Reset", ""]);
+    expect(pinNumber(fp, p.cols)).toBe(1);
+    expect(p.missing).toEqual([4]);
+    for (const kind of ["audio", "usb"] as const) {
+      const h = b.items.find((i) => i.kind === kind && i.pins?.names)!;
+      expect(pinNumber(h, h.pins!.cols)).toBe(1);
+    }
+  });
+
+  it("names MSI's speaker and buzzer header beside JFP1", () => {
+    const b = resolveBuild({ board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" } }).board;
+    expect(byNumber(b.items.find((i) => i.name === "JFP2")!).named).toEqual({ 1: "Speaker −", 2: "Buzzer +", 3: "Buzzer −", 4: "Speaker +" });
+  });
+
+  it("names no front panel pins for a maker that wires the header its own way, and sends the reader to the manual", () => {
+    for (const [maker, name] of [["ASUS", "PANEL"], ["Gigabyte", "F_PANEL"]]) {
+      const b = resolveBuild({ board: { manufacturer: maker, product: "B760M Board" } }).board;
+      const fp = b.items.find((i) => i.kind === "front-panel")!;
+      expect(fp.name).toBe(name);
+      expect(fp.pins).toMatchObject({ cols: 10, rows: 2, from: "manual", maker });
+      expect(fp.pins!.names).toBeUndefined();
+    }
   });
 
   it("falls back to the layout most boards use, and says so, for a maker Rig has none for", () => {
