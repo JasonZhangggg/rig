@@ -240,13 +240,15 @@ fn is_our_helper(client: u32, started: Option<u32>, client_image: Option<&str>, 
 
 /// Windows paths, compared as Windows does: case doesn't matter, nor which slash.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn same_path(a: &str, b: &str) -> bool {
+pub(crate) fn same_path(a: &str, b: &str) -> bool {
     let norm = |p: &str| p.replace('/', "\\").trim_end_matches('\\').to_lowercase();
     !a.is_empty() && norm(a) == norm(b)
 }
 
 #[cfg(windows)]
 pub use win::run_elevated_wait;
+#[cfg(windows)]
+pub(crate) use win::image_of;
 
 #[cfg(windows)]
 mod win {
@@ -340,7 +342,7 @@ mod win {
     }
 
     /// The program a process runs, as a full path, or None when Windows won't say.
-    fn image_of(pid: u32) -> Option<String> {
+    pub(crate) fn image_of(pid: u32) -> Option<String> {
         unsafe {
             let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
             if process.is_null() {

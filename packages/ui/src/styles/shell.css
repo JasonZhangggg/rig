@@ -131,23 +131,20 @@
 @keyframes rig-pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .splash[role="status"] .fp-logo { animation: none; } }
 
-/* ---------- Recorder block at the foot of the sidebar ----------
-   The same two as the cards on Logs: a recording someone started on top, the background log under it. */
-.fp-rec { margin-top: auto; display: flex; flex-direction: column; border-radius: calc(var(--r-sm) + 6px); background: var(--surface); box-shadow: 0 0 0 1px var(--line); overflow: visible; }
+/* ---------- Recorder line at the foot of the sidebar ----------
+   Nothing while nothing happens. Otherwise one quiet line with no box: a recording's minutes left and Stop, one waiting
+   or just done, or a background log that stopped. Every state is the same height, so the line never jumps. */
+.fp-rec { margin-top: auto; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 6px 0 12px; color: var(--text-2); font-size: 13.5px; }
 .fp-setup + .fp-rec { margin-top: 10px; }
-.fp-rec-sec { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; }
-.fp-rec-sec.log { border-top: 1px solid var(--line); background: color-mix(in srgb, var(--surface-2) 60%, var(--surface)); border-radius: 0 0 calc(var(--r-sm) + 6px) calc(var(--r-sm) + 6px); }
-.fp-rec .rc-cap { font-size: 12px; }
-.fp-rec-row { display: flex; align-items: center; gap: 9px; min-height: 32px; font-size: 14px; }
-.fp-rec-row > a { flex: 1; min-width: 0; color: var(--text); text-decoration: none; }
-.fp-rec-row.idle > a { color: var(--text-2); }
-.fp-rec-row .btn.sm { height: 28px; padding: 0 11px; font-size: 13px; border-color: var(--line); }
-.fp-rec-sub { color: var(--text-3); font-size: 12.5px; line-height: 1.35; padding-left: 25px; }
-.fp-rec .rc-bar { margin-left: 25px; }
-.fp-rec-row.idle .rc-rec-menu .sh-menu { left: auto; right: -6px; }
-.fp-rec-mini { display: none; place-items: center; width: 46px; height: 46px; margin-top: auto; border-radius: var(--r-pill); }
+.fp-rec-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+button.fp-rec-txt { cursor: pointer; }
+.fp-rec:has(.rc-mark.rec) .fp-rec-txt { color: var(--text); }
+.fp-rec-act { flex: none; height: 28px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font: 500 13.5px var(--font); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { button.fp-rec-txt:hover { color: var(--text); } .fp-rec-act:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 6%, transparent); } }
+.fp-rec-act:disabled { color: var(--text-3); cursor: default; }
+.fp-rec-mini { display: none; place-items: center; align-content: center; gap: 2px; width: 46px; min-height: 46px; margin-top: auto; border-radius: var(--r-pill); color: var(--text-2); font-size: 11px; text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { .fp-rec-mini:hover { background: color-mix(in srgb, var(--text) 5%, transparent); } }
 .fp-rec-chip { display: none; }
 @media (max-width: 760px) {
-  .fp-rec-chip { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 0 6px; color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
+  .fp-rec-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 0 6px; color: var(--text-2); font-size: 13.5px; font-weight: 500; text-decoration: none; }
 }

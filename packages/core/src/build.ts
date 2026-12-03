@@ -387,3 +387,47 @@ export function resolveBuild(input: BuildInput): BuildShape {
   const shapes = [c.source, board.source, cooler.source, memory.source, ...(gpu ? [gpu.source] : [])];
   return { case: c, board, gpu, cooler, memory, known: shapes.filter(real).length / shapes.length };
 }
+
+// ---------- drives ----------
+
+/** Where the 3D view draws one drive: an M.2 stick in a slot on the board, or a SATA drive in the case's drive bay. */
+export interface DrivePlace {
+  model: string;
+  media: "nvme" | "ssd" | "hdd" | "unknown";
+  /** The drive Windows is on, which carries the storage part's label. */
+  main: boolean;
+  at: { kind: "m2"; slot: BoardItem } | { kind: "bay"; size: "2.5" | "3.5"; index: number };
+}
+
+/** Typical spacing between M.2 slots down the board, mm, for boards Rig has no layout for. */
+const M2_STEP = 40;
+
+/**
+ * Every drive inside the PC, where it sits: NVMe drives in the board's M.2 slots in order (a typical board gets more
+ * slots below its first), hard drives as 3.5-inch drives and other SATA drives as 2.5-inch ones in the drive bay.
+ * Drives on a USB cable are outside the case, so they aren't drawn.
+ */
+export function placeDrives(drives: readonly { model: string; media: DrivePlace["media"]; system?: boolean; external?: boolean }[], board: BoardShape): DrivePlace[] {
+  const inside = drives.filter((d) => !d.external);
+  const main = inside.find((d) => d.system) ?? inside.find((d) => d.media === "nvme") ?? inside[0];
+  const slots = board.items.filter((i) => i.kind === "m2").sort((a, b) => a.v - b.v);
+  const out: DrivePlace[] = [];
+  let bay = 0;
+  for (const d of inside) {
+    let slot: BoardItem | undefined;
+    if (d.media === "nvme") {
+      slot = slots[out.filter((p) => p.at.kind === "m2").length];
+      const last = slots[slots.length - 1];
+      const v = last ? last.v + M2_STEP : 132;
+      if (!slot && v + 22 <= board.h - 10) {
+        slot = { id: `m2-extra-${slots.length + 1}`, name: `M2_${slots.length + 1}`, label: "M.2 slot", kind: "m2", u: last?.u ?? 48, v, w: 80, h: 22 };
+        slots.push(slot);
+      }
+    }
+    // An NVMe drive past the board's slots (in an adapter card) goes in the bay, so it isn't left out.
+    const at: DrivePlace["at"] = slot ? { kind: "m2", slot } : { kind: "bay", size: d.media === "hdd" ? "3.5" : "2.5", index: bay++ };
+    out.push({ model: d.model, media: d.media, main: d === main, at });
+  }
+  return out;
+}
+

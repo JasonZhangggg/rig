@@ -15,12 +15,8 @@ import { readingProblem, readerKinds, type LayoutReading, type ReadItem } from "
 import { MODEL, type Streamer } from "./chat";
 
 export const LAYOUT_MODEL = MODEL;
-/** A read that started this long ago and never finished is tried again. */
-export const LAYOUT_STALE_MS = 3 * 60_000;
-/** A failed read is tried again after this long, like a manual Rig couldn't find. */
-export const LAYOUT_RETRY_MS = 7 * 864e5;
 
-const READER = `You read motherboard layout drawings for Rig, a PC helper app. The picture is a page of the board's manual with a drawing of the whole board seen from above, rear I/O edge on the left.
+export const READER = `You read motherboard layout drawings for Rig, a PC helper app. The picture is a page of the board's manual with a drawing of the whole board seen from above, rear I/O edge on the left.
 
 Report the board's outline and each component's rectangle in the picture's pixel coordinates (x right, y down). Answer with compact JSON only, no spaces or line breaks, each item as [label, kind, x0, y0, x1, y1], like {"form":"atx","board":[0,0,0,0],"items":[["CPU_FAN1","fan",0,0,0,0]]}.
 
@@ -61,6 +57,11 @@ export function parseReading(text: string): LayoutReading | null {
   return { form: typeof r.form === "string" ? r.form.slice(0, 8) : "", board, items };
 }
 
+/** What the reader is told about the picture beside it. */
+export function layoutQuestion(page: { width: number; height: number; text?: string }, board: { maker: string; model: string }): string {
+  return `Board: ${board.maker} ${board.model}\nThe picture is ${page.width} by ${page.height} pixels.${page.text ? `\nText on this page and the next (it may name numbered callouts):\n${page.text}` : ""}`;
+}
+
 /**
  * One look at the drawing. Throws only when the API itself fails, so an
  * outage isn't saved as a failed read for a week.
@@ -76,7 +77,7 @@ export async function readBoardLayout(client: Streamer, page: { image: string; m
       role: "user",
       content: [
         { type: "image", source: { type: "base64", media_type: page.mediaType, data: page.image } },
-        { type: "text", text: `Board: ${board.maker} ${board.model}\nThe picture is ${page.width} by ${page.height} pixels.${page.text ? `\nText on this page and the next (it may name numbered callouts):\n${page.text}` : ""}` },
+        { type: "text", text: layoutQuestion(page, board) },
       ],
     }],
     betas: ["server-side-fallback-2026-07-01"],

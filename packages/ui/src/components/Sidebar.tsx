@@ -4,7 +4,7 @@ import { useActions, useApp, useAppSelector, useMachineWord, useUI } from "../st
 import { Icon } from "./common";
 import { homeOf, navIcon, navLabel } from "./Shell";
 import { arrowKeys, focusFirstItem, useModal } from "./modal";
-import { RecorderBlock, RecordingChip } from "../pages/logs/Recorder";
+import { RecorderLine, RecordingChip } from "../pages/logs/Recorder";
 
 // Settings isn't here: it opens from the account menu at the bottom.
 const groups = (word: string): [string, Route[]][] => [[`Your ${word}`, ["overview", "pc", "logs"]], ["Fix problems", ["chat", "changes"]]];
@@ -231,7 +231,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
               <Search /><span>Search or ask</span><kbd>Ctrl K</kbd>
             </button>
             <SetupCard />
-            <RecorderBlock />
+            <RecorderLine />
           </div>
           <AccountBlock pick={phone.pick} />
         </aside>

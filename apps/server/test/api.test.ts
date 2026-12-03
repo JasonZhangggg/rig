@@ -1,10 +1,9 @@
 import { sql } from "kysely";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { desktopClientId, type ChatEvent, type DataExport, type MachineSync, type Recording, type RecordingInfo, type SyncReply } from "@rig/core";
+import { desktopClientId, type DataExport, type MachineSync, type Recording, type RecordingInfo, type SyncReply } from "@rig/core";
 import { demoEvents, demoRecording, fixtures } from "@rig/core/demo";
 import { Store } from "../src/db";
-import type { Env } from "../src/env";
-import { ORIGIN, fakeClaude, readEvents, setup, syncPayload } from "./helpers";
+import { ORIGIN, readEvents, setup, syncPayload } from "./helpers";
 
 afterEach(() => { vi.useRealTimers(); });
 
@@ -242,74 +241,17 @@ describe("PCs", () => {
   });
 });
 
-describe("chat", () => {
-  async function chatSetup(rounds: Parameters<typeof fakeClaude>[0], env: Partial<Env> = {}) {
-    const fake = fakeClaude(rounds);
-    const t = await setup(env, fake.client);
+describe("asking from an app before the person's own AI", () => {
+  it("tells it to update, because Rig's server no longer answers questions", async () => {
+    const t = await setup();
     const cookie = await t.signUp("max@example.com");
     const s = await syncPayload();
     await t.call(`/api/machines/${s.inventory.machine.id}/sync`, { method: "PUT", json: s, cookie });
-    const ask = (q: string) => t.call("/api/chat", { method: "POST", json: { machineId: s.inventory.machine.id, messages: [{ from: "you", text: q }] }, cookie });
-    return { ...t, ...fake, cookie, s, ask };
-  }
-
-  it("streams an answer with a checked fix proposal", async () => {
-    const { s, ask, seen } = await chatSetup([
-      { text: "Game Mode is off.", tool: { name: "propose_change", input: { title: "Turn on Game Mode", why: "Fewer stutters.", calls: [{ kind: "windows.gameMode", enabled: true, extra: "dropped" }] } } },
-      { text: "Review the card to turn it on." },
+    const res = await t.call("/api/chat", { method: "POST", json: { machineId: s.inventory.machine.id, messages: [{ from: "you", text: "Why does my game stutter?" }] }, cookie });
+    expect(await readEvents(res)).toEqual([
+      { type: "error", message: "This version of Rig needs an update to answer questions. Rig now uses your own Claude: update Rig, then pick how its AI runs." },
+      { type: "done" },
     ]);
-    const events = await readEvents(await ask("Why does my game stutter?"));
-    const text = events.filter((e) => e.type === "text").map((e) => (e as { text: string }).text).join("");
-    expect(text).toBe("Game Mode is off.\n\nReview the card to turn it on.");
-    const p = events.find((e) => e.type === "proposal") as Extract<ChatEvent, { type: "proposal" }>;
-    expect(p.proposal.steps).toEqual([{ kind: "fix", call: { kind: "windows.gameMode", enabled: true } }]);
-    expect(p.proposal.tier).toBe(1);
-    // An older desktop app reads the same change from `calls`.
-    expect(p.proposal.calls).toEqual([{ kind: "windows.gameMode", enabled: true }]);
-    expect(p.proposal.rows[0]).toEqual(["Game Mode", s.facts!.gameMode ? "On" : "Off", "On"]);
-    expect(events.at(-1)).toEqual({ type: "done" });
-    expect(events.some((e) => e.type === "sources")).toBe(true);
-    // The model was told what the PC is and got the result of its tool call.
-    expect(JSON.stringify(seen[1].messages)).toContain("Nothing has changed yet");
-  });
-
-  it("sends a proposal for something not on this PC back to the model", async () => {
-    const { ask, seen } = await chatSetup([
-      { tool: { name: "propose_change", input: { title: "x", why: "y", calls: [{ kind: "startup.app", name: "Not A Real App", enabled: false }] } } },
-      { tool: { name: "propose_change", input: { title: "x", why: "y", calls: [{ kind: "format.disk" }] } } },
-      { text: "Okay." },
-    ]);
-    const events = await readEvents(await ask("Speed up startup"));
-    expect(events.some((e) => e.type === "proposal")).toBe(false);
-    expect(JSON.stringify(seen[1].messages)).toContain("No startup app named");
-    expect(JSON.stringify(seen[2].messages)).toContain("Unknown change");
-  });
-
-  it("shows steps for things the person does themselves", async () => {
-    const { ask } = await chatSetup([{ tool: { name: "show_steps", input: { steps: ["Shut down.", "Blow out the dust."] } } }, { text: "That's it." }]);
-    const events = await readEvents(await ask("How do I clean it?"));
-    expect(events.find((e) => e.type === "steps")).toEqual({ type: "steps", steps: ["Shut down.", "Blow out the dust."] });
-  });
-
-  it("says when chat isn't set up, and holds to the daily allowance", async () => {
-    const off = await chatSetup([{ text: "hi" }], { ANTHROPIC_API_KEY: undefined });
-    expect((await readEvents(await off.ask("hi")))[0]).toMatchObject({ type: "error", message: expect.stringContaining("isn't set up") });
-
-    const on = await chatSetup([{ text: "hi" }], { CHAT_DAILY_LIMIT: "2" });
-    await readEvents(await on.ask("1"));
-    await readEvents(await on.ask("2"));
-    const third = await readEvents(await on.ask("3"));
-    expect(third[0]).toMatchObject({ type: "error", message: expect.stringContaining("daily limit") });
-    expect((third[0] as { message: string }).message).toContain("You can ask again at midnight UTC.");
-    // With the person's time zone, it says when that is on their clock.
-    const local = await readEvents(await on.call("/api/chat", { method: "POST", json: { machineId: on.s.inventory.machine.id, tz: "Asia/Tokyo", messages: [{ from: "you", text: "4" }] }, cookie: on.cookie }));
-    expect((local[0] as { message: string }).message).toMatch(/You can ask again (tomorrow )?at 9:00 AM\.$/);
-  });
-
-  it("refuses a PC that isn't on the account", async () => {
-    const { call, cookie } = await chatSetup([{ text: "hi" }]);
-    const res = await call("/api/chat", { method: "POST", json: { machineId: "someone-elses-pc", messages: [{ from: "you", text: "hi" }] }, cookie });
-    expect((await readEvents(res))[0]).toMatchObject({ type: "error", message: expect.stringContaining("hasn't seen this PC") });
   });
 });
 
@@ -317,9 +259,8 @@ describe("recordings and Windows events", () => {
   const NOW = new Date(2026, 10, 17, 21, 0).getTime();
   const demo = () => demoRecording(fixtures.atlas.inv, NOW);
 
-  async function pcSetup(rounds: Parameters<typeof fakeClaude>[0] = [{ text: "ok" }]) {
-    const fake = fakeClaude(rounds);
-    const t = await setup({}, fake.client);
+  async function pcSetup() {
+    const t = await setup();
     const cookie = await t.signUp("ada@example.com");
     const s = await syncPayload();
     const id = s.inventory.machine.id;
@@ -327,7 +268,7 @@ describe("recordings and Windows events", () => {
     await sync();
     const base = `/api/machines/${id}/recordings`;
     const list = async () => (await t.call(base, { cookie })).json() as Promise<RecordingInfo[]>;
-    return { ...t, ...fake, cookie, s, id, sync, base, list };
+    return { ...t, cookie, s, id, sync, base, list };
   }
 
   it("holds a request made on the web until the PC picks it up, then follows it to the end", async () => {
@@ -406,130 +347,6 @@ describe("recordings and Windows events", () => {
     expect(kept.some((x) => x.id === "rec-0000")).toBe(false);
   });
 
-  it("lets the chat start a recording when it lacks data, queued for the PC on the web", async () => {
-    const { call, cookie, id, seen, list, sync } = await pcSetup([
-      { text: "I can't see that from here.", tool: { name: "start_recording", input: { reason: "Watch temperatures and Windows events to catch the black screen.", duration_minutes: 30 } } },
-      { text: "Check back in half an hour." },
-    ]);
-    const res = await call("/api/chat", { method: "POST", json: { machineId: id, tz: "America/New_York", messages: [{ from: "you", text: "My screen goes black in games. Why?" }] }, cookie });
-    const events = await readEvents(res);
-    const rec = events.find((e) => e.type === "recording") as Extract<ChatEvent, { type: "recording" }>;
-    expect(rec).toMatchObject({ queued: true, request: { by: "rig", minutes: 30, question: "My screen goes black in games. Why?" } });
-    expect(rec.request.capture).toEqual(["temps", "loads", "fans", "processes", "events"]);
-    expect((await list())[0]).toMatchObject({ id: rec.request.id, state: "pending" });
-    expect((await sync()).recordings!.start[0].id).toBe(rec.request.id);
-    const told = JSON.stringify(seen[1].messages);
-    expect(told).toMatch(/Queued for 30 minutes/);
-    expect(told).toMatch(/ends around \w{3}, \w{3} \d+, \d+:\d\d [AP]M/);
-    expect(seen[0].tools.map((t) => (t as { name: string }).name)).toEqual(expect.arrayContaining(["start_recording", "read_recording"]));
-  });
-
-  it("starts right away for the app on the PC, and refuses a second one or a silly length", async () => {
-    const { call, cookie, id, s, seen } = await pcSetup([
-      { tool: { name: "start_recording", input: { reason: "Catch the stutter", duration_minutes: 100000 } } },
-      { tool: { name: "start_recording", input: { reason: "Catch the stutter", duration_minutes: 20 } } },
-      { text: "Recording." },
-      { tool: { name: "start_recording", input: { reason: "Again", duration_minutes: 20 } } },
-      { text: "Already on it." },
-    ]);
-    const ask = () => call("/api/chat", { method: "POST", json: { machineId: id, view: s.view, facts: s.facts, messages: [{ from: "you", text: "Why does it stutter?" }] }, cookie });
-    const first = await readEvents(await ask());
-    expect(first.find((e) => e.type === "recording")).toMatchObject({ queued: false });
-    expect(JSON.stringify(seen[1].messages)).toMatch(/minutes must be from 1 to 180/);
-    expect(JSON.stringify(seen[2].messages)).toMatch(/Recording now for 20 minutes\. It ends at/);
-    const second = await readEvents(await ask());
-    expect(second.some((e) => e.type === "recording")).toBe(false);
-    expect(JSON.stringify(seen[4].messages)).toMatch(/already waiting for the PC/);
-  });
-
-  it("reads a finished recording back to the model as moments, not raw samples", async () => {
-    const { call, cookie, id, base, seen } = await pcSetup([{ tool: { name: "read_recording", input: {} } }, { text: "The graphics driver reset while the card was hot." }]);
-    await call(`${base}/${demo().id}`, { method: "PUT", json: demo(), cookie });
-    const res = await call("/api/chat", { method: "POST", json: { machineId: id, tz: "Europe/Berlin", messages: [{ from: "you", text: "The recording finished. What did it find?" }] }, cookie });
-    const events = await readEvents(res);
-    // The model is told which recordings exist and what time it is for the person.
-    expect(JSON.stringify(seen[0].system)).toContain(`\\"recordings\\":[{\\"id\\":\\"${demo().id}\\",\\"state\\":\\"done\\"`);
-    expect(JSON.stringify(seen[0].system)).toContain('\\"now\\":');
-    const result = JSON.stringify(seen[1].messages.at(-1));
-    expect(result).toContain("The graphics driver stopped and recovered");
-    expect(result).toContain("Graphics card ran hot");
-    expect(result).toContain("Cyberpunk2077.exe");
-    expect(result.length).toBeLessThan(6000);
-    const sources = events.find((e) => e.type === "sources") as Extract<ChatEvent, { type: "sources" }>;
-    expect(sources.sources.map((x) => x.label)).toContain("Recording, 45 minutes");
-  });
-});
-
-describe("custom logs", () => {
-  async function pcSetup(rounds: Parameters<typeof fakeClaude>[0]) {
-    const fake = fakeClaude(rounds);
-    const t = await setup({}, fake.client);
-    const cookie = await t.signUp("ada@example.com");
-    const s = await syncPayload();
-    const id = s.inventory.machine.id;
-    await t.call(`/api/machines/${id}/sync`, { method: "PUT", json: { ...s, history: [] }, cookie });
-    const ask = async (extra: Record<string, unknown>) =>
-      readEvents(await t.call("/api/chat", { method: "POST", json: { machineId: id, messages: [{ from: "you", text: "It shuts off sometimes." }], ...extra }, cookie }));
-    return { ...fake, s, ask };
-  }
-  const existing = { id: "c-old", label: "GPU heat", kind: "sensor", by: "chat", createdAt: 1, expiresAt: Date.now() + 864e5, every: 10, state: "on", owner: "S-1-5-21-1", secret: "x".repeat(9999) };
-
-  it("sets up a checked custom log for the app on the PC and tells the model what it reads", async () => {
-    const { s, ask, seen } = await pcSetup([
-      { tool: { name: "add_custom_log", input: { label: "Disk wait", source: { kind: "counter", path: "cmd.exe /c del" } } } },
-      { tool: { name: "add_custom_log", input: { label: "Hot spot while hot", source: { kind: "sensor", match: "GPU Hot Spot" }, every_seconds: 0, fast_seconds: 2, when: { metric: "gpuTemp", op: ">", value: 85 }, hours: 12 } } },
-      { text: "Logging it." },
-    ]);
-    const events = await ask({ view: s.view, facts: s.facts, probes: [existing] });
-    // The PC block lists what it already keeps, without anything the chat doesn't need.
-    const block = JSON.stringify(seen[0].system);
-    expect(block).toContain("customLogs");
-    // By id and kind: the label is text an earlier answer wrote.
-    expect(block).toContain("c-old");
-    expect(block).not.toContain("GPU heat");
-    expect(block).not.toContain("S-1-5-21-1");
-    expect(block).not.toContain("xxxxxxxx");
-    expect(JSON.stringify(seen[1].messages)).toMatch(/path must be a counter path/);
-    const added = events.filter((e) => e.type === "probe");
-    expect(added).toHaveLength(1);
-    expect(added[0]).toMatchObject({ op: "add", probe: { label: "Hot spot while hot", by: "chat", every: 0, fast: 2, when: { metric: "gpuTemp", op: ">", value: 85 }, source: { kind: "sensor", match: "GPU Hot Spot" } } });
-    const p = (added[0] as Extract<ChatEvent, { type: "probe"; op: "add" }>).probe;
-    expect(p.expiresAt - p.createdAt).toBe(12 * 3_600_000);
-    expect(JSON.stringify(seen[2].messages)).toMatch(/every 2 seconds while the graphics card's temperature > 85/);
-  });
-
-  it("only proposes a script, one per answer, and never approves it", async () => {
-    const { s, ask, seen } = await pcSetup([
-      { tool: { name: "propose_script", input: { label: "Who woke the PC", text: "powercfg /lastwake", admin: true, every_seconds: 600 } } },
-      { tool: { name: "propose_script", input: { label: "Again", text: "Get-Date" } } },
-      { text: "Approve it if you'd like." },
-    ]);
-    const events = await ask({ view: s.view, facts: s.facts, probes: [] });
-    const scripts = events.filter((e) => e.type === "script") as Extract<ChatEvent, { type: "script" }>[];
-    expect(scripts).toHaveLength(1);
-    expect(scripts[0].probe).toMatchObject({ by: "chat", every: 600, source: { kind: "script", shell: "powershell", text: "powercfg /lastwake", admin: true, timeout: 30 } });
-    expect(scripts[0].probe.hash).toBeUndefined();
-    expect(events.some((e) => e.type === "probe")).toBe(false);
-    expect(JSON.stringify(seen[1].messages)).toMatch(/Nothing runs until they approve it in Rig, and Windows asks them for permission/);
-    expect(JSON.stringify(seen[2].messages)).toMatch(/One script per answer/);
-  });
-
-  it("turns one off, and refuses custom logs from the website or past the limit", async () => {
-    const { s, ask, seen } = await pcSetup([
-      { tool: { name: "remove_custom_log", input: { log_id: "c-old" } } }, { text: "Off." },
-      { tool: { name: "add_custom_log", input: { label: "x", source: { kind: "process", name: "game.exe" } } } }, { text: "Can't." },
-      { tool: { name: "add_custom_log", input: { label: "x", source: { kind: "process", name: "game.exe" } } } }, { text: "Full." },
-    ]);
-    const off = await ask({ view: s.view, facts: s.facts, probes: [existing] });
-    expect(off.find((e) => e.type === "probe")).toEqual({ type: "probe", op: "remove", id: "c-old" });
-    // From the website there's no recorder to ask.
-    const web = await ask({});
-    expect(web.some((e) => e.type === "probe")).toBe(false);
-    expect(JSON.stringify(seen[3].messages)).toMatch(/set up from the Rig app on the PC/);
-    const full = await ask({ view: s.view, facts: s.facts, probes: Array.from({ length: 30 }, (_, i) => ({ ...existing, id: `c-${i}` })) });
-    expect(full.some((e) => e.type === "probe")).toBe(false);
-    expect(JSON.stringify(seen[5].messages)).toMatch(/already keeps 24 custom logs/);
-  });
 });
 
 describe("your data", () => {
@@ -553,8 +370,10 @@ describe("your data", () => {
     }
     const uid = async (cookie: string) => ((await (await t.call("/api/me", { cookie })).json()) as { id: string }).id;
     const ids = { jo: await uid(jo), max: await uid(max) };
-    const store = new Store(t.db);
-    for (const u of [ids.jo, ids.jo, ids.max]) await store.useChat(u, 40);
+    // Questions counted while Rig's server answered them, kept as the account's data.
+    for (const [u, count] of [[ids.jo, 2], [ids.max, 1]] as const) {
+      await sql`insert into chat_usage (user_id, day, count) values (${u}, current_date, ${count})`.execute(t.db);
+    }
     for (const u of [ids.jo, ids.max]) {
       await sql`insert into "deviceCode" ("id", "deviceCode", "userCode", "userId", "expiresAt", "status") values (${`dc-${u}`}, ${`code-${u}`}, ${`U-${u}`}, ${u}, now() + interval '5 minutes', 'approved')`.execute(t.db);
     }

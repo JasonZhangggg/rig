@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
-import { formatTemp, resolveBuild, type PC, type Part, type TempUnit } from "@rig/core";
+import { formatTemp, placeDrives, resolveBuild, type DrivePlace, type PC, type Part, type TempUnit } from "@rig/core";
 import { reducedMotion } from "./appearance";
 import { createSceneLabels, type LabelPoint } from "./sceneLabels";
 import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, makeCooler, makeFan, makeGpu, makeRam, mm, realMaterial, span, type Kit, type MakeMat, type MatOpts } from "./parts3d";
@@ -84,6 +84,12 @@ export function fovFor(aspect: number) {
 }
 
 interface Framing { target: THREE.Vector3; cam: THREE.Vector3; camExploded: THREE.Vector3 }
+
+/** The drives inside the PC to draw, from its storage map; before Rig has read them, the one drive a PC always has. */
+export function insideDrives(pc: Pick<PC, "drives">): { model: string; media: DrivePlace["media"]; system?: boolean; external?: boolean }[] {
+  if (!pc.drives) return [{ model: "", media: "nvme", system: true }];
+  return pc.drives.filter((d) => d.model !== "Other drives" && !d.external);
+}
 
 
 export function createScene(
@@ -429,16 +435,47 @@ export function createScene(
     const mid = (i: { u: number; v: number; w: number; h: number }) => new THREE.Vector3(mm(i.u + i.w / 2), -mm(i.v + i.h / 2), 0);
 
     const board = makeBoard(kit, { ...b.board, color: b.board.source === "generic" ? th.board : b.board.color }, { ppm: 4 });
-    // The first M.2 slot's heatsink covers the SSD, so it stands for the storage part.
-    const m2 = board.nodes.find((n) => n.item.id === "m2-1");
-    if (m2) board.group.remove(m2.group);
+    // Every drive inside: NVMe drives in the M.2 slots, SATA drives in the drive bay (core placeDrives). A slot's
+    // heatsink covers its drive, so it stands for the drive. Without the drive list yet, one drive in the first slot.
+    const placed = placeDrives(insideDrives(pc), b.board);
     const mb = onBoard();
     mb.add(board.group);
-    add(mb, "motherboard", [0.4, 0, 0]);
     const ssd = onBoard();
-    if (m2) ssd.add(m2.group);
-    else ssd.add(span(0.5, 1.3, -1.52, -1.3, 0, 0.04, M(th.heatsink, { metal: 0.8, rough: 0.35 })));
+    let ssdAnchor: THREE.Object3D = ssd, ssdLabel: Vec3 = [0.9, -1.4, 0.05];
+    for (const d of placed) {
+      if (d.at.kind !== "m2") continue;
+      const slot = d.at.slot, node = board.nodes.find((n) => n.item.id === slot.id);
+      const p = mid(slot);
+      if (node) { board.group.remove(node.group); ssd.add(node.group); }
+      // A slot the drawn board has no heatsink for: the drive's own plate, as long as an M.2 drive.
+      else ssd.add(span(p.x - mm(slot.w) / 2, p.x + mm(slot.w) / 2, p.y - mm(slot.h) / 2, p.y + mm(slot.h) / 2, 0, 0.04, M(th.heatsink, { metal: 0.8, rough: 0.35 })));
+      if (d.main) ssdLabel = [p.x, p.y, 0.06];
+    }
+    add(mb, "motherboard", [0.4, 0, 0]);
     add(ssd, "ssd", [-2.4, 0.25, 1.1]);
+    // SATA drives lie in the bay: under the shroud at the front, or behind the board tray in a dual-chamber case.
+    const bays = placed.filter((d) => d.at.kind === "bay");
+    if (bays.length) {
+      const bay = new THREE.Group();
+      const dims = (d: DrivePlace) => (d.at.kind === "bay" && d.at.size === "3.5" ? { w: 1.02, h: 0.26, d: 1.47 } : { w: 0.7, h: 0.07, d: 1.0 });
+      // The drives stack up under the shroud, or side by side across the narrow chamber behind the tray, standing on
+      // their long edge; a full bay squeezes them a little rather than poke through the case.
+      const space = dual ? W / 2 - 0.06 - (cs.surf + 0.12) : cs.shroud - 0.12;
+      const fit = Math.min(1, space / bays.reduce((n, d) => n + dims(d).h + 0.05, 0));
+      let at = 0;
+      for (const d of bays) {
+        const s = dims(d), h = s.h * fit;
+        const drive = roundBox(s.w, h, s.d, 0.015, M(d.at.kind === "bay" && d.at.size === "3.5" ? th.heatsink : th.ssd, { metal: 0.6, rough: 0.4 }));
+        if (dual) { drive.rotation.z = Math.PI / 2; drive.position.set(at + h / 2, s.w / 2 + 0.08, 0); }
+        else drive.position.set(0, 0.08 + at + h / 2, 0);
+        bay.add(drive);
+        if (d.main) { ssdAnchor = bay; ssdLabel = dual ? [at + h / 2, s.w + 0.1, 0] : [0, 0.08 + at + h, 0]; }
+        at += h + 0.05 * fit;
+      }
+      if (dual) bay.position.set(cs.surf + 0.12, 0, D / 2 - 0.95);
+      else bay.position.set((-W / 2 + cs.surf) / 2, 0, D / 2 - 1.0);
+      add(bay, "ssd", [-2.6, dual ? 0.4 : 1.1, 1.2]);
+    }
 
     // Processor cooler on the socket; a liquid cooler's radiator under the top panel (or behind the front)
     spinPart = "cpu";
@@ -559,7 +596,7 @@ export function createScene(
     addLabel("cpu", cool, [sock.x, sock.y + 0.3, coolTop]);
     const dimm = b.board.items.find((i) => i.kind === "dimm" && i.name === b.memory.slots[0]);
     addLabel("ram", ram, dimm ? [mid(dimm).x, -0.5, mm(b.memory.height)] : [1.8, -0.5, 0.4]);
-    addLabel("ssd", ssd, m2 ? [m2.group.position.x, m2.group.position.y, 0.06] : [0.9, -1.4, 0.05]);
+    if (placed.length) addLabel("ssd", ssdAnchor, ssdLabel);
     addLabel("psu", psu, [-0.3, 0.3, 0.6]);
     addLabel("motherboard", mb, [BW * 0.72, -BH * 0.88, 0.06]);
     addLabel("fans", fans, [-0.04, H * 0.78, D / 2 - 0.1]);
@@ -636,10 +673,17 @@ export function createScene(
     add(lfans, "fans", [0, 0.92, 0.4]);
     const bat = roundBox(2.4, 0.034, 0.8, 0.05, M(th.battery), 0, floor + 0.022, 0.55);
     add(bat, "battery", [0, 0.22, 0.4]);
-    // An M.2 drive (22 by 80 mm) between the processor and the right fan.
-    const ssd = box(BOARD.ssd.w, 0.008, BOARD.ssd.d, M(th.ssd), BOARD.ssd.x, floor + 0.022, BOARD.ssd.z);
-    // Its controller and two flash chips.
-    for (const [z, d] of [[-0.25, 0.14], [0, 0.2], [0.24, 0.2]]) ssd.add(box(0.16, 0.006, d, M(th.chip), 0, 0.006, z));
+    // An M.2 drive (22 by 80 mm) between the processor and the right fan, and any second or third one lying
+    // across the front edge of the board, in front of the processor.
+    const ssd = new THREE.Group();
+    const sticks = Math.min(3, Math.max(1, insideDrives(pc).length));
+    for (let i = 0; i < sticks; i++) {
+      const stick = box(BOARD.ssd.w, 0.008, BOARD.ssd.d, M(th.ssd), ...(i === 0 ? [BOARD.ssd.x, floor + 0.022, BOARD.ssd.z] as const : [i === 1 ? 0.2 : -0.62, floor + 0.022, 0.03] as const));
+      if (i > 0) stick.rotation.y = Math.PI / 2;
+      // Its controller and two flash chips.
+      for (const [z, d] of [[-0.25, 0.14], [0, 0.2], [0.24, 0.2]]) stick.add(box(0.16, 0.006, d, M(th.chip), 0, 0.006, z));
+      ssd.add(stick);
+    }
     add(ssd, "ssd", [0.2, 0.62, 0.6]);
 
     // The top case lifts away with the lid when the laptop is opened up.
@@ -650,7 +694,7 @@ export function createScene(
     if (gpu) addLabel("gpu", gpu, [BOARD.gpu.x + 0.06, floor + 0.04, BOARD.gpu.z - 0.04]);
     addLabel("ram", ram, [gpu ? -0.38 : -0.28, floor + 0.03, -0.42]);
     addLabel("battery", bat, [0.95, 0, 0.05]);
-    addLabel("ssd", ssd, [0, 0.01, gpu ? 0.34 : 0.2]);
+    addLabel("ssd", ssd.children[0], [0, 0.01, gpu ? 0.34 : 0.2]);
     addLabel("fans", lfans, [-1.12, floor + 0.03, -0.6]);
     addLabel("board", boardG, [-0.66, floor + 0.02, -0.15]);
 

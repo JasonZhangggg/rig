@@ -1,5 +1,9 @@
-// Runs recordings on the PC itself. The desktop client feeds it every sensor
-// reading; it keeps a sample per interval, saves as it goes (the PC may crash
+// Runs recordings on the PC itself. Where Rig's background log is on, the log
+// keeps them: Rig asks its Windows service for a closer look that lasts the
+// recording's length, so it keeps going while Rig is closed and through a
+// restart, and the recording's readings are read back from the log. Elsewhere
+// the desktop client feeds it every sensor reading and it keeps a sample per
+// interval while Rig is open. Either way it saves as it goes (the PC may crash
 // mid-recording, which is often the point), and when time is up it collects
 // the Windows events that landed in between. It changes nothing on the PC.
 
@@ -8,6 +12,20 @@ import {
   type Limits, type ProcessUse, type RawEvent, type Recording, type RecordingInfo, type RecordingRequest,
 } from "./recordings";
 import type { Snapshot } from "./telemetry";
+import { thinned, type BackgroundSample, type RecordEdit } from "./background";
+
+/** The background log, as a recording sees it. */
+export interface RecorderLog {
+  /** True when the log is on and can keep a recording now. */
+  ready(): Promise<boolean>;
+  /** Starts or stops the recording in the log. */
+  ask(req: RecordEdit): Promise<unknown>;
+  /** Reads what the log added since the last read. */
+  refresh(): Promise<void>;
+  /** The readings the log holds for a stretch, and when its newest reading was taken. */
+  between(from: number, to: number): BackgroundSample[];
+  lastT(): number | null;
+}
 
 export interface RecorderOptions {
   pcId: () => string;
@@ -21,7 +39,14 @@ export interface RecorderOptions {
   /** A recording started, stopped, finished or grew. */
   onChange?: (r: Recording) => void;
   onFinish?: (r: Recording) => void;
+  /** The background log, where it's installed. Missing on the website and on PCs without it. */
+  log?: RecorderLog | null;
 }
+
+/** How often the log reads up close while a recording runs. */
+export const LOG_INTERVAL_MS = 5000;
+/** After a recording kept by the log ends, how long to wait for its last readings to be read before finishing with what's there. */
+const LOG_WAIT_MS = 3 * 60_000;
 
 /** Finished recordings kept on the PC. */
 export const KEEP_RECORDINGS = 20;
@@ -34,6 +59,8 @@ export class Recorder {
   private live: Recording | null = null;
   private savedAt = 0;
   private working = false;
+  /** When this run of Rig first saw a recording kept by the log past its end; it waits from then, so a restart reads the log first. */
+  private overSince: number | null = null;
   private loaded: Promise<void> | null = null;
 
   constructor(private o: RecorderOptions) {}
@@ -47,7 +74,8 @@ export class Recorder {
       const saved = cleanRecording(await this.o.store.get(key(open.id)), open.pcId);
       if (!saved) { this.infos = this.infos.filter((r) => r.id !== open.id); return; }
       this.live = saved;
-      if (this.o.now() >= (saved.endsAt ?? 0)) await this.finish("done");
+      // One kept by the log finishes on the next tick, once the log is read; one Rig kept itself has what it has.
+      if (saved.kept !== "log" && this.o.now() >= (saved.endsAt ?? 0)) await this.finish("done");
     })();
     return this.loaded;
   }
@@ -75,8 +103,16 @@ export class Recorder {
     const known = this.infos.find((r) => r.id === req.id);
     if (known) return known;
     if (this.live) throw new Error("Rig is already recording. Stop that one first, or wait for it to finish.");
+    // Kept by the background log where it's on; if asking it fails, Rig records it itself instead.
+    let byLog = false;
+    if (this.o.log && (await this.o.log.ready().catch(() => false))) {
+      byLog = await this.o.log.ask({ op: "start", id: req.id, minutes: req.minutes }).then(() => true, () => false);
+    }
     const now = this.o.now();
-    this.live = { ...newRecording(req, this.o.pcId()), state: "recording", startedAt: now, endsAt: now + req.minutes * 60_000 };
+    this.live = {
+      ...newRecording(req, this.o.pcId()), state: "recording", startedAt: now, endsAt: now + req.minutes * 60_000,
+      ...(byLog ? { kept: "log" as const, intervalMs: LOG_INTERVAL_MS } : {}),
+    };
     this.infos = [toInfo(this.live), ...this.infos];
     await this.save(true);
     this.o.onChange?.(this.live);
@@ -86,7 +122,14 @@ export class Recorder {
   /** Stops early and keeps what was recorded so far. */
   async stop(id: string): Promise<void> {
     await this.load();
-    if (this.live?.id === id) await this.finish("cancelled");
+    const r = this.live;
+    if (r?.id !== id) return;
+    if (r.kept === "log" && this.o.log) {
+      await this.o.log.ask({ op: "stop", id });
+      await this.o.log.refresh().catch(() => {});
+      this.fromLog(r);
+    }
+    await this.finish("cancelled");
   }
 
   /** Call with every sensor reading. Adds a sample when one is due and finishes when time is up. */
@@ -96,6 +139,16 @@ export class Recorder {
     this.working = true;
     try {
       const now = this.o.now();
+      if (r.kept === "log") {
+        if (this.fromLog(r)) this.o.onChange?.(r);
+        // Finish once the log has been read past the end, or after a few minutes with what's there.
+        const end = r.endsAt ?? 0;
+        const caught = (this.o.log?.lastT() ?? 0) >= end - LOG_INTERVAL_MS;
+        if (now >= end) this.overSince ??= now;
+        if (now >= end && (caught || now - this.overSince! >= LOG_WAIT_MS)) await this.finish("done");
+        else await this.save(false);
+        return;
+      }
       const last = r.samples[r.samples.length - 1];
       if (snap && r.samples.length < MAX_SAMPLES && (!last || now - last.t >= r.intervalMs)) {
         const top = r.capture.includes("processes") ? await this.o.source.processes?.().catch(() => undefined) : undefined;
@@ -107,9 +160,23 @@ export class Recorder {
     } finally { this.working = false; }
   }
 
+  /** Fills a recording kept by the log with the log's readings so far. True when it changed. */
+  private fromLog(r: Recording): boolean {
+    if (!this.o.log || r.startedAt == null) return false;
+    const to = Math.min(this.o.now(), r.endsAt ?? this.o.now());
+    const list = this.o.log.between(r.startedAt, to);
+    const lastT = list[list.length - 1]?.t;
+    if (list.length === r.samples.length && lastT === r.samples[r.samples.length - 1]?.t) return false;
+    const thin = thinned(list, r.startedAt, r.endsAt ?? to, MAX_SAMPLES);
+    r.samples = thin.samples.map(({ all: _a, ...x }) => x);
+    r.intervalMs = list.length <= MAX_SAMPLES ? LOG_INTERVAL_MS : thin.intervalMs;
+    return true;
+  }
+
   private async finish(state: "done" | "cancelled") {
     const r = this.live;
     if (!r) return;
+    if (r.kept === "log") this.fromLog(r);
     const now = this.o.now();
     const end = Math.min(now, r.endsAt ?? now);
     if (r.capture.includes("events") && r.startedAt != null) {
@@ -124,6 +191,7 @@ export class Recorder {
     r.finishedAt = end;
     r.headline = summarise(r, this.o.limits?.() ?? {}).headline;
     this.live = null;
+    this.overSince = null;
     this.infos = this.infos.map((x) => (x.id === r.id ? toInfo(r) : x));
     await this.o.store.set(key(r.id), r);
     await this.saveIndex();

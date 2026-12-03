@@ -6,10 +6,11 @@
 // read once in all, and a PC that has it already does no work at all.
 
 import { useEffect, useSyncExternalStore } from "react";
-import { boardKey, layoutFromReading, manualTargets, type BoardLayout, type BoardShape, type Manual, type ManualTarget, type RigClient } from "@rig/core";
+import { AiUnavailable, boardKey, layoutFromReading, manualTargets, type BoardLayout, type BoardShape, type Manual, type ManualTarget, type RigClient } from "@rig/core";
 import { useActions, useData, useStillPC } from "../state";
 import { getCopy, putCopy } from "./cache";
 import { manualStore, type ManualStore } from "./useManuals";
+import { useAiBlock } from "../ai/AiNeeded";
 
 const PREFIX = "rig-board-layout:";
 /** How long to wait between looks while another PC's read of the same board runs. */
@@ -38,6 +39,8 @@ export interface BoardLayoutDeps {
   manuals: ManualStore;
   render: RenderForReading;
   wait?: (ms: number) => Promise<void>;
+  /** Whether Rig's AI can read a drawing now. Without it, only a layout someone already read is used. */
+  ai?: boolean;
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -65,6 +68,7 @@ export async function ensureBoardLayout(t: ManualTarget, d: BoardLayoutDeps, tak
   if (shared.status === "reading") return waitFor(t, d, wait, takeover);
 
   // Nobody has read this board yet: the manual first (found once for everyone, read once per PC).
+  if (d.ai === false) return null;
   await d.manuals.load();
   let m = boardManual(d.manuals, t);
   if (!m || !m.indexed) {
@@ -109,8 +113,8 @@ async function withRetries(t: ManualTarget, d: BoardLayoutDeps): Promise<BoardLa
   for (let i = 0; ; i++) {
     try {
       return await ensureBoardLayout(t, d);
-    } catch {
-      if (i >= RETRY_MS.length) return null;
+    } catch (e) {
+      if (e instanceof AiUnavailable || i >= RETRY_MS.length) return null;
       await (d.wait ?? sleep)(RETRY_MS[i]);
     }
   }
@@ -121,7 +125,8 @@ const runs = new Map<string, Promise<BoardLayout | null>>();
 
 /** Starts (or joins) the board's layout read for a PC. */
 export function boardLayoutFor(t: ManualTarget, d: BoardLayoutDeps): Promise<BoardLayout | null> {
-  const key = `${d.pcId}|${boardKey(t.maker, t.model)}`;
+  // A run without Rig's AI stops short, so one with it starts afresh.
+  const key = `${d.pcId}|${boardKey(t.maker, t.model)}${d.ai === false ? "|no-ai" : ""}`;
   let run = runs.get(key);
   if (!run) {
     run = withRetries(t, d);
@@ -155,13 +160,14 @@ export function useBoardLayout(): BoardLayout | null {
   const target = manualTargets(pc).find((t) => t.kind === "motherboard");
   const key = target ? `${pc.id}|${boardKey(target.maker, target.model)}` : "";
   const signedIn = !!data.account;
+  const ai = !useAiBlock();
   const layout = useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f); }; }, () => shown.get(key) ?? null, () => null);
   useEffect(() => {
     if (!target || !signedIn) return;
     let live = true;
-    void boardLayoutFor(target, { client, pcId: pc.id, manuals: manualStore(client, pc.id), render: renderLayoutPage }).then((l) => { if (live) announce(key, l); });
+    void boardLayoutFor(target, { client, pcId: pc.id, manuals: manualStore(client, pc.id), render: renderLayoutPage, ai }).then((l) => { if (live) announce(key, l); });
     return () => { live = false; };
-  }, [key, signedIn]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, signedIn, ai]); // eslint-disable-line react-hooks/exhaustive-deps
   return layout;
 }
 

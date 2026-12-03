@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@rig/ai": "workspace:*",
     "@rig/core": "workspace:*",
     "@rig/ui": "workspace:*",
     "@tauri-apps/api": "^2.0.0",

@@ -417,37 +417,19 @@
 .rd-live.on { color: var(--primary-text); border-color: var(--primary); background: var(--primary); }
 @media (max-width: 860px) { .rd-when { flex: 1 1 100%; gap: 8px; } .rd-when .seg button { padding: 0 11px; } }
 
-/* ---------- Recording and the background log ----------
-   Two things keep readings and they never share a look. A recording someone starts is the only red on the page: a dot
-   and a thin bar. The background log is a ring in ink. */
-.rc-pair { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; margin-bottom: 28px; }
-.rc-pair.one { grid-template-columns: minmax(0, 1fr); }
-@media (max-width: 900px) { .rc-pair { grid-template-columns: minmax(0, 1fr); } }
-.rc-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.rc-cap { margin: 0; color: var(--text-3); font-size: 12.5px; }
-.rc-cap b { color: var(--text); font-weight: 600; }
-.rc-card { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
-.rc-card.log { background: var(--surface-2); }
-.rc-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.rc-row > .rc-mark { flex: none; align-self: flex-start; margin-top: 3px; }
-.rc-row.idle .rc-txt { padding-left: 2px; }
-.rc-txt { flex: 1; display: grid; gap: 3px; min-width: 0; }
-.rc-txt b { color: var(--text); font-size: 15px; font-weight: 600; }
-.rc-txt span { color: var(--text-2); font-size: 13px; line-height: 1.4; }
-.rc-acts { flex: none; display: flex; align-items: center; gap: 8px; }
-.rc-bar { height: 4px; overflow: hidden; border-radius: var(--r-pill); background: var(--surface-2); margin-left: 28px; }
-.rc-bar i { display: block; height: 100%; border-radius: inherit; background: var(--rec); transition: transform 1s linear; }
-.rc-rec-menu { position: relative; }
-.rc-rec-btn { display: inline-flex; align-items: center; gap: 4px; }
-.rc-menu { min-width: 200px; }
-.rc-mark { stroke: var(--text); fill: var(--text); }
+/* ---------- Record, at the end of the views row ----------
+   Plain text like the tabs beside it, so starting a recording is easy to find without a card on the page. The views
+   row scrolls sideways, so Record sits beside it rather than in it, or its menu would be cut off; the row's line runs
+   under both. */
+.lg-views-row { display: flex; align-items: center; gap: 16px; box-shadow: inset 0 -1px var(--line); }
+.lg-views-row .lg-views { flex: 1; min-width: 0; background: none; }
+.rc-rec-menu { position: relative; flex: none; }
+.rc-rec-btn { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 2px 0 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font: 500 14px var(--font); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .rc-rec-btn:hover { color: var(--text); } }
+.rc-rec-btn[aria-expanded="true"] { color: var(--text); }
+.rc-menu { min-width: 200px; left: auto; right: 0; top: calc(100% + 6px); transform-origin: top right; }
+.rc-mark { flex: none; stroke: var(--text-3); fill: var(--text-3); }
 .rc-mark :is(circle, path)[fill="none"] { fill: none; }
-.rc-mark.rec, .rc-mark.wait { fill: var(--rec); stroke: var(--rec); }
-.rc-mark.done path { stroke: var(--surface); }
-.rc-mark.off { stroke: var(--text-3); }
+.rc-mark.rec { fill: var(--rec); stroke: var(--rec); }
 .rc-mark.stop { stroke: var(--look-text); }
 .rc-close { width: min(460px, 100%); }
-@media (max-width: 560px) {
-  .rc-row { flex-wrap: wrap; }
-  .rc-acts { width: 100%; justify-content: flex-end; }
-}

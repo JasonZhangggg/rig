@@ -23,19 +23,21 @@ export function useModal(ref: RefObject<HTMLElement | null>, open: boolean) {
 }
 
 /**
- * Arrow keys for a menu or a tab list: move focus to the next or previous item with the given role,
- * Home and End to the ends. Tabs follow focus.
+ * Arrow keys for a menu, a tab list or a radio group: move focus to the next or previous item with the given role,
+ * Home and End to the ends. Tabs and radios follow focus; a radio group takes either arrow direction and skips
+ * radios that can't be picked.
  */
-export function arrowKeys(role: "menuitem" | "tab") {
-  const [next, prev] = role === "tab" ? ["ArrowRight", "ArrowLeft"] : ["ArrowDown", "ArrowUp"];
+export function arrowKeys(role: "menuitem" | "tab" | "radio") {
+  const nexts = role === "tab" ? ["ArrowRight"] : role === "radio" ? ["ArrowRight", "ArrowDown"] : ["ArrowDown"];
+  const prevs = role === "tab" ? ["ArrowLeft"] : role === "radio" ? ["ArrowLeft", "ArrowUp"] : ["ArrowUp"];
   return (e: KeyboardEvent<HTMLElement>) => {
-    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(`[role="${role}"]`));
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(`[role="${role}"]`)).filter((el) => role !== "radio" || el.getAttribute("aria-disabled") !== "true");
     const at = items.indexOf(document.activeElement as HTMLElement);
-    const to = e.key === next ? (at + 1) % items.length : e.key === prev ? (at - 1 + items.length) % items.length : e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : -1;
+    const to = nexts.includes(e.key) ? (at + 1) % items.length : prevs.includes(e.key) ? (at - 1 + items.length) % items.length : e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : -1;
     if (to < 0 || !items.length) return;
     e.preventDefault();
     items[to].focus();
-    if (role === "tab") items[to].click();
+    if (role !== "menuitem") items[to].click();
   };
 }
 

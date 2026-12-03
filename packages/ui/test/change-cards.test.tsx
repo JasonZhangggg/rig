@@ -117,9 +117,9 @@ describe("the amber card", () => {
     expect(within(screen.getByRole("list", { name: "Commands Rig found" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["New-NetFirewallRulelets other computers on private networks connect to one program or port"]);
   });
 
-  it("says when Rig read outside text before suggesting it", () => {
+  it("says when outside text was read before the change was suggested", () => {
     show(demoProposal(card("registry")), { tainted: true });
-    expect(screen.getByText(/Rig suggested this after reading outside text/)).toBeTruthy();
+    expect(screen.getByText(/This was suggested after reading outside text/)).toBeTruthy();
   });
 
   it("can be turned down", () => {

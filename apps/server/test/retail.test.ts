@@ -75,7 +75,7 @@ describe("Best Buy feed", () => {
 describe("the Upgrades route with a Best Buy key", () => {
   it("adds Best Buy's listings, leaves the rest as demo, and never sends the key to the app", async () => {
     const { fetch } = standIn();
-    const { call, signUp } = await setup({ BESTBUY_API_KEY: "secret-key" }, undefined, fetch, noWait);
+    const { call, signUp } = await setup({ BESTBUY_API_KEY: "secret-key" }, fetch, noWait);
     const cookie = await signUp("ana@example.com");
     const s = await syncPayload();
     await call(`/api/machines/${s.inventory.machine.id}/sync`, { method: "PUT", json: s, cookie });
@@ -91,7 +91,7 @@ describe("the Upgrades route with a Best Buy key", () => {
 
   it("without a key, asks Best Buy nothing", async () => {
     const { fetch, calls } = standIn();
-    const { call, signUp } = await setup({}, undefined, fetch, noWait);
+    const { call, signUp } = await setup({}, fetch, noWait);
     const cookie = await signUp("bo@example.com");
     const s = await syncPayload();
     await call(`/api/machines/${s.inventory.machine.id}/sync`, { method: "PUT", json: s, cookie });

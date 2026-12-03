@@ -108,6 +108,8 @@ export interface DriveMap {
   temp?: number;
   /** What Windows couldn't tell Rig about this drive, one plain line each. */
   unknown: string[];
+  /** On a USB cable, outside the case, so the 3D view leaves it out. */
+  external?: boolean;
 }
 
 export interface PC {

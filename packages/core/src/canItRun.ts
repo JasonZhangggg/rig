@@ -1,6 +1,6 @@
 // "Can my PC run this game?": the game's own minimum and recommended requirements, as a store or the publisher lists
-// them, against the parts Rig read. The requirements come from a page Rig read (the server's lookup, see
-// apps/server/src/requirements.ts) and are kept word for word; only the comparison happens here, in code.
+// them, against the parts Rig read. The requirements come from a page Rig read (Rig's lookup, see
+// packages/ai/src/requirements.ts) and are kept word for word; only the comparison happens here, in code.
 //
 // Processors and graphics are compared by a coarse tier table, not benchmark scores: a tier is a band of parts that
 // play games about as well as each other, so two parts in the same tier count as a match. A part the table doesn't

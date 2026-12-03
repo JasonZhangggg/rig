@@ -1,0 +1,20 @@
+{"type": "system", "subtype": "init", "model": "claude-opus-5-5", "tools": ["mcp__rig__propose_change", "mcp__rig__read_pc"], "mcp_servers": [{"name": "rig", "status": "connected"}], "permissionMode": "dontAsk"}
+{"type": "stream_event", "event": {"type": "message_start", "message": {"id": "msg_011ChdcpZF4WeSAXA98am8bS", "type": "message", "role": "assistant", "model": "claude-opus-5-5", "content": [], "stop_reason": null}}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "content_block_start", "index": 0, "content_block": {"type": "tool_use", "id": "toolu_01U1Y3LnfxkenAvqnGrN9NHG", "name": "mcp__rig__propose_change", "input": {}, "caller": {"type": "direct"}}}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "input_json_delta", "partial_json": ""}}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "input_json_delta", "partial_json": "{\"title\": \"Turn on Game Mode\", \"why\": \"Fewer stutters.\", \"calls\": [{\"kind\": \"windows.gameMode\", \"enabled\": true}]}"}}, "parent_tool_use_id": null}
+{"type": "assistant", "message": {"id": "msg_011ChdcpZF4WeSAXA98am8bS", "type": "message", "role": "assistant", "model": "claude-opus-5-5", "content": [{"type": "tool_use", "id": "toolu_01U1Y3LnfxkenAvqnGrN9NHG", "name": "mcp__rig__propose_change", "input": {"title": "Turn on Game Mode", "why": "Fewer stutters.", "calls": [{"kind": "windows.gameMode", "enabled": true}]}, "caller": {"type": "direct"}}]}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "content_block_stop", "index": 0}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "message_delta", "delta": {"stop_reason": "tool_use", "stop_sequence": null}}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "message_stop"}, "parent_tool_use_id": null}
+{"type": "user", "message": {"role": "user", "content": [{"tool_use_id": "toolu_01U1Y3LnfxkenAvqnGrN9NHG", "type": "tool_result", "content": [{"type": "text", "text": "(Rig's answer to the call)"}]}]}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "message_start", "message": {"id": "msg_011ChdcpkS1enEU4jLd4Awrc", "type": "message", "role": "assistant", "model": "claude-opus-5-5", "content": [], "stop_reason": null}}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "Game Mode is off,"}}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": " so I put a card above"}}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": " to turn it on."}}, "parent_tool_use_id": null}
+{"type": "assistant", "message": {"id": "msg_011ChdcpkS1enEU4jLd4Awrc", "type": "message", "role": "assistant", "model": "claude-opus-5-5", "content": [{"type": "text", "text": "Game Mode is off, so I put a card above to turn it on."}]}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "content_block_stop", "index": 0}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "message_delta", "delta": {"stop_reason": "end_turn", "stop_sequence": null}}, "parent_tool_use_id": null}
+{"type": "stream_event", "event": {"type": "message_stop"}, "parent_tool_use_id": null}
+{"type": "result", "subtype": "success", "is_error": false, "num_turns": 2, "stop_reason": "end_turn", "api_error_status": null, "result": "Game Mode is off, so I put a card above to turn it on."}

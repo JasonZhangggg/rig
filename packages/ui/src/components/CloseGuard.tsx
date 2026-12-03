@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { useActions } from "../state";
-import { isMine, useHere, useMyRecording, useRecorder } from "../pages/logs/Recorder";
+import { useHere, useMyRecording, useRecorder } from "../pages/logs/Recorder";
 import { useNow } from "../pages/logs/RecordingCard";
 import { clock } from "../pages/logs/words";
 import { useModal } from "./modal";
 
 /**
- * A recording runs inside the Rig app, so closing Rig's window pauses it. Before the window closes on a running
- * recording, this asks first. The background log is a Windows service and keeps going either way.
+ * A recording the background log keeps goes on while Rig is closed. One the app keeps itself (where the log isn't on,
+ * as for a recording asked for from another device) pauses when Rig's window closes, so this asks first.
  */
 export function CloseGuard() {
   const { host } = useActions();
   const here = useHere();
   const rec = useRecorder();
-  const { all } = useMyRecording();
-  const running = here ? all.filter(isMine).find((r) => r.state === "recording") : undefined;
+  const { active } = useMyRecording();
+  // A recording the background log keeps goes on without Rig, so closing needs no warning.
+  const running = here && active?.state === "recording" && active.kept !== "log" ? active : undefined;
   const now = useNow(!!running);
   const latest = useRef(running);
   latest.current = running;

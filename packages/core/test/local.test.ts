@@ -1,16 +1,33 @@
 import { describe, expect, it, vi } from "vitest";
-import { APPROVE_DECLINED, ApiError, SYNC_SEND_ALL, STEP_DIFFERS, checkStep, stepHash, fixSteps, LocalClient, MemoryStore, type ActionCall, type Allowed, type ApplyReply, type ChatEvent, type ChatMessage, type Command, type StepRpc, type HelperLink, type HelperStep, type MachineSync, type PC, type PcRead, type PcReadResult, type PcReadSpec, type PreviewReply, type Snapshot, type Step, type UndoReply } from "../src";
+import { APPROVE_DECLINED, ApiError, SYNC_SEND_ALL, STEP_DIFFERS, checkStep, stepHash, fixSteps, LocalClient, MemoryStore, type ActionCall, type Allowed, type ApplyReply, type ChatEvent, type Command, type StepRpc, type HelperLink, type HelperStep, type MachineSync, type PC, type PcRead, type PcReadResult, type PcReadSpec, type PreviewReply, type Snapshot, type Step, type UndoReply } from "../src";
 import { SimulatedLink, fixtures } from "../src/demo";
 import type { CloudClient } from "../src/cloud";
+import type { ChatRequest, ReadNow, RigAi } from "../src";
 
-function setup(over: Partial<HelperLink> = {}, cloud: CloudClient | null = null) {
+/** A pretend AI on this PC that asks the PC for `reads` once while it answers, and records what it was asked and found. */
+function readingAi(reads: PcRead[]) {
+  const asks: { req: ChatRequest; read?: ReadNow; results?: PcReadResult[] }[] = [];
+  const ai = {
+    ask: async (req: ChatRequest, onEvent: (e: ChatEvent) => void, _s?: AbortSignal, read?: ReadNow) => {
+      const ask: (typeof asks)[number] = { req, read };
+      asks.push(ask);
+      onEvent({ type: "text", text: "Let me look." });
+      if (read && reads.length) ask.results = await read(reads);
+      onEvent({ type: "text", text: " Done." });
+      onEvent({ type: "done" });
+    },
+  } as unknown as RigAi;
+  return { ai, asks };
+}
+
+function setup(over: Partial<HelperLink> = {}, cloud: CloudClient | null = null, ai: RigAi | null = null) {
   let t = new Date("2026-11-17T20:00:00").getTime();
   const sim = new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts, { now: () => t });
   const link: HelperLink = {
     hello: () => sim.hello(), inventory: () => sim.inventory(), facts: () => sim.facts(), snapshot: () => sim.snapshot(), apply: (c) => sim.apply(c), ...over,
   };
   const store = new MemoryStore();
-  const client = new LocalClient(link, store, cloud, { tickMs: 1e9, syncEveryMs: 1e9, now: () => t });
+  const client = new LocalClient(link, store, cloud, { tickMs: 1e9, syncEveryMs: 1e9, now: () => t, ai });
   return { client, store, sim, advance: (ms: number) => { t += ms; }, now: () => t };
 }
 
@@ -79,7 +96,8 @@ describe("LocalClient", () => {
     await client.start();
     client.stop();
     expect(lines.some((l) => /^info start: reading this PC's parts took \d+ ms$/.test(l))).toBe(true);
-    expect(lines).toContain("error start: reading this PC's settings failed after 0 ms: Settings are slow.");
+    // The time is read from the real clock, so a slow machine can take a millisecond or two.
+    expect(lines.some((l) => /^error start: reading this PC's settings failed after \d+ ms: Settings are slow\.$/.test(l))).toBe(true);
     expect(lines.at(-1)).toMatch(/^info start: done in \d+ ms$/);
   });
 
@@ -233,7 +251,7 @@ describe("LocalClient", () => {
     client.stop();
   });
 
-  it("uploads to the account and asks to sign in before chatting", async () => {
+  it("uploads to the account, and says what to do when no AI is chosen to chat with", async () => {
     const synced: MachineSync[] = [];
     const cloud = { signedIn: async () => true, sync: async (_id: string, p: MachineSync) => { synced.push(p); }, machines: async () => [], account: async () => null } as unknown as CloudClient;
     const { client } = setup({}, cloud);
@@ -245,65 +263,48 @@ describe("LocalClient", () => {
     const off = setup();
     const events: ChatEvent[] = [];
     await off.client.chat(off.client.id, [{ id: "1", from: "you", text: "hi" }], (e) => events.push(e));
-    expect(events[0]).toMatchObject({ type: "error" });
+    expect(events).toEqual([{ type: "error", message: "Choose how Rig's AI runs in Settings, then try again." }, { type: "done" }]);
   });
 
-  it("runs the chat's reads through the helper and goes on with what they found", async () => {
-    const asks: { resume?: { resume: string; results: PcReadResult[] }; live?: { reads?: boolean; steps?: boolean } }[] = [];
-    const cloud = {
-      signedIn: async () => true, sync: async () => ({ identity: {} }), machines: async () => [], account: async () => null,
-      chat: async (_id: string, _h: ChatMessage[], onEvent: (e: ChatEvent) => void, _s: AbortSignal | undefined, live: { reads?: boolean; steps?: boolean }, resume?: { resume: string; results: PcReadResult[] }) => {
-        asks.push({ resume, live });
-        if (!resume) {
-          onEvent({ type: "text", text: "Let me look." });
-          onEvent({ type: "reads", resume: "signed-state", reads: [
-            { id: "r1", kind: "registry", key: "HKCU\\Control Panel\\Desktop", value: "WallPaper" },
-            { id: "r2", kind: "script", script: "Remove-Item -Path 'C:\\Temp' -Recurse" },
-            { id: "r3", kind: "cim", class: "Win32_BIOS" },
-          ] });
-          return;
-        }
-        onEvent({ type: "text", text: " The wallpaper is set." });
-        onEvent({ type: "done" });
-      },
-    } as unknown as CloudClient;
+  it("runs the chat's reads through the helper right away, while the answer goes on", async () => {
+    const { ai, asks } = readingAi([
+      { id: "r1", kind: "registry", key: "HKCU\\Control Panel\\Desktop", value: "WallPaper" },
+      { id: "r2", kind: "script", script: "Remove-Item -Path 'C:\\Temp' -Recurse" },
+      { id: "r3", kind: "cim", class: "Win32_BIOS" },
+    ]);
     const read = vi.fn(async (r: PcReadSpec) => {
       if (r.kind === "cim") throw new Error("WMI isn't answering.");
       return '{"data":"C:\\\\Pictures\\\\sea.jpg"}';
     });
-    const { client } = setup({ read }, cloud);
+    const { client } = setup({ read }, null, ai);
     await client.start();
     const events: ChatEvent[] = [];
     await client.chat(client.id, [{ id: "1", from: "you", text: "What's my wallpaper?" }], (e) => events.push(e));
     client.stop();
 
-    expect(asks).toHaveLength(2);
-    expect(asks[0].live?.reads).toBe(true);
-    // This app shows command steps, so the server may offer them; older apps don't say so and only get fixes.
-    expect(asks[0].live?.steps).toBe(true);
-    expect(asks[1].resume?.resume).toBe("signed-state");
-    // The helper only got the reads that check as reads here too, without the server's ids.
+    expect(asks).toHaveLength(1);
+    expect(asks[0].req.reads).toBe(true);
+    // This app shows command steps, so the AI may offer them; older apps don't say so and only get fixes.
+    expect(asks[0].req.steps).toBe(true);
+    expect(asks[0].req.view?.id).toBe(client.id);
+    // The helper only got the reads that check as reads here too, without the chat's ids.
     expect(read.mock.calls.map(([r]) => r)).toEqual([{ kind: "registry", key: "HKCU\\Control Panel\\Desktop", value: "WallPaper" }, { kind: "cim", class: "Win32_BIOS" }]);
-    const results = asks[1].resume!.results;
+    const results = asks[0].results!;
     expect(results[0]).toEqual({ id: "r1", ok: true, text: '{"data":"C:\\\\Pictures\\\\sea.jpg"}' });
     expect(results[1]).toMatchObject({ id: "r2", ok: false });
     expect(results[2]).toEqual({ id: "r3", ok: false, error: "WMI isn't answering." });
-    // The person sees one answer; the stop in the middle stays between the app and the server.
     expect(events.map((e) => e.type)).toEqual(["text", "text", "done"]);
   });
 
-  it("tells the server it can't read live when the helper is older", async () => {
-    let live: { reads?: boolean } | undefined;
-    const cloud = {
-      signedIn: async () => true, sync: async () => ({ identity: {} }), machines: async () => [], account: async () => null,
-      chat: async (_id: string, _h: ChatMessage[], onEvent: (e: ChatEvent) => void, _s: unknown, l: { reads?: boolean }) => { live = l; onEvent({ type: "done" }); },
-    } as unknown as CloudClient;
-    const { client } = setup({}, cloud);
+  it("gives the AI no live reads when the helper is older", async () => {
+    const { ai, asks } = readingAi([]);
+    const { client } = setup({}, null, ai);
     await client.start();
     await client.chat(client.id, [{ id: "1", from: "you", text: "hi" }], () => {});
     client.stop();
-    expect(live).toBeDefined();
-    expect(live?.reads).toBeUndefined();
+    expect(asks[0].req.view).toBeDefined();
+    expect(asks[0].req.reads).toBeUndefined();
+    expect(asks[0].read).toBeUndefined();
   });
 
   it("exports this PC from disk when signed out, and the account when signed in", async () => {
@@ -732,40 +733,26 @@ describe("LocalClient", () => {
     });
 
     it("runs the chat's script and command reads through the helper's command read", async () => {
-      const asked: PcReadResult[][] = [];
-      const cloud = {
-        signedIn: async () => true, sync: async () => ({ identity: {} }), machines: async () => [], account: async () => null,
-        chat: async (_id: string, _h: ChatMessage[], onEvent: (e: ChatEvent) => void, _s: unknown, _l: unknown, resume?: { results: PcReadResult[] }) => {
-          if (resume) { asked.push(resume.results); onEvent({ type: "done" }); return; }
-          onEvent({ type: "reads", resume: "s", reads: [{ id: "a", kind: "cmdlet", command: "Get-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name MenuShowDelay" }, { id: "b", kind: "script", script: "Get-Service -Name wuauserv" }] });
-        },
-      } as unknown as CloudClient;
+      const { ai, asks } = readingAi([{ id: "a", kind: "cmdlet", command: "Get-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name MenuShowDelay" }, { id: "b", kind: "script", script: "Get-Service -Name wuauserv" }]);
       const helper = commandHelper();
       const read = vi.fn(async () => "never");
-      const { client } = setup({ read, step: helper.command }, cloud);
+      const { client } = setup({ read, step: helper.command }, null, ai);
       await client.start();
       await client.chat(client.id, [{ id: "1", from: "you", text: "What's my menu delay?" }], () => {});
       client.stop();
       expect(read).not.toHaveBeenCalled();
       expect(helper.seen.map((c) => c.params)).toEqual([{ script: "Get-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name MenuShowDelay" }, { script: "Get-Service -Name wuauserv" }]);
-      expect(asked[0]).toEqual([{ id: "a", ok: true, text: "MenuShowDelay : 400" }, { id: "b", ok: true, text: "MenuShowDelay : 400" }]);
+      expect(asks[0].results).toEqual([{ id: "a", ok: true, text: "MenuShowDelay : 400" }, { id: "b", ok: true, text: "MenuShowDelay : 400" }]);
     });
 
     it("looks in an app's window through the helper, sends what it parsed, and previews a step only from a look it holds", async () => {
       const lookId = "0123456789abcdef0123456789abcdef";
       const look = { lookId, path: ["NVIDIA Control Panel", "Change resolution", "Output dynamic range"], value: "Limited", options: ["Limited", "Full"], clean: true, expiresAt: "2099-01-01T00:00:00.000Z" };
-      const asked: PcReadResult[][] = [];
-      const cloud = {
-        signedIn: async () => true, sync: async () => ({ identity: {} }), machines: async () => [], account: async () => null,
-        chat: async (_id: string, _h: ChatMessage[], onEvent: (e: ChatEvent) => void, _s: unknown, _l: unknown, resume?: { results: PcReadResult[] }) => {
-          if (resume) { asked.push(resume.results); onEvent({ type: "done" }); return; }
-          onEvent({ type: "reads", resume: "s", reads: [
-            { id: "a", kind: "screen", app: "NVIDIA Control Panel", goal: ["Change resolution", "Output dynamic range"] },
-            { id: "b", kind: "screen", app: "NVIDIA Control Panel", goal: ["Broken"] },
-            { id: "c", kind: "screen", app: "C:\\Windows\\regedit.exe", goal: ["HKEY_LOCAL_MACHINE"] } as unknown as PcRead,
-          ] });
-        },
-      } as unknown as CloudClient;
+      const { ai, asks } = readingAi([
+        { id: "a", kind: "screen", app: "NVIDIA Control Panel", goal: ["Change resolution", "Output dynamic range"] },
+        { id: "b", kind: "screen", app: "NVIDIA Control Panel", goal: ["Broken"] },
+        { id: "c", kind: "screen", app: "C:\\Windows\\regedit.exe", goal: ["HKEY_LOCAL_MACHINE"] } as unknown as PcRead,
+      ]);
       const seen: { method: string; params: unknown }[] = [];
       const step: HelperStep = { kind: "native", op: { name: "screen", lookId, to: "Full", does: "Sets the output dynamic range to Full." } };
       const helper = async <K extends keyof StepRpc>(method: K, params: StepRpc[K]["params"]): Promise<StepRpc[K]["reply"]> => {
@@ -775,11 +762,12 @@ describe("LocalClient", () => {
         if (method === "screen.look") return ((params as { goal: string[] }).goal[0] === "Broken" ? { lookId: "nope", path: [], extra: true } : { ...look, hops: [{ name: "Change resolution" }] }) as unknown as StepRpc[K]["reply"];
         return { outcome: "ready", nonce: "n1", expiresAt: "2026-11-17T20:10:00.000Z", verdict: checkStep(step, { tainted: false, looks: [look] }) as Allowed, read: "Output dynamic range: Limited", touches: [], hash: await stepHash(step) } as StepRpc[K]["reply"];
       };
-      const { client } = setup({ step: helper }, cloud);
+      const { client } = setup({ step: helper }, null, ai);
       await client.start();
       expect(await client.previewStep(client.id, step, false)).toMatchObject({ outcome: "refused", verdict: { refused: expect.stringContaining("hasn't looked") } });
       await client.chat(client.id, [{ id: "1", from: "you", text: "Blacks look grey" }], () => {});
       expect(seen.map((c) => c.params)).toEqual([{ app: "NVIDIA Control Panel", goal: ["Change resolution", "Output dynamic range"] }, { app: "NVIDIA Control Panel", goal: ["Broken"] }]);
+      const asked = [asks[0].results!];
       expect(asked[0][0]).toEqual({ id: "a", ok: true, text: expect.stringContaining("Path: Change resolution › Output dynamic range"), look });
       expect(asked[0][1]).toEqual({ id: "b", ok: false, error: "Rig's helper answered with something that isn't a look." });
       expect(asked[0][2]).toMatchObject({ id: "c", ok: false });
