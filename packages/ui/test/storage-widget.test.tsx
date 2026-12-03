@@ -1,0 +1,29 @@
+// Home's Storage card with several drives: a line per drive with what's free on it.
+import { cleanup, render, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DemoClient } from "@rig/core/demo";
+
+vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
+vi.mock("../src/styles/index.css", () => ({}));
+
+const { RigApp } = await import("../src/App");
+const { KIND_ORDER } = await import("../src/pages/overview/layout");
+
+describe("Storage on Home", () => {
+  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+  afterEach(() => cleanup());
+
+  it("lists each drive on its own line, with what's free on it, when the PC has more than one", async () => {
+    localStorage.setItem("rig.dashboard.v1:demo", JSON.stringify({
+      v: 1,
+      widgets: [{ kind: "storage", style: "bar", opts: { list: true } }, ...KIND_ORDER.filter((k) => k !== "storage").map((kind) => ({ kind, hidden: true }))]
+        .map((w) => ({ id: w.kind, size: "l", hidden: false, ...w })),
+    }));
+    render(<RigApp client={new DemoClient()} />);
+    let rows: Element[] = [];
+    await waitFor(() => { rows = [...document.querySelectorAll(".f-store-list > li.drive")]; expect(rows.length).toBe(2); });
+    expect(rows[0].textContent).toMatch(/^C: Samsung SSD 990 PRO 2TB[\d.]+ [GT]B free$/);
+    expect(rows[1].textContent).toMatch(/ST4000DM004-2U9104[\d.]+ [GT]B free$/);
+    expect(document.querySelectorAll(".f-store-list .f-store-mini")).toHaveLength(2);
+  });
+});

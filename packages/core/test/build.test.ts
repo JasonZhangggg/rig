@@ -57,9 +57,9 @@ describe("where the 3D view draws each drive", () => {
     expect(where(p)).toEqual(["990 PRO@M2_1*", "ST4000DM004@bay0:3.5", "MX500@bay1:2.5", "SN850X@M2_2"]);
   });
 
-  it("gives a typical board more M.2 slots down the board for a second and third NVMe drive", () => {
+  it("gives a typical board more M.2 slots down the board for a second and third NVMe drive, Windows' own drive first", () => {
     const p = placeDrives([nvme("A"), nvme("B", true), nvme("C")], atx);
-    expect(where(p)).toEqual(["A@M2_1", "B@M2_2*", "C@M2_3"]);
+    expect(where(p)).toEqual(["B@M2_1*", "A@M2_2", "C@M2_3"]);
     expect(p.map((d) => (d.at.kind === "m2" ? d.at.slot.v : 0))).toEqual([132, 172, 212]);
   });
 
@@ -68,6 +68,6 @@ describe("where the 3D view draws each drive", () => {
   });
 
   it("puts the main label on the first NVMe drive when Windows' drive isn't known", () => {
-    expect(where(placeDrives([sata("ST4000DM004", "hdd"), nvme("990 PRO")], atx))).toEqual(["ST4000DM004@bay0:3.5", "990 PRO@M2_1*"]);
+    expect(where(placeDrives([sata("ST4000DM004", "hdd"), nvme("990 PRO")], atx))).toEqual(["990 PRO@M2_1*", "ST4000DM004@bay0:3.5"]);
   });
 });

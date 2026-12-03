@@ -45,9 +45,17 @@ describe("Storage map", () => {
     expect(ssd.getByText("98%")).toBeTruthy();
     expect(ssd.getByText("14.2 TB")).toBeTruthy();
     expect(ssd.getByText("3,120 hours, about 4 months")).toBeTruthy();
-    expect(screen.getAllByText("Healthy")).toHaveLength(2);
+    // Once in the list of all drives at the top, once beside each drive's map.
+    expect(screen.getAllByText("Healthy")).toHaveLength(4);
     const hdd = within(screen.getByRole("list", { name: "What Windows doesn't tell Rig about ST4000DM004-2U9104" }));
     expect(hdd.getByText("Wear: hard drives don't count it")).toBeTruthy();
+  });
+
+  it("lists every drive on one line at the top, the one Windows runs from first", async () => {
+    await openStorage();
+    const rows = within(screen.getByRole("list", { name: "All drives" })).getAllByRole("button");
+    expect(rows.map((r) => r.getAttribute("aria-label")?.split(":")[0])).toEqual(["Samsung SSD 990 PRO 2TB", "ST4000DM004-2U9104"]);
+    expect(rows[0].getAttribute("aria-label")).toMatch(/% used, .* free, Healthy\. Show its map$/);
   });
 
   it("measures again in the background, and says so while it runs", async () => {

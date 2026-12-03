@@ -101,12 +101,15 @@ describe("the storage map", () => {
     expect(maps.map((m) => m.external ?? false)).toEqual([false, true]);
   });
 
-  it("names every other drive on the main drive's part, so none goes missing from My PC", () => {
-    const spec = (inv: Parameters<typeof buildPC>[0]) => buildPC(inv, null, null).parts?.ssd?.specs.find(([k]) => k === "Other drives")?.[1];
-    expect(spec(fixtures.atlas.inv)).toBe("ST4000DM004-2U9104 (4.0 TB hard drive)");
+  it("gives every other drive its own line on the main drive's part, so none goes missing from My PC", () => {
+    const specs = (inv: Parameters<typeof buildPC>[0]) => (buildPC(inv, null, null).parts?.ssd?.specs ?? []).filter(([k]) => /^Drive|^Drives/.test(k));
+    const hdd = fixtures.atlas.inv.disks[1];
+    const letters = fixtures.atlas.inv.volumes.filter((v) => v.disk === hdd.number).map((v) => v.letter).join(" ");
+    expect(specs(fixtures.atlas.inv)).toEqual([["Drives in this PC", "2"], ["Drive 2", `ST4000DM004-2U9104, 4.0 TB hard drive${letters ? `, ${letters}` : ""}`]]);
     const three = { ...fixtures.atlas.inv, disks: [...fixtures.atlas.inv.disks, { model: "Crucial CT1000MX500SSD1", sizeGb: 1000, media: "unknown" as const, number: 2 }] };
-    expect(spec(three)).toBe("ST4000DM004-2U9104 (4.0 TB hard drive), Crucial CT1000MX500SSD1 (1.0 TB drive)");
-    expect(spec({ ...fixtures.atlas.inv, disks: [fixtures.atlas.inv.disks[0]] })).toBeUndefined();
+    expect(specs(three).map(([k]) => k)).toEqual(["Drives in this PC", "Drive 2", "Drive 3"]);
+    expect(specs(three)[2][1]).toBe("Crucial CT1000MX500SSD1, 1.0 TB drive");
+    expect(specs({ ...fixtures.atlas.inv, disks: [fixtures.atlas.inv.disks[0]] })).toEqual([]);
   });
 });
 
