@@ -8,12 +8,14 @@ for (const [name, port] of [["before", 4173], ["after", 4174]]) {
   const errs = []; page.on("pageerror", (e) => errs.push(String(e))); page.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
   await page.addInitScript((h) => { try { localStorage.setItem("rig.dashboard.v1:demo", h); } catch {} }, home);
   const shot = async (file, sel) => { try { await (sel ? page.locator(sel).first().screenshot({ timeout: 8000, path: `out/${name}-${file}.png` }) : page.screenshot({ path: `out/${name}-${file}.png` })); console.log("shot", name, file); } catch (e) { console.log("failed", name, file, e.message); await page.screenshot({ path: `out/${name}-${file}-page.png` }); } };
+  const later = async () => { const b = page.getByRole("button", { name: "Choose later" }); if (await b.count()) { await b.first().click({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(400); } };
   await page.goto(`http://localhost:${port}/app/?demo`);
   await page.waitForTimeout(4000);
+  await later();
   await shot("home", ".f-store");
   await page.goto(`http://localhost:${port}/app/?demo#pc`);
   await page.waitForTimeout(3000);
-  await page.screenshot({ path: `out/${name}-pc-page.png` });
+  await later();
   console.log("parts", name, JSON.stringify(await page.locator(".part-list button").allInnerTexts()), "errors", JSON.stringify(errs));
   try { await page.locator(".part-list button", { hasText: "Storage" }).first().click({ timeout: 8000 }); await page.waitForTimeout(2500); } catch (e) { console.log("no storage", e.message); }
   await shot("drives", ".part-detail");
@@ -21,6 +23,7 @@ for (const [name, port] of [["before", 4173], ["after", 4174]]) {
   await shot("specs", ".part-detail");
   await page.goto(`http://localhost:${port}/app/?demo#pc`);
   await page.waitForTimeout(2500);
+  await later();
   try { await page.locator(".part-list button", { hasText: "Motherboard" }).first().click({ timeout: 8000 }); await page.getByRole("tab", { name: "Slots" }).waitFor(); await page.waitForTimeout(6000); } catch (e) { console.log("no board", e.message); }
   await shot("board", null);
   await shot("slots", ".bu");
