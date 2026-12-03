@@ -3,6 +3,8 @@ name: Drive screenshots
 on:
   push:
     branches: [claude/drive-shots]
+permissions:
+  contents: write
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -30,5 +32,10 @@ jobs:
       - name: Screenshots
         run: |
           cd tools/.shots && echo '{"name":"shots","private":true}' > package.json && npm i playwright@1.49.1 && npx playwright install --with-deps chromium && node shots.mjs
+      - name: Keep the pictures on the branch
+        if: always()
+        run: |
+          cd tools && git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          rm -rf shots-out && cp -r .shots/out shots-out && git add shots-out && git commit -qm "Screenshots [skip ci]" && git push -q origin HEAD:claude/drive-shots
       - uses: actions/upload-artifact@v4
         with: { name: drive-shots, path: tools/.shots/out }
