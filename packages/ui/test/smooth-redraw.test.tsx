@@ -1,7 +1,7 @@
 // A new reading every two seconds draws again only what shows it: screens that show names, chat or buttons stay as they are.
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PC } from "@rig/core";
+import { isBackground, type PC } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 
 const { useUpgrades } = await import("../src/pages/upgrades/PCUpgrades");
@@ -28,8 +28,18 @@ async function setup() {
     send = cb;
     return real(id, (pc) => { if (!last) cb(pc); last = pc; });
   });
+  // The demo makes Atlas's background log after the first reading, at its own pace, and the recordings it adds are not a
+  // new reading. Count draws only once it's there.
+  let logged!: () => void;
+  const backgroundLog = new Promise<void>((r) => { logged = r; });
+  const realRecordings = client.watchRecordings.bind(client);
+  vi.spyOn(client, "watchRecordings").mockImplementation((id, cb) => realRecordings(id, (list) => {
+    cb(list);
+    if (list.some((r) => isBackground(r.id))) logged();
+  }));
   render(<AppProvider client={client} fallback={(s) => <p>{s}</p>}><Buttons /><Name /><Chat /><Live /><Upgrades /></AppProvider>);
   await screen.findByText(/^CPU/);
+  await act(() => backgroundLog);
   const reading = (change: (pc: PC) => PC) => act(async () => { last = change(structuredClone(last)); send(last); });
   return { reading };
 }
@@ -64,8 +74,6 @@ describe("Drawing again on a new reading", () => {
 
   it("hands the Upgrades tab the same ideas on a new reading", async () => {
     const { reading } = await setup();
-    await screen.findByText(/^CPU/);
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     upgrades.clear();
     for (let i = 0; i < 3; i++) await reading(warmer);
     expect(upgrades.size).toBe(1);
