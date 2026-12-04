@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fanTrend, insightContext, weekEvenings, weekTemps, type HistoryPoint, type PC, type Proposal, type WeekEvenings } from "../src";
-import { DemoClient } from "../src/demo";
+import { DemoClient, fixtures } from "../src/demo";
+import { demoBattery } from "../src/demo/battery";
 
 DemoClient.pace = 0;
 
@@ -198,5 +199,30 @@ describe("the demo's answers", () => {
     expect(text).not.toMatch(/This is the demo/);
     expect(text).toMatch(/dust/);
     expect(steps).toHaveLength(1);
+  });
+});
+
+describe("the demo laptop's battery", () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
+
+  it("is on battery at about 58% whenever the demo opens, at any hour", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    for (let m = 0; m < 24 * 60; m += 15) {
+      const t = new Date(2026, 11, 4, 0, m).getTime();
+      vi.setSystemTime(t);
+      const b = demoBattery(structuredClone(fixtures.pebble.inv), t)!;
+      expect({ at: hhmm(t), state: b.state }).toEqual({ at: hhmm(t), state: "discharging" });
+      expect(Math.abs(b.level - 58)).toBeLessThan(3);
+    }
+  });
+
+  it("stays on battery when the clock has moved on since it was first read", () => {
+    const inv = structuredClone(fixtures.pebble.inv);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 19, 9, 0));
+    expect(demoBattery(inv, Date.now())!.state).toBe("discharging");
+    vi.setSystemTime(new Date(2026, 11, 4, 22, 50));
+    expect(demoBattery(inv, Date.now())!.state).toBe("discharging");
   });
 });
