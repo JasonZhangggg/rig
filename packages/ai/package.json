@@ -1,7 +1,7 @@
 {
   "name": "@rig/ai",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "description": "Rig's AI: the chat with Rig's tools, the manual and game finders and the board layout reader, run with the person's own Claude.",
   "main": "src/index.ts",
