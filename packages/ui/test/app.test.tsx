@@ -27,7 +27,7 @@ describe("Rig app on demo data", () => {
     await screen.findByText(/Things to look at/i);
     const pages: [string, RegExp][] = [
       ["pc", /Exploded view/i],
-      ["chat", /Rig shows every change first/i],
+      ["chat", /Nothing changes without your yes/i],
       ["changes", /Changes/i],
       ["upgrades", /Upgrades|upgrade/i],
       ["games", /Games|game/i],

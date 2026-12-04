@@ -53,7 +53,7 @@ function AskRig() {
           <Composer ref={box} big={empty} />
           <p className="chat-rules">
             <AiWith />
-            Rig shows every change first and waits for your yes. Undo anything in <a href="#changes">Changes</a>, and stop a recording in <a href="#logs">Logs</a>.
+            Nothing changes without your yes. Undo anything in <a href="#changes">Changes</a>.
             {!client.caps.applyChanges && <> Fixes are made from the Rig app on {pc.name}.</>}
           </p>
         </div>

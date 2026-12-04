@@ -29,7 +29,7 @@ describe("Ask", () => {
     const starters = within(screen.getByRole("list", { name: "Questions to start with" })).getAllByRole("button");
     expect(starters).toHaveLength(4);
     expect(starters[0].textContent).toMatch(/startup apps/);
-    expect(screen.getByText(/Rig shows every change first and waits for your yes/)).toBeTruthy();
+    expect(screen.getByText(/Nothing changes without your yes/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
   });
 

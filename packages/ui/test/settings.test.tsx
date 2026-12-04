@@ -115,7 +115,7 @@ describe("Settings", () => {
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const section = within(await screen.findByRole("region", { name: "Notifications" }));
     expect(section.getAllByRole("switch")).toHaveLength(6);
-    expect(section.getByText(/The Rig app on each PC can also send a Windows notification/)).toBeTruthy();
+    expect(section.getByText(/from the Rig app on each PC/)).toBeTruthy();
     fireEvent.click(section.getByRole("switch", { name: /A drive is nearly full/ }));
     expect(JSON.parse(localStorage.getItem("rig.alerts.off")!)).toEqual(["drive-full"]);
     const recording = section.getByRole("switch", { name: "A recording finished" });

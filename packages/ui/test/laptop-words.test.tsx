@@ -51,7 +51,7 @@ describe("laptop words", () => {
       await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
       expect(shown().match(machinePC)?.[0], `#${route}`).toBeUndefined();
     }
-    expect(screen.getByText(/Makes every screen a little bigger, the 3D laptop included\./)).toBeTruthy();
+    expect(screen.getByText(/Reduce keeps the 3D laptop and the sign-in art still/)).toBeTruthy();
   });
 
   it("draws a laptop in the sidebar and names the tab My laptop", async () => {
@@ -95,6 +95,6 @@ describe("laptop words", () => {
     await go("pc");
     expect(document.title).toBe("My PC · Rig");
     await go("settings");
-    expect(screen.getByText(/Makes every screen a little bigger, the 3D PC included\./)).toBeTruthy();
+    expect(screen.getByText(/Reduce keeps the 3D PC and the sign-in art still/)).toBeTruthy();
   });
 });

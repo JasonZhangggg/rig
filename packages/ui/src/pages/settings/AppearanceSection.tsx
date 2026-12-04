@@ -20,9 +20,9 @@ export function AppearanceSection() {
   return (
     <>
       <SettingsGroup>
-        <Choice id="look-theme" title="Theme" body="Dark is easier on the eyes at night." options={themes} value={look.theme} onPick={(theme) => setAppearance({ theme })} />
+        <Choice id="look-theme" title="Theme" options={themes} value={look.theme} onPick={(theme) => setAppearance({ theme })} />
         <div className="set-block">
-          <div className="set-text"><b id="look-colors">Colors</b><p className="muted">Each status and each part keeps its color on every screen.</p></div>
+          <div className="set-text"><b id="look-colors">Colors</b></div>
           <div className="look-key" role="group" aria-labelledby="look-colors">
             <ul>{statusKey.map(([k, name]) => <li key={k}><i data-c={k} aria-hidden="true" />{name}</li>)}</ul>
             <ul>{partKey.map(([k, name]) => <li key={k}><i data-c={k} aria-hidden="true" />{name}</li>)}</ul>
@@ -33,7 +33,7 @@ export function AppearanceSection() {
         </SettingRow>
       </SettingsGroup>
       <SettingsGroup>
-        <Choice id="look-text" title="Text size" body={`Makes every screen a little bigger, the 3D ${word} included.`} options={textSizes} value={look.text} onPick={(text) => setAppearance({ text })} />
+        <Choice id="look-text" title="Text size" options={textSizes} value={look.text} onPick={(text) => setAppearance({ text })} />
         <Choice id="look-motion" title="Motion" body={`Reduce keeps the 3D ${word} and the sign-in art still and turns off animations.`} options={motions} value={look.motion} onPick={(motion) => setAppearance({ motion })} />
         <MoreToggle id="look-more" title="More appearance options" summary={summary} open={more} onToggle={() => setMore(!more)} />
         {more && (
@@ -51,11 +51,11 @@ export function AppearanceSection() {
                 {pageTones.map((p) => <Swatch key={p.id} name={p.name} color={dark ? p.dark.bg : p.ground} on={look.page === p.id} onPick={() => setAppearance({ page: p.id })} />)}
               </div>
             </div>
-            <Choice id="look-corners" title="Corners" body="How round cards, buttons and tiles are." options={cornerSets} value={look.corners} onPick={(corners) => setAppearance({ corners })} />
+            <Choice id="look-corners" title="Corners" options={cornerSets} value={look.corners} onPick={(corners) => setAppearance({ corners })} />
             <Choice id="look-density" title="Density" body="Compact puts cards closer together and the text a size smaller." options={densities} value={look.density} onPick={(density) => setAppearance({ density })} />
           </div>
         )}
-        <SettingRow title="Reset appearance" body="Back to how Rig ships.">
+        <SettingRow title="Reset appearance">
           <button className="btn ghost sm" type="button" disabled={isDefaultAppearance(look)} onClick={() => { resetAppearance(); toast("Appearance is back to how Rig ships."); }}>Reset appearance</button>
         </SettingRow>
       </SettingsGroup>
@@ -86,7 +86,7 @@ function Swatch({ name, color, on, onPick }: { name: string; color: string; on: 
   );
 }
 
-function Choice<T extends string>({ id, title, body, options, value, onPick }: { id: string; title: string; body: string; options: readonly { id: T; name: string }[]; value: T; onPick: (v: T) => void }) {
+function Choice<T extends string>({ id, title, body, options, value, onPick }: { id: string; title: string; body?: string; options: readonly { id: T; name: string }[]; value: T; onPick: (v: T) => void }) {
   return (
     <SettingRow id={id} title={title} body={body}>
       <div className="seg" role="group" aria-labelledby={id}>

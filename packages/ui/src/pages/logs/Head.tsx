@@ -14,7 +14,7 @@ export function LogsHead({ right }: { right?: ReactNode }) {
   return (
     <div className="lg-head">
       <div className="page-head">
-        <div><h1>Logs</h1><p className="sub">Readings over time, what Windows logged, and your games.</p></div>
+        <div><h1>Logs</h1></div>
         {right}
       </div>
       <div className="lg-views-row">
