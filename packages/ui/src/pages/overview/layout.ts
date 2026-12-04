@@ -93,7 +93,7 @@ const days: [string, string][] = [["7", "7 days"], ["5", "5 days"], ["3", "3 day
 export const KINDS: Record<Kind, KindMeta> = {
   model: {
     title: (w) => `Your ${w} in 3D`, blurb: (w) => `The ${w} in 3D, turning slowly, with heat and exploded views and its temperatures.`,
-    sizes: { side: [5, 5], m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
+    sizes: { side: [5, 5], tall: [5, 8], m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
     styles: [["showcase", "Figures beside"]], tone: "light", frame: "open", heavy: true,
     options: [
       { key: "reads", label: "Show temperatures", type: "toggle", value: true },
@@ -120,7 +120,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   todo: {
     title: "Things to look at", blurb: "What needs a look, the most pressing first.",
-    sizes: { m: [4, 4], tall: [4, 6], l: [6, 5], wide: [8, 4], full: [12, 2] }, size: "tall", min: [3, 2], max: [12, 9],
+    sizes: { m: [4, 4], tall: [4, 6], l: [6, 5], side: [7, 3], wide: [8, 4], full: [12, 2] }, size: "tall", min: [3, 2], max: [12, 9],
     styles: [["list", "List"], ["cards", "Cards"], ["compact", "Compact"]], tone: "light", frame: "open",
     options: [
       { key: "worth", label: "Include things worth knowing", type: "toggle", value: true },
@@ -154,7 +154,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   evenings: {
     title: "Evenings", blurb: "What ran after 6 PM each day, game by game.",
-    sizes: { s: [4, 3], m: [6, 6], l: [8, 6], full: [12, 6] }, size: "l", min: [4, 3], max: [12, 8],
+    sizes: { s: [4, 3], m: [6, 6], l: [8, 6], wide: [12, 5], full: [12, 6] }, size: "l", min: [4, 3], max: [12, 8],
     styles: [["thin", "Bars"]], tone: "light", frame: "open",
     options: [
       { key: "days", label: "Days", type: "choice", value: "7", choices: days },
@@ -761,16 +761,17 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
 }
 
 /**
- * A new Home answers "is my PC OK, and what should I do". The readout over the grid gives the score, the verdict and the
- * health score, so the grid starts with what to do about it: what needs a look across the top, then the PC in 3D, its live
- * figures beside it, next to its parts one by one. Each is a band under a hairline at the preset size named here
- * (`tablet` on the narrower grid, where the two wouldn't fit side by side and stack instead). Health, Storage, questions
- * to ask, the week's charts and the rest wait in Add widget.
+ * A new Home answers "is my PC OK, and what should I do". The readout over the grid gives the score and the verdict, so
+ * the grid starts with the PC itself in 3D down the left, and beside it what needs a look and then its parts one by
+ * one, the one place each temperature shows. The week's evenings close the page as one chart. Each sits at the preset
+ * size named here (`tablet` on the narrower grid, where two wouldn't fit side by side and stack instead). Health,
+ * Storage, questions to ask, the other charts and the rest wait in Add widget.
  */
 export const HOME_FIRST: { kind: Kind; size: SizeName; tablet?: SizeName; opts?: Record<string, OptValue> }[] = [
-  { kind: "todo", size: "full" },
-  { kind: "model", size: "side", tablet: "wide" },
+  { kind: "model", size: "tall", tablet: "wide", opts: { reads: false } },
+  { kind: "todo", size: "side", tablet: "full" },
   { kind: "pc", size: "side", tablet: "wide" },
+  { kind: "evenings", size: "wide", tablet: "full" },
 ];
 
 export function defaultDashboard(): Dashboard {

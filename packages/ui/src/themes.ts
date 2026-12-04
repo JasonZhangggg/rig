@@ -1,42 +1,40 @@
 import type { SceneTheme } from "./scene";
-import { mix, pageOf, sceneColorsOf, themeOf, type Appearance } from "./appearance";
+import { pageOf, sceneColorsOf, themeOf, type Appearance } from "./appearance";
 
 /**
- * The 3D look: a line drawing on the page's own ground. The case and its parts are near the page's color and drawn in
- * ink, with no glow, no turntable and only a faint shadow to stand on. Color comes in with heat, and nowhere else.
- * UI colors live in styles/tokens.css.
+ * The 3D look: a rendered PC. A pale case with dark parts inside it, shaded in ink and outlined, standing on a turntable
+ * with a warm light inside the case. UI colors live in styles/tokens.css.
  */
 export const sceneTheme: SceneTheme = {
-  bg: "#FCFCFD", floor: "#FCFCFD", caseColor: "#FCFCFD", trim: "#2A2C31", glass: "#DADCE0", glassOpacity: 0.1,
-  board: "#DCDDE1", heatsink: "#CFD1D6", fins: "#ECEDEF", copper: "#C9CBD0", fanFrame: "#D6D8DC", ram: "#D0D2D7",
-  gpuShroud: "#C9CBD0", gpuBack: "#DEDFE3", gpuFanRing: "#B9BCC2", psu: "#D3D5D9", laptopShell: "#F0F0F2",
-  chip: "#BFC2C8", battery: "#D3D5D9", ssd: "#CFD1D6", keys: "#D0D2D7", trackpad: "#E4E5E8",
-  screenBg: "#E9EAEC", screenPanel: "#D3D5D9", screenLine: "#9A9DA5",
-  heatCool: "#8A8F98", heatWarm: "#DFA000", heatHot: "#E5484D", highlight: "#DFA000", accent: "#B9BCC2",
-  hemi: 1.15, key: 1.1, rim: 0.3, exposure: 1.0, transparent: true, shadow: 0.06, edge: "#2A2C31", edgeOpacity: 0.5,
-  glow: 0, glowBlend: "normal", interior: 0, shade: [236, 247],
+  bg: "#FFFFFF", floor: "#EFEDE9", caseColor: "#FAF9F7", trim: "#1C1B19", glass: "#D9DCD2", glassOpacity: 0.16,
+  board: "#1E1F1E", heatsink: "#4A4C4A", fins: "#C9CBC8", copper: "#C07A4A", fanFrame: "#2A2B2A", ram: "#2B2C2B",
+  gpuShroud: "#2D2E2D", gpuBack: "#555755", gpuFanRing: "#5A5C5A", psu: "#262726", laptopShell: "#D9DAD7",
+  chip: "#1B1C1B", battery: "#303130", ssd: "#26331A", keys: "#2B2D31", trackpad: "#C6C7C4",
+  screenBg: "#0B0C0F", screenPanel: "#232C3D", screenLine: "#6A7793",
+  heatCool: "#BFAA78", heatWarm: "#D9804F", heatHot: "#B8552A", highlight: "#E3C98A", accent: "#E3C98A",
+  hemi: 0.75, key: 1.8, rim: 0.6, exposure: 1.0, transparent: true, shadow: 0.22, edge: "#8F8D88", edgeOpacity: 0.35,
+  glow: 0.4, glowBlend: "normal", interior: 1.5, pedestal: "#FFFFFF", pedestalRim: 0.35,
 };
 
-/** The same drawing on the dark theme: the case sunk into the near-black page, its lines in pale grey. */
+/** The same PC at night: a graphite case on a dark turntable, its parts picked out by the warm light inside. */
 export const sceneThemeDark: SceneTheme = {
   ...sceneTheme,
-  bg: "#101011", floor: "#101011", caseColor: "#141516", trim: "#A9ADB6", glass: "#3A3D42", glassOpacity: 0.1,
-  board: "#232427", heatsink: "#2C2E32", fins: "#1C1D20", copper: "#34363B", fanFrame: "#26282B", ram: "#2E3034",
-  gpuShroud: "#303236", gpuBack: "#222326", gpuFanRing: "#4A4D53", psu: "#27292C", laptopShell: "#1A1B1D",
-  chip: "#3A3D42", battery: "#27292C", ssd: "#2C2E32", keys: "#2E3034", trackpad: "#1F2023",
-  screenBg: "#17181A", screenPanel: "#27292C", screenLine: "#62666D",
-  heatWarm: "#F0BF00", heatHot: "#EB5757", highlight: "#F0BF00", accent: "#4A4D53",
-  hemi: 1.2, key: 1.0, rim: 0.3, exposure: 1.0, shadow: 0, edge: "#A9ADB6", edgeOpacity: 0.5, shade: [205, 232],
+  bg: "#131211", floor: "#0C0B0A", caseColor: "#3A3835", trim: "#0C0B0A", glass: "#6A6964", glassOpacity: 0.12,
+  board: "#151514", heatsink: "#5A5C5A", fins: "#8E908C", fanFrame: "#1E1F1E", ram: "#3A3B3A",
+  gpuShroud: "#242524", gpuBack: "#4A4C4A", gpuFanRing: "#6A6C6A", psu: "#1C1D1C", laptopShell: "#3A3835",
+  chip: "#2A2B2A", trackpad: "#4A4845",
+  hemi: 0.9, key: 1.7, rim: 0.8, shadow: 0.3, edge: "#B8B5AE", edgeOpacity: 0.3,
+  glow: 0.3, glowBlend: "normal", interior: 2.2, pedestal: "#1E1C1A", pedestalRim: 0.5,
 };
 
-/** The 3D look in the theme and colors picked in Settings, Appearance. The ink follows the theme, and heat the status colors. */
+/** The 3D look in the theme and colors picked in Settings, Appearance. Heat follows the status colors. */
 export function sceneThemeFor(a: Appearance): SceneTheme {
   const c = sceneColorsOf(a);
   const dark = themeOf(a) === "dark";
   const page = dark ? pageOf(a).dark.surface : pageOf(a).surface;
   const base = dark ? sceneThemeDark : sceneTheme;
-  // The case is the page's own color, so the drawing sits on the page instead of in a box of its own.
-  return { ...base, bg: page, floor: page, caseColor: dark ? mix(page, "#FFFFFF", 0.07) : page, heatCool: c.heatCool, heatWarm: c.heatWarm, heatHot: c.heatHot, highlight: c.highlight };
+  // The light inside the case and the turntable's rim stay brass, whatever the status colors are.
+  return { ...base, bg: page, heatCool: c.heatCool, heatWarm: c.heatWarm, heatHot: c.heatHot };
 }
 
 /** Colors a person can pick to mark their PC in the list of PCs. */

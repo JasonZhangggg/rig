@@ -167,3 +167,4 @@
 @media (prefers-reduced-motion: reduce) {
   .set-chev { transition: none; }
 }
+.set-page > .page-head > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }

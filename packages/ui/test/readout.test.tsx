@@ -5,15 +5,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postcss from "postcss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { DemoClient } from "@rig/core/demo";
 import { classicDashboard, seedClassicHome } from "./classic-home";
 import { serialize } from "../src/pages/overview/layout";
 
-/** A saved Home without the 3D PC, so nothing else on the page shows the live figures. */
+/** A saved Home without the 3D PC or the parts list, so nothing else on the page shows the live figures. */
 function seedHomeWithoutThe3DPC() {
   const d = classicDashboard();
-  localStorage.setItem("rig.dashboard.v1:demo", serialize({ ...d, widgets: d.widgets.map((w) => (w.kind === "model" ? { ...w, hidden: true } : w)), layouts: { lg: d.layouts.lg!.filter((c) => c.i !== "model") } }));
+  localStorage.setItem("rig.dashboard.v1:demo", serialize({ ...d, widgets: d.widgets.map((w) => (w.kind === "model" || w.kind === "pc" ? { ...w, hidden: true } : w)), layouts: { lg: d.layouts.lg!.filter((c) => c.i !== "model" && c.i !== "pc") } }));
 }
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
@@ -27,16 +27,19 @@ describe("Home's readout", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
-  it("leads with the score, the verdict and the check, and leaves the live figures to the 3D PC beside its parts", async () => {
+  it("leads with the score, the verdict and the check, and shows each temperature once, in the parts list", async () => {
     render(<RigApp client={new DemoClient()} />);
     const r = await readout();
     expect(r.getByRole("img", { name: /^Health score \d+ of 100$/ }).textContent).toMatch(/^\d+Health$/);
     // One sentence in two tones: how the PC is doing, then the one thing to look at.
     expect(r.getByText("Atlas is running well.").parentElement!.textContent).toBe("Atlas is running well. One thing needs a look: graphics card runs hotter than it used to.");
     expect(r.getByRole("button", { name: "Slow or loud? Check now" })).toBeTruthy();
-    // The live figures sit beside the 3D PC, so the readout doesn't say them again.
+    // The parts list has the live figures, so neither the readout nor the 3D PC says them again.
     expect(r.queryByRole("group", { name: "Readings" })).toBeNull();
-    expect(await screen.findByRole("group", { name: "Temperatures" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Temperatures" })).toBeNull();
+    const parts = within(await screen.findByRole("list", { name: "Parts" }));
+    await waitFor(() => expect(parts.getAllByText(/^\d+°$/).length).toBeGreaterThan(1));
+    expect(within(screen.getByRole("region", { name: "Atlas in 3D" })).queryByText(/\d+°/)).toBeNull();
   });
 
   it("opens a figure's part in My PC, and space used on the drives", async () => {

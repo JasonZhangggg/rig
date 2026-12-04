@@ -6,10 +6,15 @@
 .pbp-head { flex: none; display: grid; gap: 6px; }
 .pbp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; min-height: 28px; }
 .pbp-says { max-width: 46em; text-wrap: pretty; }
-.pbp-head .f-kicker { color: var(--text); font: var(--t-title); }
-.pbp-says > span { color: var(--text); font: 500 15px/1.45 var(--font); }
-.pbp-head h2 { display: inline; color: var(--text); font: 500 15px/1.45 var(--font); letter-spacing: -.01em; }
-.pbp-head p { display: inline; color: var(--text-3); font: 500 15px/1.45 var(--font); letter-spacing: -.01em; }
+.pbp-head .f-kicker { display: flex; align-items: center; gap: 10px; color: var(--text); font: var(--t-title); }
+/* The readings are live: a small jade dot that breathes says so. */
+.pbp-live { display: inline-flex; align-items: center; gap: 6px; color: var(--good-text); font: var(--t-label); }
+.pbp-live i { width: 6px; height: 6px; border-radius: 50%; background: var(--good); animation: f-live 2.4s ease-in-out infinite; }
+@keyframes f-live { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .pbp-live i { animation: none; } }
+.pbp-says > span { color: var(--text); font: 400 14px/1.5 var(--font); }
+.pbp-head h2 { display: inline; color: var(--text); font: 400 14px/1.5 var(--font); }
+.pbp-head p { display: inline; color: var(--text-3); font: 400 14px/1.5 var(--font); }
 .pbp-head .look { color: var(--text-3); }
 .pbp-head .f-link { flex: none; padding-block: 0; }
 
@@ -33,7 +38,7 @@
 .pbp-row > span { min-width: 0; }
 .pbp-row b { font-weight: 500; }
 .pbp-name { display: flex; align-items: center; gap: 8px; }
-.pbp-name > i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--hue); }
+.pbp-name > i { display: none; }
 .pbp-name b { min-width: 0; overflow: hidden; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
 .pbp-name small { margin-left: 4px; color: var(--text-3); font-size: 13px; font-weight: 400; }
 .pbp-state { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; font-size: 13px; line-height: 18px; }
@@ -58,14 +63,14 @@
 .pbp-band { top: 5px; bottom: 5px; border-radius: 3px; background: var(--data); }
 .pbp-high { top: 3px; bottom: 3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--data-mark); }
 .pbp-high.look { background: var(--look); }
-.pbp-dot { top: 3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--hue); box-shadow: 0 0 0 2px var(--surface); }
+.pbp-dot { top: 3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
 .pbp-dot.look { background: var(--look); }
 
 /* The key sits at the tile's foot, so room the list doesn't use stays with the list. */
 .pbp-key { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 12px 0 0; color: var(--text-3); font-size: 12px; }
 .pbp-key > span { display: inline-flex; align-items: center; gap: 7px; }
 .pbp-key i { display: block; flex: none; }
-.pbp-key .k-now { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
+.pbp-key .k-now { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
 .pbp-key .k-high { width: 2px; height: 10px; border-radius: 1px; background: var(--data-mark); }
 .pbp-key .k-band { width: 16px; height: 6px; border-radius: 3px; background: var(--data); }
 .pbp-key .k-zone { width: 16px; height: 2px; border-radius: 1px; background: var(--h-red); opacity: .55; }

@@ -344,7 +344,7 @@ export function Overview() {
         </div>
       </header>
       {/* What the page is for, said once: is this PC all right, and is there anything to do. */}
-      <Readout name={name} figures={!shown.some((w) => w.kind === "model" && w.opts.reads !== false)} />
+      <Readout name={name} figures={!shown.some((w) => w.kind === "pc" || (w.kind === "model" && w.opts.reads !== false))} />
 
       {shown.length ? (
         <Grid

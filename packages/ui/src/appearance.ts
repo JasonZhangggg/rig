@@ -115,15 +115,15 @@ export interface PalettePreset {
 }
 
 /**
- * The status colors someone can pick. Rig is green for settled and amber for needs a look, on grey. Clear keeps the two
- * apart with color blindness, and Quiet is grey with amber only. A palette saved under a name that's gone (Brass, Sage,
+ * The status colors someone can pick. Rig is jade for settled and terracotta for needs a look, on warm grey. Clear keeps
+ * the two apart with blue and orange, and Quiet is grey with amber only. A palette saved under a name that's gone (Brass, Sage,
  * Cobalt, Coral, Lilac, Butter) reads as Rig.
  */
 export const palettes: PalettePreset[] = [
   {
-    id: "rig", name: "Rig", blurb: "Green is settled, amber needs a look.",
-    colors: { good: "#1F9A3C", look: "#DFA000", expected: "#8A8F98" },
-    dark: { good: "#2EB150", look: "#F0BF00", expected: "#8A8F98" },
+    id: "rig", name: "Rig", blurb: "Jade is settled, terracotta needs a look.",
+    colors: { good: "#3D9970", look: "#DB7A45", expected: "#9A958C" },
+    dark: { good: "#45B08A", look: "#F08A52", expected: "#9A958C" },
   },
   {
     id: "clear", name: "Clear", blurb: "Blue and orange that stay apart with color blindness.",
@@ -141,7 +141,7 @@ export const defaultPalette = palettes[0];
 
 export interface Chrome { id: string; name: string; graphite: string; raised: string }
 export const chromes: Chrome[] = [
-  { id: "graphite", name: "Graphite", graphite: "#1B1B1F", raised: "#26262B" },
+  { id: "graphite", name: "Graphite", graphite: "#1C1B19", raised: "#292724" },
   { id: "walnut", name: "Walnut", graphite: "#2A211C", raised: "#382C26" },
   { id: "ink", name: "Ink", graphite: "#172031", raised: "#212B3E" },
   { id: "forest", name: "Forest", graphite: "#16251F", raised: "#20312A" },
@@ -156,8 +156,8 @@ export interface DarkTone { ground: string; band: string; bg: string; surface: s
  */
 export interface PageTone { id: string; name: string; ground: string; band: string; bg: string; surface: string; dark: DarkTone }
 export const pageTones: PageTone[] = [
-  { id: "cool", name: "Neutral", ground: "#F0F0F1", band: "#E6E6E8", bg: "#F4F4F5", surface: "#FCFCFD", dark: { ground: "#09090A", band: "#222326", bg: "#17181A", surface: "#101011" } },
-  { id: "warm", name: "Warm", ground: "#F1F0EE", band: "#E8E6E3", bg: "#F5F4F2", surface: "#FDFCFB", dark: { ground: "#0A0909", band: "#232221", bg: "#191817", surface: "#111010" } },
+  { id: "cool", name: "Neutral", ground: "#F4F3F0", band: "#E9E7E2", bg: "#F6F5F2", surface: "#FFFFFF", dark: { ground: "#0D0C0B", band: "#272523", bg: "#1C1A18", surface: "#151413" } },
+  { id: "warm", name: "Warm", ground: "#F1EEE8", band: "#E6E2DA", bg: "#F6F3EE", surface: "#FDFBF8", dark: { ground: "#0E0C0A", band: "#2A2622", bg: "#1E1B17", surface: "#171411" } },
   { id: "mist", name: "Mist", ground: "#EEF0F3", band: "#E3E6EA", bg: "#F3F4F7", surface: "#FBFCFD", dark: { ground: "#08090B", band: "#202328", bg: "#16181C", surface: "#0F1012" } },
 ];
 
@@ -306,7 +306,7 @@ export function sceneColorsOf(a: Appearance): SceneColors {
   if (preset?.scene) return preset.scene;
   const p = paletteOf(a);
   // Heat runs from grey through the "needs a look" color to red, so a cool part stays quiet and only a hot one takes color.
-  return { heatCool: p.colors.expected, heatWarm: p.colors.look, heatHot: "#E5484D", highlight: p.colors.look };
+  return { heatCool: p.colors.expected, heatWarm: p.colors.look, heatHot: "#D5484A", highlight: p.colors.look };
 }
 
 /** Every CSS custom property the appearance sets on the page. The rest of the dark theme is in styles/tokens.css. */

@@ -109,10 +109,13 @@ describe("Home hero in 3D", () => {
     expect(await screen.findByRole("button", { name: "Reset view" })).toBeTruthy();
   });
 
-  it("counts what needs a look beside the heading and opens it from the greeting", async () => {
+  it("says what the count beside the heading counts, and opens what needs a look from the greeting", async () => {
     render(<RigApp client={new DemoClient()} />);
     const todo = within((await screen.findByText("Things to look at")).closest("section")!);
-    expect(todo.getByLabelText("1 open").textContent).toBe("1");
+    // One row needs a look and two are only worth knowing: the count says both, so it matches the three rows under it.
+    expect(todo.getByText("1 needs a look")).toBeTruthy();
+    expect(todo.getByText("2 worth knowing")).toBeTruthy();
+    expect(todo.getAllByRole("listitem")).toHaveLength(3);
     fireEvent.click(screen.getByRole("button", { name: /^Review\s*1/ }));
     await waitFor(() => expect(screen.queryByText("Things to look at")).toBeNull());
   });

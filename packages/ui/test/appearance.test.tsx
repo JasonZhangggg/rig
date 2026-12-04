@@ -33,7 +33,7 @@ describe("contrast helper", () => {
 
   it("darkens text until it passes AA on light grounds and lightens marks on graphite", () => {
     const d = derive({ good: "#FFF3B0", look: "#FFB0B0", expected: "#CCCCCC" });
-    for (const bg of ["#FFFFFF", "#F0F0F1", d.goodBg]) expect(contrast(d.goodText, bg)).toBeGreaterThanOrEqual(4.5);
+    for (const bg of ["#FFFFFF", "#F4F3F0", d.goodBg]) expect(contrast(d.goodText, bg)).toBeGreaterThanOrEqual(4.5);
     const dark = derive({ good: "#203040", look: "#401010", expected: "#333333" });
     expect(contrast(dark.goodOnDark, chromes[0].raised)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(dark.lookOnDark, chromes[0].raised)).toBeGreaterThanOrEqual(4.5);
@@ -102,21 +102,22 @@ describe("presets", () => {
 });
 
 describe("the 3D PC", () => {
-  it("is a line drawing on the page's own ground in both themes: no glow, no turntable, the case the color of the page", () => {
+  it("is a rendered PC in both themes: a turntable to stand on, a warm light inside, and outlines that show on its case", () => {
     for (const theme of ["light", "dark"] as const) {
       for (const page of pageTones) {
         const t = sceneThemeFor({ ...defaultAppearance, theme, page: page.id });
-        const ground = theme === "dark" ? page.dark.surface : page.surface;
-        expect(t.glow, theme).toBe(0);
-        expect(t.interior, theme).toBe(0);
-        expect(t.pedestal, theme).toBeUndefined();
-        expect(contrast(t.caseColor, ground), `${theme} ${page.id}`).toBeLessThan(1.25);
-        expect(contrast(t.trim, ground), `${theme} ${page.id}`).toBeGreaterThanOrEqual(7);
+        expect(t.bg, theme).toBe(theme === "dark" ? page.dark.surface : page.surface);
+        expect(t.glow, theme).toBeGreaterThan(0);
+        expect(t.interior, theme).toBeGreaterThan(0);
+        expect(t.pedestal, theme).toBeTruthy();
+        // The case stands off the dark parts inside it, and its outline off the case.
+        expect(contrast(t.caseColor, t.board), `${theme} ${page.id}`).toBeGreaterThanOrEqual(1.5);
+        expect(contrast(t.edge!, t.caseColor), `${theme} ${page.id}`).toBeGreaterThanOrEqual(3);
       }
     }
   });
 
-  it("takes color only with heat, from the status colors", () => {
+  it("takes heat from the status colors and keeps its own light brass", () => {
     const t = sceneThemeFor(defaultAppearance);
     expect(t.heatWarm).toBe(defaultPalette.colors.look);
     expect(luminance(t.accent!)).toBeGreaterThan(0.4);
@@ -142,10 +143,10 @@ describe("Appearance in Settings", () => {
     await openSettings();
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(theme().getByRole("button", { name: "Light" }).getAttribute("aria-pressed")).toBe("true");
-    expect(applied("--surface")).toBe("#FCFCFD");
-    expect(applied("--good")).toBe("#1F9A3C");
+    expect(applied("--surface")).toBe("#FFFFFF");
+    expect(applied("--good")).toBe("#3D9970");
     expect(applied("--look-text")).toBe(shipped("--look-text"));
-    expect(applied("--graphite")).toBe("#1B1B1F");
+    expect(applied("--graphite")).toBe("#1C1B19");
     expect(applied("--r")).toBe("10px");
     expect(screen.getByRole("button", { name: /^Rig/ }).getAttribute("aria-pressed")).toBe("true");
     expect((screen.getByRole("button", { name: "Reset appearance" }) as HTMLButtonElement).disabled).toBe(true);
@@ -218,7 +219,7 @@ describe("Appearance in Settings", () => {
     expect(root.dataset.motion).toBe("reduce");
 
     fireEvent.click(screen.getByRole("button", { name: "Reset appearance" }));
-    expect(applied("--graphite")).toBe("#1B1B1F");
+    expect(applied("--graphite")).toBe("#1C1B19");
     expect(applied("--r")).toBe("10px");
     expect(root.dataset.text).toBeUndefined();
     expect(root.dataset.motion).toBeUndefined();
@@ -249,7 +250,7 @@ describe("Appearance in Settings", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Reset appearance" }));
     expect(root.dataset.theme).toBe("light");
-    expect(applied("--surface")).toBe("#FCFCFD");
+    expect(applied("--surface")).toBe("#FFFFFF");
   });
 
   it("reads an appearance saved before there was a theme as light", () => {
@@ -272,7 +273,7 @@ describe("Appearance in Settings", () => {
       expect(applied("--surface")).toBe(pageTones[0].dark.surface);
       await act(async () => { query.matches = false; listeners.forEach((f) => f()); });
       expect(document.documentElement.dataset.theme).toBe("light");
-      expect(applied("--surface")).toBe("#FCFCFD");
+      expect(applied("--surface")).toBe("#FFFFFF");
     } finally {
       query.matches = false;
       window.matchMedia = real;

@@ -50,7 +50,7 @@
 }
 /* A widget is a band on the page under a hairline: its title, then its content. No box, no fill, no shadow. Only a
    widget someone set to dark is a card, since its ground is its own. */
-.dw[data-frame="tile"] { --chip: var(--surface-2); padding: 12px 0 0; border-radius: 0; box-shadow: inset 0 1px 0 var(--line); }
+.dw[data-frame="tile"] { --chip: var(--surface-2); padding: 20px 0 0; border-radius: 0; box-shadow: inset 0 1px 0 var(--line); }
 .dw.tone-dark[data-frame="tile"] { padding: var(--pad); border-radius: var(--dr); box-shadow: none; }
 .dw.tone-dark { --chip: var(--surface-2); --line-strong: rgba(255, 255, 255, .2); --look-text: var(--look-on-dark); --good-text: var(--good-on-dark); }
 .dw-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: clip; overflow-clip-margin: 10px; }

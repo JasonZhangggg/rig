@@ -165,7 +165,7 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
     <section className="f-pbp" aria-labelledby="f-pbp-title">
       <div className="pbp-head">
         <div className="pbp-top">
-          <div className="f-kicker">{pc.name}, part by part</div>
+          <div className="f-kicker">{pc.name}, part by part{pc.online && !loading && <span className="pbp-live"><i aria-hidden="true" />Live</span>}</div>
           <button type="button" className="f-link" onClick={() => ask(`What's normal for each part of ${pc.name}, and how close does it get to its limits?`)}>What's normal?<Go /></button>
         </div>
         <div className="pbp-says">

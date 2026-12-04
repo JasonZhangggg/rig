@@ -23,24 +23,27 @@ describe("the saved layout", () => {
     expect(parseDashboard(JSON.stringify({ v: LAYOUT_VERSION + 1, widgets: [] }))).toEqual(fallback);
   });
 
-  it("starts with what needs a look across the top, then the PC in 3D beside its parts, and no gaps", () => {
+  it("starts with the PC in 3D down the left, what needs a look and its parts beside it, the week under them, and no gaps", () => {
     const d = defaultDashboard();
     const lg = d.layouts.lg!;
-    expect(orderOf(lg)).toEqual(["todo", "model", "pc"]);
-    expect(at(lg, "todo")).toEqual({ i: "todo", x: 0, y: 0, w: 12, h: 2 });
-    expect(at(lg, "model")).toMatchObject({ x: 0, y: 2, w: 5 });
-    expect(at(lg, "pc")).toMatchObject({ x: 5, y: 2, w: 7 });
-    // The readout over the grid has the score and space used, so Health and Storage wait in Add widget with the week's
-    // charts and Ask Rig. The temperatures read beside the 3D PC.
-    expect(d.widgets.filter((w) => !w.hidden).map((w) => w.kind).sort()).toEqual(["model", "pc", "todo"]);
-    expect(d.widgets.find((w) => w.kind === "model")!.opts.reads).not.toBe(false);
+    expect(orderOf(lg)).toEqual(["model", "todo", "pc", "evenings"]);
+    expect(at(lg, "model")).toMatchObject({ x: 0, y: 0, w: 5 });
+    expect(at(lg, "todo")).toMatchObject({ x: 5, y: 0, w: 7 });
+    expect(at(lg, "pc")).toMatchObject({ x: 5, w: 7 });
+    // The PC is as tall as the two beside it, so the row ends level.
+    expect(at(lg, "model")!.h).toBe(at(lg, "todo")!.h + at(lg, "pc")!.h);
+    expect(at(lg, "evenings")).toMatchObject({ x: 0, w: 12 });
+    // The readout over the grid has the score, so Health waits in Add widget with Storage, the other charts and Ask Rig.
+    expect(d.widgets.filter((w) => !w.hidden).map((w) => w.kind).sort()).toEqual(["evenings", "model", "pc", "todo"]);
+    // Each temperature shows once, in the parts list, so the 3D PC starts without them.
+    expect(d.widgets.find((w) => w.kind === "model")!.opts.reads).toBe(false);
     expect(gaps(lg)).toBe(0);
   });
 
-  it("stacks the PC in 3D over its parts on the tablet grid, where side by side would leave either too narrow", () => {
+  it("stacks the PC in 3D over the rest on the tablet grid, where side by side would leave either too narrow", () => {
     const md = cellsFor(defaultDashboard(), "md");
-    expect(orderOf(md)).toEqual(["todo", "model", "pc"]);
-    for (const i of ["todo", "model", "pc"]) expect(at(md, i)).toMatchObject({ x: 0, w: 8 });
+    expect(orderOf(md)).toEqual(["model", "todo", "pc", "evenings"]);
+    for (const i of ["model", "todo", "pc", "evenings"]) expect(at(md, i)).toMatchObject({ x: 0, w: 8 });
     expect(gaps(md, 8)).toBe(0);
   });
 

@@ -11,21 +11,23 @@
 
   /* The ground is the window and the sidebar on it. The band is one step down, for what sits on the ground.
      Pages are on the surface; --bg is the quiet fill inside them (wells, tracks, a hovered row). */
-  --ground: #F0F0F1;
-  --band: #E6E6E8;
-  --bg: #F4F4F5;
-  --surface: #FCFCFD;
-  --surface-2: #F4F4F5;
-  --line: rgba(27, 27, 31, .09);
-  --line-strong: rgba(27, 27, 31, .15);
-  --text: #1F2023;
-  --text-2: #53565E;
-  --text-3: #66676E;
-  --graphite: #1B1B1F;
-  --graphite-2: #26262B;
+  --ground: #F4F3F0;
+  --band: #E9E7E2;
+  --bg: #F6F5F2;
+  --surface: #FFFFFF;
+  --surface-2: #F6F5F2;
+  --line: rgba(28, 27, 25, .09);
+  --line-strong: rgba(28, 27, 25, .16);
+  --text: #1C1B19;
+  --text-2: #56534E;
+  --text-3: #65625C;
+  --graphite: #1C1B19;
+  --graphite-2: #292724;
   /* The one accent, and only where a control says "this is on" or "you are here": a switch, the focus ring. Buttons,
      navigation and headings stay graphite. */
-  --accent: #5E6AD2;
+  --accent: #A8742A;
+  /* Brass as a fill: the 3D PC's light, a chart's wash, the mark under a picked tab. Never text. */
+  --brass: #D9B36A;
   --foam: color-mix(in srgb, var(--accent) 12%, transparent);
   --primary: var(--graphite);
   --primary-text: #FFFFFF;
@@ -37,14 +39,14 @@
 
   /* Hues. Each has a solid (a dot, an icon, a chart mark), a text shade that reads on the page and on its own tint, and
      a tint (a chip's ground). A hue never fills a panel. */
-  --h-blue: #2F7FE6; --h-blue-text: #1D5FB5;
-  --h-indigo: #5E6AD2; --h-indigo-text: #4853B8;
-  --h-teal: #0B9AAC; --h-teal-text: #0A6C79;
-  --h-green: #1F9A3C; --h-green-text: #1C7A34;
-  --h-yellow: #DFA000; --h-yellow-text: #7D5A00;
-  --h-orange: #EB6A2C; --h-orange-text: #AB4416;
-  --h-red: #E5484D; --h-red-text: #B3262B;
-  --h-gray: #8A8F98; --h-gray-text: #5F6269;
+  --h-blue: #3F7CB8; --h-blue-text: #2C5F92;
+  --h-indigo: #7A6BB5; --h-indigo-text: #5B4D98;
+  --h-teal: #2E8F96; --h-teal-text: #1F6C72;
+  --h-green: #3D9970; --h-green-text: #27724F;
+  --h-yellow: #C99A2E; --h-yellow-text: #7A5A0E;
+  --h-orange: #DB7A45; --h-orange-text: #A3491A;
+  --h-red: #D5484A; --h-red-text: #AD2A2D;
+  --h-gray: #9A958C; --h-gray-text: #66625B;
   --h-blue-tint: color-mix(in srgb, var(--h-blue) 14%, transparent);
   --h-indigo-tint: color-mix(in srgb, var(--h-indigo) 14%, transparent);
   --h-teal-tint: color-mix(in srgb, var(--h-teal) 14%, transparent);
@@ -54,34 +56,34 @@
   --h-red-tint: color-mix(in srgb, var(--h-red) 14%, transparent);
   --h-gray-tint: color-mix(in srgb, var(--h-gray) 14%, transparent);
   /* Each part keeps one hue in every chart. The motherboard and the case are gray. */
-  --p-cpu: var(--h-blue); --p-gpu: var(--h-indigo); --p-ram: var(--h-teal); --p-ssd: var(--h-green);
-  --p-fans: var(--h-yellow); --p-psu: var(--h-orange); --p-board: var(--h-gray); --p-case: var(--h-gray);
+  --p-cpu: var(--h-blue); --p-gpu: var(--h-yellow); --p-ram: var(--h-teal); --p-ssd: var(--h-indigo);
+  --p-fans: var(--h-gray); --p-psu: var(--h-gray); --p-board: var(--h-gray); --p-case: var(--h-gray);
 
   /* Status: green is settled, amber needs a look, grey is what's normal. Appearance sets these three and their shades. */
-  --good: #1F9A3C; --good-mark: #1F9A3C; --good-text: #18752E; --good-bg: #DBEFE0;
-  --look: #DFA000; --look-text: #845E00; --look-bg: #F8E9C4;
-  --good-on-dark: #21A540; --look-on-dark: #DFA000;
-  --expected: #8A8F98;
+  --good: #3D9970; --good-mark: #3D9970; --good-text: #2D7153; --good-bg: #DEEEE7;
+  --look: #DB7A45; --look-text: #A24D1F; --look-bg: #F9E7DE;
+  --good-on-dark: #40A176; --look-on-dark: #DB7A45;
+  --expected: #9A958C;
   --ok: var(--good-text); --ok-bg: var(--good-bg);
   --warn: var(--look-text); --warn-bg: var(--look-bg);
   --info: var(--h-blue-text); --info-bg: var(--h-blue-tint);
   /* A change that can't be undone, or not for sure. Apart from the status colors, so no palette makes it look routine. */
-  --red: #D93D42; --red-text: #B3262B; --red-bg: #FBE4E4;
+  --red: #D0393C; --red-text: #AD2A2D; --red-bg: #FBE4E2;
   /* A recording someone started, and nothing else. */
   --rec: var(--red);
 
   /* Data that isn't about one part or a status: a meter, a share, a usual range. Neutral, so hue stays meaningful. */
-  --data: #A4A7AE; --data-mark: #5F6269;
+  --data: #DABB73; --data-mark: #86661F;
   /* Chart series: a is the plain reading, b needs a look, c is what's expected. */
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
-  --s-track: rgba(27, 27, 31, .08); --s-dim: rgba(27, 27, 31, .06); --s-edge: transparent;
+  --s-track: rgba(28, 27, 25, .08); --s-dim: rgba(28, 27, 25, .06); --s-edge: transparent;
 
   /* Type: hierarchy comes from weight and color, not size. The page's name in its bar, the one lead line a page may
      open with, a section's title, a headline number, and labels. Body text is --fs. */
-  --t-page: 500 13px/20px var(--font);
+  --t-page: 600 28px/1.15 var(--font);
   --t-lead: 600 20px/1.3 var(--font);
-  --t-title: 600 13px/1.4 var(--font);
+  --t-title: 600 15px/1.4 var(--font);
   --t-figure: 500 24px/1 var(--font);
   --t-label: 500 12px/1.3 var(--font);
 
@@ -96,17 +98,17 @@
   /* The bar at the top of every page, how far the page's panel sits in from the window's edge, and the room inside it. */
   --bar: 44px;
   --inset: 8px;
-  --page-pad: 24px;
-  --scrim: rgba(27, 27, 31, .32);
+  --page-pad: 32px;
+  --scrim: rgba(28, 27, 25, .32);
   --gap: 12px;
   /* How far a small text button's words sit in from its edge (padding and border). A text button at a column's edge
      hangs out by this much, so its words line up with the text above it. */
   --hang: 11px;
   /* The same for a full-size text button, like a sheet's Close. */
   --hang-lg: 13px;
-  --shadow-sm: 0 1px 2px rgba(27, 27, 31, .05);
-  --shadow-md: 0 4px 16px rgba(27, 27, 31, .08), 0 1px 3px rgba(27, 27, 31, .05);
-  --shadow-lg: 0 16px 48px rgba(27, 27, 31, .14), 0 2px 6px rgba(27, 27, 31, .06);
+  --shadow-sm: 0 1px 2px rgba(28, 27, 25, .05);
+  --shadow-md: 0 4px 16px rgba(28, 27, 25, .08), 0 1px 3px rgba(28, 27, 25, .05);
+  --shadow-lg: 0 16px 48px rgba(28, 27, 25, .14), 0 2px 6px rgba(28, 27, 25, .06);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -117,11 +119,11 @@
 /* Graphite tiles inside a light page, for a widget someone set to dark. */
 .tone-dark {
   --surface: var(--graphite); --surface-2: var(--graphite-2);
-  --text: #F4F4F5; --text-2: #BBBBC1; --text-3: #A1A1A8;
+  --text: #F5F3EF; --text-2: #BDB8AF; --text-3: #A39E95;
   --line: rgba(255, 255, 255, .10);
   --sel: color-mix(in srgb, var(--text) 10%, transparent);
   --hover: color-mix(in srgb, var(--text) 6%, transparent);
-  --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: var(--text); --data: #8A8F98; --data-mark: #C9CCD2;
+  --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: var(--text); --data: #A8905A; --data-mark: #E0C98F;
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
@@ -144,39 +146,40 @@
    is already dark before the app starts. --raised and --primary-hover exist only here: in light the rules that read
    them fall back to what light always had. */
 :root[data-theme="dark"] {
-  --ground: #09090A;
-  --band: #222326;
-  --bg: #17181A;
-  --surface: #101011;
-  --surface-2: #17181A;
+  --ground: #0D0C0B;
+  --band: #272523;
+  --bg: #1C1A18;
+  --surface: #151413;
+  --surface-2: #1C1A18;
   /* A plain button, a field and the picked part of a segmented control: a step up from the page, so they read as raised. */
-  --raised: #1C1D1F;
+  --raised: #211F1D;
   --line: rgba(255, 255, 255, .08);
   --line-strong: rgba(255, 255, 255, .14);
-  --text: #F7F8F8;
-  --text-2: #B4B8C0;
-  --text-3: #8F949D;
-  --accent: #7C86E8;
-  --primary: #E6E6E9;
+  --text: #F5F3EF;
+  --text-2: #BAB5AC;
+  --text-3: #958F86;
+  --accent: #D9A85A;
+  --brass: #D9A85A;
+  --primary: #EDEAE4;
   --primary-hover: #FFFFFF;
-  --primary-text: #151517;
+  --primary-text: #171614;
   --sel: color-mix(in srgb, var(--text) 9%, transparent);
   --hover: color-mix(in srgb, var(--text) 5%, transparent);
 
-  --h-blue: #4EA7FC; --h-blue-text: #6CB6FF;
-  --h-indigo: #7C86E8; --h-indigo-text: #A0A8F2;
-  --h-teal: #00B8CC; --h-teal-text: #3CCFDE;
-  --h-green: #2EB150; --h-green-text: #4CC66A;
-  --h-yellow: #F0BF00; --h-yellow-text: #F0BF00;
-  --h-orange: #FC7840; --h-orange-text: #FF8D5C;
-  --h-red: #EB5757; --h-red-text: #FF8080;
-  --h-gray: #8A8F98; --h-gray-text: #A9ADB6;
+  --h-blue: #6CA6DE; --h-blue-text: #8DBBE8;
+  --h-indigo: #9C8FD6; --h-indigo-text: #B5AAE4;
+  --h-teal: #4DB5BC; --h-teal-text: #6FC8CE;
+  --h-green: #45B08A; --h-green-text: #6CC49C;
+  --h-yellow: #E0B552; --h-yellow-text: #E6C273;
+  --h-orange: #F08A52; --h-orange-text: #F3A47A;
+  --h-red: #EB5757; --h-red-text: #FF8A80;
+  --h-gray: #8F8A82; --h-gray-text: #ADA8A0;
 
-  --good: #2EB150; --good-mark: #2EB150; --good-text: #2EB150; --good-bg: #152A1B;
-  --look: #F0BF00; --look-text: #F0BF00; --look-bg: #342C0E;
-  --good-on-dark: #2EB150; --look-on-dark: #F0BF00;
+  --good: #45B08A; --good-mark: #45B08A; --good-text: #45B08A; --good-bg: #1D2D26;
+  --look: #F08A52; --look-text: #F08A52; --look-bg: #38271D;
+  --good-on-dark: #45B08A; --look-on-dark: #F08A52;
   --red: #CF3B31; --red-text: #FF8F85; --red-bg: #3A1D1B;
-  --data: #6F737B; --data-mark: #B4B8C0;
+  --data: #8F7A4A; --data-mark: #E0C98F;
 
   --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);
   --scrim: rgba(0, 0, 0, .55);

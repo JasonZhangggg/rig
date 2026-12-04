@@ -50,7 +50,7 @@ export function Changes() {
   return (
     <div className={`page pg-focus ch-page${!any && !fixes.length ? " ch-is-empty" : ""}`}>
       <div className="page-head">
-        <div><h1>Changes</h1></div>
+        <div><h1>Changes</h1><p className="sub">Every change waits for your yes, and you can undo it here.</p></div>
       </div>
       <div className="ch-cols">
         <div className="ch-main">

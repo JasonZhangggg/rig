@@ -14,8 +14,8 @@ const midSentence = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() +
 
 /**
  * Home's first lines: is the PC all right, and what to do. The verdict is one sentence in two tones: how the PC is
- * doing, bright, then what needs a look, in grey. Under it the Slow or loud? check. Before it the health score as a plain
- * number, the page's one answer for health; after it the live figures, when the 3D PC isn't already showing them.
+ * doing, bright, then what needs a look, in grey. Under it the Slow or loud? check. Before it the health score in a ring
+ * that fills with it, the page's one answer for health; after it the live figures, when nothing below shows them.
  */
 export function Readout({ name, figures = true }: { name: string | null; figures?: boolean }) {
   const { pc, set, go } = useApp();
@@ -46,6 +46,11 @@ export function Readout({ name, figures = true }: { name: string | null; figures
         aria-label={known ? `Health score ${pc.health} of 100` : "No health score yet"}
         {...(known ? { tabIndex: 0, ...t.on(scoreTipOf(pc.breakdown, inUnit), "below") } : {})}
       >
+        {/* The ring fills with the score: jade while the PC is well, so a high score never reads as a warning. */}
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle className="tr" cx="50" cy="50" r="45" />
+          {known && <circle className="vl" cx="50" cy="50" r="45" pathLength="100" strokeDasharray={`${pc.health} 100`} transform="rotate(-90 50 50)" />}
+        </svg>
         <b aria-hidden="true">{known ? pc.health : "–"}</b><span aria-hidden="true">Health</span>
       </div>
       <div className="f-says">

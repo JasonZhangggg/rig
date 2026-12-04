@@ -59,7 +59,7 @@
    Home's tiles are styled in dash.css and don't use these. */
 .card { min-width: 0; border-top: 1px solid var(--line); }
 /* The page bar's line already sits over the first block, so it drops its own. */
-.page-head + .card { border-top: 0; margin-top: -12px; }
+.page-head + .card { border-top: 0; margin-top: -8px; }
 .card-pad { padding: 16px 0 0; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 0 4px; }
 .card h2:not(.plain-h) { font: var(--t-title); color: var(--text); }

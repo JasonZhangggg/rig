@@ -4,7 +4,7 @@ import { StageSlot } from "../../components/Stage";
 import { useTip, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
-import { alertIssue, bySeverity, dustIssue, issueGo, partHue, partIcon, shortType } from "../shared";
+import { alertIssue, bySeverity, dustIssue, issueGo, partIcon, shortType } from "../shared";
 import type { OptValue, SizeName } from "./layout";
 import { EmptyNote, useFit } from "./parts";
 import { PartByPart } from "./PartByPart";
@@ -65,8 +65,8 @@ export function PCWidget({ opts, box, points }: WidgetProps & { points: HistoryP
 }
 
 /**
- * The PC in 3D, drawn on the page, with its parts listed beside it: what each is, its name and its temperature now, in
- * the part's own hue. Each line is a way into that part.
+ * The PC in 3D on a stage of its own, with its main parts named under it: what each is, its name and, when asked for,
+ * its temperature now. Each is a way into that part.
  */
 export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" | "opts" | "editing"> & { views: HeroViews }) {
   const { pc, set, go } = useApp();
@@ -100,8 +100,8 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
               const p = pc.parts![id];
               const shows = reads && p.temp != null;
               return (
-                <button key={id} type="button" className={`f-read${p.warn ? " hot" : ""}`} style={{ "--hue": partHue(id) } as CSSProperties} onClick={() => open(id)}>
-                  <span><i aria-hidden="true" />{shortType(p.type)}</span>
+                <button key={id} type="button" className={`f-read${p.warn ? " hot" : ""}`} onClick={() => open(id)}>
+                  <span>{shortType(p.type)}</span>
                   {shows && <b>{temp(p.temp, { mark: "degree" })}{p.warn && <Warm />}</b>}
                   {names && <small>{p.name}</small>}
                 </button>
@@ -212,7 +212,14 @@ export function TodoWidget({ style, opts, box }: WidgetProps) {
     <section className="f-todo" data-style={style}>
       {/* The checkup link sits on the title's line, so the rows below get all the tile's height and none goes to a footer. */}
       <div className="f-todo-head">
-        <h2>Things to look at</h2>{on(opts, "count") && open.length > 0 && <span className="f-count" aria-label={`${open.length} open`}>{open.length}</span>}
+        <h2>Things to look at</h2>
+        {/* The count says what it counts, so one thing to fix over three rows doesn't read as a mistake. */}
+        {on(opts, "count") && open.length > 0 && (
+          <span className="f-count">
+            <b>{open.length} {open.length === 1 ? "needs" : "need"} a look</b>
+            {issues.length > open.length && <span>{issues.length - open.length} worth knowing</span>}
+          </span>
+        )}
         {on(opts, "foot") && <button type="button" className="f-link f-todo-check" onClick={() => ask(checkupQuestion(pc.name))}>Run a checkup<Go /></button>}
       </div>
       {issues.length > 0 ? (
