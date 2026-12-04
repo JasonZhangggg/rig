@@ -19,10 +19,10 @@ describe("Home's pins and issue card", () => {
   it("shows the issue a pin is on in the card beside the model", async () => {
     render(<RigApp client={new DemoClient()} />);
     await card();
-    const pins = screen.getAllByRole("button", { name: /^[^:]+: .+\. (Problem|Needs a look|Worth knowing)$/ });
+    const pins = screen.getAllByRole("button", { name: /^(Problem|Needs a look|Worth knowing) on the [^:]+: .+$/ });
     expect(pins.length).toBeGreaterThan(0);
     const pin = pins[pins.length - 1];
-    const [, title] = pin.getAttribute("aria-label")!.match(/^[^:]+: (.+)\. [^.]+$/)!;
+    const [, title] = pin.getAttribute("aria-label")!.match(/^[^:]+: (.+)$/)!;
     fireEvent.click(pin);
     expect(pin.getAttribute("aria-pressed")).toBe("true");
     const c = await card();

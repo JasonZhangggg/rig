@@ -125,7 +125,7 @@ export function StageMarks({ issues, heat, onOpen }: { issues: Issue[]; heat: bo
         return (
           <button
             key={part} type="button" className={`f-pin ${tone(top.severity)}`} data-at={part} aria-pressed={on}
-            aria-label={`${name}: ${inUnit(top.title)}. ${SEVERITY_WORD[top.severity]}`}
+            aria-label={`${SEVERITY_WORD[top.severity]} on the ${name.toLowerCase()}: ${inUnit(top.title)}`}
             onClick={() => setPick(on && pick.lit ? { ...pickOf(top), lit: false } : pickOf(on && cur ? cur : top, true))}
           >
             <i aria-hidden="true">{list.length > 1 ? list.length : null}</i>

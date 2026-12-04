@@ -72,7 +72,7 @@ function Eased({ value }: { value: number }) {
 }
 
 const HeatIcon = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M11.5 11.3V4.5a1.5 1.5 0 0 0-3 0v6.8a3.2 3.2 0 1 0 3 0z" /><path d="M10 13.5v-3" /></svg>;
-const ExplodeIcon = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M10 2.8 15.5 6 10 9.2 4.5 6z" /><path d="m4.5 10.2 5.5 3.2 5.5-3.2M4.5 14l5.5 3.2 5.5-3.2" strokeLinecap="round" /></svg>;
+export const ExplodeIcon = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M10 2.8 15.5 6 10 9.2 4.5 6z" /><path d="m4.5 10.2 5.5 3.2 5.5-3.2M4.5 14l5.5 3.2 5.5-3.2" strokeLinecap="round" /></svg>;
 const Expand = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4h4v4M8 16H4v-4M16 4l-5 5M4 16l5-5" /></svg>;
 
 /**

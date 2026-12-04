@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { reducedMotion } from "../appearance";
 import { chipDriverPages, formatTemp, machineWord, type Part, type Route, type TempUnit } from "@rig/core";
 import { StageSlot, getStage, hoverPart, useStageHover } from "../components/Stage";
@@ -24,6 +24,8 @@ import { TempRange, rangePart } from "./TempRange";
 import { GpuPorts } from "./gpu/GpuPorts";
 import { gpuStage } from "./gpu/gpuStage";
 import { BatteryLife, batteryTiles } from "./battery/Battery";
+import { PickContext, StageMarks, useLitPart, type HomePick } from "./overview/PCStage";
+import { ExplodeIcon, useHomeIssues, useOpenIssue } from "./overview/widgets";
 
 /** The tabs of My PC, each its own address so a link opens the right one. */
 const pcViews: [Route, string][] = [["pc", "Parts"], ["upgrades", "Upgrades"], ["manuals", "Manuals and drivers"], ["safety", "Safety"]];
@@ -57,7 +59,14 @@ export function PCPage() {
   const list = Object.entries(parts);
   // How the PC is doing, on every tab, so the tabs stay put when you switch between them.
   const sub = partsSummary(list.map(([, v]) => v), pc.name, pc.online, unit);
+  // The same pins and card as Home's 3D PC, on the whole PC; a part's own page has its readings instead.
+  const [pick, setPick] = useState<HomePick>({ issue: null, part: null, lit: false });
+  const shared = useMemo(() => ({ pick, setPick }), [pick]);
+  const { issues } = useHomeIssues();
+  const openIssue = useOpenIssue();
   return (
+    <PickContext.Provider value={shared}>
+    <LitPart />
     <div className={`page pc-page${picked ? " is-part" : ""}`}>
       {picked ? <PartHead part={parts[picked]} /> : (
         <>
@@ -79,6 +88,7 @@ export function PCPage() {
               {fade.shown === "motherboard" ? <BoardView intro={fade.state === "in"} /> : <GpuView intro={fade.state === "in"} />}
             </div>
           )}
+          {!picked && !customize && !fade.shown && <StageMarks issues={issues} heat={false} onOpen={openIssue} />}
           {customize && !picked && <Customize onDone={closeCustomize} />}
           {picked && (
             <button className="stage-back" type="button" onClick={() => getStage().scene.select(null)}>
@@ -87,7 +97,7 @@ export function PCPage() {
             </button>
           )}
           <div className="stage-tools" role="toolbar" aria-label="View">
-            {!picked && <button className="btn ghost sm" type="button" aria-pressed={ui.exploded} onClick={() => set({ exploded: !ui.exploded })}>Exploded view</button>}
+            {!picked && <button className="btn ghost sm" type="button" aria-pressed={ui.exploded} onClick={() => set({ exploded: !ui.exploded })}><ExplodeIcon />Exploded view</button>}
             <button className="btn ghost sm" type="button" onClick={() => (picked === "motherboard" ? boardStage.reset() : picked === "gpu" && closeUp ? gpuStage.reset() : getStage().scene.resetView())}>Reset view</button>
           </div>
         </section>
@@ -95,7 +105,14 @@ export function PCPage() {
       </div>
       )}
     </div>
+    </PickContext.Provider>
   );
+}
+
+/** Lights the part a pin picked, inside the page's pick. */
+function LitPart() {
+  useLitPart();
+  return null;
 }
 
 type CloseUp = "motherboard" | "gpu";

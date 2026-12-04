@@ -359,3 +359,22 @@
 .part-temp.faint { font-size: 14px; font-weight: 500; letter-spacing: 0; }
 .fp-main .stage-tools { border-radius: var(--r-pill); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); }
 .fp-main .stage-tools .btn { border-radius: var(--r-pill); }
+
+/* My PC's 3D view, unboxed on the page like Home's: the PC stands on the ground, with the same pins and card over it
+   and its views in one frosted pill. A part's page and the close-ups keep their tinted frame. */
+.fp-main .stage-card { --bg: var(--ground); background: transparent; box-shadow: none; }
+.fp-main .pc-page.is-part .stage-card, .fp-main .stage-card:has(.closeup) { background: var(--surface); box-shadow: var(--shadow-card); }
+.stage-card .f-marks { position: absolute; inset: 0; z-index: 2; }
+.stage-card .f-issue { position: absolute; z-index: 3; left: 4px; bottom: 76px; margin: 0; }
+.fp-main .stage-tools {
+  background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge);
+  -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
+}
+.stage-tools .btn { gap: 6px; }
+.stage-tools .btn svg { width: 16px; height: 16px; flex: none; }
+.fp-main .stage-tools .btn[aria-pressed="true"] { background: var(--raised, #FFFFFF); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .fp-main .stage-tools { background: var(--glass-solid); } }
+/* On a phone the parts list under the view says the same; the view keeps to the PC. */
+@media (max-width: 760px) {
+  .stage-card .f-marks, .stage-card .f-issue { display: none; }
+}
