@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { RecorderLink } from "@rig/core";
-import { defaultAppearance, parseAppearance, type Appearance } from "./appearance";
+import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, systemDark, type Appearance } from "./appearance";
 import { aiStore, blockOf, type AiLink } from "./ai/store";
 import { appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
 import { AiUnavailable, alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type ChatMessage, type ChatStore, type ChatSummary, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal } from "@rig/core";
@@ -962,12 +962,16 @@ const APPEARANCE = "rig.appearance.v1";
 const appearanceListeners = new Set<() => void>();
 let appearanceCache: { raw: string | null | undefined; value: Appearance } = { raw: undefined, value: defaultAppearance };
 
-/** How Rig looks on this device: colors, chrome, corners, density, text size and motion. */
+/** How Rig looks on this device: theme, colors, chrome, corners, density, text size and motion. */
 export function storedAppearance(): Appearance {
-  const raw = storage.get(APPEARANCE);
-  if (raw !== appearanceCache.raw) appearanceCache = { raw, value: parseAppearance(raw) };
+  // The system's light or dark is part of the key, so following it repaints when it changes.
+  const raw = storage.get(APPEARANCE), key = `${raw}|${systemDark()}`;
+  if (key !== appearanceCache.raw) appearanceCache = { raw: key, value: parseAppearance(raw) };
   return appearanceCache.value;
 }
+
+/** Puts the saved appearance on the page before anything draws, so a dark window never flashes light. */
+export const applyStoredAppearance = () => applyAppearance(storedAppearance());
 
 export function setAppearance(patch: Partial<Appearance>) {
   storage.set(APPEARANCE, JSON.stringify({ ...storedAppearance(), ...patch }));
@@ -980,7 +984,8 @@ function onAppearance(f: () => void) {
   const fromOtherWindow = (e: StorageEvent) => { if (e.key === APPEARANCE) f(); };
   appearanceListeners.add(f);
   window.addEventListener("storage", fromOtherWindow);
-  return () => { appearanceListeners.delete(f); window.removeEventListener("storage", fromOtherWindow); };
+  const offSystem = onSystemTheme(f);
+  return () => { appearanceListeners.delete(f); window.removeEventListener("storage", fromOtherWindow); offSystem(); };
 }
 
 /** The appearance picked on this device, kept current as it changes here or in another window. */

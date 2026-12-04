@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import {
   brass, chromeOf, chromes, colorsOf, cornerSets, densities, FILL_INK, fillProblems, isDefaultAppearance, isHex, lightenForInk, motions, pageTones, palettes,
-  textSizes, type Appearance, type DataColors,
+  textSizes, themeOf, themes, type Appearance, type DataColors,
 } from "../../appearance";
 import { resetAppearance, setAppearance, useActions, useAppearance, useMachineWord } from "../../state";
 import { MoreToggle, SettingRow } from "./parts";
@@ -21,8 +21,10 @@ export function AppearanceSection() {
   useEffect(() => onFocusSection((id) => { if (id === "appearance") setMore(true); }), []);
   const named = <T extends { id: string; name: string }>(list: readonly T[], id: string) => list.find((x) => x.id === id)?.name ?? "";
   const summary = `${named(chromes, look.chrome)} menu, ${named(pageTones, look.page).toLowerCase()} page, ${named(cornerSets, look.corners).toLowerCase()} corners, ${named(densities, look.density).toLowerCase()} spacing`;
+  const dark = themeOf(look) === "dark";
   return (
     <>
+      <Choice id="look-theme" title="Theme" body="Dark is easier on the eyes at night." options={themes} value={look.theme} onPick={(theme) => setAppearance({ theme })} />
       <div className="set-block">
         <div className="set-text"><b id="look-colors">Colors</b><p className="muted">Saved on this device.</p></div>
         <div className="look-presets" role="group" aria-labelledby="look-colors">
@@ -40,7 +42,7 @@ export function AppearanceSection() {
         <div className="look-more" id="look-more">
           <Sample />
           <div className="set-block">
-            <div className="set-text"><b id="look-chrome">Dark color</b><p className="muted">The dark color of the menu, buttons and dark tiles.</p></div>
+            <div className="set-text"><b id="look-chrome">Dark color</b><p className="muted">{dark ? "The color of dark tiles on Home." : "The dark color of the menu, buttons and dark tiles."}</p></div>
             <div className="look-swatches" role="group" aria-labelledby="look-chrome">
               {chromes.map((c) => <Swatch key={c.id} name={c.name} color={c.graphite} on={look.chrome === c.id} onPick={() => setAppearance({ chrome: c.id })} />)}
             </div>
@@ -48,7 +50,7 @@ export function AppearanceSection() {
           <div className="set-block">
             <div className="set-text"><b id="look-page">Page</b><p className="muted">The tone behind the cards.</p></div>
             <div className="look-swatches" role="group" aria-labelledby="look-page">
-              {pageTones.map((p) => <Swatch key={p.id} name={p.name} color={p.ground} light on={look.page === p.id} onPick={() => setAppearance({ page: p.id })} />)}
+              {pageTones.map((p) => <Swatch key={p.id} name={p.name} color={dark ? p.dark.surface : p.ground} on={look.page === p.id} onPick={() => setAppearance({ page: p.id })} />)}
             </div>
           </div>
           <Choice id="look-corners" title="Corners" body="How round cards, buttons and tiles are." options={cornerSets} value={look.corners} onPick={(corners) => setAppearance({ corners })} />
@@ -105,10 +107,10 @@ function PresetCard({ name, blurb, colors, on, onPick }: { name: string; blurb: 
   );
 }
 
-function Swatch({ name, color, on, light, onPick }: { name: string; color: string; on: boolean; light?: boolean; onPick: () => void }) {
+function Swatch({ name, color, on, onPick }: { name: string; color: string; on: boolean; onPick: () => void }) {
   return (
     <button type="button" className="look-swatch" aria-pressed={on} onClick={onPick}>
-      <i className={light ? "light" : undefined} style={{ background: color }} aria-hidden="true" />{name}
+      <i style={{ background: color }} aria-hidden="true" />{name}
     </button>
   );
 }

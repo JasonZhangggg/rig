@@ -21,7 +21,7 @@
 .set-control { flex: none; display: flex; align-items: center; gap: 8px; }
 .set-control > .btn.ghost:last-child { margin-right: calc(-1 * var(--hang)); }
 .set-me { min-width: 0; display: flex; align-items: center; gap: 12px; }
-.set-me > span { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); color: var(--graphite); font-weight: 500; }
+.set-me > span { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); color: var(--text); font-weight: 500; }
 .set-danger { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 14px; padding: 16px; border-radius: var(--r-sm); background: var(--warn-bg); color: var(--text); font-size: 13px; }
 .set-danger ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; }
 .set-danger .input { max-width: 260px; background: var(--surface); }
@@ -78,6 +78,8 @@
 .look-preset:active { transform: scale(.98); }
 .look-preset[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
 .look-preset[aria-pressed="true"]::after { content: ""; position: absolute; top: 50%; right: 10px; margin-top: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.2l2.6 2.6L13 6.4' fill='none' stroke='%23111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px no-repeat; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+/* On dark the check is light on the page, as the text is. */
+:root[data-theme="dark"] .look-preset[aria-pressed="true"]::after { background-color: var(--text); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.2l2.6 2.6L13 6.4' fill='none' stroke='%23151517' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .look-preset-pv { flex: none; display: grid; grid-template-columns: 44px 52px; height: 44px; overflow: hidden; border-radius: var(--r-sm); }
 .look-preset-dark svg { width: 32px; height: 32px; }
 .look-preset-dark { display: grid; place-items: center; background: var(--graphite); }
@@ -95,8 +97,7 @@
 .look-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .look-swatch { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px 0 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font-weight: 500; font-size: 13px; cursor: pointer; transition: border-color 150ms ease, box-shadow 150ms ease, transform 160ms var(--ease-out); }
 .look-swatch:active { transform: scale(.97); }
-.look-swatch i { width: 26px; height: 26px; border-radius: 50%; }
-.look-swatch i.light { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.look-swatch i { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .look-swatch[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
 
 .look-custom { display: grid; gap: 12px; padding: 16px; border-radius: var(--r-sm); background: var(--surface-2); }

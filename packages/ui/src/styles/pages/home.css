@@ -58,10 +58,10 @@
   container: hero / inline-size; position: relative; min-width: 0; height: 100%;
   background:
     radial-gradient(closest-side at 58% 64%, var(--surface) 0%, color-mix(in srgb, var(--surface) 70%, transparent) 45%, transparent 100%),
-    radial-gradient(closest-side at 58% 92%, color-mix(in srgb, var(--good) 45%, transparent) 0%, transparent 100%);
+    radial-gradient(closest-side at 58% 92%, color-mix(in srgb, var(--good) var(--pc-glow, 45%), transparent) 0%, transparent 100%);
 }
 .dw[data-frame="tile"] .f-pc, .dw.tone-dark .f-pc { --pc-ground: var(--surface); }
-.dw[data-frame="tile"] .f-pc { background: radial-gradient(closest-side at 58% 92%, color-mix(in srgb, var(--good) 40%, transparent) 0%, transparent 100%); }
+.dw[data-frame="tile"] .f-pc { background: radial-gradient(closest-side at 58% 92%, color-mix(in srgb, var(--good) var(--pc-glow, 40%), transparent) 0%, transparent 100%); }
 .f-pc-in { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 0 32px; }
 .f-pc-top { position: relative; z-index: 2; grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
 .f-pc-top > * { pointer-events: auto; }
@@ -116,7 +116,7 @@
 .f-chips { position: relative; z-index: 2; grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 12px; }
 .f-chip { display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px 0 5px; border: 0; border-radius: var(--r-sm); background: var(--chip); box-shadow: 0 0 0 1px var(--line); color: var(--text-2); font: 500 13px var(--font); cursor: pointer; transition: box-shadow 150ms ease, color 150ms ease, transform 160ms var(--ease-out); }
 .f-chip:active { transform: scale(.97); }
-.f-chip i { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--good-bg); color: var(--graphite); }
+.f-chip i { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--good-bg); color: var(--text); }
 .f-chip i svg { width: 16px; height: 16px; }
 .f-chip b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
 .f-chip.hot i { background: var(--look); }
@@ -468,7 +468,7 @@
 .pl-tl-pill.played { background: var(--s-a); }
 .pl-tl-pill.hot { background: var(--s-b); }
 .pl-tl-pill.background { background: var(--s-c); color: var(--s-c-ink); }
-.pl-tl-pill > i { width: min(30px, calc(100% - 4px)); aspect-ratio: 1; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--graphite); color: #FFFFFF; font: 700 11px var(--font); font-style: normal; letter-spacing: .02em; }
+.pl-tl-pill > i { width: min(30px, calc(100% - 4px)); aspect-ratio: 1; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--primary); color: var(--primary-text); font: 700 11px var(--font); font-style: normal; letter-spacing: .02em; }
 .dw.tone-dark .pl-tl-pill > i { background: rgba(0, 0, 0, .55); }
 .pl-tl[data-style="pills"] .pl-tl-row { align-items: stretch; }
 .pl-tl[data-style="pills"] .pl-tl-lane { background-image: linear-gradient(to right, var(--s-track) 1px, transparent 1px); box-shadow: inset -1px 0 0 var(--s-track); }

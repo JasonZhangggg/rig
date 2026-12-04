@@ -112,8 +112,8 @@
 .switch small { color: var(--text-3); font-size: 13px; font-weight: 500; }
 .switch i { position: relative; width: 46px; height: 28px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); transition: background .18s; }
 .switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transition: transform .18s var(--ease-out); }
-.switch[aria-checked="true"] i { background: var(--graphite); }
-.switch[aria-checked="true"] i::after { transform: translateX(18px); }
+.switch[aria-checked="true"] i { background: var(--primary); }
+.switch[aria-checked="true"] i::after { transform: translateX(18px); background: var(--primary-text); }
 
 @media (prefers-reduced-motion: reduce) { .part-temp, .live-tick { animation: none; } .live-meter i > b, .live-load i { transition: none; } }
 

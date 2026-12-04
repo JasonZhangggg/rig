@@ -106,3 +106,49 @@
 :root[data-motion="reduce"] *,
 :root[data-motion="reduce"] ::before,
 :root[data-motion="reduce"] ::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+
+/* ---------- Dark ----------
+   Picked in Settings, Appearance; light is how Rig ships. A near-black window with the sidebar on it, the page a step
+   lighter, its quiet fills a step lighter again, hairlines in white at a few percent. Filled controls turn light with
+   dark words. appearance.ts sets the page tone's grounds and the data shades; these are Cool and Brass, so the window
+   is already dark before the app starts. --raised, --primary-hover, --foam-text, --bubble, --bubble-text and --pc-glow
+   exist only here: in light the rules that read them fall back to what light always had. */
+:root[data-theme="dark"] {
+  --ground: #0E0E10;
+  --band: #1F1F23;
+  --bg: #1B1B1E;
+  --surface: #151517;
+  --surface-2: #1B1B1E;
+  /* A plain button, a field and the picked part of a segmented control: a step up from the page, so they read as raised. */
+  --raised: #1F1F23;
+  --line: rgba(255, 255, 255, .08);
+  --line-strong: rgba(255, 255, 255, .14);
+  --text: #EDEDEF;
+  --text-2: #A3A3AB;
+  --text-3: #8E8E96;
+  --foam: #282538;
+  --foam-text: #D6CFF5;
+  --primary: #E6E6E9;
+  --primary-hover: #FFFFFF;
+  --primary-text: #151517;
+  --focus: #C9C9CF;
+  /* Your own messages in Ask: a raised grey, not a light slab. */
+  --bubble: #2A2A2F;
+  --bubble-text: var(--text);
+  /* The brass light under the PC on Home: a glow on white, a smudge on near-black unless it's kept faint. */
+  --pc-glow: 12%;
+  --sel: color-mix(in srgb, var(--text) 9%, transparent);
+  --hover: color-mix(in srgb, var(--text) 5%, transparent);
+
+  --good: #E6D3A3; --good-mark: #E6D3A3; --good-text: #E6D3A3; --good-bg: #36332D;
+  --look: #D9804F; --look-text: #D9804F; --look-bg: #342620;
+  --info: var(--text);
+  --red: #CF3B31; --red-text: #FF8F85; --red-bg: #3A1D1B;
+
+  --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07); --s-edge: rgba(255, 255, 255, .06);
+  --scrim: rgba(0, 0, 0, .55);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow-md: 0 0 0 1px rgba(255, 255, 255, .06), 0 4px 16px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .3);
+  --shadow-lg: 0 0 0 1px rgba(255, 255, 255, .07), 0 16px 48px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .3);
+  color-scheme: dark;
+}

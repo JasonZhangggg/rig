@@ -2,7 +2,7 @@
    Neighbours glide with a small spring; the dragged tile follows the pointer with no transition at all.
    On a phone the dashboard is one column and each tile takes its natural height. */
 .dash {
-  --dr: var(--r); --pad: 16px; --edit-line: color-mix(in srgb, var(--graphite) 26%, transparent);
+  --dr: var(--r); --pad: 16px; --edit-line: color-mix(in srgb, var(--text) 26%, transparent);
   --spring: cubic-bezier(.2, .9, .3, 1.2); --glide: .22s;
   position: relative;
 }
@@ -76,7 +76,7 @@
 /* The handle: a small pill on the tile's top edge. Out of customizing it shows on hover and focus, so it's there when wanted. */
 .dw-grip {
   position: absolute; z-index: 4; top: -11px; left: 50%; width: 44px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-sm);
-  background: var(--graphite); color: #FFFFFF; box-shadow: 0 2px 8px rgba(27, 27, 31, .18); cursor: grab; touch-action: none;
+  background: var(--primary); color: var(--primary-text); box-shadow: 0 2px 8px rgba(27, 27, 31, .18); cursor: grab; touch-action: none;
   opacity: 0; transform: translateX(-50%) scale(.9); transition: opacity .16s, transform .16s var(--ease-out);
 }
 .dw-grip svg { width: 20px; height: 12px; }
@@ -98,7 +98,7 @@
 .dw-ctl { position: absolute; z-index: 5; }
 .dw-del, .dw-opt {
   --b: 26px; width: var(--b); height: var(--b); display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
-  background: var(--graphite); color: #FFFFFF; box-shadow: 0 2px 10px rgba(27, 27, 31, .24); cursor: pointer;
+  background: var(--primary); color: var(--primary-text); box-shadow: 0 2px 10px rgba(27, 27, 31, .24); cursor: pointer;
   animation: dw-pop .22s var(--spring) both; transition: transform .12s var(--ease-out);
 }
 .dw-del { top: calc(-12px - var(--b) / 2); left: calc(-12px - var(--b) / 2); }
@@ -106,7 +106,7 @@
 .dw-del:active, .dw-opt:active { transform: scale(.9); }
 @media (hover: hover) and (pointer: fine) {
   .dw-del, .dw-opt, .dw-steps button { transition: transform .12s var(--ease-out), background-color .15s; }
-  .dw-del:hover, .dw-opt:hover, .dw-steps button:not(:disabled):hover { background: color-mix(in srgb, var(--graphite) 80%, #FFFFFF); transform: scale(1.08); }
+  .dw-del:hover, .dw-opt:hover, .dw-steps button:not(:disabled):hover { background: color-mix(in srgb, var(--primary) 80%, var(--surface)); transform: scale(1.08); }
   .dw-del:active, .dw-opt:active, .dw-steps button:not(:disabled):active { transform: scale(.9); }
 }
 .dg.react-draggable-dragging .dw-ctl { opacity: 0; pointer-events: none; transition: opacity .1s; }
@@ -128,17 +128,17 @@
 
 .dw-steps { --b: 40px; top: -27px; right: 8px; display: flex; gap: 6px; }
 .dash[data-cols="1"] .dw-steps { right: 0; }
-.dw-steps button { width: var(--b); height: var(--b); display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--graphite); color: #FFFFFF; box-shadow: 0 2px 10px rgba(27, 27, 31, .22); cursor: pointer; transition: transform .12s var(--ease-out); }
+.dw-steps button { width: var(--b); height: var(--b); display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--primary); color: var(--primary-text); box-shadow: 0 2px 10px rgba(27, 27, 31, .22); cursor: pointer; transition: transform .12s var(--ease-out); }
 .dw-steps button:not(:disabled):active { transform: scale(.9); }
 .dw-steps button:disabled { opacity: .35; cursor: default; }
 .dw-steps svg { width: 18px; height: 18px; }
 
 /* Resize handles: a corner bracket and two edge pills. Always there while customizing, on hover otherwise. */
 .dw-rh { position: absolute; z-index: 6; touch-action: none; opacity: 0; transition: opacity .16s; }
-.dw-rh { --rh: color-mix(in srgb, var(--graphite) 55%, transparent); }
+.dw-rh { --rh: color-mix(in srgb, var(--text) 55%, transparent); }
 .dw-rh::before { content: ""; position: absolute; transition: background .15s, border-color .15s, scale .15s var(--spring); }
-.dg.resizing .dw-rh { --rh: var(--graphite); }
-@media (hover: hover) and (pointer: fine) { .dw-rh:hover { --rh: var(--graphite); } }
+.dg.resizing .dw-rh { --rh: var(--text); }
+@media (hover: hover) and (pointer: fine) { .dw-rh:hover { --rh: var(--text); } }
 .dw-rh-se { right: -12px; bottom: -12px; width: 34px; height: 34px; cursor: nwse-resize; }
 .dw-rh-se::before { right: 9px; bottom: 9px; width: 14px; height: 14px; border-right: 3px solid var(--rh); border-bottom: 3px solid var(--rh); border-bottom-right-radius: 8px; }
 .dw-rh-e { top: 50%; right: -12px; width: 24px; height: 64px; margin-top: -32px; cursor: ew-resize; }
@@ -162,7 +162,7 @@
 .dash.editing .dw-body { pointer-events: none; user-select: none; }
 .dash.editing .dg[data-lift] > .dw, .dash.editing .dg.react-draggable-dragging > .dw, .dash.editing .dg.resizing > .dw { animation: none; cursor: grabbing; }
 .dg.react-draggable-dragging > .dw::after { opacity: 0; }
-.dg.resizing > .dw::after { border-style: solid; border-color: var(--graphite); }
+.dg.resizing > .dw::after { border-style: solid; border-color: var(--text); }
 .dash.dragging, .dash.dragging * { user-select: none; }
 @keyframes dw-jiggle {
   0%, 100% { rotate: calc(var(--jig) * -1); }
@@ -280,7 +280,7 @@
 .dtog input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .dtog i { position: relative; width: 30px; height: 18px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); transition: background .15s; }
 .dtog i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(27, 27, 31, .2); transition: transform .16s var(--ease-out); }
-.dtog input:checked + i { background: var(--graphite); }
+.dtog input:checked + i { background: var(--primary); }
 .dtog input:checked + i::after { transform: translateX(12px); }
 .dtog input:focus-visible + i { outline: 2px solid var(--focus); outline-offset: 2px; }
 .dtog input:disabled + i { opacity: .45; }
@@ -339,12 +339,12 @@
 /* What the pointer carries while a widget is dragged out: its name, until it's over Home and the widget itself shows there. */
 .dgal-ghost {
   position: fixed; z-index: 80; top: 0; left: 0; display: flex; align-items: center; gap: 8px; margin: 10px 0 0 12px; padding: 8px 14px 8px 10px;
-  border-radius: var(--r-sm); background: var(--graphite); color: #FFFFFF; box-shadow: var(--shadow-lg); font: 500 13px var(--font); pointer-events: none; white-space: nowrap;
+  border-radius: var(--r-sm); background: var(--primary); color: var(--primary-text); box-shadow: var(--shadow-lg); font: 500 13px var(--font); pointer-events: none; white-space: nowrap;
 }
 .dgal-ghost svg { width: 16px; height: 10px; opacity: .7; }
 :root[data-placing], :root[data-placing] * { cursor: grabbing !important; }
 /* A widget held over Home shows where it would land, lifted, before it's let go. */
-.dash-grid > .dg[data-incoming] > .dw { animation: none; outline: 2px solid var(--graphite); outline-offset: 5px; box-shadow: var(--shadow-lg); }
+.dash-grid > .dg[data-incoming] > .dw { animation: none; outline: 2px solid var(--text); outline-offset: 5px; box-shadow: var(--shadow-lg); }
 .dash-grid > .dg[data-incoming] > :is(.dw-grip, .dw-del, .dw-opt) { visibility: hidden; }
 /* A widget just added lights up for a moment so the eye finds it. */
 .dg[data-fresh] > .dw { animation: dw-fresh 1.5s var(--ease-out) both; }

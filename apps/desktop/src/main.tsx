@@ -3,7 +3,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { createRigAi } from "@rig/ai";
 import { CloudClient, LocalClient, MemoryStore, type AiData, type HelperLink } from "@rig/core";
 import { SimulatedLink, createDemoAi, fixtures } from "@rig/core/demo";
-import { RigApp, Splash } from "@rig/ui";
+import { applyStoredAppearance, RigApp, Splash } from "@rig/ui";
 import { approveStep, inTauri, openLogs, tauriAi, tauriAutostart, tauriLink, tauriRecorder, tauriStore, tauriToken } from "./tauri";
 import { notifyAlerts, notifyRecording } from "./notify";
 import { quietWhenHidden } from "./quiet";
@@ -31,6 +31,8 @@ async function pickLink(): Promise<HelperLink> {
 }
 
 if (inTauri) { logUncaught(); watchForUpdates(); installContextMenu(); }
+// Light or dark before the first frame, so the starting splash is already in the picked theme.
+applyStoredAppearance();
 
 const root = createRoot(document.getElementById("root")!);
 

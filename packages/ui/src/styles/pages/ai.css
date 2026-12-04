@@ -27,7 +27,7 @@
 .ai-way-pick:not([aria-checked="true"], [aria-disabled="true"]):active { background: var(--sel); }
 .ai-radio { position: relative; width: 18px; height: 18px; margin-top: 2px; border: 1.5px solid var(--line-strong); border-radius: 50%; transition: border-color 150ms ease, background-color 150ms ease; }
 .ai-radio::after { content: ""; position: absolute; inset: 0; margin: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--primary-text); opacity: 0; transform: scale(.4); transition: opacity 150ms ease, transform 200ms var(--ease-out); }
-[aria-checked="true"] > .ai-radio { border-color: var(--graphite); background: var(--graphite); }
+[aria-checked="true"] > .ai-radio { border-color: var(--primary); background: var(--primary); }
 [aria-checked="true"] > .ai-radio::after { opacity: 1; transform: none; }
 [aria-disabled="true"] > .ai-radio { border-style: dashed; }
 .ai-way-text { display: grid; gap: 2px; min-width: 0; }

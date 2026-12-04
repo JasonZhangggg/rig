@@ -1,5 +1,5 @@
 import type { SceneTheme } from "./scene";
-import { chromeOf, sceneColorsOf, type Appearance } from "./appearance";
+import { chromeOf, mix, sceneColorsOf, themeOf, type Appearance } from "./appearance";
 
 /** The 3D look: a light case drawn in ink on a see-through stage, lit in brass. UI colors live in styles/tokens.css. */
 export const sceneTheme: SceneTheme = {
@@ -13,12 +13,27 @@ export const sceneTheme: SceneTheme = {
   glow: 0.4, glowBlend: "normal", interior: 1.5, pedestal: "#FFFFFF", pedestalRim: 0.35,
 };
 
-/** The 3D look in the colors picked in Settings, Appearance. */
+/**
+ * The same PC on the dark theme: a mid-grey case drawn in pale ink, so it reads as a solid object on the near-black
+ * page instead of a black box or a lit white one. More rim light picks out its back edges.
+ */
+export const sceneThemeDark: SceneTheme = {
+  ...sceneTheme,
+  bg: "#151517", floor: "#1B1B1E", caseColor: "#5C5F66", trim: "#B9BCC3", glass: "#5A606A", glassOpacity: 0.14,
+  fins: "#8A8D92", laptopShell: "#55585E", trackpad: "#46494F",
+  hemi: 0.95, key: 1.9, rim: 1.1, rimColor: "#D8DAE0", exposure: 1.05, shadow: 0.5,
+  glow: 0.35, glowBlend: "add", interior: 1.2, pedestal: "#202125", pedestalRim: 0.3,
+};
+
+/** The 3D look in the theme and colors picked in Settings, Appearance. On dark the ink is pale, not the dark chrome. */
 export function sceneThemeFor(a: Appearance): SceneTheme {
   const c = sceneColorsOf(a);
+  const dark = themeOf(a) === "dark";
   return {
-    ...sceneTheme, trim: chromeOf(a).graphite,
-    heatCool: c.heatCool, heatWarm: c.heatWarm, heatHot: c.heatHot, highlight: c.highlight, accent: c.highlight,
+    ...(dark ? sceneThemeDark : sceneTheme), trim: dark ? sceneThemeDark.trim : chromeOf(a).graphite,
+    heatCool: c.heatCool, heatWarm: c.heatWarm, heatHot: c.heatHot, highlight: c.highlight,
+    // Light strips and fan rings glow on a dark page, so there they take the color half sunk into the case.
+    accent: dark ? mix(c.highlight, sceneThemeDark.caseColor, 0.6) : c.highlight,
   };
 }
 

@@ -1,5 +1,5 @@
-// How Rig looks on this device: the data colors, the chrome around them, corners,
-// spacing, text size and motion. The stylesheet reads the tokens set here, so a
+// How Rig looks on this device: light or dark, the data colors, the chrome around
+// them, corners, spacing, text size and motion. The stylesheet reads the tokens set here, so a
 // change shows on every screen at once.
 
 export type RGB = [number, number, number];
@@ -141,13 +141,42 @@ export const chromes: Chrome[] = [
   { id: "plum", name: "Plum", graphite: "#261B29", raised: "#332536" },
 ];
 
-/** The window's ground (the sidebar sits on it), a step down from it, and the quiet fill inside a page. Pages themselves are white. */
-export interface PageTone { id: string; name: string; ground: string; band: string; bg: string }
+/** A page tone on the dark theme: the window, a step up from it, the quiet fill inside a page, and the page itself. */
+export interface DarkTone { ground: string; band: string; bg: string; surface: string }
+/**
+ * The window's ground (the sidebar sits on it), a step down from it, and the quiet fill inside a page. On light, pages
+ * themselves are white; on dark, each tone has its own near-black set.
+ */
+export interface PageTone { id: string; name: string; ground: string; band: string; bg: string; dark: DarkTone }
 export const pageTones: PageTone[] = [
-  { id: "cool", name: "Cool", ground: "#F4F4F5", band: "#ECECEE", bg: "#F7F7F8" },
-  { id: "warm", name: "Warm", ground: "#F4F2EE", band: "#ECE9E3", bg: "#F8F6F3" },
-  { id: "mist", name: "Mist", ground: "#EEF1F5", band: "#E4E8EE", bg: "#F4F6F9" },
+  { id: "cool", name: "Cool", ground: "#F4F4F5", band: "#ECECEE", bg: "#F7F7F8", dark: { ground: "#0E0E10", band: "#1F1F23", bg: "#1B1B1E", surface: "#151517" } },
+  { id: "warm", name: "Warm", ground: "#F4F2EE", band: "#ECE9E3", bg: "#F8F6F3", dark: { ground: "#100F0E", band: "#21201D", bg: "#1D1C1A", surface: "#171615" } },
+  { id: "mist", name: "Mist", ground: "#EEF1F5", band: "#E4E8EE", bg: "#F4F6F9", dark: { ground: "#0C0E11", band: "#1D2025", bg: "#191C21", surface: "#13161A" } },
 ];
+
+/** Light is how Rig ships. Follow system takes Windows' (or the browser's) light or dark setting, and changes with it. */
+export const themes = [
+  { id: "light", name: "Light" },
+  { id: "dark", name: "Dark" },
+  { id: "system", name: "Follow system" },
+] as const;
+export type ThemePick = (typeof themes)[number]["id"];
+export type Theme = Exclude<ThemePick, "system">;
+
+let schemeQuery: MediaQueryList | null = null;
+const darkQuery = () => {
+  if (!schemeQuery && typeof window !== "undefined") schemeQuery = window.matchMedia?.("(prefers-color-scheme: dark)") ?? null;
+  return schemeQuery;
+};
+/** True when the system asks for dark. */
+export const systemDark = () => darkQuery()?.matches ?? false;
+/** Calls back when the system switches between light and dark. */
+export function onSystemTheme(f: () => void) {
+  const q = darkQuery();
+  if (!q?.addEventListener) return () => {};
+  q.addEventListener("change", f);
+  return () => q.removeEventListener("change", f);
+}
 
 export const cornerSets = [
   { id: "soft", name: "Soft", r: 10, sm: 6 },
@@ -172,6 +201,7 @@ export const motions = [
 ] as const;
 
 export interface Appearance {
+  theme: ThemePick;
   /** A preset's id, or "custom". */
   palette: string;
   custom: DataColors;
@@ -184,7 +214,7 @@ export interface Appearance {
 }
 
 export const defaultAppearance: Appearance = {
-  palette: "brass", custom: { ...brass.colors }, chrome: "graphite", page: "cool", corners: "soft", density: "comfortable", text: "default", motion: "system",
+  theme: "light", palette: "brass", custom: { ...brass.colors }, chrome: "graphite", page: "cool", corners: "soft", density: "comfortable", text: "default", motion: "system",
 };
 
 const oneOf = <T extends string>(v: unknown, ids: readonly { id: T }[], fallback: T): T => (ids.some((x) => x.id === v) ? (v as T) : fallback);
@@ -196,6 +226,7 @@ export function parseAppearance(raw: string | null | undefined): Appearance {
   const d = defaultAppearance;
   const c = (v.custom && typeof v.custom === "object" ? v.custom : {}) as Partial<DataColors>;
   return {
+    theme: oneOf(v.theme, themes, d.theme),
     palette: v.palette === "custom" ? "custom" : oneOf(v.palette, palettes, d.palette),
     custom: { good: isHex(c.good) ? c.good : d.custom.good, look: isHex(c.look) ? c.look : d.custom.look, expected: isHex(c.expected) ? c.expected : d.custom.expected },
     chrome: oneOf(v.chrome, chromes, d.chrome),
@@ -215,39 +246,52 @@ export const chromeOf = (a: Appearance) => chromes.find((c) => c.id === a.chrome
 export const pageOf = (a: Appearance) => pageTones.find((p) => p.id === a.page) ?? pageTones[0];
 export const presetOf = (a: Appearance) => (a.palette === "custom" ? null : palettes.find((p) => p.id === a.palette) ?? brass);
 export const colorsOf = (a: Appearance): DataColors => presetOf(a)?.colors ?? a.custom;
+/** Light or dark as shown right now: the pick, or the system's when following it. */
+export const themeOf = (a: Appearance): Theme => (a.theme === "system" ? (systemDark() ? "dark" : "light") : a.theme);
 
-/** Light backgrounds text sits on: cards, the page and its bands. */
-const lightGrounds = (page: PageTone) => ["#FFFFFF", page.bg, page.band];
+/** The grounds text sits on. Light: cards, the page and its bands. Dark: the page, its fills and the window. */
+const groundsOf = (page: PageTone, theme: Theme) =>
+  (theme === "dark" ? [page.dark.surface, page.dark.bg, page.dark.band, page.dark.ground] : ["#FFFFFF", page.bg, page.band]);
+/** Where a chart mark sits: the page and its quiet fill. */
+const markGrounds = (page: PageTone, theme: Theme) => (theme === "dark" ? [page.dark.surface, page.dark.bg] : ["#FFFFFF", page.bg]);
 
 /** A pale wash of a color for chips and highlighted rows. */
 const tint = (c: string) => { for (let k = 55; k < 100; k++) { const t = mix(c, "#FFFFFF", k / 100); if (luminance(t) >= 0.8) return t; } return mix(c, "#FFFFFF", 0.95); };
+/** The same wash on a dark page: the color sunk most of the way into it. */
+const shade = (c: string, page: PageTone) => mix(c, page.dark.surface, 0.84);
 
-/** Works out text, mark, wash and on-graphite shades for a set of data colors, so text keeps AA contrast on light and dark. */
-export function derive(colors: DataColors, chrome: Chrome = chromes[0], page: PageTone = pageTones[0]): Derived {
-  const grounds = lightGrounds(page), dark = [chrome.graphite, chrome.raised];
-  const goodBg = tint(colors.good), lookBg = tint(colors.look);
+/**
+ * Works out text, mark, wash and on-graphite shades for a set of data colors, so text keeps AA contrast on the theme's
+ * grounds and on the chrome. On light, text darkens until it reads; on dark, it lightens.
+ */
+export function derive(colors: DataColors, chrome: Chrome = chromes[0], page: PageTone = pageTones[0], theme: Theme = "light"): Derived {
+  const grounds = groundsOf(page, theme), dark = [chrome.graphite, chrome.raised];
+  const way = theme === "dark" ? "lighter" : "darker";
+  const wash = (c: string) => (theme === "dark" ? shade(c, page) : tint(c));
+  const goodBg = wash(colors.good), lookBg = wash(colors.look);
   return {
     goodBg, lookBg,
-    goodMark: shiftUntil(colors.good, "darker", (c) => passes(c, ["#FFFFFF", page.bg], 4)),
-    goodText: shiftUntil(colors.good, "darker", (c) => passes(c, [...grounds, goodBg], 5.2)),
-    lookText: shiftUntil(colors.look, "darker", (c) => passes(c, [...grounds, lookBg], 4.6)),
+    goodMark: shiftUntil(colors.good, way, (c) => passes(c, markGrounds(page, theme), 4)),
+    goodText: shiftUntil(colors.good, way, (c) => passes(c, [...grounds, goodBg], 5.2)),
+    lookText: shiftUntil(colors.look, way, (c) => passes(c, [...grounds, lookBg], 4.6)),
     goodOnDark: shiftUntil(colors.good, "lighter", (c) => passes(c, dark, 4.6)),
     lookOnDark: shiftUntil(colors.look, "lighter", (c) => passes(c, dark, 4.6)),
   };
 }
 
-/** Whether derived shades keep AA text contrast on the light grounds and on the chrome. */
-export function meetsContrast(d: Derived, chrome: Chrome = chromes[0], page: PageTone = pageTones[0]) {
-  const grounds = lightGrounds(page), dark = [chrome.graphite, chrome.raised];
+/** Whether derived shades keep AA text contrast on the theme's grounds and on the chrome, and marks show on the page. */
+export function meetsContrast(d: Derived, chrome: Chrome = chromes[0], page: PageTone = pageTones[0], theme: Theme = "light") {
+  const grounds = groundsOf(page, theme), dark = [chrome.graphite, chrome.raised];
   return passes(d.goodText, [...grounds, d.goodBg], 4.5) && passes(d.lookText, [...grounds, d.lookBg], 4.5)
-    && passes(d.goodOnDark, dark, 4.5) && passes(d.lookOnDark, dark, 4.5) && passes(d.goodMark, ["#FFFFFF"], 3);
+    && passes(d.goodOnDark, dark, 4.5) && passes(d.lookOnDark, dark, 4.5) && passes(d.goodMark, markGrounds(page, theme).slice(0, 1), 3);
 }
 
-/** The data colors with their derived shades, as the current appearance has them. */
+/** The data colors with their derived shades, as the current appearance has them. Brass's pinned shades are for light. */
 export function paletteOf(a: Appearance) {
-  const preset = presetOf(a), colors = colorsOf(a), chrome = chromeOf(a), page = pageOf(a);
-  const pinned = preset?.derived && meetsContrast(preset.derived, chrome, page) ? preset.derived : null;
-  return { colors, ...(pinned ?? derive(colors, chrome, page)) };
+  const preset = presetOf(a), colors = colorsOf(a), chrome = chromeOf(a), page = pageOf(a), theme = themeOf(a);
+  const own = theme === "light" ? preset?.derived : undefined;
+  const pinned = own && meetsContrast(own, chrome, page, theme) ? own : null;
+  return { colors, ...(pinned ?? derive(colors, chrome, page, theme)) };
 }
 
 export function sceneColorsOf(a: Appearance): SceneColors {
@@ -260,9 +304,12 @@ export function sceneColorsOf(a: Appearance): SceneColors {
   };
 }
 
-/** Every CSS custom property the appearance sets on the page. */
+/** Every CSS custom property the appearance sets on the page. The rest of the dark theme is in styles/tokens.css. */
 export function tokensOf(a: Appearance): Record<string, string> {
-  const p = paletteOf(a), chrome = chromeOf(a), page = pageOf(a);
+  const p = paletteOf(a), chrome = chromeOf(a), page = pageOf(a), d = page.dark;
+  const grounds = themeOf(a) === "dark"
+    ? { "--ground": d.ground, "--band": d.band, "--bg": d.bg, "--surface": d.surface, "--surface-2": d.bg }
+    : { "--ground": page.ground, "--band": page.band, "--bg": page.bg, "--surface": "#FFFFFF", "--surface-2": page.bg };
   const corners = cornerSets.find((c) => c.id === a.corners) ?? cornerSets[0];
   const density = densities.find((d) => d.id === a.density) ?? densities[0];
   return {
@@ -270,18 +317,22 @@ export function tokensOf(a: Appearance): Record<string, string> {
     "--look": p.colors.look, "--look-text": p.lookText, "--look-bg": p.lookBg, "--look-on-dark": p.lookOnDark,
     "--expected": p.colors.expected,
     "--graphite": chrome.graphite, "--graphite-2": chrome.raised,
-    "--ground": page.ground, "--band": page.band, "--bg": page.bg, "--surface-2": page.bg,
+    ...grounds,
     "--r": `${corners.r}px`, "--r-sm": `${corners.sm}px`,
     "--gap": `${density.gap}px`, "--fs": `${density.fs}px`,
   };
 }
 
+/** The color behind everything, for the window's title bar and a phone's status bar. */
+export const groundOf = (a: Appearance) => (themeOf(a) === "dark" ? pageOf(a).dark.ground : pageOf(a).ground);
+
 /** Puts an appearance on the page and tells the canvases (3D PC, sign-in art) to repaint. */
 export function applyAppearance(a: Appearance, root: HTMLElement = document.documentElement) {
   for (const [k, v] of Object.entries(tokensOf(a))) root.style.setProperty(k, v);
+  root.dataset.theme = themeOf(a);
   if (a.motion === "reduce") root.dataset.motion = "reduce"; else delete root.dataset.motion;
   if (a.text === "default") delete root.dataset.text; else root.dataset.text = a.text;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", pageOf(a).ground);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", groundOf(a));
   window.dispatchEvent(new Event(APPEARANCE_EVENT));
 }
 

@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { createDemoAi, DemoClient, resetDemoAi } from "@rig/core/demo";
-import { RigApp } from "@rig/ui";
+import { applyStoredAppearance, RigApp } from "@rig/ui";
 import { CloudClient, paths, type AiData, type ServerConfig } from "@rig/core";
 import { webAi } from "./ai";
 
@@ -10,6 +10,8 @@ import { webAi } from "./ai";
 const params = new URLSearchParams(location.search);
 const demo = params.has("demo");
 const root = createRoot(document.getElementById("root")!);
+// Light or dark before the first frame, so the loading screen is already in the picked theme.
+applyStoredAppearance();
 
 if (demo) {
   if (params.get("ai") === "reset") {

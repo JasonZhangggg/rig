@@ -29,8 +29,8 @@
 .fp-brand { position: relative; display: flex; align-items: center; gap: 2px; margin-bottom: 6px; }
 .fp-brand .sh-menu { left: 0; right: 0; top: calc(100% + 4px); transform-origin: top left; }
 .fp-brand-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 6px; border: 0; background: transparent; border-radius: var(--r-sm); cursor: pointer; color: var(--text); text-align: left; }
-.fp-logo { position: relative; width: 26px; height: 26px; flex: none; border-radius: 7px; background: var(--graphite); color: #FFFFFF; display: grid; place-items: center; font: 600 13px var(--font); }
-.fp-logo i { position: absolute; right: 5px; bottom: 6px; width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, .55); }
+.fp-logo { position: relative; width: 26px; height: 26px; flex: none; border-radius: 7px; background: var(--primary); color: var(--primary-text); display: grid; place-items: center; font: 600 13px var(--font); }
+.fp-logo i { position: absolute; right: 5px; bottom: 6px; width: 4px; height: 4px; border-radius: 50%; background: color-mix(in srgb, var(--primary-text) 55%, transparent); }
 .fp-brand-txt { display: grid; min-width: 0; }
 .fp-brand-txt b { font: 600 13px/16px var(--font); }
 .fp-brand-txt small { font: 400 12px/16px var(--font); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -66,11 +66,11 @@
 .fp-setup b { font-size: 13px; font-weight: 500; }
 .fp-setup p { font-size: 12px; line-height: 1.45; color: var(--text-2); margin: 0 0 6px; }
 .fp-setup-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
-.fp-ring { width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(var(--graphite) var(--p), var(--band) 0); -webkit-mask: radial-gradient(circle, transparent 4px, #000 4.5px); mask: radial-gradient(circle, transparent 4px, #000 4.5px); }
+.fp-ring { width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(var(--text) var(--p), var(--band) 0); -webkit-mask: radial-gradient(circle, transparent 4px, #000 4.5px); mask: radial-gradient(circle, transparent 4px, #000 4.5px); }
 .fp-skip,
 .fp-next { height: 26px; padding: 0 9px; border-radius: var(--r-sm); border: 0; font: 500 12px var(--font); cursor: pointer; }
 .fp-skip { margin-left: auto; background: transparent; color: var(--text-2); }
-.fp-next { background: var(--graphite); color: #FFFFFF; }
+.fp-next { background: var(--primary); color: var(--primary-text); }
 
 .fp-foot { position: relative; flex: none; padding: 6px 8px 8px; }
 .fp-foot .sh-menu { left: 8px; right: 8px; }
@@ -105,7 +105,7 @@
   .fp-collapse:hover { background: var(--hover); color: var(--text); }
   .fp-item:not([aria-current="page"]):hover { background: var(--hover); }
   .fp-skip:hover { color: var(--text); }
-  .fp-next:hover { background: var(--graphite-2); }
+  .fp-next:hover { background: var(--primary-hover, var(--graphite-2)); }
 }
 @media (max-width: 760px) {
   .fp-frame,

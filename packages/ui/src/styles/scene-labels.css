@@ -3,7 +3,7 @@
    dark and light parts. On a phone there's no room for columns, so each part gets a numbered marker and a list
    under the model says what each number is. */
 .scene-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.callouts { --co-ink: var(--graphite); --co-halo: rgba(255, 255, 255, .78); position: absolute; inset: 0; pointer-events: none; font-family: var(--font); color: var(--text); }
+.callouts { --co-ink: var(--primary); --co-halo: color-mix(in srgb, var(--surface) 78%, transparent); position: absolute; inset: 0; pointer-events: none; font-family: var(--font); color: var(--text); }
 .callouts > .co-mark, .callouts > .co-label { position: absolute; top: 0; left: 0; will-change: transform; }
 .co-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .co-halo { fill: none; stroke: var(--co-halo); stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; }
@@ -38,13 +38,13 @@
 .callouts[data-mode="numbers"] .co-label, .callouts[data-mode="numbers"] .co-lines { display: none; }
 .callouts[data-mode="numbers"] .co-mark {
   display: grid; place-items: center; width: 22px; height: 22px; margin: -11px 0 0 -11px; box-sizing: border-box; border-radius: 50%;
-  background: var(--co-ink); color: #FFFFFF; font: 650 11px/1 var(--font); font-variant-numeric: tabular-nums;
-  box-shadow: 0 0 0 2px #FFFFFF, 0 2px 8px rgba(0, 0, 0, .28); pointer-events: auto; cursor: pointer;
+  background: var(--co-ink); color: var(--surface); font: 650 11px/1 var(--font); font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--surface), 0 2px 8px rgba(0, 0, 0, .28); pointer-events: auto; cursor: pointer;
 }
 .callouts[data-mode="numbers"] .co-mark::before { content: attr(data-n); }
 .callouts[data-mode="numbers"] .co-mark.is-warn { background: var(--look); color: #1B1B1F; }
-.callouts[data-mode="numbers"] .co-mark.is-behind { background: #FFFFFF; color: var(--co-ink); box-shadow: inset 0 0 0 1.5px var(--co-ink), 0 0 0 2px #FFFFFF; }
-.callouts[data-mode="numbers"] .co-mark.is-hot { box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 6px color-mix(in srgb, var(--good) 80%, transparent), 0 2px 8px rgba(0, 0, 0, .28); }
+.callouts[data-mode="numbers"] .co-mark.is-behind { background: var(--surface); color: var(--co-ink); box-shadow: inset 0 0 0 1.5px var(--co-ink), 0 0 0 2px var(--surface); }
+.callouts[data-mode="numbers"] .co-mark.is-hot { box-shadow: 0 0 0 2px var(--surface), 0 0 0 6px color-mix(in srgb, var(--good) 80%, transparent), 0 2px 8px rgba(0, 0, 0, .28); }
 .callouts[data-mode="numbers"].has-focus .co-mark:not(.is-hot) { opacity: .5; }
 .callouts[data-mode="numbers"] .co-legend {
   display: block; position: absolute; bottom: calc(8px + var(--stage-foot, 0px)); left: 8px; right: 8px; box-sizing: border-box; margin: 0; padding: 4px; list-style: none;
@@ -52,7 +52,7 @@
   backdrop-filter: blur(10px); box-shadow: 0 10px 28px rgba(0, 0, 0, .07); pointer-events: auto;
 }
 .co-legend li { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 8px; padding: 3px 6px; border-radius: var(--r-sm); cursor: pointer; font: 500 12px/1.25 var(--font); color: var(--text); }
-.co-legend li i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--co-ink); color: #FFFFFF; font: normal 650 11px/1 var(--font); }
+.co-legend li i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--co-ink); color: var(--surface); font: normal 650 11px/1 var(--font); }
 .co-legend li b { font-weight: 550; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .co-legend li b small { margin-left: 4px; color: var(--text-3); font-size: 11px; font-weight: 500; letter-spacing: .05em; }
 .co-legend li span { color: var(--text-2); font-variant-numeric: tabular-nums; }
