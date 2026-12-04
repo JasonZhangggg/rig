@@ -209,6 +209,7 @@
 .f-todo-row:active { background: var(--sel); }
 /* The row the 3D PC's note is on: a quiet fill, its why kept to one line, and what opening it does in its place. */
 .f-home[data-hero] .f-todo-row[data-picked] { background: var(--sel); }
+.f-todo-row[data-picked] small { color: var(--text-2); }
 .f-todo-act { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; color: var(--text); font: 600 13px/20px var(--font); font-style: normal; }
 .f-todo-act .f-go { color: currentColor; }
 .f-todo-ico { width: 18px; height: 20px; flex: none; display: grid; place-items: center; color: var(--text-3); }
@@ -936,7 +937,7 @@
    on the ground beside the model, where its words meet contrast on the ground itself. */
 .f-note { width: 140px; display: grid; justify-items: start; color: var(--text); }
 /* Over the model's edge, a faint wash of the ground behind the words keeps them readable on its darkest parts. */
-.f-note[data-over] { --wash: color-mix(in srgb, var(--ground) 80%, transparent); border-radius: 2px; background: var(--wash); box-shadow: 0 0 0 8px var(--wash); }
+.f-note[data-over] { --wash: color-mix(in srgb, var(--ground) 86%, transparent); border-radius: 2px; background: var(--wash); box-shadow: 0 0 0 8px var(--wash); }
 .f-note[data-side="right"] { justify-items: end; text-align: right; }
 .f-note-part { display: inline-flex; align-items: center; gap: 7px; color: var(--text); font: var(--t-cap); white-space: nowrap; }
 .f-note-part::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--st, var(--text-3)); }
