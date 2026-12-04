@@ -377,3 +377,39 @@
 @media (max-width: 760px) {
   .stage-card .f-marks { display: none; }
 }
+
+/* My PC in Home's language: the stage is open ground across the whole width, and the parts list and the picked pin's
+   card are frosted over it. The model keeps to the space left of the list; the labels name parts and leave figures to
+   the list. */
+@media (min-width: 1101px) {
+  .fp-main .pc-page:not(.is-part) .pc-view:not(:has(.closeup)) .stage-card { grid-column: 1 / -1; grid-row: 1; }
+  .fp-main .pc-page:not(.is-part) .pc-view:not(:has(.closeup)) .stage-card .stage-slot { --fit-inset: 20px 396px 20px 4px; }
+  .fp-main .pc-page:not(.is-part) .pc-view:not(:has(.closeup)) .stage-tools { left: auto; right: 408px; transform: none; }
+  .fp-main .pc-page:not(.is-part) .pc-view:not(:has(.closeup)) .pc-side { grid-column: 2; grid-row: 1; z-index: 3; align-self: stretch; padding: 0 0 0 0; }
+  .fp-main .pc-page:not(.is-part) .pc-view:not(:has(.closeup)) .parts {
+    background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-edge), 0 0 0 1px var(--line);
+    -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .fp-main .pc-page .parts, .pc-issue { background: var(--glass-solid) !important; }
+}
+.stage-card .co-value { display: none; }
+
+/* The picked pin's card: frosted, in the stage's lower left. */
+.pc-issue {
+  --st: var(--text-3);
+  position: absolute; z-index: 3; left: 16px; bottom: 16px; width: min(300px, calc(100% - 32px)); display: grid; gap: 4px; padding: 14px 16px 12px;
+  border-radius: var(--r-card); background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-edge), 0 0 0 1px var(--line);
+  -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
+}
+.pc-issue.look { --st: var(--look); } .pc-issue.bad { --st: var(--red); } .pc-issue.know { --st: var(--know); }
+.pc-issue-part { display: flex; align-items: center; gap: 7px; color: var(--text-2); font: var(--t-cap); }
+.pc-issue-part i { width: 7px; height: 7px; border-radius: 50%; background: var(--st); }
+.pc-issue-part span::before { content: "\00B7"; margin-right: 7px; }
+.pc-issue h2 { font: var(--t-title); }
+.pc-issue .f-todo-fig { margin: 4px 0 0; }
+.pc-issue-go { justify-self: start; margin-top: 6px; height: 30px; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: var(--primary); color: var(--primary-text); font: 600 13px/1 var(--font); cursor: pointer; transition: transform 120ms var(--ease-out); }
+.pc-issue-go:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { .pc-issue-go { transition: none; } .pc-issue-go:active { transform: none; } }
+@media (max-width: 760px) { .pc-issue { display: none; } }

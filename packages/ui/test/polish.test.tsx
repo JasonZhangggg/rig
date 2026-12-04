@@ -58,12 +58,12 @@ describe("Greeting", () => {
     expect(lead.textContent).toMatch(/Running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)\./);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Home");
     const tiles = (await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent);
-    expect(tiles.slice(0, 2).join(" | ")).toMatch(/^Things to look at \| Atlas /);
+    expect(tiles.slice(0, 3).join(" | ")).toMatch(/^Atlas .* \| Things to look at \| Temperatures now$/);
     // What's now comes first, then history, and each history chart says so in its title.
-    expect(tiles.slice(2)).toEqual(["Temperatures this week", "Storage", "Fans", "Ask Rig", "Evenings this week"]);
+    expect(tiles.slice(3)).toEqual(["Temperatures this week", "Storage", "Fans", "Ask Rig", "Evenings this week"]);
     expect(within(lead).getByRole("img", { name: /^Health score \d+ of 100$/ })).toBeTruthy();
-    // Each live temperature shows once, as now, under the 3D PC: the part by part list waits in Add widget.
-    expect(within(screen.getByRole("group", { name: "Temperatures now" })).getAllByText(/^\d+°$/)).toHaveLength(4);
+    // Each live temperature shows once, as now, in its own card beside the 3D PC: the part by part list waits in Add widget.
+    expect(within(screen.getByRole("region", { name: "Temperatures now" })).getAllByText(/^\d+°$/)).toHaveLength(4);
     expect(screen.queryByRole("list", { name: "Parts" })).toBeNull();
     // Storage has its summary: how full, and each drive by name.
     const storage = within(screen.getByRole("heading", { name: "Storage" }).closest("section")!);

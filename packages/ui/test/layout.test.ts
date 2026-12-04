@@ -2,7 +2,7 @@
 // resizing, and a seeded run of thousands of changes that must never leave a gap or an overlap. No page is drawn, so it's quick.
 import { describe, expect, it } from "vitest";
 import { classicDashboard } from "./classic-home";
-import { KINDS, KIND_ORDER, LAYOUT_VERSION, STEP, addCell, packOrder, arrange, cellsFor, chosenOf, clampCell, compactUp, defaultDashboard, dragFlow, heroShare, holes, limits, orderOf, parseDashboard, presetCells, resizeFlow, serialize, settle, stepTarget, stickyCell, type Cell, type Kind, type SizeName } from "../src/pages/overview/layout";
+import { KINDS, KIND_ORDER, LAYOUT_VERSION, STEP, addCell, packOrder, arrange, cellsFor, chosenOf, clampCell, besideHero, compactUp, defaultDashboard, dragFlow, heroShare, holes, limits, orderOf, parseDashboard, presetCells, resizeFlow, serialize, settle, stepTarget, stickyCell, type Cell, type Kind, type SizeName } from "../src/pages/overview/layout";
 
 const at = (cells: Cell[], i: string) => cells.find((c) => c.i === i)!;
 // Empty cells with a tile somewhere below them; a ragged bottom edge doesn't count.
@@ -23,14 +23,15 @@ describe("the saved layout", () => {
     expect(parseDashboard(JSON.stringify({ v: LAYOUT_VERSION + 1, widgets: [] }))).toEqual(fallback);
   });
 
-  it("starts with what needs a look beside the PC in 3D, then the week in cards, large, medium and small, with no gaps", () => {
+  it("starts with the PC in 3D on an open stage, two cards beside it, then the week in cards, with no gaps", () => {
     const d = defaultDashboard();
     const lg = d.layouts.lg!;
-    expect(orderOf(lg)).toEqual(["todo", "model", "temps", "storage", "fans", "asks", "evenings"]);
-    expect(at(lg, "todo")).toMatchObject({ x: 0, y: 0, w: 4 });
-    expect(at(lg, "model")).toMatchObject({ x: 4, y: 0, w: 8 });
-    // The first row's two are as tall as each other, so nothing is left empty under the PC.
-    expect(at(lg, "model")!.h).toBe(at(lg, "todo")!.h);
+    expect(orderOf(lg)).toEqual(["model", "todo", "now", "temps", "storage", "fans", "asks", "evenings"]);
+    // The PC takes two thirds of the first band; beside it a column of Things to look at over Temperatures now.
+    expect(at(lg, "model")).toMatchObject({ x: 0, y: 0, w: 8 });
+    expect(at(lg, "todo")).toMatchObject({ x: 8, y: 0, w: 4 });
+    expect(at(lg, "now")).toMatchObject({ x: 8, y: at(lg, "todo").h, w: 4 });
+    expect(at(lg, "todo").h + at(lg, "now").h).toBe(at(lg, "model").h);
     // The week's temperatures are the large card. Beside it two small cards share a row, over a medium one, to the same height.
     expect(at(lg, "temps")).toMatchObject({ x: 0, w: 6 });
     expect(at(lg, "storage")).toMatchObject({ x: 6, w: 3 });
@@ -39,21 +40,21 @@ describe("the saved layout", () => {
     expect(at(lg, "storage")!.h).toBe(at(lg, "fans")!.h);
     expect(at(lg, "storage")!.h + at(lg, "asks")!.h).toBe(at(lg, "temps")!.h);
     expect(at(lg, "evenings")).toMatchObject({ x: 0, w: 12 });
-    // At the right edge of the first row the PC is the page's centre, two thirds of it, standing beside the verdict too.
+    // The PC is the page's stage, two thirds of it, with the cards beside it frosted over its ground.
     expect(heroShare(d.widgets, lg, 12)).toBeCloseTo(8 / 12);
-    // A Home saved when the PC took five columns keeps it as the hero.
-    const before = lg.map((c) => (c.i === "model" ? { ...c, x: 7, w: 5 } : c.i === "todo" ? { ...c, w: 7 } : c));
-    expect(heroShare(d.widgets, before, 12)).toBeCloseTo(5 / 12);
-    // Wider than two thirds would leave the verdict no room, so the PC is a tile there.
-    expect(heroShare(d.widgets, lg.map((c) => (c.i === "model" ? { ...c, x: 3, w: 9 } : c)), 12)).toBe(0);
-    // Some sit on cards and some open on the page, each widget's own choice.
+    expect(besideHero(d.widgets, lg, 12).sort()).toEqual(["now", "todo"]);
+    // At the right edge, as a Home saved before had it, it's the stage too.
+    const before = lg.map((c) => (c.i === "model" ? { ...c, x: 4 } : c.i === "todo" ? { ...c, x: 0 } : c.i === "now" ? { ...c, x: 0 } : c));
+    expect(heroShare(d.widgets, before, 12)).toBeCloseTo(8 / 12);
+    // Wider than two thirds would leave the cards no room, so the PC is a tile there.
+    expect(heroShare(d.widgets, lg.map((c) => (c.i === "model" ? { ...c, w: 9 } : c)), 12)).toBe(0);
+    // The cards beside the PC and under it are cards; the PC stands open on the page.
     const frame = (k: string) => d.widgets.find((w) => w.kind === k)!.frame;
-    expect(["todo", "model"].map(frame)).toEqual(["open", "open"]);
-    expect(["temps", "storage", "fans", "asks", "evenings"].map(frame)).toEqual(["tile", "tile", "tile", "tile", "tile"]);
-    // The readout over the grid has the score, so Health waits in Add widget with the part by part list and the rest.
-    expect(d.widgets.filter((w) => !w.hidden).map((w) => w.kind).sort()).toEqual(["asks", "evenings", "fans", "model", "storage", "temps", "todo"]);
-    // Each temperature shows once as now: large under the 3D PC. The temperature chart is a range for each day, the week's history.
-    expect(d.widgets.find((w) => w.kind === "model")!.opts).toMatchObject({ reads: true, specs: false });
+    expect(frame("model")).toBe("open");
+    expect(["todo", "now", "temps", "storage", "fans", "asks", "evenings"].map(frame)).toEqual(Array(7).fill("tile"));
+    // The readout over the stage has the score, so Health waits in Add widget with the part by part list and the rest.
+    expect(d.widgets.filter((w) => !w.hidden).map((w) => w.kind).sort()).toEqual(["asks", "evenings", "fans", "model", "now", "storage", "temps", "todo"]);
+    // Each temperature shows once as now, in its own card; the temperature chart is a range for each day.
     expect(d.widgets.find((w) => w.kind === "temps")!.style).toBe("rows");
     expect(gaps(lg)).toBe(0);
   });
@@ -61,19 +62,21 @@ describe("the saved layout", () => {
   it("stacks the PC in 3D over the rest on the tablet grid, where side by side would leave either too narrow", () => {
     const md = cellsFor(defaultDashboard(), "md");
     expect(orderOf(md).slice(0, 2)).toEqual(["model", "todo"]);
-    expect(defaultDashboard().phone).toEqual(["model", "todo", "temps", "storage", "fans", "asks", "evenings"]);
+    expect(defaultDashboard().phone).toEqual(["model", "todo", "now", "temps", "storage", "fans", "asks", "evenings"]);
     for (const i of ["model", "todo", "temps", "evenings"]) expect(at(md, i)).toMatchObject({ x: 0, w: 8 });
     expect(gaps(md, 8)).toBe(0);
     expect(heroShare(defaultDashboard().widgets, md, 8)).toBe(0);
   });
 
-  it("makes the PC the hero only at the right edge of the first row, so a Home someone arranged keeps its own look", () => {
+  it("makes the PC the stage only in the first row and tall enough, so a Home someone arranged keeps its own look", () => {
     const d = defaultDashboard();
     const lg = d.layouts.lg!;
-    const moved = lg.map((c) => (c.i === "model" ? { ...c, x: 0 } : c.i === "todo" ? { ...c, x: 5 } : c));
-    expect(heroShare(d.widgets, moved, 12)).toBe(0);
     const lower = lg.map((c) => (c.i === "model" ? { ...c, y: 4 } : c));
     expect(heroShare(d.widgets, lower, 12)).toBe(0);
+    // The first Home's PC, four rows beside the list, is a tile: the verdict sits over the whole grid there.
+    const short = lg.map((c) => (c.i === "model" ? { ...c, h: 4 } : c));
+    expect(heroShare(d.widgets, short, 12)).toBe(0);
+    expect(besideHero(d.widgets, short, 12)).toEqual([]);
     const hidden = d.widgets.map((w) => (w.kind === "model" ? { ...w, hidden: true } : w));
     expect(heroShare(hidden, lg, 12)).toBe(0);
   });

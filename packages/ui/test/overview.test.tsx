@@ -114,15 +114,14 @@ describe("Home hero in 3D", () => {
   afterEach(() => cleanup());
   const last = (method: string) => sceneCalls.filter(([k]) => k === method).at(-1)?.[1][0];
 
-  it("names each main part's model once and shows its temperature as a big figure by part kind, opening in My PC", async () => {
+  it("keeps figures off the 3D PC, and gives each temperature once in the readout, opening in My PC", async () => {
     render(<RigApp client={new DemoClient()} />);
     const hero = (await screen.findByRole("link", { name: "Open 3D view" })).closest("section")!;
-    const reads = within(within(hero).getByRole("group", { name: "Temperatures now" })).getAllByRole("button");
-    // Each line is what the part is, its temperature now and its name. Memory has no temperature, so only its name.
-    expect(reads.map((b) => b.querySelector("span")!.textContent)).toEqual(["Processor", "Graphics card", "Motherboard", "Memory", "Storage"]);
-    expect(reads.filter((b) => /^\d+°$/.test(b.querySelector("b")?.textContent ?? "")).length).toBe(4);
-    expect(within(hero).getAllByText(/Ryzen 7 7800X3D/)).toHaveLength(1);
-    expect(within(hero).getAllByText(/RTX 4070 SUPER/)).toHaveLength(1);
+    // The model carries only its pins and views: no temperatures, no part names written on it.
+    expect(within(hero).queryAllByText(/^\d+°$/)).toHaveLength(0);
+    expect(within(hero).queryByText(/Ryzen 7 7800X3D/)).toBeNull();
+    const reads = within(screen.getByRole("group", { name: "Readings" })).getAllByRole("button");
+    expect(reads.filter((b) => /\d+°$/.test(b.textContent ?? "")).length).toBe(4);
     fireEvent.click(reads[0]);
     expect(await screen.findByRole("button", { name: "Reset view" })).toBeTruthy();
   });
@@ -149,7 +148,7 @@ describe("Home hero in 3D", () => {
     expect(exploded.getAttribute("aria-pressed")).toBe("true");
     expect(last("setHeat")).toBe(true);
     expect(last("setExploded")).toBe(true);
-    fireEvent.click(within(screen.getByRole("group", { name: "Temperatures now" })).getByRole("button", { name: /^Processor/ }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Readings" })).getByRole("button", { name: /^Processor/ }));
     expect(await screen.findByRole("button", { name: "Reset view" })).toBeTruthy();
     expect(last("setHeat")).toBe(false);
     expect(last("setExploded")).toBe(false);

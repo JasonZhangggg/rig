@@ -46,9 +46,9 @@ describe("Home's readout", () => {
     const check = r.getByRole("button", { name: "Slow or loud? Check now" });
     expect(check.contains(score)).toBe(false);
     expect(score.parentElement!.contains(check)).toBe(false);
-    // The 3D PC has each live temperature, large and named in full, so the readout doesn't say them again.
+    // Temperatures now has each live temperature, so the readout doesn't say them again.
     expect(r.queryByRole("group", { name: "Readings" })).toBeNull();
-    const now = within(screen.getByRole("group", { name: "Temperatures now" })).getAllByRole("button");
+    const now = within(screen.getByRole("region", { name: "Temperatures now" })).getAllByRole("button");
     expect(now.map((b) => b.textContent!.replace(/\d+°$/, ""))).toEqual(["Processor", "Graphics card", "Motherboard", "Storage"]);
     for (const b of now) expect(b.textContent).toMatch(/\d+°$/);
     expect(screen.queryByRole("list", { name: "Parts" })).toBeNull();
@@ -99,8 +99,10 @@ describe("Home's readout", () => {
     render(<RigApp client={new DemoClient()} />);
     expect((await readout()).getByRole("img", { name: /^Health score \d+ of 100$/ })).toBeTruthy();
     for (const name of ["Health", "Storage", "Temperatures this week"]) expect(await screen.findByRole("heading", { name })).toBeTruthy();
-    // A saved 3D PC keeps its own temperatures.
-    expect(screen.getByRole("group", { name: "Temperatures now" })).toBeTruthy();
+    // A saved 3D PC carries no figures: its part by part tile has them, so the readout doesn't say them again.
+    const hero = screen.getByRole("link", { name: "Open 3D view" }).closest("section")!;
+    expect(within(hero).queryAllByText(/^\d+°$/)).toHaveLength(0);
+    expect((await readout()).queryByRole("group", { name: "Readings" })).toBeNull();
   });
 });
 

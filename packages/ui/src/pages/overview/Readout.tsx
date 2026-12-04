@@ -15,9 +15,11 @@ const GAUGES = 4;
  * 3D PC's note and in Things to look at, so it isn't said here again. Under it the health score in a ring that fills with it, with what
  * holds it down in words, and apart from it the Slow or loud? check, a button of its own. The ring takes its color from
  * the verdict, so the two never disagree: green when nothing needs a look, plain ink when the score is fine but
- * something is worth a look, orange only when the score itself is low. Last the live figures, when nothing below shows them.
+ * something is worth a look, orange only when the score itself is low. Over the 3D stage (`chips`) the score and the check
+ * are two small chips, and what holds the score down is in the score's card. Last the live figures, when nothing below
+ * shows them.
  */
-export function Readout({ name, figures = true }: { name: string | null; figures?: boolean }) {
+export function Readout({ name, figures = true, chips = false }: { name: string | null; figures?: boolean; chips?: boolean }) {
   const { pc, set, go } = useApp();
   const { open } = useHomeIssues();
   const temp = useTemp();
@@ -39,7 +41,7 @@ export function Readout({ name, figures = true }: { name: string | null; figures
   const part = (id: string) => { set({ selected: id, tab: "live" }); go("pc"); };
   const drives = () => { set({ selected: "ssd", tab: pc.drives?.length ? "drives" : "live" }); go("pc"); };
   return (
-    <section className={`f-readout${!pc.online ? " off" : ""}`} aria-label={`How ${pc.name} is doing`}>
+    <section className={`f-readout${!pc.online ? " off" : ""}${chips ? " chips" : ""}`} aria-label={`How ${pc.name} is doing`}>
       <div className="f-says">
         <p className="f-greet">{greeting()}{name ? `, ${name}` : ""} <span>{dateText(now, { weekday: "long" })}, {dateText(now, { month: "long" })} {now.getDate()}</span></p>
         <p className="f-name">{pc.name}</p>

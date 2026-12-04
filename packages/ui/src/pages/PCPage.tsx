@@ -24,7 +24,7 @@ import { TempRange, rangePart } from "./TempRange";
 import { GpuPorts } from "./gpu/GpuPorts";
 import { gpuStage } from "./gpu/gpuStage";
 import { BatteryLife, batteryTiles } from "./battery/Battery";
-import { PickContext, StageMarks, useLitPart, type HomePick } from "./overview/PCStage";
+import { IssueCard, PickContext, StageMarks, useLitPart, type HomePick } from "./overview/PCStage";
 import { ExplodeIcon, useHomeIssues, useOpenIssue } from "./overview/widgets";
 
 /** The tabs of My PC, each its own address so a link opens the right one. */
@@ -88,7 +88,8 @@ export function PCPage() {
               {fade.shown === "motherboard" ? <BoardView intro={fade.state === "in"} /> : <GpuView intro={fade.state === "in"} />}
             </div>
           )}
-          {!picked && !customize && !fade.shown && <StageMarks issues={issues} heat={false} onOpen={openIssue} dock="foot" />}
+          {!picked && !customize && !fade.shown && <StageMarks issues={issues} />}
+          {!picked && !customize && !fade.shown && <IssueCard issues={issues} onOpen={openIssue} />}
           {customize && !picked && <Customize onDone={closeCustomize} />}
           {picked && (
             <button className="stage-back" type="button" onClick={() => getStage().scene.select(null)}>
