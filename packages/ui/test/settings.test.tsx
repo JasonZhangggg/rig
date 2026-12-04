@@ -97,7 +97,7 @@ describe("Settings", () => {
     await waitFor(() => expect(within(screen.getByRole("region", { name: "Parts" })).getAllByRole("button")[0].textContent).toMatch(/\d+°F/));
     expect(screen.getByRole("main").textContent).not.toMatch(/°C/);
     await open("overview");
-    await screen.findByText(/Each day, °F/);
+    await screen.findByText(/each day, °F$/);
 
     unmount();
     render(<RigApp client={new DemoClient()} />);

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { plugPinout, type CardUse, type GpuPorts, type OutputUse } from "@rig/core";
 import { createGpuScene, type GpuHover, type GpuScene } from "../../gpuScene";
-import { paletteOf } from "../../appearance";
+import { statusOf } from "../../appearance";
 import { useAppearance } from "../../state";
 import { gpuStage, useCard } from "./gpuStage";
 
@@ -47,7 +47,7 @@ export function GpuView({ intro = false }: { intro?: boolean }) {
   const [tip, setTip] = useState<{ id: string; pin?: number } | null>(null);
   const [no3d, setNo3d] = useState(false);
   const look = useAppearance();
-  const accent = useMemo(() => paletteOf(look).colors.good, [look]);
+  const accent = useMemo(() => statusOf(look).good.solid, [look]);
   const sceneRef = useRef<GpuScene | null>(null);
   const introRef = useRef(intro);
   const marks = useMemo(() => {

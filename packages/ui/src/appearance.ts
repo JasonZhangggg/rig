@@ -1,4 +1,4 @@
-// How Rig looks on this device: light or dark, the data colors, the chrome around
+// How Rig looks on this device: light or dark, its one family of colors, the chrome around
 // them, corners, spacing, text size and motion. The stylesheet reads the tokens set here, so a
 // change shows on every screen at once.
 
@@ -23,36 +23,6 @@ export const contrast = (a: string, b: string) => { const x = luminance(a), y = 
 
 /** Mixes a toward b by t (0 is a, 1 is b). */
 export const mix = (a: string, b: string, t: number) => { const x = hexToRgb(a), y = hexToRgb(b); return rgbToHex(x.map((v, i) => v + (y[i] - v) * t) as RGB); };
-
-function toHsl(hex: string): RGB {
-  const [r, g, b] = hexToRgb(hex).map((v) => v / 255);
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
-  if (!d) return [0, 0, l];
-  const s = d / (1 - Math.abs(2 * l - 1));
-  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [(h * 60 + 360) % 360, s, l];
-}
-
-function fromHsl([h, s, l]: RGB) {
-  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
-  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
-  return rgbToHex([(r + m) * 255, (g + m) * 255, (b + m) * 255]);
-}
-
-/** Moves a color's lightness, keeping its hue, until `ok` holds. Gives the last try when nothing passes. */
-export function shiftUntil(hex: string, dir: "darker" | "lighter", ok: (c: string) => boolean) {
-  if (ok(hex)) return hex;
-  const [h, s, l] = toHsl(hex);
-  let out = hex;
-  for (let k = 1; k <= 100; k++) {
-    const nl = dir === "darker" ? l * (1 - k / 100) : l + (1 - l) * (k / 100);
-    out = fromHsl([h, s, nl]);
-    if (ok(out)) return out;
-  }
-  return out;
-}
-
-const passes = (c: string, on: string[], min: number) => on.every((b) => contrast(c, b) >= min);
 
 // ----- Telling two colors apart, also with color blindness -----
 
@@ -85,59 +55,60 @@ export const leastDifference = (a: string, b: string) =>
 /** Settled and Needs a look must stay this far apart for everyone. */
 export const DISTINCT = 20;
 
-// ----- What can be picked -----
-
-export interface DataColors {
-  /** Settled, running well. */
-  good: string;
-  /** Needs a look. */
-  look: string;
-  /** What's normal, like a typical reading. */
-  expected: string;
-}
-
-export interface Derived {
-  goodMark: string; goodText: string; goodBg: string; goodOnDark: string;
-  lookText: string; lookBg: string; lookOnDark: string;
-}
-
-/** Colors the 3D PC draws with. */
-export interface SceneColors { heatCool: string; heatWarm: string; heatHot: string; highlight: string }
-
-export interface PalettePreset {
-  id: string;
-  name: string;
-  blurb: string;
-  colors: DataColors;
-  /** The same three on the dark theme, where a brighter shade reads better. Without it, dark uses `colors`. */
-  dark?: DataColors;
-  scene?: SceneColors;
-}
+// ----- Rig's colors -----
 
 /**
- * The status colors someone can pick. Rig is jade for settled and terracotta for needs a look, on warm grey. Clear keeps
- * the two apart with blue and orange, and Quiet is grey with amber only. A palette saved under a name that's gone (Brass, Sage,
- * Cobalt, Coral, Lilac, Butter) reads as Rig.
+ * One family of colors for every screen: three for status and one for each part. Each has a solid (a dot, a chart mark,
+ * a ring), a text shade that reads on the page and on its own wash, and the wash is mixed from the solid in the
+ * stylesheet. `slate` is the quiet one, for what's normal and for parts with nothing to color.
  */
-export const palettes: PalettePreset[] = [
-  {
-    id: "rig", name: "Rig", blurb: "Jade is settled, terracotta needs a look.",
-    colors: { good: "#3D9970", look: "#DB7A45", expected: "#9A958C" },
-    dark: { good: "#45B08A", look: "#F08A52", expected: "#9A958C" },
-  },
-  {
-    id: "clear", name: "Clear", blurb: "Blue and orange that stay apart with color blindness.",
-    colors: { good: "#2F7FE6", look: "#DD7A2E", expected: "#8A8F98" },
-    dark: { good: "#56B4E9", look: "#E69F00", expected: "#8A8F98" },
-  },
-  {
-    id: "quiet", name: "Quiet", blurb: "Greys, with amber only where something needs a look.",
-    colors: { good: "#8A8F98", look: "#DFA000", expected: "#B4B7BD" },
-    dark: { good: "#A9ADB6", look: "#F0BF00", expected: "#6F737B" },
-  },
-];
+export const hueNames = ["green", "orange", "red", "blue", "indigo", "teal", "pink", "yellow", "gray"] as const;
+export type Hue = (typeof hueNames)[number];
+export type HueSet = Record<Hue, { solid: string; text: string }>;
 
-export const defaultPalette = palettes[0];
+const light: HueSet = {
+  green: { solid: "#2F9E6B", text: "#1F6F4A" },
+  orange: { solid: "#D96F2B", text: "#9C4712" },
+  red: { solid: "#D8453F", text: "#AE2A27" },
+  blue: { solid: "#3B7DDD", text: "#2459A8" },
+  indigo: { solid: "#8760D9", text: "#5F3FB0" },
+  teal: { solid: "#1F9BA1", text: "#14676B" },
+  pink: { solid: "#CF5A98", text: "#9C2F6B" },
+  yellow: { solid: "#AD8115", text: "#765609" },
+  gray: { solid: "#7C8797", text: "#535D6B" },
+};
+const dark: HueSet = {
+  green: { solid: "#3FB984", text: "#62CC9C" },
+  orange: { solid: "#F08A4B", text: "#F5A679" },
+  red: { solid: "#EB5A54", text: "#FF8F87" },
+  blue: { solid: "#6AA5F0", text: "#8FBCF5" },
+  indigo: { solid: "#A68BF0", text: "#BFAAF5" },
+  teal: { solid: "#45BDC2", text: "#6FD0D4" },
+  pink: { solid: "#E57FB4", text: "#F0A0C8" },
+  yellow: { solid: "#E0B552", text: "#E8C673" },
+  gray: { solid: "#8E99A8", text: "#AAB4C1" },
+};
+
+/** What each status is drawn in. */
+export interface StatusHues { good: Hue; look: Hue; problem: Hue }
+
+/**
+ * The two ways Rig colors status. Standard is green, orange and red. Easier to tell apart is for color blindness: blue
+ * for settled, a yellower orange for needs a look and a darker red for a problem, so the three differ in lightness as
+ * well as hue. Every status also has its own words and icon, so color is never the only sign.
+ */
+export const colorSets = [
+  { id: "standard", name: "Standard", status: { good: "green", look: "orange", problem: "red" } as StatusHues, light, dark },
+  {
+    id: "apart", name: "Easier to tell apart", status: { good: "blue", look: "orange", problem: "red" } as StatusHues,
+    light: { ...light, orange: { solid: "#C97A00", text: "#8A5700" }, red: { solid: "#B3261E", text: "#9B1C15" } },
+    dark: { ...dark, blue: { solid: "#56B4E9", text: "#7CC5EE" }, orange: { solid: "#F0B323", text: "#F3C24F" }, red: { solid: "#E0483F", text: "#FF8F87" } },
+  },
+] as const;
+export type ColorSetId = (typeof colorSets)[number]["id"];
+
+/** The hue each part keeps in every chart, on every screen. The motherboard and the case take the quiet gray. */
+export const partHues = { cpu: "blue", gpu: "indigo", ram: "teal", ssd: "pink", fans: "yellow", psu: "gray" } as const satisfies Record<string, Hue>;
 
 export interface Chrome { id: string; name: string; graphite: string; raised: string }
 export const chromes: Chrome[] = [
@@ -209,9 +180,8 @@ export const motions = [
 
 export interface Appearance {
   theme: ThemePick;
-  /** A preset's id, or "custom". */
-  palette: string;
-  custom: DataColors;
+  /** Standard, or the set that stays apart with color blindness. */
+  colors: ColorSetId;
   chrome: string;
   page: string;
   corners: (typeof cornerSets)[number]["id"];
@@ -221,21 +191,22 @@ export interface Appearance {
 }
 
 export const defaultAppearance: Appearance = {
-  theme: "light", palette: "rig", custom: { ...defaultPalette.colors }, chrome: "graphite", page: "cool", corners: "soft", density: "comfortable", text: "default", motion: "system",
+  theme: "light", colors: "standard", chrome: "graphite", page: "cool", corners: "soft", density: "comfortable", text: "default", motion: "system",
 };
 
 const oneOf = <T extends string>(v: unknown, ids: readonly { id: T }[], fallback: T): T => (ids.some((x) => x.id === v) ? (v as T) : fallback);
 
-/** Reads a saved appearance, keeping what is valid and falling back to the default for the rest. */
+/**
+ * Reads a saved appearance, keeping what is valid and falling back to the default for the rest. A look saved when Rig
+ * had palettes to pick from still names one (`palette`, `custom`); those are ignored and the rest applies.
+ */
 export function parseAppearance(raw: string | null | undefined): Appearance {
   let v: Partial<Record<keyof Appearance, unknown>> = {};
   try { const p: unknown = JSON.parse(raw ?? "{}"); if (p && typeof p === "object") v = p as typeof v; } catch { /* a damaged value means the default look */ }
   const d = defaultAppearance;
-  const c = (v.custom && typeof v.custom === "object" ? v.custom : {}) as Partial<DataColors>;
   return {
     theme: oneOf(v.theme, themes, d.theme),
-    palette: v.palette === "custom" ? "custom" : oneOf(v.palette, palettes, d.palette),
-    custom: { good: isHex(c.good) ? c.good : d.custom.good, look: isHex(c.look) ? c.look : d.custom.look, expected: isHex(c.expected) ? c.expected : d.custom.expected },
+    colors: oneOf(v.colors, colorSets, d.colors),
     chrome: oneOf(v.chrome, chromes, d.chrome),
     page: oneOf(v.page, pageTones, d.page),
     corners: oneOf(v.corners, cornerSets, d.corners),
@@ -245,82 +216,47 @@ export function parseAppearance(raw: string | null | undefined): Appearance {
   };
 }
 
-/** True when nothing differs from how Rig ships, custom colors included. */
-export const isDefaultAppearance = (a: Appearance) => (Object.keys(defaultAppearance) as (keyof Appearance)[]).every((k) =>
-  // Custom colors only count while they show: a saved set from a palette that is gone is not a change.
-  k === "custom" ? a.palette !== "custom" || (["good", "look", "expected"] as const).every((r) => a.custom[r] === defaultAppearance.custom[r]) : a[k] === defaultAppearance[k]);
+/** True when nothing differs from how Rig ships. */
+export const isDefaultAppearance = (a: Appearance) => (Object.keys(defaultAppearance) as (keyof Appearance)[]).every((k) => a[k] === defaultAppearance[k]);
 
 export const chromeOf = (a: Appearance) => chromes.find((c) => c.id === a.chrome) ?? chromes[0];
 export const pageOf = (a: Appearance) => pageTones.find((p) => p.id === a.page) ?? pageTones[0];
-export const presetOf = (a: Appearance) => (a.palette === "custom" ? null : palettes.find((p) => p.id === a.palette) ?? defaultPalette);
-/** The three status colors as shown: a preset's own for the theme, or the custom ones. */
-export const colorsOf = (a: Appearance, theme: Theme = themeOf(a)): DataColors => { const p = presetOf(a); return p ? (theme === "dark" && p.dark) || p.colors : a.custom; };
 /** Light or dark as shown right now: the pick, or the system's when following it. */
 export const themeOf = (a: Appearance): Theme => (a.theme === "system" ? (systemDark() ? "dark" : "light") : a.theme);
 
-/** The grounds text sits on. Light: cards, the page and its bands. Dark: the page, its fills and the window. */
-const groundsOf = (page: PageTone, theme: Theme) =>
-  (theme === "dark" ? [page.dark.surface, page.dark.bg, page.dark.band, page.dark.ground] : [page.surface, page.bg, page.band, page.ground]);
-/** Where a chart mark sits: the page and its quiet fill. */
-const markGrounds = (page: PageTone, theme: Theme) => (theme === "dark" ? [page.dark.surface, page.dark.bg] : [page.surface, page.bg]);
-
-/** A pale wash of a color for chips and highlighted rows. */
-const tint = (c: string) => { for (let k = 55; k < 100; k++) { const t = mix(c, "#FFFFFF", k / 100); if (luminance(t) >= 0.82) return t; } return mix(c, "#FFFFFF", 0.95); };
-/** The same wash on a dark page: the color sunk most of the way into it. */
-const shade = (c: string, page: PageTone) => mix(c, page.dark.surface, 0.84);
-
-/**
- * Works out text, mark, wash and on-graphite shades for a set of data colors, so text keeps AA contrast on the theme's
- * grounds and on the chrome. On light, text darkens until it reads; on dark, it lightens.
- */
-export function derive(colors: DataColors, chrome: Chrome = chromes[0], page: PageTone = pageTones[0], theme: Theme = "light"): Derived {
-  const grounds = groundsOf(page, theme), dark = [chrome.graphite, chrome.raised];
-  const way = theme === "dark" ? "lighter" : "darker";
-  const wash = (c: string) => (theme === "dark" ? shade(c, page) : tint(c));
-  const goodBg = wash(colors.good), lookBg = wash(colors.look);
-  return {
-    goodBg, lookBg,
-    goodMark: shiftUntil(colors.good, way, (c) => passes(c, markGrounds(page, theme), 3)),
-    goodText: shiftUntil(colors.good, way, (c) => passes(c, [...grounds, goodBg], 4.6)),
-    lookText: shiftUntil(colors.look, way, (c) => passes(c, [...grounds, lookBg], 4.6)),
-    goodOnDark: shiftUntil(colors.good, "lighter", (c) => passes(c, dark, 4.6)),
-    lookOnDark: shiftUntil(colors.look, "lighter", (c) => passes(c, dark, 4.6)),
-  };
+/** The hues as shown: the picked set's, for the theme. */
+export function huesOf(a: Appearance, theme: Theme = themeOf(a)): HueSet {
+  const set = colorSets.find((c) => c.id === a.colors) ?? colorSets[0];
+  return set[theme];
 }
 
-/** Whether derived shades keep AA text contrast on the theme's grounds and on the chrome, and marks show on the page. */
-export function meetsContrast(d: Derived, chrome: Chrome = chromes[0], page: PageTone = pageTones[0], theme: Theme = "light") {
-  const grounds = groundsOf(page, theme), dark = [chrome.graphite, chrome.raised];
-  return passes(d.goodText, [...grounds, d.goodBg], 4.5) && passes(d.lookText, [...grounds, d.lookBg], 4.5)
-    && passes(d.goodOnDark, dark, 4.5) && passes(d.lookOnDark, dark, 4.5) && passes(d.goodMark, markGrounds(page, theme).slice(0, 1), 3);
+/** The three status colors as shown, solid and text. */
+export function statusOf(a: Appearance, theme: Theme = themeOf(a)) {
+  const set = colorSets.find((c) => c.id === a.colors) ?? colorSets[0], h = set[theme];
+  return { good: h[set.status.good], look: h[set.status.look], problem: h[set.status.problem] };
 }
 
-/** The status colors with their derived shades, as the current appearance has them. */
-export function paletteOf(a: Appearance) {
-  const theme = themeOf(a), colors = colorsOf(a, theme);
-  return { colors, ...derive(colors, chromeOf(a), pageOf(a), theme) };
-}
-
-export function sceneColorsOf(a: Appearance): SceneColors {
-  const preset = presetOf(a);
-  if (preset?.scene) return preset.scene;
-  const p = paletteOf(a);
-  // Heat runs from grey through the "needs a look" color to red, so a cool part stays quiet and only a hot one takes color.
-  return { heatCool: p.colors.expected, heatWarm: p.colors.look, heatHot: "#D5484A", highlight: p.colors.look };
+/** Colors the 3D PC draws heat with: quiet while cool, then needs a look, then a problem. */
+export function sceneColorsOf(a: Appearance) {
+  const s = statusOf(a), h = huesOf(a);
+  return { heatCool: h.gray.solid, heatWarm: s.look.solid, heatHot: s.problem.solid };
 }
 
 /** Every CSS custom property the appearance sets on the page. The rest of the dark theme is in styles/tokens.css. */
 export function tokensOf(a: Appearance): Record<string, string> {
-  const p = paletteOf(a), chrome = chromeOf(a), page = pageOf(a), d = page.dark;
+  const chrome = chromeOf(a), page = pageOf(a), d = page.dark;
   const grounds = themeOf(a) === "dark"
     ? { "--ground": d.ground, "--band": d.band, "--bg": d.bg, "--surface": d.surface, "--surface-2": d.bg }
     : { "--ground": page.ground, "--band": page.band, "--bg": page.bg, "--surface": page.surface, "--surface-2": page.bg };
   const corners = cornerSets.find((c) => c.id === a.corners) ?? cornerSets[0];
   const density = densities.find((d) => d.id === a.density) ?? densities[0];
+  const hues = huesOf(a), s = statusOf(a), on = statusOf(a, "dark");
   return {
-    "--good": p.colors.good, "--good-mark": p.goodMark, "--good-text": p.goodText, "--good-bg": p.goodBg, "--good-on-dark": p.goodOnDark,
-    "--look": p.colors.look, "--look-text": p.lookText, "--look-bg": p.lookBg, "--look-on-dark": p.lookOnDark,
-    "--expected": p.colors.expected,
+    ...Object.fromEntries(hueNames.flatMap((h) => [[`--h-${h}`, hues[h].solid], [`--h-${h}-text`, hues[h].text]])),
+    "--good": s.good.solid, "--good-text": s.good.text,
+    "--look": s.look.solid, "--look-text": s.look.text,
+    "--red": s.problem.solid, "--red-text": s.problem.text,
+    "--good-on-dark": on.good.solid, "--look-on-dark": on.look.solid,
     "--graphite": chrome.graphite, "--graphite-2": chrome.raised,
     ...grounds,
     "--r": `${corners.r}px`, "--r-sm": `${corners.sm}px`,
@@ -350,12 +286,3 @@ export function reducedMotion() {
   if (motionQuery === undefined) motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null;
   return motionQuery?.matches ?? false;
 }
-
-/** Labels on a fill: dark ink on Settled, graphite on Needs a look. */
-export const FILL_INK = "#111111";
-export const fillProblems = (colors: DataColors, chrome: Chrome = chromes[0]) => ({
-  goodTooDark: contrast(FILL_INK, colors.good) < 4.5,
-  lookTooDark: contrast(chrome.graphite, colors.look) < 4.5,
-  tooAlike: leastDifference(colors.good, colors.look) < DISTINCT,
-});
-export const lightenForInk = (c: string, ink: string) => shiftUntil(c, "lighter", (x) => contrast(ink, x) >= 4.6);

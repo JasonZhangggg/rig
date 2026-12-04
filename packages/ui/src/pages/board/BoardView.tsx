@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { boardUsage, type BoardItem, type BoardShape, type PC, type SlotUse } from "@rig/core";
 import { createBoardScene, pinGroups, pinNumber, type BoardHover, type BoardScene } from "../../boardScene";
-import { paletteOf } from "../../appearance";
+import { statusOf } from "../../appearance";
 import { useApp, useAppearance } from "../../state";
 import { boardStage, useBoardShape } from "./boardStage";
 
@@ -56,7 +56,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
   const [no3d, setNo3d] = useState(false);
   // The glow on a picked or pointed-at slot is the app's own highlight, so it follows Settings, Appearance.
   const look = useAppearance();
-  const accent = useMemo(() => paletteOf(look).colors.good, [look]);
+  const accent = useMemo(() => statusOf(look).good.solid, [look]);
   const sceneRef = useRef<BoardScene | null>(null);
   // Only the first board drawn zooms in; one drawn again for a new look just appears.
   const introRef = useRef(intro);

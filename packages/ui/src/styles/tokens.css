@@ -1,8 +1,8 @@
 /* Rig's design tokens. The chrome is neutral grey, light or dark: a ground that the sidebar sits on and one panel a step
    lighter for the page. Depth is a hairline and a step in tone, never a gradient or a glow; shadows are for menus and
-   dialogs only. Color is small and means something: a status hue (settled, needs a look, problem, info) or a part's own
-   hue in a chart. Settings, Appearance, overrides the status colors and grounds on the page (see appearance.ts), so these
-   are the defaults. */
+   dialogs only. Color means something: a status (settled, needs a look, problem) or a part's own hue, the same on every
+   screen. The hues and grounds are also set from appearance.ts (the page tone, and the set for color blindness), which
+   holds the same values, so these are what shows before the app starts. */
 :root {
   --font: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Raw sensor values in tables, logs, keys and tiny uppercase labels. Figures on a page are Inter with tabular-nums. */
@@ -24,8 +24,8 @@
   --graphite: #1C1B19;
   --graphite-2: #292724;
   /* The focus ring's color, and nothing else. What is on or picked is graphite: a switch, the page you're on. */
-  --accent: #A8742A;
-  /* Brass as a fill: the 3D PC's light, a chart's wash, the mark under a picked tab. Never text. */
+  --accent: #3B7DDD;
+  /* The warm light inside the 3D PC, where the page echoes it. Never text. */
   --brass: #D9B36A;
   --foam: color-mix(in srgb, var(--accent) 12%, transparent);
   --primary: var(--graphite);
@@ -38,14 +38,15 @@
 
   /* Hues. Each has a solid (a dot, an icon, a chart mark), a text shade that reads on the page and on its own tint, and
      a tint (a chip's ground). A hue never fills a panel. */
-  --h-blue: #3F7CB8; --h-blue-text: #2C5F92;
-  --h-indigo: #7A6BB5; --h-indigo-text: #5B4D98;
-  --h-teal: #2E8F96; --h-teal-text: #1F6C72;
-  --h-green: #3D9970; --h-green-text: #27724F;
-  --h-yellow: #C99A2E; --h-yellow-text: #7A5A0E;
-  --h-orange: #DB7A45; --h-orange-text: #A3491A;
-  --h-red: #D5484A; --h-red-text: #AD2A2D;
-  --h-gray: #9A958C; --h-gray-text: #66625B;
+  --h-green: #2F9E6B; --h-green-text: #1F6F4A;
+  --h-orange: #D96F2B; --h-orange-text: #9C4712;
+  --h-red: #D8453F; --h-red-text: #AE2A27;
+  --h-blue: #3B7DDD; --h-blue-text: #2459A8;
+  --h-indigo: #8760D9; --h-indigo-text: #5F3FB0;
+  --h-teal: #1F9BA1; --h-teal-text: #14676B;
+  --h-pink: #CF5A98; --h-pink-text: #9C2F6B;
+  --h-yellow: #AD8115; --h-yellow-text: #765609;
+  --h-gray: #7C8797; --h-gray-text: #535D6B;
   --h-blue-tint: color-mix(in srgb, var(--h-blue) 14%, transparent);
   --h-indigo-tint: color-mix(in srgb, var(--h-indigo) 14%, transparent);
   --h-teal-tint: color-mix(in srgb, var(--h-teal) 14%, transparent);
@@ -53,26 +54,30 @@
   --h-yellow-tint: color-mix(in srgb, var(--h-yellow) 14%, transparent);
   --h-orange-tint: color-mix(in srgb, var(--h-orange) 14%, transparent);
   --h-red-tint: color-mix(in srgb, var(--h-red) 14%, transparent);
+  --h-pink-tint: color-mix(in srgb, var(--h-pink) 14%, transparent);
   --h-gray-tint: color-mix(in srgb, var(--h-gray) 14%, transparent);
-  /* Each part keeps one hue in every chart. The motherboard and the case are gray. */
-  --p-cpu: var(--h-blue); --p-gpu: var(--h-yellow); --p-ram: var(--h-teal); --p-ssd: var(--h-indigo);
-  --p-fans: var(--h-gray); --p-psu: var(--h-gray); --p-board: var(--h-gray); --p-case: var(--h-gray);
+  /* Each part keeps one hue on every screen: blue processor, violet graphics card, teal memory, pink storage, gold fans,
+     slate power. The motherboard and the case are gray. The -text shade is for words and figures in that hue. */
+  --p-cpu: var(--h-blue); --p-gpu: var(--h-indigo); --p-ram: var(--h-teal); --p-ssd: var(--h-pink);
+  --p-fans: var(--h-yellow); --p-psu: var(--h-gray); --p-board: var(--h-gray); --p-case: var(--h-gray);
+  --p-cpu-text: var(--h-blue-text); --p-gpu-text: var(--h-indigo-text); --p-ram-text: var(--h-teal-text); --p-ssd-text: var(--h-pink-text);
+  --p-fans-text: var(--h-yellow-text); --p-psu-text: var(--h-gray-text);
 
-  /* Status: green is settled, amber needs a look, grey is what's normal. Appearance sets these three and their shades. */
-  --good: #3D9970; --good-mark: #3D9970; --good-text: #2D7153; --good-bg: #DEEEE7;
-  --look: #DB7A45; --look-text: #A24D1F; --look-bg: #F9E7DE;
-  --good-on-dark: #40A176; --look-on-dark: #DB7A45;
-  --expected: #9A958C;
+  /* Status: green is settled, orange needs a look, red is a problem, and gray is what's normal. */
+  --good: #2F9E6B; --good-mark: var(--good); --good-text: #1F6F4A; --good-bg: color-mix(in srgb, var(--good) 13%, var(--surface));
+  --look: #D96F2B; --look-text: #9C4712; --look-bg: color-mix(in srgb, var(--look) 13%, var(--surface));
+  --good-on-dark: #3FB984; --look-on-dark: #F08A4B;
+  --expected: var(--h-gray);
   --ok: var(--good-text); --ok-bg: var(--good-bg);
   --warn: var(--look-text); --warn-bg: var(--look-bg);
   --info: var(--h-blue-text); --info-bg: var(--h-blue-tint);
-  /* A change that can't be undone, or not for sure. Apart from the status colors, so no palette makes it look routine. */
-  --red: #D0393C; --red-text: #AD2A2D; --red-bg: #FBE4E2;
+  /* A problem, and a change that can't be undone, or not for sure. */
+  --red: #D8453F; --red-text: #AE2A27; --red-bg: color-mix(in srgb, var(--red) 12%, var(--surface));
   /* A recording someone started, and nothing else. */
   --rec: var(--red);
 
   /* Data that isn't about one part or a status: a meter, a share, a usual range. Neutral, so hue stays meaningful. */
-  --data: #DABB73; --data-mark: #86661F;
+  --data: #9DB9EC; --data-mark: #2459A8;
   /* Chart series: a is the plain reading, b needs a look, c is what's expected. */
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
@@ -126,7 +131,7 @@
   --line: rgba(255, 255, 255, .10);
   --sel: color-mix(in srgb, var(--text) 10%, transparent);
   --hover: color-mix(in srgb, var(--text) 6%, transparent);
-  --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: var(--text); --data: #A8905A; --data-mark: #E0C98F;
+  --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: var(--text); --data: #5F86C9; --data-mark: #B9D0F5;
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
@@ -161,7 +166,7 @@
   --text: #F5F3EF;
   --text-2: #BAB5AC;
   --text-3: #958F86;
-  --accent: #D9A85A;
+  --accent: #6AA5F0;
   --brass: #D9A85A;
   --primary: #EDEAE4;
   --primary-hover: #FFFFFF;
@@ -169,20 +174,20 @@
   --sel: color-mix(in srgb, var(--text) 9%, transparent);
   --hover: color-mix(in srgb, var(--text) 5%, transparent);
 
-  --h-blue: #6CA6DE; --h-blue-text: #8DBBE8;
-  --h-indigo: #9C8FD6; --h-indigo-text: #B5AAE4;
-  --h-teal: #4DB5BC; --h-teal-text: #6FC8CE;
-  --h-green: #45B08A; --h-green-text: #6CC49C;
-  --h-yellow: #E0B552; --h-yellow-text: #E6C273;
-  --h-orange: #F08A52; --h-orange-text: #F3A47A;
-  --h-red: #EB5757; --h-red-text: #FF8A80;
-  --h-gray: #8F8A82; --h-gray-text: #ADA8A0;
+  --h-green: #3FB984; --h-green-text: #62CC9C;
+  --h-orange: #F08A4B; --h-orange-text: #F5A679;
+  --h-red: #EB5A54; --h-red-text: #FF8F87;
+  --h-blue: #6AA5F0; --h-blue-text: #8FBCF5;
+  --h-indigo: #A68BF0; --h-indigo-text: #BFAAF5;
+  --h-teal: #45BDC2; --h-teal-text: #6FD0D4;
+  --h-pink: #E57FB4; --h-pink-text: #F0A0C8;
+  --h-yellow: #E0B552; --h-yellow-text: #E8C673;
+  --h-gray: #8E99A8; --h-gray-text: #AAB4C1;
 
-  --good: #45B08A; --good-mark: #45B08A; --good-text: #45B08A; --good-bg: #1D2D26;
-  --look: #F08A52; --look-text: #F08A52; --look-bg: #38271D;
-  --good-on-dark: #45B08A; --look-on-dark: #F08A52;
-  --red: #CF3B31; --red-text: #FF8F85; --red-bg: #3A1D1B;
-  --data: #8F7A4A; --data-mark: #E0C98F;
+  --good: #3FB984; --good-text: #62CC9C;
+  --look: #F08A4B; --look-text: #F5A679;
+  --red: #EB5A54; --red-text: #FF8F87;
+  --data: #4F74B3; --data-mark: #B9D0F5;
 
   --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);
   --scrim: rgba(0, 0, 0, .55);
