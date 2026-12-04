@@ -960,7 +960,7 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 
 /* Each part's temperature now: large thin figures in a column beside the model. */
 .f-reads { grid-area: 1 / 2; z-index: 2; display: grid; grid-auto-flow: row; min-width: 0; margin: 0; padding: 4px 18px; border-radius: var(--r-card); background: var(--glass-solid); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); }
-.f-reads-head { display: flex; align-items: center; gap: 6px; padding: 14px 0 2px; color: var(--text-2); font: var(--t-label); }
+.f-reads-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 14px 0 2px; color: var(--text-2); font: var(--t-label); }
 .f-reads-head i { width: 6px; height: 6px; border-radius: 50%; background: var(--good); }
 .f-read { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; padding: 14px 0; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
 .f-read + .f-read { border-top: 1px solid var(--line); }
