@@ -771,7 +771,7 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
  * verdict and the score. Under it, on the page itself, sits what needs a look. The PC in 3D stands beside both at the
  * right edge of the first row, where Home draws it as the page's hero (see heroShare), with each part's temperature now
  * large beneath it. Then cards, large, medium and small: the week's temperatures as a range for each day, beside two small
- * cards, storage and the fans, over a medium one with the last hour live, and last the evenings across the page. So the
+ * cards, storage and the fans, over a medium one with questions to ask, and last the evenings across the page. So the
  * page mixes cards with widgets that sit open, large with small. `cell` is where each sits on the wide grid; `tablet` is its preset size on
  * the narrower one, where they stack. The part by part list, Health, the other charts and the rest wait in Add widget.
  */
@@ -781,7 +781,7 @@ export const HOME_FIRST: { kind: Kind; cell: [number, number, number, number]; t
   { kind: "temps", cell: [0, 4, 6, 6], tablet: "full", frame: "tile", style: "rows" },
   { kind: "storage", cell: [6, 4, 3, 3], tablet: "m", frame: "tile" },
   { kind: "fans", cell: [9, 4, 3, 3], tablet: "m", frame: "tile" },
-  { kind: "trend", cell: [6, 7, 6, 3], tablet: "wide", frame: "tile" },
+  { kind: "asks", cell: [6, 7, 6, 3], tablet: "wide", frame: "tile" },
   { kind: "evenings", cell: [0, 10, 12, 5], tablet: "full", frame: "tile" },
 ];
 

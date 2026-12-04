@@ -33,7 +33,7 @@ describe("Home charts", () => {
   it("leads each chart of the week with its headline number", async () => {
     render(<RigApp client={new DemoClient()} />);
     const temps = within((await screen.findByRole("heading", { name: "Temperatures this week" })).closest("section")!);
-    expect((await temps.findByText("Hottest")).parentElement!.textContent).toMatch(/^\d+°CHottest$/);
+    expect((await temps.findByText("Hottest")).parentElement!.textContent).toMatch(/^\d+°Hottest$/);
     const evenings = within(screen.getByRole("heading", { name: "Evenings this week" }).closest("section")!);
     expect((await evenings.findByText("Played")).parentElement!.textContent).toMatch(/^[\d.,]+ hPlayed$/);
   });
@@ -57,7 +57,7 @@ describe("Home charts", () => {
     render(<TempsCard temps={weekTemps(points, insightContext({ kind: "tower" }, now))} name="Atlas" style="rows" />);
     const chart = screen.getByRole("img");
     expect(chart.textContent).toMatch(/IdleGamingPeak/);
-    expect(chart.lastElementChild!.textContent).toMatch(/447272$/);
+    expect(chart.lastElementChild!.textContent).toMatch(/44°72°$/);
   });
 
   it("names the game on each evening it was played", async () => {

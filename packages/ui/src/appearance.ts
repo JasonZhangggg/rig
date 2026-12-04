@@ -112,7 +112,7 @@ export const partHues = { cpu: "blue", gpu: "indigo", ram: "teal", ssd: "pink", 
 
 export interface Chrome { id: string; name: string; graphite: string; raised: string }
 export const chromes: Chrome[] = [
-  { id: "graphite", name: "Graphite", graphite: "#1D1D1F", raised: "#2C2C2E" },
+  { id: "graphite", name: "Graphite", graphite: "#1C1B19", raised: "#292724" },
   { id: "walnut", name: "Walnut", graphite: "#2A211C", raised: "#382C26" },
   { id: "ink", name: "Ink", graphite: "#172031", raised: "#212B3E" },
   { id: "forest", name: "Forest", graphite: "#16251F", raised: "#20312A" },
@@ -127,9 +127,9 @@ export interface DarkTone { ground: string; band: string; bg: string; surface: s
  */
 export interface PageTone { id: string; name: string; ground: string; band: string; bg: string; surface: string; dark: DarkTone }
 export const pageTones: PageTone[] = [
-  { id: "cool", name: "Neutral", ground: "#F2F2F7", band: "#E5E5EA", bg: "#F2F2F7", surface: "#FFFFFF", dark: { ground: "#000000", band: "#3A3A3C", bg: "#2C2C2E", surface: "#1C1C1E" } },
-  { id: "warm", name: "Warm", ground: "#F4F2ED", band: "#E8E5DE", bg: "#F4F2ED", surface: "#FFFFFF", dark: { ground: "#050403", band: "#3D3A36", bg: "#2E2C29", surface: "#1E1C1A" } },
-  { id: "mist", name: "Mist", ground: "#EDF1F6", band: "#DFE5EC", bg: "#EDF1F6", surface: "#FFFFFF", dark: { ground: "#020407", band: "#363B42", bg: "#282C32", surface: "#181B1F" } },
+  { id: "cool", name: "Neutral", ground: "#F2F2F7", band: "#E5E5EA", bg: "#F2F2F7", surface: "#FFFFFF", dark: { ground: "#000000", band: "#363638", bg: "#2C2C2E", surface: "#1C1C1E" } },
+  { id: "warm", name: "Warm", ground: "#F5F3EF", band: "#E8E5DE", bg: "#F5F3EF", surface: "#FFFFFF", dark: { ground: "#050403", band: "#383531", bg: "#2E2C29", surface: "#1E1C1A" } },
+  { id: "mist", name: "Mist", ground: "#F1F4F8", band: "#DFE5EC", bg: "#F1F4F8", surface: "#FFFFFF", dark: { ground: "#020407", band: "#32363C", bg: "#282C32", surface: "#181B1F" } },
 ];
 
 /** Light is how Rig ships. Follow system takes Windows' (or the browser's) light or dark setting, and changes with it. */

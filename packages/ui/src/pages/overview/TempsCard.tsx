@@ -27,8 +27,6 @@ const columns: Record<TempSubject, Record<Series, string>> = { gpu: { idle: "Idl
 const marks: Record<Series, LegendMark> = { idle: "c", typical: "a", peak: "b" };
 const ALL: Series[] = ["idle", "typical", "peak"];
 
-/** Gridlines every this many degrees of the viewer's unit. */
-const STEP = 10;
 /** Cooler days sit lower, 9 px per degree, squeezed so the coolest day drops no more than this. The stylesheet scales it to the tile. */
 const MAX_LIFT = 90;
 const PX_PER_DEG = 9;

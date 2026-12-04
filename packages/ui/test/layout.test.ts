@@ -23,38 +23,40 @@ describe("the saved layout", () => {
     expect(parseDashboard(JSON.stringify({ v: LAYOUT_VERSION + 1, widgets: [] }))).toEqual(fallback);
   });
 
-  it("starts with what needs a look beside the PC in 3D, then the week: tiles mixed with widgets open on the page, large with small, and no gaps", () => {
+  it("starts with what needs a look beside the PC in 3D, then the week in cards, large, medium and small, with no gaps", () => {
     const d = defaultDashboard();
     const lg = d.layouts.lg!;
-    expect(orderOf(lg)).toEqual(["todo", "model", "temps", "storage", "fans", "evenings"]);
+    expect(orderOf(lg)).toEqual(["todo", "model", "temps", "storage", "fans", "asks", "evenings"]);
     expect(at(lg, "todo")).toMatchObject({ x: 0, y: 0, w: 7 });
     expect(at(lg, "model")).toMatchObject({ x: 7, y: 0, w: 5 });
     // The first row's two are as tall as each other, so nothing is left empty under the PC.
     expect(at(lg, "model")!.h).toBe(at(lg, "todo")!.h);
-    // The week's temperatures are the large tile, with two small tiles stacked beside it to the same height.
-    expect(at(lg, "temps")).toMatchObject({ x: 0, w: 7 });
-    expect(at(lg, "storage")).toMatchObject({ x: 7, w: 5 });
-    expect(at(lg, "fans")).toMatchObject({ x: 7, w: 5 });
-    expect(at(lg, "storage")!.h + at(lg, "fans")!.h).toBe(at(lg, "temps")!.h);
+    // The week's temperatures are the large card. Beside it two small cards share a row, over a medium one, to the same height.
+    expect(at(lg, "temps")).toMatchObject({ x: 0, w: 6 });
+    expect(at(lg, "storage")).toMatchObject({ x: 6, w: 3 });
+    expect(at(lg, "fans")).toMatchObject({ x: 9, w: 3 });
+    expect(at(lg, "asks")).toMatchObject({ x: 6, w: 6 });
+    expect(at(lg, "storage")!.h).toBe(at(lg, "fans")!.h);
+    expect(at(lg, "storage")!.h + at(lg, "asks")!.h).toBe(at(lg, "temps")!.h);
     expect(at(lg, "evenings")).toMatchObject({ x: 0, w: 12 });
     // At the right edge of the first row the PC is the page's hero, standing beside the verdict too.
     expect(heroShare(d.widgets, lg, 12)).toBeCloseTo(5 / 12);
-    // Some sit on tiles and some open on the page, each widget's own choice.
+    // Some sit on cards and some open on the page, each widget's own choice.
     const frame = (k: string) => d.widgets.find((w) => w.kind === k)!.frame;
-    expect(["todo", "model", "evenings"].map(frame)).toEqual(["open", "open", "open"]);
-    expect(["temps", "storage", "fans"].map(frame)).toEqual(["tile", "tile", "tile"]);
+    expect(["todo", "model"].map(frame)).toEqual(["open", "open"]);
+    expect(["temps", "storage", "fans", "asks", "evenings"].map(frame)).toEqual(["tile", "tile", "tile", "tile", "tile"]);
     // The readout over the grid has the score, so Health waits in Add widget with the part by part list and the rest.
-    expect(d.widgets.filter((w) => !w.hidden).map((w) => w.kind).sort()).toEqual(["evenings", "fans", "model", "storage", "temps", "todo"]);
-    // Each temperature shows once as now: large under the 3D PC. The temperature chart is pills, the week's history.
+    expect(d.widgets.filter((w) => !w.hidden).map((w) => w.kind).sort()).toEqual(["asks", "evenings", "fans", "model", "storage", "temps", "todo"]);
+    // Each temperature shows once as now: large under the 3D PC. The temperature chart is a range for each day, the week's history.
     expect(d.widgets.find((w) => w.kind === "model")!.opts).toMatchObject({ reads: true, specs: false });
-    expect(d.widgets.find((w) => w.kind === "temps")!.style).toBe("caps");
+    expect(d.widgets.find((w) => w.kind === "temps")!.style).toBe("rows");
     expect(gaps(lg)).toBe(0);
   });
 
   it("stacks the PC in 3D over the rest on the tablet grid, where side by side would leave either too narrow", () => {
     const md = cellsFor(defaultDashboard(), "md");
     expect(orderOf(md).slice(0, 2)).toEqual(["model", "todo"]);
-    expect(defaultDashboard().phone).toEqual(["model", "todo", "temps", "storage", "fans", "evenings"]);
+    expect(defaultDashboard().phone).toEqual(["model", "todo", "temps", "storage", "fans", "asks", "evenings"]);
     for (const i of ["model", "todo", "temps", "evenings"]) expect(at(md, i)).toMatchObject({ x: 0, w: 8 });
     expect(gaps(md, 8)).toBe(0);
     expect(heroShare(defaultDashboard().widgets, md, 8)).toBe(0);

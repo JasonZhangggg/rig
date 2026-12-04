@@ -60,7 +60,7 @@ describe("Greeting", () => {
     const tiles = (await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent);
     expect(tiles.slice(0, 2).join(" | ")).toMatch(/^Things to look at \| Atlas /);
     // What's now comes first, then history, and each history chart says so in its title.
-    expect(tiles.slice(2)).toEqual(["Temperatures this week", "Storage", "Fans", "Evenings this week"]);
+    expect(tiles.slice(2)).toEqual(["Temperatures this week", "Storage", "Fans", "Ask Rig", "Evenings this week"]);
     expect(within(lead).getByRole("img", { name: /^Health score \d+ of 100$/ })).toBeTruthy();
     // Each live temperature shows once, as now, under the 3D PC: the part by part list waits in Add widget.
     expect(within(screen.getByRole("group", { name: "Temperatures now" })).getAllByText(/^\d+°$/)).toHaveLength(4);

@@ -24,8 +24,8 @@
   --text: #1D1D1F;
   --text-2: #55555A;
   --text-3: #6A6A70;
-  --graphite: #1D1D1F;
-  --graphite-2: #2C2C2E;
+  --graphite: #1C1B19;
+  --graphite-2: #292724;
   /* The focus ring's color, and nothing else. What is on or picked is graphite: a switch, the page you're on. */
   --accent: #3B7DDD;
   /* The warm light inside the 3D PC, where the page echoes it. Never text. */
@@ -159,7 +159,7 @@
    them fall back to what light always had. */
 :root[data-theme="dark"] {
   --ground: #000000;
-  --band: #3A3A3C;
+  --band: #363638;
   --bg: #2C2C2E;
   --surface: #1C1C1E;
   --surface-2: #2C2C2E;
@@ -170,7 +170,7 @@
   --line-strong: rgba(235, 235, 245, .2);
   --text: #F5F5F7;
   --text-2: #B4B4BA;
-  --text-3: #98989F;
+  --text-3: #A1A1A8;
   --accent: #6AA5F0;
   --primary: #F5F5F7;
   --primary-hover: #FFFFFF;

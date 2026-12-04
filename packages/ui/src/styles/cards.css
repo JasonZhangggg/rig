@@ -32,8 +32,7 @@
 
 /* A card: what any page puts on the ground. Inside it the quiet fill is a step darker than the card. */
 .fp-main { --bg: var(--ground); --surface-2: var(--well); --stick: 12px; }
-:is(.dw[data-frame="tile"]:not(.tone-dark), .surface-card) { --bg: var(--surface); --surface-2: var(--card-well); }
-.surface-card { border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.dw[data-frame="tile"]:not(.tone-dark) { --bg: var(--surface); --surface-2: var(--card-well); }
 
 /* ---------- The frame ---------- */
 @media (min-width: 761px) {
@@ -115,10 +114,10 @@
 
 /* Every widget opens the same way: its name in small capitals with its icon, in grey. The figure that matters most
    sits under it, large and light. */
-.dw .pl-head h2, .dw .f-todo-head h2, .cap-label {
+.dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 {
   display: flex; align-items: center; gap: 6px; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); text-transform: uppercase; white-space: nowrap;
 }
-.dw .pl-head h2::before, .dw .f-todo-head h2::before {
+.dw .pl-head h2::before, .dw .f-todo-head h2::before, .dw .f-asks h2::before {
   content: ""; width: 13px; height: 13px; flex: none; background: currentColor;
   -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat;
 }
@@ -256,7 +255,7 @@
 .page-head.has-tabs > .lg-views { margin-right: auto; }
 .seg { background: var(--well); box-shadow: none; }
 .seg button[aria-pressed="true"] { box-shadow: var(--shadow-sm); }
-.surface-card .seg, .dw[data-frame="tile"] .seg, .fp-main :is(.card, .set-group, .lp-parts, .ln-lane) .seg { background: var(--surface-2); }
+.dw[data-frame="tile"] .seg, .fp-main :is(.card, .set-group, .lp-parts, .ln-lane) .seg { background: var(--surface-2); }
 
 /* On is green, the way a switch is anywhere. */
 .switch[aria-checked="true"] i { background: var(--good); }
@@ -274,3 +273,14 @@
 /* In the phone's list nothing sets a card's height, so the dial keeps a size of its own. */
 .dash[data-cols="1"] .pl-dial svg { height: 168px; }
 .dash[data-cols="1"] .pl-fc-row { flex: none; height: 44px; }
+
+/* Ask Rig in a card: a list that fills it, a hairline between questions. */
+.dw[data-frame="tile"] .f-asks { gap: 6px; }
+.dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list { flex: 1; gap: 0; margin: 0; }
+.dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list button { flex: 1; max-height: 56px; padding: 6px 0; border-radius: 0; font-size: 15px; font-weight: 500; }
+.dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list button + button { border-top: 1px solid var(--line); }
+@media (hover: hover) and (pointer: fine) {
+  .dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list button:hover { background: transparent; color: var(--data-mark); }
+}
+/* The last hour's lines read at a glance. */
+.f-trend-chart .ln { stroke-width: 2; }
