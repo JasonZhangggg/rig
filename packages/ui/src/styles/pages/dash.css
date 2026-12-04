@@ -61,6 +61,8 @@
 .dash[data-cols="1"] .dw[data-kind="temps"] .pl-caps { min-height: 300px; }
 .dash[data-cols="1"] .dw[data-kind="fans"] .pl-dots { flex: none; height: auto; }
 .dash[data-cols="1"] .f-todo-list { overflow: visible; }
+/* In the phone's list a row takes the room its why needs, so none of it is cut short. */
+.dash[data-cols="1"] .f-todo-row small { -webkit-line-clamp: unset; }
 /* While the week's history loads, a chart keeps about the room it takes once drawn, so the list doesn't grow under the reader. */
 .pl-wait { flex: 1; min-height: 0; }
 .dash[data-cols="1"] .pl-wait { flex: none; min-height: 120px; }
@@ -73,7 +75,8 @@
 .dg[data-lift] > .dw[data-frame="open"], .dg.react-draggable-dragging > .dw[data-frame="open"] { background-color: var(--bg); }
 .dash.dragging .dg:not(.react-draggable-dragging) .dw-grip { opacity: 0; }
 
-/* The handle: a small pill on the tile's top edge. Out of customizing it shows on hover and focus, so it's there when wanted. */
+/* The handle: a small pill on the tile's top edge. Out of customizing it shows only to the keyboard, so Home reads as a page
+   and not as a board of movable parts; Customize, or a long press on a tile, is the way in. */
 .dw-grip {
   position: absolute; z-index: 4; top: -11px; left: 50%; width: 44px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-sm);
   background: var(--primary); color: var(--primary-text); box-shadow: 0 2px 8px rgba(27, 27, 31, .18); cursor: grab; touch-action: none;
@@ -81,15 +84,12 @@
 }
 .dw-grip svg { width: 20px; height: 12px; }
 .dw-grip:focus-visible { opacity: 1; transform: translateX(-50%); }
-@media (hover: hover) and (pointer: fine) {
-  .dash:not(.editing) .dg:hover .dw-grip { opacity: 1; transform: translateX(-50%); }
-}
+/* Out of customizing the unseen pill lets a pointer through, so a swipe that starts on a tile's top edge scrolls the page,
+   a click there reaches the tile, and a long press picks the tile up as anywhere else. It still takes focus from the keyboard. */
+.dash:not(.editing) .dw-grip { pointer-events: none; touch-action: auto; }
 /* With touch the pill stays as the handle while customizing, just above the tile, so a swipe on a tile still scrolls the page. */
 @media (pointer: coarse) {
   .dash.editing .dw-grip { opacity: 1; transform: translateX(-50%); width: 56px; height: 28px; top: -32px; }
-  /* Out of customizing the unseen pill lets a finger through, so a swipe that starts on a tile's top edge scrolls the page
-     and a long press there picks the tile up as anywhere else. It still takes focus from the keyboard. */
-  .dash:not(.editing) .dw-grip { pointer-events: none; touch-action: auto; }
 }
 
 /* Round buttons beside the tile while customizing, never on it, so they don't cover a title or badge: hide just off the
@@ -133,7 +133,7 @@
 .dw-steps button:disabled { opacity: .35; cursor: default; }
 .dw-steps svg { width: 18px; height: 18px; }
 
-/* Resize handles: a corner bracket and two edge pills. Always there while customizing, on hover otherwise. */
+/* Resize handles: a corner bracket and two edge pills, there only while customizing. */
 .dw-rh { position: absolute; z-index: 6; touch-action: none; opacity: 0; transition: opacity .16s; }
 .dw-rh { --rh: color-mix(in srgb, var(--text) 55%, transparent); }
 .dw-rh::before { content: ""; position: absolute; transition: background .15s, border-color .15s, scale .15s var(--spring); }
@@ -149,9 +149,7 @@
 @media (hover: hover) and (pointer: fine) { .dw-rh:hover::before { scale: 1.15; } }
 .dg:has(> .tone-dark) .dw-rh { --rh: var(--text-2); }
 .dash.editing .dw-rh { opacity: 1; }
-@media (hover: hover) and (pointer: fine) {
-  .dash:not(.editing) .dg:hover > .dw-rh-se { opacity: .7; }
-}
+.dash:not(.editing) .dw-rh { display: none; }
 .dash.dragging .dg:not(.resizing) > .dw-rh { opacity: 0; }
 
 /* Customizing: tiles wear a dashed edge, wobble gently like a phone's home screen, and move as a whole. */
@@ -199,7 +197,7 @@
    so starting to customize never moves a tile. */
 .dash-top { order: 1; position: sticky; z-index: 19; top: calc(var(--stick) + 12px); height: 0; margin-bottom: calc(-1 * var(--home-gap, 20px)); }
 .f-home > :not(.f-head, .dash-top) { order: 2; }
-.f-home[data-editing] > .f-lead { visibility: hidden; }
+.f-home[data-editing] > .f-readout { visibility: hidden; }
 .dash-bar {
   position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 8px 6px;
   padding: 8px 8px 8px 16px; border-radius: var(--r); box-shadow: var(--shadow-lg), 0 0 0 1px rgba(255, 255, 255, .06);

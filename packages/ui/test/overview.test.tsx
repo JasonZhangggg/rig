@@ -124,7 +124,7 @@ describe("Home hero in 3D", () => {
     expect(exploded.getAttribute("aria-pressed")).toBe("true");
     expect(last("setHeat")).toBe(true);
     expect(last("setExploded")).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: /^Processor/ }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Temperatures" })).getByRole("button", { name: /^Processor/ }));
     expect(await screen.findByRole("button", { name: "Reset view" })).toBeTruthy();
     expect(last("setHeat")).toBe(false);
     expect(last("setExploded")).toBe(false);

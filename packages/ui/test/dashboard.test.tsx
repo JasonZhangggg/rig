@@ -157,9 +157,12 @@ describe("customizing Home", () => {
     expect(screen.getByRole("heading", { name: "Temperatures" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Reset Home?" })).getByRole("button", { name: "Reset Home" }));
-    expect(screen.getByRole("heading", { name: "Health" }).closest(".dw")!.classList.contains("tone-dark")).toBe(false);
-    // Home as it ships: what needs a look, the PC, Health, Storage and its parts. The week's charts wait in Add widget.
+    // Home as it ships: the readout with the score, then what needs a look, the PC in 3D and its parts. Health, Storage
+    // and the week's charts wait in Add widget, so the dark Health tile is gone with the rest of the old layout.
+    expect(screen.getByRole("img", { name: /^Health score \d+ of 100$/ })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Health" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Things to look at" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^Right now / })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Temperatures" })).toBeNull();
     expect(localStorage.getItem(KEY)).toBeNull();
   });

@@ -23,18 +23,25 @@ describe("the saved layout", () => {
     expect(parseDashboard(JSON.stringify({ v: LAYOUT_VERSION + 1, widgets: [] }))).toEqual(fallback);
   });
 
-  it("starts with what needs a look across the top, then the PC with Health and Storage beside it, then its parts, and no gaps", () => {
+  it("starts with what needs a look across the top, then the PC in 3D beside its parts, and no gaps", () => {
     const d = defaultDashboard();
     const lg = d.layouts.lg!;
-    expect(orderOf(lg)).toEqual(["todo", "model", "health", "storage", "pc"]);
+    expect(orderOf(lg)).toEqual(["todo", "model", "pc"]);
     expect(at(lg, "todo")).toEqual({ i: "todo", x: 0, y: 0, w: 12, h: 3 });
-    expect(at(lg, "model")).toMatchObject({ x: 0, y: 3, w: 8, h: 6 });
-    expect(at(lg, "health")).toMatchObject({ x: 8, y: 3 });
-    expect(at(lg, "pc")).toMatchObject({ x: 0, y: 9, w: 12 });
-    // Everything else waits in Add widget, the week's charts and Ask Rig included.
-    expect(d.widgets.filter((w) => !w.hidden).map((w) => w.kind).sort()).toEqual(["health", "model", "pc", "storage", "todo"]);
+    expect(at(lg, "model")).toMatchObject({ x: 0, y: 3, w: 5 });
+    expect(at(lg, "pc")).toMatchObject({ x: 5, y: 3, w: 7 });
+    // The readout over the grid has the score and space used, so Health and Storage wait in Add widget with the week's
+    // charts and Ask Rig. The 3D PC leaves its temperatures to the readout too.
+    expect(d.widgets.filter((w) => !w.hidden).map((w) => w.kind).sort()).toEqual(["model", "pc", "todo"]);
+    expect(d.widgets.find((w) => w.kind === "model")!.opts.reads).toBe(false);
     expect(gaps(lg)).toBe(0);
-    expect(gaps(cellsFor(d, "md"), 8)).toBe(0);
+  });
+
+  it("stacks the PC in 3D over its parts on the tablet grid, where side by side would leave either too narrow", () => {
+    const md = cellsFor(defaultDashboard(), "md");
+    expect(orderOf(md)).toEqual(["todo", "model", "pc"]);
+    for (const i of ["todo", "model", "pc"]) expect(at(md, i)).toMatchObject({ x: 0, w: 8 });
+    expect(gaps(md, 8)).toBe(0);
   });
 
   it("keeps the nine tile Home of someone who had it, the PC biggest at the top left with Health and Things to look at beside it", () => {

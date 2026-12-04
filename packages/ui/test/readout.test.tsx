@@ -1,0 +1,83 @@
+// Home's readout: the score with its tick bar, the verdict in words with the Slow or loud? check, and the live figures,
+// each a way into its part. It leads every Home, a new one or a saved one, and its figures, never its words, are set in
+// the mono face.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import postcss from "postcss";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { DemoClient } from "@rig/core/demo";
+import { seedClassicHome } from "./classic-home";
+
+vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
+vi.mock("../src/styles/index.css", () => ({}));
+
+const { RigApp } = await import("../src/App");
+
+const readout = async () => within(await screen.findByRole("region", { name: /^How .+ is doing$/ }));
+
+describe("Home's readout", () => {
+  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+  afterEach(() => cleanup());
+
+  it("leads with the score, the verdict and the check, then the live figures and space used", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    const r = await readout();
+    expect(r.getByRole("img", { name: /^Health score \d+ of 100$/ }).textContent).toMatch(/^\d+\/100$/);
+    expect(r.getByText(/^Atlas is running well\. One thing needs a look\.$/)).toBeTruthy();
+    expect(r.getByRole("button", { name: "Slow or loud? Check now" })).toBeTruthy();
+    const figures = within(r.getByRole("group", { name: "Readings" })).getAllByRole("button").map((b) => b.textContent!.replace(/\d+[°%]$/, ""));
+    expect(figures).toEqual(["Processor ", "Graphics card ", "Motherboard ", "Storage ", "Space used "]);
+    // The 3D PC beside its parts leaves the temperatures to the readout, so each reads once.
+    expect(screen.queryByRole("group", { name: "Temperatures" })).toBeNull();
+  });
+
+  it("opens a figure's part in My PC, and space used on the drives", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.click(within((await readout()).getByRole("group", { name: "Readings" })).getByRole("button", { name: /^Processor \d+°$/ }));
+    expect(await screen.findByRole("button", { name: "Reset view" })).toBeTruthy();
+    expect(location.hash).toBe("#pc");
+    cleanup(); location.hash = "";
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.click((await readout()).getByRole("button", { name: /^Space used \d+%$/ }));
+    expect(await screen.findByRole("tab", { name: "Drives", selected: true })).toBeTruthy();
+  });
+
+  it("shows what holds the score down when the score is pointed at or focused", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.focus((await readout()).getByRole("img", { name: /^Health score/ }));
+    const card = within((await screen.findAllByRole("status")).find((el) => el.classList.contains("tip"))!);
+    expect(card.getByText(/^Lowest scores?$/)).toBeTruthy();
+  });
+
+  it("leads a saved Home too, which keeps its own tiles as they were", async () => {
+    seedClassicHome();
+    render(<RigApp client={new DemoClient()} />);
+    expect((await readout()).getByRole("img", { name: /^Health score \d+ of 100$/ })).toBeTruthy();
+    for (const name of ["Health", "Storage", "Temperatures"]) expect(await screen.findByRole("heading", { name })).toBeTruthy();
+    // A saved 3D PC keeps its own temperatures.
+    expect(screen.getByRole("group", { name: "Temperatures" })).toBeTruthy();
+  });
+});
+
+describe("Home's figures", () => {
+  const root = postcss.parse(readFileSync(join(__dirname, "../src/styles/pages/home.css"), "utf8"));
+  const parts = postcss.parse(readFileSync(join(__dirname, "../src/styles/pages/partbypart.css"), "utf8"));
+  const font = (sheet: postcss.Root, selector: string) => {
+    let out = "";
+    sheet.walkRules((r) => { if (r.selector === selector) r.walkDecls(/^font(-family)?$/, (d) => { out += d.value; }); });
+    return out;
+  };
+
+  it("sets the score, the readings and the open count in the mono face", () => {
+    for (const sel of [".f-score b", ".f-score span", ".f-gauge b", ".f-count"]) expect(font(root, sel)).toMatch(/var\(--mono\)/);
+    expect(font(parts, ".pbp-now b")).toMatch(/var\(--mono\)/);
+  });
+
+  it("never sets a sentence or a label in it", () => {
+    for (const sel of [".f-verdict", ".f-greet", ".f-check", ".f-gauge > span"]) expect(font(root, sel)).not.toMatch(/--mono/);
+    // "usual 71–78°" is words around figures, and a unit is a label: both stay in the text face.
+    expect(font(parts, ".pbp-week > span:not(.pbp-track)")).not.toMatch(/--mono/);
+    expect(font(parts, ".pbp-now b small")).toMatch(/var\(--font\)/);
+  });
+});

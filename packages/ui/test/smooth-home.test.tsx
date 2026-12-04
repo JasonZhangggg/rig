@@ -218,12 +218,24 @@ describe("Home's stylesheet", () => {
     return out.join("\n");
   };
 
-  it("lets a finger through the unseen handle outside customizing, so a swipe scrolls and a long press customizes", () => {
-    expect(inMedia("dash.css", /pointer: coarse/)).toMatch(/\.dash:not\(\.editing\) \.dw-grip/);
+  /** A rule outside any media query, as written. */
+  const plain = (file: string, selector: string) => {
+    let out = "";
+    css(file).walkRules((r) => { if (r.parent?.type === "root" && r.selector === selector) out += r.toString(); });
+    return out;
+  };
+
+  it("lets a pointer through the unseen handle outside customizing, so a swipe scrolls and a long press customizes", () => {
+    expect(plain("dash.css", ".dash:not(.editing) .dw-grip")).toMatch(/pointer-events: none/);
   });
 
-  it("answers a pointer over the buttons in Home's bar and a widget's buttons", () => {
+  it("shows no handle or resize corner outside customizing, even under the pointer", () => {
+    expect(plain("dash.css", ".dash:not(.editing) .dw-rh")).toMatch(/display: none/);
+    expect(inMedia("dash.css", /hover: hover/)).not.toMatch(/\.dash:not\(\.editing\)[^\n]*:hover[^\n]*\.dw-(grip|rh)/);
+  });
+
+  it("answers a pointer over the buttons in Home's bar, the readout and a widget's buttons", () => {
     const hover = inMedia("home.css", /hover: hover/) + inMedia("dash.css", /hover: hover/);
-    for (const sel of [/\.f-custom[^\n]*:hover/, /\.f-check:hover/, /\.dw-del:hover/, /\.dw-opt:hover/, /\.dw-steps button[^\n]*:hover/]) expect(hover).toMatch(sel);
+    for (const sel of [/\.f-custom[^\n]*:hover/, /\.f-check:hover/, /\.f-gauge:hover/, /\.dw-del:hover/, /\.dw-opt:hover/, /\.dw-steps button[^\n]*:hover/]) expect(hover).toMatch(sel);
   });
 });

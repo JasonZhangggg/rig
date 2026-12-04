@@ -81,8 +81,11 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
     await homeRow(/^Battery$/);
     const main = document.querySelector("main")!;
     expect(main.textContent!.match(/39%/g)).toHaveLength(1);
-    // The health tile names the area it costs; the item itself is where to act.
-    expect(screen.getByText("Below full marks: Battery. Every other check passed.")).toBeTruthy();
+    // The score's card names the area it costs; the item itself is where to act.
+    fireEvent.focus(screen.getByRole("img", { name: /^Health score \d+ of 100$/ }));
+    const card = within((await screen.findAllByRole("status")).find((el) => el.classList.contains("tip"))!);
+    expect(card.getByText("Lowest score")).toBeTruthy();
+    expect(card.getByText("Battery")).toBeTruthy();
     expect(item.closest("button")).toBeTruthy();
     await openPart(/^Battery/);
     await screen.findByRole("tab", { name: "Battery life", selected: true });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { fanTrend, insightContext, seenLabel, weekEvenings, weekTemps, type HistoryPoint, type PC } from "@rig/core";
+import { fanTrend, insightContext, weekEvenings, weekTemps, type HistoryPoint, type PC } from "@rig/core";
 import { getStage } from "../components/Stage";
 import { useApp, useAppearance, useHistory, useMachineWord } from "../state";
 import { FansCard, type FansStyle } from "./overview/FansCard";
@@ -12,13 +12,11 @@ import { TempsCard, type TempsStyle } from "./overview/TempsCard";
 import { dashboardKey, useDashboard } from "./overview/useDashboard";
 import { WeekCard, type EveningsStyle } from "./overview/WeekCard";
 import { ChangesWidget, DriversWidget, DrivesWidget, EventsWidget, GamesWidget, LogsWidget, ManualsWidget, SafetyWidget, TrendWidget, UpgradeWidget } from "./overview/more";
-import { AsksWidget, HealthWidget, LiveWidget, ModelWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, scored, sourceItems, useHomeIssues, useOpenIssue, type TileBox } from "./overview/widgets";
+import { AsksWidget, HealthWidget, LiveWidget, ModelWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, sourceItems, useHomeIssues, useOpenIssue, type TileBox } from "./overview/widgets";
 import { focusSection } from "./settings/sections";
-import { firstName, greeting } from "./shared";
-import { dateText } from "../dateText";
+import { Readout } from "./overview/Readout";
+import { firstName } from "./shared";
 
-const Tick = () => <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5.5 10.5 8.8 14l6-7.5" /></svg>;
-const Pulse = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6" /></svg>;
 const Sliders = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.2" /><circle cx="9" cy="17" r="2.2" /></svg>;
 
 const GAPS = { tight: 8, normal: 16, roomy: 24 } as const;
@@ -90,16 +88,13 @@ function saidFor(w: Widget, patch: Partial<Widget>, ctx: Parameters<typeof sourc
 }
 
 export function Overview() {
-  const { pc, data, client, set, go } = useApp();
+  const { pc, data, client, go } = useApp();
   const look = useAppearance();
   const word = useMachineWord();
   const { issues, open } = useHomeIssues();
   const openIssue = useOpenIssue();
   const top = open[0] ?? issues[0];
   const name = client.kind === "demo" ? null : firstName(data.account?.name);
-  const known = scored(pc);
-  const status = open.length === 0 ? "Nothing needs a look." : open.length === 1 ? "One thing needs a look." : `${open.length} things need a look.`;
-  const now = new Date();
   const views = useHeroViews();
   const points = useHistory("7d");
   const week = useWeekInsights(pc, points);
@@ -335,11 +330,10 @@ export function Overview() {
           </div>
         </div>
       )}
-      {/* The bar: where you are, the two things you can do to the page, and the one thing Rig would have you do next. */}
+      {/* The bar: where you are, what you can do to the page, and the one thing Rig would have you do next. */}
       <header className="page-head f-head">
         <h1>Home</h1>
         <div className="f-head-tools">
-          <button type="button" className="btn ghost sm f-check" aria-label="Slow or loud? Check now" onClick={() => set({ slowLoud: true })}><Pulse />Slow or loud?</button>
           <button type="button" id="f-customize" className="btn ghost sm f-custom" aria-label="Customize Home" title="Customize Home" aria-pressed={editing} onClick={() => (editing ? done() : edit())}><Sliders /><span>Customize</span></button>
           {top && (
             <button type="button" className={`btn sm f-cta${open.length ? " primary" : ""}`} onClick={() => openIssue(top)}>
@@ -350,13 +344,7 @@ export function Overview() {
         </div>
       </header>
       {/* What the page is for, said once: is this PC all right, and is there anything to do. */}
-      <section className={`f-lead ${!pc.online ? "off" : open.length ? "look" : "ok"}`} aria-label={`How ${pc.name} is doing`}>
-        <span className="f-lead-mark" aria-hidden="true">{pc.online && !open.length ? <Tick /> : <i />}</span>
-        <div>
-          <p className="f-greet">{greeting()}{name ? `, ${name}` : ""} <span>{dateText(now, { weekday: "long" })}, {dateText(now, { month: "long" })} {now.getDate()}</span></p>
-          <p className="f-verdict">{pc.online ? `${known ? `${pc.name} is ${pc.health >= 75 ? "running well" : "not at its best"}.` : `Rig is getting to know ${pc.name}.`} ${status}` : `${pc.name} is offline. ${seenLabel(pc)}.`}</p>
-        </div>
-      </section>
+      <Readout name={name} />
 
       {shown.length ? (
         <Grid

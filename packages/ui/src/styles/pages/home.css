@@ -24,44 +24,89 @@
   .f-go { transition: none; }
 }
 
-/* The bar's tools: two quiet buttons for the page, then the one thing Rig would have you do next. */
+/* The bar's tools: a quiet button for the page, then the one thing Rig would have you do next. */
 .f-head-tools { display: flex; align-items: center; gap: 4px; }
 .f-head-tools .btn svg { width: 16px; height: 16px; flex: none; }
-/* On a phone the title is off the screen, so the check sits at the left and the rest at the right. */
-@media (max-width: 760px) { .f-head-tools { flex: 1; } .f-check { margin-right: auto; margin-left: calc(-1 * var(--hang)); } }
+/* On a phone the title is off the screen, so the tools take the bar's right side. */
+@media (max-width: 760px) { .f-head-tools { flex: 1; justify-content: flex-end; } }
 .f-cta { margin-left: 4px; }
-.f-cta em { min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: 5px; background: color-mix(in srgb, currentColor 18%, transparent); font: 500 11px/1 var(--font); font-style: normal; font-variant-numeric: tabular-nums; }
+.f-cta em { min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: 5px; background: color-mix(in srgb, currentColor 18%, transparent); font: 500 11px/1 var(--mono); font-style: normal; font-variant-numeric: tabular-nums; }
 @media (hover: hover) and (pointer: fine) {
-  .f-custom:not([aria-pressed="true"]):hover, .f-check:hover { color: var(--text); }
+  .f-custom:not([aria-pressed="true"]):hover { color: var(--text); }
 }
 @container home (max-width: 520px) {
   .f-custom span { display: none; }
 }
 
-/* The lead: the verdict on the PC is what the page is for, so it's the one large line on it. A mark beside it says the
-   same thing without words: settled, something to look at, or out of reach. */
-.f-lead { display: flex; align-items: center; gap: 14px; padding-top: 4px; }
-.f-lead-mark { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--good-bg); color: var(--good-text); }
-.f-lead-mark svg { width: 18px; height: 18px; }
-.f-lead-mark i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
-.f-lead.look .f-lead-mark { background: var(--look-bg); color: var(--look-text); }
-.f-lead.off .f-lead-mark { background: var(--surface-2); color: var(--text-3); }
-.f-lead > div { min-width: 0; display: grid; gap: 1px; }
-.f-greet { color: var(--text-2); font-size: 13px; }
+/* ----- The readout: the score, the verdict in words, and the live figures, on one line where there's room. -----
+   The verdict is what the page is for, so it's the one large line of words on it. Figures are set in the mono face,
+   words never are. */
+.f-readout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px 28px; }
+.f-score { width: 104px; display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 3px; border-radius: var(--r-sm); }
+.f-score b { color: var(--text); font: 500 40px/1 var(--mono); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.f-score span { color: var(--text-3); font: 400 13px/1 var(--mono); }
+/* The tick bar: one tick per four points, inked up to the score. Ink while the PC is running well, the look color once it isn't. */
+.f-score i { grid-column: 1 / -1; position: relative; display: block; height: 8px; margin-top: 10px; background: repeating-linear-gradient(90deg, var(--s-track) 0 2px, transparent 2px 4px); }
+.f-score i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--v); background: repeating-linear-gradient(90deg, var(--text) 0 2px, transparent 2px 4px); }
+.f-score.low b { color: var(--look-text); }
+.f-score.low i::before { background: repeating-linear-gradient(90deg, var(--look) 0 2px, transparent 2px 4px); }
+.f-score.unscored b { color: var(--text-3); }
+.f-score:focus-visible { outline-offset: 4px; }
+
+.f-says { min-width: 0; display: grid; justify-items: start; gap: 2px; }
+.f-greet { color: var(--text-2); font-size: 13px; line-height: 20px; }
 .f-greet span { color: var(--text-3); }
 .f-greet span::before { content: "\00B7"; margin: 0 6px 0 2px; }
 .f-verdict { color: var(--text); font: var(--t-lead); letter-spacing: -.015em; text-wrap: balance; }
+.f-readout.off .f-verdict { color: var(--text-2); }
+.f-check { margin-top: 2px; padding: 2px 0; border: 0; background: transparent; color: var(--text-2); font: 400 13px/20px var(--font); text-align: left; cursor: pointer; }
+.f-check span { color: var(--text); font-weight: 500; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; transition: text-decoration-color 120ms ease; }
 
-/* ----- Your PC: the model on a soft light of its own, its name over it and its temperatures large under it. ----- */
+/* The figures: one bordered strip, each cell a way into its part. Each cell draws its own right and bottom rule, and the
+   strip clips the outer ones, so the rules stay right however the cells wrap. */
+.f-gauges { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(92px, auto); overflow: hidden; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); }
+.f-gauge {
+  min-width: 0; display: grid; justify-items: start; align-content: start; gap: 7px; padding: 10px 14px 12px; border: 0; background: transparent;
+  box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line); color: var(--text); text-align: left; cursor: pointer; transition: background-color 120ms ease;
+}
+.f-gauge > span { max-width: 100%; overflow: hidden; color: var(--text-3); font: var(--t-label); white-space: nowrap; text-overflow: ellipsis; }
+.f-gauge b { display: inline-flex; align-items: flex-start; gap: 3px; font: 500 22px/1 var(--mono); letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.f-gauge.hot b { color: var(--warn); }
+.f-gauge:focus-visible { outline-offset: -2px; }
+.f-gauge:active { background: var(--sel); }
+@media (hover: hover) and (pointer: fine) {
+  .f-check:hover span { text-decoration-color: currentColor; }
+  .f-gauge:hover { background: var(--hover); }
+  .f-gauge:hover > span { color: var(--text-2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .f-gauge, .f-check span { transition: none; }
+}
+/* Narrower, the figures take their own row under the verdict, across the page. */
+@container home (max-width: 1100px) {
+  .f-readout { grid-template-columns: auto minmax(0, 1fr); }
+  .f-gauges { grid-column: 1 / -1; grid-auto-columns: minmax(0, 1fr); }
+}
+@container home (max-width: 560px) {
+  .f-readout { column-gap: 18px; }
+  .f-score { width: 76px; }
+  .f-score b { font-size: 32px; }
+  .f-score span { font-size: 12px; }
+  .f-verdict { font-size: 17px; }
+  .f-gauges { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .f-gauge { padding-inline: 12px; }
+  .f-gauge b { font-size: 20px; }
+}
+
+/* ----- Your PC: the model, its name over it and its temperatures large under it. ----- */
+/* Off a tile the PC stands in a soft white light on the page. The turntable's own rim is the only warm color: a glow
+   under it would run behind the part names and figures beside and under the PC. */
 .f-pc {
   --pc-ground: var(--bg);
   container: hero / inline-size; position: relative; min-width: 0; height: 100%;
-  background:
-    radial-gradient(closest-side at 58% 64%, var(--surface) 0%, color-mix(in srgb, var(--surface) 70%, transparent) 45%, transparent 100%),
-    radial-gradient(closest-side at 58% 92%, color-mix(in srgb, var(--good) var(--pc-glow, 45%), transparent) 0%, transparent 100%);
+  background: radial-gradient(closest-side at 58% 64%, var(--surface) 0%, color-mix(in srgb, var(--surface) 70%, transparent) 45%, transparent 100%);
 }
-.dw[data-frame="tile"] .f-pc, .dw.tone-dark .f-pc { --pc-ground: var(--surface); }
-.dw[data-frame="tile"] .f-pc { background: radial-gradient(closest-side at 58% 92%, color-mix(in srgb, var(--good) var(--pc-glow, 40%), transparent) 0%, transparent 100%); }
+.dw[data-frame="tile"] .f-pc, .dw.tone-dark .f-pc { --pc-ground: var(--surface); background: none; }
 .f-pc-in { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 0 32px; }
 .f-pc-top { position: relative; z-index: 2; grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
 .f-pc-top > * { pointer-events: auto; }
@@ -94,7 +139,7 @@
 
 /* The model names stand once, beside the PC; the temperatures read large under it, by part kind only. */
 .f-specs { display: none; margin: 0; }
-.f-specs > div { display: grid; gap: 2px; padding: 10px 0; }
+.f-specs > div { display: grid; align-content: start; gap: 2px; padding: 10px 0; }
 .f-specs > div + div { border-top: 1px solid var(--line); }
 .f-specs dt { color: var(--text-3); font: var(--t-label); }
 .f-specs dd { margin: 0; color: var(--text); font-size: 13px; font-weight: 500; line-height: 1.35; }
@@ -239,7 +284,7 @@
 .f-todo { min-height: 0; display: flex; flex-direction: column; }
 .f-todo-head { display: flex; align-items: center; gap: 8px; }
 .f-todo-head h2, .f-asks h2 { font: var(--t-title); }
-.f-count { min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: 5px; background: var(--look-bg); color: var(--look-text); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.f-count { min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: 5px; background: var(--look-bg); color: var(--look-text); font: 500 11px/1 var(--mono); font-variant-numeric: tabular-nums; }
 .f-todo-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 1px; margin: 8px -8px 0; padding: 0; list-style: none; }
 /* The row that says how many more there are, when the tile shows only some. */
 .f-more { flex: none; display: flex; align-items: center; padding: 4px 8px 0; }
@@ -249,19 +294,19 @@
   .f-todo-row small { display: none; }
   .f-todo-list .f-todo-row { padding-block: 8px; }
   .f-todo[data-style="cards"] .f-todo-row { gap: 8px; padding: 10px; }
-  .f-todo-foot { padding-top: 6px; }
 }
 @container wbox (max-width: 260px) {
   .f-todo-row { gap: 10px; }
   .f-todo-list .f-todo-go { display: none; }
 }
 .f-todo-list > li { display: flex; flex-direction: column; }
-/* Across the page a row runs on one line, as in any list: the title, then why in grey beside it. */
+/* Across the page the why fits on one line, so a row has room to breathe and three of them fill the tile. */
 @container wbox (min-width: 720px) {
-  .f-todo:not([data-style="cards"]) .f-todo-list .f-todo-row { align-items: center; padding-block: 8px; }
-  .f-todo:not([data-style="cards"]) .f-todo-list .f-todo-row > span { display: flex; align-items: baseline; gap: 12px; padding-top: 0; }
-  .f-todo:not([data-style="cards"]) .f-todo-list .f-todo-row b { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .f-todo[data-style="list"] .f-todo-list .f-todo-row small { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .f-todo[data-style="list"] .f-todo-list .f-todo-row { padding-block: 12px; }
+}
+.f-todo-check { margin-left: auto; padding-block: 0; }
+@container wbox (max-width: 300px) {
+  .f-todo-check { display: none; }
 }
 /* A row, as in any list: a mark in its own column, the title, a line of why, and the way in on the right. */
 .f-todo-row { flex: none; display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 10px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 120ms ease; }
@@ -292,9 +337,6 @@
 .f-todo-empty { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 10px 0; }
 .f-todo-empty .f-todo-ico { background: var(--good-bg); box-shadow: none; color: var(--good-text); }
 .f-todo-empty p { max-width: 44ch; color: var(--text-2); font-size: 13px; line-height: 1.5; }
-.f-todo-foot { flex: none; margin-top: auto; display: flex; padding-top: 8px; }
-/* On the page there's no tile edge to sit on, so the link follows the list instead of floating at the bottom. */
-.dw[data-frame="open"] .f-todo-foot { margin-top: 0; }
 
 /* ----- Ask Rig ----- */
 .f-asks { min-height: 0; display: flex; flex-direction: column; gap: 8px; }

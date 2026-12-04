@@ -59,9 +59,10 @@ describe("Greeting", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Home");
     const tiles = (await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent);
     expect(tiles[0]).toMatch(/^Things to look at/);
-    expect(screen.getByRole("heading", { name: "Health" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Storage" })).toBeTruthy();
-    for (const name of ["Temperatures", "Fans", "Ask Rig"]) expect(screen.queryByRole("heading", { name })).toBeNull();
+    // The score and space used read in the lead, so their tiles wait in Add widget with the week's charts.
+    expect(within(lead).getByRole("img", { name: /^Health score \d+ of 100$/ })).toBeTruthy();
+    expect(within(lead).getByText("Space used")).toBeTruthy();
+    for (const name of ["Health", "Storage", "Temperatures", "Fans", "Ask Rig"]) expect(screen.queryByRole("heading", { name })).toBeNull();
   });
 });
 

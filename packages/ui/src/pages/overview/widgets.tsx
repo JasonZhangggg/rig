@@ -122,6 +122,14 @@ export function healthWhy(breakdown: PC["breakdown"], fallback: string) {
   return breakdown?.length ? "Every check passed." : fallback;
 }
 
+/** The card over the score: the lowest areas and their scores, or that every check passed. */
+export function scoreTipOf(breakdown: PC["breakdown"], inUnit: (s: string) => string): TipContent {
+  const low = (breakdown ?? []).filter((b) => b.sev !== "ok").sort((a, b) => a.value - b.value);
+  return low.length
+    ? { title: low.length === 1 ? "Lowest score" : "Lowest scores", rows: low.slice(0, 3).map((b) => ({ name: b.label, value: `${b.value}` })), note: low.length === 1 ? inUnit(low[0].note) : undefined }
+    : { title: "Health", note: "Every check passed" };
+}
+
 export function HealthWidget({ style, opts, box }: WidgetProps) {
   const { pc } = useApp();
   const { summary } = useHomeIssues();
@@ -134,10 +142,7 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
   const label = known ? `Health ${pc.health} of 100` : "Health not scored yet";
   const t = useTip();
   const inUnit = useTempText();
-  const low = (pc.breakdown ?? []).filter((b) => b.sev !== "ok").sort((a, b) => a.value - b.value);
-  const scoreTip: TipContent = low.length
-    ? { title: low.length === 1 ? "Lowest score" : "Lowest scores", rows: low.slice(0, 3).map((b) => ({ name: b.label, value: `${b.value}` })), note: low.length === 1 ? inUnit(low[0].note) : undefined }
-    : { title: "Health", note: "Every check passed" };
+  const scoreTip = scoreTipOf(pc.breakdown, inUnit);
   // The score is the areas' average, so an area's shortfall over their count is what it takes off the total.
   const partTip = (p: HealthPart): TipContent => {
     const cost = Math.round((100 - p.value) / Math.max(1, all.length));
@@ -201,7 +206,11 @@ export function TodoWidget({ style, opts, box }: WidgetProps) {
   const rest = issues.length - fits;
   return (
     <section className="f-todo" data-style={style}>
-      <div className="f-todo-head"><h2>Things to look at</h2>{on(opts, "count") && open.length > 0 && <span className="f-count" aria-label={`${open.length} open`}>{open.length}</span>}</div>
+      {/* The checkup link sits on the title's line, so the rows below get all the tile's height and none goes to a footer. */}
+      <div className="f-todo-head">
+        <h2>Things to look at</h2>{on(opts, "count") && open.length > 0 && <span className="f-count" aria-label={`${open.length} open`}>{open.length}</span>}
+        {on(opts, "foot") && <button type="button" className="f-link f-todo-check" onClick={() => ask(checkupQuestion(pc.name))}>Run a checkup<Go /></button>}
+      </div>
       {issues.length > 0 ? (
         <ul className="f-todo-list" ref={list}>
           {issues.slice(0, fits).map((i) => (
@@ -221,11 +230,6 @@ export function TodoWidget({ style, opts, box }: WidgetProps) {
         </ul>
       ) : (
         <div className="f-todo-empty"><i className="f-todo-ico"><Check /></i><p>Nothing to look at. Rig keeps watching while you use {pc.name}.</p></div>
-      )}
-      {on(opts, "foot") && (
-        <div className="f-todo-foot">
-          <button type="button" className="f-link" onClick={() => ask(checkupQuestion(pc.name))}>Run a checkup<Go /></button>
-        </div>
       )}
     </section>
   );

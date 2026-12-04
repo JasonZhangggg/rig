@@ -4,7 +4,7 @@ export const LAYOUT_VERSION = 2;
 
 export type Kind = "model" | "pc" | "health" | "todo" | "asks" | "temps" | "fans" | "evenings" | "storage" | "live" | "parts"
   | "trend" | "drives" | "changes" | "events" | "games" | "upgrade" | "drivers" | "logs" | "manuals" | "safety";
-export type SizeName = "s" | "m" | "l" | "wide" | "tall" | "full";
+export type SizeName = "s" | "m" | "l" | "wide" | "tall" | "full" | "side";
 export type Tone = "light" | "dark";
 export type Frame = "tile" | "open";
 export type Spacing = "tight" | "normal" | "roomy";
@@ -81,14 +81,14 @@ export const kindTitle = (k: Kind, word: string) => said(KINDS[k].title, word);
 /** A widget's line in the Add widget library, for this machine. */
 export const kindBlurb = (k: Kind, word: string) => said(KINDS[k].blurb, word);
 
-export const SIZE_LABEL: Record<SizeName, string> = { s: "Small", m: "Medium", l: "Large", wide: "Wide", tall: "Tall", full: "Full width" };
+export const SIZE_LABEL: Record<SizeName, string> = { s: "Small", m: "Medium", l: "Large", wide: "Wide", tall: "Tall", full: "Full width", side: "Side by side" };
 
 const days: [string, string][] = [["7", "7 days"], ["5", "5 days"], ["3", "3 days"]];
 
 export const KINDS: Record<Kind, KindMeta> = {
   model: {
     title: (w) => `Your ${w} in 3D`, blurb: (w) => `The ${w} in 3D, turning slowly, with heat and exploded views and its temperatures.`,
-    sizes: { m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
+    sizes: { side: [5, 7], m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
     styles: [["showcase", "Big figures"], ["chips", "Chips"]], tone: "light", frame: "open", heavy: true,
     options: [
       { key: "reads", label: "Show temperatures", type: "toggle", value: true },
@@ -99,7 +99,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   pc: {
     title: (w) => `Your ${w}, part by part`, blurb: "Each part with how it's doing against its usual.",
-    sizes: { m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
+    sizes: { m: [6, 6], side: [7, 7], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
     styles: [["parts", "Part by part"]], tone: "light", frame: "open",
     options: [{ key: "specs", label: "Show part names", type: "toggle", value: true }],
   },
@@ -115,7 +115,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   todo: {
     title: "Things to look at", blurb: "What needs a look, the most pressing first.",
-    sizes: { m: [4, 4], tall: [4, 6], l: [6, 5], wide: [8, 4], full: [12, 4] }, size: "tall", min: [3, 3], max: [12, 9],
+    sizes: { m: [4, 4], tall: [4, 6], l: [6, 5], wide: [8, 4], full: [12, 3] }, size: "tall", min: [3, 3], max: [12, 9],
     styles: [["list", "List"], ["cards", "Cards"], ["compact", "Compact"]], tone: "light", frame: "open",
     options: [
       { key: "worth", label: "Include things worth knowing", type: "toggle", value: true },
@@ -755,19 +755,30 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
   return settle(place(items.map((it) => { const k = kindOf(it.i); const [w, h] = presetCells(k, it.size ?? KINDS[k].size, cols); return { i: it.i, w, h }; }), cols), cols);
 }
 
-/** A new Home answers "is my PC OK, and what should I do": what needs a look runs across the top, then the PC itself with
- *  its score and its space beside it, then its parts one by one. Each is a boxed tile at the size given here, in 12 column
- *  cells. Questions to ask, the week's charts and the rest wait in Add widget. */
-export const HOME_FIRST: [Kind, number, number][] = [["todo", 12, 3], ["model", 8, 6], ["health", 4, 3], ["storage", 4, 3], ["pc", 12, 6]];
+/**
+ * A new Home answers "is my PC OK, and what should I do". The readout over the grid gives the score, the verdict and the
+ * live figures, space used among them, so the grid starts with what to do about it: what needs a look across the top,
+ * then the PC in 3D beside its parts one by one. Each is a boxed tile at the preset size named here (`tablet` on the
+ * narrower grid, where the two wouldn't fit side by side and stack instead), and starts with the options given here over
+ * its own: the 3D PC leaves its temperatures to the readout. Health, Storage, questions to ask, the week's charts and the
+ * rest wait in Add widget.
+ */
+export const HOME_FIRST: { kind: Kind; size: SizeName; tablet?: SizeName; opts?: Record<string, OptValue> }[] = [
+  { kind: "todo", size: "full" },
+  { kind: "model", size: "side", tablet: "wide", opts: { reads: false } },
+  { kind: "pc", size: "side", tablet: "wide" },
+];
 
 export function defaultDashboard(): Dashboard {
-  const first = HOME_FIRST.map(([k]) => k);
-  // The five come first, in the order they're read on the page, so a screen reader and the Tab key meet them in that order.
+  const first = HOME_FIRST.map((f) => f.kind);
+  // These come first, in the order they're read on the page, so a screen reader and the Tab key meet them in that order.
   const widgets = [
-    ...first.map((k): Widget => ({ ...defaultWidget(k), hidden: false, frame: "tile" })),
+    ...HOME_FIRST.map((f): Widget => { const w = defaultWidget(f.kind); return { ...w, hidden: false, frame: "tile", opts: { ...w.opts, ...f.opts } }; }),
     ...KIND_ORDER.filter((k) => !first.includes(k)).map((k): Widget => ({ ...defaultWidget(k), hidden: true })),
   ];
-  return { v: LAYOUT_VERSION, widgets, layouts: { lg: settle(place(HOME_FIRST.map(([i, w, h]) => ({ i, w, h })), 12), 12).sort(byRow) }, spacing: "normal" };
+  const lg = packOrder(HOME_FIRST.map((f) => ({ i: f.kind, size: f.size })), COLS.lg).sort(byRow);
+  const md = packOrder(HOME_FIRST.map((f) => ({ i: f.kind, size: f.tablet ?? f.size })), COLS.md).sort(byRow);
+  return { v: LAYOUT_VERSION, widgets, layouts: { lg, md }, spacing: "normal" };
 }
 
 /** A grid's cells for the widgets that show: its own if it has them, or the wide grid's order at this grid's width. */
