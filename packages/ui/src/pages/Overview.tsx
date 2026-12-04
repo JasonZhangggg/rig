@@ -74,7 +74,7 @@ function saidFor(w: Widget, patch: Partial<Widget>, ctx: Parameters<typeof sourc
   const meta = { ...KINDS[w.kind], title: kindTitle(w.kind, word) };
   if (patch.style) return `${meta.title} now shows ${meta.styles.find(([s]) => s === patch.style)?.[1] ?? patch.style}.`;
   if (patch.tone) return `${meta.title} is now ${patch.tone}.`;
-  if (patch.frame) return `${meta.title} now sits ${patch.frame === "tile" ? "on a tile" : "on the page"}.`;
+  if (patch.frame) return `${meta.title} now ${patch.frame === "tile" ? "has a line above it" : "has no line above it"}.`;
   const key = patch.opts && Object.keys(patch.opts).find((k) => JSON.stringify(patch.opts![k]) !== JSON.stringify(w.opts[k]));
   const def = key ? meta.options.find((o) => o.key === key) : undefined;
   if (!def || !patch.opts) return `${meta.title} changed.`;
@@ -344,7 +344,7 @@ export function Overview() {
         </div>
       </header>
       {/* What the page is for, said once: is this PC all right, and is there anything to do. */}
-      <Readout name={name} />
+      <Readout name={name} figures={!shown.some((w) => w.kind === "model" && w.opts.reads !== false)} />
 
       {shown.length ? (
         <Grid

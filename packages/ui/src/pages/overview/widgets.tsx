@@ -4,14 +4,19 @@ import { StageSlot } from "../../components/Stage";
 import { useTip, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
-import { alertIssue, bySeverity, dustIssue, issueGo, partIcon, shortType } from "../shared";
+import { alertIssue, bySeverity, dustIssue, issueGo, partHue, partIcon, shortType } from "../shared";
 import type { OptValue, SizeName } from "./layout";
 import { EmptyNote, useFit } from "./parts";
 import { PartByPart } from "./PartByPart";
 
 export const Go = () => <svg className="f-go" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11.5M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 export const Arrow = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M7 5h8v8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-const Check = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5 10 17l9-10" /></svg>;
+/** A row's status, small: a filled mark for what needs a look or is a problem, a quiet ring with a check for what's only worth knowing. */
+const Status = ({ sev }: { sev: string }) => (sev === "warn" || sev === "bad" ? (
+  <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="M8 4.4v4.2" stroke="var(--surface)" strokeWidth="1.7" strokeLinecap="round" /><circle cx="8" cy="11.3" r="1" fill="var(--surface)" /></svg>
+) : (
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25" /><path d="M5.4 8.3 7.2 10l3.4-3.9" /></svg>
+));
 const Chip = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" /><path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3" strokeLinecap="round" /></svg>;
 const Chat = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 18.5V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H8.5z" /></svg>;
 
@@ -59,52 +64,51 @@ export function PCWidget({ opts, box, points }: WidgetProps & { points: HistoryP
   return <PartByPart points={points} names={on(opts, "specs")} box={box} />;
 }
 
-/** The PC in 3D, its part names beside it and its temperatures large under it. */
-export function ModelWidget({ style, opts, editing, views }: Pick<WidgetProps, "style" | "opts" | "editing"> & { views: HeroViews }) {
+/**
+ * The PC in 3D, drawn on the page, with its parts listed beside it: what each is, its name and its temperature now, in
+ * the part's own hue. Each line is a way into that part.
+ */
+export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" | "opts" | "editing"> & { views: HeroViews }) {
   const { pc, set, go } = useApp();
   const temp = useTemp();
-  const specs = on(opts, "specs") ? SPEC_PARTS.flatMap((id) => { const p = pc.parts?.[id]; return p ? [{ id, type: shortType(p.type), name: p.name }] : []; }) : [];
-  const reads = on(opts, "reads") ? Object.entries(pc.parts ?? {}).filter(([, p]) => p.temp != null).slice(0, 4) : [];
+  const names = on(opts, "specs"), reads = on(opts, "reads");
+  const all = Object.entries(pc.parts ?? {});
+  const rows = [
+    ...(names ? SPEC_PARTS.flatMap((id) => (pc.parts?.[id] ? [id] : [])) : []),
+    ...(reads ? all.filter(([, p]) => p.temp != null).map(([id]) => id) : []),
+  ].filter((id, i, xs) => xs.indexOf(id) === i).sort((a, b) => all.findIndex(([id]) => id === a) - all.findIndex(([id]) => id === b)).slice(0, 5);
   const open = (id: string) => { set({ selected: id, tab: "live" }); go("pc"); };
-  const chips = style === "chips";
   return (
-    <section className={`f-pc${reads.length && !chips ? "" : " no-reads"}${chips ? " chips" : ""}${specs.length ? "" : " no-specs"}`} aria-label={`${pc.name} in 3D`}>
-      <div className="f-pc-in">
-        <div className="f-pc-top">
-          <div><div className="f-kicker">{pc.nickname}</div><div className="f-pc-name">{pc.name}</div></div>
-          <div className="f-pc-tools">
-            {on(opts, "views") && (
-              <div className="f-views" role="group" aria-label="3D view">
-                <button type="button" aria-pressed={views.heat} onClick={views.toggleHeat}>Heat</button>
-                <button type="button" aria-pressed={views.exploded} onClick={views.toggleExploded}>Exploded</button>
-              </div>
-            )}
-            <a className="f-link" href="#pc">Open 3D view<Go /></a>
-          </div>
+    <section className={`f-pc${rows.length ? "" : " no-side"}`} aria-label={`${pc.name} in 3D`}>
+      <div className="f-pc-top">
+        <h2 className="f-pc-name">{pc.name} <span>{pc.nickname}</span></h2>
+        <div className="f-pc-tools">
+          {on(opts, "views") && (
+            <div className="f-views" role="group" aria-label="3D view">
+              <button type="button" aria-pressed={views.heat} onClick={views.toggleHeat}>Heat</button>
+              <button type="button" aria-pressed={views.exploded} onClick={views.toggleExploded}>Exploded</button>
+            </div>
+          )}
+          <a className="f-link" href="#pc">Open 3D view<Go /></a>
         </div>
+      </div>
+      <div className="f-pc-in">
         <div className="f-stage"><StageSlot id="hero-stage" zoom={false} spin={on(opts, "spin")} interactive={!editing} /></div>
-        {specs.length > 0 && (
-          <dl className="f-specs">
-            {specs.map((p) => <div key={p.id}><dt>{p.type}</dt><dd>{p.name}</dd></div>)}
-          </dl>
+        {rows.length > 0 && (
+          <div className="f-reads" role="group" aria-label={reads ? "Temperatures" : "Parts"}>
+            {rows.map((id) => {
+              const p = pc.parts![id];
+              const shows = reads && p.temp != null;
+              return (
+                <button key={id} type="button" className={`f-read${p.warn ? " hot" : ""}`} style={{ "--hue": partHue(id) } as CSSProperties} onClick={() => open(id)}>
+                  <span><i aria-hidden="true" />{shortType(p.type)}</span>
+                  {shows && <b>{temp(p.temp, { mark: "degree" })}{p.warn && <Warm />}</b>}
+                  {names && <small>{p.name}</small>}
+                </button>
+              );
+            })}
+          </div>
         )}
-        {reads.length > 0 && (chips ? (
-          <div className="f-chips" role="group" aria-label="Temperatures">
-            {reads.map(([id, p]) => (
-              <button key={id} type="button" className={`f-chip${p.warn ? " hot" : ""}`} onClick={() => open(id)}>
-                <i aria-hidden="true">{partIcon[id] ?? <Chip />}</i><span>{shortType(p.type)}</span><b>{temp(p.temp, { mark: "degree" })}{p.warn && <Warm />}</b>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <div className="f-reads" role="group" aria-label="Temperatures">
-            {reads.map(([id, p]) => (
-              <button key={id} type="button" className={`f-read${p.warn ? " hot" : ""}`} onClick={() => open(id)}>
-                <span>{shortType(p.type)}</span><b>{temp(p.temp, { mark: "degree" })}{p.warn && <Warm />}</b>
-              </button>
-            ))}
-          </div>
-        ))}
       </div>
     </section>
   );
@@ -216,7 +220,7 @@ export function TodoWidget({ style, opts, box }: WidgetProps) {
           {issues.slice(0, fits).map((i) => (
             <li key={i.id}>
               <button type="button" className={`f-todo-row ${i.severity}`} onClick={() => openIssue(i)}>
-                <i className="f-todo-ico">{i.severity === "ok" ? <Check /> : partIcon[i.part ?? ""] ?? <Check />}</i>
+                <i className="f-todo-ico"><Status sev={i.severity} /></i>
                 <span><b>{inUnit(i.title)}</b>{style !== "compact" && <small>{inUnit(i.body)}</small>}</span>
                 <i className="f-todo-go"><Arrow /></i>
               </button>
@@ -229,7 +233,7 @@ export function TodoWidget({ style, opts, box }: WidgetProps) {
           )}
         </ul>
       ) : (
-        <div className="f-todo-empty"><i className="f-todo-ico"><Check /></i><p>Nothing to look at. Rig keeps watching while you use {pc.name}.</p></div>
+        <div className="f-todo-empty"><i className="f-todo-ico"><Status sev="ok" /></i><p>Nothing to look at. Rig keeps watching while you use {pc.name}.</p></div>
       )}
     </section>
   );

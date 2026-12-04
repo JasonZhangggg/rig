@@ -27,13 +27,13 @@ describe("the saved layout", () => {
     const d = defaultDashboard();
     const lg = d.layouts.lg!;
     expect(orderOf(lg)).toEqual(["todo", "model", "pc"]);
-    expect(at(lg, "todo")).toEqual({ i: "todo", x: 0, y: 0, w: 12, h: 3 });
-    expect(at(lg, "model")).toMatchObject({ x: 0, y: 3, w: 5 });
-    expect(at(lg, "pc")).toMatchObject({ x: 5, y: 3, w: 7 });
+    expect(at(lg, "todo")).toEqual({ i: "todo", x: 0, y: 0, w: 12, h: 2 });
+    expect(at(lg, "model")).toMatchObject({ x: 0, y: 2, w: 5 });
+    expect(at(lg, "pc")).toMatchObject({ x: 5, y: 2, w: 7 });
     // The readout over the grid has the score and space used, so Health and Storage wait in Add widget with the week's
-    // charts and Ask Rig. The 3D PC leaves its temperatures to the readout too.
+    // charts and Ask Rig. The temperatures read beside the 3D PC.
     expect(d.widgets.filter((w) => !w.hidden).map((w) => w.kind).sort()).toEqual(["model", "pc", "todo"]);
-    expect(d.widgets.find((w) => w.kind === "model")!.opts.reads).toBe(false);
+    expect(d.widgets.find((w) => w.kind === "model")!.opts.reads).not.toBe(false);
     expect(gaps(lg)).toBe(0);
   });
 
@@ -87,8 +87,9 @@ describe("the saved layout", () => {
     expect(d.widgets.map((w) => w.kind)).toEqual(["fans", "model", ...KIND_ORDER.filter((k) => k !== "fans" && k !== "model")]);
     expect(d.widgets.find((w) => w.kind === "pc")?.hidden).toBe(true);
     const [fans, model] = d.widgets;
-    expect(fans).toMatchObject({ tone: "dark", style: "rings", opts: { span: "7", live: true, off: ["Fan 2"] } });
-    expect(model).toMatchObject({ tone: "light", style: "chips" });
+    // Styles that have gone (the fan rings, the 3D PC's chips) fall back to the widget's first style; everything else is kept.
+    expect(fans).toMatchObject({ tone: "dark", style: "bars", opts: { span: "7", live: true, off: ["Fan 2"] } });
+    expect(model).toMatchObject({ tone: "light", style: "showcase" });
     expect(d).not.toHaveProperty("density");
     expect(d.spacing).toBe("tight");
     const lg = d.layouts.lg!;

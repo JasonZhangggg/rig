@@ -66,14 +66,17 @@ describe("Home charts", () => {
     expect((await evenings.findAllByText(/Baldur's Gate 3/)).length).toBeGreaterThan(0);
   });
 
-  it("brings back the original styles by default: capsules, a dot grid and pills with initials", async () => {
+  it("draws the week in three plain kinds: a range a day, bars for the fans and a bar per evening, with no capsules, dot grid or initials", async () => {
     render(<RigApp client={new DemoClient()} />);
     const temps = (await screen.findByRole("heading", { name: "Temperatures" })).closest("section")!;
-    await waitFor(() => expect(temps.querySelectorAll(".pl-cap").length).toBeGreaterThan(0));
+    await waitFor(() => expect(temps.querySelectorAll(".pl-rt-row, .pl-rt-mark").length).toBeGreaterThan(0));
+    expect(temps.querySelector(".pl-cap")).toBeNull();
     const fans = screen.getByRole("heading", { name: "Fans" }).closest("section")!;
-    await waitFor(() => expect(fans.querySelectorAll("circle.pl-dot").length).toBeGreaterThan(0));
+    await waitFor(() => expect(fans.querySelectorAll(".pl-bars > g").length).toBeGreaterThan(0));
+    expect(fans.querySelector("circle.pl-dot")).toBeNull();
     const evenings = screen.getByRole("heading", { name: "Evenings" }).closest("section")!;
-    await waitFor(() => expect(evenings.querySelector(".pl-tl-pill i")?.textContent).toMatch(/^[A-Z]{1,2}$/));
+    await waitFor(() => expect(evenings.querySelectorAll(".pl-tl-bar").length).toBeGreaterThan(0));
+    expect(evenings.querySelector(".pl-tl-pill")).toBeNull();
   });
 
   it("hides the fan speeds on a PC that reports none", () => {
@@ -97,8 +100,9 @@ describe("Home hero in 3D", () => {
     render(<RigApp client={new DemoClient()} />);
     const hero = (await screen.findByRole("link", { name: "Open 3D view" })).closest("section")!;
     const reads = within(within(hero).getByRole("group", { name: "Temperatures" })).getAllByRole("button");
-    expect(reads.map((b) => b.textContent!.replace(/\d+°$/, ""))).toEqual(["Processor", "Graphics card", "Motherboard", "Storage"]);
-    for (const b of reads) expect(b.textContent).toMatch(/^\D+\d+°$/);
+    // Each line is what the part is, its temperature now and its name. Memory has no temperature, so only its name.
+    expect(reads.map((b) => b.querySelector("span")!.textContent)).toEqual(["Processor", "Graphics card", "Motherboard", "Memory", "Storage"]);
+    expect(reads.filter((b) => /^\d+°$/.test(b.querySelector("b")?.textContent ?? "")).length).toBe(4);
     expect(within(hero).getAllByText(/Ryzen 7 7800X3D/)).toHaveLength(1);
     expect(within(hero).getAllByText(/RTX 4070 SUPER/)).toHaveLength(1);
     fireEvent.click(reads[0]);

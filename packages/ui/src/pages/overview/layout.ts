@@ -50,6 +50,11 @@ export type OptionDef =
   | OptionBase & { type: "choice"; value: string; choices: [string, string][] }
   | OptionBase & { type: "set"; value: string[]; source: Source };
 
+/**
+ * Fewer ways of drawing data: a widget keeps a line chart, a plain bar or a small range. A Home saved with a style that
+ * has gone (a ring, capsules, a dot grid, pills with initials) shows the widget's first style instead.
+ */
+
 /** The 3D widget's styles. A PC widget saved in one of them, from before the 3D view was a widget of its own, becomes one. */
 const MODEL = ["showcase", "chips"];
 
@@ -88,8 +93,8 @@ const days: [string, string][] = [["7", "7 days"], ["5", "5 days"], ["3", "3 day
 export const KINDS: Record<Kind, KindMeta> = {
   model: {
     title: (w) => `Your ${w} in 3D`, blurb: (w) => `The ${w} in 3D, turning slowly, with heat and exploded views and its temperatures.`,
-    sizes: { side: [5, 7], m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
-    styles: [["showcase", "Big figures"], ["chips", "Chips"]], tone: "light", frame: "open", heavy: true,
+    sizes: { side: [5, 5], m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
+    styles: [["showcase", "Figures beside"]], tone: "light", frame: "open", heavy: true,
     options: [
       { key: "reads", label: "Show temperatures", type: "toggle", value: true },
       { key: "specs", label: "Show part names", type: "toggle", value: true },
@@ -99,14 +104,14 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   pc: {
     title: (w) => `Your ${w}, part by part`, blurb: "Each part with how it's doing against its usual.",
-    sizes: { m: [6, 6], side: [7, 7], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
+    sizes: { m: [6, 6], side: [7, 5], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
     styles: [["parts", "Part by part"]], tone: "light", frame: "open",
     options: [{ key: "specs", label: "Show part names", type: "toggle", value: true }],
   },
   health: {
     title: "Health", blurb: (w) => `One score for how the ${w} is doing, and why.`,
     sizes: { s: [3, 2], m: [4, 2], wide: [6, 2], tall: [4, 4], l: [6, 4] }, size: "m", min: [3, 2], max: [8, 5],
-    styles: [["ring", "Ring"], ["number", "Big number"], ["compact", "Compact"]], tone: "light", frame: "tile",
+    styles: [["number", "Number"]], tone: "light", frame: "tile",
     options: [
       { key: "summary", label: "Show the summary", type: "toggle", value: true },
       { key: "breakdown", label: "Show what the score is made of", type: "toggle", value: false },
@@ -115,7 +120,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   todo: {
     title: "Things to look at", blurb: "What needs a look, the most pressing first.",
-    sizes: { m: [4, 4], tall: [4, 6], l: [6, 5], wide: [8, 4], full: [12, 3] }, size: "tall", min: [3, 3], max: [12, 9],
+    sizes: { m: [4, 4], tall: [4, 6], l: [6, 5], wide: [8, 4], full: [12, 2] }, size: "tall", min: [3, 2], max: [12, 9],
     styles: [["list", "List"], ["cards", "Cards"], ["compact", "Compact"]], tone: "light", frame: "open",
     options: [
       { key: "worth", label: "Include things worth knowing", type: "toggle", value: true },
@@ -126,7 +131,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   temps: {
     title: "Temperatures", blurb: "Each day's idle, busy and peak temperatures.",
     sizes: { s: [4, 3], m: [5, 5], l: [7, 5], full: [12, 5] }, size: "l", min: [3, 3], max: [12, 7],
-    styles: [["caps", "Capsules"], ["rows", "Range rows"], ["big", "Big numbers"]], tone: "light", frame: "tile",
+    styles: [["rows", "Range rows"], ["big", "Big numbers"]], tone: "light", frame: "tile",
     options: [
       { key: "days", label: "Days", type: "choice", value: "7", choices: days },
       { key: "idle", label: "Show idle", type: "toggle", value: true },
@@ -139,7 +144,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   fans: {
     title: "Fans", blurb: "How hard the fans work now and over the last days.",
     sizes: { s: [3, 3], m: [5, 5], l: [7, 5], full: [12, 5] }, size: "m", min: [3, 3], max: [12, 7],
-    styles: [["dots", "Dot grid"], ["bars", "Bars"], ["rings", "Rings"]], tone: "light", frame: "tile",
+    styles: [["bars", "Bars"]], tone: "light", frame: "tile",
     options: [
       { key: "span", label: "History", type: "choice", value: "4", choices: [["2", "2 days"], ["4", "4 days"], ["7", "7 days"]] },
       { key: "live", label: "Show live speeds", type: "toggle", value: true },
@@ -150,7 +155,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   evenings: {
     title: "Evenings", blurb: "What ran after 6 PM each day, game by game.",
     sizes: { s: [4, 3], m: [6, 6], l: [8, 6], full: [12, 6] }, size: "l", min: [4, 3], max: [12, 8],
-    styles: [["pills", "Pills with initials"], ["thin", "Thin bars"]], tone: "light", frame: "open",
+    styles: [["thin", "Bars"]], tone: "light", frame: "open",
     options: [
       { key: "days", label: "Days", type: "choice", value: "7", choices: days },
       { key: "background", label: "Show background tasks", type: "toggle", value: true },
@@ -170,7 +175,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   storage: {
     title: "Storage", blurb: "How full the drives are.",
     sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 2], max: [8, 6],
-    styles: [["bar", "Bar"], ["ring", "Ring"], ["number", "Big number"]], tone: "light", frame: "tile",
+    styles: [["bar", "Bar"], ["number", "Big number"]], tone: "light", frame: "tile",
     options: [{ key: "list", label: "Show each drive", type: "toggle", value: true }],
   },
   live: {
@@ -757,15 +762,14 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
 
 /**
  * A new Home answers "is my PC OK, and what should I do". The readout over the grid gives the score, the verdict and the
- * live figures, space used among them, so the grid starts with what to do about it: what needs a look across the top,
- * then the PC in 3D beside its parts one by one. Each is a boxed tile at the preset size named here (`tablet` on the
- * narrower grid, where the two wouldn't fit side by side and stack instead), and starts with the options given here over
- * its own: the 3D PC leaves its temperatures to the readout. Health, Storage, questions to ask, the week's charts and the
- * rest wait in Add widget.
+ * health score, so the grid starts with what to do about it: what needs a look across the top, then the PC in 3D, its live
+ * figures beside it, next to its parts one by one. Each is a band under a hairline at the preset size named here
+ * (`tablet` on the narrower grid, where the two wouldn't fit side by side and stack instead). Health, Storage, questions
+ * to ask, the week's charts and the rest wait in Add widget.
  */
 export const HOME_FIRST: { kind: Kind; size: SizeName; tablet?: SizeName; opts?: Record<string, OptValue> }[] = [
   { kind: "todo", size: "full" },
-  { kind: "model", size: "side", tablet: "wide", opts: { reads: false } },
+  { kind: "model", size: "side", tablet: "wide" },
   { kind: "pc", size: "side", tablet: "wide" },
 ];
 

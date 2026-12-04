@@ -96,7 +96,7 @@ describe("alerts in Things to look at", () => {
     const health = within(screen.getByRole("region", { name: /^How .+ is doing$/ }));
     expect(health.getByText(/2 things need a look\./)).toBeTruthy();
     await act(async () => { setAlertKind("too-hot", false); });
-    await waitFor(() => expect(health.getByText(/One thing needs a look\./)).toBeTruthy());
+    await waitFor(() => expect(health.getByText(/One thing needs a look[.:]/)).toBeTruthy());
     await act(async () => { setAlertKind("drive-full", false); });
     await waitFor(() => expect(health.getByText(/Nothing needs a look\./)).toBeTruthy());
   });

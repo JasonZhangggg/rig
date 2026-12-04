@@ -81,7 +81,7 @@ export function WidgetOptions({ w, onChange, place }: { w: Widget; onChange: (pa
       <Section title="Look">
         <Seg label="Style" value={w.style} options={meta.styles} onPick={(style) => onChange({ style })} />
         <Seg<Tone> label="Tone" value={w.tone} options={[["light", "Light"], ["dark", "Dark"]]} onPick={(tone) => onChange({ tone })} />
-        <Seg label="Background" value={dark ? "tile" : w.frame} options={[["tile", "Tile"], ["open", "On the page"]]} onPick={(frame) => onChange({ frame })} disabled={dark} />
+        <Seg label="Line above" value={dark ? "tile" : w.frame} options={[["tile", "Show"], ["open", "Hide"]]} onPick={(frame) => onChange({ frame })} disabled={dark} />
         {dark && <p className="dnote">Dark widgets always sit on a tile.</p>}
       </Section>
       {options.length > 0 && (

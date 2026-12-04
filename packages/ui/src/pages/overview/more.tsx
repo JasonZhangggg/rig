@@ -122,7 +122,7 @@ export function TrendWidget(props: WidgetProps) {
   const enough = shown.length > 1 && values.length > 1 && series.length > 0;
   const xOf = (t: number) => ((t - from) / (to - from || 1)) * 100;
   const yOf = (v: number) => 40 - ((v - lo) / (hi - lo || 1)) * 40;
-  const color: Record<string, string> = { cpu: "var(--s-c-ink)", gpu: "var(--s-b)" };
+  const color: Record<string, string> = { cpu: "var(--p-cpu)", gpu: "var(--p-gpu)" };
   const scrub = useScrub({
     n: shown.length, w: 100, h: 40, x: (i) => xOf(shown[i].t),
     y: (i) => { const v = series.map((s) => s.pick(shown[i])).filter((v): v is number => v != null); return v.length ? yOf(Math.max(...v)) : null; },

@@ -26,11 +26,11 @@ describe("Home's panels", () => {
 
   it("offers Undo after a style change in a widget's options, and Undo puts it back", async () => {
     await customize();
-    fireEvent.click(options("Temperatures").getByRole("button", { name: "Range rows" }));
-    expect(screen.getAllByText("Temperatures now shows Range rows.").length).toBeGreaterThan(0);
-    expect(JSON.parse(localStorage.getItem(KEY)!).widgets.find((w: { kind: string }) => w.kind === "temps").style).toBe("rows");
+    fireEvent.click(options("Temperatures").getByRole("button", { name: "Big numbers" }));
+    expect(screen.getAllByText("Temperatures now shows Big numbers.").length).toBeGreaterThan(0);
+    expect(JSON.parse(localStorage.getItem(KEY)!).widgets.find((w: { kind: string }) => w.kind === "temps").style).toBe("big");
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    await waitFor(() => expect(JSON.parse(localStorage.getItem(KEY)!).widgets.find((w: { kind: string }) => w.kind === "temps").style).toBe("caps"));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(KEY)!).widgets.find((w: { kind: string }) => w.kind === "temps").style).toBe("rows"));
   });
 
   it("says which switch changed, so the Undo note is clear", async () => {

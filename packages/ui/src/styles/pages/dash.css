@@ -48,9 +48,10 @@
   container: tile / inline-size; position: relative; height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-radius: var(--dr);
   transition: scale .3s var(--spring), box-shadow .22s var(--ease-out), background-color .22s;
 }
-/* A tile is a hairline box on the page, nothing more: no fill of its own, no shadow. */
-.dw[data-frame="tile"] { --chip: var(--surface-2); padding: var(--pad); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
-.dw.tone-dark[data-frame="tile"] { box-shadow: none; }
+/* A widget is a band on the page under a hairline: its title, then its content. No box, no fill, no shadow. Only a
+   widget someone set to dark is a card, since its ground is its own. */
+.dw[data-frame="tile"] { --chip: var(--surface-2); padding: 12px 0 0; border-radius: 0; box-shadow: inset 0 1px 0 var(--line); }
+.dw.tone-dark[data-frame="tile"] { padding: var(--pad); border-radius: var(--dr); box-shadow: none; }
 .dw.tone-dark { --chip: var(--surface-2); --line-strong: rgba(255, 255, 255, .2); --look-text: var(--look-on-dark); --good-text: var(--good-on-dark); }
 .dw-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: clip; overflow-clip-margin: 10px; }
 .dw-body > * { flex: 1; min-height: 0; }
@@ -277,8 +278,8 @@
 .dtog { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--ctl); color: var(--text); font-size: 13px; cursor: pointer; }
 .dtog input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .dtog i { position: relative; width: 30px; height: 18px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); transition: background .15s; }
-.dtog i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(27, 27, 31, .2); transition: transform .16s var(--ease-out); }
-.dtog input:checked + i { background: var(--primary); }
+.dtog i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(27, 27, 31, .2); transition: transform .16s var(--ease-out); }
+.dtog input:checked + i { background: var(--accent); }
 .dtog input:checked + i::after { transform: translateX(12px); }
 .dtog input:focus-visible + i { outline: 2px solid var(--focus); outline-offset: 2px; }
 .dtog input:disabled + i { opacity: .45; }

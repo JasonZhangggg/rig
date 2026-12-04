@@ -4,7 +4,7 @@
 /* Home: the greeting and its controls, then a dashboard of widgets the person arranges (dash.css).
    A few type sizes used the same way everywhere, round bubbles only where you act. Series colors come from the --s-* tokens
    of the tone each tile sits on, so a dark tile or another accent needs nothing here. */
-.f-home { --home-gap: 20px; max-width: 1880px; gap: var(--home-gap); container: home / inline-size; }
+.f-home { --home-gap: 24px; max-width: 1880px; gap: var(--home-gap); container: home / inline-size; }
 
 /* On the grid each widget fills a tile of a set size, so it measures that box: content picks compact or full forms from
    the tile's height as well as its width. In the phone's list a tile takes its content's height, so nothing measures there. */
@@ -30,7 +30,7 @@
 /* On a phone the title is off the screen, so the tools take the bar's right side. */
 @media (max-width: 760px) { .f-head-tools { flex: 1; justify-content: flex-end; } }
 .f-cta { margin-left: 4px; }
-.f-cta em { min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: 5px; background: color-mix(in srgb, currentColor 18%, transparent); font: 500 11px/1 var(--mono); font-style: normal; font-variant-numeric: tabular-nums; }
+.f-cta em { min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: 5px; background: color-mix(in srgb, currentColor 18%, transparent); font: 500 11px/1 var(--font); font-style: normal; font-variant-numeric: tabular-nums; }
 @media (hover: hover) and (pointer: fine) {
   .f-custom:not([aria-pressed="true"]):hover { color: var(--text); }
 }
@@ -38,167 +38,107 @@
   .f-custom span { display: none; }
 }
 
-/* ----- The readout: the score, the verdict in words, and the live figures, on one line where there's room. -----
-   The verdict is what the page is for, so it's the one large line of words on it. Figures are set in the mono face,
-   words never are. */
-.f-readout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px 28px; }
-.f-score { width: 104px; display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 3px; border-radius: var(--r-sm); }
-.f-score b { color: var(--text); font: 500 40px/1 var(--mono); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-.f-score span { color: var(--text-3); font: 400 13px/1 var(--mono); }
-/* The tick bar: one tick per four points, inked up to the score. Ink while the PC is running well, the look color once it isn't. */
-.f-score i { grid-column: 1 / -1; position: relative; display: block; height: 8px; margin-top: 10px; background: repeating-linear-gradient(90deg, var(--s-track) 0 2px, transparent 2px 4px); }
-.f-score i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--v); background: repeating-linear-gradient(90deg, var(--text) 0 2px, transparent 2px 4px); }
-.f-score.low b { color: var(--look-text); }
-.f-score.low i::before { background: repeating-linear-gradient(90deg, var(--look) 0 2px, transparent 2px 4px); }
-.f-score.unscored b { color: var(--text-3); }
-.f-score:focus-visible { outline-offset: 4px; }
-
-.f-says { min-width: 0; display: grid; justify-items: start; gap: 2px; }
-.f-greet { color: var(--text-2); font-size: 13px; line-height: 20px; }
-.f-greet span { color: var(--text-3); }
+/* ----- The readout: the verdict in words, then the health score and the live figures. -----
+   The verdict is what the page is for, so it's the one large line on it, in two tones: how the PC is doing, bright, then
+   what needs a look, in grey at the same size. Figures are Inter with tabular numbers, a grey label over each. */
+.f-readout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px 28px; padding: 16px 0 12px; }
+/* The score: a plain number over its one-word label. Amber only when the PC isn't at its best. */
+.f-score { min-width: 64px; display: grid; justify-items: start; gap: 6px; padding-right: 28px; border-radius: var(--r-sm); box-shadow: 1px 0 0 var(--line); }
+.f-score b { color: var(--text); font: 500 44px/.9 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.f-score span { color: var(--text-3); font: var(--t-label); }
+.f-says { min-width: 0; display: grid; justify-items: start; gap: 6px; }
+.f-greet { color: var(--text-3); font-size: 12px; line-height: 16px; }
 .f-greet span::before { content: "\00B7"; margin: 0 6px 0 2px; }
-.f-verdict { color: var(--text); font: var(--t-lead); letter-spacing: -.015em; text-wrap: balance; }
-.f-readout.off .f-verdict { color: var(--text-2); }
-.f-check { margin-top: 2px; padding: 2px 0; border: 0; background: transparent; color: var(--text-2); font: 400 13px/20px var(--font); text-align: left; cursor: pointer; }
-.f-check span { color: var(--text); font-weight: 500; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; transition: text-decoration-color 120ms ease; }
+.f-verdict { max-width: 34em; color: var(--text-3); font: 500 22px/1.3 var(--font); letter-spacing: -.02em; text-wrap: pretty; }
+.f-verdict b { color: var(--text); font-weight: 600; }
+.f-readout.off .f-verdict b { color: var(--text-2); }
+.f-check { margin-top: 2px; padding: 2px 0; border: 0; background: transparent; color: var(--text-3); font: 400 13px/20px var(--font); text-align: left; cursor: pointer; }
+.f-check span { color: var(--text); font-weight: 500; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; transition: text-decoration-color 150ms ease; }
 
-/* The figures: one bordered strip, each cell a way into its part. Each cell draws its own right and bottom rule, and the
-   strip clips the outer ones, so the rules stay right however the cells wrap. */
-.f-gauges { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(92px, auto); overflow: hidden; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); }
-.f-gauge {
-  min-width: 0; display: grid; justify-items: start; align-content: start; gap: 7px; padding: 10px 14px 12px; border: 0; background: transparent;
-  box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line); color: var(--text); text-align: left; cursor: pointer; transition: background-color 120ms ease;
-}
-.f-gauge > span { max-width: 100%; overflow: hidden; color: var(--text-3); font: var(--t-label); white-space: nowrap; text-overflow: ellipsis; }
-.f-gauge b { display: inline-flex; align-items: flex-start; gap: 3px; font: 500 22px/1 var(--mono); letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.f-gauge.hot b { color: var(--warn); }
-.f-gauge:focus-visible { outline-offset: -2px; }
-.f-gauge:active { background: var(--sel); }
+.f-figs { display: flex; align-items: flex-end; gap: 0 28px; }
+.f-fig { min-width: 0; display: grid; justify-items: start; gap: 6px; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); text-align: left; }
+.f-fig > span { color: var(--text-3); font: var(--t-label); white-space: nowrap; transition: color 150ms ease; }
+.f-fig b { display: inline-flex; align-items: baseline; gap: 3px; font: 500 22px/1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.f-fig b small { color: var(--text-3); font: 400 12px/1 var(--font); letter-spacing: 0; }
+.f-fig .warm-mark { align-self: flex-start; }
+.f-gauge { cursor: pointer; }
+.f-gauge.hot b, .f-score.low b { color: var(--warn); }
+.f-score.unscored b { color: var(--text-3); }
+.f-score:focus-visible, .f-gauge:focus-visible { outline-offset: 4px; }
 @media (hover: hover) and (pointer: fine) {
   .f-check:hover span { text-decoration-color: currentColor; }
-  .f-gauge:hover { background: var(--hover); }
-  .f-gauge:hover > span { color: var(--text-2); }
+  .f-gauge:hover > span { color: var(--text); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .f-gauge, .f-check span { transition: none; }
+  .f-fig > span, .f-check span { transition: none; }
 }
-/* Narrower, the figures take their own row under the verdict, across the page. */
-@container home (max-width: 1100px) {
+/* Narrower, the figures take their own row under the verdict. */
+@container home (max-width: 900px) {
   .f-readout { grid-template-columns: auto minmax(0, 1fr); }
-  .f-gauges { grid-column: 1 / -1; grid-auto-columns: minmax(0, 1fr); }
+  .f-figs { grid-column: 1 / -1; flex-wrap: wrap; row-gap: 16px; }
 }
 @container home (max-width: 560px) {
+  .f-verdict { font-size: 19px; }
+  .f-figs { column-gap: 22px; }
+  .f-fig b { font-size: 20px; }
   .f-readout { column-gap: 18px; }
-  .f-score { width: 76px; }
-  .f-score b { font-size: 32px; }
-  .f-score span { font-size: 12px; }
-  .f-verdict { font-size: 17px; }
-  .f-gauges { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .f-gauge { padding-inline: 12px; }
-  .f-gauge b { font-size: 20px; }
+  .f-score { min-width: 0; padding-right: 18px; }
+  .f-score b { font-size: 34px; }
 }
 
-/* ----- Your PC: the model, its name over it and its temperatures large under it. ----- */
-/* Off a tile the PC stands in a soft white light on the page. The turntable's own rim is the only warm color: a glow
-   under it would run behind the part names and figures beside and under the PC. */
-.f-pc {
-  --pc-ground: var(--bg);
-  container: hero / inline-size; position: relative; min-width: 0; height: 100%;
-  background: radial-gradient(closest-side at 58% 64%, var(--surface) 0%, color-mix(in srgb, var(--surface) 70%, transparent) 45%, transparent 100%);
-}
-.dw[data-frame="tile"] .f-pc, .dw.tone-dark .f-pc { --pc-ground: var(--surface); background: none; }
-.f-pc-in { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 0 32px; }
-.f-pc-top { position: relative; z-index: 2; grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
-.f-pc-top > * { pointer-events: auto; }
+/* ----- Your PC: a line drawing of it on the page, its parts and their temperatures listed beside it. ----- */
+/* The drawing sits on the page's own ground: no light behind it, no floor, no fade. */
+.f-pc { container: hero / inline-size; position: relative; min-width: 0; height: 100%; display: flex; flex-direction: column; }
+.f-pc-top { position: relative; z-index: 2; flex: none; display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; min-height: 28px; }
 .f-kicker { color: var(--text-3); font: var(--t-label); }
-/* The PC's name titles its tile: a step over the other tiles' titles, well under the page's greeting. */
-.f-pc-name { margin-top: 1px; font: 600 16px/1.3 var(--font); }
+.f-pc-name { font: var(--t-title); white-space: nowrap; }
+.f-pc-name span { margin-left: 6px; color: var(--text-3); font-weight: 400; }
 .f-pc-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 14px; }
-.f-views { display: flex; gap: 2px; padding: 2px; border-radius: calc(var(--r-sm) + 2px); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
-.f-views button { height: 24px; padding: 0 9px; border: 0; border-radius: calc(var(--r-sm) - 1px); background: transparent; color: var(--text-2); font: 500 12px var(--font); cursor: pointer; transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease; }
-.f-views button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); }
+.f-views { display: flex; gap: 2px; }
+.f-views button { height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font: 500 12px var(--font); cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+.f-views button[aria-pressed="true"] { background: var(--sel); color: var(--text); }
+.f-views button:active { transform: scale(.98); }
 @media (hover: hover) and (pointer: fine) {
-  .f-views button[aria-pressed="false"]:hover { color: var(--text); }
+  .f-views button[aria-pressed="false"]:hover { background: var(--hover); color: var(--text); transition-duration: 0s; }
 }
+.f-pc-in { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(132px, 34%); gap: 0 20px; }
+.f-pc.no-side .f-pc-in { grid-template-columns: minmax(0, 1fr); }
 
-/* The stage runs past its row on both ends so the PC can stand tall under the name and sit right on the parts.
-   --fit-inset is the box inside the stage the PC fills (scene.ts reads it), so it grows with the tile. */
+/* --fit-inset is the box inside the stage the PC fills (scene.ts reads it), so it grows with the tile. */
 .f-stage { position: relative; min-height: 0; }
-.f-pc .stage-slot {
-  --fit-inset: 72px 26px 40px 26px; inset: -60px 0 -30px;
-  --fade: linear-gradient(to bottom, #000 80%, transparent 98%), linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
-  -webkit-mask-image: var(--fade); mask-image: var(--fade); -webkit-mask-composite: source-in; mask-composite: intersect;
-}
-/* In the phone's list the stage starts right under the buttons (dash.css), so the PC can use all of it. */
-.dash[data-cols="1"] .f-pc .stage-slot { --fit-inset: 10px 0 26px 0; }
+.f-pc .stage-slot { --fit-inset: 20px 12px 20px 12px; inset: 0; }
+.dash[data-cols="1"] .f-pc .stage-slot { --fit-inset: 10px 0 16px 0; }
 /* On a graphite tile the dots and line halos turn dark, so they read on the dark ground. */
-.dw.tone-dark .callouts[data-mode="callouts"] { --co-ink: #F4F3F0; --co-halo: rgba(27, 27, 31, .7); }
-/* On Home the parts' labels would crowd the PC and its name, and the temperatures already read large under it,
-   so only a part you pick keeps its label (scene.ts reads --labels). The 3D view shows them all. */
+.dw.tone-dark .callouts[data-mode="callouts"] { --co-ink: #F7F8F8; --co-halo: rgba(27, 27, 31, .7); }
+/* On Home the parts' labels would crowd the PC, and the figures already read beside it, so only a part you pick keeps
+   its label (scene.ts reads --labels). The 3D view shows them all. */
 .f-pc .stage-slot { --labels: picked; }
 
-/* The model names stand once, beside the PC; the temperatures read large under it, by part kind only. */
-.f-specs { display: none; margin: 0; }
-.f-specs > div { display: grid; align-content: start; gap: 2px; padding: 10px 0; }
-.f-specs > div + div { border-top: 1px solid var(--line); }
-.f-specs dt { color: var(--text-3); font: var(--t-label); }
-.f-specs dd { margin: 0; color: var(--text); font-size: 13px; font-weight: 500; line-height: 1.35; }
-.f-pc.no-reads .f-specs { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); column-gap: 20px; position: relative; z-index: 2; border-top: 1px solid var(--line); }
-.f-pc.no-reads .f-specs > div + div { border-top: 0; }
-
-.f-reads { position: relative; z-index: 2; grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 1px solid var(--line); }
-.f-read { min-width: 0; display: grid; justify-items: start; gap: 6px; padding: 12px 16px 2px; border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--text); text-align: left; cursor: pointer; }
-.f-read:first-child { padding-left: 0; border-left: 0; }
-.f-read > span { color: var(--text-3); font: var(--t-label); white-space: nowrap; transition: color .15s; }
-/* The live temperatures are the largest numbers on Home; every other tile's number is one step down (--t-figure). */
-.f-read b { font: 500 clamp(1.5rem, 3.2cqi, 2rem)/1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+/* The parts beside the drawing: a hue dot and what the part is, its temperature now, and its name under them. */
+.f-reads { position: relative; z-index: 2; align-self: center; display: grid; align-content: center; min-width: 0; }
+.f-read { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; padding: 10px 0; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+.f-read + .f-read { border-top: 1px solid var(--line); }
+.f-read > span { display: flex; align-items: center; gap: 8px; color: var(--text-2); font: var(--t-label); white-space: nowrap; transition: color 150ms ease; }
+.f-read > span i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--hue); }
+.f-read b { display: inline-flex; gap: 2px; font: 500 15px/1 var(--font); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.f-read small { grid-column: 1 / -1; overflow: hidden; padding-left: 16px; color: var(--text-3); font-size: 12px; line-height: 1.35; white-space: nowrap; text-overflow: ellipsis; }
 .f-read.hot b { color: var(--warn); }
 @media (hover: hover) and (pointer: fine) {
-  .f-read:hover > span { color: var(--text); }
+  .f-read:hover > span { color: var(--text); transition-duration: 0s; }
 }
-
-/* The original chips: a pill per part with its icon, sitting on the floor under the PC. */
-.f-chips { position: relative; z-index: 2; grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 12px; }
-.f-chip { display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px 0 5px; border: 0; border-radius: var(--r-sm); background: var(--chip); box-shadow: 0 0 0 1px var(--line); color: var(--text-2); font: 500 13px var(--font); cursor: pointer; transition: box-shadow 150ms ease, color 150ms ease, transform 160ms var(--ease-out); }
-.f-chip:active { transform: scale(.97); }
-.f-chip i { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--good-bg); color: var(--text); }
-.f-chip i svg { width: 16px; height: 16px; }
-.f-chip b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
-.f-chip.hot i { background: var(--look); }
-.f-chip.hot b { color: var(--warn); }
-@media (hover: hover) and (pointer: fine) {
-  .f-chip:hover { box-shadow: 0 0 0 1px var(--line-strong); color: var(--text); }
-}
-
-/* Wide enough, the PC stands from the top of the tile to the temperatures, and the model names lean in over
-   its turntable from the left, on a soft wash of the ground behind them, so the two read as one picture. */
 @container hero (min-width: 640px) {
-  .f-pc-in { grid-template-columns: 168px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
-  .f-pc-top { grid-row: 1; }
-  .f-stage { grid-column: 1 / -1; grid-row: 1 / 3; }
-  .f-reads, .f-chips { grid-row: 3; }
-  .f-pc .stage-slot { --fit-inset: 66px 0 34px 116px; --fit-x: .15; inset: 0 0 -30px; }
-  .f-pc.no-specs .stage-slot { --fit-inset: 66px 0 34px 0; --fit-x: .5; }
-  .f-specs, .f-pc.no-reads .f-specs { grid-column: 1; grid-row: 2; align-self: end; position: relative; z-index: 2; display: flex; flex-direction: column; padding-bottom: 20px; border-top: 0; }
-  .f-specs::before {
-    content: ""; position: absolute; z-index: -1; inset: -56px -96px 0 -24px; pointer-events: none;
-    background: linear-gradient(to right, var(--pc-ground) calc(100% - 150px), color-mix(in srgb, var(--pc-ground) 75%, transparent) calc(100% - 90px), transparent);
-    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 72px); mask-image: linear-gradient(to bottom, transparent, #000 72px);
-  }
-  .f-pc.no-reads .f-specs { align-self: center; }
-  .f-pc.no-reads .f-specs > div + div { border-top: 1px solid var(--line); }
+  .f-pc-in { grid-template-columns: minmax(0, 1fr) minmax(200px, 28%); gap: 0 32px; }
+  .f-read { padding: 12px 0; }
+  .f-read b { font-size: 18px; }
 }
-@container hero (min-width: 900px) {
-  .f-pc-in { grid-template-columns: 196px minmax(0, 1fr); }
-  .f-pc .stage-slot { --fit-inset: 96px 0 34px 120px; --fit-x: .08; }
-}
-@container hero (max-width: 560px) {
-  .f-pc-top { flex-direction: column; gap: 14px; }
+/* Too narrow for the list beside the drawing: it goes under it, two to a row. */
+@container hero (max-width: 380px) {
+  .f-pc-top { flex-direction: column; align-items: flex-start; }
   .f-pc-tools { justify-content: flex-start; }
-  .f-reads { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .f-read { padding: 12px 16px 10px; }
-  .f-read:nth-child(odd) { padding-left: 0; border-left: 0; }
-  .f-read:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .f-pc-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .f-reads { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; border-top: 1px solid var(--line); }
+  .f-read:nth-child(2) { border-top: 0; }
+  .f-read small { display: none; }
 }
 
 /* ----- Health ----- */
@@ -280,62 +220,67 @@
   .f-hnum b { font-size: 2.25rem; }
 }
 
-/* ----- Things to look at: a rust bubble with the part marks what needs a look; a check marks what's only worth knowing. ----- */
+/* ----- Things to look at: a list, one line each. A small amber mark for what needs a look, a grey ring with a check for
+   what's only worth knowing. ----- */
 .f-todo { min-height: 0; display: flex; flex-direction: column; }
-.f-todo-head { display: flex; align-items: center; gap: 8px; }
+.f-todo-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
 .f-todo-head h2, .f-asks h2 { font: var(--t-title); }
-.f-count { min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: 5px; background: var(--look-bg); color: var(--look-text); font: 500 11px/1 var(--mono); font-variant-numeric: tabular-nums; }
-.f-todo-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 1px; margin: 8px -8px 0; padding: 0; list-style: none; }
+.f-count { color: var(--text-3); font: 500 12px/1 var(--font); font-variant-numeric: tabular-nums; }
+.f-todo-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 4px -8px 0; padding: 0; list-style: none; }
 /* The row that says how many more there are, when the tile shows only some. */
 .f-more { flex: none; display: flex; align-items: center; padding: 4px 8px 0; }
 .f-more .f-link { align-self: flex-start; }
-/* A small tile keeps each row to its title, and the checkup link to the link alone. */
-@container wbox (max-height: 320px) {
-  .f-todo-row small { display: none; }
-  .f-todo-list .f-todo-row { padding-block: 8px; }
-  .f-todo[data-style="cards"] .f-todo-row { gap: 8px; padding: 10px; }
-}
-@container wbox (max-width: 260px) {
-  .f-todo-row { gap: 10px; }
-  .f-todo-list .f-todo-go { display: none; }
-}
 .f-todo-list > li { display: flex; flex-direction: column; }
-/* Across the page the why fits on one line, so a row has room to breathe and three of them fill the tile. */
-@container wbox (min-width: 720px) {
-  .f-todo[data-style="list"] .f-todo-list .f-todo-row { padding-block: 12px; }
-}
 .f-todo-check { margin-left: auto; padding-block: 0; }
 @container wbox (max-width: 300px) {
   .f-todo-check { display: none; }
 }
-/* A row, as in any list: a mark in its own column, the title, a line of why, and the way in on the right. */
-.f-todo-row { flex: none; display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 10px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 120ms ease; }
+/* A row, as in any list: the mark in its own column, the title, the why in grey beside it, and the way in on the right. */
+.f-todo-row { flex: none; display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0; padding: 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 150ms ease; }
 .f-todo-row:active { background: var(--sel); }
-.f-todo-ico { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: var(--r-sm); background: var(--chip); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); }
-.f-todo-ico svg { width: 14px; height: 14px; }
-.f-todo-row:is(.warn, .bad) .f-todo-ico { background: var(--look-bg); box-shadow: none; color: var(--look-text); }
-.f-todo-row > span { flex: 1; min-width: 0; display: grid; align-content: start; gap: 2px; padding-top: 2px; }
-.f-todo-row b { font-size: 14px; font-weight: 500; line-height: 1.45; }
-.f-todo-row small { display: -webkit-box; overflow: hidden; color: var(--text-2); font-size: 13px; line-height: 1.45; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.f-todo-go { width: 24px; height: 24px; flex: none; display: grid; place-items: center; color: var(--text-3); transition: color .12s; }
+.f-todo-ico { width: 16px; height: 16px; flex: none; display: grid; place-items: center; color: var(--text-3); }
+.f-todo-ico svg { width: 16px; height: 16px; }
+.f-todo-row.warn .f-todo-ico { color: var(--look); }
+.f-todo-row.bad .f-todo-ico { color: var(--h-red); }
+.f-todo-row > span { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 2px 12px; }
+.f-todo-row b { flex: none; max-width: 100%; font-size: 13px; font-weight: 500; line-height: 20px; }
+.f-todo-row small { flex: 1; min-width: 0; overflow: hidden; color: var(--text-3); font-size: 13px; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+.f-todo-go { width: 16px; height: 16px; flex: none; display: grid; place-items: center; color: var(--text-3); opacity: .7; transition: color 150ms ease, opacity 150ms ease; }
 .f-todo-go svg { width: 12px; height: 12px; }
 @media (hover: hover) and (pointer: fine) {
-  .f-todo-row:hover { background: var(--hover); }
-  .f-todo-row:hover .f-todo-go { color: var(--text); }
+  .f-todo-row:hover { background: var(--hover); transition-duration: 0s; }
+  .f-todo-row:hover .f-todo-go { color: var(--text); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .f-todo-row, .f-todo-go, .f-views button { transition: none; }
 }
-.f-todo[data-style="compact"] .f-todo-row { align-items: center; padding: 6px 8px; }
-.f-todo[data-style="compact"] .f-todo-row > span { padding-top: 0; }
-.f-todo[data-style="cards"] .f-todo-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); align-content: start; gap: 10px; margin-inline: 0; padding: 0; }
-.f-todo[data-style="cards"] .f-todo-list > li + li { border-top: 0; }
-.f-todo[data-style="cards"] .f-todo-row { height: 100%; flex-direction: column; gap: 10px; margin: 0; padding: 12px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line); }
-.f-todo[data-style="cards"] .f-todo-go { position: absolute; top: 10px; right: 10px; }
-.f-todo[data-style="cards"] .f-todo-list > li { position: relative; }
+/* Without room for the why beside the title, it goes under it, cut to two lines; a small tile keeps the title alone. */
+@container wbox (max-width: 720px) {
+  .f-todo-row { align-items: flex-start; }
+  .f-todo-ico, .f-todo-go { margin-top: 2px; }
+  .f-todo-row > span { flex-direction: column; align-items: stretch; }
+  .f-todo-row b { flex: 0 1 auto; }
+  .f-todo-row small { flex: none; display: -webkit-box; white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}
+@container wbox (max-height: 320px) and (max-width: 720px) {
+  .f-todo-row small { display: none; }
+}
+@container wbox (max-width: 260px) {
+  .f-todo-list .f-todo-go { display: none; }
+}
+/* In the phone's list there is no box to measure, and the why always goes under the title. */
+.dash[data-cols="1"] .f-todo-row { align-items: flex-start; }
+.dash[data-cols="1"] :is(.f-todo-ico, .f-todo-go) { margin-top: 2px; }
+.dash[data-cols="1"] .f-todo-row > span { flex-direction: column; align-items: stretch; }
+.dash[data-cols="1"] .f-todo-row small { flex: none; white-space: normal; }
+.f-todo[data-style="compact"] .f-todo-row { min-height: 32px; padding-block: 6px; }
+.f-todo[data-style="cards"] .f-todo-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); align-content: start; gap: 8px; margin-inline: 0; }
+.f-todo[data-style="cards"] .f-todo-row { height: 100%; align-items: flex-start; padding: 12px; box-shadow: inset 0 0 0 1px var(--line); }
+.f-todo[data-style="cards"] .f-todo-row > span { flex-direction: column; align-items: stretch; }
+.f-todo[data-style="cards"] .f-todo-row small { flex: none; display: -webkit-box; white-space: normal; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .f-todo[data-style="cards"] .f-todo-list > .f-more { grid-column: 1 / -1; }
-.f-todo-empty { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 10px 0; }
-.f-todo-empty .f-todo-ico { background: var(--good-bg); box-shadow: none; color: var(--good-text); }
+.f-todo-empty { display: flex; align-items: center; gap: 10px; margin-top: 4px; padding: 10px 0; }
+.f-todo-empty .f-todo-ico { color: var(--good); }
 .f-todo-empty p { max-width: 44ch; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 
 /* ----- Ask Rig ----- */
@@ -366,6 +311,11 @@
 }
 
 /* ----- Chart panes ----- */
+/* A part keeps its hue: in Temperatures the processor's idle is blue, and the graphics card's gaming and peak are indigo,
+   the gaming mark paler. Amber stays for a day that ran hot. Fans and evenings are grey, with amber only where a fan
+   neared its top speed or a game ran hot. */
+.dw[data-kind="temps"]:not(.tone-dark) { --s-c: var(--p-cpu); --s-a: color-mix(in srgb, var(--p-gpu) 45%, var(--surface)); --s-mark-a: color-mix(in srgb, var(--p-gpu) 45%, var(--surface)); --s-b: var(--p-gpu); --s-edge: transparent; }
+
 .f-pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
 .pl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .pl-head h2 { color: var(--text); font: var(--t-title); }
@@ -690,18 +640,18 @@
 .f-trend-chart { position: relative; flex: 1; min-height: 60px; }
 .f-trend-chart svg { position: absolute; inset: 0 0 0 44px; width: calc(100% - 44px); height: 100%; overflow: visible; }
 .f-trend-chart .grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.f-trend-chart .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.f-trend-chart .ln.cpu { stroke: var(--s-c-ink); }
-.f-trend-chart .ln.gpu { stroke: var(--s-b); }
-.f-trend-dot { position: absolute; width: 9px; height: 9px; border: 2px solid var(--surface); border-radius: 50%; background: var(--s-c-ink); translate: -50% -50%; pointer-events: none; }
-.f-trend-dot.gpu { background: var(--s-b); }
+.f-trend-chart .ln { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.f-trend-chart .ln.cpu { stroke: var(--p-cpu); }
+.f-trend-chart .ln.gpu { stroke: var(--p-gpu); }
+.f-trend-dot { position: absolute; width: 9px; height: 9px; border: 2px solid var(--surface); border-radius: 50%; background: var(--p-cpu); translate: -50% -50%; pointer-events: none; }
+.f-trend-dot.gpu { background: var(--p-gpu); }
 .f-trend-hi, .f-trend-lo { position: absolute; left: 0; color: var(--text-3); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .f-trend-hi { top: -2px; }
 .f-trend-lo { bottom: -2px; }
 .f-trend-key { flex: none; display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; padding: 0; list-style: none; }
 .f-trend-key > li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 500; }
-.f-trend-key i { width: 14px; height: 3px; align-self: center; border-radius: var(--r-pill); background: var(--s-c-ink); }
-.f-trend-key .gpu i { background: var(--s-b); }
+.f-trend-key i { width: 8px; height: 8px; align-self: center; border-radius: 50%; background: var(--p-cpu); }
+.f-trend-key .gpu i { background: var(--p-gpu); }
 .f-trend-key span { color: var(--text-2); }
 .f-trend-key b { color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; }
 

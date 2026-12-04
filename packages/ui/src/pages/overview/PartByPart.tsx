@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { graphicsWord, partByPart, type BatteryView, type HistoryPoint, type PartRow, type PartsView } from "@rig/core";
 import { useApp, useTemp } from "../../state";
 import { useTip, type TipContent } from "../../components/Tip";
-import { shortType } from "../shared";
+import { partHue, shortType } from "../shared";
 import { isPlaceholderName } from "../partNames";
 import { useFit } from "./parts";
 import { Go, type TileBox } from "./widgets";
@@ -164,14 +164,15 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
   return (
     <section className="f-pbp" aria-labelledby="f-pbp-title">
       <div className="pbp-head">
-        <div>
+        <div className="pbp-top">
           <div className="f-kicker">{pc.name}, part by part</div>
-          <h2 id="f-pbp-title">{head.title}</h2>
+          <button type="button" className="f-link" onClick={() => ask(`What's normal for each part of ${pc.name}, and how close does it get to its limits?`)}>What's normal?<Go /></button>
+        </div>
+        <div className="pbp-says">
+          <h2 id="f-pbp-title">{head.title}</h2><span aria-hidden="true">. </span>
           <p>{head.now && <>{head.now} </>}{!loading && <span className={head.week.look ? "look" : undefined}>{head.week.text}</span>}</p>
         </div>
-        <button type="button" className="f-link" onClick={() => ask(`What's normal for each part of ${pc.name}, and how close does it get to its limits?`)}>What's normal?<Go /></button>
       </div>
-      <div className="pbp-cols" aria-hidden="true"><span>Part</span><span>Now</span><span>This week</span><span>How it's doing</span></div>
       <ul className="pbp-list" ref={list} aria-label="Parts">
         {view.rows.slice(0, fits).map((r) => {
           const p = pc.parts![r.id];
@@ -184,8 +185,9 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
           const tip = loading ? null : trackTip(r, r.id === "gpu" ? graphicsWord(pc.kind) : plain.label, fmt.said);
           return (
             <li key={r.id}>
-              <button type="button" className={`pbp-row${r.state === "unread" && !asleep ? " unread" : ""}`} onClick={() => open(r.id)}>
+              <button type="button" className={`pbp-row${r.state === "unread" && !asleep ? " unread" : ""}`} style={{ "--hue": partHue(r.id) } as CSSProperties} onClick={() => open(r.id)}>
                 <span className="pbp-name">
+                  <i aria-hidden="true" />
                   <b>{r.id === "gpu" ? graphicsWord(pc.kind) : plain.label}{model && <small> {model}</small>}</b>
                 </span>
                 <span className="pbp-now">
@@ -212,10 +214,9 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
       {t.node}
       <div className="pbp-key" aria-hidden="true">
         <span><i className="k-now" />Now</span>
-        <span><i className="k-high" />Highest this week</span>
         {view.usualWhen && <span><i className="k-band" />{usualWord}</span>}
+        <span><i className="k-high" />Highest this week</span>
         <span><i className="k-zone" />Where it slows itself down</span>
-        <span className="pbp-scale">Each bar is that part's own scale</span>
       </div>
     </section>
   );

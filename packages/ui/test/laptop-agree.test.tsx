@@ -79,8 +79,11 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
     const todo = within(screen.getByText("Things to look at").closest("section")!);
     const item = await todo.findByText("Used 39% of the battery asleep last night");
     await homeRow(/^Battery$/);
+    // The verdict over the page names the one thing to look at; under it the figure is said once, on the item.
     const main = document.querySelector("main")!;
-    expect(main.textContent!.match(/39%/g)).toHaveLength(1);
+    const lead = screen.getByRole("region", { name: /^How .+ is doing$/ });
+    expect(lead.textContent!.match(/39%/g)).toHaveLength(1);
+    expect(main.textContent!.match(/39%/g)).toHaveLength(2);
     // The score's card names the area it costs; the item itself is where to act.
     fireEvent.focus(screen.getByRole("img", { name: /^Health score \d+ of 100$/ }));
     const card = within((await screen.findAllByRole("status")).find((el) => el.classList.contains("tip"))!);

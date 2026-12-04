@@ -7,7 +7,14 @@ import postcss from "postcss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { DemoClient } from "@rig/core/demo";
-import { seedClassicHome } from "./classic-home";
+import { classicDashboard, seedClassicHome } from "./classic-home";
+import { serialize } from "../src/pages/overview/layout";
+
+/** A saved Home without the 3D PC, so nothing else on the page shows the live figures. */
+function seedHomeWithoutThe3DPC() {
+  const d = classicDashboard();
+  localStorage.setItem("rig.dashboard.v1:demo", serialize({ ...d, widgets: d.widgets.map((w) => (w.kind === "model" ? { ...w, hidden: true } : w)), layouts: { lg: d.layouts.lg!.filter((c) => c.i !== "model") } }));
+}
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
@@ -20,24 +27,28 @@ describe("Home's readout", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
-  it("leads with the score, the verdict and the check, then the live figures and space used", async () => {
+  it("leads with the score, the verdict and the check, and leaves the live figures to the 3D PC beside its parts", async () => {
     render(<RigApp client={new DemoClient()} />);
     const r = await readout();
-    expect(r.getByRole("img", { name: /^Health score \d+ of 100$/ }).textContent).toMatch(/^\d+\/100$/);
-    expect(r.getByText(/^Atlas is running well\. One thing needs a look\.$/)).toBeTruthy();
+    expect(r.getByRole("img", { name: /^Health score \d+ of 100$/ }).textContent).toMatch(/^\d+Health$/);
+    // One sentence in two tones: how the PC is doing, then the one thing to look at.
+    expect(r.getByText("Atlas is running well.").parentElement!.textContent).toBe("Atlas is running well. One thing needs a look: graphics card runs hotter than it used to.");
     expect(r.getByRole("button", { name: "Slow or loud? Check now" })).toBeTruthy();
-    const figures = within(r.getByRole("group", { name: "Readings" })).getAllByRole("button").map((b) => b.textContent!.replace(/\d+[°%]$/, ""));
-    expect(figures).toEqual(["Processor ", "Graphics card ", "Motherboard ", "Storage ", "Space used "]);
-    // The 3D PC beside its parts leaves the temperatures to the readout, so each reads once.
-    expect(screen.queryByRole("group", { name: "Temperatures" })).toBeNull();
+    // The live figures sit beside the 3D PC, so the readout doesn't say them again.
+    expect(r.queryByRole("group", { name: "Readings" })).toBeNull();
+    expect(await screen.findByRole("group", { name: "Temperatures" })).toBeTruthy();
   });
 
   it("opens a figure's part in My PC, and space used on the drives", async () => {
+    seedHomeWithoutThe3DPC();
     render(<RigApp client={new DemoClient()} />);
+    const figures = within((await readout()).getByRole("group", { name: "Readings" })).getAllByRole("button").map((b) => b.textContent!.replace(/\d+[°%]$/, ""));
+    expect(figures).toEqual(["Processor ", "Graphics card ", "Motherboard ", "Storage ", "Space used "]);
     fireEvent.click(within((await readout()).getByRole("group", { name: "Readings" })).getByRole("button", { name: /^Processor \d+°$/ }));
     expect(await screen.findByRole("button", { name: "Reset view" })).toBeTruthy();
     expect(location.hash).toBe("#pc");
     cleanup(); location.hash = "";
+    seedHomeWithoutThe3DPC();
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click((await readout()).getByRole("button", { name: /^Space used \d+%$/ }));
     expect(await screen.findByRole("tab", { name: "Drives", selected: true })).toBeTruthy();
@@ -69,9 +80,9 @@ describe("Home's figures", () => {
     return out;
   };
 
-  it("sets the score, the readings and the open count in the mono face", () => {
-    for (const sel of [".f-score b", ".f-score span", ".f-gauge b", ".f-count"]) expect(font(root, sel)).toMatch(/var\(--mono\)/);
-    expect(font(parts, ".pbp-now b")).toMatch(/var\(--mono\)/);
+  it("sets the score, the readings and the open count in Inter, not the mono face", () => {
+    for (const sel of [".f-score b", ".f-score span", ".f-fig b", ".f-count"]) expect(font(root, sel)).toMatch(/var\(--(font|t-label)\)/);
+    expect(font(parts, ".pbp-now b")).toMatch(/var\(--font\)/);
   });
 
   it("never sets a sentence or a label in it", () => {

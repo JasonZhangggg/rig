@@ -55,13 +55,13 @@ describe("Greeting", () => {
   it("opens a new Home on how the PC is doing and what to look at, with the week's charts left for Add widget", async () => {
     render(<RigApp client={new DemoClient()} />);
     const lead = await screen.findByRole("region", { name: /^How .+ is doing$/ });
-    expect(lead.textContent).toMatch(/ is running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)\./);
+    expect(lead.textContent).toMatch(/ is running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)[.:]/);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Home");
     const tiles = (await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent);
     expect(tiles[0]).toMatch(/^Things to look at/);
-    // The score and space used read in the lead, so their tiles wait in Add widget with the week's charts.
+    // The score reads in the lead and the temperatures beside the 3D PC, so their tiles wait in Add widget with the week's charts.
     expect(within(lead).getByRole("img", { name: /^Health score \d+ of 100$/ })).toBeTruthy();
-    expect(within(lead).getByText("Space used")).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "Temperatures" })).getAllByRole("button").length).toBeGreaterThan(1);
     for (const name of ["Health", "Storage", "Temperatures", "Fans", "Ask Rig"]) expect(screen.queryByRole("heading", { name })).toBeNull();
   });
 });

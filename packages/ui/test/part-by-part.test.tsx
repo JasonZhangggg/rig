@@ -40,7 +40,7 @@ describe("Your PC, part by part", () => {
     const card = within(rows[0]);
     expect(card.getByText("RTX 4070 SUPER")).toBeTruthy();
     // Each part is named, with no line under it on what the part does.
-    expect(rows[0].querySelector(".pbp-name")!.children).toHaveLength(1);
+    expect(rows[0].querySelectorAll(".pbp-name b")).toHaveLength(1);
     expect(widget.queryByText("Draws every frame of your games")).toBeNull();
     expect(card.getByText(/^usual \d+–\d+°$/)).toBeTruthy();
     expect(card.getByText("Calm")).toBeTruthy();
@@ -182,7 +182,7 @@ describe("Your PC, part by part", () => {
 describe("Part by part's stylesheet", () => {
   it("gives the reading now room for a fan's figure and its unit, so 2,580 rpm keeps clear of the track", () => {
     let cols = "";
-    postcss.parse(readFileSync(join(__dirname, "../src/styles/pages/partbypart.css"), "utf8")).walkRules(/^\.pbp-cols, \.pbp-row$/, (r) => r.walkDecls("grid-template-columns", (d) => { cols = d.value; }));
+    postcss.parse(readFileSync(join(__dirname, "../src/styles/pages/partbypart.css"), "utf8")).walkRules(/^\.pbp-row$/, (r) => r.walkDecls("grid-template-columns", (d) => { cols ||= d.value; }));
     const now = cols.split(/\s+(?![^(]*\))/)[1];
     expect(parseFloat(now)).toBeGreaterThanOrEqual(72);
   });

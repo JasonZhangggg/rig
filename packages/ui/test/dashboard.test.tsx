@@ -125,17 +125,15 @@ describe("customizing Home", () => {
   it("changes what a widget shows when its style and tone change, and sizes and moves it without dragging", async () => {
     await customize();
     const temps = () => screen.getByRole("heading", { name: "Temperatures" }).closest(".dw")!;
-    await waitFor(() => expect(temps().querySelector(".pl-cap")).toBeTruthy());
-    const panel = options("Temperatures");
-    fireEvent.click(panel.getByRole("button", { name: "Range rows" }));
     await waitFor(() => expect(within(temps() as HTMLElement).getByRole("img").textContent).toMatch(/IdleGamingPeak/));
-    expect(temps().querySelector(".pl-cap")).toBeNull();
+    const panel = options("Temperatures");
     fireEvent.click(panel.getByRole("button", { name: "Big numbers" }));
     expect(temps().querySelector(".pl-big")).toBeTruthy();
     expect(temps().classList.contains("tone-dark")).toBe(false);
     fireEvent.click(panel.getByRole("button", { name: "Dark" }));
     expect(temps().classList.contains("tone-dark")).toBe(true);
-    expect(panel.getByRole("button", { name: "On the page" })).toHaveProperty("disabled", true);
+    // A dark widget is a card of its own, so the line above it isn't a choice.
+    expect(within(panel.getByRole("group", { name: "Line above" })).getByRole("button", { name: "Hide" })).toHaveProperty("disabled", true);
     fireEvent.click(panel.getByRole("switch", { name: "Show the key" }));
     expect(within(temps() as HTMLElement).queryByText("Graphics card, peak")).toBeNull();
     for (const name of ["Reset this widget", "Hide widget"]) expect(panel.queryByRole("button", { name })).toBeNull();
@@ -170,7 +168,7 @@ describe("customizing Home", () => {
   it("keeps the layout for the account across visits", async () => {
     await customize();
     fireEvent.keyDown(tile("Fans"), { key: "ArrowLeft" });
-    fireEvent.click(options("Health").getByRole("button", { name: "Big number" }));
+    fireEvent.click(options("Storage").getByRole("button", { name: "Big number" }));
     expect(stored()).toMatchObject({ v: LAYOUT_VERSION });
     cleanup();
     await customize();
