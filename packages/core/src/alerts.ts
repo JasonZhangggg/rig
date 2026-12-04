@@ -87,6 +87,7 @@ const tooHot: AlertRule = {
       detail: `It's at ${round(t)}°C, so it slows itself down to cool off, which is called throttling.${speed} ${cause}`,
       ask: `My ${p.name.toLowerCase()} has been at ${round(t)}°C for a while. What should I do?`,
       covers: [`${p.key}-hot`, `${p.key}-warm`],
+      figure: { value: round(t), unit: "°C", at: "now", than: { label: "limit", value: p.limit } },
     }];
   }),
 };
@@ -132,6 +133,7 @@ const fanStopped: AlertRule = {
         id, part: p.key, severity: "bad",
         title: `${fan} has stopped`,
         detail: `It reads 0 rpm while the ${what} is at ${round(t)}°C. ${advice}`,
+        figure: { value: round(t), unit: "°C", at: "now, fan at 0 rpm" },
         ask: `My ${fan.replace(/^A /, "").replace(/ \(.*\)$/, "").toLowerCase()} reads 0 rpm while the ${what} is at ${round(t)}°C. What should I do?`,
       }];
     });
@@ -161,6 +163,7 @@ const driveFull: AlertRule = {
       detail: `${gbText(v.freeGb)} free of ${gbText(v.sizeGb)}. Windows slows down and updates can fail when a drive is this full.`,
       ask: `Drive ${v.letter} only has ${round(v.freeGb)} GB free. What can I safely remove?`,
       covers: [`vol-${v.letter}`],
+      figure: { value: round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: round(v.sizeGb) } },
     }];
   }),
 };
@@ -183,6 +186,7 @@ const driveWearing: AlertRule = {
       detail: `It reports ${h}% of its life left. Back up anything important now and plan to replace it.`,
       ask: `My ${d.model} reports ${h}% of its life left. How soon should I replace it?`,
       covers: [`disk-${d.model}`],
+      figure: { value: h, unit: "%", at: "life left" },
     }];
   }),
 };
@@ -277,6 +281,7 @@ function compareUsual(p: Watched, id: string, need: number, history: readonly Hi
     detail: `In ${best.game} it's been at ${lately}°C lately, up from its usual ${usual}°C. ${laptop ? "Dust in the fans and vents is the usual cause." : "Dust on the filters and fans is the usual cause."}`,
     ask: `My ${p.name.toLowerCase()} runs at ${lately}°C in ${best.game}, up from ${usual}°C a few weeks ago. Why, and what should I do?`,
     since: warmSince(best.recent, read, best.usual + need),
+    figure: { value: lately, unit: "°C", at: `in ${best.game}`, than: { label: "usual", value: usual } },
   }];
 }
 

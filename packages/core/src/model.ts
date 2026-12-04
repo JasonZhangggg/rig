@@ -44,6 +44,19 @@ export interface Part {
   driver?: Driver;
 }
 
+/**
+ * The reading an issue is about, so the 3D PC can write it beside the part: the figure, where it was read, and what it's
+ * measured against. "76 °C in Baldur's Gate 3, usual 71". Temperatures are in °C; the viewer's unit is applied on screen.
+ */
+export interface IssueFigure {
+  value: number;
+  unit: "°C" | "%" | "GB";
+  /** Where or how it was read, a few words: "in Baldur's Gate 3", "free", "life left". */
+  at?: string;
+  /** What it's measured against, in the same unit: its usual, its limit. */
+  than?: { label: string; value: number };
+}
+
 export interface Issue {
   id: string;
   severity: Severity;
@@ -64,6 +77,8 @@ export interface Issue {
   evidence?: string[];
   /** How sure Rig is about the cause: sure when a reading shows it, likely when the signs point to it, possible when it's one of a few causes. */
   confidence?: "sure" | "likely" | "possible";
+  /** The reading it's about, when there is one. */
+  figure?: IssueFigure;
 }
 
 export interface Stat { label: string; value: number; unit: string; note: string; warn?: boolean }
@@ -225,6 +240,8 @@ export interface Alert {
   ask?: string;
   /** Ids of issues that say the same thing, left out wherever this alert shows. */
   covers?: string[];
+  /** The reading it's about, when there is one. */
+  figure?: IssueFigure;
 }
 
 export interface PCSettings {
