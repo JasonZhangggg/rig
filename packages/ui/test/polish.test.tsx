@@ -55,7 +55,7 @@ describe("Greeting", () => {
   it("opens a new Home on how the PC is doing, what to look at, each temperature once under the 3D PC, storage, and the week", async () => {
     render(<RigApp client={new DemoClient()} />);
     const lead = await screen.findByRole("region", { name: /^How .+ is doing$/ });
-    expect(lead.textContent).toMatch(/ is running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)[.:]/);
+    expect(lead.textContent).toMatch(/Running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)\./);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Home");
     const tiles = (await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent);
     expect(tiles.slice(0, 2).join(" | ")).toMatch(/^Things to look at \| Atlas /);

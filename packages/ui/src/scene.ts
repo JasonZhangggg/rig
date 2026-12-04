@@ -60,6 +60,13 @@ export interface PCScene {
   setSpin(v: boolean): void;
   /** The unit the part labels show temperatures in. */
   setTempUnit(unit: TempUnit): void;
+  /** Lights a part up and keeps it lit, without showing it alone: a page's own pick, such as a pin or a ruler on Home. */
+  mark(id: string | null): void;
+  /**
+   * Where each part's anchor is on the stage, every time the view is drawn, so a page can pin its own marks to the parts.
+   * Returns a function that stops it.
+   */
+  watch(f: (points: LabelPoint[]) => void): () => void;
   /** Triangles and draw calls in the last frame. */
   stats(): { triangles: number; calls: number };
   dispose(): void;
@@ -233,7 +240,7 @@ export function createScene(
     pc: null as PC | null,
     theme: null as SceneTheme | null,
     exploded: false, heat: false,
-    selected: null as string | null, hovered: null as string | null,
+    selected: null as string | null, hovered: null as string | null, marked: null as string | null,
     /** The part shown alone: the picked one. Everything else is put away until it's let go. */
     solo: null as string | null,
     explodeT: 0,
@@ -946,7 +953,7 @@ export function createScene(
         }
         // The part pointed at, or picked, takes the highlight color. A part shown alone needs none.
         const isSel = state.selected === e.partId;
-        const isHov = state.hovered === e.partId;
+        const isHov = state.hovered === e.partId || state.marked === e.partId;
         if ((isSel || isHov) && !state.solo && !m.userData.glow) {
           m.emissive.set(theme().highlight);
           m.emissiveIntensity = isSel ? 0.6 : 0.5;
@@ -1106,7 +1113,9 @@ export function createScene(
       points.push({ id, x, y, behind: l.hidden, off: _s.z > 1 || x < -0.05 * w || x > 1.05 * w || y < -0.05 * h || y > 1.05 * h });
     }
     labels.layout(points, { width: w, height: h, box: modelBox(w, h), hovered: state.hovered, selected: state.selected, foot });
+    for (const f of watchers) f(points);
   }
+  const watchers = new Set<(points: LabelPoint[]) => void>();
   document.fonts?.ready.then(() => { refreshLabels(); invalidate(); });
 
   // The PC's outline on screen, from its bounds (kept until the build or the explode changes).
@@ -1315,6 +1324,18 @@ export function createScene(
     setZoomable(v) { controls.enableZoom = v; controls.enablePan = v; },
     setSpin(v) { spin = v; spinT = 0; spinOff = 0; invalidate(); },
     setTempUnit(unit) { state.tempUnit = unit; refreshLabels(); invalidate(); },
+    mark(id) {
+      const next = id && parts()[id] ? id : null;
+      if (next === state.marked) return;
+      state.marked = next;
+      applyHighlights();
+      invalidate();
+    },
+    watch(f) {
+      watchers.add(f);
+      labelsChanged();
+      return () => { watchers.delete(f); };
+    },
     dispose() {
       gone = true;
       cancelAnimationFrame(raf);

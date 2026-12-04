@@ -39,7 +39,9 @@ describe("Home's readout", () => {
     // Something needs a look but the score is fine: the ring is plain, neither the all-clear green nor the orange of a low score.
     expect(score.dataset.level).toBe("fine");
     // One sentence in two tones: how the PC is doing, then the one thing to look at.
-    expect(r.getByText("Atlas is running well.").parentElement!.textContent).toBe("Atlas is running well. One thing needs a look: graphics card runs hotter than it used to.");
+    // The name over it, huge, then one short line: what the thing is waits on the 3D PC's card and in the list.
+    expect(r.getByText("Atlas", { selector: ".f-name" })).toBeTruthy();
+    expect(r.getByText("Running well.").parentElement!.textContent).toBe("Running well. One thing needs a look.");
     // The check is a button of its own, not part of the score.
     const check = r.getByRole("button", { name: "Slow or loud? Check now" });
     expect(check.contains(score)).toBe(false);
@@ -66,7 +68,7 @@ describe("Home's readout", () => {
     }
     render(<RigApp client={new Low()} />);
     const low = await readout();
-    expect(await low.findByText("Atlas is not at its best.")).toBeTruthy();
+    expect(await low.findByText("Not at its best.")).toBeTruthy();
     expect(low.getByRole("img", { name: /^Health score 58 of 100$/ }).dataset.level).toBe("look");
   });
 

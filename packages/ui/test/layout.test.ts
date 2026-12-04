@@ -27,8 +27,8 @@ describe("the saved layout", () => {
     const d = defaultDashboard();
     const lg = d.layouts.lg!;
     expect(orderOf(lg)).toEqual(["todo", "model", "temps", "storage", "fans", "asks", "evenings"]);
-    expect(at(lg, "todo")).toMatchObject({ x: 0, y: 0, w: 7 });
-    expect(at(lg, "model")).toMatchObject({ x: 7, y: 0, w: 5 });
+    expect(at(lg, "todo")).toMatchObject({ x: 0, y: 0, w: 4 });
+    expect(at(lg, "model")).toMatchObject({ x: 4, y: 0, w: 8 });
     // The first row's two are as tall as each other, so nothing is left empty under the PC.
     expect(at(lg, "model")!.h).toBe(at(lg, "todo")!.h);
     // The week's temperatures are the large card. Beside it two small cards share a row, over a medium one, to the same height.
@@ -39,8 +39,13 @@ describe("the saved layout", () => {
     expect(at(lg, "storage")!.h).toBe(at(lg, "fans")!.h);
     expect(at(lg, "storage")!.h + at(lg, "asks")!.h).toBe(at(lg, "temps")!.h);
     expect(at(lg, "evenings")).toMatchObject({ x: 0, w: 12 });
-    // At the right edge of the first row the PC is the page's hero, standing beside the verdict too.
-    expect(heroShare(d.widgets, lg, 12)).toBeCloseTo(5 / 12);
+    // At the right edge of the first row the PC is the page's centre, two thirds of it, standing beside the verdict too.
+    expect(heroShare(d.widgets, lg, 12)).toBeCloseTo(8 / 12);
+    // A Home saved when the PC took five columns keeps it as the hero.
+    const before = lg.map((c) => (c.i === "model" ? { ...c, x: 7, w: 5 } : c.i === "todo" ? { ...c, w: 7 } : c));
+    expect(heroShare(d.widgets, before, 12)).toBeCloseTo(5 / 12);
+    // Wider than two thirds would leave the verdict no room, so the PC is a tile there.
+    expect(heroShare(d.widgets, lg.map((c) => (c.i === "model" ? { ...c, x: 3, w: 9 } : c)), 12)).toBe(0);
     // Some sit on cards and some open on the page, each widget's own choice.
     const frame = (k: string) => d.widgets.find((w) => w.kind === k)!.frame;
     expect(["todo", "model"].map(frame)).toEqual(["open", "open"]);

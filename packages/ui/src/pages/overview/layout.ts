@@ -768,31 +768,32 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
 
 /**
  * A new Home answers "is my PC OK, and what should I do", then shows the week. The readout over the grid gives the
- * verdict and the score. Under it, on the page itself, sits what needs a look. The PC in 3D stands beside both at the
- * right edge of the first row, where Home draws it as the page's hero (see heroShare), with each part's temperature now
- * large beneath it. Then cards, large, medium and small: the week's temperatures as a range for each day, beside two small
+ * verdict and the score. Under it, on the page itself, sits what needs a look. The PC in 3D takes the rest of the first
+ * row, two thirds of the page, and Home draws it as the page's centre (see heroShare): it rises beside the verdict, with
+ * pins on what needs a look, a ruler of its parts and each part's temperature now large beside it. Then cards, large, medium and small: the week's temperatures as a range for each day, beside two small
  * cards, storage and the fans, over a medium one with questions to ask, and last the evenings across the page. So the
  * page mixes cards with widgets that sit open, large with small. `cell` is where each sits on the wide grid; `tablet` is its preset size on
  * the narrower one, where they stack. The part by part list, Health, the other charts and the rest wait in Add widget.
  */
 export const HOME_FIRST: { kind: Kind; cell: [number, number, number, number]; tablet: SizeName; frame: Frame; style?: string; opts?: Record<string, OptValue> }[] = [
-  { kind: "todo", cell: [0, 0, 7, 4], tablet: "full", frame: "open" },
-  { kind: "model", cell: [7, 0, 5, 4], tablet: "wide", frame: "open", opts: { specs: false } },
-  { kind: "temps", cell: [0, 4, 6, 6], tablet: "full", frame: "tile", style: "rows" },
-  { kind: "storage", cell: [6, 4, 3, 3], tablet: "m", frame: "tile" },
-  { kind: "fans", cell: [9, 4, 3, 3], tablet: "m", frame: "tile" },
-  { kind: "asks", cell: [6, 7, 6, 3], tablet: "wide", frame: "tile" },
-  { kind: "evenings", cell: [0, 10, 12, 5], tablet: "full", frame: "tile" },
+  { kind: "todo", cell: [0, 0, 4, 5], tablet: "full", frame: "open" },
+  { kind: "model", cell: [4, 0, 8, 5], tablet: "wide", frame: "open", opts: { specs: false } },
+  { kind: "temps", cell: [0, 5, 6, 6], tablet: "full", frame: "tile", style: "rows" },
+  { kind: "storage", cell: [6, 5, 3, 3], tablet: "m", frame: "tile" },
+  { kind: "fans", cell: [9, 5, 3, 3], tablet: "m", frame: "tile" },
+  { kind: "asks", cell: [6, 8, 6, 3], tablet: "wide", frame: "tile" },
+  { kind: "evenings", cell: [0, 11, 12, 5], tablet: "full", frame: "tile" },
 ];
 
 /**
- * The share of the grid's width the 3D PC takes when it is Home's hero: in the first row, at the right edge, with room
- * to its left. There it stands beside the verdict as well as its own row. Zero anywhere else.
+ * The share of the grid's width the 3D PC takes when it is Home's hero: in the first row, at the right edge, at most two
+ * thirds of the width so the verdict keeps room to its left. There it stands beside the verdict as well as its own row.
+ * Zero anywhere else.
  */
 export function heroShare(widgets: readonly Widget[], cells: readonly Cell[], cols: number) {
   const model = widgets.find((w) => w.kind === "model" && !w.hidden);
   const c = model && cells.find((x) => x.i === model.id);
-  return c && c.y === 0 && c.x > 0 && c.x + c.w === cols && c.w * 2 <= cols + 2 ? c.w / cols : 0;
+  return c && c.y === 0 && c.x > 0 && c.x + c.w === cols && c.w * 3 <= cols * 2 ? c.w / cols : 0;
 }
 
 export function defaultDashboard(): Dashboard {

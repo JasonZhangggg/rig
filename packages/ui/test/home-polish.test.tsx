@@ -88,7 +88,7 @@ describe("a new PC on Home", () => {
     client.watch = () => () => {};
     localStorage.setItem(KEY, JSON.stringify({ v: 2, widgets: [{ kind: "parts", hidden: false }] }));
     render(<RigApp client={client} />);
-    expect(await screen.findByText(new RegExp(`Rig is getting to know ${pc.name}`))).toBeTruthy();
+    expect(await screen.findByText("Getting to know it.")).toBeTruthy();
     expect(screen.queryByText(/not at its best/)).toBeNull();
     expect(screen.getByRole("img", { name: "Health not scored yet" })).toBeTruthy();
     // The readout over the grid says the same, with no number standing in for a score.

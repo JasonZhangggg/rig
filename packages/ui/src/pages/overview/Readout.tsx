@@ -9,12 +9,10 @@ import { healthWhy, scoreTipOf, scored, useHomeIssues } from "./widgets";
 /** At most this many live temperatures; space used comes after them. */
 const GAUGES = 4;
 
-/** A title as the end of a sentence: "Graphics card runs hotter" becomes "graphics card runs hotter". Names and acronyms keep their capital. */
-const midSentence = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s).replace(/\.$/, "");
-
 /**
- * Home's first lines: is the PC all right, and what to do. The verdict is one sentence in two tones: how the PC is
- * doing, bright, then what needs a look, in grey. Under it the health score in a ring that fills with it, with what
+ * Home's first lines: is the PC all right, and what to do. The PC's name, huge and thin, then the verdict in one short
+ * line in two tones: how the PC is doing, bright, then how many things need a look, in grey. What they are is on the
+ * 3D PC's card and in Things to look at, so it isn't said here again. Under it the health score in a ring that fills with it, with what
  * holds it down in words, and apart from it the Slow or loud? check, a button of its own. The ring takes its color from
  * the verdict, so the two never disagree: green when nothing needs a look, plain ink when the score is fine but
  * something is worth a look, orange only when the score itself is low. Last the live figures, when nothing below shows them.
@@ -28,12 +26,11 @@ export function Readout({ name, figures = true }: { name: string | null; figures
   const now = new Date();
   const known = scored(pc);
   const low = known && pc.health < 75;
-  const lead = !pc.online ? `${pc.name} is offline.`
-    : known ? `${pc.name} is ${low ? "not at its best" : "running well"}.` : `Rig is getting to know ${pc.name}.`;
+  const lead = !pc.online ? "Offline." : known ? (low ? "Not at its best." : "Running well.") : "Getting to know it.";
   const rest = !pc.online ? `${seenLabel(pc)}.`
     : open.length === 0 ? "Nothing needs a look."
-    : open.length === 1 ? `One thing needs a look: ${midSentence(inUnit(open[0].title))}.`
-    : `${open.length} things need a look. The first: ${midSentence(inUnit(open[0].title))}.`;
+    : open.length === 1 ? "One thing needs a look."
+    : `${open.length} things need a look.`;
   // Live figures only while the PC is there to read; space used stays true when it's off.
   const reads = figures && pc.online ? Object.entries(pc.parts ?? {}).filter(([, p]) => p.temp != null).slice(0, GAUGES) : [];
   const st = pc.storage;
@@ -45,6 +42,7 @@ export function Readout({ name, figures = true }: { name: string | null; figures
     <section className={`f-readout${!pc.online ? " off" : ""}`} aria-label={`How ${pc.name} is doing`}>
       <div className="f-says">
         <p className="f-greet">{greeting()}{name ? `, ${name}` : ""} <span>{dateText(now, { weekday: "long" })}, {dateText(now, { month: "long" })} {now.getDate()}</span></p>
+        <p className="f-name">{pc.name}</p>
         <p className="f-verdict"><b>{lead}</b> <span>{rest}</span></p>
       </div>
       <div className="f-vitals">

@@ -8,6 +8,7 @@ import { alertIssue, bySeverity, dustIssue, issueGo, partHue, partIcon, shortTyp
 import type { OptValue, SizeName } from "./layout";
 import { EmptyNote, useEased, useFit } from "./parts";
 import { PartByPart } from "./PartByPart";
+import { PartRuler, StageMarks, pickOf, pickedIssue, useLitPart, usePick } from "./PCStage";
 
 export const Go = () => <svg className="f-go" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11.5M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 export const Arrow = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M7 5h8v8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -70,12 +71,21 @@ function Eased({ value }: { value: number }) {
   return <>{temp(useEased(value), { mark: "degree" })}</>;
 }
 
+const HeatIcon = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M11.5 11.3V4.5a1.5 1.5 0 0 0-3 0v6.8a3.2 3.2 0 1 0 3 0z" /><path d="M10 13.5v-3" /></svg>;
+const ExplodeIcon = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M10 2.8 15.5 6 10 9.2 4.5 6z" /><path d="m4.5 10.2 5.5 3.2 5.5-3.2M4.5 14l5.5 3.2 5.5-3.2" strokeLinecap="round" /></svg>;
+const Expand = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4h4v4M8 16H4v-4M16 4l-5 5M4 16l5-5" /></svg>;
+
 /**
- * The PC in 3D on a stage of its own, with its main parts named under it: what each is, its name and, when asked for,
- * its temperature now. Each is a way into that part.
+ * The PC in 3D, the centre of Home: the model unboxed on the ground, a pin on each part something is about with a
+ * leader line to a glass card saying what it is, a ruler of the parts beside it, each part's temperature now in large
+ * thin figures, and the views in a pill under it. In a smaller tile the same pieces stack: the card and the
+ * temperatures move under the model, and the ruler goes.
  */
 export function ModelWidget({ opts, editing, views, hero = false }: Pick<WidgetProps, "style" | "opts" | "editing"> & { views: HeroViews; hero?: boolean }) {
   const { pc, set, go } = useApp();
+  const { issues } = useHomeIssues();
+  const openIssue = useOpenIssue();
+  useLitPart();
   const names = on(opts, "specs"), reads = on(opts, "reads");
   const all = Object.entries(pc.parts ?? {});
   const rows = [
@@ -85,20 +95,13 @@ export function ModelWidget({ opts, editing, views, hero = false }: Pick<WidgetP
   const open = (id: string) => { set({ selected: id, tab: "live" }); go("pc"); };
   return (
     <section className={`f-pc${rows.length ? "" : " no-side"}${hero ? " hero" : ""}`} aria-label={`${pc.name} in 3D`}>
-      <div className="f-pc-top">
-        <h2 className="f-pc-name">{pc.name} <span>{pc.nickname}</span></h2>
-        <div className="f-pc-tools">
-          {on(opts, "views") && (
-            <div className="f-views" role="group" aria-label="3D view">
-              <button type="button" aria-pressed={views.heat} onClick={views.toggleHeat}>Heat</button>
-              <button type="button" aria-pressed={views.exploded} onClick={views.toggleExploded}>Exploded</button>
-            </div>
-          )}
-          <a className="f-link" href="#pc">Open 3D view<Go /></a>
-        </div>
-      </div>
+      <h2 className="f-pc-name">{pc.name} <span>{pc.nickname}</span></h2>
       <div className="f-pc-in">
-        <div className="f-stage"><StageSlot id="hero-stage" zoom={false} spin={on(opts, "spin")} interactive={!editing} /></div>
+        <div className="f-stage">
+          <StageSlot id="hero-stage" zoom={false} spin={on(opts, "spin")} interactive={!editing} />
+        </div>
+        {!editing && <StageMarks issues={issues} heat={views.heat} onOpen={openIssue} />}
+        {!editing && <PartRuler issues={issues} />}
         {rows.length > 0 && (
           <div className={`f-reads${reads && !names ? " figures" : ""}`} role="group" aria-label={reads ? "Temperatures now" : "Parts"}>
             {rows.map((id) => {
@@ -114,6 +117,15 @@ export function ModelWidget({ opts, editing, views, hero = false }: Pick<WidgetP
             })}
           </div>
         )}
+        <div className="f-pc-tools">
+          {on(opts, "views") && (
+            <div className="f-views" role="group" aria-label="3D view">
+              <button type="button" aria-pressed={views.heat} onClick={views.toggleHeat}><HeatIcon />Heat</button>
+              <button type="button" aria-pressed={views.exploded} onClick={views.toggleExploded}><ExplodeIcon />Exploded</button>
+            </div>
+          )}
+          <a className="f-open" href="#pc"><Expand /><span>Open 3D view</span></a>
+        </div>
       </div>
     </section>
   );
@@ -212,6 +224,9 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
   const openIssue = useOpenIssue();
   const { issues: all, open } = useHomeIssues();
   const issues = on(opts, "worth") ? all : open;
+  // The row the 3D PC's card is showing. Pointing at a row, or moving to it with Tab, shows it there too.
+  const { pick, setPick } = usePick();
+  const shown = pickedIssue(all, pick);
   const [list, fits] = useFit<HTMLUListElement>(issues.length, { on: fixed(box), reserve: 40, min: 0, watch: style });
   const rest = issues.length - fits;
   return (
@@ -232,7 +247,10 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
         <ul className="f-todo-list" ref={list}>
           {issues.slice(0, fits).map((i) => (
             <li key={i.id}>
-              <button type="button" className={`f-todo-row ${i.severity}`} onClick={() => openIssue(i)}>
+              <button
+                type="button" className={`f-todo-row ${i.severity}`} data-picked={shown === i ? "" : undefined} onClick={() => openIssue(i)}
+                onPointerEnter={(e) => { if (e.pointerType === "mouse" && shown !== i) setPick(pickOf(i)); }} onFocus={() => { if (shown !== i) setPick(pickOf(i)); }}
+              >
                 <i className="f-todo-ico"><Status sev={i.severity} /></i>
                 <span><b>{inUnit(i.title)}</b>{style !== "compact" && <small>{inUnit(i.body)}</small>}</span>
                 <i className="f-todo-go"><Arrow /></i>

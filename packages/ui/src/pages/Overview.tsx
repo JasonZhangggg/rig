@@ -17,6 +17,7 @@ import { AsksWidget, HealthWidget, LiveWidget, ModelWidget, PCWidget, PartsWidge
 import { focusSection } from "./settings/sections";
 import { Readout } from "./overview/Readout";
 import { firstName } from "./shared";
+import { PickContext, type HomePick } from "./overview/PCStage";
 
 const Sliders = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.2" /><circle cx="9" cy="17" r="2.2" /></svg>;
 
@@ -97,6 +98,9 @@ export function Overview() {
   const top = open[0] ?? issues[0];
   const name = client.kind === "demo" ? null : firstName(data.account?.name);
   const views = useHeroViews();
+  // What's picked on the 3D PC, shared by its pins, its card, its ruler and the Things to look at list.
+  const [pick, setPick] = useState<HomePick>({ issue: null, part: null, lit: false });
+  const picked = useMemo(() => ({ pick, setPick }), [pick]);
   const points = useHistory("7d");
   const week = useWeekInsights(pc, points);
   const board = useDashboard(dashboardKey(data.account?.id ?? pc.id));
@@ -338,6 +342,7 @@ export function Overview() {
   };
 
   return (
+    <PickContext.Provider value={picked}>
     <div ref={home} className="page f-home" data-density={look.density} data-editing={editing || undefined} data-hero={hero ? "" : undefined} style={hero ? { "--hero": hero, "--hero-gap": `${GAPS[dash.spacing]}px` } as CSSProperties : undefined}>
       {/* While customizing, the bar takes the greeting's place at the top and stays there as the page scrolls. */}
       {editing && (
@@ -437,5 +442,6 @@ export function Overview() {
         </Popover>
       )}
     </div>
+    </PickContext.Provider>
   );
 }

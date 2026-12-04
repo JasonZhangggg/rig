@@ -69,7 +69,7 @@ describe("safe and up to date", () => {
   it("isn't on a new Home, and the problem still shows in Things to look at", async () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     render(<RigApp client={new DemoClient()} />);
-    expect(await screen.findByText("Virus definitions are 9 days old")).toBeTruthy();
+    expect((await screen.findAllByText("Virus definitions are 9 days old")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("heading", { name: "Safe and up to date" })).toBeNull();
   });
 });
