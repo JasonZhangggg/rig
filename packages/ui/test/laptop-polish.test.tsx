@@ -11,9 +11,11 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { homeWith } = await import("./home");
 
 async function open(pc: string) {
   localStorage.setItem("rig.pc", pc);
+  homeWith("pc");
   render(<RigApp client={new DemoClient()} />);
   await screen.findByText(/Things to look at/i);
 }

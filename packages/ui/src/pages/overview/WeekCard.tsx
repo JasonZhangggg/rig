@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import type { EveningDay, EveningSession, SessionKind, WeekEvenings } from "@rig/core";
 import { useTip, type TipContent } from "../../components/Tip";
 import { dateText } from "../../dateText";
-import { CardHead, EmptyNote, Legend, hours, longWeekday, useGrowOnce, weekday, type LegendMark } from "./parts";
+import { CardHead, EmptyNote, hours, longWeekday, useGrowOnce, weekday } from "./parts";
 
 export type EveningsStyle = "pills" | "thin";
 
@@ -11,7 +11,6 @@ export interface EveningsOptions {
   days?: number;
   background?: boolean;
   total?: boolean;
-  legend?: boolean;
   /** A small tile: the hours in all and the games that took them. */
   compact?: boolean;
 }
@@ -22,14 +21,16 @@ const MAX_HOURS = 12;
 
 const kindText: Record<SessionKind, string> = { played: "", hot: ", ran hot", background: ", background task" };
 
-const sixPm = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(new Date(2000, 0, 1, 18));
+const hourFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric" });
+const sixPm = hourFmt.format(new Date(2000, 0, 1, 18));
+/** An hour of the evening for the axis: "6 PM" where it starts, then the bare hour. */
+const clock = (h: number) => (h === 18 ? sixPm : hourFmt.formatToParts(new Date(2000, 0, 1, h % 24)).find((x) => x.type === "hour")?.value ?? "");
 
 /** A game's initials ("BG" for Baldur's Gate 3), so the badge stays two letters at most. */
 export const initials = (game: string) => game.split(/[\s-]+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 
-const Task = () => <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6" /></svg>;
-
 const whatRan = (s: EveningSession) => s.game ?? (s.kind === "background" ? "Background task" : "Busy");
+const said = (s: EveningSession) => (s.kind === "background" && !s.game ? "" : kindText[s.kind]);
 
 /** A session's card: what ran, the evening, when it started and how long it ran. */
 const sessionTip = (s: EveningSession, day: number): TipContent => ({
@@ -43,14 +44,17 @@ const sessionTip = (s: EveningSession, day: number): TipContent => ({
 
 type MarkProps = { s: EveningSession; axis: number; on: ReturnType<typeof useTip>["on"]; day: number };
 
-/** The original pill: the game's initials in a dark badge and the hours at its end. */
+/** A pill as long as the session, with what ran written out: inside a long pill, beside a short one. */
 function Pill({ s, axis, on, day }: MarkProps) {
   const what = whatRan(s);
+  // A name fits inside a pill that covers a good share of the evening; otherwise it sits just after it, or before it near the lane's end.
+  const share = s.hours / axis, end = (s.start + s.hours) / axis;
+  const side = end <= 0.6 ? "after" : "before";
+  const where = share >= 0.42 ? "in" : side, wide = share >= 0.2 ? "in" : side;
   return (
-    <span className={`pl-tl-pill ${s.kind}`} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%` }} {...on(sessionTip(s, day))}>
-      <i aria-hidden="true">{s.game ? initials(s.game) || s.game[0] : <Task />}</i>
-      <span className="sr-only">{what}{kindText[s.kind]}, </span>
-      <b>{hours(s.hours)}<span className="sr-only"> hours</span>{s.kind === "hot" && <span className="warm-mark" aria-hidden="true"><svg viewBox="0 0 10 10" width="8" height="8"><path d="M5 1.5 9 8.5H1z" fill="currentColor" /></svg></span>}</b>
+    <span className={`pl-tl-pill ${s.kind}`} data-name={where} data-wide={wide} style={{ left: `${(s.start / axis) * 100}%`, width: `${share * 100}%` }} {...on(sessionTip(s, day))}>
+      <span className="pl-tl-what">{what}<span className="sr-only">{said(s)}, </span></span>
+      <b>{hours(s.hours)} h{s.kind === "hot" && <span className="pl-tl-hot" aria-hidden="true"> ran hot</span>}</b>
     </span>
   );
 }
@@ -60,7 +64,7 @@ function Bar({ s, axis, on, day }: MarkProps) {
   const what = whatRan(s);
   return (
     <span className={`pl-tl-bar ${s.kind}`} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%` }} {...on(sessionTip(s, day))}>
-      <span className="pl-tl-label"><b>{hours(s.hours)} h</b> {what}{s.kind === "hot" && <span className="warm-mark" aria-hidden="true"><svg viewBox="0 0 10 10" width="8" height="8"><path d="M5 1.5 9 8.5H1z" fill="currentColor" /></svg></span>}<span className="sr-only">{kindText[s.kind]}</span></span>
+      <span className="pl-tl-label"><b>{hours(s.hours)} h</b> {what}{s.kind === "hot" && <span className="warm-mark" aria-hidden="true"><svg viewBox="0 0 10 10" width="8" height="8"><path d="M5 1.5 9 8.5H1z" fill="currentColor" /></svg></span>}<span className="sr-only">{said(s)}</span></span>
     </span>
   );
 }
@@ -79,14 +83,14 @@ function Timeline({ days, style, grow }: { days: EveningDay[]; style: EveningsSt
             <span className="pl-tl-day">{weekday(d.day)}</span>
             <span className="pl-tl-lane">
               {d.sessions.map((s) => <Mark key={s.from} s={s} axis={axis} on={t.on} day={d.day} />)}
-              {!d.sessions.length && <span className="sr-only">Nothing ran</span>}
+              {!d.sessions.length && <span className="pl-tl-none">{i === days.length - 1 ? "Nothing yet today" : "Nothing ran"}</span>}
             </span>
           </li>
         ))}
       </ul>
       <div className="pl-tl-axis" aria-hidden="true">
         <span />
-        <span className="pl-tl-ticks">{Array.from({ length: axis + 1 }, (_, h) => <span key={h}>{h}</span>)}</span>
+        <span className="pl-tl-ticks">{Array.from({ length: axis + 1 }, (_, h) => <span key={h}>{clock(18 + h)}</span>)}</span>
       </div>
       {t.node}
     </div>
@@ -106,22 +110,18 @@ function Games({ days }: { days: EveningDay[] }) {
 }
 
 /** The week's evenings. `week` is null while history loads; `recorded` says whether the PC has any history this week. */
-export function WeekCard({ week, recorded, name, style = "pills", days: count = 7, background = true, total = true, legend = true, compact = false }: { week: WeekEvenings | null; recorded: boolean; name: string } & EveningsOptions) {
+export function WeekCard({ week, recorded, name, style = "pills", days: count = 7, background = true, total = true, compact = false }: { week: WeekEvenings | null; recorded: boolean; name: string } & EveningsOptions) {
   const grow = useGrowOnce(`home-week-${style}`);
   const days = (week?.days ?? []).slice(-Math.max(1, count)).map((d) => (background ? d : { ...d, sessions: d.sessions.filter((s) => s.kind !== "background") }));
   const any = days.some((d) => d.sessions.length);
   const sum = days.flatMap((d) => d.sessions).filter((s) => s.kind !== "background").reduce((n, s) => n + s.hours, 0);
-  const key: [LegendMark, string][] = [["a", "Played"], ["b", "Ran hot"], ...(background ? [["c", "Background task"] as [LegendMark, string]] : [])];
   return (
     <section className={`f-pane bl-week${compact ? " compact" : ""}`} aria-busy={!week || undefined}>
-      <CardHead title="Evenings" note={count === 7 ? `Hours after ${sixPm}` : `Hours after ${sixPm}, last ${count} days`} figure={(total || compact) && any ? { value: `${hours(sum)} h`, label: "In all" } : undefined} />
+      <CardHead title={count === 7 ? "Evenings this week" : "Evenings"} note={count === 7 ? `What ran after ${sixPm}, and for how long` : `What ran after ${sixPm}, last ${count} days`} figure={(total || compact) && any ? { value: `${hours(sum)} h`, label: "Played" } : undefined} />
       {!week && <div className="pl-wait" aria-hidden="true" />}
       {week && (any ? (
         compact ? <Games days={days} /> : (
-          <>
-            <Timeline days={days} style={style} grow={grow} />
-            {legend && <Legend items={key} />}
-          </>
+          <Timeline days={days} style={style} grow={grow} />
         )
       ) : (
         <EmptyNote>{recorded

@@ -4,7 +4,7 @@ import { useTip } from "../../components/Tip";
 import { useApp, useTemp, useTempText } from "../../state";
 import { dateText } from "../../dateText";
 import { greeting, shortType } from "../shared";
-import { scoreTipOf, scored, useHomeIssues } from "./widgets";
+import { healthWhy, scoreTipOf, scored, useHomeIssues } from "./widgets";
 
 /** At most this many live temperatures; space used comes after them. */
 const GAUGES = 4;
@@ -14,8 +14,10 @@ const midSentence = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() +
 
 /**
  * Home's first lines: is the PC all right, and what to do. The verdict is one sentence in two tones: how the PC is
- * doing, bright, then what needs a look, in grey. Under it the Slow or loud? check. Before it the health score in a ring
- * that fills with it, the page's one answer for health; after it the live figures, when nothing below shows them.
+ * doing, bright, then what needs a look, in grey. Under it the health score in a ring that fills with it, with what
+ * holds it down in words, and apart from it the Slow or loud? check, a button of its own. The ring takes its color from
+ * the verdict, so the two never disagree: green when nothing needs a look, plain ink when the score is fine but
+ * something is worth a look, orange only when the score itself is low. Last the live figures, when nothing below shows them.
  */
 export function Readout({ name, figures = true }: { name: string | null; figures?: boolean }) {
   const { pc, set, go } = useApp();
@@ -41,22 +43,29 @@ export function Readout({ name, figures = true }: { name: string | null; figures
   const drives = () => { set({ selected: "ssd", tab: pc.drives?.length ? "drives" : "live" }); go("pc"); };
   return (
     <section className={`f-readout${!pc.online ? " off" : ""}`} aria-label={`How ${pc.name} is doing`}>
-      <div
-        className={`f-score${known ? "" : " unscored"}${low ? " low" : ""}`} role="img"
-        aria-label={known ? `Health score ${pc.health} of 100` : "No health score yet"}
-        {...(known ? { tabIndex: 0, ...t.on(scoreTipOf(pc.breakdown, inUnit), "below") } : {})}
-      >
-        {/* The ring fills with the score: brass while the PC is well, as a switch that is on; terracotta only when it needs a look. */}
-        <svg viewBox="0 0 100 100" aria-hidden="true">
-          <circle className="tr" cx="50" cy="50" r="45" />
-          {known && <circle className="vl" cx="50" cy="50" r="45" pathLength="100" strokeDasharray={`${pc.health} 100`} transform="rotate(-90 50 50)" />}
-        </svg>
-        <b aria-hidden="true">{known ? pc.health : "–"}</b><span aria-hidden="true">Health</span>
-      </div>
       <div className="f-says">
         <p className="f-greet">{greeting()}{name ? `, ${name}` : ""} <span>{dateText(now, { weekday: "long" })}, {dateText(now, { month: "long" })} {now.getDate()}</span></p>
         <p className="f-verdict"><b>{lead}</b> <span>{rest}</span></p>
-        <button type="button" className="f-check" onClick={() => set({ slowLoud: true })}>Slow or loud? <span>Check now</span></button>
+      </div>
+      <div className="f-vitals">
+        <div className="f-health-line">
+          <div
+            className={`f-score${known ? "" : " unscored"}`} data-level={!known ? undefined : low ? "look" : open.length ? "fine" : "good"} role="img"
+            aria-label={known ? `Health score ${pc.health} of 100` : "No health score yet"}
+            {...(known ? { tabIndex: 0, ...t.on(scoreTipOf(pc.breakdown, inUnit), "below") } : {})}
+          >
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle className="tr" cx="50" cy="50" r="44" />
+              {known && <circle className="vl" cx="50" cy="50" r="44" pathLength="100" strokeDasharray={`${pc.health} 100`} transform="rotate(-90 50 50)" />}
+            </svg>
+            <b aria-hidden="true">{known ? pc.health : "–"}</b>
+          </div>
+          <p className="f-score-says">
+            <b>{known ? `Health ${pc.health} of 100` : "Health"}</b>
+            <span>{known ? inUnit(healthWhy(pc.breakdown, "Every check passed.")) : `Rig scores ${pc.name} once it has had a good look.`}</span>
+          </p>
+        </div>
+        <button type="button" className="f-check" onClick={() => set({ slowLoud: true })}><span>Slow or loud?</span> <b>Check now</b></button>
       </div>
       {(reads.length > 0 || used != null) && (
       <div className="f-figs" role="group" aria-label="Readings">

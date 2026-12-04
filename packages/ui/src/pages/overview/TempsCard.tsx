@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { graphicsWord, tempMark, toUnit, type PC, type DayTemps, type TempSubject, type WeekTemps } from "@rig/core";
 import { useTemp, useTempUnit } from "../../state";
 import { useTip, type TipContent } from "../../components/Tip";
-import { CardHead, EmptyNote, Legend, longWeekday, useGrowOnce, weekday, type LegendMark } from "./parts";
+import { CardHead, EmptyNote, longWeekday, useGrowOnce, weekday, type LegendMark } from "./parts";
 
 export type TempsStyle = "caps" | "rows" | "big";
 type Series = "idle" | "typical" | "peak";
@@ -13,7 +13,8 @@ export interface TempsOptions {
   days?: number;
   show?: Partial<Record<Series, boolean>>;
   figure?: boolean;
-  legend?: boolean;
+  /** Names each row or mark where it sits: Peak, Gaming, Idle. */
+  names?: boolean;
   /** A small tile: the hottest figure over a strip of the days' peaks. */
   compact?: boolean;
 }
@@ -42,7 +43,7 @@ function describe(days: DayTemps[], l: Record<Series, string>, series: Series[],
   }).join(". ");
 }
 
-interface ChartProps { days: DayTemps[]; subject: TempSubject; names: Record<Series, string>; series: Series[]; peak: number | null; grow: boolean }
+interface ChartProps { days: DayTemps[]; subject: TempSubject; names: Record<Series, string>; series: Series[]; peak: number | null; grow: boolean; keyed: boolean }
 
 const keyColor: Record<Series, string> = { idle: "var(--s-c)", typical: "var(--s-mark-a)", peak: "var(--s-b)" };
 
@@ -60,7 +61,7 @@ function useDayTip({ days, subject, series, peak }: Pick<ChartProps, "days" | "s
 }
 
 /** One column per day: a thin track holding peak, typical and idle as capsules, the cooler days lower. Missing figures leave a gap. */
-function CapsuleChart({ days, subject, names, series, peak, grow }: ChartProps) {
+function CapsuleChart({ days, subject, names, series, peak, grow, keyed }: ChartProps) {
   const temp = useTemp();
   const tip = useDayTip({ days, subject, series, peak });
   const bare = (v: number) => temp(v, { mark: "none" });
@@ -71,8 +72,15 @@ function CapsuleChart({ days, subject, names, series, peak, grow }: ChartProps) 
   const perDeg = Math.min(PX_PER_DEG, MAX_LIFT / Math.max(1, top - low));
   const last = days.length - 1;
   const order = (["peak", "typical", "idle"] as Series[]).filter((s) => series.includes(s));
+  // Each row is named once, beside the first day that has every row, at that day's height: no key to look up.
+  const first = keyed ? days.find((d) => order.every((s) => d[s] != null)) : undefined;
   return (
-    <div className={`pl-caps${grow ? " grow" : ""}`} role="img" aria-label={describe(days, names, series, temp)} style={{ "--n": days.length } as CSSProperties}>
+    <div className={`pl-caps${grow ? " grow" : ""}${first ? " keyed" : ""}`} role="img" aria-label={describe(days, names, series, temp)} style={{ "--n": days.length } as CSSProperties}>
+      {first && (
+        <div className="pl-cap-col pl-cap-key" aria-hidden="true" style={{ "--lift": (((top - (first[lead] ?? low)) * perDeg) / MAX_LIFT).toFixed(3) } as CSSProperties}>
+          <div className="pl-cap-stack">{order.flatMap((s, k) => [...(k ? [<i key={`dot${k}`} />] : []), <span key={s} className={`pl-cap-name ${marks[s]}`}>{columns[subject][s]}</span>])}</div>
+        </div>
+      )}
       {days.map((d, i) => {
         const caps = order.flatMap((s) => (d[s] != null ? [<span key={s} className={`pl-cap ${marks[s]}${s === "peak" && d.peak === peak ? " top" : ""}`}>{bare(d[s]!)}</span>] : []));
         const lift = ((top - (d[lead] ?? low)) * perDeg) / MAX_LIFT;
@@ -171,7 +179,7 @@ function PeakStrip({ days, subject, names, series, peak }: ChartProps) {
 const charts: Record<TempsStyle, (p: ChartProps) => JSX.Element> = { caps: CapsuleChart, rows: RangeRows, big: BigNumbers };
 
 /** The week's temperatures per day. `temps` is null while history loads. */
-export function TempsCard({ temps, name, style = "caps", days: count = 7, show, figure = true, legend = true, compact = false, kind }: { temps: WeekTemps | null; name: string; kind?: PC["kind"] } & TempsOptions) {
+export function TempsCard({ temps, name, style = "caps", days: count = 7, show, figure = true, names: keyed = true, compact = false, kind }: { temps: WeekTemps | null; name: string; kind?: PC["kind"] } & TempsOptions) {
   const grow = useGrowOnce(`home-temps-${style}`);
   const temp = useTemp();
   const unit = useTempUnit();
@@ -184,15 +192,16 @@ export function TempsCard({ temps, name, style = "caps", days: count = 7, show, 
   const peak = peaks.length ? Math.max(...peaks) : null;
   const any = days.some((d) => hasReadings(d, series));
   const Chart = compact ? PeakStrip : charts[style];
-  const note = compact ? `${columns[subject][leadOf(series)]} each day, ${tempMark(unit)}` : count === 7 ? `Each day, ${tempMark(unit)}` : `Last ${count} days, ${tempMark(unit)}`;
+  const part = subject === "gpu" ? graphicsWord(kind) : "Processor";
+  const note = compact ? `${columns[subject][leadOf(series)]} each day, ${tempMark(unit)}` : `${part}${subject === "gpu" && series.includes("idle") ? " and idle processor" : ""}, ${count === 7 ? "each day" : `last ${count} days`}, ${tempMark(unit)}`;
   return (
     <section className={`f-pane bl-temps${compact ? " compact" : ""}`} aria-busy={!temps || undefined}>
-      <CardHead title="Temperatures" note={note} figure={figure && any && peak != null ? { value: temp(peak), label: "Hottest", tone: "look" } : undefined} />
+      <CardHead title={count === 7 ? "Temperatures this week" : "Temperatures, day by day"} note={note} figure={figure && any && peak != null ? { value: temp(peak), label: "Hottest", tone: "look" } : undefined} />
       {!temps && <div className="pl-wait" aria-hidden="true" />}
       {temps && (any ? (
         <>
-          <Chart days={days} subject={subject} names={names} series={series} peak={peak} grow={grow} />
-          {legend && !compact && <Legend items={series.map((s) => [marks[s], names[s]])} />}
+          <Chart days={days} subject={subject} names={names} series={series} peak={peak} grow={grow} keyed={keyed} />
+          {keyed && !compact && style !== "caps" && <p className="pl-key">{series.map((s) => <span key={s}><i className={marks[s]} />{names[s]}</span>)}</p>}
         </>
       ) : (
         <EmptyNote>Rig is still learning this week. Each day's temperatures show up here once {name} has run for a while.</EmptyNote>

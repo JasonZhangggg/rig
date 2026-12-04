@@ -75,7 +75,7 @@ function saidFor(w: Widget, patch: Partial<Widget>, ctx: Parameters<typeof sourc
   const meta = { ...KINDS[w.kind], title: kindTitle(w.kind, word) };
   if (patch.style) return `${meta.title} now shows ${meta.styles.find(([s]) => s === patch.style)?.[1] ?? patch.style}.`;
   if (patch.tone) return `${meta.title} is now ${patch.tone}.`;
-  if (patch.frame) return `${meta.title} now ${patch.frame === "tile" ? "has a line above it" : "has no line above it"}.`;
+  if (patch.frame) return `${meta.title} now ${patch.frame === "tile" ? "sits on a tile" : "sits open on the page"}.`;
   const key = patch.opts && Object.keys(patch.opts).find((k) => JSON.stringify(patch.opts![k]) !== JSON.stringify(w.opts[k]));
   const def = key ? meta.options.find((o) => o.key === key) : undefined;
   if (!def || !patch.opts) return `${meta.title} changed.`;
@@ -179,19 +179,19 @@ export function Overview() {
       case "temps": return (
         <TempsCard
           temps={week?.temps ?? null} name={pc.name} kind={pc.kind} style={w.style as TempsStyle} days={Number(o.days)} compact={compact}
-          show={{ idle: o.idle !== false, typical: o.typical !== false, peak: o.peak !== false }} figure={o.figure !== false} legend={o.legend !== false}
+          show={{ idle: o.idle !== false, typical: o.typical !== false, peak: o.peak !== false }} figure={o.figure !== false} names={o.legend !== false}
         />
       );
       case "fans": return (
         <FansCard
           fans={pc.fans} trend={week?.fans ?? null} style={w.style as FansStyle} days={Number(o.span)} compact={compact}
-          live={o.live !== false} legend={o.legend !== false} off={Array.isArray(o.off) ? o.off : []} word={word}
+          live={o.live !== false} top={o.legend !== false} off={Array.isArray(o.off) ? o.off : []} word={word}
         />
       );
       case "evenings": return (
         <WeekCard
           week={week?.evenings ?? null} recorded={week?.recorded ?? false} name={pc.name} style={w.style as EveningsStyle} days={Number(o.days)} compact={compact}
-          background={o.background !== false} total={o.total !== false} legend={o.legend !== false}
+          background={o.background !== false} total={o.total !== false}
         />
       );
     }

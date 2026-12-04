@@ -164,8 +164,13 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
   const loading = points == null;
   const laptop = pc.kind === "laptop";
   const head = headline(view, pc.name, pc.online, laptop);
-  const [list, fits] = useFit<HTMLUListElement>(view.rows.length, { on: box.cols > 1, reserve: 36, watch: `${names}${loading}` });
-  const rest = view.rows.length - fits;
+  // Parts with nothing to read (and not just asleep) don't take a row each: they close the list in one quiet line.
+  const blind = (r: PartRow) => r.state === "unread" && !pc.parts?.[r.id]?.asleep;
+  const rows = view.rows.filter((r) => !blind(r));
+  const nameOf = (id: string) => (id === "gpu" ? graphicsWord(pc.kind) : (PLAIN[id] ?? { label: shortType(pc.parts![id].type) }).label);
+  const unread = view.rows.filter(blind).map((r) => nameOf(r.id).toLowerCase());
+  const [list, fits] = useFit<HTMLUListElement>(rows.length, { on: box.cols > 1, reserve: 36, watch: `${names}${loading}` });
+  const rest = rows.length - fits;
   const open = (id: string) => { set({ selected: id, tab: "live" }); go("pc"); };
   const usualWord = view.usualWhen === "any" ? "Its usual this week" : view.usualWhen === "busy" ? "Its usual when busy" : "Its usual while you play";
   return (
@@ -181,7 +186,7 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
         </div>
       </div>
       <ul className="pbp-list" ref={list} aria-label="Parts">
-        {view.rows.slice(0, fits).map((r) => {
+        {rows.slice(0, fits).map((r) => {
           const p = pc.parts![r.id];
           const plain = PLAIN[r.id] ?? { label: shortType(p.type) };
           const model = names && !isPlaceholderName(p.name) ? shortModel(p.model ?? p.name) : null;
@@ -191,7 +196,7 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
           const tip = loading ? null : trackTip(r, r.id === "gpu" ? graphicsWord(pc.kind) : plain.label, fmt.said);
           return (
             <li key={r.id}>
-              <button type="button" className={`pbp-row${r.state === "unread" && !asleep ? " unread" : ""}`} style={{ "--hue": partHue(r.id) } as CSSProperties} onClick={() => open(r.id)}>
+              <button type="button" className="pbp-row" style={{ "--hue": partHue(r.id) } as CSSProperties} onClick={() => open(r.id)}>
                 <span className="pbp-name">
                   <i aria-hidden="true" />
                   <b>{r.id === "gpu" ? graphicsWord(pc.kind) : plain.label}{model && <small> {model}</small>}</b>
@@ -218,6 +223,7 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
         )}
       </ul>
       {t.node}
+      {unread.length > 0 && <p className="pbp-unread">Rig can't read the {new Intl.ListFormat("en", { type: "disjunction" }).format(unread)}: {unread.length === 1 ? "it has" : "they have"} no sensor.</p>}
       <div className="pbp-key" aria-hidden="true">
         <span><i className="k-now" />Now</span>
         {view.usualWhen && <span><i className="k-band" />{usualWord}</span>}

@@ -50,11 +50,6 @@ export type OptionDef =
   | OptionBase & { type: "choice"; value: string; choices: [string, string][] }
   | OptionBase & { type: "set"; value: string[]; source: Source };
 
-/**
- * Fewer ways of drawing data: a widget keeps a line chart, a plain bar or a small range. A Home saved with a style that
- * has gone (a ring, capsules, a dot grid, pills with initials) shows the widget's first style instead.
- */
-
 /** The 3D widget's styles. A PC widget saved in one of them, from before the 3D view was a widget of its own, becomes one. */
 const MODEL = ["showcase", "chips"];
 
@@ -132,24 +127,24 @@ export const KINDS: Record<Kind, KindMeta> = {
   temps: {
     title: "Temperatures", blurb: "Each day's idle, busy and peak temperatures.",
     sizes: { s: [4, 3], m: [5, 5], l: [7, 5], full: [12, 5] }, size: "l", min: [3, 3], max: [12, 7],
-    styles: [["rows", "Range rows"], ["big", "Big numbers"]], tone: "light", frame: "tile",
+    styles: [["caps", "Pills"], ["rows", "Range rows"], ["big", "Big numbers"]], tone: "light", frame: "tile",
     options: [
       { key: "days", label: "Days", type: "choice", value: "7", choices: days },
       { key: "idle", label: "Show idle", type: "toggle", value: true },
       { key: "typical", label: "Show busy", type: "toggle", value: true },
       { key: "peak", label: "Show peak", type: "toggle", value: true },
       { key: "figure", label: "Show the hottest", type: "toggle", value: true },
-      { key: "legend", label: "Show the key", type: "toggle", value: true },
+      { key: "legend", label: "Name each row", type: "toggle", value: true },
     ],
   },
   fans: {
     title: "Fans", blurb: "How hard the fans work now and over the last days.",
-    sizes: { s: [3, 3], m: [5, 5], l: [7, 5], full: [12, 5] }, size: "m", min: [3, 3], max: [12, 7],
-    styles: [["bars", "Bars"]], tone: "light", frame: "tile",
+    sizes: { s: [3, 3], wide: [4, 3], m: [5, 5], l: [7, 5], full: [12, 5] }, size: "m", min: [3, 3], max: [12, 7],
+    styles: [["dots", "Dots"], ["bars", "Bars"]], tone: "light", frame: "tile",
     options: [
       { key: "span", label: "History", type: "choice", value: "4", choices: [["2", "2 days"], ["4", "4 days"], ["7", "7 days"]] },
       { key: "live", label: "Show live speeds", type: "toggle", value: true },
-      { key: "legend", label: "Show the key", type: "toggle", value: true },
+      { key: "legend", label: "Show the top speed", type: "toggle", value: true },
       { key: "off", label: "Fans to show", type: "set", value: [], source: "fans" },
     ],
   },
@@ -167,12 +162,11 @@ export const KINDS: Record<Kind, KindMeta> = {
   evenings: {
     title: "Evenings", blurb: "What ran after 6 PM each day, game by game.",
     sizes: { s: [4, 3], m: [6, 6], l: [8, 6], wide: [12, 5], full: [12, 6] }, size: "l", min: [4, 3], max: [12, 8],
-    styles: [["thin", "Bars"]], tone: "light", frame: "open",
+    styles: [["pills", "Pills"], ["thin", "Bars"]], tone: "light", frame: "open",
     options: [
       { key: "days", label: "Days", type: "choice", value: "7", choices: days },
       { key: "background", label: "Show background tasks", type: "toggle", value: true },
       { key: "total", label: "Show the total", type: "toggle", value: true },
-      { key: "legend", label: "Show the key", type: "toggle", value: true },
     ],
   },
   asks: {
@@ -773,19 +767,21 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
 }
 
 /**
- * A new Home answers "is my PC OK, and what should I do". The readout over the grid gives the score and the verdict, and
- * under it sits what needs a look with a few questions to ask. The PC itself in 3D stands beside both, at the right
- * edge of the first row, where Home draws it as the page's hero (see heroShare). Under them
- * its parts one by one, the one place each temperature now shows, beside the week day by day: how hot each day got and
- * what ran that evening. Each sits at the preset
- * size named here (`tablet` on the narrower grid, where two wouldn't fit side by side and stack instead). Health,
- * Storage, questions to ask, the other charts and the rest wait in Add widget.
+ * A new Home answers "is my PC OK, and what should I do", then shows the week. The readout over the grid gives the
+ * verdict and the score. Under it, on the page itself, sits what needs a look. The PC in 3D stands beside both at the
+ * right edge of the first row, where Home draws it as the page's hero (see heroShare), with each part's temperature now
+ * large beneath it: the one place a live temperature shows. Then the week's temperatures as pills in a large tile,
+ * beside two small tiles, storage and the fans, and last the evenings across the page, open on it. So the page mixes tiles with
+ * widgets that sit open, large with small. `cell` is where each sits on the wide grid; `tablet` is its preset size on
+ * the narrower one, where they stack. The part by part list, Health, the other charts and the rest wait in Add widget.
  */
-export const HOME_FIRST: { kind: Kind; size: SizeName; tablet?: SizeName; opts?: Record<string, OptValue> }[] = [
-  { kind: "todo", size: "side", tablet: "full" },
-  { kind: "model", size: "side", tablet: "wide", opts: { reads: false, specs: false } },
-  { kind: "pc", size: "side", tablet: "wide" },
-  { kind: "week", size: "side", tablet: "full" },
+export const HOME_FIRST: { kind: Kind; cell: [number, number, number, number]; tablet: SizeName; frame: Frame; style?: string; opts?: Record<string, OptValue> }[] = [
+  { kind: "todo", cell: [0, 0, 7, 4], tablet: "full", frame: "open" },
+  { kind: "model", cell: [7, 0, 5, 4], tablet: "wide", frame: "open", opts: { specs: false } },
+  { kind: "temps", cell: [0, 4, 7, 6], tablet: "full", frame: "tile" },
+  { kind: "storage", cell: [7, 4, 5, 3], tablet: "m", frame: "tile" },
+  { kind: "fans", cell: [7, 7, 5, 3], tablet: "m", frame: "tile" },
+  { kind: "evenings", cell: [0, 10, 12, 5], tablet: "full", frame: "open" },
 ];
 
 /**
@@ -802,13 +798,13 @@ export function defaultDashboard(): Dashboard {
   const first = HOME_FIRST.map((f) => f.kind);
   // These come first, in the order they're read on the page, so a screen reader and the Tab key meet them in that order.
   const widgets = [
-    ...HOME_FIRST.map((f): Widget => { const w = defaultWidget(f.kind); return { ...w, hidden: false, frame: "tile", opts: { ...w.opts, ...f.opts } }; }),
+    ...HOME_FIRST.map((f): Widget => { const w = defaultWidget(f.kind); return { ...w, hidden: false, frame: f.frame, style: f.style ?? w.style, opts: { ...w.opts, ...f.opts } }; }),
     ...KIND_ORDER.filter((k) => !first.includes(k)).map((k): Widget => ({ ...defaultWidget(k), hidden: true })),
   ];
-  const lg = packOrder(HOME_FIRST.map((f) => ({ i: f.kind, size: f.size })), COLS.lg).sort(byRow);
+  const lg = HOME_FIRST.map((f): Cell => ({ i: f.kind, x: f.cell[0], y: f.cell[1], w: f.cell[2], h: f.cell[3] })).sort(byRow);
   // On a phone and the narrower grid there is no room beside the verdict, so the PC leads the list as a picture.
   const stacked = ["model", ...first.filter((k) => k !== "model")];
-  const md = packOrder(stacked.map((k) => { const f = HOME_FIRST.find((x) => x.kind === k)!; return { i: k, size: f.tablet ?? f.size }; }), COLS.md).sort(byRow);
+  const md = packOrder(stacked.map((k) => ({ i: k, size: HOME_FIRST.find((x) => x.kind === k)!.tablet })), COLS.md).sort(byRow);
   return { v: LAYOUT_VERSION, widgets, layouts: { lg, md }, phone: stacked, spacing: "normal" };
 }
 

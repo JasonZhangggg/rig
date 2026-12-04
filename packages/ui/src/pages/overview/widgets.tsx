@@ -4,9 +4,9 @@ import { StageSlot } from "../../components/Stage";
 import { useTip, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
-import { alertIssue, bySeverity, dustIssue, issueGo, partIcon, shortType } from "../shared";
+import { alertIssue, bySeverity, dustIssue, issueGo, partHue, partIcon, shortType } from "../shared";
 import type { OptValue, SizeName } from "./layout";
-import { EmptyNote, useFit } from "./parts";
+import { EmptyNote, useEased, useFit } from "./parts";
 import { PartByPart } from "./PartByPart";
 
 export const Go = () => <svg className="f-go" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11.5M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -64,13 +64,18 @@ export function PCWidget({ opts, box, points }: WidgetProps & { points: HistoryP
   return <PartByPart points={points} names={on(opts, "specs")} box={box} />;
 }
 
+/** A live temperature that eases to each new reading. */
+function Eased({ value }: { value: number }) {
+  const temp = useTemp();
+  return <>{temp(useEased(value), { mark: "degree" })}</>;
+}
+
 /**
  * The PC in 3D on a stage of its own, with its main parts named under it: what each is, its name and, when asked for,
  * its temperature now. Each is a way into that part.
  */
 export function ModelWidget({ opts, editing, views, hero = false }: Pick<WidgetProps, "style" | "opts" | "editing"> & { views: HeroViews; hero?: boolean }) {
   const { pc, set, go } = useApp();
-  const temp = useTemp();
   const names = on(opts, "specs"), reads = on(opts, "reads");
   const all = Object.entries(pc.parts ?? {});
   const rows = [
@@ -95,14 +100,14 @@ export function ModelWidget({ opts, editing, views, hero = false }: Pick<WidgetP
       <div className="f-pc-in">
         <div className="f-stage"><StageSlot id="hero-stage" zoom={false} spin={on(opts, "spin")} interactive={!editing} /></div>
         {rows.length > 0 && (
-          <div className="f-reads" role="group" aria-label={reads ? "Temperatures" : "Parts"}>
+          <div className={`f-reads${reads && !names ? " figures" : ""}`} role="group" aria-label={reads ? "Temperatures now" : "Parts"}>
             {rows.map((id) => {
               const p = pc.parts![id];
               const shows = reads && p.temp != null;
               return (
-                <button key={id} type="button" className={`f-read${p.warn ? " hot" : ""}`} onClick={() => open(id)}>
+                <button key={id} type="button" className={`f-read${p.warn ? " hot" : ""}`} style={{ "--hue": partHue(id) } as CSSProperties} onClick={() => open(id)}>
                   <span>{shortType(p.type)}</span>
-                  {shows && <b>{temp(p.temp, { mark: "degree" })}{p.warn && <Warm />}</b>}
+                  {shows && <b><Eased value={p.temp!} />{p.warn && <Warm />}</b>}
                   {names && <small>{p.name}</small>}
                 </button>
               );
@@ -325,14 +330,14 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
         <div className="f-store-num"><b>{size(free)}</b><span>free of {size(st.totalGb)}</span></div>
       ) : (
         <div className="f-store-bar" role="img" aria-label={`${pct}% used, ${size(free)} free`}>
-          {slices.map((s, i) => <i key={s.label} className={i ? "more" : undefined} style={{ flexGrow: s.gb }} {...t.on(sliceTip(s.label, s.gb))} />)}
+          {slices.map((s, i) => <i key={s.label} data-n={i % 3} style={{ flexGrow: s.gb }} {...t.on(sliceTip(s.label, s.gb))} />)}
           {free > 0 && <i className="free" style={{ flexGrow: free }} {...t.on(sliceTip("Free", free))} />}
         </div>
       )}
       {style === "bar" && <div className="f-store-free" aria-hidden="true"><b>{size(free)}</b><span>free of {size(st.totalGb)}</span></div>}
       {list && (
         <ul className="f-store-list" ref={drives}>
-          {st.slices.slice(0, fits).map((s) => <li key={s.label} className={s.label === "Free" ? "free" : undefined}><span>{s.label}</span><b>{size(s.gb)}</b></li>)}
+          {st.slices.slice(0, fits).map((s, i) => <li key={s.label} className={s.label === "Free" ? "free" : undefined}><i data-n={i % 3} aria-hidden="true" /><span>{s.label}</span><b>{size(s.gb)}</b></li>)}
         </ul>
       )}
       {t.node}

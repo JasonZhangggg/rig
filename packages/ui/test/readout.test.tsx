@@ -5,8 +5,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postcss from "postcss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { DemoClient } from "@rig/core/demo";
+import type { PC } from "@rig/core";
 import { classicDashboard, seedClassicHome } from "./classic-home";
 import { serialize } from "../src/pages/overview/layout";
 
@@ -27,19 +28,46 @@ describe("Home's readout", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
-  it("leads with the score, the verdict and the check, and shows each temperature once, in the parts list", async () => {
+  it("leads with the verdict, then the score with what holds it down and the check apart from it, and shows each temperature once, under the 3D PC", async () => {
     render(<RigApp client={new DemoClient()} />);
     const r = await readout();
-    expect(r.getByRole("img", { name: /^Health score \d+ of 100$/ }).textContent).toMatch(/^\d+Health$/);
+    const score = r.getByRole("img", { name: /^Health score \d+ of 100$/ });
+    expect(score.textContent).toMatch(/^\d+$/);
+    // The score says what it is and why it isn't 100, in words beside it.
+    expect(r.getByText(/^Health \d+ of 100$/)).toBeTruthy();
+    expect(r.getByText("Below full marks: Startup and speed. Every other check passed.")).toBeTruthy();
+    // Something needs a look but the score is fine: the ring is plain, neither the all-clear green nor the orange of a low score.
+    expect(score.dataset.level).toBe("fine");
     // One sentence in two tones: how the PC is doing, then the one thing to look at.
     expect(r.getByText("Atlas is running well.").parentElement!.textContent).toBe("Atlas is running well. One thing needs a look: graphics card runs hotter than it used to.");
-    expect(r.getByRole("button", { name: "Slow or loud? Check now" })).toBeTruthy();
-    // The parts list has the live figures, so neither the readout nor the 3D PC says them again.
+    // The check is a button of its own, not part of the score.
+    const check = r.getByRole("button", { name: "Slow or loud? Check now" });
+    expect(check.contains(score)).toBe(false);
+    expect(score.parentElement!.contains(check)).toBe(false);
+    // The 3D PC has each live temperature, large and named in full, so the readout doesn't say them again.
     expect(r.queryByRole("group", { name: "Readings" })).toBeNull();
-    expect(screen.queryByRole("group", { name: "Temperatures" })).toBeNull();
-    const parts = within(await screen.findByRole("list", { name: "Parts" }));
-    await waitFor(() => expect(parts.getAllByText(/^\d+°$/).length).toBeGreaterThan(1));
-    expect(within(screen.getByRole("region", { name: "Atlas in 3D" })).queryByText(/\d+°/)).toBeNull();
+    const now = within(screen.getByRole("group", { name: "Temperatures now" })).getAllByRole("button");
+    expect(now.map((b) => b.textContent!.replace(/\d+°$/, ""))).toEqual(["Processor", "Graphics card", "Motherboard", "Storage"]);
+    for (const b of now) expect(b.textContent).toMatch(/\d+°$/);
+    expect(screen.queryByRole("list", { name: "Parts" })).toBeNull();
+  });
+
+  it("turns the ring green only when nothing needs a look, and orange only when the score is low", async () => {
+    class Clear extends DemoClient {
+      override watch(id: string, cb: (pc: PC) => void) { return super.watch(id, (pc) => cb({ ...pc, alerts: [], issues: [], cleanedAt: undefined })); }
+    }
+    render(<RigApp client={new Clear()} />);
+    const r = await readout();
+    expect(await r.findByText("Nothing needs a look.")).toBeTruthy();
+    expect(r.getByRole("img", { name: /^Health score/ }).dataset.level).toBe("good");
+    cleanup();
+    class Low extends DemoClient {
+      override watch(id: string, cb: (pc: PC) => void) { return super.watch(id, (pc) => cb({ ...pc, health: 58 })); }
+    }
+    render(<RigApp client={new Low()} />);
+    const low = await readout();
+    expect(await low.findByText("Atlas is not at its best.")).toBeTruthy();
+    expect(low.getByRole("img", { name: /^Health score 58 of 100$/ }).dataset.level).toBe("look");
   });
 
   it("opens a figure's part in My PC, and space used on the drives", async () => {
@@ -68,9 +96,9 @@ describe("Home's readout", () => {
     seedClassicHome();
     render(<RigApp client={new DemoClient()} />);
     expect((await readout()).getByRole("img", { name: /^Health score \d+ of 100$/ })).toBeTruthy();
-    for (const name of ["Health", "Storage", "Temperatures"]) expect(await screen.findByRole("heading", { name })).toBeTruthy();
+    for (const name of ["Health", "Storage", "Temperatures this week"]) expect(await screen.findByRole("heading", { name })).toBeTruthy();
     // A saved 3D PC keeps its own temperatures.
-    expect(screen.getByRole("group", { name: "Temperatures" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Temperatures now" })).toBeTruthy();
   });
 });
 
@@ -84,7 +112,7 @@ describe("Home's figures", () => {
   };
 
   it("sets the score, the readings and the open count in Inter, not the mono face", () => {
-    for (const sel of [".f-score b", ".f-score span", ".f-fig b", ".f-count"]) expect(font(root, sel)).toMatch(/var\(--(font|t-label)\)/);
+    for (const sel of [".f-score b", ".f-score-says b", ".f-fig b", ".f-count"]) expect(font(root, sel)).toMatch(/var\(--(font|t-label)\)/);
     expect(font(parts, ".pbp-now b")).toMatch(/var\(--font\)/);
   });
 

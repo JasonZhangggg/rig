@@ -48,10 +48,10 @@ describe("customizing Home", () => {
 
   it("gives a chart its compact content once its tile is too short for the full one", async () => {
     await customize();
-    expect(await screen.findByText("Idle processor")).toBeTruthy();
+    expect(await screen.findByText("Idle")).toBeTruthy();
     fireEvent.keyDown(tile("Temperatures"), { key: "ArrowUp", shiftKey: true });
     expect(said()).toBe("Temperatures is now 7 columns by 4 rows.");
-    expect(screen.queryByText("Idle processor")).toBeNull();
+    expect(screen.queryByText("Idle")).toBeNull();
   });
 
   it("hides a widget from its corner, closes the gap, and adds it back from the library", async () => {
@@ -124,17 +124,17 @@ describe("customizing Home", () => {
 
   it("changes what a widget shows when its style and tone change, and sizes and moves it without dragging", async () => {
     await customize();
-    const temps = () => screen.getByRole("heading", { name: "Temperatures" }).closest(".dw")!;
-    await waitFor(() => expect(within(temps() as HTMLElement).getByRole("img").textContent).toMatch(/IdleGamingPeak/));
+    const temps = () => screen.getByRole("heading", { name: "Temperatures this week" }).closest(".dw")!;
+    await waitFor(() => expect(within(temps() as HTMLElement).getByRole("img").textContent).toMatch(/Gaming/));
     const panel = options("Temperatures");
     fireEvent.click(panel.getByRole("button", { name: "Big numbers" }));
     expect(temps().querySelector(".pl-big")).toBeTruthy();
     expect(temps().classList.contains("tone-dark")).toBe(false);
     fireEvent.click(panel.getByRole("button", { name: "Dark" }));
     expect(temps().classList.contains("tone-dark")).toBe(true);
-    // A dark widget is a card of its own, so the line above it isn't a choice.
-    expect(within(panel.getByRole("group", { name: "Line above" })).getByRole("button", { name: "Hide" })).toHaveProperty("disabled", true);
-    fireEvent.click(panel.getByRole("switch", { name: "Show the key" }));
+    // A dark widget is a tile of its own, so sitting open on the page isn't a choice.
+    expect(within(panel.getByRole("group", { name: "Frame" })).getByRole("button", { name: "Open" })).toHaveProperty("disabled", true);
+    fireEvent.click(panel.getByRole("switch", { name: "Name each row" }));
     expect(within(temps() as HTMLElement).queryByText("Graphics card, peak")).toBeNull();
     for (const name of ["Reset this widget", "Hide widget"]) expect(panel.queryByRole("button", { name })).toBeNull();
     const size = within(panel.getByRole("group", { name: "Size" }));
@@ -152,16 +152,17 @@ describe("customizing Home", () => {
     const confirm = within(screen.getByRole("dialog", { name: "Reset Home?" }));
     fireEvent.click(confirm.getByRole("button", { name: "Keep my layout" }));
     expect(screen.getByRole("heading", { name: "Health" }).closest(".dw")!.classList.contains("tone-dark")).toBe(true);
-    expect(screen.getByRole("heading", { name: "Temperatures" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Temperatures this week" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Reset Home?" })).getByRole("button", { name: "Reset Home" }));
-    // Home as it ships: the readout with the score, then what needs a look, the PC in 3D and its parts. Health, Storage
-    // and the week's charts wait in Add widget, so the dark Health tile is gone with the rest of the old layout.
+    // Home as it ships: the readout with the score, then what needs a look beside the PC in 3D, and the week. Health
+    // waits in Add widget, so the dark Health tile is gone with the rest of the old layout.
     expect(screen.getByRole("img", { name: /^Health score \d+ of 100$/ })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Health" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Things to look at" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: /^Right now / })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Temperatures" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Temperatures now" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Temperatures this week" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Parts" })).toBeNull();
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 

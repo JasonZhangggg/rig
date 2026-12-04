@@ -30,13 +30,13 @@ describe("Home's panels", () => {
     expect(screen.getAllByText("Temperatures now shows Big numbers.").length).toBeGreaterThan(0);
     expect(JSON.parse(localStorage.getItem(KEY)!).widgets.find((w: { kind: string }) => w.kind === "temps").style).toBe("big");
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    await waitFor(() => expect(JSON.parse(localStorage.getItem(KEY)!).widgets.find((w: { kind: string }) => w.kind === "temps").style).toBe("rows"));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(KEY)!).widgets.find((w: { kind: string }) => w.kind === "temps").style).toBe("caps"));
   });
 
   it("says which switch changed, so the Undo note is clear", async () => {
     await customize();
-    fireEvent.click(options("Temperatures").getByRole("switch", { name: "Show the key" }));
-    expect(screen.getAllByText("Temperatures: show the key off.").length).toBeGreaterThan(0);
+    fireEvent.click(options("Temperatures").getByRole("switch", { name: "Name each row" }));
+    expect(screen.getAllByText("Temperatures: name each row off.").length).toBeGreaterThan(0);
   });
 
   it("keeps Tab inside an open panel", async () => {

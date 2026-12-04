@@ -44,38 +44,35 @@
 /* ----- The readout: the health score, then the verdict in words. -----
    The verdict is what the page is for, so it's the page's title: one large sentence in two tones, how the PC is doing in
    ink, then what needs a look in grey at the same size. The score sits before it in a ring that fills with it. */
-.f-readout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px 28px; padding: 40px 0 12px; }
-/* The score: the number in a ring. Brass while the PC is well, the same brass as a switch that is on and the week's bars, so the page keeps to one
-   warm family. Terracotta only when it isn't at its best. */
-.f-score { position: relative; width: 104px; height: 104px; display: grid; place-content: center; justify-items: center; gap: 4px; border-radius: 50%; }
-.f-score svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-width: 5; }
-.f-score .tr { stroke: var(--s-track); }
-.f-score .vl { stroke: var(--good); stroke-linecap: round; animation: f-score-fill .9s var(--ease-out) both; }
-.f-score.low .vl { stroke: var(--look); }
-@keyframes f-score-fill { from { stroke-dasharray: 0 100; } }
-.f-score b { color: var(--text); font: 600 36px/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
-.f-score span { color: var(--text-3); font: var(--t-label); }
-.f-says { min-width: 0; display: grid; justify-items: start; gap: 8px; padding-right: 220px; }
+.f-readout { display: grid; gap: 22px; padding: 40px 0 12px; }
+.f-says { min-width: 0; display: grid; justify-items: start; gap: 14px; padding-right: 220px; }
+.f-home[data-hero] .f-says { padding-right: 0; }
 .f-greet { color: var(--text-3); font-size: 13px; line-height: 18px; }
 .f-greet span::before { content: "\00B7"; margin: 0 6px 0 2px; }
-.f-verdict { max-width: 26em; color: var(--text-3); font: 500 34px/1.1 var(--font); letter-spacing: -.04em; text-wrap: balance; }
-.f-verdict b { color: var(--text); font-weight: 600; }
+.f-verdict { max-width: 22em; color: var(--text-3); font: 600 40px/1.06 var(--font); letter-spacing: -.042em; text-wrap: pretty; }
+.f-verdict b { color: var(--text); font-weight: 700; }
 .f-readout.off .f-verdict b { color: var(--text-2); }
-.f-check { margin-top: 2px; padding: 2px 0; border: 0; background: transparent; color: var(--text-3); font: 400 14px/20px var(--font); text-align: left; cursor: pointer; }
-.f-check span { color: var(--text); font-weight: 500; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; transition: text-decoration-color 150ms ease; }
-@media (prefers-reduced-motion: reduce) { .f-score .vl { animation: none; } }
-/* Beside the hero the verdict is the page's headline: the greeting, the sentence at full size, then the score with the
-   quick check beside it. */
-.f-home[data-hero] .f-readout { grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; padding: 44px 0 4px; }
-.f-home[data-hero] .f-says { display: contents; }
-.f-home[data-hero] .f-greet { grid-area: 1 / 1 / 2 / -1; margin-bottom: 14px; }
-.f-home[data-hero] .f-verdict { grid-area: 2 / 1 / 3 / -1; max-width: none; margin-bottom: 24px; font-size: 42px; line-height: 1.06; letter-spacing: -.045em; text-wrap: pretty; }
-.f-home[data-hero] .f-score { grid-area: 3 / 1; width: 64px; height: 64px; gap: 0; }
-.f-home[data-hero] .f-score svg { stroke-width: 7; }
-.f-home[data-hero] .f-score b { font-size: 22px; letter-spacing: -.03em; }
-.f-home[data-hero] .f-score span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.f-home[data-hero] .f-check { grid-area: 3 / 2; align-self: center; justify-self: start; margin: 0; }
-.f-home[data-hero] .f-check::before { content: "Health score"; display: block; color: var(--text); font-weight: 500; }
+/* Under the verdict: the score with what holds it down, and apart from it, at the row's end, the quick check. */
+.f-vitals { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
+.f-health-line { flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: 14px; }
+/* The score in a ring that fills with it. Its color follows the verdict: green when nothing needs a look, ink when the
+   score is fine but something is worth a look, orange only when the score itself is low. */
+.f-score { position: relative; flex: none; width: 60px; height: 60px; display: grid; place-items: center; border-radius: 50%; }
+.f-score svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-width: 9; }
+.f-score .tr { stroke: var(--s-track); }
+.f-score .vl { stroke: var(--text); stroke-linecap: round; animation: f-score-fill .9s var(--ease-out) both; }
+.f-score[data-level="good"] .vl { stroke: var(--good); }
+.f-score[data-level="look"] .vl { stroke: var(--look); }
+@keyframes f-score-fill { from { stroke-dasharray: 0 100; } }
+.f-score b { color: var(--text); font: 700 20px/1 var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.f-score-says { min-width: 0; display: grid; gap: 1px; }
+.f-score-says b { color: var(--text); font: 600 14px/20px var(--font); }
+.f-score-says span { color: var(--text-3); font-size: 13px; line-height: 18px; text-wrap: pretty; }
+/* The quick check: a pill of its own, with the action as a filled pill inside it. */
+.f-check { flex: none; height: 38px; display: inline-flex; align-items: center; gap: 12px; padding: 0 5px 0 16px; border: 0; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-2); font: 500 13px/1 var(--font); white-space: nowrap; cursor: pointer; transition: background-color 150ms ease, transform 120ms var(--ease-out); }
+.f-check b { height: 28px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: var(--r-pill); background: var(--primary); color: var(--primary-text); font-weight: 600; }
+.f-check:active { transform: scale(.98); }
+@media (prefers-reduced-motion: reduce) { .f-score .vl { animation: none; } .f-check { transition: none; } .f-check:active { transform: none; } }
 
 .f-figs { display: flex; align-items: flex-end; gap: 0 28px; }
 .f-fig { min-width: 0; display: grid; justify-items: start; gap: 6px; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); text-align: left; }
@@ -88,27 +85,23 @@
 .f-score.unscored b { color: var(--text-3); }
 .f-score:focus-visible, .f-gauge:focus-visible { outline-offset: 4px; }
 @media (hover: hover) and (pointer: fine) {
-  .f-check:hover span { text-decoration-color: currentColor; }
+  .f-check:hover { background: var(--band); }
   .f-gauge:hover > span { color: var(--text); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .f-fig > span, .f-check span { transition: none; }
+  .f-fig > span { transition: none; }
 }
 /* Narrower, the figures take their own row under the verdict. */
 @container home (max-width: 900px) {
-  .f-readout { grid-template-columns: auto minmax(0, 1fr); }
-  .f-figs { grid-column: 1 / -1; flex-wrap: wrap; row-gap: 16px; }
+  .f-figs { flex-wrap: wrap; row-gap: 16px; }
 }
 @container home (max-width: 560px) {
-  .f-verdict { font-size: 21px; }
+  .f-verdict { font-size: 26px; letter-spacing: -.035em; }
   .f-says { padding-right: 0; }
-  .f-readout { padding-top: 8px; }
+  .f-readout { padding-top: 8px; gap: 18px; }
   .f-figs { column-gap: 22px; }
   .f-fig b { font-size: 20px; }
-  .f-readout { column-gap: 18px; }
-  .f-score { width: 76px; height: 76px; gap: 2px; }
-  .f-score b { font-size: 26px; }
-  .f-score span { font-size: 11px; }
+  .f-check { width: 100%; justify-content: space-between; }
 }
 
 /* ----- Your PC: the rendered PC on a stage of its own, its main parts named under it. -----
@@ -118,10 +111,11 @@
 /* The hero: the PC stands on the page itself, beside the verdict and what needs a look. No panel, no name over it
    (the verdict names it); its view buttons sit under it. */
 .f-pc.hero { overflow: visible; border-radius: 0; background: transparent; }
-.f-pc.hero .f-pc-top { order: 2; justify-content: center; padding: 0 0 4px; }
+.f-pc.hero .f-pc-top { order: 2; justify-content: center; padding: 10px 0 4px; }
 .f-pc.hero .f-pc-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .f-pc.hero .f-pc-tools { justify-content: center; gap: 8px 16px; }
-.f-pc.hero .f-views { padding: 2px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.f-pc.hero .f-views { padding: 3px; border-radius: var(--r-pill); background: var(--surface-2); }
+.f-pc.hero .f-views button { border-radius: var(--r-pill); padding: 0 12px; }
 .f-pc.hero .f-views button[aria-pressed="true"] { background: var(--primary); color: var(--primary-text); }
 .f-pc.hero .stage-slot { --fit-inset: 64px 56px 20px 40px; }
 .f-pc.hero .f-reads { margin: 0; }
@@ -261,7 +255,7 @@
 .f-todo-head h2 { white-space: nowrap; }
 .f-todo-head h2, .f-asks h2 { font: var(--t-title); }
 .f-count { display: inline-flex; align-items: center; gap: 10px; margin-left: 4px; color: var(--text-3); font: var(--t-label); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.f-count b { height: 20px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: var(--r-pill); background: var(--look-bg); color: var(--look-text); font-weight: 500; }
+.f-count b { height: 22px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: var(--r-pill); background: var(--look-bg); color: var(--look-text); font-weight: 500; }
 .f-todo-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 4px -8px 0; padding: 0; list-style: none; }
 /* The row that says how many more there are, when the tile shows only some. */
 .f-more { flex: none; display: flex; align-items: center; padding: 4px 8px 0; }
@@ -316,12 +310,12 @@
 .f-todo-asks h3 { color: var(--text-3); font: var(--t-label); }
 .f-todo-asks > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .f-todo-asks button {
-  min-height: var(--ctl-sm); padding: 4px 10px; border: 0; border-radius: var(--r-sm); background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong);
+  min-height: 30px; padding: 4px 13px; border: 0; border-radius: var(--r-pill); background: var(--surface-2); box-shadow: none;
   color: var(--text); font: 13px/1.35 var(--font); text-align: left; cursor: pointer; transition: background-color 150ms ease, transform 120ms var(--ease-out);
 }
-.f-todo-asks button:active { background: var(--sel); transform: scale(.98); }
+.f-todo-asks button:active { background: var(--band); transform: scale(.98); }
 @media (hover: hover) and (pointer: fine) {
-  .f-todo-asks button:hover { background: var(--hover); transition-duration: 0s; }
+  .f-todo-asks button:hover { background: var(--band); transition-duration: 0s; }
 }
 @media (prefers-reduced-motion: reduce) { .f-todo-asks button { transition: none; } .f-todo-asks button:active { transform: none; } }
 @container wbox (max-height: 300px) { .f-todo-asks { display: none; } }
@@ -358,7 +352,6 @@
 /* A part keeps its hue: in Temperatures the processor's idle is blue, and the graphics card's gaming and peak are indigo,
    the gaming mark paler. Amber stays for a day that ran hot. Fans and evenings are grey, with amber only where a fan
    neared its top speed or a game ran hot. */
-.dw[data-kind="temps"]:not(.tone-dark) { --s-c: var(--p-cpu); --s-a: color-mix(in srgb, var(--p-gpu) 45%, var(--surface)); --s-mark-a: color-mix(in srgb, var(--p-gpu) 45%, var(--surface)); --s-b: var(--p-gpu); --s-edge: transparent; }
 
 .f-pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
 .pl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -381,15 +374,10 @@
 @container wbox (max-height: 220px) { .bl-ghost { display: none; } }
 
 .pl-stats { display: flex; gap: 12px 32px; flex-wrap: wrap; }
-.pl-stat { display: grid; grid-template-rows: 8px auto auto; gap: 5px; justify-items: start; }
-.pl-stat b { grid-row: 2; color: var(--text); font: var(--t-figure); letter-spacing: -.02em; }
+.pl-stat { display: grid; gap: 5px; justify-items: start; }
+.pl-stat b { color: var(--text); font: var(--t-figure); letter-spacing: -.02em; }
 .pl-stat b small { margin-left: 2px; color: var(--text-2); font-size: .55em; }
-.pl-stat > span { grid-row: 3; color: var(--text-2); font-size: 13px; font-weight: 500; }
-.pl-tri { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; color: var(--s-c); }
-.pl-tri.up { border-bottom: 8px solid currentColor; }
-.pl-tri.down { border-top: 8px solid currentColor; }
-.pl-stat.warn .pl-tri { color: var(--s-b); }
-.pl-stat.ok .pl-tri { color: var(--s-mark-a); }
+.pl-stat > span { color: var(--text-2); font-size: 13px; font-weight: 500; }
 
 /* Temperatures, capsules (the original): a column a day, peak over typical over idle, the cooler days lower. */
 .pl-caps { --lift-max: 90px; flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; }
@@ -406,7 +394,7 @@
 .pl-cap-col small { margin-top: auto; color: var(--text-3); font-size: 12px; font-weight: 500; line-height: 20px; }
 .pl-cap-col.today small { color: var(--text); font-weight: 700; }
 @container wbox (min-height: 1px) {
-  .pl-caps { --lift-max: clamp(16px, 14cqh, 90px); --cap-h: clamp(34px, 10.5cqh, 64px); }
+  .pl-caps { --lift-max: clamp(16px, 16cqh, 96px); --cap-h: clamp(34px, 12.5cqh, 68px); }
 }
 .dw[data-frame="open"] .pl-cap.b.top { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--s-b); }
 
@@ -500,12 +488,33 @@
 .pl-tl-bar.hot::before { background: var(--s-b); }
 .pl-tl-label { position: absolute; left: 0; bottom: calc(100% + 5px); width: max(100%, 12em); overflow: hidden; color: var(--text-2); font-size: 13px; font-weight: 500; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; }
 .pl-tl-label b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
-.pl-tl-pill { position: absolute; top: 50%; height: min(40px, calc(100% - 8px)); min-width: 74px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 14px 0 5px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--s-edge); color: var(--s-ink); font: 700 13px var(--font); font-variant-numeric: tabular-nums; transform: translateY(-50%); }
-.pl-tl-pill.played { background: var(--s-a); }
-.pl-tl-pill.hot { background: var(--s-b); }
-.pl-tl-pill.background { background: var(--s-c); color: var(--s-c-ink); }
-.pl-tl-pill > i { width: min(30px, calc(100% - 4px)); aspect-ratio: 1; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--primary); color: var(--primary-text); font: 700 11px var(--font); font-style: normal; letter-spacing: .02em; }
-.dw.tone-dark .pl-tl-pill > i { background: rgba(0, 0, 0, .55); }
+/* A pill as long as its session. What ran is written out: inside a long pill, just beside a short one. */
+.pl-tl-pill {
+  position: absolute; top: 50%; height: min(30px, calc(100% - 10px)); min-width: 28px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  border-radius: var(--r-pill); background: var(--ev); color: var(--ev-ink); font: 600 12px/1 var(--font); white-space: nowrap; transform: translateY(-50%);
+}
+.pl-tl-pill.played { --ev: color-mix(in srgb, var(--h-blue) 22%, var(--surface)); --ev-ink: var(--h-blue-text); }
+.pl-tl-pill.hot { --ev: var(--look); --ev-ink: #111111; }
+.pl-tl-pill.background { --ev: color-mix(in srgb, var(--h-gray) 22%, var(--surface)); --ev-ink: var(--h-gray-text); }
+.pl-tl-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pl-tl-pill > b { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
+/* A narrow chart has less room in a pill than a wide one, so each pill says where its name goes at both widths. */
+@container wbox (max-width: 699.98px) {
+  .pl-tl-pill:not([data-name="in"]) { justify-content: center; padding: 0 6px; }
+  .pl-tl-pill:not([data-name="in"]) > b { margin: 0; font-weight: 600; }
+  .pl-tl-pill:not([data-name="in"]) .pl-tl-what { position: absolute; top: 50%; overflow: visible; color: var(--text-2); font-weight: 500; transform: translateY(-50%); }
+  .pl-tl-pill:not([data-name="in"]) .pl-tl-hot { display: none; }
+  .pl-tl-pill[data-name="after"] .pl-tl-what { left: calc(100% + 8px); }
+  .pl-tl-pill[data-name="before"] .pl-tl-what { right: calc(100% + 8px); }
+}
+@container wbox (min-width: 700px) {
+  .pl-tl-pill:not([data-wide="in"]) { justify-content: center; padding: 0 6px; }
+  .pl-tl-pill:not([data-wide="in"]) > b { margin: 0; font-weight: 600; }
+  .pl-tl-pill:not([data-wide="in"]) .pl-tl-what { position: absolute; top: 50%; overflow: visible; color: var(--text-2); font-weight: 500; transform: translateY(-50%); }
+  .pl-tl-pill:not([data-wide="in"]) .pl-tl-hot { display: none; }
+  .pl-tl-pill[data-wide="after"] .pl-tl-what { left: calc(100% + 8px); }
+  .pl-tl-pill[data-wide="before"] .pl-tl-what { right: calc(100% + 8px); }
+}
 .pl-tl[data-style="pills"] .pl-tl-row { align-items: stretch; }
 .pl-tl[data-style="pills"] .pl-tl-lane { background-image: linear-gradient(to right, var(--s-track) 1px, transparent 1px); box-shadow: inset -1px 0 0 var(--s-track); }
 .pl-tl-axis { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 14px; padding-top: 6px; border-top: 1px solid var(--line-strong); }
@@ -521,14 +530,6 @@
 .pl-games span { overflow: hidden; color: var(--text); font-size: 14px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
 .pl-games b { color: var(--text-2); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
-.pl-legend { display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; color: var(--text-2); font-size: 13px; font-weight: 500; }
-.pl-legend > span { display: inline-flex; align-items: center; gap: 8px; }
-.pl-legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--x, var(--s-c)); box-shadow: inset 0 0 0 1px var(--s-edge); }
-.pl-legend i.a { --x: var(--s-a); }
-.pl-legend i.b { --x: var(--s-b); }
-.pl-legend i.c { --x: var(--s-c); }
-.pl-legend .pl-total { margin-left: auto; color: var(--text-3); }
-.pl-legend .pl-total b { margin-left: 4px; color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
 
 @keyframes pl-rise { from { clip-path: inset(100% 0 0 0 round 999px); } to { clip-path: inset(0 0 0 0 round 999px); } }
 @keyframes pl-run { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
@@ -552,15 +553,21 @@
 .f-store, .f-live, .f-parts { min-height: 0; display: flex; flex-direction: column; gap: 18px; }
 .f-store-bar { flex: none; display: flex; gap: 3px; height: 14px; }
 .f-store-free { display: none; }
-.f-store-bar i { min-width: 6px; border-radius: var(--r-pill); background: var(--s-a); box-shadow: inset 0 0 0 1px var(--s-edge); }
-.f-store-bar i.more { background: var(--s-c); }
+/* Storage is pink on every screen: the first drive solid, the next paler, and free space the empty track. */
+.f-store { --st-0: var(--p-ssd); --st-1: color-mix(in srgb, var(--p-ssd) 45%, var(--surface)); --st-2: color-mix(in srgb, var(--p-ssd) 22%, var(--surface)); }
+.f-store-bar i { min-width: 6px; border-radius: var(--r-pill); background: var(--st-0); }
+.f-store-bar i[data-n="1"], .f-store-list i[data-n="1"] { background: var(--st-1); }
+.f-store-bar i[data-n="2"], .f-store-list i[data-n="2"] { background: var(--st-2); }
+.f-store-list i { width: 8px; height: 8px; flex: none; align-self: center; border-radius: 50%; background: var(--st-0); }
+.f-store-list > li.free i { background: var(--s-track); }
+.f-store-list > li > span { flex: 1; }
 .f-store-bar i.free { background: var(--s-track); box-shadow: none; }
 .f-store[data-style="ring"] { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); align-items: center; column-gap: 24px; }
 .f-store[data-style="ring"] > .pl-head { grid-column: 1 / -1; }
 .f-store-ring { position: relative; width: clamp(96px, 30cqi, 150px); aspect-ratio: 1; display: grid; place-items: center; }
 .f-store-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .f-store-ring .tr { fill: none; stroke: var(--s-track); stroke-width: 9; }
-.f-store-ring .vl { fill: none; stroke: var(--s-a); stroke-width: 9; stroke-linecap: round; }
+.f-store-ring .vl { fill: none; stroke: var(--st-0); stroke-width: 9; stroke-linecap: round; }
 .f-store-ring > div { display: grid; justify-items: center; }
 .f-store-ring b { color: var(--text); font: 500 clamp(1rem, 5cqi, 1.35rem)/1.1 var(--font); white-space: nowrap; }
 .f-store-ring span { color: var(--text-3); font-size: 12px; font-weight: 500; }
@@ -595,7 +602,7 @@
   .f-store[data-style="ring"] > .pl-head { justify-self: stretch; }
   .f-store[data-style="ring"] .f-store-list { justify-self: stretch; }
 }
-.f-store-list > li { min-width: 0; display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; font-weight: 500; }
+.f-store-list > li { min-width: 0; display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; font-weight: 500; }
 .f-store-list > li > span { color: var(--text-2); }
 .f-store-list > li > b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
 .f-store-list > li.free > b { color: var(--text-3); }
@@ -814,3 +821,54 @@
   .dd-day { transition: none; }
   .dd.grow .dd-bar, .dd.grow .dd-run :is(b, small), .dd.grow .dd-hi { animation: none; }
 }
+
+/* ----- Home's color and its figures -----
+   Each part keeps its hue: the processor blue, the graphics card violet, storage pink, the fans gold. Orange is only for
+   what ran hot or needs a look. */
+/* Temperatures as pills: the processor's idle in blue, the graphics card's gaming in pale violet and its peak in deep
+   violet. The hottest day of the week is the one orange pill. */
+.bl-temps { --s-c: color-mix(in srgb, var(--p-cpu) 22%, var(--surface)); --s-c-ink: var(--p-cpu-text); --s-a: color-mix(in srgb, var(--p-gpu) 24%, var(--surface)); --s-mark-a: var(--s-a); --s-ink: var(--p-gpu-text); --s-b: var(--p-gpu-text); }
+.pl-cap.b { color: var(--surface); }
+.pl-cap.b.top { background: var(--look); color: #111111; box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--look); }
+.pl-cap-stack > i, .pl-cap-stack > i:first-of-type { width: 6px; height: 6px; background: var(--s-track); }
+/* Each row is named once, before the first day, at that day's height. */
+.pl-caps.keyed { grid-template-columns: auto repeat(var(--n), minmax(0, 1fr)); }
+.pl-cap-key { align-items: flex-end; padding-right: 4px; }
+.pl-cap-key::before { content: none; }
+.pl-cap-key .pl-cap-stack { align-items: flex-end; }
+.pl-cap-key .pl-cap-stack > i { visibility: hidden; }
+.pl-cap-name { height: var(--cap-h, 58px); display: grid; align-items: center; color: var(--text-2); font: 500 12px/1 var(--font); white-space: nowrap; }
+.pl-cap-name.b { color: var(--p-gpu-text); font-weight: 600; }
+.pl-cap-name.a { color: var(--p-gpu-text); }
+.pl-cap-name.c { color: var(--p-cpu-text); }
+.pl-rt-mark.b, .pl-big-bar.top > i, .pl-strip > span.top > i { background: var(--look); }
+.pl-rt-mark.a { background: var(--p-gpu); }
+.pl-rt-mark.c { background: var(--p-cpu); }
+.bl-temps .pl-big-bar > i, .bl-temps .pl-strip > span > i { background: var(--p-gpu); }
+.pl-key { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--text-2); font-size: 12px; font-weight: 500; }
+.pl-key span { display: inline-flex; align-items: center; gap: 7px; }
+.pl-key i { width: 8px; height: 8px; border-radius: 50%; background: var(--p-cpu); }
+.pl-key i.a { background: var(--p-gpu); }
+.pl-key i.b { background: var(--look); }
+/* Fans are gold: paler while quiet, full when busier, and orange only near their top speed. */
+.bl-fans { --s-c: color-mix(in srgb, var(--p-fans) 45%, var(--surface)); --s-a: var(--p-fans); --s-mark-a: var(--p-fans); --s-b: var(--look); }
+.bl-fans .pl-stat b small:last-child { margin-left: 4px; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--text-3); }
+.pl-foot { display: flex; justify-content: space-between; gap: 12px; color: var(--text-3); font-size: 12px; line-height: 16px; }
+.pl-foot b { color: var(--text-2); font-weight: 500; font-variant-numeric: tabular-nums; }
+.bl-week { --s-a: color-mix(in srgb, var(--h-blue) 45%, var(--surface)); --s-b: var(--look); }
+.pl-games i { background: color-mix(in srgb, var(--h-blue) 22%, var(--surface)); color: var(--h-blue-text); }
+
+/* The hero's temperatures now: one large figure a part, in a row under the PC, each with its part's hue beside its name. */
+.f-reads.figures, .f-reads.figures:has(.f-read:nth-child(4)) { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); margin: 0; padding: 16px 0 4px; border-top: 1px solid var(--line); }
+.f-reads.figures, .f-reads.figures:has(.f-read:nth-child(4)) { column-gap: 12px; }
+.f-reads.figures .f-read, .f-reads.figures:has(.f-read:nth-child(4)) .f-read:nth-child(n) { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0; border-left: 0; }
+.f-reads.figures .f-read > span { display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; }
+.f-reads.figures .f-read > span::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--hue, var(--h-gray)); }
+.f-reads.figures .f-read b { font: 600 24px/1 var(--font); letter-spacing: -.035em; }
+.f-pc.hero .f-reads.figures .f-read b { font-size: 32px; letter-spacing: -.04em; }
+.f-pc:not(.hero) .f-reads.figures { margin: 0 20px; padding: 12px 0 14px; }
+/* While customizing, the verdict keeps clear of the bar above it. */
+.f-home[data-editing] .f-readout { padding-top: 28px; }
+@container hero (max-width: 380px) { .f-reads.figures .f-read b { font-size: 24px; } .f-reads.figures .f-read > span::before { content: none; } }
+
+.pl-tl-none { position: absolute; top: 50%; left: 8px; color: var(--text-3); font-size: 12px; transform: translateY(-50%); }
