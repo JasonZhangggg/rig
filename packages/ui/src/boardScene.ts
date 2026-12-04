@@ -137,7 +137,7 @@ export function createBoardScene(
     landmarks?: boolean;
   } = {},
 ): BoardScene {
-  const accent = new THREE.Color(opts.accent ?? "#E6D3A3");
+  const accent = new THREE.Color(opts.accent ?? "#8A8F98");
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;

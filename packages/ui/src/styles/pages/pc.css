@@ -71,10 +71,10 @@
 /* Meters slide a full-width fill along a clipped track, so a reading animates on the GPU and the fill keeps its round end.
    It eases over .6s on purpose: readings land about every second, and a shorter glide would read as steps. */
 .live-meter i { display: block; height: 6px; overflow: hidden; border-radius: var(--r-pill); background: var(--surface-2); }
-.live-meter i > b { display: block; height: 100%; border-radius: inherit; background: var(--good); transition: transform .6s var(--ease-out); }
+.live-meter i > b { display: block; height: 100%; border-radius: inherit; background: var(--data); transition: transform .6s var(--ease-out); }
 .live.warn .live-meter i > b { background: var(--look); }
 .live-load { height: 6px; margin-top: 4px; }
-.live-load i { background: var(--good); transition: transform .6s var(--ease-out); }
+.live-load i { background: var(--data); transition: transform .6s var(--ease-out); }
 .live.warn .big { color: var(--warn); }
 /* A thin meter's hover area: taller than the 6px bar, so the pointer needn't land on it, with no change to the layout. */
 .live-hit, .live-hit > .bar { display: block; }
@@ -87,9 +87,9 @@
 .space { display: flex; flex-direction: column; gap: 10px; }
 .space-head { display: flex; justify-content: space-between; align-items: baseline; }
 .space-bar { display: flex; gap: 3px; height: 12px; }
-.space-bar i { min-width: 6px; border-radius: var(--r-pill); background: var(--good-mark); }
+.space-bar i { min-width: 6px; border-radius: var(--r-pill); background: var(--data-mark); }
 .space-bar i:nth-child(2) { background: var(--look); }
-.space-bar i:nth-child(3) { background: var(--good); }
+.space-bar i:nth-child(3) { background: var(--data); }
 .space-bar i:nth-child(n + 4) { background: var(--expected); }
 .space-bar i.free { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
 .space-bar i { position: relative; transition: opacity .15s var(--ease-out); }
@@ -112,8 +112,8 @@
 .switch small { color: var(--text-3); font-size: 13px; font-weight: 500; }
 .switch i { position: relative; width: 46px; height: 28px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); transition: background .18s; }
 .switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transition: transform .18s var(--ease-out); }
-.switch[aria-checked="true"] i { background: var(--primary); }
-.switch[aria-checked="true"] i::after { transform: translateX(18px); background: var(--primary-text); }
+.switch[aria-checked="true"] i { background: var(--accent); }
+.switch[aria-checked="true"] i::after { transform: translateX(18px); }
 
 @media (prefers-reduced-motion: reduce) { .part-temp, .live-tick { animation: none; } .live-meter i > b, .live-load i { transition: none; } }
 

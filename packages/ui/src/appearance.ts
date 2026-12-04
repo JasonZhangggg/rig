@@ -109,28 +109,35 @@ export interface PalettePreset {
   name: string;
   blurb: string;
   colors: DataColors;
-  /** Brass pins the values it shipped with, so the default never drifts. */
-  derived?: Derived;
+  /** The same three on the dark theme, where a brighter shade reads better. Without it, dark uses `colors`. */
+  dark?: DataColors;
   scene?: SceneColors;
 }
 
+/**
+ * The status colors someone can pick. Rig is green for settled and amber for needs a look, on grey. Clear keeps the two
+ * apart with color blindness, and Quiet is grey with amber only. A palette saved under a name that's gone (Brass, Sage,
+ * Cobalt, Coral, Lilac, Butter) reads as Rig.
+ */
 export const palettes: PalettePreset[] = [
   {
-    id: "brass", name: "Brass", blurb: "Pale gold and rust. The Rig look.",
-    colors: { good: "#E6D3A3", look: "#D9804F", expected: "#A7A39B" },
-    derived: { goodMark: "#7C6A3A", goodText: "#6A5A2E", goodBg: "#F3EDDD", goodOnDark: "#E6D3A3", lookText: "#A4471C", lookBg: "#F8E2D5", lookOnDark: "#D9804F" },
-    scene: { heatCool: "#BFAA78", heatWarm: "#D9804F", heatHot: "#B8552A", highlight: "#E6D3A3" },
+    id: "rig", name: "Rig", blurb: "Green is settled, amber needs a look.",
+    colors: { good: "#1F9A3C", look: "#DFA000", expected: "#8A8F98" },
+    dark: { good: "#2EB150", look: "#F0BF00", expected: "#8A8F98" },
   },
-  { id: "sage", name: "Sage", blurb: "Soft green with terracotta.", colors: { good: "#BFD6AE", look: "#D5734F", expected: "#A3A69C" } },
-  { id: "cobalt", name: "Cobalt", blurb: "Clear blue with amber.", colors: { good: "#B5C8F0", look: "#E39A3B", expected: "#A2A5AD" } },
-  { id: "coral", name: "Coral", blurb: "Sea glass with warm coral.", colors: { good: "#A8DCCF", look: "#E8796A", expected: "#A6A29D" } },
-  { id: "lilac", name: "Lilac", blurb: "Lilac with rose.", colors: { good: "#D2C5EE", look: "#DA6A90", expected: "#A6A2AC" } },
-  { id: "butter", name: "Butter", blurb: "Butter yellow with tomato.", colors: { good: "#F0DC8E", look: "#E2694C", expected: "#A9A497" } },
-  { id: "quiet", name: "Quiet", blurb: "Greys, with amber only where something needs a look.", colors: { good: "#C2BCAE", look: "#EFA03A", expected: "#A7A39B" } },
-  { id: "clear", name: "Clear", blurb: "Sky blue and orange that stay apart with color blindness.", colors: { good: "#56B4E9", look: "#E69F00", expected: "#9A9A9A" } },
+  {
+    id: "clear", name: "Clear", blurb: "Blue and orange that stay apart with color blindness.",
+    colors: { good: "#2F7FE6", look: "#DD7A2E", expected: "#8A8F98" },
+    dark: { good: "#56B4E9", look: "#E69F00", expected: "#8A8F98" },
+  },
+  {
+    id: "quiet", name: "Quiet", blurb: "Greys, with amber only where something needs a look.",
+    colors: { good: "#8A8F98", look: "#DFA000", expected: "#B4B7BD" },
+    dark: { good: "#A9ADB6", look: "#F0BF00", expected: "#6F737B" },
+  },
 ];
 
-export const brass = palettes[0];
+export const defaultPalette = palettes[0];
 
 export interface Chrome { id: string; name: string; graphite: string; raised: string }
 export const chromes: Chrome[] = [
@@ -144,14 +151,14 @@ export const chromes: Chrome[] = [
 /** A page tone on the dark theme: the window, a step up from it, the quiet fill inside a page, and the page itself. */
 export interface DarkTone { ground: string; band: string; bg: string; surface: string }
 /**
- * The window's ground (the sidebar sits on it), a step down from it, and the quiet fill inside a page. On light, pages
- * themselves are white; on dark, each tone has its own near-black set.
+ * The window's ground (the sidebar sits on it), a step down from it, the quiet fill inside a page and the page itself,
+ * which is a touch off white. On dark, each tone has its own near-black set. All are close to neutral grey.
  */
-export interface PageTone { id: string; name: string; ground: string; band: string; bg: string; dark: DarkTone }
+export interface PageTone { id: string; name: string; ground: string; band: string; bg: string; surface: string; dark: DarkTone }
 export const pageTones: PageTone[] = [
-  { id: "cool", name: "Cool", ground: "#F4F4F5", band: "#ECECEE", bg: "#F7F7F8", dark: { ground: "#0E0E10", band: "#1F1F23", bg: "#1B1B1E", surface: "#151517" } },
-  { id: "warm", name: "Warm", ground: "#F4F2EE", band: "#ECE9E3", bg: "#F8F6F3", dark: { ground: "#100F0E", band: "#21201D", bg: "#1D1C1A", surface: "#171615" } },
-  { id: "mist", name: "Mist", ground: "#EEF1F5", band: "#E4E8EE", bg: "#F4F6F9", dark: { ground: "#0C0E11", band: "#1D2025", bg: "#191C21", surface: "#13161A" } },
+  { id: "cool", name: "Neutral", ground: "#F0F0F1", band: "#E6E6E8", bg: "#F4F4F5", surface: "#FCFCFD", dark: { ground: "#09090A", band: "#222326", bg: "#17181A", surface: "#101011" } },
+  { id: "warm", name: "Warm", ground: "#F1F0EE", band: "#E8E6E3", bg: "#F5F4F2", surface: "#FDFCFB", dark: { ground: "#0A0909", band: "#232221", bg: "#191817", surface: "#111010" } },
+  { id: "mist", name: "Mist", ground: "#EEF0F3", band: "#E3E6EA", bg: "#F3F4F7", surface: "#FBFCFD", dark: { ground: "#08090B", band: "#202328", bg: "#16181C", surface: "#0F1012" } },
 ];
 
 /** Light is how Rig ships. Follow system takes Windows' (or the browser's) light or dark setting, and changes with it. */
@@ -185,8 +192,8 @@ export const cornerSets = [
 ] as const;
 
 export const densities = [
-  { id: "comfortable", name: "Comfortable", gap: 12, fs: 14 },
-  { id: "compact", name: "Compact", gap: 8, fs: 13 },
+  { id: "comfortable", name: "Comfortable", gap: 12, fs: 13 },
+  { id: "compact", name: "Compact", gap: 8, fs: 12 },
 ] as const;
 
 export const textSizes = [
@@ -214,7 +221,7 @@ export interface Appearance {
 }
 
 export const defaultAppearance: Appearance = {
-  theme: "light", palette: "brass", custom: { ...brass.colors }, chrome: "graphite", page: "cool", corners: "soft", density: "comfortable", text: "default", motion: "system",
+  theme: "light", palette: "rig", custom: { ...defaultPalette.colors }, chrome: "graphite", page: "cool", corners: "soft", density: "comfortable", text: "default", motion: "system",
 };
 
 const oneOf = <T extends string>(v: unknown, ids: readonly { id: T }[], fallback: T): T => (ids.some((x) => x.id === v) ? (v as T) : fallback);
@@ -240,23 +247,25 @@ export function parseAppearance(raw: string | null | undefined): Appearance {
 
 /** True when nothing differs from how Rig ships, custom colors included. */
 export const isDefaultAppearance = (a: Appearance) => (Object.keys(defaultAppearance) as (keyof Appearance)[]).every((k) =>
-  k === "custom" ? (["good", "look", "expected"] as const).every((r) => a.custom[r] === defaultAppearance.custom[r]) : a[k] === defaultAppearance[k]);
+  // Custom colors only count while they show: a saved set from a palette that is gone is not a change.
+  k === "custom" ? a.palette !== "custom" || (["good", "look", "expected"] as const).every((r) => a.custom[r] === defaultAppearance.custom[r]) : a[k] === defaultAppearance[k]);
 
 export const chromeOf = (a: Appearance) => chromes.find((c) => c.id === a.chrome) ?? chromes[0];
 export const pageOf = (a: Appearance) => pageTones.find((p) => p.id === a.page) ?? pageTones[0];
-export const presetOf = (a: Appearance) => (a.palette === "custom" ? null : palettes.find((p) => p.id === a.palette) ?? brass);
-export const colorsOf = (a: Appearance): DataColors => presetOf(a)?.colors ?? a.custom;
+export const presetOf = (a: Appearance) => (a.palette === "custom" ? null : palettes.find((p) => p.id === a.palette) ?? defaultPalette);
+/** The three status colors as shown: a preset's own for the theme, or the custom ones. */
+export const colorsOf = (a: Appearance, theme: Theme = themeOf(a)): DataColors => { const p = presetOf(a); return p ? (theme === "dark" && p.dark) || p.colors : a.custom; };
 /** Light or dark as shown right now: the pick, or the system's when following it. */
 export const themeOf = (a: Appearance): Theme => (a.theme === "system" ? (systemDark() ? "dark" : "light") : a.theme);
 
 /** The grounds text sits on. Light: cards, the page and its bands. Dark: the page, its fills and the window. */
 const groundsOf = (page: PageTone, theme: Theme) =>
-  (theme === "dark" ? [page.dark.surface, page.dark.bg, page.dark.band, page.dark.ground] : ["#FFFFFF", page.bg, page.band]);
+  (theme === "dark" ? [page.dark.surface, page.dark.bg, page.dark.band, page.dark.ground] : [page.surface, page.bg, page.band, page.ground]);
 /** Where a chart mark sits: the page and its quiet fill. */
-const markGrounds = (page: PageTone, theme: Theme) => (theme === "dark" ? [page.dark.surface, page.dark.bg] : ["#FFFFFF", page.bg]);
+const markGrounds = (page: PageTone, theme: Theme) => (theme === "dark" ? [page.dark.surface, page.dark.bg] : [page.surface, page.bg]);
 
 /** A pale wash of a color for chips and highlighted rows. */
-const tint = (c: string) => { for (let k = 55; k < 100; k++) { const t = mix(c, "#FFFFFF", k / 100); if (luminance(t) >= 0.8) return t; } return mix(c, "#FFFFFF", 0.95); };
+const tint = (c: string) => { for (let k = 55; k < 100; k++) { const t = mix(c, "#FFFFFF", k / 100); if (luminance(t) >= 0.82) return t; } return mix(c, "#FFFFFF", 0.95); };
 /** The same wash on a dark page: the color sunk most of the way into it. */
 const shade = (c: string, page: PageTone) => mix(c, page.dark.surface, 0.84);
 
@@ -271,8 +280,8 @@ export function derive(colors: DataColors, chrome: Chrome = chromes[0], page: Pa
   const goodBg = wash(colors.good), lookBg = wash(colors.look);
   return {
     goodBg, lookBg,
-    goodMark: shiftUntil(colors.good, way, (c) => passes(c, markGrounds(page, theme), 4)),
-    goodText: shiftUntil(colors.good, way, (c) => passes(c, [...grounds, goodBg], 5.2)),
+    goodMark: shiftUntil(colors.good, way, (c) => passes(c, markGrounds(page, theme), 3)),
+    goodText: shiftUntil(colors.good, way, (c) => passes(c, [...grounds, goodBg], 4.6)),
     lookText: shiftUntil(colors.look, way, (c) => passes(c, [...grounds, lookBg], 4.6)),
     goodOnDark: shiftUntil(colors.good, "lighter", (c) => passes(c, dark, 4.6)),
     lookOnDark: shiftUntil(colors.look, "lighter", (c) => passes(c, dark, 4.6)),
@@ -286,22 +295,18 @@ export function meetsContrast(d: Derived, chrome: Chrome = chromes[0], page: Pag
     && passes(d.goodOnDark, dark, 4.5) && passes(d.lookOnDark, dark, 4.5) && passes(d.goodMark, markGrounds(page, theme).slice(0, 1), 3);
 }
 
-/** The data colors with their derived shades, as the current appearance has them. Brass's pinned shades are for light. */
+/** The status colors with their derived shades, as the current appearance has them. */
 export function paletteOf(a: Appearance) {
-  const preset = presetOf(a), colors = colorsOf(a), chrome = chromeOf(a), page = pageOf(a), theme = themeOf(a);
-  const own = theme === "light" ? preset?.derived : undefined;
-  const pinned = own && meetsContrast(own, chrome, page, theme) ? own : null;
-  return { colors, ...(pinned ?? derive(colors, chrome, page, theme)) };
+  const theme = themeOf(a), colors = colorsOf(a, theme);
+  return { colors, ...derive(colors, chromeOf(a), pageOf(a), theme) };
 }
 
 export function sceneColorsOf(a: Appearance): SceneColors {
   const preset = presetOf(a);
   if (preset?.scene) return preset.scene;
   const p = paletteOf(a);
-  return {
-    heatCool: mix(p.colors.good, p.goodMark, 0.4), heatWarm: p.colors.look, heatHot: mix(p.colors.look, p.lookText, 0.55),
-    highlight: p.colors.good,
-  };
+  // Heat runs from grey through the "needs a look" color to red, so a cool part stays quiet and only a hot one takes color.
+  return { heatCool: p.colors.expected, heatWarm: p.colors.look, heatHot: "#E5484D", highlight: p.colors.look };
 }
 
 /** Every CSS custom property the appearance sets on the page. The rest of the dark theme is in styles/tokens.css. */
@@ -309,7 +314,7 @@ export function tokensOf(a: Appearance): Record<string, string> {
   const p = paletteOf(a), chrome = chromeOf(a), page = pageOf(a), d = page.dark;
   const grounds = themeOf(a) === "dark"
     ? { "--ground": d.ground, "--band": d.band, "--bg": d.bg, "--surface": d.surface, "--surface-2": d.bg }
-    : { "--ground": page.ground, "--band": page.band, "--bg": page.bg, "--surface": "#FFFFFF", "--surface-2": page.bg };
+    : { "--ground": page.ground, "--band": page.band, "--bg": page.bg, "--surface": page.surface, "--surface-2": page.bg };
   const corners = cornerSets.find((c) => c.id === a.corners) ?? cornerSets[0];
   const density = densities.find((d) => d.id === a.density) ?? densities[0];
   return {

@@ -7,7 +7,7 @@
 .mn-hit-top b { font-weight: 500; }
 .mn-page { color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
 .mn-snippet { color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
-.mn-snippet mark { padding: 0 2px; border-radius: 4px; background: var(--good-bg); color: var(--text); font-weight: 500; }
+.mn-snippet mark { padding: 0 2px; border-radius: 4px; background: var(--h-yellow-tint); color: var(--text); font-weight: 500; }
 
 .mn-card { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; }
 .mn-card.compact { padding: 0; }
@@ -20,7 +20,7 @@
 .mn-confirm { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
 .mn-progress { display: flex; flex-direction: column; gap: 8px; color: var(--text-2); font-size: 13px; }
 .mn-progress .bar { height: 6px; }
-.mn-progress .bar i { background: var(--good-mark); transition: transform 200ms linear; }
+.mn-progress .bar i { background: var(--data-mark); transition: transform 200ms linear; }
 
 /* The title, with a three-dots menu for replacing or removing the manual. */
 .mn-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -40,7 +40,7 @@
 .mn-row-acts .more { margin-right: -6px; }
 .mn-row .mn-form, .mn-row .mn-confirm { max-width: 640px; }
 .mn-bar { max-width: 320px; height: 4px; }
-.mn-bar i { background: var(--good-mark); transition: transform 200ms linear; }
+.mn-bar i { background: var(--data-mark); transition: transform 200ms linear; }
 /* In a row, the grey line wraps like a sentence, and each dot stays at the end of the words before it. */
 :is(.mn-row, .row-meta) .mn-meta { display: inline; }
 .row-meta .mn-meta { color: inherit; font-size: inherit; }

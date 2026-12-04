@@ -7,8 +7,10 @@ body {
   background: var(--ground);
   color: var(--text);
   font: 400 var(--fs)/1.5 var(--font);
-  /* Inter's single-storey a and open digits, which read cleaner at 13 and 14px. */
-  font-feature-settings: "cv11", "ss01", "calt";
+  /* Inter with its optical size axis, so large text takes the display cut. A straighter 1 and round quotes at 13px. */
+  font-feature-settings: "cv01", "ss03", "calt";
+  font-optical-sizing: auto;
+  letter-spacing: -.006em;
   -webkit-font-smoothing: antialiased;
 }
 button,

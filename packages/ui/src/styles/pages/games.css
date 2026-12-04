@@ -14,7 +14,7 @@
 .gm-tuned { color: var(--text-2); font-weight: 500; }
 .gm-hours { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 10px; font-size: 13px; }
 .gm-hours .bar { height: 6px; }
-.gm-hours .bar i { background: var(--good); }
+.gm-hours .bar i { background: var(--data); }
 .gm-hours .num { text-align: right; }
 @media (hover: hover) and (pointer: fine) {
   .gm-hours:hover .bar { background: var(--line); }
@@ -69,7 +69,7 @@
 /* When it got hot: every session as a row of ten-minute squares, oldest at the top, with what changed beside them.
    Denim for the readings (mist, pale, deep), rust only for hot. No boxes: rows and hairlines, like the other lists. */
 .gm-heat {
-  --hq-cool: #E2E9F0; --hq-normal: #B0C0D1; --hq-warm: #71879F; --hq-hot: var(--look);
+  --hq-cool: color-mix(in srgb, var(--h-gray) 22%, var(--surface)); --hq-normal: color-mix(in srgb, var(--h-gray) 55%, var(--surface)); --hq-warm: var(--h-gray-text); --hq-hot: var(--look);
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); grid-template-areas: "main story"; gap: 24px 56px;
   padding: 24px 0 8px; border-top: 1px solid var(--line);
 }

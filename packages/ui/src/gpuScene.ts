@@ -76,7 +76,7 @@ interface Node {
 }
 
 export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPorts, opts: { accent?: string; onHover?: (h: GpuHover | null) => void; /** Opens zooming in, as the close-up takes over from the 3D PC. */ intro?: boolean } = {}): GpuScene {
-  const accent = new THREE.Color(opts.accent ?? "#E6D3A3");
+  const accent = new THREE.Color(opts.accent ?? "#8A8F98");
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;

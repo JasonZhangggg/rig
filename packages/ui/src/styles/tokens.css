@@ -1,58 +1,87 @@
-/* Rig's design tokens. The chrome is cool, near-monochrome grey: a light ground that the sidebar sits on, and one white
-   panel for the page. Color lives only in data and status, in the brass set below. Settings, Appearance, overrides
-   these on the page (see appearance.ts), so these are the defaults. */
+/* Rig's design tokens. The chrome is neutral grey, light or dark: a ground that the sidebar sits on and one panel a step
+   lighter for the page. Depth is a hairline and a step in tone, never a gradient or a glow; shadows are for menus and
+   dialogs only. Color is small and means something: a status hue (settled, needs a look, problem, info) or a part's own
+   hue in a chart. Settings, Appearance, overrides the status colors and grounds on the page (see appearance.ts), so these
+   are the defaults. */
 :root {
   --font: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  /* Figures and times only: a score, a reading, a clock. Never a sentence or a label. */
+  /* Raw sensor values in tables, logs, keys and tiny uppercase labels. Figures on a page are Inter with tabular-nums. */
   --mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
-  --fs: 14px;
+  --fs: 13px;
 
   /* The ground is the window and the sidebar on it. The band is one step down, for what sits on the ground.
      Pages are on the surface; --bg is the quiet fill inside them (wells, tracks, a hovered row). */
-  --ground: #F4F4F5;
-  --band: #ECECEE;
-  --bg: #F7F7F8;
-  --surface: #FFFFFF;
-  --surface-2: #F7F7F8;
-  --line: rgba(27, 27, 31, .08);
-  --line-strong: rgba(27, 27, 31, .14);
-  --text: #1B1B1F;
-  --text-2: #5C5D63;
-  --text-3: #6C6D74;
+  --ground: #F0F0F1;
+  --band: #E6E6E8;
+  --bg: #F4F4F5;
+  --surface: #FCFCFD;
+  --surface-2: #F4F4F5;
+  --line: rgba(27, 27, 31, .09);
+  --line-strong: rgba(27, 27, 31, .15);
+  --text: #1F2023;
+  --text-2: #53565E;
+  --text-3: #66676E;
   --graphite: #1B1B1F;
   --graphite-2: #26262B;
-  --foam: #ECE8FA;
+  /* The one accent, and only where a control says "this is on" or "you are here": a switch, the focus ring. Buttons,
+     navigation and headings stay graphite. */
+  --accent: #5E6AD2;
+  --foam: color-mix(in srgb, var(--accent) 12%, transparent);
   --primary: var(--graphite);
   --primary-text: #FFFFFF;
-  --focus: var(--graphite);
+  --focus: var(--accent);
   /* Selection is neutral, as in most apps: a gray fill for a picked row or item, a raised white chip in a segmented control. Color is for data and status. */
   --sel: color-mix(in srgb, var(--text) 7%, transparent);
   /* Under the pointer: lighter than a pick, so the two never read the same. */
   --hover: color-mix(in srgb, var(--text) 4%, transparent);
 
-  /* Data colors: pale gold is settled, rust needs a look, warm grey is what's normal. */
-  --good: #E6D3A3; --good-mark: #7C6A3A; --good-text: #6A5A2E; --good-bg: #F3EDDD;
-  --look: #D9804F; --look-text: #A4471C; --look-bg: #F8E2D5;
-  --good-on-dark: var(--good); --look-on-dark: var(--look);
-  --expected: #A7A39B;
+  /* Hues. Each has a solid (a dot, an icon, a chart mark), a text shade that reads on the page and on its own tint, and
+     a tint (a chip's ground). A hue never fills a panel. */
+  --h-blue: #2F7FE6; --h-blue-text: #1D5FB5;
+  --h-indigo: #5E6AD2; --h-indigo-text: #4853B8;
+  --h-teal: #0B9AAC; --h-teal-text: #0A6C79;
+  --h-green: #1F9A3C; --h-green-text: #1C7A34;
+  --h-yellow: #DFA000; --h-yellow-text: #7D5A00;
+  --h-orange: #EB6A2C; --h-orange-text: #AB4416;
+  --h-red: #E5484D; --h-red-text: #B3262B;
+  --h-gray: #8A8F98; --h-gray-text: #5F6269;
+  --h-blue-tint: color-mix(in srgb, var(--h-blue) 14%, transparent);
+  --h-indigo-tint: color-mix(in srgb, var(--h-indigo) 14%, transparent);
+  --h-teal-tint: color-mix(in srgb, var(--h-teal) 14%, transparent);
+  --h-green-tint: color-mix(in srgb, var(--h-green) 14%, transparent);
+  --h-yellow-tint: color-mix(in srgb, var(--h-yellow) 14%, transparent);
+  --h-orange-tint: color-mix(in srgb, var(--h-orange) 14%, transparent);
+  --h-red-tint: color-mix(in srgb, var(--h-red) 14%, transparent);
+  --h-gray-tint: color-mix(in srgb, var(--h-gray) 14%, transparent);
+  /* Each part keeps one hue in every chart. The motherboard and the case are gray. */
+  --p-cpu: var(--h-blue); --p-gpu: var(--h-indigo); --p-ram: var(--h-teal); --p-ssd: var(--h-green);
+  --p-fans: var(--h-yellow); --p-psu: var(--h-orange); --p-board: var(--h-gray); --p-case: var(--h-gray);
+
+  /* Status: green is settled, amber needs a look, grey is what's normal. Appearance sets these three and their shades. */
+  --good: #1F9A3C; --good-mark: #1F9A3C; --good-text: #18752E; --good-bg: #DBEFE0;
+  --look: #DFA000; --look-text: #845E00; --look-bg: #F8E9C4;
+  --good-on-dark: #21A540; --look-on-dark: #DFA000;
+  --expected: #8A8F98;
   --ok: var(--good-text); --ok-bg: var(--good-bg);
   --warn: var(--look-text); --warn-bg: var(--look-bg);
-  --info: var(--graphite); --info-bg: var(--surface-2);
-  /* A change that can't be undone, or not for sure. Apart from the data colors, so no palette makes it look routine. */
-  --red: #C8372D; --red-text: #A1241B; --red-bg: #FBE4E1;
+  --info: var(--h-blue-text); --info-bg: var(--h-blue-tint);
+  /* A change that can't be undone, or not for sure. Apart from the status colors, so no palette makes it look routine. */
+  --red: #D93D42; --red-text: #B3262B; --red-bg: #FBE4E4;
   /* A recording someone started, and nothing else. */
   --rec: var(--red);
 
-  /* Chart series on light cards: a is the usual reading, b needs a look, c is expected. */
-  --s-a: var(--good); --s-mark-a: var(--good-mark); --s-b: var(--look); --s-c: var(--expected);
+  /* Data that isn't about one part or a status: a meter, a share, a usual range. Neutral, so hue stays meaningful. */
+  --data: #A4A7AE; --data-mark: #5F6269;
+  /* Chart series: a is the plain reading, b needs a look, c is what's expected. */
+  --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
-  --s-track: rgba(27, 27, 31, .08); --s-dim: rgba(27, 27, 31, .06); --s-edge: rgba(27, 27, 31, .08);
+  --s-track: rgba(27, 27, 31, .08); --s-dim: rgba(27, 27, 31, .06); --s-edge: transparent;
 
   /* Type: hierarchy comes from weight and color, not size. The page's name in its bar, the one lead line a page may
      open with, a section's title, a headline number, and labels. Body text is --fs. */
-  --t-page: 500 14px/20px var(--font);
+  --t-page: 500 13px/20px var(--font);
   --t-lead: 600 20px/1.3 var(--font);
-  --t-title: 600 14px/1.4 var(--font);
+  --t-title: 600 13px/1.4 var(--font);
   --t-figure: 500 24px/1 var(--font);
   --t-label: 500 12px/1.3 var(--font);
 
@@ -85,15 +114,15 @@
   color-scheme: light;
 }
 
-/* Graphite tiles inside a light page. Data uses the full brass set, with dark ink on the brass and rust fills. */
+/* Graphite tiles inside a light page, for a widget someone set to dark. */
 .tone-dark {
   --surface: var(--graphite); --surface-2: var(--graphite-2);
   --text: #F4F4F5; --text-2: #BBBBC1; --text-3: #A1A1A8;
   --line: rgba(255, 255, 255, .10);
   --sel: color-mix(in srgb, var(--text) 10%, transparent);
   --hover: color-mix(in srgb, var(--text) 6%, transparent);
-  --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: var(--text);
-  --s-a: var(--good); --s-mark-a: var(--good-on-dark); --s-b: var(--look); --s-c: var(--expected);
+  --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: var(--text); --data: #8A8F98; --data-mark: #C9CCD2;
+  --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
   background: var(--graphite);
@@ -111,40 +140,48 @@
 /* ---------- Dark ----------
    Picked in Settings, Appearance; light is how Rig ships. A near-black window with the sidebar on it, the page a step
    lighter, its quiet fills a step lighter again, hairlines in white at a few percent. Filled controls turn light with
-   dark words. appearance.ts sets the page tone's grounds and the data shades; these are Cool and Brass, so the window
-   is already dark before the app starts. --raised, --primary-hover and --foam-text
-   exist only here: in light the rules that read them fall back to what light always had. */
+   dark words. appearance.ts sets the page tone's grounds and the status shades; these are the defaults, so the window
+   is already dark before the app starts. --raised and --primary-hover exist only here: in light the rules that read
+   them fall back to what light always had. */
 :root[data-theme="dark"] {
-  --ground: #0E0E10;
-  --band: #1F1F23;
-  --bg: #1B1B1E;
-  --surface: #151517;
-  --surface-2: #1B1B1E;
+  --ground: #09090A;
+  --band: #222326;
+  --bg: #17181A;
+  --surface: #101011;
+  --surface-2: #17181A;
   /* A plain button, a field and the picked part of a segmented control: a step up from the page, so they read as raised. */
-  --raised: #1F1F23;
+  --raised: #1C1D1F;
   --line: rgba(255, 255, 255, .08);
   --line-strong: rgba(255, 255, 255, .14);
-  --text: #EDEDEF;
-  --text-2: #A3A3AB;
-  --text-3: #8E8E96;
-  --foam: #282538;
-  --foam-text: #D6CFF5;
+  --text: #F7F8F8;
+  --text-2: #B4B8C0;
+  --text-3: #8F949D;
+  --accent: #7C86E8;
   --primary: #E6E6E9;
   --primary-hover: #FFFFFF;
   --primary-text: #151517;
-  --focus: #C9C9CF;
   --sel: color-mix(in srgb, var(--text) 9%, transparent);
   --hover: color-mix(in srgb, var(--text) 5%, transparent);
 
-  --good: #E6D3A3; --good-mark: #E6D3A3; --good-text: #E6D3A3; --good-bg: #36332D;
-  --look: #D9804F; --look-text: #D9804F; --look-bg: #342620;
-  --info: var(--text);
-  --red: #CF3B31; --red-text: #FF8F85; --red-bg: #3A1D1B;
+  --h-blue: #4EA7FC; --h-blue-text: #6CB6FF;
+  --h-indigo: #7C86E8; --h-indigo-text: #A0A8F2;
+  --h-teal: #00B8CC; --h-teal-text: #3CCFDE;
+  --h-green: #2EB150; --h-green-text: #4CC66A;
+  --h-yellow: #F0BF00; --h-yellow-text: #F0BF00;
+  --h-orange: #FC7840; --h-orange-text: #FF8D5C;
+  --h-red: #EB5757; --h-red-text: #FF8080;
+  --h-gray: #8A8F98; --h-gray-text: #A9ADB6;
 
-  --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07); --s-edge: rgba(255, 255, 255, .06);
+  --good: #2EB150; --good-mark: #2EB150; --good-text: #2EB150; --good-bg: #152A1B;
+  --look: #F0BF00; --look-text: #F0BF00; --look-bg: #342C0E;
+  --good-on-dark: #2EB150; --look-on-dark: #F0BF00;
+  --red: #CF3B31; --red-text: #FF8F85; --red-bg: #3A1D1B;
+  --data: #6F737B; --data-mark: #B4B8C0;
+
+  --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);
   --scrim: rgba(0, 0, 0, .55);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
-  --shadow-md: 0 0 0 1px rgba(255, 255, 255, .06), 0 4px 16px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .3);
-  --shadow-lg: 0 0 0 1px rgba(255, 255, 255, .07), 0 16px 48px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .3);
+  --shadow-md: 0 0 0 1px rgba(255, 255, 255, .08), 0 4px 16px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .3);
+  --shadow-lg: 0 0 0 1px rgba(255, 255, 255, .10), 0 16px 48px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .3);
   color-scheme: dark;
 }

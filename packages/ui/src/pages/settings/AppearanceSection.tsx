@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import {
-  brass, chromeOf, chromes, colorsOf, cornerSets, densities, FILL_INK, fillProblems, isDefaultAppearance, isHex, lightenForInk, motions, pageTones, palettes,
+  chromeOf, chromes, colorsOf, cornerSets, defaultPalette, densities, FILL_INK, fillProblems, isDefaultAppearance, isHex, lightenForInk, motions, pageTones, palettes,
   textSizes, themeOf, themes, type Appearance, type DataColors,
 } from "../../appearance";
 import { resetAppearance, setAppearance, useActions, useAppearance, useMachineWord } from "../../state";
@@ -30,7 +30,7 @@ export function AppearanceSection() {
           <div className="set-text"><b id="look-colors">Colors</b><p className="muted">Saved on this device.</p></div>
           <div className="look-presets" role="group" aria-labelledby="look-colors">
             {palettes.map((p) => (
-              <PresetCard key={p.id} name={p.name} blurb={p.blurb} colors={p.colors} on={look.palette === p.id} onPick={() => setAppearance({ palette: p.id })} />
+              <PresetCard key={p.id} name={p.name} blurb={p.blurb} colors={(dark && p.dark) || p.colors} on={look.palette === p.id} onPick={() => setAppearance({ palette: p.id })} />
             ))}
             <PresetCard name="Custom" blurb="Pick your own three." colors={look.custom} on={look.palette === "custom"} onPick={() => setAppearance({ palette: "custom" })} />
           </div>
@@ -53,7 +53,7 @@ export function AppearanceSection() {
             <div className="set-block">
               <div className="set-text"><b id="look-page">Page</b><p className="muted">The tone behind the cards.</p></div>
               <div className="look-swatches" role="group" aria-labelledby="look-page">
-                {pageTones.map((p) => <Swatch key={p.id} name={p.name} color={dark ? p.dark.surface : p.ground} on={look.page === p.id} onPick={() => setAppearance({ page: p.id })} />)}
+                {pageTones.map((p) => <Swatch key={p.id} name={p.name} color={dark ? p.dark.bg : p.ground} on={look.page === p.id} onPick={() => setAppearance({ page: p.id })} />)}
               </div>
             </div>
             <Choice id="look-corners" title="Corners" body="How round cards, buttons and tiles are." options={cornerSets} value={look.corners} onPick={(corners) => setAppearance({ corners })} />
@@ -153,7 +153,7 @@ function CustomColors({ look }: { look: Appearance }) {
             {palettes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
-        <button className="btn ghost sm" type="button" onClick={() => pick({ ...brass.colors })}>Reset to Brass</button>
+        <button className="btn ghost sm" type="button" onClick={() => pick({ ...defaultPalette.colors })}>Reset to Rig</button>
       </div>
     </div>
   );

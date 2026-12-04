@@ -1,7 +1,7 @@
 /* The storage map: each drive as a block split by what fills it, with its health beside it.
    The shares use the same soft hues as the board's pins (boardScene's soft palette), so they sit quietly in light and dark. */
 .sm-map {
-  --f-windows: #7E95B0; --f-apps: #8FA88A; --f-games: #C9A45C; --f-files: #C27B5C; --f-system: #9C849F; --f-other: #A7A39B; --f-used: #A7A39B;
+  --f-windows: var(--h-blue); --f-apps: var(--h-teal); --f-games: var(--h-indigo); --f-files: var(--h-orange); --f-system: var(--h-yellow); --f-other: var(--h-gray); --f-used: var(--data);
   display: flex; flex-direction: column; gap: 6px; container-type: inline-size;
 }
 .sm-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -23,7 +23,7 @@
 .sm-in b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 @container (max-width: 74px) { .sm-in { display: none; } }
 /* Free space counted in games: a dashed box per game that still fits. */
-.sm-block .f-slot { border-radius: 6px; background: transparent; outline: 1.5px dashed var(--good-mark); outline-offset: -1.5px; }
+.sm-block .f-slot { border-radius: 6px; background: transparent; outline: 1.5px dashed var(--data-mark); outline-offset: -1.5px; }
 .sm-block i:first-child { border-radius: 10px 0 0 10px; }
 .sm-block i:last-child { border-radius: 0 10px 10px 0; }
 .sm-block i:only-child { border-radius: var(--r-sm); }
@@ -42,7 +42,7 @@
 @media (prefers-reduced-motion: reduce) { .sm-block.is-scanning .f-used { animation: none; } }
 .sm-used { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: -2px 0 0; font-size: 13px; }
 .sm-key { display: inline-flex; align-items: center; gap: 6px; }
-.sm-key i { width: 14px; height: 10px; border-radius: 3px; outline: 1.5px dashed var(--good-mark); outline-offset: -1.5px; }
+.sm-key i { width: 14px; height: 10px; border-radius: 3px; outline: 1.5px dashed var(--data-mark); outline-offset: -1.5px; }
 
 /* The headline: the free space in the person's own games. */
 .sm-room { display: grid; gap: 4px; margin: 2px 0 4px; }

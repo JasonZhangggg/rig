@@ -35,6 +35,8 @@ export interface SceneTheme {
   glow?: number; glowBlend?: "add" | "normal";
   /** Colored light inside the case, in the PC's accent color. */
   interior?: number;
+  /** How dark the two shaded steps of the ink look are, 0 to 255 (white is unshaded). Near 255 the PC is a line drawing: flat fills, form carried by its outlines. */
+  shade?: [number, number];
   /** Turntable the PC stands on. */
   pedestal?: string; pedestalRim?: number;
   /** "real": metal, plastic, glass and wood that catch the light like the real parts. "ink" (default): flat toon shading with outlines. */
@@ -732,6 +734,9 @@ export function createScene(
     floor.visible = !th.transparent;
     shadowFloor.visible = false;
     hemi.intensity = th.hemi; key.intensity = th.key; rim.intensity = th.rim;
+    const [shadeLo, shadeMid] = th.shade ?? [96, 178];
+    toonRamp.image.data.set([shadeLo, shadeMid, 255]);
+    toonRamp.needsUpdate = true;
     rim.color.set(th.rimColor ?? "#ffffff");
     renderer.toneMappingExposure = (th.exposure ?? 1) * (th.finish === "real" ? 1.15 : 1);
     (shadowFloor.material as THREE.ShadowMaterial).opacity = (th.shadow ?? 0.3) * 0.55;
