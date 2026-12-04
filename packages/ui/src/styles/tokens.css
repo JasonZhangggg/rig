@@ -11,18 +11,21 @@
 
   /* The ground is the window and the sidebar on it. The band is one step down, for what sits on the ground.
      Pages are on the surface; --bg is the quiet fill inside them (wells, tracks, a hovered row). */
-  --ground: #F4F3F0;
-  --band: #E9E7E2;
-  --bg: #F6F5F2;
+  --ground: #F2F2F7;
+  --band: #E5E5EA;
+  --bg: #F2F2F7;
   --surface: #FFFFFF;
-  --surface-2: #F6F5F2;
-  --line: rgba(28, 27, 25, .09);
-  --line-strong: rgba(28, 27, 25, .16);
-  --text: #1C1B19;
-  --text-2: #56534E;
-  --text-3: #65625C;
-  --graphite: #1C1B19;
-  --graphite-2: #292724;
+  --surface-2: #F2F2F7;
+  /* A quiet fill on the ground itself, and the one inside a card. */
+  --well: color-mix(in srgb, var(--text) 6%, var(--ground));
+  --card-well: var(--surface-2);
+  --line: rgba(60, 60, 67, .12);
+  --line-strong: rgba(60, 60, 67, .22);
+  --text: #1D1D1F;
+  --text-2: #55555A;
+  --text-3: #6A6A70;
+  --graphite: #1D1D1F;
+  --graphite-2: #2C2C2E;
   /* The focus ring's color, and nothing else. What is on or picked is graphite: a switch, the page you're on. */
   --accent: #3B7DDD;
   /* The warm light inside the 3D PC, where the page echoes it. Never text. */
@@ -155,22 +158,23 @@
    is already dark before the app starts. --raised and --primary-hover exist only here: in light the rules that read
    them fall back to what light always had. */
 :root[data-theme="dark"] {
-  --ground: #0D0C0B;
-  --band: #272523;
-  --bg: #1C1A18;
-  --surface: #151413;
-  --surface-2: #1C1A18;
+  --ground: #000000;
+  --band: #3A3A3C;
+  --bg: #2C2C2E;
+  --surface: #1C1C1E;
+  --surface-2: #2C2C2E;
+  --well: var(--surface);
   /* A plain button, a field and the picked part of a segmented control: a step up from the page, so they read as raised. */
-  --raised: #211F1D;
-  --line: rgba(255, 255, 255, .08);
-  --line-strong: rgba(255, 255, 255, .14);
-  --text: #F5F3EF;
-  --text-2: #BAB5AC;
-  --text-3: #958F86;
+  --raised: #3A3A3C;
+  --line: rgba(235, 235, 245, .11);
+  --line-strong: rgba(235, 235, 245, .2);
+  --text: #F5F5F7;
+  --text-2: #B4B4BA;
+  --text-3: #98989F;
   --accent: #6AA5F0;
-  --primary: #EDEAE4;
+  --primary: #F5F5F7;
   --primary-hover: #FFFFFF;
-  --primary-text: #171614;
+  --primary-text: #1C1C1E;
   --sel: color-mix(in srgb, var(--text) 9%, transparent);
   --hover: color-mix(in srgb, var(--text) 5%, transparent);
 

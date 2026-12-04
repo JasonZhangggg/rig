@@ -1,0 +1,276 @@
+/* ---------- Cards on a calm ground ----------
+   Rig's look, after a weather app and a health app: the window is one quiet grey ground, and what a page shows sits
+   on it in cards. There is no panel around the page. Each card opens with a small capital label and an icon, then a
+   large light figure, then one well-made picture of the data. Color comes from the data: one blue for readings, the
+   status color for what needs a look, and a part's own hue only where parts are compared. Depth is a step in tone and
+   a soft shadow under a card, never a gradient. This file is last, so it settles how every page looks. */
+:root {
+  --r-card: calc(var(--r) + 10px);
+  /* The card's own color, kept under its own name so a card can say what "the surface" is inside it. */
+  --card: var(--surface);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .04), 0 2px 12px rgba(0, 0, 0, .03);
+  --t-page: 700 32px/1.1 var(--font);
+  --t-lead: 600 22px/1.25 var(--font);
+  --t-title: 600 15px/1.35 var(--font);
+  --t-figure: 400 30px/1 var(--font);
+  /* A card's label: small capitals in grey, an icon before it. */
+  --t-cap: 600 11px/14px var(--font);
+  --cap-space: .06em;
+  /* One hue for readings. */
+  --data: #3B7DDD; --data-mark: #2459A8; --data-soft: color-mix(in srgb, var(--data) 16%, transparent);
+  --s-a: var(--data); --s-mark-a: var(--data-mark);
+  --sel: color-mix(in srgb, var(--text) 8%, transparent);
+  --hover: color-mix(in srgb, var(--text) 4.5%, transparent);
+}
+:root[data-theme="dark"] {
+  --shadow-card: none;
+  --data: #6AA5F0; --data-mark: #8FBCF5;
+  --sel: color-mix(in srgb, var(--text) 13%, transparent);
+  --hover: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.tone-dark { --data: #6AA5F0; --data-mark: #8FBCF5; --data-soft: color-mix(in srgb, var(--data) 22%, transparent); --s-a: var(--data); --s-mark-a: var(--data-mark); }
+
+/* A card: what any page puts on the ground. Inside it the quiet fill is a step darker than the card. */
+.fp-main { --bg: var(--ground); --surface-2: var(--well); --stick: 12px; }
+:is(.dw[data-frame="tile"]:not(.tone-dark), .surface-card) { --bg: var(--surface); --surface-2: var(--card-well); }
+.surface-card { border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+
+/* ---------- The frame ---------- */
+@media (min-width: 761px) {
+  .fp-main { margin: 0; padding: 0 28px 56px 14px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .fp-main::before { display: none; }
+  .fp-frame { grid-template-columns: 248px minmax(0, 1fr); }
+}
+.fp-main { background: transparent; box-shadow: none; }
+
+/* The sidebar: the PC as a card of its own, the way a weather app lists a place, then a short list. Icons carry the
+   one blue; the page you're on is a quiet grey fill. */
+.fp-nav { padding: 10px 12px 8px; }
+.fp-brand { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px 2px; margin-bottom: 10px; }
+.fp-word { display: flex; align-items: center; gap: 8px; height: 32px; padding-left: 4px; color: var(--text); font: 700 15px/1 var(--font); letter-spacing: -.02em; }
+.fp-word .fp-logo { width: 22px; height: 22px; border-radius: 6px; font-size: 11px; }
+.fp-word .fp-logo i { right: 4px; bottom: 5px; width: 3px; height: 3px; }
+.fp-brand > .fp-collapse { grid-row: 1; grid-column: 2; }
+.fp-brand > .fp-close { grid-row: 1; grid-column: 3; }
+.fp-brand-btn {
+  grid-column: 1 / -1; height: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px 8px; padding: 12px 14px 12px;
+  border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-card);
+}
+.fp-brand-btn .fp-logo { display: none; }
+.fp-brand-txt b { font: 600 15px/18px var(--font); letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-brand-txt small { font: 400 12px/16px var(--font); color: var(--text-3); }
+.fp-brand-now { grid-row: 1; grid-column: 2; color: var(--text); font: 300 30px/30px var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.fp-brand-say { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; color: var(--text-2); font: 500 12px/16px var(--font); white-space: nowrap; }
+.fp-brand-say i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--good); }
+.fp-brand-say i[data-level="look"] { background: var(--look); }
+.fp-brand-say i[data-level="off"] { background: var(--h-gray); }
+:is(.fp-brand-btn, .fp-me):active { background: var(--surface); }
+.fp-brand-btn:active { transform: scale(.985); }
+.fp-brand .sh-menu { grid-column: 1 / -1; }
+
+.fp-group { margin-top: 16px; }
+.fp-label { padding: 0 10px 5px; color: var(--text-3); font: 600 11px/14px var(--font); }
+.fp-item { height: 32px; border-radius: 8px; font: 500 13px var(--font); }
+.fp-item svg { color: var(--data); stroke-width: 1.9; }
+.fp-item:is([aria-current="page"], [aria-current="location"]) { background: var(--sel); color: var(--text); font-weight: 600; }
+.fp-item:is([aria-current="page"], [aria-current="location"]) svg { color: var(--data); }
+.fp-item:is([aria-current="page"], [aria-current="location"]) .fp-count { background: var(--look-bg); color: var(--look-text); }
+.fp-count { border-radius: 9px; background: var(--look-bg); color: var(--look-text); font-weight: 600; }
+/* Search: a filled field with no border, the way a system search field sits in a sidebar. */
+.fp-search { height: 32px; margin-bottom: 2px; border: 0; background: var(--well); box-shadow: none; color: var(--text-3); }
+.fp-search svg { color: var(--text-3); }
+.fp-setup { border-radius: 14px; box-shadow: var(--shadow-card); }
+.fp-me span { background: var(--well); box-shadow: none; }
+.fp-menu-dot { background: var(--look); }
+@media (min-width: 761px) {
+  .shell-fpanel.mini .fp-frame { grid-template-columns: 56px minmax(0, 1fr); }
+  .shell-fpanel.mini .fp-brand { display: flex; flex-direction: column; }
+  .shell-fpanel.mini :is(.fp-word, .fp-brand-now, .fp-brand-say) { display: none; }
+  .shell-fpanel.mini .fp-brand-btn { display: grid; grid-template-columns: auto; padding: 5px; border-radius: 10px; }
+  .shell-fpanel.mini .fp-brand-btn .fp-logo { display: grid; }
+  .shell-fpanel.mini .fp-search { width: 36px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .fp-brand-btn:hover { background: var(--surface); box-shadow: var(--shadow-card), 0 0 0 1px var(--line-strong); }
+  .fp-item.fp-search:hover { background: color-mix(in srgb, var(--text) 9%, var(--ground)); color: var(--text-2); }
+}
+@media (max-width: 760px) {
+  .fp-top { border-bottom: 0; }
+  .fp-side.open .fp-nav { padding: 6px 12px 8px; }
+  .fp-item { height: 44px; border-radius: 10px; }
+  .fp-search { height: 44px; }
+}
+
+/* ---------- Pages ---------- */
+.page-head { padding: 30px 0 18px; border-bottom: 0; }
+.page-head h1 { letter-spacing: -.03em; }
+.page-head .sub { color: var(--text-2); }
+
+/* ---------- Home ---------- */
+/* A tile is a card. */
+.dw[data-frame="tile"] { --tile: var(--card); padding: 16px 18px 16px; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+.dw[data-frame="tile"]:not(.tone-dark) { --chip: var(--card-well); --surface: var(--tile); }
+.dw.tone-dark[data-frame="tile"] { padding: 16px 18px; border-radius: var(--r-card); }
+.dash.editing .dw::after { border-radius: calc(var(--r-card) + 7px); }
+
+/* Every widget opens the same way: its name in small capitals with its icon, in grey. The figure that matters most
+   sits under it, large and light. */
+.dw .pl-head h2, .dw .f-todo-head h2, .cap-label {
+  display: flex; align-items: center; gap: 6px; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); text-transform: uppercase; white-space: nowrap;
+}
+.dw .pl-head h2::before, .dw .f-todo-head h2::before {
+  content: ""; width: 13px; height: 13px; flex: none; background: currentColor;
+  -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat;
+}
+.dw .pl-head .f-faint { display: block; margin-top: 6px; color: var(--text-2); font-size: 13px; line-height: 18px; }
+.pl-figure b { font: var(--t-figure); letter-spacing: -.03em; }
+.pl-figure span { color: var(--text-2); font-size: 13px; font-weight: 600; }
+/* Under the label: the headline figure, large and light, with its one word beside it, then a line of plain words. */
+.dw .pl-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.dw .pl-head > div:first-child { display: contents; }
+.dw .pl-head h2 { order: 0; }
+.dw .pl-figure { order: 1; display: flex; align-items: baseline; justify-content: flex-start; gap: 8px; margin-top: 10px; text-align: left; }
+.dw .pl-figure b { font: 300 40px/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.dw .pl-figure.look b { color: var(--text); }
+.dw .pl-figure.look span { color: var(--warn); }
+.dw .pl-figure span { color: var(--text); font: 600 14px/1 var(--font); }
+.dw .pl-head .f-faint { order: 2; }
+.dw .pl-head:has(.pl-figure) .f-faint { margin-top: 8px; }
+.f-pane { gap: 16px; }
+@container wbox (max-height: 260px) { .dw .pl-head .f-faint { display: none; } .dw .pl-figure b { font-size: 34px; } }
+
+/* One blue for every chart on Home. Orange is only the day, the game or the fan that ran hot. */
+.bl-temps { --s-c: color-mix(in srgb, var(--data) 18%, var(--surface)); --s-c-ink: var(--data-mark); --s-a: color-mix(in srgb, var(--data) 38%, var(--surface)); --s-mark-a: var(--s-a); --s-ink: var(--data-mark); --s-b: var(--data); }
+.pl-cap-name:is(.a, .b, .c) { color: var(--text-2); }
+.pl-cap.b { color: #FFFFFF; }
+:root[data-theme="dark"] .pl-cap.b:not(.top), .tone-dark .pl-cap.b:not(.top) { color: #0B1220; }
+.bl-temps :is(.pl-big-bar > i, .pl-strip > span > i) { background: var(--data); }
+.bl-temps :is(.pl-big-bar.top > i, .pl-strip > span.top > i) { background: var(--look); }
+.pl-key i, .pl-key i.a { background: color-mix(in srgb, var(--data) 45%, var(--surface)); }
+.pl-key i.b { background: var(--data); }
+.bl-fans { --s-c: color-mix(in srgb, var(--data) 32%, var(--surface)); --s-a: color-mix(in srgb, var(--data) 62%, var(--surface)); --s-mark-a: var(--data); --s-b: var(--data); }
+.bl-week { --s-a: var(--data-soft); --s-b: var(--look); }
+.pl-tl-pill.played { --ev: color-mix(in srgb, var(--data) 20%, var(--surface)); --ev-ink: var(--data-mark); }
+.pl-tl-pill.background { --ev: var(--surface-2); --ev-ink: var(--text-2); }
+.pl-games i { background: var(--data-soft); color: var(--data-mark); }
+.f-store { --st-0: var(--data); --st-1: color-mix(in srgb, var(--data) 55%, var(--surface)); --st-2: color-mix(in srgb, var(--data) 28%, var(--surface)); }
+
+/* Temperatures, day by day, as a forecast: the day, its coolest figure in grey, the day's range on a track every day
+   shares, and its hottest figure. The dot is the middle figure. */
+.pl-fc { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pl-fc-row { flex: 1; min-height: 30px; max-height: 64px; display: grid; grid-template-columns: 52px 40px minmax(0, 1fr) 40px; align-items: center; column-gap: 12px; border-top: 1px solid var(--line); }
+.pl-fc-head { flex: none; min-height: 22px; border-top: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); text-transform: uppercase; }
+.pl-fc-key { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.pl-fc-key i { width: 8px; height: 8px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 0 2px var(--data); }
+.pl-fc-day { color: var(--text); font-size: 15px; font-weight: 500; }
+.pl-fc-row.today .pl-fc-day { font-weight: 600; }
+.pl-fc-lo, .pl-fc-hi { font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+.pl-fc-lo { color: var(--text-3); }
+.pl-fc-hi { color: var(--text); }
+.pl-fc-head :is(.pl-fc-lo, .pl-fc-hi) { color: inherit; font: inherit; letter-spacing: inherit; }
+.pl-fc-row.top .pl-fc-hi { color: var(--warn); font-weight: 600; }
+.pl-fc-track { position: relative; height: 8px; border-radius: var(--r-pill); background: var(--s-track); }
+.pl-fc-range { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: var(--r-pill); background: var(--data); transform-origin: left center; }
+.pl-fc-row.top .pl-fc-range { background: var(--look); }
+.pl-fc-dot { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 0 2px var(--data); }
+.pl-fc-row.top .pl-fc-dot { box-shadow: 0 0 0 2px var(--look); }
+.pl-fc.grow .pl-fc-range { animation: pl-fc-run 420ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 30ms); }
+.pl-fc.grow .pl-fc-dot { animation: pl-fade 200ms ease-out backwards; animation-delay: calc(var(--i) * 30ms + 260ms); }
+@keyframes pl-fc-run { from { transform: scaleX(.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pl-fc.grow :is(.pl-fc-range, .pl-fc-dot) { animation: none; } }
+@container tile (max-width: 420px) { .pl-fc-row { grid-template-columns: 44px 34px minmax(0, 1fr) 34px; column-gap: 8px; } .pl-fc-day, .pl-fc-lo, .pl-fc-hi { font-size: 14px; } }
+
+/* A small Fans card: a dial, the fastest fan against its own top speed. */
+.pl-dial { position: relative; flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 2px; }
+.pl-dial svg { grid-row: 1; grid-column: 1; height: 100%; max-width: 100%; aspect-ratio: 1; overflow: visible; }
+.pl-dial circle { fill: none; stroke-width: 9; stroke-linecap: round; }
+.pl-dial .tr { stroke: var(--s-track); }
+.pl-dial .vl { stroke: var(--data); }
+.pl-dial.warn .vl { stroke: var(--look); }
+.pl-dial .kn { fill: #FFFFFF; stroke: var(--data); stroke-width: 2.5; }
+.pl-dial.warn .kn { stroke: var(--look); }
+.pl-dial .pl-stat { grid-row: 1; grid-column: 1; align-self: center; justify-items: center; gap: 2px; }
+.pl-dial .pl-stat b { font: 400 28px/1 var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.pl-dial .pl-stat small { color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); text-transform: uppercase; }
+.pl-dial-says { color: var(--text-2); font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.bl-fans.compact { gap: 6px; }
+
+/* The hero: the PC on the ground itself, its temperatures in a row under it, large and light. */
+.f-verdict { font: 700 36px/1.08 var(--font); letter-spacing: -.035em; }
+.f-greet { color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); text-transform: uppercase; }
+.f-reads.figures .f-read > span::before { content: none; }
+.f-reads.figures .f-read > span { color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); text-transform: uppercase; }
+.f-reads.figures .f-read b, .f-pc.hero .f-reads.figures .f-read b { font: 300 38px/1 var(--font); letter-spacing: -.04em; }
+.f-reads.figures, .f-reads.figures:has(.f-read:nth-child(4)) { border-top: 0; }
+.f-score { width: 64px; height: 64px; }
+.f-score svg { stroke-width: 11; }
+.f-score b { font: 600 20px/1 var(--font); }
+.f-check { background: var(--well); }
+.f-pc.hero .f-views { background: var(--well); }
+.f-todo-asks h3 { font: var(--t-cap); letter-spacing: var(--cap-space); text-transform: uppercase; }
+.f-todo-asks button { background: var(--surface); box-shadow: var(--shadow-card); }
+.dw[data-frame="tile"] .f-todo-asks button { background: var(--surface-2); box-shadow: none; }
+
+/* ---------- Every other page: the same cards ---------- */
+/* A section is a card on the ground, opened by its label in small capitals. */
+.fp-main :is(.card, .lp-parts, .ln-lane, .lg-section, .parts, .set-group, .set-folds, .stage-card) {
+  --bg: var(--surface); --surface-2: var(--card-well);
+  border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card);
+}
+.fp-main .card { padding: 6px 20px 10px; }
+.page-head + .card { margin-top: 0; }
+.fp-main :is(.card-head h2:not(.plain-h), .ln-title, .lg-h, .parts-h, .set-group-label) {
+  color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); text-transform: uppercase;
+}
+.tabs, .lg-views { box-shadow: none; }
+
+/* My PC: the PC stands in one card, its parts are listed in another. */
+.fp-main .parts { padding: 16px 20px 8px; }
+
+/* Logs: the table of readings is a card, and so is each chart. */
+.fp-main .lp-parts { padding: 6px 18px 10px; }
+.fp-main .ln.side { gap: 16px; }
+.fp-main .ln-lane { padding: 16px 18px 14px; border-top: 0; }
+.fp-main .lg-section { padding: 16px 20px 10px; border-top: 0; }
+
+/* Settings: each section's controls sit in a card beside its name. */
+.fp-main .set-section { border-top: 0; }
+.fp-main :is(.set-group, .set-folds) { overflow: hidden; }
+.set-group-label { padding: 0 16px; }
+
+/* Ask: your words in the one blue, Rig's on the ground, and a round white field to type in. */
+:root { --tint-fill: #2A69D0; }
+.msg.you .bubble { background: var(--tint-fill); color: #FFFFFF; border-radius: 20px 20px 6px 20px; }
+.chat-composer { border: 0; border-radius: 24px; background: var(--surface); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); }
+.chat-send { background: var(--tint-fill); color: #FFFFFF; }
+.fp-main .ai-fix { border: 0; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+.followups button { border: 0; box-shadow: var(--shadow-card); }
+
+/* A page's views are a segmented control: a quiet track, the view you're on a white chip on it. */
+.lg-views { flex: none; align-self: flex-start; max-width: 100%; gap: 2px; margin: 0; padding: 3px; border-radius: var(--r-pill); background: var(--well); }
+.lg-views a { height: 30px; padding: 0 14px; border-radius: var(--r-pill); box-shadow: none; font-size: 13px; transition: color 120ms ease, background-color 120ms ease; }
+.lg-views a[aria-current="page"] { background: var(--raised, var(--surface)); box-shadow: var(--shadow-sm); color: var(--text); font-weight: 600; }
+.lg-views-row { box-shadow: none; justify-content: space-between; }
+.lg-views-row .lg-views { flex: 0 1 auto; }
+.page-head.has-tabs { row-gap: 16px; }
+.page-head.has-tabs > .lg-views { margin-right: auto; }
+.seg { background: var(--well); box-shadow: none; }
+.seg button[aria-pressed="true"] { box-shadow: var(--shadow-sm); }
+.surface-card .seg, .dw[data-frame="tile"] .seg, .fp-main :is(.card, .set-group, .lp-parts, .ln-lane) .seg { background: var(--surface-2); }
+
+/* On is green, the way a switch is anywhere. */
+.switch[aria-checked="true"] i { background: var(--good); }
+
+/* My PC's parts: a plain list, each part's temperature large and light at the row's end. */
+.part-txt .pt::before { content: none; }
+.part-txt .pn { padding-left: 0; }
+.part-temp { font-size: 26px; font-weight: 300; letter-spacing: -.035em; }
+.part-temp.faint { font-size: 14px; font-weight: 500; letter-spacing: 0; }
+.fp-main .stage-tools { border-radius: var(--r-pill); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); }
+.fp-main .stage-tools .btn { border-radius: var(--r-pill); }
+
+/* While customizing, the bar stands where the page's own buttons were. */
+.f-home[data-editing] .f-head { visibility: hidden; }
+/* In the phone's list nothing sets a card's height, so the dial keeps a size of its own. */
+.dash[data-cols="1"] .pl-dial svg { height: 168px; }
+.dash[data-cols="1"] .pl-fc-row { flex: none; height: 44px; }

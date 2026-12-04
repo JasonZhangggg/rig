@@ -770,18 +770,19 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
  * A new Home answers "is my PC OK, and what should I do", then shows the week. The readout over the grid gives the
  * verdict and the score. Under it, on the page itself, sits what needs a look. The PC in 3D stands beside both at the
  * right edge of the first row, where Home draws it as the page's hero (see heroShare), with each part's temperature now
- * large beneath it: the one place a live temperature shows. Then the week's temperatures as pills in a large tile,
- * beside two small tiles, storage and the fans, and last the evenings across the page, open on it. So the page mixes tiles with
- * widgets that sit open, large with small. `cell` is where each sits on the wide grid; `tablet` is its preset size on
+ * large beneath it. Then cards, large, medium and small: the week's temperatures as a range for each day, beside two small
+ * cards, storage and the fans, over a medium one with the last hour live, and last the evenings across the page. So the
+ * page mixes cards with widgets that sit open, large with small. `cell` is where each sits on the wide grid; `tablet` is its preset size on
  * the narrower one, where they stack. The part by part list, Health, the other charts and the rest wait in Add widget.
  */
 export const HOME_FIRST: { kind: Kind; cell: [number, number, number, number]; tablet: SizeName; frame: Frame; style?: string; opts?: Record<string, OptValue> }[] = [
   { kind: "todo", cell: [0, 0, 7, 4], tablet: "full", frame: "open" },
   { kind: "model", cell: [7, 0, 5, 4], tablet: "wide", frame: "open", opts: { specs: false } },
-  { kind: "temps", cell: [0, 4, 7, 6], tablet: "full", frame: "tile" },
-  { kind: "storage", cell: [7, 4, 5, 3], tablet: "m", frame: "tile" },
-  { kind: "fans", cell: [7, 7, 5, 3], tablet: "m", frame: "tile" },
-  { kind: "evenings", cell: [0, 10, 12, 5], tablet: "full", frame: "open" },
+  { kind: "temps", cell: [0, 4, 6, 6], tablet: "full", frame: "tile", style: "rows" },
+  { kind: "storage", cell: [6, 4, 3, 3], tablet: "m", frame: "tile" },
+  { kind: "fans", cell: [9, 4, 3, 3], tablet: "m", frame: "tile" },
+  { kind: "trend", cell: [6, 7, 6, 3], tablet: "wide", frame: "tile" },
+  { kind: "evenings", cell: [0, 10, 12, 5], tablet: "full", frame: "tile" },
 ];
 
 /**

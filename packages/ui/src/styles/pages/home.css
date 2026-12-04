@@ -399,25 +399,6 @@
 .dw[data-frame="open"] .pl-cap.b.top { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--s-b); }
 
 /* Temperatures, range rows: a row a day, a line from idle to peak, and the figures in columns. */
-.pl-rt { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; }
-.pl-rt-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) repeat(var(--cols), 48px); align-items: center; column-gap: 14px; flex: 1; min-height: 28px; max-height: 44px; border-top: 1px solid var(--line); }
-.pl-rt-head { flex: none; min-height: 26px; border-top: 0; color: var(--text-3); font-size: 12px; font-weight: 500; }
-.pl-rt-head > span:nth-child(n + 3) { text-align: right; }
-.pl-rt-scale { display: flex; justify-content: space-between; }
-.pl-rt-scale > span { width: 0; display: flex; justify-content: center; white-space: nowrap; }
-.pl-rt-scale > span:first-child { justify-content: flex-start; }
-.pl-rt-scale > span:last-child { justify-content: flex-end; }
-.pl-rt-day { color: var(--text-2); font-size: 13px; font-weight: 500; }
-.pl-rt-row.today .pl-rt-day { color: var(--text); }
-.pl-rt-plot { position: relative; align-self: stretch; background: linear-gradient(to right, var(--s-track) 1px, transparent 1px) 0 0 / calc(100% / var(--ticks)) 100% repeat-x; box-shadow: inset -1px 0 0 var(--s-track); }
-.pl-rt-range { position: absolute; top: 50%; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--s-track); }
-.pl-rt-mark { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 3px; }
-.pl-rt-mark.c { background: var(--s-c); }
-.pl-rt-mark.a { background: var(--s-a); }
-.pl-rt-mark.b { background: var(--s-b); }
-.pl-rt-n { color: var(--text-2); font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
-.pl-rt-n.b { color: var(--text); font-weight: 500; }
-.pl-rt-n.top { color: var(--warn); }
 
 /* Temperatures, big numbers: each day's peak large, the others small under it. */
 .pl-big { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
@@ -439,9 +420,6 @@
   .pl-big-day { padding-left: 6px; }
   .pl-big-day span { gap: 3px; font-size: 12px; }
   .pl-big-day span i { width: 6px; height: 6px; }
-  .pl-rt-row { grid-template-columns: 34px minmax(0, 1fr) repeat(var(--cols), 34px); column-gap: 8px; }
-  .pl-rt-n { font-size: 14px; }
-  .pl-rt-scale > span:not(:first-child):not(:last-child) { visibility: hidden; }
 }
 @container wbox (max-width: 300px) {
   .pl-big-day { padding-left: 4px; gap: 6px; }
@@ -535,14 +513,12 @@
 @keyframes pl-run { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes pl-fade { from { opacity: 0; } to { opacity: 1; } }
 .pl-caps.grow .pl-cap-stack { animation: pl-rise 340ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 22ms); }
-.pl-rt.grow .pl-rt-plot,
 .pl-tl.grow .pl-tl-bar::before,
 .pl-tl.grow .pl-tl-pill { animation: pl-run 380ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 24ms); }
 .pl-tl.grow .pl-tl-label,
 .pl-big.grow .pl-big-day { animation: pl-fade 300ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 24ms + 120ms); }
 @media (prefers-reduced-motion: reduce) {
   .pl-caps.grow .pl-cap-stack,
-  .pl-rt.grow .pl-rt-plot,
   .pl-tl.grow .pl-tl-bar::before,
   .pl-tl.grow .pl-tl-pill,
   .pl-tl.grow .pl-tl-label,
@@ -736,9 +712,6 @@
 @container home (max-width: 640px) {
   .f-home { --home-gap: 16px; }
   .f-head-tools { flex-wrap: wrap; }
-  .pl-rt-row { grid-template-columns: 32px minmax(0, 1fr) repeat(var(--cols), 40px); column-gap: 6px; }
-  .pl-rt-head { font-size: 11px; }
-  .pl-rt-n { font-size: 14px; }
   .pl-tl-row, .pl-tl-axis { grid-template-columns: 34px minmax(0, 1fr); column-gap: 8px; }
   .pl-caps { gap: 3px; }
   .pl-cap { --cap-h: 50px; font-size: 12px; }
@@ -841,9 +814,6 @@
 .pl-cap-name.b { color: var(--p-gpu-text); font-weight: 600; }
 .pl-cap-name.a { color: var(--p-gpu-text); }
 .pl-cap-name.c { color: var(--p-cpu-text); }
-.pl-rt-mark.b, .pl-big-bar.top > i, .pl-strip > span.top > i { background: var(--look); }
-.pl-rt-mark.a { background: var(--p-gpu); }
-.pl-rt-mark.c { background: var(--p-cpu); }
 .bl-temps .pl-big-bar > i, .bl-temps .pl-strip > span > i { background: var(--p-gpu); }
 .pl-key { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--text-2); font-size: 12px; font-weight: 500; }
 .pl-key span { display: inline-flex; align-items: center; gap: 7px; }
