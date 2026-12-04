@@ -78,5 +78,21 @@ describe("stylesheet", () => {
       expect(rules.get(item)?.["margin-bottom"] ?? "0", `${item} margin-bottom`).not.toMatch(/^-/);
     }
   });
+
+  // On a phone the toast's Undo was 28 px tall and a startup switch 24 px, and the toast covered a sheet's buttons.
+  it("gives a phone 44 px targets for Undo and switches, and keeps the toast off an open dialog's buttons", () => {
+    const phone = new Map(), all = new Map();
+    for (const file of cssFiles(stylesDir)) {
+      postcss.parse(readFileSync(file, "utf8")).walkRules((rule) => {
+        const decls = Object.fromEntries(rule.nodes.filter((d) => d.type === "decl").map((d) => [d.prop, d.value]));
+        const atPhone = rule.parent?.type === "atrule" && /max-width:\s*760px/.test(rule.parent.params);
+        for (const sel of rule.selectors) (atPhone ? phone : all).set(sel, { ...(atPhone ? phone : all).get(sel), ...decls });
+      });
+    }
+    const px = (v) => parseFloat(v ?? "0");
+    expect(px(phone.get(".toast .btn")?.height)).toBeGreaterThanOrEqual(44);
+    expect(px(phone.get(".switch.set-toggle")?.["min-height"])).toBeGreaterThanOrEqual(44);
+    expect(all.get("body:has(.scrim) .toast")?.bottom).toBe("auto");
+  });
 });
 
