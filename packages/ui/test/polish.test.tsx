@@ -46,10 +46,22 @@ describe("Greeting", () => {
   it("greets a signed-in person by first name, and nobody in the demo", async () => {
     const jason: Account = { id: "u1", name: "Jason Miller", email: "jason@example.com" };
     render(<RigApp client={webClient({ account: async () => jason })} />);
-    expect((await screen.findByRole("heading", { level: 1 })).textContent).toMatch(/^Good (morning|afternoon|evening), Jason$/);
+    expect(await screen.findByText(/^Good (morning|afternoon|evening), Jason$/)).toBeTruthy();
     cleanup();
     render(<RigApp client={new DemoClient()} />);
-    expect((await screen.findByRole("heading", { level: 1 })).textContent).toMatch(/^Good (morning|afternoon|evening)$/);
+    expect(await screen.findByText(/^Good (morning|afternoon|evening)$/)).toBeTruthy();
+  });
+
+  it("opens a new Home on how the PC is doing and what to look at, with the week's charts left for Add widget", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    const lead = await screen.findByRole("region", { name: /^How .+ is doing$/ });
+    expect(lead.textContent).toMatch(/ is running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)\./);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Home");
+    const tiles = (await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent);
+    expect(tiles[0]).toMatch(/^Things to look at/);
+    expect(screen.getByRole("heading", { name: "Health" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Storage" })).toBeTruthy();
+    for (const name of ["Temperatures", "Fans", "Ask Rig"]) expect(screen.queryByRole("heading", { name })).toBeNull();
   });
 });
 

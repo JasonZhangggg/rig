@@ -1,4 +1,5 @@
 // Alerts in Things to look at, and the switches that turn each kind off on this device.
+import { seedClassicHome } from "./classic-home";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withAlerts, type Alert, type PC } from "@rig/core";
@@ -36,7 +37,7 @@ const todo = async () => within((await screen.findByText("Things to look at")).c
 const rows = async () => within((await todo()).getByRole("list")).getAllByRole("button").map((b) => b.querySelector("b")!.textContent);
 
 describe("alerts in Things to look at", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
   afterEach(() => cleanup());
 
   it("shows the demo desktop's graphics card running hotter than it used to", async () => {
@@ -92,7 +93,7 @@ describe("alerts in Things to look at", () => {
   it("counts only the kinds left on in Home's status line", async () => {
     render(<RigApp client={demoCounting([full, hot])} />);
     await (await todo()).findByText(hot.title);
-    const health = within(screen.getByRole("heading", { level: 1 }).closest("header")!);
+    const health = within(screen.getByRole("region", { name: /^How .+ is doing$/ }));
     expect(health.getByText(/2 things need a look\./)).toBeTruthy();
     await act(async () => { setAlertKind("too-hot", false); });
     await waitFor(() => expect(health.getByText(/One thing needs a look\./)).toBeTruthy());

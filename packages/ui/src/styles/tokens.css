@@ -1,20 +1,23 @@
-/* Rig's design tokens. Graphite and warm greys carry the chrome; color lives
-   only in data, in the brass set below. Settings, Appearance, overrides these
-   on the page (see appearance.ts), so these are the defaults. */
+/* Rig's design tokens. The chrome is cool, near-monochrome grey: a light ground that the sidebar sits on, and one white
+   panel for the page. Color lives only in data and status, in the brass set below. Settings, Appearance, overrides
+   these on the page (see appearance.ts), so these are the defaults. */
 :root {
-  --font: "Inter Tight Variable", "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --fs: 15px;
+  --font: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --fs: 14px;
 
-  --ground: #E4E1DA;
-  --band: #EAE7E1;
-  --bg: #F2F0EC;
+  /* The ground is the window and the sidebar on it. The band is one step down, for what sits on the ground.
+     Pages are on the surface; --bg is the quiet fill inside them (wells, tracks, a hovered row). */
+  --ground: #F4F4F5;
+  --band: #ECECEE;
+  --bg: #F7F7F8;
   --surface: #FFFFFF;
-  --surface-2: #F2F0EC;
-  --line: rgba(27, 27, 31, .10);
-  --line-strong: rgba(27, 27, 31, .18);
+  --surface-2: #F7F7F8;
+  --line: rgba(27, 27, 31, .08);
+  --line-strong: rgba(27, 27, 31, .14);
   --text: #1B1B1F;
-  --text-2: #5E5D59;
-  --text-3: #65645F;
+  --text-2: #5C5D63;
+  --text-3: #6C6D74;
   --graphite: #1B1B1F;
   --graphite-2: #26262B;
   --foam: #ECE8FA;
@@ -22,7 +25,9 @@
   --primary-text: #FFFFFF;
   --focus: var(--graphite);
   /* Selection is neutral, as in most apps: a gray fill for a picked row or item, a raised white chip in a segmented control. Color is for data and status. */
-  --sel: color-mix(in srgb, var(--text) 8%, transparent);
+  --sel: color-mix(in srgb, var(--text) 7%, transparent);
+  /* Under the pointer: lighter than a pick, so the two never read the same. */
+  --hover: color-mix(in srgb, var(--text) 4%, transparent);
 
   /* Data colors: pale gold is settled, rust needs a look, warm grey is what's normal. */
   --good: #E6D3A3; --good-mark: #7C6A3A; --good-text: #6A5A2E; --good-bg: #F3EDDD;
@@ -40,26 +45,38 @@
   /* Chart series on light cards: a is the usual reading, b needs a look, c is expected. */
   --s-a: var(--good); --s-mark-a: var(--good-mark); --s-b: var(--look); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
-  --s-track: rgba(27, 27, 31, .10); --s-dim: rgba(27, 27, 31, .08); --s-edge: rgba(27, 27, 31, .08);
+  --s-track: rgba(27, 27, 31, .08); --s-dim: rgba(27, 27, 31, .06); --s-edge: rgba(27, 27, 31, .08);
 
-  /* Type: one size per job, so a page reads in order. The page title, then each tile's title,
-     then its one headline number, then labels. Body text is --fs. */
-  --t-page: 500 clamp(2rem, 2.4vw, 2.5rem)/1.05 var(--font);
-  --t-title: 600 18px/1.25 var(--font);
-  --t-figure: 500 2rem/1 var(--font);
-  --t-label: 600 13px/1.3 var(--font);
+  /* Type: hierarchy comes from weight and color, not size. The page's name in its bar, the one lead line a page may
+     open with, a section's title, a headline number, and labels. Body text is --fs. */
+  --t-page: 500 14px/20px var(--font);
+  --t-lead: 600 20px/1.3 var(--font);
+  --t-title: 600 14px/1.4 var(--font);
+  --t-figure: 500 24px/1 var(--font);
+  --t-label: 500 12px/1.3 var(--font);
 
-  --r: 28px;
-  --r-sm: 14px;
+  /* Corners: panels, dialogs and cards take --r, controls and rows --r-sm. A pill is for a status badge, a switch
+     or a dot, never a button. */
+  --r: 10px;
+  --r-sm: 6px;
   --r-pill: 999px;
-  --scrim: rgba(27, 27, 31, .36);
-  --gap: 14px;
+  /* Controls: one height for buttons and fields, a smaller one inside rows and bars. */
+  --ctl: 32px;
+  --ctl-sm: 28px;
+  /* The bar at the top of every page, how far the page's panel sits in from the window's edge, and the room inside it. */
+  --bar: 44px;
+  --inset: 8px;
+  --page-pad: 24px;
+  --scrim: rgba(27, 27, 31, .32);
+  --gap: 12px;
   /* How far a small text button's words sit in from its edge (padding and border). A text button at a column's edge
      hangs out by this much, so its words line up with the text above it. */
-  --hang: 14px;
-  /* The same for a full-size text button (18px padding and its border), like a sheet's Close. */
-  --hang-lg: 19px;
-  --shadow-lg: 0 24px 60px rgba(27, 27, 31, .16), 0 2px 6px rgba(27, 27, 31, .06);
+  --hang: 11px;
+  /* The same for a full-size text button, like a sheet's Close. */
+  --hang-lg: 13px;
+  --shadow-sm: 0 1px 2px rgba(27, 27, 31, .05);
+  --shadow-md: 0 4px 16px rgba(27, 27, 31, .08), 0 1px 3px rgba(27, 27, 31, .05);
+  --shadow-lg: 0 16px 48px rgba(27, 27, 31, .14), 0 2px 6px rgba(27, 27, 31, .06);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -70,9 +87,10 @@
 /* Graphite tiles inside a light page. Data uses the full brass set, with dark ink on the brass and rust fills. */
 .tone-dark {
   --surface: var(--graphite); --surface-2: var(--graphite-2);
-  --text: #F4F3F0; --text-2: #BDBBB5; --text-3: #A3A29C;
+  --text: #F4F4F5; --text-2: #BBBBC1; --text-3: #A1A1A8;
   --line: rgba(255, 255, 255, .10);
   --sel: color-mix(in srgb, var(--text) 10%, transparent);
+  --hover: color-mix(in srgb, var(--text) 6%, transparent);
   --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: var(--text);
   --s-a: var(--good); --s-mark-a: var(--good-on-dark); --s-b: var(--look); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);

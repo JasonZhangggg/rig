@@ -4,8 +4,8 @@
 .f-pbp { container: pbp / inline-size; min-width: 0; height: 100%; display: flex; flex-direction: column; gap: 14px; }
 .pbp-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 20px; }
 .pbp-head > div { min-width: 0; }
-.pbp-head h2 { margin-top: 4px; color: var(--text); font: 600 clamp(1.25rem, 2.4cqi, 1.5rem)/1.2 var(--font); letter-spacing: -.02em; text-wrap: balance; }
-.pbp-head p { margin-top: 6px; color: var(--text-2); font-size: 14.5px; line-height: 1.45; }
+.pbp-head h2 { margin-top: 4px; color: var(--text); font: 600 16px/1.3 var(--font); letter-spacing: -.005em; text-wrap: balance; }
+.pbp-head p { margin-top: 4px; color: var(--text-2); font-size: 13px; line-height: 1.45; }
 .pbp-head .look { color: var(--look-text); }
 .pbp-head .f-link { flex: none; }
 
@@ -30,12 +30,12 @@
   .pbp-row { transition: none; }
 }
 .pbp-row > span { min-width: 0; display: grid; gap: 2px; }
-.pbp-row b { font-weight: 600; }
-.pbp-name b { overflow: hidden; font-size: 14.5px; white-space: nowrap; text-overflow: ellipsis; }
-.pbp-name small { color: var(--text-2); font-size: 13px; font-weight: 500; }
+.pbp-row b { font-weight: 500; }
+.pbp-name b { overflow: hidden; font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
+.pbp-name small { color: var(--text-2); font-size: 13px; font-weight: 400; }
 .pbp-state > span { overflow: hidden; color: var(--text-2); font-size: 13px; line-height: 1.35; white-space: nowrap; text-overflow: ellipsis; }
 .pbp-now { justify-items: end; text-align: right; }
-.pbp-now b { font-size: 17px; font-weight: 500; line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pbp-now b { font-size: 15px; font-weight: 500; line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pbp-now b small { margin-left: 1px; color: var(--text-2); font-size: 12px; font-weight: 500; }
 .pbp-week { align-self: stretch; align-content: center; }
 .pbp-week > span:not(.pbp-track) { overflow: hidden; color: var(--text-3); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
@@ -64,7 +64,7 @@
 .dw[data-frame="open"] .pbp-dot { box-shadow: 0 0 0 2px var(--bg); }
 .pbp-dot.look { background: var(--look-text); }
 
-.pbp-key { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 12.5px; font-weight: 500; }
+.pbp-key { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 12px; font-weight: 500; }
 .pbp-key > span { display: inline-flex; align-items: center; gap: 7px; }
 .pbp-key i { display: block; flex: none; }
 .pbp-key .k-now { width: 9px; height: 9px; border-radius: 50%; background: var(--text); }

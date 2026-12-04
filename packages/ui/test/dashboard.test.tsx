@@ -1,5 +1,6 @@
 // Customizing Home on the page: widgets moved and resized from the keyboard and by pointer, hidden and added back,
 // undone, restyled, reset, and kept. The layout model on its own is tested in layout.test.ts.
+import { seedClassicHome } from "./classic-home";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -15,7 +16,7 @@ const at = (cells: Cell[], i: string) => cells.find((c) => c.i === i)!;
 const gaps = (cells: Cell[], cols = 12) => { let n = 0; for (let x = 0; x < cols; x++) { const col = cells.filter((c) => c.x <= x && x < c.x + c.w); n += Math.max(0, ...col.map((c) => c.y + c.h)) - col.reduce((s, c) => s + c.h, 0); } return n; };
 const overlapping = (cells: Cell[]) => cells.some((a) => cells.some((b) => a !== b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h));
 describe("customizing Home", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
   const customize = async () => {
@@ -147,15 +148,19 @@ describe("customizing Home", () => {
 
   it("puts everything back after asking first", async () => {
     await customize();
-    fireEvent.click(options("Temperatures").getByRole("button", { name: "Dark" }));
+    fireEvent.click(options("Health").getByRole("button", { name: "Dark" }));
     fireEvent.keyDown(document, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     const confirm = within(screen.getByRole("dialog", { name: "Reset Home?" }));
     fireEvent.click(confirm.getByRole("button", { name: "Keep my layout" }));
-    expect(screen.getByRole("heading", { name: "Temperatures" }).closest(".dw")!.classList.contains("tone-dark")).toBe(true);
+    expect(screen.getByRole("heading", { name: "Health" }).closest(".dw")!.classList.contains("tone-dark")).toBe(true);
+    expect(screen.getByRole("heading", { name: "Temperatures" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Reset Home?" })).getByRole("button", { name: "Reset Home" }));
-    expect(screen.getByRole("heading", { name: "Temperatures" }).closest(".dw")!.classList.contains("tone-dark")).toBe(false);
+    expect(screen.getByRole("heading", { name: "Health" }).closest(".dw")!.classList.contains("tone-dark")).toBe(false);
+    // Home as it ships: what needs a look, the PC, Health, Storage and its parts. The week's charts wait in Add widget.
+    expect(screen.getByRole("heading", { name: "Things to look at" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Temperatures" })).toBeNull();
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 

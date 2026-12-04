@@ -61,13 +61,14 @@ export function PCPage() {
     <div className={`page pc-page${picked ? " is-part" : ""}`}>
       {picked ? <PartHead part={parts[picked]} /> : (
         <>
-          <div className="page-head">
-            <div><h1>{pc.name}</h1><p className="sub">{sub}</p></div>
+          <div className="page-head pc-head">
+            <div><h1>{pc.name}</h1></div>
+            <nav className="lg-views pc-views" aria-label={`My ${machineWord(pc.kind)}`}>
+              {pcViews.map(([r, label]) => <a key={r} href={`#${r}`} aria-current={view === r ? "page" : undefined}>{label}</a>)}
+            </nav>
+            <p className="sub">{sub}</p>
             {view === "pc" && <button ref={customizeBtn} className="btn ghost sm" type="button" onClick={() => setCustomize(!customize)} aria-expanded={customize}>Customize</button>}
           </div>
-          <nav className="lg-views pc-views" aria-label={`My ${machineWord(pc.kind)}`}>
-            {pcViews.map(([r, label]) => <a key={r} href={`#${r}`} aria-current={view === r ? "page" : undefined}>{label}</a>)}
-          </nav>
         </>
       )}
       {view === "upgrades" ? <UpgradesTab ups={ups} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : (

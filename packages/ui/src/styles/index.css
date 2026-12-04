@@ -1,5 +1,5 @@
 /* Fonts ship with the app, so the desktop app works offline. */
-@import "@fontsource-variable/inter-tight";
+@import "@fontsource-variable/inter";
 @import "./tokens.css";
 @import "./base.css";
 @import "./components.css";

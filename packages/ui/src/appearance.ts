@@ -141,22 +141,23 @@ export const chromes: Chrome[] = [
   { id: "plum", name: "Plum", graphite: "#261B29", raised: "#332536" },
 ];
 
+/** The window's ground (the sidebar sits on it), a step down from it, and the quiet fill inside a page. Pages themselves are white. */
 export interface PageTone { id: string; name: string; ground: string; band: string; bg: string }
 export const pageTones: PageTone[] = [
-  { id: "warm", name: "Warm", ground: "#E4E1DA", band: "#EAE7E1", bg: "#F2F0EC" },
-  { id: "stone", name: "Stone", ground: "#E2E2E0", band: "#E9E9E7", bg: "#F2F2F1" },
-  { id: "mist", name: "Mist", ground: "#DEE2E7", band: "#E6E9ED", bg: "#F1F3F6" },
+  { id: "cool", name: "Cool", ground: "#F4F4F5", band: "#ECECEE", bg: "#F7F7F8" },
+  { id: "warm", name: "Warm", ground: "#F4F2EE", band: "#ECE9E3", bg: "#F8F6F3" },
+  { id: "mist", name: "Mist", ground: "#EEF1F5", band: "#E4E8EE", bg: "#F4F6F9" },
 ];
 
 export const cornerSets = [
-  { id: "rounded", name: "Rounded", r: 28, sm: 14 },
-  { id: "soft", name: "Soft", r: 18, sm: 10 },
-  { id: "square", name: "Square", r: 8, sm: 5 },
+  { id: "soft", name: "Soft", r: 10, sm: 6 },
+  { id: "rounded", name: "Rounded", r: 16, sm: 9 },
+  { id: "square", name: "Square", r: 4, sm: 3 },
 ] as const;
 
 export const densities = [
-  { id: "comfortable", name: "Comfortable", gap: 14, fs: 15 },
-  { id: "compact", name: "Compact", gap: 10, fs: 14 },
+  { id: "comfortable", name: "Comfortable", gap: 12, fs: 14 },
+  { id: "compact", name: "Compact", gap: 8, fs: 13 },
 ] as const;
 
 export const textSizes = [
@@ -183,7 +184,7 @@ export interface Appearance {
 }
 
 export const defaultAppearance: Appearance = {
-  palette: "brass", custom: { ...brass.colors }, chrome: "graphite", page: "warm", corners: "rounded", density: "comfortable", text: "default", motion: "system",
+  palette: "brass", custom: { ...brass.colors }, chrome: "graphite", page: "cool", corners: "soft", density: "comfortable", text: "default", motion: "system",
 };
 
 const oneOf = <T extends string>(v: unknown, ids: readonly { id: T }[], fallback: T): T => (ids.some((x) => x.id === v) ? (v as T) : fallback);

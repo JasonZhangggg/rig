@@ -51,10 +51,11 @@ describe("stylesheet", () => {
         for (const sel of rule.selectors) { phone[sel] ??= {}; rule.walkDecls((d) => { phone[sel][d.prop] = d.value; }); }
       });
     }
-    // Parts, Upgrades, Manuals and drivers and Safety measure 275px at 15px. The row has 346px, less 8px of room for focus
-    // rings and 15px for a scroll bar where Windows draws one.
+    // Parts, Upgrades, Manuals and drivers and Safety measure 239px at 13px, and each tab has its padding on both sides.
+    // The row has 346px, less 8px of room for focus rings and 15px for a scroll bar where Windows draws one.
     const gap = parseFloat(phone[".lg-views"]?.gap ?? "22");
-    expect(275 + 3 * gap).toBeLessThanOrEqual(346 - 8 - 15);
+    const pad = parseFloat((phone[".lg-views a"]?.padding ?? "0 10px").split(/\s+/)[1]);
+    expect(239 + 8 * pad + 3 * gap).toBeLessThanOrEqual(346 - 8 - 15);
     expect(phone[".fp-frame"]?.["grid-template-columns"] ?? phone[".shell-fpanel.mini .fp-frame"]["grid-template-columns"]).toMatch(/^minmax\(0,\s*1fr\)$/);
   });
 

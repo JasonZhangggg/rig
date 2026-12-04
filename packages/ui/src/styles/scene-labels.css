@@ -23,12 +23,12 @@
 .callouts[data-mode="callouts"] .co-mark.is-warn { background: var(--look); }
 /* A part behind something solid: its dot goes hollow. */
 .callouts[data-mode="callouts"] .co-mark.is-behind { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--co-ink), 0 0 0 2px var(--co-halo); }
-.callouts[data-mode="callouts"] .co-label { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font: 600 13px/1.25 var(--font); letter-spacing: -.005em; }
+.callouts[data-mode="callouts"] .co-label { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font: 500 13px/1.25 var(--font); letter-spacing: -.01em; }
 .callouts[data-mode="callouts"] .co-label[data-side="left"] { align-items: flex-end; text-align: right; }
 .co-value { font: 500 13px/1.2 var(--font); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .co-value.is-warn { color: var(--look-text); }
 .co-value.is-warn::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 5px 1px 0; border-radius: 50%; background: var(--look); }
-.co-code { font: 600 10.5px/1.3 var(--font); color: var(--text-3); letter-spacing: .06em; text-transform: uppercase; }
+.co-code { font: 500 11px/1.3 var(--font); color: var(--text-3); letter-spacing: .06em; text-transform: uppercase; }
 /* While one part is pointed at or picked, the others step back. */
 .callouts.has-focus .co-line:not(.is-hot), .callouts.has-focus .co-halo:not(.is-hot) { opacity: .22; }
 .callouts.has-focus .co-label:not(.is-hot), .callouts.has-focus .co-mark:not(.is-hot) { opacity: .45; }
@@ -38,7 +38,7 @@
 .callouts[data-mode="numbers"] .co-label, .callouts[data-mode="numbers"] .co-lines { display: none; }
 .callouts[data-mode="numbers"] .co-mark {
   display: grid; place-items: center; width: 22px; height: 22px; margin: -11px 0 0 -11px; box-sizing: border-box; border-radius: 50%;
-  background: var(--co-ink); color: #FFFFFF; font: 650 11.5px/1 var(--font); font-variant-numeric: tabular-nums;
+  background: var(--co-ink); color: #FFFFFF; font: 650 11px/1 var(--font); font-variant-numeric: tabular-nums;
   box-shadow: 0 0 0 2px #FFFFFF, 0 2px 8px rgba(0, 0, 0, .28); pointer-events: auto; cursor: pointer;
 }
 .callouts[data-mode="numbers"] .co-mark::before { content: attr(data-n); }
@@ -51,12 +51,12 @@
   border: 1px solid var(--line); border-radius: var(--r-sm); background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(10px); box-shadow: 0 10px 28px rgba(0, 0, 0, .07); pointer-events: auto;
 }
-.co-legend li { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 8px; cursor: pointer; font: 500 12.5px/1.25 var(--font); color: var(--text); }
-.co-legend li i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--co-ink); color: #FFFFFF; font: normal 650 10.5px/1 var(--font); }
+.co-legend li { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 8px; padding: 3px 6px; border-radius: var(--r-sm); cursor: pointer; font: 500 12px/1.25 var(--font); color: var(--text); }
+.co-legend li i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--co-ink); color: #FFFFFF; font: normal 650 11px/1 var(--font); }
 .co-legend li b { font-weight: 550; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.co-legend li b small { margin-left: 4px; color: var(--text-3); font-size: 10.5px; font-weight: 600; letter-spacing: .05em; }
+.co-legend li b small { margin-left: 4px; color: var(--text-3); font-size: 11px; font-weight: 500; letter-spacing: .05em; }
 .co-legend li span { color: var(--text-2); font-variant-numeric: tabular-nums; }
-.co-legend li span.is-warn { color: var(--look-text); font-weight: 600; }
+.co-legend li span.is-warn { color: var(--look-text); font-weight: 500; }
 .co-legend li.is-hot { background: var(--sel); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -75,10 +75,10 @@
 .po-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 14px; }
 .po-name { font: var(--t-title); letter-spacing: -.01em; }
 .po-label { color: var(--text-2); }
-.po-grid { display: grid; gap: 6px; justify-content: start; padding: 10px; margin-bottom: 14px; border-radius: 10px; background: #1d1f22; }
+.po-grid { display: grid; gap: 6px; justify-content: start; padding: 10px; margin-bottom: 14px; border-radius: var(--r-sm); background: #1d1f22; }
 .po-pin {
   display: grid; place-items: center; width: var(--po-pin); height: var(--po-pin); border-radius: 50%;
-  background: var(--c, #4a4c50); color: #fff; font: 600 12px/1 var(--font); font-variant-numeric: tabular-nums;
+  background: var(--c, #4a4c50); color: #fff; font: 500 12px/1 var(--font); font-variant-numeric: tabular-nums;
   box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18); transition: transform .15s var(--ease-out), opacity .15s;
 }
 .po-pin.is-first { border-radius: 5px; }
@@ -89,7 +89,7 @@
 /* Names right on the map: a colored bracket along the pins it names, the name on the far side of it. */
 .po-grid.is-labeled { column-gap: 11px; row-gap: 12px; padding: 12px 14px; }
 .po-tag {
-  display: flex; justify-content: center; min-width: 0; color: #e9e8e4; font: 600 11px/1.2 var(--font);
+  display: flex; justify-content: center; min-width: 0; color: #e9e8e4; font: 500 11px/1.2 var(--font);
   text-align: center; white-space: nowrap; cursor: default;
 }
 .po-tag.is-above { align-items: flex-end; padding-bottom: 4px; border-bottom: 2px solid var(--c); }
@@ -101,7 +101,7 @@
   .po-tag:hover { color: #fff; }
 }
 .po-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.po-legend li { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 9px; padding: 5px 6px; margin: 0 -6px; border-radius: 8px; }
+.po-legend li { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 9px; padding: 5px 6px; margin: 0 -6px; border-radius: var(--r-sm); }
 @media (hover: hover) and (pointer: fine) { .po-legend li:hover { background: var(--sel); } }
 .po-legend i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
 .po-legend b { font-weight: 550; }

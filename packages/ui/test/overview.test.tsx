@@ -1,5 +1,6 @@
 // The home charts on a PC with little or no history: calm words instead of
 // broken charts, and gaps instead of zeros.
+import { seedClassicHome } from "./classic-home";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fanTrend, insightContext, weekTemps, type HistoryPoint } from "@rig/core";
@@ -14,7 +15,7 @@ vi.mock("../src/styles/index.css", () => ({}));
 const { RigApp } = await import("../src/App");
 
 describe("Home charts", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
   it("says Rig is still learning on a PC with no history yet", async () => {

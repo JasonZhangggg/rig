@@ -7,29 +7,37 @@ body {
   background: var(--ground);
   color: var(--text);
   font: 400 var(--fs)/1.5 var(--font);
+  /* Inter's single-storey a and open digits, which read cleaner at 13 and 14px. */
+  font-feature-settings: "cv11", "ss01", "calt";
   -webkit-font-smoothing: antialiased;
 }
 button,
 input,
-select { font: inherit; color: inherit; }
+select { font: inherit; font-feature-settings: inherit; color: inherit; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 h1,
 h2,
 h3 { font-family: var(--font); margin: 0; text-wrap: balance; }
-h1 { font-size: 1.6em; font-weight: 500; letter-spacing: -.03em; }
-h2 { font-size: 1.08em; font-weight: 600; }
-h3 { font-size: 1em; font-weight: 600; }
+h1 { font: var(--t-lead); letter-spacing: -.015em; }
+h2 { font: var(--t-title); }
+h3 { font-size: 1em; font-weight: 500; }
 p { margin: 0; }
+b,
+strong { font-weight: 600; }
 
 .muted { color: var(--text-2); }
 .faint { color: var(--text-3); }
 .num { font-variant-numeric: tabular-nums; }
-.label { font-size: 12.5px; font-weight: 500; color: var(--text-3); }
+.label { font: var(--t-label); color: var(--text-3); }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 
 /* Numbers that change keep their width: a font shorthand resets this, so it is set again after them. */
 :is(.fig-n, .lg-tile-n, .pl-figure b, .pl-stat b, .f-store-num b, .fp-count) { font-variant-numeric: tabular-nums; }
-/* Under 16px, phones zoom the page when a field gets focus. */
+
+/* Under a finger, controls and the page's bar get the room a tap needs. */
+@media (max-width: 760px), (pointer: coarse) {
+  :root { --ctl: 40px; --ctl-sm: 36px; --bar: 52px; --page-pad: 16px; }
+}

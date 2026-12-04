@@ -9,14 +9,14 @@
   margin: -22px -26px 0; padding: 14px 26px; background: var(--bg); box-shadow: 0 1px 0 var(--line);
 }
 .chat-id { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.chat-id b { font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
-.chat-seen { font-size: 12.5px; font-weight: 500; color: var(--text-3); white-space: nowrap; }
+.chat-id b { font-size: 16px; font-weight: 500; letter-spacing: -.01em; }
+.chat-seen { font-size: 12px; font-weight: 500; color: var(--text-3); white-space: nowrap; }
 .chat-seen.on::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 6px 1px 0; border-radius: 50%; background: var(--good-mark); vertical-align: middle; }
 /* The live readings read as one quiet line of text, with only a part that needs a look in color. */
 .chat-live { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 0; padding: 0; list-style: none; color: var(--text-3); font-size: 13px; font-weight: 500; }
 .chat-live li { white-space: nowrap; }
 .chat-live li + li::before { content: "·"; margin: 0 9px; color: var(--text-3); }
-.chat-live b { color: var(--text-2); font-weight: 600; }
+.chat-live b { color: var(--text-2); font-weight: 500; }
 .chat-live li.look, .chat-live li.look b { color: var(--look-text); }
 .chat-acts { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .chat-new, .chat-past { gap: 6px; }
@@ -26,24 +26,24 @@
 .past-chats { position: relative; }
 .chat-past[aria-expanded="true"] { background: var(--surface-2); }
 .past-list { width: min(380px, calc(100vw - 32px)); max-height: min(460px, calc(100dvh - 140px)); padding: 6px; overflow-y: auto; overscroll-behavior: contain; }
-.past-head { margin: 0; padding: 6px 10px 8px; color: var(--text-3); font-size: 12.5px; }
+.past-head { margin: 0; padding: 6px 10px 8px; color: var(--text-3); font-size: 12px; }
 .past-list ul { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
-.past-list li { position: relative; display: flex; align-items: center; border-radius: calc(var(--r-sm) - 4px); }
+.past-list li { position: relative; display: flex; align-items: center; border-radius: var(--r-sm); }
 .past-list li.is-open { background: var(--sel); }
 .past-open {
   flex: 1; min-width: 0; width: 100%; overflow: hidden; display: flex; flex-direction: column; gap: 2px; padding: 8px 40px 8px 10px; border: 0; border-radius: inherit;
   background: transparent; color: var(--text); text-align: left; cursor: pointer;
 }
-.past-open b { max-width: 100%; overflow: hidden; font-size: 13.5px; font-weight: 500; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.past-open b { max-width: 100%; overflow: hidden; font-size: 13px; font-weight: 500; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .past-open span { color: var(--text-3); font-size: 12px; line-height: 1.3; }
 .past-open:disabled { cursor: default; }
 .past-del {
   position: absolute; right: 4px; top: 50%; width: 30px; height: 30px; display: grid; place-items: center; transform: translateY(-50%);
-  border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text-3); cursor: pointer;
+  border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer;
 }
 .past-del svg { width: 16px; height: 16px; }
 .past-del:disabled { opacity: .4; cursor: default; }
-.past-ask { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 6px 6px 10px; font-size: 13.5px; }
+.past-ask { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 6px 6px 10px; font-size: 13px; }
 .past-ask span { margin-right: auto; color: var(--text); font-weight: 500; }
 @media (hover: hover) and (pointer: fine) {
   .chat-past:hover { background: var(--surface-2); }
@@ -56,7 +56,7 @@
 /* ---------- Empty state ---------- */
 .chat-page.is-empty .chat-main { --chat-col: 640px; justify-content: center; gap: 22px; padding: 48px 0 64px; }
 .chat-hello { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; margin-bottom: 6px; }
-.chat-hello h1 { font: 500 clamp(1.9rem, 1.4rem + 1.6vw, 2.6rem)/1.1 var(--font); letter-spacing: -.035em; text-wrap: balance; }
+.chat-hello h1 { font: 500 clamp(1.9rem, 1.4rem + 1.6vw, 2.6rem)/1.1 var(--font); letter-spacing: -.02em; text-wrap: balance; }
 .chat-hello p { max-width: 46ch; color: var(--text-2); font-size: 15px; line-height: 1.55; text-wrap: balance; }
 
 /* Starter questions: a quiet list under the box, not a wall of cards. */
@@ -80,8 +80,8 @@
 .msg.you { align-self: flex-end; max-width: min(560px, 85%); }
 .msg.you .bubble { padding: 11px 16px; border-radius: 22px 22px 6px 22px; background: var(--graphite); color: #FFFFFF; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.claude { width: 100%; }
-.msg.claude .who-mark { width: 28px; height: 28px; flex: none; display: grid; place-items: center; margin-top: 1px; border-radius: 9px; background: var(--graphite); color: #FFFFFF; font-size: 12.5px; font-weight: 600; }
-.msg.claude .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; font-size: 15.5px; line-height: 1.68; }
+.msg.claude .who-mark { width: 28px; height: 28px; flex: none; display: grid; place-items: center; margin-top: 1px; border-radius: var(--r-sm); background: var(--graphite); color: #FFFFFF; font-size: 12px; font-weight: 500; }
+.msg.claude .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; font-size: 15px; line-height: 1.68; }
 .msg.error .body > p { color: var(--warn); }
 .msg-retry { display: flex; margin-top: -4px; }
 .msg-retry .btn { gap: 6px; }
@@ -104,18 +104,18 @@
 }
 @media (hover: hover) and (pointer: fine) { .source-link:hover { color: var(--text); text-decoration-color: currentColor; } }
 .steps { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0 0 0 22px; line-height: 1.55; }
-.steps li::marker { color: var(--text-3); font-weight: 600; }
+.steps li::marker { color: var(--text-3); font-weight: 500; }
 .answer-list { display: flex; flex-direction: column; gap: 8px; margin: -4px 0 0; padding: 0 0 0 22px; }
 .answer-list li { padding-left: 2px; }
 .answer-list li::marker { color: var(--text-3); }
-.msg.claude .body strong { font-weight: 600; color: var(--text); }
+.msg.claude .body strong { font-weight: 500; color: var(--text); }
 .msg.claude .body code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.88em; padding: 1px 5px; border-radius: 5px; background: var(--surface-2); overflow-wrap: anywhere; }
-.answer-head { font-weight: 600; }
+.answer-head { font-weight: 500; }
 /* What Rig offers to do: set off by a rule on its left, not a box. */
 .proposal { padding-left: 18px; border-left: 2px solid var(--line-strong); line-height: 1.5; font-size: 15px; }
 .proposal-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 2px 0 8px; }
 .proposal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding: 10px 0 2px; border-top: 1px solid var(--line); }
-.proposal-foot .faint { margin-right: auto; font-size: 12.5px; }
+.proposal-foot .faint { margin-right: auto; font-size: 12px; }
 .restart-offer { margin-top: 8px; }
 .restart-card { display: grid; gap: 10px; margin-top: 8px; }
 /* A command's card takes its rule from how careful the change needs the person to be. */
@@ -126,7 +126,7 @@
 .step-card .proposal-head h3 { min-width: 0; overflow-wrap: anywhere; }
 .step-card .cc-first { margin-bottom: 10px; }
 .cc-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.cc-place { font-size: 12.5px; }
+.cc-place { font-size: 12px; }
 @media (max-width: 760px) {
   .step-card .proposal-foot .faint { flex-basis: 100%; }
   .step-card .proposal-foot .btn { flex: 1; }
@@ -138,14 +138,14 @@
 .chat-page:not(.is-empty) .chat-dock::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 36px; background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; }
 
 .chat-composer {
-  display: flex; align-items: flex-end; gap: 10px; padding: 8px 8px 8px 20px; border-radius: 26px;
+  display: flex; align-items: flex-end; gap: 10px; padding: 8px 8px 8px 20px; border-radius: var(--r);
   background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong), 0 12px 30px -22px rgba(27, 27, 31, .35);
   transition: box-shadow .15s;
 }
 .chat-composer:focus-within { box-shadow: 0 0 0 1.5px var(--text-2), 0 12px 30px -22px rgba(27, 27, 31, .35); }
-.chat-composer textarea { flex: 1; min-width: 0; min-height: 40px; padding: 9px 0; border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: 15.5px; line-height: 22px; color: var(--text); }
+.chat-composer textarea { flex: 1; min-width: 0; min-height: 40px; padding: 9px 0; border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: 15px; line-height: 22px; color: var(--text); }
 .chat-composer textarea::placeholder { color: var(--text-3); }
-.chat-composer.big { padding: 12px 12px 12px 24px; border-radius: 30px; }
+.chat-composer.big { padding: 12px 12px 12px 24px; border-radius: var(--r); }
 .chat-composer.big textarea { min-height: 72px; font-size: 16.5px; line-height: 24px; }
 .chat-send { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--graphite); color: #FFFFFF; cursor: pointer; transition: opacity .15s, transform .15s var(--ease-out); }
 .chat-composer.big .chat-send { width: 44px; height: 44px; }
@@ -156,10 +156,10 @@
 .chat-spin { width: 16px; height: 16px; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #FFFFFF; border-radius: 50%; animation: rig-spin .8s linear infinite; }
 @keyframes rig-spin { to { transform: rotate(360deg); } }
 .chat-rules { color: var(--text-3); font-size: 13px; line-height: 1.45; text-align: center; text-wrap: balance; }
-.chat-rules a { color: var(--text-2); font-weight: 600; text-underline-offset: 2px; }
+.chat-rules a { color: var(--text-2); font-weight: 500; text-underline-offset: 2px; }
 
 .followups { display: flex; flex-wrap: wrap; gap: 6px; }
-.followups button { height: 32px; max-width: 100%; padding: 0 13px; border: 0; border-radius: var(--r-pill); background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.followups button { height: 32px; max-width: 100%; padding: 0 13px; border: 0; border-radius: var(--r-sm); background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (hover: hover) and (pointer: fine) {
   .starter:not(:disabled):hover { background: var(--surface-2); }
@@ -195,10 +195,10 @@
 }
 
 .script-body { display: grid; gap: 10px; padding: 14px 16px; }
-.script-body .faint { margin: 0; font-size: 13.5px; }
-.script-text { margin: 0; max-height: 260px; overflow: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); font: 12.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+.script-body .faint { margin: 0; font-size: 13px; }
+.script-text { margin: 0; max-height: 260px; overflow: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); font: 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
 .script-error, .probe-note.warn { color: var(--warn); }
-.probe-note { margin: 0; font-size: 13.5px; color: var(--text-2); }
+.probe-note { margin: 0; font-size: 13px; color: var(--text-2); }
 
 /* Answers read best at about 65 characters a line. */
 .msg.claude .body > :is(p, ul, ol) { max-width: 68ch; }
@@ -216,7 +216,7 @@
 @keyframes activity-in { from { opacity: 0; transform: translateY(3px); } }
 .activity.record { margin-bottom: -4px; }
 .activity.record summary {
-  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: -4px -8px; padding: 4px 8px; border-radius: 8px;
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: -4px -8px; padding: 4px 8px; border-radius: var(--r-sm);
   color: var(--text-2); font-weight: 500; list-style: none; cursor: pointer; user-select: none;
 }
 .activity.record summary::-webkit-details-marker { display: none; }

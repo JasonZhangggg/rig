@@ -1,6 +1,7 @@
 // Home's customizing feels steady: finishing doesn't jump the page, focus stays where the person was, moves that can't
 // happen show as dimmed, the bar's buttons shut what they open, a phone's sheet shuts without pressing what's under it,
 // and the week's charts keep their room while history loads.
+import { seedClassicHome } from "./classic-home";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -33,7 +34,7 @@ const titleOf = (tile: HTMLElement) => tile.getAttribute("aria-label")!.split(",
 const inOrder = () => [...tiles()].sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
 
 describe("customizing Home smoothly", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; });
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
@@ -139,7 +140,7 @@ describe("customizing Home smoothly", () => {
 });
 
 describe("customizing Home on a phone", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; phone(); });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; phone(); });
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
@@ -221,8 +222,8 @@ describe("Home's stylesheet", () => {
     expect(inMedia("dash.css", /pointer: coarse/)).toMatch(/\.dash:not\(\.editing\) \.dw-grip/);
   });
 
-  it("answers a pointer over Home's round buttons and a widget's buttons", () => {
+  it("answers a pointer over the buttons in Home's bar and a widget's buttons", () => {
     const hover = inMedia("home.css", /hover: hover/) + inMedia("dash.css", /hover: hover/);
-    for (const sel of [/\.f-cta:hover/, /\.f-round[^\n]*:hover/, /\.dw-del:hover/, /\.dw-opt:hover/, /\.dw-steps button[^\n]*:hover/]) expect(hover).toMatch(sel);
+    for (const sel of [/\.f-custom[^\n]*:hover/, /\.f-check:hover/, /\.dw-del:hover/, /\.dw-opt:hover/, /\.dw-steps button[^\n]*:hover/]) expect(hover).toMatch(sel);
   });
 });

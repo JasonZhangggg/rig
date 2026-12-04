@@ -7,7 +7,7 @@
 .board-hint { margin: 0; font-size: 12px; }
 /* The board's own marks, drawn small: a filled frame for in use, an outline for free. */
 .board-key {
-  display: flex; align-items: center; gap: 6px 12px; margin: 0; padding: 4px 9px; border-radius: 8px;
+  display: flex; align-items: center; gap: 6px 12px; margin: 0; padding: 4px 9px; border-radius: var(--r-sm);
   background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--text-2); font-size: 12px;
 }
 .board-key i { position: relative; display: inline-block; width: 18px; height: 14px; margin-right: -6px; border-radius: 4px; background: #26282b; }
@@ -18,11 +18,11 @@
 /* What the pointer is over: a small card that follows it. */
 .board-tip {
   position: absolute; z-index: 4; top: 0; left: 0; display: grid; gap: 2px; max-width: 260px; padding: 9px 12px;
-  border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-lg), 0 0 0 1px var(--line);
+  border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--shadow-lg), 0 0 0 1px var(--line);
   color: var(--text-2); font-size: 13px; line-height: 1.35; pointer-events: none; will-change: transform;
 }
-.board-tip b { color: var(--text); font-weight: 600; }
-.board-tip b small { margin-left: 6px; color: var(--text-3); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+.board-tip b { color: var(--text); font-weight: 500; }
+.board-tip b small { margin-left: 6px; color: var(--text-3); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
 .board-tip.is-used span:first-of-type { color: var(--text); }
 .board-tip-pin { color: var(--text); font-weight: 550; font-variant-numeric: tabular-nums; }
 
@@ -33,12 +33,12 @@
 .bu-group + .bu-group { background: linear-gradient(var(--line), var(--line)) 12px 0 / calc(100% - 24px) 1px no-repeat; }
 .bu-group.is-lit { background-color: var(--sel); }
 .bu-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.bu-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.bu-head h3 { margin: 0; font-size: 15px; font-weight: 500; }
 .bu-count { color: var(--text-2); font-size: 13px; font-weight: 500; white-space: nowrap; }
 .bu-cells { display: flex; flex-wrap: wrap; gap: 6px; }
 .bu-cell {
-  min-width: 44px; padding: 5px 9px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2);
-  font: 600 12px/1.2 var(--font); letter-spacing: .02em; font-variant-numeric: tabular-nums; cursor: pointer;
+  min-width: 44px; padding: 5px 9px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2);
+  font: 500 12px/1.2 var(--font); letter-spacing: .02em; font-variant-numeric: tabular-nums; cursor: pointer;
   box-shadow: inset 0 0 0 1.5px var(--line-strong);
 }
 .bu-cell.is-used { background: var(--in-use); color: var(--in-use-ink); box-shadow: none; }
@@ -49,7 +49,7 @@
 }
 .bu-items { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .bu-items li { display: grid; grid-template-columns: 52px 1fr; gap: 8px; }
-.bu-items b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.bu-items b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .bu-items span { color: var(--text-2); }
 .bu-note { margin: 0; color: var(--text-3); font-size: 13px; line-height: 1.4; }
 .bu-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0 0; font-size: 12px; }
@@ -60,7 +60,7 @@
 
 /* The board stays in view while a long slot list scrolls beside it, so a slot picked low in the list still shows. */
 @media (min-width: 1101px) {
-  .pc-view:has(.board-stage) .stage-card { position: sticky; top: 24px; }
+  .pc-view:has(.board-stage) .stage-card { position: sticky; top: calc(var(--stick) + 16px); }
 }
 .board-stage:has(.pinout:not([hidden])) .board-hint { display: none; }
 @media (max-width: 639px) {
@@ -77,12 +77,12 @@
 .gp-screens li { display: block; color: var(--text-2); }
 .gp-elsewhere { display: grid; gap: 8px; margin: 0 0 8px; padding: 12px 14px; list-style: none; border-radius: var(--r-sm); background: var(--sel); font-size: 13px; line-height: 1.4; }
 .gp-elsewhere li { display: grid; gap: 2px; }
-.gp-elsewhere b { font-weight: 600; }
+.gp-elsewhere b { font-weight: 500; }
 .gp-elsewhere span { color: var(--text-2); }
 /* The card's model above its Ports list, with a way to pick or change it. */
 .gp-model { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .gp-model-text { display: grid; gap: 2px; min-width: 0; font-size: 13px; line-height: 1.4; }
-.gp-model-text b { font-size: 14px; font-weight: 600; }
+.gp-model-text b { font-size: 14px; font-weight: 500; }
 .gp-model .btn { flex: none; }
 /* "Which card is it?": one row per model with its power plugs. The list scrolls between a fixed title and buttons. */
 .sheet.gp-pick { display: flex; flex-direction: column; overflow: hidden; }
@@ -92,7 +92,7 @@
   border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer;
   transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out);
 }
-.gp-pick-row b { font-size: 14px; font-weight: 600; }
+.gp-pick-row b { font-size: 14px; font-weight: 500; }
 .gp-pick-row span { color: var(--text-2); white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .gp-pick-row:hover { background: var(--sel); } }
 .gp-pick-row.is-on { border-color: var(--text); background: var(--sel); }
@@ -120,8 +120,8 @@
 }
 .bc-txt { display: grid; gap: 3px; min-width: 0; }
 .bc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
-.bc-head b { font-size: 15px; font-weight: 600; }
-.bc-head small { color: var(--text-3); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+.bc-head b { font-size: 15px; font-weight: 500; }
+.bc-head small { color: var(--text-3); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
 .bc-tag { align-self: center; height: 20px; padding: 0 8px; font-size: 11px; }
 .bc-plug { color: var(--text-2); font-size: 13px; }
 .bc-how { color: var(--text-3); font-size: 13px; line-height: 1.4; }

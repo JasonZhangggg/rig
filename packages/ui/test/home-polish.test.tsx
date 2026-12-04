@@ -1,5 +1,6 @@
 // Home's panels and words: options that can be undone, panels that keep focus, one home for corners and density,
 // and a new PC that has reported almost nothing yet reading as new rather than broken.
+import { seedClassicHome } from "./classic-home";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -13,7 +14,7 @@ const { RigApp } = await import("../src/App");
 const KEY = "rig.dashboard.v1:demo";
 
 describe("Home's panels", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
   const customize = async () => {
@@ -76,7 +77,7 @@ describe("Home's panels", () => {
 });
 
 describe("a new PC on Home", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
   it("reads as new, not broken, before Rig has scored it or found its parts", async () => {

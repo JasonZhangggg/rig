@@ -80,7 +80,7 @@ describe("Appearance in Settings", () => {
     expect(applied("--good")).toBe("#E6D3A3");
     expect(applied("--look-text")).toBe("#A4471C");
     expect(applied("--graphite")).toBe("#1B1B1F");
-    expect(applied("--r")).toBe("28px");
+    expect(applied("--r")).toBe("10px");
     expect(screen.getByRole("button", { name: /^Brass/ }).getAttribute("aria-pressed")).toBe("true");
     expect((screen.getByRole("button", { name: "Reset appearance" }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -128,7 +128,7 @@ describe("Appearance in Settings", () => {
     await openSettings();
     expect(screen.queryByRole("group", { name: "Dark color" })).toBeNull();
     const more = screen.getByRole("button", { name: /^More appearance options/ });
-    expect(more.textContent).toMatch(/Graphite menu, warm page, rounded corners, comfortable spacing/);
+    expect(more.textContent).toMatch(/Graphite menu, cool page, soft corners, comfortable spacing/);
     fireEvent.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");
     for (const name of ["Dark color", "Page", "Corners", "Density"]) expect(screen.getByRole("group", { name })).toBeTruthy();
@@ -147,13 +147,13 @@ describe("Appearance in Settings", () => {
     const root = document.documentElement;
     expect(applied("--graphite")).toBe(chromes.find((c) => c.id === "ink")!.graphite);
     expect(applied("--ground")).toBe(pageTones.find((p) => p.id === "mist")!.ground);
-    expect([applied("--r"), applied("--r-sm"), applied("--gap"), applied("--fs")]).toEqual(["8px", "5px", "10px", "14px"]);
+    expect([applied("--r"), applied("--r-sm"), applied("--gap"), applied("--fs")]).toEqual(["4px", "3px", "8px", "13px"]);
     expect(root.dataset.text).toBe("larger");
     expect(root.dataset.motion).toBe("reduce");
 
     fireEvent.click(screen.getByRole("button", { name: "Reset appearance" }));
     expect(applied("--graphite")).toBe("#1B1B1F");
-    expect(applied("--r")).toBe("28px");
+    expect(applied("--r")).toBe("10px");
     expect(root.dataset.text).toBeUndefined();
     expect(root.dataset.motion).toBeUndefined();
     expect(screen.getByText("Appearance is back to how Rig ships.")).toBeTruthy();

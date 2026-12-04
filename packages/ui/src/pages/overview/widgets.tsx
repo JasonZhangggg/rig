@@ -154,7 +154,7 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
     </div>
   );
   return (
-    <section className={`f-health${known ? "" : " unscored"}`} data-style={style}>
+    <section className={`f-health${known ? "" : " unscored"}`} data-style={style} data-level={known && pc.health < 75 ? "look" : undefined}>
       <div className="f-health-main">
         {style === "number" ? (
           <div className="f-hnum" role="img" aria-label={label} {...scoreOn}>

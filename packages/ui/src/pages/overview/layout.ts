@@ -755,9 +755,19 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
   return settle(place(items.map((it) => { const k = kindOf(it.i); const [w, h] = presetCells(k, it.size ?? KINDS[k].size, cols); return { i: it.i, w, h }; }), cols), cols);
 }
 
+/** A new Home answers "is my PC OK, and what should I do": what needs a look runs across the top, then the PC itself with
+ *  its score and its space beside it, then its parts one by one. Each is a boxed tile at the size given here, in 12 column
+ *  cells. Questions to ask, the week's charts and the rest wait in Add widget. */
+export const HOME_FIRST: [Kind, number, number][] = [["todo", 12, 3], ["model", 8, 6], ["health", 4, 3], ["storage", 4, 3], ["pc", 12, 6]];
+
 export function defaultDashboard(): Dashboard {
-  const widgets = KIND_ORDER.map(defaultWidget);
-  return { v: LAYOUT_VERSION, widgets, layouts: { lg: packOrder(widgets.filter((w) => !w.hidden).map((w) => ({ i: w.id })), 12).sort(byRow) }, spacing: "normal" };
+  const first = HOME_FIRST.map(([k]) => k);
+  // The five come first, in the order they're read on the page, so a screen reader and the Tab key meet them in that order.
+  const widgets = [
+    ...first.map((k): Widget => ({ ...defaultWidget(k), hidden: false, frame: "tile" })),
+    ...KIND_ORDER.filter((k) => !first.includes(k)).map((k): Widget => ({ ...defaultWidget(k), hidden: true })),
+  ];
+  return { v: LAYOUT_VERSION, widgets, layouts: { lg: settle(place(HOME_FIRST.map(([i, w, h]) => ({ i, w, h })), 12), 12).sort(byRow) }, spacing: "normal" };
 }
 
 /** A grid's cells for the widgets that show: its own if it has them, or the wide grid's order at this grid's width. */

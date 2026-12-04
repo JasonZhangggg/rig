@@ -47,7 +47,7 @@ export function Changes() {
   // A filter that would leave the list empty, like Undone after the last undo is redone, falls back to everything.
   useEffect(() => { if (filter !== "all" && !list.length) setFilter("all"); }, [filter, list.length]);
   return (
-    <div className={`page pg-focus${!any && !fixes.length ? " ch-is-empty" : ""}`}>
+    <div className={`page pg-focus ch-page${!any && !fixes.length ? " ch-is-empty" : ""}`}>
       <div className="page-head">
         <div><h1>Changes</h1></div>
       </div>

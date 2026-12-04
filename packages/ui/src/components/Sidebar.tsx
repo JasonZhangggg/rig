@@ -32,7 +32,7 @@ function useOutside(open: boolean, close: () => void) {
   return box;
 }
 
-const Search = () => <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.7" /><path d="M13.2 13.2 17 17" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>;
+const Search = () => <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round"><circle cx="9" cy="9" r="5.5" /><path d="M13.2 13.2 17 17" /></svg>;
 const Check = () => <svg className="sh-check" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 10.5 8.5 14 15 6.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
 function PCMenu({ onPick }: { onPick: () => void }) {
@@ -75,7 +75,6 @@ function SetupCard() {
   if (!step) return null;
   return (
     <div className="fp-setup">
-      <span className="fp-setup-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 3v3M10 14v3M3 10h3M14 10h3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg></span>
       <b>{step.title}</b>
       <p>{step.body}</p>
       <div className="fp-setup-row">
@@ -217,6 +216,10 @@ export function Sidebar({ children }: { children: ReactNode }) {
               </button>
               {open && <PCMenu onPick={() => setOpen(false)} />}
             </div>
+            {/* Search sits right under the PC's name, where the hand goes first, as one more row of the list. */}
+            <button type="button" className="fp-item fp-search" onClick={() => { if (phone.shown) phone.close(); set({ palette: true }); }} title={mini ? "Search or ask" : undefined}>
+              <Search /><span>Search or ask</span><kbd>Ctrl K</kbd>
+            </button>
             {groups(word).map(([g, ids]) => (
               <div key={g || ids[0]} className="fp-group">
                 {g && <div className="fp-label">{g}</div>}
@@ -227,16 +230,13 @@ export function Sidebar({ children }: { children: ReactNode }) {
                 ))}
               </div>
             ))}
-            <button type="button" className="fp-item fp-search" onClick={() => { if (phone.shown) phone.close(); set({ palette: true }); }} title={mini ? "Search or ask" : undefined}>
-              <Search /><span>Search or ask</span><kbd>Ctrl K</kbd>
-            </button>
             <SetupCard />
             <RecorderLine />
           </div>
           <AccountBlock pick={phone.pick} />
         </aside>
-        {/* Home is a dashboard of tiles on a warm ground. Every other page reads as one flat sheet. */}
-        <main className={`fp-main${ui.route === "overview" ? "" : " flat"}`} id="main" tabIndex={-1}>{children}</main>
+        {/* Every page is the one white panel: Home's tiles sit on it like any other page's sections. */}
+        <main className="fp-main" id="main" tabIndex={-1}>{children}</main>
       </div>
     </div>
   );

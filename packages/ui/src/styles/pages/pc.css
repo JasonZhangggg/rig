@@ -1,15 +1,15 @@
 @import "../scene-labels.css";
 
 /* My PC: the 3D PC and the list of its parts, with clear air between them. A picked part takes the page. */
-.pc-view { --stage-h: clamp(420px, calc(100dvh - 200px), 900px); display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: clamp(32px, 4vw, 64px); align-items: start; }
+.pc-view { --stage-h: clamp(420px, calc(100dvh - 200px), 900px); display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
 .pc-page.is-part .pc-view { grid-template-columns: minmax(0, 1fr) minmax(360px, 440px); }
 /* The 3D view is a picture, not a section: one flat tint, no gradient. */
 /* --stage-foot keeps the parts list and labels clear of the view buttons along the bottom. */
-.stage-card { --stage-foot: 60px; position: relative; isolation: isolate; min-height: 420px; height: var(--stage-h); overflow: hidden; border-radius: var(--r); background: color-mix(in srgb, var(--surface-2) 60%, var(--surface)); }
+.stage-card { --stage-foot: 60px; position: relative; isolation: isolate; min-height: 420px; height: var(--stage-h); overflow: hidden; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface-2); }
 /* Back to every part, in the 3D view's top left corner while a part is open, in the same pill as the view buttons below. */
 .stage-back {
   position: absolute; z-index: 3; top: 14px; left: 14px; display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 14px 0 8px;
-  border: 0; border-radius: var(--r-pill); background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--text); font: 500 14px var(--font); cursor: pointer;
+  border: 0; border-radius: var(--r-sm); background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--text); font: 500 14px var(--font); cursor: pointer;
   transition: background-color 150ms ease, transform 160ms var(--ease-out);
 }
 .stage-back:active { transform: scale(.97); }
@@ -26,7 +26,7 @@
 @keyframes closeup-out { to { opacity: 0; } }
 /* Exploded view, while on, reads as chosen in the toolbar's quiet grey, like a picked row, not a dark button. */
 .stage-tools .btn[aria-pressed="true"] { background: var(--sel); border-color: transparent; color: var(--text); }
-.stage-tools { position: absolute; z-index: 2; bottom: 16px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 28px); overflow-x: auto; scrollbar-width: none; display: flex; gap: 6px; padding: 6px; border-radius: var(--r-pill); background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.stage-tools { position: absolute; z-index: 2; bottom: 16px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 28px); overflow-x: auto; scrollbar-width: none; display: flex; gap: 2px; padding: 4px; border-radius: var(--r-sm); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow-md); }
 
 .customize { position: absolute; z-index: 5; top: 16px; right: 16px; width: 260px; display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-lg); }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -39,19 +39,18 @@
 .pc-side { min-width: 0; display: flex; flex-direction: column; }
 
 /* Parts: what each one is reads first, the model sits quietly under it, the temperature on the right. */
-.parts-h { padding: 4px 0 8px; font: var(--t-title); }
+.parts-h { padding: 2px 0 8px; color: var(--text-2); font: var(--t-label); }
 .part-list { display: flex; flex-direction: column; margin: 0 0 16px; padding: 0; list-style: none; }
-.part-list > li + li { border-top: 1px solid var(--line); }
-.part-list button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: calc(100% + 24px); margin: 0 -12px; padding: 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 150ms ease; }
-/* A part Rig can't name shows its kind alone, and keeps the height of the rows that have a model under them. */
-.part-txt { min-width: 0; min-height: 38px; display: grid; align-content: center; gap: 2px; }
-.part-txt .pt { font-size: 15px; font-weight: 600; line-height: 1.3; }
-.part-txt .pn { color: var(--text-3); font-size: 13px; font-weight: 500; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.part-temp { flex: none; min-width: 3.2em; color: var(--text-2); font-size: 15px; font-weight: 500; text-align: right; animation: part-tick .8s var(--ease-out); }
-.part-temp.look { color: var(--look-text); font-weight: 600; }
+.part-list button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: calc(100% + 16px); min-height: var(--ctl); margin: 0 -8px; padding: 4px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font-size: 14px; text-align: left; cursor: pointer; transition: background-color 120ms ease; }
+/* One line a part: what it is, then its model in grey beside it. In a narrow column the model drops under it. */
+.part-txt { flex: 1; min-width: 0; min-height: 30px; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 12px; }
+.part-txt .pt { flex: none; font-weight: 500; line-height: 1.4; }
+.part-txt .pn { min-width: 0; color: var(--text-3); font-size: 13px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.part-temp { flex: none; min-width: 3.2em; color: var(--text-2); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; animation: part-tick .8s var(--ease-out); }
+.part-temp.look { color: var(--look-text); font-weight: 500; }
 /* A new reading darkens the number for a moment, then it settles back. */
 @keyframes part-tick { from { color: var(--text); } }
-.part-list button.is-lit { background: var(--surface-2); }
+.part-list button.is-lit { background: var(--sel); }
 
 /* A picked part: the page title is the part, then its readings, big, then the rest behind tabs. */
 .part-kind { color: var(--text-3); font: var(--t-label); margin-bottom: 4px; }
@@ -63,9 +62,9 @@
 .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .live-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 20px; }
 .live { display: flex; flex-direction: column; gap: 4px; }
-.live .big { font: var(--t-figure); letter-spacing: -.02em; }
+.live .big { font: var(--t-figure); letter-spacing: -.01em; }
 /* The temperature leads the Live tab; the other readings sit under it, smaller. */
-.live-wide .big { font-size: 3.5rem; letter-spacing: -.035em; }
+.live-wide .big { font-size: 3.5rem; letter-spacing: -.02em; }
 .live-wide { grid-column: 1 / -1; }
 .live-tick { animation: part-tick .8s var(--ease-out); }
 .live-meter { display: grid; gap: 8px; margin-top: 8px; font-size: 14px; }
@@ -81,7 +80,7 @@
 .live-hit, .live-hit > .bar { display: block; }
 .live-hit { margin: -8px 0; padding: 8px 0; }
 .source-badge { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; color: var(--text-3); font-size: 13px; }
-.source-badge .chip.chip { height: auto; padding: 0; background: none; color: var(--text-2); font-size: 13px; font-weight: 600; }
+.source-badge .chip.chip { height: auto; padding: 0; background: none; color: var(--text-2); font-size: 13px; font-weight: 500; }
 .source-badge .chip::after { content: "·"; margin-left: 6px; color: var(--text-3); font-weight: 500; }
 .part-warn { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
@@ -106,10 +105,10 @@
 .pc-up-go { margin-top: 4px; }
 .pc-up-idea .up-slots i { position: relative; transition: opacity .15s var(--ease-out); }
 .pc-up-idea .up-slots i::before { content: ""; position: absolute; inset: -7px -3px; }
-.switch { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; border: 0; border-radius: calc(var(--r-sm) + 6px); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
+.switch { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; border: 0; border-radius: var(--r); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
 .switch:disabled { cursor: default; opacity: .6; }
 .switch span { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.switch b { font-size: 14px; font-weight: 600; }
+.switch b { font-size: 14px; font-weight: 500; }
 .switch small { color: var(--text-3); font-size: 13px; font-weight: 500; }
 .switch i { position: relative; width: 46px; height: 28px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); transition: background .18s; }
 .switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transition: transform .18s var(--ease-out); }
@@ -119,7 +118,7 @@
 @media (prefers-reduced-motion: reduce) { .part-temp, .live-tick { animation: none; } .live-meter i > b, .live-load i { transition: none; } }
 
 @media (hover: hover) and (pointer: fine) {
-  .part-list button:hover { background: var(--surface-2); color: var(--text); }
+  .part-list button:hover { background: var(--hover); color: var(--text); }
   .stage-back:hover { background: var(--surface-2); }
 }
 
@@ -145,33 +144,42 @@
 }
 
 /* ---------- My PC tabs ---------- */
-.pc-views + * { margin-top: 0; }
+/* My PC's bar: its name, the tabs, then how it's doing in grey at the far end. */
+.pc-head { justify-content: flex-start; gap: 4px 16px; }
+.pc-head .pc-views { flex: 1; min-width: 0; }
+.pc-head .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1180px) { .pc-head .sub { display: none; } }
+/* On a phone the tabs take a line of their own under the name, so all four fit. */
+@media (max-width: 760px) {
+  .pc-head .pc-views { order: 3; flex: 1 1 100%; }
+  .pc-head > .btn { margin-left: auto; }
+}
 .part-shop { margin-top: 14px; }
 
 /* ---------- Upgrades tab ---------- */
 .shop { display: grid; gap: 28px; }
 .shop-lead { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
 .shop-lead > div { display: flex; flex-direction: column; gap: 6px; padding: 20px 22px; border-radius: var(--r); background: var(--surface-2); }
-.shop-lead b { font: var(--t-title); letter-spacing: -.02em; }
+.shop-lead b { font: var(--t-title); letter-spacing: -.01em; }
 .shop-lead .muted { max-width: 60ch; }
 .shop-lead > div > div:last-child { margin-top: 8px; }
 .shop-free { background: transparent !important; box-shadow: inset 0 0 0 1px var(--line); }
 
 .shop-grid { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: clamp(24px, 3vw, 48px); align-items: start; }
 /* The kinds' words line up with the page edge; the fill of the picked one reaches past it. */
-.shop-rail { position: sticky; top: 16px; display: grid; gap: 14px; margin-left: -12px; }
+.shop-rail { position: sticky; top: calc(var(--stick) + 16px); display: grid; gap: 14px; margin-left: -12px; }
 .shop-rail ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .shop-rail button { width: 100%; display: grid; gap: 2px; padding: 10px 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: transform .16s var(--ease-out); }
 .shop-rail button:active { transform: scale(.98); }
 .shop-rail button[aria-current="true"] { background: var(--sel); }
-.shop-rail-l { font-weight: 600; font-size: 15px; }
+.shop-rail-l { font-weight: 500; font-size: 15px; }
 .shop-rail-have { color: var(--text-3); font-size: 13px; line-height: 1.35; }
 .shop-rail-list { border-top: 1px solid var(--line) !important; border-radius: 0 0 var(--r-sm) var(--r-sm) !important; padding-top: 14px !important; }
-.shop-closed { margin: 0; padding: 0 12px; font-size: 12.5px; line-height: 1.45; }
+.shop-closed { margin: 0; padding: 0 12px; font-size: 12px; line-height: 1.45; }
 
 .shop-main { min-width: 0; display: grid; gap: 16px; }
 .shop-main > section { display: grid; gap: 14px; }
-.shop-cat-head h2 { margin: 0 0 4px; font: var(--t-title); letter-spacing: -.02em; }
+.shop-cat-head h2 { margin: 0 0 4px; font: var(--t-title); letter-spacing: -.01em; }
 .shop-cat-head p { margin: 0; max-width: 70ch; }
 .shop-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .shop-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
@@ -191,10 +199,10 @@
 .shop-row-main.is-static { grid-template-columns: 44px minmax(0, 1fr) 112px 104px; cursor: default; }
 .shop-row-main .chip { justify-self: start; }
 .shop-name { display: grid; gap: 3px; min-width: 0; }
-.shop-name b { font-weight: 600; font-size: 15px; }
+.shop-name b { font-weight: 500; font-size: 15px; }
 .shop-name .muted { font-size: 13px; }
 .shop-price { display: grid; justify-items: end; gap: 2px; }
-.shop-price b { font: 600 17px/1 var(--font); font-variant-numeric: tabular-nums; }
+.shop-price b { font: 500 17px/1 var(--font); font-variant-numeric: tabular-nums; }
 .shop-price .faint { font-size: 12px; }
 .shop-chev { width: 18px; height: 18px; color: var(--text-3); transition: transform .2s var(--ease-out); }
 .shop-item.is-open .shop-chev { transform: rotate(180deg); }
@@ -212,10 +220,10 @@
 .shop-offers td.num { text-align: right; padding-right: 16px; }
 .shop-out { text-decoration: line-through; }
 .shop-hist { margin: 14px 0 0; color: var(--text-2); }
-.shop-hist figcaption { margin-top: 4px; font-size: 12.5px; }
+.shop-hist figcaption { margin-top: 4px; font-size: 12px; }
 .shop-hist-dot { fill: var(--surface); stroke: currentColor; stroke-width: 1.6; }
 .shop-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.shop-hidden { justify-self: start; font-size: 13.5px; }
+.shop-hidden { justify-self: start; font-size: 13px; }
 .shop-photo { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-3); overflow: hidden; }
 .shop-photo svg { width: 22px; height: 22px; }
 .shop-photo img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
@@ -227,17 +235,17 @@
 .shop-find { display: grid; gap: 10px; }
 .shop-q { width: 100%; height: 44px; font-size: 15px; }
 .shop-makers { display: flex; flex-wrap: wrap; gap: 6px; }
-.shop-maker { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; transition: transform .16s var(--ease-out); }
+.shop-maker { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r); background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; transition: transform .16s var(--ease-out); }
 .shop-maker:active { transform: scale(.97); }
 .shop-maker[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--surface); }
 .shop-maker[aria-pressed="true"] .faint { color: inherit; opacity: .7; }
 .shop-none, .shop-elsewhere { margin: 0; }
-.shop-source { margin: 0; font-size: 12.5px; }
-.shop-source-mark { font-weight: 600; color: var(--text-2); }
+.shop-source { margin: 0; font-size: 12px; }
+.shop-source-mark { font-weight: 500; color: var(--text-2); }
 .shop-live { margin: 0 0 10px; }
-.shop-live b { font: 600 17px/1 var(--font); }
+.shop-live b { font: 500 17px/1 var(--font); }
 .shop-elsewhere { font-size: 14px; color: var(--text-2); }
-.shop-own { font-size: 13.5px; }
+.shop-own { font-size: 13px; }
 .shop-own-form { display: grid; gap: 12px; font-size: 14px; }
 .shop-own-form p { margin: 0; }
 .shop-own-in { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
@@ -245,7 +253,7 @@
 .shop-sum { display: grid; gap: 10px; padding: 18px 20px; border-radius: var(--r); background: var(--surface-2); }
 .shop-sum p { margin: 0; }
 .shop-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.shop-total b { font: var(--t-figure); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.shop-total b { font: var(--t-figure); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 
 @media (hover: hover) and (pointer: fine) {
   .shop-rail button:hover:not([aria-current="true"]) { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
@@ -275,17 +283,16 @@
 /* ---------- Manuals tab ---------- */
 /* Search, then two lists that read like the Changes page: Manuals, then Drivers and BIOS. No boxes; hairlines between rows. */
 .mt { display: grid; gap: 36px; }
-.mt-q { width: 100%; height: 48px; font-size: 16px; }
+.mt-q { width: 100%; height: 36px; font-size: 14px; }
 .mt-results { margin-top: 10px; }
-.mt-h { margin: 0 0 6px; font: var(--t-title); letter-spacing: -.02em; }
+.mt-h { margin: 0 0 6px; font: var(--t-title); letter-spacing: -.01em; }
 .mt-error { margin: 0 0 8px; }
 .mt-list { list-style: none; margin: 0; padding: 0; }
-/* Both lists on this page draw a firmer line between rows than Changes does, since a manual's row can run tall. */
-:is(.mt-list > li + li, .mt .rows > .row + .row) { border-top: 1px solid var(--line-strong); }
-.mt .rows > .row { padding: 16px 0; }
+/* Manuals are listed with a line between them, since a manual's row can run tall. */
+.mt-list > li + li { border-top: 1px solid var(--line); }
 /* "Add a manual" is the list's last row: a plain text button whose words line up with the names above it. */
 .mt-add { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
-.mt-add-btn { margin-left: calc(-1 * var(--hang)); font-weight: 600; }
+.mt-add-btn { margin-left: calc(-1 * var(--hang)); font-weight: 500; }
 .mt-add-hint { color: var(--text-3); font-size: 13px; }
 .mt-add .mn-form { flex: 1; max-width: 640px; padding: 4px 0; }
 .mt-note { margin: 10px 0 0; font-size: 13px; }

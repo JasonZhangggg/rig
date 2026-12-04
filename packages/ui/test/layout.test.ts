@@ -1,6 +1,7 @@
 // The layout model alone, with no page: a saved layout read defensively, the wide and tablet grids, dragging and
 // resizing, and a seeded run of thousands of changes that must never leave a gap or an overlap. No page is drawn, so it's quick.
 import { describe, expect, it } from "vitest";
+import { classicDashboard } from "./classic-home";
 import { KINDS, KIND_ORDER, LAYOUT_VERSION, STEP, addCell, packOrder, arrange, cellsFor, chosenOf, clampCell, compactUp, defaultDashboard, dragFlow, holes, limits, orderOf, parseDashboard, presetCells, resizeFlow, serialize, settle, stepTarget, stickyCell, type Cell, type Kind, type SizeName } from "../src/pages/overview/layout";
 
 const at = (cells: Cell[], i: string) => cells.find((c) => c.i === i)!;
@@ -8,7 +9,7 @@ const at = (cells: Cell[], i: string) => cells.find((c) => c.i === i)!;
 const gaps = (cells: Cell[], cols = 12) => { let n = 0; for (let x = 0; x < cols; x++) { const col = cells.filter((c) => c.x <= x && x < c.x + c.w); n += Math.max(0, ...col.map((c) => c.y + c.h)) - col.reduce((s, c) => s + c.h, 0); } return n; };
 /** The grid's moves are tried on the Home that has one big tile at the top left, the 3D PC, with the part by part list hidden. */
 const oneBig = () => {
-  const d = defaultDashboard();
+  const d = classicDashboard();
   const widgets = d.widgets.map((w) => (w.kind === "pc" ? { ...w, hidden: true } : w));
   return { ...d, widgets, layouts: { lg: packOrder(widgets.filter((w) => !w.hidden).map((w) => ({ i: w.id })), 12) } };
 };
@@ -22,8 +23,22 @@ describe("the saved layout", () => {
     expect(parseDashboard(JSON.stringify({ v: LAYOUT_VERSION + 1, widgets: [] }))).toEqual(fallback);
   });
 
-  it("starts with the PC biggest at the top left, Health and Things to look at beside it, and no gaps", () => {
+  it("starts with what needs a look across the top, then the PC with Health and Storage beside it, then its parts, and no gaps", () => {
     const d = defaultDashboard();
+    const lg = d.layouts.lg!;
+    expect(orderOf(lg)).toEqual(["todo", "model", "health", "storage", "pc"]);
+    expect(at(lg, "todo")).toEqual({ i: "todo", x: 0, y: 0, w: 12, h: 3 });
+    expect(at(lg, "model")).toMatchObject({ x: 0, y: 3, w: 8, h: 6 });
+    expect(at(lg, "health")).toMatchObject({ x: 8, y: 3 });
+    expect(at(lg, "pc")).toMatchObject({ x: 0, y: 9, w: 12 });
+    // Everything else waits in Add widget, the week's charts and Ask Rig included.
+    expect(d.widgets.filter((w) => !w.hidden).map((w) => w.kind).sort()).toEqual(["health", "model", "pc", "storage", "todo"]);
+    expect(gaps(lg)).toBe(0);
+    expect(gaps(cellsFor(d, "md"), 8)).toBe(0);
+  });
+
+  it("keeps the nine tile Home of someone who had it, the PC biggest at the top left with Health and Things to look at beside it", () => {
+    const d = parseDashboard(serialize(classicDashboard()));
     const lg = d.layouts.lg!;
     expect(orderOf(lg)).toEqual(["model", "health", "todo", "pc", "storage", "asks", "temps", "fans", "evenings"]);
     expect(at(lg, "model")).toEqual({ i: "model", x: 0, y: 0, w: 8, h: 8 });
@@ -326,7 +341,7 @@ describe("the grid after any change", () => {
       const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
       let ops = 0;
       for (let run = 0; run < runs; run++) {
-        let cur = cellsFor(defaultDashboard(), cols === 12 ? "lg" : "md");
+        let cur = cellsFor(classicDashboard(), cols === 12 ? "lg" : "md");
         for (let k = 0; k < 40; k++, ops++) {
           const shown = cur.map((c) => c.i), hidden = kinds.filter((x) => !shown.includes(x));
           const op = pick(["drag", "drag", "resize", "preset", "key", "keysize", ...(shown.length > 2 ? ["hide"] : []), ...(hidden.length ? ["add"] : [])]);
@@ -351,7 +366,7 @@ describe("the grid after any change", () => {
   it("mends a damaged saved layout without a gap", () => {
     const r = seeded(7);
     for (let n = 0; n < 300; n++) {
-      const lg = defaultDashboard().layouts.lg!.filter(() => r() > 0.15).map((c) => ({ ...c, x: c.x + Math.round((r() - 0.5) * 6), y: c.y + Math.round((r() - 0.5) * 8), w: c.w + Math.round((r() - 0.5) * 6), h: c.h + Math.round((r() - 0.5) * 4) }));
+      const lg = classicDashboard().layouts.lg!.filter(() => r() > 0.15).map((c) => ({ ...c, x: c.x + Math.round((r() - 0.5) * 6), y: c.y + Math.round((r() - 0.5) * 8), w: c.w + Math.round((r() - 0.5) * 6), h: c.h + Math.round((r() - 0.5) * 4) }));
       const d = parseDashboard(JSON.stringify({ v: LAYOUT_VERSION, widgets: [], layouts: { lg } }));
       check(d.layouts.lg!, [], 12, null, "load");
     }

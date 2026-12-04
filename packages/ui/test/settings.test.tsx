@@ -1,6 +1,7 @@
 // Settings: reached from the account menu and Ctrl K, temperatures in the
 // chosen unit everywhere, the data download, account deletion and starting
 // with Windows.
+import { seedClassicHome } from "./classic-home";
 import rootPackage from "../../../package.json";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,7 +18,7 @@ async function open(route: string) {
 }
 
 describe("Settings", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
   it("opens from the account menu and shows the demo account, without deleting it", async () => {
