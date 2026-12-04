@@ -20,13 +20,21 @@ export function useModal(ref: RefObject<HTMLElement | null>, open: boolean) {
     const area = back?.closest<HTMLElement>("section, [role=region], [role=dialog]") ?? null;
     return () => {
       made.forEach((s) => { s.inert = false; });
-      if (back?.isConnected) { back.focus({ preventScroll: true }); return; }
-      // Another dialog closing in the same moment settles first.
+      if (back?.isConnected) {
+        back.focus({ preventScroll: true });
+        if (document.activeElement === back) return;
+      }
+      // Another dialog closing in the same moment settles first, and lifts the inert it put on the page.
       queueMicrotask(() => {
         const now = document.activeElement;
         if (now && now !== document.body && now.isConnected) return;
         if (back?.isConnected) back.focus({ preventScroll: true });
         else if (area?.isConnected) area.querySelector<HTMLElement>("button:not([disabled]), a[href], [tabindex='0']")?.focus({ preventScroll: true });
+        // Nothing left to go back to: the page's main area, so Tab carries on from the page instead of the top.
+        if (document.activeElement === document.body) {
+          const main = document.querySelector<HTMLElement>("main");
+          if (main) { if (!main.hasAttribute("tabindex")) main.tabIndex = -1; main.focus({ preventScroll: true }); }
+        }
       });
     };
   }, [ref, open]);

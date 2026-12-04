@@ -79,7 +79,7 @@ describe("Home's readout", () => {
     expect(figures).toEqual(["Processor ", "Graphics card ", "Motherboard ", "Storage ", "Space used "]);
     fireEvent.click(within((await readout()).getByRole("group", { name: "Readings" })).getByRole("button", { name: /^Processor \d+°$/ }));
     expect(await screen.findByRole("button", { name: "Reset view" })).toBeTruthy();
-    expect(location.hash).toBe("#pc");
+    expect(location.hash).toBe("#pc/cpu");
     cleanup(); location.hash = "";
     seedHomeWithoutThe3DPC();
     render(<RigApp client={new DemoClient()} />);

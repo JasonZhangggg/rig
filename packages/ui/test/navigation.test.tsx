@@ -97,7 +97,7 @@ describe("navigation", () => {
     await screen.findByText(/Things to look at/i);
     act(() => getStage().scene.select("gpu"));
     expect(await screen.findByRole("heading", { level: 1, name: "NVIDIA GeForce RTX 4070 SUPER" })).toBeTruthy();
-    expect(location.hash).toBe("#pc");
+    expect(location.hash).toBe("#pc/gpu");
     // The part is shown alone, so there's nothing to pull apart.
     const tools = within(screen.getByRole("toolbar", { name: "View" }));
     expect(tools.queryByRole("button", { name: "Exploded view" })).toBeNull();

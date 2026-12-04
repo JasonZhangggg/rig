@@ -60,7 +60,7 @@ describe("The battery on a laptop", { timeout: 25000 }, () => {
       render(<RigApp client={new DemoClient()} />);
       fireEvent.click(await screen.findByRole("button", { name: /^Battery holds 60% of its original charge/ }, { timeout: 10000 }));
       expect(await screen.findByRole("tab", { name: "Upgrade", selected: true })).toBeTruthy();
-      expect(location.hash).toBe("#pc");
+      expect(location.hash).toBe("#pc/battery");
       expect(await screen.findByText("Replace the battery")).toBeTruthy();
     } finally {
       fixtures.pebble.inv.battery = kept;
