@@ -111,7 +111,7 @@
    Picked in Settings, Appearance; light is how Rig ships. A near-black window with the sidebar on it, the page a step
    lighter, its quiet fills a step lighter again, hairlines in white at a few percent. Filled controls turn light with
    dark words. appearance.ts sets the page tone's grounds and the data shades; these are Cool and Brass, so the window
-   is already dark before the app starts. --raised, --primary-hover, --foam-text, --bubble, --bubble-text and --pc-glow
+   is already dark before the app starts. --raised, --primary-hover, --foam-text and --pc-glow
    exist only here: in light the rules that read them fall back to what light always had. */
 :root[data-theme="dark"] {
   --ground: #0E0E10;
@@ -132,9 +132,6 @@
   --primary-hover: #FFFFFF;
   --primary-text: #151517;
   --focus: #C9C9CF;
-  /* Your own messages in Ask: a raised grey, not a light slab. */
-  --bubble: #2A2A2F;
-  --bubble-text: var(--text);
   /* The brass light under the PC on Home: a glow on white, a smudge on near-black unless it's kept faint. */
   --pc-glow: 12%;
   --sel: color-mix(in srgb, var(--text) 9%, transparent);

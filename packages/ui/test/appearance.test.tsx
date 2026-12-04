@@ -79,8 +79,6 @@ describe("presets", () => {
       expect(contrast(shippedDark("--primary-text")!, shippedDark("--primary")!)).toBeGreaterThanOrEqual(7);
       // A danger button keeps white words on red.
       expect(contrast("#FFFFFF", shippedDark("--red")!)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(shippedDark("--bubble")!, surface)).toBeGreaterThan(1.2);
-      expect(contrast(shippedDark("--text")!, shippedDark("--bubble")!)).toBeGreaterThanOrEqual(7);
     }
   });
 
