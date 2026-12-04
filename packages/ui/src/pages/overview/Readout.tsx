@@ -1,10 +1,12 @@
+import { useState } from "react";
 import { seenLabel } from "@rig/core";
 import { Warm } from "../../components/common";
 import { useTip } from "../../components/Tip";
 import { useApp, useTemp, useTempText } from "../../state";
-import { dateText } from "../../dateText";
 import { greeting, shortType } from "../shared";
 import { healthWhy, scoreTipOf, scored, useHomeIssues } from "./widgets";
+
+const More = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4.5 6.5 3.5 3.5 3.5-3.5" /></svg>;
 
 /** At most this many live temperatures; space used comes after them. */
 const GAUGES = 4;
@@ -12,20 +14,19 @@ const GAUGES = 4;
 /**
  * Home's first lines: is the PC all right, and what to do. The PC's name, huge and thin, then the verdict in one short
  * line in two tones: how the PC is doing, bright, then how many things need a look, in grey. What they are is on the
- * 3D PC's note and in Things to look at, so it isn't said here again. Under it the health score in a ring that fills with it, with what
- * holds it down in words, and apart from it the Slow or loud? check, a button of its own. The ring takes its color from
+ * 3D PC's card and in Things to look at, so it isn't said here again. Under it the health score in a ring that fills
+ * with it, with what holds it down on request, and beside it the Slow or loud? check, a button of its own. A greeting
+ * only when Rig knows whose PC it is. The ring takes its color from
  * the verdict, so the two never disagree: green when nothing needs a look, plain ink when the score is fine but
- * something is worth a look, orange only when the score itself is low. Over the 3D stage (`chips`) the score and the check
- * are two small chips, and what holds the score down is in the score's card. Last the live figures, when nothing below
- * shows them.
+ * something is worth a look, orange only when the score itself is low. Last the live figures, when nothing below shows them.
  */
-export function Readout({ name, figures = true, chips = false }: { name: string | null; figures?: boolean; chips?: boolean }) {
+export function Readout({ name, figures = true }: { name: string | null; figures?: boolean }) {
   const { pc, set, go } = useApp();
   const { open } = useHomeIssues();
   const temp = useTemp();
   const inUnit = useTempText();
   const t = useTip();
-  const now = new Date();
+  const [more, setMore] = useState(false);
   const known = scored(pc);
   const low = known && pc.health < 75;
   const lead = !pc.online ? "Offline." : known ? (low ? "Not at its best." : "Running well.") : "Getting to know it.";
@@ -41,9 +42,9 @@ export function Readout({ name, figures = true, chips = false }: { name: string 
   const part = (id: string) => { set({ selected: id, tab: "live" }); go("pc"); };
   const drives = () => { set({ selected: "ssd", tab: pc.drives?.length ? "drives" : "live" }); go("pc"); };
   return (
-    <section className={`f-readout${!pc.online ? " off" : ""}${chips ? " chips" : ""}`} aria-label={`How ${pc.name} is doing`}>
+    <section className={`f-readout${!pc.online ? " off" : ""}`} aria-label={`How ${pc.name} is doing`}>
       <div className="f-says">
-        <p className="f-greet">{greeting()}{name ? `, ${name}` : ""} <span>{dateText(now, { weekday: "long" })}, {dateText(now, { month: "long" })} {now.getDate()}</span></p>
+        {name && <p className="f-greet">{greeting()}, {name}</p>}
         <p className="f-name">{pc.name}</p>
         <p className="f-verdict"><b>{lead}</b> <span>{rest}</span></p>
       </div>
@@ -60,13 +61,17 @@ export function Readout({ name, figures = true, chips = false }: { name: string 
             </svg>
             <b aria-hidden="true">{known ? pc.health : "–"}</b>
           </div>
-          <p className="f-score-says">
-            <b>{known ? `Health ${pc.health} of 100` : "Health"}</b>
-            <span>{known ? inUnit(healthWhy(pc.breakdown, "Every check passed.")) : `Rig scores ${pc.name} once it has had a good look.`}</span>
-          </p>
+          {known ? (
+            <button type="button" className="f-score-says" aria-expanded={more} aria-controls="f-score-why" onClick={() => setMore((v) => !v)}>
+              <b>Health</b><More />
+            </button>
+          ) : (
+            <p className="f-score-says"><b>Health</b><span>Rig scores {pc.name} once it has had a good look.</span></p>
+          )}
         </div>
         <button type="button" className="f-check" onClick={() => set({ slowLoud: true })}><span>Slow or loud?</span> <b>Check now</b></button>
       </div>
+      {known && more && <p id="f-score-why" className="f-score-why">{inUnit(healthWhy(pc.breakdown, "Every check passed."))}</p>}
       {(reads.length > 0 || used != null) && (
       <div className="f-figs" role="group" aria-label="Readings">
         {reads.map(([id, p]) => (

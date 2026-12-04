@@ -4,7 +4,7 @@ import { getStage } from "../components/Stage";
 import { useApp, useAppearance, useHistory, useMachineWord } from "../state";
 import { FansCard, type FansStyle } from "./overview/FansCard";
 import { Grid, type Mode } from "./overview/Grid";
-import { COLS, KINDS, SIZE_LABEL, kindTitle, addCell, arrange, cellsFor, defaultWidget, dragFlow, fullRows, besideHero, heroShare, heroStart, kindOf, orderOf, phoneOrder, presetCells, presetOf, resizeFlow, sizeLabel, stepTarget, syncLayouts, update, type Bp, type Dir, type Kind, type SizeName, type Tone, type Widget } from "./overview/layout";
+import { COLS, KINDS, SIZE_LABEL, kindTitle, addCell, arrange, cellsFor, defaultWidget, dragFlow, fullRows, heroShare, kindOf, orderOf, phoneOrder, presetCells, presetOf, resizeFlow, sizeLabel, stepTarget, syncLayouts, update, type Bp, type Dir, type Kind, type SizeName, type Tone, type Widget } from "./overview/layout";
 import { Gallery, type Point } from "./overview/Gallery";
 import { DashOptions, ResetConfirm, WidgetOptions, type Place } from "./overview/Options";
 import { DayByDay } from "./overview/DayByDay";
@@ -13,7 +13,7 @@ import { TempsCard, type TempsStyle } from "./overview/TempsCard";
 import { dashboardKey, useDashboard } from "./overview/useDashboard";
 import { WeekCard, type EveningsStyle } from "./overview/WeekCard";
 import { ChangesWidget, DriversWidget, DrivesWidget, EventsWidget, GamesWidget, LogsWidget, ManualsWidget, SafetyWidget, TrendWidget, UpgradeWidget } from "./overview/more";
-import { AsksWidget, HealthWidget, LiveWidget, ModelWidget, NowWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, sourceItems, useHomeIssues, useOpenIssue, type TileBox } from "./overview/widgets";
+import { AsksWidget, HealthWidget, LiveWidget, ModelWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, sourceItems, useHomeIssues, useOpenIssue, type TileBox } from "./overview/widgets";
 import { focusSection } from "./settings/sections";
 import { Readout } from "./overview/Readout";
 import { firstName, issueAction } from "./shared";
@@ -137,14 +137,11 @@ export function Overview() {
   const bpNow: Bp = mode === "md" ? "md" : "lg";
   // The 3D PC as the page's hero: beside the verdict, not only in its own row. Not while customizing, when every tile shows its true box.
   const hero = list || editing ? 0 : heroShare(shown, cells[bpNow], COLS[bpNow]);
-  const heroX = hero ? heroStart(shown, cells[bpNow], COLS[bpNow]) : 0;
-  const glass = useMemo(() => new Set(hero ? besideHero(shown, cells[bpNow], COLS[bpNow]) : []), [hero, shown, cells, bpNow]);
   const lead = useRef<HTMLDivElement>(null), home = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = lead.current, page = home.current;
     if (!el || !page || !hero) return;
-    // The stage reads its top inset as a plain length, so the verdict's height is set as one.
-    const set = () => { page.style.setProperty("--hero-h", `${el.offsetHeight}px`); page.style.setProperty("--hero-fit", `${el.offsetHeight + 28}px`); };
+    const set = () => page.style.setProperty("--hero-h", `${el.offsetHeight}px`);
     set();
     if (typeof ResizeObserver !== "function") return;
     const ro = new ResizeObserver(set);
@@ -166,7 +163,6 @@ export function Overview() {
       case "asks": return <AsksWidget {...props} />;
       case "storage": return <StorageWidget {...props} />;
       case "live": return <LiveWidget {...props} />;
-      case "now": return <NowWidget {...props} />;
       case "parts": return <PartsWidget {...props} />;
       case "trend": return <TrendWidget {...props} />;
       case "drives": return <DrivesWidget {...props} />;
@@ -347,7 +343,7 @@ export function Overview() {
 
   return (
     <PickContext.Provider value={picked}>
-    <div ref={home} className="page f-home" data-density={look.density} data-editing={editing || undefined} data-hero={hero ? "" : undefined} style={hero ? { "--hero": hero, "--hero-x": heroX / COLS[bpNow], "--hero-gap": `${GAPS[dash.spacing]}px` } as CSSProperties : undefined}>
+    <div ref={home} className="page f-home" data-density={look.density} data-editing={editing || undefined} data-hero={hero ? "" : undefined} style={hero ? { "--hero": hero, "--hero-gap": `${GAPS[dash.spacing]}px` } as CSSProperties : undefined}>
       {/* While customizing, the bar takes the greeting's place at the top and stays there as the page scrolls. */}
       {editing && (
         <div className="dash-top">
@@ -377,12 +373,12 @@ export function Overview() {
       </header>
       {/* What the page is for, said once: is this PC all right, and is there anything to do. */}
       <div className="f-lead" ref={lead}>
-        <Readout name={name} figures={!shown.some((w) => w.kind === "pc" || w.kind === "now")} chips={hero > 0} />
+        <Readout name={name} figures={!shown.some((w) => w.kind === "pc" || (w.kind === "model" && w.opts.reads !== false))} />
       </div>
 
       {shown.length ? (
         <Grid
-          widgets={view.widgets} cells={view.cells} phone={phone} incoming={incoming?.id} glass={glass} editing={editing} compact={look.density === "compact"} gap={GAPS[dash.spacing]}
+          widgets={view.widgets} cells={view.cells} phone={phone} incoming={incoming?.id} editing={editing} compact={look.density === "compact"} gap={GAPS[dash.spacing]}
           titleOf={titleOf} render={render} announce={announce} onEdit={edit} onDone={done} onMode={setMode}
           onCells={(bp, next, text) => { board.setCells(bp, next); changed(text); }}
           onPhone={(order, text) => { board.setPhone(order); changed(text); }}

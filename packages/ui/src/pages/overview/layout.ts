@@ -2,7 +2,7 @@
 // Stored per account on this device, parsed defensively so an old or broken copy never breaks Home.
 export const LAYOUT_VERSION = 2;
 
-export type Kind = "model" | "now" | "pc" | "health" | "todo" | "asks" | "week" | "temps" | "fans" | "evenings" | "storage" | "live" | "parts"
+export type Kind = "model" | "pc" | "health" | "todo" | "asks" | "week" | "temps" | "fans" | "evenings" | "storage" | "live" | "parts"
   | "trend" | "drives" | "changes" | "events" | "games" | "upgrade" | "drivers" | "logs" | "manuals" | "safety";
 export type SizeName = "s" | "m" | "l" | "wide" | "tall" | "full" | "side";
 export type Tone = "light" | "dark";
@@ -87,19 +87,15 @@ const days: [string, string][] = [["7", "7 days"], ["5", "5 days"], ["3", "3 day
 
 export const KINDS: Record<Kind, KindMeta> = {
   model: {
-    title: (w) => `Your ${w} in 3D`, blurb: (w) => `The ${w} in 3D, turning slowly, with a pin on each part that needs a look and heat and exploded views.`,
+    title: (w) => `Your ${w} in 3D`, blurb: (w) => `The ${w} in 3D, turning slowly, with heat and exploded views and its temperatures.`,
     sizes: { side: [6, 4], tall: [5, 8], m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 4], max: [12, 10],
-    styles: [["showcase", "On the ground"]], tone: "light", frame: "open", heavy: true,
+    styles: [["showcase", "Figures beside"]], tone: "light", frame: "open", heavy: true,
     options: [
+      { key: "reads", label: "Show temperatures", type: "toggle", value: true },
+      { key: "specs", label: "Show part names", type: "toggle", value: true },
       { key: "views", label: "Show heat and exploded buttons", type: "toggle", value: true },
       { key: "spin", label: "Turn slowly", type: "toggle", value: true },
     ],
-  },
-  now: {
-    title: "Temperatures now", blurb: "Each part's temperature right now. Pick one to light it up on the 3D view.",
-    sizes: { s: [3, 3], m: [4, 3], tall: [4, 4], wide: [6, 3] }, size: "m", min: [3, 2], max: [8, 6],
-    styles: [["rows", "Rows"]], tone: "light", frame: "tile", hidden: true,
-    options: [],
   },
   pc: {
     title: (w) => `Your ${w}, part by part`, blurb: "Each part with how it's doing against its usual.",
@@ -297,7 +293,7 @@ export const KINDS: Record<Kind, KindMeta> = {
 };
 
 /** Default order: the PC leads, then what needs attention, then the week, then the rest. Storage, a card, sits above Ask Rig, whose short list then ends the column instead of leaving a gap above the card. */
-export const KIND_ORDER: Kind[] = ["model", "now", "pc", "health", "todo", "week", "temps", "fans", "evenings", "storage", "asks", "live", "parts", "trend", "drives", "changes", "events", "games", "upgrade", "drivers", "safety", "logs", "manuals"];
+export const KIND_ORDER: Kind[] = ["model", "pc", "health", "todo", "week", "temps", "fans", "evenings", "storage", "asks", "live", "parts", "trend", "drives", "changes", "events", "games", "upgrade", "drivers", "safety", "logs", "manuals"];
 
 const isKind = (k: unknown): k is Kind => typeof k === "string" && k in KINDS;
 export const kindOf = (i: string): Kind => (isKind(i) ? i : "storage");
@@ -771,51 +767,33 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
 }
 
 /**
- * A new Home answers "is my PC OK, and what should I do", then shows the week. It's laid out like a drawing on a table:
- * the PC in 3D on an open stage on the left, with the verdict over it (see heroShare), and beside it a column of two
- * frosted cards, what needs a look and each part's temperature now. Then cards, large, medium and small: the week's
- * temperatures as a range for each day, beside two small cards, storage and the fans, over a medium one with questions
- * to ask, and last the evenings across the page. `cell` is where each sits on the wide grid; `tablet` is its preset size
- * on the narrower one, where they stack. The part by part list, Health, the other charts and the rest wait in Add widget.
+ * A new Home answers "is my PC OK, and what should I do", then shows the week. The readout over the grid gives the
+ * verdict and the score. Under it, on the page itself, sits what needs a look. The PC in 3D takes the rest of the first
+ * row, two thirds of the page, and Home draws it as the page's centre (see heroShare): it rises beside the verdict, with
+ * pins on what needs a look, a ruler of its parts and each part's temperature now large beside it. Then cards, large, medium and small: the week's temperatures as a range for each day, beside two small
+ * cards, storage and the fans, over a medium one with questions to ask, and last the evenings across the page. So the
+ * page mixes cards with widgets that sit open, large with small. `cell` is where each sits on the wide grid; `tablet` is its preset size on
+ * the narrower one, where they stack. The part by part list, Health, the other charts and the rest wait in Add widget.
  */
 export const HOME_FIRST: { kind: Kind; cell: [number, number, number, number]; tablet: SizeName; frame: Frame; style?: string; opts?: Record<string, OptValue> }[] = [
-  { kind: "model", cell: [0, 0, 8, 7], tablet: "wide", frame: "open" },
-  { kind: "todo", cell: [8, 0, 4, 4], tablet: "full", frame: "tile", opts: { asks: false } },
-  { kind: "now", cell: [8, 4, 4, 3], tablet: "m", frame: "tile" },
-  { kind: "temps", cell: [0, 7, 6, 6], tablet: "full", frame: "tile", style: "rows" },
-  { kind: "storage", cell: [6, 7, 3, 3], tablet: "m", frame: "tile" },
-  { kind: "fans", cell: [9, 7, 3, 3], tablet: "m", frame: "tile" },
-  { kind: "asks", cell: [6, 10, 6, 3], tablet: "wide", frame: "tile" },
-  { kind: "evenings", cell: [0, 13, 12, 5], tablet: "full", frame: "tile" },
+  { kind: "todo", cell: [0, 0, 4, 5], tablet: "full", frame: "open" },
+  { kind: "model", cell: [4, 0, 8, 5], tablet: "wide", frame: "open", opts: { specs: false } },
+  { kind: "temps", cell: [0, 5, 6, 6], tablet: "full", frame: "tile", style: "rows" },
+  { kind: "storage", cell: [6, 5, 3, 3], tablet: "m", frame: "tile" },
+  { kind: "fans", cell: [9, 5, 3, 3], tablet: "m", frame: "tile" },
+  { kind: "asks", cell: [6, 8, 6, 3], tablet: "wide", frame: "tile" },
+  { kind: "evenings", cell: [0, 11, 12, 5], tablet: "full", frame: "tile" },
 ];
 
-/** The PC in 3D is Home's stage when it's in the first row, at least six rows tall and at most two thirds of the width. */
-const heroCell = (widgets: readonly Widget[], cells: readonly Cell[], cols: number) => {
-  const model = widgets.find((w) => w.kind === "model" && !w.hidden);
-  const c = model && cells.find((x) => x.i === model.id);
-  return c && c.y === 0 && c.h >= 6 && c.w * 3 <= cols * 2 ? c : null;
-};
-
 /**
- * The share of the grid's width the 3D PC takes when it is Home's stage, with the verdict written over its top: in the
- * first row, tall, and at most two thirds of the width so the cards beside it keep room. Zero anywhere else, and then
- * the verdict sits over the whole grid.
+ * The share of the grid's width the 3D PC takes when it is Home's hero: in the first row, at the right edge, at most two
+ * thirds of the width so the verdict keeps room to its left. There it stands beside the verdict as well as its own row.
+ * Zero anywhere else.
  */
 export function heroShare(widgets: readonly Widget[], cells: readonly Cell[], cols: number) {
-  const c = heroCell(widgets, cells, cols);
-  return c ? c.w / cols : 0;
-}
-
-/** Where the stage starts across, as a share of the grid's width. */
-export function heroStart(widgets: readonly Widget[], cells: readonly Cell[], cols: number) {
-  return heroCell(widgets, cells, cols)?.x ?? 0;
-}
-
-/** The widgets beside the stage, which sit on frosted cards over its ground. */
-export function besideHero(widgets: readonly Widget[], cells: readonly Cell[], cols: number) {
-  const c = heroCell(widgets, cells, cols);
-  if (!c) return [];
-  return cells.filter((x) => x.i !== c.i && x.y < c.y + c.h).map((x) => x.i);
+  const model = widgets.find((w) => w.kind === "model" && !w.hidden);
+  const c = model && cells.find((x) => x.i === model.id);
+  return c && c.y === 0 && c.x > 0 && c.x + c.w === cols && c.w * 3 <= cols * 2 ? c.w / cols : 0;
 }
 
 export function defaultDashboard(): Dashboard {

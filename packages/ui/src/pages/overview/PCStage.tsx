@@ -3,10 +3,11 @@ import type { Issue, IssueFigure, PC, Severity } from "@rig/core";
 import { getStage } from "../../components/Stage";
 import { useApp, useTemp, useTempText } from "../../state";
 import type { LabelPoint } from "../../sceneLabels";
-import { shortType } from "../shared";
+import { issueAction, partIcon, shortType } from "../shared";
 
-// Home's PC as the page's centre: pins on the parts that something in Things to look at is about, and the picked part lit.
-// The pins, the list's rows and the Temperatures now rows share one pick, so choosing in any of them shows it in all.
+// Home's PC as the page's centre: pins on the parts that something in Things to look at is about, a leader line from the
+// picked pin to a glass card that says what it is, and a ruler of the parts beside the model. The list, the pins, the
+// card and the ruler share one pick, so choosing in any of them shows the same thing in all of them.
 
 /** What's picked on Home: an issue, the part it's about, and whether that part is lit on the model. */
 export interface HomePick { issue: string | null; part: string | null; lit: boolean }
@@ -20,6 +21,8 @@ export function usePick() {
   return shared ?? { pick, setPick };
 }
 
+/** The parts a ruler lists, in the order a PC is read: processor, graphics card, memory, storage, fans, power. */
+const RULER = ["cpu", "gpu", "ram", "ssd", "fans", "psu", "battery"];
 /** Names an issue's part may use for an anchor the 3D view calls something else. */
 const ALIAS: Record<string, string> = { hdd: "ssd", board: "motherboard", motherboard: "board" };
 
@@ -27,9 +30,8 @@ export const SEVERITY_WORD: Record<Severity, string> = { bad: "Problem", warn: "
 const tone = (s: Severity) => (s === "bad" ? "bad" : s === "warn" ? "look" : s === "info" ? "know" : "good");
 const rank: Record<Severity, number> = { bad: 0, warn: 1, info: 2, ok: 3 };
 
-/** The issue picked, or the first one, as the list marks it. A part picked on its own picks no issue. */
+/** The issue picked, or the first one: the card always says something when there's something to say. */
 export function pickedIssue(issues: Issue[], pick: HomePick) {
-  if (!pick.issue && pick.part) return null;
   return issues.find((i) => i.id === pick.issue) ?? issues[0] ?? null;
 }
 
@@ -50,43 +52,63 @@ export function useFigureText() {
     unit === "°C" ? temp(value, { mark: "degree" }) : unit === "%" ? `${value}%` : value >= 1000 ? `${(value / 1000).toFixed(1)} TB` : `${value} GB`;
 }
 
-/** The figure an issue is about: the part, its reading, and what the reading is read against. A part with no issue gives its temperature now. */
-export function noteOf(issue: Issue | null, part: string | null, pc: PC): { part: string; value: number | null; unit: IssueFigure["unit"]; at?: string; than?: IssueFigure["than"] } | null {
-  const id = issue?.part ?? part;
-  const p = id ? pc.parts?.[id] : undefined;
-  if (!p) return null;
-  const f = issue?.figure;
-  if (f) return { part: shortType(p.type), value: f.value, unit: f.unit, at: f.at, than: f.than };
-  return { part: shortType(p.type), value: p.temp ?? null, unit: "°C", at: p.temp != null ? "now" : undefined };
+/** The reading an issue is about, in one line: "76° in Baldur's Gate 3 · usual 71°", "120 GB free on C of 500 GB". */
+export function figureLine(f: IssueFigure, fig: (value: number, unit: IssueFigure["unit"]) => string) {
+  const head = [fig(f.value, f.unit), f.at].filter(Boolean).join(" ");
+  if (!f.than) return head;
+  return f.than.label === "of" ? `${head} of ${fig(f.than.value, f.unit)}` : `${head} · ${f.than.label} ${fig(f.than.value, f.unit)}`;
 }
 
-/**
- * What's drawn over the 3D PC: a pin on each part something is about, in its status color, and nothing else. Figures and
- * words live in the cards beside the model; the pin for the picked part grows, and the part lights up on the model.
- * Pins follow the parts as the model turns: the scene says where each part is every time it draws, and they're moved
- * straight away, without drawing the page again.
- */
-export function StageMarks({ issues }: { issues: Issue[] }) {
-  const { pc } = useApp();
-  const inUnit = useTempText();
-  const { pick, setPick } = usePick();
-  const marks = useRef<HTMLDivElement>(null);
-  const last = useRef<Map<string, LabelPoint>>(new Map());
-  const pins = pinsOf(issues, pc);
-  const cur = pick.issue ? issues.find((i) => i.id === pick.issue) ?? null : null;
-  const curPart = pick.part ?? cur?.part ?? null;
+const Prev = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5 7 10l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const Next = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
+/**
+ * Everything Home draws over the 3D PC: a pin on each part something is about, the leader line to the card, the card,
+ * and in the heat view each part's temperature on the part. Pins follow the parts as the model turns: the scene says
+ * where each part is every time it draws, and the pins are moved straight away, without drawing the page again.
+ */
+export function StageMarks({ issues, heat, onOpen }: { issues: Issue[]; heat: boolean; onOpen: (i: Issue) => void }) {
+  const { pc } = useApp();
+  const temp = useTemp();
+  const inUnit = useTempText();
+  const fig = useFigureText();
+  const { pick, setPick } = usePick();
+  const box = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const line = useRef<SVGPathElement>(null);
+  const last = useRef<Map<string, LabelPoint>>(new Map());
+  const cur = pickedIssue(issues, pick);
+  const curPart = cur?.part ?? null;
+  const at = useRef(curPart);
+  at.current = curPart;
+  const pins = pinsOf(issues, pc);
+  const temps = heat ? Object.entries(pc.parts ?? {}).filter(([, p]) => p.temp != null) : [];
+
+  // Lays the pins, the temperatures and the leader out from the last points the scene gave.
   const place = () => {
-    const el = marks.current;
+    const el = box.current;
     if (!el) return;
     const pts = last.current;
     const find = (id: string) => pts.get(id) ?? pts.get(ALIAS[id] ?? "");
-    for (const m of el.querySelectorAll<HTMLElement>("[data-at]")) {
-      const q = find(m.dataset.at!);
-      if (!q || q.off) { delete m.dataset.placed; continue; }
-      m.style.transform = `translate(${Math.round(q.x)}px, ${Math.round(q.y)}px)`;
-      m.dataset.placed = "";
+    const path = line.current, c = card.current, p = at.current ? find(at.current) : undefined;
+    // Measured before anything moves, so the page lays out once.
+    const shown = !!path && !!c && !!p && !p.off && getComputedStyle(path.parentElement!).display !== "none";
+    const r = shown ? c!.getBoundingClientRect() : null, o = shown ? el.getBoundingClientRect() : null;
+    for (const n of el.querySelectorAll<HTMLElement>("[data-at]")) {
+      const q = find(n.dataset.at!);
+      if (!q || q.off) { delete n.dataset.placed; continue; }
+      n.style.transform = `translate(${Math.round(q.x)}px, ${Math.round(q.y)}px)`;
+      n.dataset.placed = "";
     }
+    if (!path) return;
+    if (!r || !o || !p || !r.width) { path.setAttribute("d", ""); return; }
+    // From the card's edge nearest the pin to the pin: straight up from its top when the pin is above it, otherwise
+    // level with its title from the side, then across.
+    const left = r.left - o.left, right = r.right - o.left, top = r.top - o.top;
+    const px = Math.round(p.x), py = Math.round(p.y);
+    if (p.x > left + 24 && p.x < right - 24 && p.y < top) { path.setAttribute("d", `M${px} ${Math.round(top)}V${py}`); return; }
+    const x = Math.round(p.x < left ? left : right), y = Math.round(top + 30);
+    path.setAttribute("d", `M${x} ${y}H${Math.round((x + p.x) / 2)}L${px} ${py}`);
   };
   const placeRef = useRef(place);
   placeRef.current = place;
@@ -98,56 +120,88 @@ export function StageMarks({ issues }: { issues: Issue[] }) {
     });
     return () => { stop?.(); };
   }, []);
+  // A new pick, a new card or the heat view: lay out again from where the parts were last drawn.
   useLayoutEffect(() => { place(); });
 
+  const n = issues.length, idx = cur ? issues.indexOf(cur) : -1;
+  const step = (by: number) => { const next = issues[(idx + by + n) % n]; setPick(pickOf(next, pick.lit)); };
   return (
-    <div className="f-marks" ref={marks}>
+    <>
+    <div className="f-marks" ref={box}>
+      <svg className="f-leader" aria-hidden="true"><path ref={line} /></svg>
+      {temps.map(([id, p]) => (
+        <span key={`t-${id}`} className={`f-heat${p.warn ? " hot" : ""}`} data-at={id} aria-hidden="true">
+          <span><small>{shortType(p.type)}</small>{temp(p.temp, { mark: "degree" })}</span>
+        </span>
+      ))}
       {pins.map(({ part, list }) => {
-        const top = list[0], on = pick.lit && curPart === part;
+        const top = list[0], on = curPart === part;
         const name = shortType(pc.parts![part].type);
-        const mine = cur && cur.part === part ? cur : top;
         return (
           <button
             key={part} type="button" className={`f-pin ${tone(top.severity)}`} data-at={part} aria-pressed={on}
             aria-label={`${SEVERITY_WORD[top.severity]} on the ${name.toLowerCase()}: ${inUnit(top.title)}`}
-            onClick={() => setPick(on ? { ...pickOf(mine), lit: false } : pickOf(mine, true))}
+            onClick={() => setPick(on && pick.lit ? { ...pickOf(top), lit: false } : pickOf(on && cur ? cur : top, true))}
           >
             <i aria-hidden="true">{list.length > 1 ? list.length : null}</i>
           </button>
         );
       })}
     </div>
+      {cur && (
+        <div className={`f-issue ${tone(cur.severity)}`} ref={card} role="group" aria-label="Picked from Things to look at">
+          <p className="f-issue-part">
+            <i className={`f-dot ${tone(cur.severity)}`} aria-hidden="true" />
+            <span className="sr-only">{SEVERITY_WORD[cur.severity]}: </span>
+            {cur.part && pc.parts?.[cur.part] ? shortType(pc.parts[cur.part].type) : SEVERITY_WORD[cur.severity]}
+          </p>
+          <b className="f-issue-title">{inUnit(cur.title)}</b>
+          {cur.figure && <p className="f-issue-fig">{figureLine(cur.figure, fig)}</p>}
+          <div className="f-issue-foot">
+            <button type="button" className="f-issue-go" onClick={() => onOpen(cur)}>{issueAction(cur)}</button>
+            {n > 1 && (
+              <div className="f-step" role="group" aria-label="Things to look at">
+                <button type="button" aria-label="Previous" onClick={() => step(-1)}><Prev /></button>
+                <span aria-live="polite">{idx + 1} / {n}</span>
+                <button type="button" aria-label="Next" onClick={() => step(1)}><Next /></button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
 /**
- * My PC's card for the picked pin, frosted over the stage's lower left: what it is, its figure and what that's read
- * against, and what to do. With nothing picked, the first issue about a part.
+ * The parts beside the model, top to bottom, the way a floor ruler stands beside a building: a dot on each part
+ * something is about, in its status color. Choosing a part lights it on the model, and shows its issue in the card.
  */
-export function IssueCard({ issues, onOpen }: { issues: Issue[]; onOpen: (i: Issue) => void }) {
+export function PartRuler({ issues }: { issues: Issue[] }) {
   const { pc } = useApp();
-  const inUnit = useTempText();
-  const fig = useFigureText();
-  const { pick } = usePick();
-  const onParts = issues.filter((i) => i.part && pc.parts?.[i.part]);
-  const cur = (pick.issue ? onParts.find((i) => i.id === pick.issue) : null) ?? onParts[0];
-  if (!cur) return null;
-  const n = noteOf(cur, null, pc);
+  const { pick, setPick } = usePick();
+  const ids = RULER.filter((id) => pc.parts?.[id]);
+  if (ids.length < 2) return null;
+  const worst = (id: string) => issues.filter((i) => i.part === id).sort((a, b) => rank[a.severity] - rank[b.severity])[0];
   return (
-    <section className={`pc-issue ${tone(cur.severity)}`} aria-label={`${SEVERITY_WORD[cur.severity]}: ${n?.part ?? ""}`}>
-      <p className="pc-issue-part"><i aria-hidden="true" />{n?.part}<span>{SEVERITY_WORD[cur.severity]}</span></p>
-      <h2>{inUnit(cur.title)}</h2>
-      {n?.value != null && cur.figure && (
-        <p className="f-todo-fig"><b>{fig(n.value, n.unit)}</b>{n.at && <span>{n.at}</span>}{n.than && <span>{n.than.label} {fig(n.than.value, n.unit)}</span>}</p>
-      )}
-      <button type="button" className="pc-issue-go" onClick={() => onOpen(cur)}>{cur.action || "Open"}</button>
-    </section>
+    <div className="f-ruler" role="group" aria-label="Parts on the model">
+      {ids.map((id) => {
+        const p = pc.parts![id], w = worst(id), on = pick.lit && pick.part === id;
+        const name = shortType(p.type);
+        return (
+          <button
+            key={id} type="button" className={on ? "on" : undefined} aria-pressed={on} title={name}
+            aria-label={w ? `${name}, ${SEVERITY_WORD[w.severity].toLowerCase()}` : name}
+            onClick={() => setPick(on ? { ...pick, lit: false } : { issue: w?.id ?? pick.issue, part: id, lit: true })}
+          >
+            {partIcon[id]}
+            {w && <i className={`f-ruler-dot ${tone(w.severity)}`} aria-hidden="true" />}
+            {on && <span className="f-ruler-tag" aria-hidden="true">{name}</span>}
+          </button>
+        );
+      })}
+    </div>
   );
-}
-
-/** The worst issue about a part, if any. */
-export function worstFor(issues: Issue[], id: string) {
-  return issues.filter((i) => i.part === id || ALIAS[i.part ?? ""] === id).sort((a, b) => rank[a.severity] - rank[b.severity])[0];
 }
 
 /** Lights the picked part on the model while Home shows it, and lets go on leaving. */

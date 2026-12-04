@@ -15,7 +15,7 @@ const { setAlertKind } = await import("../src/state");
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 
 const full: Alert = { id: "drive-full:C:", kind: "drive-full", part: "ssd", severity: "warn", title: "Drive C: is nearly full", detail: "40 GB free of 1.9 TB.", since: hoursAgo(1), covers: ["vol-C:"] };
-const hot: Alert = { id: "too-hot:gpu", kind: "too-hot", part: "gpu", severity: "bad", title: "Graphics card is staying at its 88°C limit", detail: "It's at 89°C.", since: hoursAgo(2), ask: "My graphics card has been at 89°C for a while. What should I do?" };
+const hot: Alert = { id: "too-hot:gpu", kind: "too-hot", part: "gpu", severity: "bad", title: "Graphics card is staying at its 88°C limit", detail: "It's at 89°C.", since: hoursAgo(2), figure: { value: 89, unit: "°C", at: "now", than: { label: "limit", value: 88 } }, ask: "My graphics card has been at 89°C for a while. What should I do?" };
 
 /** The demo, with these alerts and issues on every reading of the PC on screen. */
 function demoWith(alerts: Alert[], issues?: (pc: PC) => PC["issues"]) {
@@ -44,7 +44,9 @@ describe("alerts in Things to look at", () => {
     render(<RigApp client={new DemoClient()} />);
     const list = await todo();
     expect(await list.findByText("Graphics card runs hotter than it used to")).toBeTruthy();
-    expect(list.getByText(/^Since .+\. In .+ it's been at \d+°C lately/)).toBeTruthy();
+    // The reading it's about sits on the 3D PC's card, the row keeps to its title and what to do.
+    const card = within(screen.getByRole("group", { name: "Picked from Things to look at" }));
+    expect(card.getByText(/^\d+° in .+ · usual \d+°$/)).toBeTruthy();
   });
 
   it("puts the most severe first and leaves out the issues an alert already covers", async () => {
@@ -84,7 +86,7 @@ describe("alerts in Things to look at", () => {
     render(<RigApp client={demoWith([hot])} />);
     const list = await todo();
     expect(await list.findByText("Graphics card is staying at its 190°F limit")).toBeTruthy();
-    expect(list.getByText(/It's at 192°F\.$/)).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "Picked from Things to look at" })).getByText("192° now · limit 190°")).toBeTruthy();
     expect(list.queryByText(/°C/)).toBeNull();
     fireEvent.click(list.getByText("Graphics card is staying at its 190°F limit"));
     expect(await screen.findByText("My graphics card has been at 192°F for a while. What should I do?")).toBeTruthy();

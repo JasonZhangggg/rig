@@ -117,7 +117,7 @@ export function WeekCard({ week, recorded, name, style = "pills", days: count = 
   const sum = days.flatMap((d) => d.sessions).filter((s) => s.kind !== "background").reduce((n, s) => n + s.hours, 0);
   return (
     <section className={`f-pane bl-week${compact ? " compact" : ""}`} aria-busy={!week || undefined}>
-      <CardHead title={count === 7 ? "Evenings this week" : "Evenings"} note={count === 7 ? `What ran after ${sixPm}, and for how long` : `What ran after ${sixPm}, last ${count} days`} figure={(total || compact) && any ? { value: `${hours(sum)} h`, label: "Played" } : undefined} />
+      <CardHead title={count === 7 ? "Evenings this week" : "Evenings"} note={count === 7 ? `After ${sixPm}` : `After ${sixPm}, last ${count} days`} figure={(total || compact) && any ? { value: `${hours(sum)} h`, label: "Played" } : undefined} />
       {!week && <div className="pl-wait" aria-hidden="true" />}
       {week && (any ? (
         compact ? <Games days={days} /> : (

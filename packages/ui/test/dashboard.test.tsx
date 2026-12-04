@@ -160,7 +160,7 @@ describe("customizing Home", () => {
     expect(screen.getByRole("img", { name: /^Health score \d+ of 100$/ })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Health" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Things to look at" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Temperatures now" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Temperatures now" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Temperatures this week" })).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Parts" })).toBeNull();
     expect(localStorage.getItem(KEY)).toBeNull();
