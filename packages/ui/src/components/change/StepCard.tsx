@@ -241,7 +241,7 @@ function AmberCard(p: TierProps) {
         <div className="proposal-foot">
           <span className="faint">Nothing changes until you apply.</span>
           <button className="btn ghost sm" type="button" disabled={busy} onClick={p.onDecline}>Not now</button>
-          {p.ready ? <button ref={review} className="btn primary sm" type="button" onClick={() => setReviewing(true)}>Review</button> : <ReadFirst busy={busy} again={!!p.retry} onRead={() => run(p.onRead)} />}
+          {p.ready ? <button ref={review} className="btn primary sm" type="button" onClick={() => setReviewing(true)}>Show what runs</button> : <ReadFirst busy={busy} again={!!p.retry} onRead={() => run(p.onRead)} />}
         </div>
       )}
     </Frame>

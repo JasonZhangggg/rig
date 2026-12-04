@@ -278,6 +278,13 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 @starting-style { .toast { opacity: 0; transform: translate(-50%, 8px); } }
 .toast .btn { height: 28px; border-color: color-mix(in srgb, var(--bg) 30%, transparent); background: transparent; box-shadow: none; color: inherit; }
 @media (hover: hover) and (pointer: fine) { .toast .btn:hover { background: color-mix(in srgb, var(--bg) 14%, transparent); } }
+/* While a dialog is open the toast sits at the top, so it never covers the dialog's buttons. */
+body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom: auto; }
+/* On a phone its button is a full finger's height. */
+@media (max-width: 760px) {
+  .toast { min-height: 52px; padding: 4px 4px 4px 14px; }
+  .toast .btn { height: 44px; min-width: 64px; }
+}
 /* A new version of Rig is ready: a small card in the corner that never covers the page or takes focus. */
 .update-notice {
   position: fixed; z-index: 55; right: 20px; bottom: max(20px, env(safe-area-inset-bottom, 0px)); width: min(340px, calc(100vw - 40px));

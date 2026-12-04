@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPC, findings, fixSteps, startupGuide, suggestedOff, titleFor, type SystemFacts } from "../src";
+import { askTitle, buildPC, findings, fixSteps, startupGuide, suggestedOff, titleFor, type SystemFacts } from "../src";
 import { DemoClient, fixtures, simulate } from "../src/demo";
 
 const atlas = () => structuredClone(fixtures.atlas.inv);
@@ -46,7 +46,7 @@ describe("startup apps on the PC view", () => {
 
   it("opens the startup list from the finding, and says how many Rig suggests", () => {
     const f = findings({ inv: atlas(), snap: simulate(atlas(), at3am), facts: facts() }).find((i) => i.id === "startup")!;
-    expect(f).toMatchObject({ title: "8 apps start with Windows", action: "Review startup apps", open: "startup" });
+    expect(f).toMatchObject({ title: "8 apps start with Windows", action: "See startup apps", open: "startup" });
     expect(f.body).toMatch(/Rig suggests turning off 5 of them\./);
   });
 
@@ -76,5 +76,17 @@ describe("startup apps on the PC view", () => {
     await c.undo("demo-atlas", ch.id);
     pc = (await c.machines())[0];
     expect(pc.settings!.startup!.filter((a) => names.includes(a.name)).every((a) => a.enabled)).toBe(true);
+  });
+});
+
+describe("a change's title before it's made", () => {
+  it("asks in the present tense and keeps the past tense for the record", () => {
+    expect(askTitle(titleFor([{ kind: "startup.app", name: "Steam", enabled: false }, { kind: "startup.app", name: "Discord", enabled: false }]))).toBe("Turn off 2 startup apps");
+    expect(askTitle("Changed the power plan")).toBe("Change the power plan");
+    expect(askTitle("Set Odyssey G7 to 240 Hz")).toBe("Set Odyssey G7 to 240 Hz");
+    expect(askTitle("Shows file extensions, like .txt, on file names in File Explorer")).toBe("Show file extensions, like .txt, on file names in File Explorer");
+    expect(askTitle("Pushes the update")).toBe("Push the update");
+    expect(askTitle("Windows checks for updates")).toBe("Windows checks for updates");
+    expect(askTitle("2 changes")).toBe("2 changes");
   });
 });

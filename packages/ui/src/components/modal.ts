@@ -15,9 +15,19 @@ export function useModal(ref: RefObject<HTMLElement | null>, open: boolean) {
         if (s !== el && s instanceof HTMLElement && !s.inert && s.tagName !== "SCRIPT") { s.inert = true; made.push(s); }
       }
     }
+    // If what opened it is gone when it closes (a finding that a fix just cleared), focus goes to the first control of the
+    // section it was in, so it never falls to the page.
+    const area = back?.closest<HTMLElement>("section, [role=region], [role=dialog]") ?? null;
     return () => {
       made.forEach((s) => { s.inert = false; });
-      if (back?.isConnected) back.focus({ preventScroll: true });
+      if (back?.isConnected) { back.focus({ preventScroll: true }); return; }
+      // Another dialog closing in the same moment settles first.
+      queueMicrotask(() => {
+        const now = document.activeElement;
+        if (now && now !== document.body && now.isConnected) return;
+        if (back?.isConnected) back.focus({ preventScroll: true });
+        else if (area?.isConnected) area.querySelector<HTMLElement>("button:not([disabled]), a[href], [tabindex='0']")?.focus({ preventScroll: true });
+      });
     };
   }, [ref, open]);
 }

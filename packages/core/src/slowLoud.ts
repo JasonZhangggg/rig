@@ -383,7 +383,7 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
       id: "startup", score: 30, noisy: false,
       title: `${startup} apps start with Windows`,
       evidence: "Each one slows the start and keeps running in the background",
-      step: found ? issueStep(found) : { kind: "ask", label: "Review startup apps", ask: "Which of my startup apps can I safely turn off?" },
+      step: found ? issueStep(found) : { kind: "ask", label: "Ask about startup apps", ask: "Which of my startup apps can I safely turn off?" },
     });
   }
 

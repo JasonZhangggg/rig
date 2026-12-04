@@ -4,7 +4,7 @@ import { StageSlot } from "../../components/Stage";
 import { useTip, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
-import { alertIssue, bySeverity, dustIssue, issueGo, partIcon, shortType } from "../shared";
+import { alertIssue, bySeverity, dustIssue, issueAction, issueGo, partIcon, shortType } from "../shared";
 import type { OptValue, SizeName } from "./layout";
 import { EmptyNote, useEased, useFit } from "./parts";
 import { PartByPart } from "./PartByPart";
@@ -280,7 +280,7 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
                 onPointerEnter={(e) => { if (e.pointerType === "mouse" && shown !== i) setPick(pickOf(i)); }} onFocus={() => { if (shown !== i) setPick(pickOf(i)); }}
               >
                 <i className="f-todo-ico"><Status sev={i.severity} /></i>
-                <span><b>{inUnit(i.title)}</b>{style !== "compact" && <small>{inUnit(i.body)}</small>}{style !== "compact" && shown === i && figureOf(i)}{style !== "compact" && shown === i && <em className="f-todo-act">{i.action || "Open"}<Go /></em>}</span>
+                <span><b>{inUnit(i.title)}</b>{style !== "compact" && <small>{inUnit(i.body)}</small>}{style !== "compact" && shown === i && figureOf(i)}{style !== "compact" && <em className="f-todo-act">{issueAction(i)}<Go /></em>}</span>
                 <i className="f-todo-go"><Arrow /></i>
               </button>
             </li>

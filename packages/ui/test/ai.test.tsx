@@ -219,7 +219,7 @@ describe("Ask in Claude", () => {
     expect(await feed.findByText("Looked at your temperatures, fans and startup apps", {}, { timeout: 4000 })).toBeTruthy();
     expect(await feed.findByText("Proposed a change: Show seconds on the taskbar clock", {}, { timeout: 4000 })).toBeTruthy();
 
-    fireEvent.click(await feed.findByRole("button", { name: "Review" }));
+    fireEvent.click(await feed.findByRole("button", { name: "Show what runs" }));
     const apply = feed.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
     await waitFor(() => expect(apply.disabled).toBe(false));
     fireEvent.click(apply);

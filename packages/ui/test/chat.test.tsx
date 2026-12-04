@@ -48,7 +48,7 @@ describe("Ask", () => {
     expect(box.value).toBe("");
     expect(screen.getByText("Why is startup slow?", { selector: ".bubble" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Rig is answering" })).toBeTruthy();
-    await screen.findByRole("button", { name: "Review and apply" }, { timeout: 4000 });
+    await screen.findByRole("button", { name: "Review" }, { timeout: 4000 });
     await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeTruthy());
     expect(within(screen.getByLabelText("Ask next")).queryByRole("button", { name: /Why is startup slow/ })).toBeNull();
   });

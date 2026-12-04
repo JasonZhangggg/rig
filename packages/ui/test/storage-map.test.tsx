@@ -106,7 +106,7 @@ describe("Free up space", () => {
     const client = await openStorage();
     const before = (await client.changes("demo-atlas")).length;
     fireEvent.click(await screen.findByRole("button", { name: "Turn on…" }));
-    const review = await screen.findByRole("button", { name: "Review" });
+    const review = await screen.findByRole("button", { name: "Show what runs" });
     // Nothing has changed yet: the card shows what's there now and waits.
     expect(await client.changes("demo-atlas")).toHaveLength(before);
     fireEvent.click(review);

@@ -231,7 +231,7 @@
 /* The why sits under the title on a line of its own; a narrow tile lets it run to two lines, and a short one keeps
    the title alone. */
 .f-todo-row small { display: -webkit-box; white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-wrap: pretty; }
-.f-todo-row[data-picked]:has(.f-todo-act) small { -webkit-line-clamp: 1; }
+.f-todo-row:has(.f-todo-act) small { -webkit-line-clamp: 1; }
 @container wbox (max-height: 190px) {
   .f-todo-row small, .f-todo-act { display: none; }
 }

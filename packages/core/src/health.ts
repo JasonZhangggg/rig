@@ -115,7 +115,7 @@ export function findings(input: HealthInput): Finding[] {
   if (on.length >= 8 || canGo >= 3) add({
     id: "startup", category: "Startup and speed", weight: 10, severity: "info", title: `${on.length} apps start with Windows`,
     body: canGo ? `Each one slows startup a little and keeps running in the background. Rig suggests turning off ${canGo} of them.` : "Each one slows startup a little and keeps running in the background.",
-    action: "Review startup apps", go: "chat", open: "startup", ask: "Which of my startup apps can I safely turn off?",
+    action: "See startup apps", go: "chat", open: "startup", ask: "Which of my startup apps can I safely turn off?",
   });
 
   // Screens below their best refresh rate

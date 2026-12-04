@@ -133,7 +133,7 @@ describe("Home hero in 3D", () => {
     expect(todo.getByText("1 needs a look")).toBeTruthy();
     expect(todo.getByText("2 worth knowing")).toBeTruthy();
     expect(todo.getAllByRole("listitem")).toHaveLength(3);
-    fireEvent.click(screen.getByRole("button", { name: /^Review\s*1/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask about it" }));
     await waitFor(() => expect(screen.queryByText("Things to look at")).toBeNull());
   });
 

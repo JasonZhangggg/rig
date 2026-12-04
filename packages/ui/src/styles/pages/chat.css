@@ -119,6 +119,7 @@
 .proposal { padding: 12px 14px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); line-height: 1.5; font-size: 14px; }
 .proposal-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 0 0 6px; }
 .proposal-head h3 { font: var(--t-title); }
+.proposal-what { margin: 0; font-size: 13px; line-height: 20px; }
 .proposal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 4px; padding: 10px 0 0; border-top: 1px solid var(--line); }
 .proposal-foot .faint { margin-right: auto; font-size: 12px; }
 .restart-offer { margin-top: 8px; }

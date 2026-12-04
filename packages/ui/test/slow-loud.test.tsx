@@ -82,7 +82,7 @@ describe("why is it slow or loud", () => {
     expect(sheet.getByText("Graphics for bg3.exe, from its next start")).toBeTruthy();
     expect(sheet.getByText("Let Windows decide")).toBeTruthy();
     expect(sheet.getByText("High performance")).toBeTruthy();
-    fireEvent.click(sheet.getByRole("button", { name: "Make this change" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Apply" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Set bg3\.exe/ })).toBeNull(), { timeout: 5000 });
 
     // Checked again, the game is set: it moves the next time it starts.

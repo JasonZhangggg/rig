@@ -1,0 +1,86 @@
+// How a person moves through Rig: one next step that says what it does, a finding that lands in its own chat, and every
+// finding saying what opening it does without needing a pointer.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { DemoClient } from "@rig/core/demo";
+
+vi.mock("../src/scene", () => ({
+  createScene: () => new Proxy({}, { get: () => () => {} }),
+}));
+vi.mock("../src/styles/index.css", () => ({}));
+
+const { RigApp } = await import("../src/App");
+
+const list = () => within(screen.getByText("Things to look at").closest("section")!);
+const head = () => within(document.querySelector(".f-head") as HTMLElement);
+
+beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; DemoClient.pace = 0; });
+afterEach(() => cleanup());
+
+describe("Home's next step", () => {
+  it("names what it does to the top finding, the same words as that finding's row", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText("Things to look at");
+    const rows = list().getAllByRole("button").filter((b) => b.classList.contains("f-todo-row"));
+    const first = rows[0].querySelector(".f-todo-act")!.textContent;
+    expect(first).toBe("Ask about it");
+    expect(head().getByRole("button", { name: "Ask about it" })).toBeTruthy();
+    expect(head().queryByRole("button", { name: /^Review/ })).toBeNull();
+  });
+
+  it("shows every finding's action on its row without pointing at it", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText("Things to look at");
+    const rows = list().getAllByRole("button").filter((b) => b.classList.contains("f-todo-row"));
+    expect(rows.length).toBeGreaterThanOrEqual(3);
+    for (const r of rows) expect(r.querySelector(".f-todo-act")?.textContent).toBeTruthy();
+    expect(list().getByText("See startup apps")).toBeTruthy();
+  });
+});
+
+describe("A fix from Home", () => {
+  it("asks before in the present tense, then closes every sheet and ends on Done with Undo", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    const row = await screen.findByRole("button", { name: /8 apps start with Windows/ });
+    row.focus();
+    fireEvent.click(row);
+    const list = within(await screen.findByRole("dialog", { name: "Startup apps" }));
+    fireEvent.click(list.getByRole("button", { name: "Turn off the 5 Rig suggests" }));
+    fireEvent.click(list.getByRole("button", { name: "Review 5 changes" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Turn off 5 startup apps?" }));
+    expect(screen.queryByRole("dialog", { name: /Turned/ })).toBeNull();
+    fireEvent.click(sheet.getByRole("button", { name: "Apply" }));
+
+    const status = await screen.findByText("Done: Turned off 5 startup apps.");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(within(status.closest(".toast") as HTMLElement).getByRole("button", { name: "Undo" })).toBeTruthy();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.closest(".f-todo")).toBeTruthy();
+  });
+});
+
+describe("A finding's question", () => {
+  it("starts its own chat, not the one that was open", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText("Things to look at");
+    // An unrelated chat first.
+    location.hash = "chat";
+    const box = await screen.findByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: "Why is my screen black after sleep?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Why is my screen black after sleep?");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Rig is answering" })).toBeNull(), { timeout: 5000 });
+
+    location.hash = "overview";
+    await screen.findByText("Things to look at");
+    fireEvent.click(head().getByRole("button", { name: "Ask about it" }));
+    await waitFor(() => expect(location.hash).toBe("#chat"));
+    const mine = await waitFor(() => {
+      const q = [...document.querySelectorAll(".msg.you")].map((m) => m.textContent);
+      expect(q.length).toBe(1);
+      return q;
+    });
+    expect(mine[0]).not.toContain("screen black");
+    expect(screen.queryByText("Why is my screen black after sleep?")).toBeNull();
+  });
+});

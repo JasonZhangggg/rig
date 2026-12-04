@@ -120,7 +120,7 @@ describe("Chat", () => {
     const box = await screen.findByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "Why is startup slow?" } });
     fireEvent.keyDown(box, { key: "Enter" });
-    const button = await screen.findByRole("button", { name: "Review and apply" }, { timeout: 4000 }) as HTMLButtonElement;
+    const button = await screen.findByRole("button", { name: "Review" }, { timeout: 4000 }) as HTMLButtonElement;
     const g = slow(client, "preview");
     fireEvent.click(button);
     expect(button.textContent).toBe("Reading settings…");

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Route } from "@rig/core";
+import { askTitle, type Route } from "@rig/core";
 import { useActions, useAppSelector, useUI, useUpdates } from "../state";
 import { updateWhat } from "../pages/settings/UpdatesSection";
 import { DiffTable } from "./common";
@@ -57,15 +57,15 @@ export function ReviewSheet() {
       <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
         <div className="sheet-head">
           <span className="label">{pc.name}</span>
-          <h2 id="sheet-title" className="plain-h">{r.title}?</h2>
+          <h2 id="sheet-title" className="plain-h">{askTitle(r.title)}?</h2>
           <p className="muted">{r.body}</p>
         </div>
         <div className="diff-wrap"><DiffTable rows={r.rows} /></div>
         {r.error ? <div className="callout warn" role="alert">{r.error}</div>
-          : <p className="note faint" style={{ fontSize: 12.5 }}>Rig saves the current values first. You can undo this from Changes at any time.</p>}
+          : <p className="note faint" style={{ fontSize: 12.5 }}>Rig saves the current values first, so you can undo this.</p>}
         <div className="sheet-foot">
           <button className="btn ghost" type="button" aria-disabled={r.busy} onClick={() => { if (!r.busy) set({ review: null }); }} autoFocus>Cancel</button>
-          <button className="btn primary" type="button" aria-disabled={r.busy} onClick={() => { if (!r.busy) confirmReview(); }}>{r.busy ? "Making the change…" : r.cta}</button>
+          <button className="btn primary" type="button" aria-disabled={r.busy} onClick={() => { if (!r.busy) confirmReview(); }}>{r.busy ? "Applying…" : r.cta}</button>
         </div>
       </div>
     </div>

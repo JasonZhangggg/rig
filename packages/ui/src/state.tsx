@@ -194,7 +194,8 @@ export interface Ctx {
   set: (patch: Partial<UI> | ((u: UI) => Partial<UI>)) => void;
   go: (r: Route) => void;
   toast: (msg: string, undo?: string) => void;
-  ask: (q: string) => void;
+  /** Sends a question. `fresh` starts a new chat for it first, the way a finding does, so it isn't added to an unrelated one. */
+  ask: (q: string, opts?: { fresh?: boolean }) => void;
   /** Asks a failed answer's question again, in place of the question and the failed answer. Does nothing while Rig is answering. */
   retry: (messageId: string) => void;
   /** Starts a fresh conversation. The one on screen is already saved. Does nothing while Rig is answering. */
@@ -601,10 +602,15 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const patchScript = (messageId: string, patch: Partial<NonNullable<ChatMessage["script"]>>, home = homeNow()) =>
       patchChat(home, (m) => (m.id === messageId && m.script ? { ...m, script: { ...m.script, ...patch } } : m));
 
-    /** Sends a question, first taking `drop` (a failed question and its answer) out of the chat. */
-    const send = (q: string, drop: string[] = []) => {
+    /** Sends a question, first taking `drop` (a failed question and its answer) out of the chat, or starting a fresh chat. */
+    const send = (q: string, drop: string[] = [], fresh = false) => {
       if (!q.trim() || dataNow.current.answering) return;
       if (location.hash !== "#chat") location.hash = "chat";
+      // The chat on screen is already saved, so a fresh one leaves it in the list.
+      if (fresh && dataNow.current.chat.length) {
+        dataNow.current = { ...dataNow.current, chat: [], chatId: null };
+        setData((d) => ({ ...d, chat: [], chatId: null }));
+      }
       // Rig's AI isn't set up, or runs in the person's Claude app: Ask shows how, with the question kept for them.
       const ai = host.ai && aiStore(host.ai);
       if (ai && blockOf(ai.get())) { ai.hold(q.trim()); return; }
@@ -646,7 +652,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       go: (r) => { location.hash = r; },
       pickPC: (id) => set({ pcId: id, selected: null }),
 
-      ask: (q) => send(q),
+      ask: (q, opts) => send(q, [], opts?.fresh),
 
       retry: (messageId) => {
         const chat = dataNow.current.chat;
@@ -688,7 +694,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         let rows: DiffRow[];
         try { rows = await client.preview(pcId, steps); } catch (e) { toast(`Couldn't read the current settings, so nothing was changed. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim()); return; }
         const title = meta.title ?? stepsTitle(steps);
-        set({ review: { title, body: meta.body ?? "Here's exactly what will change. Nothing happens until you confirm.", rows, steps, cta: meta.cta ?? (steps.length === 1 ? "Make this change" : `Make ${steps.length} changes`), by: meta.by, why: meta.why, proposalId: meta.proposalId } });
+        set({ review: { title, body: meta.body ?? "Nothing changes until you apply.", rows, steps, cta: meta.cta ?? "Apply", by: meta.by, why: meta.why, proposalId: meta.proposalId } });
       }),
 
       confirmReview: async () => {
@@ -701,8 +707,9 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           const change = await client.apply(pcId, r.steps, { title: r.title, why: r.why, by: r.by, from });
           setData((d) => ({ ...d, changes: [change, ...d.changes.filter((c) => c.id !== change.id)] }));
           if (r.proposalId) patchProposal(r.proposalId, { status: "applied", changeId: change.id }, home);
-          set({ review: null });
-          toast(r.steps.length === 1 ? `Done: ${change.title}.` : `Done: ${change.title}. ${r.steps.length} settings changed.`, change.id);
+          // The change is made: every sheet it came through closes, and the toast says so where the person started, with Undo.
+          set({ review: null, startupApps: false });
+          toast(`Done: ${change.title}.`, change.id);
         } catch (e) {
           set({ review: { ...r, busy: false, error: e instanceof Error ? e.message : "Rig couldn't make this change, so nothing was changed. Try again, and if it keeps happening, restart Rig." } });
         }

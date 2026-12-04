@@ -50,7 +50,7 @@ describe("the Changes count in the sidebar", () => {
     location.hash = "#upgrades";
     const { unmount } = render(<RigApp client={client} />);
     fireEvent.click(await screen.findByRole("button", { name: "Review change" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Make this change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
     await screen.findByRole("button", { name: "Undo" }, { timeout: 3000 });
     await settle();
     expect(badge()).toBe("");

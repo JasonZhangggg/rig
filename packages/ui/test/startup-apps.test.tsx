@@ -53,7 +53,7 @@ describe("Startup apps", () => {
     fireEvent.click(dialog.getByRole("switch", { name: "Discord" }));
     fireEvent.click(dialog.getByRole("button", { name: "Review 2 changes" }));
 
-    const sheet = await screen.findByRole("dialog", { name: "Changed 2 startup apps?" });
+    const sheet = await screen.findByRole("dialog", { name: "Change 2 startup apps?" });
     expect(preview).toHaveBeenLastCalledWith("demo-atlas", [
       { kind: "fix", call: { kind: "startup.app", name: "Steam", enabled: false } },
       { kind: "fix", call: { kind: "startup.app", name: "NVIDIA Broadcast", enabled: true } },
@@ -79,12 +79,19 @@ describe("Startup apps", () => {
     expect(dialog.queryByRole("button", { name: /Rig suggests/ })).toBeNull();
 
     fireEvent.click(dialog.getByRole("button", { name: "Review 5 changes" }));
-    const sheet = within(await screen.findByRole("dialog", { name: "Turned off 5 startup apps?" }));
-    fireEvent.click(sheet.getByRole("button", { name: "Make 5 changes" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Turn off 5 startup apps?" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Apply" }));
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply.mock.calls[0][1] as Step[]).toEqual(offAll(names));
     expect(apply.mock.calls[0][2]).toMatchObject({ by: "you" });
 
+    // Done closes the list too; opening it again shows them off.
+    await screen.findByText("Done: Turned off 5 startup apps.");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: /Search or ask/ }));
+    const palette = within(screen.getByRole("dialog", { name: "Search" }));
+    fireEvent.change(palette.getByRole("textbox", { name: "Search" }), { target: { value: "startup" } });
+    fireEvent.click(palette.getByRole("button", { name: /^Startup apps/ }));
     const list = within(await screen.findByRole("dialog", { name: "Startup apps" }));
     await waitFor(() => expect(list.getAllByText("Game store and launcher · Turned off")).toHaveLength(2));
     expect(list.getByText(/3 of 9 start with Windows/)).toBeTruthy();

@@ -45,7 +45,7 @@ describe("The battery on a laptop", { timeout: 25000 }, () => {
     expect(within(sheet).getByText("Turn off the screen after (plugged in / battery)")).toBeTruthy();
     expect(within(sheet).getByText("10 minutes / 15 minutes")).toBeTruthy();
     expect(within(sheet).getByText("10 minutes / 5 minutes")).toBeTruthy();
-    fireEvent.click(within(sheet).getByRole("button", { name: "Make this change" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Apply" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Review: Turn the screen off after 5 minutes on battery" })).toBeNull(), { timeout: 5000 });
     expect(within(savers()).getAllByRole("listitem")).toHaveLength(3);
   });

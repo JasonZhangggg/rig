@@ -162,7 +162,7 @@ describe("Presses that take a moment", () => {
     location.hash = "#upgrades";
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Review change" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Make this change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
     const undo = await screen.findByRole("button", { name: "Undo" }, { timeout: 3000 });
     fireEvent.click(undo);
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();

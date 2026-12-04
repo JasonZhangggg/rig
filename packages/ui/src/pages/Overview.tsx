@@ -16,7 +16,7 @@ import { ChangesWidget, DriversWidget, DrivesWidget, EventsWidget, GamesWidget, 
 import { AsksWidget, HealthWidget, LiveWidget, ModelWidget, NowWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, sourceItems, useHomeIssues, useOpenIssue, type TileBox } from "./overview/widgets";
 import { focusSection } from "./settings/sections";
 import { Readout } from "./overview/Readout";
-import { firstName } from "./shared";
+import { firstName, issueAction } from "./shared";
 import { PickContext, type HomePick } from "./overview/PCStage";
 
 const Sliders = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.2" /><circle cx="9" cy="17" r="2.2" /></svg>;
@@ -369,8 +369,8 @@ export function Overview() {
           <button type="button" id="f-customize" className="btn ghost sm f-custom" aria-label="Customize Home" title="Customize Home" aria-pressed={editing} onClick={() => (editing ? done() : edit())}><Sliders /><span>Customize</span></button>
           {top && (
             <button type="button" className={`btn sm f-cta${open.length ? " primary" : ""}`} onClick={() => openIssue(top)}>
-              <span>{open.length ? "Review" : "See what's new"}</span>
-              {open.length > 0 && <em>{open.length}</em>}
+              {/* Says what pressing it does to the top finding, the same words as that finding's row. */}
+              <span>{open.length ? issueAction(top) : "See what's new"}</span>
             </button>
           )}
         </div>
