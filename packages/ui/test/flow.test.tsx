@@ -93,6 +93,27 @@ describe("Changes", () => {
   });
 });
 
+describe("A failure", () => {
+  it("stays on screen until it's dismissed", async () => {
+    const client = new DemoClient();
+    location.hash = "changes";
+    render(<RigApp client={client} />);
+    const undo = await screen.findByRole("button", { name: /^Undo: / }, { timeout: 3000 });
+    vi.spyOn(client, "undo").mockRejectedValue(new Error("The helper stopped."));
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(undo);
+      await vi.advanceTimersByTimeAsync(100);
+      const alert = screen.getByRole("alert");
+      expect(alert.textContent).toMatch(/^Couldn't undo that, so nothing was changed\. The helper stopped\./);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(screen.getByRole("alert")).toBe(alert);
+      fireEvent.click(within(alert).getByRole("button", { name: "Dismiss" }));
+      expect(screen.queryByRole("alert")).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+});
+
 describe("A fix from Home", () => {
   it("asks before in the present tense, then closes every sheet and ends on Done with Undo", async () => {
     render(<RigApp client={new DemoClient()} />);

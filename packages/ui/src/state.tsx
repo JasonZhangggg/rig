@@ -69,7 +69,8 @@ export interface Review {
   error?: string;
 }
 
-export interface ToastState { msg: string; undo?: string }
+/** A note at the bottom of the window. One with `error` stays until it's dismissed, so a failure isn't missed. */
+export interface ToastState { msg: string; undo?: string; error?: boolean }
 
 export interface UI {
   route: Route;
@@ -516,6 +517,11 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => set({ toast: null }), undo ? 12000 : 6000);
   }, [set]);
+  /** Something failed: said until the person dismisses it. */
+  const fail = useCallback((msg: string) => {
+    clearTimeout(timer.current);
+    set({ toast: { msg, error: true } });
+  }, [set]);
 
   // Say so when a recording finishes while the person is somewhere else in the app.
   const wasActive = useRef(new Set<string>());
@@ -548,7 +554,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const relist = () => chatStore.list(chatFor).then((chats) => setData((d) => (d.chatFor !== chatFor ? d : { ...d, chats }))).catch(() => {});
     chatStore.save({ ...summary, messages: chat }).then(relist, () => {
       void relist();
-      if (!saveFailed.current) toast("Rig couldn't keep this chat on this device. Its storage may be full.");
+      if (!saveFailed.current) fail("Rig couldn't keep this chat on this device. Its storage may be full.");
       saveFailed.current = true;
     });
   }, [data.chat, data.chatFor, data.answering]);
@@ -684,7 +690,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         const d0 = dataNow.current;
         if (d0.chatId === id && d0.answering) return;
         try { await chatStore.remove(pcId, id); } catch {
-          toast("Couldn't delete that chat. Try again in a moment.");
+          fail("Couldn't delete that chat. Try again in a moment.");
           return;
         }
         if (uiNow.current.pcId !== pcId) return;
@@ -694,7 +700,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       review: (steps, meta) => once("review", async () => {
         if (!client.caps.applyChanges) { toast(`Changes can only be made in the Rig app on ${pcOf().name}.`); return; }
         let rows: DiffRow[];
-        try { rows = await client.preview(pcId, steps); } catch (e) { toast(`Couldn't read the current settings, so nothing was changed. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim()); return; }
+        try { rows = await client.preview(pcId, steps); } catch (e) { fail(`Couldn't read the current settings, so nothing was changed. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim()); return; }
         const title = meta.title ?? stepsTitle(steps);
         set({ review: { title, body: meta.body ?? "Nothing changes until you apply.", rows, steps, cta: meta.cta ?? "Apply", by: meta.by, why: meta.why, proposalId: meta.proposalId } });
       }),
@@ -722,14 +728,14 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           const info = await client.startRecording(pcId, { minutes, reason });
           setData((d) => ({ ...d, recordings: [info, ...d.recordings.filter((r) => r.id !== info.id)] }));
           toast(info.state === "pending" ? `${pcOf().name} starts recording the next time its Rig app checks in.` : `Recording for ${minutes} minutes. Nothing on ${pcOf().name} changes.`);
-        } catch (e) { toast(e instanceof Error && e.message ? e.message : "Rig couldn't start recording. Try again, and if it keeps happening, restart Rig."); }
+        } catch (e) { fail(e instanceof Error && e.message ? e.message : "Rig couldn't start recording. Try again, and if it keeps happening, restart Rig."); }
       },
 
       stopRecording: (id) => once(`stop:${id}`, async () => {
         try {
           await client.stopRecording(pcId, id);
           if (!client.caps.local) toast(`${pcOf().name} stops recording the next time its Rig app checks in.`);
-        } catch (e) { toast(`Rig couldn't stop the recording. ${e instanceof Error ? e.message : ""} Try Stop again in a moment.`.replace(/\s+/g, " ").trim()); }
+        } catch (e) { fail(`Rig couldn't stop the recording. ${e instanceof Error ? e.message : ""} Try Stop again in a moment.`.replace(/\s+/g, " ").trim()); }
       }),
 
       openRecording: (id) => {
@@ -778,7 +784,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           setData((d) => ({ ...d, changes }));
         } catch (e) {
           const what = act === "read" ? "read the current settings" : act === "apply" ? "make this change" : "undo this";
-          toast(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""} Try again, and if it keeps happening, restart Rig.`.replace(/\s+/g, " ").trim());
+          fail(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""} Try again, and if it keeps happening, restart Rig.`.replace(/\s+/g, " ").trim());
         }
       }),
 
@@ -804,7 +810,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           if (act === "apply" || act === "cancel") { const changes = await client.changes(pcId); setData((d) => ({ ...d, changes })); }
         } catch (e) {
           const what = act === "read" ? "check whether it can restart into firmware setup" : act === "apply" ? "set the restart" : "cancel the restart";
-          toast(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim());
+          fail(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim());
         }
       }),
 
@@ -857,7 +863,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
             }));
             toast(replies.map(([, u]) => undoneLine(u)).join(" "));
           } catch (e) {
-            toast(`Couldn't undo that. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim());
+            fail(`Couldn't undo that. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim());
           }
           return;
         }
@@ -866,7 +872,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           setData((d) => ({ ...d, changes: d.changes.map((x) => (x.id === id ? next : x)), chat: d.chat.map((m) => (m.proposal?.changeId === id ? { ...m, proposal: { ...m.proposal, status: next.status === "applied" ? "applied" : "waiting" } } : m)) }));
           toast(next.status === "undone" ? `Undid “${c.title}”. Your ${machineWord(pcOf().kind)} is back to how it was before.` : `Redid “${c.title}”. The change is back on.`);
         } catch (e) {
-          toast(`Couldn't ${c.status === "applied" ? "undo" : "redo"} that, so nothing was changed. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim());
+          fail(`Couldn't ${c.status === "applied" ? "undo" : "redo"} that, so nothing was changed. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim());
         }
       }),
 

@@ -275,6 +275,8 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
   background: var(--text); color: var(--bg); box-shadow: var(--shadow-lg); font-size: 13px;
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
+.toast { max-width: min(560px, calc(100vw - 32px)); }
+.toast > span { line-height: 1.45; }
 @starting-style { .toast { opacity: 0; transform: translate(-50%, 8px); } }
 .toast .btn { height: 28px; border-color: color-mix(in srgb, var(--bg) 30%, transparent); background: transparent; box-shadow: none; color: inherit; }
 @media (hover: hover) and (pointer: fine) { .toast .btn:hover { background: color-mix(in srgb, var(--bg) 14%, transparent); } }

@@ -79,8 +79,9 @@ export function Toast() {
   return (
     <div className="toast-region" role="status">
       {t && (
-        <div className="toast">
+        <div className={`toast${t.error ? " is-error" : ""}`} role={t.error ? "alert" : undefined}>
           <span>{t.msg}</span>
+          {t.error && <button className="btn sm" type="button" onClick={() => set({ toast: null })}>Dismiss</button>}
           {t.undo && <button className="btn sm" type="button" onClick={() => { const id = t.undo!; set({ toast: null }); void toggleChange(id); }}>Undo</button>}
         </div>
       )}
