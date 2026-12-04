@@ -1,6 +1,6 @@
 import { useActions, useUpdates, type UpdateState } from "../../state";
 import { rigVersion } from "../../version";
-import { SettingRow } from "./parts";
+import { SettingRow, SettingsGroup } from "./parts";
 import { dateText } from "../../dateText";
 
 const ago = (t: number) => {
@@ -34,9 +34,9 @@ export function UpdatesSection() {
         {s.kind === "checking" ? "Checking…" : s.kind === "installing" ? "Updating…" : "Check for updates"}
       </button>;
   return (
-    <>
+    <SettingsGroup>
       <SettingRow title={`Rig ${rigVersion}`} body={<span role="status">{line(s)}</span>}>{button}</SettingRow>
       <SettingRow title="Checking on its own" body="Rig looks for a new version when it opens and every few hours. When one is ready, a small notice shows in the corner, and nothing installs until you choose Update." />
-    </>
+    </SettingsGroup>
   );
 }

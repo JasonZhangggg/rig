@@ -1,56 +1,75 @@
-.set-layout { display: grid; grid-template-columns: 168px minmax(0, 760px); align-items: start; gap: 36px; }
-/* The menu's words line up with the page title; the pressed and hover fill hangs out into the gutter. */
-.set-nav { position: sticky; top: calc(var(--stick) + 20px); display: flex; flex-direction: column; gap: 1px; margin-left: -8px; }
-.set-nav button { min-height: 30px; padding: 4px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font: 500 13px var(--font); text-align: left; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
-.set-nav button:active { background: var(--sel); }
-.set-nav-label { margin: 14px 8px 4px; color: var(--text-3); font-size: 12px; font-weight: 500; }
-.set-list { display: flex; flex-direction: column; gap: 36px; }
+/* ---------- Settings ----------
+   One page that scrolls, in a single column in the middle of the panel. The sidebar becomes the list of sections
+   (pages/settings/SettingsNav.tsx), so the page itself carries no menu. Each section reads as a page of its own: a
+   20px title and one line, then its settings in bordered boxes, a hairline between rows, the words on the left and
+   the control on the right. */
+.set-list { width: 100%; max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 64px; padding: 20px 0 32px; }
+/* The section in view, after the page's name in the bar. */
+.set-crumb { display: inline-flex; align-items: baseline; gap: 10px; color: var(--text-3); font-size: 14px; }
+.set-crumb::before { content: "/"; color: var(--line-strong); }
 
-/* A section: its title and one line, then its rows under a hairline. */
-.set-section { display: grid; gap: 12px; scroll-margin-top: 22px; }
-.set-head { display: grid; gap: 3px; }
-.set-head h2 { font: var(--t-title); letter-spacing: -.01em; }
-.set-intro { color: var(--text-3); font-size: 13px; font-weight: 500; line-height: 1.45; }
-.set-body { display: flex; flex-direction: column; padding: 4px 0; }
-.set-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 13px 0; border-top: 1px solid var(--line); }
-.set-body > :first-child,
-.set-fold-body > :first-child { border-top: 0; }
-.set-text { min-width: 0; display: grid; gap: 3px; }
-.set-text b { font-size: 14px; font-weight: 500; }
-.set-text p, .set-text .muted { max-width: 58ch; font-size: 13px; line-height: 1.45; }
+.set-section { display: grid; gap: 20px; scroll-margin-top: calc(var(--bar) + 28px); }
+.set-head { display: grid; gap: 4px; }
+.set-head h2 { font: var(--t-lead); letter-spacing: -.015em; }
+.set-intro { color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.set-body { display: grid; gap: 24px; }
+.set-group-wrap { display: grid; gap: 8px; min-width: 0; }
+.set-group-label { padding: 0 2px; font: var(--t-label); color: var(--text-2); }
+.set-group,
+.set-folds { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+/* The line between rows: each part of a box draws one over itself, except the first. */
+:is(.set-group, .set-folds, .set-fold-body, .look-more) > :not(:first-child) { border-top: 1px solid var(--line); }
+
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 56px; padding: 11px 16px; }
+.set-text { min-width: 0; display: grid; gap: 2px; }
+.set-text b { font-size: 14px; font-weight: 500; line-height: 1.4; }
+.set-text p, .set-text .muted { max-width: 58ch; color: var(--text-3); font-size: 13px; line-height: 1.45; }
 .set-control { flex: none; display: flex; align-items: center; gap: 8px; }
-.set-control > .btn.ghost:last-child { margin-right: calc(-1 * var(--hang)); }
+.set-control > .btn.ghost:last-child { margin-right: calc(-1 * var(--hang) + 4px); }
 .set-me { min-width: 0; display: flex; align-items: center; gap: 12px; }
-.set-me > span { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); color: var(--text); font-weight: 500; }
-.set-danger { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 14px; padding: 16px; border-radius: var(--r-sm); background: var(--warn-bg); color: var(--text); font-size: 13px; }
-.set-danger ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; }
-.set-danger .input { max-width: 260px; background: var(--surface); }
-.set-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.set-me > span { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--band); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); font-size: 13px; font-weight: 600; }
+.set-note { margin: 0; padding: 10px 16px; font-size: 13px; }
 .switch.set-toggle { padding: 0; background: transparent; }
-.set-body > .notify-note { padding: 14px 0 4px; font-size: 13px; }
-.set-body > .notify-note + .set-row { border-top: 0; }
+/* Notifications' line on where alerts show sits under the section's own line, just above its box. */
+.set-body > .notify-note { max-width: 62ch; margin: -12px 0 -8px; padding: 0; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 
-/* Rarely needed sections, folded to one line each at the bottom. */
-.set-folds { display: flex; flex-direction: column; }
-.set-fold { scroll-margin-top: 22px; }
-.set-fold + .set-fold { border-top: 1px solid var(--line); }
+/* A red word for what can't be undone, in a box of its own at the bottom of its section. */
+.btn.ghost.is-danger { color: var(--red-text); }
+@media (hover: hover) and (pointer: fine) { .btn.ghost.is-danger:not(:disabled):hover { background: var(--red-bg); color: var(--red-text); } }
+.set-group-wrap.danger { margin-top: 8px; }
+
+/* Asking before something that can't be undone, in place of its row: what goes, then Cancel and the red button on the right. */
+.set-danger { display: flex; flex-direction: column; gap: 10px; padding: 16px; color: var(--text); font-size: 13px; line-height: 1.5; }
+.set-danger > b { font-size: 14px; font-weight: 600; }
+.set-danger p { margin: 0; color: var(--text-2); }
+.set-danger ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; color: var(--text-2); }
+.set-danger .input { max-width: 260px; }
+.set-danger .set-actions { justify-content: flex-end; margin-top: 4px; }
+.set-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Rarely needed sections, folded to one row each in a box at the bottom. */
+.set-folds-wrap { display: grid; gap: 8px; }
+.set-fold { scroll-margin-top: calc(var(--bar) + 28px); }
 .set-fold h2 { font: inherit; }
-.set-fold h2 button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px 0; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+.set-fold h2 button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 11px 16px; border: 0; border-radius: calc(var(--r) - 1px); background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 120ms ease; }
+.set-fold h2 button[aria-expanded="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.set-fold + .set-fold h2 button { border-radius: 0; }
+.set-fold:last-child:not(:has(.set-fold-body)) h2 button { border-bottom-left-radius: calc(var(--r) - 1px); border-bottom-right-radius: calc(var(--r) - 1px); }
 .set-fold-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.set-fold-title { font-size: 14px; font-weight: 500; }
-.set-fold-body { display: flex; flex-direction: column; padding-bottom: 8px; }
-.set-fold-body > .set-row:first-child { padding-top: 0; }
-.set-chev { flex: none; width: 18px; height: 18px; color: var(--text-3); transition: transform .18s var(--ease-out); }
+.set-fold-title { font-size: 14px; font-weight: 500; line-height: 1.4; }
+.set-fold .set-intro { color: var(--text-3); }
+.set-fold-body { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.set-chev { flex: none; width: 16px; height: 16px; color: var(--text-3); transition: transform .18s var(--ease-out); }
 [aria-expanded="true"] > .set-chev { transform: rotate(90deg); }
 
-.set-more-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 0; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.set-more-btn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 11px 16px; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color 120ms ease; }
 .set-more-btn .set-text { flex: 1; }
-.look-more { display: flex; flex-direction: column; padding: 4px 0 6px; }
-.look-more > .look-sample { margin: 0 0 6px; }
-.look-more > .set-block:first-of-type { border-top: 0; }
+.look-more { display: flex; flex-direction: column; }
+.look-more > .look-sample { padding: 14px 16px; }
 
-/* Appearance */
-.set-block { display: grid; gap: 14px; padding: 16px 0; border-top: 1px solid var(--line); }
+/* Inside a box: a block that needs the full width, like Colors, and the AI's setup steps. */
+.set-block { display: grid; gap: 14px; padding: 14px 16px 16px; }
+.set-group > .ai-set { padding: 14px 16px 16px; border-top: 1px solid var(--line); }
 
 .look-sample { display: grid; grid-template-columns: minmax(0, 1fr) 180px; gap: 10px; }
 .look-sample-light { display: grid; gap: 12px; padding: 14px 16px; border-radius: var(--r-sm); background: var(--surface-2); font-size: 13px; color: var(--text-2); }
@@ -119,7 +138,7 @@
 .look-custom .set-actions { align-items: center; }
 
 @media (hover: hover) and (pointer: fine) {
-  .set-nav button:hover { background: var(--hover); color: var(--text); }
+  :is(.set-fold h2 button, .set-more-btn):hover { background: var(--hover); }
   .set-fold h2 button:hover .set-chev,
   .set-more-btn:hover .set-chev { color: var(--text); }
   .look-preset:hover,
@@ -128,15 +147,12 @@
   .look-swatch[aria-pressed="true"]:hover { border-color: var(--text); }
 }
 
-@media (max-width: 1180px) {
-  .set-layout { grid-template-columns: minmax(0, 760px); }
-  .set-nav { display: none; }
-}
-
 @media (max-width: 640px) {
-  .set-list { gap: 28px; }
-  .set-row { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .set-list { gap: 48px; padding-top: 4px; }
+  .set-row { flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 14px; }
   .set-row:has(.set-toggle) { flex-direction: row; align-items: center; }
+  :is(.set-fold h2 button, .set-more-btn) { padding-inline: 14px; }
+  :is(.set-block, .set-group > .ai-set, .set-danger) { padding-inline: 14px; }
   .set-control > .btn.ghost:first-child { margin-left: calc(-1 * var(--hang)); }
   .set-control > .btn.ghost:last-child { margin-right: 0; }
   .look-sample,
@@ -151,7 +167,3 @@
 @media (prefers-reduced-motion: reduce) {
   .set-chev { transition: none; }
 }
-
-.custom-logs { display: grid; padding-top: 14px; border-top: 1px solid var(--line); }
-.custom-logs h4 { margin: 0; font-size: 14px; }
-.custom-logs h4 + .set-row { border-top: 0; }

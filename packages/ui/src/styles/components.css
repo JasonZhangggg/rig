@@ -108,26 +108,41 @@
 :is(.change, .sheet) .diff-wrap { border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
 
 /* ---------- Menus ---------- */
+/* A menu grows out of the button that opened it (its transform-origin sits on that side) in 150ms, and is gone at
+   once when it closes. Items are one line, 30px, with a 16px icon on the left where it helps and a shortcut, if
+   there is one, quiet on the right. The item under the pointer or the keyboard takes the same grey fill. */
 .sh-menu {
-  position: absolute; z-index: 40; top: calc(100% + 4px); right: 0; min-width: 220px; display: flex; flex-direction: column;
-  padding: 4px; border: 1px solid var(--line); border-radius: calc(var(--r-sm) + 2px); background: var(--surface); box-shadow: var(--shadow-md);
-  transform-origin: top right; transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out);
+  --menu-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(27, 27, 31, .04), 0 4px 10px rgba(27, 27, 31, .06), 0 14px 32px -4px rgba(27, 27, 31, .12);
+  position: absolute; z-index: 40; top: calc(100% + 4px); right: 0; min-width: 220px; display: flex; flex-direction: column; gap: 1px;
+  padding: 4px; border-radius: 8px; background: var(--raised, var(--surface)); box-shadow: var(--menu-shadow);
+  transform-origin: top right; transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
 }
-@starting-style { .sh-menu { opacity: 0; transform: scale(.97); } }
+:root[data-theme="dark"] .sh-menu { --menu-shadow: 0 0 0 1px rgba(255, 255, 255, .09), 0 1px 2px rgba(0, 0, 0, .3), 0 4px 10px rgba(0, 0, 0, .3), 0 14px 32px -4px rgba(0, 0, 0, .55); }
+@starting-style { .sh-menu { opacity: 0; transform: scale(.96); } }
 .sh-menu.up { top: auto; bottom: calc(100% + 4px); transform-origin: bottom left; }
 .sh-menu > button,
 .sh-menu > a {
-  display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 5px 8px; border: 0; border-radius: var(--r-sm); background: transparent;
-  color: var(--text); font-size: 13px; line-height: 1.3; text-align: left; text-decoration: none; cursor: pointer; appearance: none;
+  display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 5px 8px; border: 0; border-radius: 5px; background: transparent;
+  color: var(--text); font-size: 13px; line-height: 1.3; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; appearance: none;
 }
+.sh-menu > :is(button, a):focus-visible { outline: none; background: var(--hover); }
 .sh-menu > button.is-danger { color: var(--look-text); }
-.sh-menu hr { margin: 4px -4px; border: 0; border-top: 1px solid var(--line); }
-.sh-menu-head { display: grid; gap: 1px; padding: 6px 8px; font-size: 13px; line-height: 1.3; }
+.sh-menu hr { margin: 3px -4px; border: 0; border-top: 1px solid var(--line); }
+/* A small label over a group of items, and the person's name over the account menu. */
+.sh-menu-label { padding: 6px 8px 3px; color: var(--text-3); font: var(--t-label); }
+.sh-menu-head { display: grid; gap: 1px; padding: 6px 8px 5px; font-size: 13px; line-height: 1.3; }
 .sh-menu-head b { font-weight: 500; }
 .sh-menu-head span { color: var(--text-3); font-size: 12px; }
-.sh-check { width: 14px; height: 14px; flex: none; margin-left: auto; color: var(--text-2); }
+.sh-ico { width: 16px; height: 16px; flex: none; display: grid; place-items: center; color: var(--text-3); }
+.sh-ico svg { width: 16px; height: 16px; }
+.sh-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sh-text small { margin-left: 6px; color: var(--text-3); font-size: 12px; }
+/* A shortcut's keys, right-aligned and muted, in the figures' mono. */
+.sh-keys { flex: none; min-width: 0; margin-left: auto; padding: 0 0 0 12px; border: 0; background: none; color: var(--text-3); font: 500 11px/1 var(--mono); letter-spacing: .02em; }
+.sh-check { width: 16px; height: 16px; flex: none; margin-left: auto; color: var(--text-2); }
 @media (hover: hover) and (pointer: fine) {
   .sh-menu > :is(button, a):hover { background: var(--hover); }
+  .sh-menu > :is(button, a):hover .sh-ico { color: var(--text-2); }
 }
 /* Menu items stay instant (they're often picked from the keyboard), but a press still shows it landed. */
 .sh-menu > :is(button, a):active { background: var(--sel); }
@@ -147,47 +162,68 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 /* ---------- Command palette. It opens instantly on purpose: no motion. ---------- */
 .palette-scrim { position: fixed; inset: 0; z-index: 60; display: grid; justify-items: center; align-items: start; padding-top: 14vh; background: var(--scrim); }
 .palette {
-  width: min(620px, calc(100vw - 32px)); max-height: 68vh; display: flex; flex-direction: column; overflow: hidden;
-  border: 1px solid var(--line-strong); border-radius: calc(var(--r) + 2px); background: var(--surface);
-  box-shadow: var(--shadow-lg);
+  width: min(640px, calc(100vw - 32px)); max-height: 68vh; display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 12px; background: var(--raised, var(--surface));
+  box-shadow: 0 0 0 1px var(--line-strong), 0 2px 4px rgba(27, 27, 31, .04), 0 12px 24px rgba(27, 27, 31, .08), 0 32px 64px -12px rgba(27, 27, 31, .22);
 }
-.pal-search { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-bottom: 1px solid var(--line); color: var(--text-3); }
+:root[data-theme="dark"] .palette { box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 2px 4px rgba(0, 0, 0, .3), 0 12px 24px rgba(0, 0, 0, .35), 0 32px 64px -12px rgba(0, 0, 0, .6); }
+.pal-search { display: flex; align-items: center; gap: 10px; height: 52px; flex: none; padding: 0 14px 0 16px; border-bottom: 1px solid var(--line); color: var(--text-3); }
 .pal-search > svg { flex: none; }
 .pal-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 15px; }
-.pal-tabs { display: flex; flex-wrap: wrap; align-self: flex-start; gap: 2px; margin: 8px 8px 0; }
-.pal-tabs button { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-sm); padding: 0 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font-size: 12px; font-weight: 500; cursor: pointer; }
-.pal-tabs button span { color: var(--text-3); font-size: 11px; }
+.pal-search input::placeholder { color: var(--text-3); }
+.pal-tabs { display: flex; flex-wrap: wrap; flex: none; align-self: flex-start; gap: 2px; margin: 8px 8px 0; }
+.pal-tabs button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font-size: 12px; font-weight: 500; cursor: pointer; }
+.pal-tabs button span { color: var(--text-3); font: 500 11px var(--mono); }
 .pal-tabs button[aria-selected="true"] { background: var(--sel); color: var(--text); }
-.pal-tabs button[aria-selected="true"] span { color: var(--text-3); }
-.pal-body { overflow: auto; padding: 4px 8px 8px; }
-.pal-label { padding: 10px 8px 4px; color: var(--text-3); font-size: 12px; font-weight: 500; }
-.pal-item { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 5px 8px; border: 0; border-radius: var(--r-sm); background: transparent; text-align: left; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .pal-tabs button:not([aria-selected="true"]):hover { color: var(--text); } }
+.pal-body { overflow: auto; padding: 0 8px 8px; }
+.pal-group { display: flex; flex-direction: column; gap: 1px; }
+/* A group's heading: small and grey, so the rows under it lead. */
+.pal-label { padding: 12px 8px 5px; color: var(--text-3); font: var(--t-label); }
+/* One line per row, 36px: the title, then what it is in grey after it, cut short at the edge. */
+.pal-item { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); text-align: left; cursor: pointer; }
 .pal-item[aria-current="true"] { background: var(--sel); }
-.pal-ico { width: 24px; height: 24px; flex: none; display: grid; place-items: center; color: var(--text-2); }
+.pal-ico { width: 20px; height: 20px; flex: none; display: grid; place-items: center; color: var(--text-3); }
+.pal-item[aria-current="true"] .pal-ico:not(.spark) { color: var(--text); }
 .pal-ico svg { width: 16px; height: 16px; }
-.pal-ico.spark { border-radius: var(--r-sm); background: var(--foam); color: var(--foam-text, var(--graphite)); }
-.pal-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.pal-text b { font-size: 13px; font-weight: 500; }
-.pal-text span { overflow: hidden; color: var(--text-3); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
-.pal-badge { padding: 2px 8px; border-radius: var(--r-pill); font-size: 11px; font-weight: 500; white-space: nowrap; }
+.pal-ico.spark { border-radius: 5px; background: var(--foam); color: var(--foam-text, var(--graphite)); }
+.pal-ico.spark svg { width: 14px; height: 14px; }
+.pal-text { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; overflow: hidden; white-space: nowrap; }
+.pal-text b { flex: none; max-width: 70%; overflow: hidden; font-size: 13px; font-weight: 500; text-overflow: ellipsis; }
+.pal-text span { flex: 1; min-width: 0; overflow: hidden; color: var(--text-3); font-size: 12.5px; text-overflow: ellipsis; }
+.pal-badge { flex: none; padding: 1px 7px; border-radius: var(--r-pill); font-size: 11px; font-weight: 500; line-height: 16px; white-space: nowrap; }
 .pal-badge:is(.warn, .bad) { background: var(--warn-bg); color: var(--warn); }
 .pal-badge.ok { background: var(--ok-bg); color: var(--ok); }
 .pal-badge.info { background: var(--info-bg); color: var(--info); }
 .pal-badge.muted { background: var(--surface-2); color: var(--text-3); }
 .pal-empty { padding: 16px 8px 6px; color: var(--text-2); font-size: 13px; }
-.pal-foot { display: flex; gap: 16px; padding: 8px 16px; border-top: 1px solid var(--line); background: var(--surface-2); color: var(--text-3); font-size: 12px; }
-.pal-foot kbd { margin-right: 4px; }
+/* What the keys do, quiet along the bottom. */
+.pal-foot { display: flex; align-items: center; gap: 18px; flex: none; height: 38px; padding: 0 16px; border-top: 1px solid var(--line); color: var(--text-3); font-size: 12px; }
+.pal-foot > span { display: inline-flex; align-items: center; gap: 6px; }
+.pal-foot > span:last-child { margin-left: auto; }
+.palette kbd { min-width: 20px; height: 20px; padding: 0 5px; border: 0; border-radius: 4px; background: var(--sel); color: var(--text-2); font: 500 11px/20px var(--mono); }
+.pal-foot kbd + kbd { margin-left: -2px; }
 
 /* ---------- Review sheet and toast ---------- */
 .scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: var(--scrim); }
 .scrim { transition: opacity 200ms var(--ease-out); }
 @starting-style { .scrim { opacity: 0; } }
-.sheet { width: min(560px, 100%); max-height: 90vh; overflow: auto; border: 1px solid var(--line-strong); border-radius: calc(var(--r) + 2px); background: var(--surface); box-shadow: var(--shadow-lg); transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); }
+/* Every dialog is the same three parts: a head (a small grey line, the question as its title, one line about it),
+   the body, and a foot under a hairline with its buttons on the right, the main one last. */
+.sheet {
+  width: min(560px, 100%); max-height: 90vh; overflow: auto; border-radius: 12px; background: var(--raised, var(--surface));
+  box-shadow: 0 0 0 1px var(--line-strong), 0 2px 4px rgba(27, 27, 31, .04), 0 12px 24px rgba(27, 27, 31, .08), 0 32px 64px -12px rgba(27, 27, 31, .22);
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+:root[data-theme="dark"] .sheet:not(.dpop) { box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 2px 4px rgba(0, 0, 0, .3), 0 12px 24px rgba(0, 0, 0, .35), 0 32px 64px -12px rgba(0, 0, 0, .6); }
 /* A dialog isn't tied to one control, so it grows from the middle of the page. */
 @starting-style { .sheet { opacity: 0; transform: scale(.97); } }
-.sheet-head { display: flex; flex-direction: column; gap: 4px; padding: 20px 20px 8px; }
-.sheet h2 { font-size: 15px; }
-.sheet-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 16px 20px; }
+.sheet-head { display: flex; flex-direction: column; gap: 4px; padding: 20px 20px 10px; }
+.sheet-head > .label,
+.sheet-head > .faint:first-child { color: var(--text-3); font: var(--t-label); }
+.sheet h2 { font: 600 16px/1.35 var(--font); letter-spacing: -.01em; }
+.sheet-head > p { font-size: 13px; line-height: 1.5; }
+.sheet-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 16px; padding: 12px 16px; border-top: 1px solid var(--line); }
 /* A plain text button at the edge hangs its padding, so its word lines up with the rows above (as .row-acts does). */
 .sheet-foot > .btn.ghost:not(.sm):last-child { margin-right: calc(-1 * var(--hang-lg)); }
 .sheet .diff-wrap { margin: 10px 20px; }
@@ -255,7 +291,7 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .update-notice-text p { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.45; }
 .update-notice-actions { display: flex; justify-content: flex-end; gap: 8px; }
 @media (prefers-reduced-motion: reduce) {
-  .sh-menu { transition: opacity 160ms var(--ease-out) !important; }
+  .sh-menu { transition: opacity 150ms var(--ease-out) !important; }
   .toast { transition: opacity 200ms var(--ease-out) !important; }
   .update-notice { transition: opacity 200ms var(--ease-out) !important; }
   .sheet { transition: opacity 200ms var(--ease-out) !important; }

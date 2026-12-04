@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { probeWhen, type ProbeStatus, type RecorderStatus } from "@rig/core";
 import { useActions, useMachineWord } from "../../state";
-import { SettingRow } from "./parts";
+import { SettingRow, SettingsGroup } from "./parts";
 import { dateText } from "../../dateText";
 import { recorderStore } from "../logs/Recorder";
 
@@ -52,8 +52,7 @@ function CustomLogs({ status, refresh }: { status: RecorderStatus; refresh: () =
     }
   };
   return (
-    <div className="custom-logs">
-      <h4>Custom logs</h4>
+    <SettingsGroup label="Custom logs">
       {list.map((p) => {
         const id = `custom-log-${p.id}`;
         return (
@@ -63,8 +62,8 @@ function CustomLogs({ status, refresh }: { status: RecorderStatus; refresh: () =
           </SettingRow>
         );
       })}
-      {status.probes?.problems?.map((x) => <p key={x} className="faint">{x}</p>)}
-    </div>
+      {status.probes?.problems?.map((x) => <p key={x} className="faint set-note">{x}</p>)}
+    </SettingsGroup>
   );
 }
 
@@ -120,24 +119,26 @@ export function AppSection() {
 
   return (
     <>
-      <SettingRow id="app-autostart" title="Start Rig with Windows" body={`Rig opens when you sign in to Windows.${starting ? " Waiting for Windows…" : ""}`}>
-        <button type="button" className="switch set-toggle" role="switch" aria-checked={!!on} aria-labelledby="app-autostart" disabled={on == null || starting} onClick={flip}><i /></button>
-      </SettingRow>
-      {rec && status?.supported && (
-        <SettingRow id="app-recorder" title="Background log" body={`Keeps going while Rig is closed. A small background recorder writes down temperatures, usage, crashes, restarts and power loss every 30 seconds, so Logs can show what happened even when Rig wasn't open. Recordings you start are different: they run only while Rig is open. It stays on this ${word} and changes nothing on it.${recording ? " Turning it off deletes what it wrote." : ""} ${busy ? "Waiting for Windows…" : recorderLine(status)}`}>
-          <button type="button" className="switch set-toggle" role="switch" aria-checked={recording} aria-labelledby="app-recorder" disabled={busy} onClick={() => (recording ? setAsking(true) : void flipRecorder())}><i /></button>
+      <SettingsGroup>
+        <SettingRow id="app-autostart" title="Start Rig with Windows" body={`Rig opens when you sign in to Windows.${starting ? " Waiting for Windows…" : ""}`}>
+          <button type="button" className="switch set-toggle" role="switch" aria-checked={!!on} aria-labelledby="app-autostart" disabled={on == null || starting} onClick={flip}><i /></button>
         </SettingRow>
-      )}
-      {asking && (
-        <div className="set-danger" role="group" aria-labelledby="rec-off-h">
-          <b id="rec-off-h">Turn off the background log?</b>
-          <p>This deletes everything it wrote on this {word} while Rig was closed. You can't undo this.</p>
-          <div className="set-actions">
-            <button type="button" className="btn ghost sm" onClick={() => setAsking(false)} autoFocus>Keep it on</button>
-            <button type="button" className="btn sm primary" onClick={() => void flipRecorder()}>Turn off and delete</button>
+        {rec && status?.supported && (
+          <SettingRow id="app-recorder" title="Background log" body={`Keeps going while Rig is closed. A small background recorder writes down temperatures, usage, crashes, restarts and power loss every 30 seconds, so Logs can show what happened even when Rig wasn't open. Recordings you start are different: they run only while Rig is open. It stays on this ${word} and changes nothing on it.${recording ? " Turning it off deletes what it wrote." : ""} ${busy ? "Waiting for Windows…" : recorderLine(status)}`}>
+            <button type="button" className="switch set-toggle" role="switch" aria-checked={recording} aria-labelledby="app-recorder" disabled={busy} onClick={() => (recording ? setAsking(true) : void flipRecorder())}><i /></button>
+          </SettingRow>
+        )}
+        {asking && (
+          <div className="set-danger" role="group" aria-labelledby="rec-off-h">
+            <b id="rec-off-h">Turn off the background log?</b>
+            <p>This deletes everything it wrote on this {word} while Rig was closed. You can't undo this.</p>
+            <div className="set-actions">
+              <button type="button" className="btn ghost sm" onClick={() => setAsking(false)} autoFocus>Keep it on</button>
+              <button type="button" className="btn sm danger" onClick={() => void flipRecorder()}>Turn off and delete</button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </SettingsGroup>
       {rec && status?.supported && <CustomLogs status={status} refresh={() => void refresh()} />}
     </>
   );

@@ -4,18 +4,31 @@ export const sectionAnchor = (id: string) => `settings-${id}`;
 
 const chevron = <svg className="set-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
-/** A group on the Settings page: its title and a line about it, then its rows on one card. */
+/** A section of Settings, read as a page of its own: its title and a line about it, then its groups of rows. */
 export function SettingsSection({ id, title, intro, children }: { id: string; title: string; intro?: string; children: ReactNode }) {
   const a = sectionAnchor(id);
   return (
     <section className="set-section" id={a} aria-labelledby={`${a}-h`}>
       <div className="set-head"><h2 id={`${a}-h`}>{title}</h2>{intro && <p className="set-intro">{intro}</p>}</div>
-      <div className="card set-body">{children}</div>
+      <div className="set-body">{children}</div>
     </section>
   );
 }
 
-/** A rarely needed group, folded to one line until it's opened. */
+/**
+ * Rows that belong together, in one bordered box with a hairline between them. A small label over the box names it
+ * when a section has more than one; `danger` is for the box at the bottom whose action can't be undone.
+ */
+export function SettingsGroup({ label, danger, children }: { label?: string; danger?: boolean; children: ReactNode }) {
+  return (
+    <div className={`set-group-wrap${danger ? " danger" : ""}`}>
+      {label && <h3 className="set-group-label">{label}</h3>}
+      <div className="set-group">{children}</div>
+    </div>
+  );
+}
+
+/** A rarely needed section, folded to one row until it's opened. */
 export function FoldedSection({ id, title, intro, open, onToggle, children }: { id: string; title: string; intro?: string; open: boolean; onToggle: () => void; children: ReactNode }) {
   const a = sectionAnchor(id);
   return (

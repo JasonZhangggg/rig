@@ -4,7 +4,7 @@ import {
   textSizes, themeOf, themes, type Appearance, type DataColors,
 } from "../../appearance";
 import { resetAppearance, setAppearance, useActions, useAppearance, useMachineWord } from "../../state";
-import { MoreToggle, SettingRow } from "./parts";
+import { MoreToggle, SettingRow, SettingsGroup } from "./parts";
 import { onFocusSection, peekFocusSection } from "./focus";
 
 const roles: { key: keyof DataColors; name: string; about: string }[] = [
@@ -24,42 +24,46 @@ export function AppearanceSection() {
   const dark = themeOf(look) === "dark";
   return (
     <>
-      <Choice id="look-theme" title="Theme" body="Dark is easier on the eyes at night." options={themes} value={look.theme} onPick={(theme) => setAppearance({ theme })} />
-      <div className="set-block">
-        <div className="set-text"><b id="look-colors">Colors</b><p className="muted">Saved on this device.</p></div>
-        <div className="look-presets" role="group" aria-labelledby="look-colors">
-          {palettes.map((p) => (
-            <PresetCard key={p.id} name={p.name} blurb={p.blurb} colors={p.colors} on={look.palette === p.id} onPick={() => setAppearance({ palette: p.id })} />
-          ))}
-          <PresetCard name="Custom" blurb="Pick your own three." colors={look.custom} on={look.palette === "custom"} onPick={() => setAppearance({ palette: "custom" })} />
-        </div>
-        {look.palette === "custom" && <CustomColors look={look} />}
-      </div>
-      <Choice id="look-text" title="Text size" body={`Makes every screen a little bigger, the 3D ${word} included.`} options={textSizes} value={look.text} onPick={(text) => setAppearance({ text })} />
-      <Choice id="look-motion" title="Motion" body={`Reduce keeps the 3D ${word} and the sign-in art still and turns off animations.`} options={motions} value={look.motion} onPick={(motion) => setAppearance({ motion })} />
-      <MoreToggle id="look-more" title="More appearance options" summary={summary} open={more} onToggle={() => setMore(!more)} />
-      {more && (
-        <div className="look-more" id="look-more">
-          <Sample />
-          <div className="set-block">
-            <div className="set-text"><b id="look-chrome">Dark color</b><p className="muted">{dark ? "The color of dark tiles on Home." : "The dark color of the menu, buttons and dark tiles."}</p></div>
-            <div className="look-swatches" role="group" aria-labelledby="look-chrome">
-              {chromes.map((c) => <Swatch key={c.id} name={c.name} color={c.graphite} on={look.chrome === c.id} onPick={() => setAppearance({ chrome: c.id })} />)}
-            </div>
+      <SettingsGroup>
+        <Choice id="look-theme" title="Theme" body="Dark is easier on the eyes at night." options={themes} value={look.theme} onPick={(theme) => setAppearance({ theme })} />
+        <div className="set-block">
+          <div className="set-text"><b id="look-colors">Colors</b><p className="muted">Saved on this device.</p></div>
+          <div className="look-presets" role="group" aria-labelledby="look-colors">
+            {palettes.map((p) => (
+              <PresetCard key={p.id} name={p.name} blurb={p.blurb} colors={p.colors} on={look.palette === p.id} onPick={() => setAppearance({ palette: p.id })} />
+            ))}
+            <PresetCard name="Custom" blurb="Pick your own three." colors={look.custom} on={look.palette === "custom"} onPick={() => setAppearance({ palette: "custom" })} />
           </div>
-          <div className="set-block">
-            <div className="set-text"><b id="look-page">Page</b><p className="muted">The tone behind the cards.</p></div>
-            <div className="look-swatches" role="group" aria-labelledby="look-page">
-              {pageTones.map((p) => <Swatch key={p.id} name={p.name} color={dark ? p.dark.surface : p.ground} on={look.page === p.id} onPick={() => setAppearance({ page: p.id })} />)}
-            </div>
-          </div>
-          <Choice id="look-corners" title="Corners" body="How round cards, buttons and tiles are." options={cornerSets} value={look.corners} onPick={(corners) => setAppearance({ corners })} />
-          <Choice id="look-density" title="Density" body="Compact puts cards closer together and the text a size smaller." options={densities} value={look.density} onPick={(density) => setAppearance({ density })} />
+          {look.palette === "custom" && <CustomColors look={look} />}
         </div>
-      )}
-      <SettingRow title="Reset appearance" body="Back to how Rig ships. Your custom colors are cleared too.">
-        <button className="btn ghost sm" type="button" disabled={isDefaultAppearance(look)} onClick={() => { resetAppearance(); toast("Appearance is back to how Rig ships."); }}>Reset appearance</button>
-      </SettingRow>
+      </SettingsGroup>
+      <SettingsGroup>
+        <Choice id="look-text" title="Text size" body={`Makes every screen a little bigger, the 3D ${word} included.`} options={textSizes} value={look.text} onPick={(text) => setAppearance({ text })} />
+        <Choice id="look-motion" title="Motion" body={`Reduce keeps the 3D ${word} and the sign-in art still and turns off animations.`} options={motions} value={look.motion} onPick={(motion) => setAppearance({ motion })} />
+        <MoreToggle id="look-more" title="More appearance options" summary={summary} open={more} onToggle={() => setMore(!more)} />
+        {more && (
+          <div className="look-more" id="look-more">
+            <Sample />
+            <div className="set-block">
+              <div className="set-text"><b id="look-chrome">Dark color</b><p className="muted">{dark ? "The color of dark tiles on Home." : "The dark color of the menu, buttons and dark tiles."}</p></div>
+              <div className="look-swatches" role="group" aria-labelledby="look-chrome">
+                {chromes.map((c) => <Swatch key={c.id} name={c.name} color={c.graphite} on={look.chrome === c.id} onPick={() => setAppearance({ chrome: c.id })} />)}
+              </div>
+            </div>
+            <div className="set-block">
+              <div className="set-text"><b id="look-page">Page</b><p className="muted">The tone behind the cards.</p></div>
+              <div className="look-swatches" role="group" aria-labelledby="look-page">
+                {pageTones.map((p) => <Swatch key={p.id} name={p.name} color={dark ? p.dark.surface : p.ground} on={look.page === p.id} onPick={() => setAppearance({ page: p.id })} />)}
+              </div>
+            </div>
+            <Choice id="look-corners" title="Corners" body="How round cards, buttons and tiles are." options={cornerSets} value={look.corners} onPick={(corners) => setAppearance({ corners })} />
+            <Choice id="look-density" title="Density" body="Compact puts cards closer together and the text a size smaller." options={densities} value={look.density} onPick={(density) => setAppearance({ density })} />
+          </div>
+        )}
+        <SettingRow title="Reset appearance" body="Back to how Rig ships. Your custom colors are cleared too.">
+          <button className="btn ghost sm" type="button" disabled={isDefaultAppearance(look)} onClick={() => { resetAppearance(); toast("Appearance is back to how Rig ships."); }}>Reset appearance</button>
+        </SettingRow>
+      </SettingsGroup>
     </>
   );
 }

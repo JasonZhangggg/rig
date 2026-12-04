@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Icon } from "./common";
 import { arrowKeys, focusFirstItem } from "./modal";
 
-export interface MoreItem { label: string; run: () => void; danger?: boolean }
+/** An item: its words, what it does, `danger` for one that removes something, and an optional 16px icon path on a 20px grid. */
+export interface MoreItem { label: string; run: () => void; danger?: boolean; icon?: string }
 
 const Dots = () => (
   <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.5" /><circle cx="10" cy="10" r="1.5" /><circle cx="15.5" cy="10" r="1.5" /></svg>
@@ -34,7 +36,10 @@ export function MoreMenu({ label, items, children }: { label: string; items: Mor
       {open && (
         <div className="sh-menu more-menu" role="menu" aria-label={label} ref={focusFirstItem} onKeyDown={arrowKeys("menuitem")}>
           {items.map((it) => (
-            <button key={it.label} type="button" role="menuitem" className={it.danger ? "is-danger" : undefined} onClick={() => { setOpen(false); it.run(); }}>{it.label}</button>
+            <button key={it.label} type="button" role="menuitem" className={it.danger ? "is-danger" : undefined} onClick={() => { setOpen(false); it.run(); }}>
+              {it.icon && <span className="sh-ico"><Icon d={it.icon} /></span>}
+              <span className="sh-text">{it.label}</span>
+            </button>
           ))}
         </div>
       )}

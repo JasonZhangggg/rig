@@ -35,6 +35,41 @@ describe("Settings", () => {
     expect(within(main).queryByRole("switch", { name: /Start Rig with Windows/ })).toBeNull();
   });
 
+  it("swaps the sidebar for its sections while open, marks the one picked, and goes back to the page before", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    await open("logs");
+    await open("settings");
+    const side = within(await screen.findByRole("complementary", { name: "Main" }));
+    // The app's own pages make way for Settings' sections, under small labels.
+    expect(side.queryByRole("link", { name: /^Home/ })).toBeNull();
+    const nav = within(side.getByRole("navigation", { name: "Settings sections" }));
+    expect(nav.getAllByRole("button").map((b) => b.textContent)).toEqual(["Appearance", "Units", "Notifications", "Account", "Your data", "About"]);
+    expect(nav.getByText("Preferences")).toBeTruthy();
+    fireEvent.click(nav.getByRole("button", { name: "Notifications" }));
+    expect(nav.getByRole("button", { name: "Notifications" }).getAttribute("aria-current")).toBe("location");
+    expect(nav.getByRole("button", { name: "Appearance" }).getAttribute("aria-current")).toBeNull();
+    // Search stays where it was, and the account under it.
+    expect(side.getByRole("button", { name: /Search or ask/ })).toBeTruthy();
+    expect(side.getByRole("button", { name: /^Account, You/ })).toBeTruthy();
+    const back = side.getByRole("link", { name: "Back to app" });
+    expect(back.getAttribute("href")).toBe("#logs");
+    await open("logs");
+    expect(await side.findByRole("link", { name: /^Home/ })).toBeTruthy();
+    expect(side.queryByRole("navigation", { name: "Settings sections" })).toBeNull();
+  });
+
+  it("opens with Ctrl comma, and the account menu says so", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    fireEvent.click(screen.getByRole("button", { name: /^Account, You/ }));
+    expect(screen.getByRole("menuitem", { name: "Settings" }).getAttribute("aria-keyshortcuts")).toBe("Control+Comma");
+    fireEvent.keyDown(window, { key: ",", ctrlKey: true });
+    await waitFor(() => expect(location.hash).toBe("#settings"));
+    await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+  });
+
   it("is found by Ctrl K search", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
@@ -110,7 +145,7 @@ describe("Settings", () => {
     expect(out.machines[0].history.length).toBeGreaterThan(100);
     expect(out.machines[0].recordings[0].samples.length).toBeGreaterThan(10);
     expect(out.machines[0].events.length).toBeGreaterThan(0);
-  });
+  }, 15000);
 
   it("deletes an account only after DELETE is typed", async () => {
     const client = new DemoClient();

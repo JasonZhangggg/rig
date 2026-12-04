@@ -485,10 +485,13 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, [contenteditable]") !== null;
-      if (!(((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !typing))) return;
+      // Ctrl , opens Settings, as it does in most apps.
+      const settings = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key === ",";
+      if (!settings && !(((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !typing))) return;
       // Not over another dialog: Escape would then close the wrong one.
       if (document.querySelector('[aria-modal="true"]')) return;
-      e.preventDefault(); set({ palette: true });
+      e.preventDefault();
+      if (settings) { if (location.hash !== "#settings") location.hash = "settings"; } else set({ palette: true });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

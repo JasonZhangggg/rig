@@ -48,20 +48,27 @@
   border: 0; background: transparent; color: var(--text); text-decoration: none; font: 500 13px var(--font);
   cursor: pointer; white-space: nowrap; text-align: left;
 }
-.fp-item:not([aria-current="page"]):active { background: var(--sel); }
+.fp-item:not([aria-current]):active { background: var(--sel); }
 :is(.fp-brand-btn, .fp-me, .fp-close, .fp-menu-btn, .fp-collapse, .fp-skip, .fp-next) { transition: background-color 120ms ease, color 120ms ease, transform 120ms var(--ease-out); }
 :is(.fp-close, .fp-menu-btn, .fp-collapse, .fp-skip, .fp-next):active { transform: scale(.96); }
 :is(.fp-brand-btn, .fp-me):active { background: var(--sel); }
 .fp-item svg { width: 16px; height: 16px; flex: none; color: var(--text-3); stroke-width: 1.75; }
 .fp-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* The page you're on: a grey fill, never an inverted pill. */
-.fp-item[aria-current="page"] { background: var(--sel); }
-.fp-item[aria-current="page"] svg { color: var(--text); }
+.fp-item:is([aria-current="page"], [aria-current="location"]) { background: var(--sel); }
+.fp-item:is([aria-current="page"], [aria-current="location"]) svg { color: var(--text); }
 .fp-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 5px; font: 500 11px/18px var(--font); font-style: normal; text-align: center; background: var(--sel); color: var(--text-2); }
 /* Search reads as a field: a bordered white box under the brand, the shortcut quiet at its end. */
 .fp-search { margin-bottom: 4px; border: 1px solid var(--line-strong); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text-3); font-weight: 400; }
 .fp-search svg { color: var(--text-3); }
 .fp-search kbd { padding: 0; border: 0; background: transparent; }
+/* Settings' own sidebar: Back to app where the PC's name was, then its sections. The section in view takes the
+   picked fill, the way the page you're on does. */
+.fp-set-top { height: 40px; }
+.fp-back { flex: 1; min-width: 0; color: var(--text-2); }
+.fp-back svg { color: var(--text-3); }
+.fp-setnav { display: flex; flex-direction: column; }
+.fp-group.bare { margin-top: 12px; }
 
 .fp-setup { margin-top: auto; background: var(--surface); border-radius: var(--r); padding: 12px; display: grid; gap: 4px; box-shadow: 0 0 0 1px var(--line), var(--shadow-sm); }
 .fp-setup b { font-size: 13px; font-weight: 500; }
@@ -104,7 +111,7 @@
 @media (hover: hover) and (pointer: fine) {
   :is(.fp-brand-btn, .fp-me, .fp-close, .fp-menu-btn):hover { background: var(--hover); }
   .fp-collapse:hover { background: var(--hover); color: var(--text); }
-  .fp-item:not([aria-current="page"]):hover { background: var(--hover); }
+  .fp-item:not([aria-current]):hover { background: var(--hover); }
   .fp-item.fp-search:hover { background: var(--surface); border-color: color-mix(in srgb, var(--text) 24%, transparent); color: var(--text-2); }
   .fp-skip:hover { color: var(--text); }
   .fp-next:hover { background: var(--primary-hover, var(--graphite-2)); }
