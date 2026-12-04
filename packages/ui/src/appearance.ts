@@ -68,15 +68,16 @@ export type HueSet = Record<Hue, { solid: string; text: string }>;
 
 // Earthy and muted, after a drawing office: readings in graphite ink (styles/tokens.css, --data), and only status in
 // color: sage for fine, terracotta for needs a look, ochre for worth knowing, a clay red for a problem. The parts that
-// only need telling apart take a slate, a plum, a moss and a clay rose from the same family.
+// only need telling apart take an ink blue, a plum, a moss and a brick clay from the same family, each a step apart in
+// lightness as well as hue, so the lines on one chart stay apart with color blindness too (test/appearance.test.tsx).
 const light: HueSet = {
   green: { solid: "#637F52", text: "#435C36" },
   orange: { solid: "#BE5B39", text: "#97411F" },
   red: { solid: "#B8423A", text: "#9C2F28" },
-  blue: { solid: "#5E6A74", text: "#47525B" },
-  indigo: { solid: "#7E6373", text: "#634A59" },
-  teal: { solid: "#5D7258", text: "#445840" },
-  pink: { solid: "#9E6A62", text: "#7E4F48" },
+  blue: { solid: "#2F5278", text: "#2A4A6D" },
+  indigo: { solid: "#A0688F", text: "#7D4A6E" },
+  teal: { solid: "#5A7232", text: "#455A25" },
+  pink: { solid: "#8C4A3E", text: "#7A3E33" },
   yellow: { solid: "#9E782A", text: "#74581C" },
   gray: { solid: "#857E73", text: "#5C564D" },
 };
@@ -84,10 +85,10 @@ const dark: HueSet = {
   green: { solid: "#9DB68A", text: "#B3C9A2" },
   orange: { solid: "#E48B69", text: "#F0A588" },
   red: { solid: "#EC7B6F", text: "#F5A096" },
-  blue: { solid: "#A3AFBA", text: "#BCC6CF" },
-  indigo: { solid: "#C3A5B6", text: "#D4BCCA" },
-  teal: { solid: "#9CB497", text: "#B5C9B0" },
-  pink: { solid: "#D19C93", text: "#E0B4AD" },
+  blue: { solid: "#9CC0E6", text: "#B5D0EE" },
+  indigo: { solid: "#B97AA6", text: "#D2A3C4" },
+  teal: { solid: "#A3B86E", text: "#BCCB92" },
+  pink: { solid: "#C9806E", text: "#DDA294" },
   yellow: { solid: "#D7AE5A", text: "#E6C47F" },
   gray: { solid: "#A39C91", text: "#BDB6AB" },
 };

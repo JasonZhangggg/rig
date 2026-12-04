@@ -68,6 +68,22 @@ describe("Rig's colors", () => {
     for (const h of parts) for (const status of Object.values(colorSets[0].status)) expect(h).not.toBe(status);
   });
 
+  // The processor, graphics card and memory lines on Logs were a slate, a plum and a moss of one lightness: hard to tell
+  // apart for anyone, and the same line with color blindness.
+  it("draws the parts that share a chart on Logs in hues that are plainly apart, with color blindness too", () => {
+    const together: [string, string][] = [["cpu", "gpu"], ["cpu", "ram"], ["gpu", "ram"], ["cpu", "board"], ["gpu", "board"]];
+    for (const colors of ["standard", "apart"] as const) {
+      for (const theme of ["light", "dark"] as const) {
+        const hues = huesOf({ ...defaultAppearance, colors, theme });
+        const mark = (p: string) => (p === "board" ? hues.gray.solid : hues[partHues[p as keyof typeof partHues]].solid);
+        for (const [a, b] of together) {
+          const where = `${a}/${b}, ${colors}, ${theme}`;
+          expect(leastDifference(mark(a), mark(b)), where).toBeGreaterThanOrEqual(15);
+        }
+      }
+    }
+  });
+
   it("keeps the three statuses apart with color blindness in the set made for it", () => {
     for (const theme of ["light", "dark"] as const) {
       const s = statusOf({ ...defaultAppearance, colors: "apart", theme });
