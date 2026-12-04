@@ -44,13 +44,13 @@
 /* ----- The readout: the health score, then the verdict in words. -----
    The verdict is what the page is for, so it's the page's title: one large sentence in two tones, how the PC is doing in
    ink, then what needs a look in grey at the same size. The score sits before it in a ring that fills with it. */
-.f-readout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px 28px; padding: 36px 0 12px; }
+.f-readout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px 28px; padding: 40px 0 12px; }
 /* The score: the number in a ring. Brass while the PC is well, the same brass as a switch that is on and the week's bars, so the page keeps to one
    warm family. Terracotta only when it isn't at its best. */
 .f-score { position: relative; width: 104px; height: 104px; display: grid; place-content: center; justify-items: center; gap: 4px; border-radius: 50%; }
 .f-score svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-width: 5; }
 .f-score .tr { stroke: var(--s-track); }
-.f-score .vl { stroke: var(--accent); stroke-linecap: round; animation: f-score-fill .9s var(--ease-out) both; }
+.f-score .vl { stroke: var(--good); stroke-linecap: round; animation: f-score-fill .9s var(--ease-out) both; }
 .f-score.low .vl { stroke: var(--look); }
 @keyframes f-score-fill { from { stroke-dasharray: 0 100; } }
 .f-score b { color: var(--text); font: 600 36px/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
@@ -58,12 +58,24 @@
 .f-says { min-width: 0; display: grid; justify-items: start; gap: 8px; padding-right: 220px; }
 .f-greet { color: var(--text-3); font-size: 13px; line-height: 18px; }
 .f-greet span::before { content: "\00B7"; margin: 0 6px 0 2px; }
-.f-verdict { max-width: 30em; color: var(--text-3); font: 500 28px/1.2 var(--font); letter-spacing: -.028em; text-wrap: balance; }
+.f-verdict { max-width: 26em; color: var(--text-3); font: 500 34px/1.1 var(--font); letter-spacing: -.04em; text-wrap: balance; }
 .f-verdict b { color: var(--text); font-weight: 600; }
 .f-readout.off .f-verdict b { color: var(--text-2); }
 .f-check { margin-top: 2px; padding: 2px 0; border: 0; background: transparent; color: var(--text-3); font: 400 14px/20px var(--font); text-align: left; cursor: pointer; }
 .f-check span { color: var(--text); font-weight: 500; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; transition: text-decoration-color 150ms ease; }
 @media (prefers-reduced-motion: reduce) { .f-score .vl { animation: none; } }
+/* Beside the hero the verdict is the page's headline: the greeting, the sentence at full size, then the score with the
+   quick check beside it. */
+.f-home[data-hero] .f-readout { grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; padding: 44px 0 4px; }
+.f-home[data-hero] .f-says { display: contents; }
+.f-home[data-hero] .f-greet { grid-area: 1 / 1 / 2 / -1; margin-bottom: 14px; }
+.f-home[data-hero] .f-verdict { grid-area: 2 / 1 / 3 / -1; max-width: none; margin-bottom: 24px; font-size: 42px; line-height: 1.06; letter-spacing: -.045em; text-wrap: pretty; }
+.f-home[data-hero] .f-score { grid-area: 3 / 1; width: 64px; height: 64px; gap: 0; }
+.f-home[data-hero] .f-score svg { stroke-width: 7; }
+.f-home[data-hero] .f-score b { font-size: 22px; letter-spacing: -.03em; }
+.f-home[data-hero] .f-score span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.f-home[data-hero] .f-check { grid-area: 3 / 2; align-self: center; justify-self: start; margin: 0; }
+.f-home[data-hero] .f-check::before { content: "Health score"; display: block; color: var(--text); font-weight: 500; }
 
 .f-figs { display: flex; align-items: flex-end; gap: 0 28px; }
 .f-fig { min-width: 0; display: grid; justify-items: start; gap: 6px; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); text-align: left; }
@@ -102,8 +114,19 @@
 /* ----- Your PC: the rendered PC on a stage of its own, its main parts named under it. -----
    The stage is the one tinted panel on Home: a step off the page with a warm light pooled at its floor, so the PC reads
    as an object standing somewhere. */
-.f-pc { container: hero / inline-size; position: relative; min-width: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden; border-radius: calc(var(--r) + 6px);
-  background: radial-gradient(90% 46% at 50% 88%, color-mix(in srgb, var(--brass) 20%, transparent), transparent 70%), var(--surface-2); }
+.f-pc { container: hero / inline-size; position: relative; min-width: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden; border-radius: calc(var(--r) + 6px); background: var(--surface-2); }
+/* The hero: the PC stands on the page itself, beside the verdict and what needs a look. No panel, no name over it
+   (the verdict names it); its view buttons sit under it. */
+.f-pc.hero { overflow: visible; border-radius: 0; background: transparent; }
+.f-pc.hero .f-pc-top { order: 2; justify-content: center; padding: 0 0 4px; }
+.f-pc.hero .f-pc-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.f-pc.hero .f-pc-tools { justify-content: center; gap: 8px 16px; }
+.f-pc.hero .f-views { padding: 2px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.f-pc.hero .f-views button[aria-pressed="true"] { background: var(--primary); color: var(--primary-text); }
+.f-pc.hero .stage-slot { --fit-inset: 64px 56px 20px 40px; }
+.f-pc.hero .f-reads { margin: 0; }
+.f-home[data-hero] .f-lead { width: calc((1 - var(--hero)) * (100% + var(--hero-gap)) - var(--hero-gap) - 16px); }
+.f-home[data-hero] .dash-grid > .dg:has(> .dw[data-kind="model"]) > .dw { position: absolute; inset: calc(-1 * (var(--hero-h, 0px) + var(--home-gap))) 0 0 0; height: auto; padding: 0; box-shadow: none; }
 .dw[data-kind="model"][data-frame="tile"]:not(.tone-dark) { padding: 0; box-shadow: none; }
 .f-pc-top { position: relative; z-index: 2; flex: none; display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; min-height: 28px; padding: 16px 18px 0 20px; }
 .f-kicker { color: var(--text-3); font: var(--t-label); }
@@ -249,7 +272,7 @@
   .f-todo-check { display: none; }
 }
 /* A row, as in any list: the mark in its own column, the title, the why in grey beside it, and the way in on the right. */
-.f-todo-row { flex: none; display: flex; align-items: flex-start; gap: 12px; min-height: 40px; margin: 0; padding: 16px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 150ms ease; }
+.f-todo-row { flex: none; display: flex; align-items: flex-start; gap: 12px; min-height: 40px; margin: 0; padding: 12px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 150ms ease; }
 .f-todo-row:active { background: var(--sel); }
 .f-todo-ico { width: 18px; height: 20px; flex: none; display: grid; place-items: center; color: var(--text-3); }
 .f-todo-ico svg { width: 18px; height: 18px; }
@@ -289,7 +312,7 @@
 .f-todo-empty p { max-width: 44ch; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 
 /* Questions to ask close the tile, under a hairline: the step after reading the list. */
-.f-todo-asks { flex: none; display: grid; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
+.f-todo-asks { flex: none; display: grid; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 .f-todo-asks h3 { color: var(--text-3); font: var(--t-label); }
 .f-todo-asks > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .f-todo-asks button {
@@ -301,7 +324,7 @@
   .f-todo-asks button:hover { background: var(--hover); transition-duration: 0s; }
 }
 @media (prefers-reduced-motion: reduce) { .f-todo-asks button { transition: none; } .f-todo-asks button:active { transform: none; } }
-@container wbox (max-height: 330px) { .f-todo-asks { display: none; } }
+@container wbox (max-height: 300px) { .f-todo-asks { display: none; } }
 .dash[data-cols="1"] .f-todo-asks { margin-top: 12px; }
 
 /* ----- Ask Rig ----- */
@@ -753,50 +776,40 @@
 }
 
 /* ----- This week, day by day -----
-   A bar per day on one scale, from the PC at rest up to the hottest it got, with what ran that evening under the day.
-   The color runs with the temperature across the whole scale (sand, then brass, then rust near the top), and each bar
-   shows the stretch its day covered: an ordinary day stays sand and brass, and only a hot one reaches rust. The figures
-   sit at the bar's ends, so it reads without a key. */
+   A row per day: the day, then what ran that evening as a bar as long as its hours with the game's name written out
+   beside it, then the hottest the PC got. Every bar is one flat color: the needs-a-look color for an evening that ran
+   hot, the calm data color otherwise, grey for a background task. It reads without a key. */
 .bl-days { height: 100%; }
-.dd { --dd-cool: color-mix(in srgb, var(--s-a) 42%, var(--surface)); flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0; margin: 0 -6px; padding: 0; list-style: none; }
-.dd-day { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 1px 8px; border-radius: var(--r-sm); transition: opacity 150ms ease; }
-.dd-plot { position: relative; align-self: stretch; flex: 1; min-height: 110px; display: flex; padding: 24px 0 22px; }
-.dd-plot::before { content: ""; position: absolute; top: 6px; bottom: 4px; left: 50%; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--s-track); }
-.dd-rail { position: relative; flex: 1; }
-.dd-span { position: absolute; left: 50%; width: clamp(20px, 44%, 32px); min-height: 20px; bottom: min(calc(var(--lo) * 100%), calc(100% - 20px)); height: calc(var(--h) * 100%); translate: -50% 0; }
-.dd-bar { position: absolute; inset: 0; border-radius: var(--r-pill); background-color: var(--s-a); background-image: var(--dd-run); background-repeat: no-repeat; box-shadow: inset 0 0 0 1px rgba(28, 27, 25, .07); }
-.dd-hi, .dd-lo { position: absolute; left: 50%; translate: -50% 0; display: inline-flex; align-items: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.dd-hi { bottom: calc(100% + 5px); color: var(--text); font: 600 13px/1 var(--font); letter-spacing: -.01em; }
-.dd-lo { top: calc(100% + 5px); color: var(--text-3); font: 400 12px/1 var(--font); }
-.dd-day.hot .dd-hi { color: var(--warn); }
-.dd-hi .warm-mark { margin-left: 2px; }
+.dd { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 -8px; padding: 0; list-style: none; }
+.dd-day { flex: 1 1 0; min-height: 30px; max-height: 64px; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 8px; border-radius: var(--r-sm); transition: opacity 150ms ease; }
 .dd-name { color: var(--text-3); font: var(--t-label); }
 .dd-day.today .dd-name { color: var(--text); font-weight: 600; }
-.dd-ran { align-self: stretch; min-height: 48px; display: grid; align-content: start; justify-items: center; gap: 2px; text-align: center; }
-.dd-ran b { max-width: 100%; display: -webkit-box; overflow: hidden; color: var(--text); font: 500 11.5px/1.3 var(--font); letter-spacing: -.01em; overflow-wrap: break-word; text-wrap: balance; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.dd-ran small { color: var(--text-3); font: 400 12px/1.3 var(--font); font-variant-numeric: tabular-nums; }
-.dd-ran i { color: var(--text-3); font-style: normal; opacity: .6; }
-.dd-ran.bg b { color: var(--text-3); font-weight: 400; }
-.dd-sum { flex: none; padding-top: 10px; border-top: 1px solid var(--line); color: var(--text-3); font-size: 13px; line-height: 1.4; }
+.dd-run { min-width: 0; display: flex; align-items: center; gap: 10px; }
+/* The longest evening takes a little over half the row, so the longest name still has room after its bar. */
+.dd-bar { flex: none; width: max(6px, calc(var(--w) * 56%)); height: 20px; border-radius: 5px; background: var(--s-a); }
+.dd-day.hot .dd-bar { background: var(--s-b); }
+.dd-day.bg .dd-bar { background: var(--s-c); opacity: .55; }
+.dd-run b { min-width: 0; overflow: hidden; color: var(--text); font: 500 13px/1.3 var(--font); letter-spacing: -.01em; white-space: nowrap; text-overflow: ellipsis; }
+.dd-day.bg .dd-run b { color: var(--text-3); font-weight: 400; }
+.dd-run small { flex: none; color: var(--text-3); font: 400 12px/1.3 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dd-none { color: var(--text-3); font: 400 13px/1.3 var(--font); }
+.dd-hi { min-width: 44px; display: inline-flex; justify-content: flex-end; align-items: center; color: var(--text); font: 600 14px/1 var(--font); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.dd-day.hot .dd-hi { color: var(--warn); }
+.dd-hi .warm-mark { margin-left: 2px; }
+.dd-sum { flex: none; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--text-3); font-size: 13px; line-height: 1.4; }
 .dd-sum b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
 .bl-days .pl-head .f-faint { display: block; max-width: 44ch; text-wrap: pretty; }
 .bl-days .pl-figure span { white-space: nowrap; }
-.bl-days.compact .dd-lo { display: none; }
-.bl-days.compact .dd-plot { min-height: 0; padding-bottom: 4px; }
-/* Narrow days keep the hours and leave the game's name to the day's card. */
-@container wbox (max-width: 400px) { .dd-ran b { display: none; } .dd-ran { min-height: 18px; } }
-.dash[data-cols="1"] .dd-ran b { display: none; }
-.dash[data-cols="1"] .dd-ran { min-height: 18px; }
-.dash[data-cols="1"] .dd-plot { flex: none; height: 200px; }
-/* The bars rise once, a day after a day, and their figures follow. */
-.dd.grow .dd-bar { transform-origin: 50% 100%; animation: dd-rise 420ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 35ms); }
-.dd.grow :is(.dd-hi, .dd-lo) { animation: dd-in 240ms ease-out backwards; animation-delay: calc(var(--i) * 35ms + 180ms); }
-@keyframes dd-rise { from { transform: scaleY(.35); opacity: 0; } }
+.dash[data-cols="1"] .dd-day { flex: none; height: 40px; }
+/* The bars draw once, a day after a day, from the left, and their figures follow. */
+.dd.grow .dd-bar { transform-origin: 0 50%; animation: dd-rise 420ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 35ms); }
+.dd.grow .dd-run :is(b, small), .dd.grow .dd-hi { animation: dd-in 240ms ease-out backwards; animation-delay: calc(var(--i) * 35ms + 180ms); }
+@keyframes dd-rise { from { transform: scaleX(.3); opacity: 0; } }
 @keyframes dd-in { from { opacity: 0; } }
 @media (hover: hover) and (pointer: fine) {
   .dd:has(> .dd-day:hover) > .dd-day:not(:hover) { opacity: .5; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dd-day { transition: none; }
-  .dd.grow .dd-bar, .dd.grow :is(.dd-hi, .dd-lo) { animation: none; }
+  .dd.grow .dd-bar, .dd.grow .dd-run :is(b, small), .dd.grow .dd-hi { animation: none; }
 }

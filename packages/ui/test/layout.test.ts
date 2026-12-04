@@ -2,7 +2,7 @@
 // resizing, and a seeded run of thousands of changes that must never leave a gap or an overlap. No page is drawn, so it's quick.
 import { describe, expect, it } from "vitest";
 import { classicDashboard } from "./classic-home";
-import { KINDS, KIND_ORDER, LAYOUT_VERSION, STEP, addCell, packOrder, arrange, cellsFor, chosenOf, clampCell, compactUp, defaultDashboard, dragFlow, holes, limits, orderOf, parseDashboard, presetCells, resizeFlow, serialize, settle, stepTarget, stickyCell, type Cell, type Kind, type SizeName } from "../src/pages/overview/layout";
+import { KINDS, KIND_ORDER, LAYOUT_VERSION, STEP, addCell, packOrder, arrange, cellsFor, chosenOf, clampCell, compactUp, defaultDashboard, dragFlow, heroShare, holes, limits, orderOf, parseDashboard, presetCells, resizeFlow, serialize, settle, stepTarget, stickyCell, type Cell, type Kind, type SizeName } from "../src/pages/overview/layout";
 
 const at = (cells: Cell[], i: string) => cells.find((c) => c.i === i)!;
 // Empty cells with a tile somewhere below them; a ragged bottom edge doesn't count.
@@ -23,16 +23,18 @@ describe("the saved layout", () => {
     expect(parseDashboard(JSON.stringify({ v: LAYOUT_VERSION + 1, widgets: [] }))).toEqual(fallback);
   });
 
-  it("starts with the PC in 3D beside what needs a look, then its parts beside the week day by day, and no gaps", () => {
+  it("starts with what needs a look beside the PC in 3D, then its parts beside the week day by day, and no gaps", () => {
     const d = defaultDashboard();
     const lg = d.layouts.lg!;
-    expect(orderOf(lg)).toEqual(["model", "todo", "pc", "week"]);
-    expect(at(lg, "model")).toMatchObject({ x: 0, y: 0, w: 5 });
-    expect(at(lg, "todo")).toMatchObject({ x: 5, y: 0, w: 7 });
+    expect(orderOf(lg)).toEqual(["todo", "model", "pc", "week"]);
+    expect(at(lg, "todo")).toMatchObject({ x: 0, y: 0, w: 6 });
+    expect(at(lg, "model")).toMatchObject({ x: 6, y: 0, w: 6 });
     // Each row's two tiles are as tall as each other, so both rows end level and nothing is left empty under the PC.
     expect(at(lg, "model")!.h).toBe(at(lg, "todo")!.h);
-    expect(at(lg, "pc")).toMatchObject({ x: 0, w: 7 });
-    expect(at(lg, "week")).toMatchObject({ x: 7, w: 5, h: at(lg, "pc")!.h });
+    expect(at(lg, "pc")).toMatchObject({ x: 0, w: 6 });
+    expect(at(lg, "week")).toMatchObject({ x: 6, w: 6, h: at(lg, "pc")!.h });
+    // At the right edge of the first row the PC is the page's hero, standing beside the verdict too.
+    expect(heroShare(d.widgets, lg, 12)).toBe(0.5);
     // The readout over the grid has the score, so Health waits in Add widget with Storage, the other charts and Ask Rig.
     expect(d.widgets.filter((w) => !w.hidden).map((w) => w.kind).sort()).toEqual(["model", "pc", "todo", "week"]);
     // Each temperature shows once, in the parts list, so the 3D PC starts without them.
@@ -42,9 +44,21 @@ describe("the saved layout", () => {
 
   it("stacks the PC in 3D over the rest on the tablet grid, where side by side would leave either too narrow", () => {
     const md = cellsFor(defaultDashboard(), "md");
-    expect(orderOf(md)).toEqual(["model", "todo", "pc", "week"]);
+    expect(orderOf(md)).toEqual(["todo", "model", "pc", "week"]);
     for (const i of ["model", "todo", "pc", "week"]) expect(at(md, i)).toMatchObject({ x: 0, w: 8 });
     expect(gaps(md, 8)).toBe(0);
+    expect(heroShare(defaultDashboard().widgets, md, 8)).toBe(0);
+  });
+
+  it("makes the PC the hero only at the right edge of the first row, so a Home someone arranged keeps its own look", () => {
+    const d = defaultDashboard();
+    const lg = d.layouts.lg!;
+    const moved = lg.map((c) => (c.i === "model" ? { ...c, x: 0 } : c.i === "todo" ? { ...c, x: 6 } : c));
+    expect(heroShare(d.widgets, moved, 12)).toBe(0);
+    const lower = lg.map((c) => (c.i === "model" ? { ...c, y: 4 } : c));
+    expect(heroShare(d.widgets, lower, 12)).toBe(0);
+    const hidden = d.widgets.map((w) => (w.kind === "model" ? { ...w, hidden: true } : w));
+    expect(heroShare(hidden, lg, 12)).toBe(0);
   });
 
   it("keeps the nine tile Home of someone who had it, the PC biggest at the top left with Health and Things to look at beside it", () => {
@@ -273,7 +287,7 @@ describe("the grid while dragging", () => {
 
   it("keeps the PC from getting small", () => {
     const out = resizeFlow(base, "model", 2, 2, 12);
-    expect(at(out, "model")).toMatchObject({ w: 5, h: 5 });
+    expect(at(out, "model")).toMatchObject({ w: 5, h: 4 });
   });
 
   // The drag as the grid runs it: where the held tile is, in cells, becomes a cell, and the cell becomes a layout.

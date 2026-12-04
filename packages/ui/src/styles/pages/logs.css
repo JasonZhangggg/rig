@@ -173,6 +173,10 @@
 .lp-parts { container: pbp / inline-size; display: flex; flex-direction: column; gap: 10px; }
 .lp-parts .pbp-list { margin: 0; padding: 0; }
 .lp-parts .pbp-row { width: 100%; margin: 0; }
+/* The stretch in words under its track: lowest to highest, then the part's usual. */
+.lp-parts .pbp-week > span:not(.pbp-track) { display: block; overflow: hidden; color: var(--text-3); font-size: 12px; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
+.lp-parts .pbp-row { grid-template-columns: minmax(0, 1.1fr) 76px minmax(160px, 1.3fr) minmax(0, 1.5fr); padding-block: 9px; }
+@container pbp (max-width: 620px) { .lp-parts .pbp-week > span:not(.pbp-track) { display: none; } }
 .pbp-span { top: 7px; bottom: 7px; border-radius: var(--r-pill); background: var(--text-3); opacity: .55; }
 @media (hover: hover) and (pointer: fine) {
   .lp-parts .pbp-track:hover .pbp-span { opacity: .85; }
@@ -190,8 +194,15 @@
 .ln-more { padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .ln-more:hover { color: var(--text); } }
 /* Two charts to a row on a wide screen, each with its sensors under it. */
-.ln.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; row-gap: 22px; align-items: start; }
-.ln.two .ln-lane:nth-child(2) { border-top: 0; padding-top: 0; }
+/* With room, a lane is its chart at most of the page's width with its sensors beside it. */
+.ln.side .ln-lane { display: grid; grid-template-columns: var(--ln-w) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 40px; padding: 20px 0 12px; }
+.ln.side .ln-lane:first-child { padding-top: 4px; }
+.ln.side .ln-lane > * { grid-column: 1; }
+.ln.side .ln-lane > .ln-rows { grid-column: 2; grid-row: 1 / -1; align-self: start; margin: 26px 0 0; }
+.ln.side :is(.ln-track, .ln-track-h) { display: none; }
+.ln.side .ln-rows thead :is(th, td):first-child { width: auto; }
+.ln.side .ln-rows :is(th, td) { padding-block: 6px; }
+.ln.side .ln-rows :is(th, td):last-child { padding-right: 0; }
 .ln-none { margin: 0; }
 .ln-line.dim { opacity: .22; }
 .ln-line.on { stroke-width: 2.25; }

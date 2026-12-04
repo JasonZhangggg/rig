@@ -23,8 +23,7 @@
   --text-3: #65625C;
   --graphite: #1C1B19;
   --graphite-2: #292724;
-  /* The one accent, and only where a control says "this is on" or "you are here": a switch, the focus ring. Buttons,
-     navigation and headings stay graphite. */
+  /* The focus ring's color, and nothing else. What is on or picked is graphite: a switch, the page you're on. */
   --accent: #A8742A;
   /* Brass as a fill: the 3D PC's light, a chart's wash, the mark under a picked tab. Never text. */
   --brass: #D9B36A;
@@ -81,15 +80,17 @@
 
   /* Type: hierarchy comes from weight and color, not size. The page's name in its bar, the one lead line a page may
      open with, a section's title, a headline number, and labels. Body text is --fs. */
-  --t-page: 600 28px/1.15 var(--font);
-  --t-lead: 600 20px/1.3 var(--font);
-  --t-title: 600 15px/1.4 var(--font);
+  --t-page: 600 36px/1.08 var(--font);
+  --t-lead: 600 22px/1.25 var(--font);
+  --t-title: 600 16px/1.35 var(--font);
   --t-figure: 500 24px/1 var(--font);
   --t-label: 500 12px/1.3 var(--font);
 
   /* Corners: panels, dialogs and cards take --r, controls and rows --r-sm. A pill is for a status badge, a switch
      or a dot, never a button. */
   --r: 10px;
+  /* The page's own panel, floating on the ground: rounder than anything inside it. */
+  --r-panel: 18px;
   --r-sm: 6px;
   --r-pill: 999px;
   /* Controls: one height for buttons and fields, a smaller one inside rows and bars. */
@@ -97,7 +98,7 @@
   --ctl-sm: 28px;
   /* The bar at the top of every page, how far the page's panel sits in from the window's edge, and the room inside it. */
   --bar: 44px;
-  --inset: 8px;
+  --inset: 10px;
   --page-pad: 32px;
   --scrim: rgba(28, 27, 25, .32);
   --gap: 12px;
@@ -107,6 +108,8 @@
   /* The same for a full-size text button, like a sheet's Close. */
   --hang-lg: 13px;
   --shadow-sm: 0 1px 2px rgba(28, 27, 25, .05);
+  /* Under the page's panel, so it floats a little off the ground. */
+  --shadow-panel: 0 1px 2px rgba(28, 27, 25, .04), 0 8px 28px rgba(28, 27, 25, .06);
   --shadow-md: 0 4px 16px rgba(28, 27, 25, .08), 0 1px 3px rgba(28, 27, 25, .05);
   --shadow-lg: 0 16px 48px rgba(28, 27, 25, .14), 0 2px 6px rgba(28, 27, 25, .06);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -184,6 +187,7 @@
   --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);
   --scrim: rgba(0, 0, 0, .55);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, .5), 0 12px 32px rgba(0, 0, 0, .35);
   --shadow-md: 0 0 0 1px rgba(255, 255, 255, .08), 0 4px 16px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .3);
   --shadow-lg: 0 0 0 1px rgba(255, 255, 255, .10), 0 16px 48px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .3);
   color-scheme: dark;

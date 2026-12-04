@@ -1,12 +1,14 @@
 @import "../scene-labels.css";
 
 /* My PC: the 3D PC and the list of its parts, with clear air between them. A picked part takes the page. */
-.pc-view { --stage-h: clamp(420px, calc(100dvh - 200px), 900px); display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
+.pc-view { --stage-h: clamp(420px, calc(100dvh - 248px), 900px); display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: start; }
 .pc-page.is-part .pc-view { grid-template-columns: minmax(0, 1fr) minmax(360px, 440px); }
 /* The 3D view is a picture, not a section: one flat tint, no gradient. */
 /* --stage-foot keeps the parts list and labels clear of the view buttons along the bottom. */
 .stage-card { --stage-foot: 60px; position: relative; isolation: isolate; min-height: 420px; height: var(--stage-h); overflow: hidden; border-radius: calc(var(--r) + 6px);
-  background: radial-gradient(60% 34% at 50% 76%, color-mix(in srgb, var(--brass) 18%, transparent), transparent 70%), var(--surface-2); }
+  background: var(--surface-2); }
+/* The PC fills the view: only a little air around it and its labels. */
+.stage-card .stage-slot { --fit-inset: 20px 4px 20px 4px; }
 /* Back to every part, in the 3D view's top left corner while a part is open, in the same pill as the view buttons below. */
 .stage-back {
   position: absolute; z-index: 3; top: 14px; left: 14px; display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 14px 0 8px;
@@ -42,6 +44,14 @@
 /* Parts: what each one is reads first, the model sits quietly under it, the temperature on the right. */
 .parts-h { padding: 2px 0 6px; color: var(--text); font: var(--t-title); }
 .part-list { display: flex; flex-direction: column; margin: 0 0 16px; padding: 0; list-style: none; }
+/* Beside the 3D view the list runs the view's height, its rows sharing the room, so the two end on one line. */
+@media (min-width: 981px) {
+  .pc-page:not(.is-part) .pc-side { min-height: var(--stage-h); }
+  .pc-page:not(.is-part) .parts { flex: 1; display: flex; flex-direction: column; }
+  .pc-page:not(.is-part) .part-list { flex: 1; margin-bottom: 0; }
+  .pc-page:not(.is-part) .part-list li { flex: 1 1 0; max-height: 84px; display: flex; }
+  .pc-page:not(.is-part) .part-list button { align-self: stretch; }
+}
 .part-list button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: calc(100% + 16px); min-height: var(--ctl); margin: 0 -8px; padding: 4px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font-size: 14px; text-align: left; cursor: pointer; transition: background-color 120ms ease; }
 /* One line a part: what it is, then its model in grey beside it. In a narrow column the model drops under it. */
 /* Two lines a part: what it is, and its name under it. A hairline between parts. */
@@ -113,10 +123,11 @@
 .switch span { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .switch b { font-size: 14px; font-weight: 500; }
 .switch small { color: var(--text-3); font-size: 13px; font-weight: 500; }
-.switch i { position: relative; width: 46px; height: 28px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); transition: background .18s; }
-.switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transition: transform .18s var(--ease-out); }
-.switch[aria-checked="true"] i { background: var(--accent); }
-.switch[aria-checked="true"] i::after { transform: translateX(18px); }
+.switch i { position: relative; width: 40px; height: 24px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); transition: background .18s; }
+.switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transition: transform .18s var(--ease-out); }
+.switch[aria-checked="true"] i { background: var(--primary); }
+.switch[aria-checked="true"] i::after { background: var(--primary-text); }
+.switch[aria-checked="true"] i::after { transform: translateX(16px); }
 
 @media (prefers-reduced-motion: reduce) { .part-temp, .live-tick { animation: none; } .live-meter i > b, .live-load i { transition: none; } }
 

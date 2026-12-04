@@ -68,7 +68,7 @@ export function PCWidget({ opts, box, points }: WidgetProps & { points: HistoryP
  * The PC in 3D on a stage of its own, with its main parts named under it: what each is, its name and, when asked for,
  * its temperature now. Each is a way into that part.
  */
-export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" | "opts" | "editing"> & { views: HeroViews }) {
+export function ModelWidget({ opts, editing, views, hero = false }: Pick<WidgetProps, "style" | "opts" | "editing"> & { views: HeroViews; hero?: boolean }) {
   const { pc, set, go } = useApp();
   const temp = useTemp();
   const names = on(opts, "specs"), reads = on(opts, "reads");
@@ -79,7 +79,7 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
   ].filter((id, i, xs) => xs.indexOf(id) === i).sort((a, b) => all.findIndex(([id]) => id === a) - all.findIndex(([id]) => id === b)).slice(0, 5);
   const open = (id: string) => { set({ selected: id, tab: "live" }); go("pc"); };
   return (
-    <section className={`f-pc${rows.length ? "" : " no-side"}`} aria-label={`${pc.name} in 3D`}>
+    <section className={`f-pc${rows.length ? "" : " no-side"}${hero ? " hero" : ""}`} aria-label={`${pc.name} in 3D`}>
       <div className="f-pc-top">
         <h2 className="f-pc-name">{pc.name} <span>{pc.nickname}</span></h2>
         <div className="f-pc-tools">

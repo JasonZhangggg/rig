@@ -93,7 +93,7 @@ const days: [string, string][] = [["7", "7 days"], ["5", "5 days"], ["3", "3 day
 export const KINDS: Record<Kind, KindMeta> = {
   model: {
     title: (w) => `Your ${w} in 3D`, blurb: (w) => `The ${w} in 3D, turning slowly, with heat and exploded views and its temperatures.`,
-    sizes: { side: [5, 5], tall: [5, 8], m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
+    sizes: { side: [6, 4], tall: [5, 8], m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 4], max: [12, 10],
     styles: [["showcase", "Figures beside"]], tone: "light", frame: "open", heavy: true,
     options: [
       { key: "reads", label: "Show temperatures", type: "toggle", value: true },
@@ -104,7 +104,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   pc: {
     title: (w) => `Your ${w}, part by part`, blurb: "Each part with how it's doing against its usual.",
-    sizes: { m: [6, 6], side: [7, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
+    sizes: { m: [6, 6], side: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
     styles: [["parts", "Part by part"]], tone: "light", frame: "open",
     options: [{ key: "specs", label: "Show part names", type: "toggle", value: true }],
   },
@@ -120,7 +120,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   todo: {
     title: "Things to look at", blurb: "What needs a look, the most pressing first.",
-    sizes: { m: [4, 4], tall: [4, 6], l: [6, 5], side: [7, 5], wide: [8, 4], full: [12, 2] }, size: "tall", min: [3, 2], max: [12, 9],
+    sizes: { m: [4, 4], tall: [4, 6], l: [6, 5], side: [6, 4], wide: [8, 4], full: [12, 2] }, size: "tall", min: [3, 2], max: [12, 9],
     styles: [["list", "List"], ["cards", "Cards"], ["compact", "Compact"]], tone: "light", frame: "open",
     options: [
       { key: "worth", label: "Include things worth knowing", type: "toggle", value: true },
@@ -154,8 +154,8 @@ export const KINDS: Record<Kind, KindMeta> = {
     ],
   },
   week: {
-    title: "This week, day by day", blurb: "How hot it got each day, from at rest to its hottest, and what ran that evening.",
-    sizes: { s: [4, 3], m: [5, 5], side: [5, 6], l: [7, 5], wide: [12, 4], full: [12, 5] }, size: "full", min: [4, 3], max: [12, 7],
+    title: "This week, day by day", blurb: "What ran each evening, for how long, and how hot it got.",
+    sizes: { s: [4, 3], m: [5, 5], side: [6, 6], l: [7, 5], wide: [12, 4], full: [12, 5] }, size: "full", min: [4, 3], max: [12, 7],
     styles: [["days", "Days"]], tone: "light", frame: "open", hidden: true,
     options: [
       { key: "days", label: "Days", type: "choice", value: "7", choices: days },
@@ -773,19 +773,30 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
 }
 
 /**
- * A new Home answers "is my PC OK, and what should I do". The readout over the grid gives the score and the verdict, so
- * the grid starts with the PC itself in 3D and, beside it, what needs a look with a few questions to ask. Under them
+ * A new Home answers "is my PC OK, and what should I do". The readout over the grid gives the score and the verdict, and
+ * under it sits what needs a look with a few questions to ask. The PC itself in 3D stands beside both, at the right
+ * edge of the first row, where Home draws it as the page's hero (see heroShare). Under them
  * its parts one by one, the one place each temperature now shows, beside the week day by day: how hot each day got and
  * what ran that evening. Each sits at the preset
  * size named here (`tablet` on the narrower grid, where two wouldn't fit side by side and stack instead). Health,
  * Storage, questions to ask, the other charts and the rest wait in Add widget.
  */
 export const HOME_FIRST: { kind: Kind; size: SizeName; tablet?: SizeName; opts?: Record<string, OptValue> }[] = [
-  { kind: "model", size: "side", tablet: "wide", opts: { reads: false } },
   { kind: "todo", size: "side", tablet: "full" },
+  { kind: "model", size: "side", tablet: "wide", opts: { reads: false, specs: false } },
   { kind: "pc", size: "side", tablet: "wide" },
   { kind: "week", size: "side", tablet: "full" },
 ];
+
+/**
+ * The share of the grid's width the 3D PC takes when it is Home's hero: in the first row, at the right edge, with room
+ * to its left. There it stands beside the verdict as well as its own row. Zero anywhere else.
+ */
+export function heroShare(widgets: readonly Widget[], cells: readonly Cell[], cols: number) {
+  const model = widgets.find((w) => w.kind === "model" && !w.hidden);
+  const c = model && cells.find((x) => x.i === model.id);
+  return c && c.y === 0 && c.x > 0 && c.x + c.w === cols && c.w * 2 <= cols + 2 ? c.w / cols : 0;
+}
 
 export function defaultDashboard(): Dashboard {
   const first = HOME_FIRST.map((f) => f.kind);

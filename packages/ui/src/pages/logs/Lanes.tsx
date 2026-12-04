@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as KeyEvent, type MutableRefObject, type PointerEvent, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type MutableRefObject, type PointerEvent, type RefObject } from "react";
 import { findReadings, machineWord, sensorGroups, type PartsView, type Recorded, type RecordedPoint, type SensorType } from "@rig/core";
 import { useTip } from "../../components/Tip";
 import { useTemp } from "../../state";
@@ -345,8 +345,10 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
   const { t0, t1 } = win(end);
   const [ref, full] = useWidth<HTMLDivElement>(900);
   // With rows, a wide screen sets the charts two to a row, so each keeps a shape you can read rather than a long thin strip.
-  const cols = rows && lanes.length > 1 && full >= 1100 ? 2 : 1;
-  const w = cols === 2 ? Math.floor((full - COL_GAP) / 2) : full;
+  // With room, each chart runs most of the page's width and its sensors sit beside it, so a chart is never squeezed
+  // into half the page and the page stays short.
+  const side = !!rows && full >= 1000;
+  const w = side ? Math.floor((full - COL_GAP) * 0.62) : full;
   const clip = `ln-clip${useId().replace(/[^\w-]/g, "")}`;
   const pad = { l: compact ? 34 : 42, r: 8 };
   const iw = Math.max(40, w - pad.l - pad.r);
@@ -434,7 +436,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
   const focus = (paths: { i: number }[]) => paths.some((p) => picked(p.i));
   if (!points.length) return null;
   return (
-    <div ref={ref} className={`ln${cols === 2 ? " two" : ""}`} onPointerMove={move} onPointerDown={move} onPointerLeave={() => { onCursor(null); setOver(null); setPt(null); }}>
+    <div ref={ref} className={`ln${side ? " side" : ""}`} style={side ? { "--ln-w": `${w}px` } as CSSProperties : undefined} onPointerMove={move} onPointerDown={move} onPointerLeave={() => { onCursor(null); setOver(null); setPt(null); }}>
       {drawn.map(({ lane, h, y, grid, paths, sc, fams }, li) => {
         // The lines the readout beside the pointer names: the lane's key lines, and any picked out.
         // With rows, only the chart under the pointer shows the crosshair, its time and the readout.

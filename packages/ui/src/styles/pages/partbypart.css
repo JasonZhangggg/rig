@@ -7,9 +7,9 @@
 .pbp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; min-height: 28px; }
 .pbp-says { max-width: 46em; text-wrap: pretty; }
 .pbp-head .f-kicker { display: flex; align-items: center; gap: 10px; color: var(--text); font: var(--t-title); }
-/* The readings are live: a small dot that breathes says so, in the brass every "this is on" takes. */
+/* The readings are live: a small dot that breathes says so, in the color of what's settled. */
 .pbp-live { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font: var(--t-label); }
-.pbp-live i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: f-live 2.4s ease-in-out infinite; }
+.pbp-live i { width: 6px; height: 6px; border-radius: 50%; background: var(--good); animation: f-live 2.4s ease-in-out infinite; }
 @keyframes f-live { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .pbp-live i { animation: none; } }
 .pbp-says > span { color: var(--text); font: 400 14px/1.5 var(--font); }
@@ -20,12 +20,12 @@
 
 .pbp-row {
   display: grid; align-items: center; column-gap: 16px;
-  grid-template-columns: minmax(0, 1.4fr) 76px minmax(96px, .9fr) minmax(0, 1.5fr);
+  grid-template-columns: minmax(0, 1.35fr) 72px minmax(88px, .9fr) minmax(0, 1.3fr);
 }
 .pbp-list { flex: 0 1 auto; min-height: 0; display: grid; align-content: start; margin: 12px -8px 0; padding: 0; list-style: none; }
 .pbp-list > .f-more { padding: 6px 8px 0; }
 .pbp-row {
-  width: 100%; min-height: 40px; padding: 6px 8px; border: 0; border-radius: var(--r-sm);
+  width: 100%; min-height: 44px; padding: 6px 8px; border: 0; border-radius: var(--r-sm);
   background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 150ms ease;
 }
 .pbp-row:active { background: var(--sel); }
@@ -42,7 +42,8 @@
 /* The part in plain words over its model, each on a line of its own, so neither is cut short. */
 .pbp-name b { min-width: 0; display: grid; font-size: 13px; line-height: 18px; }
 .pbp-name small { color: var(--text-3); font-size: 12px; font-weight: 400; line-height: 16px; overflow-wrap: anywhere; }
-.pbp-state { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; font-size: 13px; line-height: 18px; }
+.pbp-state { display: grid; font-size: 13px; line-height: 18px; }
+.pbp-state > span { font-size: 12px; line-height: 16px; }
 .pbp-state > span { color: var(--text-3); }
 .pbp-now { text-align: right; }
 .pbp-now b { font: 500 13px/1.1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -55,13 +56,13 @@
 
 /* The range: a thin rail with the usual stretch on it, a tick for the week's highest and a dot for now. */
 .pbp-track { position: relative; display: block; height: 16px; }
-.pbp-track::before { content: ""; position: absolute; inset: 7px 0; border-radius: 1px; background: var(--s-track); }
+.pbp-track::before { content: ""; position: absolute; inset: 6px 0; border-radius: 2px; background: var(--s-track); }
 .pbp-track.none::before { background: none; border-top: 1px dashed var(--line-strong); inset: 7.5px 0 auto; }
 .pbp-track > i { position: absolute; display: block; }
 /* A taller hit area for the track's hover card. */
 .pbp-track:not(.none)::after { content: ""; position: absolute; inset: -6px 0; }
 .pbp-zone { top: 7px; bottom: 7px; right: 0; border-radius: 0 1px 1px 0; background: var(--h-red); opacity: .55; }
-.pbp-band { top: 5px; bottom: 5px; border-radius: 3px; background: var(--data); }
+.pbp-band { top: 4px; bottom: 4px; border-radius: 4px; background: var(--data); }
 .pbp-high { top: 3px; bottom: 3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--data-mark); }
 .pbp-high.look { background: var(--look); }
 /* The dot glides to each new reading. It moves by transform, in shares of the track's width, so nothing is laid out again. */
@@ -76,12 +77,12 @@
 .pbp-key > span { display: inline-flex; align-items: center; gap: 7px; }
 .pbp-key i { display: block; flex: none; }
 .pbp-key .k-now { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
-.pbp-key .k-high { width: 2px; height: 10px; border-radius: 1px; background: var(--data-mark); }
-.pbp-key .k-band { width: 16px; height: 6px; border-radius: 3px; background: var(--data); }
-.pbp-key .k-zone { width: 16px; height: 2px; border-radius: 1px; background: var(--h-red); opacity: .55; }
+.pbp-key .k-band { width: 16px; height: 8px; border-radius: 4px; background: var(--data); }
+.pbp-key .k-note { margin-left: auto; }
+@container pbp (max-width: 520px) { .pbp-key .k-note { display: none; } }
 
 /* Narrower: how it's doing goes under the part's name, and the range and the reading stay on the right. */
-@container pbp (max-width: 620px) {
+@container pbp (max-width: 500px) {
   .pbp-row { grid-template-columns: minmax(0, 1fr) minmax(48px, auto) minmax(72px, .6fr); grid-template-areas: "name now track" "state now track"; row-gap: 0; padding-block: 8px; }
   .pbp-name { grid-area: name; }
   .pbp-now { grid-area: now; }
@@ -101,6 +102,7 @@
 .dash[data-cols="1"] .pbp-list { flex: none; }
 
 /* Logs keeps a row of column names over its parts. */
-.pbp-cols { display: grid; grid-template-columns: minmax(0, 1.4fr) 76px minmax(96px, .9fr) minmax(0, 1.5fr); align-items: center; gap: 0 16px; padding: 0 8px 6px; border-bottom: 1px solid var(--line); color: var(--text-3); font: var(--t-label); }
+.pbp-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) 76px minmax(160px, 1.3fr) minmax(0, 1.5fr); align-items: center; gap: 0 16px; padding: 0 8px 6px; border-bottom: 1px solid var(--line); color: var(--text-3); font: var(--t-label); }
 .pbp-cols > :nth-child(2) { text-align: right; }
 @container pbp (max-width: 520px) { .pbp-cols { display: none; } }
+.pbp-key .k-zone { width: 16px; height: 2px; border-radius: 1px; background: var(--h-red); opacity: .55; }

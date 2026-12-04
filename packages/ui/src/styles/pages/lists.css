@@ -9,20 +9,26 @@
 /* ---------- Changes ----------
    The lists on the left; beside them, once there are changes, how a change goes in four quiet steps. */
 
-.ch-cols { display: grid; grid-template-columns: minmax(0, 1fr) 248px; gap: 40px; align-items: start; }
-.ch-cols:not(:has(> .ch-how)) { grid-template-columns: minmax(0, 1fr); }
+.ch-cols { display: flex; flex-direction: column; gap: 36px; }
 .ch-main { min-width: 0; display: flex; flex-direction: column; gap: 26px; }
-/* The first list starts under the page's bar, which already draws its line. */
 .ch-main > .card:first-child { border-top: 0; margin-top: -12px; }
 .ch-is-empty :is(.ch-cols, .ch-main) { flex: 1; display: flex; flex-direction: column; }
-.ch-how { position: sticky; top: calc(var(--stick) + 20px); padding: 12px 0 4px 20px; border-left: 1px solid var(--line); }
-.ch-how h2 { margin: 0 0 12px; font: var(--t-label); color: var(--text-2); }
-.ch-how ol { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: how; }
-.ch-how li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; color: var(--text-2); font-size: 13px; line-height: 1.45; counter-increment: how; }
-.ch-how li::before { content: counter(how); width: 18px; height: 18px; margin-top: 1px; border-radius: 5px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-3); font: 500 11px/18px var(--font); font-variant-numeric: tabular-nums; text-align: center; }
-@media (max-width: 1100px) {
-  .ch-cols { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  .ch-how { position: static; padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+/* How a change goes, across the top of the page: four steps side by side, each under its number. It comes after the
+   lists for a screen reader and the Tab key, and before them on screen. */
+.ch-how { order: -1; padding: 4px 0 28px; border-bottom: 1px solid var(--line); }
+.ch-how h2 { margin: 0 0 16px; font: var(--t-label); color: var(--text-3); }
+.ch-how ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 32px; margin: 0; padding: 0; list-style: none; counter-reset: how; }
+.ch-how li { display: grid; align-content: start; gap: 10px; max-width: 30ch; color: var(--text-2); font-size: 14px; line-height: 1.45; text-wrap: pretty; counter-increment: how; }
+.ch-how li::before { content: counter(how); width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: var(--primary-text); font: 600 13px/28px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
+@media (max-width: 1000px) {
+  .ch-how ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .ch-cols { gap: 28px; }
+  .ch-how { order: 0; padding: 16px 0 0; border-bottom: 0; border-top: 1px solid var(--line); }
+  .ch-how ol { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .ch-how li { grid-template-columns: 22px minmax(0, 1fr); max-width: none; font-size: 13px; }
+  .ch-how li::before { width: 22px; height: 22px; font-size: 11px; line-height: 22px; }
 }
 
 .ch-log { padding-bottom: 10px; }

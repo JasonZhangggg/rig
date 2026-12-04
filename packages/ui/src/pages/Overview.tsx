@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { fanTrend, insightContext, weekEvenings, weekTemps, type HistoryPoint, type PC } from "@rig/core";
 import { getStage } from "../components/Stage";
 import { useApp, useAppearance, useHistory, useMachineWord } from "../state";
 import { FansCard, type FansStyle } from "./overview/FansCard";
 import { Grid, type Mode } from "./overview/Grid";
-import { COLS, KINDS, SIZE_LABEL, kindTitle, addCell, arrange, cellsFor, defaultWidget, dragFlow, fullRows, kindOf, orderOf, phoneOrder, presetCells, presetOf, resizeFlow, sizeLabel, stepTarget, syncLayouts, update, type Bp, type Dir, type Kind, type SizeName, type Tone, type Widget } from "./overview/layout";
+import { COLS, KINDS, SIZE_LABEL, kindTitle, addCell, arrange, cellsFor, defaultWidget, dragFlow, fullRows, heroShare, kindOf, orderOf, phoneOrder, presetCells, presetOf, resizeFlow, sizeLabel, stepTarget, syncLayouts, update, type Bp, type Dir, type Kind, type SizeName, type Tone, type Widget } from "./overview/layout";
 import { Gallery, type Point } from "./overview/Gallery";
 import { DashOptions, ResetConfirm, WidgetOptions, type Place } from "./overview/Options";
 import { DayByDay } from "./overview/DayByDay";
@@ -129,6 +129,22 @@ export function Overview() {
     setSaid(board.undo() ? "Undone." : "Nothing to undo.");
   }, [board.undo]);
 
+  const list = mode === "phone";
+  const bpNow: Bp = mode === "md" ? "md" : "lg";
+  // The 3D PC as the page's hero: beside the verdict, not only in its own row. Not while customizing, when every tile shows its true box.
+  const hero = list || editing ? 0 : heroShare(shown, cells[bpNow], COLS[bpNow]);
+  const lead = useRef<HTMLDivElement>(null), home = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = lead.current, page = home.current;
+    if (!el || !page || !hero) return;
+    const set = () => page.style.setProperty("--hero-h", `${el.offsetHeight}px`);
+    set();
+    if (typeof ResizeObserver !== "function") return;
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hero]);
+
   // The questions to ask show once: in their own widget when it is on Home, otherwise under Things to look at.
   const asksShown = shown.some((w) => w.kind === "asks");
   const render = useCallback((w: Widget, box: TileBox) => {
@@ -136,7 +152,7 @@ export function Overview() {
     const compact = box.size === "s" || box.rows < fullRows(w.kind);
     const o = w.opts;
     switch (w.kind as Kind) {
-      case "model": return <ModelWidget {...props} views={views} />;
+      case "model": return <ModelWidget {...props} views={views} hero={hero > 0} />;
       case "pc": return <PCWidget {...props} points={points} />;
       case "health": return <HealthWidget {...props} />;
       case "todo": return <TodoWidget {...props} asks={!asksShown} />;
@@ -179,10 +195,8 @@ export function Overview() {
         />
       );
     }
-  }, [editing, views, week, points, pc.name, pc.fans, asksShown]);
+  }, [editing, views, week, points, pc.name, pc.fans, asksShown, hero]);
 
-  const list = mode === "phone";
-  const bpNow: Bp = mode === "md" ? "md" : "lg";
   // While a widget is held over the grid it shows where it would land, and the others make room, before anything is saved.
   const view = useMemo(() => {
     const w = incoming && dash.widgets.find((x) => x.id === incoming.id && x.hidden);
@@ -324,7 +338,7 @@ export function Overview() {
   };
 
   return (
-    <div className="page f-home" data-density={look.density} data-editing={editing || undefined}>
+    <div ref={home} className="page f-home" data-density={look.density} data-editing={editing || undefined} data-hero={hero ? "" : undefined} style={hero ? { "--hero": hero, "--hero-gap": `${GAPS[dash.spacing]}px` } as CSSProperties : undefined}>
       {/* While customizing, the bar takes the greeting's place at the top and stays there as the page scrolls. */}
       {editing && (
         <div className="dash-top">
@@ -353,7 +367,9 @@ export function Overview() {
         </div>
       </header>
       {/* What the page is for, said once: is this PC all right, and is there anything to do. */}
-      <Readout name={name} figures={!shown.some((w) => w.kind === "pc" || (w.kind === "model" && w.opts.reads !== false))} />
+      <div className="f-lead" ref={lead}>
+        <Readout name={name} figures={!shown.some((w) => w.kind === "pc" || (w.kind === "model" && w.opts.reads !== false))} />
+      </div>
 
       {shown.length ? (
         <Grid

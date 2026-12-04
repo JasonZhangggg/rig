@@ -58,7 +58,7 @@ describe("Greeting", () => {
     expect(lead.textContent).toMatch(/ is running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)[.:]/);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Home");
     const tiles = (await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent);
-    expect(tiles.slice(0, 2).join(" | ")).toMatch(/^Atlas .* \| Things to look at/);
+    expect(tiles.slice(0, 2).join(" | ")).toMatch(/^Things to look at \| Atlas /);
     // The score reads in the lead and each temperature once, in the parts list, so their tiles wait in Add widget.
     expect(within(lead).getByRole("img", { name: /^Health score \d+ of 100$/ })).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Temperatures" })).toBeNull();
@@ -66,7 +66,8 @@ describe("Greeting", () => {
     const parts = within(screen.getByRole("list", { name: "Parts" })).getAllByRole("button").map((b) => b.textContent);
     for (const part of ["Graphics card", "Processor", "Power supply", "Case"]) expect(parts.some((t) => t?.startsWith(part)), part).toBe(true);
     expect(screen.queryByText(/more parts?$/)).toBeNull();
-    // The week is one chart: each day from at rest to its hottest, with what ran that evening.
+    // The week is one chart: a row a day with what ran that evening, its name written out, and how hot it got.
+    expect(within(await screen.findByRole("heading", { name: "This week, day by day" }).then((h) => h.closest("section")!)).getAllByText(/^(Baldur's Gate 3|Cyberpunk 2077|Counter-Strike 2)$/).length).toBeGreaterThan(2);
     const week = (await screen.findByRole("heading", { name: "This week, day by day" })).closest("section")!;
     const days = within(week).getAllByRole("listitem").map((li) => li.textContent);
     expect(days).toHaveLength(7);

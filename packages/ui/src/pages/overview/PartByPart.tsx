@@ -140,9 +140,9 @@ function Track({ r, asleep, on }: { r: PartRow; asleep: boolean; on?: ReturnType
   const pos = (v: number) => `${at(r, v)}%`;
   return (
     <span className="pbp-track" aria-hidden="true" {...on}>
-      {r.limit != null && r.limit < r.scale.max && <i className="pbp-zone" style={{ left: pos(r.limit) }} />}
       {r.usual && <i className="pbp-band" style={bandAt(at(r, r.usual.lo), at(r, r.usual.hi))} />}
-      {r.high && <i className={`pbp-high${r.ranHot ? " look" : ""}`} style={{ left: pos(r.high.value) }} />}
+      {/* Only a week that ran hot leaves a mark, in the color of the words beside it that say so. */}
+      {r.high && r.ranHot && <i className="pbp-high look" style={{ left: pos(r.high.value) }} />}
       {r.now != null && <i className={`pbp-dot${r.state === "hot" || r.state === "slowing" ? " look" : ""}`} style={{ "--at": at(r, r.now).toFixed(2) } as CSSProperties} />}
     </span>
   );
@@ -221,8 +221,7 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
       <div className="pbp-key" aria-hidden="true">
         <span><i className="k-now" />Now</span>
         {view.usualWhen && <span><i className="k-band" />{usualWord}</span>}
-        <span><i className="k-high" />Highest this week</span>
-        <span><i className="k-zone" />Where it slows itself down</span>
+        <span className="k-note">Each line runs to where that part slows itself down</span>
       </div>
     </section>
   );

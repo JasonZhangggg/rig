@@ -12,18 +12,18 @@
 .fp-main {
   --bg: var(--surface); --stick: calc(var(--inset) + 12px);
   position: relative; min-width: 0; margin: var(--inset) var(--inset) var(--inset) 0; padding: 0 var(--page-pad) 48px; overflow-x: clip;
-  border: 1px solid var(--line); border-radius: var(--r); background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--surface); box-shadow: var(--shadow-panel);
 }
 /* The window scrolls, not the panel, so the panel's top edge would scroll away. This cap stays at the top and draws
    that edge again, with the ground above it and outside its corners, so the page slides under a frame that holds still. */
 .fp-main::before {
-  content: ""; display: block; position: sticky; z-index: 30; top: var(--inset); height: var(--r); margin: -1px calc(-1px - var(--page-pad)) calc(1px - var(--r)); pointer-events: none;
-  border: 1px solid var(--line); border-bottom: 0; border-radius: var(--r) var(--r) 0 0; background-clip: padding-box;
+  content: ""; display: block; position: sticky; z-index: 30; top: var(--inset); height: var(--r-panel); margin: -1px calc(-1px - var(--page-pad)) calc(1px - var(--r-panel)); pointer-events: none;
+  border: 1px solid var(--line); border-bottom: 0; border-radius: var(--r-panel) var(--r-panel) 0 0; background-clip: padding-box;
   box-shadow: 0 0 0 var(--inset) var(--ground); clip-path: inset(calc(-1 * var(--inset)) calc(-1 * var(--inset)) 0);
 }
 
 .fp-side { position: sticky; z-index: 10; top: 0; align-self: start; height: 100vh; display: flex; flex-direction: column; }
-.fp-nav { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1px; padding: 10px 8px 8px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.fp-nav { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding: 12px 10px 8px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 
 .fp-brand { position: relative; display: flex; align-items: center; gap: 2px; margin-bottom: 6px; }
 .fp-brand .sh-menu { left: 0; right: 0; top: calc(100% + 4px); transform-origin: top left; }
@@ -41,10 +41,10 @@
 .fp-menu-btn { position: relative; width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); cursor: pointer; }
 .fp-menu-dot { position: absolute; top: 9px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--look-text); box-shadow: 0 0 0 2px var(--ground); }
 
-.fp-group { display: flex; flex-direction: column; gap: 1px; margin-top: 16px; }
-.fp-label { font: var(--t-label); color: var(--text-3); padding: 0 8px 6px; white-space: nowrap; }
+.fp-group { display: flex; flex-direction: column; gap: 2px; margin-top: 18px; }
+.fp-label { font: var(--t-label); color: var(--text-3); padding: 0 10px 6px; white-space: nowrap; }
 .fp-item {
-  display: flex; align-items: center; gap: 10px; height: 30px; flex: none; padding: 0 8px; border-radius: var(--r-sm);
+  display: flex; align-items: center; gap: 10px; height: 34px; flex: none; padding: 0 10px; border-radius: 9px;
   border: 0; background: transparent; color: var(--text); text-decoration: none; font: 500 13px var(--font);
   cursor: pointer; white-space: nowrap; text-align: left;
 }
@@ -54,9 +54,10 @@
 :is(.fp-brand-btn, .fp-me):active { background: var(--sel); }
 .fp-item svg { width: 16px; height: 16px; flex: none; color: var(--text-3); stroke-width: 1.75; }
 .fp-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* The page you're on: a grey fill, never an inverted pill. */
-.fp-item:is([aria-current="page"], [aria-current="location"]) { background: var(--sel); }
-.fp-item:is([aria-current="page"], [aria-current="location"]) svg { color: var(--text); }
+/* The page you're on: one filled graphite item, the strongest mark in the sidebar. */
+.fp-item:is([aria-current="page"], [aria-current="location"]) { background: var(--primary); color: var(--primary-text); }
+.fp-item:is([aria-current="page"], [aria-current="location"]) svg { color: var(--primary-text); }
+.fp-item:is([aria-current="page"], [aria-current="location"]) .fp-count { background: color-mix(in srgb, var(--primary-text) 18%, transparent); color: var(--primary-text); }
 .fp-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 5px; font: 500 11px/18px var(--font); font-style: normal; text-align: center; background: var(--sel); color: var(--text-2); }
 /* Search reads as a field: a bordered white box under the brand, the shortcut quiet at its end. */
 .fp-search { margin-bottom: 4px; border: 1px solid var(--line-strong); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text-3); font-weight: 400; }
@@ -151,10 +152,10 @@
    scrolls with the page. */
 .page { margin: 0 auto; display: flex; flex-direction: column; gap: 24px; max-width: 1880px; }
 .page.mid { max-width: 1400px; }
-.page-head { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 28px 0 20px; border-bottom: 1px solid var(--line); }
-.page-head > div:first-child { display: grid; gap: 6px; min-width: 0; }
-.page-head h1 { font: var(--t-page); letter-spacing: -.028em; text-wrap: balance; }
-.page-head .sub { max-width: 64ch; color: var(--text-2); font-size: 14px; line-height: 20px; }
+.page-head { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 36px 0 22px; border-bottom: 1px solid var(--line); }
+.page-head > div:first-child { display: grid; gap: 8px; min-width: 0; }
+.page-head h1 { font: var(--t-page); letter-spacing: -.04em; text-wrap: balance; }
+.page-head .sub { max-width: 64ch; color: var(--text-2); font-size: 15px; line-height: 22px; }
 /* A head with tabs: the tabs are its last row and their line is the head's. */
 .page-head.has-tabs { padding-bottom: 0; border-bottom: 0; }
 @media (max-width: 760px) {
