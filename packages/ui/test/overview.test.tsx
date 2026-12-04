@@ -95,6 +95,14 @@ describe("Home charts", () => {
     expect(screen.getByText(/doesn't report fan speeds/)).toBeTruthy();
     expect(container.textContent).not.toMatch(/\d/);
   });
+
+  it("shows the fastest fan on a dial in a small card, against its own top speed", () => {
+    const fans = [{ label: "Fan 1", rpm: 600, max: 2000 }, { label: "Fan 2", rpm: 900, max: 1200 }];
+    render(<FansCard fans={fans as never} trend={null} compact />);
+    expect(screen.getByText("900")).toBeTruthy();
+    expect(screen.getByText(/^Fan 2, fastest now/).textContent).toMatch(/75% of its top speed$/);
+    expect(screen.queryByText(/Fan 1/)).toBeNull();
+  });
 });
 
 describe("Home hero in 3D", () => {
