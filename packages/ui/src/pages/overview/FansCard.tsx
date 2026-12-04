@@ -24,9 +24,9 @@ interface Headline { fan: FanReading; dir?: "up" | "down"; tone: "warn" | "ok" |
 
 const load = (f: FanReading) => f.rpm / f.max;
 
-/** The fan working hardest and the one working least, against each one's own top speed. */
+/** The fastest fan and the slowest, by speed, as Logs counts them; a fan past BUSY of its own top speed is marked. */
 function headlines(fans: readonly FanReading[]): Headline[] {
-  const sorted = [...fans].sort((a, b) => load(b) - load(a));
+  const sorted = [...fans].sort((a, b) => b.rpm - a.rpm);
   if (!sorted.length) return [];
   const top: Headline = { fan: sorted[0], tone: load(sorted[0]) > BUSY ? "warn" : "plain" };
   if (sorted.length === 1) return [top];

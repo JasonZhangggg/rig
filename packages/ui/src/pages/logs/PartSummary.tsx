@@ -48,7 +48,8 @@ export function partLines(r: Recorded, from: number, to: number, week: PartsView
   const byDesign = (t: number) => !!cpu && !cpu.hot && cpuLimitByDesign(cpu.name, cpu.kind, loadAt(t));
   return r.parts.flatMap((p): PartLine[] => {
     const type = r.sensors[p.lead].type;
-    const idx = p.id === "fans" ? p.sensors.filter((i) => r.sensors[i].type === "fan") : [p.lead];
+    // Fans read as the fastest fan in the PC, the graphics card's included, as Home's Fans card and its week count them.
+    const idx = p.id === "fans" ? r.sensors.flatMap((s, i) => (s.type === "fan" ? [i] : [])) : [p.lead];
     let lo = Infinity, hi = -Infinity, hiAt = 0, loAt = 0, now: number | null = null, nowAt = 0, first: number | null = null;
     for (const pt of r.points) {
       if (pt.t < from || pt.t > to) continue;

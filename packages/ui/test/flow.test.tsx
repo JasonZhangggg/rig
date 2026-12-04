@@ -51,6 +51,28 @@ describe("One verdict", () => {
   });
 });
 
+describe("One fan number", () => {
+  it("Logs' summary and Home's Fans card name the same fastest fan", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 26, 22, 0));
+    try {
+      render(<RigApp client={new DemoClient()} />);
+      await screen.findByText("Things to look at");
+      const card = await waitFor(() => { const c = document.querySelector(".bl-fans .pl-stat b, .bl-fans b"); expect(c).toBeTruthy(); return c!; });
+      const home = Number(card.textContent!.replace(/[^\d]/g, ""));
+      location.hash = "logs";
+      const row = await waitFor(() => {
+        const r = [...document.querySelectorAll<HTMLElement>(".pbp-row, tr, li")].find((e) => /^Fans/.test(e.textContent ?? "") && /rpm/.test(e.textContent ?? ""));
+        expect(r).toBeTruthy();
+        return r!;
+      }, { timeout: 5000 });
+      const logs = Number(/([\d,]+)\s*rpm/.exec(row.textContent!)![1].replace(/,/g, ""));
+      // Both are the graphics card's fans, the fastest in Atlas: within a reading's wobble, not a different fan.
+      expect(Math.abs(home - logs)).toBeLessThan(150);
+    } finally { vi.useRealTimers(); }
+  });
+});
+
 describe("A fix from Home", () => {
   it("asks before in the present tense, then closes every sheet and ends on Done with Undo", async () => {
     render(<RigApp client={new DemoClient()} />);
