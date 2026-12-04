@@ -568,6 +568,12 @@
 .f-store-list > li > span { color: var(--text-2); }
 .f-store-list > li > b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .f-store-list > li.free > b { color: var(--text-3); }
+/* With several drives: a line per drive, its name, a short bar for how full, and what is free. One line, as tall as the others, so as many drives fit. */
+.f-store-list > li.drive { display: grid; grid-template-columns: minmax(0, 1fr) 48px auto; align-items: center; }
+.f-store-list > li.drive > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.f-store-list > li.drive > b { order: 2; }
+.f-store-mini { order: 1; display: block; height: 4px; overflow: hidden; border-radius: 2px; background: var(--line-strong); }
+.f-store-mini > i { display: block; height: 100%; border-radius: 2px; background: var(--text-3); }
 
 /* ----- Right now ----- */
 .f-live-list { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); align-content: end; gap: 16px 20px; margin: 0; padding: 0; list-style: none; }

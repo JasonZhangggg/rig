@@ -2,7 +2,7 @@
 // slots on the board, pointing at a slot on the board lights its row. This holds the one board view
 // on screen and the item under the pointer.
 import { useMemo, useSyncExternalStore } from "react";
-import { resolveBuild, type BoardShape } from "@rig/core";
+import { resolveBuild, withDriveSlots, type BoardShape } from "@rig/core";
 import type { BoardScene, CableDraw } from "../../boardScene";
 import { boardShape, useBoardLayout } from "../../manuals/boardLayout";
 import { useStillPC } from "../../state";
@@ -45,8 +45,11 @@ export function useBoardShape(): BoardShape {
   const pc = useStillPC();
   const layout = useBoardLayout();
   const mb = pc.parts?.motherboard;
+  // A typical board gets a slot for each NVMe drive Windows sees, so every drive shows on it.
+  const drives = pc.board?.drives;
+  const nvmeKey = drives?.map((d) => `${d.media}${d.system ? "*" : ""}${d.external ? "u" : ""}`).join(",") ?? "";
   return useMemo(
-    () => resolveBuild({ board: mb ? { manufacturer: mb.maker ?? "", product: mb.model ?? "" } : undefined, boardLayout: layout ? boardShape(layout) : undefined }).board,
-    [mb?.maker, mb?.model, layout], // eslint-disable-line react-hooks/exhaustive-deps
+    () => withDriveSlots(resolveBuild({ board: mb ? { manufacturer: mb.maker ?? "", product: mb.model ?? "" } : undefined, boardLayout: layout ? boardShape(layout) : undefined }).board, drives ?? []),
+    [mb?.maker, mb?.model, layout, nvmeKey], // eslint-disable-line react-hooks/exhaustive-deps
   );
 }

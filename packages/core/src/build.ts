@@ -407,13 +407,16 @@ const M2_STEP = 40;
  * slots below its first), hard drives as 3.5-inch drives and other SATA drives as 2.5-inch ones in the drive bay.
  * Drives on a USB cable are outside the case, so they aren't drawn.
  */
-export function placeDrives(drives: readonly { model: string; media: DrivePlace["media"]; system?: boolean; external?: boolean }[], board: BoardShape): DrivePlace[] {
+type DriveIn = { model: string; media: DrivePlace["media"]; system?: boolean; external?: boolean };
+
+export function placeDrives<D extends DriveIn>(drives: readonly D[], board: BoardShape): (DrivePlace & { drive: D })[] {
   const inside = drives.filter((d) => !d.external);
   const main = inside.find((d) => d.system) ?? inside.find((d) => d.media === "nvme") ?? inside[0];
   const slots = board.items.filter((i) => i.kind === "m2").sort((a, b) => a.v - b.v);
-  const out: DrivePlace[] = [];
+  const out: (DrivePlace & { drive: D })[] = [];
   let bay = 0;
-  for (const d of inside) {
+  // The drive Windows runs from takes the first slot, as boards' manuals ask.
+  for (const d of main ? [main, ...inside.filter((x) => x !== main)] : inside) {
     let slot: BoardItem | undefined;
     if (d.media === "nvme") {
       slot = slots[out.filter((p) => p.at.kind === "m2").length];
@@ -426,8 +429,20 @@ export function placeDrives(drives: readonly { model: string; media: DrivePlace[
     }
     // An NVMe drive past the board's slots (in an adapter card) goes in the bay, so it isn't left out.
     const at: DrivePlace["at"] = slot ? { kind: "m2", slot } : { kind: "bay", size: d.media === "hdd" ? "3.5" : "2.5", index: bay++ };
-    out.push({ model: d.model, media: d.media, main: d === main, at });
+    out.push({ model: d.model, media: d.media, main: d === main, at, drive: d });
   }
   return out;
+}
+
+/**
+ * A typical board with as many M.2 slots as Windows sees NVMe drives: Rig draws a board it has no layout for with one,
+ * and most boards have two or more, so a second drive gets a slot of its own instead of going missing. A board Rig
+ * has the layout of is left as it is.
+ */
+export function withDriveSlots(board: BoardShape, drives: readonly DriveIn[]): BoardShape {
+  if (board.source !== "generic" && board.source !== "estimated") return board;
+  const ids = new Set(board.items.map((i) => i.id));
+  const extra = placeDrives(drives, board).flatMap((p) => (p.at.kind === "m2" && !ids.has(p.at.slot.id) ? [p.at.slot] : []));
+  return extra.length ? { ...board, items: [...board.items, ...extra] } : board;
 }
 

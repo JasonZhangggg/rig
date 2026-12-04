@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardUsage, buildPC, resolveBuild, type BoardFacts, type Inventory } from "../src";
+import { boardUsage, buildPC, resolveBuild, withDriveSlots, type BoardFacts, type Inventory } from "../src";
 import atlas from "../src/demo/fixtures/atlas.inventory.json";
 
 const tomahawk = resolveBuild({ board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" } }).board;
@@ -36,13 +36,47 @@ describe("the motherboard's slot usage", () => {
     expect(group(gs, "pcie").slots[0].what).toBe("RTX 4070 SUPER");
   });
 
-  it("counts NVMe drives without claiming which M.2 slot holds them", () => {
+  it("shows an NVMe drive in the board's first M.2 slot, the rest free", () => {
     const g = group(boardUsage(tomahawk, facts()), "m2");
     expect(g.used).toBe(1);
     expect(g.total).toBe(3);
+    expect(g.bySlot).toBe(true);
+    expect(g.slots.map((s) => `${s.name}:${s.state}:${s.what ?? ""}`)).toEqual(["M2_1:used:Samsung SSD 990 PRO 2TB, 2 TB", "M2_2:free:", "M2_3:free:"]);
+  });
+
+  const twoDrives = [
+    { model: "WD_BLACK SN770 1TB", media: "nvme" as const, sizeGb: 1000 },
+    { model: "Samsung SSD 980 PRO 2TB", media: "nvme" as const, sizeGb: 2000, system: true },
+    { model: "WD Elements 25A3", media: "unknown" as const, sizeGb: 4000, external: true },
+  ];
+
+  it("shows both of two NVMe drives in their own M.2 slots, the drive Windows runs from in the first", () => {
+    const g = group(boardUsage(tomahawk, facts({ drives: twoDrives })), "m2");
+    expect(g.slots.map((s) => `${s.name}:${s.state}:${s.what ?? ""}`)).toEqual(["M2_1:used:Samsung SSD 980 PRO 2TB, 2 TB", "M2_2:used:WD_BLACK SN770 1TB, 1 TB", "M2_3:free:"]);
+    expect(g.note).toMatch(/^Windows doesn't say which slot each drive is in/);
+  });
+
+  it("gives a board Rig has no layout for a second M.2 slot, so a second NVMe drive shows on it (an ASRock H670M Pro RS)", () => {
+    const board = resolveBuild({ board: { manufacturer: "ASRock", product: "H670M Pro RS" } }).board;
+    expect(board.items.filter((i) => i.kind === "m2")).toHaveLength(1);
+    const shaped = withDriveSlots(board, twoDrives);
+    expect(shaped.items.filter((i) => i.kind === "m2").map((i) => i.name)).toEqual(["M2_1", "M2_2"]);
+    const g = group(boardUsage(shaped, facts({ drives: twoDrives })), "m2");
+    expect(g.slots.map((s) => `${s.name}:${s.state}`)).toEqual(["M2_1:used", "M2_2:used"]);
+    // The same slots without having been given them first.
+    expect(group(boardUsage(board, facts({ drives: twoDrives })), "m2").slots.map((s) => s.state)).toEqual(["used", "used"]);
+    // A USB drive isn't on the board.
+    expect(group(boardUsage(shaped, facts({ drives: twoDrives })), "sata")).toBeUndefined();
+  });
+
+  it("names each SATA drive, but not on a port", () => {
+    const g = group(boardUsage(tomahawk, facts({ drives: [{ model: "Crucial MX500 1TB", media: "ssd", sizeGb: 1000 }, { model: "ST4000DM004", media: "hdd", sizeGb: 4000 }] })), "sata");
+    expect(g.drives).toEqual(["Crucial MX500 1TB, 1 TB", "ST4000DM004, 4 TB"]);
     expect(g.bySlot).toBe(false);
-    expect(g.slots.every((s) => s.state === "unknown")).toBe(true);
-    expect(g.note).toBe("Samsung SSD 990 PRO 2TB (2 TB). Windows doesn't say which slot.");
+  });
+
+  it("leaves a board Rig has the layout of as it is", () => {
+    expect(withDriveSlots(tomahawk, [...twoDrives, ...twoDrives, ...twoDrives])).toBe(tomahawk);
   });
 
   it("knows every M.2 slot is free with no NVMe drive", () => {

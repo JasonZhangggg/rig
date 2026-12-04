@@ -53,6 +53,7 @@ function Group({ g, pointed }: { g: UsageGroup; pointed: string | null }) {
       {items.length > 0 && (
         <ul className="bu-items">{items.map((s) => <li key={s.id}><b>{s.name}</b><span>{s.what}</span></li>)}</ul>
       )}
+      {g.drives?.length ? <ul className="bu-items is-plain">{g.drives.map((d, i) => <li key={i}><span>{d}</span></li>)}</ul> : null}
       <p className="bu-note">{g.note}</p>
     </li>
   );

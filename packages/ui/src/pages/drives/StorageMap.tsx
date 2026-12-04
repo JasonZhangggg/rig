@@ -48,18 +48,49 @@ export function StorageMap() {
         </p>
         {measure && <button className="btn ghost sm" type="button" disabled={scanning} onClick={() => void measure()}>{scanning ? "Measuring…" : "Measure again"}</button>}
       </div>
+      {drives.length > 1 && <Glance drives={drives} />}
       <ul className="sm-drives" aria-label="Drives">
-        {drives.map((d, i) => <Drive key={`${d.model}-${i}`} d={d} all={drives} noAdmin={noAdmin} />)}
+        {drives.map((d, i) => <Drive key={`${d.model}-${i}`} d={d} i={i} all={drives} noAdmin={noAdmin} />)}
       </ul>
       <FreeSpace />
     </div>
   );
 }
 
+/**
+ * Every drive on one line each, the one Windows runs from first: what it is, how full, how much is free and its health,
+ * so several drives read at a glance. A line jumps to the drive's full map below.
+ */
+function Glance({ drives }: { drives: DriveMap[] }) {
+  return (
+    <ul className="sm-glance" aria-label="All drives">
+      {drives.map((d, i) => {
+        const used = d.usedGb ?? 0, pct = d.sizeGb ? Math.min(100, Math.round((used / d.sizeGb) * 100)) : 0;
+        return (
+          <li key={`${d.model}-${i}`}>
+            <button type="button" onClick={() => document.getElementById(`sm-drive-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              aria-label={`${d.model}: ${pct}% used, ${size(d.freeGb ?? 0)} free, ${d.health.text}. Show its map`}>
+              <span className="sm-g-name">
+                <b>{d.model}</b>
+                <span className="faint">{[d.volumes.map((v) => v.split(" ")[0]).join(" "), mediaName[d.media], d.external ? "USB" : null, d.sizeGb ? size(d.sizeGb) : null].filter(Boolean).join(" · ")}</span>
+              </span>
+              <span className="sm-g-use">
+                <span className={`sm-g-bar${pct >= 90 ? " is-full" : ""}`} aria-hidden="true"><i style={{ width: `${pct}%` }} /></span>
+                <span className="num">{size(d.freeGb ?? 0)} free</span>
+              </span>
+              <span className={`chip ${d.health.sev}`}>{d.health.text}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** Past this many, the free space stays one block: the boxes would be slivers. */
 const MAX_SLOTS = 16;
 
-function Drive({ d, all, noAdmin }: { d: DriveMap; all: DriveMap[]; noAdmin: boolean }) {
+function Drive({ d, i, all, noAdmin }: { d: DriveMap; i: number; all: DriveMap[]; noAdmin: boolean }) {
   const temp = useTemp();
   const [lit, setLit] = useState<string | null>(null);
   const t = useTip();
@@ -90,7 +121,7 @@ function Drive({ d, all, noAdmin }: { d: DriveMap; all: DriveMap[]; noAdmin: boo
   const slots = room && room.count > 0 && room.count <= MAX_SLOTS ? room.count : 0;
   const one = room?.big ? "big game" : "game";
   return (
-    <li className="sm-drive">
+    <li className="sm-drive" id={`sm-drive-${i}`}>
       <div className="sm-title">
         <div>
           <h3>{d.model}</h3>

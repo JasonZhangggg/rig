@@ -267,7 +267,12 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
   const { pc } = useApp();
   const t = useTip();
   const st = pc.storage;
-  const [drives, fits] = useFit<HTMLUListElement>(st?.slices.length ?? 0, { on: fixed(box), min: 0, watch: style });
+  // With several drives, the list is one line per drive (what's free on each) rather than per letter.
+  const perDrive = (pc.drives ?? []).filter((d) => d.model !== "Other drives");
+  const rows = perDrive.length > 1
+    ? perDrive.map((d) => ({ key: `${d.model}-${d.volumes[0] ?? ""}`, label: [d.volumes.map((v) => v.split(" ")[0]).join(" "), d.model].filter(Boolean).join(" "), value: `${size(d.freeGb ?? 0)} free`, free: false, pct: d.sizeGb ? Math.min(100, Math.round(((d.usedGb ?? 0) / d.sizeGb) * 100)) : undefined }))
+    : (st?.slices ?? []).map((s) => ({ key: s.label, label: s.label, value: size(s.gb), free: s.label === "Free", pct: undefined as number | undefined }));
+  const [drives, fits] = useFit<HTMLUListElement>(rows.length, { on: fixed(box), min: 0, watch: style });
   if (!st || !st.totalGb) {
     return (
       <section className="f-store" data-style={style}>
@@ -309,7 +314,12 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
       {style === "bar" && <div className="f-store-free" aria-hidden="true"><b>{size(free)}</b><span>free of {size(st.totalGb)}</span></div>}
       {list && (
         <ul className="f-store-list" ref={drives}>
-          {st.slices.slice(0, fits).map((s) => <li key={s.label} className={s.label === "Free" ? "free" : undefined}><span>{s.label}</span><b>{size(s.gb)}</b></li>)}
+          {rows.slice(0, fits).map((r) => (
+            <li key={r.key} className={r.free ? "free" : r.pct !== undefined ? "drive" : undefined}>
+              <span>{r.label}</span><b>{r.value}</b>
+              {r.pct !== undefined && <i className="f-store-mini" aria-hidden="true"><i style={{ width: `${r.pct}%` }} /></i>}
+            </li>
+          ))}
         </ul>
       )}
       {t.node}

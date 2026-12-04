@@ -80,10 +80,11 @@ describe("The motherboard on My PC", () => {
     expect(within(memory).getByRole("button", { name: /^Memory slot A1 \(A1\): free/ })).toBeTruthy();
   });
 
-  it("counts the M.2 drives without saying which slot, and says it can't see the front panel", async () => {
+  it("shows the NVMe drive in the board's first M.2 slot, and says it can't see the front panel", async () => {
     await openBoard();
     expect(within(group("M.2 drives")).getByText("1 of 3 in use")).toBeTruthy();
-    expect(within(group("M.2 drives")).getByRole("button", { name: /^M\.2 slot \(processor, fastest\) \(M2_1\): Rig can't tell which/ })).toBeTruthy();
+    expect(within(group("M.2 drives")).getByRole("button", { name: /^M\.2 slot \(processor, fastest\) \(M2_1\): in use, Samsung SSD 990 PRO 2TB/ })).toBeTruthy();
+    expect(within(group("M.2 drives")).getByRole("button", { name: /\(M2_2\): free/ })).toBeTruthy();
     expect(within(group("Front panel, USB, audio and lighting")).getByText("Can't see")).toBeTruthy();
   });
 
@@ -119,7 +120,7 @@ describe("The motherboard on My PC", () => {
     await openBoard();
     const marks = board.calls.filter(([n]) => n === "setUsage").at(-1)?.[1] as Record<string, string>;
     expect(marks).toMatchObject({ "dimm-0": "free", "dimm-1": "used", "dimm-2": "free", "dimm-3": "used", pcie1: "used" });
-    expect(marks["m2-1"]).toBeUndefined();
+    expect(marks).toMatchObject({ "m2-1": "used", "m2-2": "free", "m2-3": "free" });
     expect(marks.fp).toBeUndefined();
     expect(document.querySelector(".board-key")?.textContent).toBe("In useFree");
   });
