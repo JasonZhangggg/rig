@@ -141,7 +141,7 @@
 /* ---------- Composer, pinned to the bottom once there's a conversation ---------- */
 .chat-dock { display: flex; flex-direction: column; gap: 10px; }
 .chat-page:not(.is-empty) .chat-dock { position: sticky; z-index: 4; bottom: 0; padding: 4px 0 18px; background: var(--bg); }
-.chat-page:not(.is-empty) .chat-dock::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 36px; background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; }
+.chat-page:not(.is-empty) .chat-dock::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 12px; background: var(--bg); pointer-events: none; }
 
 /* A bordered field, the corners of every other field, with a square send button in its corner. */
 .chat-composer {

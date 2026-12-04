@@ -801,6 +801,7 @@
 .bl-days .pl-head .f-faint { display: block; max-width: 44ch; text-wrap: pretty; }
 .bl-days .pl-figure span { white-space: nowrap; }
 .dash[data-cols="1"] .dd-day { flex: none; height: 40px; }
+.dash[data-cols="1"] .dd-bar { width: max(6px, calc(var(--w) * 38%)); }
 /* The bars draw once, a day after a day, from the left, and their figures follow. */
 .dd.grow .dd-bar { transform-origin: 0 50%; animation: dd-rise 420ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 35ms); }
 .dd.grow .dd-run :is(b, small), .dd.grow .dd-hi { animation: dd-in 240ms ease-out backwards; animation-delay: calc(var(--i) * 35ms + 180ms); }

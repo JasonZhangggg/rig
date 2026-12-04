@@ -120,7 +120,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   todo: {
     title: "Things to look at", blurb: "What needs a look, the most pressing first.",
-    sizes: { m: [4, 4], tall: [4, 6], l: [6, 5], side: [6, 4], wide: [8, 4], full: [12, 2] }, size: "tall", min: [3, 2], max: [12, 9],
+    sizes: { m: [4, 4], tall: [4, 6], l: [6, 5], side: [6, 4], wide: [8, 4], full: [12, 3] }, size: "tall", min: [3, 2], max: [12, 9],
     styles: [["list", "List"], ["cards", "Cards"], ["compact", "Compact"]], tone: "light", frame: "open",
     options: [
       { key: "worth", label: "Include things worth knowing", type: "toggle", value: true },
@@ -806,8 +806,10 @@ export function defaultDashboard(): Dashboard {
     ...KIND_ORDER.filter((k) => !first.includes(k)).map((k): Widget => ({ ...defaultWidget(k), hidden: true })),
   ];
   const lg = packOrder(HOME_FIRST.map((f) => ({ i: f.kind, size: f.size })), COLS.lg).sort(byRow);
-  const md = packOrder(HOME_FIRST.map((f) => ({ i: f.kind, size: f.tablet ?? f.size })), COLS.md).sort(byRow);
-  return { v: LAYOUT_VERSION, widgets, layouts: { lg, md }, spacing: "normal" };
+  // On a phone and the narrower grid there is no room beside the verdict, so the PC leads the list as a picture.
+  const stacked = ["model", ...first.filter((k) => k !== "model")];
+  const md = packOrder(stacked.map((k) => { const f = HOME_FIRST.find((x) => x.kind === k)!; return { i: k, size: f.tablet ?? f.size }; }), COLS.md).sort(byRow);
+  return { v: LAYOUT_VERSION, widgets, layouts: { lg, md }, phone: stacked, spacing: "normal" };
 }
 
 /** A grid's cells for the widgets that show: its own if it has them, or the wide grid's order at this grid's width. */

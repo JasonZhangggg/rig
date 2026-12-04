@@ -48,6 +48,10 @@ describe("Your PC, part by part", () => {
     expect(within(rows[1]).getByText(/^\d+° at most this week$/).className).toBe("");
     expect(within(rows[6]).getByText("Rig can't read it")).toBeTruthy();
     expect(widget.getByText("Its usual while you play")).toBeTruthy();
+    // The key is two marks, now and the usual: the week's highest and the limit are said in words, not drawn and keyed.
+    expect(widget.getByText("Now")).toBeTruthy();
+    expect(widget.queryByText("Highest this week")).toBeNull();
+    expect(widget.queryByText("Where it slows itself down")).toBeNull();
     expect(document.body.textContent).not.toMatch(/NaN|undefined/);
   });
 

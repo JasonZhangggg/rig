@@ -44,7 +44,8 @@ describe("the saved layout", () => {
 
   it("stacks the PC in 3D over the rest on the tablet grid, where side by side would leave either too narrow", () => {
     const md = cellsFor(defaultDashboard(), "md");
-    expect(orderOf(md)).toEqual(["todo", "model", "pc", "week"]);
+    expect(orderOf(md)).toEqual(["model", "todo", "pc", "week"]);
+    expect(defaultDashboard().phone).toEqual(["model", "todo", "pc", "week"]);
     for (const i of ["model", "todo", "pc", "week"]) expect(at(md, i)).toMatchObject({ x: 0, w: 8 });
     expect(gaps(md, 8)).toBe(0);
     expect(heroShare(defaultDashboard().widgets, md, 8)).toBe(0);

@@ -20,12 +20,12 @@
 
 .pbp-row {
   display: grid; align-items: center; column-gap: 16px;
-  grid-template-columns: minmax(0, 1.35fr) 72px minmax(88px, .9fr) minmax(0, 1.3fr);
+  grid-template-columns: minmax(0, 1.45fr) 72px minmax(84px, .8fr) minmax(0, 1.4fr);
 }
-.pbp-list { flex: 0 1 auto; min-height: 0; display: grid; align-content: start; margin: 12px -8px 0; padding: 0; list-style: none; }
+.pbp-list { flex: 0 1 auto; min-height: 0; display: grid; align-content: start; margin: 8px -8px 0; padding: 0; list-style: none; }
 .pbp-list > .f-more { padding: 6px 8px 0; }
 .pbp-row {
-  width: 100%; min-height: 44px; padding: 6px 8px; border: 0; border-radius: var(--r-sm);
+  width: 100%; min-height: 40px; padding: 4px 8px; border: 0; border-radius: var(--r-sm);
   background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 150ms ease;
 }
 .pbp-row:active { background: var(--sel); }
