@@ -19,7 +19,8 @@ if (demo) {
     params.delete("ai");
     history.replaceState(null, "", `${location.pathname}?${params.toString().replace(/=(&|$)/g, "$1")}${location.hash}`);
   }
-  const ai = createDemoAi({ where: params.get("ai") === "web" ? "web" : "demo" });
+  // The demo answers Ask with its own replies, so a question goes out even before a way is picked.
+  const ai = { ...createDemoAi({ where: params.get("ai") === "web" ? "web" : "demo" }), answersItself: true };
   root.render(<RigApp client={new DemoClient()} host={{ ai }} />);
 } else {
   void fetch(`/api${paths.config}`).then((r) => (r.ok ? r.json() as Promise<ServerConfig> : null)).catch(() => null).then((config) => {

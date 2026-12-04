@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useActions, useData, useStillPC } from "../../state";
-import { blockOf, useAi } from "../../ai/store";
+import { useAi } from "../../ai/store";
 
 const MAX = 220;
 
@@ -13,10 +13,18 @@ export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean }>(funct
   const own = useRef<HTMLTextAreaElement | null>(null);
   const answering = data.answering;
   // A question Rig's AI couldn't take yet comes back to the box, ready to send once it's set up.
-  const { state } = useAi();
-  const blocked = !!blockOf(state);
+  const { store, state } = useAi();
+  const blocked = !!store?.askBlock(state);
+  // Once it has gone out by itself, it leaves the box.
+  const shownHeld = useRef<string | null>(null);
   useEffect(() => {
-    if (state.held == null) return;
+    if (state.held == null) {
+      const was = shownHeld.current;
+      shownHeld.current = null;
+      if (was != null) setQ((q) => (q === was ? "" : q));
+      return;
+    }
+    shownHeld.current = state.held;
     setQ(state.held);
     own.current?.focus({ preventScroll: true });
   }, [state.held]);

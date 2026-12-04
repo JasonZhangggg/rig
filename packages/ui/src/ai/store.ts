@@ -6,7 +6,12 @@ import { AI_MODES, AiUnavailable, type AiHost, type AiMode, type AiStatus, type 
 import { useActions } from "../state";
 
 /** Rig's AI as the app around the screens gives it: what the device offers, and the engine. */
-export interface AiLink { host: AiHost; ai: RigAi }
+export interface AiLink {
+  host: AiHost;
+  ai: RigAi;
+  /** The client answers Ask by itself, as the web demo's scripted replies do, so a question goes out before a way is picked. */
+  answersItself?: boolean;
+}
 
 export interface AiState {
   /** The person's pick, null before they've picked, undefined while it's read. */
@@ -102,6 +107,15 @@ export class AiStore {
   async setKey(key: string | null) {
     await this.link.host.apiKey.set(key);
     return this.check("api-key");
+  }
+
+  /**
+   * Why a question on Ask can't go out yet, or null when it can. Where the client answers by itself (the web demo), a
+   * question goes out before a way is picked; picking one still shows what each way is like.
+   */
+  askBlock(s: Pick<AiState, "mode" | "status"> = this.state): AiBlock | null {
+    const b = blockOf(s);
+    return this.link.answersItself && b?.kind === "unpicked" ? null : b;
   }
 
   hold(q: string) { this.patch({ held: q }); }

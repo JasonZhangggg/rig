@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { RecorderLink } from "@rig/core";
 import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, systemDark, type Appearance } from "./appearance";
-import { aiStore, blockOf, type AiLink } from "./ai/store";
+import { aiStore, type AiLink } from "./ai/store";
 import { appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
 import { AiUnavailable, alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type ChatMessage, type ChatStore, type ChatSummary, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal } from "@rig/core";
 
@@ -547,6 +547,21 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   }, [data.recordings, toast]);
 
   const chatAbort = useRef<AbortController | null>(null);
+  /** Sends a question; set with the actions. */
+  const sendNow = useRef<((q: string) => void) | null>(null);
+  // A question held while Rig's AI couldn't answer goes out by itself once a way is set and ready, so it's never left
+  // sitting in the box after the person did what Ask asked.
+  useEffect(() => {
+    const ai = host.ai && aiStore(host.ai);
+    if (!ai) return;
+    const check = () => {
+      const s = ai.get();
+      if (s.held == null || ai.askBlock() || dataNow.current.answering) return;
+      sendNow.current?.(s.held);
+    };
+    check();
+    return ai.subscribe(check);
+  }, [host.ai]);
   useEffect(() => () => chatAbort.current?.abort(), []);
   const pcId = ui.pcId;
 
@@ -634,7 +649,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       }
       // Rig's AI isn't set up, or runs in the person's Claude app: Ask shows how, with the question kept for them.
       const ai = host.ai && aiStore(host.ai);
-      if (ai && blockOf(ai.get())) { ai.hold(q.trim()); return; }
+      if (ai?.askBlock()) { ai.hold(q.trim()); return; }
       ai?.dropHeld();
       const mine: ChatMessage = { id: uid(), from: "you", text: q.trim() };
       const reply: ChatMessage = { id: uid(), from: "rig", text: "", pending: true };
@@ -903,6 +918,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         return open;
       },
     };
+    sendNow.current = send;
     return ctx;
   }, [client, chatStore, host, pcId, set, toast, once]);
 

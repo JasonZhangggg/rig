@@ -1,6 +1,6 @@
 // Choosing how Rig's AI runs: the picker on first open, each way's live setup, Settings, Ask in Claude and the website.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createDemoAi, DemoClient, type DemoAiOptions } from "@rig/core/demo";
 
 vi.mock("../src/scene", () => ({
@@ -100,11 +100,52 @@ describe("the AI picker", () => {
     fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() => expect(box.value).toBe("Why is it loud?"));
     expect(screen.queryByText("Why is it loud?", { selector: ".bubble" })).toBeNull();
-    expect(within(fix).getByText(/Your question waits in the box below/)).toBeTruthy();
+    expect(within(fix).getByText(/Your question waits below/)).toBeTruthy();
 
     fireEvent.click(within(fix).getByRole("button", { name: "Choose how it runs" }));
     expect(await picker()).toBeTruthy();
   });
+
+  it("sends a put-off question by itself once a way is set, and clears it from the box", async () => {
+    open();
+    fireEvent.click(within(await picker()).getByRole("button", { name: "Choose later" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await go("chat");
+    const box = await screen.findByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "Why is it loud?" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() => expect(box.value).toBe("Why is it loud?"));
+
+    fireEvent.click(within(screen.getByRole("region", { name: "Pick how Rig's AI runs, and Rig can answer" })).getByRole("button", { name: "Choose how it runs" }));
+    const dialog = within(await picker());
+    fireEvent.click(dialog.getByRole("radio", { name: "With an API key" }));
+    fireEvent.change(dialog.getByLabelText("Anthropic API key"), { target: { value: GOOD_KEY } });
+    fireEvent.click(dialog.getByRole("button", { name: "Check key" }));
+    fireEvent.click(await dialog.findByRole("button", { name: "Use my API key" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    expect(await screen.findByText("Why is it loud?", { selector: ".bubble" })).toBeTruthy();
+    await waitFor(() => expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe(""));
+    expect(screen.queryByText(/Your question waits/)).toBeNull();
+  });
+
+  it("in the web demo, Ask about it shows the question and the demo's answer before a way is picked", async () => {
+    const client = new DemoClient();
+    client.shelf.delay = 0;
+    const pace = DemoClient.pace;
+    DemoClient.pace = 0;
+    onTestFinished(() => { DemoClient.pace = pace; });
+    render(<RigApp client={client} host={{ ai: { ...createDemoAi(fast), answersItself: true } }} />);
+    // The picker still opens first; the demo answers without a pick.
+    fireEvent.click(within(await picker()).getByRole("button", { name: "Choose later" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const card = within(await screen.findByRole("group", { name: "Picked from Things to look at" }));
+    fireEvent.click(card.getByRole("button", { name: "Ask about it" }));
+    const question = await screen.findByText(/graphics card/i, { selector: ".bubble" });
+    expect(question).toBeTruthy();
+    await waitFor(() => expect(document.querySelector(".msg.claude")?.textContent).toMatch(/dust/i), { timeout: 8000 });
+    expect(screen.queryByRole("region", { name: /Rig can answer/ })).toBeNull();
+  }, 15000);
 
   it("checks an API key with Anthropic, says plainly when it doesn't work, and shows only its last four characters", async () => {
     open();
