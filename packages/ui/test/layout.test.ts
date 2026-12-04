@@ -16,6 +16,27 @@ const oneBig = () => {
 const overlapping = (cells: Cell[]) => cells.some((a) => cells.some((b) => a !== b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h));
 
 describe("the saved layout", () => {
+  it("loads a Home saved with the stage beside a Temperatures now card, keeping every other tile where it was", () => {
+    const saved = {
+      v: LAYOUT_VERSION, spacing: "normal",
+      widgets: [
+        { id: "model", kind: "model", style: "showcase", opts: {}, hidden: false, tone: "light", frame: "open" },
+        { id: "todo", kind: "todo", style: "list", opts: { asks: false }, hidden: false, tone: "light", frame: "tile" },
+        { id: "now", kind: "now", style: "rows", opts: {}, hidden: false, tone: "light", frame: "tile" },
+        { id: "temps", kind: "temps", style: "rows", opts: {}, hidden: false, tone: "light", frame: "tile" },
+      ],
+      layouts: { lg: [{ i: "model", x: 0, y: 0, w: 8, h: 7 }, { i: "todo", x: 8, y: 0, w: 4, h: 4 }, { i: "now", x: 8, y: 4, w: 4, h: 3 }, { i: "temps", x: 0, y: 7, w: 6, h: 6 }] },
+    };
+    const d = parseDashboard(JSON.stringify(saved));
+    const shown = d.widgets.filter((w) => !w.hidden).map((w) => w.id);
+    expect(shown).toEqual(expect.arrayContaining(["model", "todo", "temps"]));
+    expect(shown).not.toContain("now");
+    const lg = d.layouts.lg!;
+    expect(at(lg, "model")).toMatchObject({ x: 0, y: 0, w: 8, h: 7 });
+    expect(at(lg, "todo")).toMatchObject({ x: 8, y: 0, w: 4 });
+    expect(overlapping(lg)).toBe(false);
+  });
+
   it("falls back to the default dashboard when nothing usable is stored", () => {
     const fallback = defaultDashboard();
     expect(parseDashboard(null)).toEqual(fallback);
