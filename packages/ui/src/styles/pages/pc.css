@@ -351,3 +351,11 @@
   .live-hit:hover > * { background: color-mix(in srgb, var(--text) 9%, var(--surface-2)); }
   .space-bar:hover i:not(:hover), .pc-up-idea .up-slots:hover i:not(:hover) { opacity: .45; }
 }
+
+/* My PC's parts: a plain list, each part's temperature large and light at the row's end. */
+.part-txt .pt::before { content: none; }
+.part-txt .pn { padding-left: 0; }
+.part-temp { font-size: 26px; font-weight: 300; letter-spacing: -.035em; }
+.part-temp.faint { font-size: 14px; font-weight: 500; letter-spacing: 0; }
+.fp-main .stage-tools { border-radius: var(--r-pill); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); }
+.fp-main .stage-tools .btn { border-radius: var(--r-pill); }

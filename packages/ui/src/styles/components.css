@@ -36,10 +36,10 @@
 .chip.info { background: var(--info-bg); color: var(--info); }
 
 /* A segmented control: one bordered group, the picked segment raised on the surface. */
-.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: calc(var(--r-btn) + 2px); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: calc(var(--r-btn) + 2px); background: var(--well); }
 .seg button { height: calc(var(--ctl) - 4px); padding: 0 12px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text-2); font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .seg button:not([aria-pressed="true"]):hover { color: var(--text); } }
-.seg button[aria-pressed="true"] { background: var(--raised, var(--surface)); color: var(--text); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); }
+.seg button[aria-pressed="true"] { background: var(--raised, var(--surface)); color: var(--text); box-shadow: var(--shadow-sm); }
 
 .dot,
 .sh-dot { display: inline-block; flex: none; border-radius: 50%; background: var(--text); }
@@ -472,3 +472,36 @@ button.fig[aria-pressed="true"] { background: var(--sel); }
 /* rows.css hangs a phone row's buttons into the title's column, since there they drop under it; here they stay beside it, so they keep their gap and hang right. */
 .net-check .row > .row-acts { margin: 0 0 0 12px; }
 .net-check .sheet-foot { position: sticky; bottom: 0; background: var(--surface); }
+
+/* A card: what any page puts on the ground. Inside it the quiet fill is a step darker than the card. */
+.dw[data-frame="tile"]:not(.tone-dark) { --bg: var(--surface); --surface-2: var(--card-well); }
+
+/* ---------- Cards on the ground ----------
+   What a page shows sits on the ground in cards: a soft corner, a step lighter than the ground, a shadow you barely see. */
+/* A section is a card on the ground, opened by its label, small and quiet. */
+.fp-main :is(.card, .lp-parts, .ln-lane, .lg-section, .parts, .set-group, .set-folds, .stage-card) {
+  --bg: var(--surface); --surface-2: var(--card-well);
+  border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card);
+}
+.fp-main .card { padding: 6px 20px 10px; }
+.page-head + .card { margin-top: 0; }
+.fp-main :is(.card-head h2:not(.plain-h), .ln-title, .lg-h, .parts-h, .set-group-label) {
+  color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); 
+}
+.tabs, .lg-views { box-shadow: none; }
+
+/* My PC: the PC stands in one card, its parts are listed in another. */
+.fp-main .parts { padding: 16px 20px 8px; }
+
+/* Logs: the table of readings is a card, and so is each chart. */
+.fp-main .lp-parts { padding: 6px 18px 10px; }
+.fp-main .ln.side { gap: 16px; }
+.fp-main .ln-lane { padding: 16px 18px 14px; border-top: 0; }
+.fp-main .lg-section { padding: 16px 20px 10px; border-top: 0; }
+
+/* Settings: each section's controls sit in a card beside its name. */
+.fp-main .set-section { border-top: 0; }
+.fp-main :is(.set-group, .set-folds) { overflow: hidden; }
+.set-group-label { padding: 0 16px; }
+
+.dw[data-frame="tile"] .seg, .fp-main :is(.card, .set-group, .lp-parts, .ln-lane) .seg { background: var(--surface-2); }

@@ -236,3 +236,10 @@
   .activity-spin, .activity.working li { animation: none; }
   .activity-chev { transition: none; }
 }
+
+/* Your words in ink, Rig's on the ground, and a round field to type in. */
+.msg.you .bubble { background: var(--primary); color: var(--primary-text); border-radius: 20px 20px 6px 20px; }
+.chat-composer { border: 0; border-radius: 24px; background: var(--surface); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); }
+.chat-send { background: var(--primary); color: var(--primary-text); }
+.fp-main .ai-fix { border: 0; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+.followups button { border: 0; box-shadow: var(--shadow-card); }

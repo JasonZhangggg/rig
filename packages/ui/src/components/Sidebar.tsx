@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent as ClickEvent, type ReactNode } from "react";
-import { machineWord, type Route } from "@rig/core";
-import { useActions, useApp, useAppSelector, useMachineWord, useTemp, useUI } from "../state";
+import { coveredIssues, machineWord, shownAlerts, type Route } from "@rig/core";
+import { useActions, useAlertKindsOff, useApp, useAppSelector, useMachineWord, useUI } from "../state";
 import { Icon } from "./common";
 import { homeOf, navIcon, navLabel } from "./Shell";
 import { arrowKeys, focusFirstItem, useModal } from "./modal";
@@ -195,11 +195,9 @@ export function Sidebar({ children }: { children: ReactNode }) {
   const { set } = useActions();
   const ui = useUI();
   // Only what the sidebar shows, so a new reading doesn't draw it (or the page inside it) again.
-  const { name, nickname, issues, changes, online, hottest } = useAppSelector((c) => ({
-    name: c.pc.name, nickname: c.pc.nickname, issues: c.pc.issues, changes: c.data.unseenChanges, online: c.pc.online,
-    hottest: Object.values(c.pc.parts ?? {}).reduce<number | null>((m, p) => (p.temp != null && (m == null || p.temp > m) ? p.temp : m), null),
+  const { name, nickname, changes } = useAppSelector((c) => ({
+    name: c.pc.name, nickname: c.pc.nickname, changes: c.data.unseenChanges,
   }));
-  const temp = useTemp();
   const [open, setOpen] = useState(false);
   const box = useOutside(open, () => setOpen(false));
   const phone = usePhoneMenu();
@@ -217,7 +215,12 @@ export function Sidebar({ children }: { children: ReactNode }) {
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
     </button>
   );
-  const warn = (issues ?? []).filter((i) => i.severity === "warn" || i.severity === "bad").length;
+  // The same count Home shows: alerts that are switched on, then findings they don't already cover, that need a look.
+  const off = useAlertKindsOff();
+  const warn = useAppSelector((c) => {
+    const alerts = shownAlerts(c.pc.alerts, off), covered = coveredIssues(alerts);
+    return [...alerts, ...(c.pc.issues ?? []).filter((i) => !covered.has(i.id))].filter((i) => i.severity === "warn" || i.severity === "bad").length;
+  }, Object.is);
   const count = (r: Route) => r === "overview" && warn > 0 ? <em className="fp-count">{warn}</em>
     : r === "changes" && changes > 0 ? <em className="fp-count" title={changes === 1 ? "1 change you haven't seen" : `${changes} changes you haven't seen`}>{changes}</em> : null;
   return (
@@ -243,13 +246,9 @@ export function Sidebar({ children }: { children: ReactNode }) {
               </div>
             ) : (
               <div className="fp-brand" ref={box}>
-                <span className="fp-word" aria-hidden="true"><span className="fp-logo">R<i /></span>Rig</span>
                 <button type="button" className="fp-brand-btn" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Rig, ${name}, switch ${word}`}>
                   <span className="fp-logo">R<i /></span>
-                  <span className="fp-brand-txt"><b>{name}</b><small>{nickname}</small></span>
-                  {/* The PC's card, the way a weather app lists a place: its name, how it is, and the hottest part right now. */}
-                  {online && hottest != null && <span className="fp-brand-now" aria-hidden="true">{temp(hottest, { mark: "degree" })}</span>}
-                  <span className="fp-brand-say" aria-hidden="true"><i data-level={!online ? "off" : warn ? "look" : "good"} />{!online ? "Offline" : warn ? (warn === 1 ? "1 thing to look at" : `${warn} things to look at`) : "Running well"}</span>
+                  <span className="fp-brand-txt"><b>Rig</b><small>{name} · {nickname}</small></span>
                 </button>
                 <button type="button" className="fp-collapse" onClick={() => set({ sideMini: !mini })} aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}>
                   <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="3.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 4v12" stroke="currentColor" strokeWidth="1.5" /><path d={mini ? "M11.5 8.5 13 10l-1.5 1.5" : "M13 8.5 11.5 10l1.5 1.5"} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>

@@ -131,7 +131,7 @@ describe("Appearance in Settings", () => {
     await openSettings();
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(theme().getByRole("button", { name: "Light" }).getAttribute("aria-pressed")).toBe("true");
-    expect(applied("--surface")).toBe("#FFFFFF");
+    expect(applied("--surface")).toBe("#FBF9F6");
     expect(applied("--good")).toBe(shipped("--good"));
     expect(applied("--look-text")).toBe(shipped("--look-text"));
     expect(applied("--graphite")).toBe("#1C1B19");
@@ -174,7 +174,7 @@ describe("Appearance in Settings", () => {
     await openSettings();
     expect(screen.queryByRole("group", { name: "Dark color" })).toBeNull();
     const more = screen.getByRole("button", { name: /^More appearance options/ });
-    expect(more.textContent).toMatch(/Graphite menu, neutral page, soft corners, comfortable spacing/);
+    expect(more.textContent).toMatch(/Graphite menu, stone page, soft corners, comfortable spacing/);
     fireEvent.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");
     for (const name of ["Dark color", "Page", "Corners", "Density"]) expect(screen.getByRole("group", { name })).toBeTruthy();
@@ -229,7 +229,7 @@ describe("Appearance in Settings", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Reset appearance" }));
     expect(root.dataset.theme).toBe("light");
-    expect(applied("--surface")).toBe("#FFFFFF");
+    expect(applied("--surface")).toBe("#FBF9F6");
   });
 
   it("reads an appearance saved before there was a theme as light", () => {
@@ -252,7 +252,7 @@ describe("Appearance in Settings", () => {
       expect(applied("--surface")).toBe(pageTones[0].dark.surface);
       await act(async () => { query.matches = false; listeners.forEach((f) => f()); });
       expect(document.documentElement.dataset.theme).toBe("light");
-      expect(applied("--surface")).toBe("#FFFFFF");
+      expect(applied("--surface")).toBe("#FBF9F6");
     } finally {
       query.matches = false;
       window.matchMedia = real;

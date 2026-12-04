@@ -1,37 +1,30 @@
 /* ---------- The shell ----------
-   The window is one light grey ground. The sidebar sits flush on it, with no box of its own, and the page is a single
-   white panel set in from the edge, with a hairline around it. The panel never gets a second card inside it for the
-   page itself: a page starts with its bar and goes straight to content. */
+   The window is one warm stone ground. The sidebar sits flush on it, with no box of its own, and so does the page: what
+   a page shows sits on the ground in cards, and over the 3D PC in glass. There is no panel around the page. */
 .shell-fpanel { min-height: 100vh; background: var(--ground); }
 .fp-frame {
-  display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh;
+  display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh;
 }
-.shell-fpanel.mini .fp-frame { grid-template-columns: 52px minmax(0, 1fr); }
+.shell-fpanel.mini .fp-frame { grid-template-columns: 56px minmax(0, 1fr); }
 #main:focus { outline: none; }
 /* --stick is where a page's own sticky parts rest: just under its bar. */
+/* Inside the page, the quiet fill is a step off the ground; inside a card it is a step off the card (components.css). */
 .fp-main {
-  --bg: var(--surface); --stick: calc(var(--inset) + 12px);
-  position: relative; min-width: 0; margin: var(--inset) var(--inset) var(--inset) 0; padding: 0 var(--page-pad) 48px; overflow-x: clip;
-  border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--surface); box-shadow: var(--shadow-panel);
-}
-/* The window scrolls, not the panel, so the panel's top edge would scroll away. This cap stays at the top and draws
-   that edge again, with the ground above it and outside its corners, so the page slides under a frame that holds still. */
-.fp-main::before {
-  content: ""; display: block; position: sticky; z-index: 30; top: var(--inset); height: var(--r-panel); margin: -1px calc(-1px - var(--page-pad)) calc(1px - var(--r-panel)); pointer-events: none;
-  border: 1px solid var(--line); border-bottom: 0; border-radius: var(--r-panel) var(--r-panel) 0 0; background-clip: padding-box;
-  box-shadow: 0 0 0 var(--inset) var(--ground); clip-path: inset(calc(-1 * var(--inset)) calc(-1 * var(--inset)) 0);
+  --bg: var(--ground); --surface-2: var(--well); --stick: 12px;
+  position: relative; min-width: 0; margin: 0; padding: 0 28px 56px 18px; overflow-x: clip;
 }
 
 .fp-side { position: sticky; z-index: 10; top: 0; align-self: start; height: 100vh; display: flex; flex-direction: column; }
-.fp-nav { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding: 12px 10px 8px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.fp-nav { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding: 12px 12px 8px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 
-.fp-brand { position: relative; display: flex; align-items: center; gap: 2px; margin-bottom: 6px; }
+/* The head is the brand and the PC it's showing, in one row: pressing it switches PCs. */
+.fp-brand { position: relative; display: flex; align-items: center; gap: 2px; margin-bottom: 10px; }
 .fp-brand .sh-menu { left: 0; right: 0; top: calc(100% + 4px); transform-origin: top left; }
-.fp-brand-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 6px; border: 0; background: transparent; border-radius: var(--r-sm); cursor: pointer; color: var(--text); text-align: left; }
-.fp-logo { position: relative; width: 26px; height: 26px; flex: none; border-radius: 7px; background: var(--primary); color: var(--primary-text); display: grid; place-items: center; font: 600 13px var(--font); }
+.fp-brand-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 6px; border: 0; background: transparent; border-radius: 12px; cursor: pointer; color: var(--text); text-align: left; }
+.fp-logo { position: relative; width: 28px; height: 28px; flex: none; border-radius: 9px; background: var(--primary); color: var(--primary-text); display: grid; place-items: center; font: 600 13px var(--font); }
 .fp-logo i { position: absolute; right: 5px; bottom: 6px; width: 4px; height: 4px; border-radius: 50%; background: color-mix(in srgb, var(--primary-text) 55%, transparent); }
 .fp-brand-txt { display: grid; min-width: 0; }
-.fp-brand-txt b { font: 600 13px/16px var(--font); }
+.fp-brand-txt b { font: 600 14px/17px var(--font); letter-spacing: -.01em; }
 .fp-brand-txt small { font: 400 12px/16px var(--font); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fp-collapse { width: 28px; height: 28px; flex: none; border-radius: var(--r-sm); border: 0; background: transparent; color: var(--text-3); display: grid; place-items: center; cursor: pointer; }
 .fp-collapse svg { width: 16px; height: 16px; }
@@ -44,7 +37,7 @@
 .fp-group { display: flex; flex-direction: column; gap: 2px; margin-top: 18px; }
 .fp-label { font: var(--t-label); color: var(--text-3); padding: 0 10px 6px; white-space: nowrap; }
 .fp-item {
-  display: flex; align-items: center; gap: 10px; height: 34px; flex: none; padding: 0 10px; border-radius: 9px;
+  display: flex; align-items: center; gap: 10px; height: 34px; flex: none; padding: 0 10px; border-radius: 10px;
   border: 0; background: transparent; color: var(--text); text-decoration: none; font: 500 13px var(--font);
   cursor: pointer; white-space: nowrap; text-align: left;
 }
@@ -55,14 +48,14 @@
 .fp-item svg { width: 16px; height: 16px; flex: none; color: var(--text-3); stroke-width: 1.75; }
 .fp-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* The page you're on: one filled graphite item, the strongest mark in the sidebar. */
-.fp-item:is([aria-current="page"], [aria-current="location"]) { background: var(--primary); color: var(--primary-text); }
-.fp-item:is([aria-current="page"], [aria-current="location"]) svg { color: var(--primary-text); }
-.fp-item:is([aria-current="page"], [aria-current="location"]) .fp-count { background: color-mix(in srgb, var(--primary-text) 18%, transparent); color: var(--primary-text); }
-.fp-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 5px; font: 500 11px/18px var(--font); font-style: normal; text-align: center; background: var(--sel); color: var(--text-2); }
-/* Search reads as a field: a bordered white box under the brand, the shortcut quiet at its end. */
-.fp-search { margin-bottom: 4px; border: 1px solid var(--line-strong); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text-3); font-weight: 400; }
+/* The page you're on is raised off the ground, a card of its own; the icons stay neutral. */
+.fp-item:is([aria-current="page"], [aria-current="location"]) { background: var(--raised, var(--surface)); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); color: var(--text); font-weight: 600; }
+.fp-item:is([aria-current="page"], [aria-current="location"]) svg { color: var(--text); }
+.fp-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font: 600 11px/18px var(--font); font-style: normal; text-align: center; background: var(--look-bg); color: var(--look-text); font-variant-numeric: tabular-nums; }
+/* Search is a pill on the ground, its shortcut a small key at the end. */
+.fp-search { height: 34px; margin-bottom: 4px; border: 0; border-radius: var(--r-pill); background: var(--well); color: var(--text-3); font-weight: 400; }
 .fp-search svg { color: var(--text-3); }
-.fp-search kbd { padding: 0; border: 0; background: transparent; }
+.fp-search kbd { height: 20px; padding: 0 6px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text-3); font: 500 10.5px/1 var(--font); }
 /* Settings' own sidebar: Back to app where the PC's name was, then its sections. The section in view takes the
    picked fill, the way the page you're on does. */
 .fp-set-top { height: 40px; }
@@ -100,7 +93,7 @@
   .shell-fpanel.mini :is(.fp-brand-txt, .fp-item span, .fp-item kbd, .fp-setup, .fp-me b, .fp-me small, .fp-me-caret) { display: none; }
   .shell-fpanel.mini .fp-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
   .shell-fpanel.mini .fp-label { display: none; }
-  .shell-fpanel.mini .fp-item { width: 36px; height: 32px; padding: 0; justify-content: center; position: relative; }
+  .shell-fpanel.mini .fp-item { width: 36px; height: 34px; padding: 0; justify-content: center; position: relative; }
   .shell-fpanel.mini .fp-count { position: absolute; top: -3px; right: -4px; min-width: 15px; height: 15px; padding: 0 4px; font-size: 10px; line-height: 15px; background: var(--text); color: var(--ground); }
   .shell-fpanel.mini .fp-foot { display: flex; justify-content: center; }
   .shell-fpanel.mini .fp-rec { display: none; }
@@ -113,7 +106,7 @@
   :is(.fp-brand-btn, .fp-me, .fp-close, .fp-menu-btn):hover { background: var(--hover); }
   .fp-collapse:hover { background: var(--hover); color: var(--text); }
   .fp-item:not([aria-current]):hover { background: var(--hover); }
-  .fp-item.fp-search:hover { background: var(--surface); border-color: color-mix(in srgb, var(--text) 24%, transparent); color: var(--text-2); }
+  .fp-item.fp-search:hover { background: color-mix(in srgb, var(--text) 9%, var(--ground)); color: var(--text-2); }
   .fp-skip:hover { color: var(--text); }
   .fp-next:hover { background: var(--primary-hover, var(--graphite-2)); }
 }
@@ -130,17 +123,18 @@
   .fp-top .fp-brand-txt { flex: 1; }
   .fp-top .fp-brand-txt b { font-size: 15px; line-height: 18px; }
   /* The page is the whole screen: no inset, no frame, no cap. */
-  .fp-main { --stick: var(--top-bar); margin: 0; padding-bottom: 40px; border: 0; border-radius: 0; }
-  .fp-main::before { display: none; }
+  .fp-main { --stick: var(--top-bar); padding: 0 16px 40px; }
   .fp-side { display: none; background: var(--ground); }
   .fp-side.open { display: flex; position: fixed; inset: 0; z-index: 100; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
-  .fp-side.open .fp-nav { flex: 1 0 auto; padding: 6px 8px 8px; overflow: visible; }
+  .fp-side.open .fp-nav { flex: 1 0 auto; padding: 6px 12px 8px; overflow: visible; }
+  .fp-top { border-bottom: 0; }
   .fp-brand { margin-bottom: 4px; }
   .fp-brand-btn { padding-left: 8px; }
   .fp-search kbd { display: none; }
   .fp-collapse { display: none; }
   .fp-close { display: grid; }
-  .fp-item { height: 44px; gap: 12px; font-size: 15px; }
+  .fp-item { height: 44px; gap: 12px; border-radius: 12px; font-size: 15px; }
+  .fp-search { height: 44px; }
   .fp-item svg { width: 18px; height: 18px; }
   .fp-me { height: 48px; font-size: 15px; }
   .fp-me span { width: 28px; height: 28px; font-size: 13px; }
@@ -152,9 +146,9 @@
    scrolls with the page. */
 .page { margin: 0 auto; display: flex; flex-direction: column; gap: 24px; max-width: 1880px; }
 .page.mid { max-width: 1400px; }
-.page-head { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 36px 0 22px; border-bottom: 1px solid var(--line); }
+.page-head { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 34px 0 18px; }
 .page-head > div:first-child { display: grid; gap: 8px; min-width: 0; }
-.page-head h1 { font: var(--t-page); letter-spacing: -.04em; text-wrap: balance; }
+.page-head h1 { font: var(--t-page); letter-spacing: -.035em; text-wrap: balance; }
 .page-head .sub { max-width: 64ch; color: var(--text-2); font-size: 15px; line-height: 22px; }
 /* A head with tabs: the tabs are its last row and their line is the head's. */
 .page-head.has-tabs { padding-bottom: 0; border-bottom: 0; }

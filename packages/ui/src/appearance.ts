@@ -66,27 +66,29 @@ export const hueNames = ["green", "orange", "red", "blue", "indigo", "teal", "pi
 export type Hue = (typeof hueNames)[number];
 export type HueSet = Record<Hue, { solid: string; text: string }>;
 
+// Earthy and muted, after a drawing office: sage, terracotta, a clay red, ochre and a calm petrol for readings, with a
+// slate, a plum and a rose for the parts that only need telling apart.
 const light: HueSet = {
-  green: { solid: "#2F9E6B", text: "#1F6F4A" },
-  orange: { solid: "#D96F2B", text: "#9C4712" },
-  red: { solid: "#D8453F", text: "#AE2A27" },
-  blue: { solid: "#3B7DDD", text: "#2459A8" },
-  indigo: { solid: "#8760D9", text: "#5F3FB0" },
-  teal: { solid: "#1F9BA1", text: "#14676B" },
-  pink: { solid: "#CF5A98", text: "#9C2F6B" },
-  yellow: { solid: "#AD8115", text: "#765609" },
-  gray: { solid: "#7C8797", text: "#535D6B" },
+  green: { solid: "#5F8A55", text: "#3E6436" },
+  orange: { solid: "#C25E3C", text: "#9A4226" },
+  red: { solid: "#B8423A", text: "#9C2F28" },
+  blue: { solid: "#4F6F96", text: "#3B5779" },
+  indigo: { solid: "#7D6596", text: "#614B79" },
+  teal: { solid: "#2F6B72", text: "#235358" },
+  pink: { solid: "#A85F6E", text: "#864553" },
+  yellow: { solid: "#A9822A", text: "#77591A" },
+  gray: { solid: "#857E73", text: "#5C564D" },
 };
 const dark: HueSet = {
-  green: { solid: "#3FB984", text: "#62CC9C" },
-  orange: { solid: "#F08A4B", text: "#F5A679" },
-  red: { solid: "#EB5A54", text: "#FF8F87" },
-  blue: { solid: "#6AA5F0", text: "#8FBCF5" },
-  indigo: { solid: "#A68BF0", text: "#BFAAF5" },
-  teal: { solid: "#45BDC2", text: "#6FD0D4" },
-  pink: { solid: "#E57FB4", text: "#F0A0C8" },
-  yellow: { solid: "#E0B552", text: "#E8C673" },
-  gray: { solid: "#8E99A8", text: "#AAB4C1" },
+  green: { solid: "#93B884", text: "#ABCB9D" },
+  orange: { solid: "#E48B69", text: "#F0A588" },
+  red: { solid: "#EC7B6F", text: "#F5A096" },
+  blue: { solid: "#8FA9CB", text: "#ADC2DC" },
+  indigo: { solid: "#B39CCB", text: "#C8B6DA" },
+  teal: { solid: "#6EB2B8", text: "#97CDD1" },
+  pink: { solid: "#D896A4", text: "#E5B1BC" },
+  yellow: { solid: "#D7AE5A", text: "#E6C47F" },
+  gray: { solid: "#A39C91", text: "#BDB6AB" },
 };
 
 /** What each status is drawn in. */
@@ -101,8 +103,8 @@ export const colorSets = [
   { id: "standard", name: "Standard", status: { good: "green", look: "orange", problem: "red" } as StatusHues, light, dark },
   {
     id: "apart", name: "Easier to tell apart", status: { good: "blue", look: "orange", problem: "red" } as StatusHues,
-    light: { ...light, orange: { solid: "#C97A00", text: "#8A5700" }, red: { solid: "#B3261E", text: "#9B1C15" } },
-    dark: { ...dark, blue: { solid: "#56B4E9", text: "#7CC5EE" }, orange: { solid: "#F0B323", text: "#F3C24F" }, red: { solid: "#E0483F", text: "#FF8F87" } },
+    light: { ...light, blue: { solid: "#3D6A9E", text: "#2E527C" }, orange: { solid: "#B87010", text: "#845100" }, red: { solid: "#A3261E", text: "#8E1C15" } },
+    dark: { ...dark, blue: { solid: "#7DB2E3", text: "#A3C8EC" }, orange: { solid: "#E8AE3A", text: "#F0C25F" }, red: { solid: "#E2564C", text: "#F5A096" } },
   },
 ] as const;
 export type ColorSetId = (typeof colorSets)[number]["id"];
@@ -127,9 +129,9 @@ export interface DarkTone { ground: string; band: string; bg: string; surface: s
  */
 export interface PageTone { id: string; name: string; ground: string; band: string; bg: string; surface: string; dark: DarkTone }
 export const pageTones: PageTone[] = [
-  { id: "cool", name: "Neutral", ground: "#F2F2F7", band: "#E5E5EA", bg: "#F2F2F7", surface: "#FFFFFF", dark: { ground: "#000000", band: "#363638", bg: "#2C2C2E", surface: "#1C1C1E" } },
-  { id: "warm", name: "Warm", ground: "#F5F3EF", band: "#E8E5DE", bg: "#F5F3EF", surface: "#FFFFFF", dark: { ground: "#050403", band: "#383531", bg: "#2E2C29", surface: "#1E1C1A" } },
-  { id: "mist", name: "Mist", ground: "#F1F4F8", band: "#DFE5EC", bg: "#F1F4F8", surface: "#FFFFFF", dark: { ground: "#020407", band: "#32363C", bg: "#282C32", surface: "#181B1F" } },
+  { id: "cool", name: "Stone", ground: "#ECE8E1", band: "#E2DDD4", bg: "#F2EEE8", surface: "#FBF9F6", dark: { ground: "#131210", band: "#34302C", bg: "#272421", surface: "#1D1B19" } },
+  { id: "warm", name: "Sand", ground: "#EEE6DA", band: "#E4DACB", bg: "#F4EEE5", surface: "#FCF9F4", dark: { ground: "#15120E", band: "#37312A", bg: "#2A251F", surface: "#201C17" } },
+  { id: "mist", name: "Mist", ground: "#E8EAEC", band: "#DCDFE3", bg: "#F0F1F3", surface: "#FAFAFB", dark: { ground: "#101214", band: "#2E3236", bg: "#24272B", surface: "#1A1C1F" } },
 ];
 
 /** Light is how Rig ships. Follow system takes Windows' (or the browser's) light or dark setting, and changes with it. */
