@@ -34,7 +34,7 @@
 .rec-meta, .rec-why { font-size: 13px; }
 .rec-meta { color: var(--text-3); }
 .rec-why { color: var(--text-2); }
-.rec-result { font-size: 15px; font-weight: 500; line-height: 1.35; text-wrap: pretty; }
+.rec-result { font-size: 14px; font-weight: 500; line-height: 1.35; text-wrap: pretty; }
 .rec-result .faint { font-weight: 500; }
 .lg-recs-empty { font-size: 13px; }
 
@@ -146,7 +146,7 @@
 /* Recorded: a day of the background log, what happened first, then every sensor. */
 .rc-day { display: flex; align-items: center; gap: 6px; margin-top: -4px; }
 .rc-day .icon { width: 32px; padding: 0; }
-.rc-day-name { margin: 0; min-width: 9em; font: var(--t-label); font-size: 16px; text-align: center; }
+.rc-day-name { margin: 0; min-width: 9em; font: var(--t-title); text-align: center; font-variant-numeric: tabular-nums; }
 .rc-day-name.alone { min-width: 0; text-align: left; }
 .rc-readings, .rc-found, .rc-lead { display: flex; flex-direction: column; gap: 10px; }
 .rc-sech { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
@@ -188,12 +188,12 @@
 .ln-lane { display: flex; flex-direction: column; gap: 2px; padding-top: 8px; border-top: 1px solid var(--line); }
 .ln-lane:first-child { border-top: 0; padding-top: 0; }
 .ln-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; min-height: 22px; }
-.ln-title { font-size: 13px; font-weight: 500; }
+.ln-title { font: var(--t-title); }
 .ln-keys { display: flex; flex-wrap: wrap; gap: 2px 16px; color: var(--text-2); font-size: 12px; }
 .ln-key { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .ln-key b { min-width: 3.2em; color: var(--text); font-weight: 500; text-align: right; }
 .ln-more { padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.ln-more:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .ln-more:hover { color: var(--text); } }
 /* Two charts to a row on a wide screen, each with its sensors under it. */
 .ln.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; row-gap: 22px; align-items: start; }
 .ln.two .ln-lane:nth-child(2) { border-top: 0; padding-top: 0; }
@@ -209,7 +209,9 @@
 .ln-rows thead th { color: var(--text-3); font-size: 11px; font-weight: 500; }
 .ln-rows th[scope="row"], .ln-rows thead th:first-child { padding-left: 0; text-align: left; font-weight: 400; }
 .ln-rows tbody tr { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
-.ln-rows tbody tr:hover, .ln-rows tbody tr.on { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.ln-rows tbody tr.on { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { .ln-rows tbody tr:hover { background: var(--hover); } }
+.ln-rows td { font-variant-numeric: tabular-nums; }
 .ln-rows th[scope="row"] button { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .ln-rows tr.on th[scope="row"] button { font-weight: 500; }
 .ln-rows td.look { color: var(--look-text); font-weight: 500; }
@@ -226,9 +228,12 @@
 .ln-now { position: absolute; top: 1px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 1.5px var(--surface); }
 /* The track column's head: the scale's two ends, and what the bar and the dot mean. */
 .ln-rows thead th.ln-track-h { padding-left: 20px; }
-.ln-track-h > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ln-track-h .num { color: var(--text-3); font-weight: 500; }
+.ln-track-h > div { container: lnkey / inline-size; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ln-track-h .num { color: var(--text-3); font-weight: 500; font-variant-numeric: tabular-nums; }
 .ln-track-h .ln-track-key { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+/* Where the column is too narrow for the key's words, only the scale's two ends show. The key over the parts says the
+   same thing once for the whole page. */
+@container lnkey (max-width: 250px) { .ln-track-h .ln-track-key { display: none; } }
 .ln-key-span { width: 14px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text-2) 55%, transparent); }
 .ln-key-now { width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--text); }
 /* Pointing at a chart: a card beside the pointer with each line's reading at that moment. */
@@ -304,7 +309,7 @@
 .cg-eyebrow { grid-area: eyebrow; margin: 0; color: var(--text-2); font: var(--t-label); }
 .cg-lead.look .cg-eyebrow { color: var(--look-text); }
 .cg-headline { grid-area: head; margin: 0; font: var(--t-page); font-size: clamp(1.75rem, 2.2vw, 2.25rem); letter-spacing: -.01em; text-wrap: balance; }
-.cg-summary { grid-area: summary; margin: 0; padding-top: 4px; color: var(--text-2); font-size: 15px; line-height: 1.5; text-wrap: pretty; }
+.cg-summary { grid-area: summary; margin: 0; padding-top: 4px; color: var(--text-2); font-size: 14px; line-height: 1.5; text-wrap: pretty; }
 
 .cg-chart { display: flex; flex-direction: column; gap: 14px; }
 .cg-chart h2 { margin: 0; }
@@ -355,50 +360,51 @@
 /* What to show: one button opens a menu with two sides, Parts and Readings. */
 .ln-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .ln-search { display: flex; align-items: center; gap: 10px; flex: 0 1 300px; }
-.ln-search .input { height: 36px; width: 100%; }
+.ln-search .input { width: 100%; }
 .ln-search .faint { font-size: 13px; white-space: nowrap; }
 /* The search's list: the sensors it finds, a part at a time, each with a box to tick. */
 .ln-search { position: relative; }
 .ln-find-picked { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
 .ln-find-picked .btn { margin-left: 4px; }
 .ln-find-menu { left: 0; right: 0; min-width: 300px; gap: 4px; transform-origin: top center; }
-.ln-find-all, .ln-find-item { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 10px; border-radius: var(--r-sm); cursor: pointer; }
+.ln-find-all, .ln-find-item { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 5px 8px; font-size: 13px; border-radius: var(--r-sm); cursor: pointer; }
 .ln-find-all { font-weight: 500; border-bottom: 1px solid var(--line); border-radius: var(--r-sm) var(--r-sm) 0 0; }
-.ln-find-all input, .ln-find-item input { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--text); cursor: pointer; }
-@media (hover: hover) and (pointer: fine) { :is(.ln-find-all, .ln-find-item):hover { background: var(--surface-2); } }
+.ln-find-all input, .ln-find-item input { width: 14px; height: 14px; margin: 0; flex: none; accent-color: var(--text); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { :is(.ln-find-all, .ln-find-item):hover { background: var(--hover); } }
 .ln-find-list { display: flex; flex-direction: column; max-height: min(360px, 55vh); overflow-y: auto; }
 .ln-find-list fieldset { margin: 0; padding: 0; border: 0; }
-.ln-find-list legend { padding: 10px 10px 2px; color: var(--text-3); font-size: 12px; font-weight: 500; }
+.ln-find-list legend { padding: 8px 8px 2px; color: var(--text-3); font-size: 12px; font-weight: 500; }
 .ln-find-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ln-find-now { color: var(--text-3); font-size: 13px; }
 .ln-find-none { margin: 0; padding: 10px; font-size: 13px; }
 .ln-show { position: relative; }
 .ln-show-btn {
-  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 16px; border: 1px solid var(--line); border-radius: var(--r-sm);
-  background: var(--surface); color: var(--text); font: inherit; font-size: 15px; white-space: nowrap; cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease, transform 160ms var(--ease-out);
+  display: inline-flex; align-items: center; gap: 6px; height: var(--ctl); padding: 0 8px 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms var(--ease-out);
 }
-.ln-show-btn b { font-weight: 650; }
-.ln-show-k { color: var(--text-3); font-weight: 500; }
+.ln-show-btn b { font-weight: 500; }
+.ln-show-k { color: var(--text-3); font-weight: 400; }
 .ln-show-btn:active { transform: scale(.98); }
 .ln-show-btn[aria-expanded="true"] { background: var(--surface-2); }
 @media (hover: hover) and (pointer: fine) { .ln-show-btn:hover { background: var(--surface-2); } }
+.ln-show-btn .ln-chev { width: 14px; height: 14px; }
 .ln-chev { width: 16px; height: 16px; color: var(--text-3); transition: transform 160ms var(--ease-out); }
 .ln-show-btn[aria-expanded="true"] .ln-chev { transform: rotate(180deg); }
 .ln-menu { left: 0; right: auto; width: 300px; gap: 6px; transform-origin: top left; }
 .ln-sides { display: flex; }
 .ln-sides button { flex: 1; }
-.ln-sides button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(27, 27, 31, .14), 0 0 0 1px var(--line); }
+.ln-sides button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); }
 .ln-menu-list { display: flex; flex-direction: column; max-height: min(360px, 60vh); overflow-y: auto; }
 .ln-menu-list > button {
-  display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 10px; border: 0; border-radius: var(--r-sm);
-  background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+  display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 5px 8px; border: 0; border-radius: var(--r-sm);
+  background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
 }
-.ln-menu-list > button[aria-checked="true"] { font-weight: 650; }
-@media (hover: hover) and (pointer: fine) { .ln-menu-list > button:hover { background: var(--surface-2); } }
+.ln-menu-list > button[aria-checked="true"] { font-weight: 500; }
+@media (hover: hover) and (pointer: fine) { .ln-menu-list > button:hover { background: var(--hover); } }
 .ln-menu-list > button:active { background: var(--sel); }
 .ln-menu-name { flex: 1; min-width: 0; }
-.ln-menu-hint { color: var(--text-3); font-size: 13px; font-weight: 500; }
+.ln-menu-hint { color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
 .ln-menu-pad { width: 16px; flex: none; }
 .ln-menu .sh-check { margin-left: 0; }
 @media (max-width: 860px) {
@@ -411,7 +417,7 @@
 
 /* How far back: a Live switch, then the stretches Rig logged. */
 .rd-when { display: flex; align-items: center; gap: 10px; }
-.rd-live { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 18px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text-2); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, transform 160ms var(--ease-out); }
+.rd-live { display: inline-flex; align-items: center; gap: 8px; height: var(--ctl); padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease, transform 120ms var(--ease-out); }
 .rd-live:active { transform: scale(.97); }
 @media (hover: hover) and (pointer: fine) { .rd-live:not(.on):hover { color: var(--text); background: var(--surface-2); } }
 /* Now is what is on screen, not a recording, so it has no light: picked, it fills like any picked button. */

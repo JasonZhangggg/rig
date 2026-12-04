@@ -23,7 +23,7 @@
   transition: background-color 150ms ease;
 }
 .ai-way-pick[aria-disabled="true"] { cursor: default; }
-@media (hover: hover) and (pointer: fine) { .ai-way-pick:not([aria-checked="true"], [aria-disabled="true"]):hover { background: var(--surface-2); } }
+@media (hover: hover) and (pointer: fine) { .ai-way-pick:not([aria-checked="true"], [aria-disabled="true"]):hover { background: var(--hover); } }
 .ai-way-pick:not([aria-checked="true"], [aria-disabled="true"]):active { background: var(--sel); }
 .ai-radio { position: relative; width: 18px; height: 18px; margin-top: 2px; border: 1.5px solid var(--line-strong); border-radius: 50%; transition: border-color 150ms ease, background-color 150ms ease; }
 .ai-radio::after { content: ""; position: absolute; inset: 0; margin: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--primary-text); opacity: 0; transform: scale(.4); transition: opacity 150ms ease, transform 200ms var(--ease-out); }
@@ -122,10 +122,12 @@
 .copy-btn[data-said="copied"] { color: var(--ok); }
 
 /* ---------- Where Rig's AI is needed but not set up ---------- */
-.ai-needed { display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--r-sm); background: var(--surface-2); font-size: 14px; }
-.ai-fix { display: grid; gap: 12px; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
+.ai-needed { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); font-size: 13px; }
+/* Over the message box: the same hairline card as a change or a recording in the thread. */
+.ai-fix { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); font-size: 13px; transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
 @starting-style { .ai-fix { opacity: 0; transform: translateY(6px); } }
-.ai-fix-h { font: var(--t-label); font-size: 15px; }
+.ai-fix-h { font: var(--t-title); }
+.ai-fix > .ai-row { margin-top: 6px; }
 /* Which way answers, as the first words of the line under the message box. */
 .ai-with .linkish { color: var(--text-2); font: inherit; font-weight: 500; text-underline-offset: 2px; }
 .ai-with.warn .linkish { color: var(--warn); }

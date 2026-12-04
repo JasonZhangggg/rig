@@ -8,6 +8,7 @@ import { DayLabel, Row, Rows } from "../components/Rows";
 import { useActions, useAppSelector, useLatest, useMachineWord } from "../state";
 import { Counts, type Filter } from "./changes/Counts";
 import { NoChanges } from "./changes/Empty";
+import { HowChanges } from "./changes/How";
 import { bySeverity, issueGo } from "./shared";
 import { dateText } from "../dateText";
 import { whileShown } from "../whileShown";
@@ -51,19 +52,25 @@ export function Changes() {
       <div className="page-head">
         <div><h1>Changes</h1></div>
       </div>
-      <OffForNow />
-      {fixes.length > 0 && <Waiting fixes={fixes} rows={rows} />}
-      {!any && <NoChanges quiet={fixes.length > 0} />}
-      {any && (
-        <section className="card ch-log" aria-labelledby="ch-log-h">
-          <div className="card-head">
-            <h2 id="ch-log-h">{filter === "applied" ? "Applied" : filter === "undone" ? "Undone" : "Recent changes"}</h2>
-            <Counts changes={data.changes} filter={filter} onFilter={setFilter} />
-          </div>
-          {/* Keyed by the date, so an entry moving in or out of a day doesn't close what's open in it. */}
-          {byDay(list).map(([date, day]) => <Day key={date} changes={day} />)}
-        </section>
-      )}
+      <div className="ch-cols">
+        <div className="ch-main">
+          <OffForNow />
+          {fixes.length > 0 && <Waiting fixes={fixes} rows={rows} />}
+          {!any && <NoChanges quiet={fixes.length > 0} />}
+          {any && (
+            <section className="card ch-log" aria-labelledby="ch-log-h">
+              <div className="card-head">
+                <h2 id="ch-log-h">{filter === "applied" ? "Applied" : filter === "undone" ? "Undone" : "Recent changes"}</h2>
+                <Counts changes={data.changes} filter={filter} onFilter={setFilter} />
+              </div>
+              {/* Keyed by the date, so an entry moving in or out of a day doesn't close what's open in it. */}
+              {byDay(list).map(([date, day]) => <Day key={date} changes={day} />)}
+            </section>
+          )}
+        </div>
+        {/* An empty page explains itself in the middle; a short list gets the same rules beside it. */}
+        {any && <HowChanges />}
+      </div>
     </div>
   );
 }
@@ -106,9 +113,9 @@ function Waiting({ fixes, rows }: { fixes: Issue[]; rows: Record<string, DiffRow
   return (
     <section className="card ch-next" aria-labelledby="ch-next-h">
       <div className="card-head"><h2 id="ch-next-h">Waiting for review <span className="faint num">{fixes.length}</span></h2></div>
-      <Rows>
+      <Rows timeline>
         {fixes.map((i) => (
-          <Row key={i.id} name={i.title} title={i.title} meta="Nothing changes until you say yes."
+          <Row key={i.id} name={i.title} title={i.title} meta="Nothing changes until you say yes." mark="look" markLabel="Waiting for your review."
             action={<button className="btn sm" type="button" aria-label={`Review: ${i.title}`} disabled={reading === i.id} onClick={() => open(i)}>{reading === i.id ? "Reading settings…" : "Review"}</button>}
             details={<>
               <p className="muted">{i.body}</p>

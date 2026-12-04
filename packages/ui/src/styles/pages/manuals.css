@@ -2,7 +2,7 @@
 .mn-hits { list-style: none; margin: 0 -8px; padding: 0; }
 .mn-hit { width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 10px 8px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .mn-hits li:first-child .mn-hit { border-top-color: transparent; }
-@media (hover: hover) and (pointer: fine) { .mn-hit:hover { border-radius: var(--r-sm); background: var(--surface-2); } }
+@media (hover: hover) and (pointer: fine) { .mn-hit:hover { border-radius: var(--r-sm); background: var(--hover); } }
 .mn-hit-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .mn-hit-top b { font-weight: 500; }
 .mn-page { color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -11,8 +11,7 @@
 
 .mn-card { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; }
 .mn-card.compact { padding: 0; }
-.mn-title { font-size: 16px; font-weight: 500; letter-spacing: -.01em; overflow-wrap: anywhere; }
-.mn-card.compact .mn-title { font-size: 15px; }
+.mn-title { font: var(--t-title); overflow-wrap: anywhere; }
 .mn-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--text-2); font-size: 13px; }
 .mn-meta span + span::before { content: ""; display: inline-block; width: 3px; height: 3px; margin: 0 10px 3px -7px; border-radius: 50%; background: var(--text-3); }
 .mn-note { padding: 9px 12px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); font-size: 13px; }
@@ -30,11 +29,12 @@
 .mn-title-row .more { margin: -7px -6px -7px 0; }
 
 /* A part's manual as a row of the Manuals tab: its name in bold, one grey line, the buttons on the right of the name. */
-.mn-row { padding: 16px 0; }
+.mn-row { padding: 10px 8px; border-radius: var(--r-sm); transition: background-color 120ms ease; }
+@media (hover: hover) and (pointer: fine) { .mt-list > .mn-row:not(.mt-add):hover { background: var(--hover); } }
 .mn-row .mn-card { gap: 10px; padding: 0; }
 .mn-row-main { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 16px; }
 .mn-row-body { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.mn-row .mn-title { font-size: inherit; letter-spacing: normal; }
+.mn-row .mn-title { font-size: 14px; font-weight: 500; }
 .mn-row .mn-meta { color: var(--text-3); font-size: 13px; }
 .mn-row-acts { flex: none; display: flex; align-items: center; gap: 6px; }
 .mn-row-acts .more { margin-right: -6px; }
@@ -55,7 +55,7 @@
 .mn-form { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
 .mn-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 10px; }
 .mn-fields.three { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr); }
-.mn-fields .input { width: 100%; min-width: 0; height: 38px; font-size: 14px; }
+.mn-fields .input { width: 100%; min-width: 0; }
 .mn-hint { font-size: 12px; }
 
 .mn-part { display: flex; flex-direction: column; gap: 14px; }

@@ -26,6 +26,7 @@ const closedWord: Partial<Record<ShopCategory, string>> = { memory: "memory", gp
 const andList = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`);
 
 type Sort = "rig" | "low" | "high";
+const sorts: [Sort, string][] = [["rig", "Best fit"], ["low", "Lowest price"], ["high", "Highest price"]];
 const verdictRank = { fits: 0, check: 1, no: 2 };
 
 /** A part the person added that isn't in Rig's catalog, so Rig hasn't checked it. */
@@ -234,27 +235,24 @@ function CategoryView({ cat, items, facts, store, demo, from, q, setQ, elsewhere
         <p className="muted">{headLine(cat, facts, st.have, st.room)}</p>
       </div>
       {(cat === "psu" || cat === "gpu") && <PsuAsk facts={facts} store={store} />}
-      <div className="shop-find">
+      {/* The search and the order on one line, then the filters: makers, and whether parts that can't go in show. */}
+      <div className="shop-bar">
         <input className="input shop-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Search ${kind}`}
           placeholder={`Like ${searchHint[cat]}`} />
+        <div className="seg shop-sort" role="group" aria-label="Sort">
+          {sorts.map(([k, label]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{label}</button>)}
+        </div>
+      </div>
+      <div className="shop-filters">
         {makerList.length > 1 && (
           <div className="shop-makers" role="group" aria-label="Maker">
             {makerList.map((m) => {
               const on = makers.includes(m.maker);
-              return <button key={m.maker} type="button" className="shop-maker" aria-pressed={on} onClick={() => setMakers(on ? makers.filter((x) => x !== m.maker) : [...makers, m.maker])}>{m.maker}<span className="faint">{m.count}</span></button>;
+              return <button key={m.maker} type="button" className="shop-maker" aria-pressed={on} onClick={() => setMakers(on ? makers.filter((x) => x !== m.maker) : [...makers, m.maker])}>{m.maker}<span className="num">{m.count}</span></button>;
             })}
           </div>
         )}
-      </div>
-      <div className="shop-tools">
         <label className="shop-check"><input type="checkbox" checked={onlyFits} onChange={(e) => setOnlyFits(e.target.checked)} />Only parts that could fit</label>
-        <label className="shop-sort">Sort
-          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-            <option value="rig">Best fit first</option>
-            <option value="low">Lowest price</option>
-            <option value="high">Highest price</option>
-          </select>
-        </label>
       </div>
       {demo && items.some((i) => !i.retail) && <DemoNote from={from} />}
       <ul className="shop-list" aria-label={`${st.label} that could go in ${facts.name}`}>
