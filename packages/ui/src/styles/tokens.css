@@ -27,7 +27,7 @@
   --graphite: #1C1B19;
   --graphite-2: #292724;
   /* The focus ring's color, and nothing else. What is on or picked is ink: a switch, the page you're on. */
-  --accent: #2F6B72;
+  --accent: #2E2B27;
   /* The warm light inside the 3D PC, where the page echoes it. Never text. */
   --foam: color-mix(in srgb, var(--accent) 12%, transparent);
   --primary: var(--graphite);
@@ -40,14 +40,14 @@
 
   /* Hues. Each has a solid (a dot, an icon, a chart mark), a text shade that reads on the page and on its own tint, and
      a tint (a chip's ground). A hue never fills a panel. */
-  --h-green: #5F8A55; --h-green-text: #3E6436;
-  --h-orange: #C25E3C; --h-orange-text: #9A4226;
+  --h-green: #637F52; --h-green-text: #435C36;
+  --h-orange: #BE5B39; --h-orange-text: #97411F;
   --h-red: #B8423A; --h-red-text: #9C2F28;
-  --h-blue: #4F6F96; --h-blue-text: #3B5779;
-  --h-indigo: #7D6596; --h-indigo-text: #614B79;
-  --h-teal: #2F6B72; --h-teal-text: #235358;
-  --h-pink: #A85F6E; --h-pink-text: #864553;
-  --h-yellow: #A9822A; --h-yellow-text: #77591A;
+  --h-blue: #5E6A74; --h-blue-text: #47525B;
+  --h-indigo: #7E6373; --h-indigo-text: #634A59;
+  --h-teal: #5D7258; --h-teal-text: #445840;
+  --h-pink: #9E6A62; --h-pink-text: #7E4F48;
+  --h-yellow: #9E782A; --h-yellow-text: #74581C;
   --h-gray: #857E73; --h-gray-text: #5C564D;
   --h-blue-tint: color-mix(in srgb, var(--h-blue) 14%, transparent);
   --h-indigo-tint: color-mix(in srgb, var(--h-indigo) 14%, transparent);
@@ -66,10 +66,10 @@
   --p-fans-text: var(--h-yellow-text); --p-psu-text: var(--h-gray-text);
 
   /* Status: sage is settled, terracotta needs a look, ochre is only worth knowing, red is a problem, warm gray is normal. */
-  --good: #5F8A55; --good-mark: var(--good); --good-text: #3E6436; --good-bg: color-mix(in srgb, var(--good) 13%, var(--surface));
-  --look: #C25E3C; --look-text: #9A4226; --look-bg: color-mix(in srgb, var(--look) 13%, var(--surface));
+  --good: #637F52; --good-mark: var(--good); --good-text: #435C36; --good-bg: color-mix(in srgb, var(--good) 13%, var(--surface));
+  --look: #BE5B39; --look-text: #97411F; --look-bg: color-mix(in srgb, var(--look) 13%, var(--surface));
   --know: var(--h-yellow); --know-text: var(--h-yellow-text); --know-bg: color-mix(in srgb, var(--know) 14%, var(--surface));
-  --good-on-dark: #93B884; --look-on-dark: #E48B69;
+  --good-on-dark: #9DB68A; --look-on-dark: #E48B69;
   --expected: var(--h-gray);
   --ok: var(--good-text); --ok-bg: var(--good-bg);
   --warn: var(--look-text); --warn-bg: var(--look-bg);
@@ -79,9 +79,10 @@
   /* A recording someone started, and nothing else. */
   --rec: var(--red);
 
-  /* Readings: one calm petrol for every chart, meter, share and usual range. --data-mark is its shade for words and
-     figures, --data-soft its wash. Status hues are for the exceptions only. */
-  --data: #2F6B72; --data-mark: #235358; --data-soft: color-mix(in srgb, var(--data) 16%, transparent);
+  /* Readings: graphite ink for every chart, meter, share and usual range, as a drawing's bars are inked. --data-mark is
+     its shade for words and figures, --data-soft its light wash for what's secondary. Status hues are for the
+     exceptions only, so terracotta is the one color that stands out. */
+  --data: #2E2B27; --data-mark: #1D1B18; --data-soft: color-mix(in srgb, var(--data) 14%, transparent);
   /* Chart series: a is the plain reading, b needs a look, c is what's expected. */
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
@@ -155,7 +156,7 @@
   --line: rgba(255, 255, 255, .10);
   --sel: color-mix(in srgb, var(--text) 10%, transparent);
   --hover: color-mix(in srgb, var(--text) 6%, transparent);
-  --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: var(--text); --data: #6EB2B8; --data-mark: #97CDD1;
+  --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: var(--text); --data: #DDD6CB; --data-mark: #F2EEE7;
   --data-soft: color-mix(in srgb, var(--data) 22%, transparent);
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
@@ -192,7 +193,7 @@
   --text: #F2EEE7;
   --text-2: #C2BBB0;
   --text-3: #A39C91;
-  --accent: #6EB2B8;
+  --accent: #DDD6CB;
   --primary: #F2EEE7;
   --primary-hover: #FFFFFF;
   --primary-text: #1D1B19;
@@ -204,20 +205,20 @@
   --sel: color-mix(in srgb, var(--text) 9%, transparent);
   --hover: color-mix(in srgb, var(--text) 5%, transparent);
 
-  --h-green: #93B884; --h-green-text: #ABCB9D;
+  --h-green: #9DB68A; --h-green-text: #B3C9A2;
   --h-orange: #E48B69; --h-orange-text: #F0A588;
   --h-red: #EC7B6F; --h-red-text: #F5A096;
-  --h-blue: #8FA9CB; --h-blue-text: #ADC2DC;
-  --h-indigo: #B39CCB; --h-indigo-text: #C8B6DA;
-  --h-teal: #6EB2B8; --h-teal-text: #97CDD1;
-  --h-pink: #D896A4; --h-pink-text: #E5B1BC;
+  --h-blue: #A3AFBA; --h-blue-text: #BCC6CF;
+  --h-indigo: #C3A5B6; --h-indigo-text: #D4BCCA;
+  --h-teal: #9CB497; --h-teal-text: #B5C9B0;
+  --h-pink: #D19C93; --h-pink-text: #E0B4AD;
   --h-yellow: #D7AE5A; --h-yellow-text: #E6C47F;
   --h-gray: #A39C91; --h-gray-text: #BDB6AB;
 
-  --good: #93B884; --good-text: #ABCB9D;
+  --good: #9DB68A; --good-text: #B3C9A2;
   --look: #E48B69; --look-text: #F0A588;
   --red: #EC7B6F; --red-text: #F5A096;
-  --data: #6EB2B8; --data-mark: #97CDD1;
+  --data: #DDD6CB; --data-mark: #F2EEE7;
 
   --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);
   --scrim: rgba(0, 0, 0, .55);
