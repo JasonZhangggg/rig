@@ -295,7 +295,7 @@ describe("Logs", () => {
     within(readings).getByText(/^On screen · a reading every 2 s$/);
     // Now, then the stretches back to the month.
     const spans = within(readings).getByRole("group", { name: "How far back" });
-    expect(within(spans).getAllByRole("button").map((b) => b.textContent)).toEqual(["Now", "Hour", "Day", "Week", "Month"]);
+    expect(within(spans).getAllByRole("button").map((b) => b.textContent)).toEqual(["Now", "Hour", "Last night", "Day", "Week", "Month"]);
     const liveSwitch = within(spans).getByRole("button", { name: "Now" });
     expect(liveSwitch.getAttribute("aria-pressed")).toBe("true");
     // Rig has only been open a few seconds, so an hour of readings starts partway, and says when.

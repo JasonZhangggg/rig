@@ -299,7 +299,9 @@ const NAMED = 4;
  * all, with each named line's value at that moment in its lane's head. With rows, each lane is a chart of its own, and
  * only the one under the pointer shows a crosshair.
  */
-export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, bands = [], marks = [], compact, gapMs = 90_000, live, liveSpan, rows }: {
+export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, bands = [], marks = [], compact, gapMs = 90_000, live, liveSpan, rows, onAskFans }: {
+  /** Asks Rig why the fans ran as they did over this stretch, from a link on the fans chart. */
+  onAskFans?: () => void;
   points: readonly RecordedPoint[]; lanes: Lane[]; t0: number; t1: number; cursor: number | null; onCursor: (t: number | null) => void;
   bands?: Band[]; marks?: ChartMark[]; compact?: boolean; gapMs?: number;
   /** The last few minutes up to now: the lines slide left as new readings come in, and the newest value shows in each lane's head. */
@@ -452,6 +454,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
         <div key={lane.title} className="ln-lane" data-li={li}>
           <div className="ln-head" style={{ paddingLeft: pad.l }}>
             <span className="ln-title">{lane.title}</span>
+            {onAskFans && lane.type === "fan" && <button type="button" className="f-link ln-ask" onClick={onAskFans} onPointerDown={(e) => e.stopPropagation()}>Ask why</button>}
             <span className="ln-keys">
               {!rows && lane.series.slice(0, NAMED).map((s) => (
                 <span key={s.i} className="ln-key">
@@ -954,9 +957,11 @@ function ShowPicker({ pick, onPick, parts, kinds }: {
  * on each part's row as on Home over its main charts; one part, with all of its sensors; or one kind of reading across
  * every part. A search finds any sensor on the PC.
  */
-export function AllSensors({ startPart, r, whole, from, to, limits, bands, marks, compact, live, liveSpan, week, device }: {
+export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, bands, marks, compact, live, liveSpan, week, device }: {
   /** The part to open on, from a part's "See history". */
   startPart?: string;
+  /** Asks Rig why the fans ran as they did over this stretch. */
+  onAskFans?: () => void;
   r: Recorded; /** Every reading, not thinned, so the lowest and highest are exact. */ whole?: Recorded | null;
   from: number; to: number; limits: { cpu?: number; gpu?: number }; bands?: Band[]; marks?: ChartMark[]; compact?: boolean; live?: boolean;
   /** Live, how far back the chart reaches. */
@@ -1002,7 +1007,7 @@ export function AllSensors({ startPart, r, whole, from, to, limits, bands, marks
       </div>
       {overview && lines.length > 0 && <PartSummary lines={lines} span={to - from} live={live} device={device} onPick={(id) => choose({ part: id })} />}
       {finding && !ticked && !lanes.length ? <p className="muted ln-none">No sensor matches “{finding}”. Try a part, like processor, a kind, like voltage, or a sensor, like core 3.</p>
-        : <Lanes key={finding || ticked ? "find" : kind ?? part} points={shown.points} lanes={lanes} t0={from} t1={to} cursor={cursor} onCursor={setCursor} bands={bands} marks={marks} compact={compact} live={live} liveSpan={liveSpan} gapMs={live ? 20_000 : undefined} rows={stats} />}
+        : <Lanes key={finding || ticked ? "find" : kind ?? part} points={shown.points} lanes={lanes} t0={from} t1={to} cursor={cursor} onCursor={setCursor} bands={bands} marks={marks} compact={compact} live={live} liveSpan={liveSpan} gapMs={live ? 20_000 : undefined} rows={stats} onAskFans={onAskFans} />}
     </div>
   );
 }

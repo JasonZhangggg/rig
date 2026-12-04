@@ -14,12 +14,21 @@ const MIN = 60_000, HOUR = 36e5, DAY = 864e5;
 const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
 /** How far back the chart reaches. Now (the last 5 minutes) and the hour are the live readings, the rest what Rig logged. */
-export type Span = "5m" | "1h" | "day" | "week" | "month";
+export type Span = "5m" | "1h" | "night" | "day" | "week" | "month";
 /** The stretches after Now. */
-export const spanWords: [Span, string][] = [["1h", "Hour"], ["day", "Day"], ["week", "Week"], ["month", "Month"]];
-const spanMs: Record<Exclude<Span, "day">, number> = { "5m": 5 * MIN, "1h": HOUR, week: 7 * DAY, month: 30 * DAY };
+export const spanWords: [Span, string][] = [["1h", "Hour"], ["night", "Last night"], ["day", "Day"], ["week", "Week"], ["month", "Month"]];
+const spanMs: Record<Exclude<Span, "day">, number> = { "5m": 5 * MIN, "1h": HOUR, night: 13 * HOUR, week: 7 * DAY, month: 30 * DAY };
 const isLive = (s: Span) => s === "5m" || s === "1h";
-const historyRange = (s: Span): HistoryRange => (s === "month" ? "30d" : s === "week" ? "7d" : "24h");
+const historyRange = (s: Span): HistoryRange => (s === "month" ? "30d" : s === "week" || s === "night" ? "7d" : "24h");
+
+/** Last night: 6 PM to 7 AM, the one that ended this morning, or the one going on now. */
+export function lastNight(now: number): { from: number; to: number } {
+  const d = new Date(now);
+  const end = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 7).getTime();
+  const to = now >= end ? end : now;
+  const from = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 18).getTime();
+  return { from, to };
+}
 
 /** About this many readings are drawn across a chart, however long it spans. */
 const DRAWN = 400;
@@ -76,7 +85,7 @@ export function Readings() {
   const data = useData("recordings", "live");
   // A part's "See history" opens on that part over its stretch; that ask is taken once.
   const [at] = useState(ui.logsAt);
-  const { set } = useActions();
+  const { set, ask } = useActions();
   useEffect(() => { if (at) set({ logsAt: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [span, setSpan] = useState<Span>(at?.span ?? (ui.route === "recorded" ? "day" : ui.route === "history" ? "week" : "5m"));
   const [pick, setPick] = useState(0);
@@ -90,8 +99,9 @@ export function Readings() {
 
   // The day the arrows picked, or the last stretch of time.
   const dayInfo = span === "day" && logged ? days[Math.min(pick, days.length - 1)] : undefined;
-  const from = dayInfo?.startedAt != null ? startOfDay(dayInfo.startedAt) : span === "day" ? now - DAY : now - spanMs[span];
-  const to = dayInfo ? from + DAY : now;
+  const night = span === "night" ? lastNight(now) : null;
+  const from = dayInfo?.startedAt != null ? startOfDay(dayInfo.startedAt) : night ? night.from : span === "day" ? now - DAY : now - spanMs[span];
+  const to = dayInfo ? from + DAY : night ? night.to : now;
   const need = !logged ? [] : dayInfo ? [dayInfo] : days.filter((d) => d.startedAt != null && d.startedAt < to && startOfDay(d.startedAt) + DAY > from);
   const recs = useDays(need);
   const history = useHistory(historyRange(span));
@@ -100,7 +110,7 @@ export function Readings() {
   const week = useMemo(() => (weekPoints ? partByPart(full, weekPoints) : null), [full, weekPoints]);
 
   const shown = useMemo((): Shown => {
-    const title = span === "5m" ? "Last 5 minutes" : span === "1h" ? "Last hour" : span === "day" ? (dayInfo ? dayName(from) : "Last 24 hours") : span === "week" ? "Last 7 days" : "Last 30 days";
+    const title = span === "5m" ? "Last 5 minutes" : span === "1h" ? "Last hour" : span === "night" ? "Last night" : span === "day" ? (dayInfo ? dayName(from) : "Last 24 hours") : span === "week" ? "Last 7 days" : "Last 30 days";
     if (isLive(span)) {
       const live = data.live;
       const r = live.length > 1 ? liveRecorded(full.readings ?? [], thin(live, from, to - from), pc.kind) : null;
@@ -137,7 +147,7 @@ export function Readings() {
     return {
       r, whole: r ? historyRecorded(points, pc.kind) : null, from, to, title, source: "Every 10 minutes while Rig was open",
       note: span !== "month" ? `Turn on the background log in Settings on this ${machineWord(pc.kind)} to keep every sensor every 30 seconds, even while Rig is closed.` : undefined,
-      empty: `Nothing logged on ${pc.name} in the last ${span === "month" ? "30 days" : span === "week" ? "7 days" : "24 hours"}.`,
+      empty: span === "night" ? `Nothing logged on ${pc.name} last night.` : `Nothing logged on ${pc.name} in the last ${span === "month" ? "30 days" : span === "week" ? "7 days" : "24 hours"}.`,
     };
   }, [span, data.live, full.readings, full.online, recs, history, from, to, dayInfo, pc.name, pc.kind, logged]);
 
@@ -174,7 +184,7 @@ export function Readings() {
           </span>
         </div>}
         {story ? <WeekStory /> : !shown.r ? <ChartNote>{shown.empty ?? "Nothing to show."}</ChartNote>
-          : <AllSensors startPart={at?.part} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} marks={marks} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
+          : <AllSensors startPart={at?.part} onAskFans={isLive(span) ? undefined : () => ask(`Why were my fans loud ${shown.title.replace(/^Last/, "last").replace(/^(?!last)/, "on ")}?`, { fresh: true })} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} marks={marks} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
         {!story && shown.r && shown.note && <p className="faint lv-since">{shown.note}</p>}
       </section>
       <div className="rc-lower">

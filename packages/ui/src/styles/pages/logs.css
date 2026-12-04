@@ -189,6 +189,7 @@
 .ln-lane:first-child { border-top: 0; padding-top: 0; }
 .ln-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; min-height: 22px; }
 .ln-title { font: var(--t-title); }
+.ln-head .ln-ask { margin-right: auto; padding: 0; }
 .ln-keys { display: flex; flex-wrap: wrap; gap: 2px 16px; color: var(--text-2); font-size: 12px; }
 .ln-key { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .ln-key b { min-width: 3.2em; color: var(--text); font-weight: 500; text-align: right; }

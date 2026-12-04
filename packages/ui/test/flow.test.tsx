@@ -93,6 +93,18 @@ describe("Changes", () => {
   });
 });
 
+describe("Why was it loud last night", () => {
+  it("Logs shows last night and asks Rig why from the fans chart", async () => {
+    location.hash = "logs";
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Last night" }, { timeout: 5000 }));
+    expect(await screen.findByRole("heading", { name: "Last night" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Ask why" }, { timeout: 5000 }));
+    await waitFor(() => expect(location.hash).toBe("#chat"));
+    expect(await screen.findByText("Why were my fans loud last night?")).toBeTruthy();
+  });
+});
+
 describe("A failure", () => {
   it("stays on screen until it's dismissed", async () => {
     const client = new DemoClient();
