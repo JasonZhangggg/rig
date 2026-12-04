@@ -121,7 +121,7 @@
 /* --fit-inset is the box inside the stage the PC fills (scene.ts reads it), so it grows with the tile. */
 .f-stage { position: relative; min-height: 0; }
 .f-pc .stage-slot { --fit-inset: 12px 28px 28px 28px; inset: 0; }
-.dash[data-cols="1"] .f-pc .stage-slot { --fit-inset: 10px 0 16px 0; }
+.dash[data-cols="1"] .f-pc .stage-slot { --fit-inset: 10px 36px 24px 36px; }
 /* On a graphite tile the dots and line halos turn dark, so they read on the dark ground. */
 .dw.tone-dark .callouts[data-mode="callouts"] { --co-ink: #F7F8F8; --co-halo: rgba(27, 27, 31, .7); }
 /* On Home the parts' labels would crowd the PC, so only a part you pick keeps its label (scene.ts reads --labels).
@@ -145,9 +145,8 @@
 @container hero (max-width: 380px) {
   .f-pc-top { flex-direction: column; align-items: flex-start; }
   .f-pc-tools { justify-content: flex-start; }
-  .f-reads { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .f-read:nth-child(odd) { padding-left: 0; border-left: 0; }
-  .f-read small { display: none; }
+  .f-reads { margin: 0 16px; }
+  .f-read small { font-size: 12px; }
 }
 
 /* ----- Health ----- */
@@ -232,7 +231,8 @@
 /* ----- Things to look at: a list, one line each. A small amber mark for what needs a look, a grey ring with a check for
    what's only worth knowing. ----- */
 .f-todo { min-height: 0; display: flex; flex-direction: column; }
-.f-todo-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.f-todo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 28px; }
+.f-todo-head h2 { white-space: nowrap; }
 .f-todo-head h2, .f-asks h2 { font: var(--t-title); }
 .f-count { display: inline-flex; align-items: center; gap: 10px; margin-left: 4px; color: var(--text-3); font: var(--t-label); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .f-count b { height: 20px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: var(--r-pill); background: var(--look-bg); color: var(--look-text); font-weight: 500; }

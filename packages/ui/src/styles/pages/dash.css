@@ -57,7 +57,7 @@
 .dw-body > * { flex: 1; min-height: 0; }
 .dash[data-cols="1"] .dw-body { overflow: visible; }
 .dash[data-cols="1"] .dw[data-kind="model"] { height: clamp(580px, 160vw, 720px); }
-.dash[data-cols="1"] .f-pc .stage-slot { inset: 0 0 -20px; }
+.dash[data-cols="1"] .f-pc .stage-slot { inset: 0; }
 .dash[data-cols="1"] .dw[data-kind="evenings"] .pl-tl-row { flex: none; height: 50px; }
 .dash[data-cols="1"] .dw[data-kind="temps"] .pl-caps { min-height: 300px; }
 .dash[data-cols="1"] .dw[data-kind="fans"] .pl-dots { flex: none; height: auto; }

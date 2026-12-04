@@ -24,6 +24,8 @@ export function ChatBar({ onNew }: { onNew: () => void }) {
   const pills = usePills();
   return (
     <header className="chat-bar">
+      {/* The page's name, as on every page. The heading itself is the chat's own, below. */}
+      <p className="chat-title" aria-hidden="true">Ask</p>
       <div className="chat-id">
         <span className="sh-dot" style={{ background: pc.accent }} aria-hidden="true" />
         <b>{pc.name}</b>

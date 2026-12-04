@@ -6,10 +6,11 @@
 /* ---------- Top bar: which PC, and what Rig can see live ---------- */
 .chat-bar {
   position: sticky; z-index: 5; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
-  margin: -22px -26px 0; padding: 14px 26px; background: var(--bg); box-shadow: 0 1px 0 var(--line);
+  margin: 0 calc(-1 * var(--page-pad)) 0; padding: 26px var(--page-pad) 18px; background: var(--bg); box-shadow: 0 1px 0 var(--line);
 }
 .chat-id { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.chat-id b { font: var(--t-page); }
+.chat-title { margin-right: 4px; color: var(--text); font: var(--t-page); letter-spacing: -.028em; }
+.chat-id b { font: 600 14px/20px var(--font); }
 .chat-seen { font-size: 12px; font-weight: 500; color: var(--text-3); white-space: nowrap; }
 .chat-seen.on::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 6px 1px 0; border-radius: 50%; background: var(--good-mark); vertical-align: middle; }
 /* The live readings read as one quiet line of text, with only a part that needs a look in color. */
@@ -179,7 +180,8 @@
 }
 @media (max-width: 760px) {
   .page.chat-page { min-height: calc(100dvh - 22px); }
-  .chat-bar { top: var(--top-bar); gap: 8px 12px; padding: 12px 26px; }
+  .chat-bar { top: var(--top-bar); gap: 8px 12px; padding: 12px var(--page-pad); }
+  .chat-title { display: none; }
   .chat-page.is-empty .chat-main { padding: 28px 0 32px; }
 }
 @media (max-width: 560px) {
