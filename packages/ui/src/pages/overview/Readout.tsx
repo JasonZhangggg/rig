@@ -12,7 +12,7 @@ const GAUGES = 4;
 /**
  * Home's first lines: is the PC all right, and what to do. The PC's name, huge and thin, then the verdict in one short
  * line in two tones: how the PC is doing, bright, then how many things need a look, in grey. What they are is on the
- * 3D PC's card and in Things to look at, so it isn't said here again. Under it the health score in a ring that fills with it, with what
+ * 3D PC's note and in Things to look at, so it isn't said here again. Under it the health score in a ring that fills with it, with what
  * holds it down in words, and apart from it the Slow or loud? check, a button of its own. The ring takes its color from
  * the verdict, so the two never disagree: green when nothing needs a look, plain ink when the score is fine but
  * something is worth a look, orange only when the score itself is low. Last the live figures, when nothing below shows them.

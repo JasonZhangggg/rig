@@ -8,7 +8,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
 import { formatTemp, placeDrives, resolveBuild, type DrivePlace, type PC, type Part, type TempUnit } from "@rig/core";
 import { reducedMotion } from "./appearance";
-import { createSceneLabels, type LabelPoint } from "./sceneLabels";
+import { createSceneLabels, type Box, type LabelPoint } from "./sceneLabels";
 import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, makeCooler, makeFan, makeGpu, makeRam, mm, realMaterial, span, type Kit, type MakeMat, type MatOpts } from "./parts3d";
 import { makeBoard } from "./board3d";
 import { bakeRoom, redrawOnRestore } from "./room3d";
@@ -63,10 +63,10 @@ export interface PCScene {
   /** Lights a part up and keeps it lit, without showing it alone: a page's own pick, such as a pin or a ruler on Home. */
   mark(id: string | null): void;
   /**
-   * Where each part's anchor is on the stage, every time the view is drawn, so a page can pin its own marks to the parts.
+   * Where each part's anchor is on the stage, and the box the PC fills on it, every time the view is drawn, so a page can pin its own marks to the parts.
    * Returns a function that stops it.
    */
-  watch(f: (points: LabelPoint[]) => void): () => void;
+  watch(f: (points: LabelPoint[], box: Box | null) => void): () => void;
   /** Triangles and draw calls in the last frame. */
   stats(): { triangles: number; calls: number };
   dispose(): void;
@@ -1112,10 +1112,11 @@ export function createScene(
       const x = (_s.x + 1) / 2 * w, y = (1 - _s.y) / 2 * h;
       points.push({ id, x, y, behind: l.hidden, off: _s.z > 1 || x < -0.05 * w || x > 1.05 * w || y < -0.05 * h || y > 1.05 * h });
     }
-    labels.layout(points, { width: w, height: h, box: modelBox(w, h), hovered: state.hovered, selected: state.selected, foot });
-    for (const f of watchers) f(points);
+    const box = modelBox(w, h);
+    labels.layout(points, { width: w, height: h, box, hovered: state.hovered, selected: state.selected, foot });
+    for (const f of watchers) f(points, box);
   }
-  const watchers = new Set<(points: LabelPoint[]) => void>();
+  const watchers = new Set<(points: LabelPoint[], box: Box | null) => void>();
   document.fonts?.ready.then(() => { refreshLabels(); invalidate(); });
 
   // The PC's outline on screen, from its bounds (kept until the build or the explode changes).

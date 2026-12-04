@@ -59,7 +59,7 @@ export function PCPage() {
   const list = Object.entries(parts);
   // How the PC is doing, on every tab, so the tabs stay put when you switch between them.
   const sub = partsSummary(list.map(([, v]) => v), pc.name, pc.online, unit);
-  // The same pins and card as Home's 3D PC, on the whole PC; a part's own page has its readings instead.
+  // The same pins and note as Home's 3D PC, on the whole PC; a part's own page has its readings instead.
   const [pick, setPick] = useState<HomePick>({ issue: null, part: null, lit: false });
   const shared = useMemo(() => ({ pick, setPick }), [pick]);
   const { issues } = useHomeIssues();
@@ -88,7 +88,7 @@ export function PCPage() {
               {fade.shown === "motherboard" ? <BoardView intro={fade.state === "in"} /> : <GpuView intro={fade.state === "in"} />}
             </div>
           )}
-          {!picked && !customize && !fade.shown && <StageMarks issues={issues} heat={false} onOpen={openIssue} />}
+          {!picked && !customize && !fade.shown && <StageMarks issues={issues} heat={false} onOpen={openIssue} dock="foot" />}
           {customize && !picked && <Customize onDone={closeCustomize} />}
           {picked && (
             <button className="stage-back" type="button" onClick={() => getStage().scene.select(null)}>

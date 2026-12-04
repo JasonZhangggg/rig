@@ -76,15 +76,14 @@ export const ExplodeIcon = () => <svg viewBox="0 0 20 20" fill="none" stroke="cu
 const Expand = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4h4v4M8 16H4v-4M16 4l-5 5M4 16l5-5" /></svg>;
 
 /**
- * The PC in 3D, the centre of Home: the model unboxed on the ground, a pin on each part something is about with a
- * leader line to a glass card saying what it is, a ruler of the parts beside it, each part's temperature now in large
- * thin figures, and the views in a pill under it. In a smaller tile the same pieces stack: the card and the
- * temperatures move under the model, and the ruler goes.
+ * The PC in 3D, the centre of Home: the model unboxed on the ground, a pin on each part something is about with a note
+ * drawn beside the picked one (its figure, with a hairline to the pin), a ruler of the parts beside it, each part's
+ * temperature now in large thin figures on the ground, and the views in a pill under it. In a smaller tile the same
+ * pieces stack: the note and the temperatures move under the model, and the ruler goes.
  */
 export function ModelWidget({ opts, editing, views, hero = false }: Pick<WidgetProps, "style" | "opts" | "editing"> & { views: HeroViews; hero?: boolean }) {
   const { pc, set, go } = useApp();
   const { issues } = useHomeIssues();
-  const openIssue = useOpenIssue();
   useLitPart();
   const names = on(opts, "specs"), reads = on(opts, "reads");
   const all = Object.entries(pc.parts ?? {});
@@ -100,7 +99,7 @@ export function ModelWidget({ opts, editing, views, hero = false }: Pick<WidgetP
         <div className="f-stage">
           <StageSlot id="hero-stage" zoom={false} spin={on(opts, "spin")} interactive={!editing} />
         </div>
-        {!editing && <StageMarks issues={issues} heat={views.heat} onOpen={openIssue} />}
+        {!editing && <StageMarks issues={issues} heat={views.heat} />}
         {!editing && <PartRuler issues={issues} />}
         {rows.length > 0 && (
           <div className={`f-reads${reads && !names ? " figures" : ""}`} role="group" aria-label={reads ? "Temperatures now" : "Parts"}>
@@ -224,7 +223,8 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
   const openIssue = useOpenIssue();
   const { issues: all, open } = useHomeIssues();
   const issues = on(opts, "worth") ? all : open;
-  // The row the 3D PC's card is showing. Pointing at a row, or moving to it with Tab, shows it there too.
+  // The row the 3D PC's note is on. Pointing at a row, or moving to it with Tab, puts the note on its part, and the row says
+  // what opening it does.
   const { pick, setPick } = usePick();
   const shown = pickedIssue(all, pick);
   const [list, fits] = useFit<HTMLUListElement>(issues.length, { on: fixed(box), reserve: 40, min: 0, watch: style });
@@ -252,7 +252,7 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
                 onPointerEnter={(e) => { if (e.pointerType === "mouse" && shown !== i) setPick(pickOf(i)); }} onFocus={() => { if (shown !== i) setPick(pickOf(i)); }}
               >
                 <i className="f-todo-ico"><Status sev={i.severity} /></i>
-                <span><b>{inUnit(i.title)}</b>{style !== "compact" && <small>{inUnit(i.body)}</small>}</span>
+                <span><b>{inUnit(i.title)}</b>{style !== "compact" && <small>{inUnit(i.body)}</small>}{style !== "compact" && shown === i && <em className="f-todo-act">{i.action || "Open"}<Go /></em>}</span>
                 <i className="f-todo-go"><Arrow /></i>
               </button>
             </li>

@@ -776,13 +776,13 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
  * the narrower one, where they stack. The part by part list, Health, the other charts and the rest wait in Add widget.
  */
 export const HOME_FIRST: { kind: Kind; cell: [number, number, number, number]; tablet: SizeName; frame: Frame; style?: string; opts?: Record<string, OptValue> }[] = [
-  { kind: "todo", cell: [0, 0, 4, 5], tablet: "full", frame: "open" },
-  { kind: "model", cell: [4, 0, 8, 5], tablet: "wide", frame: "open", opts: { specs: false } },
-  { kind: "temps", cell: [0, 5, 6, 6], tablet: "full", frame: "tile", style: "rows" },
-  { kind: "storage", cell: [6, 5, 3, 3], tablet: "m", frame: "tile" },
-  { kind: "fans", cell: [9, 5, 3, 3], tablet: "m", frame: "tile" },
-  { kind: "asks", cell: [6, 8, 6, 3], tablet: "wide", frame: "tile" },
-  { kind: "evenings", cell: [0, 11, 12, 5], tablet: "full", frame: "tile" },
+  { kind: "todo", cell: [0, 0, 4, 4], tablet: "full", frame: "open" },
+  { kind: "model", cell: [4, 0, 8, 4], tablet: "wide", frame: "open", opts: { specs: false } },
+  { kind: "temps", cell: [0, 4, 6, 6], tablet: "full", frame: "tile", style: "rows" },
+  { kind: "storage", cell: [6, 4, 3, 3], tablet: "m", frame: "tile" },
+  { kind: "fans", cell: [9, 4, 3, 3], tablet: "m", frame: "tile" },
+  { kind: "asks", cell: [6, 7, 6, 3], tablet: "wide", frame: "tile" },
+  { kind: "evenings", cell: [0, 10, 12, 5], tablet: "full", frame: "tile" },
 ];
 
 /**
