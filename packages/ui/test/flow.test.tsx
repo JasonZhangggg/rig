@@ -73,6 +73,26 @@ describe("One fan number", () => {
   });
 });
 
+describe("Changes", () => {
+  it("names Undo for its change, reads Before and Now once applied, and shows an undone fix once, as Redo", async () => {
+    location.hash = "changes";
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Review: LG 27GP850 runs at 60 Hz but can do 165 Hz" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
+    const undo = await screen.findByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
+    const entry = undo.closest("li, .row") as HTMLElement;
+    const head = [...entry.querySelectorAll("th")].map((t) => t.textContent);
+    expect(head).toEqual(["Setting", "Before", "", "Now"]);
+    // The waiting row is gone while it's applied.
+    expect(screen.queryByRole("button", { name: /^Review: LG 27GP850/ })).toBeNull();
+
+    fireEvent.click(undo);
+    expect(await screen.findByRole("button", { name: "Redo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Review: LG 27GP850/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: /^Waiting for review/ })).toBeNull();
+  });
+});
+
 describe("A fix from Home", () => {
   it("asks before in the present tense, then closes every sheet and ends on Done with Undo", async () => {
     render(<RigApp client={new DemoClient()} />);

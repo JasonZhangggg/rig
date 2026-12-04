@@ -15,6 +15,8 @@ import { whileShown } from "../whileShown";
 
 type CommandApplied = Extract<AppliedStep, { step: CommandStep }>;
 
+const stepsKey = (steps: readonly unknown[]) => JSON.stringify(steps);
+
 const midnight = (t: number | Date) => new Date(t).setHours(0, 0, 0, 0);
 const clock = (iso: string) => dateText(new Date(iso), { hour: "numeric", minute: "2-digit" });
 
@@ -43,7 +45,9 @@ export function Changes() {
   const [filter, setFilter] = useState<Filter>("all");
   const any = data.changes.length > 0;
   const list = data.changes.filter((c) => filter === "all" || c.status === filter);
-  const fixes = bySeverity((pc.issues ?? []).filter((i) => i.fix?.length));
+  // A fix you undid shows once, as Redo on its change, not again here.
+  const undone = new Set(data.changes.filter((c) => c.status === "undone").map((c) => stepsKey(c.applied.map((a) => a.step))));
+  const fixes = bySeverity((pc.issues ?? []).filter((i) => i.fix?.length && !undone.has(stepsKey(fixSteps(i.fix)))));
   const rows = usePreviews(fixes);
   const how = useHowChanges();
   // Putting the steps away moves the keyboard to the button that brings them back, and back again.
@@ -212,10 +216,10 @@ function Entry({ c }: { c: Change }) {
   return (
     <Row name={c.title} title={c.title} meta={meta} time={clock(c.at)} at={c.at}
       mark={c.status === "undone" ? "hollow" : "dot"} tag={c.status === "undone" && <StatusChip status="undone" />}
-      action={client.caps.applyChanges && canToggle && <button className="btn sm" type="button" disabled={busy} onClick={toggle}>{word}</button>}
+      action={client.caps.applyChanges && canToggle && <button className="btn sm" type="button" aria-label={`${c.status === "applied" ? "Undo" : "Redo"}: ${c.title}`} disabled={busy} onClick={toggle}>{word}</button>}
       details={<>
         {(c.why || c.result) && <p className="muted">{[c.why, c.result].filter(Boolean).join(" ")}</p>}
-        {c.diff.length > 0 && <div className="diff-wrap"><DiffTable rows={c.diff} /></div>}
+        {c.diff.length > 0 && <div className="diff-wrap"><DiffTable rows={c.diff} done={c.status} /></div>}
         {commands.map((a, i) => <StepRecord key={i} applied={a} />)}
       </>} />
   );

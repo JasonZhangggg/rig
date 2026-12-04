@@ -7,10 +7,15 @@ export const Icon = ({ d }: { d: string }) => (
 export const StatusChip = ({ status }: { status: "applied" | "undone" }) =>
   status === "applied" ? <span className="chip ok">Applied</span> : <span className="chip">Undone</span>;
 
-export function DiffTable({ rows }: { rows: DiffRow[] }) {
+/**
+ * A change's settings, what they were and what they become. `done` is for a change in the record: once applied its
+ * columns are Before and Now; once undone, Now (put back) and what Rig had set.
+ */
+export function DiffTable({ rows, done }: { rows: DiffRow[]; done?: "applied" | "undone" }) {
+  const [a, b] = done === "applied" ? ["Before", "Now"] : done === "undone" ? ["Now", "Rig had set"] : ["Now", "After"];
   return (
     <table className="diff">
-      <thead><tr><th>Setting</th><th>Now</th><th className="arrow" /><th>After</th></tr></thead>
+      <thead><tr><th>Setting</th><th>{a}</th><th className="arrow" /><th>{b}</th></tr></thead>
       <tbody>
         {rows.map(([k, a, b]) => (
           <tr key={k}><td>{k}</td><td className="before">{a}</td><td className="arrow">→</td><td className="after">{b}</td></tr>

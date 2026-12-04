@@ -66,8 +66,8 @@ describe("Changes", () => {
   it("filters the list from the counts", async () => {
     await show("changes");
     const day = await screen.findByRole("region", { name: dayLabel(new Date(Date.now() - 5 * 864e5).toISOString()) });
-    fireEvent.click(within(day).getByRole("button", { name: "Undo" }));
-    expect(await screen.findByRole("button", { name: "Redo" })).toBeTruthy();
+    fireEvent.click(within(day).getByRole("button", { name: /^Undo: / }));
+    expect(await screen.findByRole("button", { name: /^Redo: / })).toBeTruthy();
     const counts = screen.getByRole("group", { name: "Show only" });
     fireEvent.click(within(counts).getByRole("button", { name: /Undone/ }));
     expect(screen.getByRole("heading", { name: "Undone" })).toBeTruthy();
