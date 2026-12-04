@@ -1,6 +1,10 @@
 /* A part's temperature on one ribbon from cool to its limit (pages/TempRange.tsx): the reading and the room left on
    top, a plain headline, then the ribbon with where it usually sits, the zones in words, and a short key. */
 .trange { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 18px; }
+/* The way to its readings on Logs: a quiet link, with a 44 px target on a phone. */
+.trange-history { align-self: flex-start; margin-top: -6px; }
+.trange-history svg { width: 14px; height: 14px; }
+@media (max-width: 760px) { .trange-history { min-height: 44px; } }
 .trange-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; }
 .trange-now { display: flex; flex-direction: column; gap: 4px; }
 .trange-big { font: var(--t-figure); font-size: 3.5rem; letter-spacing: -.02em; }

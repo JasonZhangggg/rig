@@ -954,7 +954,9 @@ function ShowPicker({ pick, onPick, parts, kinds }: {
  * on each part's row as on Home over its main charts; one part, with all of its sensors; or one kind of reading across
  * every part. A search finds any sensor on the PC.
  */
-export function AllSensors({ r, whole, from, to, limits, bands, marks, compact, live, liveSpan, week, device }: {
+export function AllSensors({ startPart, r, whole, from, to, limits, bands, marks, compact, live, liveSpan, week, device }: {
+  /** The part to open on, from a part's "See history". */
+  startPart?: string;
   r: Recorded; /** Every reading, not thinned, so the lowest and highest are exact. */ whole?: Recorded | null;
   from: number; to: number; limits: { cpu?: number; gpu?: number }; bands?: Band[]; marks?: ChartMark[]; compact?: boolean; live?: boolean;
   /** Live, how far back the chart reaches. */
@@ -964,7 +966,7 @@ export function AllSensors({ r, whole, from, to, limits, bands, marks, compact, 
   /** A laptop's words and battery for the part rows. */
   device?: Device;
 }) {
-  const [picked, setPick] = useState<Pick>({ part: "all" });
+  const [picked, setPick] = useState<Pick>({ part: startPart && r.parts.some((p) => p.id === startPart) ? startPart : "all" });
   const [query, setQuery] = useState("");
   // Sensors ticked in the search's list, charted together in place of what the picker shows.
   const [chosen, setChosen] = useState<ReadonlySet<number>>(() => new Set());

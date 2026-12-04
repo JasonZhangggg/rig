@@ -92,6 +92,8 @@ export interface UI {
   /** The startup apps dialog is open. */
   startupApps: boolean;
   sideMini: boolean;
+  /** Where Logs opens next: a part over a stretch, from a part's "See history". Taken once Logs opens. */
+  logsAt: { part: string; span: "day" | "week" } | null;
   /** The recording open on the Logs page. */
   recordingId: string | null;
   /** Temperatures on screen, saved on this device. */
@@ -385,7 +387,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     route: routeFromHash(),
     pcId: storage.get("rig.pc"),
     exploded: false, selected: null, tab: "live", shopCat: null, range: "7d",
-    review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, sideMini: storage.get("rig.sideMini") === "1", recordingId: null,
+    review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, logsAt: null, sideMini: storage.get("rig.sideMini") === "1", recordingId: null,
     tempUnit: storedTempUnit(),
   }));
   const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {} });

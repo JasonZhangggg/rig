@@ -1,5 +1,5 @@
 // The graphics card's page shows its temperature on a ribbon from cool to its limit, against where it usually sits.
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import { usualRange, type HistoryPoint } from "@rig/core";
@@ -40,6 +40,16 @@ describe("Temperature range", { timeout: 40000 }, () => {
     expect(key.textContent).toMatch(/Usual in games\d+ to \d+°C · \d+° to spare/);
     expect(key.textContent).toMatch(/Usual at rest\d+ to \d+°C/);
     within(box).getByRole("heading", { name: /resting|game|limit|usual|Between/i });
+  });
+
+  it("opens the part's day on Logs from See history", async () => {
+    const box = await openPart(/^Graphics card/);
+    fireEvent.click(within(box).getByRole("button", { name: "See history" }));
+    await waitFor(() => expect(location.hash).toBe("#logs"));
+    const when = within(await screen.findByRole("group", { name: "How far back" }, { timeout: 10000 }));
+    expect(when.getByRole("button", { name: "Day" }).getAttribute("aria-pressed")).toBe("true");
+    const show = await screen.findByRole("button", { name: /^Show/ }, { timeout: 10000 });
+    expect(show.textContent).toMatch(/Graphics card/);
   });
 
   it("works the same for the processor", async () => {

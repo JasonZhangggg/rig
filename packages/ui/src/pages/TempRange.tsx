@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { HOT_MARGIN, formatTemp, headroom, standing, tempZones, usualRange, type Part, type RangePart, type Standing, type TempUnit, type UsualRange, type ZoneId } from "@rig/core";
-import { useHistory, useTempUnit } from "../state";
+import { useActions, useHistory, useTempUnit } from "../state";
 import { dateText } from "../dateText";
 import { useTip, type TipContent } from "../components/Tip";
 
@@ -50,6 +50,7 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
   const unit = useTempUnit();
   const tip = useTip();
   const history = useHistory("7d");
+  const { set, go } = useActions();
   const range = useMemo(() => (history?.length ? usualRange(history, id) : null), [history, id]);
   const { temp, limit } = part;
   const t = (c: number) => formatTemp(c, unit);
@@ -132,6 +133,8 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
           {range.resting && <div><dt><i className="rest" />Usual at rest</dt><dd>{formatTemp(range.resting.low, unit, { mark: "none" })} to {t(range.resting.high)}</dd></div>}
         </dl>
       )}
+      {/* The way to the part's readings over the day, on Logs. */}
+      <button type="button" className="f-link trange-history" onClick={() => { set({ logsAt: { part: id, span: "day" } }); go("logs"); }}>See history<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
     </section>
   );
 }

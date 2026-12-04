@@ -74,7 +74,11 @@ export function Readings() {
   const pc = useStillPC();
   const full = useAppSelector((c) => c.pc, Object.is);
   const data = useData("recordings", "live");
-  const [span, setSpan] = useState<Span>(ui.route === "recorded" ? "day" : ui.route === "history" ? "week" : "5m");
+  // A part's "See history" opens on that part over its stretch; that ask is taken once.
+  const [at] = useState(ui.logsAt);
+  const { set } = useActions();
+  useEffect(() => { if (at) set({ logsAt: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [span, setSpan] = useState<Span>(at?.span ?? (ui.route === "recorded" ? "day" : ui.route === "history" ? "week" : "5m"));
   const [pick, setPick] = useState(0);
   const [view, setView] = useState<"sensors" | "story">("sensors");
   // The week can also be told as a story: what stood out, and when.
@@ -170,7 +174,7 @@ export function Readings() {
           </span>
         </div>}
         {story ? <WeekStory /> : !shown.r ? <ChartNote>{shown.empty ?? "Nothing to show."}</ChartNote>
-          : <AllSensors r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} marks={marks} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
+          : <AllSensors startPart={at?.part} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} marks={marks} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
         {!story && shown.r && shown.note && <p className="faint lv-since">{shown.note}</p>}
       </section>
       <div className="rc-lower">
