@@ -117,7 +117,7 @@ describe("Upgrades", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Atlas" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Upgrades" }).getAttribute("aria-current")).toBe("page");
     expect(await screen.findByText("Another case fan")).toBeTruthy();
-    expect(screen.getByText(/Graphics card runs hotter than it used to/)).toBeTruthy();
+    expect(screen.getAllByText(/Graphics card runs hotter than it used to/).length).toBeGreaterThan(0);
     // A free fix comes before anything to buy.
     expect(screen.getByText(/runs at 60 Hz but can do 165 Hz/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show parts that fit" }));
@@ -343,11 +343,12 @@ describe("My PC", () => {
     await show("pc");
     const list = await screen.findByRole("list", { name: "Parts" });
     expect(screen.getByRole("heading", { level: 1, name: "Atlas" })).toBeTruthy();
-    expect(screen.getByText("Nothing is running hot right now.")).toBeTruthy();
+    // The same verdict as Home: the graphics card finding, not "Nothing is running hot".
+    expect(document.querySelector(".pc-head .sub")!.textContent).toBe("Graphics card runs hotter than it used to.");
     expect(within(list).getAllByRole("button")).toHaveLength(8);
     fireEvent.click(within(list).getByRole("button", { name: /NVIDIA GeForce RTX 4070 SUPER/ }));
     expect(await screen.findByRole("heading", { name: "NVIDIA GeForce RTX 4070 SUPER" })).toBeTruthy();
-    expect(screen.getByText("Temperature")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Temperature" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Ports" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByRole("region", { name: "Upgrades" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "All parts" }));

@@ -57,12 +57,13 @@ export function PCPage() {
   const closeUp = pc.kind === "tower";
   const fade = useCloseUpFade(picked === "motherboard" ? "motherboard" : picked === "gpu" && closeUp ? "gpu" : null);
   const list = Object.entries(parts);
-  // How the PC is doing, on every tab, so the tabs stay put when you switch between them.
-  const sub = partsSummary(list.map(([, v]) => v), pc.name, pc.online, unit);
   // The same pins and note as Home's 3D PC, on the whole PC; a part's own page has its readings instead.
   const [pick, setPick] = useState<HomePick>({ issue: null, part: null, lit: false });
   const shared = useMemo(() => ({ pick, setPick }), [pick]);
-  const { issues } = useHomeIssues();
+  const { issues, open } = useHomeIssues();
+  const inUnit = useTempText();
+  // How the PC is doing, on every tab, in the same words as Home, so the tabs stay put when you switch between them.
+  const sub = partsSummary(list.map(([, v]) => v), pc.name, pc.online, unit, open.map((i) => inUnit(i.title)));
   const openIssue = useOpenIssue();
   return (
     <PickContext.Provider value={shared}>
@@ -199,8 +200,8 @@ function Customize({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** One line that says what the parts list means: what needs a look, or that nothing does. */
-export function partsSummary(parts: Part[], name: string, online: boolean, unit: TempUnit = "c") {
+/** One line that says what the parts list means: what needs a look, or that nothing does. `open`: the titles of what Home lists as needing a look, so this page never says all is well while Home doesn't. */
+export function partsSummary(parts: Part[], name: string, online: boolean, unit: TempUnit = "c", open: string[] = []) {
   if (!parts.length) return `Rig hasn't read ${name}'s parts yet. They show up here once the Rig app on ${name} sends its first reading.`;
   const hot = parts.filter((p) => p.warn);
   if (hot.length === 1) {
@@ -208,6 +209,8 @@ export function partsSummary(parts: Part[], name: string, online: boolean, unit:
     return p.temp != null && p.limit ? `${p.type} is at ${formatTemp(p.temp, unit)}, ${limitWords(p.temp, p.limit, unit)}.` : `${p.type} needs a look. Open it to see why.`;
   }
   if (hot.length > 1) return `${hot.length} parts need a look: ${hot.map((p) => p.type.toLowerCase()).join(", ")}.`;
+  if (open.length === 1) return `${open[0]}.`;
+  if (open.length > 1) return `${open.length} things need a look. ${open[0]}.`;
   if (parts.some((p) => p.temp != null)) return online ? "Nothing is running hot right now." : "Nothing was running hot at the last reading.";
   return "Pick one for its specs, manual and drivers.";
 }

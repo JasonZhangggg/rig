@@ -87,16 +87,13 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
     <section className={`trange${hot ? " is-hot" : ""}`} aria-label="Temperature">
       <div className="trange-top">
         <div className="trange-now">
-          <span className="label">Temperature</span>
+          <span className="label">Now</span>
           <span key={Math.round(temp)} className="trange-big live-tick">{t(temp)}</span>
         </div>
         <div className={`trange-room${room.degrees < 0 ? " is-over" : ""}`}>
-          <p className="trange-fig"><b>{deg(room.degrees)}</b> {room.degrees < 0 ? "over its limit" : "to spare"}</p>
+          <p className="trange-fig"><b>{deg(room.degrees)}</b> {room.degrees < 0 ? "over its limit" : "to spare"}{room.from === "week" ? " at its hottest" : " now"}</p>
           <p className="trange-why">
-            {room.from === "week"
-              ? `At this week's hottest, ${dayWord(room.at!)}${room.game ? ` in ${room.game}` : ""}.`
-              : "Right now."}{" "}
-            It slows itself down from {t(limit)}.
+            {room.from === "week" ? `${cap(dayWord(room.at!))}${room.game ? ` in ${room.game}` : ""}. ` : ""}It slows itself down from {t(limit)}.
           </p>
         </div>
       </div>

@@ -28,8 +28,10 @@ describe("Temperature range", { timeout: 40000 }, () => {
   it("shows the graphics card against its limit and where it usually sits this week", async () => {
     const box = await openPart(/^Graphics card/);
     // Atlas's card hit 90°C in Cyberpunk this week, past the 88°C where it slows itself down: the room left says so.
-    expect(within(box).getByText(/over its limit/).textContent).toBe("2° over its limit");
-    within(box).getByText("At this week's hottest, yesterday in Cyberpunk 2077. It slows itself down from 88°C.");
+    // The figure is the week's hottest, said so apart from the reading now.
+    expect(within(box).getByText(/over its limit/).textContent).toBe("2° over its limit at its hottest");
+    expect(within(box).getAllByText("Now").length).toBeGreaterThan(0);
+    within(box).getByText("Yesterday in Cyberpunk 2077. It slows itself down from 88°C.");
     const ribbon = within(box).getByRole("img");
     expect(ribbon.getAttribute("aria-label")).toMatch(/^Now \d+°C\. Usually \d+°C to \d+°C in games\. Usually \d+°C to \d+°C at rest\. It slows itself down from 88°C\.$/);
     for (const zone of ["Cool", "Normal", "Warm", "Near the limit"]) within(box).getByText(zone);
@@ -44,7 +46,7 @@ describe("Temperature range", { timeout: 40000 }, () => {
     const box = await openPart(/^Processor/);
     expect(within(box).getByRole("img").getAttribute("aria-label")).toMatch(/It slows itself down from \d+°C\.$/);
     // The room left, as one figure: "22° to spare".
-    within(box).getByText((_, el) => el?.tagName === "P" && /^\d+° (to spare|over its limit)$/.test(el.textContent ?? ""));
+    within(box).getByText((_, el) => el?.tagName === "P" && /^\d+° (to spare|over its limit)( now| at its hottest)$/.test(el.textContent ?? ""));
   });
 });
 

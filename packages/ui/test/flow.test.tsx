@@ -38,6 +38,19 @@ describe("Home's next step", () => {
   });
 });
 
+describe("One verdict", () => {
+  it("My PC says what Home says needs a look, never that nothing is running hot", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText("Things to look at");
+    const top = list().getAllByRole("button").find((b) => b.classList.contains("f-todo-row") && /warn|bad/.test(b.className))!;
+    const title = top.querySelector("b")!.textContent!;
+    location.hash = "pc";
+    const sub = await waitFor(() => { const p = document.querySelector(".pc-head .sub"); expect(p).toBeTruthy(); return p!; });
+    expect(sub.textContent).not.toMatch(/Nothing is running hot/);
+    expect(sub.textContent).toContain(title);
+  });
+});
+
 describe("A fix from Home", () => {
   it("asks before in the present tense, then closes every sheet and ends on Done with Undo", async () => {
     render(<RigApp client={new DemoClient()} />);
