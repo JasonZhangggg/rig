@@ -185,3 +185,18 @@ describe("the demo's approval cards", () => {
     expect((await demo.previewStep("demo-atlas", { kind: "command", cmd: uninstall.cmd }, false)).outcome).toBe("ready");
   });
 });
+
+describe("the demo's answers", () => {
+  it("answers Home's graphics card finding from its own question, not the demo's catch-all", async () => {
+    const demo = new DemoClient();
+    const pc = (await demo.machines())[0];
+    const finding = pc.alerts?.find((a) => a.part === "gpu" && a.ask);
+    expect(finding).toBeTruthy();
+    let text = "";
+    const steps: string[][] = [];
+    await demo.chat(pc.id, [{ id: "q", from: "you", text: finding!.ask! }], (e) => { if (e.type === "text") text += e.text; if (e.type === "steps") steps.push(e.steps); });
+    expect(text).not.toMatch(/This is the demo/);
+    expect(text).toMatch(/dust/);
+    expect(steps).toHaveLength(1);
+  });
+});

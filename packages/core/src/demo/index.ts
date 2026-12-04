@@ -558,6 +558,14 @@ export class DemoClient implements RigClient {
       await ready();
       const steps = fixSteps([{ kind: "display.refreshRate", display: display.name, hz: display.maxRefreshHz }]);
       onEvent({ type: "proposal", proposal: { id: uid(), title: `Run ${display.name} at ${display.maxRefreshHz} Hz`, steps, tier: 1, rows: await this.preview(id, steps), status: "waiting" } });
+    } else if (/graphics card/.test(q) && /up from/.test(q)) {
+      // Home's finding about a part running warmer than it used to.
+      await doing("Reading your temperature history");
+      await doing("Comparing the same game, then and now");
+      await say("It's warmer than it used to be in the same game at the same settings, so the card is working the same and cooling worse. That's almost always dust on the intake filters or in the card's fans. It's still under its limit, so nothing is wrong yet, and cleaning takes about ten minutes.");
+      await doing("Writing out the steps");
+      onEvent({ type: "steps", steps: ["Shut down and unplug the PC.", "Take off the front panel and rinse or vacuum the mesh filter.", "Blow the dust out of the graphics card's fans with short bursts of air.", "Play the same game again and check Logs: it should be back near its usual."] });
+      onEvent({ type: "sources", sources: [{ label: "Your temperature history, 30 days", kind: "Your PC" }] });
     } else if (/loud|hot|fan|temp|noise|dust/.test(q)) {
       await doing("Looking at your temperatures");
       await doing("Looking at your fans");
