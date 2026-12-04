@@ -38,6 +38,7 @@ function OpenStartupApps() {
   const [want, setWant] = useState<Record<string, boolean>>({});
   const [order] = useState(() => [...apps].sort((a, b) => Number(b.enabled) - Number(a.enabled)).map((a) => a.name));
   const [reading, setReading] = useState(false);
+  const reviewBtn = useRef<HTMLButtonElement>(null);
   const place = (name: string) => { const i = order.indexOf(name); return i < 0 ? order.length : i; };
   const list = [...apps].sort((a, b) => place(a.name) - place(b.name));
   const onOf = (a: StartupAppView) => want[a.name] ?? a.enabled;
@@ -83,7 +84,7 @@ function OpenStartupApps() {
               : `Rig hasn't read which apps start with Windows on ${pc.name} yet.`}
           </p>
           {canChange && suggested.length > 0 && (
-            <button className="btn ghost sm su-suggest" type="button" onClick={() => setWant((w) => ({ ...w, ...Object.fromEntries(suggested.map((a) => [a.name, false])) }))}>
+            <button className="btn ghost sm su-suggest" type="button" onClick={() => { setWant((w) => ({ ...w, ...Object.fromEntries(suggested.map((a) => [a.name, false])) })); requestAnimationFrame(() => reviewBtn.current?.focus()); }}>
               {suggested.length === 1 ? "Turn off the one Rig suggests" : `Turn off the ${suggested.length} Rig suggests`}
             </button>
           )}
@@ -109,7 +110,7 @@ function OpenStartupApps() {
           <button className="btn ghost su-ask" type="button" onClick={askRig}>Ask Rig about these</button>
           <button className="btn ghost" type="button" onClick={close}>{canChange && n ? "Cancel" : "Close"}</button>
           {canChange && (
-            <button className="btn primary" type="button" disabled={!n || busy} onClick={() => void go()}>
+            <button ref={reviewBtn} className="btn primary" type="button" disabled={!n || busy} onClick={() => void go()}>
               {reading ? "Reading settings…" : n === 0 ? "Review changes" : n === 1 ? "Review 1 change" : `Review ${n} changes`}
             </button>
           )}

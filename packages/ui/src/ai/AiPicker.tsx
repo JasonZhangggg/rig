@@ -25,7 +25,10 @@ export function AiPicker() {
 function OpenPicker({ store, state }: { store: AiStore; state: AiState }) {
   const { toast } = useActions();
   const box = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLHeadingElement>(null);
   useModal(box, true);
+  // Focus starts on the question, so a screen reader reads it first and no way looks picked.
+  useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
   useAiRecheck(store);
   const [picked, setPicked] = useState<AiMode | null>(state.mode ?? null);
   // Where only one way runs, as on the website, it's already the pick: its setup is open, with nothing to choose first.
@@ -51,7 +54,7 @@ function OpenPicker({ store, state }: { store: AiStore; state: AiState }) {
     <div className="scrim ai-scrim" ref={box}>
       <div className="sheet ai-sheet" role="dialog" aria-modal="true" aria-labelledby="ai-title" aria-describedby="ai-sub">
         <div className="sheet-head">
-          <h2 id="ai-title" className="plain-h">How should Rig's AI run?</h2>
+          <h2 id="ai-title" ref={head} tabIndex={-1} className="plain-h">How should Rig's AI run?</h2>
           <p id="ai-sub" className="muted">{state.mode ? "On your own Claude, never on Rig's." : "On your own Claude, never on Rig's. You can change this in Settings."}</p>
         </div>
         <div className="ai-sheet-body">

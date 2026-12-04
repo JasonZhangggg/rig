@@ -106,8 +106,8 @@ describe("Rig app on demo data", () => {
 
     const main = await screen.findByRole("main");
     // Newest change first: the one just made.
-    fireEvent.click((await within(main).findAllByRole("button", { name: /^Undo$/i }))[0]);
-    await within(main).findByRole("button", { name: /^Redo$/i });
+    fireEvent.click((await within(main).findAllByRole("button", { name: /^Undo: /i }))[0]);
+    await within(main).findByRole("button", { name: /^Redo: /i });
   });
 });
 

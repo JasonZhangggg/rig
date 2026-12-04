@@ -2,10 +2,11 @@
 // finding saying what opening it does without needing a pointer.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { DemoClient } from "@rig/core/demo";
+import { createDemoAi, DemoClient } from "@rig/core/demo";
 
 vi.mock("../src/scene", () => ({
-  createScene: () => new Proxy({}, { get: () => () => {} }),
+  createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
+    new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
 }));
 vi.mock("../src/styles/index.css", () => ({}));
 
@@ -102,6 +103,71 @@ describe("Why was it loud last night", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Ask why" }, { timeout: 5000 }));
     await waitFor(() => expect(location.hash).toBe("#chat"));
     expect(await screen.findByText("Why were my fans loud last night?")).toBeTruthy();
+  });
+});
+
+describe("Focus follows", () => {
+  it("lands on the AI picker's question when it opens", async () => {
+    render(<RigApp client={new DemoClient()} host={{ ai: createDemoAi({ checkMs: 10, connectMs: 60, signInMs: 40 }) }} />);
+    const dialog = await screen.findByRole("dialog", { name: "How should Rig's AI run?" });
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole("heading", { name: "How should Rig's AI run?" })));
+  });
+
+  it("moves to Review after Rig's suggestions are set in Startup apps", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /8 apps start with Windows/ }));
+    const list = within(await screen.findByRole("dialog", { name: "Startup apps" }));
+    fireEvent.click(list.getByRole("button", { name: "Turn off the 5 Rig suggests" }));
+    await waitFor(() => expect(document.activeElement).toBe(list.getByRole("button", { name: "Review 5 changes" })));
+  });
+
+  it("goes to a part's name when it's picked, and stays in the box after Send", { timeout: 20000 }, async () => {
+    location.hash = "pc";
+    render(<RigApp client={new DemoClient()} />);
+    const parts = await screen.findByRole("list", { name: "Parts" }, { timeout: 5000 });
+    const gpu = within(parts).getByRole("button", { name: /NVIDIA GeForce RTX 4070 SUPER/ });
+    gpu.focus();
+    fireEvent.click(gpu);
+    const head = await screen.findByRole("heading", { level: 1, name: "NVIDIA GeForce RTX 4070 SUPER" });
+    await waitFor(() => expect(document.activeElement).toBe(head));
+
+    location.hash = "chat";
+    const box = await screen.findByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: "Is 76° fine for my graphics card?" } });
+    const send = screen.getByRole("button", { name: "Send" });
+    send.focus();
+    fireEvent.click(send);
+    expect(document.activeElement).toBe(box);
+  });
+});
+
+describe("Back", () => {
+  it("goes from a part to the parts list, with the part in the address", { timeout: 20000 }, async () => {
+    location.hash = "pc";
+    render(<RigApp client={new DemoClient()} />);
+    const parts = await screen.findByRole("list", { name: "Parts" }, { timeout: 5000 });
+    fireEvent.click(within(parts).getByRole("button", { name: /NVIDIA GeForce RTX 4070 SUPER/ }));
+    await screen.findByRole("heading", { level: 1, name: "NVIDIA GeForce RTX 4070 SUPER" });
+    await waitFor(() => expect(location.hash).toBe("#pc/gpu"));
+    history.back();
+    await waitFor(() => expect(location.hash).toBe("#pc"));
+    expect(await screen.findByRole("list", { name: "Parts" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Atlas" })).toBeTruthy();
+  });
+});
+
+describe("Ctrl K", () => {
+  it("shows only the filter tabs that have something, and none when nothing matches", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText("Things to look at");
+    fireEvent.click(screen.getByRole("button", { name: /Search or ask/ }));
+    const palette = within(screen.getByRole("dialog", { name: "Search" }));
+    fireEvent.change(palette.getByRole("textbox", { name: "Search" }), { target: { value: "graphics" } });
+    const tabs = palette.getAllByRole("tab");
+    for (const t of tabs) expect(t.querySelector("span")!.textContent).not.toBe("0");
+    fireEvent.change(palette.getByRole("textbox", { name: "Search" }), { target: { value: "qwxz" } });
+    expect(palette.queryByRole("tablist")).toBeNull();
+    expect(palette.getByText(/Ask Rig about "qwxz"/)).toBeTruthy();
   });
 });
 

@@ -65,11 +65,11 @@ describe("Changes", () => {
     await go("changes");
     const day = await screen.findByRole("region", { name: fiveDaysAgo() });
     const g = slow(client, "undo");
-    fireEvent.click(within(day).getByRole("button", { name: "Undo" }));
+    fireEvent.click(within(day).getByRole("button", { name: /^Undo: / }));
     const busy = within(day).getByRole("button", { name: "Undoing…" }) as HTMLButtonElement;
     expect(busy.disabled).toBe(true);
     await g.open();
-    const redo = await within(day).findByRole("button", { name: "Redo" }) as HTMLButtonElement;
+    const redo = await within(day).findByRole("button", { name: /^Redo: / }) as HTMLButtonElement;
     expect(redo.disabled).toBe(false);
   });
 
@@ -91,7 +91,7 @@ describe("Changes", () => {
     fireEvent.click(details);
     expect(details.getAttribute("aria-expanded")).toBe("true");
 
-    const undo = within(day).getAllByRole("button", { name: "Undo" })[0];
+    const undo = within(day).getAllByRole("button", { name: /^Undo: / })[0];
     fireEvent.click(undo);
     await waitFor(() => expect(within(day).queryByText("Turned off NVIDIA Broadcast at startup")).toBeNull());
     expect(within(day).getByRole("button", { name: "Details: Turned off Xbox Game Bar at startup" }).getAttribute("aria-expanded")).toBe("true");

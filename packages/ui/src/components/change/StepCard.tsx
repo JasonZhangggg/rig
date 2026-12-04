@@ -192,10 +192,11 @@ interface TierProps extends HelperCardProps { look: Look; verdict: Allowed; read
 function Body({ look, ready, tainted, retry, risk, undo, noUndo }: TierProps & { risk: ReactNode; undo: ReactNode; noUndo: boolean }) {
   return (
     <>
-      <GlanceFrame label={look.whatLabel} what={look.what(ready)} risk={risk} undo={undo} noUndo={noUndo} />
+      {/* The plain sentence first; the paths and values it touches come after it. */}
       {tainted && <OutsideText />}
+      <div className="cc-facts">{look.says}</div>
+      <GlanceFrame label={look.whatLabel} what={look.what(ready)} risk={risk} undo={undo} noUndo={noUndo} />
       <div className="cc-facts">
-        {look.says}
         {look.facts(ready)}
         {retry && <p className="cc-note" role="status">{retry}</p>}
       </div>

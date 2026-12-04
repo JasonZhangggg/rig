@@ -18,6 +18,8 @@ input,
 select { font: inherit; font-feature-settings: inherit; color: inherit; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* A heading that takes focus to start a page or dialog is a place to start reading, not a control: no ring. */
+h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none; }
 h1,
 h2,
 h3 { font-family: var(--font); margin: 0; text-wrap: balance; }

@@ -151,6 +151,7 @@ function OpenPalette() {
     return terms.every((t) => text.includes(t));
   });
   const counts = matched.reduce<Record<string, number>>((a, i) => ({ ...a, [i.kind]: (a[i.kind] ?? 0) + 1 }), {});
+  const tabs = (["all", "parts", "manuals", "changes", "games", "upgrades", "logs"] as const).filter((t) => t === "all" || t === tab || counts[t]);
   const shown = tab === "all"
     ? [...matched.filter((i) => i.kind !== "settings").slice(0, 9), ...matched.filter((i) => i.kind === "settings")]
     : matched.filter((i) => i.kind === tab).slice(0, 20);
@@ -181,13 +182,14 @@ function OpenPalette() {
           <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} placeholder="Search parts, manuals, games and logs" aria-label="Search" />
           <kbd>Esc</kbd>
         </div>
-        <div className="pal-tabs" role="tablist" aria-label="Show" onKeyDown={arrowKeys("tab")}>
-          {(["all", "parts", "manuals", "changes", "games", "upgrades", "logs"] as const).map((t) => (
+        {/* Only the kinds that have something for what's typed, and none at all when only All would be left. */}
+        {tabs.length > 1 && <div className="pal-tabs" role="tablist" aria-label="Show" onKeyDown={arrowKeys("tab")}>
+          {tabs.map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} onClick={() => { setTab(t); setActive(0); input.current?.focus(); }}>
               {t === "all" ? "All" : kindLabel[t]}<span>{t === "all" ? matched.length : counts[t] ?? 0}</span>
             </button>
           ))}
-        </div>
+        </div>}
         <div className="pal-body">
           {groups.map(([k, list]) => (
             <div key={k} className="pal-group">

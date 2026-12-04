@@ -180,10 +180,13 @@ const unseenOf = (list: Change[], s: SeenChanges) => list.filter((c) => time(c.a
 /** The views of the Logs page, where a log opens in place. */
 const logRoutes: Route[] = ["logs", "recorded", "events"];
 
-function routeFromHash(): Route {
-  const h = location.hash.replace("#", "") as Route;
+/** The page in the address. A part on My PC is "#pc/gpu", so Back from a part goes to the parts list. */
+function routeFromHash(hash = location.hash): Route {
+  const h = hash.replace("#", "").replace(/^pc\/.*$/, "pc") as Route;
   return routes.includes(h) ? h : "overview";
 }
+/** The part in the address, as "#pc/gpu" names it. */
+const partFromHash = (hash = location.hash) => /^#pc\/(.+)$/.exec(hash)?.[1] ?? null;
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -385,9 +388,9 @@ export const STALL_MS = 45_000;
 
 export function AppProvider({ client, host = noHost, children, fallback, stallMs = STALL_MS }: { client: RigClient; host?: AppHost; children: ReactNode; fallback: (state: Pending, retry: () => void, reason: string | null, word: "PC" | "laptop") => ReactNode; stallMs?: number }) {
   const [ui, setUI] = useState<UI>(() => ({
-    route: routeFromHash(),
+    route: routeFromHash(), selected: partFromHash(),
     pcId: storage.get("rig.pc"),
-    exploded: false, selected: null, tab: "live", shopCat: null, range: "7d",
+    exploded: false, tab: "live", shopCat: null, range: "7d",
     review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, logsAt: null, sideMini: storage.get("rig.sideMini") === "1", recordingId: null,
     tempUnit: storedTempUnit(),
   }));
@@ -480,10 +483,20 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   }, [data.pc, data.pcs, ui.pcId]);
 
   useEffect(() => {
-    const on = () => set({ route: routeFromHash() });
+    const on = (e: HashChangeEvent) => {
+      const part = partFromHash();
+      // A part's address picks it; going from a part's address to "#pc", as Back does, goes back to the list.
+      set({ route: routeFromHash(), ...(part ? { selected: part } : location.hash === "#pc" && partFromHash(e.oldURL ? e.oldURL.slice(e.oldURL.indexOf("#")) : "") ? { selected: null } : {}) });
+    };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, [set]);
+  // The part on screen goes in the address as a step of its own, so Back returns to the parts list.
+  useEffect(() => {
+    if (ui.route !== "pc") return;
+    const want = ui.selected ? `#pc/${ui.selected}` : "#pc";
+    if (location.hash !== want && (ui.selected || partFromHash())) location.hash = want;
+  }, [ui.route, ui.selected]);
   useEffect(() => { storage.set("rig.sideMini", ui.sideMini ? "1" : "0"); }, [ui.sideMini]);
   useEffect(() => { storage.set("rig.tempUnit", ui.tempUnit); }, [ui.tempUnit]);
   useEffect(() => {

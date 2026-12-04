@@ -216,7 +216,7 @@ function Entry({ c }: { c: Change }) {
   return (
     <Row name={c.title} title={c.title} meta={meta} time={clock(c.at)} at={c.at}
       mark={c.status === "undone" ? "hollow" : "dot"} tag={c.status === "undone" && <StatusChip status="undone" />}
-      action={client.caps.applyChanges && canToggle && <button className="btn sm" type="button" aria-label={`${c.status === "applied" ? "Undo" : "Redo"}: ${c.title}`} disabled={busy} onClick={toggle}>{word}</button>}
+      action={client.caps.applyChanges && canToggle && <button className="btn sm" type="button" aria-label={busy ? undefined : `${word}: ${c.title}`} disabled={busy} onClick={toggle}>{word}</button>}
       details={<>
         {(c.why || c.result) && <p className="muted">{[c.why, c.result].filter(Boolean).join(" ")}</p>}
         {c.diff.length > 0 && <div className="diff-wrap"><DiffTable rows={c.diff} done={c.status} /></div>}

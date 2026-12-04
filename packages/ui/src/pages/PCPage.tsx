@@ -257,11 +257,14 @@ function PartsList() {
 
 /** The page title while a part is open: what the part is. The way back to every part sits in the 3D view. */
 function PartHead({ part }: { part: Part }) {
+  // Picking a part moves the keyboard to its name, so what comes next is the part's own page.
+  const h = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (document.activeElement === document.body || document.activeElement?.closest(".pc-side, .stage-card")) h.current?.focus({ preventScroll: true }); }, [part.name]);
   return (
     <div className="page-head part-head">
       <div>
         {part.type !== part.name && <p className="part-kind">{part.type}</p>}
-        <h1>{part.name}</h1>
+        <h1 ref={h} tabIndex={-1}>{part.name}</h1>
         {part.sub && <p className="sub">{part.sub}</p>}
       </div>
     </div>

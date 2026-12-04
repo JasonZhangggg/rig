@@ -32,8 +32,10 @@ export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean }>(funct
   const send = () => {
     if (answering || !q.trim()) return;
     ask(q);
-    // While Rig's AI can't answer, the question stays in the box for once it can.
+    // While Rig's AI can't answer, the question stays in the box for once it can. Either way the box keeps the
+    // keyboard, so the next question can be typed straight away.
     if (!blocked) setQ("");
+    own.current?.focus({ preventScroll: true });
   };
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }

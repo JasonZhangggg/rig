@@ -206,6 +206,15 @@ describe("the red card", () => {
     expect(screen.getByRole("textbox", { name: /Type lower to turn on Apply/ })).toBeTruthy();
   });
 
+  it("says the plain sentence before the paths it touches, after what can't be undone", () => {
+    show(one(lowersDefender, true));
+    const sentence = screen.getByText("Turns off Defender's virus checks by policy.");
+    const glanceBox = document.querySelector(".cc-glance")!;
+    const lead = screen.getByRole("note");
+    expect(lead.compareDocumentPosition(sentence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sentence.compareDocumentPosition(glanceBox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("can't promise an undo when the undo itself can't be sure", () => {
     show(one(emptiesLog, true));
     expect(screen.getByRole("note").textContent).toMatch(/^Rig can't promise to undo this\./);
