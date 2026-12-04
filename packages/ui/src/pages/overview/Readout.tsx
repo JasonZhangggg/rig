@@ -46,7 +46,7 @@ export function Readout({ name, figures = true }: { name: string | null; figures
         aria-label={known ? `Health score ${pc.health} of 100` : "No health score yet"}
         {...(known ? { tabIndex: 0, ...t.on(scoreTipOf(pc.breakdown, inUnit), "below") } : {})}
       >
-        {/* The ring fills with the score: jade while the PC is well, so a high score never reads as a warning. */}
+        {/* The ring fills with the score: brass while the PC is well, as a switch that is on; terracotta only when it needs a look. */}
         <svg viewBox="0 0 100 100" aria-hidden="true">
           <circle className="tr" cx="50" cy="50" r="45" />
           {known && <circle className="vl" cx="50" cy="50" r="45" pathLength="100" strokeDasharray={`${pc.health} 100`} transform="rotate(-90 50 50)" />}

@@ -7,6 +7,7 @@ import { Grid, type Mode } from "./overview/Grid";
 import { COLS, KINDS, SIZE_LABEL, kindTitle, addCell, arrange, cellsFor, defaultWidget, dragFlow, fullRows, kindOf, orderOf, phoneOrder, presetCells, presetOf, resizeFlow, sizeLabel, stepTarget, syncLayouts, update, type Bp, type Dir, type Kind, type SizeName, type Tone, type Widget } from "./overview/layout";
 import { Gallery, type Point } from "./overview/Gallery";
 import { DashOptions, ResetConfirm, WidgetOptions, type Place } from "./overview/Options";
+import { DayByDay } from "./overview/DayByDay";
 import { Popover } from "./overview/Popover";
 import { TempsCard, type TempsStyle } from "./overview/TempsCard";
 import { dashboardKey, useDashboard } from "./overview/useDashboard";
@@ -128,6 +129,8 @@ export function Overview() {
     setSaid(board.undo() ? "Undone." : "Nothing to undo.");
   }, [board.undo]);
 
+  // The questions to ask show once: in their own widget when it is on Home, otherwise under Things to look at.
+  const asksShown = shown.some((w) => w.kind === "asks");
   const render = useCallback((w: Widget, box: TileBox) => {
     const props = { style: w.style, opts: w.opts, box, editing };
     const compact = box.size === "s" || box.rows < fullRows(w.kind);
@@ -136,7 +139,7 @@ export function Overview() {
       case "model": return <ModelWidget {...props} views={views} />;
       case "pc": return <PCWidget {...props} points={points} />;
       case "health": return <HealthWidget {...props} />;
-      case "todo": return <TodoWidget {...props} />;
+      case "todo": return <TodoWidget {...props} asks={!asksShown} />;
       case "asks": return <AsksWidget {...props} />;
       case "storage": return <StorageWidget {...props} />;
       case "live": return <LiveWidget {...props} />;
@@ -151,6 +154,12 @@ export function Overview() {
       case "logs": return <LogsWidget {...props} />;
       case "manuals": return <ManualsWidget {...props} />;
       case "safety": return <SafetyWidget {...props} />;
+      case "week": return (
+        <DayByDay
+          temps={week?.temps ?? null} evenings={week?.evenings ?? null} name={pc.name} kind={pc.kind} days={Number(o.days)} compact={compact}
+          games={o.games !== false} figure={o.figure !== false} summary={o.summary !== false}
+        />
+      );
       case "temps": return (
         <TempsCard
           temps={week?.temps ?? null} name={pc.name} kind={pc.kind} style={w.style as TempsStyle} days={Number(o.days)} compact={compact}
@@ -170,7 +179,7 @@ export function Overview() {
         />
       );
     }
-  }, [editing, views, week, points, pc.name, pc.fans]);
+  }, [editing, views, week, points, pc.name, pc.fans, asksShown]);
 
   const list = mode === "phone";
   const bpNow: Bp = mode === "md" ? "md" : "lg";

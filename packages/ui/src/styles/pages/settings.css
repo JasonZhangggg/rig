@@ -5,8 +5,6 @@
    the control on the right. */
 .set-list { width: 100%; max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 64px; padding: 20px 0 32px; }
 /* The section in view, after the page's name in the bar. */
-.set-crumb { display: inline-flex; align-items: baseline; gap: 10px; color: var(--text-3); font-size: 14px; }
-.set-crumb::before { content: "/"; color: var(--line-strong); }
 
 .set-section { display: grid; gap: 20px; scroll-margin-top: calc(var(--bar) + 28px); }
 .set-head { display: grid; gap: 4px; }

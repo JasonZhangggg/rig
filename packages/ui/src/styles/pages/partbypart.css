@@ -7,9 +7,9 @@
 .pbp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; min-height: 28px; }
 .pbp-says { max-width: 46em; text-wrap: pretty; }
 .pbp-head .f-kicker { display: flex; align-items: center; gap: 10px; color: var(--text); font: var(--t-title); }
-/* The readings are live: a small jade dot that breathes says so. */
-.pbp-live { display: inline-flex; align-items: center; gap: 6px; color: var(--good-text); font: var(--t-label); }
-.pbp-live i { width: 6px; height: 6px; border-radius: 50%; background: var(--good); animation: f-live 2.4s ease-in-out infinite; }
+/* The readings are live: a small dot that breathes says so, in the brass every "this is on" takes. */
+.pbp-live { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font: var(--t-label); }
+.pbp-live i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: f-live 2.4s ease-in-out infinite; }
 @keyframes f-live { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .pbp-live i { animation: none; } }
 .pbp-says > span { color: var(--text); font: 400 14px/1.5 var(--font); }
@@ -39,8 +39,9 @@
 .pbp-row b { font-weight: 500; }
 .pbp-name { display: flex; align-items: center; gap: 8px; }
 .pbp-name > i { display: none; }
-.pbp-name b { min-width: 0; overflow: hidden; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
-.pbp-name small { margin-left: 4px; color: var(--text-3); font-size: 13px; font-weight: 400; }
+/* The part in plain words over its model, each on a line of its own, so neither is cut short. */
+.pbp-name b { min-width: 0; display: grid; font-size: 13px; line-height: 18px; }
+.pbp-name small { color: var(--text-3); font-size: 12px; font-weight: 400; line-height: 16px; overflow-wrap: anywhere; }
 .pbp-state { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; font-size: 13px; line-height: 18px; }
 .pbp-state > span { color: var(--text-3); }
 .pbp-now { text-align: right; }
@@ -63,6 +64,10 @@
 .pbp-band { top: 5px; bottom: 5px; border-radius: 3px; background: var(--data); }
 .pbp-high { top: 3px; bottom: 3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--data-mark); }
 .pbp-high.look { background: var(--look); }
+/* The dot glides to each new reading. It moves by transform, in shares of the track's width, so nothing is laid out again. */
+.pbp-track { container-type: inline-size; }
+.pbp-dot { left: 0; transform: translateX(calc(var(--at, 0) * 1cqw)); transition: transform 600ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .pbp-dot { transition: none; } }
 .pbp-dot { top: 3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
 .pbp-dot.look { background: var(--look); }
 
@@ -81,7 +86,7 @@
   .pbp-name { grid-area: name; }
   .pbp-now { grid-area: now; }
   .pbp-week { grid-area: track; }
-  .pbp-state { grid-area: state; padding-left: 16px; font-size: 12px; }
+  .pbp-state { grid-area: state; font-size: 12px; }
   .pbp-head h2, .pbp-head p { font-size: 14px; }
 }
 @container pbp (max-width: 420px) {

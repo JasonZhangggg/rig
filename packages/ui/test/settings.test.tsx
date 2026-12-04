@@ -29,6 +29,8 @@ describe("Settings", () => {
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const main = await screen.findByRole("main");
     expect(await within(main).findByRole("heading", { name: "Settings" })).toBeTruthy();
+    // The page shows every section, so its title names the page alone, not the one section at the top.
+    expect(within(main).getByRole("heading", { level: 1 }).parentElement!.textContent).toBe("Settings");
     expect(within(main).getByText("demo@rig.app")).toBeTruthy();
     expect(within(main).getByText(/demo account, so it can't be deleted/)).toBeTruthy();
     expect((within(main).getByRole("button", { name: "Delete account" }) as HTMLButtonElement).disabled).toBe(true);

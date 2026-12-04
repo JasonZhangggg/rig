@@ -200,7 +200,8 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
 
 // ----- Things to look at -----
 
-export function TodoWidget({ style, opts, box }: WidgetProps) {
+/** `asks`: whether its closing row of questions may show. Home turns it off when the Ask Rig widget is on the page. */
+export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { asks?: boolean }) {
   const { pc, ask } = useApp();
   const inUnit = useTempText();
   const openIssue = useOpenIssue();
@@ -241,6 +242,13 @@ export function TodoWidget({ style, opts, box }: WidgetProps) {
         </ul>
       ) : (
         <div className="f-todo-empty"><i className="f-todo-ico"><Status sev="ok" /></i><p>Nothing to look at. Rig keeps watching while you use {pc.name}.</p></div>
+      )}
+      {/* A few questions close the tile, so the next step after reading the list is one press away. */}
+      {asks && on(opts, "asks") && style !== "compact" && (
+        <div className="f-todo-asks" role="group" aria-labelledby="f-todo-asks">
+          <h3 id="f-todo-asks">Ask Rig</h3>
+          <div>{questions(pc.name).slice(0, 3).map((q) => <button key={q} type="button" onClick={() => ask(q)}>{q}</button>)}</div>
+        </div>
       )}
     </section>
   );

@@ -75,12 +75,11 @@ export function Settings() {
       setSectionInView(null);
     };
   }, [ids]);
-  const here = useSectionInView();
-  const current = shown.find((s) => s.id === here);
   return (
     <div className="page set-page">
       <div className="page-head">
-        <div><h1>Settings</h1>{current && <span className="sub set-crumb" aria-hidden="true">{current.title}</span>}</div>
+        {/* The page shows every section, and the sidebar marks the one in view, so the title names the page alone. */}
+        <div><h1>Settings</h1></div>
       </div>
       <div className="set-list">
         {main.map((s) => <SettingsSection key={s.id} id={s.id} title={s.title} intro={introOf(s, word)}><s.Body /></SettingsSection>)}

@@ -4,7 +4,7 @@ import { useApp, useTemp } from "../../state";
 import { useTip, type TipContent } from "../../components/Tip";
 import { partHue, shortType } from "../shared";
 import { isPlaceholderName } from "../partNames";
-import { useFit } from "./parts";
+import { useEased, useFit } from "./parts";
 import { Go, type TileBox } from "./widgets";
 
 /** Each part in plain words. */
@@ -143,9 +143,16 @@ function Track({ r, asleep, on }: { r: PartRow; asleep: boolean; on?: ReturnType
       {r.limit != null && r.limit < r.scale.max && <i className="pbp-zone" style={{ left: pos(r.limit) }} />}
       {r.usual && <i className="pbp-band" style={bandAt(at(r, r.usual.lo), at(r, r.usual.hi))} />}
       {r.high && <i className={`pbp-high${r.ranHot ? " look" : ""}`} style={{ left: pos(r.high.value) }} />}
-      {r.now != null && <i className={`pbp-dot${r.state === "hot" || r.state === "slowing" ? " look" : ""}`} style={{ left: pos(r.now) }} />}
+      {r.now != null && <i className={`pbp-dot${r.state === "hot" || r.state === "slowing" ? " look" : ""}`} style={{ "--at": at(r, r.now).toFixed(2) } as CSSProperties} />}
     </span>
   );
+}
+
+/** The reading now. It eases to each new reading, so the list is alive without a figure ever jumping. */
+function Now({ r, parts }: { r: PartRow; parts: (r: PartRow, v: number) => [string, string] }) {
+  const v = useEased(r.now);
+  const [num, unit] = v != null ? parts(r, v) : ["–", ""];
+  return <b>{num}{unit && <small>{unit === "rpm" ? ` ${unit}` : unit}</small>}</b>;
 }
 
 /** Home's PC widget as a calm list: one row per part, with its reading now against its own usual and its limit. */
@@ -181,7 +188,6 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
           // Asleep, the part keeps its week: the usual band and highest from when it last worked.
           const asleep = r.now == null && !!p.asleep;
           const state = stateOf(r, asleep, pc.battery), week = loading && (r.state !== "unread" || asleep) ? null : weekOf(r, !view.usualWhen, fmt.said, asleep);
-          const [num, unit] = r.now != null ? fmt.parts(r, r.now) : ["–", ""];
           const tip = loading ? null : trackTip(r, r.id === "gpu" ? graphicsWord(pc.kind) : plain.label, fmt.said);
           return (
             <li key={r.id}>
@@ -191,7 +197,7 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
                   <b>{r.id === "gpu" ? graphicsWord(pc.kind) : plain.label}{model && <small> {model}</small>}</b>
                 </span>
                 <span className="pbp-now">
-                  <b>{num}{unit && <small>{unit === "rpm" ? ` ${unit}` : unit}</small>}</b>
+                  <Now r={r} parts={fmt.parts} />
                 </span>
                 <span className="pbp-week">
                   <Track r={r} asleep={asleep} on={tip ? t.on(tip) : undefined} />

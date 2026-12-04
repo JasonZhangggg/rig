@@ -23,18 +23,18 @@ describe("the saved layout", () => {
     expect(parseDashboard(JSON.stringify({ v: LAYOUT_VERSION + 1, widgets: [] }))).toEqual(fallback);
   });
 
-  it("starts with the PC in 3D down the left, what needs a look and its parts beside it, the week under them, and no gaps", () => {
+  it("starts with the PC in 3D beside what needs a look, then its parts beside the week day by day, and no gaps", () => {
     const d = defaultDashboard();
     const lg = d.layouts.lg!;
-    expect(orderOf(lg)).toEqual(["model", "todo", "pc", "evenings"]);
+    expect(orderOf(lg)).toEqual(["model", "todo", "pc", "week"]);
     expect(at(lg, "model")).toMatchObject({ x: 0, y: 0, w: 5 });
     expect(at(lg, "todo")).toMatchObject({ x: 5, y: 0, w: 7 });
-    expect(at(lg, "pc")).toMatchObject({ x: 5, w: 7 });
-    // The PC is as tall as the two beside it, so the row ends level.
-    expect(at(lg, "model")!.h).toBe(at(lg, "todo")!.h + at(lg, "pc")!.h);
-    expect(at(lg, "evenings")).toMatchObject({ x: 0, w: 12 });
+    // Each row's two tiles are as tall as each other, so both rows end level and nothing is left empty under the PC.
+    expect(at(lg, "model")!.h).toBe(at(lg, "todo")!.h);
+    expect(at(lg, "pc")).toMatchObject({ x: 0, w: 7 });
+    expect(at(lg, "week")).toMatchObject({ x: 7, w: 5, h: at(lg, "pc")!.h });
     // The readout over the grid has the score, so Health waits in Add widget with Storage, the other charts and Ask Rig.
-    expect(d.widgets.filter((w) => !w.hidden).map((w) => w.kind).sort()).toEqual(["evenings", "model", "pc", "todo"]);
+    expect(d.widgets.filter((w) => !w.hidden).map((w) => w.kind).sort()).toEqual(["model", "pc", "todo", "week"]);
     // Each temperature shows once, in the parts list, so the 3D PC starts without them.
     expect(d.widgets.find((w) => w.kind === "model")!.opts.reads).toBe(false);
     expect(gaps(lg)).toBe(0);
@@ -42,8 +42,8 @@ describe("the saved layout", () => {
 
   it("stacks the PC in 3D over the rest on the tablet grid, where side by side would leave either too narrow", () => {
     const md = cellsFor(defaultDashboard(), "md");
-    expect(orderOf(md)).toEqual(["model", "todo", "pc", "evenings"]);
-    for (const i of ["model", "todo", "pc", "evenings"]) expect(at(md, i)).toMatchObject({ x: 0, w: 8 });
+    expect(orderOf(md)).toEqual(["model", "todo", "pc", "week"]);
+    for (const i of ["model", "todo", "pc", "week"]) expect(at(md, i)).toMatchObject({ x: 0, w: 8 });
     expect(gaps(md, 8)).toBe(0);
   });
 

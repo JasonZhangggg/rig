@@ -92,3 +92,33 @@ export function useFit<T extends HTMLElement>(count: number, { on = true, reserv
   }, [fit, can, count, reserve, min]);
   return [ref, fit === MEASURING || !can ? count : Math.min(fit, count)] as const;
 }
+
+/** True where figures may move: not under Settings' Reduce motion or the system's, and not where nothing draws frames. */
+const mayMove = () => typeof matchMedia === "function" && typeof requestAnimationFrame === "function"
+  && !matchMedia("(prefers-reduced-motion: reduce)").matches && document.documentElement.dataset.motion !== "reduce";
+
+/**
+ * A live figure that eases to its new reading over a moment, whole numbers on the way, so a change is seen but nothing
+ * flashes. It shows the reading at once the first time, and always under reduced motion.
+ */
+export function useEased(value: number | null, ms = 600) {
+  const [shown, setShown] = useState(value);
+  const at = useRef(value);
+  const still = !mayMove();
+  useEffect(() => {
+    const from = at.current;
+    if (still || value == null || from == null || from === value) { at.current = value; setShown(value); return; }
+    const start = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / ms);
+      const v = from + (value - from) * (1 - (1 - k) ** 3);
+      at.current = k === 1 ? value : v;
+      setShown(k === 1 ? value : Math.round(v));
+      if (k < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value, ms, still]);
+  return still ? value : shown;
+}

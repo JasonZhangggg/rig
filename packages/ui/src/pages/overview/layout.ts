@@ -2,7 +2,7 @@
 // Stored per account on this device, parsed defensively so an old or broken copy never breaks Home.
 export const LAYOUT_VERSION = 2;
 
-export type Kind = "model" | "pc" | "health" | "todo" | "asks" | "temps" | "fans" | "evenings" | "storage" | "live" | "parts"
+export type Kind = "model" | "pc" | "health" | "todo" | "asks" | "week" | "temps" | "fans" | "evenings" | "storage" | "live" | "parts"
   | "trend" | "drives" | "changes" | "events" | "games" | "upgrade" | "drivers" | "logs" | "manuals" | "safety";
 export type SizeName = "s" | "m" | "l" | "wide" | "tall" | "full" | "side";
 export type Tone = "light" | "dark";
@@ -104,7 +104,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   pc: {
     title: (w) => `Your ${w}, part by part`, blurb: "Each part with how it's doing against its usual.",
-    sizes: { m: [6, 6], side: [7, 5], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
+    sizes: { m: [6, 6], side: [7, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
     styles: [["parts", "Part by part"]], tone: "light", frame: "open",
     options: [{ key: "specs", label: "Show part names", type: "toggle", value: true }],
   },
@@ -120,12 +120,13 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   todo: {
     title: "Things to look at", blurb: "What needs a look, the most pressing first.",
-    sizes: { m: [4, 4], tall: [4, 6], l: [6, 5], side: [7, 3], wide: [8, 4], full: [12, 2] }, size: "tall", min: [3, 2], max: [12, 9],
+    sizes: { m: [4, 4], tall: [4, 6], l: [6, 5], side: [7, 5], wide: [8, 4], full: [12, 2] }, size: "tall", min: [3, 2], max: [12, 9],
     styles: [["list", "List"], ["cards", "Cards"], ["compact", "Compact"]], tone: "light", frame: "open",
     options: [
       { key: "worth", label: "Include things worth knowing", type: "toggle", value: true },
       { key: "count", label: "Show the count", type: "toggle", value: true },
       { key: "foot", label: "Show the checkup link", type: "toggle", value: true },
+      { key: "asks", label: "Show questions to ask", type: "toggle", value: true },
     ],
   },
   temps: {
@@ -150,6 +151,17 @@ export const KINDS: Record<Kind, KindMeta> = {
       { key: "live", label: "Show live speeds", type: "toggle", value: true },
       { key: "legend", label: "Show the key", type: "toggle", value: true },
       { key: "off", label: "Fans to show", type: "set", value: [], source: "fans" },
+    ],
+  },
+  week: {
+    title: "This week, day by day", blurb: "How hot it got each day, from at rest to its hottest, and what ran that evening.",
+    sizes: { s: [4, 3], m: [5, 5], side: [5, 6], l: [7, 5], wide: [12, 4], full: [12, 5] }, size: "full", min: [4, 3], max: [12, 7],
+    styles: [["days", "Days"]], tone: "light", frame: "open", hidden: true,
+    options: [
+      { key: "days", label: "Days", type: "choice", value: "7", choices: days },
+      { key: "games", label: "Show what ran each evening", type: "toggle", value: true },
+      { key: "figure", label: "Show the hottest", type: "toggle", value: true },
+      { key: "summary", label: "Show the hours played", type: "toggle", value: true },
     ],
   },
   evenings: {
@@ -287,7 +299,7 @@ export const KINDS: Record<Kind, KindMeta> = {
 };
 
 /** Default order: the PC leads, then what needs attention, then the week, then the rest. Storage, a card, sits above Ask Rig, whose short list then ends the column instead of leaving a gap above the card. */
-export const KIND_ORDER: Kind[] = ["model", "pc", "health", "todo", "temps", "fans", "evenings", "storage", "asks", "live", "parts", "trend", "drives", "changes", "events", "games", "upgrade", "drivers", "safety", "logs", "manuals"];
+export const KIND_ORDER: Kind[] = ["model", "pc", "health", "todo", "week", "temps", "fans", "evenings", "storage", "asks", "live", "parts", "trend", "drives", "changes", "events", "games", "upgrade", "drivers", "safety", "logs", "manuals"];
 
 const isKind = (k: unknown): k is Kind => typeof k === "string" && k in KINDS;
 export const kindOf = (i: string): Kind => (isKind(i) ? i : "storage");
@@ -762,16 +774,17 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
 
 /**
  * A new Home answers "is my PC OK, and what should I do". The readout over the grid gives the score and the verdict, so
- * the grid starts with the PC itself in 3D down the left, and beside it what needs a look and then its parts one by
- * one, the one place each temperature shows. The week's evenings close the page as one chart. Each sits at the preset
+ * the grid starts with the PC itself in 3D and, beside it, what needs a look with a few questions to ask. Under them
+ * its parts one by one, the one place each temperature now shows, beside the week day by day: how hot each day got and
+ * what ran that evening. Each sits at the preset
  * size named here (`tablet` on the narrower grid, where two wouldn't fit side by side and stack instead). Health,
  * Storage, questions to ask, the other charts and the rest wait in Add widget.
  */
 export const HOME_FIRST: { kind: Kind; size: SizeName; tablet?: SizeName; opts?: Record<string, OptValue> }[] = [
-  { kind: "model", size: "tall", tablet: "wide", opts: { reads: false } },
+  { kind: "model", size: "side", tablet: "wide", opts: { reads: false } },
   { kind: "todo", size: "side", tablet: "full" },
   { kind: "pc", size: "side", tablet: "wide" },
-  { kind: "evenings", size: "wide", tablet: "full" },
+  { kind: "week", size: "side", tablet: "full" },
 ];
 
 export function defaultDashboard(): Dashboard {

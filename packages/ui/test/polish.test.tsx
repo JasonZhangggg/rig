@@ -52,7 +52,7 @@ describe("Greeting", () => {
     expect(await screen.findByText(/^Good (morning|afternoon|evening)$/)).toBeTruthy();
   });
 
-  it("opens a new Home on how the PC is doing, what to look at, each part once and the week's evenings", async () => {
+  it("opens a new Home on how the PC is doing, what to look at, every part once and the week day by day", async () => {
     render(<RigApp client={new DemoClient()} />);
     const lead = await screen.findByRole("region", { name: /^How .+ is doing$/ });
     expect(lead.textContent).toMatch(/ is running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)[.:]/);
@@ -62,9 +62,24 @@ describe("Greeting", () => {
     // The score reads in the lead and each temperature once, in the parts list, so their tiles wait in Add widget.
     expect(within(lead).getByRole("img", { name: /^Health score \d+ of 100$/ })).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Temperatures" })).toBeNull();
-    expect(within(screen.getByRole("list", { name: "Parts" })).getAllByRole("button").length).toBeGreaterThan(1);
-    expect(screen.getByRole("heading", { name: "Evenings" })).toBeTruthy();
-    for (const name of ["Health", "Storage", "Temperatures", "Fans", "Ask Rig"]) expect(screen.queryByRole("heading", { name })).toBeNull();
+    // Every part shows, the ones Rig can't read too, as they do on a phone.
+    const parts = within(screen.getByRole("list", { name: "Parts" })).getAllByRole("button").map((b) => b.textContent);
+    for (const part of ["Graphics card", "Processor", "Power supply", "Case"]) expect(parts.some((t) => t?.startsWith(part)), part).toBe(true);
+    expect(screen.queryByText(/more parts?$/)).toBeNull();
+    // The week is one chart: each day from at rest to its hottest, with what ran that evening.
+    const week = (await screen.findByRole("heading", { name: "This week, day by day" })).closest("section")!;
+    const days = within(week).getAllByRole("listitem").map((li) => li.textContent);
+    expect(days).toHaveLength(7);
+    expect(days.at(-1)).toMatch(/^Today:/);
+    expect(days.some((d) => /from \d+°C at rest to \d+°C at its hottest\. .+, [\d.]+ hours/.test(d ?? ""))).toBe(true);
+    expect(within(week).getByText(/played this week/)).toBeTruthy();
+    // Questions to ask sit under Things to look at, and one press asks.
+    const asks = within(screen.getByRole("group", { name: "Ask Rig" }));
+    expect(asks.getAllByRole("button")).toHaveLength(3);
+    for (const name of ["Health", "Storage", "Temperatures", "Fans", "Evenings"]) expect(screen.queryByRole("heading", { name })).toBeNull();
+    fireEvent.click(asks.getByRole("button", { name: "What should I upgrade first?" }));
+    await waitFor(() => expect(screen.queryByText("Things to look at")).toBeNull());
+    expect(screen.getAllByText("What should I upgrade first?").length).toBeGreaterThan(0);
   });
 });
 

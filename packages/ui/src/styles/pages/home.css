@@ -45,11 +45,12 @@
    The verdict is what the page is for, so it's the page's title: one large sentence in two tones, how the PC is doing in
    ink, then what needs a look in grey at the same size. The score sits before it in a ring that fills with it. */
 .f-readout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px 28px; padding: 36px 0 12px; }
-/* The score: the number in a ring. Jade while the PC is well, terracotta only when it isn't at its best. */
+/* The score: the number in a ring. Brass while the PC is well, the same brass as a switch that is on and the week's bars, so the page keeps to one
+   warm family. Terracotta only when it isn't at its best. */
 .f-score { position: relative; width: 104px; height: 104px; display: grid; place-content: center; justify-items: center; gap: 4px; border-radius: 50%; }
 .f-score svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-width: 5; }
 .f-score .tr { stroke: var(--s-track); }
-.f-score .vl { stroke: var(--good); stroke-linecap: round; animation: f-score-fill .9s var(--ease-out) both; }
+.f-score .vl { stroke: var(--accent); stroke-linecap: round; animation: f-score-fill .9s var(--ease-out) both; }
 .f-score.low .vl { stroke: var(--look); }
 @keyframes f-score-fill { from { stroke-dasharray: 0 100; } }
 .f-score b { color: var(--text); font: 600 36px/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
@@ -134,7 +135,9 @@
 .f-read + .f-read { padding-left: 12px; border-left: 1px solid var(--line); }
 .f-read > span { color: var(--text-3); font: var(--t-label); white-space: nowrap; transition: color 150ms ease; }
 .f-read b { display: inline-flex; gap: 2px; font: 500 14px/1 var(--font); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
-.f-read small { grid-column: 1 / -1; overflow: hidden; color: var(--text); font-size: 13px; font-weight: 500; line-height: 1.35; white-space: nowrap; text-overflow: ellipsis; }
+/* A part's name is never cut short: it runs to a second line, and the row's names all start on the same line. */
+.f-read { align-content: start; }
+.f-read small { grid-column: 1 / -1; color: var(--text); font-size: 13px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
 .f-read.hot b { color: var(--warn); }
 @media (hover: hover) and (pointer: fine) {
   .f-read:hover > span { color: var(--text); transition-duration: 0s; }
@@ -246,7 +249,7 @@
   .f-todo-check { display: none; }
 }
 /* A row, as in any list: the mark in its own column, the title, the why in grey beside it, and the way in on the right. */
-.f-todo-row { flex: none; display: flex; align-items: flex-start; gap: 12px; min-height: 40px; margin: 0; padding: 12px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 150ms ease; }
+.f-todo-row { flex: none; display: flex; align-items: flex-start; gap: 12px; min-height: 40px; margin: 0; padding: 16px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 150ms ease; }
 .f-todo-row:active { background: var(--sel); }
 .f-todo-ico { width: 18px; height: 20px; flex: none; display: grid; place-items: center; color: var(--text-3); }
 .f-todo-ico svg { width: 18px; height: 18px; }
@@ -266,9 +269,7 @@
 }
 /* The why sits under the title on a line of its own; a narrow tile lets it run to two lines, and a short one keeps
    the title alone. */
-@container wbox (max-width: 520px) {
-  .f-todo-row small { display: -webkit-box; white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-}
+.f-todo-row small { display: -webkit-box; white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-wrap: pretty; }
 @container wbox (max-height: 190px) {
   .f-todo-row small { display: none; }
 }
@@ -286,6 +287,22 @@
 .f-todo-empty { display: flex; align-items: center; gap: 10px; margin-top: 4px; padding: 10px 0; }
 .f-todo-empty .f-todo-ico { color: var(--good); }
 .f-todo-empty p { max-width: 44ch; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+
+/* Questions to ask close the tile, under a hairline: the step after reading the list. */
+.f-todo-asks { flex: none; display: grid; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
+.f-todo-asks h3 { color: var(--text-3); font: var(--t-label); }
+.f-todo-asks > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.f-todo-asks button {
+  min-height: var(--ctl-sm); padding: 4px 10px; border: 0; border-radius: var(--r-sm); background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--text); font: 13px/1.35 var(--font); text-align: left; cursor: pointer; transition: background-color 150ms ease, transform 120ms var(--ease-out);
+}
+.f-todo-asks button:active { background: var(--sel); transform: scale(.98); }
+@media (hover: hover) and (pointer: fine) {
+  .f-todo-asks button:hover { background: var(--hover); transition-duration: 0s; }
+}
+@media (prefers-reduced-motion: reduce) { .f-todo-asks button { transition: none; } .f-todo-asks button:active { transform: none; } }
+@container wbox (max-height: 330px) { .f-todo-asks { display: none; } }
+.dash[data-cols="1"] .f-todo-asks { margin-top: 12px; }
 
 /* ----- Ask Rig ----- */
 .f-asks { min-height: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -733,4 +750,53 @@
 @keyframes dpop-scrim { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .dpop-scrim { animation: none; }
+}
+
+/* ----- This week, day by day -----
+   A bar per day on one scale, from the PC at rest up to the hottest it got, with what ran that evening under the day.
+   The color runs with the temperature across the whole scale (sand, then brass, then rust near the top), and each bar
+   shows the stretch its day covered: an ordinary day stays sand and brass, and only a hot one reaches rust. The figures
+   sit at the bar's ends, so it reads without a key. */
+.bl-days { height: 100%; }
+.dd { --dd-cool: color-mix(in srgb, var(--s-a) 42%, var(--surface)); flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0; margin: 0 -6px; padding: 0; list-style: none; }
+.dd-day { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 1px 8px; border-radius: var(--r-sm); transition: opacity 150ms ease; }
+.dd-plot { position: relative; align-self: stretch; flex: 1; min-height: 110px; display: flex; padding: 24px 0 22px; }
+.dd-plot::before { content: ""; position: absolute; top: 6px; bottom: 4px; left: 50%; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--s-track); }
+.dd-rail { position: relative; flex: 1; }
+.dd-span { position: absolute; left: 50%; width: clamp(20px, 44%, 32px); min-height: 20px; bottom: min(calc(var(--lo) * 100%), calc(100% - 20px)); height: calc(var(--h) * 100%); translate: -50% 0; }
+.dd-bar { position: absolute; inset: 0; border-radius: var(--r-pill); background-color: var(--s-a); background-image: var(--dd-run); background-repeat: no-repeat; box-shadow: inset 0 0 0 1px rgba(28, 27, 25, .07); }
+.dd-hi, .dd-lo { position: absolute; left: 50%; translate: -50% 0; display: inline-flex; align-items: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dd-hi { bottom: calc(100% + 5px); color: var(--text); font: 600 13px/1 var(--font); letter-spacing: -.01em; }
+.dd-lo { top: calc(100% + 5px); color: var(--text-3); font: 400 12px/1 var(--font); }
+.dd-day.hot .dd-hi { color: var(--warn); }
+.dd-hi .warm-mark { margin-left: 2px; }
+.dd-name { color: var(--text-3); font: var(--t-label); }
+.dd-day.today .dd-name { color: var(--text); font-weight: 600; }
+.dd-ran { align-self: stretch; min-height: 48px; display: grid; align-content: start; justify-items: center; gap: 2px; text-align: center; }
+.dd-ran b { max-width: 100%; display: -webkit-box; overflow: hidden; color: var(--text); font: 500 11.5px/1.3 var(--font); letter-spacing: -.01em; overflow-wrap: break-word; text-wrap: balance; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.dd-ran small { color: var(--text-3); font: 400 12px/1.3 var(--font); font-variant-numeric: tabular-nums; }
+.dd-ran i { color: var(--text-3); font-style: normal; opacity: .6; }
+.dd-ran.bg b { color: var(--text-3); font-weight: 400; }
+.dd-sum { flex: none; padding-top: 10px; border-top: 1px solid var(--line); color: var(--text-3); font-size: 13px; line-height: 1.4; }
+.dd-sum b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.bl-days .pl-head .f-faint { display: block; max-width: 44ch; text-wrap: pretty; }
+.bl-days .pl-figure span { white-space: nowrap; }
+.bl-days.compact .dd-lo { display: none; }
+.bl-days.compact .dd-plot { min-height: 0; padding-bottom: 4px; }
+/* Narrow days keep the hours and leave the game's name to the day's card. */
+@container wbox (max-width: 400px) { .dd-ran b { display: none; } .dd-ran { min-height: 18px; } }
+.dash[data-cols="1"] .dd-ran b { display: none; }
+.dash[data-cols="1"] .dd-ran { min-height: 18px; }
+.dash[data-cols="1"] .dd-plot { flex: none; height: 200px; }
+/* The bars rise once, a day after a day, and their figures follow. */
+.dd.grow .dd-bar { transform-origin: 50% 100%; animation: dd-rise 420ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 35ms); }
+.dd.grow :is(.dd-hi, .dd-lo) { animation: dd-in 240ms ease-out backwards; animation-delay: calc(var(--i) * 35ms + 180ms); }
+@keyframes dd-rise { from { transform: scaleY(.35); opacity: 0; } }
+@keyframes dd-in { from { opacity: 0; } }
+@media (hover: hover) and (pointer: fine) {
+  .dd:has(> .dd-day:hover) > .dd-day:not(:hover) { opacity: .5; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dd-day { transition: none; }
+  .dd.grow .dd-bar, .dd.grow :is(.dd-hi, .dd-lo) { animation: none; }
 }
