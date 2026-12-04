@@ -157,9 +157,9 @@ export function onSystemTheme(f: () => void) {
 }
 
 export const cornerSets = [
-  { id: "soft", name: "Soft", r: 10, sm: 6 },
-  { id: "rounded", name: "Rounded", r: 16, sm: 9 },
-  { id: "square", name: "Square", r: 4, sm: 3 },
+  { id: "soft", name: "Soft", r: 10, sm: 6, btn: 999 },
+  { id: "rounded", name: "Rounded", r: 16, sm: 9, btn: 999 },
+  { id: "square", name: "Square", r: 4, sm: 3, btn: 3 },
 ] as const;
 
 export const densities = [
@@ -259,7 +259,7 @@ export function tokensOf(a: Appearance): Record<string, string> {
     "--good-on-dark": on.good.solid, "--look-on-dark": on.look.solid,
     "--graphite": chrome.graphite, "--graphite-2": chrome.raised,
     ...grounds,
-    "--r": `${corners.r}px`, "--r-sm": `${corners.sm}px`,
+    "--r": `${corners.r}px`, "--r-sm": `${corners.sm}px`, "--r-btn": `${corners.btn}px`,
     "--gap": `${density.gap}px`, "--fs": `${density.fs}px`,
   };
 }

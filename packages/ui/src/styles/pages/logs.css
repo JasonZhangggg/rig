@@ -167,6 +167,7 @@
 .c-look { --c: var(--look); }
 .c-brass { --c: var(--p-gpu); }
 .c-grey { --c: var(--expected); }
+.c-p-cpu { --c: var(--p-cpu); } .c-p-gpu { --c: var(--p-gpu); } .c-p-ram { --c: var(--p-ram); } .c-p-ssd { --c: var(--p-ssd); } .c-p-board { --c: var(--p-board); }
 .c-faint { --c: color-mix(in srgb, var(--text-3) 55%, transparent); }
 /* Every sensor: two dropdowns and a search over the charts. The whole PC opens on Home's part-by-part rows. */
 .ln-all { display: flex; flex-direction: column; gap: 18px; min-width: 0; }

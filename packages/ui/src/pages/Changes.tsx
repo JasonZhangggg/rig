@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fixSteps, type AppliedStep, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type StepOutcome } from "@rig/core";
 import { DiffTable, StatusChip } from "../components/common";
 import { nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../components/change";
@@ -8,7 +8,7 @@ import { DayLabel, Row, Rows } from "../components/Rows";
 import { useActions, useAppSelector, useLatest, useMachineWord } from "../state";
 import { Counts, type Filter } from "./changes/Counts";
 import { NoChanges } from "./changes/Empty";
-import { HowChanges } from "./changes/How";
+import { HowChanges, useHowChanges } from "./changes/How";
 import { bySeverity, issueGo } from "./shared";
 import { dateText } from "../dateText";
 import { whileShown } from "../whileShown";
@@ -45,6 +45,10 @@ export function Changes() {
   const list = data.changes.filter((c) => filter === "all" || c.status === filter);
   const fixes = bySeverity((pc.issues ?? []).filter((i) => i.fix?.length));
   const rows = usePreviews(fixes);
+  const how = useHowChanges();
+  // Putting the steps away moves the keyboard to the button that brings them back, and back again.
+  const showHow = useRef<HTMLButtonElement>(null), moved = useRef(false);
+  useEffect(() => { if (moved.current && how.hidden) showHow.current?.focus(); }, [how.hidden]);
   // A filter that would leave the list empty, like Undone after the last undo is redone, falls back to everything.
   useEffect(() => { if (filter !== "all" && !list.length) setFilter("all"); }, [filter, list.length]);
   return (
@@ -69,7 +73,9 @@ export function Changes() {
           )}
         </div>
         {/* An empty page explains itself in the middle; a short list gets the same rules beside it. */}
-        {any && <HowChanges />}
+        {any && !how.hidden && <HowChanges onHide={() => { moved.current = true; how.set(true); }} />}
+        {/* Put away, the steps are one quiet button under the lists, on a phone too, where the page has no heading row. */}
+        {any && how.hidden && <p className="ch-how-back"><button ref={showHow} type="button" className="btn sm ghost" onClick={() => how.set(false)}>How changes work</button></p>}
       </div>
     </div>
   );

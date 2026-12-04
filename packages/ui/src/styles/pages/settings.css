@@ -69,35 +69,18 @@
 .set-more-btn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 11px 16px; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color 120ms ease; }
 .set-more-btn .set-text { flex: 1; }
 .look-more { display: flex; flex-direction: column; }
-.look-more > .look-sample { padding: 14px 16px; }
 
 /* Inside a box: a block that needs the full width, like Colors, and the AI's setup steps. */
 .set-block { display: grid; gap: 14px; padding: 14px 16px 16px; }
 .set-group > .ai-set { padding: 14px 16px 16px; border-top: 1px solid var(--line); }
 
-.look-sample { display: grid; grid-template-columns: minmax(0, 1fr) 180px; gap: 10px; }
-.look-sample-light { display: grid; gap: 12px; padding: 14px 16px; border-radius: var(--r-sm); background: var(--surface-2); font-size: 13px; color: var(--text-2); }
-.look-sample-light b { font-weight: 500; }
-.look-sample-good { color: var(--good-text); }
-.look-sample-look { color: var(--look-text); }
-.look-sample-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.look-sample-chips .chip { background: var(--surface); }
-.look-sample-chips .chip.ok { background: var(--ok-bg); }
-.look-sample-chips .chip.warn { background: var(--warn-bg); }
-.look-sample-bars { display: flex; align-items: flex-end; gap: 6px; height: 40px; }
-.look-sample-bars i { flex: 1; border-radius: 4px; background: var(--good); }
-.look-sample-bars i.look { background: var(--look); }
-.look-sample-bars i.exp { background: var(--expected); }
-.look-sample-dark { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: var(--r-sm); }
-.look-sample-dark b { display: block; font-size: 28px; font-weight: 500; line-height: 1; letter-spacing: -.02em; }
-.look-sample-dark small { color: var(--text-2); font-size: 13px; }
 
 
 /* On dark the check is light on the page, as the text is. */
 
 /* Rig's colors, named: the three for status, then one for each part. */
-.look-key { display: grid; gap: 10px; }
-.look-key ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.look-key { display: grid; gap: 8px; margin-top: 12px; }
+.look-key ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .look-key li { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px 0 10px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 500; }
 .look-key i { width: 10px; height: 10px; border-radius: 50%; background: var(--h-gray); }
 .look-key i[data-c="good"] { background: var(--good); }
@@ -133,7 +116,6 @@
   :is(.set-block, .set-group > .ai-set, .set-danger) { padding-inline: 14px; }
   .set-control > .btn.ghost:first-child { margin-left: calc(-1 * var(--hang)); }
   .set-control > .btn.ghost:last-child { margin-right: 0; }
-  .look-sample { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (prefers-reduced-motion: reduce) {

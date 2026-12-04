@@ -57,10 +57,16 @@
 /* Two lines a part: what it is, and its name under it. A hairline between parts. */
 .part-list li + li { border-top: 1px solid var(--line); }
 .part-txt { flex: 1; min-width: 0; min-height: 44px; display: grid; align-content: center; gap: 1px; padding: 6px 0; }
-.part-txt .pt { flex: none; font-weight: 500; line-height: 1.4; }
+.part-txt .pt { flex: none; font-weight: 600; line-height: 1.4; }
+/* Each part's own color, the same one it has on Home and in Logs, as a dot before its name. */
+.part-txt .pt::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--hue, var(--h-gray)); vertical-align: 1px; }
+.part-txt .pn { padding-left: 16px; }
+.part-fig { flex: none; display: grid; justify-items: end; gap: 3px; }
+.part-also { color: var(--text-3); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
 .part-txt .pn { min-width: 0; color: var(--text-3); font-size: 13px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.part-temp { flex: none; min-width: 3.2em; color: var(--text); font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; animation: part-tick .8s var(--ease-out); }
-.part-temp.look { color: var(--look-text); font-weight: 500; }
+.part-temp { flex: none; min-width: 3.2em; color: var(--text); font-size: 22px; line-height: 1; letter-spacing: -.03em; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; animation: part-tick .8s var(--ease-out); }
+.part-temp.look { color: var(--look-text); }
+.part-temp.faint { font-size: 14px; letter-spacing: 0; font-weight: 500; }
 /* A new reading darkens the number for a moment, then it settles back. */
 @keyframes part-tick { from { color: var(--text); } }
 .part-list button.is-lit { background: var(--sel); }

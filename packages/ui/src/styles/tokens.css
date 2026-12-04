@@ -26,7 +26,6 @@
   /* The focus ring's color, and nothing else. What is on or picked is graphite: a switch, the page you're on. */
   --accent: #3B7DDD;
   /* The warm light inside the 3D PC, where the page echoes it. Never text. */
-  --brass: #D9B36A;
   --foam: color-mix(in srgb, var(--accent) 12%, transparent);
   --primary: var(--graphite);
   --primary-text: #FFFFFF;
@@ -98,6 +97,8 @@
   --r-panel: 18px;
   --r-sm: 6px;
   --r-pill: 999px;
+  /* Small buttons, chips to press and segmented choices: pills, unless Settings asks for square corners. */
+  --r-btn: 999px;
   /* Controls: one height for buttons and fields, a smaller one inside rows and bars. */
   --ctl: 32px;
   --ctl-sm: 28px;
@@ -167,7 +168,6 @@
   --text-2: #BAB5AC;
   --text-3: #958F86;
   --accent: #6AA5F0;
-  --brass: #D9A85A;
   --primary: #EDEAE4;
   --primary-hover: #FFFFFF;
   --primary-text: #171614;

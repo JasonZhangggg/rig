@@ -20,6 +20,27 @@ beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = (
 afterEach(() => cleanup());
 
 describe("Changes", () => {
+  it("puts How changes work away when asked, keeps it away on the next visit, and brings it back from under the lists", async () => {
+    await show("changes");
+    const how = await screen.findByRole("complementary", { name: "How changes work" });
+    fireEvent.click(within(how).getByRole("button", { name: "Hide how changes work" }));
+    expect(screen.queryByRole("complementary", { name: "How changes work" })).toBeNull();
+    expect(screen.queryByText("It waits for your yes before it touches anything.")).toBeNull();
+    // The keyboard lands on the way back, not nowhere.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "How changes work" }));
+    // Another visit: still away.
+    cleanup();
+    await show("changes");
+    const back = await screen.findByRole("button", { name: "How changes work" });
+    expect(screen.queryByRole("complementary", { name: "How changes work" })).toBeNull();
+    fireEvent.click(back);
+    expect(screen.getByRole("complementary", { name: "How changes work" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "How changes work" })).toBeNull();
+    cleanup();
+    await show("changes");
+    expect(await screen.findByRole("complementary", { name: "How changes work" })).toBeTruthy();
+  });
+
   it("marks a fix waiting for review in words, and says beside the list how a change goes", async () => {
     await show("changes");
     const waiting = await screen.findByRole("region", { name: /^Waiting for review/ });

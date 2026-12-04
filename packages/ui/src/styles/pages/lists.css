@@ -15,17 +15,21 @@
 .ch-is-empty :is(.ch-cols, .ch-main) { flex: 1; display: flex; flex-direction: column; }
 /* How a change goes, across the top of the page: four steps side by side, each under its number. It comes after the
    lists for a screen reader and the Tab key, and before them on screen. */
-.ch-how { order: -1; padding: 4px 0 28px; border-bottom: 1px solid var(--line); }
-.ch-how h2 { margin: 0 0 16px; font: var(--t-label); color: var(--text-3); }
+.ch-how { order: -1; padding: 16px 20px 20px; border-radius: 16px; background: color-mix(in srgb, var(--band) 45%, var(--bg)); }
+.ch-how-back { margin: 0 0 0 -12px; }
+.ch-how-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.ch-how h2 { margin: 0; font: var(--t-label); font-weight: 600; color: var(--text-2); }
+.ch-how-x { flex: none; width: 28px; height: 28px; margin: -4px -8px -4px 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--text-2); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .ch-how-x:hover { background: var(--band); color: var(--text); } }
 .ch-how ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 32px; margin: 0; padding: 0; list-style: none; counter-reset: how; }
 .ch-how li { display: grid; align-content: start; gap: 10px; max-width: 30ch; color: var(--text-2); font-size: 14px; line-height: 1.45; text-wrap: pretty; counter-increment: how; }
-.ch-how li::before { content: counter(how); width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: var(--primary-text); font: 600 13px/28px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
+.ch-how li::before { content: counter(how); width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: var(--primary-text); font: 600 12px/24px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
 @media (max-width: 1000px) {
   .ch-how ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .ch-cols { gap: 28px; }
-  .ch-how { order: 0; padding: 16px 0 0; border-bottom: 0; border-top: 1px solid var(--line); }
+  .ch-how { order: 0; padding: 14px 16px 16px; }
   .ch-how ol { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .ch-how li { grid-template-columns: 22px minmax(0, 1fr); max-width: none; font-size: 13px; }
   .ch-how li::before { width: 22px; height: 22px; font-size: 11px; line-height: 22px; }

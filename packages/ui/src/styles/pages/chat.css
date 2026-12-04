@@ -143,9 +143,9 @@
 .chat-page:not(.is-empty) .chat-dock { position: sticky; z-index: 4; bottom: 0; padding: 4px 0 18px; background: var(--bg); }
 .chat-page:not(.is-empty) .chat-dock::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 12px; background: var(--bg); pointer-events: none; }
 
-/* A bordered field, the corners of every other field, with a square send button in its corner. */
+/* A bordered field with soft corners and a round send button in its corner. */
 .chat-composer {
-  display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--line-strong); border-radius: 8px;
+  display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--line-strong); border-radius: min(22px, calc(var(--r-btn) + 6px));
   background: var(--surface); box-shadow: var(--shadow-sm), 0 8px 24px -16px rgba(27, 27, 31, .18);
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
@@ -154,7 +154,7 @@
 .chat-composer textarea::placeholder { color: var(--text-3); }
 .chat-composer.big { padding: 8px 8px 8px 14px; }
 .chat-composer.big textarea { min-height: 64px; font-size: 14px; line-height: 20px; }
-.chat-send { flex: none; width: var(--ctl); height: var(--ctl); display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: var(--primary); color: var(--primary-text); cursor: pointer; transition: opacity 120ms ease, background-color 120ms ease, transform 120ms var(--ease-out); }
+.chat-send { flex: none; width: var(--ctl); height: var(--ctl); display: grid; place-items: center; border: 0; border-radius: var(--r-btn); background: var(--primary); color: var(--primary-text); cursor: pointer; transition: opacity 120ms ease, background-color 120ms ease, transform 120ms var(--ease-out); }
 .chat-send svg { width: 16px; height: 16px; }
 .chat-send:disabled { opacity: .3; cursor: default; }
 .chat-send:has(.chat-spin) { opacity: .75; }
@@ -165,7 +165,7 @@
 .chat-rules a { color: var(--text-2); font-weight: 500; text-underline-offset: 2px; }
 
 .followups { display: flex; flex-wrap: wrap; gap: 6px; }
-.followups button { height: var(--ctl-sm); max-width: 100%; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.followups button { height: var(--ctl-sm); max-width: 100%; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-btn); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (hover: hover) and (pointer: fine) {
   .starter:not(:disabled):hover { background: var(--surface-2); }

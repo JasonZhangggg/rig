@@ -870,5 +870,7 @@
 /* While customizing, the verdict keeps clear of the bar above it. */
 .f-home[data-editing] .f-readout { padding-top: 28px; }
 @container hero (max-width: 380px) { .f-reads.figures .f-read b { font-size: 24px; } .f-reads.figures .f-read > span::before { content: none; } }
+/* On a phone four names don't fit side by side written out, so the temperatures sit two by two. */
+@media (max-width: 520px) { .f-reads.figures, .f-reads.figures:has(.f-read:nth-child(4)) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; } }
 
 .pl-tl-none { position: absolute; top: 50%; left: 8px; color: var(--text-3); font-size: 12px; transform: translateY(-50%); }

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { reducedMotion } from "../appearance";
 import { chipDriverPages, formatTemp, machineWord, type Part, type Route, type TempUnit } from "@rig/core";
 import { StageSlot, getStage, hoverPart, useStageHover } from "../components/Stage";
@@ -6,7 +6,7 @@ import { useApp, useTemp, useTempText, useTempUnit } from "../state";
 import { ManualsTab } from "../manuals/ManualsTab";
 import { PartManual } from "../manuals/PartManual";
 import { pcAccents } from "../themes";
-import { CLEAN_EVERY, daysSince, shopCatOf } from "./shared";
+import { CLEAN_EVERY, daysSince, partHue, shopCatOf } from "./shared";
 import { isPlaceholderName } from "./partNames";
 import { PartUpgrade, partOf, useUpgrades, type PCUpgrades } from "./upgrades/PCUpgrades";
 import { SafetyTab } from "./safety/SafetyTab";
@@ -194,17 +194,22 @@ export function partsSummary(parts: Part[], name: string, online: boolean, unit:
   return "Pick one for its specs, manual and drivers.";
 }
 
-/** One part in the list: what it is, its temperature as it moves, and a light on it in the 3D view while pointed at. */
+/** One part in the list: what it is in its own color, its temperature as a figure with how busy it is or how fast its
+ *  fan turns beneath, and a light on it in the 3D view while pointed at. */
 function PartRow({ id, part, lit }: { id: string; part: Part; lit: boolean }) {
   const temp = useTemp();
+  const also = part.load !== undefined ? `${Math.round(part.load)}% busy` : part.fan !== undefined ? `${Math.round(part.fan).toLocaleString("en-US")} rpm` : null;
   return (
-    <li>
+    <li style={{ "--hue": partHue(id) } as CSSProperties}>
       <button type="button" className={lit ? "is-lit" : undefined} onClick={() => getStage().scene.select(id)}
         onPointerEnter={() => hoverPart(id)} onPointerLeave={() => hoverPart(null)} onFocus={() => hoverPart(id)} onBlur={() => hoverPart(null)}>
         <span className="part-txt"><span className="pt">{part.type}</span>{!isPlaceholderName(part.name) && <span className="pn">{part.name}</span>}</span>
         {part.temp !== undefined ? (
-          <span key={Math.round(part.temp)} className={`num part-temp${part.warn ? " look" : ""}`}>{temp(part.temp)}{part.warn && <Warm />}</span>
-        ) : part.asleep && <span className="part-temp faint">Asleep</span>}
+          <span className="part-fig">
+            <span key={Math.round(part.temp)} className={`num part-temp${part.warn ? " look" : ""}`}>{temp(part.temp)}{part.warn && <Warm />}</span>
+            {also && <span className="part-also num">{also}</span>}
+          </span>
+        ) : part.asleep ? <span className="part-temp faint">Asleep</span> : also && <span className="part-fig"><span className="part-also num">{also}</span></span>}
       </button>
     </li>
   );

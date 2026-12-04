@@ -690,6 +690,8 @@ export function shortName(name: string, part: string) {
 
 const cycle = ["c-ink", "c-brass", "c-grey"];
 const colour = (j: number) => (j < cycle.length ? cycle[j] : "c-faint");
+/** On the whole PC's charts a line takes its part's color, the one the part has on every screen. */
+const PART_LINE: Record<string, string> = { cpu: "c-p-cpu", gpu: "c-p-gpu", ram: "c-p-ram", ssd: "c-p-ssd", hdd: "c-p-ssd", motherboard: "c-p-board", board: "c-p-board" };
 
 /** The lanes for the whole PC: each part's main temperature and usage, power and fans. */
 function wholeLanes(r: Recorded, limits: { cpu?: number; gpu?: number }, h?: number): Lane[] {
@@ -703,10 +705,11 @@ function wholeLanes(r: Recorded, limits: { cpu?: number; gpu?: number }, h?: num
   const loads = pick("load", (n, p) => p === "cpu" ? /total|^usage$/i.test(n) : p === "gpu" ? /core|^usage$/i.test(n) : p === "ram" ? /^memory$|^in use$/i.test(n) : false);
   const power = pick("power", (n, p) => (p === "cpu" || p === "gpu") && /package/i.test(n));
   const fans = r.sensors.map((s, i) => [s, i] as const).filter(([s]) => s.type === "fan").map(([s, i]) => ({ i, name: s.name }));
+  const line = (s: { i: number; name: string }, j: number) => ({ ...s, cls: PART_LINE[r.sensors[s.i].part] ?? colour(j) });
   const lanes: Lane[] = [];
-  if (temps.length) lanes.push({ title: "Temperatures", type: "temperature", h, series: temps.map((s, j) => ({ ...s, cls: colour(j) })), limit: temps[0] && r.sensors[temps[0].i].part === "gpu" ? limits.gpu : limits.cpu });
-  if (loads.length) lanes.push({ title: "Usage", type: "load", series: loads.map((s, j) => ({ ...s, cls: colour(j) })) });
-  if (power.length) lanes.push({ title: "Power", type: "power", series: power.map((s, j) => ({ ...s, cls: colour(j) })) });
+  if (temps.length) lanes.push({ title: "Temperatures", type: "temperature", h, series: temps.map(line), limit: temps[0] && r.sensors[temps[0].i].part === "gpu" ? limits.gpu : limits.cpu });
+  if (loads.length) lanes.push({ title: "Usage", type: "load", series: loads.map(line) });
+  if (power.length) lanes.push({ title: "Power", type: "power", series: power.map(line) });
   if (fans.length) lanes.push({ title: "Fans", type: "fan", series: fans.map((s, j) => ({ ...s, cls: colour(j) })) });
   return lanes;
 }
