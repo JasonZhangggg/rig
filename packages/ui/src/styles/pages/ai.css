@@ -174,3 +174,7 @@
   .ac-item > .steps,
   .ac-item > .callout { margin-left: 0; }
 }
+
+/* The tick arrives rather than swapping in, so the press reads as done. */
+.copy-tick { transition: opacity 150ms var(--ease-out), scale 150ms var(--ease-out), filter 150ms var(--ease-out); }
+@starting-style { .copy-tick { opacity: 0; scale: .8; filter: blur(2px); } }

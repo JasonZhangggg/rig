@@ -5,7 +5,6 @@
 .shell-fpanel { min-height: 100vh; background: var(--ground); }
 .fp-frame {
   display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh;
-  transition: grid-template-columns .24s var(--ease-drawer);
 }
 .shell-fpanel.mini .fp-frame { grid-template-columns: 52px minmax(0, 1fr); }
 #main:focus { outline: none; }
@@ -47,7 +46,7 @@
 .fp-item {
   display: flex; align-items: center; gap: 10px; height: 30px; flex: none; padding: 0 8px; border-radius: var(--r-sm);
   border: 0; background: transparent; color: var(--text); text-decoration: none; font: 500 13px var(--font);
-  cursor: pointer; white-space: nowrap; text-align: left; transition: background-color 120ms ease;
+  cursor: pointer; white-space: nowrap; text-align: left;
 }
 .fp-item:not([aria-current="page"]):active { background: var(--sel); }
 :is(.fp-brand-btn, .fp-me, .fp-close, .fp-menu-btn, .fp-collapse, .fp-skip, .fp-next) { transition: background-color 120ms ease, color 120ms ease, transform 120ms var(--ease-out); }
@@ -138,7 +137,6 @@
   .fp-me { height: 48px; font-size: 15px; }
   .fp-me span { width: 28px; height: 28px; font-size: 13px; }
 }
-@media (prefers-reduced-motion: reduce) { .fp-frame { transition: none; } }
 
 /* ---------- The page and its bar ----------
    Every page opens with one slim bar: its name on the left, at most a row of view controls and one primary action on

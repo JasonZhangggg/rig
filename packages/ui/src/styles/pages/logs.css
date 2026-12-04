@@ -25,7 +25,7 @@
 @keyframes lg-in { from { opacity: 0; translate: 0 -3px; } to { opacity: 1; translate: 0 0; } }
 
 .rec-list { list-style: none; margin: 0 -12px; padding: 0; }
-.rec-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; gap: 4px 12px; padding: 14px 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color 150ms ease; }
+.rec-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; gap: 4px 12px; padding: 14px 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .rec-list li:first-child .rec-row { padding-top: 4px; border-top-color: transparent; }
 @media (hover: hover) and (pointer: fine) { .rec-row:hover { border-radius: var(--r-sm); border-top-color: transparent; background: var(--surface-2); } }
 @media (hover: hover) and (pointer: fine) { .rec-list li:hover + li .rec-row { border-top-color: transparent; } }
@@ -51,14 +51,13 @@
 /* Thirty days, one button per day. */
 .ev-strip { position: relative; display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 2px; margin: 0 0 6px; }
 @media (max-width: 760px) { .ev-strip { grid-template-columns: repeat(30, 24px); overflow-x: auto; scrollbar-width: none; } }
-.ev-day { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0 0; border: 0; border-radius: var(--r-sm); background: transparent; font: inherit; cursor: pointer; transition: background-color .15s ease, opacity .15s ease; }
+.ev-day { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0 0; border: 0; border-radius: var(--r-sm); background: transparent; font: inherit; cursor: pointer; }
 .ev-day[aria-pressed="true"] { background: var(--sel); }
 @media (hover: hover) and (pointer: fine) { .ev-day:not([aria-pressed="true"]):hover { background: var(--surface-2); } }
 .ev-strip.picked .ev-day:not([aria-pressed="true"]):not(:hover) .ev-dots { opacity: .45; }
 .ev-dots { width: 100%; height: 44px; display: flex; flex-direction: column-reverse; align-items: center; gap: 3px; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
-.ev-dots i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--text-3); transition: scale .15s ease; }
+.ev-dots i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--text-3); }
 .ev-dots i.bad { background: var(--look-text); box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 3px var(--look-text); }
-@media (hover: hover) and (pointer: fine) { .ev-day:hover .ev-dots i { scale: 1.25; } }
 .ev-day[aria-pressed="true"] .ev-dots { border-bottom-color: var(--text); }
 .ev-tick { height: 16px; color: var(--text-3); font-size: 11px; white-space: nowrap; }
 .ev-day[aria-pressed="true"] .ev-tick { color: var(--text); }
@@ -78,7 +77,7 @@
 @media (hover: hover) and (pointer: fine) { .lg-tile:not([aria-pressed="true"]):hover { background: var(--hover); } }
 @media (prefers-reduced-motion: reduce) {
   .rec-live::before, .lg-chip { animation: none; }
-  .lg-all-toggle svg, .lg-tile, .ev-day, .ev-dots i { transition: none; }
+  .lg-all-toggle svg, .lg-tile { transition: none; }
 }
 
 .rec-found { color: var(--warn); font-weight: 500; }
@@ -123,7 +122,7 @@
 .lg-head > .page-head > :not(:first-child) { order: 2; }
 /* 4px of room on every side so a tab's focus ring isn't cut off by the scrolling row; the margin gives it back. */
 .lg-views { display: flex; gap: 2px; overflow: auto hidden; scrollbar-width: none; padding: 4px; margin: -4px; }
-.lg-views a { display: inline-flex; align-items: center; height: var(--ctl-sm); padding: 0 10px; border-radius: var(--r-sm); color: var(--text-2); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; transition: background-color 120ms ease, color 120ms ease; }
+.lg-views a { display: inline-flex; align-items: center; height: var(--ctl-sm); padding: 0 10px; border-radius: var(--r-sm); color: var(--text-2); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .lg-views a:not([aria-current="page"]):hover { background: var(--hover); color: var(--text); } }
 .lg-views a[aria-current="page"] { background: var(--sel); color: var(--text); }
 /* The bar's line already sits over the first block, so it drops its own. */
@@ -366,7 +365,7 @@
 .ln-search { position: relative; }
 .ln-find-picked { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
 .ln-find-picked .btn { margin-left: 4px; }
-.ln-find-menu { left: 0; right: 0; min-width: 300px; gap: 4px; transform-origin: top center; }
+.ln-find-menu { left: 0; right: 0; min-width: 300px; gap: 4px; transition: none; }
 .ln-find-all, .ln-find-item { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 5px 8px; font-size: 13px; border-radius: var(--r-sm); cursor: pointer; }
 .ln-find-all { font-weight: 500; border-bottom: 1px solid var(--line); border-radius: var(--r-sm) var(--r-sm) 0 0; }
 .ln-find-all input, .ln-find-item input { width: 14px; height: 14px; margin: 0; flex: none; accent-color: var(--text); cursor: pointer; }

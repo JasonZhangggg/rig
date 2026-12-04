@@ -8,7 +8,7 @@
 .rows-day { display: flex; align-items: center; gap: 8px; min-height: 32px; margin: 8px -8px 2px; padding: 0 8px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 500; }
 .rows-day span { color: var(--text-3); font-weight: 400; }
 
-.row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 40px; padding: 2px 8px; border-radius: var(--r-sm); transition: background-color 120ms ease; }
+.row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 40px; padding: 2px 8px; border-radius: var(--r-sm); }
 @media (hover: hover) and (pointer: fine) { .rows > .row:not(.open):hover { background: var(--hover); } }
 .row-main { min-width: 0; display: flex; align-items: baseline; gap: 12px; padding: 7px 0; }
 .row-time { flex: none; width: 82px; font-variant-numeric: tabular-nums; color: var(--text-3); font-size: 12px; white-space: nowrap; }
@@ -57,6 +57,6 @@
 }
 
 /* A row that arrived while its list was on screen: lit for a moment, then like the rest. */
-.row.row-new { animation: row-new 2.4s var(--ease-out) both; }
+.row.row-new { animation: row-new 2.4s var(--ease-out) backwards; }
 @keyframes row-new { from { background: color-mix(in srgb, var(--look) 14%, transparent); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .row.row-new { animation: none; } }
