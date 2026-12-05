@@ -351,8 +351,10 @@ describe("My PC", () => {
     expect(screen.getByRole("region", { name: "Temperature" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Ports" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByRole("region", { name: "Upgrades" })).toBeNull();
+    // Going back to every part leaves the keyboard on the part just closed, not lost at the top of the page.
     fireEvent.click(screen.getByRole("button", { name: "All parts" }));
-    expect(await screen.findByRole("list", { name: "Parts" })).toBeTruthy();
+    const back = await screen.findByRole("list", { name: "Parts" });
+    await waitFor(() => expect(document.activeElement).toBe(within(back).getByRole("button", { name: /NVIDIA GeForce RTX 4070 SUPER/ })));
   });
 
   it("names a part once when Rig only has a stand-in name for it", async () => {

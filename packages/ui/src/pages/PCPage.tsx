@@ -65,6 +65,14 @@ export function PCPage() {
   // How the PC is doing, on every tab, in the same words as Home, so the tabs stay put when you switch between them.
   const sub = partsSummary(list.map(([, v]) => v), pc.name, pc.online, unit, open.map((i) => inUnit(i.title)));
   const openIssue = useOpenIssue();
+  // Leaving a part (Escape, All parts) takes away what had the keyboard, so it goes back to that part's row.
+  const was = useRef(picked);
+  useEffect(() => {
+    const left = was.current;
+    was.current = picked;
+    if (!left || picked || (document.activeElement && document.activeElement !== document.body)) return;
+    document.querySelector<HTMLElement>(`.part-list button[data-part="${left}"]`)?.focus({ preventScroll: true });
+  }, [picked]);
   return (
     <PickContext.Provider value={shared}>
     <LitPart />
@@ -221,7 +229,7 @@ function PartRow({ id, part, lit }: { id: string; part: Part; lit: boolean }) {
   const also = part.load !== undefined ? `${Math.round(part.load)}% busy` : part.fan !== undefined ? `${Math.round(part.fan).toLocaleString("en-US")} rpm` : null;
   return (
     <li style={{ "--hue": partHue(id) } as CSSProperties}>
-      <button type="button" className={lit ? "is-lit" : undefined} onClick={() => getStage().scene.select(id)}
+      <button type="button" data-part={id} className={lit ? "is-lit" : undefined} onClick={() => getStage().scene.select(id)}
         onPointerEnter={() => hoverPart(id)} onPointerLeave={() => hoverPart(null)} onFocus={() => hoverPart(id)} onBlur={() => hoverPart(null)}>
         <span className="part-txt"><span className="pt">{part.type}</span>{!isPlaceholderName(part.name) && <span className="pn">{part.name}</span>}</span>
         {part.temp !== undefined ? (
