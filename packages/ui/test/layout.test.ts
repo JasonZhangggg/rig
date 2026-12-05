@@ -62,8 +62,8 @@ describe("the saved layout", () => {
     expect(at(lg, "evenings")).toMatchObject({ x: 0, w: 12 });
     const frame = (k: string) => d.widgets.find((w) => w.kind === k)!.frame;
     expect(frame("model")).toBe("open");
-    // Only Health sits on a tile; the rest stand open on the page, so Home isn't a wall of cards.
-    expect(["health", "todo", "temps", "storage", "fans", "evenings"].map(frame)).toEqual(["tile", "open", "open", "open", "open", "open"]);
+    // The PC and Things to look at beside it stand open on the page; Health and every widget below the PC sit on cards.
+    expect(["health", "todo", "temps", "storage", "fans", "evenings"].map(frame)).toEqual(["tile", "open", "tile", "tile", "tile", "tile"]);
     expect(d.widgets.find((w) => w.kind === "health")!.style).toBe("ring");
     expect(d.widgets.filter((w) => !w.hidden).map((w) => w.kind).sort()).toEqual(["evenings", "fans", "health", "model", "storage", "temps", "todo"]);
     expect(d.widgets.find((w) => w.kind === "temps")!.style).toBe("rows");

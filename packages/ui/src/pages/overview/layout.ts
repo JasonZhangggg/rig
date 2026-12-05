@@ -777,14 +777,15 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
 /** Home's first layout: each widget's cell on the wide grid (x, y, w, h) and on the narrower one (`md`, 8 columns). */
 export const HOME_FIRST: { kind: Kind; cell: [number, number, number, number]; md: [number, number, number, number]; tablet: SizeName; frame: Frame; style?: string; opts?: Record<string, OptValue> }[] = [
   // The PC large in the left two thirds, the week's heat under it; one column at the right, Health first; the evenings
-  // across the page under both. Only Health sits on a tile: the rest stand open on the page, a hairline over each.
+  // across the page under both. The PC and the list beside it stand open on the page; Health and every widget below
+  // the PC sit on tiles.
   { kind: "model", cell: [0, 0, 8, 7], md: [0, 0, 8, 7], tablet: "wide", frame: "open" },
   { kind: "health", cell: [8, 0, 4, 2], md: [0, 7, 3, 3], tablet: "tall", frame: "tile", style: "ring" },
   { kind: "todo", cell: [8, 2, 4, 5], md: [3, 7, 5, 3], tablet: "l", frame: "open" },
-  { kind: "temps", cell: [0, 7, 8, 7], md: [0, 10, 8, 6], tablet: "full", frame: "open", style: "rows" },
-  { kind: "storage", cell: [8, 7, 4, 3], md: [0, 16, 4, 3], tablet: "m", frame: "open" },
-  { kind: "fans", cell: [8, 10, 4, 4], md: [4, 16, 4, 3], tablet: "m", frame: "open" },
-  { kind: "evenings", cell: [0, 14, 12, 5], md: [0, 19, 8, 5], tablet: "full", frame: "open" },
+  { kind: "temps", cell: [0, 7, 8, 7], md: [0, 10, 8, 6], tablet: "full", frame: "tile", style: "rows" },
+  { kind: "storage", cell: [8, 7, 4, 3], md: [0, 16, 4, 3], tablet: "m", frame: "tile" },
+  { kind: "fans", cell: [8, 10, 4, 4], md: [4, 16, 4, 3], tablet: "m", frame: "tile" },
+  { kind: "evenings", cell: [0, 14, 12, 5], md: [0, 19, 8, 5], tablet: "full", frame: "tile" },
 ];
 
 /** The wide grid's columns and rows the 3D PC takes when it leads Home on the left. */
