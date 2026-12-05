@@ -780,10 +780,10 @@ export const HOME_FIRST: { kind: Kind; cell: [number, number, number, number]; m
   // evenings open across the page under both.
   { kind: "model", cell: [0, 0, 8, 8], md: [0, 0, 8, 7], tablet: "wide", frame: "open" },
   { kind: "health", cell: [8, 0, 4, 2], md: [0, 7, 3, 3], tablet: "tall", frame: "tile", style: "ring" },
-  { kind: "todo", cell: [8, 2, 4, 6], md: [3, 7, 5, 3], tablet: "l", frame: "tile" },
+  { kind: "todo", cell: [8, 2, 4, 5], md: [3, 7, 5, 3], tablet: "l", frame: "tile" },
   { kind: "temps", cell: [0, 8, 8, 6], md: [0, 10, 8, 6], tablet: "full", frame: "tile", style: "rows" },
-  { kind: "storage", cell: [8, 8, 4, 3], md: [0, 16, 4, 3], tablet: "m", frame: "tile" },
-  { kind: "fans", cell: [8, 11, 4, 3], md: [4, 16, 4, 3], tablet: "m", frame: "tile" },
+  { kind: "storage", cell: [8, 7, 4, 3], md: [0, 16, 4, 3], tablet: "m", frame: "tile" },
+  { kind: "fans", cell: [8, 10, 4, 3], md: [4, 16, 4, 3], tablet: "m", frame: "tile" },
   { kind: "evenings", cell: [0, 14, 12, 5], md: [0, 19, 8, 5], tablet: "full", frame: "tile" },
 ];
 

@@ -195,8 +195,8 @@
 .f-todo-empty .f-todo-ico { color: var(--good); }
 .f-todo-empty p { max-width: 44ch; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 
-/* Questions to ask close the tile, under a hairline: the step after reading the list. */
-.f-todo-asks { flex: none; display: grid; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
+/* Questions to ask follow the list straight after, under a hairline: the step after reading it. */
+.f-todo-asks { flex: none; display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .f-todo-asks h3 { color: var(--text-3); font: var(--t-label); }
 .f-todo-asks > div { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 /* Questions to ask are words, as Ask's follow-ups are: no grey pill behind each. */
@@ -1003,3 +1003,10 @@
 @media (hover: hover) and (pointer: fine) {
   .f-health-ring .f-ring:hover span { color: var(--text); }
 }
+
+/* Things to look at ends after its last row: the card hugs what it holds, and the room left in its cell sits under it,
+   not inside it. While Home is being arranged it fills its cell, so the size being picked shows. */
+.f-home:not([data-editing]) .dash:not([data-cols="1"]) .dw[data-kind="todo"] { height: auto; max-height: 100%; }
+.f-home:not([data-editing]) .dash:not([data-cols="1"]) .dw[data-kind="todo"] :is(.dw-body, .dw-body > .f-todo) { flex: none; }
+/* A size container has no height of its own, so here the body measures only its width. */
+.f-home:not([data-editing]) .dash:not([data-cols="1"]) .dw[data-kind="todo"] .dw-body { container-type: inline-size; }
