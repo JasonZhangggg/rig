@@ -28,6 +28,7 @@ import { Settings } from "./pages/settings/Settings";
 import { ManualViewer } from "./manuals/Viewer";
 import { useBoardLayout } from "./manuals/boardLayout";
 import { AiPicker } from "./ai/AiPicker";
+import { useEscapeFolds } from "./components/disclosure";
 
 export interface RigAppProps {
   client: RigClient;
@@ -171,6 +172,7 @@ function SceneFeed() {
 function Root() {
   const ui = useUI();
   const word = useMachineWord();
+  useEscapeFolds();
 
   // A new page gets its own tab title, and focus moves to it so a screen reader hears the change.
   const firstRoute = useRef(true);

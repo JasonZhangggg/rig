@@ -242,6 +242,27 @@ describe("Settings", () => {
     expect(within(folded).getByText("Signs in and syncs with https://rig.example.com/api")).toBeTruthy();
   });
 
+  // Escape folded nothing on the page: About, a row's Details or an upgrade's row stayed open until clicked again.
+  it("folds an opened section back with Escape, from its button or from inside it, and keeps the keyboard there", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await open("settings");
+    const about = await screen.findByRole("region", { name: "About" });
+    const button = within(about).getByRole("button", { name: /^About/ });
+    fireEvent.click(button);
+    button.focus();
+    fireEvent.keyDown(button, { key: "Escape" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    // Anything inside what it opened: the version line, made focusable as a reader might land on it.
+    const inside = within(about).getByText(/^Rig /);
+    inside.tabIndex = -1;
+    inside.focus();
+    fireEvent.keyDown(inside, { key: "Escape" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(button);
+  });
+
   it("finds the version in Ctrl K search", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
