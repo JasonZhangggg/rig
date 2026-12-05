@@ -196,7 +196,12 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
 
   // Fans
   const fanSensors = snap?.sensors.filter((s) => s.type === "fan" && (s.value ?? 0) > 0) ?? [];
-  const fans: FanReading[] = fanSensors.map((s) => ({ label: s.hw === "gpu" ? "Graphics" : s.name.replace(/^Fan #?/, "Fan "), rpm: Math.round(s.value!), max: Math.max(2000, Math.round(s.max ?? 0)) }));
+  // A graphics card's fans are "Graphics", numbered when it has more than one so no two rows read alike.
+  const cardFans = fanSensors.filter((s) => s.hw === "gpu");
+  const fans: FanReading[] = fanSensors.map((s) => ({
+    label: s.hw === "gpu" ? (cardFans.length > 1 ? `Graphics ${cardFans.indexOf(s) + 1}` : "Graphics") : s.name.replace(/^Fan #?/, "Fan "),
+    rpm: Math.round(s.value!), max: Math.max(2000, Math.round(s.max ?? 0)),
+  }));
   parts.fans = {
     name: laptop ? "Laptop fans" : "Case fans", type: "Cooling", modelSource: "generic",
     // The fastest fan, as Home and Logs count the fans, so the figure agrees wherever it shows.

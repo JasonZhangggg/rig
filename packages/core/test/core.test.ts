@@ -146,6 +146,16 @@ describe("each part's readings", () => {
     expect(Object.keys(pc.parts!)).toEqual(expect.arrayContaining([...new Set(pc.readings!.map((r) => r.part))]));
   });
 
+  // A graphics card's two fans were both "Graphics", so the cooling list and Home's fan rings showed two rows alike.
+  it("tells a graphics card's fans apart when it has more than one", () => {
+    const pc = buildPC(atlas(), simulate(atlas(), 1, { game: "Cyberpunk 2077" }), facts());
+    const labels = pc.fans!.map((f) => f.label);
+    expect(labels).toEqual(expect.arrayContaining(["Graphics 1", "Graphics 2"]));
+    expect(new Set(labels).size).toBe(labels.length);
+    const rows = pc.parts!.fans.specs.map(([k]) => k);
+    expect(new Set(rows).size).toBe(rows.length);
+  });
+
   it("leaves out a memory stick's limit settings, and names virtual memory as such", () => {
     const snap = simulate(atlas(), at3am);
     const mem = (id: string, hwName: string, type: Snapshot["sensors"][number]["type"], name: string, value: number) => ({ id, hw: "memory" as const, hwName, type, name, value });
