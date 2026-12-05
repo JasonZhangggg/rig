@@ -67,7 +67,7 @@ export const LIMIT_MARGIN = 3;
 const tooHot: AlertRule = {
   kind: "too-hot",
   label: "A part stays at its safe limit",
-  description: "The processor or graphics card stays at its highest safe temperature for a couple of minutes.",
+  description: "Processor or graphics card at its limit for 2 minutes.",
   holdMs: 2 * MIN,
   check: ({ inv, snap, holding }) => watched(inv, snap).flatMap((p): AlertFinding[] => {
     const id = `too-hot:${p.key}`;
@@ -110,7 +110,7 @@ function fansFor(inv: Inventory, snap: Snapshot | null): Record<Watched["key"], 
 const fanStopped: AlertRule = {
   kind: "fan-stopped",
   label: "A fan stops while its part is hot",
-  description: "A fan that was spinning reads 0 rpm while the part it cools is hot.",
+  description: "It reads 0 rpm while its part is hot.",
   holdMs: 30_000,
   check: ({ inv, snap, holding }) => {
     const laptop = inv.machine.kind === "laptop";
@@ -150,7 +150,7 @@ const gbText = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `$
 const driveFull: AlertRule = {
   kind: "drive-full",
   label: "A drive is nearly full",
-  description: "A drive has less than a tenth of its space free.",
+  description: "Less than a tenth of it is free.",
   holdMs: 0,
   check: ({ inv, holding }) => inv.volumes.flatMap((v): AlertFinding[] => {
     if (v.sizeGb <= 0) return [];
@@ -174,7 +174,7 @@ export { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
 const driveWearing: AlertRule = {
   kind: "drive-wearing",
   label: "A drive is wearing out",
-  description: "A drive reports less than a fifth of its life left.",
+  description: "Less than a fifth of its life is left.",
   holdMs: 0,
   check: ({ inv, holding }) => inv.disks.flatMap((d): AlertFinding[] => {
     const id = `drive-wearing:${d.model}`;
@@ -230,7 +230,7 @@ function warmSince(points: HistoryPoint[], read: (p: HistoryPoint) => number, li
 const hotterThanUsual: AlertRule = {
   kind: "hotter-than-usual",
   label: "Running hotter than usual",
-  description: "A part runs several degrees warmer in a game than it did in the same game a few weeks ago.",
+  description: "Warmer in a game than it ran a few weeks ago.",
   holdMs: 0,
   check: ({ inv, history, now, holding }) => watched(inv, null).flatMap((p): AlertFinding[] => {
     const id = `hotter-than-usual:${p.key}`;

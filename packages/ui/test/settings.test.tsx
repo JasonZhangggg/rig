@@ -159,6 +159,11 @@ describe("Settings", () => {
     const section = within(await screen.findByRole("region", { name: "Notifications" }));
     expect(section.getAllByRole("switch")).toHaveLength(6);
     expect(section.getByText(/from the Rig app on each PC/)).toBeTruthy();
+    // What sets each one off is a short line on screen under its name, not a tooltip that touch can't reach.
+    expect(section.getByText("Less than a tenth of it is free.")).toBeTruthy();
+    expect(section.getByText("Processor or graphics card at its limit for 2 minutes.")).toBeTruthy();
+    expect(section.getByText(/^When a recording on this PC is done\.$/)).toBeTruthy();
+    expect(section.queryAllByTitle(/./)).toHaveLength(0);
     fireEvent.click(section.getByRole("switch", { name: /A drive is nearly full/ }));
     expect(JSON.parse(localStorage.getItem("rig.alerts.off")!)).toEqual(["drive-full"]);
     const recording = section.getByRole("switch", { name: "A recording finished" });

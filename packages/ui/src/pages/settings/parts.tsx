@@ -28,10 +28,10 @@ export function MoreToggle({ id, title, summary, open, onToggle }: { id: string;
 }
 
 /** One setting: what it is on the left, its control on the right. */
-export function SettingRow({ title, body, hint, children, id }: { title: string; body?: ReactNode; hint?: string; children?: ReactNode; id?: string }) {
+export function SettingRow({ title, body, children, id }: { title: string; body?: ReactNode; children?: ReactNode; id?: string }) {
   return (
     <div className="set-row">
-      <div className="set-text"><b id={id} title={hint}>{title}</b>{body && <p className="muted">{body}</p>}</div>
+      <div className="set-text"><b id={id}>{title}</b>{body && <p className="muted">{body}</p>}</div>
       {children && <div className="set-control">{children}</div>}
     </div>
   );
