@@ -124,7 +124,7 @@ export function AppSection() {
           <button type="button" className="switch set-toggle" role="switch" aria-checked={!!on} aria-labelledby="app-autostart" disabled={on == null || starting} onClick={flip}><i /></button>
         </SettingRow>
         {rec && status?.supported && (
-          <SettingRow id="app-recorder" title="Background log" body={`Keeps going while Rig is closed. A small background recorder writes down temperatures, usage, crashes, restarts and power loss every 30 seconds, so Logs can show what happened even when Rig wasn't open. Recordings you start are different: they run only while Rig is open. It stays on this ${word} and changes nothing on it.${recording ? " Turning it off deletes what it wrote." : ""} ${busy ? "Waiting for Windows…" : recorderLine(status)}`}>
+          <SettingRow id="app-recorder" title="Background log" body={`Writes down temperatures, crashes and restarts every 30 seconds while Rig is closed, so Logs can show what happened. It stays on this ${word} and changes nothing.${recording ? " Turning it off deletes what it wrote." : ""} ${busy ? "Waiting for Windows…" : recorderLine(status)}`}>
             <button type="button" className="switch set-toggle" role="switch" aria-checked={recording} aria-labelledby="app-recorder" disabled={busy} onClick={() => (recording ? setAsking(true) : void flipRecorder())}><i /></button>
           </SettingRow>
         )}

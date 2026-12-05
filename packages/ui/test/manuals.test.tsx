@@ -196,7 +196,7 @@ describe("Manuals", () => {
     await partTab("Graphics card");
     const gpu = await card(/^Graphics card:/);
     fireEvent.click(gpu.getByRole("button", { name: "Find manual" }));
-    expect(gpu.getByText(/Windows only knows the chip/)).toBeTruthy();
+    expect(gpu.getByText(/Each card maker writes its own manual/)).toBeTruthy();
     fireEvent.change(gpu.getByLabelText("Model"), { target: { value: "GAMING X TRIO 4080" } });
     fireEvent.click(gpu.getByRole("button", { name: "Find manual" }));
     expect(await gpu.findByText(/Rig couldn't find this manual on .+'s site\./)).toBeTruthy();

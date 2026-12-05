@@ -91,7 +91,7 @@ export function Games() {
             </p>
             <div className="gm-actions">
               {recorded && range === "7d" && <button className="btn ghost" type="button" onClick={() => setRange("30d")}>Show the month</button>}
-              <button className="btn" type="button" onClick={() => ask("What settings should I use for my games?")}>Ask about game settings</button>
+              <button className="btn primary" type="button" onClick={() => ask("What settings should I use for my games?")}>Ask about game settings</button>
             </div>
           </div>
           <div className="gm-empty-list">

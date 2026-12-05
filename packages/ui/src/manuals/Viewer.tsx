@@ -224,7 +224,7 @@ function PageView({ manual, page, zoom, file, onCount, retry }: { manual: Manual
     return (
       <div className="mv-page mv-empty" role="alert">
         <p>Rig couldn't get this manual's PDF. {file.message}</p>
-        <button type="button" className="btn sm" onClick={retry}>Try again</button>
+        <button type="button" className="btn primary sm" onClick={retry}>Try again</button>
       </div>
     );
   }
@@ -240,7 +240,7 @@ function PageView({ manual, page, zoom, file, onCount, retry }: { manual: Manual
   }
   return (
     <div className={`mv-page${zoom > 1 ? " zoomed" : ""}`} ref={wrap}>
-      {draw === "error" && <div className="mv-empty" role="alert"><p>Rig couldn't draw page {page}.</p><button type="button" className="btn sm" onClick={retry}>Try again</button></div>}
+      {draw === "error" && <div className="mv-empty" role="alert"><p>Rig couldn't draw page {page}.</p><button type="button" className="btn primary sm" onClick={retry}>Try again</button></div>}
       <canvas ref={canvas} className={`mv-canvas${draw === "drawing" ? " drawing" : ""}`} role="img" aria-label={`Page ${page} of the ${manual.title}`} hidden={draw === "error"} />
       {draw === "drawing" && <span className="mv-drawing" role="status">Drawing page {page}…</span>}
     </div>

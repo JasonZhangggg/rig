@@ -50,7 +50,7 @@ export function AddManual({ part, kind: fixed, kinds, maker: knownMaker = "", mo
       <p className="faint mn-hint">The model is on the box, a sticker on the part, or your order.</p>
       <div className="mn-actions">
         {client.findManual && <button type="submit" className="btn primary sm" disabled={!ok}>Find manual</button>}
-        <PickPdf className={client.findManual ? "btn ghost sm" : "btn sm"} onPick={(f) => { const t = target(model.trim() || f.name.replace(/\.pdf$/i, "")); store.addExtra(t); void store.addFile(t, f); done(); }}>Add a PDF instead</PickPdf>
+        <PickPdf className={client.findManual ? "btn ghost sm" : "btn primary sm"} onPick={(f) => { const t = target(model.trim() || f.name.replace(/\.pdf$/i, "")); store.addExtra(t); void store.addFile(t, f); done(); }}>Add a PDF instead</PickPdf>
         {onDone && <button type="button" className="btn ghost sm" onClick={done}>Cancel</button>}
       </div>
     </form>

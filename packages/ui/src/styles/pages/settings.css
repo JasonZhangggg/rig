@@ -96,18 +96,18 @@
 .look-key i[data-c="psu"] { background: var(--p-psu); }
 
 .look-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
-.look-swatch { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px 0 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font-weight: 500; font-size: 13px; cursor: pointer; transition: border-color 150ms ease, box-shadow 150ms ease, transform 160ms var(--ease-out); }
+.look-swatch { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px 0 6px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text); font-weight: 500; font-size: 13px; cursor: pointer; transition: background-color 150ms ease, transform 160ms var(--ease-out); }
 .look-swatch:active { transform: scale(.97); }
 .look-swatch i { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line-strong); }
-.look-swatch[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.look-swatch[aria-pressed="true"] { background: var(--sel); }
+.look-swatch[aria-pressed="true"] i { box-shadow: inset 0 0 0 1px var(--line-strong), 0 0 0 2px var(--surface), 0 0 0 3.5px var(--text); }
 
 
 @media (hover: hover) and (pointer: fine) {
   :is(.set-fold h2 button, .set-more-btn):hover { background: var(--hover); }
   .set-fold h2 button:hover .set-chev,
   .set-more-btn:hover .set-chev { color: var(--text); }
-  .look-swatch:hover { border-color: var(--line-strong); }
-  .look-swatch[aria-pressed="true"]:hover { border-color: var(--text); }
+  .look-swatch:not([aria-pressed="true"]):hover { background: var(--hover); }
 }
 
 @media (max-width: 640px) {

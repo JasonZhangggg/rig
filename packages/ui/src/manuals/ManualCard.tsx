@@ -19,7 +19,7 @@ function usePdfPicker(onPick: (f: File) => void): [() => void, ReactNode] {
 }
 
 /** A button that picks a PDF from the person's files. */
-export function PickPdf({ onPick, children, className = "btn sm" }: { onPick: (f: File) => void; children: ReactNode; className?: string }) {
+export function PickPdf({ onPick, children, className = "btn ghost sm" }: { onPick: (f: File) => void; children: ReactNode; className?: string }) {
   const [pick, input] = usePdfPicker(onPick);
   return <><button type="button" className={className} onClick={pick}>{children}</button>{input}</>;
 }
@@ -76,7 +76,7 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
   } else if (form) {
     below = <ModelForm target={target} onFind={find} onCancel={() => setForm(null)}
       intro={form === "exact"
-        ? "Windows only knows the chip, and each card maker writes its own manual. The exact model is on the card's box or the sticker on the card, like ASUS DUAL RTX 4070 SUPER OC."
+        ? "Each card maker writes its own manual. The exact model is on the box or a sticker on the card, like ASUS DUAL RTX 4070 SUPER OC."
         : "Check the model on the box, the sticker on the part or the order, then search again."} />;
   } else if (confirm && m) {
     below = (
@@ -94,7 +94,7 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
     else aside = <p className="callout warn">{job.message}</p>;
     actions = (
       <>
-        <PickPdf className={compact ? "btn sm" : "btn ghost sm"} onPick={(f) => add(f, m?.id)}>Add a PDF you have</PickPdf>
+        <PickPdf className={compact ? "btn primary sm" : "btn ghost sm"} onPick={(f) => add(f, m?.id)}>Add a PDF you have</PickPdf>
         {job.step === "error" && job.ai ? null : job.step === "notfound" || !m ? <button type="button" className="btn ghost sm" onClick={() => setForm("again")}>Search again with a different model name</button>
           : <button type="button" className="btn ghost sm" onClick={() => { store.clearJob(target.part); void store.read(m); }}>Try again</button>}
       </>
@@ -106,7 +106,7 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
     line = <><span>{pagesText(m)}</span><span>{m.source === "added" ? "Added from a file" : m.host ? `From ${m.host}` : "From the maker"}</span></>;
     if (fileElsewhere) aside = <p className="mn-note">The file is on the device it was added on. {m.indexed ? "Search and the chat still use it." : "Open Rig there to read it."}</p>;
     if (outline) {
-      if (!m.indexed && !fileElsewhere) actions = <button type="button" className="btn sm mn-read" onClick={() => void store.read(m)}>Read it so search and the chat can use it</button>;
+      if (!m.indexed && !fileElsewhere) actions = <button type="button" className="btn primary sm mn-read" onClick={() => void store.read(m)}>Read it so search and the chat can use it</button>;
       below = <ManualSections manual={m} prefer={prefer} />;
     } else {
       actions = (canOpen || !m.indexed) && (
@@ -122,7 +122,7 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
     actions = (
       <>
         {canFind && <button type="button" className={compact ? "btn primary sm" : "btn ghost sm"} onClick={() => (target.askModel ? setForm("exact") : find(target))}>Find manual</button>}
-        <PickPdf className={canFind || !compact ? "btn ghost sm" : "btn sm"} onPick={(f) => add(f)}>Add a PDF you have</PickPdf>
+        <PickPdf className={canFind || !compact ? "btn ghost sm" : "btn primary sm"} onPick={(f) => add(f)}>Add a PDF you have</PickPdf>
         {target.source === "added" && <button type="button" className="btn ghost sm" onClick={() => store.dropExtra(target.part)}>Remove</button>}
       </>
     );

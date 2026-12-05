@@ -165,7 +165,7 @@ function Lead({ facts, onShow, pickText }: { facts: HardwareFacts; onShow?: () =
           <span className="label">Free, before you buy anything</span>
           <b>{free.title}</b>
           <span className="muted">{free.body}</span>
-          <div><button type="button" className="btn sm" disabled={checking} onClick={() => void fix()}>{checking ? "Checking…" : free.action}</button></div>
+          <div><button type="button" className="btn sm ghost" disabled={checking} onClick={() => void fix()}>{checking ? "Checking…" : free.action}</button></div>
         </div>
       )}
       {pickText && (
@@ -185,7 +185,7 @@ function Lead({ facts, onShow, pickText }: { facts: HardwareFacts; onShow?: () =
 
 function DemoNote({ from }: { from?: string }) {
   return (
-    <p className="shop-demo" role="note"><span className="chip info no-dot">Demo prices</span>
+    <p className="shop-demo" role="note"><b>Demo prices.</b>{" "}
       {from ? `Prices marked demo are made up. Rig hasn't found those parts at ${from} yet.` : "Made-up prices from made-up shops, to show how this will work. Rig has no shop feed yet."}
     </p>
   );
@@ -300,7 +300,7 @@ function AddOwn({ cat, kind, name, store, onDone }: { cat: ShopCategory; kind: s
         <label>Price, if you know it<input className="input" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d]/g, "").slice(0, 5))} placeholder="$" /></label>
       </div>
       <div className="shop-actions">
-        <button type="submit" className="btn sm" disabled={!ok}>Add to your list</button>
+        <button type="submit" className="btn sm primary" disabled={!ok}>Add to your list</button>
         <button type="button" className="btn ghost sm" onClick={onDone}>Cancel</button>
       </div>
     </form>
@@ -337,7 +337,7 @@ function PsuAsk({ facts, store }: { facts: HardwareFacts; store: Store }) {
       <span className="shop-psu-in">
         <input id="psu-w" className="input" inputMode="numeric" value={val} onChange={(e) => setVal(e.target.value.replace(/[^\d]/g, ""))} placeholder="750" aria-describedby="psu-unit" />
         <span id="psu-unit" className="faint">W</span>
-        <button type="submit" className="btn sm" disabled={!valid}>Save</button>
+        <button type="submit" className="btn sm primary" disabled={!valid}>Save</button>
         {w && <button type="button" className="btn ghost sm" onClick={() => { setVal(String(w)); setEditing(false); }}>Cancel</button>}
       </span>
     </form>
@@ -384,7 +384,7 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
                 <>
                   <span className="label">Price</span>
                   <p className="shop-live"><b className="num">{money(live.price)}</b> at {live.shop}, {live.inStock ? "in stock online" : "sold out online"}. <span className="faint">Checked {dateText(new Date(live.checkedAt), { weekday: "short", hour: "numeric", minute: "2-digit" })}.</span></p>
-                  <a className="btn sm" href={live.url} target="_blank" rel="noreferrer">See it at {live.shop}</a>
+                  <a className="btn sm ghost" href={live.url} target="_blank" rel="noreferrer">See it at {live.shop}</a>
                 </>
               ) : (
                 <>
@@ -402,7 +402,7 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
             </div>
           </div>
           <div className="shop-actions">
-            <button type="button" className="btn sm" onClick={() => ask(`Would the ${item.name} be a good upgrade for ${facts.name}? Rig says: ${fit.why}`)}>Ask Rig about it</button>
+            <button type="button" className="btn sm ghost" onClick={() => ask(`Would the ${item.name} be a good upgrade for ${facts.name}? Rig says: ${fit.why}`)}>Ask Rig about it</button>
           </div>
         </div>
       )}

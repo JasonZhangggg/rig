@@ -62,7 +62,7 @@ export function HeatSooner({ game, trend, subject, limit, shown, onPick }: Props
       <div className="gm-heat-main">
         <div className="gm-heat-head">
           <h2>Every session, oldest at the top</h2>
-          <p className="muted">Each square is {SQUARE_MIN} minutes of play, colored by how warm the {part} got. On the right, the hottest it got.</p>
+          <p className="muted">Each square is {SQUARE_MIN} minutes, shaded by how warm the {part} got.</p>
         </div>
         <ul className="gm-heat-list" aria-label="Sessions" style={{ "--n": cols } as CSSProperties}>
           {sessions.map((s) => (
