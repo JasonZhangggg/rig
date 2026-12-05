@@ -56,14 +56,14 @@ input[type="search"]::-webkit-search-cancel-button {
   :root { --sheet-pad: 20px; }
 }
 /* Under a finger every control is a tap of at least 44px each way: both control sizes grow to it, and controls drawn at
-   a size of their own (tabs, a board's slots, a table's sort buttons, a manual's pages, links that act as tabs) reach
+   a size of their own (tabs, a folded section's row, a board's slots, a table's sort buttons, a manual's pages, links that act as tabs) reach
    it too. Not a link or button inside a sentence, which stays in its line; not the 3D view's labels, which point at
    their part; not a switch, whose 44px row is its own; not the drag handle, as the whole tile is held to move it.
    :root puts it over a control's own smaller min-height; a control's height never wins over a min-height. A link-styled
    button on a line of its own (a manual to add, a page to open, the hidden parts) is a control too. */
 @media (pointer: coarse) {
   :root { --ctl: 44px; --ctl-sm: 44px; }
-  :root :is(button, select, [role="tab"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), .lg-views a, a.btn, a.f-link, .f-open):not(.linkish, [role="switch"], .co-label, .co-mark, .dw-grip, .swatch) {
+  :root :is(button, summary, select, [role="tab"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), .lg-views a, a.btn, a.f-link, .f-open):not(.linkish, [role="switch"], .co-label, .co-mark, .dw-grip, .swatch) {
     min-height: 44px; min-width: 44px;
   }
   :root :is(.mn-add-own, .mn-ref, .shop-hidden, .shop-own .linkish, .shop-check) { min-height: 44px; }

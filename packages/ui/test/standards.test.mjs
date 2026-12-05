@@ -161,6 +161,7 @@ describe("the shared look", () => {
     const all = coarse.filter(([sel, p]) => /^:root :is\(button,/.test(sel) && (p === "min-height" || p === "min-width"));
     expect(all.map(([, p, v]) => `${p} ${v}`).sort()).toEqual(["min-height 44px", "min-width 44px"]);
     expect(all[0][0]).toMatch(/\[role="tab"\]/);
+    expect(all[0][0]).toMatch(/\bsummary\b/);
   });
 
   // In dark, the quietest grey measured 4.06:1 in an open menu ("Desktop" under a PC's name) and 3.63:1 on a picked
