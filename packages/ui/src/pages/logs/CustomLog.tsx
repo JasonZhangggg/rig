@@ -24,6 +24,9 @@ function useChart(c: CustomInfo, who?: string) {
   }, [c.columns, c.rows, who]);
 }
 
+/** Entries shown at first, and how many more each press shows. */
+const FIRST = 10, PAGE = 100;
+
 const at = (t: number) => `${shortDay(t)}, ${clockSec(t)}`;
 const stateText: Record<CustomInfo["state"], [string, string]> = {
   on: ["Logging", "info"], waiting: ["Waiting for its condition", "info"], paused: ["Paused", ""], error: ["Not working", "warn"], ended: ["Ended", "ok"],
@@ -38,6 +41,7 @@ export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack:
   const temp = useTemp();
   const { points, lanes } = useChart(c, s.kind === "process" ? s.name : undefined);
   const [cursor, setCursor] = useState<number | null>(null);
+  const [shown, setShown] = useState(FIRST);
   const t0 = points[0]?.t ?? p.createdAt, t1 = points.at(-1)?.t ?? t0;
   const figs = lanes.map((l) => {
     const i = l.series[0].i;
@@ -60,7 +64,7 @@ export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack:
 
       {figs.length > 0 && (
         <dl className="rc-figs" aria-label="Key readings">
-          {figs.map((f, k) => (
+          {figs.slice(0, 2).map((f, k) => (
             <div key={f.label}><dt>{f.label}, highest</dt><dd className={`num rc-fig${k === 0 ? " look" : ""}`}>{value(temp, f.type, f.max)}</dd><dd className="faint">now {value(temp, f.type, f.last)}</dd></div>
           ))}
           <div><dt>Entries</dt><dd className="num rc-fig">{c.total.toLocaleString("en-US")}</dd></div>
@@ -87,18 +91,25 @@ export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack:
         </section>
       )}
       <section className="card card-pad custom-rows">
-        <h3>Every entry</h3>
+        <h3>Latest entries</h3>
         {!c.rows.length ? <p className="muted">Nothing yet.</p> : (
           <>
-            {c.total > c.rows.length && <p className="faint">The last {c.rows.length} of {c.total} entries.</p>}
-            <div className="custom-scroll">
+            {c.total > c.rows.length && <p className="faint">Rig keeps the last {c.rows.length.toLocaleString("en-US")} of {c.total.toLocaleString("en-US")} entries.</p>}
+            <div className="custom-table">
               <table className="kv rec-table">
                 <thead><tr><th>Time</th>{c.columns.map((x) => <th key={x}>{x}</th>)}</tr></thead>
-                <tbody>{[...c.rows].reverse().map((r, i) => (
+                <tbody>{[...c.rows].reverse().slice(0, shown).map((r, i) => (
                   <tr key={i}><td>{at(r.t)}</td>{r.cells.map((x, j) => <td key={j} className={typeof x === "string" && x.includes("\n") ? "pre" : undefined}>{x == null ? "–" : String(x)}</td>)}</tr>
                 ))}</tbody>
               </table>
             </div>
+            {/* The newest ten, then more a hundred at a time in the page itself: no box that scrolls on its own. */}
+            {c.rows.length > shown && (
+              <div className="custom-more">
+                <button type="button" className="f-link" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, c.rows.length - shown)} more</button>
+                <span className="faint num">{shown} of {c.rows.length.toLocaleString("en-US")}</span>
+              </div>
+            )}
           </>
         )}
       </section>

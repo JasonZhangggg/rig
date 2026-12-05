@@ -385,7 +385,9 @@ describe("Logs", () => {
       const key = screen.getByLabelText("Key readings");
       within(key).getByText("Graphics card");
       within(key).getByText("limit 88°C");
-      const all = screen.getByRole("region", { name: "All sensors" });
+      // Every sensor is there, folded under the finding and its chart.
+      const all = screen.getByRole("region", { name: /^All sensors/ });
+      expect(within(all).getByRole("button", { name: /^All sensors/ }).getAttribute("aria-expanded")).toBe("false");
       expect(key.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Ask about this" })).toBeNull();
     } finally { vi.useRealTimers(); }
@@ -500,7 +502,12 @@ describe("Logs", () => {
     const key = screen.getByLabelText("Key readings");
     within(key).getByText("Memory, highest");
     screen.getByRole("img", { name: "Memory" });
-    screen.getByText("Every entry");
+    // The newest ten entries, then more a hundred at a time in the page, with no box that scrolls on its own.
+    const rows = screen.getByText("Latest entries").closest("section")!;
+    expect(rows.querySelectorAll("tbody tr")).toHaveLength(10);
+    fireEvent.click(within(rows).getByRole("button", { name: "Show 100 more" }));
+    expect(rows.querySelectorAll("tbody tr")).toHaveLength(110);
+    expect(rows.querySelector(".custom-scroll")).toBeNull();
   });
 
   it("fits a chart to its readings, so a few degrees of change fill it", () => {

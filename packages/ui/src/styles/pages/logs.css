@@ -128,7 +128,9 @@
   .lg-views a { padding: 0 0; font-size: 13px; }
 }
 
-.custom-scroll { overflow: auto; max-height: 560px; }
+.custom-table { overflow-x: auto; }
+.custom-more { display: flex; align-items: baseline; gap: 12px; margin-top: 8px; }
+.custom-more .faint { font-size: 13px; }
 .custom-rows td.pre { white-space: pre-wrap; font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .custom-rows .faint { margin: 0 0 8px; font-size: 13px; }
 
@@ -151,12 +153,12 @@
 .rc-when { margin: 4px 0 0; color: var(--text-2); font-size: 14px; }
 .rc-asked { margin: 4px 0 0; font-size: 13px; }
 /* The recording's key readings, each a card as on Home: a quiet label, one big thin figure, a few words. */
-.rc-figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin: 0; }
+.rc-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 0; }
 .rc-figs > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 18px 16px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .rc-figs dt { margin-bottom: 6px; color: var(--text-3); font: var(--t-cap); }
 .rc-figs dd { margin: 0; color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
 .rc-fig { color: var(--text) !important; font: 300 34px/1 var(--font) !important; letter-spacing: -.035em; }
-.rc-fig.look { color: var(--look-text); }
+.rc-fig.look { color: var(--look-text) !important; }
 .rc-fig.text { font-size: 1.05rem !important; line-height: 1.3; padding-top: .35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Lanes of sensors on one time axis, one crosshair through them all. */
