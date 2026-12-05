@@ -198,4 +198,12 @@ describe("the shared look", () => {
     });
     expect(cols).toEqual(["container pbp (min-width: 501px)"]);
   });
+
+  // Where Rig's AI isn't set up (Can it run a game?, finding a manual) the line and its button sat in a grey panel of
+  // their own inside the dialog or card.
+  it("says AI isn't set up in a plain line, not a panel", () => {
+    const d = plain().get(".ai-needed");
+    expect(d.background).toBeUndefined();
+    expect(d.padding).toBeUndefined();
+  });
 });
