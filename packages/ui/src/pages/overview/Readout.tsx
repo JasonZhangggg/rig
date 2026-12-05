@@ -13,8 +13,8 @@ const More = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" st
 const GAUGES = 4;
 
 /**
- * Home's first lines: is the PC all right, and what to do. The PC's name, huge and thin, then the verdict in one short
- * line in two tones: how the PC is doing, bright, then how many things need a look, in grey. What they are is on the
+ * Home's first lines: is the PC all right, and what to do. The PC's name, huge and heavy, then the verdict as the page's
+ * lede in two tones: how the PC is doing, bright, then how many things need a look, in grey. What they are is on the
  * 3D PC's card and in Things to look at, so it isn't said here again. Under it the health score in a ring that fills
  * with it, with what holds it down on request, and beside it the Slow or loud? check, a plain button of its own. A
  * greeting only when Rig knows whose PC it is. The ring takes its color from
@@ -48,7 +48,7 @@ export function Readout({ name, figures = "all" }: { name: string | null; figure
       <div className="f-says">
         {name && <p className="f-greet">{greeting()}, {name}</p>}
         <p className="f-name">{pc.name}</p>
-        <p className="f-verdict"><b>{lead}</b> <span>{rest}</span></p>
+        <p className="f-verdict"><b>{lead}</b> <span className={pc.online && open.length ? "is-look" : undefined}>{rest}</span></p>
       </div>
       <div className="f-vitals">
         <div className="f-health-line">
