@@ -114,4 +114,32 @@ describe("the shared look", () => {
     });
     expect(slow).toEqual([]);
   });
+
+  // "Search or ask" and a change card's registry path, in the quietest grey on a well, measured 4.36:1, under AA.
+  it("keeps the quietest words at AA on every light fill they sit on", () => {
+    const tokens = {};
+    for (const [file, root] of sheets) if (file === "tokens.css") root.walkRules(":root", (r) => r.walkDecls((d) => { tokens[d.prop] = d.value; }));
+    const rgb = (h) => [0, 2, 4].map((i) => parseInt(h.replace("#", "").slice(i, i + 2), 16));
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    // --well is the text color at 6% over the ground.
+    const well = rgb(tokens["--ground"]).map((g, i) => g * 0.94 + rgb(tokens["--text"])[i] * 0.06);
+    for (const [name, fill] of [["ground", rgb(tokens["--ground"])], ["band", rgb(tokens["--band"])], ["bg", rgb(tokens["--bg"])], ["surface", rgb(tokens["--surface"])], ["well", well]]) {
+      expect(ratio(rgb(tokens["--text-3"]), fill), name).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  // A change card in Ask had a terracotta or red edge down its side, a dashed outline when refused, its facts in a
+  // grid of boxes and its warnings in tinted boxes: four looks for what its status words already say.
+  it("draws every change card as one plain card, its tier in words", () => {
+    const r = plain();
+    for (const [sel, d] of r) {
+      if (!/\.(step-card|proposal)\b/.test(sel)) continue;
+      expect(d["box-shadow"] ?? "", sel).not.toMatch(/inset/);
+      expect(d["border-style"] ?? "", sel).not.toBe("dashed");
+    }
+    expect(r.get(".proposal")).toMatchObject({ border: "0", "border-radius": "var(--r-card)", "box-shadow": "var(--shadow-card)" });
+    expect(r.get(".cc-glance").border).toBeUndefined();
+    for (const sel of [".cc-first", ".cc-outside"]) expect(r.get(sel).background, sel).toBeUndefined();
+  });
 });

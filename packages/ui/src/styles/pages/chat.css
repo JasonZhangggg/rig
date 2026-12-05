@@ -116,7 +116,9 @@
 .answer-head { font-weight: 500; }
 /* What Rig offers to do, or a recording it runs: one hairline card, its title, what it does, then a foot with what it
    touches on the left and its buttons on the right. */
-.proposal { padding: 12px 14px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); line-height: 1.5; font-size: 14px; }
+/* A proposal or change card is a card as on Home: no outline, the soft card shadow. Its tier is the status words in
+   its head (Check first, Can't be undone), never a colored edge. */
+.proposal { padding: 14px 18px 12px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); line-height: 1.5; font-size: 14px; }
 .proposal-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 0 0 6px; }
 .proposal-head h3 { font: var(--t-title); }
 .proposal-what { margin: 0; font-size: 13px; line-height: 20px; }
@@ -126,10 +128,6 @@
 .restart-card { display: grid; gap: 10px; margin-top: 8px; }
 /* A command's card takes its rule from how careful the change needs the person to be. */
 .step-cards { display: grid; gap: 22px; }
-/* The tier as a colored edge down the card's left side. */
-.step-card.t2 { box-shadow: inset 3px 0 0 var(--look), var(--shadow-sm); }
-.step-card.t3 { box-shadow: inset 3px 0 0 var(--red), var(--shadow-sm); }
-.step-card.refused { border-style: dashed; box-shadow: none; }
 .step-card .proposal-head h3 { min-width: 0; overflow-wrap: anywhere; }
 .step-card .cc-first { margin-bottom: 10px; }
 .cc-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -249,4 +247,3 @@
 
 /* ---------- Round 15: the settled look ----------
    Follow-ups are plain words with an arrow, not pills; cards are cards as on Home; states are a dot and a word. */
-.proposal { padding: 14px 18px 12px; border: 0; border-radius: var(--r-card); box-shadow: var(--shadow-card); }

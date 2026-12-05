@@ -23,7 +23,8 @@
   --line-strong: rgba(64, 54, 40, .22);
   --text: #1D1B18;
   --text-2: #514C45;
-  --text-3: #68635B;
+  /* The quietest words: AA (4.5:1) even on the darkest light fill they sit on, a well on the ground (#E0DCD5). */
+  --text-3: #625D55;
   --graphite: #1C1B19;
   --graphite-2: #292724;
   /* The focus ring's color, and nothing else. What is on or picked is ink: a switch, the page you're on. */
