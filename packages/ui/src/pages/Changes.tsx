@@ -8,12 +8,16 @@ import { DayLabel, Row, Rows } from "../components/Rows";
 import { useActions, useAppSelector, useLatest, useMachineWord } from "../state";
 import { Counts, type Filter } from "./changes/Counts";
 import { NoChanges } from "./changes/Empty";
-import { HowChanges, useHowChanges } from "./changes/How";
 import { bySeverity, issueGo } from "./shared";
 import { dateText } from "../dateText";
 import { whileShown } from "../whileShown";
 
 type CommandApplied = Extract<AppliedStep, { step: CommandStep }>;
+
+/** How many changes show before "Show all". */
+const FIRST = 10;
+/** The filter appears once there are this many changes to filter. */
+const FILTER_AT = 6;
 
 const stepsKey = (steps: readonly unknown[]) => JSON.stringify(steps);
 
@@ -49,38 +53,41 @@ export function Changes() {
   const undone = new Set(data.changes.filter((c) => c.status === "undone").map((c) => stepsKey(c.applied.map((a) => a.step))));
   const fixes = bySeverity((pc.issues ?? []).filter((i) => i.fix?.length && !undone.has(stepsKey(fixSteps(i.fix)))));
   const rows = usePreviews(fixes);
-  const how = useHowChanges();
-  // Putting the steps away moves the keyboard to the button that brings them back, and back again.
-  const showHow = useRef<HTMLButtonElement>(null), moved = useRef(false);
-  useEffect(() => { if (moved.current && how.hidden) showHow.current?.focus(); }, [how.hidden]);
+  const [all, setAll] = useState(false);
+  const logRef = useRef<HTMLElement>(null);
+  // The newest few, then the rest on request.
+  const sorted = [...list].sort((a, b) => b.at.localeCompare(a.at));
+  const shown = all ? sorted : sorted.slice(0, FIRST);
   // A filter that would leave the list empty, like Undone after the last undo is redone, falls back to everything.
-  useEffect(() => { if (filter !== "all" && !list.length) setFilter("all"); }, [filter, list.length]);
+  useEffect(() => { if (filter !== "all" && (!list.length || data.changes.length < FILTER_AT)) setFilter("all"); }, [filter, list.length, data.changes.length]);
   return (
     <div className={`page pg-focus ch-page${!any && !fixes.length ? " ch-is-empty" : ""}`}>
       <div className="page-head">
-        {/* Said once: by the steps while they show, here once they are put away. */}
-        <div><h1>Changes</h1>{(!any || how.hidden) && <p className="sub">Every change waits for your yes, and you can undo it here.</p>}</div>
+        <div><h1>Changes</h1></div>
       </div>
-      <div className="ch-cols">
-        <div className="ch-main">
-          <OffForNow />
-          {fixes.length > 0 && <Waiting fixes={fixes} rows={rows} />}
-          {!any && <NoChanges quiet={fixes.length > 0} />}
-          {any && (
-            <section className="card ch-log" aria-labelledby="ch-log-h">
-              <div className="card-head">
-                <h2 id="ch-log-h">{filter === "applied" ? "Applied" : filter === "undone" ? "Undone" : "Recent changes"}</h2>
-                <Counts changes={data.changes} filter={filter} onFilter={setFilter} />
-              </div>
-              {/* Keyed by the date, so an entry moving in or out of a day doesn't close what's open in it. */}
-              {byDay(list).map(([date, day]) => <Day key={date} changes={day} />)}
-            </section>
-          )}
-        </div>
-        {/* An empty page explains itself in the middle; a short list gets the same rules beside it. */}
-        {any && !how.hidden && <HowChanges onHide={() => { moved.current = true; how.set(true); }} />}
-        {/* Put away, the steps are one quiet button under the lists, on a phone too, where the page has no heading row. */}
-        {any && how.hidden && <p className="ch-how-back"><button ref={showHow} type="button" className="btn sm ghost" onClick={() => how.set(false)}>How changes work</button></p>}
+      <div className="ch-main">
+        <OffForNow />
+        {fixes.length > 0 && <Waiting fixes={fixes} rows={rows} />}
+        {!any && <NoChanges quiet={fixes.length > 0} />}
+        {any && (
+          <section ref={logRef} className="card ch-log" aria-labelledby="ch-log-h">
+            <div className="card-head">
+              <h2 id="ch-log-h">{filter === "applied" ? "Applied" : filter === "undone" ? "Undone" : "Recent changes"}</h2>
+              {/* A short list needs no filter. */}
+              {data.changes.length >= FILTER_AT && <Counts changes={data.changes} filter={filter} onFilter={(f) => { setFilter(f); setAll(false); }} />}
+            </div>
+            {/* Keyed by the date, so an entry moving in or out of a day doesn't close what's open in it. */}
+            {byDay(shown).map(([date, day]) => <Day key={date} changes={day} />)}
+            {sorted.length > FIRST && (
+              <button type="button" className="f-link list-all ch-all" aria-expanded={all}
+                onClick={() => { setAll(!all); if (all && logRef.current && logRef.current.getBoundingClientRect().top < 0) logRef.current.scrollIntoView({ block: "start" }); }}>
+                {all ? "Show fewer" : `Show all ${sorted.length}`}
+              </button>
+            )}
+          </section>
+        )}
+        {/* How a change goes, said once at the foot. An empty page explains itself in the middle. */}
+        {any && <p className="ch-foot muted">You see every change first, say yes, and can undo it.</p>}
       </div>
     </div>
   );

@@ -81,7 +81,9 @@ describe("Changes", () => {
       const list = await changes(id);
       const first = list.find((c) => c.status === "applied")!;
       const earlier = { ...first, id: "earlier", title: "Turned off Xbox Game Bar at startup", at: new Date(new Date(first.at).getTime() - 60_000).toISOString() };
-      return [...list, earlier];
+      // Older changes on other days, enough for the filter to show.
+      const older = Array.from({ length: 4 }, (_, i) => ({ ...first, id: `older${i}`, title: `Older change ${i + 1}`, at: new Date(new Date(first.at).getTime() - (i + 2) * 864e5).toISOString() }));
+      return [...list, earlier, ...older];
     };
     await start(client);
     await go("changes");
