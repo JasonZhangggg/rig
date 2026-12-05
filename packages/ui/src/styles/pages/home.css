@@ -326,7 +326,8 @@
 @container wbox (max-width: 190px) { .pl-strip { gap: 3px; } .pl-strip small { font-size: 11px; } }
 
 /* Fans, dot grid (the original): a column of dots per six hours, lit up to the fastest fan. */
-.pl-dots { display: block; flex: 1; min-height: 0; width: 100%; margin-top: auto; }
+.pl-dots-box { position: relative; flex: 1; min-height: 72px; }
+.pl-dots { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .pl-dot.off { fill: var(--s-dim); }
 .pl-dot.a, .pl-bar.a { fill: var(--s-a); }
 .pl-dot.b, .pl-bar.b { fill: var(--s-b); }
@@ -1021,13 +1022,145 @@
 /* Each widget at any size it can be given. */
 /* The week day by day in a short tile: its rows get the room the line under the title had. */
 @container wbox (max-height: 320px) { .bl-days .pl-head .f-faint { display: none; } }
-/* Questions to ask in a tall tile: each takes a share of the height, larger, so the tile holds them rather than a gap. */
+
+
+
+/* ----- Each widget grows with its tile -----
+   A bigger tile shows more and shows it bigger: the headline figure scales, rows take an even share of the height and
+   their words grow, a further line of detail shows under each row, and charts spread over the room they're given.
+   Where there's nothing more to show, what there is sits in the middle of the room rather than above an empty band. */
+
+/* Questions to ask in a tall tile: each takes an even share of the height with a hairline between, and the words grow. */
 @container wbox (min-height: 240px) {
-  .f-asks:not([data-style="chips"]) .f-asks-list { flex: 1; justify-content: space-evenly; }
-  .f-asks:not([data-style="chips"]) .f-asks-list button { font-size: clamp(13px, min(4cqi, 6cqh), 20px); }
+  .f-asks:not([data-style="chips"]) .f-asks-list { flex: 1; justify-content: stretch; gap: 0; }
+  .f-asks:not([data-style="chips"]) .f-asks-list button { flex: 1 1 0; font-size: clamp(14px, min(3.6cqi, 6cqh), 24px); font-weight: 500; letter-spacing: -.01em; }
+  .f-asks:not([data-style="chips"]) .f-asks-list button + button { border-top: 1px solid var(--line); border-radius: 0; }
+  .f-asks:not([data-style="chips"]) .f-asks-list .f-go { width: clamp(14px, 3cqi, 20px); height: clamp(14px, 3cqi, 20px); }
 }
-/* Right now in a tall tile: the figures sit in the middle and grow with it. */
+
+/* Lists: the headline figure grows at the top, rows share the height evenly up to a comfortable size and sit at the
+   bottom, as a phone's widgets do, their words grow with the width, and each row adds its line of detail. */
+.f-rows-more { display: none; }
+/* A figure only a tall list shows, in the room its rows would otherwise leave empty. */
+.dw .pl-figure.roomy { display: none; }
+@container wbox (min-height: 300px) { .dw .pl-figure.roomy { display: flex; } }
+@container wbox (min-height: 261px) {
+  .f-list .pl-figure b { font-size: clamp(40px, min(12cqi, 15cqh), 88px); }
+  .f-list .pl-figure span { font-size: clamp(14px, min(2.8cqi, 3.4cqh), 18px); }
+}
+@container wbox (min-height: 300px) {
+  .f-rows { grid-auto-rows: minmax(min-content, clamp(56px, 19cqh, 104px)); align-content: end; }
+  .f-rows > li:not(.f-more) { display: flex; }
+  .f-rows > li > button:not(.f-link) { align-self: stretch; }
+  .f-rows > li:not(.f-more):not(:has(~ li:not(.f-more))) { border-bottom: 1px solid var(--line); }
+  .f-rows-main { gap: 3px; }
+  .f-rows-main > b, .f-rows > li > button > em { font-size: clamp(14px, min(3.1cqi, 4.2cqh), 18px); }
+  .f-rows-main > small { font-size: clamp(12px, min(2.4cqi, 3.2cqh), 14px); }
+  .f-rows-main > small:not(.f-rows-more) { display: -webkit-box; white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .f-rows-main > .f-rows-more { display: -webkit-box; color: var(--text-2); white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .f-list > .f-link, .f-pick-links { font-size: clamp(14px, 2.6cqi, 16px); }
+}
+
+/* Next upgrade: Rig's pick grows, sits in the middle of the room, and a tall tile lists the other ideas under it. */
+.f-pick-rest { display: none; }
+@container wbox (min-height: 300px) {
+  .f-pick .f-pick-main { margin-top: auto; }
+  .f-pick-main b { font-size: clamp(1.35rem, min(7cqi, 8cqh), 2.5rem); }
+  .f-pick-main span { font-size: clamp(14px, min(2.8cqi, 3.4cqh), 17px); }
+  .f-pick-facts > div { padding-block: 10px; font-size: clamp(14px, 2.8cqi, 16px); }
+}
+@container wbox (min-height: 440px) {
+  .f-pick .f-pick-main { margin-top: 0; }
+  .f-pick-rest { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  .f-pick-rest h3 { color: var(--text-3); font: var(--t-label); }
+  .f-pick-rest .f-rows { align-content: start; grid-auto-rows: minmax(min-content, 72px); }
+}
+
+/* Health in a roomy tile: the ring on the left, and beside it what the score is made of, area by area. */
+.f-hparts[data-auto] { display: none; }
+@container wbox (min-width: 440px) and (min-height: 250px) {
+  .dw[data-kind="health"] .f-health.f-health-ring:has(> .f-hparts) {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); align-content: center; column-gap: clamp(24px, 6cqi, 44px); row-gap: 4px;
+  }
+  .f-health-ring:has(> .f-hparts) .f-health-main { display: contents; }
+  .f-health-ring:has(> .f-hparts) .f-ring { grid-column: 1; grid-row: 1 / -1; align-self: center; width: clamp(120px, min(34cqi, 72cqh), 240px); }
+  .f-health-ring:has(> .f-hparts) .f-health-text { grid-column: 2; grid-row: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .f-health-ring:has(> .f-hparts) .f-hparts { grid-column: 2; grid-row: 2; align-self: start; display: grid; gap: clamp(8px, 2.4cqh, 14px); padding-top: 12px; }
+  .f-health-ring .f-hparts > li { grid-template-columns: minmax(0, 1fr) 34% 28px; }
+  .f-health-ring .f-hparts > li > small { display: none; }
+  .f-health-ring .f-hparts > li > :is(span, b) { font-size: clamp(13px, 2.6cqi, 15px); }
+}
+
+/* Right now in a tall tile: a column per reading with a hairline between, its name at the top, and at the bottom its
+   figure, large, with a bar to its limit and its note. */
+.f-meter.auto { display: none; }
 @container wbox (min-height: 240px) {
-  .f-live-list, .f-live-list > li { align-content: center; }
-  .f-live[data-style]:not([data-style="list"]) .f-live-list > li > b { font-size: clamp(1.6rem, min(6cqi, 12cqh), 3.25rem); }
+  .f-live:not([data-style="list"]) .f-live-list { align-content: stretch; }
+  .f-live:not([data-style="list"]) .f-live-list > li { grid-template-rows: auto minmax(0, 1fr) auto auto; align-content: stretch; gap: 6px; }
+  .f-live:not([data-style="list"]) .f-live-list > li > b { align-self: end; font-size: clamp(1.75rem, min(6.5cqi, 20cqh), 4.5rem); }
+  .f-live:not([data-style="list"]) .f-live-list > li > span { font-size: clamp(13px, 2.4cqi, 15px); }
+  .f-live:not([data-style="list"]) .f-live-list > li > small { font-size: clamp(12px, 2cqi, 14px); }
+  .f-meter.auto { display: block; }
+  .f-live .f-meter { height: clamp(6px, 1.6cqh, 10px); }
+}
+
+/* Fans: the live speeds grow with the card; the dots spread over the rest of it (FansCard measures their box). */
+@container wbox (min-height: 300px) {
+  .bl-fans .pl-stat b { font-size: clamp(26px, min(7cqi, 8cqh), 48px); }
+  .bl-fans .pl-stat > span { font-size: clamp(13px, 2.4cqi, 15px); }
+}
+
+/* Parts: a wide tile sets them in two columns, and a tall one gives each row an even share of the height. */
+@container wbox (min-width: 620px) {
+  .f-parts[data-style="list"] .f-parts-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; }
+  .f-parts[data-style="list"] .f-parts-list > li:not(.f-more) { border-top: 1px solid var(--line); }
+}
+@container wbox (min-height: 300px) {
+  .f-parts-list { grid-auto-rows: minmax(min-content, clamp(56px, 22cqh, 128px)); align-content: end; }
+  .f-parts-list > li:not(.f-more) { display: flex; }
+  .f-parts-list > li > button { align-self: stretch; }
+  .f-parts-list b, .f-parts-list em { font-size: clamp(14px, min(2.6cqi, 3.6cqh), 18px); }
+  .f-parts-list small { font-size: clamp(12px, min(2cqi, 3cqh), 14px); }
+  .f-parts-list button > i { width: clamp(34px, 6cqh, 44px); height: clamp(34px, 6cqh, 44px); }
+}
+
+/* Last hour: the key under a big chart grows with it. */
+@container wbox (min-height: 300px) {
+  .f-trend-key > li { font-size: clamp(13px, 2cqi, 16px); }
+  .f-trend-key b { font-size: clamp(15px, min(3cqi, 4.4cqh), 26px); }
+  .f-trend-hi, .f-trend-lo { font-size: clamp(12px, 1.6cqi, 14px); }
+}
+
+/* Temperatures as rows: in a taller tile the days share all of its height, up to a comfortable row. */
+@container wbox (min-height: 1px) {
+  .pl-fc-row { max-height: clamp(64px, 14cqh, 96px); }
+}
+
+/* The week, day by day: rows a little taller and their words larger in a big tile. */
+@container wbox (min-height: 420px) {
+  .dd-day { max-height: clamp(64px, 12cqh, 92px); }
+  .dd-bar { height: clamp(20px, 4cqh, 28px); }
+  .dd-run b, .dd-none { font-size: clamp(13px, min(1.4cqi, 3cqh), 16px); }
+  .dd-name, .dd-run small { font-size: clamp(12px, min(1.3cqi, 2.6cqh), 14px); }
+  .dd-hi { font-size: clamp(14px, min(1.5cqi, 3.2cqh), 18px); }
+}
+
+/* Temperatures as pills in a big tile: the pills grow and the days spread down more of the height. */
+@container wbox (min-height: 400px) {
+  .pl-caps { --lift-max: clamp(16px, 24cqh, 160px); --cap-h: clamp(34px, 13cqh, 84px); }
+  .pl-cap { width: min(clamp(46px, 6cqi, 64px), 100%); font-size: clamp(13px, 2.4cqh, 17px); }
+  .pl-cap-name, .pl-cap-col small { font-size: clamp(12px, 2cqh, 14px); }
+}
+
+/* Things to look at across a wide tile: its words a little larger. */
+@container wbox (min-width: 700px) {
+  .f-todo-row b { font-size: 16px; line-height: 22px; }
+  .f-todo-row small { font-size: 14px; line-height: 20px; }
+  .f-todo-asks button { font-size: 14px; }
+}
+
+/* Evenings in a big tile: the days and the names in the pills a little larger. */
+@container wbox (min-width: 900px) and (min-height: 480px) {
+  .pl-tl-day, .pl-tl-ticks { font-size: 14px; }
+  .pl-tl-pill { height: min(34px, calc(100% - 10px)); font-size: 13px; }
 }

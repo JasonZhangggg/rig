@@ -21,11 +21,12 @@ const fixed = (props: WidgetProps) => props.box.cols > 1;
 
 // ----- Shared pieces -----
 
-function Head({ title, sub, figure, word, look }: { title: string; sub?: ReactNode; figure?: ReactNode; word?: string; look?: boolean }) {
+/** `roomy`: the figure shows only in a tall tile, where it fills room a short list would leave empty. */
+function Head({ title, sub, figure, word, look, roomy }: { title: string; sub?: ReactNode; figure?: ReactNode; word?: string; look?: boolean; roomy?: boolean }) {
   return (
     <div className="pl-head">
       <div><h2>{title}</h2>{sub && <span className="f-faint">{sub}</span>}</div>
-      {figure != null && <div className={`pl-figure${look ? " look" : ""}`}><b>{figure}</b><span>{word}</span></div>}
+      {figure != null && <div className={`pl-figure${look ? " look" : ""}${roomy ? " roomy" : ""}`}><b>{figure}</b><span>{word}</span></div>}
     </div>
   );
 }
@@ -34,6 +35,8 @@ export interface Line {
   key: string;
   title: ReactNode;
   meta?: ReactNode;
+  /** A further line of detail, shown only where the tile has room to spare. */
+  more?: ReactNode;
   /** A short figure or word on the right. */
   value?: ReactNode;
   sev?: Severity;
@@ -56,6 +59,7 @@ function RowList({ lines, fit, watch, more, onMore }: { lines: Line[]; fit: bool
             <span className="f-rows-main">
               <b>{l.sev && l.sev !== "ok" && <i className="f-dot" aria-hidden="true" />}<span>{l.title}</span></b>
               {l.meta && <small>{l.meta}</small>}
+              {l.more && <small className="f-rows-more">{l.more}</small>}
               {l.meter != null && <i className="f-rows-meter" aria-hidden="true" {...(l.tip ? t.on(l.tip) : {})}><i style={{ width: `${Math.max(2, Math.min(100, l.meter * 100))}%` }} /></i>}
             </span>
             {l.value != null && <em>{l.value}</em>}
@@ -192,6 +196,7 @@ export function DrivesWidget(props: WidgetProps) {
       key: d.model + d.volumes.join(),
       title: d.model,
       meta: bits.join(" · "),
+      more: [d.lifeLeft != null && style !== "meters" ? `${d.lifeLeft}% life left` : null, d.writtenTb != null ? `${Math.round(d.writtenTb * 10) / 10} TB written` : null, d.volumes.length ? d.volumes.join(", ") : null].filter(Boolean).join(" · ") || undefined,
       value: style === "meters" && d.lifeLeft != null ? `${d.lifeLeft}% left` : on(opts, "temps") && d.temp != null ? temp(d.temp, { mark: "degree" }) : d.lifeLeft != null ? `${d.lifeLeft}% left` : undefined,
       sev: d.health.sev,
       meter: style === "meters" && d.lifeLeft != null ? d.lifeLeft / 100 : undefined,
@@ -201,7 +206,7 @@ export function DrivesWidget(props: WidgetProps) {
   });
   return (
     <section className="f-list" data-style={style}>
-      <Head title="Drive health" sub={drives.length ? (worst ? worst.health.text : `${plural(drives.length, "drive")}, all healthy`) : undefined} />
+      <Head title="Drive health" sub={drives.length ? (worst ? worst.health.text : "All healthy") : undefined} figure={drives.length || undefined} word={drives.length === 1 ? "Drive" : "Drives"} roomy />
       {lines.length ? (
         <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.temps}${opts.free}`} more={(n) => `${plural(n, "more drive")}`} onMore={open} />
       ) : (
@@ -224,6 +229,7 @@ export function ChangesWidget(props: WidgetProps) {
     key: c.id,
     title: c.title,
     meta: [ago(Date.parse(c.at)), on(opts, "who") ? (c.by === "you" ? "by you" : "by Rig") : null].filter(Boolean).join(" · "),
+    more: c.why || undefined,
     value: c.status === "applied" ? "On" : "Undone",
     onClick: open,
   }));
@@ -276,6 +282,7 @@ export function EventsWidget(props: WidgetProps) {
         key: kind,
         title: eventKinds.find((k) => k.kind === kind)?.label ?? kind,
         meta: `Latest ${ago(newest.t)}`,
+        more: eventTitle(newest),
         value: list.length,
         sev: kind === "change" ? undefined : kind === "crash" || kind === "shutdown" || kind === "hardware" ? "bad" : "warn",
         onClick: open,
@@ -378,6 +385,10 @@ export function UpgradeWidget(props: WidgetProps) {
     );
   }
   const u = pick.idea;
+  // A roomy tile lists the other ideas under Rig's pick.
+  const rest: Line[] = ideas.filter((i) => i.title !== u.title).map((i) => ({
+    key: i.title, title: i.title, meta: on(opts, "why") ? i.gain : fitWords[i.fit], value: on(opts, "price") && i.price ? i.price : undefined, onClick: open,
+  }));
   return (
     <section className="f-list f-pick" data-style={style}>
       <Head title="Next upgrade" sub={u.part} />
@@ -390,6 +401,12 @@ export function UpgradeWidget(props: WidgetProps) {
         <div><dt>Fit</dt><dd>{fitWords[u.fit]}</dd></div>
         {on(opts, "price") && u.price && <div><dt>Price</dt><dd>{u.price}</dd></div>}
       </dl>
+      {rest.length > 0 && (
+        <div className="f-pick-rest">
+          <h3>Other ideas</h3>
+          <RowList lines={rest} fit={fixed(props)} watch={`${style}${opts.why}${opts.price}`} more={(n) => `${n} more`} onMore={open} />
+        </div>
+      )}
       <div className="f-pick-links">
         <button type="button" className="f-link" onClick={open}>See upgrades<Go /></button>
         {!u.price && <button type="button" className="f-link" onClick={() => ask(`${u.title}: what exactly should I buy for ${pc.name}, and will it fit?`)}>Ask what to buy<Go /></button>}
@@ -411,6 +428,7 @@ export function DriversWidget(props: WidgetProps) {
       key: id,
       title: d.installed,
       meta: [shortType(p.type), on(opts, "dates") && d.note ? d.note.replace(/\.$/, "") : null].filter(Boolean).join(" · "),
+      more: newer ? `${d.latest} is out` : undefined,
       value: newer ? "Newer one out" : undefined,
       sev: newer ? "warn" : undefined,
       onClick: () => { set({ selected: id, tab: "drivers" }); go("pc"); },
@@ -419,7 +437,7 @@ export function DriversWidget(props: WidgetProps) {
   const question = `Are my drivers and BIOS up to date on ${pc.name}? I have ${found.map(([, p]) => p.driver!.installed).join(" and ")}.`;
   return (
     <section className="f-list" data-style={style}>
-      <Head title="Drivers" sub={found.length ? "Rig never installs drivers by itself" : undefined} />
+      <Head title="Drivers" sub={found.length ? "Rig never installs drivers by itself" : undefined} figure={found.length || undefined} word="Installed" roomy />
       {lines.length ? (
         <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.dates}`} more={(n) => `${n} more`} onMore={() => go("pc")} />
       ) : (
@@ -479,7 +497,7 @@ export function LogsWidget(props: WidgetProps) {
   });
   return (
     <section className="f-list" data-style={style}>
-      <Head title="Logs" sub={running ? "Recording now" : list.length ? `${plural(list.length, "log")} on this ${word}` : undefined} />
+      <Head title="Logs" sub={running ? "Recording now" : list.length ? `On this ${word}` : undefined} figure={list.length || undefined} word={list.length === 1 ? "Log" : "Logs"} roomy />
       {lines.length ? (
         <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.daily}${opts.found}`} more={(n) => `${n} more`} onMore={() => { location.hash = "logs"; }} />
       ) : (
@@ -513,7 +531,7 @@ export function ManualsWidget(props: WidgetProps) {
   });
   return (
     <section className="f-list" data-style={style}>
-      <Head title="Manuals" sub={manuals ? (manuals.length ? "Ask Rig about any page" : undefined) : "Looking for manuals"} />
+      <Head title="Manuals" sub={manuals ? (manuals.length ? "Ask Rig about any page" : undefined) : "Looking for manuals"} figure={manuals?.length || undefined} word={manuals?.length === 1 ? "Manual" : "Manuals"} roomy />
       {lines.length ? (
         <RowList lines={lines} fit={fixed(props)} watch={`${style}${opts.pages}`} more={(n) => `${n} more`} onMore={() => go("manuals")} />
       ) : manuals ? (

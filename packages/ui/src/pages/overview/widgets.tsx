@@ -153,7 +153,9 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
   const { summary } = useHomeIssues();
   const ringC = 2 * Math.PI * 52;
   const known = scored(pc);
-  const all = on(opts, "breakdown") && known ? pc.breakdown ?? [] : [];
+  // The ring lists the areas beside itself in a roomy tile even with the breakdown off (data-auto), since the room is there.
+  const want = on(opts, "breakdown");
+  const all = known && (want || style === "ring") ? pc.breakdown ?? [] : [];
   const [list, fits] = useFit<HTMLUListElement>(all.length, { on: fixed(box), min: 0, watch: style });
   const parts = all.slice(0, fits);
   const value = known ? pc.health : null;
@@ -170,7 +172,7 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
   };
   const scoreOn = known ? { tabIndex: 0, ...t.on(scoreTip) } : {};
   const breakdown = all.length > 0 && (
-    <ul className="f-hparts" ref={list}>
+    <ul className="f-hparts" ref={list} data-auto={want ? undefined : ""}>
       {parts.map((p) => (
         <li key={p.label} className={p.sev} {...t.on(partTip(p))}>
           <span>{p.label}</span>
@@ -423,7 +425,8 @@ export function LiveWidget({ style, opts, box }: WidgetProps) {
               <li key={s.label} className={s.warn ? "hot" : undefined} {...(style === "meters" && f != null ? t.on(meterTip(s)) : {})}>
                 <span>{s.label}</span>
                 <b>{value(s)}{s.warn && <Warm />}</b>
-                {style === "meters" && f != null && <i className="f-meter" aria-hidden="true"><i style={{ width: `${Math.min(100, f * 100)}%` }} /></i>}
+                {/* Figures and List show the bar only in a tall tile, where it fills the room under the figure. */}
+                {style !== "list" && f != null && <i className={`f-meter${style === "meters" ? "" : " auto"}`} aria-hidden="true"><i style={{ width: `${Math.min(100, f * 100)}%` }} /></i>}
                 {on(opts, "notes") && s.note && <small>{s.note}</small>}
               </li>
             );

@@ -1,6 +1,6 @@
 import type { FanReading, FanTrend } from "@rig/core";
 import { useTip, type TipContent } from "../../components/Tip";
-import { CardHead, EmptyNote, longWeekday } from "./parts";
+import { CardHead, EmptyNote, longWeekday, useBox } from "./parts";
 
 export type FansStyle = "dots" | "bars" | "rings";
 
@@ -78,26 +78,34 @@ function sliceTip(trend: FanTrend, c: number): TipContent {
 /** One column of dots per six-hour slice, lit up to its fan speed. Slices without a reading stay dark. */
 function DotMatrix({ trend }: { trend: FanTrend }) {
   const t = useTip();
-  const gap = 18, r = 4.6;
-  const w = trend.columns.length * gap, h = ROWS * gap;
+  // Once its box is measured the grid spreads over all of it, columns and rows each evenly spaced, so a bigger card gets
+  // a bigger chart rather than a band of empty room above it. The dots grow with the spacing, to a point.
+  const [ref, box] = useBox<HTMLDivElement>();
+  const n = trend.columns.length;
+  const fill = box != null && box.w > 40 && box.h > 40;
+  const w = fill ? box.w : n * 18, h = fill ? box.h : ROWS * 18;
+  const gx = w / n, gy = h / ROWS;
+  const r = fill ? Math.max(3, Math.min(11, Math.min(gx, gy) * 0.3)) : 4.6;
   // The busiest slice is the one column in blue.
   const peak = trend.columns.reduce((best, col, c) => (col.rpm ?? -1) > (trend.columns[best]?.rpm ?? -1) ? c : best, 0);
   return (
-    <svg className="pl-dots" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMax meet" role="img" aria-label={describe(trend)}>
-      {trend.columns.map((col, c) => {
-        const on = lit(col.level, col.rpm);
-        return (
-          <g key={c} className={c === peak ? "peak" : undefined} {...t.on(sliceTip(trend, c))}>
-            <rect x={c * gap} y={0} width={gap} height={h} className="pl-hit" />
-            {Array.from({ length: ROWS }, (_, k) => {
-              const band = k >= on ? "off" : k >= ROWS - 2 ? "b" : k >= 2 ? "a" : "c";
-              return <circle key={k} cx={c * gap + gap / 2} cy={h - k * gap - gap / 2} r={r} className={`pl-dot ${band}`} />;
-            })}
-          </g>
-        );
-      })}
-      {t.node}
-    </svg>
+    <div className="pl-dots-box" ref={ref} data-fill={fill ? "" : undefined}>
+      <svg className="pl-dots" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMax meet" role="img" aria-label={describe(trend)}>
+        {trend.columns.map((col, c) => {
+          const on = lit(col.level, col.rpm);
+          return (
+            <g key={c} className={c === peak ? "peak" : undefined} {...t.on(sliceTip(trend, c))}>
+              <rect x={c * gx} y={0} width={gx} height={h} className="pl-hit" />
+              {Array.from({ length: ROWS }, (_, k) => {
+                const band = k >= on ? "off" : k >= ROWS - 2 ? "b" : k >= 2 ? "a" : "c";
+                return <circle key={k} cx={c * gx + gx / 2} cy={h - k * gy - gy / 2} r={r} className={`pl-dot ${band}`} />;
+              })}
+            </g>
+          );
+        })}
+        {t.node}
+      </svg>
+    </div>
   );
 }
 

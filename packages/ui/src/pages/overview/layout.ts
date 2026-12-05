@@ -139,7 +139,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   fans: {
     title: "Fans", blurb: "How hard the fans work now and over the last days.",
-    sizes: { s: [3, 3], wide: [4, 3], m: [5, 5], l: [7, 5], full: [12, 5] }, size: "m", min: [3, 3], max: [12, 7],
+    sizes: { s: [3, 3], wide: [4, 3], m: [5, 5], l: [7, 5], full: [12, 5] }, size: "m", min: [3, 3], max: [12, 6],
     styles: [["dots", "Dots"], ["bars", "Bars"]], tone: "light", frame: "tile",
     options: [
       { key: "span", label: "History", type: "choice", value: "4", choices: [["2", "2 days"], ["4", "4 days"], ["7", "7 days"]] },
@@ -206,7 +206,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   drives: {
     title: "Drive health", blurb: "How each drive is holding up: wear, errors and heat.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 3], max: [6, 5],
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 4] }, size: "m", min: [3, 3], max: [6, 4],
     styles: [["list", "List"], ["meters", "Life left bars"]], tone: "light", frame: "tile", hidden: true,
     options: [
       { key: "temps", label: "Show temperatures", type: "toggle", value: true },
@@ -252,7 +252,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   drivers: {
     title: "Drivers", blurb: "The graphics driver and BIOS versions, and how old they are.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 3], max: [6, 5],
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 4] }, size: "m", min: [3, 3], max: [6, 4],
     styles: [["list", "List"]], tone: "light", frame: "tile", hidden: true,
     options: [
       { key: "dates", label: "Show when each was installed", type: "toggle", value: true },
@@ -277,7 +277,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   manuals: {
     title: "Manuals", blurb: "The manuals Rig found for your parts, one tap away.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 3], max: [6, 5],
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 4] }, size: "m", min: [3, 3], max: [6, 4],
     styles: [["list", "List"]], tone: "light", frame: "tile", hidden: true,
     options: [{ key: "pages", label: "Show page counts", type: "toggle", value: true }],
   },

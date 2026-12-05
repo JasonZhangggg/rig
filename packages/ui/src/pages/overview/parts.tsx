@@ -84,6 +84,23 @@ export function useFit<T extends HTMLElement>(count: number, { on = true, reserv
   return [ref, fit === MEASURING || !can ? count : Math.min(fit, count)] as const;
 }
 
+/** An element's size in CSS pixels, kept current as it changes. Null until measured, and where nothing measures. */
+export function useBox<T extends Element>() {
+  const ref = useRef<T>(null);
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => {
+      const w = Math.round(e.contentRect.width), h = Math.round(e.contentRect.height);
+      setBox((b) => (b && b.w === w && b.h === h ? b : { w, h }));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, box] as const;
+}
+
 /** True where figures may move: not under Settings' Reduce motion or the system's, and not where nothing draws frames. */
 const mayMove = () => typeof matchMedia === "function" && typeof requestAnimationFrame === "function"
   && !matchMedia("(prefers-reduced-motion: reduce)").matches && document.documentElement.dataset.motion !== "reduce";
