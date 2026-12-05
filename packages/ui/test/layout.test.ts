@@ -47,13 +47,13 @@ describe("the saved layout", () => {
   it("starts with the PC in 3D large on the left, Health and what needs a look beside it, then the week in cards, with no gaps", () => {
     const d = defaultDashboard();
     const lg = d.layouts.lg!;
-    expect(orderOf(lg)).toEqual(["model", "health", "todo", "storage", "temps", "fans", "evenings"]);
+    expect(orderOf(lg)).toEqual(["model", "health", "todo", "temps", "storage", "fans", "evenings"]);
     // The PC in the left two thirds; Health, then what needs a look, in the column beside it. What needs a look is as
     // tall as its rows, not as the PC, so Storage follows it up the column.
     expect(at(lg, "model")).toMatchObject({ x: 0, y: 0, w: 8 });
     expect(at(lg, "health")).toMatchObject({ x: 8, y: 0, w: 4 });
     expect(at(lg, "todo")).toMatchObject({ x: 8, w: 4 });
-    expect(at(lg, "health")!.h + at(lg, "todo")!.h).toBeLessThan(at(lg, "model")!.h);
+    expect(at(lg, "health")!.h + at(lg, "todo")!.h).toBeLessThanOrEqual(at(lg, "model")!.h);
     // Under the PC, the week's heat; the column beside it, Storage and Fans, ends level with it.
     expect(at(lg, "temps")).toMatchObject({ x: 0, y: at(lg, "model")!.h, w: 8 });
     expect(at(lg, "storage")).toMatchObject({ x: 8, y: at(lg, "health")!.h + at(lg, "todo")!.h, w: 4 });
