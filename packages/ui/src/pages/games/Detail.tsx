@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { heatTrend, type Game, type GameLibrary, type GameNote, type GameSession, type GameStats, type TempSubject } from "@rig/core";
 import { LineChart } from "../../chart";
 import { Icon } from "../../components/common";
-import { Figure } from "../../components/Figure";
+import { Lede, LedeBlock, N, numbered } from "../../components/Lede";
 import { useActions, useStillPC, useTempUnit } from "../../state";
 import { HeatSooner, heatHeadline, minutes } from "./HeatSooner";
 import { headroomWords, sessionCount } from "./Library";
@@ -59,12 +59,19 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
         </div>
       </div>
 
-      <div className="figs gm-figs" role="group" aria-label="Key figures">
-        <Figure label="Hottest moment" figure={temp(game.peak, unit)} warn={game.headroom != null && game.headroom <= 0}
-          note={[game.peakAt != null && moment(game.peakAt), game.headroom != null && cap(headroomWords(game.headroom, unit))].filter(Boolean).map((t) => `${t}.`).join(" ") || "While you played."} />
-        <Figure label="Typical while playing" figure={temp(game.typical, unit)} note={`The ${part} most of the time. Its limit is ${temp(library.limit, unit)}.`} />
-        <Figure label="Time to get hot" figure={latest?.hotAfter == null ? "Never" : minutes(latest.hotAfter)} note={latest?.hotAfter == null ? `Last time it stayed under ${temp(trend.bands.hot, unit)}.` : `Last time, ${day(latest.from)}. Hot is ${temp(trend.bands.hot, unit)} and up.`} />
-      </div>
+      {/* The lede: how hot the game ran, in a sentence; when it peaked, how soon it got hot and the limit beside it. */}
+      <LedeBlock className="gm-lede" factsLabel="Key figures" facts={[
+        { key: "peak", label: "Hottest moment", value: game.peakAt != null ? moment(game.peakAt) : "While you played" },
+        { key: "hot", label: "Time to get hot", value: latest?.hotAfter == null ? "Never" : minutes(latest.hotAfter), tone: latest?.hotAfter != null && "know",
+          note: latest?.hotAfter == null ? `Last time it stayed under ${temp(trend.bands.hot, unit)}.` : `Last time, ${day(latest.from)}. Hot is ${temp(trend.bands.hot, unit)} and up.` },
+        { key: "limit", label: "Its limit", value: temp(library.limit, unit) },
+      ]}>
+        <Lede>
+          {cap(`the ${part}`)} sat at <N>{temp(game.typical, unit)}</N> most of the time and peaked at{" "}
+          <N tone={game.headroom != null && game.headroom <= 0 ? "look" : game.peak != null && game.peak >= trend.bands.hot ? "know" : null}>{temp(game.peak, unit)}</N>
+          {game.headroom != null && <>, {numbered(headroomWords(game.headroom, unit), { tone: game.headroom <= 0 && "look" })}</>}.
+        </Lede>
+      </LedeBlock>
 
       {/* One card: every session as squares, then the one picked on the chart. */}
       <section className="card card-pad gm-sessions" aria-label="When it got hot">

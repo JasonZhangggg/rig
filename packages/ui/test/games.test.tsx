@@ -171,8 +171,9 @@ describe("Games", () => {
     expect(within(loud).getByText("Over the limit")).toBeTruthy();
     fireEvent.click(loud);
     expect(await screen.findByRole("heading", { level: 1, name: "Loud Game" })).toBeTruthy();
-    const figures = screen.getByRole("group", { name: "Key figures" });
-    expect(within(figures).getByText("Hottest moment").parentElement!.textContent).toMatch(/over the limit\./);
+    // The page's sentence says how far over the limit it peaked; when sits among the key figures beside it.
+    expect(document.querySelector(".gm-lede .lede")!.textContent).toMatch(/peaked at \d+°C, \d+° over the limit\.$/);
+    expect(within(screen.getByLabelText("Key figures")).getByText("Hottest moment")).toBeTruthy();
   });
 
   it("says no games are recorded yet on a PC without history", async () => {

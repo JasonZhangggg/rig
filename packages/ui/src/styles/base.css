@@ -46,7 +46,7 @@ input[type="search"]::-webkit-search-cancel-button {
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 
 /* Numbers that change keep their width: a font shorthand resets this, so it is set again after them. */
-:is(.fig-n, .lg-tile-n, .pl-figure b, .pl-stat b, .f-store-num b, .fp-count) { font-variant-numeric: tabular-nums; }
+:is(.lg-tile-n, .pl-figure b, .pl-stat b, .f-store-num b, .fp-count) { font-variant-numeric: tabular-nums; }
 
 /* Under a finger, controls and the page's bar get the room a tap needs. */
 @media (max-width: 760px), (pointer: coarse) {
