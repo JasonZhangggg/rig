@@ -400,6 +400,13 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 /* A crosshair inside a small chart: a hairline at the picked point. */
 .scrub-line { stroke: var(--text-2); stroke-width: 1; vector-effect: non-scaling-stroke; }
 
+/* Under a finger every row of a menu or the Ctrl K list, and a three-dots button, is a full 44px tap. */
+@media (max-width: 760px), (pointer: coarse) {
+  .sh-menu > :is(button, a), .pal-item, .pal-tabs button { min-height: 44px; }
+  .more-btn, :root .dpop-x { width: 44px; height: 44px; }
+  .sheet-foot .btn { min-height: 44px; }
+}
+
 /* ---------- Shared shells ----------
    Every floating surface wears one of three shells, wherever its page's own stylesheet draws what's inside it: a
    dialog (--r-dialog, lifted by its shadow, no border), a menu or popover (--r-menu, .sh-menu above), or, where it sits
