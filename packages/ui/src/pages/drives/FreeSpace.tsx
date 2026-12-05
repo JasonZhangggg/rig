@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { freeSpaceWords, freeUpSpace, helperStep, spaceText, type Cleanup, type CleanupRead, type PreviewReply, type StepOutcome, type StorageSenseOffer } from "@rig/core";
-import { DayLabel, Row, RowFigure, Rows } from "../../components/Rows";
+import { Row, RowFigure, Rows } from "../../components/Rows";
 import { StepCard } from "../../components/change";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { FREE_SPACE_ID } from "../shared";
@@ -8,6 +8,9 @@ import { FREE_SPACE_ID } from "../shared";
 type Load = { state: "reading" } | { state: "read"; read: CleanupRead } | { state: "failed"; why: string };
 
 /** Where most of the safe ones are cleared, so the person can tick them together. */
+/** How many safe rows show before "Show all". */
+const TOP = 3;
+
 const TOGETHER = "Most of these are in Settings > System > Storage > Temporary files, so you can tick them all at once.";
 
 /**
@@ -21,6 +24,10 @@ export function FreeSpace() {
   const drives = useAppSelector((c) => c.pc.drives, Object.is);
   const [load, setLoad] = useState<Load>({ state: "reading" });
   const [tries, setTries] = useState(0);
+  const [all, setAll] = useState(false);
+  const [lookOpen, setLookOpen] = useState(false);
+  const [sense, setSense] = useState(false);
+  const lookId = useId();
 
   useEffect(() => {
     if (!client.cleanupSizes) return;
@@ -32,11 +39,12 @@ export function FreeSpace() {
     return () => { live = false; };
   }, [client, pc.id, tries]);
 
-  const head = <h3 id="fs-h" className="fs-label">Free up space</h3>;
+  // The heading keeps one place in every state, so it stays the same element while the list loads.
+  const head = <h2 id="fs-h" className="fs-label">Free up space</h2>;
   if (!client.cleanupSizes) {
     return (
-      <section className="fs" id={FREE_SPACE_ID} aria-labelledby="fs-h">
-        {head}
+      <section className="card fs" id={FREE_SPACE_ID} aria-labelledby="fs-h">
+        <div className="fs-top"><div className="fs-head">{head}</div></div>
         <p className="fs-note">
           <span className="faint">Rig sees what's safe to clear only in the Rig app on {pc.name}.</span>
           <button className="f-link" type="button" onClick={() => ask(`What can I safely remove to free up space on ${pc.name}?`, { fresh: true })}>Ask Rig</button>
@@ -46,8 +54,8 @@ export function FreeSpace() {
   }
   if (load.state !== "read") {
     return (
-      <section className="fs" id={FREE_SPACE_ID} aria-labelledby="fs-h" aria-busy={load.state === "reading"}>
-        {head}
+      <section className="card fs" id={FREE_SPACE_ID} aria-labelledby="fs-h" aria-busy={load.state === "reading"}>
+        <div className="fs-top"><div className="fs-head">{head}</div></div>
         {load.state === "reading"
           ? <p className="faint fs-note" aria-live="polite">Checking what's safe to clear…</p>
           : (
@@ -64,26 +72,30 @@ export function FreeSpace() {
   const words = freeSpaceWords(plan);
   const safe = plan.items.filter((i) => i.safety === "safe");
   const look = plan.items.filter((i) => i.safety === "look");
+  const shown = all ? safe : safe.slice(0, TOP);
   return (
-    <section className="fs" id={FREE_SPACE_ID} aria-labelledby="fs-h">
-      {head}
-      <p className="sm-room fs-sum"><b>{words.headline}</b><span>{words.detail}</span></p>
-      {(safe.length > 0 || plan.storageSense) && (
-        <div className="fs-group">
-          <DayLabel day="Safe to clear" count={safe.length} one="item" many="items" />
-          <Rows label="Safe to clear">
-            {safe.map((c) => <CleanupRow key={c.id} c={c} />)}
-            {plan.storageSense && <StorageSenseRow offer={plan.storageSense} pc={pc} onChanged={refreshChanges} toast={toast} />}
-          </Rows>
-          {safe.filter((c) => c.how.steps[0]?.includes("Temporary files")).length > 1 && <p className="faint fs-tip">{TOGETHER}</p>}
-        </div>
+    <section className="card fs" id={FREE_SPACE_ID} aria-labelledby="fs-h">
+      <div className="fs-top">
+        <div className="fs-head">{head}<p className="fs-big">{words.headline}</p></div>
+        {plan.storageSense && !sense && <button className="btn primary" type="button" onClick={() => setSense(true)}>Turn on Storage Sense…</button>}
+      </div>
+      {plan.storageSense && sense && <StorageSense offer={plan.storageSense} pc={pc} onChanged={refreshChanges} toast={toast} onClose={() => setSense(false)} />}
+      {safe.length > 0 && (
+        <Rows label="Safe to clear">
+          {shown.map((c) => <CleanupRow key={c.id} c={c} />)}
+        </Rows>
       )}
+      {safe.length > TOP && <button className="f-link fs-all" type="button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${safe.length}`}</button>}
+      {all && safe.filter((c) => c.how.steps[0]?.includes("Temporary files")).length > 1 && <p className="faint fs-tip">{TOGETHER}</p>}
       {look.length > 0 && (
-        <div className="fs-group">
-          <DayLabel day="Look first" count={look.length} one="item" many="items" />
-          <Rows label="Look first">
-            {look.map((c) => <CleanupRow key={c.id} c={c} />)}
-          </Rows>
+        <div className="fs-look">
+          <button className="f-link fs-look-btn" type="button" aria-expanded={lookOpen} aria-controls={lookId} onClick={() => setLookOpen(!lookOpen)}>
+            {`${look.length} more to look at, ${spaceText(plan.lookGb)}`}
+          </button>
+          <div id={lookId} hidden={!lookOpen}>
+            <p className="faint fs-tip">Games you haven't played in months and old downloads. Look before you remove them.</p>
+            <Rows label="Look first">{look.map((c) => <CleanupRow key={c.id} c={c} />)}</Rows>
+          </div>
         </div>
       )}
     </section>
@@ -107,11 +119,13 @@ function CleanupRow({ c }: { c: Cleanup }) {
   );
 }
 
-/** The one change Rig makes here: Windows' own Storage Sense, through the same card as any change Rig makes. */
-function StorageSenseRow({ offer, pc, onChanged, toast }: { offer: StorageSenseOffer; pc: { id: string; name: string }; onChanged: () => Promise<void>; toast: (m: string) => void }) {
+/**
+ * The one change Rig makes here: Windows' own Storage Sense, through the same card as any change Rig makes. It reads
+ * the setting first, applies only once approved, and Undo puts it back, here or from Changes.
+ */
+function StorageSense({ offer, pc, onChanged, toast, onClose }: { offer: StorageSenseOffer; pc: { id: string; name: string }; onChanged: () => Promise<void>; toast: (m: string) => void; onClose: () => void }) {
   const { client } = useActions();
   const word = useMachineWord();
-  const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<PreviewReply | null>(null);
   const [outcome, setOutcome] = useState<StepOutcome | null>(null);
   const [steps, setSteps] = useState(false);
@@ -125,34 +139,30 @@ function StorageSenseRow({ offer, pc, onChanged, toast }: { offer: StorageSenseO
     setOutcome(null);
     setPreview(await client.previewStep(pc.id, step, false));
   });
+  // Read once, as the card opens.
+  const started = useRef(false);
+  useEffect(() => { if (!started.current) { started.current = true; void read(); } });
   const covers = offer.covers.length ? offer.covers.join(" and ").toLowerCase().replace("recycle bin", "Recycle Bin items older than 30 days") : "temporary files";
+  if (steps) {
+    return <div className="fs-card"><p className="muted">To do it yourself: open Settings, go to System &gt; Storage, and turn on Storage Sense.</p><button className="f-link" type="button" onClick={onClose}>Close</button></div>;
+  }
   return (
-    <>
-      <Row name="Storage Sense" title={on ? "Storage Sense is on" : "Let Windows clear these by itself"}
-        action={!on && !open && <button className="f-link" type="button" onClick={() => { setOpen(true); setSteps(false); void read(); }}>Turn on…</button>}
-        details={<>
-          <p>Storage Sense clears {covers} when the drive runs low.</p>
-          <p className="muted">It's Windows' own cleaner, and it only clears what Windows makes again or what you already deleted. Rig changes one setting in your account, saves the old value first, and Undo puts it back.</p>
-        </>} />
-      {steps && <li className="fs-card"><p className="muted">To do it yourself: open Settings, go to System &gt; Storage, and turn on Storage Sense.</p></li>}
-      {open && (
-        <li className="fs-card">
-          <StepCard step={offer.step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
-            onRead={read}
-            onApply={() => run("turn on Storage Sense", async () => {
-              if (preview?.outcome !== "ready" || !client.applyStep) return;
-              setOutcome({ apply: await client.applyStep(pc.id, preview.nonce, { by: "you", why: "You chose to let Windows free up space by itself." }) });
-              await onChanged();
-            })}
-            onUndo={(force) => run("undo it", async () => {
-              if (outcome?.apply.outcome !== "applied" || !client.undoStep) return;
-              setOutcome({ ...outcome, undo: await client.undoStep(pc.id, outcome.apply.undo.id, force) });
-              await onChanged();
-            })}
-            onDecline={() => { setOpen(false); setPreview(null); }}
-            onSteps={() => { setOpen(false); setSteps(true); }} />
-        </li>
-      )}
-    </>
+    <div className="fs-card">
+      <p className={on ? "fs-on" : "muted"}>{on ? "Storage Sense is on" : `Storage Sense is Windows' own cleaner. It clears ${covers} when the drive runs low.`}</p>
+      <StepCard step={offer.step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
+        onRead={read}
+        onApply={() => run("turn on Storage Sense", async () => {
+          if (preview?.outcome !== "ready" || !client.applyStep) return;
+          setOutcome({ apply: await client.applyStep(pc.id, preview.nonce, { by: "you", why: "You chose to let Windows free up space by itself." }) });
+          await onChanged();
+        })}
+        onUndo={(force) => run("undo it", async () => {
+          if (outcome?.apply.outcome !== "applied" || !client.undoStep) return;
+          setOutcome({ ...outcome, undo: await client.undoStep(pc.id, outcome.apply.undo.id, force) });
+          await onChanged();
+        })}
+        onDecline={onClose}
+        onSteps={() => setSteps(true)} />
+    </div>
   );
 }
