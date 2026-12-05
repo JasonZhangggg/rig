@@ -62,10 +62,8 @@
 .detail-note { font-size: 13px; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .live-tick { animation: part-tick .8s var(--ease-out); }
-.live-load { height: 6px; margin-top: 4px; }
-.live-load i { background: var(--data); transition: transform .6s var(--ease-out); }
 /* A thin meter's hover area: taller than the 6px bar, so the pointer needn't land on it, with no change to the layout. */
-.live-meter, .live-hit, .live-hit > .bar { display: block; }
+.live-hit, .live-hit > .bar { display: block; }
 .live-hit { margin: -8px 0; padding: 8px 0; }
 .part-note { margin: 0; font-size: 13px; }
 
@@ -93,7 +91,7 @@
 .switch[aria-checked="true"] i::after { background: var(--primary-text); }
 .switch[aria-checked="true"] i::after { transform: translateX(16px); }
 
-@media (prefers-reduced-motion: reduce) { .part-temp, .live-tick { animation: none; } .live-load i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .part-temp, .live-tick { animation: none; } }
 
 @media (hover: hover) and (pointer: fine) {
   .part-list button:hover { background: var(--hover); color: var(--text); }
@@ -255,8 +253,6 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
   .part-head > .part-tabs.in-head { grid-column: 1; grid-row: auto; }
   .part-thumb { grid-row: 1; width: 100%; height: 120px; }
   .part-thumb.is-big { height: 200px; max-width: none; }
-  .stat-row, .stat-row.n2 { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .stat-row.n1 { max-width: none; }
   .part-tabs { gap: 20px; scroll-margin-top: calc(var(--stick) + 4px); }
   .spec-grid { grid-template-columns: minmax(0, 1fr); }
   .part-cols { grid-template-columns: minmax(0, 1fr); }

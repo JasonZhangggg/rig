@@ -83,7 +83,7 @@ describe("the shared look", () => {
 
   // The graphics card's Clock read "0.28" over "GHz" on a phone.
   it("keeps a part's reading on one line", () => {
-    expect(plain().get(".live .big")["white-space"]).toBe("nowrap");
+    expect(plain().get("b.n")["white-space"]).toBe("nowrap");
   });
 
   // Past chats turned into a grey box while its list was open.

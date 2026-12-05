@@ -5,14 +5,16 @@ import { Fragment, type ReactNode } from "react";
 
 /** What a number's color says: terracotta needs a look, ochre is worth knowing, sage is fine. Plain ink otherwise. */
 export type Tone = "look" | "know" | "good";
+const TONE: Record<Tone, string> = { look: " n-look", know: " n-know", good: " n-good" };
+const SIZE = { page: "lede-page", section: "lede-section" } as const;
 
 /**
- * A number inside a sentence. With `tick`, a live reading: when the value changes its digits remount and darken for a
- * moment, so a reading that moves is seen to move.
+ * A number inside a sentence. With `tick`, a live reading: when the value changes its digits remount, come in faint
+ * and settle, so a reading that moves is seen to move.
  */
 export function N({ children, tone, tick }: { children: ReactNode; tone?: Tone | false | null; tick?: string | number }) {
   return (
-    <b className={`n${tone ? ` n-${tone}` : ""}`}>
+    <b className={`n${tone ? TONE[tone] : ""}`}>
       {tick === undefined ? children : <span key={tick} className="live-tick">{children}</span>}
     </b>
   );
@@ -20,7 +22,7 @@ export function N({ children, tone, tick }: { children: ReactNode; tone?: Tone |
 
 /** The sentence. `size` "page" for a page's own lede, "section" for one that leads a card or a part of a page. */
 export function Lede({ children, size = "page", className }: { children: ReactNode; size?: "page" | "section"; className?: string }) {
-  return <p className={`lede lede-${size}${className ? ` ${className}` : ""}`}>{children}</p>;
+  return <p className={`lede ${SIZE[size]}${className ? ` ${className}` : ""}`}>{children}</p>;
 }
 
 export interface Fact {
