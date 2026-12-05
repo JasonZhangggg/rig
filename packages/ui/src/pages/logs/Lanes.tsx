@@ -487,6 +487,15 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
             <g clipPath={live ? `url(#${clip}-${li})` : undefined}>
               <g className="ln-move" data-was={sc.was}>
                 {[...paths].reverse().map((p) => <path key={p.i} d={p.d} className={`ln-line ${p.cls}${focus(paths) ? (picked(p.i) ? " on" : " dim") : ""}`} />)}
+                {/* The one hue for trouble: the stretch of any line over the part's limit, in terracotta. */}
+                {lane.limit != null && lane.limit >= sc.lo && lane.limit <= sc.hi && (
+                  <>
+                    <clipPath id={`${clip}-over-${li}`}><rect x={-1e6} width={2e6} y={-h} height={h + y(lane.limit)} /></clipPath>
+                    <g clipPath={`url(#${clip}-over-${li})`} className="ln-over" aria-hidden="true">
+                      {paths.filter((p) => !focus(paths) || picked(p.i)).map((p) => <path key={p.i} d={p.d} className="ln-over-line" />)}
+                    </g>
+                  </>
+                )}
                 {at && mine && !still && <line x1={x(at.t)} x2={x(at.t)} y1={0} y2={h} className="ln-cross" />}
                 {at && !still && near && <circle cx={x(at.t)} cy={y(valOf(near))} r={3.5} className={`ln-dot ${near.cls}`} />}
               </g>
@@ -693,8 +702,6 @@ export function shortName(name: string, part: string) {
 
 const cycle = ["c-ink", "c-brass", "c-grey"];
 const colour = (j: number) => (j < cycle.length ? cycle[j] : "c-faint");
-/** On the whole PC's charts a line takes its part's color, the one the part has on every screen. */
-const PART_LINE: Record<string, string> = { cpu: "c-p-cpu", gpu: "c-p-gpu", ram: "c-p-ram", ssd: "c-p-ssd", hdd: "c-p-ssd", motherboard: "c-p-board", board: "c-p-board" };
 
 /** The lanes for the whole PC: each part's main temperature and usage, power and fans. */
 function wholeLanes(r: Recorded, limits: { cpu?: number; gpu?: number }, h?: number): Lane[] {
@@ -708,7 +715,7 @@ function wholeLanes(r: Recorded, limits: { cpu?: number; gpu?: number }, h?: num
   const loads = pick("load", (n, p) => p === "cpu" ? /total|^usage$/i.test(n) : p === "gpu" ? /core|^usage$/i.test(n) : p === "ram" ? /^memory$|^in use$/i.test(n) : false);
   const power = pick("power", (n, p) => (p === "cpu" || p === "gpu") && /package/i.test(n));
   const fans = r.sensors.map((s, i) => [s, i] as const).filter(([s]) => s.type === "fan").map(([s, i]) => ({ i, name: s.name }));
-  const line = (s: { i: number; name: string }, j: number) => ({ ...s, cls: PART_LINE[r.sensors[s.i].part] ?? colour(j) });
+  const line = (s: { i: number; name: string }, j: number) => ({ ...s, cls: colour(j) });
   const lanes: Lane[] = [];
   if (temps.length) lanes.push({ title: "Temperatures", type: "temperature", h, series: temps.map(line), limit: temps[0] && r.sensors[temps[0].i].part === "gpu" ? limits.gpu : limits.cpu });
   if (loads.length) lanes.push({ title: "Usage", type: "load", series: loads.map(line) });
@@ -976,6 +983,7 @@ export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, b
   // Sensors ticked in the search's list, charted together in place of what the picker shows.
   const [chosen, setChosen] = useState<ReadonlySet<number>>(() => new Set());
   const [cursor, setCursor] = useState<number | null>(null);
+  const [laneOn, setLaneOn] = useState<string | null>(null);
   const finding = query.trim();
   const ticked = chosen.size > 0;
   const kinds = useMemo(() => sharedKinds(r, limits), [r.sensors, r.parts, limits.cpu, limits.gpu]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -997,17 +1005,31 @@ export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, b
     const l = lines.find((x) => x.id === p.id);
     return { id: p.id, name: p.name, now: device?.asleep?.includes(p.id) ? "Asleep" : l?.now != null ? value(temp, l.type, l.now) : undefined };
   })];
-  const choose = (p: Pick) => { setPick(p); setQuery(""); setChosen(new Set()); };
+  // Something new to show starts on its first chart.
+  const choose = (p: Pick) => { setPick(p); setQuery(""); setChosen(new Set()); setLaneOn(null); };
   const nowOf = (i: number) => reading(temp, r.sensors[i].type, stats[i]?.last);
+  // One chart at a time, picked by a switch over the card: Temperatures, Usage, Power, Fans for the whole PC, or a
+  // part's kinds of reading. A search or ticked sensors chart everything they found.
+  const switched = !finding && !ticked && lanes.length > 1;
+  const active = switched ? lanes.find((l) => l.title === laneOn) ?? lanes[0] : null;
   return (
     <div className="ln-all">
-      <div className="ln-bar">
-        <ShowPicker pick={pick} onPick={choose} parts={parts} kinds={kinds} />
-        <SensorFind r={r} query={query} onQuery={setQuery} chosen={chosen} onChosen={setChosen} nowOf={nowOf} />
-      </div>
       {overview && lines.length > 0 && <PartSummary lines={lines} span={to - from} live={live} device={device} onPick={(id) => choose({ part: id })} />}
-      {finding && !ticked && !lanes.length ? <p className="muted ln-none">No sensor matches “{finding}”. Try a part, like processor, a kind, like voltage, or a sensor, like core 3.</p>
-        : <Lanes key={finding || ticked ? "find" : kind ?? part} points={shown.points} lanes={lanes} t0={from} t1={to} cursor={cursor} onCursor={setCursor} bands={bands} marks={marks} compact={compact} live={live} liveSpan={liveSpan} gapMs={live ? 20_000 : undefined} rows={stats} onAskFans={onAskFans} />}
+      <section className={`ln-card${switched ? " switched" : ""}`} aria-label="Charts">
+        <div className="ln-bar">
+          {switched && (
+            <div className="seg ln-switch" role="group" aria-label="Chart">
+              {lanes.map((l) => <button key={l.title} type="button" aria-pressed={l === active} onClick={() => setLaneOn(l.title)}>{l.title}</button>)}
+            </div>
+          )}
+          <div className="ln-tools">
+            <ShowPicker pick={pick} onPick={choose} parts={parts} kinds={kinds} />
+            <SensorFind r={r} query={query} onQuery={setQuery} chosen={chosen} onChosen={setChosen} nowOf={nowOf} />
+          </div>
+        </div>
+        {finding && !ticked && !lanes.length ? <p className="muted ln-none">No sensor matches “{finding}”. Try a part, like processor, a kind, like voltage, or a sensor, like core 3.</p>
+          : <Lanes key={finding || ticked ? "find" : kind ?? part} points={shown.points} lanes={active ? [active] : lanes} t0={from} t1={to} cursor={cursor} onCursor={setCursor} bands={bands} marks={marks} compact={compact} live={live} liveSpan={liveSpan} gapMs={live ? 20_000 : undefined} rows={stats} onAskFans={onAskFans} />}
+      </section>
     </div>
   );
 }

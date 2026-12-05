@@ -53,10 +53,8 @@
 :is(.seg button, .count, .rd-live, .shop-maker):is([aria-pressed="true"], [aria-selected="true"], .on) { color: var(--text); }
 :is(.seg button, .count, .rd-live, .shop-maker):is([aria-pressed="true"], [aria-selected="true"], .on)::after { background: var(--text); }
 
-.dot,
-.sh-dot { display: inline-block; flex: none; border-radius: 50%; background: var(--text); }
+.dot { display: inline-block; flex: none; border-radius: 50%; background: var(--text); }
 .dot { width: 8px; height: 8px; }
-.sh-dot { width: 8px; height: 8px; }
 
 /* ---------- Fields ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; }
@@ -542,7 +540,7 @@ button.fig[aria-pressed="true"] { background: var(--sel); }
 /* ---------- Cards on the ground ----------
    What a page shows sits on the ground in cards: a soft corner, a step lighter than the ground, a shadow you barely see. */
 /* A section is a card on the ground, opened by its label, small and quiet. */
-.fp-main :is(.card, .lp-parts, .ln-lane, .lg-section, .parts, .set-group, .set-folds, .stage-card) {
+.fp-main :is(.card, .lp-parts, .ln-lane, .parts, .set-group, .set-folds, .stage-card) {
   --bg: var(--surface); --surface-2: var(--card-well);
   border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card);
 }
@@ -560,7 +558,6 @@ button.fig[aria-pressed="true"] { background: var(--sel); }
 .fp-main .lp-parts { padding: 6px 18px 10px; }
 .fp-main .ln.side { gap: 16px; }
 .fp-main .ln-lane { padding: 16px 18px 14px; border-top: 0; }
-.fp-main .lg-section { padding: 16px 20px 10px; border-top: 0; }
 
 /* Settings: each section's controls sit in a card beside its name. */
 .fp-main .set-section { border-top: 0; }

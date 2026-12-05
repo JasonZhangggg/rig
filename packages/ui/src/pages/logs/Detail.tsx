@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { caughtProblem, graphicsWord, isActive, limitsOf, logTitle, recorded, summarise, type HistoryPoint, type PCEvent, type Recording, type RecordingInfo, type RecordingSummary } from "@rig/core";
 import { LineChart } from "../../chart";
 import { Icon } from "../../components/common";
-import { useActions, useData, useHistory, useMachineWord, useStillPC, useTemp, useTempText } from "../../state";
+import { useActions, useData, useHistory, useMachineWord, useStillPC, useTemp, useTempText, useUI } from "../../state";
 import { CaughtChart, CaughtChecks, CaughtLead, CaughtTodo } from "./Caught";
-import { CustomLogDetail } from "./CustomLog";
+import { backTo, CustomLogDetail } from "./CustomLog";
 import { Rows } from "../../components/Rows";
 import { EventRow } from "./Events";
 import { Progress, StateChip } from "./RecordingCard";
@@ -22,6 +22,7 @@ export function Detail({ info, onBack }: { info: RecordingInfo; onBack: () => vo
  */
 function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => void }) {
   const { client, ask, stopRecording } = useActions();
+  const { route } = useUI();
   const pc = useStillPC();
   const data = useData("answering");
   const temp = useTemp();
@@ -51,7 +52,6 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
   const caught = useMemo(() => (rec && sum && !active && !info.background ? caughtProblem(rec, sum, { limits, history: history ?? undefined, events: events ?? undefined, kind: pc.kind }) : null),
     [rec, sum, active, info.background, history, events, limits.cpu, limits.gpu, pc.kind]); // eslint-disable-line react-hooks/exhaustive-deps
   const temps: HistoryPoint[] = (rec?.samples ?? []).map((s) => ({ t: s.t, cpu: s.cpu ?? null, gpu: s.gpu ?? null, busy: false }));
-  const loads: HistoryPoint[] = (rec?.samples ?? []).map((s) => ({ t: s.t, cpu: s.cpuLoad ?? null, gpu: s.gpuLoad ?? null, busy: false }));
   const marks = (sum?.moments ?? []).map((m, i) => ({ t: m.t, until: m.until, n: i + 1, strong: m.severity === "bad" }));
   const hasGpu = temps.some((p) => p.gpu != null);
   const series = hasGpu ? [{ key: "cpu" as const, cls: "cpu" }, { key: "gpu" as const, cls: "gpu" }] : [{ key: "cpu" as const, cls: "gpu" }];
@@ -60,6 +60,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
   const stat = (k: "cpu" | "gpu") => sum?.stats[k];
   const top = sum?.offenders[0];
   const [stopping, setStopping] = useState(false);
+  const [allOpen, setAllOpen] = useState(false);
   const stop = () => { setStopping(true); void stopRecording(info.id).finally(() => setStopping(false)); };
   const chip = pc.parts?.gpu?.chip;
   const all = useMemo(() => (rec?.sensors?.length ? recorded(rec, chip, pc.kind) : null), [rec, chip, pc.kind]);
@@ -67,14 +68,17 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
   const kind = info.id.startsWith("bg-a-") ? "Closer look" : info.background ? "Background log" : info.by === "rig" ? "Recording Rig started" : "Recording you started";
   const title = caught ? caught.title : info.state === "done" || info.state === "cancelled" ? logTitle(info) : info.reason;
   const meta = (caught ? [sum?.games[0] ?? null, start != null ? `${dayName(start)}, ${clock(start)} to ${clock(end!)}` : null, kind] : [start != null ? `${dayName(start)}, ${clock(start)} to ${clock(end!)}` : null, sum?.games[0] ?? null, kind]).filter(Boolean).join(" · ");
-  const figs: { label: string; v: string; note?: string; look?: boolean; text?: boolean }[] = [];
+  const figs: { label: string; v: string; note?: string; look?: boolean; text?: boolean; /** How near its limit it got, to pick the hotter part. */ near?: number }[] = [];
+  const temperOf = (f: (typeof figs)[number]) => f.near ?? -Infinity;
   if (sum) {
     for (const k of ["gpu", "cpu"] as const) {
       const st = stat(k);
       if (!st) continue;
       const limit = limits[k];
-      figs.push({ label: k === "gpu" ? graphicsWord(pc.kind) : "Processor", v: temp(st.max), note: limit != null ? `limit ${temp(limit)}` : `at ${clock(st.maxAt)}`, look: limit != null && st.max >= limit - 6 });
+      figs.push({ label: k === "gpu" ? graphicsWord(pc.kind) : "Processor", v: temp(st.max), note: limit != null ? `limit ${temp(limit)}` : `at ${clock(st.maxAt)}`, look: limit != null && st.max >= limit - 6, near: st.max - (limit ?? 100) });
     }
+    // Three figures: the hottest part against its limit, the busiest app and the events. The other part is in the chart.
+    if (figs.length > 1) figs.splice(0, figs.length, figs.reduce((a, b) => (temperOf(a) >= temperOf(b) ? a : b)));
     if (top) figs.push({ label: "Busiest app", v: top.name.replace(/\.exe$/i, ""), text: true, note: `${top.cpuAvg}% CPU · ${gb(top.memMaxMb)}` });
     figs.push({ label: "Windows events", v: String(rec?.events.length ?? 0) });
   }
@@ -83,7 +87,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
     <div className="page rc-log">
       <div className="page-head">
         <div>
-          <button type="button" className="btn ghost sm gm-back" onClick={onBack}><Icon d="M12 4 6 10l6 6" />Logs</button>
+          <button type="button" className="btn ghost sm gm-back" onClick={onBack}><Icon d="M12 4 6 10l6 6" />{backTo(route)}</button>
           <h1>{inUnit(title)}</h1>
           <p className="rc-when">{meta}</p>
           {info.question && <p className="faint rc-asked">You asked: "{info.question}"</p>}
@@ -144,23 +148,21 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
                 </div>
               </div>
               <LineChart points={temps} series={series} limit={mainLimit != null ? { v: mainLimit, label: `${temp(mainLimit)} limit` } : undefined} h={240} marks={marks} label="Temperatures during the recording" />
-              {!all && loads.some((p) => p.cpu != null || p.gpu != null) && (
-                <>
-                  <h2>How hard each part worked</h2>
-                  <LineChart points={loads} series={series} h={180} unit="percent" marks={marks} label="Usage during the recording" />
-                </>
-              )}
             </section>
           )}
 
           {all && start != null && (
-            <section className="rc-readings" aria-labelledby="rc-all-h">
-              <div className="rc-sech">
-                <h2 id="rc-all-h" className="lg-h">All sensors</h2>
-                <span className="faint">{all.sensors.length} sensors · every {Math.round(rec.intervalMs / 1000)} s</span>
+            <section className="lg-all" aria-labelledby="rc-all-h">
+              {/* Every sensor is there for a closer read, folded so the page is the finding and its chart. */}
+              <h2 id="rc-all-h" className="lg-h">
+                <button type="button" className="lg-all-toggle" aria-expanded={allOpen} aria-controls="rc-all-body" onClick={() => setAllOpen(!allOpen)}>
+                  <Icon d="M8 4l6 6-6 6" />All sensors <span className="faint num">{all.sensors.length}</span>
+                </button>
+              </h2>
+              <div id="rc-all-body">
+                {allOpen && <AllSensors r={all} from={all.points[0]?.t ?? start} to={all.points.at(-1)?.t ?? end!} limits={limits}
+                  marks={sum.moments.map((m, i) => ({ t: m.t, look: m.severity === "bad", n: i + 1 }))} compact={isPhone()} />}
               </div>
-              <AllSensors r={all} from={all.points[0]?.t ?? start} to={all.points.at(-1)?.t ?? end!} limits={limits}
-                marks={sum.moments.map((m, i) => ({ t: m.t, look: m.severity === "bad", n: i + 1 }))} compact={isPhone()} />
             </section>
           )}
 

@@ -81,7 +81,9 @@ describe("Changes", () => {
       const list = await changes(id);
       const first = list.find((c) => c.status === "applied")!;
       const earlier = { ...first, id: "earlier", title: "Turned off Xbox Game Bar at startup", at: new Date(new Date(first.at).getTime() - 60_000).toISOString() };
-      return [...list, earlier];
+      // Older changes on other days, enough for the filter to show.
+      const older = Array.from({ length: 4 }, (_, i) => ({ ...first, id: `older${i}`, title: `Older change ${i + 1}`, at: new Date(new Date(first.at).getTime() - (i + 2) * 864e5).toISOString() }));
+      return [...list, earlier, ...older];
     };
     await start(client);
     await go("changes");
@@ -191,26 +193,6 @@ describe("Logs", () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     expect(screen.getByText("What Rig found")).toBeTruthy();
     expect(screen.queryByText(/Rig couldn't load this recording/)).toBeNull();
-  });
-
-  it("shows a day's tip for a mouse but not after a tap", async () => {
-    await start();
-    await go("events");
-    const strip = await screen.findByRole("group", { name: "Last 30 days" });
-    const day = within(strip).getByRole("button", { name: /1 entry: Turned off without shutting down/ });
-
-    fireEvent.pointerDown(day, { pointerType: "touch" });
-    fireEvent.pointerEnter(day, { pointerType: "touch" });
-    fireEvent.focus(day);
-    fireEvent.click(day);
-    expect(day.getAttribute("aria-pressed")).toBe("true");
-    expect(document.querySelector(".tip")).toBeNull();
-    fireEvent.blur(day);
-
-    fireEvent.pointerEnter(day, { pointerType: "mouse" });
-    expect(document.querySelector(".tip")!.textContent).toMatch(/Turned off without shutting down/);
-    fireEvent.pointerLeave(day, { pointerType: "mouse" });
-    expect(document.querySelector(".tip")).toBeNull();
   });
 });
 

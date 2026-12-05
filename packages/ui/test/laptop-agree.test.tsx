@@ -151,6 +151,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       expect((await screen.findByText(word, { selector: ".part-kind" }, { timeout: 10000 })).textContent).toBe(word);
       // Logs: the part's row over the readings.
       await go("logs");
+      fireEvent.click(await screen.findByRole("button", { name: "Now" }));
       const names = await waitFor(() => {
         const found = [...document.querySelectorAll(".pbp-name b")].map((b) => b.textContent);
         expect(found).toContain("Processor");

@@ -3,23 +3,13 @@
 .page.chat-page { --chat-col: 760px; max-width: none; min-height: calc(100dvh - 50px); margin-bottom: -60px; gap: 0; }
 .chat-main { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: var(--chat-col); margin: 0 auto; }
 
-/* ---------- Top bar: which PC, and what Rig can see live ---------- */
+/* ---------- Top bar: the page name, past chats and a new one, on one line ---------- */
 .chat-bar {
-  position: sticky; z-index: 5; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+  position: sticky; z-index: 5; top: 0; display: flex; flex-wrap: nowrap; align-items: center; gap: 16px;
   margin: 0 calc(-1 * var(--page-pad)) 0; padding: 26px var(--page-pad) 18px; background: var(--bg); box-shadow: 0 1px 0 var(--line);
 }
-.chat-id { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .chat-title { margin-right: 4px; color: var(--text); font: var(--t-page); letter-spacing: -.028em; }
-.chat-id b { font: 600 14px/20px var(--font); }
-.chat-seen { font-size: 12px; font-weight: 500; color: var(--text-3); white-space: nowrap; }
-.chat-seen.on::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 6px 1px 0; border-radius: 50%; background: var(--good-mark); vertical-align: middle; }
-/* The live readings read as one quiet line of text, with only a part that needs a look in color. */
-.chat-live { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 0; padding: 0; list-style: none; color: var(--text-3); font-size: 13px; font-weight: 500; }
-.chat-live li { white-space: nowrap; }
-.chat-live li + li::before { content: "·"; margin: 0 9px; color: var(--text-3); }
-.chat-live b { color: var(--text-2); font-weight: 500; }
-.chat-live li.look, .chat-live li.look b { color: var(--look-text); }
-.chat-acts { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.chat-acts { display: flex; flex: none; align-items: center; gap: 2px; margin-left: auto; }
 .chat-new, .chat-past { gap: 6px; }
 /* Past chats while its list is open: its words in ink, not a grey box. */
 .chat-past[aria-expanded="true"] { color: var(--text); }
@@ -182,13 +172,16 @@
   .msg.claude .body { font-size: 15px; }
 }
 @media (max-width: 760px) {
-  .page.chat-page { min-height: calc(100dvh - 22px); }
+  /* Under the phone bar (56px) the page is exactly the screen tall, so an empty chat never scrolls. */
+  .page.chat-page { min-height: calc(100dvh - 56px); }
   .chat-bar { top: var(--top-bar); gap: 8px 12px; padding: 12px var(--page-pad); }
   .chat-title { display: none; }
   .chat-page.is-empty .chat-main { padding: 28px 0 32px; }
+  /* The field itself is a full finger tall, as tall as the send button beside it. */
+  .chat-composer textarea { min-height: 44px; padding: 12px 0; }
+  .chat-composer.big textarea { min-height: 64px; }
 }
 @media (max-width: 560px) {
-  .chat-bar .chat-live { order: 3; width: 100%; }
   /* On a phone the list hangs from the bar, the width of the screen. */
   .past-chats { position: static; }
   .past-list { left: 12px; right: 12px; width: auto; top: calc(100% + 4px); }

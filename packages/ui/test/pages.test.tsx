@@ -37,9 +37,8 @@ describe("Changes", () => {
     expect(body.hidden).toBe(false);
     await within(body).findByText("60 Hz");
 
-    const counts = screen.getByRole("group", { name: "Show only" });
-    expect(within(counts).getByRole("button", { name: /Applied/ }).textContent).toBe("1Applied");
-    expect(within(counts).queryByRole("button", { name: /Undone/ })).toBeNull();
+    // One change needs no filter.
+    expect(screen.queryByRole("group", { name: "Show only" })).toBeNull();
 
     const day = screen.getByRole("region", { name: dayLabel(new Date(Date.now() - 5 * 864e5).toISOString()) });
     expect(within(day).getByText("Turned off NVIDIA Broadcast at startup")).toBeTruthy();
@@ -64,11 +63,20 @@ describe("Changes", () => {
   });
 
   it("filters the list from the counts", async () => {
-    await show("changes");
+    // Six changes, the fewest that get a filter.
+    const client = new DemoClient();
+    const changes = client.changes.bind(client);
+    client.changes = async (id) => {
+      const list = await changes(id);
+      const first = list[0];
+      return [...list, ...Array.from({ length: 5 }, (_, i) => ({ ...first, id: `older${i}`, title: `Older change ${i + 1}`, at: new Date(new Date(first.at).getTime() - (i + 1) * 864e5).toISOString() }))];
+    };
+    await show("changes", client);
     const day = await screen.findByRole("region", { name: dayLabel(new Date(Date.now() - 5 * 864e5).toISOString()) });
     fireEvent.click(within(day).getByRole("button", { name: /^Undo: / }));
     expect(await screen.findByRole("button", { name: /^Redo: / })).toBeTruthy();
     const counts = screen.getByRole("group", { name: "Show only" });
+    expect(within(counts).getByRole("button", { name: /Undone/ }).textContent).toBe("1Undone");
     fireEvent.click(within(counts).getByRole("button", { name: /Undone/ }));
     expect(screen.getByRole("heading", { name: "Undone" })).toBeTruthy();
     fireEvent.click(within(counts).getByRole("button", { name: /All/ }));

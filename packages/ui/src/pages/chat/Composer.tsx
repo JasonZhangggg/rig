@@ -49,8 +49,12 @@ export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean }>(funct
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
   };
 
+  // The box is bigger than the text field inside it: a tap anywhere on it, padding included, goes to the field.
+  const onBox = (e: { target: EventTarget; currentTarget: EventTarget }) => e.target === e.currentTarget;
   return (
-    <form className={`chat-composer${big ? " big" : ""}`} onSubmit={(e) => { e.preventDefault(); send(); }}>
+    <form className={`chat-composer${big ? " big" : ""}`} onSubmit={(e) => { e.preventDefault(); send(); }}
+      onMouseDown={(e) => { if (onBox(e)) e.preventDefault(); }}
+      onClick={(e) => { if (onBox(e)) own.current?.focus({ preventScroll: true }); }}>
       <textarea
         id="ask-chat"
         ref={(el) => { own.current = el; if (typeof outer === "function") outer(el); else if (outer) outer.current = el; }}

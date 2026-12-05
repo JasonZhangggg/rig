@@ -60,7 +60,11 @@
 .gm-note-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline dotted 1.5px; text-decoration-color: var(--text-3); text-underline-offset: 4px; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .gm-note-btn:hover { color: var(--text); text-decoration-color: currentColor; } }
 
-.gm-sessions { display: flex; flex-direction: column; gap: 12px; }
+.gm-sessions { display: flex; flex-direction: column; gap: 20px; }
+.gm-status { margin: 6px 0 0; font-size: 15px; color: var(--text-2); }
+.gm-status.look { color: var(--look-text); }
+.gm-played { margin: 0; font-size: 13px; }
+.gm-chart { display: flex; flex-direction: column; gap: 12px; padding-top: 20px; border-top: 1px solid var(--line); }
 .gm-sess-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .gm-sessions .chart { height: 240px; }
 
@@ -78,8 +82,7 @@
    Denim for the readings (mist, pale, deep), rust only for hot. No boxes: rows and hairlines, like the other lists. */
 .gm-heat {
   --hq-cool: color-mix(in srgb, var(--h-gray) 22%, var(--surface)); --hq-normal: color-mix(in srgb, var(--h-gray) 55%, var(--surface)); --hq-warm: var(--h-gray-text); --hq-hot: var(--look);
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); grid-template-areas: "main story"; gap: 24px 56px;
-  padding: 24px 0 8px; border-top: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 16px;
 }
 .gm-heat-main { grid-area: main; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .gm-heat-head h2 { font: var(--t-title); margin: 0; }
@@ -110,22 +113,10 @@
 .gm-heat-legend { margin-top: 6px; gap: 8px 18px; }
 .gm-heat-legend .hq { width: 11px; height: 11px; border-radius: 3px; }
 
-.gm-heat-story { grid-area: story; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.gm-heat-story { min-width: 0; max-width: 62ch; display: flex; flex-direction: column; gap: 10px; }
 .gm-heat-story .label.look { color: var(--look-text); font-weight: 500; }
-.gm-heat-h { margin: 0; font: 500 20px/1.25 var(--font); letter-spacing: -.01em; text-wrap: balance; }
 .gm-heat-story > p { margin: 0; text-wrap: pretty; }
-.gm-heat-compare { display: grid; grid-template-columns: auto auto auto; justify-content: start; align-items: center; gap: 6px 18px; margin-top: 4px; padding: 14px 0; border-block: 1px solid var(--line); }
-.gm-heat-compare > .label { grid-column: 1 / -1; }
-.gm-heat-fig { display: flex; flex-direction: column; gap: 3px; }
-.gm-heat-fig b { font: var(--t-figure); letter-spacing: -.02em; white-space: nowrap; }
-.gm-heat-fig span { color: var(--text-3); font-size: 12px; white-space: nowrap; }
-.gm-heat-fig.look b { color: var(--look-text); }
-.gm-heat-arrow { color: var(--text-3); font-size: 22px; }
 
-@media (max-width: 1100px) {
-  .gm-heat { grid-template-columns: minmax(0, 1fr); grid-template-areas: "story" "main"; }
-  .gm-heat-story { max-width: 62ch; }
-}
 @media (max-width: 760px) {
   .gm-heat-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "when peak" "sq sq"; gap: 6px 12px; padding: 8px 10px; }
   .gm-heat-when { grid-area: when; flex-direction: row; align-items: baseline; gap: 10px; }

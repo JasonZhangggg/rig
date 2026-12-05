@@ -20,46 +20,53 @@ beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = (
 afterEach(() => cleanup());
 
 describe("Changes", () => {
-  it("puts How changes work away when asked, keeps it away on the next visit, and brings it back from under the lists", async () => {
-    await show("changes");
-    const how = await screen.findByRole("complementary", { name: "How changes work" });
-    fireEvent.click(within(how).getByRole("button", { name: "Hide how changes work" }));
-    expect(screen.queryByRole("complementary", { name: "How changes work" })).toBeNull();
-    expect(screen.queryByText("It waits for your yes before it touches anything.")).toBeNull();
-    // The keyboard lands on the way back, not nowhere.
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "How changes work" }));
-    // Another visit: still away.
-    cleanup();
-    await show("changes");
-    const back = await screen.findByRole("button", { name: "How changes work" });
-    expect(screen.queryByRole("complementary", { name: "How changes work" })).toBeNull();
-    fireEvent.click(back);
-    expect(screen.getByRole("complementary", { name: "How changes work" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "How changes work" })).toBeNull();
-    cleanup();
-    await show("changes");
-    expect(await screen.findByRole("complementary", { name: "How changes work" })).toBeTruthy();
-  });
+  /** Twelve changes over twelve days, newest first. */
+  const many = () => {
+    const client = new DemoClient();
+    const changes = client.changes.bind(client);
+    client.changes = async (id) => {
+      const first = (await changes(id))[0];
+      return Array.from({ length: 12 }, (_, i) => ({ ...first, id: `c${i}`, title: `Change ${i + 1}`, at: new Date(Date.now() - (i + 1) * 864e5).toISOString() }));
+    };
+    return client;
+  };
 
-  it("marks a fix waiting for review in words, and says beside the list how a change goes", async () => {
+  it("puts what waits for review first, the changes after, and how a change goes in one line at the foot", async () => {
     await show("changes");
     const waiting = await screen.findByRole("region", { name: /^Waiting for review/ });
     const row = within(waiting).getByText(/runs at 60 Hz but can do 165 Hz/).closest("li")!;
     expect(within(row).getByText("Waiting for your review.")).toBeTruthy();
-
-    const how = await screen.findByRole("complementary", { name: "How changes work" });
-    const steps = within(how).getAllByRole("listitem").map((li) => li.textContent);
-    expect(steps).toHaveLength(4);
-    expect(steps[1]).toMatch(/waits for your yes/);
-    expect(steps[3]).toMatch(/can't be undone, Rig says so before you say yes/);
+    expect(within(row).getByRole("button", { name: /^Review:/ }).className).toMatch(/primary/);
+    const log = await screen.findByRole("region", { name: "Recent changes" });
+    expect(waiting.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const foot = screen.getByText("You see every change first, say yes, and can undo it.");
+    expect(log.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole("complementary", { name: "How changes work" })).toBeNull();
+    // One change has nothing to filter.
+    expect(screen.queryByRole("group", { name: "Show only" })).toBeNull();
   });
 
-  it("leaves the steps to the empty page's own words when nothing has changed yet", async () => {
+  it("shows the newest ten changes, then the rest on request, with the filter once there are six or more", async () => {
+    await show("changes", many());
+    const log = await screen.findByRole("region", { name: "Recent changes" });
+    await within(log).findByText("Change 1");
+    expect(within(log).getByRole("group", { name: "Show only" })).toBeTruthy();
+    expect(within(log).queryByText("Change 10")).toBeTruthy();
+    expect(within(log).queryByText("Change 11")).toBeNull();
+    const all = within(log).getByRole("button", { name: "Show all 12" });
+    fireEvent.click(all);
+    expect(within(log).getByText("Change 12")).toBeTruthy();
+    expect(all.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(within(log).getByRole("button", { name: "Show fewer" }));
+    expect(within(log).queryByText("Change 11")).toBeNull();
+  });
+
+  it("leaves how a change goes to the empty page's own words when nothing has changed yet", async () => {
     const client = new DemoClient();
     client.changes = async () => [];
     await show("changes", client);
     await screen.findByRole("region", { name: "Every change, with an Undo" });
-    expect(screen.queryByRole("complementary", { name: "How changes work" })).toBeNull();
+    expect(screen.queryByText("You see every change first, say yes, and can undo it.")).toBeNull();
   });
 });
 

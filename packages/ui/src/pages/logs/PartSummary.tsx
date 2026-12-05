@@ -116,7 +116,8 @@ function stateWord(l: PartLine): { text: string; look?: boolean } {
   if (l.state === "hot") return { text: "Running hot", look: true };
   if (l.state === "design") return { text: "At its limit, as built" };
   if (l.state === "above") return { text: l.type === "load" ? "Fuller than usual" : l.type === "fan" ? "Faster than usual" : "Warmer than usual" };
-  return { text: "Calm" };
+  // Calm says nothing: the row's line carries it.
+  return { text: "" };
 }
 
 /**
@@ -128,7 +129,6 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
   const said = (l: PartLine, v: number) => value(temp, l.type, v);
   const when = (t: number) => (span <= 30 * 60_000 ? clockSec(t) : span <= 864e5 ? clock(t) : dateText(new Date(t), { weekday: "short", hour: "numeric", minute: "2-digit" }));
   const range = (l: PartLine, a: number, b: number) => (Math.round(a) === Math.round(b) ? said(l, b) : `${said(l, a)} to ${said(l, b)}`);
-  const anyUsual = lines.some((l) => l.usual);
   const t = useTip();
   /** The track's marks in figures: where it is, its stretch, its usual and where it slows down. */
   const trackTip = (l: PartLine): TipContent => ({
@@ -169,7 +169,7 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
                   <span>{range(l, l.lo, l.hi)}{l.usual ? `, usual ${range(l, l.usual.lo, l.usual.hi)}` : ""}</span>
                 </span>
                 <span className="pbp-state">
-                  <b className={s.look ? "look" : undefined}>{s.text}</b>
+                  {s.text && <b className={s.look ? "look" : undefined}>{s.text}</b>}
                   <span className={look ? "look" : undefined}>{line}</span>
                 </span>
               </button>
@@ -177,12 +177,6 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
           );
         })}
       </ul>
-      <div className="pbp-key" aria-hidden="true">
-        <span><i className="k-now" />{live ? "Now" : "Last reading"}</span>
-        <span><i className="k-span" />Lowest to highest</span>
-        {anyUsual && <span><i className="k-band" />Its usual this week</span>}
-        <span><i className="k-zone" />Where it slows itself down</span>
-      </div>
       {t.node}
     </section>
   );

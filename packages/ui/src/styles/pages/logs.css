@@ -1,4 +1,4 @@
-.lg-page { gap: 32px; }
+.lg-page { --lg-gap: 32px; gap: var(--lg-gap); }
 
 /* The glance: one big number per thing that went wrong and when it last happened. Each is a filter. */
 /* Each is a card as on Home: what it is, small and quiet with a dot in its status color, one big thin count, and when
@@ -16,7 +16,6 @@
 
 /* Used by a recording's page: its one-line finding. */
 
-.lg-section { display: flex; flex-direction: column; gap: 14px; padding-top: 20px; border-top: 1px solid var(--line); }
 
 /* The list's head: its count, the filters in force and what the picked count means. */
 .lg-ev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 28px; }
@@ -27,19 +26,6 @@
 @media (hover: hover) and (pointer: fine) { .lg-chip:hover span { background: var(--line); color: var(--text); } }
 @keyframes lg-in { from { opacity: 0; translate: 0 -3px; } to { opacity: 1; translate: 0 0; } }
 
-.rec-list { list-style: none; margin: 0 -12px; padding: 0; }
-.rec-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; gap: 4px 12px; padding: 14px 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.rec-list li:first-child .rec-row { padding-top: 4px; border-top-color: transparent; }
-@media (hover: hover) and (pointer: fine) { .rec-row:hover { border-radius: var(--r-sm); border-top-color: transparent; background: var(--surface-2); } }
-@media (hover: hover) and (pointer: fine) { .rec-list li:hover + li .rec-row { border-top-color: transparent; } }
-.rec-row > span { grid-column: 1; }
-.rec-row > svg { grid-column: 2; grid-row: 1 / span 3; width: 16px; height: 16px; color: var(--text-3); }
-.rec-meta, .rec-why { font-size: 13px; }
-.rec-meta { color: var(--text-3); }
-.rec-why { color: var(--text-2); }
-.rec-result { font-size: 14px; font-weight: 500; line-height: 1.35; text-wrap: pretty; }
-.rec-result .faint { font-weight: 500; }
-.lg-recs-empty { font-size: 13px; }
 
 
 
@@ -51,20 +37,6 @@
 .lg-all-toggle[aria-expanded="true"] svg { rotate: 90deg; }
 .lg-all-toggle .num { font-weight: 500; }
 
-/* Thirty days, one button per day. */
-.ev-strip { position: relative; display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 2px; margin: 0 0 6px; }
-@media (max-width: 760px) { .ev-strip { grid-template-columns: repeat(30, 24px); overflow-x: auto; scrollbar-width: none; } }
-.ev-day { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0 0; border: 0; border-radius: var(--r-sm); background: transparent; font: inherit; cursor: pointer; }
-.ev-day[aria-pressed="true"] { background: var(--sel); }
-@media (hover: hover) and (pointer: fine) { .ev-day:not([aria-pressed="true"]):hover { background: var(--surface-2); } }
-.ev-strip.picked .ev-day:not([aria-pressed="true"]) .ev-dots { opacity: .45; }
-@media (hover: hover) and (pointer: fine) { .ev-strip.picked .ev-day:hover .ev-dots { opacity: 1; } }
-.ev-dots { width: 100%; height: 44px; display: flex; flex-direction: column-reverse; align-items: center; gap: 3px; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
-.ev-dots i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--text-3); }
-.ev-dots i.bad { background: var(--look-text); box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 3px var(--look-text); }
-.ev-day[aria-pressed="true"] .ev-dots { border-bottom-color: var(--text); }
-.ev-tick { height: 16px; color: var(--text-3); font-size: 11px; white-space: nowrap; }
-.ev-day[aria-pressed="true"] .ev-tick { color: var(--text); }
 
 /* Each event is a row (rows.css): its time, what happened, and Details for what Windows wrote. */
 .ev-group:last-child { padding-bottom: 16px; }
@@ -81,7 +53,6 @@
 @media (hover: hover) and (pointer: fine) { .lg-tile:not([aria-pressed="true"]):hover { box-shadow: var(--shadow-card), inset 0 0 0 1px var(--line-strong); } }
 /* All and Problems: underlined text tabs, as in the page's head. */
 
-.lv-tools .count .count-n { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .rec-live::before, .lg-chip { animation: none; }
   .lg-all-toggle svg, .lg-tile { transition: none; }
@@ -121,8 +92,12 @@
 }
 
 /* The Logs page's head: the title, then its views as underlined tabs with Record at the end of their row. */
-.lg-head { display: flex; flex-direction: column; }
-.lg-head > .page-head { padding-bottom: 14px; border-bottom: 0; }
+/* The title scrolls away and the views row sticks under the top of the window, so the head's two parts are the page's
+   own children (display: contents), the row hugging the title. */
+.lg-head { display: contents; }
+.lg-head > .page-head { padding-bottom: 14px; border-bottom: 0; margin-bottom: calc(-1 * var(--lg-gap, 24px)); }
+.lg-views-row { position: sticky; z-index: 6; top: 0; margin: 0 calc(-1 * var(--page-pad)); padding: 0 var(--page-pad); background: var(--bg); }
+@media (max-width: 760px) { .lg-views-row { top: var(--top-bar); } }
 /* Underlined tabs: plain words on the head's bottom line, the picked one in ink with a line under it. Side room so a
    tab's focus ring isn't cut off by the scrolling row; the margin gives it back. */
 .lg-views { display: flex; gap: 24px; overflow: auto hidden; scrollbar-width: none; padding: 0 4px; margin: 0 -4px; }
@@ -139,7 +114,9 @@
   .lg-views a { padding: 0 0; font-size: 13px; }
 }
 
-.custom-scroll { overflow: auto; max-height: 560px; }
+.custom-table { overflow-x: auto; }
+.custom-more { display: flex; align-items: baseline; gap: 12px; margin-top: 8px; }
+.custom-more .faint { font-size: 13px; }
 .custom-rows td.pre { white-space: pre-wrap; font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .custom-rows .faint { margin: 0 0 8px; font-size: 13px; }
 
@@ -150,11 +127,7 @@
 .rc-day .icon { width: 32px; padding: 0; }
 .rc-day-name { margin: 0; min-width: 9em; font: var(--t-title); text-align: center; font-variant-numeric: tabular-nums; }
 .rc-day-name.alone { min-width: 0; text-align: left; }
-.rc-readings, .rc-found, .rc-lead { display: flex; flex-direction: column; gap: 10px; }
-.rc-sech { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
-.rc-sech .faint { font-size: 13px; }
-.rc-readings { padding-top: 18px; border-top: 1px solid var(--line); }
-.rc-lower { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; align-items: start; }
+.rc-found, .rc-lead { display: flex; flex-direction: column; gap: 10px; }
 
 /* One log's own page: what happened, the key readings, then charts. */
 .rc-log { gap: 24px; }
@@ -162,20 +135,20 @@
 .rc-when { margin: 4px 0 0; color: var(--text-2); font-size: 14px; }
 .rc-asked { margin: 4px 0 0; font-size: 13px; }
 /* The recording's key readings, each a card as on Home: a quiet label, one big thin figure, a few words. */
-.rc-figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin: 0; }
+.rc-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 0; }
 .rc-figs > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 18px 16px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .rc-figs dt { margin-bottom: 6px; color: var(--text-3); font: var(--t-cap); }
 .rc-figs dd { margin: 0; color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
 .rc-fig { color: var(--text) !important; font: 300 34px/1 var(--font) !important; letter-spacing: -.035em; }
-.rc-fig.look { color: var(--look-text); }
+.rc-fig.look { color: var(--look-text) !important; }
 .rc-fig.text { font-size: 1.05rem !important; line-height: 1.3; padding-top: .35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Lanes of sensors on one time axis, one crosshair through them all. */
-.c-ink { --c: var(--text); }
+/* One hue: lines in graphite steps, near-black, mid and light, the third dashed so it reads apart from the second; terracotta only for trouble. */
+.c-ink { --c: var(--data); }
 .c-look { --c: var(--look); }
-.c-brass { --c: var(--p-gpu); }
-.c-grey { --c: var(--expected); }
-.c-p-cpu { --c: var(--p-cpu); } .c-p-gpu { --c: var(--p-gpu); } .c-p-ram { --c: var(--p-ram); } .c-p-ssd { --c: var(--p-ssd); } .c-p-board { --c: var(--p-board); }
+.c-brass { --c: color-mix(in srgb, var(--data) 62%, var(--surface)); }
+.c-grey { --c: color-mix(in srgb, var(--data) 42%, var(--surface)); }
 .c-faint { --c: color-mix(in srgb, var(--text-3) 55%, transparent); }
 /* Every sensor: two dropdowns and a search over the charts. The whole PC opens on Home's part-by-part rows. */
 .ln-all { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
@@ -193,7 +166,6 @@
   .lp-parts .pbp-track:hover .pbp-span { opacity: .85; }
   .lp-parts .pbp-track:hover .pbp-dot { scale: 1.15; }
 }
-.pbp-key .k-span { width: 18px; height: 4px; border-radius: var(--r-pill); background: var(--text-3); opacity: .55; }
 .ln { display: flex; flex-direction: column; min-width: 0; touch-action: pan-y; cursor: crosshair; }
 .ln-lane { display: flex; flex-direction: column; gap: 2px; padding-top: 8px; border-top: 1px solid var(--line); }
 .ln-lane:first-child { border-top: 0; padding-top: 0; }
@@ -275,6 +247,8 @@
 .ln-svg, .ln-axis { display: block; overflow: visible; }
 .ln-line { fill: none; stroke: var(--c); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .ln-line.c-grey, .ln-line.c-brass, .ln-line.c-faint { stroke-width: 1.25; }
+.ln-line.c-grey { stroke-dasharray: 5 3; }
+.ln-over-line { fill: none; stroke: var(--look); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .ln-band.game { fill: color-mix(in srgb, var(--text-3) 7%, transparent); }
 .ln-band.look { fill: color-mix(in srgb, var(--look) 12%, transparent); }
 .ln-mark { stroke: var(--text-3); stroke-dasharray: 2 3; }
@@ -288,31 +262,26 @@
 .ln-when text { fill: var(--surface); font: 500 11px var(--font); }
 
 /* Live: every reading as it comes in, then the log as it's written. */
-.lv-page { gap: 24px; }
+.lv-page { --lg-gap: 24px; }
 .lv-badge { display: inline-flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 13px; font-weight: 500; }
 .lv-badge.on { color: var(--text); }
 .lv-feed { display: flex; flex-direction: column; gap: 10px; }
 .lv-feed { padding-top: 18px; border-top: 1px solid var(--line); }
-.lv-sech { align-items: center; }
-.lv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.lv-tools .faint { font-size: 13px; }
 .lv-more { align-self: flex-start; }
 .lv-since { margin: 8px 0 0; font-size: 13px; }
 .lv-none { margin: 0; }
 .rd-readings { display: flex; flex-direction: column; gap: 12px; }
 .rd-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
-.rd-views button, .rd-spans button { font-size: 13px; }
+.rd-spans button { font-size: 13px; }
 .st { display: flex; flex-direction: column; gap: 12px; }
 .rd-head { margin-top: 0; flex-wrap: wrap; }
 .rd-source { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-left: auto; }
 .rd-source .faint { font-size: 13px; }
 
 @media (max-width: 760px) {
-  .lv-sech { align-items: flex-start; flex-direction: column; }
   .rd-spans { flex: 1 1 100%; display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .rd-spans button { flex: 0 0 auto; height: 44px; }
   .rd-source { margin-left: 0; flex-basis: 100%; }
-  .rc-lower { grid-template-columns: minmax(0, 1fr); }
   .rc-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rc-log h1 { font-size: 22px; }
   .ln-rows th, .ln-rows td { padding: 4px 5px; }
@@ -377,6 +346,17 @@
 
 /* What to show: one button opens a menu with two sides, Parts and Readings. */
 .ln-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+/* The charts' card: a switch for which chart on the left, Show and Find on the right, then the one chart. Its lane is
+   part of the card, not a card of its own, and the switch names it. */
+.fp-main .ln-card { --bg: var(--surface); --surface-2: var(--card-well); display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 14px 18px 12px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.fp-main .ln-card .ln-lane { padding: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.ln-card .ln-lane + .ln-lane { padding-top: 18px; border-top: 1px solid var(--line); }
+.ln-card.switched .ln-title { display: none; }
+.ln-card.switched .ln-head:not(:has(.ln-ask)) { display: none; }
+.ln-switch { display: flex; flex-wrap: wrap; }
+.ln-switch button { font-size: 13px; }
+.ln-tools { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.ln-tools .ln-search { flex: 0 1 260px; }
 .ln-search { display: flex; align-items: center; gap: 10px; flex: 0 1 300px; }
 .ln-search .input { width: 100%; }
 .ln-search .faint { font-size: 13px; white-space: nowrap; }
@@ -430,14 +410,19 @@
   .ln-show-btn .ln-chev { margin-left: auto; }
   .ln-menu { width: 100%; }
   .ln-search { flex: 1 1 100%; }
+  .ln-tools { flex: 1 1 100%; flex-wrap: wrap; margin-left: 0; }
+  .ln-tools .ln-search { flex: 1 1 100%; }
+  .ln-switch { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .ln-switch button { flex: 0 0 auto; height: 44px; }
 }
 
-/* How far back: a Live switch, then the stretches Rig logged. */
-.rd-when { display: flex; align-items: center; gap: 14px; }
+/* How far back, Now first with a live dot while on; at the row's end, the week's All sensors switch. */
+.switch.rd-all { flex: none; gap: 10px; margin-left: auto; padding: 0; background: transparent; }
+.switch.rd-all b { font-size: 13px; }
+@media (max-width: 760px) { .switch.rd-all { min-height: 44px; } }
 /* Now is the first word of the row, the same as the stretches beside it (components.css), with a live dot while on. */
 .rd-live { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-sm); padding: 0 1px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 .rd-live.on::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
-@media (max-width: 860px) { .rd-when { flex: 1 1 100%; gap: 8px; } }
 
 /* ---------- Record, at the end of the views row ----------
    Plain text like the tabs beside it, so starting a recording is easy to find without a card on the page. The views

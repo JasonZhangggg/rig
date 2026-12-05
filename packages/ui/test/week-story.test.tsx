@@ -24,15 +24,16 @@ describe("The week as a story", () => {
       await screen.findByText(/Things to look at/i);
       await open("logs");
       const readings = await screen.findByRole("region", { name: "Readings" });
-      // Story is one way to show the week, beside the sensors, not in place of them; shorter spans only have the sensors.
-      expect(within(readings).queryByRole("group", { name: "Show as" })).toBeNull();
-      fireEvent.click(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Week" }));
-      const views = within(readings).getByRole("group", { name: "Show as" });
-      expect(within(views).getAllByRole("button").map((b) => b.textContent)).toEqual(["Story", "Sensors"]);
-      fireEvent.click(within(views).getByRole("button", { name: "Story" }));
+      // Logs opens on the week told as a story, with one switch at the end of the range row for every sensor instead.
+      const spans = within(readings).getByRole("group", { name: "How far back" });
+      expect(within(spans).getByRole("button", { name: "Week" }).getAttribute("aria-pressed")).toBe("true");
+      const all = within(readings).getByRole("switch", { name: "All sensors" });
+      expect(all.getAttribute("aria-checked")).toBe("false");
 
       const story = await within(readings).findByRole("region", { name: /^A normal week, except/ });
       within(story).getByText("This week on Atlas");
+      // Recordings have their own view, so nothing arrives under the story to push it about.
+      expect(screen.queryByRole("region", { name: "Recordings" })).toBeNull();
       // Wednesday's Cyberpunk evening ran the graphics card past its limit, and the driver reset during it.
       within(story).getByText("Cyberpunk 2077 ran hot yesterday and the graphics driver reset");
       const figures = within(story).getByRole("group", { name: "This week against the week before" });
@@ -57,11 +58,14 @@ describe("The week as a story", () => {
       fireEvent.click(within(list).getByRole("button", { name: "See the change" }));
       await screen.findByRole("heading", { level: 1, name: "Changes" });
 
-      // Back on Logs, a shorter span shows the charts again.
+      // Back on Logs, the switch shows the week's sensors, and a shorter span only has the sensors.
       await open("logs");
       const again = await screen.findByRole("region", { name: "Readings" });
+      fireEvent.click(within(again).getByRole("switch", { name: "All sensors" }));
+      await within(again).findByRole("img", { name: "Temperatures" });
+      expect(within(again).queryByRole("region", { name: /^A normal week/ })).toBeNull();
       fireEvent.click(within(within(again).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Day" }));
-      expect(within(again).queryByRole("group", { name: "Show as" })).toBeNull();
+      expect(within(again).queryByRole("switch", { name: "All sensors" })).toBeNull();
       await within(again).findByRole("img", { name: "Temperatures" });
     } finally { vi.useRealTimers(); }
   });
@@ -74,9 +78,8 @@ describe("The week as a story", () => {
       localStorage.setItem("rig.tempUnit", "f");
       render(<RigApp client={new DemoClient()} />);
       await screen.findByText(/Things to look at/i);
-      await open("history");
+      await open("logs");
       const readings = await screen.findByRole("region", { name: "Readings" });
-      fireEvent.click(within(within(readings).getByRole("group", { name: "Show as" })).getByRole("button", { name: "Story" }));
       const story = await within(readings).findByRole("region", { name: /^A normal week/ });
       const list = within(story).getByRole("list", { name: "What happened this week" });
       expect(list.textContent).toMatch(/°F/);

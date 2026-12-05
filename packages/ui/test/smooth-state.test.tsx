@@ -79,14 +79,15 @@ describe("Steady interactions", () => {
   });
 
   it("goes back to where the Logs list was scrolled after a recording", async () => {
-    await show("logs");
+    await show("recorded");
     const scrolls: number[] = [];
     window.scrollTo = ((_x: number, y: number) => { scrolls.push(y); }) as typeof window.scrollTo;
     Object.defineProperty(window, "scrollY", { configurable: true, value: 640 });
     fireEvent.click(await screen.findByRole("button", { name: /Watch temperatures, load and Windows events while you play/ }));
     await screen.findByText("Heat most likely set it off");
     expect(scrolls.at(-1)).toBe(0);
-    fireEvent.click(screen.getByRole("button", { name: "Logs" }));
+    // The back link names the tab it goes back to.
+    fireEvent.click(screen.getByRole("button", { name: "Recordings" }));
     await waitFor(() => expect(scrolls.at(-1)).toBe(640));
     Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
   });

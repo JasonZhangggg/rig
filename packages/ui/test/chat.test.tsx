@@ -33,10 +33,20 @@ describe("Ask", () => {
     expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
   });
 
-  it("shows what Rig can see now as one line of readings", async () => {
+  it("keeps the bar to past chats and a new chat, with the readings left to Home", async () => {
     await openChat();
-    const live = screen.getByRole("list", { name: "What Rig can see now" });
-    expect(within(live).getAllByRole("listitem").map((li) => li.textContent)).toEqual([expect.stringMatching(/^Processor \d+°$/), expect.stringMatching(/^Graphics card \d+°$/), "Fans ok"]);
+    const bar = document.querySelector<HTMLElement>(".chat-bar")!;
+    expect(within(bar).getAllByRole("button").map((b) => b.textContent!.trim())).toEqual(["Past chats", "New chat"]);
+    expect(screen.queryByRole("list", { name: "What Rig can see now" })).toBeNull();
+    expect(bar.textContent).not.toMatch(/Processor|°/);
+  });
+
+  it("puts the cursor in the message box when its padding is tapped", async () => {
+    const box = await openChat();
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).not.toBe(box);
+    fireEvent.click(box.closest("form")!);
+    expect(document.activeElement).toBe(box);
   });
 
   it("sends with Enter, keeps Shift and Enter for a new line, and shows Rig's answer", async () => {

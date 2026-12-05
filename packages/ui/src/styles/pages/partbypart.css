@@ -103,7 +103,6 @@
 .pbp-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) 76px minmax(160px, 1.3fr) minmax(0, 1.5fr); align-items: center; gap: 0 16px; padding: 0 8px 6px; border-bottom: 1px solid var(--line); color: var(--text-3); font: var(--t-label); }
 .pbp-cols > :nth-child(2) { text-align: right; }
 @container pbp (max-width: 520px) { .pbp-cols { display: none; } }
-.pbp-key .k-zone { width: 16px; height: 2px; border-radius: 1px; background: var(--h-red); opacity: .55; }
 
 /* The parts Rig can't read, in one quiet line under the list. */
 .pbp-unread { flex: none; margin-top: 6px; color: var(--text-3); font-size: 12px; line-height: 18px; }

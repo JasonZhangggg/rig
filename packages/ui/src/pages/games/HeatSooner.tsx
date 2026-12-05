@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { HOT_MARGIN, SQUARE_MIN, type HeatBands, type HeatLevel, type HeatSquare, type HeatTrend, type SessionHeat, type TempSubject } from "@rig/core";
+import { SQUARE_MIN, type HeatBands, type HeatLevel, type HeatSquare, type HeatTrend, type SessionHeat, type TempSubject } from "@rig/core";
 import { Row, Rows } from "../../components/Rows";
 import { useTip, type TipContent } from "../../components/Tip";
 import { useActions, useStillPC, useTempUnit } from "../../state";
@@ -30,6 +30,16 @@ const minutesLong = (m: number) => {
 /** When a session first got hot, as a sentence ends: "30 minutes in", "in its first 10 minutes". */
 const inAt = (m: number) => (m === 0 ? `in its first ${SQUARE_MIN} minutes` : `about ${minutesLong(m)} in`);
 
+/** The game's heat in one line, for the head of its page: whether it got hot, and when, or whether that's changing. */
+export function heatHeadline(game: string, trend: HeatTrend, subject: TempSubject, hot: string): { text: string; look: boolean } {
+  const part = partName(subject);
+  const { story } = trend;
+  if (story.kind === "cool") return { text: `The ${part} stayed cool`, look: false };
+  if (story.kind === "same") return { text: `The ${part} gets hot ${inAt(story.hotAfter)}`, look: false };
+  if (story.kind === "latest") return { text: story.now.hotAfter == null ? `Last time the ${part} stayed under ${hot}` : `Last time the ${part} got hot ${inAt(story.now.hotAfter)}`, look: false };
+  return story.kind === "sooner" ? { text: `${game} gets hot sooner`, look: true } : { text: `${game} takes longer to get hot`, look: false };
+}
+
 /**
  * Every session of a game as a row of ten-minute squares, oldest at the top, so heat arriving sooner shows as the
  * rust moving left down the rows. Beside them, what changed in a sentence, and what to do only when the readings back it.
@@ -37,7 +47,6 @@ const inAt = (m: number) => (m === 0 ? `in its first ${SQUARE_MIN} minutes` : `a
 export function HeatSooner({ game, trend, subject, limit, shown, onPick }: Props) {
   const unit = useTempUnit();
   const { bands, sessions } = trend;
-  const part = partName(subject);
   const cols = Math.max(...sessions.map((s) => s.squares.length), 1);
   const hour = 60 / SQUARE_MIN;
   const every = cols > 5 * hour ? 2 * hour : hour;
@@ -57,12 +66,12 @@ export function HeatSooner({ game, trend, subject, limit, shown, onPick }: Props
   };
 
   return (
-    <section className="gm-heat" aria-label="When it got hot">
-      <Story game={game} trend={trend} subject={subject} limit={limit} />
+    <div className="gm-heat">
+      <Story game={game} trend={trend} subject={subject} />
       <div className="gm-heat-main">
         <div className="gm-heat-head">
           <h2>Every session, oldest at the top</h2>
-          <p className="muted">Each square is {SQUARE_MIN} minutes, shaded by how warm the {part} got.</p>
+          <p className="muted">Each square is {SQUARE_MIN} minutes.</p>
         </div>
         <ul className="gm-heat-list" aria-label="Sessions" style={{ "--n": cols } as CSSProperties}>
           {sessions.map((s) => (
@@ -90,7 +99,7 @@ export function HeatSooner({ game, trend, subject, limit, shown, onPick }: Props
         <Legend bands={bands} />
         {t.node}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -107,7 +116,7 @@ function Legend({ bands }: { bands: HeatBands }) {
 }
 
 /** What changed, in a sentence, then what to do when the readings back it. */
-function Story({ game, trend, subject, limit }: { game: string; trend: HeatTrend; subject: TempSubject; limit: number }) {
+function Story({ game, trend, subject }: { game: string; trend: HeatTrend; subject: TempSubject }) {
   const unit = useTempUnit();
   const { ask } = useActions();
   const pc = useStillPC();
@@ -116,36 +125,8 @@ function Story({ game, trend, subject, limit }: { game: string; trend: HeatTrend
   const { story } = trend;
   /** How a session went, after "On Wed, Nov 25 it…". */
   const went = (s: SessionHeat) => (s.hotAfter == null ? `stayed under ${hot} for all ${minutesLong(s.minutes)}` : `got hot ${inAt(s.hotAfter)}`);
-  const what = `Hot means ${hot} and up, within ${gap(HOT_MARGIN, unit)} of its ${temp(limit, unit)} limit.`;
-
-  if (story.kind === "cool") {
-    return (
-      <div className="gm-heat-story">
-        <h2 className="gm-heat-h">The {part} stayed cool</h2>
-        <p className="muted">It never got within {gap(HOT_MARGIN, unit)} of its {temp(limit, unit)} limit in {story.sessions === 1 ? "this session" : `any of these ${story.sessions} sessions`}.</p>
-      </div>
-    );
-  }
-  if (story.kind === "same") {
-    return (
-      <div className="gm-heat-story">
-        <span className="label">Same as before</span>
-        <h2 className="gm-heat-h">The {part} gets hot {inAt(story.hotAfter)}</h2>
-        <p className="muted">That's been about the same every session since {day(story.since)}. {what}</p>
-      </div>
-    );
-  }
-  if (story.kind === "latest") {
-    const { now, range } = story;
-    return (
-      <div className="gm-heat-story">
-        <h2 className="gm-heat-h">{now.hotAfter == null ? `Last time the ${part} stayed under ${hot}` : `Last time the ${part} got hot ${inAt(now.hotAfter)}`}</h2>
-        <p className="muted">
-          {range ? `Other sessions got hot anywhere from ${minutesLong(range[0])} to ${minutesLong(range[1])} in, with no clear trend.` : "A few more sessions will show whether that's changing."} {what}
-        </p>
-      </div>
-    );
-  }
+  // The page's head says how it went; only a change across sessions needs more words, with what to do about it.
+  if (story.kind === "cool" || story.kind === "same" || story.kind === "latest") return null;
 
   const { then, now } = story;
   const sooner = story.kind === "sooner";
@@ -164,19 +145,11 @@ function Story({ game, trend, subject, limit }: { game: string; trend: HeatTrend
     : null;
   const advise = sooner && trend.sameLoad === true;
   const question = `${game} gets my ${part} hot sooner than it did. On ${day(then.from)} it ${went(then)}; on ${day(now.from)} it ${went(now)}. How do I clean the ${laptop ? "dust out of the vents" : "dust filters"} on ${pc.name}?`;
-  const figure = (s: SessionHeat) => (s.hotAfter == null ? "Never" : minutes(s.hotAfter));
 
   return (
     <div className="gm-heat-story">
       <span className={`label${sooner ? " look" : ""}`}>{sooner ? "Getting worse" : "Getting better"}</span>
-      <h2 className="gm-heat-h">{sooner ? `${game} gets hot sooner` : `${game} takes longer to get hot`}</h2>
       <p className="muted">{headline}{why && ` ${why}`}</p>
-      <div className="gm-heat-compare" role="group" aria-label="Time to get hot">
-        <span className="label">Time to get hot</span>
-        <span className="gm-heat-fig"><b className="num">{figure(then)}</b><span>{day(then.from)}</span></span>
-        <span className="gm-heat-arrow" aria-hidden="true">→</span>
-        <span className={`gm-heat-fig${sooner ? " look" : ""}`}><b className="num">{figure(now)}</b><span>{day(now.from)}</span></span>
-      </div>
       {advise && (
         <Rows label="What to do">
           <Row name="Clean the dust filters" title={laptop ? "Blow the dust out of the vents" : "Clean the dust filters"}
