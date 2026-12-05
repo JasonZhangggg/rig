@@ -235,7 +235,7 @@ describe("Home's stylesheet", () => {
   });
 
   it("answers a pointer over the buttons in Home's bar, the readout and a widget's buttons", () => {
-    const hover = inMedia("home.css", /hover: hover/) + inMedia("dash.css", /hover: hover/);
-    for (const sel of [/\.f-custom[^\n]*:hover/, /\.f-check:hover/, /\.f-block:hover/, /\.dw-del:hover/, /\.dw-opt:hover/, /\.dw-steps button[^\n]*:hover/]) expect(hover).toMatch(sel);
+    const hover = inMedia("home.css", /hover: hover/) + inMedia("home-hero.css", /hover: hover/) + inMedia("dash.css", /hover: hover/);
+    for (const sel of [/\.f-custom[^\n]*:hover/, /\.f-act[^\n]*:hover/, /\.f-block:hover/, /\.dw-del:hover/, /\.dw-opt:hover/, /\.dw-steps button[^\n]*:hover/]) expect(hover).toMatch(sel);
   });
 });

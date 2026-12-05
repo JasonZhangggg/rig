@@ -19,12 +19,12 @@ describe("Home's head", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
-  it("greets, says how the PC is doing under it, and offers the quick check, with Customize at the right", async () => {
+  it("greets, says how the PC is doing under it, and offers the quick check, Ask and Customize at the right", async () => {
     render(<RigApp client={new DemoClient()} />);
     const h1 = await screen.findByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening)$/ });
     const head = h1.closest("header")!;
     expect(head.querySelector(".f-verdict")!.textContent).toBe("Atlas is running well. One thing needs a look.");
-    expect(within(head).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Slow or loud? Check now", "Customize Home"]);
+    expect(within(head).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Slow or loud? Check now", "Ask", "Customize Home"]);
   });
 
   it("says when the PC isn't at its best, and turns the score's block the look color only then", async () => {

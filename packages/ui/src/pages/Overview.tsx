@@ -18,6 +18,8 @@ import { focusSection } from "./settings/sections";
 import { HomeTitle } from "./overview/Readout";
 import { PickContext, type HomePick } from "./overview/PCStage";
 
+const Pulse = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-6 5 12 2.5-6h4" /></svg>;
+const Bubble = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 18.5V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H8.5z" /></svg>;
 const Sliders = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.2" /><circle cx="9" cy="17" r="2.2" /></svg>;
 
 const GAPS = { tight: 8, normal: 16, roomy: 24 } as const;
@@ -89,7 +91,7 @@ function saidFor(w: Widget, patch: Partial<Widget>, ctx: Parameters<typeof sourc
 }
 
 export function Overview() {
-  const { pc, data, go } = useApp();
+  const { pc, data, go, set } = useApp();
   const look = useAppearance();
   const word = useMachineWord();
   const views = useHeroViews();
@@ -340,11 +342,14 @@ export function Overview() {
           </div>
         </div>
       )}
-      {/* The head: the PC's name and its verdict on one line, and Customize, quiet, at the right. */}
+      {/* The bar: the greeting and the verdict at the left; at the right, one even row of actions with the quick check the
+          one filled button. */}
       <header className="page-head f-head">
         <HomeTitle />
-        <div className="f-head-tools">
-          <button type="button" id="f-customize" className="btn ghost sm f-custom" aria-label="Customize Home" title="Customize Home" aria-pressed={editing} onClick={() => (editing ? done() : edit())}><Sliders /><span>Customize</span></button>
+        <div className="f-head-tools" role="group" aria-label="Home">
+          <button type="button" className="f-act primary" aria-label="Slow or loud? Check now" title="Slow or loud? Check now" onClick={() => set({ slowLoud: true })}><Pulse /><span>Check now</span></button>
+          <button type="button" className="f-act" onClick={() => go("chat")}><Bubble /><span>Ask</span></button>
+          <button type="button" id="f-customize" className="f-act f-custom" aria-label="Customize Home" title="Customize Home" aria-pressed={editing} onClick={() => (editing ? done() : edit())}><Sliders /><span>Customize</span></button>
         </div>
       </header>
 

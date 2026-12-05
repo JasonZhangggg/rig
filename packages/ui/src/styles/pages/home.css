@@ -25,13 +25,12 @@
 }
 
 /* Home's head: the PC's name and its verdict on one line, and Customize, quiet, at the right. */
-/* The head: a big greeting, how the PC is doing under it, the quick check under that, and Customize at the right. */
+/* The bar itself (greeting, verdict and the row of actions) is styled in home-hero.css. */
 .f-head { align-items: flex-start; padding: 36px 0 28px; }
 .page-head.f-head > .f-title { display: grid; justify-items: start; gap: 10px; min-width: 0; }
 .f-head h1 { font: var(--t-page); font-size: 48px; line-height: 1.05; letter-spacing: -.04em; }
 .f-verdict { margin-top: 4px; color: var(--text); font: 400 19px/1.35 var(--font); letter-spacing: -.012em; }
 .f-title.off .f-verdict { color: var(--text-2); }
-.f-title .f-check { color: var(--text-2); font-size: 14px; }
 .f-head-tools { display: flex; align-items: center; gap: 4px; margin-right: calc(-1 * var(--hang)); }
 .f-head-tools .btn { color: var(--text-2); }
 .f-head-tools .btn svg { width: 16px; height: 16px; flex: none; }
@@ -57,9 +56,6 @@
 .f-health p { display: -webkit-box; overflow: hidden; color: var(--text-2); font-size: 13px; line-height: 1.45; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .f-health .f-link { padding-bottom: 0; }
 .f-health-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
-/* The quick check: the question quiet, what pressing it does in ink. No fill, so it never competes with a filled button. */
-.f-check b { color: var(--accent); font-weight: 600; }
-@media (hover: hover) and (pointer: fine) { .f-check:hover { color: var(--text); } }
 .f-ring { position: relative; width: 116px; height: 116px; flex: none; }
 .f-ring svg { width: 100%; height: 100%; }
 .f-ring .tr { fill: none; stroke: var(--s-track); stroke-width: 8; }

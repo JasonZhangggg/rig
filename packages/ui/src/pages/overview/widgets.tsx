@@ -78,8 +78,8 @@ const BLOCK_PARTS = ["cpu", "gpu", "ram"];
 const BLOCKS = 4;
 
 /**
- * The PC in 3D, the larger part of Home: the model on the page, a block for each main part over its lower left with
- * the part's name, its model and its temperature now inside it, and the views in one quiet group at its top right. Pins
+ * The PC in 3D, the larger part of Home: the model on the page, the main parts in a ruled list beside it, each with its
+ * kind, its model and its temperature now at the right, and the views as plain buttons over its top left. Pins
  * on the model mark the parts something in Things to look at is about; what they are is that list's to say.
  */
 export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" | "opts" | "editing"> & { views: HeroViews }) {
@@ -106,8 +106,8 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
               const shows = reads && p.temp != null;
               return (
                 <button key={id} type="button" className={`f-block${p.warn ? " hot" : ""}`} style={{ "--hue": partHue(id) } as CSSProperties} onClick={() => open(id)}>
-                  <span className="f-block-type">{shows && <i className="f-blip" aria-hidden="true" />}{shortType(p.type)}</span>
-                  {shows && <b className="f-block-temp"><Eased value={p.temp!} />{p.warn && <Warm />}</b>}
+                  <span className="f-block-type">{shortType(p.type)}</span>
+                  {shows && <b className="f-block-temp">{p.warn ? <i className="f-blip hot" aria-hidden="true" /> : <i className="f-blip" aria-hidden="true" />}<Eased value={p.temp!} />{p.warn && <Warm />}</b>}
                   {names && <span className="f-block-name">{p.name}</span>}
                 </button>
               );

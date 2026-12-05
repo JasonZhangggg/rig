@@ -1,0 +1,88 @@
+/* ---------- Home's bar and its PC ----------
+   The bar is slim: the greeting with the verdict under it at the left, and one even row of actions at the right, the
+   quick check the one filled button and the rest plain icon and word. The PC under it is the largest thing on the first
+   screen, with its main parts in a ruled list beside it. No pills: one filled button, and plain words elsewhere. */
+
+/* ----- The bar ----- */
+.page-head.f-head { flex-wrap: nowrap; align-items: center; gap: 16px 24px; padding: 22px 0 6px; }
+.page-head.f-head > .f-title { gap: 3px; }
+.f-head h1 { font: 600 28px/1.15 var(--font); letter-spacing: -.025em; }
+.f-head .f-verdict { margin: 0; color: var(--text-2); font: 400 15px/1.4 var(--font); letter-spacing: 0; }
+.f-head-tools { flex: none; gap: 6px; margin-right: 0; }
+.f-act {
+  height: 40px; display: inline-flex; align-items: center; gap: 7px; padding: 0 12px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--text); font: 500 14px/1 var(--font); white-space: nowrap; cursor: pointer;
+  transition: background-color 150ms ease, transform 120ms var(--ease-out);
+}
+.f-act svg { width: 18px; height: 18px; flex: none; color: var(--text-2); }
+.f-act.primary { padding: 0 16px 0 14px; background: var(--accent); color: var(--accent-text); font-weight: 600; }
+.f-act.primary svg { color: currentColor; }
+.f-act[aria-pressed="true"] { background: var(--sel); }
+.f-act:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) {
+  .f-act:not(.primary):hover { background: var(--hover); }
+  .f-act:not(.primary):hover svg { color: var(--text); }
+  .f-act.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
+}
+@media (pointer: coarse) { .f-act { height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .f-act { transition: none; } }
+/* A phone: the greeting, then one row of icon buttons that scrolls, the quick check first and still in words. */
+@media (max-width: 760px) {
+  .page-head.f-head { display: grid; gap: 10px; padding: 12px 0 4px; }
+  .f-head h1 { font-size: 24px; }
+  .f-head-tools { overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+  .f-head-tools::-webkit-scrollbar { display: none; }
+  .f-act { height: 44px; flex: none; }
+  .f-act:not(.primary) { width: 44px; padding: 0; justify-content: center; }
+  .f-act:not(.primary) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* ----- The PC: larger, with no room left empty above it ----- */
+.f-pc .stage-slot { --fit-y: .4; --fit-sway: .06; --fit-inset: 40px 0 0 228px; inset: 0 -16px 0 0; }
+.f-pc.no-side .stage-slot { --fit-inset: 44px 8px 0 8px; }
+
+/* The views: plain icon and word buttons over the PC's top left, with no group outline. What's on is in blue. */
+.f-pc-tools { gap: 2px; margin-left: -10px; padding: 0; box-shadow: none; }
+.f-pc-tools > :is(button, a) { height: 36px; padding: 0 10px; border-radius: 8px; color: var(--text-2); font: 500 13.5px/1 var(--font); }
+.f-pc-tools button[aria-pressed="true"] { background: transparent; color: var(--accent); }
+.f-pc-tools > button + .f-open { margin-left: 0; box-shadow: none; }
+@media (hover: hover) and (pointer: fine) {
+  .f-pc-tools button[aria-pressed="true"]:hover { color: var(--accent); background: var(--hover); }
+}
+
+/* The parts: a ruled list beside the PC. Each row its kind, small, over its model, and its temperature now at the
+   right with a blue dot that says it's live, or red when that part is the hot one. */
+@media (min-width: 1280px) { .f-blocks { width: min(212px, 32%); } }
+.f-block { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; column-gap: 14px; align-items: center; padding: 12px 0; border-radius: 0; }
+.f-block-type { grid-row: 1; grid-column: 1; color: var(--text-3); font: var(--t-label); }
+.f-block-name { grid-row: 2; grid-column: 1; font: 500 14.5px/1.3 var(--font); text-wrap: pretty; }
+.f-block-temp { grid-row: 1 / span 2; grid-column: 2; align-self: center; align-items: center; gap: 7px; font: 600 18px/1 var(--font); letter-spacing: -.01em; }
+.f-block-temp .f-blip { margin: 0; width: 7px; height: 7px; vertical-align: 0; }
+.f-blip.hot { background: var(--look); }
+.f-block.hot .f-block-temp { color: var(--look-text); }
+.f-block + .f-block { border-top: 1px solid var(--line); }
+@media (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) and (pointer: fine) {
+    :root:not([data-motion="reduce"]) .f-block:hover { translate: none; }
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .f-block:hover .f-block-name { color: var(--accent); transition-duration: 0s; }
+}
+/* Under the PC, on a narrower window or tile: one ruled list across, as beside it. */
+@media (max-width: 1279px) {
+  .f-pc .stage-slot, .f-pc.no-side .stage-slot { --fit-inset: 44px 8px 8px 8px; }
+  .f-blocks { grid-template-columns: minmax(0, 1fr); border-top: 0; }
+  .f-block + .f-block { border-top: 1px solid var(--line); }
+}
+@container pcw (max-width: 680px) {
+  .f-pc .stage-slot, .f-pc.no-side .stage-slot { --fit-inset: 44px 8px 8px 8px; }
+  .f-blocks { width: auto; grid-template-columns: minmax(0, 1fr); border-top: 0; }
+  .f-block + .f-block { border-top: 1px solid var(--line); }
+}
+
+/* ----- Fewer pills ----- */
+/* What needs a look counts in plain words on the heading's line: "1 needs a look · 2 worth knowing". */
+.f-count { gap: 0; }
+.f-count b { color: var(--text-2); font-weight: 500; }
+.f-count > span::before { content: "·"; margin: 0 6px; color: var(--text-3); }
