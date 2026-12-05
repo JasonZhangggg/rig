@@ -245,6 +245,8 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .sheet-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; padding: 10px calc(var(--sheet-pad) - 4px) calc(var(--sheet-pad) - 4px); }
 /* A plain text button at the edge hangs its padding, so its word lines up with the rows above (as .row-acts does). */
 .sheet-foot > .btn:not(.primary, .danger, .sm):last-child { margin-right: -12px; }
+/* A long dialog scrolls inside itself; its foot stays at the bottom so the main button is always in reach. */
+.sheet-foot { position: sticky; z-index: 1; bottom: 0; background: var(--raised, var(--surface)); }
 /* A table of what will change sits in a quiet well inside the dialog, not a box. */
 .sheet .diff-wrap { margin: 10px var(--sheet-pad); }
 :is(.change, .sheet) .diff-wrap { border: 0; border-radius: var(--r); background: var(--card-well); }

@@ -35,6 +35,14 @@ describe("scrolling", () => {
     expect(phone.some((d) => d.prop === "overflow-x")).toBe(false);
   });
 
+  // A long dialog (Startup apps with many apps) scrolled its Review button out of sight under the list.
+  it("keeps a dialog's buttons in sight while its list scrolls", () => {
+    const foot = decls(".sheet-foot");
+    expect(foot.some((d) => d.prop === "position" && d.value === "sticky")).toBe(true);
+    expect(foot.some((d) => d.prop === "bottom" && d.value === "0")).toBe(true);
+    expect(foot.some((d) => d.prop === "background")).toBe(true);
+  });
+
   // Settings' section heads stuck under the bar and drifted out of line with their boxes on a long page.
   it("has no sticky heads in Settings", () => {
     for (const sel of [".set-top", ".set-section", ".set-head"]) expect(decls(sel).filter((d) => d.prop === "position")).toEqual([]);
