@@ -8,7 +8,11 @@ export function useModal(ref: RefObject<HTMLElement | null>, open: boolean) {
   useLayoutEffect(() => {
     const box = ref.current;
     if (!open || !box) return;
-    const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // Where focus goes back to. Not the page body, and not a control inside the dialog itself, which an autofocused button
+    // already took before this runs (a dialog opened from Ctrl K, whose box is gone by then): with neither, the section
+    // or the page's main area below takes it.
+    const was = document.activeElement;
+    const back = was instanceof HTMLElement && was !== document.body && !box.contains(was) ? was : null;
     const made: HTMLElement[] = [];
     for (let el: HTMLElement | null = box; el && el !== document.body; el = el.parentElement) {
       for (const s of Array.from(el.parentElement?.children ?? [])) {
