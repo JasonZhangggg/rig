@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import type { RecorderLink } from "@rig/core";
 import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, systemDark, type Appearance } from "./appearance";
 import { aiStore, type AiLink } from "./ai/store";
+import { goBack, startNav } from "./nav";
 import { appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
 import { AiUnavailable, alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type ChatMessage, type ChatStore, type ChatSummary, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal } from "@rig/core";
 
@@ -74,6 +75,8 @@ export interface ToastState { msg: string; undo?: string; error?: boolean }
 
 export interface UI {
   route: Route;
+  /** What's open on the page, from the address after its slash: a game, a Settings section. */
+  sub: string | null;
   pcId: string | null;
   exploded: boolean;
   selected: string | null;
@@ -180,11 +183,23 @@ const unseenOf = (list: Change[], s: SeenChanges) => list.filter((c) => time(c.a
 /** The views of the Logs page, where a log opens in place. */
 const logRoutes: Route[] = ["logs", "recorded", "events"];
 
-/** The page in the address. A part on My PC is "#pc/gpu", so Back from a part goes to the parts list. */
+/**
+ * The page in the address, and what's open on it after a slash: a part ("#pc/gpu"), a game ("#games/cyberpunk-2077"),
+ * a recording ("#recorded/<id>", "#events/<id>") or a Settings section ("#settings/ai"). Each is a step of its own, so
+ * Back goes to the page it was opened from.
+ */
 function routeFromHash(hash = location.hash): Route {
-  const h = hash.replace("#", "").replace(/^pc\/.*$/, "pc") as Route;
+  const h = hash.replace("#", "").split("/")[0] as Route;
   return routes.includes(h) ? h : "overview";
 }
+/** What's open on the page, after the slash in the address. */
+function subFromHash(hash = location.hash): string | null {
+  const m = /^#[^/]+\/(.+)$/.exec(hash);
+  if (!m) return null;
+  try { return decodeURIComponent(m[1]); } catch { return m[1]; }
+}
+/** The recording open on a Logs view, as its address names it. */
+const recordingFromHash = (hash = location.hash) => (logRoutes.includes(routeFromHash(hash)) ? subFromHash(hash) : null);
 /** The part in the address, as "#pc/gpu" names it. */
 const partFromHash = (hash = location.hash) => /^#pc\/(.+)$/.exec(hash)?.[1] ?? null;
 
@@ -387,11 +402,11 @@ const noHost: AppHost = {};
 export const STALL_MS = 45_000;
 
 export function AppProvider({ client, host = noHost, children, fallback, stallMs = STALL_MS }: { client: RigClient; host?: AppHost; children: ReactNode; fallback: (state: Pending, retry: () => void, reason: string | null, word: "PC" | "laptop") => ReactNode; stallMs?: number }) {
-  const [ui, setUI] = useState<UI>(() => ({
-    route: routeFromHash(), selected: partFromHash(),
+  const [ui, setUI] = useState<UI>(() => (startNav(), {
+    route: routeFromHash(), sub: subFromHash(), selected: partFromHash(),
     pcId: storage.get("rig.pc"),
     exploded: false, tab: "live", shopCat: null, range: "7d",
-    review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, logsAt: null, sideMini: storage.get("rig.sideMini") === "1", recordingId: null,
+    review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, logsAt: null, sideMini: storage.get("rig.sideMini") === "1", recordingId: recordingFromHash(),
     tempUnit: storedTempUnit(),
   }));
   const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {} });
@@ -486,7 +501,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const on = (e: HashChangeEvent) => {
       const part = partFromHash();
       // A part's address picks it; going from a part's address to "#pc", as Back does, goes back to the list.
-      set({ route: routeFromHash(), ...(part ? { selected: part } : location.hash === "#pc" && partFromHash(e.oldURL ? e.oldURL.slice(e.oldURL.indexOf("#")) : "") ? { selected: null } : {}) });
+      set({ route: routeFromHash(), sub: subFromHash(), recordingId: recordingFromHash(), ...(part ? { selected: part } : location.hash === "#pc" && partFromHash(e.oldURL ? e.oldURL.slice(e.oldURL.indexOf("#")) : "") ? { selected: null } : {}) });
     };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
@@ -495,7 +510,9 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   useEffect(() => {
     if (ui.route !== "pc") return;
     const want = ui.selected ? `#pc/${ui.selected}` : "#pc";
-    if (location.hash !== want && (ui.selected || partFromHash())) location.hash = want;
+    if (location.hash === want || !(ui.selected || partFromHash())) return;
+    // Closing a part (All parts, Escape) is a step back to the list, like the browser's Back.
+    if (!ui.selected) goBack("pc"); else location.hash = want;
   }, [ui.route, ui.selected]);
   useEffect(() => { storage.set("rig.sideMini", ui.sideMini ? "1" : "0"); }, [ui.sideMini]);
   useEffect(() => { storage.set("rig.tempUnit", ui.tempUnit); }, [ui.tempUnit]);
@@ -521,8 +538,6 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     inFlight.current.add(key);
     try { await run(); } finally { inFlight.current.delete(key); }
   }, []);
-  // Where the Logs list was scrolled to when a recording opened, so going back lands there again.
-  const logsScroll = useRef(0);
 
   const timer = useRef(0);
   const toast = useCallback((msg: string, undo?: string) => {
@@ -685,7 +700,8 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
 
     const ctx: Actions = {
       client, host, set, toast,
-      go: (r) => { location.hash = r; },
+      // Settings asked for a section just now (search, a link) is already at its own address.
+      go: (r) => { if (!(r === "settings" && location.hash.startsWith("#settings/"))) location.hash = r; },
       pickPC: (id) => set({ pcId: id, selected: null }),
 
       ask: (q, opts) => send(q, [], opts?.fresh),
@@ -767,15 +783,12 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       }),
 
       openRecording: (id) => {
-        // A log opens over the Logs view it was picked from; from anywhere else, over Logs.
-        const inLogs = logRoutes.includes(uiNow.current.route);
-        const back = id == null && uiNow.current.recordingId != null && inLogs;
-        if (id != null && inLogs && uiNow.current.recordingId == null) logsScroll.current = window.scrollY;
-        set({ recordingId: id });
-        if (id && !inLogs) location.hash = "logs";
-        // Back to the list lands where it was; a recording opens at its top.
-        if (back) requestAnimationFrame(() => window.scrollTo(0, logsScroll.current));
-        else window.scrollTo(0, 0);
+        // A log opens over the Logs view it was picked from (Events, Recordings); from anywhere else, over Recordings.
+        // It's a step in the address, so Back, the browser's or the log's own, goes to the list where it was.
+        const r = uiNow.current.route;
+        const view = logRoutes.includes(r) ? r : "recorded";
+        if (id == null) { if (uiNow.current.recordingId != null) goBack(view); return; }
+        location.hash = `${view}/${encodeURIComponent(id)}`;
       },
 
       commandStep: (proposalId, index, act) => once(`command:${proposalId}:${index}`, async () => {

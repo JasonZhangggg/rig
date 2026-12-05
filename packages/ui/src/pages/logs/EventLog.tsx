@@ -3,6 +3,7 @@ import { eventTitle, logTitle, type Alert, type PCEvent, type RecordingInfo } fr
 import { DayLabel, FreshCtx, Row, Rows } from "../../components/Rows";
 import { useActions, useAppSelector, useData, useStillPC } from "../../state";
 import { useEvents, useOpenLog } from "../Logs";
+import { useKept } from "../../nav";
 import { Counters, EventRow, MINOR, type EventPick } from "./Events";
 import { LogsHead } from "./Head";
 import { highlights, serious } from "./summary";
@@ -54,7 +55,8 @@ export function EventLog() {
   const alerts = useAppSelector((c) => c.pc.alerts ?? []);
   const events = useEvents(EVENTS_EVERY_MS);
   const [pick, setPick] = useState<EventPick>(null);
-  const [days, setDays] = useState(PAGE_DAYS);
+  // How far the log was opened with "Show older", kept for Back from a recording or another page.
+  const [days, setDays] = useKept("events.days", PAGE_DAYS);
   // What was there when the log first loaded; anything after it is new, and says so for a moment.
   const known = useRef<Set<string> | null>(null);
 

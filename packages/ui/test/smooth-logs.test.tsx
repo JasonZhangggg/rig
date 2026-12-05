@@ -204,6 +204,7 @@ describe("Games", () => {
     render(<RigApp client={new DemoClient()} />);
     const list = await screen.findByRole("list", { name: "Games" });
     Object.defineProperty(window, "scrollY", { value: 640, configurable: true });
+    window.dispatchEvent(new Event("scroll"));
     fireEvent.click(within(list).getAllByRole("button")[0]);
     await screen.findByRole("heading", { level: 1 });
     expect(calls.at(-1)).toEqual([0, 0]);

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useActions, useMachineWord } from "../../state";
+import { useActions, useMachineWord, useUI } from "../../state";
+import { replaceHash } from "../../nav";
 import {
   introOf, onFocusSection, onSectionInView, peekFocusSection, sectionAnchor, sectionInView, setSectionInView, settingsSections,
   takeFocusSection, type SettingsSectionDef,
@@ -22,7 +23,11 @@ export const useSectionInView = () => useSyncExternalStore(onSectionInView, sect
 export function Settings() {
   const word = useMachineWord();
   const shown = useShownSections();
-  const [at, setAt] = useState(() => peekFocusSection());
+  const ui = useUI();
+  // Each section has its address ("#settings/ai"), so Back steps back through the sections picked. Opened without one,
+  // Settings shows the section it was asked for, or the first.
+  const [asked] = useState(() => peekFocusSection());
+  const at = (ui.route === "settings" ? ui.sub : null) ?? asked;
   const sec = shown.find((s) => s.id === at) ?? shown[0];
   const head = useRef<HTMLHeadingElement>(null);
   const shownId = useRef(sec.id);
@@ -31,21 +36,22 @@ export function Settings() {
   const moved = useRef(false);
   useEffect(() => {
     takeFocusSection();
+    if (asked && location.hash === "#settings") replaceHash(`settings/${asked}`);
     const stop = onFocusSection((id) => {
       // The section already on screen: back to its top.
       if (id === shownId.current) { window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }); return; }
       moved.current = true;
-      setAt(id);
+      location.hash = `settings/${id}`;
     });
     return () => { stop(); setSectionInView(null); };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setSectionInView(sec.id); }, [sec.id]);
+  // A section picked here starts at its top (the shell scrolls) with the keyboard on its title.
   useLayoutEffect(() => {
     if (!moved.current) return;
     moved.current = false;
-    window.scrollTo(0, 0);
     head.current?.focus({ preventScroll: true });
-  }, [at]);
+  }, [sec.id]);
   const a = sectionAnchor(sec.id);
   return (
     <div className="page set-page">

@@ -3,7 +3,7 @@ import { coveredIssues, machineWord, shownAlerts, type Route } from "@rig/core";
 import { useActions, useAlertKindsOff, useApp, useAppSelector, useMachineWord, useUI } from "../state";
 import { Icon } from "./common";
 import { homeOf, navIcon, navLabel } from "./Shell";
-import { arrowKeys, focusFirstItem, openedBy, useModal } from "./modal";
+import { arrowKeys, focusFirstItem, lockPage, openedBy, useModal } from "./modal";
 import { RecorderLine, RecordingChip } from "../pages/logs/Recorder";
 import { SettingsNav } from "../pages/settings/SettingsNav";
 
@@ -170,12 +170,11 @@ function usePhoneMenu() {
       e.preventDefault();
       close();
     };
-    const root = document.documentElement;
-    root.style.overflow = "hidden";
+    const unlock = lockPage();
     window.addEventListener("popstate", back);
     window.addEventListener("hashchange", back);
     document.addEventListener("keydown", key, true);
-    return () => { window.removeEventListener("popstate", back); window.removeEventListener("hashchange", back); document.removeEventListener("keydown", key, true); root.style.overflow = "";
+    return () => { window.removeEventListener("popstate", back); window.removeEventListener("hashchange", back); document.removeEventListener("keydown", key, true); unlock();
       // Closing without picking a page puts focus back on the menu button; a new page takes focus itself.
       if (!picked.current) button.current?.focus({ preventScroll: true });
     };

@@ -89,7 +89,7 @@ describe("Settings", () => {
     expect(nav.getAllByRole("button").map((b) => b.textContent)).toEqual(["Appearance", "Units", "Notifications", "Account", "Your data", "About"]);
     expect(nav.getByText("Preferences")).toBeTruthy();
     fireEvent.click(nav.getByRole("button", { name: "Notifications" }));
-    expect(nav.getByRole("button", { name: "Notifications" }).getAttribute("aria-current")).toBe("location");
+    await waitFor(() => expect(nav.getByRole("button", { name: "Notifications" }).getAttribute("aria-current")).toBe("location"));
     expect(nav.getByRole("button", { name: "Appearance" }).getAttribute("aria-current")).toBeNull();
     // Search stays where it was, and the account under it.
     expect(side.getByRole("button", { name: /Search or ask/ })).toBeTruthy();

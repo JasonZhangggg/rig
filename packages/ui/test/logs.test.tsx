@@ -286,7 +286,8 @@ describe("Logs", () => {
     expect(screen.queryByRole("button", { name: /^Performance/ })).toBeNull();
     fireEvent.change(search, { target: { value: "while you play" } });
     fireEvent.click(await screen.findByRole("button", { name: /Watch temperatures, load and Windows events while you play/ }));
-    await waitFor(() => expect(location.hash).toBe("#logs"));
+    // A recording opened from anywhere has its own address under Recordings.
+    await waitFor(() => expect(location.hash).toMatch(/^#recorded\/./));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     await screen.findByText("Heat most likely set it off");
   });

@@ -6,7 +6,6 @@ import { useActions, useAppSelector, useData, useHistory, useStillPC, useUI } fr
 import { useOpenLog } from "../Logs";
 import { LogsHead } from "./Head";
 import { AllSensors, type Band, type ChartMark } from "./Lanes";
-import { RecordingsView } from "./Recordings";
 import { WeekStory } from "./Story";
 import { clock, dayName, isPhone } from "./words";
 
@@ -192,8 +191,5 @@ function ReadingsView() {
   );
 }
 
-/** Logs' Readings view, or its Recordings view on "#recorded". */
-export function Readings() {
-  const ui = useUI();
-  return ui.route === "recorded" ? <RecordingsView /> : <ReadingsView />;
-}
+/** Logs' Readings view. */
+export const Readings = ReadingsView;

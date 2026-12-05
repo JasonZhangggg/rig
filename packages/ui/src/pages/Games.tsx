@@ -1,12 +1,16 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { gameLibrary, insightContext, type Game, type HistoryPoint, type StillPC } from "@rig/core";
-import { useActions, useHistory, useStillPC } from "../state";
+import { useActions, useHistory, useStillPC, useUI } from "../state";
+import { goBack } from "../nav";
 import { Detail } from "./games/Detail";
 import { Library, type GameSort } from "./games/Library";
 import { RecentSessions } from "./games/Summary";
 import { partName } from "./games/words";
 import { LogsHead } from "./logs/Head";
 import { CAN_RUN_ASK } from "../components/CanItRun";
+
+/** A game's name as its address has it: "Cyberpunk 2077" is "cyberpunk-2077". */
+export const gameSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "game";
 
 type GameRange = "7d" | "30d";
 const rangeWords: Record<GameRange, string> = { "7d": "this week", "30d": "this month" };
@@ -36,25 +40,19 @@ function useTuning() {
 export function Games() {
   const { ask, set } = useActions();
   const pc = useStillPC();
+  const ui = useUI();
   const [range, setRange] = useState<GameRange>("7d");
-  const [open, setOpen] = useState<string | null>(null);
+  // The open game is in the address ("#games/cyberpunk-2077"), so Back goes to the list where it was.
+  const open = ui.route === "games" ? ui.sub : null;
   const [sort, setSort] = useState<GameSort>("played");
   const points = useHistory(range);
   const library = useLibrary(pc, points);
   const tuning = useTuning();
   const when = rangeWords[range];
-  useEffect(() => setOpen(null), [pc.id]);
-  // A game opens at the top; All games goes back to where the list was.
-  const listY = useRef<number | null>(null);
   const show = (name: string | null) => {
-    if (name) { listY.current = window.scrollY; window.scrollTo(0, 0); }
-    setOpen(name);
+    if (name) location.hash = `games/${gameSlug(name)}`;
+    else goBack("games");
   };
-  useLayoutEffect(() => {
-    if (open || listY.current == null) return;
-    window.scrollTo(0, listY.current);
-    listY.current = null;
-  }, [open]);
 
   const seg = (
     <div className="seg" role="group" aria-label="Range">
@@ -62,7 +60,7 @@ export function Games() {
     </div>
   );
 
-  const game = open ? library?.games.find((g) => g.name === open) : undefined;
+  const game = open ? library?.games.find((g) => gameSlug(g.name) === open) : undefined;
   if (game && library) return <Detail key={`${game.name}-${range}`} game={game} library={library} tuning={tuning(game.name)} when={when} range={seg} onBack={() => show(null)} />;
 
   const part = library?.games.length ? partName(library.subject) : pc.kind === "tower" && pc.parts?.gpu ? "graphics card" : "processor";
