@@ -49,6 +49,14 @@ describe("scrolling", () => {
     expect(coarse).toContainEqual({ media: "(pointer: coarse)", prop: "min-height", value: "44px" });
   });
 
+  // The crawl at 390 measured the Manual tab's ask box and its send button at 42px under a finger.
+  it("gives a part's ask box and its send button 44px under a finger", () => {
+    const coarse = (sel) => decls(sel).filter((d) => /pointer: coarse/.test(d.media));
+    expect(coarse(".mn-ask textarea")).toContainEqual({ media: "(pointer: coarse)", prop: "height", value: "44px" });
+    expect(coarse(".mn-ask-send")).toContainEqual({ media: "(pointer: coarse)", prop: "height", value: "44px" });
+    expect(coarse(".mn-ask-send")).toContainEqual({ media: "(pointer: coarse)", prop: "width", value: "44px" });
+  });
+
   // Settings' section heads stuck under the bar and drifted out of line with their boxes on a long page.
   it("has no sticky heads in Settings", () => {
     for (const sel of [".set-top", ".set-section", ".set-head"]) expect(decls(sel).filter((d) => d.prop === "position")).toEqual([]);

@@ -124,24 +124,6 @@
 /* My PC's head: its name with how it's doing under it, Customize at the right, then the tabs on the head's line. */
 .pc-head .pc-views { flex: 1 1 100%; margin: 2px 0 0; padding: 0; box-shadow: inset 0 -1px 0 var(--line); }
 
-/* ---------- Manuals tab ---------- */
-/* Search, then two lists that read like the Changes page: Manuals, then Drivers and BIOS. No boxes; hairlines between rows. */
-.mt { display: grid; gap: 36px; }
-.mt-q { width: 100%; max-width: 480px; }
-.mt-results { margin-top: 10px; }
-.mt-h { margin: 0 0 6px; font: var(--t-title); letter-spacing: -.01em; }
-.mt-error { margin: 0 0 8px; }
-.mt-list { list-style: none; margin: 0; padding: 0; }
-/* Manuals are rows like the drivers under them: no lines between, the whole row lights under the pointer. */
-.mt-list { margin: 0 -8px; }
-/* "Add a manual" is the list's last row: a plain text button whose words line up with the names above it. */
-.mt-add { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
-.mt-list > .mt-add { padding-block: 6px; }
-.mt-add-btn { margin-left: calc(-1 * var(--hang)); font-weight: 500; }
-.mt-add-hint { color: var(--text-3); font-size: 13px; }
-.mt-add .mn-form { flex: 1; max-width: 640px; padding: 4px 0; }
-.mt-note { margin: 10px 0 0; font-size: 13px; }
-
 /* A laptop's battery: the charge and the time left as figures, then today's story and ways to stretch it (pages/battery). */
 .batt { display: flex; flex-direction: column; gap: 20px; }
 .batt-card { list-style: none; padding: 4px 0 12px; }
@@ -157,12 +139,6 @@
 /* A sleep that used a lot: its words in terracotta, no badge. */
 .batt-heavy { color: var(--look-text); font-size: 13px; font-weight: 500; }
 .batt-foot { margin-top: 6px; font-size: 13px; }
-/* ---------- Safety tab ---------- */
-/* Four rows, read like the Manuals tab's lists and as wide: what was read in grey, a chip only for what needs a look. */
-.safety-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
-.safety-age { font-size: 13px; }
-/* A settled row's mark is the data color for settled, so the column reads at a glance. */
-.safety .rows.timeline > .row:not(.mark-look, .mark-hollow)::before { background: var(--good-mark); }
 
 @media (hover: hover) and (pointer: fine) {
   .live-hit:hover > * { background: color-mix(in srgb, var(--text) 9%, var(--surface-2)); }

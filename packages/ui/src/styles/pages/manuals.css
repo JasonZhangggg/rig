@@ -182,12 +182,22 @@
 .mn-ask-send { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border: 0; border-radius: var(--r); background: var(--primary); color: var(--primary-text); cursor: pointer; transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 160ms var(--ease-out); }
 .mn-ask-send:not(:disabled):active { transform: scale(.94); }
 .mn-ask-send svg { width: 18px; height: 18px; }
+/* Under a finger the box and its send button are full 44px targets. */
+@media (pointer: coarse) {
+  .mn-ask textarea { height: 44px; padding: 11px 0; }
+  .mn-ask-send { width: 44px; height: 44px; }
+}
 .mn-ask-send:disabled { background: var(--surface-2); color: var(--text-3); cursor: default; }
 @media (hover: hover) and (pointer: fine) { .mn-ask-send:not(:disabled):hover { background: var(--primary-hover, var(--graphite-2)); } }
 
 /* ---------- Safety tab ----------
    The verdict is the tab's title, when it was read beside it; the rows; then the tab's one Ask and the note that Rig only
-   reads these. (Its row marks are in pc.css with the rest of My PC's tabs.) */
+   reads these. Four rows, read like the Manuals tab's lists and as wide: what was read in grey, a chip only for what
+   needs a look. */
+.safety-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.safety-age { font-size: 13px; }
+/* A settled row's mark is the data color for settled, so the column reads at a glance. */
+.safety .rows.timeline > .row:not(.mark-look, .mark-hollow)::before { background: var(--good-mark); }
 .safety .safety-verdict { font: var(--t-title); font-size: 20px; letter-spacing: -.01em; }
 .safety-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
 .safety-foot p { margin: 0; font-size: 13px; }
@@ -195,6 +205,21 @@
 
 /* ---------- Manuals tab ----------
    The Manuals title and the search on one line; the pages that match open under them, above the list. */
+/* Search, then two lists that read like the Changes page: Manuals, then Drivers and BIOS. No boxes. */
+.mt { display: grid; gap: 36px; }
+.mt-q { width: 100%; max-width: 480px; }
+.mt-results { margin-top: 10px; }
+.mt-h { margin: 0 0 6px; font: var(--t-title); letter-spacing: -.01em; }
+.mt-error { margin: 0 0 8px; }
+/* Manuals are rows like the drivers under them: no lines between, the whole row lights under the pointer. */
+.mt-list { list-style: none; margin: 0 -8px; padding: 0; }
+/* "Add a manual" is the list's last row: a plain text button whose words line up with the names above it. */
+.mt-add { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.mt-list > .mt-add { padding-block: 6px; }
+.mt-add-btn { margin-left: calc(-1 * var(--hang)); font-weight: 500; }
+.mt-add-hint { color: var(--text-3); font-size: 13px; }
+.mt-add .mn-form { flex: 1; max-width: 640px; padding: 4px 0; }
+.mt-note { margin: 10px 0 0; font-size: 13px; }
 .mt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-bottom: 6px; }
 .mt-head .mt-h { margin: 0; }
 .mt-head .mt-q { flex: 0 1 380px; }

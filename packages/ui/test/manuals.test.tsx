@@ -4,7 +4,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ManualPage } from "@rig/core";
-import { DemoClient, renderSampleManual, sampleLaptopGuide } from "@rig/core/demo";
+import { createDemoAi, DemoClient, renderSampleManual, sampleLaptopGuide } from "@rig/core/demo";
 
 const read = vi.hoisted(() => ({ pages: [] as ManualPage[] }));
 
@@ -202,6 +202,21 @@ describe("Manuals", () => {
     expect(await gpu.findByText(/Rig couldn't find this manual on .+'s site\./)).toBeTruthy();
     expect(gpu.getByRole("button", { name: "Add a PDF you have" })).toBeTruthy();
     expect(gpu.getByRole("button", { name: "Search again with a different model name" })).toBeTruthy();
+  });
+
+  it("offers setting up Rig's AI as the one filled button when the AI is needed to find a manual", async () => {
+    localStorage.setItem("rig.pc", "demo-pebble");
+    location.hash = "pc";
+    render(<RigApp client={demo()} host={{ ai: createDemoAi({ checkMs: 10, connectMs: 60, signInMs: 40 }) }} />);
+    await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    fireEvent.click(await screen.findByRole("button", { name: /^Laptop/ }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Manual" }));
+    const laptop = await card(/^Laptop:/);
+    fireEvent.click(laptop.getByRole("button", { name: "Find manual" }));
+    const setUp = await laptop.findByRole("button", { name: "Set up Rig's AI" });
+    expect(setUp.classList.contains("primary")).toBe(true);
+    const pdf = laptop.getByRole("button", { name: "Add a PDF you have" });
+    expect(pdf.classList.contains("primary")).toBe(false);
   });
 
   it("finds and reads Pebble's service guide from the laptop's Manual tab", async () => {

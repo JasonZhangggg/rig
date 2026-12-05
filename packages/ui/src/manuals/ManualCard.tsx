@@ -94,7 +94,8 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
     else aside = <p className="callout warn">{job.message}</p>;
     actions = (
       <>
-        <PickPdf className={compact ? "btn primary sm" : "btn ghost sm"} onPick={(f) => add(f, m?.id)}>Add a PDF you have</PickPdf>
+        {/* When Rig's AI needs setting up first, that's the one filled button; the PDF is the other way. */}
+        <PickPdf className={compact && !(job.step === "error" && job.ai && block) ? "btn primary sm" : "btn ghost sm"} onPick={(f) => add(f, m?.id)}>Add a PDF you have</PickPdf>
         {job.step === "error" && job.ai ? null : job.step === "notfound" || !m ? <button type="button" className="btn ghost sm" onClick={() => setForm("again")}>Search again with a different model name</button>
           : <button type="button" className="btn ghost sm" onClick={() => { store.clearJob(target.part); void store.read(m); }}>Try again</button>}
       </>
