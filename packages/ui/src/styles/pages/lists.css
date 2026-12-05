@@ -1,5 +1,5 @@
 /* Focused pages: the list first, then quiet notes. Games and Changes. The upgrade meters are used on My PC. */
-.page.pg-focus { max-width: 1240px; gap: 26px; }
+.page.pg-focus { --lg-gap: 26px; max-width: 1240px; gap: var(--lg-gap); }
 .pg-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 0 12px; border-top: 1px solid var(--line); }
 .pg-foot > ul { align-self: stretch; }
 .pg-foot > .btn.ghost:first-child { margin-left: calc(-1 * var(--hang)); }
@@ -95,3 +95,14 @@
   .ch-is-empty .ch-empty, .ch-empty { padding: 28px 0 8px; }
   .game { grid-template-columns: 1fr; }
 }
+
+/* ---------- A list with "Show all" (components/Rows.tsx ListSection) ----------
+   A card: the title and its total on one line, the top few rows, then "Show all N", which opens the rest in place. */
+.list-sec { --bg: var(--surface); --surface-2: var(--card-well); display: flex; flex-direction: column; min-width: 0; padding: 14px 20px 12px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); scroll-margin-top: calc(var(--stick) + 56px); }
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+.list-title { color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
+.list-total { color: var(--text-3); font-size: 13px; font-weight: 500; }
+.list-sec > .rows > .row:first-child { padding-top: 10px; }
+.list-all { align-self: flex-start; margin: 2px 0 4px; }
+.list-sec > .muted { padding: 8px 0 6px; font-size: 14px; }
+@media (max-width: 760px) { .list-sec { padding: 12px 16px 10px; } }

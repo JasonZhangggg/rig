@@ -37,6 +37,20 @@ async function open(route: string) {
   await act(async () => { location.hash = route; window.dispatchEvent(new HashChangeEvent("hashchange")); });
 }
 
+/** A chart in the Charts card, picked by its switch when the card has one. */
+function chart(name: string, scope: HTMLElement = document.body) {
+  const group = within(scope).queryByRole("group", { name: "Chart" });
+  const pick = group && within(group).queryByRole("button", { name });
+  if (pick && pick.getAttribute("aria-pressed") !== "true") fireEvent.click(pick);
+  return within(scope).getByRole("img", { name });
+}
+
+/** Opens Readings on a day of the background log. */
+async function openDay() {
+  await open("logs");
+  fireEvent.click(within(await screen.findByRole("group", { name: "How far back" })).getByRole("button", { name: "Day" }));
+}
+
 /** Opens the Show menu and picks a part, like "Graphics card", or a reading across every part, like "Temperatures". */
 function show(name: string, side: "Parts" | "Readings" = "Parts", scope: HTMLElement = document.body) {
   fireEvent.click(within(scope).getByRole("button", { name: /^Show / }));
@@ -55,7 +69,7 @@ describe("Logs", () => {
     expect(screen.getByRole("link", { name: /Logs/ }).getAttribute("href")).toBe("#logs");
     await open("logs");
     const tabs = await screen.findByRole("navigation", { name: "Logs" });
-    expect(within(tabs).getAllByRole("link").map((a) => a.textContent)).toEqual(["Readings", "Events", "Games"]);
+    expect(within(tabs).getAllByRole("link").map((a) => a.textContent)).toEqual(["Readings", "Events", "Recordings", "Games"]);
     fireEvent.click(within(tabs).getByRole("link", { name: "Events" }));
     await open("events");
     const counts = await screen.findByRole("group", { name: "Show only" });
@@ -154,9 +168,11 @@ describe("Logs", () => {
     await screen.findByText(/Things to look at/i);
     await open("recorded");
     const recs = await screen.findByRole("region", { name: "Recordings" });
+    // Each row leads with what it found, then what it watched for, with Open at its end.
     const row = within(recs).getByRole("button", { name: /Watch temperatures, load and Windows events while you play/ });
-    expect(row.textContent).toMatch(/Found: The graphics driver stopped and recovered/);
-    expect(row.textContent).toMatch(/Finished/);
+    const item = row.closest("li")!;
+    expect(item.querySelector(".row-title")!.textContent).toMatch(/^The graphics driver stopped and recovered/);
+    expect(item.querySelector(".row-meta")!.textContent).toMatch(/^Watch temperatures/);
     fireEvent.click(row);
     await screen.findByText("Heat most likely set it off");
   });
@@ -226,7 +242,8 @@ describe("Logs", () => {
     await screen.findByRole("button", { name: "Record" });
 
     // A recording that caught nothing keeps its plain page: what Rig found, and nothing made up about a cause.
-    fireEvent.click(await screen.findByRole("button", { name: /Nothing was recorded/ }));
+    const nothing = (await screen.findAllByText(/Nothing was recorded/))[0].closest("li")!;
+    fireEvent.click(within(nothing).getByRole("button", { name: /^Open: / }));
     await screen.findByText("What Rig found");
     expect(screen.queryByText(/most likely/i)).toBeNull();
     expect(screen.queryByRole("region", { name: "What it ruled out" })).toBeNull();
@@ -236,7 +253,7 @@ describe("Logs", () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
-    await open("logs");
+    await open("recorded");
     await screen.findByText(/No recordings yet/);
     // Nothing running: no line in the sidebar, just Record at the end of the views row.
     expect(screen.queryByLabelText("Recorder")).toBeNull();
@@ -280,7 +297,7 @@ describe("Logs", () => {
     await screen.findByText("Heat most likely set it off");
   });
 
-  it("opens on what's happening now: readings that move as they come in, and every log entry on Events", async () => {
+  it("shows what's happening now: readings that move as they come in, and every log entry on Events", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     // Readings that came in on Home are already drawn when Logs opens; nobody waits for the chart to fill.
@@ -288,6 +305,7 @@ describe("Logs", () => {
     await open("logs");
     expect(within(screen.getByRole("navigation", { name: "Logs" })).getByRole("link", { name: "Readings" }).getAttribute("aria-current")).toBe("page");
     const readings = screen.getByRole("region", { name: "Readings" });
+    fireEvent.click(within(readings).getByRole("button", { name: "Now" }));
     const temps = await within(readings).findByRole("img", { name: "Temperatures" }, { timeout: 500 });
     within(readings).getByRole("heading", { name: "Last 5 minutes" });
     // What's on screen is not a recording, so it carries no record light.
@@ -340,7 +358,7 @@ describe("Logs", () => {
       };
       render(<RigApp client={client} />);
       await screen.findByText(/Things to look at/i);
-      await open("recorded");
+      await openDay();
       await screen.findByRole("heading", { name: "Today" });
       const readings = screen.getByRole("region", { name: "Readings" });
       const span = await within(readings).findByText(/ to .*, every 30 s$/);
@@ -358,17 +376,17 @@ describe("Logs", () => {
     try {
       render(<RigApp client={new DemoClient()} />);
       await screen.findByText(/Things to look at/i);
-      await open("recorded");
+      await openDay();
       await screen.findByRole("heading", { name: "Today" });
       expect(within(screen.getByRole("navigation", { name: "Logs" })).getByRole("link", { name: "Readings" }).getAttribute("aria-current")).toBe("page");
       fireEvent.click(screen.getByRole("button", { name: "Day before" }));
       await screen.findByRole("heading", { name: "Yesterday" });
       const readings = screen.getByRole("region", { name: "Readings" });
       await within(readings).findByRole("img", { name: "Temperatures" });
-      within(readings).getByRole("img", { name: "Fans" });
+      chart("Fans", readings);
       show("Graphics card", "Parts", readings);
       within(readings).getByRole("rowheader", { name: "Hot spot" });
-      within(readings).getByRole("img", { name: "Power" });
+      chart("Power", readings);
 
       await open("events");
       const log = await screen.findByRole("region", { name: "Log" });
@@ -393,11 +411,13 @@ describe("Logs", () => {
       await open("logs");
       const readings = await screen.findByRole("region", { name: "Readings" });
       const spans = within(readings).getByRole("group", { name: "How far back" });
-      fireEvent.click(within(spans).getByRole("button", { name: "Week" }));
+      // The week opens as its story; the switch shows every sensor instead, on the same chart as the other spans.
+      expect(within(spans).getByRole("button", { name: "Week" }).getAttribute("aria-pressed")).toBe("true");
+      fireEvent.click(within(readings).getByRole("switch", { name: "All sensors" }));
       within(readings).getByRole("heading", { name: "Last 7 days" });
       expect(within(readings).queryByRole("button", { name: "Day before" })).toBeNull();
-      await within(readings).findByText("Every sensor, every 30 s");
       await within(readings).findByRole("img", { name: "Temperatures" });
+      expect(within(readings).queryByText("Every sensor, every 30 s")).toBeNull();
 
       fireEvent.click(within(spans).getByRole("button", { name: "Day" }));
       within(readings).getByRole("heading", { name: "Today" });
@@ -424,7 +444,7 @@ describe("Logs", () => {
     try {
       render(<RigApp client={new DemoClient()} />);
       await screen.findByText(/Things to look at/i);
-      await open("recorded");
+      await openDay();
       await screen.findByRole("heading", { name: "Today" });
       const readings = screen.getByRole("region", { name: "Readings" });
       await within(readings).findByRole("img", { name: "Temperatures" });
@@ -539,17 +559,20 @@ describe("Logs", () => {
     const r = { sensors, points, full: true, parts: [{ id: "cpu", name: "Processor", sensors: sensors.map((_, i) => i), lead: 0 }] };
     render(<AllSensors r={r} from={t0} to={t0 + 60_000} limits={{}} />);
     show("Processor");
-    const lines = (name: string) => screen.getByRole("img", { name }).querySelectorAll("path.ln-line").length;
+    const lines = (name: string) => chart(name).querySelectorAll("path.ln-line").length;
+    const names = (lane: HTMLElement) => within(lane).getAllByRole("rowheader").map((r) => r.textContent);
+    // One chart at a time, the part's kinds of reading on a switch over it.
+    expect(within(screen.getByRole("group", { name: "Chart" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Temperatures", "Speeds"]);
     // Temperatures: the package and the hottest core, not all eight.
     expect(lines("Temperatures")).toBe(2);
+    const temps = chart("Temperatures").closest<HTMLElement>(".ln-lane")!;
+    expect(names(temps)).toEqual(["Package", "Core max", "P-cores 6"]);
     // Speeds has no line that sums up its cores, so it draws their highest and average.
     expect(lines("Speeds")).toBe(2);
-    const speeds = screen.getByRole("img", { name: "Speeds" }).closest<HTMLElement>(".ln-lane")!;
+    expect(screen.queryByRole("img", { name: "Temperatures" })).toBeNull();
+    const speeds = chart("Speeds").closest<HTMLElement>(".ln-lane")!;
     // Each line is a row under the chart, and the eight cores are one row that opens.
-    const names = (lane: HTMLElement) => within(lane).getAllByRole("rowheader").map((r) => r.textContent);
     expect(names(speeds)).toEqual(["Highest", "Average", "P-cores 8"]);
-    const temps = screen.getByRole("img", { name: "Temperatures" }).closest<HTMLElement>(".ln-lane")!;
-    expect(names(temps)).toEqual(["Package", "Core max", "P-cores 6"]);
     const cores = within(speeds).getByRole("button", { name: "P-cores 8" });
     fireEvent.click(cores);
     expect(cores.getAttribute("aria-expanded")).toBe("true");
@@ -868,7 +891,8 @@ describe("Logs", () => {
     expect(rows.map((b) => b.querySelector("b")?.textContent)).toEqual(["Processor", "Graphics card"]);
     within(rows[0]).getByText(/^55°C to 81°C$/);
     within(rows[0]).getByText(/^Highest 81°C at /);
-    within(rows[0]).getByText("Calm");
+    // Calm says nothing, so a calm part has no word, just its highest.
+    expect(within(rows[0]).queryByText("Calm")).toBeNull();
 
     // One button opens a menu with two sides: Parts, with each part's reading now, and Readings across every part.
     const button = screen.getByRole("button", { name: "Show Whole PC" });
@@ -888,8 +912,8 @@ describe("Logs", () => {
     expect(screen.queryByRole("dialog", { name: "Show" })).toBeNull();
     screen.getByRole("button", { name: "Show Temperatures, every part" });
     expect(screen.queryByRole("region", { name: "Parts" })).toBeNull();
-    screen.getByRole("img", { name: "Processor" });
-    screen.getByRole("img", { name: "Graphics card" });
+    chart("Processor");
+    chart("Graphics card");
     expect(screen.queryByRole("img", { name: "Usage" })).toBeNull();
     // It opens again on the Readings side, and Escape closes it without a change.
     fireEvent.click(screen.getByRole("button", { name: /^Show / }));
@@ -901,8 +925,8 @@ describe("Logs", () => {
     show("Whole PC");
     fireEvent.click(within(screen.getByRole("region", { name: "Parts" })).getAllByRole("button")[1]);
     screen.getByRole("button", { name: "Show Graphics card" });
-    screen.getByRole("img", { name: "Temperatures" });
-    screen.getByRole("img", { name: "Usage" });
+    chart("Temperatures");
+    chart("Usage");
     expect(screen.queryByRole("region", { name: "Parts" })).toBeNull();
   });
 
@@ -911,6 +935,7 @@ describe("Logs", () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await open("logs");
+    fireEvent.click(await screen.findByRole("button", { name: "Now" }));
     const parts = await screen.findByRole("region", { name: "Parts" }, { timeout: 10000 });
     const row = (name: string) => within(within(parts).getAllByRole("button").find((b) => b.querySelector("b")?.textContent === name)!);
     // Each row names its part and nothing under it: no line on what the part does.
@@ -975,7 +1000,7 @@ describe("Logs", () => {
     const r = { sensors, points, full: true, parts: [{ id: "ssd", name: "Storage", sensors: [0, 1, 2, 3], lead: 0 }] };
     render(<AllSensors r={r} from={t0} to={t0 + 60_000} limits={{}} />);
     show("Storage");
-    const steps = (name: string) => [...screen.getByRole("img", { name }).querySelectorAll("text.chart-tick")].map((t) => t.textContent);
+    const steps = (name: string) => [...chart(name).querySelectorAll("text.chart-tick")].map((t) => t.textContent);
     const transfer = steps("Transfer");
     expect(transfer.length).toBeGreaterThan(1);
     expect(transfer.length).toBeLessThanOrEqual(6);

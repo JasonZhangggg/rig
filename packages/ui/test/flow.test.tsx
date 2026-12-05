@@ -96,6 +96,7 @@ describe("One fan number", () => {
       const card = await waitFor(() => { const c = document.querySelector(".bl-fans .pl-stat b, .bl-fans b"); expect(c).toBeTruthy(); return c!; });
       const home = Number(card.textContent!.replace(/[^\d]/g, ""));
       location.hash = "logs";
+      fireEvent.click(await screen.findByRole("button", { name: "Now" }, { timeout: 5000 }));
       const row = await waitFor(() => {
         const r = [...document.querySelectorAll<HTMLElement>(".pbp-row, tr, li")].find((e) => /^Fans/.test(e.textContent ?? "") && /rpm/.test(e.textContent ?? ""));
         expect(r).toBeTruthy();
@@ -134,6 +135,7 @@ describe("Why was it loud last night", () => {
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Last night" }, { timeout: 5000 }));
     expect(await screen.findByRole("heading", { name: "Last night" })).toBeTruthy();
+    fireEvent.click(within(await screen.findByRole("group", { name: "Chart" }, { timeout: 5000 })).getByRole("button", { name: "Fans" }));
     fireEvent.click(await screen.findByRole("button", { name: "Ask why" }, { timeout: 5000 }));
     await waitFor(() => expect(location.hash).toBe("#chat"));
     expect(await screen.findByText("Why were my fans loud last night?")).toBeTruthy();

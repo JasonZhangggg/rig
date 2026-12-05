@@ -53,7 +53,6 @@ describe("hover cards in Logs", () => {
       await open("logs");
       const readings = await screen.findByRole("region", { name: "Readings" });
       fireEvent.click(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Week" }));
-      fireEvent.click(within(within(readings).getByRole("group", { name: "Show as" })).getByRole("button", { name: "Story" }));
       const chart = await within(readings).findByRole("img", { name: "Graphics card temperature, last 7 days" });
 
       fireEvent.keyDown(chart, { key: "ArrowLeft" });
@@ -89,6 +88,7 @@ describe("hover cards in Logs", () => {
   it("reads a part's track: now, its stretch, its usual and where it slows down", async () => {
     await start();
     await open("logs");
+    fireEvent.click(await screen.findByRole("button", { name: "Now" }));
     const parts = await screen.findByRole("region", { name: "Parts" });
     const row = within(parts).getAllByRole("button").find((b) => b.textContent!.startsWith("Graphics card"))!;
     mouse(row.querySelector(".pbp-track")!);
@@ -103,6 +103,7 @@ describe("hover cards in Logs", () => {
     try {
       await start();
       await open("logs");
+      fireEvent.click(await screen.findByRole("button", { name: "Now" }));
       const parts = await screen.findByRole("region", { name: "Parts" });
       fireEvent.click(within(parts).getAllByRole("button").find((b) => b.textContent!.startsWith("Graphics card"))!);
       const table = await screen.findByRole("table", { name: /Temperatures, every sensor$/ });

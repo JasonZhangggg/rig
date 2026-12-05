@@ -6,7 +6,7 @@ import { useActions, useAppSelector, useData, useHistory, useStillPC, useUI } fr
 import { useOpenLog } from "../Logs";
 import { LogsHead } from "./Head";
 import { AllSensors, type Band, type ChartMark } from "./Lanes";
-import { CustomLogs, Recordings } from "./Recordings";
+import { RecordingsView } from "./Recordings";
 import { WeekStory } from "./Story";
 import { clock, dayName, isPhone } from "./words";
 
@@ -77,7 +77,7 @@ function useDays(need: RecordingInfo[]): Recording[] | null {
 interface Shown { r: Recorded | null; /** Every reading, not thinned, for each sensor's exact lowest and highest. */ whole?: Recorded | null; from: number; to: number; title: string; source: string; note?: string; live?: boolean; empty?: string }
 
 /** Every reading on the PC, over whatever stretch you pick: the last few minutes as they come in, back to the last month. */
-export function Readings() {
+function ReadingsView() {
   const opened = useOpenLog();
   const ui = useUI();
   const pc = useStillPC();
@@ -87,11 +87,12 @@ export function Readings() {
   const [at] = useState(ui.logsAt);
   const { set, ask } = useActions();
   useEffect(() => { if (at) set({ logsAt: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [span, setSpan] = useState<Span>(at?.span ?? (ui.route === "recorded" ? "day" : ui.route === "history" ? "week" : "5m"));
+  // Logs opens on the week, told as a story: what stood out, and when. A part's "See history" opens on its sensors.
+  const [span, setSpan] = useState<Span>(at?.span ?? "week");
   const [pick, setPick] = useState(0);
-  const [view, setView] = useState<"sensors" | "story">("sensors");
-  // The week can also be told as a story: what stood out, and when.
-  const story = view === "story" && span === "week";
+  // The older "#history" address meant the week's sensors, so it still opens on them.
+  const [allSensors, setAllSensors] = useState(!!at || ui.route === "history");
+  const story = !allSensors && span === "week";
   const limits = limitsOf(full);
   const days = useMemo(() => data.recordings.filter((r) => r.id.startsWith("bg-d-")).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0)), [data.recordings]);
   const logged = !isLive(span) && span !== "month" && days.length > 0;
@@ -137,7 +138,7 @@ export function Readings() {
       return {
         r: r && r.points.length ? r : null, title, whole: all ? { ...all, points: inRange } : null,
         from: dayInfo ? first : from, to: dayInfo ? Math.max(last, first + HOUR) : to,
-        source: dayInfo ? `${clock(first)} to ${last >= to - MIN ? "midnight" : clock(last)}, every 30 s` : "Every sensor, every 30 s",
+        source: dayInfo ? `${clock(first)} to ${last >= to - MIN ? "midnight" : clock(last)}, every 30 s` : "",
         empty: "Nothing logged in this stretch.",
       };
     }
@@ -162,17 +163,17 @@ export function Readings() {
     <div className="page lg-page rd-page">
       <LogsHead />
       <section className="rd-readings" aria-label="Readings">
+        {/* One row: how far back on the left; on the week, its story or every sensor on the right. */}
         <div className="rd-bar">
-          <div className="rd-when" role="group" aria-label="How far back">
+          <div className="seg rd-spans" role="group" aria-label="How far back">
             <button type="button" className={`rd-live${span === "5m" ? " on" : ""}`} aria-pressed={span === "5m"} onClick={() => pickSpan("5m")}>Now</button>
-            <div className="seg rd-spans">
-              {spanWords.map(([k, word]) => <button key={k} type="button" aria-pressed={span === k} onClick={() => pickSpan(k)}>{word}</button>)}
-            </div>
+            {spanWords.map(([k, word]) => <button key={k} type="button" aria-pressed={span === k} onClick={() => pickSpan(k)}>{word}</button>)}
           </div>
-          {span === "week" && <div className="seg rd-views" role="group" aria-label="Show as">
-            <button type="button" aria-pressed={story} onClick={() => setView("story")}>Story</button>
-            <button type="button" aria-pressed={!story} onClick={() => setView("sensors")}>Sensors</button>
-          </div>}
+          {span === "week" && (
+            <button type="button" className="switch rd-all" role="switch" aria-checked={allSensors} onClick={() => setAllSensors(!allSensors)}>
+              <span><b>All sensors</b></span><i />
+            </button>
+          )}
         </div>
         {!story && <div className="rc-day rd-head">
           {dayInfo && <button type="button" className="btn ghost sm icon" aria-label="Day before" disabled={pick >= days.length - 1} onClick={() => setPick(pick + 1)}><Icon d="M12 4 6 10l6 6" /></button>}
@@ -187,10 +188,12 @@ export function Readings() {
           : <AllSensors startPart={at?.part} onAskFans={isLive(span) ? undefined : () => ask(`Why were my fans loud ${shown.title.replace(/^Last/, "last").replace(/^(?!last)/, "on ")}?`, { fresh: true })} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} marks={marks} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
         {!story && shown.r && shown.note && <p className="faint lv-since">{shown.note}</p>}
       </section>
-      <div className="rc-lower">
-        <Recordings />
-        <CustomLogs />
-      </div>
     </div>
   );
+}
+
+/** Logs' Readings view, or its Recordings view on "#recorded". */
+export function Readings() {
+  const ui = useUI();
+  return ui.route === "recorded" ? <RecordingsView /> : <ReadingsView />;
 }

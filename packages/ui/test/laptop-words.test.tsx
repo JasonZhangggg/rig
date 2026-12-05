@@ -72,7 +72,7 @@ describe("laptop words", () => {
     await screen.findByText(/Things to look at/i);
     await go("logs");
     const readings = await screen.findByRole("region", { name: "Readings" });
-    fireEvent.click(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Week" }));
+    fireEvent.click(within(readings).getByRole("switch", { name: "All sensors" }));
     fireEvent.click(await within(readings).findByRole("button", { name: "Show Whole laptop" }));
     expect(within(screen.getByRole("dialog", { name: "Show" })).getAllByRole("menuitemradio")[0].textContent).toBe("Whole laptop");
   });
