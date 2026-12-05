@@ -151,6 +151,27 @@
   --shadow-lg: 0 16px 48px rgba(28, 27, 25, .14), 0 2px 6px rgba(28, 27, 25, .06);
   --shadow-card: 0 1px 2px rgba(64, 54, 40, .05), 0 2px 12px rgba(64, 54, 40, .04);
   --card: var(--surface);
+  /* What every other shadow is mixed from: warm near-black, never the cool black of a default. */
+  --shade: #1C1B19;
+  /* A menu, the Ctrl K box and a dialog: a hairline ring, then a soft lift. */
+  --shadow-menu: 0 0 0 1px var(--line), 0 1px 2px color-mix(in srgb, var(--shade) 4%, transparent), 0 4px 10px color-mix(in srgb, var(--shade) 6%, transparent), 0 14px 32px -4px color-mix(in srgb, var(--shade) 12%, transparent);
+  --shadow-dialog: 0 0 0 1px var(--line), 0 2px 4px color-mix(in srgb, var(--shade) 4%, transparent), 0 12px 24px color-mix(in srgb, var(--shade) 8%, transparent), 0 32px 64px -12px color-mix(in srgb, var(--shade) 24%, transparent);
+  /* A small control floating on a widget or a pin over the PC, a switch's knob, a sheet of paper (a manual page),
+     and a field that floats at the page's foot. */
+  --shadow-float: 0 2px 10px color-mix(in srgb, var(--shade) 22%, transparent);
+  --shadow-knob: 0 1px 3px color-mix(in srgb, var(--shade) 20%, transparent);
+  --shadow-paper: 0 1px 3px color-mix(in srgb, var(--shade) 12%, transparent), 0 8px 24px color-mix(in srgb, var(--shade) 8%, transparent);
+  --shadow-field: 0 8px 24px -16px color-mix(in srgb, var(--shade) 22%, transparent);
+  /* Fixed inks that don't turn with the theme: paper white (a knob, a manual's page, a photo's mat, a dot on a dark
+     chart), near-black words on a light status fill, and the light words on a graphite strip (the toast, sign in). */
+  --paper: #FFFFFF;
+  --ink-fixed: #111111;
+  --on-graphite: #F5F3EF;
+  /* The pin maps' board: a dark warm panel, its unused pins and their words. */
+  --pin-ground: #1F1D1B;
+  --pin-off: #4D4944;
+  --pin-off-text: #BDB8B0;
+  --pin-tag: #ECE8E1;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -211,6 +232,9 @@
   --glass-edge: rgba(255, 245, 230, .08);
   --shadow-glass: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px rgba(0, 0, 0, .35);
   --shadow-card: none;
+  --shade: #000000;
+  --shadow-menu: 0 0 0 1px color-mix(in srgb, var(--text) 9%, transparent), 0 1px 2px color-mix(in srgb, var(--shade) 30%, transparent), 0 4px 10px color-mix(in srgb, var(--shade) 30%, transparent), 0 14px 32px -4px color-mix(in srgb, var(--shade) 55%, transparent);
+  --shadow-dialog: 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent), 0 2px 4px color-mix(in srgb, var(--shade) 30%, transparent), 0 12px 24px color-mix(in srgb, var(--shade) 35%, transparent), 0 32px 64px -12px color-mix(in srgb, var(--shade) 60%, transparent);
   --sel: color-mix(in srgb, var(--text) 9%, transparent);
   --hover: color-mix(in srgb, var(--text) 5%, transparent);
 

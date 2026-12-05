@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
+import postcss from "postcss";
 import { describe, expect, it } from "vitest";
 
 const file = join(dirname(fileURLToPath(import.meta.url)), "../../../apps/setup/ui/index.html");
@@ -37,5 +38,14 @@ describe("Rig Setup", () => {
     min.focus();
     w.rig.preview("working");
     expect(doc.activeElement).toBe(min);
+  });
+
+  // Cancel and Close drew a capsule under the pointer, the same shape as Install beside them.
+  it("keeps the capsule for its one main button", () => {
+    const css = readFileSync(file, "utf8").match(/<style>([\s\S]*?)<\/style>/)![1];
+    const r = new Map<string, string>();
+    postcss.parse(css).walkRules((rule) => { if (rule.parent?.type === "root") rule.walkDecls("border-radius", (d) => { r.set(rule.selector, d.value); }); });
+    expect(r.get(".btn")).toBe("var(--r-sm)");
+    expect(r.get(".btn.primary")).toBe("var(--r-pill)");
   });
 });

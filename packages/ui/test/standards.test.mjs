@@ -91,4 +91,27 @@ describe("the shared look", () => {
     const r = plain();
     for (const [sel, d] of r) if (sel.includes(".chat-past")) expect(filled(d.background), sel).toBe(false);
   });
+
+  // Shadows were mixed from a cool blue-black (27, 27, 31), a chart's words on a dark tile were navy, and the pin maps
+  // a cool grey: off the warm ink palette. Every color now comes from tokens.css.
+  it("takes every color from the tokens", () => {
+    const literal = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(/i;
+    const found = [];
+    for (const [file, root] of sheets) {
+      if (file === "tokens.css") continue;
+      root.walkDecls((d) => { if (literal.test(d.value)) found.push(`${file}: ${d.parent.selector} { ${d.prop}: ${d.value} }`); });
+    }
+    expect(found).toEqual([]);
+  });
+
+  // Home's score and its charts took up to 0.9 s to draw in, every time Home opened.
+  it("draws Home's score and charts in within 300 ms", () => {
+    const slow = [];
+    for (const [file, root] of sheets) root.walkDecls(/^animation(-duration)?$/, (d) => {
+      if (!/(f-score|pl-|dd-)/.test(d.parent.selector) || /infinite/.test(d.value)) return;
+      const t = d.value.match(/(\d*\.?\d+)(ms|s)\b/);
+      if (t && (t[2] === "s" ? +t[1] * 1000 : +t[1]) > 300) slow.push(`${file}: ${d.parent.selector} ${d.value}`);
+    });
+    expect(slow).toEqual([]);
+  });
 });

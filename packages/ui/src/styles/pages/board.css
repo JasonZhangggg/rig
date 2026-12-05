@@ -1,6 +1,6 @@
 /* My PC with the motherboard open: the board close up in the 3D view's place, and its slots beside it.
    In use is the same soft sage on the board (boardScene's IN_USE), its key and the Slots tab. */
-.pc-view { --in-use: var(--h-green); --in-use-ink: #111111; }
+.pc-view { --in-use: var(--h-green); --in-use-ink: var(--ink-fixed); }
 .board-stage { position: absolute; inset: 0; touch-action: none; }
 .board-stage > canvas { display: block; }
 .board-top { position: absolute; z-index: 1; top: 14px; left: 16px; right: 16px; display: grid; gap: 8px; justify-items: start; pointer-events: none; }
@@ -14,9 +14,9 @@
   background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); color: var(--text-2); font-size: 12px;
   -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
 }
-.board-key i { position: relative; display: inline-block; width: 18px; height: 14px; margin-right: -6px; border-radius: 4px; background: #26282b; }
+.board-key i { position: relative; display: inline-block; width: 18px; height: 14px; margin-right: -6px; border-radius: 4px; background: var(--pin-ground); }
 .board-key i::after { content: ""; position: absolute; inset: 3px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px var(--in-use); background: color-mix(in srgb, var(--in-use) 55%, transparent); }
-.board-key i.is-free::after { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); background: none; }
+.board-key i.is-free::after { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--paper) 50%, transparent); background: none; }
 @media (hover: none) { .board-hint { display: none; } }
 
 /* What the pointer is over: a small card that follows it. */
@@ -128,7 +128,7 @@
 }
 .bc-step {
   display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c);
-  color: #1B1B1F; font-size: 13px; font-weight: 650;
+  color: var(--ink-fixed); font-size: 13px; font-weight: 650;
 }
 .bc-txt { display: grid; gap: 3px; min-width: 0; }
 .bc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
@@ -144,8 +144,8 @@
 .cable-tags { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
 .cable-tag {
   position: absolute; top: -32px; left: -12px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0;
-  border-radius: 50%; background: var(--c); color: #1B1B1F; font: 650 12px/1 var(--font); font-variant-numeric: tabular-nums;
-  box-shadow: 0 0 0 2px rgba(20, 21, 23, .55), 0 2px 6px rgba(0, 0, 0, .35); pointer-events: auto; cursor: pointer; will-change: transform;
+  border-radius: 50%; background: var(--c); color: var(--ink-fixed); font: 650 12px/1 var(--font); font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--shade) 55%, transparent), var(--shadow-float); pointer-events: auto; cursor: pointer; will-change: transform;
   transition: opacity .15s;
 }
 .cable-tag.is-faded { opacity: .35; }

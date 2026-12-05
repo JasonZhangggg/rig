@@ -59,7 +59,7 @@
 
 /* One example change, as it will look */
 .ch-sample { position: relative; width: min(460px, 100%); margin: 16px 0 6px; text-align: left; }
-.ch-sample-card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: 0 12px 32px rgba(27, 27, 31, .08), 0 1px 2px rgba(27, 27, 31, .05); }
+.ch-sample-card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-paper); }
 .ch-sample-back { position: absolute; inset: 0; transform: translateY(-16px) scale(.92); transform-origin: top center; background: var(--surface-2); box-shadow: none; }
 .ch-sample-top { display: flex; align-items: center; justify-content: space-between; color: var(--text-3); font-size: 12px; }
 .ch-sample-tag { color: var(--text-2); font: var(--t-cap); }

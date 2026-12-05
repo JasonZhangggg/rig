@@ -62,7 +62,7 @@
 .f-score { position: relative; flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; }
 .f-score svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-width: 8; }
 .f-score .tr { stroke: var(--s-track); }
-.f-score .vl { stroke: var(--text); stroke-linecap: round; animation: f-score-fill .9s var(--ease-out) both; }
+.f-score .vl { stroke: var(--text); stroke-linecap: round; animation: f-score-fill 300ms var(--ease-out) both; }
 .f-score[data-level="good"] .vl { stroke: var(--good); }
 .f-score[data-level="look"] .vl { stroke: var(--look); }
 @keyframes f-score-fill { from { stroke-dasharray: 0 100; } }
@@ -71,13 +71,13 @@
 .f-score-says b { color: var(--text); font: 600 14px/20px var(--font); }
 .f-score-says span { color: var(--text-3); font-size: 13px; line-height: 18px; text-wrap: pretty; }
 /* Scored, the word is a button: what holds the score down opens under it on request. */
-button.f-score-says { display: inline-flex; align-items: center; gap: 4px; height: 32px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text-2); cursor: pointer; transition: background-color 150ms ease; }
+button.f-score-says { display: inline-flex; align-items: center; gap: 4px; height: 32px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); cursor: pointer; transition: background-color 150ms ease; }
 button.f-score-says svg { width: 16px; height: 16px; transition: transform 200ms var(--ease-out); }
 button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .f-score-why { max-width: 44ch; margin-top: -8px; color: var(--text-2); font-size: 13px; line-height: 18px; text-wrap: pretty; }
 /* The quick check: a plain line, the question in grey and what pressing it does in ink with an arrow. No fill, so the
    page's one filled button stays the only strong one. */
-.f-check { flex: none; min-height: 32px; display: inline-flex; align-items: center; gap: 6px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text-2); font: 500 13px/1 var(--font); white-space: nowrap; cursor: pointer; transition: background-color 150ms ease; }
+.f-check { flex: none; min-height: 32px; display: inline-flex; align-items: center; gap: 6px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font: 500 13px/1 var(--font); white-space: nowrap; cursor: pointer; transition: background-color 150ms ease; }
 .f-check b { display: inline-flex; align-items: center; gap: 4px; color: var(--text); font-weight: 600; }
 .f-check b svg { width: 14px; height: 14px; transition: transform 160ms var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .f-score .vl { animation: none; } .f-check, .f-check b svg, button.f-score-says, button.f-score-says svg { transition: none; } }
@@ -254,13 +254,14 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .f-todo-asks { flex: none; display: grid; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 .f-todo-asks h3 { color: var(--text-3); font: var(--t-label); }
 .f-todo-asks > div { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Questions to ask are words, as Ask's follow-ups are: no grey pill behind each. */
 .f-todo-asks button {
-  min-height: 30px; padding: 4px 13px; border: 0; border-radius: var(--r-pill); background: var(--surface-2); box-shadow: none;
-  color: var(--text); font: 13px/1.35 var(--font); text-align: left; cursor: pointer; transition: background-color 150ms ease, transform 120ms var(--ease-out);
+  min-height: 30px; margin-left: -8px; padding: 4px 8px; border: 0; border-radius: var(--r-sm); background: transparent; box-shadow: none;
+  color: var(--text); font: 500 13px/1.35 var(--font); text-align: left; cursor: pointer; transition: background-color 150ms ease, transform 120ms var(--ease-out);
 }
-.f-todo-asks button:active { background: var(--band); transform: scale(.98); }
+.f-todo-asks button:active { background: var(--sel); transform: scale(.98); }
 @media (hover: hover) and (pointer: fine) {
-  .f-todo-asks button:hover { background: var(--band); transition-duration: 0s; }
+  .f-todo-asks button:hover { background: var(--hover); transition-duration: 0s; }
 }
 @media (prefers-reduced-motion: reduce) { .f-todo-asks button { transition: none; } .f-todo-asks button:active { transform: none; } }
 @container wbox (max-height: 300px) { .f-todo-asks { display: none; } }
@@ -457,9 +458,9 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 @keyframes pl-rise { from { clip-path: inset(100% 0 0 0 round 999px); } to { clip-path: inset(0 0 0 0 round 999px); } }
 @keyframes pl-run { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes pl-fade { from { opacity: 0; } to { opacity: 1; } }
-.pl-caps.grow .pl-cap-stack { animation: pl-rise 340ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 22ms); }
+.pl-caps.grow .pl-cap-stack { animation: pl-rise 280ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 22ms); }
 .pl-tl.grow .pl-tl-bar::before,
-.pl-tl.grow .pl-tl-pill { animation: pl-run 380ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 24ms); }
+.pl-tl.grow .pl-tl-pill { animation: pl-run 280ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 24ms); }
 .pl-tl.grow .pl-tl-label,
 .pl-big.grow .pl-big-day { animation: pl-fade 300ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 24ms + 120ms); }
 @media (prefers-reduced-motion: reduce) {
@@ -728,7 +729,7 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .dash[data-cols="1"] .dd-day { flex: none; height: 40px; }
 .dash[data-cols="1"] .dd-bar { width: max(6px, calc(var(--w) * 38%)); }
 /* The bars draw once, a day after a day, from the left, and their figures follow. */
-.dd.grow .dd-bar { transform-origin: 0 50%; animation: dd-rise 420ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 35ms); }
+.dd.grow .dd-bar { transform-origin: 0 50%; animation: dd-rise 280ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 35ms); }
 .dd.grow .dd-run :is(b, small), .dd.grow .dd-hi { animation: dd-in 240ms ease-out backwards; animation-delay: calc(var(--i) * 35ms + 180ms); }
 @keyframes dd-rise { from { transform: scaleX(.3); opacity: 0; } }
 @keyframes dd-in { from { opacity: 0; } }
@@ -747,7 +748,7 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
    violet. The hottest day of the week is the one orange pill. */
 .bl-temps { --s-c: color-mix(in srgb, var(--p-cpu) 22%, var(--surface)); --s-c-ink: var(--p-cpu-text); --s-a: color-mix(in srgb, var(--p-gpu) 24%, var(--surface)); --s-mark-a: var(--s-a); --s-ink: var(--p-gpu-text); --s-b: var(--p-gpu-text); }
 .pl-cap.b { color: var(--surface); }
-.pl-cap.b.top { background: var(--look); color: #111111; box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--look); }
+.pl-cap.b.top { background: var(--look); color: var(--ink-fixed); box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--look); }
 .pl-cap-stack > i, .pl-cap-stack > i:first-of-type { width: 6px; height: 6px; background: var(--s-track); }
 /* Each row is named once, before the first day, at that day's height. */
 .pl-caps.keyed { grid-template-columns: auto repeat(var(--n), minmax(0, 1fr)); }
@@ -815,8 +816,8 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 /* One petrol for every chart on Home. Terracotta is only the day, the game or the fan that ran hot. */
 .bl-temps { --s-c: color-mix(in srgb, var(--data) 18%, var(--surface)); --s-c-ink: var(--data-mark); --s-a: color-mix(in srgb, var(--data) 38%, var(--surface)); --s-mark-a: var(--s-a); --s-ink: var(--data-mark); --s-b: var(--data); }
 .pl-cap-name:is(.a, .b, .c) { color: var(--text-2); }
-.pl-cap.b { color: #FFFFFF; }
-:root[data-theme="dark"] .pl-cap.b:not(.top), .tone-dark .pl-cap.b:not(.top) { color: #0B1220; }
+.pl-cap.b { color: var(--paper); }
+:root[data-theme="dark"] .pl-cap.b:not(.top), .tone-dark .pl-cap.b:not(.top) { color: var(--graphite); }
 .bl-temps :is(.pl-big-bar > i, .pl-strip > span > i) { background: var(--data); }
 .bl-temps :is(.pl-big-bar.top > i, .pl-strip > span.top > i) { background: var(--look); }
 .pl-key i, .pl-key i.a { background: color-mix(in srgb, var(--data) 45%, var(--surface)); }
@@ -834,7 +835,7 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .pl-fc-row { flex: 1; min-height: 30px; max-height: 64px; display: grid; grid-template-columns: 52px 40px minmax(0, 1fr) 40px; align-items: center; column-gap: 12px; border-top: 1px solid var(--line); }
 .pl-fc-head { flex: none; min-height: 22px; border-top: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
 .pl-fc-key { display: flex; align-items: center; justify-content: center; gap: 6px; }
-.pl-fc-key i { width: 8px; height: 8px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 0 2px var(--data); }
+.pl-fc-key i { width: 8px; height: 8px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 2px var(--data); }
 .pl-fc-day { color: var(--text); font-size: 15px; font-weight: 500; }
 .pl-fc-row.today .pl-fc-day { font-weight: 600; }
 .pl-fc-lo, .pl-fc-hi { font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
@@ -845,9 +846,9 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .pl-fc-track { position: relative; height: 8px; border-radius: var(--r-pill); background: var(--s-track); }
 .pl-fc-range { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: var(--r-pill); background: var(--data); transform-origin: left center; }
 .pl-fc-row.top .pl-fc-range { background: var(--look); }
-.pl-fc-dot { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 0 2px var(--data); }
+.pl-fc-dot { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 2px var(--data); }
 .pl-fc-row.top .pl-fc-dot { box-shadow: 0 0 0 2px var(--look); }
-.pl-fc.grow .pl-fc-range { animation: pl-fc-run 420ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 30ms); }
+.pl-fc.grow .pl-fc-range { animation: pl-fc-run 280ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 30ms); }
 .pl-fc.grow .pl-fc-dot { animation: pl-fade 200ms ease-out backwards; animation-delay: calc(var(--i) * 30ms + 260ms); }
 @keyframes pl-fc-run { from { transform: scaleX(.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pl-fc.grow :is(.pl-fc-range, .pl-fc-dot) { animation: none; } }
@@ -860,7 +861,7 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .pl-dial .tr { stroke: var(--s-track); }
 .pl-dial .vl { stroke: var(--data); }
 .pl-dial.warn .pl-dial-says { color: var(--look-text); }
-.pl-dial .kn { fill: #FFFFFF; stroke: var(--data); stroke-width: 2.5; }
+.pl-dial .kn { fill: var(--paper); stroke: var(--data); stroke-width: 2.5; }
 .pl-dial.warn .kn { stroke: var(--look); }
 .pl-dial .pl-stat { grid-row: 1; grid-column: 1; align-self: center; justify-items: center; gap: 2px; }
 .pl-dial .pl-stat b { font: 400 28px/1 var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
@@ -909,7 +910,7 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .f-pc .stage-slot { --fit-inset: 76px 64px 84px 24px; --labels: picked; inset: 0; }
 .f-pc:not(.hero) .stage-slot { --fit-inset: 44px 16px 64px 16px; }
 /* On a graphite tile the dots and line halos turn dark, so they read on the dark ground. */
-.dw.tone-dark .callouts[data-mode="callouts"] { --co-ink: #F7F8F8; --co-halo: rgba(27, 27, 31, .7); }
+.dw.tone-dark .callouts[data-mode="callouts"] { --co-ink: var(--on-graphite); --co-halo: color-mix(in srgb, var(--shade) 70%, transparent); }
 
 /* Status, as a pin, a chip or a ruler's dot: terracotta needs a look, red is a problem, ochre is worth knowing. */
 :is(.f-pin, .f-ruler-dot, .f-dot).look { --st: var(--look); --st-bg: var(--look-bg); --st-text: var(--look-text); }
@@ -922,8 +923,8 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .f-pin, .f-heat { position: absolute; top: 0; left: 0; pointer-events: auto; }
 .f-pin:not([data-placed]), .f-heat:not([data-placed]) { visibility: hidden; }
 .f-pin { width: 32px; height: 32px; margin: -16px 0 0 -16px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
-.f-pin i { width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; background: var(--st); box-shadow: 0 0 0 2.5px #FFFFFF, 0 2px 8px rgba(29, 27, 24, .3); color: #FFFFFF; font: 700 10px/1 var(--font); font-style: normal; transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out); }
-.f-pin[aria-pressed="true"] i { transform: scale(1.25); box-shadow: 0 0 0 2.5px #FFFFFF, 0 0 0 7px color-mix(in srgb, var(--st) 28%, transparent), 0 2px 8px rgba(29, 27, 24, .3); }
+.f-pin i { width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; background: var(--st); box-shadow: 0 0 0 2.5px var(--paper), 0 2px 8px color-mix(in srgb, var(--shade) 30%, transparent); color: var(--paper); font: 700 10px/1 var(--font); font-style: normal; transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out); }
+.f-pin[aria-pressed="true"] i { transform: scale(1.25); box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 7px color-mix(in srgb, var(--st) 28%, transparent), 0 2px 8px color-mix(in srgb, var(--shade) 30%, transparent); }
 .f-pin:active i { transform: scale(1.1); }
 .f-leader { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .f-leader path { fill: none; stroke: var(--text); stroke-width: 1; stroke-opacity: .5; }
@@ -978,7 +979,7 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 /* The views: plain buttons in a row under the model, no bar around them; the view that's on is ink on a light tint. */
 .f-pc-tools { grid-area: 1 / 1; align-self: end; justify-self: center; z-index: 3; display: flex; align-items: center; gap: 2px; margin-bottom: 16px; }
 .f-views { display: flex; gap: 2px; }
-:is(.f-views button, .f-open) { height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 10px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text-2); font: 500 13px/1 var(--font); white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+:is(.f-views button, .f-open) { height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font: 500 13px/1 var(--font); white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
 :is(.f-views button, .f-open) svg { width: 16px; height: 16px; flex: none; }
 .f-views button[aria-pressed="true"] { background: var(--sel); color: var(--text); }
 .f-views + .f-open { margin-left: 2px; }

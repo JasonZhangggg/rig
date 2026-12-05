@@ -123,12 +123,10 @@
    once when it closes. Items are one line, 30px, with a 16px icon on the left where it helps and a shortcut, if
    there is one, quiet on the right. The item under the pointer or the keyboard takes the same grey fill. */
 .sh-menu {
-  --menu-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(27, 27, 31, .04), 0 4px 10px rgba(27, 27, 31, .06), 0 14px 32px -4px rgba(27, 27, 31, .12);
   position: absolute; z-index: 40; top: calc(100% + 6px); right: 0; min-width: 220px; display: flex; flex-direction: column; gap: 1px;
-  padding: 5px; border-radius: var(--r-menu); background: var(--raised, var(--surface)); box-shadow: var(--menu-shadow);
+  padding: 5px; border-radius: var(--r-menu); background: var(--raised, var(--surface)); box-shadow: var(--shadow-menu);
   transform-origin: top right; transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
 }
-:root[data-theme="dark"] .sh-menu { --menu-shadow: 0 0 0 1px rgba(255, 255, 255, .09), 0 1px 2px rgba(0, 0, 0, .3), 0 4px 10px rgba(0, 0, 0, .3), 0 14px 32px -4px rgba(0, 0, 0, .55); }
 @starting-style { .sh-menu { opacity: 0; transform: scale(.97); } }
 /* Opened from the keyboard, a menu is simply there: motion is for the pointer. */
 .sh-menu.instant { transition: none; }
@@ -177,9 +175,8 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .palette {
   width: min(640px, calc(100vw - 32px)); max-height: 68vh; display: flex; flex-direction: column; overflow: hidden;
   border-radius: var(--r-dialog); background: var(--raised, var(--surface));
-  box-shadow: 0 0 0 1px var(--line), 0 2px 4px rgba(27, 27, 31, .04), 0 12px 24px rgba(27, 27, 31, .08), 0 32px 64px -12px rgba(27, 27, 31, .22);
+  box-shadow: var(--shadow-dialog);
 }
-:root[data-theme="dark"] .palette { box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 2px 4px rgba(0, 0, 0, .3), 0 12px 24px rgba(0, 0, 0, .35), 0 32px 64px -12px rgba(0, 0, 0, .6); }
 .pal-search { display: flex; align-items: center; gap: 12px; height: 56px; flex: none; padding: 0 16px 0 18px; color: var(--text-3); }
 .pal-search > svg { flex: none; }
 .pal-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 16px; }
@@ -232,10 +229,9 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
    the cards on the page, with no hairline around it: its shadow lifts it. */
 .sheet {
   width: min(560px, 100%); max-height: 90vh; overflow: auto; border-radius: var(--r-dialog); background: var(--raised, var(--surface));
-  box-shadow: 0 0 0 1px var(--line), 0 2px 4px rgba(27, 27, 31, .04), 0 12px 24px rgba(27, 27, 31, .08), 0 32px 64px -12px rgba(27, 27, 31, .24);
+  box-shadow: var(--shadow-dialog);
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
-:root[data-theme="dark"] .sheet:not(.dpop) { box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 2px 4px rgba(0, 0, 0, .3), 0 12px 24px rgba(0, 0, 0, .35), 0 32px 64px -12px rgba(0, 0, 0, .6); }
 /* A dialog isn't tied to one control, so it grows from the middle of the page. */
 @starting-style { .sheet { opacity: 0; transform: scale(.97); } }
 .sheet-head { display: flex; flex-direction: column; gap: 4px; padding: var(--sheet-pad) var(--sheet-pad) 10px; }
@@ -296,7 +292,7 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .toast {
   position: fixed; z-index: 60; bottom: max(24px, env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 6px 6px 18px; border-radius: var(--r-menu);
-  background: var(--graphite); color: #F5F3EF; box-shadow: var(--shadow-lg); font-size: 13px;
+  background: var(--graphite); color: var(--on-graphite); box-shadow: var(--shadow-lg); font-size: 13px;
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
 :root[data-theme="dark"] .toast { background: var(--primary); color: var(--primary-text); }
@@ -449,7 +445,7 @@ button.fig[aria-pressed="true"] { background: var(--sel); }
 
 /* ---------- Change cards: what a command reads, runs and touches ---------- */
 .chip.tier-red { color: var(--red-text); }
-.btn.danger { background: var(--red); border-color: var(--red); color: #FFFFFF; font-weight: 500; }
+.btn.danger { background: var(--red); border-color: var(--red); color: var(--paper); font-weight: 500; }
 @media (hover: hover) and (pointer: fine) { .btn.danger:not(:disabled):hover { background: var(--red-text); border-color: var(--red-text); } }
 
 .cc-facts, .cc-record { display: grid; gap: 14px; min-width: 0; }

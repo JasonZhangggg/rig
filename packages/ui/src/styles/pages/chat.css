@@ -147,10 +147,10 @@
 /* A bordered field with soft corners and a round send button in its corner. */
 .chat-composer {
   display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--line-strong); border-radius: min(22px, calc(var(--r-btn) + 6px));
-  background: var(--surface); box-shadow: var(--shadow-sm), 0 8px 24px -16px rgba(27, 27, 31, .18);
+  background: var(--surface); box-shadow: var(--shadow-sm), var(--shadow-field);
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
-.chat-composer:focus-within { border-color: color-mix(in srgb, var(--text) 32%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 7%, transparent), 0 8px 24px -16px rgba(27, 27, 31, .18); }
+.chat-composer:focus-within { border-color: color-mix(in srgb, var(--text) 32%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 7%, transparent), var(--shadow-field); }
 .chat-composer textarea { flex: 1; min-width: 0; min-height: 32px; padding: 6px 0; border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: 14px; line-height: 20px; color: var(--text); }
 .chat-composer textarea::placeholder { color: var(--text-3); }
 .chat-composer.big { padding: 8px 8px 8px 14px; }
