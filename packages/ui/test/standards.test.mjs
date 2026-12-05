@@ -158,7 +158,7 @@ describe("the shared look", () => {
     for (const [, root] of sheets) root.walkAtRules("media", (a) => { if (/^\(pointer: coarse\)$/.test(a.params.trim())) a.walkDecls((d) => coarse.push([d.parent.selector, d.prop, d.value])); });
     const px = (prop) => coarse.filter(([sel, p]) => sel === ":root" && p === prop).map(([, , v]) => parseInt(v));
     expect(Math.min(...px("--ctl"), ...px("--ctl-sm"))).toBeGreaterThanOrEqual(44);
-    const all = coarse.filter(([sel, p]) => /^:where\(button,/.test(sel) && (p === "min-height" || p === "min-width"));
+    const all = coarse.filter(([sel, p]) => /^:root :is\(button,/.test(sel) && (p === "min-height" || p === "min-width"));
     expect(all.map(([, p, v]) => `${p} ${v}`).sort()).toEqual(["min-height 44px", "min-width 44px"]);
     expect(all[0][0]).toMatch(/\[role="tab"\]/);
   });
