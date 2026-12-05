@@ -92,7 +92,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
           <StateChip state={info.state} />
           {active && <button type="button" className="btn" disabled={stopping} onClick={stop}>{stopping ? "Stopping…" : "Stop recording"}</button>}
           {/* Rig's chat reads recordings on its server, and background logs stay on this PC. */}
-          {!info.background && !active && <button type="button" className="btn primary sm" disabled={data.answering || info.state === "pending"} onClick={() => ask(question)}>Ask about this</button>}
+          {!info.background && !active && <button type="button" className="btn primary sm" disabled={data.answering || info.state === "pending"} onClick={() => ask(question, { fresh: true })}>Ask about this</button>}
         </div>
       </div>
 
