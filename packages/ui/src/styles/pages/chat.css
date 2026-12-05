@@ -244,3 +244,13 @@
 .chat-send { background: var(--primary); color: var(--primary-text); }
 .fp-main .ai-fix { border: 0; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
 .followups button { border: 0; box-shadow: var(--shadow-card); }
+
+/* ---------- Round 15: the settled look ----------
+   Follow-ups are plain words with an arrow, not pills; cards are cards as on Home; states are a dot and a word. */
+.followups { gap: 4px 18px; }
+.followups button { position: relative; height: 32px; padding: 0 0 0 18px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text-2); }
+.followups button::before { content: "↳"; position: absolute; left: 0; top: 50%; translate: 0 -52%; color: var(--text-3); font-size: 13px; }
+@media (hover: hover) and (pointer: fine) { .followups button:hover { background: none; color: var(--text); } }
+@media (max-width: 760px) { .followups button { height: 44px; } }
+.proposal { padding: 14px 18px 12px; border: 0; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+.chat-past[aria-expanded="true"] { background: var(--sel); }
