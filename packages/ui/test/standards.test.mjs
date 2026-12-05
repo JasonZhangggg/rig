@@ -142,4 +142,12 @@ describe("the shared look", () => {
     expect(r.get(".cc-glance").border).toBeUndefined();
     for (const sel of [".cc-first", ".cc-outside"]) expect(r.get(sel).background, sel).toBeUndefined();
   });
+
+  // Settings put each section's name in a column of its own beside its settings, past the sidebar: three columns.
+  it("lays Settings out in one column, the page title over it", () => {
+    const r = plain();
+    for (const [sel, d] of r) if (/\.set-(section|list|head)\b/.test(sel)) expect(d["grid-template-columns"], sel).toBeUndefined();
+    for (const [, root] of sheets) root.walkAtRules("container", (a) => a.walkRules((rule) => { expect(rule.selector).not.toMatch(/\.set-section/); }));
+    expect(parseInt(r.get(".set-list")["max-width"])).toBeLessThanOrEqual(720);
+  });
 });

@@ -1,20 +1,15 @@
 /* ---------- Settings ----------
-   One page that scrolls, in a single column in the middle of the panel. The sidebar becomes the list of sections
-   (pages/settings/SettingsNav.tsx), so the page itself carries no menu. Each section reads as a page of its own: a
-   20px title and one line, then its settings in bordered boxes, a hairline between rows, the words on the left and
-   the control on the right. */
-.set-list { container: setlist / inline-size; width: 100%; max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 64px; padding: 20px 0 32px; }
+   One page that scrolls, in one column in the middle of the panel, the page's title lined up over it. The sidebar
+   becomes the list of sections (pages/settings/SettingsNav.tsx), so the page itself carries no menu. Each section is
+   its heading over its settings in bordered boxes, a hairline between rows, the words on the left and the control on
+   the right. No column of titles beside them. */
+.set-page > .page-head, .set-list { width: 100%; max-width: 680px; margin-inline: auto; }
+.set-list { display: flex; flex-direction: column; gap: 48px; padding: 12px 0 32px; }
 /* The section in view, after the page's name in the bar. */
 
-.set-section { display: grid; gap: 20px; scroll-margin-top: calc(var(--bar) + 28px); }
-/* On a wide page a section's name and its line sit to the left of its settings, so the page uses its width. */
-@container setlist (min-width: 860px) {
-  .set-section { grid-template-columns: 232px minmax(0, 1fr); gap: 20px 56px; align-items: start; }
-  .set-head { position: sticky; top: calc(var(--bar) + 28px); }
-  .set-folds-wrap { margin-left: 288px; }
-}
-.set-head { display: grid; gap: 4px; }
-.set-head h2 { font: var(--t-lead); letter-spacing: -.015em; }
+.set-section { display: grid; gap: 14px; scroll-margin-top: calc(var(--bar) + 28px); }
+.set-head { display: grid; gap: 2px; padding: 0 2px; }
+.set-head h2 { font: var(--t-title); font-size: 17px; letter-spacing: -.01em; }
 .set-intro { color: var(--text-2); font-size: 13px; line-height: 1.5; }
 .set-body { display: grid; gap: 24px; }
 .set-group-wrap { display: grid; gap: 8px; min-width: 0; }

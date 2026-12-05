@@ -4,7 +4,7 @@ export const sectionAnchor = (id: string) => `settings-${id}`;
 
 const chevron = <svg className="set-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
-/** A section of Settings, read as a page of its own: its title and a line about it, then its groups of rows. */
+/** A section of Settings: its heading over its groups of rows, with a short line under the heading only where one helps. */
 export function SettingsSection({ id, title, intro, children }: { id: string; title: string; intro?: string; children: ReactNode }) {
   const a = sectionAnchor(id);
   return (

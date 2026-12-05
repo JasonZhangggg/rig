@@ -82,7 +82,7 @@ export function Settings() {
         <div><h1>Settings</h1></div>
       </div>
       <div className="set-list">
-        {main.map((s) => <SettingsSection key={s.id} id={s.id} title={s.title} intro={introOf(s, word)}><s.Body /></SettingsSection>)}
+        {main.map((s) => <SettingsSection key={s.id} id={s.id} title={s.title} intro={s.lineOnPage ? introOf(s, word) : undefined}><s.Body /></SettingsSection>)}
         {folded.length > 0 && (
           <div className="set-folds-wrap">
             <h3 className="set-group-label">More</h3>

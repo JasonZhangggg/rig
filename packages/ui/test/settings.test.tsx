@@ -37,6 +37,20 @@ describe("Settings", () => {
     expect(within(main).queryByRole("switch", { name: /Start Rig with Windows/ })).toBeNull();
   });
 
+  // Settings had a column of section names, each with a line ("How Rig's AI runs on this device."), beside the
+  // settings: three columns with the sidebar. Now each name heads its own settings, a line under it only where it helps.
+  it("heads each section's settings with its name, a line under it only where the settings don't say it", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    await open("settings");
+    const main = await screen.findByRole("main");
+    const appearance = (await within(main).findByRole("heading", { level: 2, name: "Appearance" })).closest("section")!;
+    expect(within(appearance).getByText("Saved on this device.")).toBeTruthy();
+    expect(within(main).queryByText("How temperatures show on every screen.")).toBeNull();
+    expect(within(main).queryByText("Which problems Rig alerts you about on this device.")).toBeNull();
+    expect(within(main).queryByText("Who's signed in.")).toBeNull();
+  });
+
   it("swaps the sidebar for its sections while open, marks the one picked, and goes back to the page before", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
