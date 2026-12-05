@@ -72,7 +72,9 @@ export function arrowKeys(role: "menuitem" | "tab" | "radio") {
   const nexts = role === "tab" ? ["ArrowRight"] : role === "radio" ? ["ArrowRight", "ArrowDown"] : ["ArrowDown"];
   const prevs = role === "tab" ? ["ArrowLeft"] : role === "radio" ? ["ArrowLeft", "ArrowUp"] : ["ArrowUp"];
   return (e: KeyboardEvent<HTMLElement>) => {
-    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(`[role="${role}"]`)).filter((el) => role !== "radio" || el.getAttribute("aria-disabled") !== "true");
+    // A menu's items include the ones that tick, like an order to sort by.
+    const sel = role === "menuitem" ? '[role="menuitem"], [role="menuitemradio"]' : `[role="${role}"]`;
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(sel)).filter((el) => role !== "radio" || el.getAttribute("aria-disabled") !== "true");
     const at = items.indexOf(document.activeElement as HTMLElement);
     const to = nexts.includes(e.key) ? (at + 1) % items.length : prevs.includes(e.key) ? (at - 1 + items.length) % items.length : e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : -1;
     if (to < 0 || !items.length) return;
