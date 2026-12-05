@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { chromes, cornerSets, densities, isDefaultAppearance, motions, pageTones, textSizes, themeOf, themes } from "../../appearance";
+import { cornerSets, densities, isDefaultAppearance, motions, pageTones, textSizes, themeOf, themes } from "../../appearance";
 import { resetAppearance, setAppearance, useActions, useAppearance, useMachineWord } from "../../state";
 import { MoreToggle, SettingRow, SettingsGroup } from "./parts";
 import { onFocusSection, peekFocusSection } from "./focus";
@@ -15,7 +15,7 @@ export function AppearanceSection() {
   const [more, setMore] = useState(() => peekFocusSection() === "appearance");
   useEffect(() => onFocusSection((id) => { if (id === "appearance") setMore(true); }), []);
   const named = <T extends { id: string; name: string }>(list: readonly T[], id: string) => list.find((x) => x.id === id)?.name ?? "";
-  const summary = `${named(chromes, look.chrome)} menu, ${named(pageTones, look.page).toLowerCase()} page, ${named(cornerSets, look.corners).toLowerCase()} corners, ${named(densities, look.density).toLowerCase()} spacing`;
+  const summary = `${named(pageTones, look.page)} page, ${named(cornerSets, look.corners).toLowerCase()} corners, ${named(densities, look.density).toLowerCase()} spacing`;
   const dark = themeOf(look) === "dark";
   return (
     <>
@@ -38,13 +38,7 @@ export function AppearanceSection() {
         <MoreToggle id="look-more" title="More appearance options" summary={summary} open={more} onToggle={() => setMore(!more)} />
         {more && (
           <div className="look-more" id="look-more">
-            <Sample />
-            <div className="set-block">
-              <div className="set-text"><b id="look-chrome">Dark color</b><p className="muted">{dark ? "The color of dark tiles on Home." : "The dark color of the menu, buttons and dark tiles."}</p></div>
-              <div className="look-swatches" role="group" aria-labelledby="look-chrome">
-                {chromes.map((c) => <Swatch key={c.id} name={c.name} color={c.graphite} on={look.chrome === c.id} onPick={() => setAppearance({ chrome: c.id })} />)}
-              </div>
-            </div>
+            {/* Rig's ink is one near-black, so there's no color to pick for it. A color picked before stays until Reset. */}
             <div className="set-block">
               <div className="set-text"><b id="look-page">Page</b><p className="muted">The tone behind the cards.</p></div>
               <div className="look-swatches" role="group" aria-labelledby="look-page">
@@ -60,21 +54,6 @@ export function AppearanceSection() {
         </SettingRow>
       </SettingsGroup>
     </>
-  );
-}
-
-/** A small live sample in the current look: a light card and a dark tile, as Home has them. */
-function Sample() {
-  const bars = [62, 74, 58, 92, 70, 66, 48];
-  return (
-    <div className="look-sample" aria-hidden="true">
-      <div className="look-sample-light">
-        <div className="look-sample-chips"><span className="chip ok">Settled</span><span className="chip warn">Needs a look</span></div>
-        <div className="look-sample-bars">{bars.map((h, i) => <i key={i} className={i === 3 ? "look" : i === 6 ? "exp" : undefined} style={{ height: `${h}%` }} />)}</div>
-        <p><b className="look-sample-good">42°</b> processor, <b className="look-sample-look">88°</b> graphics card</p>
-      </div>
-      <div className="look-sample-dark tone-dark"><div><b>96</b><small>Health</small></div></div>
-    </div>
   );
 }
 

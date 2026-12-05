@@ -185,29 +185,31 @@ describe("Appearance in Settings", () => {
     expect(applied("--good")).toBe(before);
   });
 
-  it("keeps the dark color, page, corners and density under More appearance options", async () => {
+  it("keeps the page, corners and density under More appearance options, with no color to pick for Rig's ink", async () => {
     render(<RigApp client={new DemoClient()} />);
     await openSettings();
-    expect(screen.queryByRole("group", { name: "Dark color" })).toBeNull();
     const more = screen.getByRole("button", { name: /^More appearance options/ });
-    expect(more.textContent).toMatch(/Graphite menu, stone page, soft corners, comfortable spacing/);
+    expect(more.textContent).toMatch(/Stone page, soft corners, comfortable spacing/);
     fireEvent.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");
-    for (const name of ["Dark color", "Page", "Corners", "Density"]) expect(screen.getByRole("group", { name })).toBeTruthy();
+    for (const name of ["Page", "Corners", "Density"]) expect(screen.getByRole("group", { name })).toBeTruthy();
+    // No accent picker, and no half-drawn sample of badges and a health tile above the options.
+    expect(screen.queryByRole("group", { name: "Dark color" })).toBeNull();
+    const options = document.getElementById("look-more")!;
+    expect(within(options).queryByText("Settled")).toBeNull();
+    expect(within(options).queryByText("Health")).toBeNull();
   });
 
-  it("changes the dark color, page, corners, density, text size and motion, and resets them all", async () => {
+  it("changes the page, corners, density, text size and motion, and resets them all", async () => {
     render(<RigApp client={new DemoClient()} />);
     await openSettings();
     fireEvent.click(screen.getByRole("button", { name: /^More appearance options/ }));
-    fireEvent.click(within(screen.getByRole("group", { name: "Dark color" })).getByRole("button", { name: "Ink" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Page" })).getByRole("button", { name: "Mist" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Corners" })).getByRole("button", { name: "Square" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Density" })).getByRole("button", { name: "Compact" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Text size" })).getByRole("button", { name: "Largest" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Motion" })).getByRole("button", { name: "Reduce" }));
     const root = document.documentElement;
-    expect(applied("--graphite")).toBe(chromes.find((c) => c.id === "ink")!.graphite);
     expect(applied("--ground")).toBe(pageTones.find((p) => p.id === "mist")!.ground);
     expect([applied("--r"), applied("--r-sm"), applied("--gap"), applied("--fs")]).toEqual(["4px", "3px", "8px", "12px"]);
     expect(root.dataset.text).toBe("larger");

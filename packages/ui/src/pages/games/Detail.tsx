@@ -55,7 +55,7 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
         </div>
       </div>
 
-      <div className="figs" role="group" aria-label="Key figures">
+      <div className="figs gm-figs" role="group" aria-label="Key figures">
         <Figure label="Hottest moment" figure={temp(game.peak, unit)} warn={game.headroom != null && game.headroom <= 0}
           note={[game.peakAt != null && moment(game.peakAt), game.headroom != null && cap(headroomWords(game.headroom, unit))].filter(Boolean).map((t) => `${t}.`).join(" ") || "While you played."} />
         <Figure label="Typical while playing" figure={temp(game.typical, unit)} note={`The ${part} most of the time.`} />

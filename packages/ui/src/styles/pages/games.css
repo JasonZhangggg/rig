@@ -48,6 +48,13 @@
 .gm-back svg { width: 16px; height: 16px; }
 .gm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
+/* A game's three figures as Home's cards: a quiet label, one big thin figure, a short line. */
+.gm-figs { gap: var(--gap); margin: 0 0 4px; }
+.gm-figs .fig { gap: 6px; padding: 14px 18px 16px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.gm-figs .fig .label { order: 0; font: var(--t-cap); color: var(--text-2); }
+.gm-figs .fig-n { order: 1; font: var(--t-big); letter-spacing: -.03em; }
+.gm-figs .fig .muted { order: 2; font-size: 13px; }
+
 .gm-notes { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
 .gm-notes ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--text-2); }
 .gm-note-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline dotted 1.5px; text-decoration-color: var(--text-3); text-underline-offset: 4px; cursor: pointer; }
