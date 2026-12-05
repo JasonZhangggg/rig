@@ -124,7 +124,7 @@ describe("Home hero in 3D", () => {
     expect(within(hero).getAllByText(/Ryzen 7 7800X3D/)).toHaveLength(1);
     expect(within(hero).getAllByText(/RTX 4070 SUPER/)).toHaveLength(1);
     fireEvent.click(reads[0]);
-    expect(await screen.findByRole("button", { name: "Reset view" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: /Ryzen 7 7800X3D/ })).toBeTruthy();
   });
 
   it("says what the count beside the heading counts, and opens what needs a look from the greeting", async () => {
@@ -150,7 +150,7 @@ describe("Home hero in 3D", () => {
     expect(last("setHeat")).toBe(true);
     expect(last("setExploded")).toBe(true);
     fireEvent.click(within(screen.getByRole("group", { name: "Temperatures now" })).getByRole("button", { name: /^Processor/ }));
-    expect(await screen.findByRole("button", { name: "Reset view" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: /Ryzen 7 7800X3D/ })).toBeTruthy();
     expect(last("setHeat")).toBe(false);
     expect(last("setExploded")).toBe(false);
   });

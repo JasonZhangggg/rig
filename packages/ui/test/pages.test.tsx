@@ -315,7 +315,7 @@ describe("Upgrades", () => {
     await show("pc");
     fireEvent.click(await screen.findByRole("button", { name: /Storage/ }));
     fireEvent.click(screen.getByRole("tab", { name: "Upgrade" }));
-    expect(screen.getByText(/2.6 TB free/)).toBeTruthy();
+    expect(within(screen.getByRole("tabpanel")).getByText(/2.6 TB free/)).toBeTruthy();
     fireEvent.click(screen.getByRole("link", { name: "See parts that fit" }));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     expect(await screen.findByRole("heading", { level: 2, name: "Storage" })).toBeTruthy();
@@ -348,7 +348,7 @@ describe("My PC", () => {
     expect(within(list).getAllByRole("button")).toHaveLength(8);
     fireEvent.click(within(list).getByRole("button", { name: /NVIDIA GeForce RTX 4070 SUPER/ }));
     expect(await screen.findByRole("heading", { name: "NVIDIA GeForce RTX 4070 SUPER" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Temperature" })).toBeTruthy();
+    expect(screen.getByText("Temperature now")).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Ports" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByRole("region", { name: "Upgrades" })).toBeNull();
     // Going back to every part leaves the keyboard on the part just closed, not lost at the top of the page.

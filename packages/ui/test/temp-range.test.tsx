@@ -21,17 +21,19 @@ async function openPart(name: RegExp) {
   location.hash = "pc";
   render(<RigApp client={new DemoClient()} />);
   fireEvent.click(await screen.findByRole("button", { name }, { timeout: 10000 }));
+  fireEvent.click(screen.getByRole("tab", { name: "Heat" }));
   return screen.findByRole("region", { name: "Temperature" }, { timeout: 25000 });
 }
 
 describe("Temperature range", { timeout: 40000 }, () => {
   it("shows the graphics card against its limit and where it usually sits this week", async () => {
     const box = await openPart(/^Graphics card/);
-    // Atlas's card hit 90°C in Cyberpunk this week, past the 88°C where it slows itself down: the room left says so.
-    // The figure is the week's hottest, said so apart from the reading now.
-    expect(within(box).getByText(/over its limit/).textContent).toBe("2° over its limit at its hottest");
+    // Atlas's card hit 90°C in Cyberpunk this week, past the 88°C where it slows itself down. The page's figures say
+    // so once, apart from the reading now; the ribbon under them doesn't repeat them.
+    const figures = document.querySelector(".stat-row")!;
+    expect(figures.textContent).toMatch(/^Temperature now\d+°CIt slows itself down from 88°CHottest this week90°CYesterday in Cyberpunk 2077Load/);
     expect(within(box).getAllByText("Now").length).toBeGreaterThan(0);
-    within(box).getByText("Yesterday in Cyberpunk 2077.");
+    expect(within(box).queryByText("Yesterday in Cyberpunk 2077.")).toBeNull();
     const ribbon = within(box).getByRole("img");
     expect(ribbon.getAttribute("aria-label")).toMatch(/^Now \d+°C\. Usually \d+°C to \d+°C in games\. Usually \d+°C to \d+°C at rest\. It slows itself down from 88°C\.$/);
     for (const zone of ["Cool", "Normal", "Warm", "Near the limit"]) within(box).getByText(zone);
@@ -39,7 +41,6 @@ describe("Temperature range", { timeout: 40000 }, () => {
     expect(key.textContent).toMatch(/Hottest this week90°C, yesterday/);
     expect(key.textContent).toMatch(/Usual in games\d+ to \d+°C · \d+° to spare/);
     expect(key.textContent).toMatch(/Usual at rest\d+ to \d+°C/);
-    within(box).getByRole("heading", { name: /resting|game|limit|usual|Between/i });
   });
 
   it("opens the part's day on Logs from See history", async () => {
@@ -55,8 +56,8 @@ describe("Temperature range", { timeout: 40000 }, () => {
   it("works the same for the processor", async () => {
     const box = await openPart(/^Processor/);
     expect(within(box).getByRole("img").getAttribute("aria-label")).toMatch(/It slows itself down from \d+°C\.$/);
-    // The room left, as one figure: "22° to spare".
-    within(box).getByText((_, el) => el?.tagName === "P" && /^\d+° (to spare|over its limit)( now| at its hottest)$/.test(el.textContent ?? ""));
+    // The room left, once, as the page's verdict under the processor's name: "22° to spare at its hottest".
+    expect(screen.getAllByText(/^\d+° (to spare|over its limit)( now| at its hottest)$/)).toHaveLength(1);
   });
 });
 

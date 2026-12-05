@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { cableGuide, resolveBuild } from "@rig/core";
 import { cableColor, type CableDraw } from "../../boardScene";
 import { useApp } from "../../state";
@@ -31,6 +31,7 @@ export function BoardCables() {
   return (
     <div className="bc">
       <p className="bc-lead muted">In the order to plug them in.</p>
+      {guide.notes.length > 0 && <BeforeYouStart notes={guide.notes} />}
       <ol className="bc-list" aria-label="Power cables">
         {guide.cables.map((c) => (
           <li key={c.id}>
@@ -53,8 +54,19 @@ export function BoardCables() {
           </li>
         ))}
       </ol>
-      <ul className="bc-notes">{guide.notes.map((n) => <li key={n}>{n}</li>)}</ul>
       <p className="faint bc-from">{guide.from} Drives and fans take their own smaller plugs, not shown here.</p>
+    </div>
+  );
+}
+
+/** What to know before plugging anything in, folded away under the lead so the steps come first. */
+function BeforeYouStart({ notes }: { notes: string[] }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className="bc-before">
+      <button type="button" className="f-link bc-before-btn" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>Before you start</button>
+      <ul id={id} className="bc-notes" hidden={!open}>{notes.map((n) => <li key={n}>{n}</li>)}</ul>
     </div>
   );
 }

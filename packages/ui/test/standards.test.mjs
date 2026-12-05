@@ -63,7 +63,7 @@ describe("the shared look", () => {
   // "All parts", "Reset view", the board's hint and key were pills over the 3D view.
   it("frosts the panels over the 3D view in rounded corners, not pills", () => {
     const r = plain();
-    for (const sel of [".stage-back", ".fp-main .stage-tools", ".board-hint", ".board-key"]) {
+    for (const sel of [".fp-main .stage-tools", ".board-hint", ".board-key"]) {
       expect(r.get(sel)?.["border-radius"], sel).toBe("var(--r-glass)");
     }
     for (const [sel, d] of r) if (/stage-tools .btn/.test(sel)) expect(pill(d["border-radius"]), sel).toBe(false);

@@ -140,7 +140,7 @@ describe("Escape and focus", () => {
     expect(document.activeElement).toBe(customize);
 
     fireEvent.click(await screen.findByRole("button", { name: /Storage/ }));
-    await screen.findByRole("tab", { name: "Specs" });
+    await screen.findByRole("tab", { name: "Drives" });
     fireEvent.keyDown(document.body, { key: "Escape" });
     await screen.findByRole("heading", { name: "Parts" });
   });

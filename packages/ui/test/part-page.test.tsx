@@ -18,9 +18,9 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("min-width: 1101px") ? wide : false, media: q, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
   vi.stubGlobal("innerHeight", 880);
-  // The 3D view starts 154px down the window, under the part's name.
+  // The 3D view starts 154px down the window, under the part's name, figures and tabs.
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    const top = this.classList.contains("pc-view") ? 154 : 0;
+    const top = this.classList.contains("part-stage") ? 154 : 0;
     return { top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON() {} } as DOMRect;
   });
 });
@@ -31,19 +31,20 @@ async function openBoard() {
   render(<RigApp client={new DemoClient()} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }, { timeout: 10000 }));
   await screen.findByRole("tab", { name: "Manual" }, { timeout: 10000 });
-  return document.querySelector<HTMLElement>(".pc-view")!;
+  return document.querySelector<HTMLElement>(".part-stage")!;
 }
 
 describe("A part on My PC", { timeout: 25000 }, () => {
   it("sizes the 3D view to the window height left under the title", async () => {
     wide = true;
     const view = await openBoard();
-    expect(view.style.getPropertyValue("--fit-h")).toBe(`${880 - 154}px`);
+    // 28px of the window stays under it, for its shadow and a little air.
+    expect(view.style.height).toBe(`${880 - 154 - 28}px`);
   });
 
   it("leaves the 3D view's height to the page on a narrow window, where everything stacks", async () => {
     wide = false;
     const view = await openBoard();
-    expect(view.style.getPropertyValue("--fit-h")).toBe("");
+    expect(view.style.height).toBe("");
   });
 });

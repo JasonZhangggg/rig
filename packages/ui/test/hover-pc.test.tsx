@@ -53,7 +53,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe("hover cards on My PC", { timeout: 40000 }, () => {
   it("names each stretch of the temperature ribbon and its degrees", async () => {
     await show("pc");
-    await openPart(/^Graphics card/);
+    await openPart(/^Graphics card/, "Heat");
     const box = await screen.findByRole("region", { name: "Temperature" }, { timeout: 25000 });
     const ribbon = within(box).getByRole("img");
     expect(await hover(ribbon.querySelector(".trange-band.busy")!)).toMatch(/^Usual in games\d+ to \d+°C$/);
@@ -72,15 +72,13 @@ describe("hover cards on My PC", { timeout: 40000 }, () => {
     expect(await hover(load.parentElement!.querySelector(".live-hit")!)).toMatch(/^Load\d+%(Mostly resting|Light work|Busy|Working flat out)$/);
   });
 
-  it("gives each share of a drive its size and share, each free box the game it counts", async () => {
+  it("gives each share of a drive its size and share, and the free space its own", async () => {
     await show("pc");
     await openPart(/^Storage/);
-    const hdd = await screen.findByRole("img", { name: /^ST4000DM004-2U9104: / });
-    expect(await hover(hdd.querySelector(".f-games")!)).toBe("GamesSize1.7 TBShare46%");
+    const hdd = await screen.findByRole("img", { name: /^ST4000DM004-2U9104: Games/ });
+    expect(await hover(hdd.querySelector("i")!)).toBe("GamesSize1.7 TBShare46%");
     const ssd = screen.getByRole("img", { name: /^Samsung SSD 990 PRO 2TB: / });
-    expect(await hover(ssd.querySelector(".f-slot")!)).toBe("Room for one more big gameSized like Baldur's Gate 3148 GB");
-    const life = within(screen.getByRole("group", { name: "Health of Samsung SSD 990 PRO 2TB" })).getByText("Life left").parentElement!;
-    expect(await hover(life.querySelector(".sm-meter-hit")!)).toMatch(/^Drive lifeLeft(\d+)%Worn\d+%$/);
+    expect(await hover(ssd.querySelector("i:last-child")!)).toMatch(/^FreeSize726 GBShare\d+%$/);
   });
 
   it("counts the memory slots on the Upgrade tab, the pointed-at kind first", async () => {

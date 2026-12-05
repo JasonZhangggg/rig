@@ -12,11 +12,12 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 // The board view's calls, and its pointer, without WebGL.
-const board = vi.hoisted(() => ({ calls: [] as [string, unknown][], point: null as ((h: BoardHover | null) => void) | null, shape: null as null | { form: string; source: string; layoutFrom?: string } }));
+const board = vi.hoisted(() => ({ calls: [] as [string, unknown][], point: null as ((h: BoardHover | null) => void) | null, shape: null as null | { form: string; source: string; layoutFrom?: string }, intro: undefined as boolean | undefined }));
 vi.mock("../src/boardScene", async (real) => ({
   ...(await real<typeof import("../src/boardScene")>()),
-  createBoardScene: (_el: HTMLElement, shape: typeof board.shape, opts: { onHover?: (h: BoardHover | null) => void }) => {
+  createBoardScene: (_el: HTMLElement, shape: typeof board.shape, opts: { onHover?: (h: BoardHover | null) => void; intro?: boolean }) => {
     board.shape = shape;
+    board.intro = opts.intro;
     board.point = opts.onHover ?? null;
     const rec = (name: string) => (arg?: unknown) => { board.calls.push([name, arg]); };
     return {
@@ -124,11 +125,10 @@ describe("The motherboard on My PC", () => {
     expect(document.querySelector(".board-key")?.textContent).toBe("In useFree");
   });
 
-  it("turns and moves with the same mouse buttons as the whole PC, and goes back to all parts from inside the 3D view", async () => {
+  it("turns and moves with the same mouse buttons as the whole PC, zooms with Ctrl so the wheel scrolls the page, and goes back to all parts", async () => {
     await openBoard();
-    expect(screen.getByText(/^Drag to turn · Right-drag to move · Scroll to zoom/)).toBeTruthy();
-    const view = screen.getByRole("region", { name: "3D view" });
-    fireEvent.click(within(view).getByRole("button", { name: "All parts" }));
+    expect(screen.getByText(/^Drag to turn · Right-drag to move · Ctrl \+ scroll to zoom/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "All parts" }));
     expect(await screen.findByRole("list", { name: "Parts" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "All parts" })).toBeNull();
   });
@@ -136,8 +136,11 @@ describe("The motherboard on My PC", () => {
   it("shows the board at once, with no fade, when motion is reduced", async () => {
     localStorage.setItem("rig.appearance.v1", JSON.stringify({ motion: "reduce" }));
     await openBoard();
-    expect(document.querySelector(".closeup")!.className).toBe("closeup");
-    expect(document.getElementById("pc-stage")).toBeNull();
+    expect(board.intro).toBe(false);
+    cleanup();
+    localStorage.clear();
+    await openBoard();
+    expect(board.intro).toBe(true);
   });
 
   it("puts Reset view back to the whole board", async () => {

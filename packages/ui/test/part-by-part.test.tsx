@@ -136,7 +136,7 @@ describe("Your PC, part by part", () => {
     const { widget } = await partByPart();
     fireEvent.click(widget.getByRole("button", { name: /^Processor/ }));
     await waitFor(() => expect(location.hash).toBe("#pc"));
-    expect(await screen.findByRole("button", { name: "Reset view" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: /Ryzen 7 7800X3D/ })).toBeTruthy();
   });
 
   it("says Rig is still learning each part's usual on a PC with no history yet", async () => {

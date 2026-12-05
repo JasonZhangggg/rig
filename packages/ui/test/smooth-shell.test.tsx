@@ -111,14 +111,14 @@ describe("Escape closes only what's on top", () => {
     render(<RigApp client={new DemoClient()} />);
     await open("pc");
     fireEvent.click(await screen.findByRole("button", { name: /Storage/ }));
-    await screen.findByRole("tab", { name: "Specs" });
+    await screen.findByRole("tab", { name: "Drives" });
     const brand = screen.getByRole("button", { name: /switch PC$/ });
     fireEvent.click(brand);
     const menu = screen.getByRole("menu");
     (within(menu).getAllByRole("menuitem")[0] as HTMLElement).focus();
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
-    expect(screen.getByRole("tab", { name: "Specs" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Drives" })).toBeTruthy();
     expect(document.activeElement).toBe(brand);
   });
 });

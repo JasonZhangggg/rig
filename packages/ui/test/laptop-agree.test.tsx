@@ -33,7 +33,7 @@ async function homeRow(label: RegExp) {
 async function openPart(name: RegExp) {
   await go("pc");
   fireEvent.click(await screen.findByRole("button", { name }, { timeout: 10000 }));
-  await screen.findByRole("tab", { name: "Specs" }, { timeout: 10000 });
+  await screen.findByRole("tab", { name: "Manual" }, { timeout: 10000 });
 }
 
 const degrees = (t: string | null | undefined) => Number((t ?? "").replace(/[^\d]/g, ""));
@@ -47,9 +47,17 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       await open(pc);
       const home = degrees((await homeRow(/^Main drive$/)).querySelector(".pbp-now b")!.textContent);
       await openPart(/^Storage/);
-      const tile = [...document.querySelectorAll(".live")].find((t) => t.querySelector(".label")?.textContent === "Temperature")!;
+      // With a map of the drives, Windows' drive is first and its temperature is in its Details; without one, it's a figure.
+      const drives = screen.queryByRole("list", { name: "Drives" });
+      let now: string | null | undefined;
+      if (drives) {
+        fireEvent.click(within(drives).getAllByRole("button", { name: "Details" })[0]);
+        now = [...drives.querySelectorAll(".sm-health div")].find((d) => d.querySelector("dt")?.textContent === "Temperature")?.querySelector("dd")?.textContent;
+      } else {
+        now = [...document.querySelectorAll(".live")].find((t) => t.querySelector(".label")?.textContent === "Temperature")?.querySelector(".big")?.textContent;
+      }
       // A reading can move a degree between the two looks; the hottest sensor and the drive's own differ by several.
-      expect(Math.abs(degrees(tile.querySelector(".big")!.textContent) - home)).toBeLessThanOrEqual(1);
+      expect(Math.abs(degrees(now) - home)).toBeLessThanOrEqual(1);
     });
   }
 
@@ -69,7 +77,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
     await open("demo-pebble");
     await openPart(/^Battery/);
     await screen.findByRole("tab", { name: "Battery life", selected: true });
-    const page = document.querySelector(".part-detail")!.textContent!;
+    const page = document.querySelector(".part-page")!.textContent!;
     expect(screen.getByText("Left on battery")).toBeTruthy();
     expect(screen.getByText("at the last hour's rate")).toBeTruthy();
     // The rate this second's time isn't said beside it, in the tile or in the story under the tabs.
@@ -96,7 +104,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
     expect(item.closest("button")).toBeTruthy();
     await openPart(/^Battery/);
     await screen.findByRole("tab", { name: "Battery life", selected: true });
-    const page = document.querySelector(".part-detail")!;
+    const page = document.querySelector(".part-page")!;
     expect(page.textContent!.match(/39%/g)).toHaveLength(1);
     const night = within(within(page as HTMLElement).getByRole("list", { name: "Recent sleeps on battery" })).getAllByRole("listitem")[0];
     expect(within(night).getByText("Used a lot")).toBeTruthy();
