@@ -95,13 +95,13 @@
   .dash.editing .dw-grip { opacity: 1; transform: translateX(-50%); width: 56px; height: 28px; top: -32px; }
 }
 
-/* Round buttons beside the tile while customizing, never on it, so they don't cover a title or badge: hide just off the
+/* Round buttons beside the tile while customizing, raised but not filled so Done stays the one filled button, never on it, so they don't cover a title or badge: hide just off the
    top left corner, as on a phone's home screen, and options above the top edge next to it. Both stay clear of the
    resize handles of the tiles above, which sit on their bottom edge's middle and right corner. */
 .dw-ctl { position: absolute; z-index: 5; }
 .dw-del, .dw-opt {
   --b: 26px; width: var(--b); height: var(--b); display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
-  background: var(--primary); color: var(--primary-text); box-shadow: var(--shadow-float); cursor: pointer;
+  background: var(--raised, var(--surface)); color: var(--text); box-shadow: var(--shadow-float); cursor: pointer;
   animation: dw-pop .22s var(--spring) both; transition: transform .12s var(--ease-out);
 }
 .dw-del { top: calc(-12px - var(--b) / 2); left: calc(-12px - var(--b) / 2); }
@@ -109,7 +109,7 @@
 .dw-del:active, .dw-opt:active { transform: scale(.9); }
 @media (hover: hover) and (pointer: fine) {
   .dw-del, .dw-opt, .dw-steps button { transition: transform .12s var(--ease-out), background-color .15s; }
-  .dw-del:hover, .dw-opt:hover, .dw-steps button:not(:disabled):hover { background: color-mix(in srgb, var(--primary) 80%, var(--surface)); transform: scale(1.08); }
+  .dw-del:hover, .dw-opt:hover, .dw-steps button:not(:disabled):hover { background: color-mix(in srgb, var(--text) 7%, var(--raised, var(--surface))); transform: scale(1.08); }
   .dw-del:active, .dw-opt:active, .dw-steps button:not(:disabled):active { transform: scale(.9); }
 }
 .dg.react-draggable-dragging .dw-ctl { opacity: 0; pointer-events: none; transition: opacity .1s; }
@@ -131,7 +131,7 @@
 
 .dw-steps { --b: 40px; top: -27px; right: 8px; display: flex; gap: 6px; }
 .dash[data-cols="1"] .dw-steps { right: 0; }
-.dw-steps button { width: var(--b); height: var(--b); display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--primary); color: var(--primary-text); box-shadow: var(--shadow-float); cursor: pointer; transition: transform .12s var(--ease-out); }
+.dw-steps button { width: var(--b); height: var(--b); display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--raised, var(--surface)); color: var(--text); box-shadow: var(--shadow-float); cursor: pointer; transition: transform .12s var(--ease-out); }
 .dw-steps button:not(:disabled):active { transform: scale(.9); }
 .dw-steps button:disabled { opacity: .35; cursor: default; }
 .dw-steps svg { width: 18px; height: 18px; }

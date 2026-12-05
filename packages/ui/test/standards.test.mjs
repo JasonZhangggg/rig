@@ -179,4 +179,13 @@ describe("the shared look", () => {
       for (const [st, on] of [["--good", "--on-good"], ["--look", "--on-look"], ["--know", "--on-know"], ["--red", "--on-red"]]) expect(ratio(val(t, t[on]), val(t, t[st])), `${name} ${st}`).toBeGreaterThanOrEqual(4.5);
     }
   });
+
+  // Customizing Home put four filled black circles beside every tile (hide, options, move up, move down) next to Done.
+  it("keeps Done the one filled button while customizing Home", () => {
+    const r = plain();
+    for (const sel of [".dw-del", ".dw-opt", ".dw-steps button"]) {
+      const bg = [...r].filter(([k]) => k === sel).map(([, d]) => d.background).find(Boolean);
+      expect(bg, sel).toBe("var(--raised, var(--surface))");
+    }
+  });
 });
