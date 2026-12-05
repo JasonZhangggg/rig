@@ -66,30 +66,31 @@ export const hueNames = ["green", "orange", "red", "blue", "indigo", "teal", "pi
 export type Hue = (typeof hueNames)[number];
 export type HueSet = Record<Hue, { solid: string; text: string }>;
 
-// Earthy and muted, after a drawing office: readings in graphite ink (styles/tokens.css, --data), and only status in
-// color: sage for fine, terracotta for needs a look, ochre for worth knowing, a clay red for a problem. The parts that
-// only need telling apart take an ink blue, a plum, a moss and a brick clay from the same family, each a step apart in
-// lightness as well as hue, so the lines on one chart stay apart with color blindness too (test/appearance.test.tsx).
+// Readings are in graphite ink (styles/tokens.css, --data), and only status is in color: green for fine, red for needs
+// a look and a deeper red for a problem. The parts take one cool family that sits with Rig's blue and has no orange in
+// it: a blue processor, a violet graphics card, a teal memory, a steel storage and a navy for fans. Each is a step apart
+// in lightness as well as hue, so they stay apart from each other and from red with color blindness too
+// (test/appearance.test.tsx). The hue names are only keys: "pink" is the steel and "yellow" the navy.
 const light: HueSet = {
   green: { solid: "#1B9670", text: "#0F6E52" },
   orange: { solid: "#DC3426", text: "#B0211A" },
   red: { solid: "#B8423A", text: "#9C2F28" },
-  blue: { solid: "#2F5278", text: "#2A4A6D" },
-  indigo: { solid: "#A0688F", text: "#7D4A6E" },
-  teal: { solid: "#5A7232", text: "#455A25" },
-  pink: { solid: "#8C4A3E", text: "#7A3E33" },
-  yellow: { solid: "#9E782A", text: "#74581C" },
+  blue: { solid: "#2457D6", text: "#2A52C4" },
+  indigo: { solid: "#A26BDB", text: "#7140B0" },
+  teal: { solid: "#0F8A6E", text: "#0B6B56" },
+  pink: { solid: "#6C88A8", text: "#3F5C78" },
+  yellow: { solid: "#2A3F7A", text: "#2A3F7A" },
   gray: { solid: "#5A5A5F", text: "#48484C" },
 };
 const dark: HueSet = {
   green: { solid: "#4FD1A5", text: "#6FDDB6" },
   orange: { solid: "#FF6B60", text: "#FF6B60" },
   red: { solid: "#EC7B6F", text: "#F5A096" },
-  blue: { solid: "#9CC0E6", text: "#B5D0EE" },
-  indigo: { solid: "#B97AA6", text: "#D2A3C4" },
-  teal: { solid: "#A3B86E", text: "#BCCB92" },
-  pink: { solid: "#C9806E", text: "#DDA294" },
-  yellow: { solid: "#D7AE5A", text: "#E6C47F" },
+  blue: { solid: "#7397FF", text: "#9DB6FF" },
+  indigo: { solid: "#DCA6F7", text: "#E3C2F8" },
+  teal: { solid: "#4CC7A6", text: "#74D6BC" },
+  pink: { solid: "#9DB2CC", text: "#BACAD9" },
+  yellow: { solid: "#6670C8", text: "#AEBAF0" },
   gray: { solid: "#C7C7CC", text: "#D1D1D6" },
 };
 
@@ -97,16 +98,16 @@ const dark: HueSet = {
 export interface StatusHues { good: Hue; look: Hue; problem: Hue }
 
 /**
- * The two ways Rig colors status. Standard is green, orange and red. Easier to tell apart is for color blindness: blue
- * for settled, a yellower orange for needs a look and a darker red for a problem, so the three differ in lightness as
+ * The two ways Rig colors status. Standard is green, red and a deeper red. Easier to tell apart is for color blindness:
+ * blue for settled, yellow for needs a look and a dark red for a problem, with no orange, so the three differ in lightness as
  * well as hue. Every status also has its own words and icon, so color is never the only sign.
  */
 export const colorSets = [
   { id: "standard", name: "Standard", status: { good: "green", look: "orange", problem: "red" } as StatusHues, light, dark },
   {
     id: "apart", name: "Easier to tell apart", status: { good: "blue", look: "orange", problem: "red" } as StatusHues,
-    light: { ...light, blue: { solid: "#3D6A9E", text: "#2E527C" }, orange: { solid: "#B87010", text: "#845100" }, red: { solid: "#A3261E", text: "#8E1C15" } },
-    dark: { ...dark, blue: { solid: "#7DB2E3", text: "#A3C8EC" }, orange: { solid: "#E8AE3A", text: "#F0C25F" }, red: { solid: "#E2564C", text: "#F5A096" } },
+    light: { ...light, orange: { solid: "#9C8200", text: "#6B5900" }, red: { solid: "#A3261E", text: "#8E1C15" } },
+    dark: { ...dark, orange: { solid: "#E8CC3A", text: "#F0D86A" }, red: { solid: "#E2564C", text: "#F5A096" } },
   },
 ] as const;
 export type ColorSetId = (typeof colorSets)[number]["id"];
