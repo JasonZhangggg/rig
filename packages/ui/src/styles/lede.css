@@ -9,8 +9,8 @@ b.n { color: var(--text); font-weight: var(--w-n); font-variant-numeric: tabular
 .n.n-look { color: var(--look-text); }
 .n.n-know { color: var(--know-text); }
 .n.n-good { color: var(--good-text); }
-/* A live reading that changes flashes ochre for a moment, then settles to its own color. */
-@keyframes n-tick { from { color: var(--know-text); } }
+/* A live reading that changes comes in faint and settles to its own color, so a moving number is seen to move. */
+@keyframes n-tick { from { color: var(--text-3); } }
 
 /* The sentence and its facts: an asymmetric pair, the sentence wide, the facts a narrow ruled column at its right. */
 .lede-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 56px; align-items: start; }
