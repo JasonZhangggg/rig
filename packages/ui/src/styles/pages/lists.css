@@ -95,25 +95,3 @@
   .ch-is-empty .ch-empty, .ch-empty { padding: 28px 0 8px; }
   .game { grid-template-columns: 1fr; }
 }
-
-/* ---------- Upgrades (pages/upgrades) ----------
-   Their layout is in pc.css; these bring the tab to the settled look. The free fix and Rig's pick are cards on the
-   page, as Home's are: no outline, the soft card shadow. Makers to filter by are words that take the gray of a pick,
-   not boxes. The demo note is a plain line. */
-.shop-lead > div { border: 0; border-radius: var(--r-card); box-shadow: var(--shadow-card); padding: 16px 18px; }
-.shop-lead > .shop-pick { box-shadow: var(--shadow-card); }
-.shop-lead > .shop-free .btn.ghost { margin-left: calc(-1 * var(--hang)); }
-.shop-maker { border-color: transparent; background: transparent; border-radius: var(--r-btn); }
-.shop-makers { gap: 2px; margin-left: -10px; }
-.shop-demo { display: block; }
-.shop-demo b { color: var(--text-2); font-weight: 600; }
-@media (max-width: 760px) { .shop-maker { height: 44px; } }
-
-/* A search field's clear button in Can it run, Upgrades and Manuals: a small gray cross in the ink palette, not the
-   browser's own blue one. */
-:is(.cr-form, .mv-find) ::-webkit-search-cancel-button,
-:is(.shop-q, .mt-q)::-webkit-search-cancel-button {
-  -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-left: 6px; background: var(--text-3); cursor: pointer;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / 14px no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / 14px no-repeat;
-}

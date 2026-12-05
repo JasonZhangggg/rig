@@ -21,11 +21,12 @@
 .chat-live li.look, .chat-live li.look b { color: var(--look-text); }
 .chat-acts { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .chat-new, .chat-past { gap: 6px; }
+/* Past chats while its list is open: its words in ink, not a grey box. */
+.chat-past[aria-expanded="true"] { color: var(--text); }
 .chat-new svg, .chat-past svg { width: 15px; height: 15px; }
 
 /* ---------- Past chats: a list under the button, newest first ---------- */
 .past-chats { position: relative; }
-.chat-past[aria-expanded="true"] { background: var(--surface-2); }
 .past-list { width: min(380px, calc(100vw - 32px)); max-height: min(460px, calc(100dvh - 140px)); padding: 6px; overflow-y: auto; overscroll-behavior: contain; }
 .past-head { margin: 0; padding: 6px 10px 8px; color: var(--text-3); font-size: 12px; }
 .past-list ul { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
@@ -47,7 +48,6 @@
 .past-ask { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 6px 6px 10px; font-size: 13px; }
 .past-ask span { margin-right: auto; color: var(--text); font-weight: 500; }
 @media (hover: hover) and (pointer: fine) {
-  .chat-past:hover { background: var(--surface-2); }
   .past-open:not(:disabled):hover { background: var(--surface-2); }
   .past-del:not(:disabled):hover { background: var(--surface-2); color: var(--look-text); }
   /* The bin shows on the row you're pointing at, the open one, or the one in focus. */
@@ -165,12 +165,15 @@
 .chat-rules { color: var(--text-3); font-size: 12px; line-height: 1.45; text-align: center; text-wrap: balance; }
 .chat-rules a { color: var(--text-2); font-weight: 500; text-underline-offset: 2px; }
 
-.followups { display: flex; flex-wrap: wrap; gap: 6px; }
-.followups button { height: var(--ctl-sm); max-width: 100%; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-btn); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Follow-ups are plain words with an arrow, not pills. */
+.followups { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.followups button { position: relative; height: 32px; max-width: 100%; padding: 0 0 0 18px; border: 0; border-radius: 0; background: none; color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 120ms ease; }
+.followups button::before { content: "↳"; position: absolute; left: 0; top: 50%; translate: 0 -52%; color: var(--text-3); font-size: 13px; }
+@media (max-width: 760px) { .followups button { height: 44px; } }
 
 @media (hover: hover) and (pointer: fine) {
   .starter:not(:disabled):hover { background: var(--surface-2); }
-  .followups button:hover { background: var(--surface-2); color: var(--text); }
+  .followups button:hover { color: var(--text); }
   .chat-send:not(:disabled):hover { background: var(--graphite-2); }
 }
 .chat-send:not(:disabled):active { transform: scale(.96); }
@@ -243,14 +246,7 @@
 .chat-composer { border: 0; border-radius: 24px; background: var(--surface); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); }
 .chat-send { background: var(--primary); color: var(--primary-text); }
 .fp-main .ai-fix { border: 0; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
-.followups button { border: 0; box-shadow: var(--shadow-card); }
 
 /* ---------- Round 15: the settled look ----------
    Follow-ups are plain words with an arrow, not pills; cards are cards as on Home; states are a dot and a word. */
-.followups { gap: 4px 18px; }
-.followups button { position: relative; height: 32px; padding: 0 0 0 18px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text-2); }
-.followups button::before { content: "↳"; position: absolute; left: 0; top: 50%; translate: 0 -52%; color: var(--text-3); font-size: 13px; }
-@media (hover: hover) and (pointer: fine) { .followups button:hover { background: none; color: var(--text); } }
-@media (max-width: 760px) { .followups button { height: 44px; } }
 .proposal { padding: 14px 18px 12px; border: 0; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
-.chat-past[aria-expanded="true"] { background: var(--sel); }

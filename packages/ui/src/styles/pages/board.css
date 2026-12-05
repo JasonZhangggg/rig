@@ -4,13 +4,13 @@
 .board-stage { position: absolute; inset: 0; touch-action: none; }
 .board-stage > canvas { display: block; }
 .board-top { position: absolute; z-index: 1; top: 14px; left: 16px; right: 16px; display: grid; gap: 8px; justify-items: start; pointer-events: none; }
-/* The hint and the key sit over the board in frosted pills, so they read on the dark board too. */
-.board-hint { margin: 0; padding: 5px 11px; border-radius: var(--r-pill); background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); color: var(--text-2); font-size: 12px;
+/* The hint and the key sit over the board in frosted panels, so they read on the dark board too. */
+.board-hint { margin: 0; padding: 5px 11px; border-radius: var(--r-glass); background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); color: var(--text-2); font-size: 12px;
   -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur)); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .board-hint, .board-key { background: var(--glass-solid); } }
 /* The board's own marks, drawn small: a filled frame for in use, an outline for free. */
 .board-key {
-  display: flex; align-items: center; gap: 6px 12px; margin: 0; padding: 5px 11px; border-radius: var(--r-pill);
+  display: flex; align-items: center; gap: 6px 12px; margin: 0; padding: 5px 11px; border-radius: var(--r-glass);
   background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); color: var(--text-2); font-size: 12px;
   -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
 }

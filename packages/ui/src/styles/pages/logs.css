@@ -57,7 +57,8 @@
 .ev-day { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0 0; border: 0; border-radius: var(--r-sm); background: transparent; font: inherit; cursor: pointer; }
 .ev-day[aria-pressed="true"] { background: var(--sel); }
 @media (hover: hover) and (pointer: fine) { .ev-day:not([aria-pressed="true"]):hover { background: var(--surface-2); } }
-.ev-strip.picked .ev-day:not([aria-pressed="true"]):not(:hover) .ev-dots { opacity: .45; }
+.ev-strip.picked .ev-day:not([aria-pressed="true"]) .ev-dots { opacity: .45; }
+@media (hover: hover) and (pointer: fine) { .ev-strip.picked .ev-day:hover .ev-dots { opacity: 1; } }
 .ev-dots { width: 100%; height: 44px; display: flex; flex-direction: column-reverse; align-items: center; gap: 3px; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
 .ev-dots i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--text-3); }
 .ev-dots i.bad { background: var(--look-text); box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 3px var(--look-text); }
@@ -79,12 +80,8 @@
 @keyframes rec-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
 @media (hover: hover) and (pointer: fine) { .lg-tile:not([aria-pressed="true"]):hover { box-shadow: var(--shadow-card), inset 0 0 0 1px var(--line-strong); } }
 /* All and Problems: underlined text tabs, as in the page's head. */
-.lv-tools .counts { gap: 18px; margin: 0; }
-.lv-tools .count { height: 32px; padding: 0; border-radius: 0; background: none; box-shadow: inset 0 -2px 0 transparent; color: var(--text-2); }
-.lv-tools .count[aria-pressed="true"] { background: none; box-shadow: inset 0 -2px 0 var(--text); color: var(--text); }
+
 .lv-tools .count .count-n { color: inherit; }
-.lv-tools .count:focus-visible { outline-offset: 2px; border-radius: var(--r-sm); }
-@media (hover: hover) and (pointer: fine) { .lv-tools .count:not([aria-pressed="true"]):hover { color: var(--text); } }
 @media (prefers-reduced-motion: reduce) {
   .rec-live::before, .lg-chip { animation: none; }
   .lg-all-toggle svg, .lg-tile { transition: none; }
@@ -302,7 +299,7 @@
 .lv-none { margin: 0; }
 .rd-readings { display: flex; flex-direction: column; gap: 12px; }
 .rd-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
-.rd-views button, .rd-spans button { height: 30px; padding: 0 14px; font-size: 13px; }
+.rd-views button, .rd-spans button { font-size: 13px; }
 .st { display: flex; flex-direction: column; gap: 12px; }
 .rd-head { margin-top: 0; flex-wrap: wrap; }
 .rd-source { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-left: auto; }
@@ -311,7 +308,7 @@
 @media (max-width: 760px) {
   .lv-sech { align-items: flex-start; flex-direction: column; }
   .rd-spans { flex: 1 1 100%; display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .rd-spans button { flex: 1 0 auto; padding: 0 9px; }
+  .rd-spans button { flex: 0 0 auto; height: 44px; }
   .rd-source { margin-left: 0; flex-basis: 100%; }
   .rc-lower { grid-template-columns: minmax(0, 1fr); }
   .rc-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -413,7 +410,6 @@
 .ln-menu { left: 0; right: auto; width: 300px; gap: 6px; transform-origin: top left; }
 .ln-sides { display: flex; }
 .ln-sides button { flex: 1; }
-.ln-sides button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); }
 .ln-menu-list { display: flex; flex-direction: column; max-height: min(360px, 60vh); overflow-y: auto; }
 .ln-menu-list > button {
   display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 5px 8px; border: 0; border-radius: var(--r-sm);
@@ -435,15 +431,11 @@
 }
 
 /* How far back: a Live switch, then the stretches Rig logged. */
-.rd-when { display: flex; align-items: center; gap: 10px; }
-.rd-live { display: inline-flex; align-items: center; gap: 8px; height: var(--ctl); padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease, transform 120ms var(--ease-out); }
-.rd-live:active { transform: scale(.97); }
-@media (hover: hover) and (pointer: fine) { .rd-live:not(.on):hover { color: var(--text); background: var(--surface-2); } }
-/* Now is what is on screen, not a recording, so it has no light: picked, it fills like any picked button. */
-/* Now, while it's showing: the quiet grey of a picked choice with a live dot, not a filled button. */
-.rd-live.on { color: var(--text); border-color: transparent; background: var(--sel); box-shadow: none; }
+.rd-when { display: flex; align-items: center; gap: 14px; }
+/* Now is the first word of the row, the same as the stretches beside it (components.css), with a live dot while on. */
+.rd-live { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-sm); padding: 0 1px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 .rd-live.on::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
-@media (max-width: 860px) { .rd-when { flex: 1 1 100%; gap: 8px; } .rd-when .seg button { padding: 0 11px; } }
+@media (max-width: 860px) { .rd-when { flex: 1 1 100%; gap: 8px; } }
 
 /* ---------- Record, at the end of the views row ----------
    Plain text like the tabs beside it, so starting a recording is easy to find without a card on the page. The views

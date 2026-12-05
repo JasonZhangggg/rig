@@ -76,8 +76,8 @@
 .ai-apps > .copy-line { justify-self: stretch; }
 /* Which Claude app: two underlined words, like any other tabs, not a pill. */
 .ai-apps > .seg { gap: 16px; padding: 0; border-radius: 0; background: none; justify-self: stretch; box-shadow: inset 0 -1px 0 var(--line); }
-.ai-apps > .seg button { height: 32px; padding: 0 1px; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; }
-.ai-apps > .seg button[aria-pressed="true"] { background: none; box-shadow: none; border-bottom-color: var(--text); font-weight: 600; }
+.ai-apps > .seg button { height: 32px; }
+.ai-apps > .seg button::after { bottom: 0; }
 .ai-hand { justify-self: stretch; display: grid; gap: 8px; }
 .ai-try { display: grid; gap: 8px; }
 .ai-conn-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; min-height: 32px; }

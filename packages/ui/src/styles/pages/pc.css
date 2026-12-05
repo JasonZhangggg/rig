@@ -9,10 +9,10 @@
   background: var(--surface-2); }
 /* The PC fills the view: only a little air around it and its labels. */
 .stage-card .stage-slot { --fit-inset: 20px 4px 20px 4px; }
-/* Back to every part, in the 3D view's top left corner while a part is open, in the same pill as the view buttons below. */
+/* Back to every part, in the 3D view's top left corner while a part is open, frosted like the view's tools below. */
 .stage-back {
   position: absolute; z-index: 3; top: 14px; left: 14px; display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 14px 0 8px;
-  border: 0; border-radius: var(--r-pill); background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); color: var(--text); font: 500 13px var(--font); cursor: pointer;
+  border: 0; border-radius: var(--r-glass); background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); color: var(--text); font: 500 13px var(--font); cursor: pointer;
   -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
   transition: background-color 150ms ease, transform 160ms var(--ease-out);
 }
@@ -95,7 +95,8 @@
 .live > .label::before { content: ""; width: 13px; height: 13px; flex: none; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
 .live[data-kind="clock"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
 .live[data-kind="battery"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='7' width='17' height='10' rx='2'/%3E%3Cpath d='M22 11v2'/%3E%3C/svg%3E"); }
-.live .big { font: 300 34px/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+/* A reading stays on one line, however narrow its tile: "0.28 GHz" once broke onto two on a phone. */
+.live .big { font: 300 34px/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .live-note { margin-top: 6px; color: var(--text-2); font-size: 13px; line-height: 1.35; }
 /* The temperature leads the Live tab; the other readings sit under it, smaller. */
 .live-wide .big { font-size: 3.5rem; letter-spacing: -.035em; }
@@ -194,13 +195,14 @@
    own. */
 .shop { display: grid; gap: 24px; }
 .shop-lead { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; }
-.shop-lead > div { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+/* The free fix and Rig's pick are cards on the page, as Home's are: no outline, the soft card shadow. */
+.shop-lead > div { display: flex; flex-direction: column; gap: 2px; padding: 16px 18px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .shop-lead .label { margin-bottom: 4px; }
 .shop-lead b { font: var(--t-title); }
 .shop-lead .muted { max-width: 60ch; font-size: 13px; }
 .shop-lead > div > div:last-child { margin-top: 10px; }
 /* Rig's pick is the one the tab is for, so its card sits a step forward. */
-.shop-lead > .shop-pick { border-color: var(--line-strong); box-shadow: var(--shadow-sm); }
+.shop-lead > .shop-free .btn.ghost { margin-left: calc(-1 * var(--hang)); }
 
 .shop-grid { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: clamp(24px, 3vw, 40px); align-items: start; }
 /* The kinds' words line up with the page edge; the fill of the picked one reaches past it. */
@@ -222,15 +224,14 @@
 .shop-q { flex: 1 1 240px; min-width: 0; max-width: 420px; }
 .shop-sort { margin-left: auto; }
 .shop-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.shop-makers { display: flex; flex-wrap: wrap; gap: 6px; }
-/* A filter chip: a small bordered box with its count, filled grey while it's on. Not a pill: pills are status. */
-.shop-maker { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-sm); padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: background-color 120ms ease, color 120ms ease, transform 120ms var(--ease-out); }
+.shop-makers { display: flex; flex-wrap: wrap; gap: 14px; }
+/* Makers to filter by are words with their count, picked as the counts over a list are (components.css). */
+.shop-maker { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-sm); padding: 0 1px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 .shop-maker .num { color: var(--text-3); font-size: 12px; font-weight: 400; }
-.shop-maker:active { transform: scale(.97); }
-.shop-maker[aria-pressed="true"] { border-color: transparent; background: var(--sel); color: var(--text); }
 .shop-check { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; cursor: pointer; }
 .shop-check input { width: 14px; height: 14px; margin: 0; accent-color: var(--text); }
-.shop-demo { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--text-3); font-size: 12px; }
+.shop-demo { display: block; margin: 0; color: var(--text-3); font-size: 12px; }
+.shop-demo b { color: var(--text-2); font-weight: 600; }
 .shop-psu { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .shop-psu label { flex: 1 1 280px; }
 .shop-psu-in { display: inline-flex; align-items: center; gap: 8px; }
@@ -296,7 +297,6 @@
 @media (hover: hover) and (pointer: fine) {
   .shop-rail button:hover:not([aria-current="true"]) { background: var(--hover); }
   .shop-row:hover { background: var(--hover); }
-  .shop-maker:hover:not([aria-pressed="true"]) { background: var(--surface-2); color: var(--text); }
 }
 @media (prefers-reduced-motion: reduce) { .shop-detail { animation: none; } .shop-chev { transition: none; } }
 @media (max-width: 900px) {
@@ -379,8 +379,6 @@
 .part-txt .pn { padding-left: 0; }
 .part-temp { font-size: 26px; font-weight: 300; letter-spacing: -.035em; }
 .part-temp.faint { font-size: 14px; font-weight: 500; letter-spacing: 0; }
-.fp-main .stage-tools { border-radius: var(--r-pill); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); }
-.fp-main .stage-tools .btn { border-radius: var(--r-pill); }
 
 /* My PC's 3D view, unboxed on the page like Home's: the PC stands on the ground, with the same pins and card over it
    and its views in one frosted pill. A part's page and the close-ups keep their tinted frame. */
@@ -389,12 +387,11 @@
 .stage-card .f-marks { position: absolute; inset: 0; z-index: 2; }
 .stage-card .f-issue { position: absolute; z-index: 3; left: 4px; bottom: 76px; margin: 0; }
 .fp-main .stage-tools {
-  background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge);
+  border-radius: var(--r-glass); background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge);
   -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
 }
 .stage-tools .btn { gap: 6px; }
 .stage-tools .btn svg { width: 16px; height: 16px; flex: none; }
-.fp-main .stage-tools .btn[aria-pressed="true"] { background: var(--raised, #FFFFFF); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .fp-main .stage-tools { background: var(--glass-solid); } }
 /* On a phone the parts list under the view says the same; the view keeps to the PC. */
 @media (max-width: 760px) {
