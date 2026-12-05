@@ -58,6 +58,17 @@ describe("Under a finger", () => {
     expect(rows?.["min-height"]).toBe("44px");
   });
 
+  // The toast sat at left: 50% and slid back by half its width, so on a phone it could only use half the screen and
+  // "Done: Set LG 27GP850 to 165 Hz." broke over three lines.
+  it("spreads the toast across a phone's screen", () => {
+    const found: Record<string, string> = {};
+    postcss.parse(css).walkAtRules("media", (at) => {
+      if (at.params.trim() !== "(max-width: 760px)") return;
+      at.each((r) => { if (r.type === "rule" && r.selector === ".toast") r.walkDecls((d) => { found[d.prop] = d.value; }); });
+    });
+    expect(found).toMatchObject({ left: "16px", right: "16px", transform: "none", "max-width": "none" });
+  });
+
   it("makes a three-dots button 44px square", () => {
     const dots = touchRules().find((r) => r.selector.includes(".more-btn"));
     expect(dots?.width).toBe("44px");

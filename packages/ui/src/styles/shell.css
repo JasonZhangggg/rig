@@ -65,13 +65,13 @@
 .fp-setnav { display: flex; flex-direction: column; }
 .fp-group.bare { margin-top: 12px; }
 
-.fp-setup { margin-top: auto; background: var(--surface); border-radius: var(--r); padding: 12px; display: grid; gap: 4px; box-shadow: 0 0 0 1px var(--line), var(--shadow-sm); }
+.fp-setup { margin-top: auto; background: var(--surface); border-radius: calc(var(--r) + 4px); padding: 14px; display: grid; gap: 4px; box-shadow: var(--shadow-card); }
 .fp-setup b { font-size: 13px; font-weight: 500; }
 .fp-setup p { font-size: 12px; line-height: 1.45; color: var(--text-2); margin: 0 0 6px; }
 .fp-setup-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
 .fp-ring { width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(var(--text) var(--p), var(--band) 0); -webkit-mask: radial-gradient(circle, transparent 4px, #000 4.5px); mask: radial-gradient(circle, transparent 4px, #000 4.5px); }
 .fp-skip,
-.fp-next { height: 26px; padding: 0 9px; border-radius: var(--r-sm); border: 0; font: 500 12px var(--font); cursor: pointer; }
+.fp-next { height: 26px; padding: 0 10px; border-radius: var(--r-btn); border: 0; font: 500 12px var(--font); cursor: pointer; }
 .fp-skip { margin-left: auto; background: transparent; color: var(--text-2); }
 .fp-next { background: var(--primary); color: var(--primary-text); }
 

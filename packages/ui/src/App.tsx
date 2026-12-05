@@ -127,7 +127,7 @@ export function Splash({ text, detail, retry, logs }: { text: string; detail?: s
       {detail && <p className="splash-detail">{detail}</p>}
       {problem && (
         <div className="splash-actions">
-          {retry && <button className="btn" type="button" onClick={retry}>Try again</button>}
+          {retry && <button className="btn primary" type="button" onClick={retry}>Try again</button>}
           {logs && <button className="btn ghost" type="button" onClick={() => void logs().catch(() => {})}>Open logs folder</button>}
         </div>
       )}

@@ -296,7 +296,7 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
 :root[data-theme="dark"] .toast { background: var(--primary); color: var(--primary-text); }
-.toast { max-width: min(560px, calc(100vw - 32px)); }
+.toast { width: max-content; max-width: min(560px, calc(100vw - 32px)); }
 .toast > span { line-height: 1.45; }
 /* Something that went wrong keeps a terracotta dot before its words, and stays until Dismiss. */
 .toast.is-error > span::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--look-on-dark); vertical-align: .08em; }
@@ -309,7 +309,10 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom: auto; }
 /* On a phone its button is a full finger's height. */
 @media (max-width: 760px) {
-  .toast { min-height: 52px; padding: 4px 4px 4px 14px; }
+  /* Across the screen, so its words get the full width instead of half of it. */
+  .toast { left: 16px; right: 16px; width: auto; max-width: none; transform: none; justify-content: space-between; min-height: 52px; padding: 4px 4px 4px 16px; }
+  @starting-style { .toast { transform: translateY(8px); } }
+  .sh-keys { display: none; }
   .toast .btn { height: 44px; min-width: 64px; }
 }
 /* A new version of Rig is ready: a small card in the corner that never covers the page or takes focus. */
@@ -528,7 +531,7 @@ button.fig[aria-pressed="true"] { background: var(--sel); }
 .net-check .row { grid-template-columns: minmax(0, 1fr) auto; }
 /* rows.css hangs a phone row's buttons into the title's column, since there they drop under it; here they stay beside it, so they keep their gap and hang right. */
 .net-check .row > .row-acts { margin: 0 0 0 12px; }
-.net-check .sheet-foot { position: sticky; bottom: 0; background: var(--surface); }
+.net-check .sheet-foot { position: sticky; bottom: 0; background: var(--raised, var(--surface)); }
 
 /* A card: what any page puts on the ground. Inside it the quiet fill is a step darker than the card. */
 .dw[data-frame="tile"]:not(.tone-dark) { --bg: var(--surface); --surface-2: var(--card-well); }
