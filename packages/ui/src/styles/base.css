@@ -55,3 +55,13 @@ input[type="search"]::-webkit-search-cancel-button {
 @media (max-width: 760px) {
   :root { --sheet-pad: 20px; }
 }
+/* Under a finger every control is a tap of at least 44px each way: both control sizes grow to it, and controls drawn at
+   a size of their own (tabs, a board's slots, a table's sort buttons, a manual's pages, links that act as tabs) reach
+   it too. Not a link or button inside a sentence, which stays in its line; not the 3D view's labels, which point at
+   their part; not a switch, whose 44px row is its own; not the drag handle, as the whole tile is held to move it. */
+@media (pointer: coarse) {
+  :root { --ctl: 44px; --ctl-sm: 44px; }
+  :where(button, select, [role="tab"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), .lg-views a, a.btn):where(:not(.linkish, [role="switch"], .co-label, .co-mark, .dw-grip, .swatch)) {
+    min-height: 44px; min-width: 44px;
+  }
+}

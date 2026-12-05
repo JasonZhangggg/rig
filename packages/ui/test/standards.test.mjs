@@ -150,4 +150,16 @@ describe("the shared look", () => {
     for (const [, root] of sheets) root.walkAtRules("container", (a) => a.walkRules((rule) => { expect(rule.selector).not.toMatch(/\.set-section/); }));
     expect(parseInt(r.get(".set-list")["max-width"])).toBeLessThanOrEqual(720);
   });
+
+  // On a phone the controls were 40 and 36px tall, and tabs, a board's slots, a table's sort buttons and a manual's
+  // pages smaller still: the crawl measured 238 different controls under a 44px tap.
+  it("gives every control a 44px tap under a finger", () => {
+    const coarse = [];
+    for (const [, root] of sheets) root.walkAtRules("media", (a) => { if (/^\(pointer: coarse\)$/.test(a.params.trim())) a.walkDecls((d) => coarse.push([d.parent.selector, d.prop, d.value])); });
+    const px = (prop) => coarse.filter(([sel, p]) => sel === ":root" && p === prop).map(([, , v]) => parseInt(v));
+    expect(Math.min(...px("--ctl"), ...px("--ctl-sm"))).toBeGreaterThanOrEqual(44);
+    const all = coarse.filter(([sel, p]) => /^:where\(button,/.test(sel) && (p === "min-height" || p === "min-width"));
+    expect(all.map(([, p, v]) => `${p} ${v}`).sort()).toEqual(["min-height 44px", "min-width 44px"]);
+    expect(all[0][0]).toMatch(/\[role="tab"\]/);
+  });
 });
