@@ -103,7 +103,8 @@ describe("Games", () => {
     await screen.findByText("Games this month");
     fireEvent.click(within(await screen.findByRole("list", { name: "Games" })).getAllByRole("button").find((r) => r.textContent!.includes("Cyberpunk 2077"))!);
     const heat = await screen.findByRole("region", { name: "When it got hot" });
-    expect(within(heat).getByRole("heading", { name: "Cyberpunk 2077 gets hot sooner" })).toBeTruthy();
+    // The head says how it went, under the game name; the card says what changed.
+    expect(screen.getByRole("heading", { level: 1, name: "Cyberpunk 2077" }).parentElement!.textContent).toContain("Cyberpunk 2077 gets hot sooner");
     expect(within(heat).getByText("Getting worse")).toBeTruthy();
     expect(heat.textContent).toMatch(/now gets hot about \d+ minutes in\. (Two|Three|Four|Five) weeks earlier it (took about|stayed under)/);
     expect(heat.textContent).toMatch(/most likely cooling less well/);
@@ -133,7 +134,8 @@ describe("Games", () => {
     await screen.findByText("Games this month");
     fireEvent.click(within(await screen.findByRole("list", { name: "Games" })).getAllByRole("button").find((r) => r.textContent!.includes("Baldur's Gate 3"))!);
     const heat = await screen.findByRole("region", { name: "When it got hot" });
-    expect(within(heat).getByRole("heading", { name: "The graphics card stayed cool" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Baldur's Gate 3" }).parentElement!.textContent).toContain("The graphics card stayed cool");
+    expect(within(heat).queryByText("Getting worse")).toBeNull();
     expect(within(heat).queryByRole("list", { name: "What to do" })).toBeNull();
     expect(within(heat).getByRole("list", { name: "Sessions" }).querySelector(".hq-hot")).toBeNull();
   });

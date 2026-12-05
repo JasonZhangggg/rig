@@ -4,7 +4,7 @@ import { LineChart } from "../../chart";
 import { Icon } from "../../components/common";
 import { Figure } from "../../components/Figure";
 import { useActions, useStillPC, useTempUnit } from "../../state";
-import { HeatSooner } from "./HeatSooner";
+import { HeatSooner, heatHeadline, minutes } from "./HeatSooner";
 import { headroomWords, sessionCount } from "./Library";
 import { Tuning } from "./Tuning";
 import { ago, cap, day, hours, longDay, moment, noteText, partName, temp, timeRange } from "./words";
@@ -31,7 +31,9 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
   const [picked, setPicked] = useState<{ i: number; at?: number }>({ i: sessions.length - 1 });
   const shown = sessions[Math.min(picked.i, sessions.length - 1)];
   const trend = useMemo(() => heatTrend(sessions, library.subject, library.limit), [sessions, library.subject, library.limit]);
-  const chartRef = useRef<HTMLElement>(null);
+  const chartRef = useRef<HTMLDivElement>(null);
+  const latest = trend.sessions[trend.sessions.length - 1];
+  const status = heatHeadline(game.name, trend, library.subject, temp(trend.bands.hot, unit));
   /** Opens the session holding a moment Rig noted, with the readout on it. */
   const showMoment = (at: number) => {
     const i = sessions.findIndex((s) => at >= s.from && at <= s.to);
@@ -47,25 +49,30 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
         <div>
           <button type="button" className="btn ghost sm gm-back" onClick={onBack}><Icon d="M12 4 6 10l6 6" />All games</button>
           <h1>{game.name}</h1>
-          <p className="sub">{hours(game.hours)} over {sessionCount(sessions.length)} {when}, last played {ago(game.lastPlayed)}.</p>
+          {/* One line: how its heat went, Rig's note on it. */}
+          <p className={`gm-status${status.look ? " look" : ""}`}>{status.text}</p>
         </div>
         <div className="gm-actions">
           {range}
-          <button type="button" className="btn primary" onClick={() => ask(question)}>Ask about this game</button>
+          {/* Filled only when there are no settings to try, whose How to set these is then the next step. */}
+          <button type="button" className={`btn${tuning?.settings.length ? "" : " primary"}`} onClick={() => ask(question)}>Ask about this game</button>
         </div>
       </div>
 
       <div className="figs gm-figs" role="group" aria-label="Key figures">
         <Figure label="Hottest moment" figure={temp(game.peak, unit)} warn={game.headroom != null && game.headroom <= 0}
           note={[game.peakAt != null && moment(game.peakAt), game.headroom != null && cap(headroomWords(game.headroom, unit))].filter(Boolean).map((t) => `${t}.`).join(" ") || "While you played."} />
-        <Figure label="Typical while playing" figure={temp(game.typical, unit)} note={`The ${part} most of the time.`} />
-        <Figure label="Safe limit" figure={temp(library.limit, unit)} note={`Above it, the ${part} slows itself down.`} />
+        <Figure label="Typical while playing" figure={temp(game.typical, unit)} note={`The ${part} most of the time. Its limit is ${temp(library.limit, unit)}.`} />
+        <Figure label="Time to get hot" figure={latest?.hotAfter == null ? "Never" : minutes(latest.hotAfter)} note={latest?.hotAfter == null ? `Last time it stayed under ${temp(trend.bands.hot, unit)}.` : `Last time, ${day(latest.from)}. Hot is ${temp(trend.bands.hot, unit)} and up.`} />
       </div>
 
+      {/* One card: every session as squares, then the one picked on the chart. */}
+      <section className="card card-pad gm-sessions" aria-label="When it got hot">
       <HeatSooner game={game.name} trend={trend} subject={library.subject} limit={library.limit} shown={shown.from}
         onPick={(from) => { setPicked({ i: sessions.findIndex((s) => s.from === from) }); chartRef.current?.scrollIntoView({ block: "nearest" }); }} />
+      <p className="faint gm-played">{hours(game.hours)} over {sessionCount(sessions.length)} {when}, last played {ago(game.lastPlayed)}.</p>
 
-      <section ref={chartRef} className="card card-pad gm-sessions" aria-label="Sessions chart">
+      <div ref={chartRef} className="gm-chart" role="region" aria-label="Sessions chart">
         <div className="gm-sess-head">
           <h2>{longDay(shown.from)}, {timeRange(shown.from, shown.to)}</h2>
           <div className="legend">
@@ -81,6 +88,7 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
             <ul>{game.notes.map((n) => <li key={n.kind}><Note n={n} subject={library.subject} onShow={showMoment} /></li>)}</ul>
           </div>
         )}
+      </div>
       </section>
 
       {tuning && <Tuning game={tuning} />}
