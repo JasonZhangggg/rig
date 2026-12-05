@@ -318,6 +318,8 @@ describe("your own Claude Code", () => {
   it("says plainly when Claude Code is missing, signed out or out of its limit", async () => {
     const missing = await claudeCodeAi(claudeCode(() => [], { info: { installed: false } }));
     expect(await missing.ai.status()).toEqual({ mode: "claude-code", state: "missing" });
+    const chosen = await claudeCodeAi(claudeCode(() => [], { info: { ...SIGNED_IN, path: "D:\\Tools\\claude.exe", chosen: true } }));
+    expect(await chosen.ai.status()).toEqual({ mode: "claude-code", state: "ready", version: "2.1.334", account: "Claude subscription", path: "D:\\Tools\\claude.exe", chosen: true });
     await expect(missing.ai.ask(missing.live, () => {})).rejects.toMatchObject({ name: "AiUnavailable", message: expect.stringContaining("isn't installed") });
 
     const out = await claudeCodeAi(claudeCode(() => [{ type: "result", subtype: "success", is_error: true, api_error_status: 429, result: "Claude AI usage limit reached" }]));

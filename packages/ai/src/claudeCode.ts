@@ -37,9 +37,10 @@ export async function claudeCodeStatus(host: AiHost): Promise<AiStatus> {
     const info = await host.claudeCode.info();
     if (!info.installed) return { mode: "claude-code", state: "missing" };
     const version = info.version ?? "";
-    if (!info.loggedIn) return { mode: "claude-code", state: "signed-out", version };
+    const where = { ...(info.path ? { path: info.path } : {}), ...(info.chosen ? { chosen: true } : {}) };
+    if (!info.loggedIn) return { mode: "claude-code", state: "signed-out", version, ...where };
     const account = info.authMethod ? ACCOUNTS[info.authMethod] : undefined;
-    return { mode: "claude-code", state: "ready", version, ...(account ? { account } : {}) };
+    return { mode: "claude-code", state: "ready", version, ...(account ? { account } : {}), ...where };
   } catch (e) {
     return { mode: "claude-code", state: "error", message: `Rig couldn't check Claude Code on this PC: ${e instanceof Error ? e.message : String(e)}` };
   }
