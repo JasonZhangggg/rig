@@ -177,6 +177,9 @@
   .chat-bar { top: var(--top-bar); gap: 8px 12px; padding: 12px var(--page-pad); }
   .chat-title { display: none; }
   .chat-page.is-empty .chat-main { padding: 28px 0 32px; }
+  /* The field itself is a full finger tall, as tall as the send button beside it. */
+  .chat-composer textarea { min-height: 44px; padding: 12px 0; }
+  .chat-composer.big textarea { min-height: 64px; }
 }
 @media (max-width: 560px) {
   /* On a phone the list hangs from the bar, the width of the screen. */
