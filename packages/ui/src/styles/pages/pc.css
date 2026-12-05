@@ -34,7 +34,13 @@
 .stage-tools .btn[aria-pressed="true"] { background: var(--sel); border-color: transparent; color: var(--text); }
 .stage-tools { position: absolute; z-index: 2; bottom: 16px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 28px); overflow-x: auto; scrollbar-width: none; display: flex; gap: 2px; padding: 4px; border-radius: var(--r-sm); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow-md); }
 
-.customize { position: absolute; z-index: 5; top: 16px; right: 16px; width: 260px; display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-lg); }
+/* Customize sits over the 3D view, so it's frosted like the view's other panels, and opens from the Customize button's corner. */
+.customize { position: absolute; z-index: 5; top: 16px; right: 16px; width: 260px; display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 0; border-radius: var(--r-card);
+  background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
+  transform-origin: top right; animation: customize-in .2s var(--ease-out); }
+@keyframes customize-in { from { opacity: 0; transform: scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .customize { animation: none; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .customize { background: var(--glass-solid); } }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatch { width: 26px; height: 26px; border: 2px solid var(--surface); border-radius: 50%; box-shadow: 0 0 0 1px var(--line-strong); cursor: pointer; transition: box-shadow 150ms ease, transform 160ms var(--ease-out); }
 .swatch:active { transform: scale(.92); }

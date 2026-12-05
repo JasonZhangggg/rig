@@ -4,7 +4,10 @@
 .board-stage { position: absolute; inset: 0; touch-action: none; }
 .board-stage > canvas { display: block; }
 .board-top { position: absolute; z-index: 1; top: 14px; left: 16px; right: 16px; display: grid; gap: 8px; justify-items: start; pointer-events: none; }
-.board-hint { margin: 0; font-size: 12px; }
+/* The hint and the key sit over the board in frosted pills, so they read on the dark board too. */
+.board-hint { margin: 0; padding: 5px 11px; border-radius: var(--r-pill); background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); color: var(--text-2); font-size: 12px;
+  -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur)); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .board-hint, .board-key { background: var(--glass-solid); } }
 /* The board's own marks, drawn small: a filled frame for in use, an outline for free. */
 .board-key {
   display: flex; align-items: center; gap: 6px 12px; margin: 0; padding: 5px 11px; border-radius: var(--r-pill);
@@ -91,16 +94,19 @@
 .gp-model .f-link { flex: none; min-height: 32px; }
 /* "Which card is it?": one row per model with its power plugs. The list scrolls between a fixed title and buttons. */
 .sheet.gp-pick { display: flex; flex-direction: column; overflow: hidden; }
-.gp-pick-list { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 6px; margin: 8px 0 10px; padding: 2px 22px; list-style: none; }
+.gp-pick-list { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 0; margin: 4px 0 8px; padding: 2px 14px; list-style: none; }
+.gp-pick-list li + li { border-top: 1px solid var(--line); }
 .gp-pick-row {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; width: 100%; padding: 10px 14px;
-  border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; width: 100%; min-height: 44px; padding: 11px 8px;
+  border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer;
   transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out);
 }
 .gp-pick-row b { font-size: 14px; font-weight: 500; }
 .gp-pick-row span { color: var(--text-2); white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .gp-pick-row:hover { background: var(--sel); } }
-.gp-pick-row.is-on { border-color: var(--text); background: var(--sel); }
+/* The picked one: its name in full weight and a check, no box. */
+.gp-pick-row.is-on b { font-weight: 600; }
+.gp-pick-row.is-on span::after { content: "✓"; margin-left: 10px; color: var(--text); font-weight: 600; }
 .gp-pick .sheet-foot { padding-top: 8px; }
 .po-pin.is-small { width: calc(var(--po-pin) * .62); height: calc(var(--po-pin) * .62); justify-self: center; align-self: end; }
 /* Six pins a row (the 16-pin plug) fit the card's width. */
