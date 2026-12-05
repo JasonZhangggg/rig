@@ -204,6 +204,8 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .pal-text { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; overflow: hidden; white-space: nowrap; }
 .pal-text b { flex: none; max-width: 70%; overflow: hidden; font-size: 13px; font-weight: 500; text-overflow: ellipsis; }
 .pal-text span { flex: 1; min-width: 0; overflow: hidden; color: var(--text-3); font-size: 12.5px; text-overflow: ellipsis; }
+/* On the picked row's fill the quietest grey falls under AA in dark, so its line steps up a shade. */
+.pal-item[aria-current="true"] .pal-text span { color: var(--text-2); }
 /* Where a row stands, as a dot and its words in their colour: no pill. */
 .pal-badge { flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--text-3); font-size: 12px; font-weight: 500; white-space: nowrap; }
 .pal-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }

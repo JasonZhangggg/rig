@@ -913,17 +913,17 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .dw.tone-dark .callouts[data-mode="callouts"] { --co-ink: var(--on-graphite); --co-halo: color-mix(in srgb, var(--shade) 70%, transparent); }
 
 /* Status, as a pin, a chip or a ruler's dot: terracotta needs a look, red is a problem, ochre is worth knowing. */
-:is(.f-pin, .f-ruler-dot, .f-dot).look { --st: var(--look); --st-bg: var(--look-bg); --st-text: var(--look-text); }
-:is(.f-pin, .f-ruler-dot, .f-dot).bad { --st: var(--red); --st-bg: var(--red-bg); --st-text: var(--red-text); }
-:is(.f-pin, .f-ruler-dot, .f-dot).know { --st: var(--know); --st-bg: var(--know-bg); --st-text: var(--know-text); }
-:is(.f-pin, .f-ruler-dot, .f-dot).good { --st: var(--good); --st-bg: var(--good-bg); --st-text: var(--good-text); }
+:is(.f-pin, .f-ruler-dot, .f-dot).look { --st: var(--look); --st-bg: var(--look-bg); --st-text: var(--look-text); --st-num: var(--on-look); }
+:is(.f-pin, .f-ruler-dot, .f-dot).bad { --st: var(--red); --st-bg: var(--red-bg); --st-text: var(--red-text); --st-num: var(--on-red); }
+:is(.f-pin, .f-ruler-dot, .f-dot).know { --st: var(--know); --st-bg: var(--know-bg); --st-text: var(--know-text); --st-num: var(--on-know); }
+:is(.f-pin, .f-ruler-dot, .f-dot).good { --st: var(--good); --st-bg: var(--good-bg); --st-text: var(--good-text); --st-num: var(--on-good); }
 
 /* Pins and temperatures sit on their part's anchor; scene.ts moves them as the model turns. */
 .f-marks { z-index: 2; pointer-events: none; }
 .f-pin, .f-heat { position: absolute; top: 0; left: 0; pointer-events: auto; }
 .f-pin:not([data-placed]), .f-heat:not([data-placed]) { visibility: hidden; }
 .f-pin { width: 32px; height: 32px; margin: -16px 0 0 -16px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
-.f-pin i { width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; background: var(--st); box-shadow: 0 0 0 2.5px var(--paper), 0 2px 8px color-mix(in srgb, var(--shade) 30%, transparent); color: var(--paper); font: 700 10px/1 var(--font); font-style: normal; transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out); }
+.f-pin i { width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; background: var(--st); box-shadow: 0 0 0 2.5px var(--paper), 0 2px 8px color-mix(in srgb, var(--shade) 30%, transparent); color: var(--st-num, var(--paper)); font: 700 10px/1 var(--font); font-style: normal; transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out); }
 .f-pin[aria-pressed="true"] i { transform: scale(1.25); box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 7px color-mix(in srgb, var(--st) 28%, transparent), 0 2px 8px color-mix(in srgb, var(--shade) 30%, transparent); }
 .f-pin:active i { transform: scale(1.1); }
 .f-leader { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }

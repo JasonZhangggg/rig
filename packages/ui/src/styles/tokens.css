@@ -77,6 +77,8 @@
   --info: var(--h-blue-text); --info-bg: var(--h-blue-tint);
   /* A problem, and a change that can't be undone, or not for sure. */
   --red: #B8423A; --red-text: #9C2F28; --red-bg: color-mix(in srgb, var(--red) 12%, var(--surface));
+  /* A figure on a status solid, like a pin's number: black on the mid-tones, white on red. */
+  --on-good: #000000; --on-look: #000000; --on-know: #000000; --on-red: var(--paper);
   /* A recording someone started, and nothing else. */
   --rec: var(--red);
 
@@ -86,7 +88,8 @@
   --data: #2E2B27; --data-mark: #1D1B18; --data-soft: color-mix(in srgb, var(--data) 14%, transparent);
   /* Chart series: a is the plain reading, b needs a look, c is what's expected. */
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look); --s-c: var(--expected);
-  --s-ink: #111111; --s-c-ink: var(--graphite);
+  /* Words on a hue's solid: black, as the light solids are mid-tones that #111 and white both miss AA on. */
+  --s-ink: #000000; --s-c-ink: var(--graphite);
   --s-track: rgba(64, 54, 40, .10); --s-dim: rgba(64, 54, 40, .07); --s-edge: transparent;
 
   /* Glass: a panel that floats over the 3D PC or beside it, frosted warm white. Its fill alone meets contrast for every
@@ -223,7 +226,7 @@
   --line-strong: rgba(245, 235, 220, .19);
   --text: #F2EEE7;
   --text-2: #C2BBB0;
-  --text-3: #A39C91;
+  --text-3: #AFA89D;
   --accent: #DDD6CB;
   --primary: #F2EEE7;
   --primary-hover: #FFFFFF;
@@ -252,6 +255,7 @@
   --good: #9DB68A; --good-text: #B3C9A2;
   --look: #E48B69; --look-text: #F0A588;
   --red: #EC7B6F; --red-text: #F5A096;
+  --on-good: var(--ink-fixed); --on-look: var(--ink-fixed); --on-know: var(--ink-fixed); --on-red: var(--ink-fixed);
   --data: #DDD6CB; --data-mark: #F2EEE7;
 
   --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);

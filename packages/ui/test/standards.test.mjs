@@ -162,4 +162,21 @@ describe("the shared look", () => {
     expect(all.map(([, p, v]) => `${p} ${v}`).sort()).toEqual(["min-height 44px", "min-width 44px"]);
     expect(all[0][0]).toMatch(/\[role="tab"\]/);
   });
+
+  // In dark, the quietest grey measured 4.06:1 in an open menu ("Desktop" under a PC's name) and 3.63:1 on a picked
+  // search row; a hue's solid under black or white words (a board's slot in use, a drive's share, a Home pin's number)
+  // measured 2.56 to 4.38:1.
+  it("keeps quiet words and words on a hue's solid at AA, in light and dark", () => {
+    const vars = (sel) => { const t = {}; for (const [file, root] of sheets) if (file === "tokens.css") root.walkRules((r) => { if (r.selector === sel) r.walkDecls((d) => { t[d.prop] = d.value; }); }); return t; };
+    const light = vars(":root"), dark = { ...light, ...vars(':root[data-theme="dark"]') };
+    const rgb = (h) => [0, 2, 4].map((i) => parseInt(h.replace("#", "").slice(i, i + 2), 16));
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const ratio = (a, b) => { const x = lum(rgb(a)), y = lum(rgb(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const val = (t, v) => { while (/^var\(/.test(v)) v = t[v.slice(4, -1)]; return v; };
+    expect(ratio(dark["--text-3"], "#3F3B37"), "dark menu").toBeGreaterThanOrEqual(4.5);
+    for (const [t, name] of [[light, "light"], [dark, "dark"]]) {
+      for (const hue of ["--h-green", "--h-orange", "--h-indigo"]) expect(ratio(val(t, t["--s-ink"]), val(t, t[hue])), `${name} ${hue}`).toBeGreaterThanOrEqual(4.5);
+      for (const [st, on] of [["--good", "--on-good"], ["--look", "--on-look"], ["--know", "--on-know"], ["--red", "--on-red"]]) expect(ratio(val(t, t[on]), val(t, t[st])), `${name} ${st}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });

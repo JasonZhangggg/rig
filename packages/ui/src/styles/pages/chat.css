@@ -32,6 +32,7 @@
 .past-list ul { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
 .past-list li { position: relative; display: flex; align-items: center; border-radius: var(--r-sm); }
 .past-list li.is-open { background: var(--sel); }
+.past-list li.is-open .past-open span { color: var(--text-2); }
 .past-open {
   flex: 1; min-width: 0; width: 100%; overflow: hidden; display: flex; flex-direction: column; gap: 2px; padding: 8px 40px 8px 10px; border: 0; border-radius: inherit;
   background: transparent; color: var(--text); text-align: left; cursor: pointer;
