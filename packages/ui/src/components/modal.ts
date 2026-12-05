@@ -1,13 +1,31 @@
 import { useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
 
+/** How many layers are open, so the page stays locked until the last one closes. */
+let locks = 0;
 /**
- * While a dialog is open, everything outside it is inert, so Tab and a screen reader stay inside it,
- * and focus goes back to where it was when it closes.
+ * Holds the page still under a layer: the wheel, a swipe or PageDown over the scrim no longer scroll the page behind,
+ * which stays where it was. The page's scrollbar gutter is kept (base.css), so nothing shifts sideways.
+ */
+export function lockPage(): () => void {
+  const root = document.documentElement;
+  if (locks++ === 0) { root.style.overflow = "hidden"; root.style.overscrollBehavior = "none"; }
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    if (--locks === 0) { root.style.overflow = ""; root.style.overscrollBehavior = ""; }
+  };
+}
+
+/**
+ * While a dialog is open, everything outside it is inert, so Tab and a screen reader stay inside it, the page behind
+ * holds still, and focus goes back to where it was when it closes.
  */
 export function useModal(ref: RefObject<HTMLElement | null>, open: boolean) {
   useLayoutEffect(() => {
     const box = ref.current;
     if (!open || !box) return;
+    const unlock = lockPage();
     // Where focus goes back to. Not the page body, and not a control inside the dialog itself, which an autofocused button
     // already took before this runs (a dialog opened from Ctrl K, whose box is gone by then): with neither, the section
     // or the page's main area below takes it.
@@ -23,6 +41,7 @@ export function useModal(ref: RefObject<HTMLElement | null>, open: boolean) {
     // section it was in, so it never falls to the page.
     const area = back?.closest<HTMLElement>("section, [role=region], [role=dialog]") ?? null;
     return () => {
+      unlock();
       made.forEach((s) => { s.inert = false; });
       if (back?.isConnected) {
         back.focus({ preventScroll: true });

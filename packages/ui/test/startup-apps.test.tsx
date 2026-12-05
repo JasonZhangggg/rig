@@ -25,67 +25,84 @@ async function openFromHome(client = new DemoClient()) {
 }
 
 describe("Startup apps", () => {
-  it("opens from Home's finding with a switch for every app, and nothing to review yet", async () => {
+  it("opens from Home's finding with Rig's suggestions drafted off, and Best left on folded", async () => {
     const { dialog } = await openFromHome();
     expect(dialog.getByText(/8 of 9 start with Windows/)).toBeTruthy();
-    const switches = dialog.getAllByRole("switch");
-    expect(switches).toHaveLength(9);
-    expect(dialog.getByRole("switch", { name: "Steam" }).getAttribute("aria-checked")).toBe("true");
+    const suggests = within(dialog.getByRole("region", { name: "Rig suggests turning off" }));
+    for (const n of ["Steam", "Discord", "Spotify", "Epic Games Launcher", "Adobe Creative Cloud"]) {
+      expect(suggests.getByRole("switch", { name: n }).getAttribute("aria-checked")).toBe("false");
+    }
+    expect(dialog.getAllByText("Game store and launcher · Off after review")).toHaveLength(2);
     expect(dialog.getByRole("switch", { name: "NVIDIA Broadcast" }).getAttribute("aria-checked")).toBe("false");
-    expect(dialog.getAllByText("Game store and launcher · Fine to turn off")).toHaveLength(2);
-    expect(dialog.getByText("Keeps your files backed up to OneDrive · Best left on")).toBeTruthy();
     expect(dialog.getByText("Chat and meetings for work or school")).toBeTruthy();
+    // Best left on is folded until asked for.
+    expect(dialog.queryByRole("switch", { name: "OneDrive" })).toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: /Best left on/ }));
+    expect(dialog.getByRole("switch", { name: "OneDrive" }).getAttribute("aria-checked")).toBe("true");
+    expect(dialog.getByText("Keeps your files backed up to OneDrive · Best left on")).toBeTruthy();
+    expect(dialog.getAllByRole("switch")).toHaveLength(9);
     expect(dialog.getByText(/Nothing changes until you approve the review/)).toBeTruthy();
-    expect((dialog.getByRole("button", { name: "Review changes" }) as HTMLButtonElement).disabled).toBe(true);
+    // The one filled button reviews the five.
+    expect((dialog.getByRole("button", { name: "Review 5 changes" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("reviews only the switches you flipped, and changes nothing until you approve", async () => {
+  it("holds the page still behind it, and lets go when it closes", async () => {
+    const { dialog } = await openFromHome();
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Startup apps" })).toBeNull());
+    expect(document.documentElement.style.overflow).toBe("");
+  });
+
+  it("reviews only the switches as they're set, and changes nothing until you approve", async () => {
     const client = new DemoClient();
     const preview = vi.spyOn(client, "preview");
     const apply = vi.spyOn(client, "apply");
     const { dialog } = await openFromHome(client);
-    fireEvent.click(dialog.getByRole("switch", { name: "Steam" }));
+    // Keep Discord, and turn NVIDIA Broadcast on.
+    fireEvent.click(dialog.getByRole("switch", { name: "Discord" }));
     fireEvent.click(dialog.getByRole("switch", { name: "NVIDIA Broadcast" }));
-    expect(dialog.getByRole("switch", { name: "Steam" }).getAttribute("aria-checked")).toBe("false");
-    expect(dialog.getByText("Game store and launcher · Off after review")).toBeTruthy();
-    // Flipping one back drops it from the review.
-    fireEvent.click(dialog.getByRole("switch", { name: "Discord" }));
-    fireEvent.click(dialog.getByRole("switch", { name: "Discord" }));
-    fireEvent.click(dialog.getByRole("button", { name: "Review 2 changes" }));
+    expect(dialog.getByRole("switch", { name: "Discord" }).getAttribute("aria-checked")).toBe("true");
+    expect(dialog.getByText("Chat and voice for games · Fine to turn off")).toBeTruthy();
+    // Flipping one back and forth leaves it as it was.
+    fireEvent.click(dialog.getByRole("switch", { name: "Microsoft Teams" }));
+    fireEvent.click(dialog.getByRole("switch", { name: "Microsoft Teams" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Review 5 changes" }));
 
-    const sheet = await screen.findByRole("dialog", { name: "Change 2 startup apps?" });
-    expect(preview).toHaveBeenLastCalledWith("demo-atlas", [
+    const sheet = await screen.findByRole("dialog", { name: "Change 5 startup apps?" });
+    const steps = preview.mock.lastCall![1] as Step[];
+    expect(steps).toEqual(expect.arrayContaining([
       { kind: "fix", call: { kind: "startup.app", name: "Steam", enabled: false } },
       { kind: "fix", call: { kind: "startup.app", name: "NVIDIA Broadcast", enabled: true } },
-    ]);
+    ]));
+    expect(JSON.stringify(steps)).not.toMatch(/Discord|Microsoft Teams/);
     expect(within(sheet).getByText("Steam")).toBeTruthy();
     expect(apply).not.toHaveBeenCalled();
 
     // Cancel goes back to the list with the picks kept.
     fireEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
     const list = within(await screen.findByRole("dialog", { name: "Startup apps" }));
-    expect(list.getByRole("switch", { name: "Steam" }).getAttribute("aria-checked")).toBe("false");
+    expect(list.getByRole("switch", { name: "Discord" }).getAttribute("aria-checked")).toBe("true");
     expect(apply).not.toHaveBeenCalled();
   });
 
-  it("sets every app Rig suggests turning off at once, then turns them off once approved", async () => {
+  it("turns off every app Rig suggests once approved", async () => {
     const client = new DemoClient();
     const apply = vi.spyOn(client, "apply");
     const { dialog } = await openFromHome(client);
-    fireEvent.click(dialog.getByRole("button", { name: "Turn off the 5 Rig suggests" }));
     const names = ["Steam", "Discord", "Spotify", "Epic Games Launcher", "Adobe Creative Cloud"];
-    for (const n of names) expect(dialog.getByRole("switch", { name: n }).getAttribute("aria-checked")).toBe("false");
-    for (const n of ["Microsoft Teams", "OneDrive", "Logitech G HUB"]) expect(dialog.getByRole("switch", { name: n }).getAttribute("aria-checked")).toBe("true");
-    expect(dialog.queryByRole("button", { name: /Rig suggests/ })).toBeNull();
+    expect(dialog.getByRole("switch", { name: "Microsoft Teams" }).getAttribute("aria-checked")).toBe("true");
 
     fireEvent.click(dialog.getByRole("button", { name: "Review 5 changes" }));
     const sheet = within(await screen.findByRole("dialog", { name: "Turn off 5 startup apps?" }));
     fireEvent.click(sheet.getByRole("button", { name: "Apply" }));
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
-    expect(apply.mock.calls[0][1] as Step[]).toEqual(offAll(names));
+    const steps = apply.mock.calls[0][1] as Step[];
+    expect(steps).toHaveLength(5);
+    expect(steps).toEqual(expect.arrayContaining(offAll(names)));
     expect(apply.mock.calls[0][2]).toMatchObject({ by: "you" });
 
-    // Done closes the list too; opening it again shows them off.
+    // Done closes the list too; opening it again shows them off, with nothing left to review.
     await screen.findByText("Done: Turned off 5 startup apps.");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: /Search or ask/ }));
@@ -123,7 +140,7 @@ describe("Startup apps", () => {
     const { dialog } = await openFromHome(client);
     for (const s of dialog.getAllByRole("switch")) expect((s as HTMLButtonElement).disabled).toBe(true);
     expect(dialog.queryByRole("button", { name: /^Review/ })).toBeNull();
-    expect(dialog.queryByRole("button", { name: /Rig suggests/ })).toBeNull();
+    expect(dialog.getByRole("switch", { name: "Steam" }).getAttribute("aria-checked")).toBe("true");
     expect(dialog.getByText("Startup apps are changed from the Rig app on Atlas.")).toBeTruthy();
     fireEvent.click(dialog.getByRole("button", { name: "Close" }));
     await act(async () => {});

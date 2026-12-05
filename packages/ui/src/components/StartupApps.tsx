@@ -1,7 +1,9 @@
-// Every app that starts with Windows, with a switch each. Flipping switches only drafts: the primary button opens the
-// review sheet with those changes, and nothing on the PC changes until the person approves it there.
+// Every app that starts with Windows, with a switch each, in three groups: the ones Rig suggests turning off (drafted
+// off when the list opens), the ones up to the person, and the ones best left on (folded). Flipping switches only
+// drafts: the primary button opens the review sheet with those changes, and nothing on the PC changes until the person
+// approves it there.
 import { useEffect, useRef, useState } from "react";
-import { fixSteps, startupGuide, type ActionCall, type StartupAppView } from "@rig/core";
+import { fixSteps, startupGuide, suggestedOff, type ActionCall, type StartupAppView } from "@rig/core";
 import { useActions, useAppSelector, useMachineWord, useUI } from "../state";
 import { Row, Rows } from "./Rows";
 import { useModal } from "./modal";
@@ -34,17 +36,23 @@ function OpenStartupApps() {
   const word = useMachineWord();
   const apps = pc.apps ?? [];
   const canChange = client.caps.applyChanges;
-  // The person's picks, by name. The list keeps the order it opened in, so a row doesn't jump when its switch flips.
-  const [want, setWant] = useState<Record<string, boolean>>({});
+  // The person's picks, by name. Rig's suggestions start drafted off, so the one filled button reviews them; nothing
+  // changes until the review is approved. The list keeps the order it opened in, so a row doesn't jump when its switch flips.
+  const [want, setWant] = useState<Record<string, boolean>>(() => (canChange ? Object.fromEntries(suggestedOff(apps).map((a) => [a.name, false])) : {}));
   const [order] = useState(() => [...apps].sort((a, b) => Number(b.enabled) - Number(a.enabled)).map((a) => a.name));
+  const [showKeep, setShowKeep] = useState(false);
   const [reading, setReading] = useState(false);
-  const reviewBtn = useRef<HTMLButtonElement>(null);
   const place = (name: string) => { const i = order.indexOf(name); return i < 0 ? order.length : i; };
   const list = [...apps].sort((a, b) => place(a.name) - place(b.name));
   const onOf = (a: StartupAppView) => want[a.name] ?? a.enabled;
   const calls: ActionCall[] = list.filter((a) => onOf(a) !== a.enabled).map((a) => ({ kind: "startup.app", name: a.name, enabled: onOf(a) }));
-  const suggested = list.filter((a) => onOf(a) && startupGuide(a.name)?.suggest === "off");
   const startsNow = apps.filter((a) => a.enabled).length;
+  const suggest = (a: StartupAppView) => startupGuide(a.name)?.suggest;
+  const groups: [string, StartupAppView[]][] = [
+    ["Rig suggests turning off", list.filter((a) => suggest(a) === "off")],
+    ["Up to you", list.filter((a) => !suggest(a))],
+  ];
+  const keep = list.filter((a) => suggest(a) === "keep");
 
   const close = () => set({ startupApps: false });
   const busy = reading || !!ui.review;
@@ -71,6 +79,15 @@ function OpenStartupApps() {
   const askRig = () => { close(); ask(STARTUP_QUESTION); };
   const n = calls.length;
 
+  const appRow = (a: StartupAppView) => {
+    const on = onOf(a);
+    return (
+      <Row key={a.name} name={a.name} title={a.name} meta={metaFor(a, on, word)}
+        action={<button type="button" className="switch set-toggle" role="switch" aria-checked={on} aria-label={a.name} disabled={!canChange || busy}
+          onClick={() => setWant((w) => ({ ...w, [a.name]: !on }))}><i /></button>} />
+    );
+  };
+
   return (
     // Hidden while the review sheet is over it, and back as it was when the sheet closes.
     <div className={`scrim${ui.review ? " su-behind" : ""}`} ref={box} onClick={(e) => { if (e.target === e.currentTarget && !busy) close(); }}>
@@ -83,24 +100,26 @@ function OpenStartupApps() {
               ? `${startsNow} of ${apps.length} start with Windows. Turning one off doesn't remove it.`
               : `Rig hasn't read which apps start with Windows on ${pc.name} yet.`}
           </p>
-          {canChange && suggested.length > 0 && (
-            <button className="btn ghost sm su-suggest" type="button" onClick={() => { setWant((w) => ({ ...w, ...Object.fromEntries(suggested.map((a) => [a.name, false])) })); requestAnimationFrame(() => reviewBtn.current?.focus()); }}>
-              {suggested.length === 1 ? "Turn off the one Rig suggests" : `Turn off the ${suggested.length} Rig suggests`}
-            </button>
-          )}
         </div>
         {list.length > 0 && (
           <div className="su-list">
-            <Rows label="Startup apps">
-              {list.map((a) => {
-                const on = onOf(a);
-                return (
-                  <Row key={a.name} name={a.name} title={a.name} meta={metaFor(a, on, word)}
-                    action={<button type="button" className="switch set-toggle" role="switch" aria-checked={on} aria-label={a.name} disabled={!canChange || busy}
-                      onClick={() => setWant((w) => ({ ...w, [a.name]: !on }))}><i /></button>} />
-                );
-              })}
-            </Rows>
+            {groups.map(([label, rows]) => rows.length > 0 && (
+              <section key={label} className="su-group" aria-label={label}>
+                <h3 className="su-group-h"><span>{label}</span><span className="num">{rows.length}</span></h3>
+                <Rows label={label}>{rows.map(appRow)}</Rows>
+              </section>
+            ))}
+            {keep.length > 0 && (
+              <section className="su-group" aria-label="Best left on">
+                <h3 className="su-group-h">
+                  <button type="button" className="su-fold" aria-expanded={showKeep} onClick={() => setShowKeep(!showKeep)}>
+                    <span>Best left on</span><span className="num">{keep.length}</span>
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </button>
+                </h3>
+                {showKeep && <Rows label="Best left on">{keep.map(appRow)}</Rows>}
+              </section>
+            )}
           </div>
         )}
         <p className="note faint su-note">
@@ -110,7 +129,7 @@ function OpenStartupApps() {
           <button className="btn ghost su-ask" type="button" onClick={askRig}>Ask Rig about these</button>
           <button className="btn ghost" type="button" onClick={close}>{canChange && n ? "Cancel" : "Close"}</button>
           {canChange && (
-            <button ref={reviewBtn} className="btn primary" type="button" disabled={!n || busy} onClick={() => void go()}>
+            <button className="btn primary" type="button" disabled={!n || busy} onClick={() => void go()}>
               {reading ? "Reading settings…" : n === 0 ? "Review changes" : n === 1 ? "Review 1 change" : `Review ${n} changes`}
             </button>
           )}
