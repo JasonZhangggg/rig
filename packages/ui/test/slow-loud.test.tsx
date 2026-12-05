@@ -25,6 +25,9 @@ describe("why is it slow or loud", () => {
     const found = within(dialog.getByRole("list", { name: "What Rig found" }));
     expect(found.getByText("Windows Security is scanning in the background")).toBeTruthy();
     expect(found.getByText("MsMpEng.exe uses 10% of the processor")).toBeTruthy();
+    // The top cause's step is the sheet's one filled button.
+    const filled = [...document.querySelectorAll("[role=dialog] .btn.primary")];
+    expect(filled.map((b) => b.textContent)).toEqual(["Ask about settings"]);
     fireEvent.click(found.getByRole("button", { name: "Ask about settings" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /fans are loud/ })).toBeNull());
     expect(await screen.findByText(/^Cyberpunk 2077 keeps my graphics card at 97%/)).toBeTruthy();

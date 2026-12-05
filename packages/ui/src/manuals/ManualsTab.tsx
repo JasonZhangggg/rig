@@ -1,5 +1,5 @@
-// The Manuals tab of My PC: search every manual, one card per part, and the
-// drivers and BIOS Rig read, with the maker's download page.
+// The Manuals tab of My PC: the manuals, one per part, with the search beside their title, then the drivers and BIOS
+// Rig read, with the maker's download page.
 
 import { memo, useState } from "react";
 import { driverRows, laptopDriverNote, type ManualKind } from "@rig/core";
@@ -29,9 +29,13 @@ export const ManualsTab = memo(function ManualsTab() {
   const addHint = laptop ? "For your dock, monitor, mouse or charger" : "For your monitor, case, cooler or anything else";
   return (
     <div className="mt">
-      <section className="mt-search" aria-label="Search the manuals">
-        <input className="input mt-q" type="search" value={q} onChange={(e) => setQ(e.target.value)}
-          placeholder={ready ? (laptop ? 'Like "battery" or "M.2"' : 'Like "front panel" or "M.2"') : "Search the manuals"} aria-label="Search the manuals" />
+      <section aria-labelledby="mt-h">
+        {/* The search sits on the Manuals title's line, so the tab's first row is the thing people come to do. */}
+        <div className="mt-head">
+          <h2 id="mt-h" className="mt-h">Manuals</h2>
+          <input className="input mt-q" type="search" value={q} onChange={(e) => setQ(e.target.value)}
+            placeholder={ready ? (laptop ? 'Like "battery" or "M.2"' : 'Like "front panel" or "M.2"') : "Search the manuals"} aria-label="Search the manuals" />
+        </div>
         {q.trim().length >= 2 && (
           <div className="mt-results" role="region" aria-live="polite" aria-label="Pages that match">
             {error ? <p className="callout warn">{error}</p>
@@ -40,10 +44,6 @@ export const ManualsTab = memo(function ManualsTab() {
               : <p className="muted">No page mentions "{q.trim()}". Try other words, or ask Rig.</p>}
           </div>
         )}
-      </section>
-
-      <section aria-labelledby="mt-h">
-        <h2 id="mt-h" className="mt-h">Manuals</h2>
         {state.manuals == null ? <p className="muted" role="status">Loading manuals…</p> : (
           <>
             {state.loadError && <p className="callout warn mt-error">{state.loadError}</p>}

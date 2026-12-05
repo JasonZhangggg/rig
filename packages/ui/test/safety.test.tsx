@@ -29,7 +29,11 @@ describe("safe and up to date", () => {
     expect(within(rows[2]).getByText("On for every network")).toBeTruthy();
     expect(within(rows[3]).getByText("File History copied 2 days ago")).toBeTruthy();
     expect(rows.flatMap((r) => [...r.querySelectorAll(".chip")]).length).toBe(1);
-    expect(screen.getByText("One thing needs a look · checked 5 minutes ago")).toBeTruthy();
+    // The verdict is the tab's title, and the one row that needs a look is its one filled button, at the foot.
+    expect(screen.getByRole("heading", { level: 2, name: "One thing needs a look" })).toBeTruthy();
+    expect(screen.getByText("Checked 5 minutes ago")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^Ask/ })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Ask about virus protection" }).className).toContain("primary");
     expect(screen.getByRole("link", { name: "Safety" }).getAttribute("aria-current")).toBe("page");
   });
 
@@ -39,10 +43,13 @@ describe("safe and up to date", () => {
     const rows = await rowsOf();
     expect(within(rows[0]).getByText("Last update yesterday · restart waiting")).toBeTruthy();
     expect(rows.flatMap((r) => [...r.querySelectorAll(".chip")]).length).toBe(0);
-    expect(screen.getByText("Nothing needs a look · checked 5 minutes ago")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Nothing needs a look" })).toBeTruthy();
+    // Nothing to look at: one quiet Ask for all four, not one per row.
+    expect(screen.getAllByRole("button", { name: /^Ask/ })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Ask Rig about these" }).className).not.toContain("primary");
   });
 
-  it("says why and what to do in Details, and asks the chat from the row", async () => {
+  it("says why and what to do in Details, and asks the chat about the one that needs a look", async () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     location.hash = "safety";
     render(<RigApp client={new DemoClient()} />);

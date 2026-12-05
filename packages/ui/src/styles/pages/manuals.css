@@ -184,3 +184,19 @@
 .mn-ask-send svg { width: 18px; height: 18px; }
 .mn-ask-send:disabled { background: var(--surface-2); color: var(--text-3); cursor: default; }
 @media (hover: hover) and (pointer: fine) { .mn-ask-send:not(:disabled):hover { background: var(--primary-hover, var(--graphite-2)); } }
+
+/* ---------- Safety tab ----------
+   The verdict is the tab's title, when it was read beside it; the rows; then the tab's one Ask and the note that Rig only
+   reads these. (Its row marks are in pc.css with the rest of My PC's tabs.) */
+.safety .safety-verdict { font: var(--t-title); font-size: 20px; letter-spacing: -.01em; }
+.safety-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
+.safety-foot p { margin: 0; font-size: 13px; }
+.safety-ask { margin-left: calc(-1 * var(--hang)); }
+
+/* ---------- Manuals tab ----------
+   The Manuals title and the search on one line; the pages that match open under them, above the list. */
+.mt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-bottom: 6px; }
+.mt-head .mt-h { margin: 0; }
+.mt-head .mt-q { flex: 0 1 380px; }
+.mt-head + .mt-results { margin: 4px 0 16px; }
+@media (max-width: 640px) { .mt-head .mt-q { flex-basis: 100%; } }
