@@ -11,7 +11,7 @@ import { useTip } from "../components/Tip";
 import { reducedMotion } from "../appearance";
 import { PartManual } from "../manuals/PartManual";
 import { useApp, useTemp, useTempText, useTempUnit } from "../state";
-import { CLEAN_EVERY, daysSince, issueAction, shopCatOf } from "./shared";
+import { CLEAN_EVERY, daysSince, issueAction, partHue, shopCatOf } from "./shared";
 import { PartUpgrade, partOf, type PCUpgrades } from "./upgrades/PCUpgrades";
 import { useHomeIssues, useOpenIssue } from "./overview/widgets";
 import { TempRange, rangePart, roomText, useTempRange, whenText } from "./TempRange";
@@ -26,6 +26,7 @@ import { CardModel } from "./gpu/CardPick";
 import { StorageMap, drivesLine } from "./drives/StorageMap";
 import { BatteryLife, batteryLede } from "./battery/Battery";
 import { Lede, LedeBlock, N, type Fact } from "../components/Lede";
+import { HeatLine, type HeatBand } from "../components/HeatLine";
 
 /** What a part's page leads with: one sentence carrying its readings, and the quieter facts beside it. */
 export interface PartLedeData { say: ReactNode | null; facts: Fact[] }
@@ -36,8 +37,38 @@ function PartLede({ id, part }: { id: string; part: Part }) {
   if (!say && !facts.length) return null;
   return (
     <LedeBlock className={`part-lede${say ? "" : " no-say"}`} facts={facts} factsLabel={`${part.type}: more readings`}>
-      {say && <Lede>{say}</Lede>}
+      {say && (
+        <div className="lede-main">
+          <Lede>{say}</Lede>
+          <PartHeatLine id={id} part={part} />
+        </div>
+      )}
     </LedeBlock>
+  );
+}
+
+/**
+ * Under the sentence, the part's temperature on one thin line from cool to past its limit: where it usually sits at
+ * rest and when busy, the week's hottest as a tick on the graphics card, and the reading now riding along it.
+ */
+function PartHeatLine({ id, part }: { id: string; part: Part }) {
+  const unit = useTempUnit();
+  const read = useTempRange(rangePart(id), part.temp, part.limit);
+  if (part.temp === undefined || !part.limit) return null;
+  const range = read?.range ?? null, peak = range?.peak;
+  // From a little under the coolest thing on it to a little past the limit, as the Heat tab's ribbon runs.
+  const coolest = Math.min(35, range?.resting?.low ?? 99, part.temp);
+  const lo = Math.floor((coolest - 5) / 10) * 10 - 5;
+  const hi = Math.max(part.limit + 8, Math.ceil(Math.max(part.temp, peak?.temp ?? 0)) + 3);
+  const bands: HeatBand[] = [];
+  if (range?.resting) bands.push({ from: range.resting.low, to: range.resting.high, quiet: true });
+  if (range?.busy) bands.push({ from: range.busy.low, to: range.busy.high });
+  const t = (c: number) => formatTemp(c, unit);
+  return (
+    <HeatLine
+      now={part.temp} limit={part.limit} lo={lo} hi={hi} bands={bands} ticks={id === "gpu" && peak ? [peak.temp] : []} hue={partHue(id)} look={part.warn}
+      text={`${t(part.temp)} now, on a line up to its ${t(part.limit)} limit.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}`}
+    />
   );
 }
 
@@ -306,7 +337,7 @@ function Split({ stage, children }: { stage: "board" | "gpu"; children: ReactNod
   }, []);
   return (
     <div className="part-split">
-      <section ref={ref} className="stage-card part-stage" aria-label="3D view"
+      <section ref={ref} className="stage-card part-stage" data-stage={stage} aria-label="3D view"
         onPointerDown={(e) => { down.current = { x: e.clientX, y: e.clientY }; }}
         onPointerUp={(e) => {
           const d = down.current;

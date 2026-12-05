@@ -3,6 +3,7 @@ import { heatTrend, type Game, type GameLibrary, type GameNote, type GameSession
 import { LineChart } from "../../chart";
 import { Icon } from "../../components/common";
 import { Lede, LedeBlock, N, numbered } from "../../components/Lede";
+import { HeatLine } from "../../components/HeatLine";
 import { useActions, useStillPC, useTempUnit } from "../../state";
 import { HeatSooner, heatHeadline, minutes } from "./HeatSooner";
 import { headroomWords, sessionCount } from "./Library";
@@ -66,11 +67,22 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
           note: latest?.hotAfter == null ? `Last time it stayed under ${temp(trend.bands.hot, unit)}.` : `Last time, ${day(latest.from)}. Hot is ${temp(trend.bands.hot, unit)} and up.` },
         { key: "limit", label: "Its limit", value: temp(library.limit, unit) },
       ]}>
+        <div className="lede-main">
         <Lede>
           {cap(`the ${part}`)} sat at <N>{temp(game.typical, unit)}</N> most of the time and peaked at{" "}
           <N tone={game.headroom != null && game.headroom <= 0 ? "look" : game.peak != null && game.peak >= trend.bands.hot ? "know" : null}>{temp(game.peak, unit)}</N>
           {game.headroom != null && <>, {numbered(headroomWords(game.headroom, unit), { tone: game.headroom <= 0 && "look" })}</>}.
         </Lede>
+        {/* The game's heat on one line: its hottest moment riding it, what's typical as a tick, the limit past which it's darker. */}
+        {game.peak != null && (
+          <HeatLine
+            now={game.peak} limit={library.limit} hue={`var(--p-${library.subject})`} look={game.headroom != null && game.headroom <= 0}
+            lo={Math.floor((Math.min(game.typical ?? 60, game.peak, 70) - 22) / 10) * 10} hi={Math.max(library.limit + 6, game.peak + 3)}
+            ticks={game.typical == null ? [] : [game.typical]}
+            text={`Peaked at ${temp(game.peak, unit)}${game.typical != null ? `, ${temp(game.typical, unit)} most of the time` : ""}, on a line up to its ${temp(library.limit, unit)} limit.`}
+          />
+        )}
+        </div>
       </LedeBlock>
 
       {/* One card: every session as squares, then the one picked on the chart. */}
