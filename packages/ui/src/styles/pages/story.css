@@ -10,7 +10,7 @@
 
 .ws-figs { display: flex; gap: 32px; margin-top: 2px; }
 .ws-fig { display: flex; flex-direction: column; gap: 6px; margin: 0; }
-.ws-fig b { font: 300 34px/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.ws-fig b { font: 600 34px/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .ws-fig > span { color: var(--text-3); font-size: 12px; white-space: nowrap; }
 .ws-fig > span .num { color: var(--text-2); font-weight: 500; }
 .ws-fig.look b { color: var(--look-text); }

@@ -23,8 +23,7 @@ describe("The battery on a laptop", { timeout: 25000 }, () => {
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Battery/ }, { timeout: 10000 }));
     expect(await screen.findByRole("tab", { name: "Battery life", selected: true })).toBeTruthy();
-    expect(screen.getByText("Charge")).toBeTruthy();
-    expect(screen.getByText("58%")).toBeTruthy();
+    expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^58% charged\./);
     expect(screen.getByText("Left on battery")).toBeTruthy();
     expect(screen.getByText("at the last hour's rate")).toBeTruthy();
     expect(screen.getByText(/^Went from 100% to 58% in 2 h [12]0 min\. The fastest drop was .+, while (Teams and Chrome|Chrome and Teams) were busy\./)).toBeTruthy();
@@ -189,7 +188,7 @@ describe("The battery's page", () => {
     const panel = await screen.findByRole("tabpanel");
     expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
     expect(document.querySelector(".part-page canvas, .part-page .part-thumb")).toBeNull();
-    const charge = screen.getByText("Charge");
+    const charge = screen.getByText("58%");
     expect(charge.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   }, 25000);
 });

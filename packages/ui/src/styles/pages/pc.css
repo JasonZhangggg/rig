@@ -61,18 +61,9 @@
 .part-kind { color: var(--text-3); font: var(--t-label); margin-bottom: 4px; }
 .detail-note { font-size: 13px; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.live { --bg: var(--surface); --surface-2: var(--card-well); min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px 16px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
-.live > .label { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; color: var(--text-3); font: var(--t-cap); }
-.live > .label::before { content: ""; width: 13px; height: 13px; flex: none; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
-.live[data-kind="clock"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
-.live[data-kind="battery"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='7' width='17' height='10' rx='2'/%3E%3Cpath d='M22 11v2'/%3E%3C/svg%3E"); }
-/* A reading stays on one line, however narrow its tile: "0.28 GHz" once broke onto two on a phone. */
-.live .big { font: 300 34px/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.live-note { margin-top: 6px; color: var(--text-2); font-size: 13px; line-height: 1.35; }
 .live-tick { animation: part-tick .8s var(--ease-out); }
 .live-load { height: 6px; margin-top: 4px; }
 .live-load i { background: var(--data); transition: transform .6s var(--ease-out); }
-.live.warn .big { color: var(--warn); }
 /* A thin meter's hover area: taller than the 6px bar, so the pointer needn't land on it, with no change to the layout. */
 .live-meter, .live-hit, .live-hit > .bar { display: block; }
 .live-hit { margin: -8px 0; padding: 8px 0; }
@@ -148,7 +139,7 @@
 /* My PC's parts: a plain list, each part's temperature large and light at the row's end. */
 .part-txt .pt::before { content: none; }
 .part-txt .pn { padding-left: 0; }
-.part-temp { font-size: 26px; font-weight: 300; letter-spacing: -.035em; }
+.part-temp { font-size: 26px; font-weight: 600; letter-spacing: -.035em; }
 .part-temp.faint { font-size: 14px; font-weight: 500; letter-spacing: 0; }
 
 /* My PC's 3D view, unboxed on the page like Home's: the PC stands on the ground, with the same pins and card over it
@@ -191,18 +182,10 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-head > .part-tabs.in-head { grid-column: 2; grid-row: 1; align-self: end; margin-bottom: 4px; }
 .part-head.has-thumb > .part-tabs.in-head { grid-column: 1 / -1; grid-row: auto; }
 
-/* Three figures across the page, each its own card: icon and label, one thin figure, a short line. */
-.stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.stat-row.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.stat-row.n1 { grid-template-columns: minmax(0, 1fr); max-width: 33%; }
-.live.stat .big { font: var(--t-figure); font-size: 34px; letter-spacing: -.035em; white-space: nowrap; }
-.live.stat .live-note { margin-top: 4px; }
-.live.warn .big { color: var(--look-text); }
-.live[data-kind="temps"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z'/%3E%3C/svg%3E"); }
-.live[data-kind="week"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E"); }
-.live[data-kind="live"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-4l-3 9L9 3l-3 9H2'/%3E%3C/svg%3E"); }
-.live[data-kind="fans"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.6 4.6A2 2 0 1 1 11 8H2M12.6 19.4A2 2 0 1 0 14 16H2M17.5 8a2.5 2.5 0 1 1 2 4H2'/%3E%3C/svg%3E"); }
-.live[data-kind="ram"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='7' width='20' height='10' rx='1'/%3E%3Cpath d='M6 17v3M10 17v3M14 17v3M18 17v3'/%3E%3C/svg%3E"); }
+/* The lede: a sentence carrying the part's readings, with a quiet ruled list of facts at its right. */
+.part-lede { padding: 6px 0 8px; }
+.part-lede .lede { max-width: 34ch; }
+.part-lede.no-say { grid-template-columns: minmax(0, 360px); }
 
 .part-tabs { gap: 24px; margin: 4px 0 0; box-shadow: inset 0 -1px 0 var(--line); }
 .part-tabs button { height: 44px; padding: 0; font-size: 14px; }
@@ -244,7 +227,13 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .mem-slot.is-unknown { box-shadow: none; outline: 1.5px dashed var(--line-strong); outline-offset: -1.5px; }
 /* Fans: a figure per fan, up to four in a row. */
 .part-fans { display: grid; gap: 16px; }
-.fan-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+/* Each fan a ruled line, its speed semibold at the right: a list to read down, not a row of cards. */
+.fan-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 48px; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line-strong); }
+.fan-item { display: flex; align-items: baseline; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.fan-name { color: var(--text-2); font-size: 14px; }
+.fan-note { color: var(--look-text); font-size: 12px; font-weight: 500; }
+.fan-item .n { margin-left: auto; color: var(--text); font: 600 22px/1 var(--font); letter-spacing: -.015em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fan-item.is-off .n { color: var(--text-3); }
 .part-fans > .f-link { justify-self: start; }
 .dust { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .dust p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.45; }
@@ -277,13 +266,6 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-up p { margin: 0; }
 .part-up-title { font: var(--t-title); font-size: 16px; }
 .part-up .detail-actions { margin-top: 6px; }
-/* On a phone each figure is one line: its label and note on the left, the figure on the right, so the tabs come up sooner. */
-@media (max-width: 760px) {
-  .live.stat { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 2px; padding: 12px 16px; }
-  .live.stat > .label { grid-column: 1; margin: 0; }
-  .live.stat .big { grid-column: 2; grid-row: 1 / span 3; font-size: 28px; }
-  .live.stat .live-note, .live.stat .live-meter { grid-column: 1; margin-top: 0; }
-}
 
 /* Storage from an older helper: one bar of how full the drives are, above its rows. */
 .space { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }

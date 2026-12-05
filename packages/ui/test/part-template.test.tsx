@@ -1,6 +1,6 @@
 // Every part's page is built the same way: what it is and its one verdict, three figures, then tabs near the top. The
 // 3D view is only there where it shows something words can't, and the wheel over it scrolls the page.
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -82,13 +82,14 @@ describe("Storage", () => {
 });
 
 describe("The graphics card", () => {
-  it("leads with Home's finding and its next step, then three figures, then its tabs, before any 3D view", async () => {
+  it("leads with Home's finding and its next step, then a sentence with its readings, then its tabs, before any 3D view", async () => {
     await openPart(/^Graphics card/);
-    await screen.findByText("Hottest this week");
+    const lede = await waitFor(() => { const l = document.querySelector(".part-lede .lede"); expect(l?.textContent).toMatch(/hottest this week/); return l!; });
     const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
     expect(tabs).toEqual(["Ports", "Heat", "Specs", "Manual"]);
-    const figures = [...document.querySelectorAll(".stat-row .label")].map((l) => l.textContent);
-    expect(figures).toEqual(["Temperature now", "Hottest this week", "Load"]);
+    // One sentence carries the reading now, the load and the week's hottest; the limit is a quiet fact beside it.
+    expect(lede.textContent).toMatch(/^\d+°C now, (mostly resting|light work|busy|working flat out) at \d+% load\. Its hottest this week was 90°C, /);
+    expect(within(document.querySelector<HTMLElement>(".part-lede .facts")!).getByText("Slows itself down at")).toBeTruthy();
     // The tabs come before the 3D view in the page, so they're in reach without scrolling past it.
     const tablist = screen.getByRole("tablist");
     const view = screen.getByRole("region", { name: "3D view" });
@@ -111,7 +112,10 @@ describe("The processor", () => {
   it("says its room in one line and reads temperature, load and fan once each", async () => {
     await openPart(/^Processor and cooler/);
     expect(screen.getByText(/^\d+° to spare (at its hottest|now)$/)).toBeTruthy();
-    expect([...document.querySelectorAll(".stat-row .label")].map((l) => l.textContent)).toEqual(["Temperature now", "Load", "Fan"]);
+    // The temperature and load in the sentence, the fan once, among the facts.
+    expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^\d+°C now, .+ at \d+% load\./);
+    expect([...document.querySelectorAll(".part-lede .fact dt")].map((l) => l.textContent)).toEqual(["Slows itself down at", "Fan", "Clock"]);
+    expect(screen.getAllByText(/ rpm$/)).toHaveLength(1);
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Heat", "Specs", "Manual"]);
     expect(screen.queryByText(/3D shape from its size/)).toBeNull();
   });
@@ -120,8 +124,8 @@ describe("The processor", () => {
 describe("The motherboard", () => {
   it("says its temperature once, as a figure, with the BIOS it runs as the line under its name", async () => {
     await openPart(/^Motherboard/);
-    const now = [...document.querySelectorAll(".stat-row .live")].find((t) => t.querySelector(".label")?.textContent === "Temperature")!;
-    const reading = now.querySelector(".big")!.textContent!;
+    const reading = document.querySelector(".part-lede .lede .n")!.textContent!;
+    expect(reading).toMatch(/^\d+°C$/);
     expect(document.querySelector(".part-head")!.textContent).not.toContain(reading);
     expect(screen.getByText(/^BIOS /)).toBeTruthy();
   });

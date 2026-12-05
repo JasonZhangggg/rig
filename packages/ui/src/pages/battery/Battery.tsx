@@ -1,5 +1,5 @@
-// A laptop's battery on its part page: the charge and how long it lasts as
-// big figures, then a tab with today's story on battery, how much each recent
+// A laptop's battery on its part page: the charge in a sentence, how long it lasts
+// beside it, then a tab with today's story on battery, how much each recent
 // sleep used, and the few changes that would stretch it, each through the
 // usual review. Desktops have none.
 
@@ -7,23 +7,23 @@ import { useState } from "react";
 import { fixSteps, perHourText, sleepCause, sleepMeta, sleepTitle, sleepWhen, type BatterySaver, type BatteryView, type ChargeOffer, type HelperStep, type PreviewReply, type SleepView, type StepOutcome } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { Row, Rows } from "../../components/Rows";
-import type { Stat } from "../PartPage";
+import { N } from "../../components/Lede";
+import type { PartLedeData } from "../PartPage";
 import { useActions, useApp, useAppSelector, useMachineWord } from "../../state";
 
-/** The battery's figures for the top of its page: the charge and the time left. */
-export function batteryStats(b: BatteryView): Stat[] {
-  const out: Stat[] = [];
+/** The battery's lede: the charge and what it's doing in a sentence, the time left as a fact beside it. */
+export function batteryLede(b: BatteryView): PartLedeData {
+  let say = null;
   if (b.level != null) {
     const how = b.state === "discharging" && b.watts != null ? `Drawing ${b.watts} W`
       : b.state === "charging" && b.watts != null ? `Charging at ${Math.round(b.watts)} W`
-      // The charge is the figure, so held short of full it says what Windows says, not the number again.
+      // The charge is the number, so held short of full it says what Windows says, not the number again.
       : b.state === "plugged" ? (b.level < 99 ? "Plugged in, not charging" : b.time?.text) : undefined;
-    out.push({ key: "charge", kind: "battery", label: "Charge", figure: `${b.level}%`, tick: b.level, note: how,
-      meter: { value: b.level, tip: { rows: [{ name: "Charge", value: `${b.level}%` }], ...(b.charge ? { note: b.charge.line } : {}) } } });
+    say = <><N tick={b.level} tone={b.level <= 15 && "look"}>{b.level}%</N> charged.{how && <> <span>{how}</span>.</>}</>;
   }
   // Last night's sleep is said once, on its row under Battery life, where it can be acted on.
-  if (b.time?.figure) out.push({ key: "time", kind: "clock", label: b.time.label ?? "Time", figure: b.time.figure, note: b.time.basis });
-  return out;
+  const facts = b.time?.figure ? [{ key: "time", label: b.time.label ?? "Time", value: b.time.figure, note: b.time.basis }] : [];
+  return { say, facts };
 }
 
 /** The Battery life tab: what drained it today, and ways to make it last longer. */

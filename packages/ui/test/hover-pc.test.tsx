@@ -65,11 +65,11 @@ describe("hover cards on My PC", { timeout: 40000 }, () => {
     expect(await hover(within(ribbon).getByText("Near the limit"))).toMatch(/^Near the limit\d+ to 88°C$/);
   });
 
-  it("reads the load bar with what the figure means", async () => {
+  it("says the load with what it means, in the page's sentence", async () => {
     await show("pc");
     await openPart(/^Graphics card/);
-    const load = await screen.findByText("Load");
-    expect(await hover(load.parentElement!.querySelector(".live-hit")!)).toMatch(/^Load\d+%(Mostly resting|Light work|Busy|Working flat out)$/);
+    const lede = await waitFor(() => { const l = document.querySelector(".part-lede .lede"); expect(l).toBeTruthy(); return l!; });
+    expect(lede.textContent).toMatch(/(mostly resting|light work|busy|working flat out) at \d+% load/);
   });
 
   it("gives each share of a drive its size and share, and the free space its own", async () => {
@@ -114,18 +114,18 @@ describe("hover cards on My PC", { timeout: 40000 }, () => {
     expect(card()).toBeNull();
   });
 
-  it("reads a laptop's charge bar", async () => {
+  it("says a laptop's charge in the page's sentence", async () => {
     await show("pc", "demo-pebble");
     await openPart(/^Battery/);
-    const charge = await screen.findByText("Charge");
-    expect(await hover(charge.parentElement!.querySelector(".live-hit")!)).toMatch(/^Charge58%/);
+    const lede = await waitFor(() => { const l = document.querySelector(".part-lede .lede"); expect(l).toBeTruthy(); return l!; });
+    expect(lede.textContent).toMatch(/^58% charged\./);
   });
 
-  it("reads a temperature against its limit, and each share of the space bar, from an older helper", async () => {
+  it("says a temperature against its limit, and reads each share of the space bar, from an older helper", async () => {
     await show("pc", undefined, olderHelper());
     await openPart(/^Power supply/);
-    const meter = await screen.findByRole("img", { name: "18° under its 70°C limit" });
-    expect(await hover(meter.querySelector(".live-hit")!)).toBe("TemperatureNow52°CLimit70°C");
+    const lede = await waitFor(() => { const l = document.querySelector(".part-lede .lede"); expect(l).toBeTruthy(); return l!; });
+    expect(lede.textContent).toBe("52°C now, 18° under its 70°C limit.");
     cleanup();
     await show("pc", undefined, olderHelper());
     await openPart(/^Storage/);

@@ -1,5 +1,5 @@
-// One part's page on My PC, built the same way for every part: a head with what it is and its one verdict, three
-// figures across the page, then the tabs and what the picked tab holds. The 3D view is only there where it shows
+// One part's page on My PC, built the same way for every part: a head with what it is and its one verdict, a lede
+// sentence that carries its readings with a quiet list of facts beside it, then the tabs and what the picked tab holds. The 3D view is only there where it shows
 // something the words can't: the board's slots and cables and the graphics card's ports, big and kept in view; a small
 // picture of the part in the head for the processor, the graphics card and the case; nothing for the rest.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -24,49 +24,20 @@ import { GpuPorts } from "./gpu/GpuPorts";
 import { gpuStage, useCard } from "./gpu/gpuStage";
 import { CardModel } from "./gpu/CardPick";
 import { StorageMap, drivesLine } from "./drives/StorageMap";
-import { BatteryLife, batteryStats } from "./battery/Battery";
+import { BatteryLife, batteryLede } from "./battery/Battery";
+import { Lede, LedeBlock, N, type Fact } from "../components/Lede";
 
-/** One of a part's three figures: a small icon and a quiet label, one big thin figure, a short line under it. */
-export interface Stat {
-  key: string;
-  /** Which icon the label carries (pc.css). */
-  kind: string;
-  label: string;
-  figure: ReactNode;
-  note?: ReactNode;
-  /** Needs a look: the figure in terracotta. */
-  look?: boolean;
-  /** A thin meter under the figure, 0 to 100, with what pointing at it says. */
-  meter?: { value: number; label?: string; tip: { title?: string; rows: { name: string; value: string }[]; note?: string } };
-  /** A reading that changes: it darkens for a moment when it does. */
-  tick?: string | number;
-}
+/** What a part's page leads with: one sentence carrying its readings, and the quieter facts beside it. */
+export interface PartLedeData { say: ReactNode | null; facts: Fact[] }
 
-/** The row's columns follow how many figures it has. */
-const COUNT = ["n0", "n1", "n2", "n3"];
-
-/** The row of figures across the top of a part's page. */
-export function StatRow({ stats }: { stats: Stat[] }) {
-  const t = useTip();
-  if (!stats.length) return null;
+/** The lede under a part's head: the sentence wide, the facts a narrow ruled column at its right. */
+function PartLede({ id, part }: { id: string; part: Part }) {
+  const { say, facts } = usePartLede(id, part);
+  if (!say && !facts.length) return null;
   return (
-    <div className={`stat-row ${COUNT[Math.min(3, stats.length)]}`}>
-      {stats.slice(0, 3).map((s) => (
-        <div key={s.key} className={`live stat${s.look ? " warn" : ""}`} data-kind={s.kind}>
-          <span className="label">{s.label}</span>
-          <span key={s.tick} className={`big${s.tick !== undefined ? " live-tick" : ""}`}>{s.figure}</span>
-          {s.meter && (
-            <span className="live-meter" role={s.meter.label ? "img" : undefined} aria-label={s.meter.label}>
-              <span className="live-hit" {...t.on(s.meter.tip)}>
-                <span className="bar live-load" aria-hidden="true"><i style={{ transform: `translateX(${Math.min(100, Math.max(0, s.meter.value)) - 100}%)` }} /></span>
-              </span>
-            </span>
-          )}
-          {s.note && <span className="live-note">{s.note}</span>}
-        </div>
-      ))}
-      {t.node}
-    </div>
+    <LedeBlock className={`part-lede${say ? "" : " no-say"}`} facts={facts} factsLabel={`${part.type}: more readings`}>
+      {say && <Lede>{say}</Lede>}
+    </LedeBlock>
   );
 }
 
@@ -134,7 +105,7 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
   return (
     <div className={`page pc-page is-part part-page${big ? " has-stage" : ""}`} data-part={id}>
       <PartHead part={part} id={id} thumb={thumb} tabs={inHead ? tabList : null} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
-      <StatRow stats={useStats(id, part)} />
+      <PartLede id={id} part={part} />
       {!inHead && tabs.length > 1 && tabList}
       <div className="part-body" role="tabpanel" aria-label={tabs.find(([t]) => t === tab)?.[1]}>
         <TabBody id={id} part={part} tab={tab} ideas={ideas} ups={ups} onTab={pickTabBy} />
@@ -213,9 +184,9 @@ function statusLine(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"],
     return bios ? `BIOS ${bios}` : null;
   }
   if (id === "ram") {
-    const slots = spec(part, "Slots used"), use = spec(part, "In use"), total = spec(part, "Total");
-    const inUse = use && total ? `${use.replace(/ GB$/, "")} of ${total} in use` : null;
-    return [slots ? `${slots} slots` : null, inUse].filter(Boolean).join(", ") || null;
+    // How much is in use leads the page as its sentence, so the line under the name is the slots it fills.
+    const slots = spec(part, "Slots used");
+    return slots ? `${slots} slots filled` : null;
   }
   if (id === "ssd" && pc.drives?.length) return drivesLine(pc.drives);
   if (id === "fans") {
@@ -238,50 +209,54 @@ function fanFigures(part: Part) {
   return part.specs.filter(([k, v]) => /rpm/.test(v) && /fan/i.test(k)).map(([k, v]) => ({ name: k, rpm: Number(v.replace(/[^\d]/g, "")) || 0, text: v }));
 }
 
-/** Up to three figures across the top, from the readings the part has. */
-function useStats(id: string, part: Part): Stat[] {
+const lowerFirst = (t: string) => (/^(Yesterday|Today|Earlier|Last)\b/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+
+/** The sentence a part's page leads with, from the readings it has, and the facts that don't fit in it. */
+function usePartLede(id: string, part: Part): PartLedeData {
   const { pc } = useApp();
   const temp = useTemp();
   const unit = useTempUnit();
   const read = useTempRange(rangePart(id), part.temp, part.limit);
-  if (id === "battery" && pc.battery) return batteryStats(pc.battery);
+  const none: PartLedeData = { say: null, facts: [] };
+  if (id === "battery" && pc.battery) return batteryLede(pc.battery);
+  // Storage says each drive's readings in its own lede; fans one figure per fan in their body.
+  if ((id === "ssd" && pc.drives?.length) || (id === "fans" && fanFigures(part).length)) return none;
+  const fan: Fact[] = part.fan ? [{ key: "f", label: "Fan", value: `${part.fan.toLocaleString("en-US")} rpm`, tick: part.fan }] : [];
+  const clock: Fact[] = part.clock ? [{ key: "c", label: "Clock", value: part.clock }] : [];
+  const load = part.load;
+  const loadBit = load !== undefined ? <>, {loadWords(load).toLowerCase()} at <N tick={load}>{load}%</N> load</> : null;
   if (id === "ram") {
     const use = spec(part, "In use"), total = spec(part, "Total"), speed = spec(part, "Speed");
-    if (!use || !total || !speed) return [];
-    return [
-      { key: "use", kind: "live", label: "In use", figure: use, note: part.load !== undefined ? `${Math.round(part.load)}% of ${total}` : undefined, meter: part.load !== undefined ? { value: part.load, tip: { rows: [{ name: "In use", value: `${Math.round(part.load)}%` }] } } : undefined, tick: use },
-      { key: "total", kind: "ram", label: "Total", figure: total, note: spec(part, "Slots used") ? `${spec(part, "Slots used")} slots used` : undefined },
-      { key: "speed", kind: "clock", label: "Speed", figure: speed },
-    ];
+    if (!use || !total) return none;
+    return {
+      say: <><N tick={use}>{use}</N> of <N>{total}</N> in use{load !== undefined && <>, about <N tick={Math.round(load)}>{Math.round(load)}%</N></>}.</>,
+      facts: speed ? [{ key: "speed", label: "Speed", value: speed }] : [],
+    };
   }
-  // Storage with a drive map says each drive's readings on its card.
-  if (id === "ssd" && pc.drives?.length) return [];
-  // Fans show one figure per fan in their body, so a lone "Fan" figure above them would repeat one.
-  if (id === "fans" && fanFigures(part).length) return [];
-  const ranged = id === "cpu" || id === "gpu";
-  const out: Stat[] = [];
-  if (part.temp !== undefined && ranged) {
-    out.push({ key: "t", kind: "temps", label: "Temperature now", figure: temp(part.temp), tick: Math.round(part.temp), look: part.warn,
-      note: part.limit ? `It slows itself down from ${formatTemp(part.limit, unit)}` : undefined });
-  } else if (part.temp !== undefined) {
-    // A part with no week of history: the reading against its limit, where it has one.
-    const words = part.limit ? limitWords(part.temp, part.limit, unit) : undefined;
-    out.push({ key: "t", kind: "temps", label: "Temperature", figure: temp(part.temp), tick: Math.round(part.temp), look: part.warn,
-      meter: part.limit ? { value: (part.temp / part.limit) * 100, label: words, tip: { title: "Temperature", rows: [{ name: "Now", value: temp(part.temp) }, { name: "Limit", value: temp(part.limit) }] } } : undefined,
-      note: words });
-  } else if (part.asleep) {
-    out.push({ key: "t", kind: "temps", label: "Temperature", figure: "Asleep", note: "Off to save power" });
+  if (part.temp === undefined) {
+    if (part.asleep) return none;
+    return { say: load !== undefined ? <>{cap(loadWords(load).toLowerCase())} at <N tick={load}>{load}%</N> load.</> : null, facts: [...fan, ...clock] };
   }
-  const peak = read?.range?.peak;
-  if (id === "gpu" && peak && part.limit) {
-    const at = read!.room.from === "week" && read!.room.at ? whenText(read!.room.at, read!.room.game ?? undefined) : peak.at ? whenText(peak.at) : undefined;
-    out.push({ key: "peak", kind: "week", label: "Hottest this week", figure: temp(peak.temp), look: peak.temp >= part.limit - HOT_MARGIN, note: at });
+  const now = <N tick={Math.round(part.temp)} tone={part.warn && "look"}>{temp(part.temp)}</N>;
+  if (id === "cpu" || id === "gpu") {
+    const peak = read?.range?.peak;
+    const at = peak && (read!.room.from === "week" && read!.room.at ? whenText(read!.room.at, read!.room.game ?? undefined) : peak.at ? whenText(peak.at) : undefined);
+    const hot = !!peak && !!part.limit && peak.temp >= part.limit - HOT_MARGIN;
+    return {
+      say: <>{now} now{loadBit}.{peak && <> Its hottest this week was <N tone={hot && "look"}>{temp(peak.temp)}</N>{at && `, ${lowerFirst(at)}`}.</>}</>,
+      facts: [...(part.limit ? [{ key: "limit", label: "Slows itself down at", value: formatTemp(part.limit, unit) }] : []), ...fan, ...clock],
+    };
   }
-  if (part.load !== undefined) out.push({ key: "l", kind: "live", label: "Load", figure: `${part.load}%`, tick: part.load, note: loadWords(part.load), meter: { value: part.load, tip: { rows: [{ name: "Load", value: `${part.load}%` }], note: loadWords(part.load) } } });
-  if (part.fan) out.push({ key: "f", kind: "fans", label: "Fan", figure: `${part.fan.toLocaleString("en-US")} rpm` });
-  if (!ranged && part.tempMax !== undefined) out.push({ key: "m", kind: "week", label: "Highest today", figure: temp(part.tempMax) });
-  if (part.clock) out.push({ key: "c", kind: "clock", label: "Clock", figure: part.clock });
-  return out.slice(0, 3);
+  // A part with no week of history: the reading against its limit, where it has one.
+  return {
+    say: <>{now} now{part.limit ? `, ${limitWords(part.temp, part.limit, unit)}` : ""}.</>,
+    facts: [
+      ...(load !== undefined ? [{ key: "l", label: "Load", value: `${load}%`, note: loadWords(load), tick: load }] : []),
+      ...fan,
+      ...(part.tempMax !== undefined ? [{ key: "m", label: "Highest today", value: temp(part.tempMax) }] : []),
+      ...clock,
+    ],
+  };
 }
 
 /** What the picked tab holds. */
@@ -424,7 +399,7 @@ function FansBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades["
     <div className="part-fans">
       {fans.length > 0 && (
         <ListSection label="Fans" first={4} listClass="fan-row">
-          {fans.map((f) => <li key={f.name} className="live stat" data-kind="fans"><span className="label">{f.name}</span><span className="big">{f.text}</span>{f.rpm === 0 && <span className="live-note">Not spinning</span>}</li>)}
+          {fans.map((f) => <li key={f.name} className={`fan-item${f.rpm === 0 ? " is-off" : ""}`}><span className="fan-name">{f.name}</span>{f.rpm === 0 && <span className="fan-note">Not spinning</span>}<b className="n">{f.text}</b></li>)}
         </ListSection>
       )}
       <div className="part-cols">

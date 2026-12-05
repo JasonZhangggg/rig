@@ -804,7 +804,7 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .dw .pl-head > div:first-child { display: contents; }
 .dw .pl-head h2 { order: 0; }
 .dw .pl-figure { order: 1; display: flex; align-items: baseline; justify-content: flex-start; gap: 8px; margin-top: 10px; text-align: left; }
-.dw .pl-figure b { font: 300 40px/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.dw .pl-figure b { font: 600 40px/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .dw .pl-figure.look b { color: var(--text); }
 .dw .pl-figure.look span { color: var(--warn); }
 .dw .pl-figure span { color: var(--text); font: 600 14px/1 var(--font); }
@@ -971,7 +971,7 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .f-read { min-width: 0; min-height: 44px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px; row-gap: 2px; padding: 10px 0; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
 .f-read + .f-read { border-top: 1px solid var(--line); }
 .f-read > span { color: var(--text-2); font: 500 13px/18px var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 150ms ease; }
-.f-read b { display: inline-flex; align-items: flex-start; gap: 2px; font: 300 24px/1 var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.f-read b { display: inline-flex; align-items: flex-start; gap: 2px; font: 600 24px/1 var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .f-read b .warm-mark { margin-top: 3px; }
 .f-read small { grid-column: 1 / -1; color: var(--text); font-size: 13px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
 .f-read.hot b { color: var(--warn); }

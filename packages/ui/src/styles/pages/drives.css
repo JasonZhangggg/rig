@@ -14,7 +14,7 @@
 .sm-health-word:not([class~="is-ok"])::before { background: var(--look); }
 
 /* The headline: the free space in the person's own games. */
-.sm-room { margin: 4px 0 0; font: 300 26px/1.15 var(--font); letter-spacing: -.025em; text-wrap: balance; }
+.sm-room { margin: 4px 0 0; font: 600 26px/1.15 var(--font); letter-spacing: -.025em; text-wrap: balance; }
 
 .sm-bar { display: flex; gap: 2px; height: 14px; overflow: hidden; border-radius: var(--r-sm); }
 .sm-bar i { position: relative; flex-basis: 0; min-width: 3px; transition: opacity .15s var(--ease-out); }
@@ -40,7 +40,7 @@
 .sm-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 2px 0 0; }
 .sm-figs div { display: grid; gap: 2px; }
 .sm-figs dt { color: var(--text-3); font: var(--t-label); }
-.sm-figs dd { margin: 0; font: 300 22px/1.1 var(--font); letter-spacing: -.02em; }
+.sm-figs dd { margin: 0; font: 600 22px/1.1 var(--font); letter-spacing: -.02em; }
 
 .sm-more-btn { justify-self: start; min-height: 32px; }
 .sm-more { display: grid; gap: 14px; padding: 4px 0 6px; border-top: 1px solid var(--line); padding-top: 14px; }
@@ -76,7 +76,7 @@
 .fs-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin-bottom: 4px; }
 .fs-head { display: grid; gap: 4px; }
 .fp-main .fs .fs-label { margin: 0; color: var(--text-3); font: var(--t-cap); }
-.fs-big { margin: 0; font: 300 26px/1.15 var(--font); letter-spacing: -.025em; }
+.fs-big { margin: 0; font: 600 26px/1.15 var(--font); letter-spacing: -.025em; }
 .fs-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 2px 0 0; font-size: 13px; }
 .fs-tip { margin: 2px 0 6px; font-size: 13px; line-height: 1.4; }
 .fs-steps { display: grid; gap: 4px; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.45; }

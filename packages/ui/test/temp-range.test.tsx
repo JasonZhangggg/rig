@@ -30,8 +30,8 @@ describe("Temperature range", { timeout: 40000 }, () => {
     const box = await openPart(/^Graphics card/);
     // Atlas's card hit 90°C in Cyberpunk this week, past the 88°C where it slows itself down. The page's figures say
     // so once, apart from the reading now; the ribbon under them doesn't repeat them.
-    const figures = document.querySelector(".stat-row")!;
-    expect(figures.textContent).toMatch(/^Temperature now\d+°CIt slows itself down from 88°CHottest this week90°CYesterday in Cyberpunk 2077Load/);
+    const lede = document.querySelector(".part-lede")!;
+    expect(lede.textContent).toMatch(/^\d+°C now, .+ load\. Its hottest this week was 90°C, yesterday in Cyberpunk 2077\.Slows itself down at88°C/);
     expect(within(box).getAllByText("Now").length).toBeGreaterThan(0);
     expect(within(box).queryByText("Yesterday in Cyberpunk 2077.")).toBeNull();
     const ribbon = within(box).getByRole("img");

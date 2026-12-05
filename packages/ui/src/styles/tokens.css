@@ -102,16 +102,21 @@
   --r-glass: var(--r-menu);
   --shadow-glass: 0 1px 2px rgba(64, 54, 40, .06), 0 10px 30px rgba(64, 54, 40, .10);
 
-  /* Type: hierarchy comes from weight and color, not size. The page's name in its bar, the one lead line a page may
-     open with, a section's title, a headline number, and labels. Body text is --fs. */
-  --t-page: 300 40px/1.06 var(--font);
+  /* Type: hierarchy comes from size and weight, set with confidence: a page's name, the lede sentence that leads a
+     page and carries its numbers, a section's title, a figure, and labels. Numbers are semibold and tabular, never
+     thin. Body text is --fs. */
+  --t-page: 650 40px/1.06 var(--font);
+  --t-lede: 500 29px/1.22 var(--font);
+  --t-lede-sm: 500 21px/1.3 var(--font);
   --t-lead: 600 22px/1.25 var(--font);
   --t-title: 600 15px/1.35 var(--font);
-  --t-figure: 300 30px/1 var(--font);
+  --t-figure: 600 26px/1.05 var(--font);
   --t-label: 500 12px/1.3 var(--font);
-  /* Home's huge thin name, and a big thin reading beside the PC. */
-  --t-hero: 250 76px/.95 var(--font);
-  --t-big: 250 44px/1 var(--font);
+  /* The weight a number takes inside a sentence. */
+  --w-n: 650;
+  /* Home's big name, and a big reading beside the PC. */
+  --t-hero: 700 76px/.95 var(--font);
+  --t-big: 600 40px/1 var(--font);
   /* A card's label: small and quiet, in sentence case. */
   --t-cap: 500 12px/16px var(--font);
   --cap-space: 0;
