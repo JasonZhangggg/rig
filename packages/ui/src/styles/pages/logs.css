@@ -1,15 +1,17 @@
 .lg-page { gap: 32px; }
 
 /* The glance: one big number per thing that went wrong and when it last happened. Each is a filter. */
+/* Each is a card as on Home: what it is, small and quiet with a dot in its status color, one big thin count, and when
+   it last happened. Picked, the card takes an ink ring. */
 .lg-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-.lg-tile { display: grid; align-content: start; gap: 3px; min-height: 0; padding: 16px 18px; border: 1px solid transparent; border-radius: calc(var(--r) + 4px); background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s ease, border-color .15s ease, transform .16s var(--ease-out); }
+.lg-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 0; padding: 14px 18px 16px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: box-shadow .15s ease, transform .16s var(--ease-out); }
 .lg-tile:active { transform: scale(.98); }
-.lg-tile[aria-pressed="true"] { border-color: var(--text); background: var(--surface-2); }
-.lg-tile-n { margin-bottom: 4px; font: 500 32px/1 var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.lg-tile.look .lg-tile-n { color: var(--look-text); }
-.lg-tile.quiet .lg-tile-n { color: var(--text-2); }
-.lg-tile-label { font-size: 14px; font-weight: 500; line-height: 1.3; }
-.lg-tile-when { color: var(--text-3); font-size: 12px; }
+.lg-tile[aria-pressed="true"] { box-shadow: var(--shadow-card), inset 0 0 0 1.5px var(--text); }
+.lg-tile-label { order: -1; display: flex; align-items: center; gap: 6px; color: var(--text-3); font: var(--t-cap); }
+.lg-tile-label::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--text-3); }
+.lg-tile.look .lg-tile-label::before { background: var(--look); }
+.lg-tile-n { margin: 10px 0 8px; font: 300 40px/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.lg-tile-when { color: var(--text-2); font-size: 13px; }
 .lg-h { font: var(--t-title); letter-spacing: -.01em; }
 
 /* Used by a recording's page: its one-line finding. */
@@ -19,7 +21,8 @@
 /* The list's head: its count, the filters in force and what the picked count means. */
 .lg-ev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 28px; }
 .lg-ev-head .num { margin-left: 2px; font-weight: 500; }
-.lg-chip { gap: 8px; padding: 0 6px 0 10px; border: 0; color: var(--text); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; animation: lg-in .18s var(--ease-out); }
+/* A filter in force: its word and a small ×, plain text, no badge. */
+.lg-chip.chip { gap: 4px; height: 28px; padding: 0 2px 0 0; border: 0; background: none; box-shadow: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; animation: lg-in .18s var(--ease-out); }
 .lg-chip span { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: var(--text-3); font-size: 14px; line-height: 1; }
 @media (hover: hover) and (pointer: fine) { .lg-chip:hover span { background: var(--line); color: var(--text); } }
 @keyframes lg-in { from { opacity: 0; translate: 0 -3px; } to { opacity: 1; translate: 0 0; } }
@@ -74,7 +77,14 @@
 .rec-progress .bar i { background: var(--s-a); transition: transform 1s linear; }
 .rec-live::before { animation: rec-pulse 1.6s infinite ease-in-out; }
 @keyframes rec-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
-@media (hover: hover) and (pointer: fine) { .lg-tile:not([aria-pressed="true"]):hover { background: var(--hover); } }
+@media (hover: hover) and (pointer: fine) { .lg-tile:not([aria-pressed="true"]):hover { box-shadow: var(--shadow-card), inset 0 0 0 1px var(--line-strong); } }
+/* All and Problems: underlined text tabs, as in the page's head. */
+.lv-tools .counts { gap: 18px; margin: 0; }
+.lv-tools .count { height: 32px; padding: 0; border-radius: 0; background: none; box-shadow: inset 0 -2px 0 transparent; color: var(--text-2); }
+.lv-tools .count[aria-pressed="true"] { background: none; box-shadow: inset 0 -2px 0 var(--text); color: var(--text); }
+.lv-tools .count .count-n { color: inherit; }
+.lv-tools .count:focus-visible { outline-offset: 2px; border-radius: var(--r-sm); }
+@media (hover: hover) and (pointer: fine) { .lv-tools .count:not([aria-pressed="true"]):hover { color: var(--text); } }
 @media (prefers-reduced-motion: reduce) {
   .rec-live::before, .lg-chip { animation: none; }
   .lg-all-toggle svg, .lg-tile { transition: none; }
@@ -154,11 +164,12 @@
 .rc-log h1 { font-size: 26px; }
 .rc-when { margin: 4px 0 0; color: var(--text-2); font-size: 14px; }
 .rc-asked { margin: 4px 0 0; font-size: 13px; }
-.rc-figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px 24px; margin: 0; }
-.rc-figs div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.rc-figs dt { color: var(--text-3); font-size: 12px; font-weight: 500; }
-.rc-figs dd { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
-.rc-fig { font: var(--t-figure) !important; font-size: 1.75rem !important; }
+/* The recording's key readings, each a card as on Home: a quiet label, one big thin figure, a few words. */
+.rc-figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin: 0; }
+.rc-figs > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 18px 16px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.rc-figs dt { margin-bottom: 6px; color: var(--text-3); font: var(--t-cap); }
+.rc-figs dd { margin: 0; color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
+.rc-fig { color: var(--text) !important; font: 300 34px/1 var(--font) !important; letter-spacing: -.035em; }
 .rc-fig.look { color: var(--look-text); }
 .rc-fig.text { font-size: 1.05rem !important; line-height: 1.3; padding-top: .35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -429,7 +440,9 @@
 .rd-live:active { transform: scale(.97); }
 @media (hover: hover) and (pointer: fine) { .rd-live:not(.on):hover { color: var(--text); background: var(--surface-2); } }
 /* Now is what is on screen, not a recording, so it has no light: picked, it fills like any picked button. */
-.rd-live.on { color: var(--primary-text); border-color: var(--primary); background: var(--primary); }
+/* Now, while it's showing: the quiet grey of a picked choice with a live dot, not a filled button. */
+.rd-live.on { color: var(--text); border-color: transparent; background: var(--sel); box-shadow: none; }
+.rd-live.on::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
 @media (max-width: 860px) { .rd-when { flex: 1 1 100%; gap: 8px; } .rd-when .seg button { padding: 0 11px; } }
 
 /* ---------- Record, at the end of the views row ----------
@@ -454,3 +467,19 @@
 .lg-views-row .lg-views { flex: 0 1 auto; }
 .page-head.has-tabs { row-gap: 16px; }
 .page-head.has-tabs > .lg-views { margin-right: auto; }
+
+/* A recording's or a log's state: a dot and a word, no badge. Sage done, terracotta failed, red while recording. */
+.state-word { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.state-word::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--text-3); }
+.state-word.ok::before { background: var(--good); }
+.state-word:is(.warn, .bad) { color: var(--look-text); }
+.state-word:is(.warn, .bad)::before { background: var(--look); }
+.state-word.rec::before { background: var(--rec); }
+.lv-more { margin-top: 4px; }
+
+/* Back to Logs: a plain text button at the head's top left, its words in line with the title. */
+.rc-log .gm-back { justify-self: start; }
+
+/* A custom log's charts share one time axis, so they sit together in one card. */
+.fp-main .rc-lead { padding: 14px 18px 10px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.fp-main .rc-lead .ln-lane { padding: 6px 0; border-radius: 0; background: transparent; box-shadow: none; }

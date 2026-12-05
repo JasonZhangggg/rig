@@ -53,8 +53,8 @@ export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack:
           <p className="rc-when">Custom log · {p.by === "chat" ? "set up in chat" : "set up by you"} {at(p.createdAt)} · {s.kind === "process" ? `${s.name} ` : ""}{probeWhen(p)} · {c.active ? "until" : "ran until"} {shortDay(info.finishedAt ?? p.expiresAt)}</p>
         </div>
         <div className="gm-actions">
-          <span className={`chip ${tone}`}>{word}</span>
-          <a className="btn ghost" href="#settings">{c.active ? "Pause or turn off" : "Settings"}</a>
+          <span className={`state-word ${tone}`}>{word}</span>
+          <a className="f-link" href="#settings">{c.active ? "Pause or turn off" : "Settings"}</a>
         </div>
       </div>
 

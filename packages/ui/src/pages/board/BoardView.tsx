@@ -125,8 +125,8 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
         </div>
       )}
       <div className="board-top">
-        {no3d ? <p className="board-hint faint">This screen can't draw the board in 3D.</p> : <>
-          <p className="board-hint faint">Drag to turn · Right-drag to move · Scroll to zoom · Click a slot or header for a closer look</p>
+        {no3d ? <p className="board-hint">This screen can't draw the board in 3D.</p> : <>
+          <p className="board-hint">Drag to turn · Right-drag to move · Scroll to zoom</p>
           {Object.keys(marks).length > 0 && <p className="board-key" aria-hidden="true"><i className="is-used" />In use<i className="is-free" />Free</p>}
         </>}
       </div>

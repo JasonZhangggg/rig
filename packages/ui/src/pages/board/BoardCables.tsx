@@ -30,7 +30,7 @@ export function BoardCables() {
 
   return (
     <div className="bc">
-      <p className="bc-lead muted">The power cables from the supply, in the order to plug them in.</p>
+      <p className="bc-lead muted">In the order to plug them in.</p>
       <ol className="bc-list" aria-label="Power cables">
         {guide.cables.map((c) => (
           <li key={c.id}>
@@ -44,7 +44,7 @@ export function BoardCables() {
                 <span className="bc-head">
                   <b>{c.title}</b>
                   {c.code && c.code !== c.plug && <small>{c.code}</small>}
-                  {c.optional ? <span className="chip no-dot bc-tag">Optional</span> : !c.known && <span className="chip no-dot bc-tag">Usual spot</span>}
+                  {c.optional ? <span className="bc-tag">Optional</span> : !c.known && <span className="bc-tag">Usual spot</span>}
                 </span>
                 <span className="bc-plug">{c.plug} cable, from the supply's {c.port} port</span>
                 <span className="bc-how">{c.how}</span>

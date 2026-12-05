@@ -48,8 +48,8 @@
 .callouts[data-mode="numbers"].has-focus .co-mark:not(.is-hot) { opacity: .5; }
 .callouts[data-mode="numbers"] .co-legend {
   display: block; position: absolute; bottom: calc(8px + var(--stage-foot, 0px)); left: 8px; right: 8px; box-sizing: border-box; margin: 0; padding: 4px; list-style: none;
-  border: 1px solid var(--line); border-radius: var(--r-sm); background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(10px); box-shadow: 0 10px 28px rgba(0, 0, 0, .07); pointer-events: auto;
+  border: 0; border-radius: var(--r); background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge);
+  -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur)); pointer-events: auto;
 }
 .co-legend li { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 8px; padding: 3px 6px; border-radius: var(--r-sm); cursor: pointer; font: 500 12px/1.25 var(--font); color: var(--text); }
 .co-legend li i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--co-ink); color: var(--surface); font: normal 650 11px/1 var(--font); }
@@ -67,15 +67,20 @@
 .pinout {
   --po-pin: 30px;
   position: absolute; top: 16px; right: 16px; width: 256px; max-height: calc(100% - 32px); overflow: auto; box-sizing: border-box;
-  padding: 16px 16px 14px; border: 1px solid var(--line); border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(10px);
-  box-shadow: var(--shadow-lg); color: var(--text); font: 13px/1.35 var(--font);
+  padding: 14px 16px 12px; border: 0; border-radius: var(--r-card);
+  background: var(--glass); -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
+  box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); color: var(--text); font: 13px/1.35 var(--font);
+  transform-origin: top right; animation: po-in .2s var(--ease-out);
 }
+/* The pin map opens from the corner it sits in, as a menu does. */
+@keyframes po-in { from { opacity: 0; transform: scale(.97); } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .pinout, .co-legend { background: var(--glass-solid); } }
 .pinout[hidden] { display: none; }
-.po-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 14px; }
-.po-name { font: var(--t-title); letter-spacing: -.01em; }
-.po-label { color: var(--text-2); }
-.po-grid { display: grid; gap: 6px; justify-content: start; padding: 10px; margin-bottom: 14px; border-radius: var(--r-sm); background: #1d1f22; }
+/* As a card on Home opens: the header's name small and quiet, then what it's for. */
+.po-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.po-name { order: -1; color: var(--text-3); font: var(--t-cap); letter-spacing: .02em; }
+.po-label { color: var(--text); font: var(--t-title); }
+.po-grid { display: grid; gap: 6px; justify-content: start; padding: 10px; margin-bottom: 12px; border-radius: var(--r); background: #1d1f22; }
 .po-pin {
   display: grid; place-items: center; width: var(--po-pin); height: var(--po-pin); border-radius: 50%;
   background: var(--c, #4a4c50); color: #fff; font: 500 12px/1 var(--font); font-variant-numeric: tabular-nums;
@@ -110,6 +115,6 @@
 @media (max-width: 639px) {
   .pinout { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; }
 }
-@media (prefers-reduced-motion: reduce) { .po-pin { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .po-pin { transition: none; } .pinout { animation: none; } }
 /* The pin under the pointer: a ring that stays inside the gap, so it never runs into a name. */
 .po-pin.is-hover { transform: scale(1.06); box-shadow: 0 0 0 2px #1d1f22, 0 0 0 3.5px #fff; }

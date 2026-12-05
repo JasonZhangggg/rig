@@ -17,7 +17,7 @@ export function ScriptCard({ m }: { m: ChatMessage }) {
     <div className="proposal script-card">
       <div className="proposal-head">
         <h3>{p.label}</h3>
-        {sc.status === "approved" ? <span className="chip ok">Approved</span> : sc.status === "declined" ? <span className="chip">Not now</span> : <span className="chip info">Waiting for you</span>}
+        {sc.status === "approved" ? <span className="state-word ok">Approved</span> : sc.status === "declined" ? <span className="state-word">Not now</span> : <span className="state-word warn">Waiting for you</span>}
       </div>
       <div className="script-body">
         <p className="faint">

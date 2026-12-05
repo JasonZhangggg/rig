@@ -105,7 +105,7 @@ export function CardModel({ model, source }: { model: string; source: string }) 
         <b>{named ? model : `Rig can't tell which ${gpuChip(input.name) ?? "card"} this is`}</b>
         {how && <span className="faint">{how}</span>}
       </div>
-      {pickable && <button className="btn ghost sm" type="button" onClick={() => setOpen(true)}>{source === "picked" ? "Change" : "Pick your card"}</button>}
+      {pickable && <button className="f-link" type="button" onClick={() => setOpen(true)}>{source === "picked" ? "Change" : "Pick your card"}</button>}
       {open && <CardPicker pc={pc} onClose={() => setOpen(false)} />}
     </div>
   );

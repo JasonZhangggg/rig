@@ -272,3 +272,27 @@ describe("A finding's question", () => {
     expect(screen.queryByText("Why is my screen black after sleep?")).toBeNull();
   });
 });
+
+describe("Asking about an event in Logs", () => {
+  it("starts its own chat, not the one that was open", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText("Things to look at");
+    location.hash = "chat";
+    const box = await screen.findByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: "Why is my screen black after sleep?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Why is my screen black after sleep?");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Rig is answering" })).toBeNull(), { timeout: 5000 });
+
+    location.hash = "events";
+    const ask = (await screen.findAllByRole("button", { name: /^Ask about this event: / }))[0];
+    fireEvent.click(ask);
+    await waitFor(() => expect(location.hash).toBe("#chat"));
+    const mine = await waitFor(() => {
+      const q = [...document.querySelectorAll(".msg.you")].map((m) => m.textContent);
+      expect(q.length).toBe(1);
+      return q;
+    });
+    expect(mine[0]).toMatch(/^Windows logged "/);
+  });
+});

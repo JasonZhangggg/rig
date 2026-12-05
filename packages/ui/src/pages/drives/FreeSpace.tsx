@@ -39,7 +39,7 @@ export function FreeSpace() {
         {head}
         <p className="fs-note">
           <span className="faint">Rig sees what's safe to clear only in the Rig app on {pc.name}.</span>
-          <button className="btn ghost sm" type="button" onClick={() => ask(`What can I safely remove to free up space on ${pc.name}?`)}>Ask Rig</button>
+          <button className="f-link" type="button" onClick={() => ask(`What can I safely remove to free up space on ${pc.name}?`, { fresh: true })}>Ask Rig</button>
         </p>
       </section>
     );
@@ -53,7 +53,7 @@ export function FreeSpace() {
           : (
             <p className="fs-note">
               <span className="faint">{`Rig couldn't read what's safe to clear. ${load.why}`.trim()}</span>
-              <button className="btn ghost sm" type="button" onClick={() => setTries((n) => n + 1)}>Try again</button>
+              <button className="f-link" type="button" onClick={() => setTries((n) => n + 1)}>Try again</button>
             </p>
           )}
       </section>
@@ -94,9 +94,10 @@ export function FreeSpace() {
 function CleanupRow({ c }: { c: Cleanup }) {
   const game = c.id.startsWith("game:");
   return (
-    <Row name={c.title} title={c.title} meta={c.what}
+    <Row name={c.title} title={c.title} meta={game ? c.what : undefined}
       figure={<RowFigure value={`${c.partial ? "At least " : ""}${spaceText(c.gb)}`} word={c.where ? `on ${c.where}` : "to clear"} />}
       details={<>
+        {!game && c.what && <p>{c.what}</p>}
         {c.note && <p className="muted">{c.note}</p>}
         <ol className="fs-steps" aria-label={game ? `How to uninstall ${c.title}` : `How to clear ${c.title}`}>
           {c.how.steps.map((s) => <li key={s}>{s}</li>)}
@@ -128,9 +129,9 @@ function StorageSenseRow({ offer, pc, onChanged, toast }: { offer: StorageSenseO
   return (
     <>
       <Row name="Storage Sense" title={on ? "Storage Sense is on" : "Let Windows clear these by itself"}
-        meta={`Storage Sense clears ${covers} when the drive runs low.`}
-        action={!on && !open && <button className="btn sm" type="button" onClick={() => { setOpen(true); setSteps(false); void read(); }}>Turn on…</button>}
+        action={!on && !open && <button className="f-link" type="button" onClick={() => { setOpen(true); setSteps(false); void read(); }}>Turn on…</button>}
         details={<>
+          <p>Storage Sense clears {covers} when the drive runs low.</p>
           <p className="muted">It's Windows' own cleaner, and it only clears what Windows makes again or what you already deleted. Rig changes one setting in your account, saves the old value first, and Undo puts it back.</p>
         </>} />
       {steps && <li className="fs-card"><p className="muted">To do it yourself: open Settings, go to System &gt; Storage, and turn on Storage Sense.</p></li>}

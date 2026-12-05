@@ -58,10 +58,10 @@ export function WeekStory() {
               title={<span className={m.look ? "ws-look" : undefined}>{text(m.title)}</span>}
               meta={text(m.detail)}
               action={<>
-                {m.changeId && <button type="button" className="btn ghost sm" onClick={() => go("changes")}>See the change</button>}
-                {m.recordingId && <button type="button" className="btn ghost sm" onClick={() => openRecording(m.recordingId!)}>Recording</button>}
-                {m.logged && <button type="button" className="btn ghost sm" onClick={() => go("events")}>In Events</button>}
-                {m.kind === "hot" && !m.logged && <button type="button" className="btn ghost sm" onClick={() => go("games")}>In Games</button>}
+                {m.changeId && <button type="button" className="f-link" onClick={() => go("changes")}>See the change</button>}
+                {m.recordingId && <button type="button" className="f-link" onClick={() => openRecording(m.recordingId!)}>Recording</button>}
+                {m.logged && <button type="button" className="f-link" onClick={() => go("events")}>In Events</button>}
+                {m.kind === "hot" && !m.logged && <button type="button" className="f-link" onClick={() => go("games")}>In Games</button>}
               </>}
             />
           ))}

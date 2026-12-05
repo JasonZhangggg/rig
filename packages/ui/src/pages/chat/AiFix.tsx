@@ -32,7 +32,7 @@ export function AiFix() {
         </>
       ) : s.mode === "api-key" ? <ApiKeySetup store={store} state={state} lead />
         : s.mode === "claude-code" && s.state !== "unsupported" ? <ClaudeCodeSetup store={store} state={state} lead />
-        : <div className="ai-row"><button type="button" className="btn sm" onClick={settings}>Open AI settings</button></div>}
+        : <div className="ai-row"><button type="button" className="f-link" onClick={settings}>Open AI settings</button></div>}
       {state.held && <p className="faint">Your question waits below and goes out once this is set.</p>}
     </section>
   );

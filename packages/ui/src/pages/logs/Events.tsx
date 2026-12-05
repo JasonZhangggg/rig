@@ -57,7 +57,7 @@ export function EventRow({ e, seconds, fresh }: { e: PCEvent; seconds?: boolean;
         {e.message && <p className="muted">{e.message}</p>}
         <p className="faint ev-src">{e.source} · event {e.id}</p>
       </>}
-      action={<button type="button" className="btn sm" aria-label={`Ask about this event: ${title}`} disabled={data.answering} onClick={() => ask(question)}>Ask</button>} />
+      action={<button type="button" className="btn sm" aria-label={`Ask about this event: ${title}`} disabled={data.answering} onClick={() => ask(question, { fresh: true })}>Ask</button>} />
   );
 }
 

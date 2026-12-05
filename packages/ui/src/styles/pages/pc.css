@@ -12,9 +12,12 @@
 /* Back to every part, in the 3D view's top left corner while a part is open, in the same pill as the view buttons below. */
 .stage-back {
   position: absolute; z-index: 3; top: 14px; left: 14px; display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 14px 0 8px;
-  border: 0; border-radius: var(--r-sm); background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--text); font: 500 14px var(--font); cursor: pointer;
+  border: 0; border-radius: var(--r-pill); background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); color: var(--text); font: 500 13px var(--font); cursor: pointer;
+  -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
   transition: background-color 150ms ease, transform 160ms var(--ease-out);
 }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .stage-back { background: var(--glass-solid); } }
+@media (max-width: 760px) { .stage-back { height: 44px; } }
 .stage-back:active { transform: scale(.97); }
 .stage-back svg { width: 16px; height: 16px; }
 /* The board's or card's own line of help and key sit under it, lined up with it. */
@@ -31,7 +34,13 @@
 .stage-tools .btn[aria-pressed="true"] { background: var(--sel); border-color: transparent; color: var(--text); }
 .stage-tools { position: absolute; z-index: 2; bottom: 16px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 28px); overflow-x: auto; scrollbar-width: none; display: flex; gap: 2px; padding: 4px; border-radius: var(--r-sm); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow-md); }
 
-.customize { position: absolute; z-index: 5; top: 16px; right: 16px; width: 260px; display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-lg); }
+/* Customize sits over the 3D view, so it's frosted like the view's other panels, and opens from the Customize button's corner. */
+.customize { position: absolute; z-index: 5; top: 16px; right: 16px; width: 260px; display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 0; border-radius: var(--r-card);
+  background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
+  transform-origin: top right; animation: customize-in .2s var(--ease-out); }
+@keyframes customize-in { from { opacity: 0; transform: scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .customize { animation: none; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .customize { background: var(--glass-solid); } }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatch { width: 26px; height: 26px; border: 2px solid var(--surface); border-radius: 50%; box-shadow: 0 0 0 1px var(--line-strong); cursor: pointer; transition: box-shadow 150ms ease, transform 160ms var(--ease-out); }
 .swatch:active { transform: scale(.92); }
@@ -79,11 +88,17 @@
 .detail-body { display: flex; flex-direction: column; gap: 16px; padding: 4px 0 20px; }
 .detail-note { font-size: 13px; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.live-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 20px; }
-.live { display: flex; flex-direction: column; gap: 4px; }
-.live .big { font: var(--t-figure); letter-spacing: -.01em; }
+/* A part's readings, each its own card as on Home: a small icon and a quiet label, one big thin figure, a few words. */
+.live-grid { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 12px; }
+.live { --bg: var(--surface); --surface-2: var(--card-well); min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px 16px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.live > .label { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; color: var(--text-3); font: var(--t-cap); }
+.live > .label::before { content: ""; width: 13px; height: 13px; flex: none; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.live[data-kind="clock"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
+.live[data-kind="battery"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='7' width='17' height='10' rx='2'/%3E%3Cpath d='M22 11v2'/%3E%3C/svg%3E"); }
+.live .big { font: 300 34px/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.live-note { margin-top: 6px; color: var(--text-2); font-size: 13px; line-height: 1.35; }
 /* The temperature leads the Live tab; the other readings sit under it, smaller. */
-.live-wide .big { font-size: 3.5rem; letter-spacing: -.02em; }
+.live-wide .big { font-size: 3.5rem; letter-spacing: -.035em; }
 .live-wide { grid-column: 1 / -1; }
 .live-tick { animation: part-tick .8s var(--ease-out); }
 .live-meter { display: grid; gap: 8px; margin-top: 8px; font-size: 14px; }
@@ -98,10 +113,13 @@
 /* A thin meter's hover area: taller than the 6px bar, so the pointer needn't land on it, with no change to the layout. */
 .live-hit, .live-hit > .bar { display: block; }
 .live-hit { margin: -8px 0; padding: 8px 0; }
-.source-badge { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; color: var(--text-3); font-size: 13px; }
-.source-badge .chip.chip { height: auto; padding: 0; background: none; color: var(--text-2); font-size: 13px; font-weight: 500; }
-.source-badge .chip::after { content: "·"; margin-left: 6px; color: var(--text-3); font-weight: 500; }
-.part-warn { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.source-badge { margin: 0; font-size: 13px; }
+/* What needs a look about the part: a terracotta dot and its words, its next step a plain link beside them. */
+.part-warn { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 0; font-size: 14px; font-weight: 500; }
+.part-warn > span { flex: 1 1 200px; display: flex; align-items: baseline; gap: 8px; }
+.part-warn > span::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--look); transform: translateY(-1px); }
+.part-warn .f-link { min-height: 32px; }
+.part-note { margin: 0; font-size: 13px; }
 
 .space { display: flex; flex-direction: column; gap: 10px; }
 .space-head { display: flex; justify-content: space-between; align-items: baseline; }
@@ -113,7 +131,9 @@
 .space-bar i.free { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
 .space-bar i { position: relative; transition: opacity .15s var(--ease-out); }
 .space-bar i::before { content: ""; position: absolute; inset: -6px -1.5px; }
-.dust { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.dust { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.dust p { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.45; }
+.dust-done { min-height: 32px; }
 
 /* Upgrades under the PC: Rig's pick, then one line per idea, each opening its part. */
 .pc-up-ideas { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; list-style: none; }
@@ -135,11 +155,11 @@
 .switch[aria-checked="true"] i::after { background: var(--primary-text); }
 .switch[aria-checked="true"] i::after { transform: translateX(16px); }
 
-@media (prefers-reduced-motion: reduce) { .part-temp, .live-tick { animation: none; } .live-meter i > b, .live-load i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .part-temp, .live-tick { animation: none; } .live-meter i > b, .live-load i { transition: none; } .stage-back:active { transform: none; } }
 
 @media (hover: hover) and (pointer: fine) {
   .part-list button:hover { background: var(--hover); color: var(--text); }
-  .stage-back:hover { background: var(--surface-2); }
+  .stage-back:hover { background: var(--glass-solid); }
 }
 
 /* On a wide window the 3D view is as tall as the space left under the title (--fit-h, worked out in PCPage),
@@ -322,7 +342,6 @@
 .mt-note { margin: 10px 0 0; font-size: 13px; }
 
 /* A laptop's battery: the charge and the time left as figures, then today's story and ways to stretch it (pages/battery). */
-.batt-how { font-size: 14px; }
 .batt { display: flex; flex-direction: column; gap: 20px; }
 .batt-story { max-width: 60ch; color: var(--text-2); line-height: 1.5; }
 .batt-top { display: flex; flex-direction: column; gap: 6px; }
@@ -338,7 +357,10 @@
 .batt-savers, .batt-sleeps { display: flex; flex-direction: column; gap: 2px; }
 :is(.batt-savers, .batt-sleeps) .label { margin-bottom: 2px; }
 /* The heavy night's next step, under its why: a plain text button lined up with the words above. */
-.batt-ask { margin-left: calc(-1 * var(--hang)); }
+.batt-ask { align-self: flex-start; min-height: 32px; }
+/* A sleep that used a lot: its words in terracotta, no badge. */
+.batt-heavy { color: var(--look-text); font-size: 13px; font-weight: 500; }
+.batt-story { font-size: 14px; }
 .batt-foot { margin-top: 6px; font-size: 13px; }
 /* ---------- Safety tab ---------- */
 /* Four rows, read like the Manuals tab's lists and as wide: what was read in grey, a chip only for what needs a look. */

@@ -119,7 +119,7 @@ export function EventLog() {
               </section>
             ))
           )}
-        {list.length > shown && <button type="button" className="btn ghost sm lv-more" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, list.length - shown)} more</button>}
+        {list.length > shown && <button type="button" className="f-link lv-more" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, list.length - shown)} more</button>}
       </section>
     </div>
   );
