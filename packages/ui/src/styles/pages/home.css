@@ -766,14 +766,14 @@
 .bl-temps :is(.pl-big-bar.top > i, .pl-strip > span.top > i) { background: var(--data); }
 .pl-key i, .pl-key i.a { background: color-mix(in srgb, var(--data) 45%, var(--surface)); }
 .pl-key i.b { background: var(--data); }
-.bl-fans { --s-c: color-mix(in srgb, var(--data) 32%, var(--surface)); --s-a: color-mix(in srgb, var(--data) 62%, var(--surface)); --s-mark-a: var(--data); --s-b: var(--data); }
+.bl-fans { --s-c: color-mix(in srgb, var(--data) 16%, var(--surface)); --s-a: var(--data-mark); --s-mark-a: var(--data-mark); --s-b: var(--data-mark); }
 .bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--accent); }
 .bl-week { --s-a: var(--fill-ink); --s-b: var(--fill-look); }
 /* The week's one hot evening: its bar in solid red, the rest solid grey. */
 .bl-week .pl-tl-bar.hot { box-shadow: inset 0 0 0 1.5px var(--look); }
 .pl-games i { background: var(--fill-ink); color: var(--on-fill); }
 /* The system drive in blue, the others in grey ink. */
-.f-store { --st-0: var(--accent); --st-1: color-mix(in srgb, var(--data) 55%, var(--surface)); --st-2: color-mix(in srgb, var(--data) 28%, var(--surface)); }
+.f-store { --st-0: var(--accent); --st-1: var(--data-mark); --st-2: color-mix(in srgb, var(--data) 18%, var(--surface)); }
 
 /* Temperatures, day by day, as a forecast: the day, its coolest figure in grey, the day's range on a track every day
    shares, and its hottest figure. The dot is the middle figure. */

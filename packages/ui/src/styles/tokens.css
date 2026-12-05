@@ -22,9 +22,9 @@
   --line: #D2D2D7;
   --line-strong: #B8B8BE;
   --text: #1D1D1F;
-  --text-2: #48484C;
+  --text-2: #2C2C2E;
   /* The quietest words, Apple's secondary grey: AA (4.5:1) on the page, a card and a grouped inset. */
-  --text-3: #67676C;
+  --text-3: #48484A;
   --graphite: #1D1D1F;
   --graphite-2: #2C2C2E;
   /* The accent is Rig's blue, used sparingly: links, the focus ring, what's picked, the primary button, a live dot. Text
@@ -91,9 +91,9 @@
      exceptions only, so terracotta is the one color that stands out. */
   --data: #3A3A3C; --data-mark: #1D1D1F; --data-soft: color-mix(in srgb, var(--data) 14%, transparent);
   /* The second grey for data: what sits beside the ink as the quieter series. A chart uses ink, this, and the track. */
-  --data-2: #AEAEB2;
+  --data-2: #C7C7CC;
   /* Solid fills under white words (a port in use, an evening's bar): each at AA with white, in both themes. */
-  --fill-ink: #636366; --fill-good: #13795A; --fill-look: #C9281C; --fill-soft: #E5E5EA; --on-fill: #FFFFFF;
+  --fill-ink: #1D1D1F; --fill-good: #13795A; --fill-look: #C9281C; --fill-soft: #E5E5EA; --on-fill: #FFFFFF;
   /* Chart series: a is the plain reading, b needs a look, c is what's expected. */
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look); --s-c: var(--expected);
   /* Words on a hue's solid: black, as the light solids are mid-tones that #111 and white both miss AA on. */
@@ -205,7 +205,7 @@
   --hover: color-mix(in srgb, var(--text) 6%, transparent);
   --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: #7A9CFF; --data: #D1D1D6; --data-mark: #F5F5F7;
   --data-soft: color-mix(in srgb, var(--data) 22%, transparent);
-  --data-2: #7C7C80;
+  --data-2: #7C7C80; --fill-ink: #48484A;
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
@@ -271,7 +271,7 @@
   --red: #EC7B6F; --red-text: #F5A096;
   --on-good: var(--ink-fixed); --on-look: var(--ink-fixed); --on-know: var(--ink-fixed); --on-red: var(--ink-fixed);
   --data: #D1D1D6; --data-mark: #F5F5F7; --data-2: #7C7C80;
-  --fill-soft: #3A3A3C;
+  --fill-soft: #3A3A3C; --fill-ink: #48484A;
 
   --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);
   --scrim: rgba(0, 0, 0, .55);
