@@ -16,6 +16,15 @@ describe("Home's pins", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
+  it("names each part beside the PC in short, on one line, with the full name kept for hover", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await home();
+    const list = within(screen.getByRole("group", { name: "Parts and their temperatures now" }));
+    expect(list.getByText("RTX 4070 Super").getAttribute("title")).toBe("NVIDIA GeForce RTX 4070 SUPER");
+    expect(list.getByText("Ryzen 7 7800X3D")).toBeTruthy();
+    expect(list.getByText("B650 Tomahawk")).toBeTruthy();
+  });
+
   it("picks the thing a pin is on in Things to look at, with no card over the model", async () => {
     render(<RigApp client={new DemoClient()} />);
     await home();

@@ -114,15 +114,15 @@ describe("Home hero in 3D", () => {
   afterEach(() => cleanup());
   const last = (method: string) => sceneCalls.filter(([k]) => k === method).at(-1)?.[1][0];
 
-  it("names each main part's model once and shows its temperature as a big figure by part kind, opening in My PC", async () => {
+  it("names each main part's model once and shows its temperature beside it, opening in My PC", async () => {
     render(<RigApp client={new DemoClient()} />);
     const hero = (await screen.findByRole("link", { name: "Open 3D view" })).closest("section")!;
     const reads = within(within(hero).getByRole("group", { name: "Parts and their temperatures now" })).getAllByRole("button");
-    // Each block is what the part is, its temperature now and its name. Memory has no temperature, so only its name.
+    // Each block is what the part is, its temperature now and its short name. Memory has no temperature, so only its name.
     expect(reads.map((b) => b.querySelector(".f-block-type")!.textContent)).toEqual(["Processor", "Graphics card", "Memory", "Motherboard"]);
     expect(reads.filter((b) => /^\d+°$/.test(b.querySelector(".f-block-temp")?.textContent ?? "")).length).toBe(3);
     expect(within(hero).getAllByText(/Ryzen 7 7800X3D/)).toHaveLength(1);
-    expect(within(hero).getAllByText(/RTX 4070 SUPER/)).toHaveLength(1);
+    expect(within(hero).getAllByText(/RTX 4070 Super/)).toHaveLength(1);
     fireEvent.click(reads[0]);
     expect(await screen.findByRole("heading", { level: 1, name: /Ryzen 7 7800X3D/ })).toBeTruthy();
   });

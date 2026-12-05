@@ -20,6 +20,25 @@ partIcon.network = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 
 export const shortType = (t: string) => t.replace(" and cooler", "");
 
+/** Makers' names and words a short list doesn't need, at the start of a part's model or anywhere in it. */
+const MAKERS = /^(?:AMD|Intel|NVIDIA|GeForce|MSI|ASUS|ASRock|Gigabyte|GIGABYTE|EVGA|Zotac|ZOTAC|Sapphire|PowerColor)\s+/;
+/** A board's product line before its chipset: "MAG" in "MAG B650 Tomahawk", "ROG Strix" in "ROG Strix X670E-E". */
+const LINE = /^(?:MAG|MPG|MEG|PRO|Pro|ROG(?: STRIX| Strix)?|TUF(?: GAMING| Gaming)?|PRIME|Prime|AORUS|Aorus|Steel Legend)\s+(?=[A-Z]?\d{3})/;
+const NOISE = /\s*(?:\((?:R|TM)\)|®|™|\bProcessor\b|\b\d+-Core\b|\bWIFI\b|\bWiFi\b|\bWi-Fi\b)/g;
+
+/**
+ * A part's model as a short list shows it, so it fits on one line: without the maker, trademarks or "WIFI", and with
+ * words in capitals set in title case. A board drops its product line too. "NVIDIA GeForce RTX 4070 SUPER" reads
+ * "RTX 4070 Super"; "MSI MAG B650 TOMAHAWK WIFI" reads "B650 Tomahawk". A name that would be left empty stays as it was.
+ */
+export function shortModel(name: string) {
+  let n = name.replace(NOISE, "").replace(/\s+/g, " ").trim();
+  for (let k = 0; k < 3 && MAKERS.test(n); k++) n = n.replace(MAKERS, "");
+  n = n.replace(LINE, "");
+  n = n.split(" ").map((w) => (/^[A-Z]{4,}$/.test(w) ? w[0] + w.slice(1).toLowerCase() : w)).join(" ");
+  return n || name;
+}
+
 /** The kind of part on the Upgrades tab for each part on My PC. */
 export const shopCatOf: Record<string, string> = { ram: "memory", ssd: "storage", gpu: "gpu", cpu: "cooler", fans: "fans", psu: "psu" };
 

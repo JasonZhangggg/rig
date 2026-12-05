@@ -342,14 +342,14 @@ export function Overview() {
           </div>
         </div>
       )}
-      {/* The bar: the greeting and the verdict at the left; at the right, one even row of actions with the quick check the
-          one filled button. */}
+      {/* The bar: the greeting and the verdict at the left; at the right, one even row of actions ending in the quick
+          check, the one filled button, at the right edge. */}
       <header className="page-head f-head">
         <HomeTitle />
         <div className="f-head-tools" role="group" aria-label="Home">
-          <button type="button" className="f-act primary" aria-label="Slow or loud? Check now" title="Slow or loud? Check now" onClick={() => set({ slowLoud: true })}><Pulse /><span>Check now</span></button>
           <button type="button" className="f-act" onClick={() => go("chat")}><Bubble /><span>Ask</span></button>
           <button type="button" id="f-customize" className="f-act f-custom" aria-label="Customize Home" title="Customize Home" aria-pressed={editing} onClick={() => (editing ? done() : edit())}><Sliders /><span>Customize</span></button>
+          <button type="button" className="f-act primary" aria-label="Slow or loud? Check now" title="Slow or loud? Check now" onClick={() => set({ slowLoud: true })}><Pulse /><span>Check now</span></button>
         </div>
       </header>
 

@@ -21,12 +21,12 @@ beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = (
 afterEach(() => cleanup());
 
 describe("Home's next step", () => {
-  it("leaves the next step to Things to look at: the head holds the quick check, Ask and Customize, and the top finding's row says what it does", async () => {
+  it("leaves the next step to Things to look at: the head holds Ask, Customize and the quick check, and the top finding's row says what it does", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText("Things to look at");
     const rows = list().getAllByRole("button").filter((b) => b.classList.contains("f-todo-row"));
     expect(rows[0].querySelector(".f-todo-act")!.textContent).toBe("Ask about it");
-    expect(head().getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Slow or loud? Check now", "Ask", "Customize Home"]);
+    expect(head().getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Ask", "Customize Home", "Slow or loud? Check now"]);
     expect(screen.queryByRole("group", { name: "Picked from Things to look at" })).toBeNull();
   });
 
