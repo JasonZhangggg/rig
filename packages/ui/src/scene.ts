@@ -4,6 +4,7 @@
 // Units: 1 unit = 100 mm.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { endDragsOnRelease } from "./dragEnd";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
 import { formatTemp, placeDrives, resolveBuild, type DrivePlace, type PC, type Part, type TempUnit } from "@rig/core";
@@ -131,6 +132,8 @@ export function createScene(
   // The same buttons as every other 3D view in Rig: drag turns, right-drag (or Shift-drag) moves, scroll zooms.
   controls.enablePan = true;
   controls.screenSpacePanning = true;
+  // A drag ends when the button comes up, even outside the window where WebView2 can lose the release.
+  const stopDragWatch = endDragsOnRelease(renderer.domElement);
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8f99, 0.6);
   scene.add(hemi);
@@ -1321,6 +1324,7 @@ export function createScene(
       for (const k of inputs) window.removeEventListener(k, stir);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("blur", onBlur);
+      stopDragWatch();
       controls.dispose();
       labels.dispose();
       freeTree(scene);
