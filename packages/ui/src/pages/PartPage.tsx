@@ -198,16 +198,17 @@ function PartStatus({ id, part, saysHere }: { id: string; part: Part; saysHere: 
       </div>
     );
   }
-  const line = statusLine(id, part, pc, temp, read?.room ? roomText(read.room, unit) : null);
+  const line = statusLine(id, part, pc, read?.room ? roomText(read.room, unit) : null);
   return line ? <p className={`part-status${read && read.room.degrees < 0 ? " is-look" : ""}`}>{line}</p> : null;
 }
 
-function statusLine(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"], temp: (c?: number) => string, room: string | null): string | null {
+function statusLine(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"], room: string | null): string | null {
   if (room) return cap(room);
   if (part.asleep) return "Asleep, to save power. It wakes when a game needs it.";
   if (id === "motherboard" || id === "board") {
     const bios = spec(part, "BIOS");
-    return [part.temp !== undefined ? temp(part.temp) : null, bios ? `BIOS ${bios}` : null].filter(Boolean).join(" · ") || null;
+    // Its temperature is a figure under the name, so the line is the BIOS it runs.
+    return bios ? `BIOS ${bios}` : null;
   }
   if (id === "ram") {
     const slots = spec(part, "Slots used"), use = spec(part, "In use"), total = spec(part, "Total");

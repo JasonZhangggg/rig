@@ -117,6 +117,16 @@ describe("The processor", () => {
   });
 });
 
+describe("The motherboard", () => {
+  it("says its temperature once, as a figure, with the BIOS it runs as the line under its name", async () => {
+    await openPart(/^Motherboard/);
+    const now = [...document.querySelectorAll(".stat-row .live")].find((t) => t.querySelector(".label")?.textContent === "Temperature")!;
+    const reading = now.querySelector(".big")!.textContent!;
+    expect(document.querySelector(".part-head")!.textContent).not.toContain(reading);
+    expect(screen.getByText(/^BIOS /)).toBeTruthy();
+  });
+});
+
 describe("Back from a part", () => {
   it("goes back to the parts list with the keyboard on that part's row", async () => {
     await openPart(/^Memory/);
