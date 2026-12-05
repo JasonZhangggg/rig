@@ -43,7 +43,7 @@ export function WeekStory() {
         </div>
         {story.points.length > 0 && (
           <Facts className="ws-facts" label="This week against the week before" facts={[
-            { key: "rest", label: "Resting", value: deg(f.resting.now), note: f.resting.before == null ? null : `${deg(f.resting.before)} before`, tone: f.resting.look && "look" },
+            { key: "rest", label: "Resting", value: deg(f.resting.now), note: f.resting.before == null ? null : `${deg(f.resting.before)} before` },
             { key: "played", label: "Played", value: f.played.now == null ? "–" : hours(f.played.now), note: f.played.before == null ? null : `${hours(f.played.before)} last week` },
             { key: "hot", label: "Hottest", value: deg(f.hottest.now), note: f.hottest.before == null ? null : `${deg(f.hottest.before)} last week`, tone: f.hottest.look && "look" },
           ]} />
@@ -182,7 +182,7 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
       <ul className="ws-key" aria-label="Key">
         <li><i className="ws-sw ws-desk" />Desktop</li>
         <li><i className="ws-sw ws-game" />Games</li>
-        <li><i className="ws-sw ws-hot" />Close to its limit, {hotDeg} and up</li>
+        <li><i className="ws-sw ws-hot" />Close to its limit, {hotDeg}</li>
         <li><i className="ws-sw ws-resting" />Resting temperature</li>
       </ul>
       <div ref={ref} className="ws-plot">

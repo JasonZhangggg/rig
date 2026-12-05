@@ -90,6 +90,8 @@
      its shade for words and figures, --data-soft its light wash for what's secondary. Status hues are for the
      exceptions only, so terracotta is the one color that stands out. */
   --data: #3A3A3C; --data-mark: #1D1D1F; --data-soft: color-mix(in srgb, var(--data) 14%, transparent);
+  /* The second grey for data: what sits beside the ink as the quieter series. A chart uses ink, this, and the track. */
+  --data-2: #AEAEB2;
   /* Solid fills under white words (a port in use, an evening's bar): each at AA with white, in both themes. */
   --fill-ink: #636366; --fill-good: #13795A; --fill-look: #C9281C; --fill-soft: #E5E5EA; --on-fill: #FFFFFF;
   /* Chart series: a is the plain reading, b needs a look, c is what's expected. */
@@ -203,6 +205,7 @@
   --hover: color-mix(in srgb, var(--text) 6%, transparent);
   --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: #7A9CFF; --data: #D1D1D6; --data-mark: #F5F5F7;
   --data-soft: color-mix(in srgb, var(--data) 22%, transparent);
+  --data-2: #7C7C80;
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
@@ -267,7 +270,7 @@
   --look: #FF6B60; --look-text: #FF6B60;
   --red: #EC7B6F; --red-text: #F5A096;
   --on-good: var(--ink-fixed); --on-look: var(--ink-fixed); --on-know: var(--ink-fixed); --on-red: var(--ink-fixed);
-  --data: #D1D1D6; --data-mark: #F5F5F7;
+  --data: #D1D1D6; --data-mark: #F5F5F7; --data-2: #7C7C80;
   --fill-soft: #3A3A3C;
 
   --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);

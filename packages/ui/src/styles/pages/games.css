@@ -78,7 +78,7 @@
 /* When it got hot: every session as a row of ten-minute squares, oldest at the top, with what changed beside them.
    Denim for the readings (mist, pale, deep), rust only for hot. No boxes: rows and hairlines, like the other lists. */
 .gm-heat {
-  --hq-cool: color-mix(in srgb, var(--h-gray) 22%, var(--surface)); --hq-normal: color-mix(in srgb, var(--h-gray) 55%, var(--surface)); --hq-warm: var(--h-gray-text); --hq-hot: var(--look);
+  --hq-cool: color-mix(in srgb, var(--h-gray) 22%, var(--surface)); --hq-normal: color-mix(in srgb, var(--h-gray) 55%, var(--surface)); --hq-warm: var(--h-gray-text); --hq-hot: var(--data-mark);
   display: flex; flex-direction: column; gap: 16px;
 }
 .gm-heat-main { grid-area: main; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -99,7 +99,8 @@
 .hq { display: block; aspect-ratio: 1; border-radius: 4px; background: var(--hq-cool); }
 .hq-normal { background: var(--hq-normal); }
 .hq-warm { background: var(--hq-warm); }
-.hq-hot { background: var(--hq-hot); }
+/* A hot square is the darkest ink with a thin red ring: the red marks it, the fill stays grey like the rest. */
+.hq-hot { background: var(--hq-hot); box-shadow: inset 0 0 0 2px var(--look); }
 .hq-none { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
 @media (hover: hover) and (pointer: fine) { .gm-heat-sq .hq:hover { outline: 1.5px solid var(--text); outline-offset: 1px; } }
 .gm-heat-peak { justify-self: end; font-size: 13px; font-weight: 500; color: var(--text-2); }

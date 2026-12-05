@@ -18,7 +18,7 @@
 .trange-track > i { position: absolute; top: 0; bottom: 0; }
 .trange-band.rest { background: color-mix(in srgb, var(--data) 55%, var(--surface)); }
 .trange-band.busy { background: var(--data); }
-.trange-past { background: color-mix(in srgb, var(--look) 30%, var(--surface)); box-shadow: inset 2px 0 0 var(--look); }
+.trange-past { background: transparent; box-shadow: inset 2px 0 0 var(--look); }
 .trange-track > .trange-peak { top: 7px; bottom: 7px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--data-mark); }
 .trange-track > .trange-peak.is-hot { background: var(--look-text); }
 /* Now: a dark line through the track with a dot on top, gliding as readings land about every second. */

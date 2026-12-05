@@ -53,6 +53,7 @@ function Pill({ s, axis, on, day }: MarkProps) {
   const where = share >= 0.42 ? "in" : side, wide = share >= 0.2 ? "in" : side;
   return (
     <span className={`pl-tl-pill ${s.kind}`} data-name={where} data-wide={wide} style={{ left: `${(s.start / axis) * 100}%`, width: `${share * 100}%` }} {...on(sessionTip(s, day))}>
+      {s.kind === "hot" && <i className="pl-tl-dot" aria-hidden="true" />}
       <span className="pl-tl-what">{what}<span className="sr-only">{said(s)}, </span></span>
       <b>{hours(s.hours)} h{s.kind === "hot" && <span className="pl-tl-hot" aria-hidden="true"> ran hot</span>}</b>
     </span>
