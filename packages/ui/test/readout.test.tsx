@@ -28,7 +28,7 @@ describe("Home's readout", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
-  it("leads with the verdict, then the score with what holds it down and the check apart from it, and shows each temperature once, under the 3D PC", async () => {
+  it("leads with the verdict, then the score with what holds it down and the check apart from it, and shows each temperature once, beside the 3D PC", async () => {
     render(<RigApp client={new DemoClient()} />);
     const r = await readout();
     const score = r.getByRole("img", { name: /^Health score \d+ of 100$/ });
@@ -49,11 +49,14 @@ describe("Home's readout", () => {
     const check = r.getByRole("button", { name: "Slow or loud? Check now" });
     expect(check.contains(score)).toBe(false);
     expect(score.parentElement!.contains(check)).toBe(false);
-    // The 3D PC has each live temperature, large and named in full, so the readout doesn't say them again.
+    // Beside the 3D PC the readout says each live temperature, named in full, and the model leaves the room to itself.
+    // Space used is the Storage tile's to say, so the readout has temperatures only.
     expect(r.queryByRole("group", { name: "Readings" })).toBeNull();
-    const now = within(screen.getByRole("group", { name: "Temperatures now" })).getAllByRole("button");
-    expect(now.map((b) => b.textContent!.replace(/\d+°$/, ""))).toEqual(["Processor", "Graphics card", "Motherboard", "Storage"]);
+    expect(screen.getAllByRole("group", { name: "Temperatures now" })).toHaveLength(1);
+    const now = within(r.getByRole("group", { name: "Temperatures now" })).getAllByRole("button");
+    expect(now.map((b) => b.querySelector("span")!.textContent)).toEqual(["Processor", "Graphics card", "Motherboard", "Storage"]);
     for (const b of now) expect(b.textContent).toMatch(/\d+°$/);
+    expect(within(screen.getByRole("region", { name: "Atlas in 3D" })).queryByText(/^\d+°$/)).toBeNull();
     expect(screen.queryByRole("list", { name: "Parts" })).toBeNull();
   });
 

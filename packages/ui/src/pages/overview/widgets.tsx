@@ -86,7 +86,8 @@ export function ModelWidget({ opts, editing, views, hero = false }: Pick<WidgetP
   const { issues } = useHomeIssues();
   const openIssue = useOpenIssue();
   useLitPart();
-  const names = on(opts, "specs"), reads = on(opts, "reads");
+  // As the page's hero the temperatures now stand in the readout beside it, so the model leaves the room to itself.
+  const names = on(opts, "specs"), reads = on(opts, "reads") && !hero;
   const all = Object.entries(pc.parts ?? {});
   const rows = [
     ...(names ? SPEC_PARTS.flatMap((id) => (pc.parts?.[id] ? [id] : [])) : []),

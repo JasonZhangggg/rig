@@ -75,11 +75,12 @@ button.f-score-says { display: inline-flex; align-items: center; gap: 4px; heigh
 button.f-score-says svg { width: 16px; height: 16px; transition: transform 200ms var(--ease-out); }
 button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .f-score-why { max-width: 44ch; margin-top: -8px; color: var(--text-2); font-size: 13px; line-height: 18px; text-wrap: pretty; }
-/* The quick check: a pill of its own, with the action as a filled pill inside it. */
-.f-check { flex: none; height: 38px; display: inline-flex; align-items: center; gap: 12px; padding: 0 5px 0 16px; border: 0; border-radius: var(--r-pill); background: var(--well); color: var(--text-2); font: 500 13px/1 var(--font); white-space: nowrap; cursor: pointer; transition: background-color 150ms ease, transform 120ms var(--ease-out); }
-.f-check b { height: 28px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: var(--r-pill); background: var(--primary); color: var(--primary-text); font-weight: 600; }
-.f-check:active { transform: scale(.98); }
-@media (prefers-reduced-motion: reduce) { .f-score .vl { animation: none; } .f-check, button.f-score-says, button.f-score-says svg { transition: none; } .f-check:active { transform: none; } }
+/* The quick check: a plain line, the question in grey and what pressing it does in ink with an arrow. No fill, so the
+   page's one filled button stays the only strong one. */
+.f-check { flex: none; min-height: 32px; display: inline-flex; align-items: center; gap: 6px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text-2); font: 500 13px/1 var(--font); white-space: nowrap; cursor: pointer; transition: background-color 150ms ease; }
+.f-check b { display: inline-flex; align-items: center; gap: 4px; color: var(--text); font-weight: 600; }
+.f-check b svg { width: 14px; height: 14px; transition: transform 160ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .f-score .vl { animation: none; } .f-check, .f-check b svg, button.f-score-says, button.f-score-says svg { transition: none; } }
 
 .f-figs { display: flex; align-items: flex-end; gap: 0 28px; }
 .f-fig { min-width: 0; display: grid; justify-items: start; gap: 6px; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); text-align: left; }
@@ -93,6 +94,7 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .f-score:focus-visible, .f-gauge:focus-visible { outline-offset: 4px; }
 @media (hover: hover) and (pointer: fine) {
   .f-check:hover, button.f-score-says:hover { background: var(--band); }
+  .f-check:hover b svg { transform: translateX(2px); }
   .f-gauge:hover > span { color: var(--text); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -109,7 +111,6 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
   .f-readout { padding-top: 8px; gap: 18px; }
   .f-figs { column-gap: 22px; }
   .f-fig b { font-size: 20px; }
-  .f-check { width: 100%; justify-content: space-between; }
 }
 
 /* ----- Health ----- */
@@ -198,7 +199,8 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .f-todo-head h2 { white-space: nowrap; }
 .f-todo-head h2, .f-asks h2 { font: var(--t-title); }
 .f-count { display: inline-flex; align-items: center; gap: 10px; margin-left: 4px; color: var(--text-3); font: var(--t-label); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.f-count b { height: 22px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: var(--r-pill); background: var(--look-bg); color: var(--look-text); font-weight: 500; }
+/* What needs a look says so in its status color, as words: no chip around it. */
+.f-count b { color: var(--look-text); font-weight: 600; }
 .f-todo-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 4px -8px 0; padding: 0; list-style: none; }
 /* The row that says how many more there are, when the tile shows only some. */
 .f-more { flex: none; display: flex; align-items: center; padding: 4px 8px 0; }
@@ -899,7 +901,8 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .dw[data-kind="model"][data-frame="tile"]:not(.tone-dark) { padding: 0; box-shadow: none; }
 
 /* The stage, and over it the marks, share one cell; the ruler and the figures stand beside it. */
-.f-pc-in { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 168px); grid-template-rows: minmax(0, 1fr); column-gap: 20px; align-items: center; }
+.f-pc-in { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(176px, 200px); grid-template-rows: minmax(0, 1fr); column-gap: 20px; align-items: center; }
+.f-pc.no-side .f-pc-in { grid-template-columns: minmax(0, 1fr); column-gap: 0; }
 .f-stage, .f-marks { grid-area: 1 / 1; align-self: stretch; position: relative; min-height: 0; }
 /* --fit-inset is the box inside the stage the PC fills (scene.ts reads it). Room above for the page's buttons, below for
    the views, and on the left for the card. */
@@ -945,9 +948,11 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .f-issue-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .f-issue-go { height: 30px; padding: 0 13px; border: 0; border-radius: var(--r-pill); background: var(--primary); color: var(--primary-text); font: 600 12.5px/1 var(--font); white-space: nowrap; cursor: pointer; transition: transform 120ms var(--ease-out); }
 .f-issue-go:active { transform: scale(.97); }
-.f-step { display: inline-flex; align-items: center; gap: 4px; color: var(--text-2); font: 500 12px/1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.f-step button { width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--sel); color: var(--text); cursor: pointer; }
-.f-step svg { width: 14px; height: 14px; }
+.f-step { display: inline-flex; align-items: center; gap: 0; margin-right: -6px; color: var(--text-2); font: 500 12px/1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Plain chevrons: no fill, so the card's one filled button stays the only strong one. */
+.f-step button { position: relative; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-2); cursor: pointer; transition: color 150ms ease; }
+.f-step button:focus-visible { outline-offset: 0; }
+.f-step svg { width: 16px; height: 16px; }
 .f-step button:active { transform: scale(.94); }
 
 /* The ruler: the parts top to bottom, a dot on each one something is about. The part picked is ink, its name beside it. */
@@ -958,29 +963,30 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
 .f-ruler-dot { position: absolute; top: 4px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--st); box-shadow: 0 0 0 2px var(--glass-solid); }
 .f-ruler-tag { position: absolute; top: 50%; right: calc(100% + 10px); padding: 5px 10px; border-radius: var(--r-pill); background: var(--primary); color: var(--primary-text); font: 600 12px/1 var(--font); white-space: nowrap; transform: translateY(-50%); pointer-events: none; }
 
-/* Each part's temperature now: large thin figures in a column beside the model. */
-.f-reads { grid-area: 1 / 2; z-index: 2; display: grid; grid-auto-flow: row; min-width: 0; margin: 0; padding: 4px 18px; border-radius: var(--r-card); background: var(--glass-solid); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); }
-.f-reads-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 14px 0 2px; color: var(--text-2); font: var(--t-label); }
+/* Each part's temperature now: a short list beside the model, the part on the left and its figure on the right of one line. */
+.f-reads { grid-area: 1 / 2; align-self: center; z-index: 2; display: grid; grid-auto-flow: row; min-width: 0; margin: 0; padding: 2px 16px 4px; border-radius: var(--r-card); background: var(--glass-solid); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); }
+.f-reads-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 12px 0 4px; color: var(--text-2); font: var(--t-label); }
 .f-reads-head i { width: 6px; height: 6px; border-radius: 50%; background: var(--good); }
-.f-read { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; padding: 14px 0; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+.f-read { min-width: 0; min-height: 44px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px; row-gap: 2px; padding: 10px 0; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
 .f-read + .f-read { border-top: 1px solid var(--line); }
-.f-read > span { color: var(--text-2); font: var(--t-cap); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 150ms ease; }
-.f-read b { display: inline-flex; align-items: flex-start; gap: 3px; font: var(--t-big); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
-.f-read b .warm-mark { margin-top: 6px; }
-.f-read small { color: var(--text); font-size: 13px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
+.f-read > span { color: var(--text-2); font: 500 13px/18px var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 150ms ease; }
+.f-read b { display: inline-flex; align-items: flex-start; gap: 2px; font: 300 24px/1 var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.f-read b .warm-mark { margin-top: 3px; }
+.f-read small { grid-column: 1 / -1; color: var(--text); font-size: 13px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
 .f-read.hot b { color: var(--warn); }
 
-/* The views: a glass pill under the model, the view that's on a raised chip. */
-.f-pc-tools { grid-area: 1 / 1; align-self: end; justify-self: center; z-index: 3; display: flex; align-items: center; gap: 2px; margin-bottom: 16px; padding: 4px; border-radius: var(--r-pill); background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur)); }
+/* The views: plain buttons in a row under the model, no bar around them; the view that's on is ink on a light tint. */
+.f-pc-tools { grid-area: 1 / 1; align-self: end; justify-self: center; z-index: 3; display: flex; align-items: center; gap: 2px; margin-bottom: 16px; }
 .f-views { display: flex; gap: 2px; }
 :is(.f-views button, .f-open) { height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 10px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text-2); font: 500 13px/1 var(--font); white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
 :is(.f-views button, .f-open) svg { width: 16px; height: 16px; flex: none; }
-.f-views button[aria-pressed="true"] { background: var(--raised, #FFFFFF); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); color: var(--text); }
-.f-views + .f-open { margin-left: 2px; padding-left: 12px; border-radius: 0 var(--r-pill) var(--r-pill) 0; box-shadow: -1px 0 0 var(--line); }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .f-issue, .f-pc-tools { background: var(--glass-solid); } }
+.f-views button[aria-pressed="true"] { background: var(--sel); color: var(--text); }
+.f-views + .f-open { margin-left: 2px; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .f-issue { background: var(--glass-solid); } }
 @media (hover: hover) and (pointer: fine) {
   .f-pin:hover i { transform: scale(1.15); }
-  .f-ruler button:not(.on):hover, .f-step button:hover { background: var(--hover); color: var(--text); }
+  .f-ruler button:not(.on):hover { background: var(--hover); color: var(--text); }
+  .f-step button:hover { color: var(--text); transition-duration: 0s; }
   .f-views button[aria-pressed="false"]:hover, .f-open:hover { color: var(--text); background: var(--hover); }
   .f-read:hover > span { color: var(--text); transition-duration: 0s; }
   .f-issue-go:hover { background: var(--primary-hover, var(--graphite-2)); }
@@ -997,8 +1003,12 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
   .f-issue { grid-area: 2 / 1; justify-self: stretch; width: auto; margin: 0 12px; }
   .f-reads { grid-area: 3 / 1; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 12px; padding: 4px 16px; column-gap: 16px; }
   .f-read:nth-child(2) { border-top: 0; }
-  .f-read b { font-size: 34px; }
   .f-pc.hero .f-pc-in { padding-bottom: 0; }
 }
 .dash[data-cols="1"] .dw[data-kind="model"] { height: auto; }
 .dash[data-cols="1"] .f-pc-in { grid-template-rows: 340px auto auto; }
+/* On touch the plain controls keep a full-size target. */
+@media (pointer: coarse) {
+  .f-step button { width: 44px; height: 44px; }
+  .f-check { min-height: 44px; }
+}

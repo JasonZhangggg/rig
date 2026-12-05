@@ -151,6 +151,14 @@ export function Overview() {
 
   // The questions to ask show once: in their own widget when it is on Home, otherwise under Things to look at.
   const asksShown = shown.some((w) => w.kind === "asks");
+  // Each temperature now shows once: beside the readout when the 3D PC is the hero, on the 3D PC's own tile when it is
+  // a tile, and in the readout with space used when nothing below shows them.
+  const model = shown.find((w) => w.kind === "model");
+  const figures = shown.some((w) => w.kind === "pc") ? false
+    : hero && model ? (model.opts.reads !== false ? "temps" as const : false)
+    : model && model.opts.reads !== false ? false : "all" as const;
+  // The 3D PC's card already carries the top finding's action as its one filled button, so the bar doesn't say it again.
+  const cta = top && !model;
   const render = useCallback((w: Widget, box: TileBox) => {
     const props = { style: w.style, opts: w.opts, box, editing };
     const compact = box.size === "s" || box.rows < fullRows(w.kind);
@@ -363,7 +371,7 @@ export function Overview() {
         <h1>Home</h1>
         <div className="f-head-tools">
           <button type="button" id="f-customize" className="btn ghost sm f-custom" aria-label="Customize Home" title="Customize Home" aria-pressed={editing} onClick={() => (editing ? done() : edit())}><Sliders /><span>Customize</span></button>
-          {top && (
+          {cta && (
             <button type="button" className={`btn sm f-cta${open.length ? " primary" : ""}`} onClick={() => openIssue(top)}>
               {/* Says what pressing it does to the top finding, the same words as that finding's row. */}
               <span>{open.length ? issueAction(top) : "See what's new"}</span>
@@ -373,7 +381,7 @@ export function Overview() {
       </header>
       {/* What the page is for, said once: is this PC all right, and is there anything to do. */}
       <div className="f-lead" ref={lead}>
-        <Readout name={name} figures={!shown.some((w) => w.kind === "pc" || (w.kind === "model" && w.opts.reads !== false))} />
+        <Readout name={name} figures={figures} />
       </div>
 
       {shown.length ? (
