@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { freeSpaceWords, freeUpSpace, helperStep, spaceText, type Cleanup, type CleanupRead, type PreviewReply, type StepOutcome, type StorageSenseOffer } from "@rig/core";
-import { Row, RowFigure, Rows } from "../../components/Rows";
+import { ListSection, Row, RowFigure, Rows } from "../../components/Rows";
 import { StepCard } from "../../components/change";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { FREE_SPACE_ID } from "../shared";
@@ -24,7 +24,6 @@ export function FreeSpace() {
   const drives = useAppSelector((c) => c.pc.drives, Object.is);
   const [load, setLoad] = useState<Load>({ state: "reading" });
   const [tries, setTries] = useState(0);
-  const [all, setAll] = useState(false);
   const [lookOpen, setLookOpen] = useState(false);
   const [sense, setSense] = useState(false);
   const lookId = useId();
@@ -72,7 +71,6 @@ export function FreeSpace() {
   const words = freeSpaceWords(plan);
   const safe = plan.items.filter((i) => i.safety === "safe");
   const look = plan.items.filter((i) => i.safety === "look");
-  const shown = all ? safe : safe.slice(0, TOP);
   return (
     <section className="card fs" id={FREE_SPACE_ID} aria-labelledby="fs-h">
       <div className="fs-top">
@@ -81,12 +79,11 @@ export function FreeSpace() {
       </div>
       {plan.storageSense && sense && <StorageSense offer={plan.storageSense} pc={pc} onChanged={refreshChanges} toast={toast} onClose={() => setSense(false)} />}
       {safe.length > 0 && (
-        <Rows label="Safe to clear">
-          {shown.map((c) => <CleanupRow key={c.id} c={c} />)}
-        </Rows>
+        <ListSection label="Safe to clear" first={TOP} className="fs-safe"
+          after={(all) => all && safe.filter((c) => c.how.steps[0]?.includes("Temporary files")).length > 1 && <p className="faint fs-tip">{TOGETHER}</p>}>
+          {safe.map((c) => <CleanupRow key={c.id} c={c} />)}
+        </ListSection>
       )}
-      {safe.length > TOP && <button className="f-link fs-all" type="button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${safe.length}`}</button>}
-      {all && safe.filter((c) => c.how.steps[0]?.includes("Temporary files")).length > 1 && <p className="faint fs-tip">{TOGETHER}</p>}
       {look.length > 0 && (
         <div className="fs-look">
           <button className="f-link fs-look-btn" type="button" aria-expanded={lookOpen} aria-controls={lookId} onClick={() => setLookOpen(!lookOpen)}>

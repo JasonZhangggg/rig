@@ -80,4 +80,6 @@
 .list-sec > .rows > .row:first-child { padding-top: 10px; }
 .list-all { align-self: flex-start; margin: 2px 0 4px; }
 .list-sec > .muted { padding: 8px 0 6px; font-size: 14px; }
-@media (max-width: 760px) { .list-sec { padding: 12px 16px 10px; } }
+/* Bare: the rows and Show all inside a card that has its own heading (Free up space, a part's fans). */
+.list-sec.bare { padding: 0; background: none; box-shadow: none; }
+@media (max-width: 760px) { .list-sec { padding: 12px 16px 10px; } .list-sec.bare { padding: 0; } }

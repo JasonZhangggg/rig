@@ -83,9 +83,10 @@ export function RowFigure({ value, word, look }: { value: ReactNode; word: React
 /**
  * A list with its title and total, the top few rows, and "Show all N" to open the rest in place. Rows are `Row`s:
  * name, one meta line, a figure, one action. With `head`, the header's right end holds that instead of the total.
+ * With no title it's bare: just the rows and "Show all", inside a card that already has its own heading.
  */
-export function ListSection({ title, total, first = 3, head, label, empty, className, children }: {
-  title: ReactNode;
+export function ListSection({ title, total, first = 3, head, label, empty, className, listClass = "rows", after, children }: {
+  title?: ReactNode;
   /** The figure on the right of the title; the count of rows by default. */
   total?: ReactNode;
   /** How many rows show before "Show all". */
@@ -97,6 +98,10 @@ export function ListSection({ title, total, first = 3, head, label, empty, class
   /** What shows with no rows: why it's empty and what to do. */
   empty?: ReactNode;
   className?: string;
+  /** The list's own look, when its rows aren't `Row`s (figures side by side). */
+  listClass?: string;
+  /** What goes under "Show all", told whether everything is showing. */
+  after?: (all: boolean) => ReactNode;
   children: ReactNode[];
 }) {
   const [all, setAll] = useState(false);
@@ -108,17 +113,20 @@ export function ListSection({ title, total, first = 3, head, label, empty, class
   const n = rows.length;
   const shown = all ? rows : rows.slice(0, first);
   return (
-    <section ref={box} className={`list-sec${className ? ` ${className}` : ""}`} aria-labelledby={`${id}h`}>
-      <div className="list-head">
-        <h2 id={`${id}h`} className="list-title">{title}</h2>
-        {head ?? (n > 0 && <span className="list-total num">{total ?? n}</span>)}
-      </div>
-      {n === 0 ? empty : <ul className="rows" id={`${id}l`} aria-label={label}>{shown}</ul>}
+    <section ref={box} className={`list-sec${title == null ? " bare" : ""}${className ? ` ${className}` : ""}`} aria-labelledby={title == null ? undefined : `${id}h`} aria-label={title == null ? label : undefined}>
+      {title != null && (
+        <div className="list-head">
+          <h2 id={`${id}h`} className="list-title">{title}</h2>
+          {head ?? (n > 0 && <span className="list-total num">{total ?? n}</span>)}
+        </div>
+      )}
+      {n === 0 ? empty : <ul className={listClass} id={`${id}l`} aria-label={label}>{shown}</ul>}
       {n > first && (
         <button type="button" className="f-link list-all" aria-expanded={all} aria-controls={`${id}l`} onClick={toggle}>
           {all ? "Show fewer" : `Show all ${n}`}
         </button>
       )}
+      {after?.(all)}
     </section>
   );
 }

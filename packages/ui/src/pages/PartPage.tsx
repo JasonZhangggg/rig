@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { HOT_MARGIN, chipDriverPages, formatTemp, type Issue, type Part, type TempUnit } from "@rig/core";
 import { StageSlot, getStage, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
+import { ListSection } from "../components/Rows";
 import { useTip } from "../components/Tip";
 import { reducedMotion } from "../appearance";
 import { PartManual } from "../manuals/PartManual";
@@ -416,17 +417,12 @@ function MemoryBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades
 /** Fans: each fan's speed, then when the dust was last cleaned out, beside the upgrade worth making. */
 function FansBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades["list"]> }) {
   const fans = fanFigures(part);
-  const [all, setAll] = useState(false);
-  const shown = all ? fans : fans.slice(0, 4);
   return (
     <div className="part-fans">
       {fans.length > 0 && (
-        <>
-          <ul className="fan-row" aria-label="Fans">
-            {shown.map((f) => <li key={f.name} className="live stat" data-kind="fans"><span className="label">{f.name}</span><span className="big">{f.text}</span>{f.rpm === 0 && <span className="live-note">Not spinning</span>}</li>)}
-          </ul>
-          {fans.length > 4 && <button type="button" className="f-link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${fans.length}`}</button>}
-        </>
+        <ListSection label="Fans" first={4} listClass="fan-row">
+          {fans.map((f) => <li key={f.name} className="live stat" data-kind="fans"><span className="label">{f.name}</span><span className="big">{f.text}</span>{f.rpm === 0 && <span className="live-note">Not spinning</span>}</li>)}
+        </ListSection>
       )}
       <div className="part-cols">
         <section className="card part-card" aria-labelledby="dust-h"><h2 id="dust-h" className="part-card-h">Dust</h2><DustClean /></section>
