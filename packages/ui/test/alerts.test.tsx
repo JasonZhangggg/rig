@@ -44,9 +44,8 @@ describe("alerts in Things to look at", () => {
     render(<RigApp client={new DemoClient()} />);
     const list = await todo();
     expect(await list.findByText("Graphics card runs hotter than it used to")).toBeTruthy();
-    // The reading it's about sits on the 3D PC's card, the row keeps to its title and what to do.
-    const card = within(screen.getByRole("group", { name: "Picked from Things to look at" }));
-    expect(card.getByText(/^\d+° in .+ · usual \d+°$/)).toBeTruthy();
+    // The row says its title, the reading it's about and what to do.
+    expect(list.getByText(/^\d+° in .+ · usual \d+°$/)).toBeTruthy();
   });
 
   it("puts the most severe first and leaves out the issues an alert already covers", async () => {
@@ -86,7 +85,7 @@ describe("alerts in Things to look at", () => {
     render(<RigApp client={demoWith([hot])} />);
     const list = await todo();
     expect(await list.findByText("Graphics card is staying at its 190°F limit")).toBeTruthy();
-    expect(within(screen.getByRole("group", { name: "Picked from Things to look at" })).getByText("192° now · limit 190°")).toBeTruthy();
+    expect(list.getByText("192° now · limit 190°")).toBeTruthy();
     expect(list.queryByText(/°C/)).toBeNull();
     fireEvent.click(list.getByText("Graphics card is staying at its 190°F limit"));
     expect(await screen.findByText("My graphics card has been at 192°F for a while. What should I do?")).toBeTruthy();
@@ -95,10 +94,10 @@ describe("alerts in Things to look at", () => {
   it("counts only the kinds left on in Home's status line", async () => {
     render(<RigApp client={demoCounting([full, hot])} />);
     await (await todo()).findByText(hot.title);
-    const health = within(screen.getByRole("region", { name: /^How .+ is doing$/ }));
+    const health = within(screen.getByRole("heading", { level: 1 }).closest("header")!);
     expect(health.getByText(/2 things need a look\./)).toBeTruthy();
     await act(async () => { setAlertKind("too-hot", false); });
-    await waitFor(() => expect(health.getByText(/One thing needs a look[.:]/)).toBeTruthy());
+    await waitFor(() => expect(health.getByText(/One thing needs a look\./)).toBeTruthy());
     await act(async () => { setAlertKind("drive-full", false); });
     await waitFor(() => expect(health.getByText(/Nothing needs a look\./)).toBeTruthy());
   });

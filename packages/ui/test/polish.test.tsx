@@ -43,28 +43,26 @@ describe("Greeting", () => {
     expect(firstName(undefined)).toBeNull();
   });
 
-  it("greets a signed-in person by first name, and nobody in the demo", async () => {
+  it("greets a signed-in person by first name, and nobody by name in the demo", async () => {
     const jason: Account = { id: "u1", name: "Jason Miller", email: "jason@example.com" };
     render(<RigApp client={webClient({ account: async () => jason })} />);
-    expect(await screen.findByText(/^Good (morning|afternoon|evening), Jason$/)).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening), Jason$/ })).toBeTruthy();
     cleanup();
     render(<RigApp client={new DemoClient()} />);
-    await screen.findByRole("region", { name: /^How .+ is doing$/ });
-    expect(screen.queryByText(/^Good (morning|afternoon|evening)/)).toBeNull();
+    expect(await screen.findByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeTruthy();
   });
 
-  it("opens a new Home on how the PC is doing, what to look at, each temperature once under the 3D PC, storage, and the week", async () => {
+  it("opens a new Home on how the PC is doing, what to look at, each temperature once on the 3D PC, storage, and the week", async () => {
     render(<RigApp client={new DemoClient()} />);
-    const lead = await screen.findByRole("region", { name: /^How .+ is doing$/ });
-    expect(lead.textContent).toMatch(/Running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)\./);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Home");
+    const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });
+    expect(h1.closest("header")!.textContent).toMatch(/Atlas is running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)\./);
     const tiles = (await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent);
-    expect(tiles.slice(0, 2).join(" | ")).toMatch(/^Things to look at \| Atlas /);
-    // What's now comes first, then history, and each history chart says so in its title.
-    expect(tiles.slice(2)).toEqual(["Temperatures this week", "Storage", "Fans", "Ask Rig", "Evenings this week"]);
-    expect(within(lead).getByRole("img", { name: /^Health score \d+ of 100$/ })).toBeTruthy();
-    // Each live temperature shows once, as now, under the 3D PC: the part by part list waits in Add widget.
-    expect(within(screen.getByRole("group", { name: "Temperatures now" })).getAllByText(/^\d+°$/)).toHaveLength(4);
+    // Health and what needs a look first, beside the PC in 3D; then what's now, then history, each chart saying so.
+    expect(tiles).toEqual(["Health", "Things to look at", "Temperatures this week", "Storage", "Fans", "Evenings this week"]);
+    // Health is the ring alone, and the whole ring opens the readings.
+    expect(screen.getByRole("link", { name: /^Health \d+ of 100\. See readings$/ }).getAttribute("href")).toBe("#logs");
+    // Each live temperature shows once, as now, in the 3D PC's part blocks: the part by part list waits in Add widget.
+    expect(within(screen.getByRole("group", { name: "Parts and their temperatures now" })).getAllByText(/^\d+°$/)).toHaveLength(3);
     expect(screen.queryByRole("list", { name: "Parts" })).toBeNull();
     // Storage has its summary: how full, and each drive by name.
     const storage = within(screen.getByRole("heading", { name: "Storage" }).closest("section")!);
@@ -77,7 +75,6 @@ describe("Greeting", () => {
     // Questions to ask sit under Things to look at, and one press asks.
     const asks = within(screen.getByRole("group", { name: "Ask Rig" }));
     expect(asks.getAllByRole("button")).toHaveLength(3);
-    expect(screen.queryByRole("heading", { name: "Health" })).toBeNull();
     fireEvent.click(asks.getByRole("button", { name: "What should I upgrade first?" }));
     await waitFor(() => expect(screen.queryByText("Things to look at")).toBeNull());
     expect(screen.getAllByText("What should I upgrade first?").length).toBeGreaterThan(0);

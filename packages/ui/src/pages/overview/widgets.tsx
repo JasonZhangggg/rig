@@ -8,7 +8,7 @@ import { alertIssue, bySeverity, dustIssue, issueAction, issueGo, partHue, partI
 import type { OptValue, SizeName } from "./layout";
 import { EmptyNote, useEased, useFit } from "./parts";
 import { PartByPart } from "./PartByPart";
-import { PartRuler, StageMarks, pickOf, pickedIssue, useLitPart, usePick } from "./PCStage";
+import { StageMarks, figureLine, pickOf, pickedIssue, useFigureText, useLitPart, usePick } from "./PCStage";
 
 export const Go = () => <svg className="f-go" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11.5M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 export const Arrow = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M7 5h8v8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -59,8 +59,6 @@ export const checkupQuestion = (name: string) => `Give ${name} a checkup. Is any
 
 export interface HeroViews { heat: boolean; exploded: boolean; toggleHeat: () => void; toggleExploded: () => void }
 
-const SPEC_PARTS = ["cpu", "gpu", "ram"];
-
 export function PCWidget({ opts, box, points }: WidgetProps & { points: HistoryPoint[] | null }) {
   return <PartByPart points={points} names={on(opts, "specs")} box={box} />;
 }
@@ -75,57 +73,53 @@ const HeatIcon = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor
 export const ExplodeIcon = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M10 2.8 15.5 6 10 9.2 4.5 6z" /><path d="m4.5 10.2 5.5 3.2 5.5-3.2M4.5 14l5.5 3.2 5.5-3.2" strokeLinecap="round" /></svg>;
 const Expand = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4h4v4M8 16H4v-4M16 4l-5 5M4 16l5-5" /></svg>;
 
+/** The parts that get a block over the model, in the order a PC is read. Others with a temperature follow, to four. */
+const BLOCK_PARTS = ["cpu", "gpu", "ram"];
+const BLOCKS = 4;
+
 /**
- * The PC in 3D, the centre of Home: the model unboxed on the ground, a pin on each part something is about with a
- * leader line to a glass card saying what it is, a ruler of the parts beside it, each part's temperature now in large
- * thin figures, and the views in a pill under it. In a smaller tile the same pieces stack: the card and the
- * temperatures move under the model, and the ruler goes.
+ * The PC in 3D, the larger part of Home: the model on the page, a block for each main part over its lower left with
+ * the part's name, its model and its temperature now inside it, and the views in one quiet group at its top right. Pins
+ * on the model mark the parts something in Things to look at is about; what they are is that list's to say.
  */
-export function ModelWidget({ opts, editing, views, hero = false }: Pick<WidgetProps, "style" | "opts" | "editing"> & { views: HeroViews; hero?: boolean }) {
+export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" | "opts" | "editing"> & { views: HeroViews }) {
   const { pc, set, go } = useApp();
   const { issues } = useHomeIssues();
-  const openIssue = useOpenIssue();
   useLitPart();
-  // As the page's hero the temperatures now stand in the readout beside it, so the model leaves the room to itself.
-  const names = on(opts, "specs"), reads = on(opts, "reads") && !hero;
-  const all = Object.entries(pc.parts ?? {});
-  const rows = [
-    ...(names ? SPEC_PARTS.flatMap((id) => (pc.parts?.[id] ? [id] : [])) : []),
-    ...(reads ? all.filter(([, p]) => p.temp != null).map(([id]) => id) : []),
-  ].filter((id, i, xs) => xs.indexOf(id) === i).sort((a, b) => all.findIndex(([id]) => id === a) - all.findIndex(([id]) => id === b)).slice(0, 5);
+  const names = on(opts, "specs"), reads = on(opts, "reads");
+  const parts = pc.parts ?? {};
+  const main = BLOCK_PARTS.filter((id) => parts[id] && (names || (reads && parts[id].temp != null)));
+  const more = reads ? Object.keys(parts).filter((id) => !BLOCK_PARTS.includes(id) && parts[id].temp != null) : [];
+  const ids = [...main, ...more].slice(0, BLOCKS);
   const open = (id: string) => { set({ selected: id, tab: "live" }); go("pc"); };
   return (
-    <section className={`f-pc${rows.length ? "" : " no-side"}${hero ? " hero" : ""}`} aria-label={`${pc.name} in 3D`}>
-      <h2 className="f-pc-name">{pc.name} <span>{pc.nickname}</span></h2>
+    <section className={`f-pc${ids.length ? "" : " no-side"}`} aria-label={`${pc.name} in 3D`}>
       <div className="f-pc-in">
         <div className="f-stage">
           <StageSlot id="hero-stage" zoom={false} spin={on(opts, "spin")} interactive={!editing} />
         </div>
-        {!editing && <StageMarks issues={issues} heat={views.heat} onOpen={openIssue} />}
-        {!editing && <PartRuler issues={issues} />}
-        {rows.length > 0 && (
-          <div className={`f-reads${reads && !names ? " figures" : ""}`} role="group" aria-label={reads ? "Temperatures now" : "Parts"}>
-            {/* Live, so it never reads as disagreeing with an issue's figure from a game or a week. */}
-            {reads && <p className="f-reads-head" aria-hidden="true"><i />Now</p>}
-            {rows.map((id) => {
-              const p = pc.parts![id];
+        {!editing && <StageMarks issues={issues} heat={views.heat} card={false} />}
+        {ids.length > 0 && (
+          <div className="f-blocks" role="group" aria-label={reads ? "Parts and their temperatures now" : "Parts"}>
+            {ids.map((id) => {
+              const p = parts[id];
               const shows = reads && p.temp != null;
               return (
-                <button key={id} type="button" className={`f-read${p.warn ? " hot" : ""}`} style={{ "--hue": partHue(id) } as CSSProperties} onClick={() => open(id)}>
-                  <span>{shortType(p.type)}</span>
-                  {shows && <b><Eased value={p.temp!} />{p.warn && <Warm />}</b>}
-                  {names && <small>{p.name}</small>}
+                <button key={id} type="button" className={`f-block${p.warn ? " hot" : ""}`} style={{ "--hue": partHue(id) } as CSSProperties} onClick={() => open(id)}>
+                  <span className="f-block-type">{shows && <i className="f-blip" aria-hidden="true" />}{shortType(p.type)}</span>
+                  {shows && <b className="f-block-temp"><Eased value={p.temp!} />{p.warn && <Warm />}</b>}
+                  {names && <span className="f-block-name">{p.name}</span>}
                 </button>
               );
             })}
           </div>
         )}
-        <div className="f-pc-tools">
+        <div className="f-pc-tools" role="group" aria-label="3D view">
           {on(opts, "views") && (
-            <div className="f-views" role="group" aria-label="3D view">
+            <>
               <button type="button" aria-pressed={views.heat} onClick={views.toggleHeat}><HeatIcon />Heat</button>
               <button type="button" aria-pressed={views.exploded} onClick={views.toggleExploded}><ExplodeIcon />Exploded</button>
-            </div>
+            </>
           )}
           <a className="f-open" href="#pc"><Expand /><span>Open 3D view</span></a>
         </div>
@@ -175,11 +169,40 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
       : { title: p.label, note: "Full marks, nothing off the score" };
   };
   const scoreOn = known ? { tabIndex: 0, ...t.on(scoreTip) } : {};
+  const breakdown = all.length > 0 && (
+    <ul className="f-hparts" ref={list}>
+      {parts.map((p) => (
+        <li key={p.label} className={p.sev} {...t.on(partTip(p))}>
+          <span>{p.label}</span>
+          <i aria-hidden="true"><i style={{ width: `${p.value}%` }} /></i>
+          <b>{p.value}</b>
+          <small>{p.note}</small>
+        </li>
+      ))}
+    </ul>
+  );
+  // The ring on its own: the score inside it, a small label, and the whole ring opens the readings.
+  if (style === "ring") return (
+    <section className={`f-health f-health-ring${known ? "" : " unscored"}`} data-style={style} data-level={known && pc.health < 75 ? "look" : undefined}>
+      <h2 className="sr-only">Health</h2>
+      <a className="f-ring" href="#logs" aria-label={`${label}. See readings`} {...(known ? t.on(scoreTip) : {})}>
+        <svg viewBox="0 0 120 120" role="img" aria-label={label}>
+          <circle cx="60" cy="60" r="52" className="tr" />
+          {value != null && <circle cx="60" cy="60" r="52" className="vl" strokeDasharray={`${(ringC * value) / 100} ${ringC}`} transform="rotate(-90 60 60)" />}
+        </svg>
+        <div aria-hidden="true">{value != null ? <b>{value}</b> : <b className="soon">Soon</b>}<span>Health</span></div>
+      </a>
+      {breakdown}
+      {t.node}
+    </section>
+  );
   const text = (
     <div className="f-health-text">
       <h2>Health</h2>
       {on(opts, "summary") && <p>{known ? healthWhy(pc.breakdown, summary) : `Rig scores ${pc.name} once it has had a good look.`}</p>}
-      {on(opts, "link") && <a className="f-link" href="#logs">See readings<Go /></a>}
+      <div className="f-health-links">
+        {on(opts, "link") && <a className="f-link" href="#logs">See readings<Go /></a>}
+      </div>
     </div>
   );
   return (
@@ -201,18 +224,7 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
         )}
         {text}
       </div>
-      {all.length > 0 && (
-        <ul className="f-hparts" ref={list}>
-          {parts.map((p) => (
-            <li key={p.label} className={p.sev} {...t.on(partTip(p))}>
-              <span>{p.label}</span>
-              <i aria-hidden="true"><i style={{ width: `${p.value}%` }} /></i>
-              <b>{p.value}</b>
-              <small>{p.note}</small>
-            </li>
-          ))}
-        </ul>
-      )}
+      {breakdown}
       {t.node}
     </section>
   );
@@ -225,9 +237,10 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
   const { pc, ask } = useApp();
   const inUnit = useTempText();
   const openIssue = useOpenIssue();
+  const fig = useFigureText();
   const { issues: all, open } = useHomeIssues();
   const issues = on(opts, "worth") ? all : open;
-  // The row the 3D PC's card is showing. Pointing at a row, or moving to it with Tab, shows it there too.
+  // The row the 3D PC's pin is on. Pointing at a row, or moving to it with Tab, lights its pin too.
   const { pick, setPick } = usePick();
   const shown = pickedIssue(all, pick);
   const [list, fits] = useFit<HTMLUListElement>(issues.length, { on: fixed(box), reserve: 40, min: 0, watch: style });
@@ -255,7 +268,7 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
                 onPointerEnter={(e) => { if (e.pointerType === "mouse" && shown !== i) setPick(pickOf(i)); }} onFocus={() => { if (shown !== i) setPick(pickOf(i)); }}
               >
                 <i className="f-todo-ico"><Status sev={i.severity} /></i>
-                <span><b>{inUnit(i.title)}</b>{style !== "compact" && <small className="f-todo-act">{issueAction(i)}</small>}</span>
+                <span><b>{inUnit(i.title)}</b>{style !== "compact" && i.figure && <small className="f-todo-fig">{figureLine(i.figure, fig)}</small>}{style !== "compact" && <small className="f-todo-act">{issueAction(i)}</small>}</span>
                 <i className="f-todo-go"><Arrow /></i>
               </button>
             </li>

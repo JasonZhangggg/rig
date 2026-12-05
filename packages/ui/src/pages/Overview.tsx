@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fanTrend, insightContext, weekEvenings, weekTemps, type HistoryPoint, type PC } from "@rig/core";
 import { getStage } from "../components/Stage";
 import { useApp, useAppearance, useHistory, useMachineWord } from "../state";
 import { FansCard, type FansStyle } from "./overview/FansCard";
 import { Grid, type Mode } from "./overview/Grid";
-import { COLS, KINDS, SIZE_LABEL, kindTitle, addCell, arrange, cellsFor, defaultWidget, dragFlow, fullRows, heroShare, kindOf, orderOf, phoneOrder, presetCells, presetOf, resizeFlow, sizeLabel, stepTarget, syncLayouts, update, type Bp, type Dir, type Kind, type SizeName, type Tone, type Widget } from "./overview/layout";
+import { COLS, KINDS, SIZE_LABEL, kindTitle, addCell, arrange, cellsFor, defaultWidget, dragFlow, fullRows, kindOf, orderOf, phoneOrder, presetCells, presetOf, resizeFlow, sizeLabel, stepTarget, syncLayouts, update, type Bp, type Dir, type Kind, type SizeName, type Tone, type Widget } from "./overview/layout";
 import { Gallery, type Point } from "./overview/Gallery";
 import { DashOptions, ResetConfirm, WidgetOptions, type Place } from "./overview/Options";
 import { DayByDay } from "./overview/DayByDay";
@@ -13,10 +13,9 @@ import { TempsCard, type TempsStyle } from "./overview/TempsCard";
 import { dashboardKey, useDashboard } from "./overview/useDashboard";
 import { WeekCard, type EveningsStyle } from "./overview/WeekCard";
 import { ChangesWidget, DriversWidget, DrivesWidget, EventsWidget, GamesWidget, LogsWidget, ManualsWidget, SafetyWidget, TrendWidget, UpgradeWidget } from "./overview/more";
-import { AsksWidget, HealthWidget, LiveWidget, ModelWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, sourceItems, useHomeIssues, useOpenIssue, type TileBox } from "./overview/widgets";
+import { AsksWidget, HealthWidget, LiveWidget, ModelWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, sourceItems, type TileBox } from "./overview/widgets";
 import { focusSection } from "./settings/sections";
-import { Readout } from "./overview/Readout";
-import { firstName, issueAction } from "./shared";
+import { HomeTitle } from "./overview/Readout";
 import { PickContext, type HomePick } from "./overview/PCStage";
 
 const Sliders = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.2" /><circle cx="9" cy="17" r="2.2" /></svg>;
@@ -25,7 +24,7 @@ const GAPS = { tight: 8, normal: 16, roomy: 24 } as const;
 /** How long the Undo note stays after a change. */
 const UNDO_FOR = 6000;
 
-/** Heat and exploded views for the hero. They belong to this page, so leaving it puts the shared scene back. */
+/** Heat and exploded views for the 3D PC. They belong to this page, so leaving it puts the shared scene back. */
 function useHeroViews() {
   const [heat, setHeat] = useState(false);
   const [exploded, setExploded] = useState(false);
@@ -90,13 +89,9 @@ function saidFor(w: Widget, patch: Partial<Widget>, ctx: Parameters<typeof sourc
 }
 
 export function Overview() {
-  const { pc, data, client, go } = useApp();
+  const { pc, data, go } = useApp();
   const look = useAppearance();
   const word = useMachineWord();
-  const { issues, open } = useHomeIssues();
-  const openIssue = useOpenIssue();
-  const top = open[0] ?? issues[0];
-  const name = client.kind === "demo" ? null : firstName(data.account?.name);
   const views = useHeroViews();
   // What's picked on the 3D PC, shared by its pins, its card, its ruler and the Things to look at list.
   const [pick, setPick] = useState<HomePick>({ issue: null, part: null, lit: false });
@@ -135,36 +130,15 @@ export function Overview() {
 
   const list = mode === "phone";
   const bpNow: Bp = mode === "md" ? "md" : "lg";
-  // The 3D PC as the page's hero: beside the verdict, not only in its own row. Not while customizing, when every tile shows its true box.
-  const hero = list || editing ? 0 : heroShare(shown, cells[bpNow], COLS[bpNow]);
-  const lead = useRef<HTMLDivElement>(null), home = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = lead.current, page = home.current;
-    if (!el || !page || !hero) return;
-    const set = () => page.style.setProperty("--hero-h", `${el.offsetHeight}px`);
-    set();
-    if (typeof ResizeObserver !== "function") return;
-    const ro = new ResizeObserver(set);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [hero]);
 
   // The questions to ask show once: in their own widget when it is on Home, otherwise under Things to look at.
   const asksShown = shown.some((w) => w.kind === "asks");
-  // Each temperature now shows once: beside the readout when the 3D PC is the hero, on the 3D PC's own tile when it is
-  // a tile, and in the readout with space used when nothing below shows them.
-  const model = shown.find((w) => w.kind === "model");
-  const figures = shown.some((w) => w.kind === "pc") ? false
-    : hero && model ? (model.opts.reads !== false ? "temps" as const : false)
-    : model && model.opts.reads !== false ? false : "all" as const;
-  // The 3D PC's card already carries the top finding's action as its one filled button, so the bar doesn't say it again.
-  const cta = top && !model;
   const render = useCallback((w: Widget, box: TileBox) => {
     const props = { style: w.style, opts: w.opts, box, editing };
     const compact = box.size === "s" || box.rows < fullRows(w.kind);
     const o = w.opts;
     switch (w.kind as Kind) {
-      case "model": return <ModelWidget {...props} views={views} hero={hero > 0} />;
+      case "model": return <ModelWidget {...props} views={views} />;
       case "pc": return <PCWidget {...props} points={points} />;
       case "health": return <HealthWidget {...props} />;
       case "todo": return <TodoWidget {...props} asks={!asksShown} />;
@@ -207,7 +181,7 @@ export function Overview() {
         />
       );
     }
-  }, [editing, views, week, points, pc.name, pc.fans, asksShown, hero]);
+  }, [editing, views, week, points, pc.name, pc.fans, asksShown]);
 
   // While a widget is held over the grid it shows where it would land, and the others make room, before anything is saved.
   const view = useMemo(() => {
@@ -351,7 +325,7 @@ export function Overview() {
 
   return (
     <PickContext.Provider value={picked}>
-    <div ref={home} className="page f-home" data-density={look.density} data-editing={editing || undefined} data-hero={hero ? "" : undefined} style={hero ? { "--hero": hero, "--hero-gap": `${GAPS[dash.spacing]}px` } as CSSProperties : undefined}>
+    <div className="page f-home" data-density={look.density} data-editing={editing || undefined}>
       {/* While customizing, the bar takes the greeting's place at the top and stays there as the page scrolls. */}
       {editing && (
         <div className="dash-top">
@@ -366,23 +340,13 @@ export function Overview() {
           </div>
         </div>
       )}
-      {/* The bar: where you are, what you can do to the page, and the one thing Rig would have you do next. */}
+      {/* The head: the PC's name and its verdict on one line, and Customize, quiet, at the right. */}
       <header className="page-head f-head">
-        <h1>Home</h1>
+        <HomeTitle />
         <div className="f-head-tools">
           <button type="button" id="f-customize" className="btn ghost sm f-custom" aria-label="Customize Home" title="Customize Home" aria-pressed={editing} onClick={() => (editing ? done() : edit())}><Sliders /><span>Customize</span></button>
-          {cta && (
-            <button type="button" className={`btn sm f-cta${open.length ? " primary" : ""}`} onClick={() => openIssue(top)}>
-              {/* Says what pressing it does to the top finding, the same words as that finding's row. */}
-              <span>{open.length ? issueAction(top) : "See what's new"}</span>
-            </button>
-          )}
         </div>
       </header>
-      {/* What the page is for, said once: is this PC all right, and is there anything to do. */}
-      <div className="f-lead" ref={lead}>
-        <Readout name={name} figures={figures} />
-      </div>
 
       {shown.length ? (
         <Grid

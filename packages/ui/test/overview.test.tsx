@@ -117,10 +117,10 @@ describe("Home hero in 3D", () => {
   it("names each main part's model once and shows its temperature as a big figure by part kind, opening in My PC", async () => {
     render(<RigApp client={new DemoClient()} />);
     const hero = (await screen.findByRole("link", { name: "Open 3D view" })).closest("section")!;
-    const reads = within(within(hero).getByRole("group", { name: "Temperatures now" })).getAllByRole("button");
-    // Each line is what the part is, its temperature now and its name. Memory has no temperature, so only its name.
-    expect(reads.map((b) => b.querySelector("span")!.textContent)).toEqual(["Processor", "Graphics card", "Motherboard", "Memory", "Storage"]);
-    expect(reads.filter((b) => /^\d+°$/.test(b.querySelector("b")?.textContent ?? "")).length).toBe(4);
+    const reads = within(within(hero).getByRole("group", { name: "Parts and their temperatures now" })).getAllByRole("button");
+    // Each block is what the part is, its temperature now and its name. Memory has no temperature, so only its name.
+    expect(reads.map((b) => b.querySelector(".f-block-type")!.textContent)).toEqual(["Processor", "Graphics card", "Memory", "Motherboard"]);
+    expect(reads.filter((b) => /^\d+°$/.test(b.querySelector(".f-block-temp")?.textContent ?? "")).length).toBe(3);
     expect(within(hero).getAllByText(/Ryzen 7 7800X3D/)).toHaveLength(1);
     expect(within(hero).getAllByText(/RTX 4070 SUPER/)).toHaveLength(1);
     fireEvent.click(reads[0]);
@@ -134,7 +134,7 @@ describe("Home hero in 3D", () => {
     expect(todo.getByText("1 needs a look")).toBeTruthy();
     expect(todo.getByText("2 worth knowing")).toBeTruthy();
     expect(todo.getAllByRole("listitem")).toHaveLength(3);
-    fireEvent.click(within(screen.getByRole("group", { name: "Picked from Things to look at" })).getByRole("button", { name: "Ask about it" }));
+    fireEvent.click(todo.getAllByRole("button").find((b) => b.classList.contains("f-todo-row"))!);
     await waitFor(() => expect(screen.queryByText("Things to look at")).toBeNull());
   });
 
@@ -149,7 +149,7 @@ describe("Home hero in 3D", () => {
     expect(exploded.getAttribute("aria-pressed")).toBe("true");
     expect(last("setHeat")).toBe(true);
     expect(last("setExploded")).toBe(true);
-    fireEvent.click(within(screen.getByRole("group", { name: "Temperatures now" })).getByRole("button", { name: /^Processor/ }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Parts and their temperatures now" })).getByRole("button", { name: /^Processor/ }));
     expect(await screen.findByRole("heading", { level: 1, name: /Ryzen 7 7800X3D/ })).toBeTruthy();
     expect(last("setHeat")).toBe(false);
     expect(last("setExploded")).toBe(false);

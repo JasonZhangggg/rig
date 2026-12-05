@@ -82,6 +82,7 @@ function Timeline({ days, style, grow }: { days: EveningDay[]; style: EveningsSt
           <li key={d.day} className="pl-tl-row" style={{ "--i": i } as CSSProperties}>
             <span className="pl-tl-day">{weekday(d.day)}</span>
             <span className="pl-tl-lane">
+              {Array.from({ length: axis }, (_, h) => <i key={`h${h}`} className="pl-tl-hour" style={{ left: `${(h / axis) * 100}%` }} aria-hidden="true" />)}
               {d.sessions.map((s) => <Mark key={s.from} s={s} axis={axis} on={t.on} day={d.day} />)}
               {!d.sessions.length && <span className="pl-tl-none">{i === days.length - 1 ? "Nothing yet today" : "Nothing ran"}</span>}
             </span>

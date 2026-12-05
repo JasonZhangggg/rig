@@ -80,12 +80,14 @@ function DotMatrix({ trend }: { trend: FanTrend }) {
   const t = useTip();
   const gap = 18, r = 4.6;
   const w = trend.columns.length * gap, h = ROWS * gap;
+  // The busiest slice is the one column in blue.
+  const peak = trend.columns.reduce((best, col, c) => (col.rpm ?? -1) > (trend.columns[best]?.rpm ?? -1) ? c : best, 0);
   return (
     <svg className="pl-dots" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMax meet" role="img" aria-label={describe(trend)}>
       {trend.columns.map((col, c) => {
         const on = lit(col.level, col.rpm);
         return (
-          <g key={c} {...t.on(sliceTip(trend, c))}>
+          <g key={c} className={c === peak ? "peak" : undefined} {...t.on(sliceTip(trend, c))}>
             <rect x={c * gap} y={0} width={gap} height={h} className="pl-hit" />
             {Array.from({ length: ROWS }, (_, k) => {
               const band = k >= on ? "off" : k >= ROWS - 2 ? "b" : k >= 2 ? "a" : "c";

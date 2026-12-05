@@ -1,6 +1,6 @@
 // The Home dashboard as data: which widgets show, where each sits on the grid, and how each looks.
 // Stored per account on this device, parsed defensively so an old or broken copy never breaks Home.
-export const LAYOUT_VERSION = 2;
+export const LAYOUT_VERSION = 3;
 
 export type Kind = "model" | "pc" | "health" | "todo" | "asks" | "week" | "temps" | "fans" | "evenings" | "storage" | "live" | "parts"
   | "trend" | "drives" | "changes" | "events" | "games" | "upgrade" | "drivers" | "logs" | "manuals" | "safety";
@@ -106,7 +106,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   health: {
     title: "Health", blurb: (w) => `One score for how the ${w} is doing, and why.`,
     sizes: { s: [3, 2], m: [4, 2], wide: [6, 2], tall: [4, 4], l: [6, 4] }, size: "m", min: [3, 2], max: [8, 5],
-    styles: [["number", "Number"]], tone: "light", frame: "tile",
+    styles: [["ring", "Ring"], ["number", "Number"]], tone: "light", frame: "tile",
     options: [
       { key: "summary", label: "Show the summary", type: "toggle", value: true },
       { key: "breakdown", label: "Show what the score is made of", type: "toggle", value: false },
@@ -767,34 +767,28 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
 }
 
 /**
- * A new Home answers "is my PC OK, and what should I do", then shows the week. The readout over the grid gives the
- * verdict and the score. Under it, on the page itself, sits what needs a look. The PC in 3D takes the rest of the first
- * row, two thirds of the page, and Home draws it as the page's centre (see heroShare): it rises beside the verdict, with
- * pins on what needs a look, a ruler of its parts and each part's temperature now large beside it. Then cards, large, medium and small: the week's temperatures as a range for each day, beside two small
- * cards, storage and the fans, over a medium one with questions to ask, and last the evenings across the page. So the
- * page mixes cards with widgets that sit open, large with small. `cell` is where each sits on the wide grid; `tablet` is its preset size on
- * the narrower one, where they stack. The part by part list, Health, the other charts and the rest wait in Add widget.
+ * A new Home is the PC on the left and a column of widgets on the right, the way Rig's Home has always read. The 3D PC
+ * takes two thirds of the first rows, with each main part's name, model and temperature in a block over its lower
+ * left. Beside it, top to bottom: the health score as the page's one solid block, what needs a look, and storage.
+ * Under them the week: temperatures large, the fans and questions to ask stacked narrow beside them, then the evenings
+ * across. `cell` is where each sits on the wide grid; `tablet` is its preset size on the narrower one, where they
+ * stack. The rest waits in Add widget.
  */
-export const HOME_FIRST: { kind: Kind; cell: [number, number, number, number]; tablet: SizeName; frame: Frame; style?: string; opts?: Record<string, OptValue> }[] = [
-  { kind: "todo", cell: [0, 0, 4, 5], tablet: "full", frame: "open" },
-  { kind: "model", cell: [4, 0, 8, 5], tablet: "wide", frame: "open", opts: { specs: false } },
-  { kind: "temps", cell: [0, 5, 6, 6], tablet: "full", frame: "tile", style: "rows" },
-  { kind: "storage", cell: [6, 5, 3, 3], tablet: "m", frame: "tile" },
-  { kind: "fans", cell: [9, 5, 3, 3], tablet: "m", frame: "tile" },
-  { kind: "asks", cell: [6, 8, 6, 3], tablet: "wide", frame: "tile" },
-  { kind: "evenings", cell: [0, 11, 12, 5], tablet: "full", frame: "tile" },
+/** Home's first layout: each widget's cell on the wide grid (x, y, w, h) and on the narrower one (`md`, 8 columns). */
+export const HOME_FIRST: { kind: Kind; cell: [number, number, number, number]; md: [number, number, number, number]; tablet: SizeName; frame: Frame; style?: string; opts?: Record<string, OptValue> }[] = [
+  // The PC large in the left two thirds, the week's heat under it; one column of cards at the right, Health first; the
+  // evenings open across the page under both.
+  { kind: "model", cell: [0, 0, 8, 8], md: [0, 0, 8, 7], tablet: "wide", frame: "open" },
+  { kind: "health", cell: [8, 0, 4, 2], md: [0, 7, 3, 3], tablet: "tall", frame: "tile", style: "ring" },
+  { kind: "todo", cell: [8, 2, 4, 6], md: [3, 7, 5, 3], tablet: "l", frame: "tile" },
+  { kind: "temps", cell: [0, 8, 8, 6], md: [0, 10, 8, 6], tablet: "full", frame: "tile", style: "rows" },
+  { kind: "storage", cell: [8, 8, 4, 3], md: [0, 16, 4, 3], tablet: "m", frame: "tile" },
+  { kind: "fans", cell: [8, 11, 4, 3], md: [4, 16, 4, 3], tablet: "m", frame: "tile" },
+  { kind: "evenings", cell: [0, 14, 12, 5], md: [0, 19, 8, 5], tablet: "full", frame: "tile" },
 ];
 
-/**
- * The share of the grid's width the 3D PC takes when it is Home's hero: in the first row, at the right edge, at most two
- * thirds of the width so the verdict keeps room to its left. There it stands beside the verdict as well as its own row.
- * Zero anywhere else.
- */
-export function heroShare(widgets: readonly Widget[], cells: readonly Cell[], cols: number) {
-  const model = widgets.find((w) => w.kind === "model" && !w.hidden);
-  const c = model && cells.find((x) => x.i === model.id);
-  return c && c.y === 0 && c.x > 0 && c.x + c.w === cols && c.w * 3 <= cols * 2 ? c.w / cols : 0;
-}
+/** The wide grid's columns and rows the 3D PC takes when it leads Home on the left. */
+const LEAD: [number, number] = [8, 8];
 
 export function defaultDashboard(): Dashboard {
   const first = HOME_FIRST.map((f) => f.kind);
@@ -804,9 +798,9 @@ export function defaultDashboard(): Dashboard {
     ...KIND_ORDER.filter((k) => !first.includes(k)).map((k): Widget => ({ ...defaultWidget(k), hidden: true })),
   ];
   const lg = HOME_FIRST.map((f): Cell => ({ i: f.kind, x: f.cell[0], y: f.cell[1], w: f.cell[2], h: f.cell[3] })).sort(byRow);
-  // On a phone and the narrower grid there is no room beside the verdict, so the PC leads the list as a picture.
-  const stacked = ["model", ...first.filter((k) => k !== "model")];
-  const md = packOrder(stacked.map((k) => ({ i: k, size: HOME_FIRST.find((x) => x.kind === k)!.tablet })), COLS.md).sort(byRow);
+  // On a phone and the narrower grid the PC leads, then the widgets in the order the right column reads.
+  const stacked = first;
+  const md = HOME_FIRST.map((f): Cell => ({ i: f.kind, x: f.md[0], y: f.md[1], w: f.md[2], h: f.md[3] })).sort(byRow);
   return { v: LAYOUT_VERSION, widgets, layouts: { lg, md }, phone: stacked, spacing: "normal" };
 }
 
@@ -939,7 +933,7 @@ export function parseDashboard(text: string | null): Dashboard {
   try { raw = JSON.parse(text); } catch { return fallback; }
   if (!raw || typeof raw !== "object") return fallback;
   const r = raw as Record<string, unknown>;
-  if (r.v !== LAYOUT_VERSION && r.v !== 1) return fallback;
+  if (r.v !== LAYOUT_VERSION && r.v !== 2 && r.v !== 1) return fallback;
   const seen = new Set<Kind>();
   const parsed: (Widget & { size: SizeName })[] = [];
   const saved = Array.isArray(r.widgets) ? r.widgets : [];
@@ -968,6 +962,18 @@ export function parseDashboard(text: string | null): Dashboard {
     layouts.lg ??= packOrder(shown.map((i) => ({ i })), 12);
     const rp = rename(r.phone);
     if (Array.isArray(rp)) phone = [...(arrived ? ["model"] : []), ...rp.filter((i): i is string => typeof i === "string" && shown.includes(i))];
+  }
+  // A Home saved when the 3D PC stood at the top right, beside the verdict, gets it on the left, with the widgets that were
+  // beside and under it placed around it in the order they were in. The narrower grid then follows the wide one.
+  if (r.v === 2 && layouts.lg) {
+    const lg = layouts.lg, m = lg.find((c) => c.i === "model");
+    if (m && m.y === 0 && m.x > 0) {
+      const lead: Cell = { i: "model", x: 0, y: 0, w: LEAD[0], h: LEAD[1] };
+      const rest = orderOf(lg).filter((i) => i !== "model").map((i) => { const c = chosenOf(lg.find((x) => x.i === i)!); return { i, w: c.w, h: c.h }; });
+      layouts.lg = settle([lead, ...place(rest, 12, [lead])], 12);
+      layouts.md = undefined;
+      phone = ["model", ...(phone ?? orderOf(lg)).filter((i) => i !== "model")];
+    }
   }
   const widgets: Widget[] = parsed.map(({ size: _size, ...w }) => w);
   return syncLayouts({

@@ -87,7 +87,7 @@ function SetupCard() {
       <b>{step.title}</b>
       <p>{step.body}</p>
       <div className="fp-setup-row">
-        <span className="fp-ring" style={{ ["--p" as string]: `${(done / total) * 100}%` }} aria-hidden="true" />
+        <svg className="fp-ring" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.25" /><circle cx="7" cy="7" r="5.25" pathLength="100" strokeDasharray={`${(done / total) * 100} 100`} transform="rotate(-90 7 7)" /></svg>
         <span>{done} of {total}</span>
         <button type="button" className="fp-skip" onClick={() => skip(step.id)}>Skip</button>
         <button type="button" className="fp-next" onClick={step.run}>{step.cta}</button>

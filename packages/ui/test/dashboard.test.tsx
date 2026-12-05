@@ -173,12 +173,10 @@ describe("customizing Home", () => {
     expect(screen.getByRole("heading", { name: "Temperatures this week" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Reset Home?" })).getByRole("button", { name: "Reset Home" }));
-    // Home as it ships: the readout with the score, then what needs a look beside the PC in 3D, and the week. Health
-    // waits in Add widget, so the dark Health tile is gone with the rest of the old layout.
-    expect(screen.getByRole("img", { name: /^Health score \d+ of 100$/ })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Health" })).toBeNull();
+    // Home as it ships: the PC in 3D with its part blocks, Health in its first tone beside it, what needs a look, and the week.
+    expect(screen.getByRole("heading", { name: "Health" }).closest(".dw")!.classList.contains("tone-dark")).toBe(false);
     expect(screen.getByRole("heading", { name: "Things to look at" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: "Temperatures now" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Parts and their temperatures now" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Temperatures this week" })).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Parts" })).toBeNull();
     expect(localStorage.getItem(KEY)).toBeNull();
@@ -192,7 +190,7 @@ describe("customizing Home", () => {
     cleanup();
     await customize();
     expect(tile("Fans").getAttribute("aria-label")).toBe("Fans, Medium, place 7 of 9");
-    expect(screen.getByRole("img", { name: /^Health \d+ of 100$/ }).classList.contains("f-hnum")).toBe(true);
+    expect(screen.getByRole("img", { name: /^Health \d+ of 100$/ }).closest(".f-ring")).toBeTruthy();
   });
 
   it("carries a first version layout over to the grid", async () => {

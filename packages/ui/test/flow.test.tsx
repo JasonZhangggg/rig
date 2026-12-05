@@ -6,8 +6,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postcss from "postcss";
 import { createDemoAi, DemoClient } from "@rig/core/demo";
-import { classicDashboard } from "./classic-home";
-import { serialize } from "../src/pages/overview/layout";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -19,48 +17,27 @@ const { RigApp } = await import("../src/App");
 
 const list = () => within(screen.getByText("Things to look at").closest("section")!);
 const head = () => within(document.querySelector(".f-head") as HTMLElement);
-/** The 3D PC's card: the top finding, with Home's one filled button. */
-const card = () => within(screen.getByRole("group", { name: "Picked from Things to look at" }));
-
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; DemoClient.pace = 0; });
 afterEach(() => cleanup());
 
 describe("Home's next step", () => {
-  it("names what it does to the top finding, the same words as that finding's row", async () => {
+  it("leaves the next step to Things to look at: the head holds the quick check and Customize, and the top finding's row says what it does", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText("Things to look at");
     const rows = list().getAllByRole("button").filter((b) => b.classList.contains("f-todo-row"));
-    const first = rows[0].querySelector(".f-todo-act")!.textContent;
-    expect(first).toBe("Ask about it");
-    // The primary action is the card's, in the same words; the bar above doesn't repeat it, or say Review for a question.
-    expect(card().getByRole("button", { name: "Ask about it" }).className).toContain("f-issue-go");
-    expect(head().queryByRole("button", { name: "Ask about it" })).toBeNull();
-    expect(head().queryByRole("button", { name: /^Review/ })).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Ask about it" })).toHaveLength(1);
-  });
-
-  it("puts the action in the bar when Home has no 3D PC to carry it", async () => {
-    const d = classicDashboard();
-    localStorage.setItem("rig.dashboard.v1:demo", serialize({ ...d, widgets: d.widgets.map((w) => (w.kind === "model" ? { ...w, hidden: true } : w)), layouts: { lg: d.layouts.lg!.filter((c) => c.i !== "model") } }));
-    render(<RigApp client={new DemoClient()} />);
-    await screen.findByText("Things to look at");
+    expect(rows[0].querySelector(".f-todo-act")!.textContent).toBe("Ask about it");
+    expect(head().getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Slow or loud? Check now", "Customize Home"]);
     expect(screen.queryByRole("group", { name: "Picked from Things to look at" })).toBeNull();
-    expect(head().getByRole("button", { name: "Ask about it" }).className).toContain("primary");
   });
 
-  it("keeps one filled button by the 3D PC: the card's stepper and the Slow or loud? check are plain", () => {
+  it("keeps the views and the Slow or loud? check plain, with no fill", () => {
     const root = postcss.parse(readFileSync(join(__dirname, "../src/styles/pages/home.css"), "utf8"));
     const fill = (selector: string) => {
       let out = "";
       root.walkRules((r) => { if (r.selector === selector && r.parent?.type === "root") r.walkDecls(/^background(-color)?$/, (dl) => { out = dl.value; }); });
       return out;
     };
-    for (const s of [".f-step button", ".f-check", ".f-check b", ".f-count b", ".f-pc-tools"]) expect(["", "transparent"], s).toContain(fill(s));
-    expect(fill(".f-issue-go")).toBe("var(--primary)");
-    // Plain, the stepper's chevrons still give a finger 44 px.
-    let touch = "";
-    root.walkAtRules("media", (m) => { if (m.params.includes("pointer: coarse")) m.walkRules(".f-step button", (r) => r.walkDecls("height", (dl) => { touch = dl.value; })); });
-    expect(touch).toBe("44px");
+    for (const s of [".f-check", ".f-check b", ".f-count b", ".f-pc-tools", ".f-block"]) expect(["", "transparent"], s).toContain(fill(s));
   });
 
   it("shows every finding's action on its row without pointing at it", async () => {
@@ -262,7 +239,7 @@ describe("A finding's question", () => {
 
     location.hash = "overview";
     await screen.findByText("Things to look at");
-    fireEvent.click(card().getByRole("button", { name: "Ask about it" }));
+    fireEvent.click(list().getAllByRole("button").find((b) => b.classList.contains("f-todo-row"))!);
     await waitFor(() => expect(location.hash).toBe("#chat"));
     const mine = await waitFor(() => {
       const q = [...document.querySelectorAll(".msg.you")].map((m) => m.textContent);

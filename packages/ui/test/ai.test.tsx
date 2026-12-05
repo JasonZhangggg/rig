@@ -141,8 +141,7 @@ describe("the AI picker", () => {
     // The picker still opens first; the demo answers without a pick.
     fireEvent.click(within(await picker()).getByRole("button", { name: "Choose later" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    const card = within(await screen.findByRole("group", { name: "Picked from Things to look at" }));
-    fireEvent.click(card.getByRole("button", { name: "Ask about it" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Graphics card runs hotter than it used to/ }));
     const question = await screen.findByText(/graphics card/i, { selector: ".bubble" });
     expect(question).toBeTruthy();
     await waitFor(() => expect(document.querySelector(".msg.claude")?.textContent).toMatch(/dust/i), { timeout: 8000 });

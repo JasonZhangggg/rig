@@ -1,6 +1,6 @@
-// Home's PC at the centre: a pin on each part something in Things to look at is about, a card beside the model that
-// says what the picked thing is, and a stepper through them. The list, the pins and the card show the same pick. The
-// sidebar is a plain brand row again: the PC's state is said on Home, not beside the menu as well.
+// Home's PC: a pin on each part something in Things to look at is about. Picking a pin picks that thing in the list,
+// where it's said in full; there's no card over the model. The sidebar is a plain brand row: the PC's state is said
+// on Home, not beside the menu as well.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { DemoClient } from "@rig/core/demo";
@@ -10,62 +10,34 @@ vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
 
-const card = async () => within(await screen.findByRole("group", { name: "Picked from Things to look at" }));
+const home = () => screen.findByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening)$/ });
 
-describe("Home's pins and issue card", () => {
+describe("Home's pins", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
-  it("shows the issue a pin is on in the card beside the model", async () => {
+  it("picks the thing a pin is on in Things to look at, with no card over the model", async () => {
     render(<RigApp client={new DemoClient()} />);
-    await card();
+    await home();
     const pins = screen.getAllByRole("button", { name: /^(Problem|Needs a look|Worth knowing) on the [^:]+: .+$/ });
     expect(pins.length).toBeGreaterThan(0);
     const pin = pins[pins.length - 1];
     const [, title] = pin.getAttribute("aria-label")!.match(/^[^:]+: (.+)$/)!;
     fireEvent.click(pin);
     expect(pin.getAttribute("aria-pressed")).toBe("true");
-    const c = await card();
-    expect(c.getByText(title)).toBeTruthy();
+    const list = within(screen.getByText("Things to look at").closest("section")!);
+    expect(list.getAllByRole("button").find((b) => b.closest("[data-picked]"))?.textContent).toContain(title);
+    expect(screen.queryByRole("group", { name: "Picked from Things to look at" })).toBeNull();
   });
 
-  it("says the part, the title, the reading and what to do, and nothing the list already says in full", async () => {
+  it("says each thing to look at as its title and what opening it does, and no paragraph", async () => {
     render(<RigApp client={new DemoClient()} />);
-    const c = await card();
-    const el = screen.getByRole("group", { name: "Picked from Things to look at" });
-    expect(c.getByText("Graphics card")).toBeTruthy();
-    expect(c.getByText("Graphics card runs hotter than it used to")).toBeTruthy();
-    expect(c.getByText(/^\d+° in Baldur's Gate 3 · usual \d+°$/)).toBeTruthy();
-    expect(c.getByRole("button", { name: "Ask about it" })).toBeTruthy();
-    // No paragraph: the finding's long why isn't on the card, nor under the list's rows.
-    expect(el.textContent).not.toMatch(/Since |Dust/);
+    await home();
     const list = screen.getByText("Things to look at").closest("section")!;
+    expect(within(list).getByText("Graphics card runs hotter than it used to")).toBeTruthy();
     expect(list.textContent).not.toMatch(/Since |Dust|Each one slows/);
-    // Each row is its title and what opening it does.
     const row = within(list).getByText("8 apps start with Windows").closest("button")!;
     expect(row.textContent).toBe("8 apps start with WindowsSee startup apps");
-  });
-
-  it("steps through every thing to look at, and the list follows", async () => {
-    render(<RigApp client={new DemoClient()} />);
-    const c = await card();
-    const count = c.getByText(/^1 \/ \d+$/);
-    const n = Number(count.textContent!.split("/")[1]);
-    expect(n).toBeGreaterThan(1);
-    const first = c.getByText((_, el) => !!el?.classList.contains("f-issue-title")).textContent;
-    fireEvent.click(c.getByRole("button", { name: "Next" }));
-    const after = await card();
-    expect(after.getByText(`2 / ${n}`)).toBeTruthy();
-    const second = after.getByText((_, el) => !!el?.classList.contains("f-issue-title")).textContent;
-    expect(second).not.toBe(first);
-    // The same thing is the one picked out in the list.
-    const list = within(screen.getByText("Things to look at").closest("section")!);
-    const picked = list.getAllByRole("button").find((b) => b.closest("[data-picked]"));
-    expect(picked?.textContent).toContain(second);
-    // Back past the first goes round to the last.
-    fireEvent.click(after.getByRole("button", { name: "Previous" }));
-    fireEvent.click((await card()).getByRole("button", { name: "Previous" }));
-    expect((await card()).getByText(`${n} / ${n}`)).toBeTruthy();
   });
 });
 
@@ -75,9 +47,9 @@ describe("The sidebar", () => {
 
   it("names Rig and the PC, and leaves how the PC is doing to Home", async () => {
     render(<RigApp client={new DemoClient()} />);
-    await card();
+    await home();
     const side = screen.getByRole("complementary", { name: "Main" });
     expect(within(side).getByRole("button", { name: /^Rig, .+, switch / })).toBeTruthy();
-    expect(side.textContent).not.toMatch(/°|Running well|Not at its best|needs? a look/);
+    expect(side.textContent).not.toMatch(/°|running well|at its best|needs? a look/);
   });
 });

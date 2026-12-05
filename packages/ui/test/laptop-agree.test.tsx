@@ -89,15 +89,12 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
     const todo = within(screen.getByText("Things to look at").closest("section")!);
     const item = await todo.findByText("Used 39% of the battery asleep last night");
     await homeRow(/^Battery$/);
-    // The verdict over the page says how many things there are; the figure is said on the item, and on the 3D PC's card
-    // that the item is picked into.
+    // The verdict in the head says how many things there are; the figure is said once, on the item.
     const main = document.querySelector("main")!;
-    const lead = screen.getByRole("region", { name: /^How .+ is doing$/ });
-    expect(lead.textContent).not.toMatch(/39%/);
-    expect(main.textContent!.match(/39%/g)).toHaveLength(2);
-    expect(within(screen.getByRole("group", { name: "Picked from Things to look at" })).getByText("Used 39% of the battery asleep last night")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).closest("header")!.textContent).not.toMatch(/39%/);
+    expect(main.textContent!.match(/39%/g)).toHaveLength(1);
     // The score's card names the area it costs; the item itself is where to act.
-    fireEvent.focus(screen.getByRole("img", { name: /^Health score \d+ of 100$/ }));
+    fireEvent.focus(screen.getByRole("img", { name: /^Health \d+ of 100$/ }));
     const card = within((await screen.findAllByRole("status")).find((el) => el.classList.contains("tip"))!);
     expect(card.getByText("Lowest score")).toBeTruthy();
     expect(card.getByText("Battery")).toBeTruthy();

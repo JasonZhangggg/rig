@@ -3,11 +3,11 @@ import type { Issue, IssueFigure, PC, Severity } from "@rig/core";
 import { getStage } from "../../components/Stage";
 import { useApp, useTemp, useTempText } from "../../state";
 import type { LabelPoint } from "../../sceneLabels";
-import { issueAction, partIcon, shortType } from "../shared";
+import { issueAction, shortType } from "../shared";
 
-// Home's PC as the page's centre: pins on the parts that something in Things to look at is about, a leader line from the
-// picked pin to a glass card that says what it is, and a ruler of the parts beside the model. The list, the pins, the
-// card and the ruler share one pick, so choosing in any of them shows the same thing in all of them.
+// The PC in 3D on Home and My PC: pins on the parts that something in Things to look at is about and, on My PC, a leader
+// line from the picked pin to a glass card that says what it is. The list, the pins and the card share one pick, so
+// choosing in any of them shows the same thing in all of them.
 
 /** What's picked on Home: an issue, the part it's about, and whether that part is lit on the model. */
 export interface HomePick { issue: string | null; part: string | null; lit: boolean }
@@ -21,8 +21,6 @@ export function usePick() {
   return shared ?? { pick, setPick };
 }
 
-/** The parts a ruler lists, in the order a PC is read: processor, graphics card, memory, storage, fans, power. */
-const RULER = ["cpu", "gpu", "ram", "ssd", "fans", "psu", "battery"];
 /** Names an issue's part may use for an anchor the 3D view calls something else. */
 const ALIAS: Record<string, string> = { hdd: "ssd", board: "motherboard", motherboard: "board" };
 
@@ -63,11 +61,11 @@ const Prev = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5 7 
 const Next = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
 /**
- * Everything Home draws over the 3D PC: a pin on each part something is about, the leader line to the card, the card,
+ * Everything drawn over the 3D PC: a pin on each part something is about and, on My PC, the leader line to the card, the card,
  * and in the heat view each part's temperature on the part. Pins follow the parts as the model turns: the scene says
  * where each part is every time it draws, and the pins are moved straight away, without drawing the page again.
  */
-export function StageMarks({ issues, heat, onOpen }: { issues: Issue[]; heat: boolean; onOpen: (i: Issue) => void }) {
+export function StageMarks({ issues, heat, onOpen, card: withCard = true }: { issues: Issue[]; heat: boolean; onOpen?: (i: Issue) => void; card?: boolean }) {
   const { pc } = useApp();
   const temp = useTemp();
   const inUnit = useTempText();
@@ -128,7 +126,7 @@ export function StageMarks({ issues, heat, onOpen }: { issues: Issue[]; heat: bo
   return (
     <>
     <div className="f-marks" ref={box}>
-      <svg className="f-leader" aria-hidden="true"><path ref={line} /></svg>
+      {withCard && <svg className="f-leader" aria-hidden="true"><path ref={line} /></svg>}
       {temps.map(([id, p]) => (
         <span key={`t-${id}`} className={`f-heat${p.warn ? " hot" : ""}`} data-at={id} aria-hidden="true">
           <span><small>{shortType(p.type)}</small>{temp(p.temp, { mark: "degree" })}</span>
@@ -148,7 +146,7 @@ export function StageMarks({ issues, heat, onOpen }: { issues: Issue[]; heat: bo
         );
       })}
     </div>
-      {cur && (
+      {withCard && cur && (
         <div className={`f-issue ${tone(cur.severity)}`} ref={card} role="group" aria-label="Picked from Things to look at">
           <p className="f-issue-part">
             <i className={`f-dot ${tone(cur.severity)}`} aria-hidden="true" />
@@ -158,7 +156,7 @@ export function StageMarks({ issues, heat, onOpen }: { issues: Issue[]; heat: bo
           <b className="f-issue-title">{inUnit(cur.title)}</b>
           {cur.figure && <p className="f-issue-fig">{figureLine(cur.figure, fig)}</p>}
           <div className="f-issue-foot">
-            <button type="button" className="f-issue-go" onClick={() => onOpen(cur)}>{issueAction(cur)}</button>
+            <button type="button" className="f-issue-go" onClick={() => onOpen?.(cur)}>{issueAction(cur)}</button>
             {n > 1 && (
               <div className="f-step" role="group" aria-label="Things to look at">
                 <button type="button" aria-label="Previous" onClick={() => step(-1)}><Prev /></button>
@@ -170,37 +168,6 @@ export function StageMarks({ issues, heat, onOpen }: { issues: Issue[]; heat: bo
         </div>
       )}
     </>
-  );
-}
-
-/**
- * The parts beside the model, top to bottom, the way a floor ruler stands beside a building: a dot on each part
- * something is about, in its status color. Choosing a part lights it on the model, and shows its issue in the card.
- */
-export function PartRuler({ issues }: { issues: Issue[] }) {
-  const { pc } = useApp();
-  const { pick, setPick } = usePick();
-  const ids = RULER.filter((id) => pc.parts?.[id]);
-  if (ids.length < 2) return null;
-  const worst = (id: string) => issues.filter((i) => i.part === id).sort((a, b) => rank[a.severity] - rank[b.severity])[0];
-  return (
-    <div className="f-ruler" role="group" aria-label="Parts on the model">
-      {ids.map((id) => {
-        const p = pc.parts![id], w = worst(id), on = pick.lit && pick.part === id;
-        const name = shortType(p.type);
-        return (
-          <button
-            key={id} type="button" className={on ? "on" : undefined} aria-pressed={on} title={name}
-            aria-label={w ? `${name}, ${SEVERITY_WORD[w.severity].toLowerCase()}` : name}
-            onClick={() => setPick(on ? { ...pick, lit: false } : { issue: w?.id ?? pick.issue, part: id, lit: true })}
-          >
-            {partIcon[id]}
-            {w && <i className={`f-ruler-dot ${tone(w.severity)}`} aria-hidden="true" />}
-            {on && <span className="f-ruler-tag" aria-hidden="true">{name}</span>}
-          </button>
-        );
-      })}
-    </div>
   );
 }
 
