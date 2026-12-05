@@ -29,6 +29,24 @@ describe("customizing Home", () => {
   const options = (name: string) => { fireEvent.click(screen.getByRole("button", { name: `${name} options` })); return within(screen.getByRole("dialog", { name: `${name} options` })); };
   const stored = () => JSON.parse(localStorage.getItem(KEY)!);
 
+  // While customizing Home on a phone, Escape in the open menu finished customizing and left the menu over the page.
+  it("closes just the phone menu with Escape, even while Home is being customized", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width: 760px"), media: q, addEventListener() {}, removeEventListener() {} }));
+    try {
+      render(<RigApp client={new DemoClient()} />);
+      await screen.findByText(/Things to look at/i);
+      fireEvent.click(await screen.findByRole("button", { name: "Customize Home" }));
+      expect(screen.getByRole("toolbar", { name: "Customize Home" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
+      await screen.findByRole("dialog", { name: "Main" });
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Main" })).toBeNull());
+      expect(screen.getByRole("toolbar", { name: "Customize Home" })).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("moves a widget with the arrow keys and resizes it with shift, saying what changed", async () => {
     await customize();
     expect(tile("Fans").getAttribute("aria-label")).toBe("Fans, Medium, place 8 of 9");

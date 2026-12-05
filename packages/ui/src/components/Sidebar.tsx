@@ -161,14 +161,21 @@ function usePhoneMenu() {
     if (!shown) return;
     side.current?.querySelector<HTMLElement>(".fp-close")?.focus();
     const back = () => setOpen(false);
-    // Escape closes an open PC or account menu first, then the whole menu.
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !side.current?.querySelector(".sh-menu")) close(); };
+    // Escape closes an open PC or account menu first, then the whole menu. It's heard first and used up, so the page
+    // under the menu (Home while it's being customized) doesn't take it too. Ctrl K search over the menu has its own.
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || side.current?.querySelector(".sh-menu")) return;
+      const over = e.target instanceof Element ? e.target.closest('[aria-modal="true"]') : null;
+      if (over && side.current && !over.contains(side.current) && !side.current.contains(over)) return;
+      e.preventDefault();
+      close();
+    };
     const root = document.documentElement;
     root.style.overflow = "hidden";
     window.addEventListener("popstate", back);
     window.addEventListener("hashchange", back);
-    document.addEventListener("keydown", key);
-    return () => { window.removeEventListener("popstate", back); window.removeEventListener("hashchange", back); document.removeEventListener("keydown", key); root.style.overflow = "";
+    document.addEventListener("keydown", key, true);
+    return () => { window.removeEventListener("popstate", back); window.removeEventListener("hashchange", back); document.removeEventListener("keydown", key, true); root.style.overflow = "";
       // Closing without picking a page puts focus back on the menu button; a new page takes focus itself.
       if (!picked.current) button.current?.focus({ preventScroll: true });
     };
