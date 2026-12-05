@@ -513,8 +513,9 @@ export function Grid(p: GridProps) {
 
   // ----- A press that ends however it ends -----
   // A drag belongs to the library from the press until the mouseup. When the browser never sends that mouseup (it began
-  // dragging selected text instead, the window lost focus, the touch was cancelled) the tile would stay stuck to the
-  // pointer. So while a press is held, anything that ends it ends the drag too, and Escape puts everything back.
+  // dragging selected text instead, the button came up outside the window, the window lost focus, the touch was
+  // cancelled) the tile would stay stuck to the pointer. So while a press is held, anything that ends it ends the drag
+  // too, and Escape puts everything back.
   const guard = useRef<(() => void) | null>(null);
   const watch = (from: { clientX: number; clientY: number }) => {
     guard.current?.();
@@ -530,7 +531,11 @@ export function Grid(p: GridProps) {
         document.dispatchEvent(new TouchEvent("touchend", { changedTouches: [touch], bubbles: true, cancelable: true }));
       } catch { /* no touch events here */ }
     };
-    const move = (e: PointerEvent) => { pt.x = e.clientX; pt.y = e.clientY; };
+    const move = (e: PointerEvent) => {
+      // A mouse moving with no button down was let go somewhere the page never heard about, say outside the window.
+      if (e.pointerType === "mouse" && e.buttons === 0) { if (active.current) finish(); else off(); return; }
+      pt.x = e.clientX; pt.y = e.clientY;
+    };
     const touched = (e: TouchEvent) => { if (pt.touch < 0 && e.changedTouches[0]) pt.touch = e.changedTouches[0].identifier; };
     // The library's own mouseup comes straight after this; if a drag is still held a moment later, it never came.
     const up = () => { clearTimeout(t); t = window.setTimeout(() => (active.current ? finish() : off()), 80); };

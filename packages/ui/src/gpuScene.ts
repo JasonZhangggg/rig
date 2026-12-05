@@ -4,6 +4,7 @@
 // Drawn only while something moves, so a card at rest costs nothing.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { endDragsOnRelease } from "./dragEnd";
 import { plugPinout, type GpuOutput, type GpuPlug, type GpuPorts, type GpuShape, type OutputKind, type PlugKind, type PlugPinout } from "@rig/core";
 import { canvasTex, gpuPlugAt, isSharedTexture, makeGpu, mm, realMaterial, type Kit } from "./parts3d";
 import { INTRO_DELAY, INTRO_FROM, INTRO_MS, pinInk, soft } from "./boardScene";
@@ -108,6 +109,8 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
   controls.maxDistance = 14;
   // The same buttons as the 3D PC: drag turns, right-drag (or Shift-drag) moves, scroll zooms.
   controls.enablePan = true;
+  // A drag ends when the button comes up, even outside the window where WebView2 can lose the release.
+  const stopDragWatch = endDragsOnRelease(renderer.domElement);
 
   // ---------- the card ----------
   // makeGpu's frame: X from the bracket along the card, Y from the backplate (0) to the fans (-thickness),
@@ -527,6 +530,7 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
       unRestore();
       clearFocus();
       hoverHalos.forEach(freeMesh);
+      stopDragWatch();
       controls.dispose();
       scene.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;

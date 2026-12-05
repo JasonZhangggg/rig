@@ -1,6 +1,6 @@
 // Customizing Home on the page: widgets moved and resized from the keyboard and by pointer, hidden and added back,
 // undone, restyled, reset, and kept. The layout model on its own is tested in layout.test.ts.
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import { LAYOUT_VERSION, type Cell } from "../src/pages/overview/layout";
@@ -174,6 +174,25 @@ describe("customizing Home", () => {
     localStorage.setItem(KEY, JSON.stringify({ v: 1, widgets: [{ id: "storage", kind: "storage", size: "m" }, { id: "pc", kind: "pc", size: "l" }] }));
     await customize();
     expect(tile("Storage").getAttribute("aria-label")).toBe("Storage, Medium, place 1 of 8");
+  });
+
+  it("lets go of a resize when the button comes up outside the window and no mouseup arrives", async () => {
+    await customize();
+    const health = () => document.querySelector('.dg[data-id="health"]')!;
+    const handle = health().querySelector(".dw-rh-s")!;
+    fireEvent.pointerDown(handle, { button: 0, clientX: 1000, clientY: 200, pointerType: "mouse" });
+    fireEvent.mouseDown(handle, { button: 0, clientX: 1000, clientY: 200 });
+    fireEvent.mouseMove(document, { clientX: 1000, clientY: 330 });
+    expect(health().classList.contains("resizing")).toBe(true);
+    // Released outside the window: nothing comes back but the mouse moving over the page with no button down.
+    // jsdom has no PointerEvent, so a mouse event carries the pointer's type.
+    const back = new MouseEvent("pointermove", { clientX: 1000, clientY: 600, buttons: 0, bubbles: true });
+    Object.defineProperty(back, "pointerType", { value: "mouse" });
+    act(() => { window.dispatchEvent(back); });
+    expect(health().classList.contains("resizing")).toBe(false);
+    expect(said()).toMatch(/^Health is now /);
+    fireEvent.mouseMove(document, { clientX: 1000, clientY: 600 });
+    expect(health().classList.contains("resizing")).toBe(false);
   });
 
   it("enters customizing from a widget's handle, or a long press on it, and leaves with Escape", async () => {
