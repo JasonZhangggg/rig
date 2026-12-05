@@ -146,3 +146,5 @@
   .shop-free { padding: 0; }
 }
 
+/* Under a finger the free change's Review link, on a line of its own, is a full 44px tap. */
+@media (pointer: coarse) { :root .shop-free .linkish { min-height: 44px; } }

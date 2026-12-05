@@ -43,6 +43,12 @@ describe("scrolling", () => {
     expect(foot.some((d) => d.prop === "background")).toBe(true);
   });
 
+  // The crawl at 390 measured Upgrades' "Review change" (the free change) as a 20px tap under a finger.
+  it("gives the free change's Review link a 44px tap under a finger", () => {
+    const coarse = decls(":root .shop-free .linkish").filter((d) => /pointer: coarse/.test(d.media));
+    expect(coarse).toContainEqual({ media: "(pointer: coarse)", prop: "min-height", value: "44px" });
+  });
+
   // Settings' section heads stuck under the bar and drifted out of line with their boxes on a long page.
   it("has no sticky heads in Settings", () => {
     for (const sel of [".set-top", ".set-section", ".set-head"]) expect(decls(sel).filter((d) => d.prop === "position")).toEqual([]);
