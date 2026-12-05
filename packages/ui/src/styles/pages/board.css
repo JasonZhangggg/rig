@@ -7,8 +7,9 @@
 .board-hint { margin: 0; font-size: 12px; }
 /* The board's own marks, drawn small: a filled frame for in use, an outline for free. */
 .board-key {
-  display: flex; align-items: center; gap: 6px 12px; margin: 0; padding: 4px 9px; border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--text-2); font-size: 12px;
+  display: flex; align-items: center; gap: 6px 12px; margin: 0; padding: 5px 11px; border-radius: var(--r-pill);
+  background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); color: var(--text-2); font-size: 12px;
+  -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
 }
 .board-key i { position: relative; display: inline-block; width: 18px; height: 14px; margin-right: -6px; border-radius: 4px; background: #26282b; }
 .board-key i::after { content: ""; position: absolute; inset: 3px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px var(--in-use); background: color-mix(in srgb, var(--in-use) 55%, transparent); }
@@ -18,7 +19,7 @@
 /* What the pointer is over: a small card that follows it. */
 .board-tip {
   position: absolute; z-index: 4; top: 0; left: 0; display: grid; gap: 2px; max-width: 260px; padding: 9px 12px;
-  border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--shadow-lg), 0 0 0 1px var(--line);
+  border-radius: var(--r); background: var(--glass-solid); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge);
   color: var(--text-2); font-size: 13px; line-height: 1.35; pointer-events: none; will-change: transform;
 }
 .board-tip b { color: var(--text); font-weight: 500; }
@@ -30,7 +31,8 @@
 .bu { display: flex; flex-direction: column; gap: 4px; }
 .bu-groups { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .bu-group { display: grid; gap: 8px; margin: 0 -12px; padding: 14px 12px; border-radius: var(--r-sm); }
-.bu-group + .bu-group { background: linear-gradient(var(--line), var(--line)) 12px 0 / calc(100% - 24px) 1px no-repeat; }
+.bu-group { position: relative; }
+.bu-group + .bu-group::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; border-top: 1px solid var(--line); }
 .bu-group.is-lit { background-color: var(--sel); }
 .bu-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .bu-head h3 { margin: 0; font-size: 15px; font-weight: 500; }
@@ -42,7 +44,8 @@
   box-shadow: inset 0 0 0 1.5px var(--line-strong);
 }
 .bu-cell.is-used { background: var(--in-use); color: var(--in-use-ink); box-shadow: none; }
-.bu-cell.is-unknown { color: var(--text-3); box-shadow: none; background-image: repeating-linear-gradient(135deg, var(--line) 0 2px, transparent 2px 6px); }
+/* Unseen: a dashed outline, quieter than free. */
+.bu-cell.is-unknown { color: var(--text-3); box-shadow: none; outline: 1.5px dashed var(--line-strong); outline-offset: -1.5px; }
 .bu-cell.is-lit, .bu-cell:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) {
   .bu-cell:hover { outline: 2px solid var(--text); outline-offset: 2px; }
@@ -55,7 +58,7 @@
 .bu-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0 0; font-size: 12px; }
 .bu-legend i { display: inline-block; width: 14px; height: 10px; margin-right: -8px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
 .bu-legend i.is-used { background: var(--in-use); box-shadow: none; }
-.bu-legend i.is-unknown { box-shadow: none; background-image: repeating-linear-gradient(135deg, var(--line-strong) 0 2px, transparent 2px 5px); }
+.bu-legend i.is-unknown { box-shadow: none; outline: 1.5px dashed var(--line-strong); outline-offset: -1.5px; }
 .bu-from { margin: 4px 0 0; font-size: 12px; }
 
 /* The board stays in view while a long slot list scrolls beside it, so a slot picked low in the list still shows. */
@@ -70,20 +73,22 @@
 }
 
 /* The graphics card close-up shares the board view's stage, tip, key and pin map. */
-.board-key i.is-some::after { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--in-use) 80%, transparent) 0 2px, transparent 2px 5px); }
-.bu-cell.is-some { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--in-use); background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--in-use) 45%, transparent) 0 2px, transparent 2px 6px); }
-.bu-legend i.is-some { box-shadow: inset 0 0 0 1.5px var(--in-use); background-image: repeating-linear-gradient(135deg, var(--in-use) 0 2px, transparent 2px 5px); }
+/* One of these: a sage outline with a light sage wash, between in use and free. */
+.board-key i.is-some::after { background: color-mix(in srgb, var(--in-use) 25%, transparent); }
+.bu-cell.is-some { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--in-use); background: color-mix(in srgb, var(--in-use) 22%, transparent); }
+.bu-legend i.is-some { box-shadow: inset 0 0 0 1.5px var(--in-use); background: color-mix(in srgb, var(--in-use) 22%, transparent); }
 .gp-screens { grid-template-columns: none; }
 .gp-screens li { display: block; color: var(--text-2); }
-.gp-elsewhere { display: grid; gap: 8px; margin: 0 0 8px; padding: 12px 14px; list-style: none; border-radius: var(--r-sm); background: var(--sel); font-size: 13px; line-height: 1.4; }
+.gp-elsewhere { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 13px; line-height: 1.4; }
 .gp-elsewhere li { display: grid; gap: 2px; }
 .gp-elsewhere b { font-weight: 500; }
 .gp-elsewhere span { color: var(--text-2); }
 /* The card's model above its Ports list, with a way to pick or change it. */
-.gp-model { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+/* The model as a card's head: a quiet label, the name, and Change as a plain text button. */
+.gp-model { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 6px; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
 .gp-model-text { display: grid; gap: 2px; min-width: 0; font-size: 13px; line-height: 1.4; }
 .gp-model-text b { font-size: 14px; font-weight: 500; }
-.gp-model .btn { flex: none; }
+.gp-model .f-link { flex: none; min-height: 32px; }
 /* "Which card is it?": one row per model with its power plugs. The list scrolls between a fixed title and buttons. */
 .sheet.gp-pick { display: flex; flex-direction: column; overflow: hidden; }
 .gp-pick-list { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 6px; margin: 8px 0 10px; padding: 2px 22px; list-style: none; }
@@ -105,7 +110,8 @@
 .bc { display: flex; flex-direction: column; gap: 10px; }
 .bc-lead { margin: 0; font-size: 14px; }
 .bc-list { display: flex; flex-direction: column; margin: 0 -12px; padding: 0; list-style: none; }
-.bc-list li + li .bc-row { background: linear-gradient(var(--line), var(--line)) 12px 0 / calc(100% - 24px) 1px no-repeat; }
+.bc-list li { position: relative; }
+.bc-list li + li::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; border-top: 1px solid var(--line); pointer-events: none; }
 .bc-row {
   display: grid; grid-template-columns: 26px 1fr; gap: 12px; width: 100%; padding: 14px 12px; border: 0; border-radius: var(--r-sm);
   background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer;
@@ -122,7 +128,8 @@
 .bc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .bc-head b { font-size: 15px; font-weight: 500; }
 .bc-head small { color: var(--text-3); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
-.bc-tag { align-self: center; height: 20px; padding: 0 8px; font-size: 11px; }
+/* Optional, or the usual spot: a quiet word beside the name, not a badge. */
+.bc-tag { color: var(--text-3); font-size: 12px; font-weight: 500; }
 .bc-plug { color: var(--text-2); font-size: 13px; }
 .bc-how { color: var(--text-3); font-size: 13px; line-height: 1.4; }
 .bc-notes { display: grid; gap: 6px; margin: 0; padding: 0 0 0 18px; color: var(--text-2); font-size: 13px; line-height: 1.4; }

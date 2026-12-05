@@ -1,18 +1,22 @@
 /* A part's temperature on one ribbon from cool to its limit (pages/TempRange.tsx): the reading and the room left on
    top, a plain headline, then the ribbon with where it usually sits, the zones in words, and a short key. */
-.trange { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 18px; }
+.trange { --bg: var(--surface); --surface-2: var(--card-well); grid-column: 1 / -1; display: flex; flex-direction: column; gap: 18px; padding: 14px 18px 12px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+/* The card's label, small and quiet with its icon, as on Home's cards. */
+.trange-cap { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; color: var(--text-3); font: var(--t-cap); }
+.trange-cap::before { content: ""; width: 13px; height: 13px; flex: none; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat;
+  --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 14.76V4.5a2.5 2.5 0 0 0-5 0v10.26a4.5 4.5 0 1 0 5 0z'/%3E%3C/svg%3E"); }
 /* The way to its readings on Logs: a quiet link, with a 44 px target on a phone. */
-.trange-history { align-self: flex-start; margin-top: -6px; }
+.trange-history { align-self: flex-start; margin-top: -10px; }
 .trange-history svg { width: 14px; height: 14px; }
 @media (max-width: 760px) { .trange-history { min-height: 44px; } }
 .trange-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; }
 .trange-now { display: flex; flex-direction: column; gap: 4px; }
-.trange-big { font: var(--t-figure); font-size: 3.5rem; letter-spacing: -.02em; }
+.trange-big { font: 300 3.5rem/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .trange.is-hot .trange-big { color: var(--warn); }
 /* The room left sits beside the reading, set off by a hairline. */
 .trange-room { flex: 1 1 180px; min-width: 0; display: grid; gap: 4px; padding: 2px 0 6px 20px; border-left: 1px solid var(--line); }
 .trange-fig { margin: 0; color: var(--text-2); font-size: 15px; font-weight: 500; }
-.trange-fig b { color: var(--text); font: var(--t-figure); letter-spacing: -.01em; }
+.trange-fig b { color: var(--text); font: var(--t-figure); letter-spacing: -.03em; }
 .trange-room.is-over .trange-fig b, .trange-room.is-over .trange-fig { color: var(--look-text); }
 .trange-why { margin: 0; color: var(--text-3); font-size: 13px; line-height: 1.4; }
 
@@ -32,7 +36,7 @@
 .trange-track > i { position: absolute; top: 0; bottom: 0; }
 .trange-band.rest { background: color-mix(in srgb, var(--data) 55%, var(--surface)); }
 .trange-band.busy { background: var(--data); }
-.trange-past { background: repeating-linear-gradient(-45deg, var(--look-bg) 0 5px, color-mix(in srgb, var(--look) 45%, var(--look-bg)) 5px 7px); }
+.trange-past { background: color-mix(in srgb, var(--look) 30%, var(--surface)); box-shadow: inset 2px 0 0 var(--look); }
 .trange-track > .trange-peak { top: 7px; bottom: 7px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--data-mark); }
 .trange-track > .trange-peak.is-hot { background: var(--look-text); }
 /* Now: a dark line through the track with a dot on top, gliding as readings land about every second. */

@@ -6,7 +6,7 @@ import { useApp, useTemp, useTempText, useTempUnit } from "../state";
 import { ManualsTab } from "../manuals/ManualsTab";
 import { PartManual } from "../manuals/PartManual";
 import { pcAccents } from "../themes";
-import { CLEAN_EVERY, daysSince, partHue, shopCatOf } from "./shared";
+import { CLEAN_EVERY, daysSince, issueAction, partHue, shopCatOf } from "./shared";
 import { isPlaceholderName } from "./partNames";
 import { PartUpgrade, partOf, useUpgrades, type PCUpgrades } from "./upgrades/PCUpgrades";
 import { SafetyTab } from "./safety/SafetyTab";
@@ -334,17 +334,18 @@ function DustClean() {
   const days = daysSince(pc.cleanedAt);
   const cleaned = () => client.rename(pc.id, { cleanedAt: new Date().toISOString() }).catch(() => toast("Couldn't save that. Try again."));
   return (
-    <div className="callout dust">
+    <div className="dust">
       <p>{days == null ? "Tell Rig when you clean the dust out and it will remind you when it's due." : days === 0 ? `Cleaned today. Rig will remind you in ${CLEAN_EVERY} days.` : `Last cleaned ${days} ${days === 1 ? "day" : "days"} ago. Rig suggests every ${CLEAN_EVERY} days.`}</p>
-      {days !== 0 && <button type="button" className="btn ghost sm" onClick={cleaned}>I cleaned it today</button>}
+      {days !== 0 && <button type="button" className="f-link dust-done" onClick={cleaned}>I cleaned it today</button>}
     </div>
   );
 }
 
+/** Where the 3D part's shape came from, as one quiet line under the specs. */
 function SourceBadge({ part }: { part: Part }) {
   return part.modelSource === "library"
-    ? <div className="source-badge"><span className="chip ok no-dot">3D model matched</span>From the model library</div>
-    : <div className="source-badge"><span className="chip no-dot">3D shape from size</span>{part.dims ?? "Built from the part's size and color"}</div>;
+    ? <p className="source-badge faint">3D model from the model library</p>
+    : <p className="source-badge faint">3D shape from its size{part.dims ? `: ${part.dims}` : ""}</p>;
 }
 
 function BatteryTab() {
@@ -369,8 +370,8 @@ function DetailTab({ part, id, tab }: { part: Part; id: string; tab: string }) {
         <table className="kv"><tbody><tr><th>Installed</th><td className="num">{d.installed}</td></tr>{d.latest && <tr><th>Latest</th><td className="num">{d.latest}</td></tr>}</tbody></table>
         {d.note && <p className="muted">{d.note}</p>}
         <div className="detail-actions">
-          <button className="btn" type="button" onClick={() => ask(`Is there a newer ${part.type.toLowerCase()} ${d.installed.startsWith("BIOS") ? "BIOS" : "driver"} for my ${part.name}? I have ${d.installed}.`)}>Ask if there's a newer one</button>
-          {maker && <a className="btn ghost" href={chipDriverPages[maker]} target="_blank" rel="noreferrer">{maker} downloads</a>}
+          <button className="btn primary" type="button" onClick={() => ask(`Is there a newer ${part.type.toLowerCase()} ${d.installed.startsWith("BIOS") ? "BIOS" : "driver"} for my ${part.name}? I have ${d.installed}.`, { fresh: true })}>Ask if there's a newer one</button>
+          {maker && <a className="f-link" href={chipDriverPages[maker]} target="_blank" rel="noreferrer">{maker} downloads</a>}
         </div>
         <p className="faint detail-note">Rig never installs drivers or BIOS updates by itself.</p>
       </>
@@ -384,7 +385,8 @@ const loadWords = (load: number) => (load < 15 ? "Mostly resting" : load < 50 ? 
 
 /** What the part is doing now, as numbers you can read from across the room, and anything about it that needs you. */
 function Readings({ part, id, tab }: { part: Part; id: string; tab?: string }) {
-  const { pc } = useApp();
+  const { pc, ask } = useApp();
+  const openIssue = useOpenIssue();
   const temp = useTemp();
   const unit = useTempUnit();
   const inUnit = useTempText();
@@ -396,7 +398,7 @@ function Readings({ part, id, tab }: { part: Part; id: string; tab?: string }) {
     tiles.push(<TempRange key="t" part={{ ...part, temp: part.temp, limit: part.limit }} id={ranged} />);
   } else if (part.temp !== undefined) {
     tiles.push(
-      <div key="t" className={`live live-wide${part.warn ? " warn" : ""}`}>
+      <div key="t" className={`live live-wide${part.warn ? " warn" : ""}`} data-kind="temps">
         <span className="label">Temperature</span>
         <span key={Math.round(part.temp)} className="big live-tick">{temp(part.temp)}</span>
         {part.limit ? (
@@ -412,31 +414,33 @@ function Readings({ part, id, tab }: { part: Part; id: string; tab?: string }) {
   }
   else if (part.asleep) {
     tiles.push(
-      <div key="t" className="live live-wide">
+      <div key="t" className="live live-wide" data-kind="temps">
         <span className="label">Temperature</span>
         <span className="big">Asleep</span>
-        <span className="faint">Switched off to save power. It wakes when a game or app needs it.</span>
+        <span className="live-note">Off to save power. It wakes when a game needs it.</span>
       </div>,
     );
   }
-  if (part.tempMax !== undefined) tiles.push(<div key="m" className="live"><span className="label">Highest today</span><span className="big">{temp(part.tempMax)}</span></div>);
-  if (part.load !== undefined) tiles.push(<div key="l" className="live"><span className="label">Load</span><span key={part.load} className="big live-tick">{part.load}%</span><span className="live-hit" {...t.on({ rows: [{ name: "Load", value: `${part.load}%` }], note: loadWords(part.load) })}><span className="bar live-load" aria-hidden="true"><i style={{ transform: `translateX(${part.load - 100}%)` }} /></span></span></div>);
-  if (part.clock) tiles.push(<div key="c" className="live"><span className="label">Clock</span><span className="big">{part.clock}</span></div>);
-  if (part.fan) tiles.push(<div key="f" className="live"><span className="label">Fan</span><span className="big">{part.fan.toLocaleString()} rpm</span></div>);
+  if (part.tempMax !== undefined) tiles.push(<div key="m" className="live" data-kind="week"><span className="label">Highest today</span><span className="big">{temp(part.tempMax)}</span></div>);
+  if (part.load !== undefined) tiles.push(<div key="l" className="live" data-kind="live"><span className="label">Load</span><span key={part.load} className="big live-tick">{part.load}%</span><span className="live-hit" {...t.on({ rows: [{ name: "Load", value: `${part.load}%` }], note: loadWords(part.load) })}><span className="bar live-load" aria-hidden="true"><i style={{ transform: `translateX(${part.load - 100}%)` }} /></span></span><span className="live-note">{loadWords(part.load)}</span></div>);
+  if (part.clock) tiles.push(<div key="c" className="live" data-kind="clock"><span className="label">Clock</span><span className="big">{part.clock}</span></div>);
+  if (part.fan) tiles.push(<div key="f" className="live" data-kind="fans"><span className="label">Fan</span><span className="big">{part.fan.toLocaleString()} rpm</span></div>);
   if (id === "battery" && pc.battery) tiles.push(...batteryTiles(pc.battery, t.on));
   // What needs a look, said over the tabs, unless the open tab is the one that finding points to and says it in full there.
   const issue = pc.issues?.find((i) => i.part === id);
+  // The finding's own next step, the same as on Home; with no finding, a fresh question about the reading.
+  const warnGo = () => (issue ? openIssue(issue) : ask(`My ${part.type.toLowerCase()} is at ${temp(part.temp)}, ${limitWords(part.temp, part.limit, unit)}. What should I do?`, { fresh: true }));
   return (
     <>
       {tiles.length > 0 && <div className="live-grid">{tiles}</div>}
       {t.node}
       {part.warn && !(issue?.tab && issue.tab === tab) && (
-        <div className="callout warn part-warn">
+        <div className="part-warn" role="status">
           <span>{inUnit(issue?.title ?? `${temp(part.temp)}, ${limitWords(part.temp, part.limit, unit)}.`)}</span>
-          <a className="btn ghost sm" href="#chat">Ask what to do</a>
+          <button type="button" className="f-link" onClick={warnGo}>{issue ? issueAction(issue) : "Ask what to do"}</button>
         </div>
       )}
-      {part.soldered && <div className="callout">Soldered to the board, so it can't be upgraded.</div>}
+      {part.soldered && <p className="part-note faint">Soldered to the board, so it can't be upgraded.</p>}
       {id === "ssd" && !pc.drives?.length && <Space />}
       {id === "fans" && <DustClean />}
     </>

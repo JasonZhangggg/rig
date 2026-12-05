@@ -60,6 +60,8 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
   const room = headroom(temp, limit, range)!;
   const hot = s === "over" || s === "near";
   const peak = range?.peak;
+  // The key below gives the usual ranges in full, so the headline's own line only says them when there's no key.
+  const keyed = !!range && !!(range.busy || range.resting || peak);
 
   // The ribbon runs from a little under the coolest thing on it to a little past the limit, so the zone past it shows.
   const coolest = Math.min(35, range?.resting?.low ?? 99, temp);
@@ -88,20 +90,18 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
     <section className={`trange${hot ? " is-hot" : ""}`} aria-label="Temperature">
       <div className="trange-top">
         <div className="trange-now">
-          <span className="label">Now</span>
+          <span className="label trange-cap">Temperature now</span>
           <span key={Math.round(temp)} className="trange-big live-tick">{t(temp)}</span>
         </div>
         <div className={`trange-room${room.degrees < 0 ? " is-over" : ""}`}>
           <p className="trange-fig"><b>{deg(room.degrees)}</b> {room.degrees < 0 ? "over its limit" : "to spare"}{room.from === "week" ? " at its hottest" : " now"}</p>
-          <p className="trange-why">
-            {room.from === "week" ? `${cap(dayWord(room.at!))}${room.game ? ` in ${room.game}` : ""}. ` : ""}It slows itself down from {t(limit)}.
-          </p>
+          {room.from === "week" && <p className="trange-why">{cap(dayWord(room.at!))}{room.game ? ` in ${room.game}` : ""}.</p>}
         </div>
       </div>
 
       <div className="trange-head">
         <h2 className="trange-title">{words.title}</h2>
-        {words.sub && <p className="trange-sub">{words.sub}</p>}
+        {words.sub && (hot || !keyed) && <p className="trange-sub">{words.sub}</p>}
       </div>
 
       <div className="trange-ribbon" role="img" aria-label={label}>
@@ -126,7 +126,7 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
         {tip.node}
       </div>
 
-      {range && (range.busy || range.resting || peak) && (
+      {range && keyed && (
         <dl className="trange-key">
           {peak && <div><dt><i className={`peak${peak.temp >= limit - HOT_MARGIN ? " is-hot" : ""}`} />Hottest this week</dt><dd>{t(peak.temp)}{peak.at ? `, ${dayWord(peak.at)}` : ""}</dd></div>}
           {range.busy && <div><dt><i className="busy" />{range.gaming ? "Usual in games" : "Usual when busy"}</dt><dd>{formatTemp(range.busy.low, unit, { mark: "none" })} to {t(range.busy.high)}{room.typical != null && room.typical > 0 ? ` · ${deg(room.typical)} to spare` : ""}</dd></div>}

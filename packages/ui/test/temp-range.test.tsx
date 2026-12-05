@@ -31,7 +31,7 @@ describe("Temperature range", { timeout: 40000 }, () => {
     // The figure is the week's hottest, said so apart from the reading now.
     expect(within(box).getByText(/over its limit/).textContent).toBe("2° over its limit at its hottest");
     expect(within(box).getAllByText("Now").length).toBeGreaterThan(0);
-    within(box).getByText("Yesterday in Cyberpunk 2077. It slows itself down from 88°C.");
+    within(box).getByText("Yesterday in Cyberpunk 2077.");
     const ribbon = within(box).getByRole("img");
     expect(ribbon.getAttribute("aria-label")).toMatch(/^Now \d+°C\. Usually \d+°C to \d+°C in games\. Usually \d+°C to \d+°C at rest\. It slows itself down from 88°C\.$/);
     for (const zone of ["Cool", "Normal", "Warm", "Near the limit"]) within(box).getByText(zone);

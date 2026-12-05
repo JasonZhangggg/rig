@@ -12,7 +12,7 @@ const mediaName: Record<DriveMap["media"], string> = { nvme: "NVMe SSD", ssd: "S
 const fillClass: Record<DriveFill["kind"] | "used", string> = {
   windows: "f-windows", apps: "f-apps", games: "f-games", files: "f-files", system: "f-system", other: "f-other", free: "f-free", used: "f-used",
 };
-/** What each share holds, for the line under its name when Rig has nothing more specific. */
+/** What each share holds, in its card in the block, when Rig has nothing more specific. */
 const fillNote: Partial<Record<DriveFill["kind"], string>> = {
   other: "Restore points, the recycle bin and folders Windows keeps locked",
   system: "Windows sets these aside for memory and sleep",
@@ -46,7 +46,7 @@ export function StorageMap() {
         <p className="faint sm-when" aria-live="polite">
           {scanning ? `Measuring folders now. It runs slowly in the background so the ${word} stays quick.` : at ? `Folders measured ${ago(Date.parse(at))}.` : `Rig measures folders on the ${word} itself.`}
         </p>
-        {measure && <button className="btn ghost sm" type="button" disabled={scanning} onClick={() => void measure()}>{scanning ? "Measuring…" : "Measure again"}</button>}
+        {measure && <button className="f-link" type="button" disabled={scanning} onClick={() => void measure()}>{scanning ? "Measuring…" : "Measure again"}</button>}
       </div>
       <ul className="sm-drives" aria-label="Drives">
         {drives.map((d, i) => <Drive key={`${d.model}-${i}`} d={d} all={drives} noAdmin={noAdmin} />)}
@@ -93,10 +93,10 @@ function Drive({ d, all, noAdmin }: { d: DriveMap; all: DriveMap[]; noAdmin: boo
     <li className="sm-drive">
       <div className="sm-title">
         <div>
+          <p className="sm-cap">{[d.volumes.join(", "), mediaName[d.media], d.external ? "USB" : null, d.sizeGb ? size(d.sizeGb) : null].filter(Boolean).join(" · ")}</p>
           <h3>{d.model}</h3>
-          <p className="faint">{[d.volumes.join(", "), mediaName[d.media], d.external ? "USB" : null, d.sizeGb ? size(d.sizeGb) : null].filter(Boolean).join(" · ")}</p>
         </div>
-        <span className={`chip ${d.health.sev}`}>{d.health.text}</span>
+        <span className={`sm-health-word is-${d.health.sev}`}>{d.health.text}</span>
       </div>
 
       {words && (
@@ -115,7 +115,7 @@ function Drive({ d, all, noAdmin }: { d: DriveMap; all: DriveMap[]; noAdmin: boo
                 rest={{ title: "Free", rows: [{ name: "Left over", value: size(room!.spareGb) }], note: `Not enough for another ${one}` }} />
             ) : (
               <i key={f.kind + f.label} className={`${fillClass[unscanned && f.kind === "other" ? "used" : f.kind]}${lit === f.kind ? " is-lit" : ""}`}
-                style={{ flexGrow: f.gb }} {...mark(f.kind, { title: f.label, rows: [{ name: "Size", value: size(f.gb) }, { name: "Share", value: share(f.gb) }] })}>
+                style={{ flexGrow: f.gb }} {...mark(f.kind, { title: f.label, rows: [{ name: "Size", value: size(f.gb) }, { name: "Share", value: share(f.gb) }], ...(fillNote[f.kind] ? { note: fillNote[f.kind] } : {}) })}>
                 {f.kind !== "free" && !unscanned && <span className="sm-in"><b>{f.label}</b>{size(f.gb)}</span>}
               </i>
             ))}
@@ -148,7 +148,7 @@ function Drive({ d, all, noAdmin }: { d: DriveMap; all: DriveMap[]; noAdmin: boo
                 <i className={fillClass[f.kind]} aria-hidden="true" />
                 <span className="sm-fill-name">{f.label}</span>
                 <span className="num sm-fill-gb">{size(f.gb)}</span>
-                {(f.top?.length || fillNote[f.kind]) && <span className="sm-fill-top">{f.top?.length ? f.top.slice(0, 3).map((t) => t.name).join(", ") + (f.top.length > 3 ? ` and ${f.top.length - 3} more` : "") : fillNote[f.kind]}</span>}
+                {f.top?.length ? <span className="sm-fill-top">{f.top.slice(0, 3).map((t) => t.name).join(", ") + (f.top.length > 3 ? ` and ${f.top.length - 3} more` : "")}</span> : null}
               </li>
             ))}
           </ul>

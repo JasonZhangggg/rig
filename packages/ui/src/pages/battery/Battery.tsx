@@ -19,22 +19,22 @@ export function batteryTiles(b: BatteryView, tip: (c: TipContent) => object): JS
       // The charge is the figure above, so held short of full it says what Windows says, not the number again.
       : b.state === "plugged" ? (b.level < 99 ? "Plugged in, not charging" : b.time?.text) : undefined;
     tiles.push(
-      <div key="charge" className="live">
+      <div key="charge" className="live" data-kind="battery">
         <span className="label">Charge</span>
         <span key={b.level} className="big live-tick">{b.level}%</span>
         <span className="live-hit" {...tip({ rows: [{ name: "Charge", value: `${b.level}%` }], ...(b.charge ? { note: b.charge.line } : {}) })}>
           <span className="bar live-load" aria-hidden="true"><i style={{ transform: `translateX(${b.level - 100}%)` }} /></span>
         </span>
-        {how && <span className="faint batt-how">{how}</span>}
+        {how && <span className="live-note">{how}</span>}
       </div>,
     );
   }
   if (b.time?.figure) {
     tiles.push(
-      <div key="time" className="live">
+      <div key="time" className="live" data-kind="clock">
         <span className="label">{b.time.label}</span>
         <span className="big">{b.time.figure}</span>
-        {b.time.basis && <span className="faint batt-how">{b.time.basis}</span>}
+        {b.time.basis && <span className="live-note">{b.time.basis}</span>}
       </div>,
     );
   }
@@ -74,7 +74,7 @@ function Saver({ saver }: { saver: BatterySaver }) {
   const open = () => { setReading(true); void review(fixSteps(saver.fix), { by: "you", why: saver.title }).finally(() => setReading(false)); };
   return (
     <Row name={saver.title} title={saver.title} meta={saver.meta}
-      action={<button className="btn ghost sm" type="button" aria-label={`Review: ${saver.title}`} disabled={reading} onClick={open}>{reading ? "Reading settings…" : "Review"}</button>} />
+      action={<button className="f-link" type="button" aria-label={`Review: ${saver.title}`} disabled={reading} onClick={open}>{reading ? "Reading settings…" : "Review"}</button>} />
   );
 }
 
@@ -88,7 +88,7 @@ function ChargeRow({ offer }: { offer: ChargeOffer }) {
   if (!offer.op) {
     return (
       <Row name={offer.title} title={offer.title} meta={offer.meta}
-        action={<button className="btn ghost sm" type="button" aria-label={`Ask about it: ${offer.title}`} onClick={() => ask(offer.ask)}>Ask about it</button>} />
+        action={<button className="f-link" type="button" aria-label={`Ask about it: ${offer.title}`} onClick={() => ask(offer.ask, { fresh: true })}>Ask about it</button>} />
     );
   }
   return <ChargeStep offer={offer} step={{ kind: "native", op: offer.op }} />;
@@ -117,7 +117,7 @@ function ChargeStep({ offer, step }: { offer: ChargeOffer; step: HelperStep }) {
   return (
     <>
       <Row name={offer.title} title={offer.title} meta={offer.meta}
-        action={!open && <button className="btn ghost sm" type="button" aria-label={`Review: ${offer.title}`} onClick={review}>Review</button>} />
+        action={!open && <button className="f-link" type="button" aria-label={`Review: ${offer.title}`} onClick={review}>Review</button>} />
       {open && (
         <li className="batt-card">
           <StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
@@ -164,12 +164,12 @@ function SleepRow({ sleep: s, now }: { sleep: SleepView; now: number }) {
   const cause = s.heavy ? sleepCause(s, word) : null;
   return (
     <Row name={`${when}, ${title}`} time={when} at={new Date(s.from).toISOString()} mark={s.heavy ? "look" : "dot"}
-      title={title} tag={s.heavy && <span className="chip warn">Used a lot</span>} meta={sleepMeta(s)}
+      title={title} tag={s.heavy && <span className="batt-heavy">Used a lot</span>} meta={sleepMeta(s)}
       details={s.heavy ? (
         <>
           <p>That's {perHourText(s.perHour)}, where under 1% is usual.{cause ? ` ${cause.what}` : ""}</p>
           {cause && <p className="muted">{cause.next}</p>}
-          {cause && <button className="btn ghost sm batt-ask" type="button" onClick={() => ask(cause.ask)}>Ask about it</button>}
+          {cause && <button className="f-link batt-ask" type="button" onClick={() => ask(cause.ask, { fresh: true })}>Ask about it</button>}
         </>
       ) : undefined} />
   );
