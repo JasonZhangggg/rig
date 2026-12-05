@@ -1,8 +1,14 @@
-/* Storage: one card per drive, side by side, then Free up space across the page. One bar per drive in graphite steps,
-   darkest for the biggest share, free left empty; terracotta only once a drive is past 90% full. */
-.sm-map { display: grid; gap: 16px; }
-.sm-drives { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; gap: 16px; margin: 0; padding: 0; list-style: none; }
-.fp-main .sm-drive { display: grid; gap: 12px; padding: 18px 20px 14px; }
+/* Storage: the drives as one ruled list, a drive to a line, then Free up space. Each line is asymmetric: the drive's
+   room as a sentence over its bar, wide, and its used, free and life as a quiet list in a narrow column at the right.
+   One bar per drive in graphite steps, darkest for the biggest share, free left empty; terracotta only once a drive is
+   past 90% full. */
+.sm-map { display: grid; gap: 28px; }
+.sm-drives { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line-strong); }
+.sm-drive { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); align-items: start; gap: 16px 56px; padding: 22px 0 18px; border-bottom: 1px solid var(--line); }
+.sm-main { display: grid; gap: 12px; min-width: 0; }
+.sm-facts { margin-top: -9px; border-top: 0; }
+.sm-facts .fact:last-child { border-bottom: 0; }
+@media (max-width: 900px) { .sm-drive { grid-template-columns: minmax(0, 1fr); } }
 
 .sm-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .sm-title h3 { margin: 0; font: var(--t-title); overflow-wrap: anywhere; }
@@ -14,7 +20,8 @@
 .sm-health-word:not([class~="is-ok"])::before { background: var(--look); }
 
 /* The headline: the free space in the person's own games. */
-.sm-room { margin: 4px 0 0; font: 600 26px/1.15 var(--font); letter-spacing: -.025em; text-wrap: balance; }
+.sm-room { margin: 2px 0 0; }
+.sm-room .n { font-size: 1.25em; line-height: 1; }
 
 .sm-bar { display: flex; gap: 2px; height: 14px; overflow: hidden; border-radius: var(--r-sm); }
 .sm-bar i { position: relative; flex-basis: 0; min-width: 3px; transition: opacity .15s var(--ease-out); }
@@ -36,11 +43,6 @@
 .sm-bar i::before { content: ""; position: absolute; inset: -8px -1px; }
 .sm-bar { overflow: visible; }
 
-/* Used, free, life left: three figures, one line each. */
-.sm-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 2px 0 0; }
-.sm-figs div { display: grid; gap: 2px; }
-.sm-figs dt { color: var(--text-3); font: var(--t-label); }
-.sm-figs dd { margin: 0; font: 600 22px/1.1 var(--font); letter-spacing: -.02em; }
 
 .sm-more-btn { justify-self: start; min-height: 32px; }
 .sm-more { display: grid; gap: 14px; padding: 4px 0 6px; border-top: 1px solid var(--line); padding-top: 14px; }
@@ -76,7 +78,8 @@
 .fs-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin-bottom: 4px; }
 .fs-head { display: grid; gap: 4px; }
 .fp-main .fs .fs-label { margin: 0; color: var(--text-3); font: var(--t-cap); }
-.fs-big { margin: 0; font: 600 26px/1.15 var(--font); letter-spacing: -.025em; }
+.fs-big { margin: 0; color: var(--text-2); font: var(--t-lede-sm); letter-spacing: -.01em; }
+.fs-big .n { color: var(--text); font-weight: var(--w-n); font-size: 1.25em; font-variant-numeric: tabular-nums; }
 .fs-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 2px 0 0; font-size: 13px; }
 .fs-tip { margin: 2px 0 6px; font-size: 13px; line-height: 1.4; }
 .fs-steps { display: grid; gap: 4px; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.45; }

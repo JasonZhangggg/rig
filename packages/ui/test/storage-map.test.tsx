@@ -3,6 +3,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 
+/** A sentence whose figures are set apart as numbers, found by its whole text. */
+const whole = (text: string) => (_: string, el: Element | null) => !!el && el.textContent === text && ![...el.children].some((c) => c.textContent === text);
+
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
     new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
@@ -86,9 +89,9 @@ describe("Storage map", () => {
   });
   it("counts each drive's free space in the games on it, and offers one game to move to the roomier drive", async () => {
     await openStorage();
-    expect(screen.getByText("Room for about 4 more big games")).toBeTruthy();
+    expect(screen.getByText(whole("Room for about 4 more big games"))).toBeTruthy();
     expect(screen.getByText("726 GB free: 4 installs the size of Baldur's Gate 3 (148 GB), with 134 GB to spare.")).toBeTruthy();
-    expect(screen.getByText("Room for about 8 more big games")).toBeTruthy();
+    expect(screen.getByText(whole("Room for about 8 more big games"))).toBeTruthy();
     openDetails();
     // Only C: has a roomier drive to move to.
     const move = within(screen.getByRole("list", { name: "Move one thing to D:" }));
@@ -105,7 +108,7 @@ describe("Free up space", () => {
   it("lists what's safe to clear under the drives, with what each frees and the steps behind Details", async () => {
     await openStorage();
     const section = within((await screen.findByRole("heading", { name: "Free up space" })).closest("section")!);
-    expect(await section.findByText("You could free about 38 GB")).toBeTruthy();
+    expect(await section.findByText(whole("You could free about 38 GB"))).toBeTruthy();
     expect(section.getByRole("button", { name: "3 more to look at, 321 GB" })).toBeTruthy();
     const safe = within(section.getByRole("list", { name: "Safe to clear" }));
     expect(safe.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent)).toEqual(["Previous version of Windows", "Temporary files", "Windows Update files"]);

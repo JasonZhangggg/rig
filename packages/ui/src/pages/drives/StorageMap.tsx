@@ -5,6 +5,7 @@ import { useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
 import { ago } from "../games/words";
 import { FreeSpace } from "./FreeSpace";
 import { useTip } from "../../components/Tip";
+import { Facts, Lede, numbered } from "../../components/Lede";
 
 const size = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb).toLocaleString()} GB`);
 const mediaName: Record<DriveMap["media"], string> = { nvme: "NVMe SSD", ssd: "SATA SSD", hdd: "Hard drive", unknown: "Drive" };
@@ -33,8 +34,8 @@ export function drivesLine(drives: DriveMap[]) {
 }
 
 /**
- * Each drive as a card side by side: how much room it has in games, one bar of used and free, three figures, and the
- * rest behind Details. Then what's safe to clear. Folder sizes come from a scan the helper runs in the background and
+ * The drives as one ruled list, a drive to a line: how much room it has in games as a sentence, one bar of used and
+ * free under it, its used, free and life as a quiet list at its right, and the rest behind Details. Then what's safe to clear. Folder sizes come from a scan the helper runs in the background and
  * keeps for a day, so this never waits on the disk.
  */
 export function StorageMap() {
@@ -87,7 +88,8 @@ function Drive({ d, all, noAdmin, first }: { d: DriveMap; all: DriveMap[]; noAdm
   const share = (gb: number) => { const p = (gb / total) * 100; return p > 0 && p < 1 ? "Under 1%" : `${Math.round(p)}%`; };
   const summary = d.fills.map((f) => `${f.label} ${size(f.gb)}`).join(", ");
   return (
-    <li className="card sm-drive">
+    <li className="sm-drive">
+      <div className="sm-main">
       <div className="sm-title">
         <div>
           <h3>{d.model}</h3>
@@ -96,7 +98,7 @@ function Drive({ d, all, noAdmin, first }: { d: DriveMap; all: DriveMap[]; noAdm
         <span className={`sm-health-word is-${d.health.sev}`}>{d.health.text}</span>
       </div>
 
-      <p className="sm-room">{words ? words.headline : d.scanning ? "Measuring…" : `${size(free)} free`}</p>
+      <Lede size="section" className="sm-room">{words ? numbered(words.headline, { bare: true, tone: full && "look" }) : d.scanning ? "Measuring…" : numbered(`${size(free)} free`)}</Lede>
 
       {total > 0 && (
         <div className={`sm-bar${full ? " is-full" : ""}${d.scanning && unscanned ? " is-scanning" : ""}`} role="img" aria-label={`${d.model}: ${summary}`}>
@@ -109,12 +111,6 @@ function Drive({ d, all, noAdmin, first }: { d: DriveMap; all: DriveMap[]; noAdm
         </div>
       )}
 
-      <dl className="sm-figs">
-        <div><dt>Used</dt><dd className="num">{size(used)}</dd></div>
-        <div><dt>Free</dt><dd className="num">{size(free)}</dd></div>
-        {d.lifeLeft != null ? <div><dt>Life left</dt><dd className="num">{d.lifeLeft}%</dd></div>
-          : d.powerOnHours != null ? <div><dt>Powered on</dt><dd className="num">{Math.round(d.powerOnHours / 24 / 365 * 10) / 10} yr</dd></div> : null}
-      </dl>
       {t.node}
 
       <button type="button" className="f-link sm-more-btn" aria-expanded={open} aria-controls={more} onClick={() => setOpen(!open)}>{open ? "Hide details" : "Details"}</button>
@@ -159,6 +155,13 @@ function Drive({ d, all, noAdmin, first }: { d: DriveMap; all: DriveMap[]; noAdm
         )}
         {first && <Measured />}
       </div>
+      </div>
+      <Facts className="sm-facts" label={`${d.model}: space`} facts={[
+        { key: "used", label: "Used", value: size(used), tone: full && "look" },
+        { key: "free", label: "Free", value: size(free) },
+        ...(d.lifeLeft != null ? [{ key: "life", label: "Life left", value: `${d.lifeLeft}%`, tone: d.lifeLeft < 20 && ("look" as const) }]
+          : d.powerOnHours != null ? [{ key: "on", label: "Powered on", value: `${Math.round(d.powerOnHours / 24 / 365 * 10) / 10} yr` }] : []),
+      ]} />
     </li>
   );
 }

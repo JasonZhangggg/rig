@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { freeSpaceWords, freeUpSpace, helperStep, spaceText, type Cleanup, type CleanupRead, type PreviewReply, type StepOutcome, type StorageSenseOffer } from "@rig/core";
 import { ListSection, Row, RowFigure, Rows } from "../../components/Rows";
+import { numbered } from "../../components/Lede";
 import { StepCard } from "../../components/change";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 import { FREE_SPACE_ID } from "../shared";
@@ -74,7 +75,7 @@ export function FreeSpace() {
   return (
     <section className="card fs" id={FREE_SPACE_ID} aria-labelledby="fs-h">
       <div className="fs-top">
-        <div className="fs-head">{head}<p className="fs-big">{words.headline}</p></div>
+        <div className="fs-head">{head}<p className="fs-big">{numbered(words.headline)}</p></div>
         {plan.storageSense && !sense && <button className="btn primary" type="button" onClick={() => setSense(true)}>Turn on Storage Sense…</button>}
       </div>
       {plan.storageSense && sense && <StorageSense offer={plan.storageSense} pc={pc} onChanged={refreshChanges} toast={toast} onClose={() => setSense(false)} />}

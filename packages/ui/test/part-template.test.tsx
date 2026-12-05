@@ -55,7 +55,7 @@ describe("The wheel over a 3D view", () => {
 });
 
 describe("Storage", () => {
-  it("shows the drives side by side with no 3D view, and what's safe to clear as one total and the top three", async () => {
+  it("lists the drives with no 3D view, and what's safe to clear as one total and the top three", async () => {
     await openPart(/Storage/);
     expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
     expect(screen.getByText("2.6 TB free of 5.6 TB · both drives healthy")).toBeTruthy();
@@ -64,7 +64,8 @@ describe("Storage", () => {
     // The drive's temperature isn't a figure on the page: it waits in the drive's Details.
     expect(screen.queryByText(/39°C/)).toBeNull();
     const section = within((await screen.findByRole("heading", { name: "Free up space" })).closest("section")!);
-    expect(await section.findByText("You could free about 38 GB")).toBeTruthy();
+    // The total is a sentence with its figure set as a number.
+    expect(await section.findByText((_, el) => el?.classList.contains("fs-big") === true && el.textContent === "You could free about 38 GB")).toBeTruthy();
     expect(section.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent)).toEqual(["Previous version of Windows", "Temporary files", "Windows Update files"]);
     fireEvent.click(section.getByRole("button", { name: "Show all 7" }));
     expect(within(section.getByRole("list", { name: "Safe to clear" })).getAllByRole("listitem")).toHaveLength(7);
