@@ -10,7 +10,7 @@ const file = join(dirname(fileURLToPath(import.meta.url)), "../../../apps/setup/
 
 function open() {
   const dom = new JSDOM(readFileSync(file, "utf8"), { runScripts: "dangerously", pretendToBeVisual: true, url: "http://localhost/" });
-  const w = dom.window as unknown as Window & { rig: { preview: (name: string) => void } };
+  const w = dom.window;
   return { w, doc: w.document };
 }
 
@@ -20,7 +20,7 @@ describe("Rig Setup", () => {
   it("moves focus to the new screen's heading when the screen changes", () => {
     const { w, doc } = open();
     w.rig.preview("welcome");
-    const install = doc.querySelector<HTMLButtonElement>("main .btn.primary")!;
+    const install = doc.querySelector("main .btn.primary");
     install.focus();
     expect(doc.activeElement).toBe(install);
     w.rig.preview("working");
@@ -34,7 +34,7 @@ describe("Rig Setup", () => {
   it("leaves focus alone while it is in the title bar", () => {
     const { w, doc } = open();
     w.rig.preview("welcome");
-    const min = doc.getElementById("min")!;
+    const min = doc.getElementById("min");
     min.focus();
     w.rig.preview("working");
     expect(doc.activeElement).toBe(min);
@@ -42,8 +42,8 @@ describe("Rig Setup", () => {
 
   // Cancel and Close drew a capsule under the pointer, the same shape as Install beside them.
   it("keeps the capsule for its one main button", () => {
-    const css = readFileSync(file, "utf8").match(/<style>([\s\S]*?)<\/style>/)![1];
-    const r = new Map<string, string>();
+    const css = readFileSync(file, "utf8").match(/<style>([\s\S]*?)<\/style>/)[1];
+    const r = new Map();
     postcss.parse(css).walkRules((rule) => { if (rule.parent?.type === "root") rule.walkDecls("border-radius", (d) => { r.set(rule.selector, d.value); }); });
     expect(r.get(".btn")).toBe("var(--r-sm)");
     expect(r.get(".btn.primary")).toBe("var(--r-pill)");
