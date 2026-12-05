@@ -29,6 +29,7 @@ describe("Startup apps", () => {
     const { dialog } = await openFromHome();
     expect(dialog.getByText(/8 of 9 start with Windows/)).toBeTruthy();
     const suggests = within(dialog.getByRole("region", { name: "Rig suggests turning off" }));
+    expect(suggests.getAllByRole("switch")).toHaveLength(5);
     for (const n of ["Steam", "Discord", "Spotify", "Epic Games Launcher", "Adobe Creative Cloud"]) {
       expect(suggests.getByRole("switch", { name: n }).getAttribute("aria-checked")).toBe("false");
     }

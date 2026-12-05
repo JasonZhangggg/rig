@@ -4,7 +4,7 @@ import { useModal } from "../components/modal";
 import { useActions } from "../state";
 import { AiChooser } from "./Chooser";
 import { useAi, useAiRecheck, usable, type AiState, type AiStore } from "./store";
-import { WAYS } from "./ways";
+import { RECOMMENDED, WAYS } from "./ways";
 
 /** Said once a way is picked. */
 export const CHOSEN: Record<AiMode, string> = {
@@ -44,6 +44,9 @@ function OpenPicker({ store, state }: { store: AiStore; state: AiState }) {
     return () => document.removeEventListener("keydown", esc);
   }, [store]);
 
+  // Nothing picked yet: Continue picks the way Rig suggests and opens its setup.
+  const firstLive = live.includes(RECOMMENDED) ? RECOMMENDED : live[0];
+  const go = () => setPicked(firstLive ?? null);
   const use = async () => {
     if (!picked || !ok) return;
     await store.choose(picked);
@@ -62,7 +65,9 @@ function OpenPicker({ store, state }: { store: AiStore; state: AiState }) {
         </div>
         <div className="sheet-foot ai-foot">
           <button type="button" className="btn ghost" onClick={() => store.later()}>{!state.mode ? "Choose later" : fresh ? "Cancel" : "Close"}</button>
-          {/* Use shows once the picked way can run. Until then its setup above holds the next step. */}
+          {/* One filled button at a time: Continue until a way is picked, then the picked way's setup holds the next
+              step, and once it can run, Use it. */}
+          {!picked && firstLive && <button type="button" className="btn primary" onClick={go}>Continue</button>}
           {fresh && ok && <button type="button" className="btn primary ai-use" onClick={() => void use()}>{WAYS[picked].use}</button>}
         </div>
       </div>

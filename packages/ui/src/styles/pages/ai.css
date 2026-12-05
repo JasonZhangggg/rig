@@ -12,16 +12,12 @@
 @starting-style { .ai-use { opacity: 0; transform: scale(.96); } }
 
 /* ---------- The three ways ---------- */
-/* What a way costs is said once, over the ways it's true of. */
-.ai-group-label { padding: 20px 2px 7px; color: var(--text-3); font: var(--t-cap); }
-.ai-group-label:first-child { padding-top: 6px; }
-/* The ways under one cost are one grouped list, a quiet well with hairlines between them, as in a phone's settings. */
-.ai-group { display: grid; }
-.ai-group > .ai-group-label + .ai-way,
-.ai-group > .ai-way { background: var(--card-well); }
-.ai-group > .ai-group-label + .ai-way { border-radius: var(--r) var(--r) 0 0; }
+/* Three plain rows in one quiet well with hairlines between them, as in a phone's settings: a name and one grey line
+   (what it costs, or where it runs). */
+.ai-group { display: grid; margin-top: 6px; border-radius: var(--r); background: var(--card-well); }
+.ai-group > .ai-way:first-child { border-radius: var(--r) var(--r) 0 0; }
 .ai-group > .ai-way:last-child { border-radius: 0 0 var(--r) var(--r); }
-.ai-group > .ai-group-label + .ai-way:last-child { border-radius: var(--r); }
+.ai-group > .ai-way:only-child { border-radius: var(--r); }
 .ai-way + .ai-way { box-shadow: inset 0 1px 0 var(--line); }
 /* A way's line is the whole button, the width of its well. */
 .ai-way-pick {
@@ -42,6 +38,8 @@
 .ai-way-text { display: grid; gap: 2px; min-width: 0; }
 .ai-way-title { font-weight: 500; }
 .ai-way-line { color: var(--text-3); font-size: 13px; line-height: 1.45; }
+/* What the picked way is, the first line of its setup. */
+.ai-way-what { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 [aria-disabled="true"] > .ai-way-text > .ai-way-title { color: var(--text-2); font-weight: 500; }
 
 /* Where something stands, in a few quiet words: a dot when it's good, rust when it needs a look. */

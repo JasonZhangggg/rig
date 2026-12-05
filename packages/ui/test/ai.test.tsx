@@ -30,21 +30,23 @@ describe("the AI picker", () => {
   it("asks on first open, and not again once a way is picked", async () => {
     const first = open();
     const dialog = within(await picker());
-    // One list of three, under what each costs. Nothing to press but a way, and Choose later.
+    // Three plain rows, the suggested one first, each with what it costs as its grey line; Choose later and Continue.
     const list = within(dialog.getByRole("radiogroup", { name: "Ways to run Rig's AI" }));
     expect(list.getAllByRole("radio").map((w) => w.textContent)).toEqual([
-      "In your Claude appAsk in Claude Desktop or Claude Code, and approve changes here in Rig.",
-      expect.stringMatching(/^With Claude CodeAsk here in Rig. Rig runs the Claude Code on this PC./),
-      "With an API keyAsk here in Rig, with your own Anthropic API key.",
+      "In your Claude appSuggested · uses your Claude plan",
+      expect.stringMatching(/^With Claude CodeUses your Claude plan/),
+      "With an API keyBilled by Anthropic as you use it",
     ]);
-    expect(dialog.getByText("Uses your Claude plan")).toBeTruthy();
-    expect(dialog.getByText("Billed by Anthropic as you use it")).toBeTruthy();
     expect(dialog.queryByRole("button", { name: /^Use / })).toBeNull();
     expect(dialog.queryByRole("region", { name: /^Set up/ })).toBeNull();
+    expect(dialog.getByRole("button", { name: "Continue" }).className).toContain("primary");
 
-    // Picking a way opens its setup under its own line.
-    fireEvent.click(dialog.getByRole("radio", { name: "In your Claude app" }));
+    // Continue picks the suggested way and opens its setup under its row, which says what it is.
+    fireEvent.click(dialog.getByRole("button", { name: "Continue" }));
+    expect(dialog.getByRole("radio", { name: "In your Claude app" }).getAttribute("aria-checked")).toBe("true");
+    expect(dialog.queryByRole("button", { name: "Continue" })).toBeNull();
     const setup = within(dialog.getByRole("region", { name: "Set up: In your Claude app" }));
+    expect(setup.getByText("Ask in Claude Desktop or Claude Code, and approve changes here in Rig.")).toBeTruthy();
     expect(setup.getByRole("button", { name: "Add to Claude Desktop" })).toBeTruthy();
     fireEvent.click(dialog.getByRole("button", { name: "Use my Claude app" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "How should Rig's AI run?" })).toBeNull());
@@ -230,7 +232,7 @@ describe("the AI picker", () => {
     // The one way that works here comes first and is already open; the others sit under where they do run.
     await waitFor(() => expect(key.getAttribute("aria-checked")).toBe("true"));
     expect(dialog.getAllByRole("radio")).toEqual([key, mcp, code]);
-    expect(dialog.getAllByText("Only in the Rig app on your Windows PC")).toHaveLength(1);
+    expect(dialog.getAllByText("Only in the Rig app on your Windows PC")).toHaveLength(2);
     expect(disabled(mcp)).toBe(true);
     expect(disabled(code)).toBe(true);
     expect(disabled(key)).toBe(false);

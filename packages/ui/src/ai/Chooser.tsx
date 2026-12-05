@@ -1,12 +1,13 @@
-// The three ways as one list to pick from. Picking a way opens its live setup under its own line, so the choice and
-// what it needs read as one thing. The first-open picker shows this; Settings and Ask show a way's setup on its own.
+// The three ways as one list of plain rows to pick from: a name and one grey line (what it costs, or where it runs),
+// the one Rig suggests first. Picking a way opens its live setup under its row, so the choice and what it needs read as
+// one thing. The first-open picker shows this; Settings and Ask show a way's setup on its own.
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { AI_MODES, type AiMode, type McpPeer } from "@rig/core";
 import { arrowKeys } from "../components/modal";
 import { CopyLine } from "../components/Copy";
 import { usable, type AiState, type AiStore } from "./store";
-import { APP_ONLY, COSTS, WAYS, appName, keyHome, statusNote } from "./ways";
+import { APP_ONLY, COST, RECOMMENDED, WAYS, appName, keyHome, statusNote } from "./ways";
 
 export const CLAUDE_CODE_SETUP = "https://code.claude.com/docs/en/setup";
 export const ANTHROPIC_KEYS = "https://console.anthropic.com/settings/keys";
@@ -22,21 +23,17 @@ const radioKeys = arrowKeys("radio");
 export function AiChooser({ store, state, picked, onPick, label }: { store: AiStore; state: AiState; picked: AiMode | null; onPick: (m: AiMode) => void; label: string }) {
   const off = (m: AiMode) => state.status[m]?.state === "unsupported";
   const tabStop = picked && !off(picked) ? picked : AI_MODES.find((m) => !off(m));
-  // The ways that run here, under what they cost; then the ones that don't, under where they do.
-  const groups = [
-    ...COSTS.map((c) => ({ label: c.label, modes: c.modes.filter((m) => !off(m)) })),
-    { label: APP_ONLY, modes: AI_MODES.filter(off) },
-  ].filter((g) => g.modes.length);
+  // The ways that run here, the suggested one first; then the ones that don't.
+  const here = AI_MODES.filter((m) => !off(m)).sort((a, b) => Number(b === RECOMMENDED) - Number(a === RECOMMENDED));
+  const order = [...here, ...AI_MODES.filter(off)];
   // Arrow keys move the pick only from a way's own line, never from a field or a button inside its setup.
   const keys = (e: KeyboardEvent<HTMLDivElement>) => { if ((e.target as HTMLElement).getAttribute("role") === "radio") radioKeys(e); };
   return (
     <div className="ai-ways" role="radiogroup" aria-label={label} onKeyDown={keys}>
-      {groups.map((g) => (
-        <div className="ai-group" key={g.label}>
-          <p className="ai-group-label">{g.label}</p>
-          {g.modes.map((m) => <WayRow key={m} mode={m} store={store} state={state} picked={picked === m} off={off(m)} tabStop={tabStop === m} onPick={() => onPick(m)} />)}
-        </div>
-      ))}
+      <div className="ai-group">
+        {order.map((m) => <WayRow key={m} mode={m} store={store} state={state} picked={picked === m} off={off(m)} tabStop={tabStop === m} onPick={() => onPick(m)}
+          meta={off(m) ? APP_ONLY : m === RECOMMENDED && here.length > 1 ? `Suggested · ${COST[m][0].toLowerCase()}${COST[m].slice(1)}` : COST[m]} />)}
+      </div>
     </div>
   );
 }
@@ -52,7 +49,7 @@ function useLinger(on: boolean, ms: number) {
   return on || kept;
 }
 
-function WayRow({ mode, store, state, picked, off, tabStop, onPick }: { mode: AiMode; store: AiStore; state: AiState; picked: boolean; off: boolean; tabStop: boolean; onPick: () => void }) {
+function WayRow({ mode, store, state, picked, off, tabStop, onPick, meta }: { mode: AiMode; store: AiStore; state: AiState; picked: boolean; off: boolean; tabStop: boolean; onPick: () => void; meta: string }) {
   const id = useId();
   const row = useRef<HTMLDivElement>(null);
   const byPointer = useRef(false);
@@ -83,7 +80,7 @@ function WayRow({ mode, store, state, picked, off, tabStop, onPick }: { mode: Ai
         <span className="ai-radio" aria-hidden="true" />
         <span className="ai-way-text">
           <span className="ai-way-title" id={`${id}-t`}>{way.title}</span>
-          <span className="ai-way-line" id={`${id}-l`}>{way.line}</span>
+          <span className="ai-way-line" id={`${id}-l`}>{meta}</span>
         </span>
         {note && <span className={`ai-note ${note.tone}`} id={`${id}-n`}>{note.text}</span>}
       </button>
@@ -91,6 +88,7 @@ function WayRow({ mode, store, state, picked, off, tabStop, onPick }: { mode: Ai
         <div className="ai-way-more" data-open={open || undefined} ref={(el) => { el?.toggleAttribute("inert", !open); }}>
           <div className="ai-way-more-in">
             <section className="ai-setup" aria-label={`Set up: ${way.title}`}>
+              <p className="ai-way-what">{way.line}</p>
               <WaySetup mode={mode} store={store} state={state} lead={!usable(mode, state.status[mode])} first />
             </section>
           </div>

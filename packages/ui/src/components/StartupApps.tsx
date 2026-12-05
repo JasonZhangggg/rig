@@ -49,8 +49,9 @@ function OpenStartupApps() {
   const startsNow = apps.filter((a) => a.enabled).length;
   const suggest = (a: StartupAppView) => startupGuide(a.name)?.suggest;
   const groups: [string, StartupAppView[]][] = [
-    ["Rig suggests turning off", list.filter((a) => suggest(a) === "off")],
-    ["Up to you", list.filter((a) => !suggest(a))],
+    // What Rig suggests turning off and is still on; anything already off sits with the rest, up to the person.
+    ["Rig suggests turning off", list.filter((a) => a.enabled && suggest(a) === "off")],
+    ["Up to you", list.filter((a) => suggest(a) !== "keep" && !(a.enabled && suggest(a) === "off"))],
   ];
   const keep = list.filter((a) => suggest(a) === "keep");
 
