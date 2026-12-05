@@ -128,9 +128,19 @@ describe("the 3D PC", () => {
   });
 });
 
+/** Settings shows one section at a time: Appearance, from the Settings sidebar, with More options open. */
 async function openSettings() {
   await act(async () => { location.hash = "settings"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
-  return screen.findByRole("group", { name: "Colors" });
+  const nav = await screen.findByRole("navigation", { name: "Settings sections" });
+  fireEvent.click(within(nav).getByRole("button", { name: "Appearance" }));
+  const theme = await screen.findByRole("group", { name: "Theme" });
+  openMore();
+  return theme;
+}
+/** Opens More options under Appearance, if it isn't open already. */
+function openMore() {
+  const more = screen.getByRole("button", { name: /^More options/ });
+  if (more.getAttribute("aria-expanded") !== "true") fireEvent.click(more);
 }
 
 describe("Appearance in Settings", () => {
@@ -152,10 +162,8 @@ describe("Appearance in Settings", () => {
     expect(applied("--look-text")).toBe(shipped("--look-text"));
     expect(applied("--graphite")).toBe("#1C1B19");
     expect(applied("--r")).toBe("10px");
-    // The colors are named, not picked: no palettes, no custom colors.
-    const colors = within(screen.getByRole("group", { name: "Colors" }));
-    for (const name of ["Running well", "Needs a look", "Problem", "Processor", "Graphics card", "Memory", "Storage", "Fans", "Power"]) expect(colors.getByText(name)).toBeTruthy();
-    expect(colors.queryAllByRole("button")).toHaveLength(0);
+    // No palettes, no custom colors, and no key of colors with nothing to pick on it.
+    expect(screen.queryByRole("group", { name: "Colors" })).toBeNull();
     expect(screen.queryByText(/Custom/)).toBeNull();
     expect(screen.getByRole("switch", { name: "Easier to tell apart" }).getAttribute("aria-checked")).toBe("false");
     expect((screen.getByRole("button", { name: "Reset appearance" }) as HTMLButtonElement).disabled).toBe(true);
@@ -188,7 +196,10 @@ describe("Appearance in Settings", () => {
   it("keeps the page, corners and density under More appearance options, with no color to pick for Rig's ink", async () => {
     render(<RigApp client={new DemoClient()} />);
     await openSettings();
-    const more = screen.getByRole("button", { name: /^More appearance options/ });
+    const more = screen.getByRole("button", { name: /^More options/ });
+    fireEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("group", { name: "Page" })).toBeNull();
     expect(more.textContent).toMatch(/Stone page, soft corners, comfortable spacing/);
     fireEvent.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");
@@ -203,7 +214,7 @@ describe("Appearance in Settings", () => {
   it("changes the page, corners, density, text size and motion, and resets them all", async () => {
     render(<RigApp client={new DemoClient()} />);
     await openSettings();
-    fireEvent.click(screen.getByRole("button", { name: /^More appearance options/ }));
+    openMore();
     fireEvent.click(within(screen.getByRole("group", { name: "Page" })).getByRole("button", { name: "Mist" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Corners" })).getByRole("button", { name: "Square" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Density" })).getByRole("button", { name: "Compact" }));
@@ -234,7 +245,7 @@ describe("Appearance in Settings", () => {
     expect(JSON.parse(localStorage.getItem("rig.appearance.v1")!).theme).toBe("dark");
 
     // The page tone tints the dark theme too.
-    fireEvent.click(screen.getByRole("button", { name: /^More appearance options/ }));
+    openMore();
     fireEvent.click(within(screen.getByRole("group", { name: "Page" })).getByRole("button", { name: "Mist" }));
     expect(applied("--ground")).toBe(pageTones.find((p) => p.id === "mist")!.dark.ground);
 

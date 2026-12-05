@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import { checkProbe, type ChatEvent, type ProbeEdit, type ProbeSpec, type RecorderStatus } from "@rig/core";
+import { settingsSection } from "./settings-section";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -70,6 +71,7 @@ describe("Scripts from the chat", () => {
     const { edits } = setup(false);
     await screen.findByText(/Things to look at/i);
     await act(async () => { location.hash = "settings"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    await settingsSection("App");
     const sw = await screen.findByRole("switch", { name: /GPU heat/ });
     expect(screen.getByText(/Asked for by Rig's chat/)).toBeTruthy();
     fireEvent.click(sw);

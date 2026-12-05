@@ -1,59 +1,45 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { cornerSets, densities, isDefaultAppearance, motions, pageTones, textSizes, themeOf, themes } from "../../appearance";
 import { resetAppearance, setAppearance, useActions, useAppearance, useMachineWord } from "../../state";
 import { MoreToggle, SettingRow, SettingsGroup } from "./parts";
-import { onFocusSection, peekFocusSection } from "./focus";
+import { peekFocusSection } from "./focus";
 
-/** Rig's colors, named: what each status and each part is drawn in on every screen. */
-const statusKey: [string, string][] = [["good", "Running well"], ["look", "Needs a look"], ["problem", "Problem"]];
-const partKey: [string, string][] = [["cpu", "Processor"], ["gpu", "Graphics card"], ["ram", "Memory"], ["ssd", "Storage"], ["fans", "Fans"], ["psu", "Power"]];
-
+/** Theme, text size and motion, the three people change; the rest behind More options. */
 export function AppearanceSection() {
   const word = useMachineWord();
   const look = useAppearance();
   const { toast } = useActions();
+  // Sent here from elsewhere (Home's layout panel, about corners and density), More options starts open.
   const [more, setMore] = useState(() => peekFocusSection() === "appearance");
-  useEffect(() => onFocusSection((id) => { if (id === "appearance") setMore(true); }), []);
   const named = <T extends { id: string; name: string }>(list: readonly T[], id: string) => list.find((x) => x.id === id)?.name ?? "";
   const summary = `${named(pageTones, look.page)} page, ${named(cornerSets, look.corners).toLowerCase()} corners, ${named(densities, look.density).toLowerCase()} spacing`;
   const dark = themeOf(look) === "dark";
   return (
-    <>
-      <SettingsGroup>
-        <Choice id="look-theme" title="Theme" options={themes} value={look.theme} onPick={(theme) => setAppearance({ theme })} />
-        <div className="set-block">
-          <div className="set-text"><b id="look-colors">Colors</b></div>
-          <div className="look-key" role="group" aria-labelledby="look-colors">
-            <ul>{statusKey.map(([k, name]) => <li key={k}><i data-c={k} aria-hidden="true" />{name}</li>)}</ul>
-            <ul>{partKey.map(([k, name]) => <li key={k}><i data-c={k} aria-hidden="true" />{name}</li>)}</ul>
-          </div>
-        </div>
-        <SettingRow id="look-apart" title="Easier to tell apart" body="For color blindness: blue, yellow and a darker red.">
-          <button type="button" className="switch set-toggle" role="switch" aria-checked={look.colors === "apart"} aria-labelledby="look-apart" onClick={() => setAppearance({ colors: look.colors === "apart" ? "standard" : "apart" })}><i /></button>
-        </SettingRow>
-      </SettingsGroup>
-      <SettingsGroup>
-        <Choice id="look-text" title="Text size" options={textSizes} value={look.text} onPick={(text) => setAppearance({ text })} />
-        <Choice id="look-motion" title="Motion" body={`Reduce keeps the 3D ${word} and the sign-in art still and turns off animations.`} options={motions} value={look.motion} onPick={(motion) => setAppearance({ motion })} />
-        <MoreToggle id="look-more" title="More appearance options" summary={summary} open={more} onToggle={() => setMore(!more)} />
-        {more && (
-          <div className="look-more" id="look-more">
-            {/* Rig's ink is one near-black, so there's no color to pick for it. A color picked before stays until Reset. */}
-            <div className="set-block">
-              <div className="set-text"><b id="look-page">Page</b><p className="muted">The tone behind the cards.</p></div>
-              <div className="look-swatches" role="group" aria-labelledby="look-page">
-                {pageTones.map((p) => <Swatch key={p.id} name={p.name} color={dark ? p.dark.bg : p.ground} on={look.page === p.id} onPick={() => setAppearance({ page: p.id })} />)}
-              </div>
+    <SettingsGroup>
+      <Choice id="look-theme" title="Theme" options={themes} value={look.theme} onPick={(theme) => setAppearance({ theme })} />
+      <Choice id="look-text" title="Text size" options={textSizes} value={look.text} onPick={(text) => setAppearance({ text })} />
+      <Choice id="look-motion" title="Motion" body={`Reduce keeps the 3D ${word} and the sign-in art still and turns off animations.`} options={motions} value={look.motion} onPick={(motion) => setAppearance({ motion })} />
+      <MoreToggle id="look-more" title="More options" summary={summary} open={more} onToggle={() => setMore(!more)} />
+      {more && (
+        <div className="look-more" id="look-more">
+          <SettingRow id="look-apart" title="Easier to tell apart" body="For color blindness: blue, yellow and a darker red.">
+            <button type="button" className="switch set-toggle" role="switch" aria-checked={look.colors === "apart"} aria-labelledby="look-apart" onClick={() => setAppearance({ colors: look.colors === "apart" ? "standard" : "apart" })}><i /></button>
+          </SettingRow>
+          {/* Rig's ink is one near-black, so there's no color to pick for it. A color picked before stays until Reset. */}
+          <div className="set-block">
+            <div className="set-text"><b id="look-page">Page</b><p className="muted">The tone behind the cards.</p></div>
+            <div className="look-swatches" role="group" aria-labelledby="look-page">
+              {pageTones.map((p) => <Swatch key={p.id} name={p.name} color={dark ? p.dark.bg : p.ground} on={look.page === p.id} onPick={() => setAppearance({ page: p.id })} />)}
             </div>
-            <Choice id="look-corners" title="Corners" options={cornerSets} value={look.corners} onPick={(corners) => setAppearance({ corners })} />
-            <Choice id="look-density" title="Density" body="Compact puts cards closer together and the text a size smaller." options={densities} value={look.density} onPick={(density) => setAppearance({ density })} />
           </div>
-        )}
-        <SettingRow title="Reset appearance" body="Back to how Rig ships.">
-          <button className="btn ghost sm" type="button" disabled={isDefaultAppearance(look)} aria-label="Reset appearance" onClick={() => { resetAppearance(); toast("Appearance is back to how Rig ships."); }}>Reset</button>
-        </SettingRow>
-      </SettingsGroup>
-    </>
+          <Choice id="look-corners" title="Corners" options={cornerSets} value={look.corners} onPick={(corners) => setAppearance({ corners })} />
+          <Choice id="look-density" title="Density" body="Compact puts cards closer together and the text a size smaller." options={densities} value={look.density} onPick={(density) => setAppearance({ density })} />
+          <SettingRow title="Reset appearance" body="Back to how Rig ships.">
+            <button className="btn ghost sm" type="button" disabled={isDefaultAppearance(look)} aria-label="Reset appearance" onClick={() => { resetAppearance(); toast("Appearance is back to how Rig ships."); }}>Reset</button>
+          </SettingRow>
+        </div>
+      )}
+    </SettingsGroup>
   );
 }
 

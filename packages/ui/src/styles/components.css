@@ -550,7 +550,7 @@ button.fig[aria-pressed="true"] { background: var(--sel); }
 /* ---------- Cards on the ground ----------
    What a page shows sits on the ground in cards: a soft corner, a step lighter than the ground, a shadow you barely see. */
 /* A section is a card on the ground, opened by its label, small and quiet. */
-.fp-main :is(.card, .lp-parts, .ln-lane, .lg-section, .parts, .set-group, .set-folds, .stage-card) {
+.fp-main :is(.card, .lp-parts, .ln-lane, .lg-section, .parts, .set-group, .stage-card) {
   --bg: var(--surface); --surface-2: var(--card-well);
   border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card);
 }
@@ -572,6 +572,6 @@ button.fig[aria-pressed="true"] { background: var(--sel); }
 
 /* Settings: each section's controls sit in a card beside its name. */
 .fp-main .set-section { border-top: 0; }
-.fp-main :is(.set-group, .set-folds) { overflow: hidden; }
+.fp-main .set-group { overflow: hidden; }
 .set-group-label { padding: 0 16px; }
 

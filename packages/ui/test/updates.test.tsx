@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import type { UpdateState, UpdatesHost } from "../src/state";
+import { settingsSection } from "./settings-section";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
@@ -53,7 +54,7 @@ describe("Updates", () => {
     expect(u.install).not.toHaveBeenCalled();
 
     await open("settings");
-    const section = within(await screen.findByRole("region", { name: "Updates" }));
+    const section = within(await settingsSection("Updates"));
     expect(section.getByText(/Rig 0.1.7 is ready to install/)).toBeTruthy();
     fireEvent.click(section.getByRole("button", { name: "Update to 0.1.7" }));
     expect(u.install).toHaveBeenCalledTimes(1);
@@ -85,7 +86,7 @@ describe("Updates", () => {
     await screen.findByText(/Things to look at/i);
     expect(screen.queryByRole("region", { name: /is ready/ })).toBeNull();
     await open("settings");
-    const section = within(await screen.findByRole("region", { name: "Updates" }));
+    const section = within(await settingsSection("Updates"));
     expect(section.getByText(/This is the newest version. Checked just now./)).toBeTruthy();
     fireEvent.click(section.getByRole("button", { name: "Check for updates" }));
     expect(u.check).toHaveBeenCalledTimes(1);
