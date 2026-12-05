@@ -66,6 +66,14 @@ async fn claude_code_info() -> R<claude::Info> { claude::info().await }
 #[tauri::command]
 fn claude_code_sign_in() -> R<()> { claude::open_sign_in() }
 
+/// Opens a terminal with Anthropic's own Claude Code installer, which runs once the person presses Enter there.
+#[tauri::command]
+fn claude_code_install() -> R<()> { claude::open_install() }
+
+/// Runs this claude.exe from now on, or finds Claude Code again when `path` is null.
+#[tauri::command]
+async fn claude_code_choose(path: Option<String>) -> R<()> { claude::choose(path).await }
+
 /// Runs Claude Code headless, sending each line of its output to the page as it comes.
 #[tauri::command]
 async fn claude_code_run(
@@ -193,6 +201,7 @@ pub fn run() {
             log::info!("Rig {} starting", app.package_info().version);
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
+            claude::load_choice(&dir);
             app.manage(store::Store::open(&dir.join("rig.db"))?);
             app.manage(helper::Helper::default());
             app.manage(claude::Runs::default());
@@ -206,7 +215,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             helper_call, kv_get, kv_set, history_add, history_since, changes_list, change_put, token_get, token_set,
-            ai_key_get, ai_key_set, claude_code_info, claude_code_sign_in, claude_code_run, claude_code_cancel,
+            ai_key_get, ai_key_set, claude_code_info, claude_code_sign_in, claude_code_install, claude_code_choose, claude_code_run, claude_code_cancel,
             mcp_launch, mcp_serve, mcp_send, mcp_add_to_claude_desktop,
             recorder_status, recorder_read, recorder_set, recorder_read_custom, recorder_approve_script, command_approve, open_logs, clipboard_text
         ])

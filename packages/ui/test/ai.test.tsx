@@ -1,7 +1,7 @@
 // Choosing how Rig's AI runs: the picker on first open, each way's live setup, Settings, Ask in Claude and the website.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDemoAi, DemoClient, type DemoAiOptions } from "@rig/core/demo";
+import { createDemoAi, DEMO_CLAUDE_CODE_PATH, DemoClient, type DemoAiOptions } from "@rig/core/demo";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -178,6 +178,56 @@ describe("the AI picker", () => {
     expect(section.getByText("Runs with Claude Code")).toBeTruthy();
     expect(await section.findByText("Signed in with your Claude subscription")).toBeTruthy();
     expect(section.getByText(/Anthropic hasn't said clearly whether apps like Rig may run Claude Code for you/)).toBeTruthy();
+  });
+
+  it("installs Claude Code with Anthropic's own installer, and says WSL and the Claude app don't count", async () => {
+    open({ claudeCode: "missing" });
+    const dialog = within(await picker());
+    fireEvent.click(dialog.getByRole("radio", { name: "With Claude Code" }));
+    const setup = within(dialog.getByRole("region", { name: "Set up: With Claude Code" }));
+    expect(await setup.findByText("Not installed yet")).toBeTruthy();
+    expect(setup.getByText(/Check the command there, then press Enter to run it/)).toBeTruthy();
+    expect(setup.getByText(/Claude Code in WSL or in the Claude app doesn't count, because Rig can't run those/)).toBeTruthy();
+    // Installing is the next step, so it's the dark button; signing in waits until it's there.
+    const install = setup.getByRole("button", { name: "Install Claude Code" });
+    expect(install.className).toContain("primary");
+    expect(setup.queryByRole("button", { name: "Sign in to Claude Code" })).toBeNull();
+
+    fireEvent.click(install);
+    expect(await setup.findByText(/Finish installing in the window that opened/)).toBeTruthy();
+    expect(await setup.findByText("Installed, version 2.1.0", {}, { timeout: 4000 })).toBeTruthy();
+    expect(setup.getByText(DEMO_CLAUDE_CODE_PATH)).toBeTruthy();
+    expect(setup.queryByText(/doesn't count/)).toBeNull();
+    expect(setup.getByRole("button", { name: "Sign in to Claude Code" }).className).toContain("primary");
+  });
+
+  it("runs the claude.exe the person points it at, but not one inside WSL or a file that isn't Claude Code", async () => {
+    open({ claudeCode: "missing" });
+    const dialog = within(await picker());
+    fireEvent.click(dialog.getByRole("radio", { name: "With Claude Code" }));
+    const setup = within(dialog.getByRole("region", { name: "Set up: With Claude Code" }));
+    fireEvent.click(await setup.findByRole("button", { name: "Point Rig at claude.exe" }));
+    const field = setup.getByLabelText("Path to claude.exe");
+    expect(setup.getByText(/hold Shift, right-click claude.exe, and pick Copy as path/)).toBeTruthy();
+
+    fireEvent.change(field, { target: { value: "\\\\wsl$\\Ubuntu\\home\\me\\.local\\bin\\claude" } });
+    fireEvent.click(setup.getByRole("button", { name: "Use this file" }));
+    expect((await setup.findByRole("alert")).textContent).toBe("That's Claude Code inside WSL, and Rig can't run it from there. Install Claude Code in Windows instead.");
+
+    fireEvent.change(field, { target: { value: "C:\\Windows\\notepad.exe" } });
+    fireEvent.click(setup.getByRole("button", { name: "Use this file" }));
+    await waitFor(() => expect(setup.getByRole("alert").textContent).toBe("That isn't Claude Code. Pick the file called claude.exe."));
+
+    fireEvent.change(field, { target: { value: '"D:\\Tools\\claude.exe"' } });
+    fireEvent.click(setup.getByRole("button", { name: "Use this file" }));
+    expect(await setup.findByText("Installed, version 2.1.0")).toBeTruthy();
+    expect(setup.getByText("D:\\Tools\\claude.exe")).toBeTruthy();
+    expect(setup.queryByLabelText("Path to claude.exe")).toBeNull();
+
+    // Once chosen, Rig can go back to finding it on its own.
+    fireEvent.click(setup.getByRole("button", { name: "Use a different file" }));
+    fireEvent.click(setup.getByRole("button", { name: "Let Rig find Claude Code again" }));
+    expect(await setup.findByText("Not installed yet")).toBeTruthy();
   });
 
   it("on the website, opens on the API key and says where the other two run", async () => {

@@ -90,6 +90,18 @@
 .ai-check-text > b { font-size: 14px; font-weight: 500; }
 .ai-check:not(.done) .ai-check-text > b { font-weight: 600; }
 .ai-check-text > .ai-hint { margin-top: -6px; }
+/* A button that opens a terminal says so with a prompt, before its words. */
+.btn .ai-term { flex: none; width: 15px; height: 15px; margin-left: -2px; }
+/* Where the claude.exe Rig runs is, quietly, with a way to point Rig at another. */
+.ai-where { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: -6px; }
+.ai-where code { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text-3); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.ai-where .btn { flex: none; }
+/* Why Rig didn't find it, and the way round that: said once, under the next step. */
+.ai-elsewhere { padding-top: 10px; border-top: 1px dashed var(--line); }
+.ai-elsewhere .linkish { color: var(--text-2); font-size: inherit; }
+.ai-path { display: grid; gap: 8px; }
+.ai-path .ai-key-field .input { padding-right: 12px; }
+.ai-path .ai-hint { margin-top: -2px; }
 
 /* The API key: only its last four characters once it's kept. */
 .ai-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 32px; }

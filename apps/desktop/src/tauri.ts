@@ -101,6 +101,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const claudeCode: ClaudeCodeHost = {
   info: () => invoke<ClaudeCodeInfo>("claude_code_info"),
   openSignIn: () => invoke<void>("claude_code_sign_in"),
+  openInstall: () => invoke<void>("claude_code_install"),
+  choosePath: (path) => invoke<void>("claude_code_choose", { path }),
   async run(req: ClaudeCodeRun, onLine: (line: string) => void, signal?: AbortSignal) {
     signal?.throwIfAborted();
     const id = `run-${Date.now()}-${++runs}`;

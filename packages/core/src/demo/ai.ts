@@ -1,6 +1,7 @@
 // A pretend AI for the demo and the UI tests, so every state of the three ways can be seen with nothing real behind it.
 // The key check passes for "sk-ant-…" keys of 20 characters or more, unless the key has "bad" in it, and a key with
-// "offline" in it can't reach Anthropic. Claude Code is installed and signed out until its sign-in is opened. Choosing MCP
+// "offline" in it can't reach Anthropic. Claude Code is installed and signed out until its sign-in is opened, or, with
+// `claudeCode: "missing"`, not installed until its installer is opened. Choosing MCP
 // connects a pretend Claude Desktop after a few seconds, which then looks around and proposes one of the demo's fixes.
 
 import { AiUnavailable, isAiMode, type AiHost, type AiMode, type AiStatus, type McpActivity, type McpPeer, type RigAi } from "../ai";
@@ -18,16 +19,22 @@ export interface DemoAiOptions {
   /** How long a pretend check takes, and how long after MCP is chosen Claude connects. Tests make these short. */
   checkMs?: number;
   connectMs?: number;
-  /** How long after the sign-in opens Claude Code reads as signed in. */
+  /** How long after the sign-in or the installer opens Claude Code reads as signed in or installed. */
   signInMs?: number;
+  /** "missing" starts the demo with Claude Code not installed. */
+  claudeCode?: "installed" | "missing";
 }
 
 const MODE = "rig-ai-mode";
 const KEY = "rig-ai-key";
 const SIGNED_IN = "rig-ai-claude-code";
-const KEYS = [MODE, KEY, SIGNED_IN];
+const INSTALLED = "rig-ai-claude-code-installed";
+const CHOSEN = "rig-ai-claude-code-path";
+const KEYS = [MODE, KEY, SIGNED_IN, INSTALLED, CHOSEN];
 
 export const DEMO_CLAUDE_CODE_VERSION = "2.1.0";
+/** Where the demo's Claude Code is, until the person points Rig at another. */
+export const DEMO_CLAUDE_CODE_PATH = "C:\\Users\\you\\.local\\bin\\claude.exe";
 /** What the demo's Claude Desktop is called over MCP. */
 export const DEMO_MCP_APP = "claude-ai";
 
@@ -45,6 +52,9 @@ export function createDemoAi(opts: DemoAiOptions = {}): { host: AiHost; ai: RigA
   const connectMs = opts.connectMs ?? 3000;
   const signInMs = opts.signInMs ?? 2500;
   const desk = where !== "web";
+  if (opts.claudeCode === "missing" && store.getItem(INSTALLED) === null) store.setItem(INSTALLED, "0");
+  const installed = () => store.getItem(INSTALLED) !== "0" || store.getItem(CHOSEN) !== null;
+  const path = () => store.getItem(CHOSEN) ?? DEMO_CLAUDE_CODE_PATH;
 
   let peers: McpPeer[] = [];
   let activity: McpActivity[] = [];
@@ -98,9 +108,11 @@ export function createDemoAi(opts: DemoAiOptions = {}): { host: AiHost; ai: RigA
     if (m === "claude-code") {
       if (!desk) return { mode: "claude-code", state: "unsupported" };
       await sleep(checkMs / 2);
+      if (!installed()) return { mode: "claude-code", state: "missing" };
+      const at = { path: path(), ...(store.getItem(CHOSEN) !== null ? { chosen: true } : {}) };
       return store.getItem(SIGNED_IN) === "1"
-        ? { mode: "claude-code", state: "ready", version: DEMO_CLAUDE_CODE_VERSION, account: "Claude subscription" }
-        : { mode: "claude-code", state: "signed-out", version: DEMO_CLAUDE_CODE_VERSION };
+        ? { mode: "claude-code", state: "ready", version: DEMO_CLAUDE_CODE_VERSION, account: "Claude subscription", ...at }
+        : { mode: "claude-code", state: "signed-out", version: DEMO_CLAUDE_CODE_VERSION, ...at };
     }
     if (!desk) return { mode: "mcp", state: "unsupported" };
     return peers.length ? { mode: "mcp", state: "connected", apps: peers.map((p) => p.app ?? "An AI app") } : { mode: "mcp", state: "waiting" };
@@ -128,9 +140,21 @@ export function createDemoAi(opts: DemoAiOptions = {}): { host: AiHost; ai: RigA
     },
     ...(desk ? {
       claudeCode: {
-        info: async () => ({ installed: true, version: DEMO_CLAUDE_CODE_VERSION, loggedIn: store.getItem(SIGNED_IN) === "1", authMethod: "claude.ai" }),
-        // The person signs in in the terminal Claude Code opens. Here it just takes a moment.
+        info: async () => installed()
+          ? { installed: true, version: DEMO_CLAUDE_CODE_VERSION, loggedIn: store.getItem(SIGNED_IN) === "1", authMethod: "claude.ai", path: path(), chosen: store.getItem(CHOSEN) !== null }
+          : { installed: false },
+        // The person signs in, or installs, in the terminal Rig opens. Here it just takes a moment.
         openSignIn: async () => { setTimeout(() => store.setItem(SIGNED_IN, "1"), signInMs); },
+        openInstall: async () => { setTimeout(() => store.setItem(INSTALLED, "1"), signInMs); },
+        // Like the app: only a file called claude.exe, and never one inside WSL.
+        choosePath: async (p) => {
+          await sleep(checkMs / 2);
+          if (p === null) { store.removeItem(CHOSEN); return; }
+          const t = p.trim().replace(/^"|"$/g, "");
+          if (/^[\\/]{2}wsl/i.test(t)) throw new Error("That's Claude Code inside WSL, and Rig can't run it from there. Install Claude Code in Windows instead.");
+          if (!/(^|[\\/])claude\.(exe|cmd)$/i.test(t)) throw new Error("That isn't Claude Code. Pick the file called claude.exe.");
+          store.setItem(CHOSEN, t);
+        },
         run: async () => ({ code: 1, stderr: "The demo doesn't run Claude Code." }),
       },
       mcp: {
