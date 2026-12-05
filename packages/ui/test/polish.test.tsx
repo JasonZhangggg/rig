@@ -59,8 +59,10 @@ describe("Greeting", () => {
     const tiles = (await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent);
     // Health and what needs a look first, beside the PC in 3D; then what's now, then history, each chart saying so.
     expect(tiles).toEqual(["Health", "Things to look at", "Temperatures this week", "Storage", "Fans", "Evenings this week"]);
-    // Health is the ring alone, and the whole ring opens the readings.
-    expect(screen.getByRole("link", { name: /^Health \d+ of 100\. See readings$/ }).getAttribute("href")).toBe("#logs");
+    // Health is one compact card: the score in its ring, with the title and the way to the readings beside it, and no sentence.
+    const health = screen.getByRole("img", { name: /^Health \d+ of 100$/ }).closest("section")!;
+    expect(within(health as HTMLElement).getByRole("link", { name: "See readings" }).getAttribute("href")).toBe("#logs");
+    expect(health.querySelector("p")).toBeNull();
     // Each live temperature shows once, as now, in the 3D PC's part blocks: the part by part list waits in Add widget.
     expect(within(screen.getByRole("group", { name: "Parts and their temperatures now" })).getAllByText(/^\d+°$/)).toHaveLength(3);
     expect(screen.queryByRole("list", { name: "Parts" })).toBeNull();

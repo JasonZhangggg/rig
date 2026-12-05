@@ -88,7 +88,7 @@ const days: [string, string][] = [["7", "7 days"], ["5", "5 days"], ["3", "3 day
 export const KINDS: Record<Kind, KindMeta> = {
   model: {
     title: (w) => `Your ${w} in 3D`, blurb: (w) => `The ${w} in 3D, turning slowly, with heat and exploded views and its temperatures.`,
-    sizes: { side: [6, 4], tall: [5, 8], m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 4], max: [12, 10],
+    sizes: { side: [6, 5], tall: [5, 8], m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
     styles: [["showcase", "Figures beside"]], tone: "light", frame: "open", heavy: true,
     options: [
       { key: "reads", label: "Show temperatures", type: "toggle", value: true },
@@ -105,7 +105,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   health: {
     title: "Health", blurb: (w) => `One score for how the ${w} is doing, and why.`,
-    sizes: { s: [3, 2], m: [4, 2], wide: [6, 2], tall: [4, 4], l: [6, 4] }, size: "m", min: [3, 2], max: [8, 5],
+    sizes: { s: [3, 2], m: [4, 2], wide: [6, 2], tall: [4, 4], l: [6, 4] }, size: "m", min: [3, 2], max: [6, 4],
     styles: [["ring", "Ring"], ["number", "Number"]], tone: "light", frame: "tile",
     options: [
       { key: "summary", label: "Show the summary", type: "toggle", value: true },
@@ -115,7 +115,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   todo: {
     title: "Things to look at", blurb: "What needs a look, the most pressing first.",
-    sizes: { m: [4, 4], tall: [4, 6], l: [6, 5], side: [6, 4], wide: [8, 4], full: [12, 3] }, size: "tall", min: [3, 2], max: [12, 9],
+    sizes: { m: [4, 4], tall: [4, 6], l: [6, 5], side: [6, 4], wide: [8, 4], full: [12, 3] }, size: "tall", min: [3, 2], max: [12, 6],
     styles: [["list", "List"], ["cards", "Cards"], ["compact", "Compact"]], tone: "light", frame: "open",
     options: [
       { key: "worth", label: "Include things worth knowing", type: "toggle", value: true },
@@ -150,7 +150,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   week: {
     title: "This week, day by day", blurb: "What ran each evening, for how long, and how hot it got.",
-    sizes: { s: [4, 3], m: [5, 5], side: [6, 6], l: [7, 5], wide: [12, 4], full: [12, 5] }, size: "full", min: [4, 3], max: [12, 7],
+    sizes: { s: [4, 4], m: [5, 5], side: [6, 6], l: [7, 5], wide: [12, 4], full: [12, 5] }, size: "full", min: [4, 4], max: [12, 7],
     styles: [["days", "Days"]], tone: "light", frame: "open", hidden: true,
     options: [
       { key: "days", label: "Days", type: "choice", value: "7", choices: days },
@@ -171,7 +171,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   asks: {
     title: "Ask Rig", blurb: "Questions to start a chat with one tap.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [8, 2], tall: [4, 5] }, size: "m", min: [3, 2], max: [12, 6],
+    sizes: { s: [3, 3], m: [4, 3], wide: [8, 2], tall: [4, 5] }, size: "m", min: [3, 2], max: [8, 5],
     styles: [["rows", "Rows"], ["chips", "Chips"]], tone: "light", frame: "open",
     options: [
       { key: "count", label: "Questions", type: "choice", value: "3", choices: [["3", "Three"], ["5", "Five"]] },
@@ -180,14 +180,14 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   storage: {
     title: "Storage", blurb: "How full the drives are.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 2], max: [8, 6],
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 2], max: [6, 5],
     styles: [["bar", "Bar"], ["number", "Big number"]], tone: "light", frame: "tile",
     options: [{ key: "list", label: "Show each drive", type: "toggle", value: true }],
   },
   live: {
     title: "Right now", blurb: "Live temperatures, memory and space at a glance.",
     sizes: { s: [3, 3], m: [4, 3], wide: [8, 2], full: [12, 2] }, size: "wide", min: [3, 2], max: [12, 4],
-    styles: [["tiles", "Figures"], ["meters", "Meters"], ["list", "List"]], tone: "dark", frame: "tile", hidden: true,
+    styles: [["tiles", "Figures"], ["meters", "Meters"], ["list", "List"]], tone: "light", frame: "tile", hidden: true,
     options: [
       { key: "notes", label: "Show notes", type: "toggle", value: true },
       { key: "off", label: "Readings to show", type: "set", value: [], source: "stats" },
@@ -206,7 +206,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   drives: {
     title: "Drive health", blurb: "How each drive is holding up: wear, errors and heat.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 3], max: [12, 7],
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 3], max: [6, 5],
     styles: [["list", "List"], ["meters", "Life left bars"]], tone: "light", frame: "tile", hidden: true,
     options: [
       { key: "temps", label: "Show temperatures", type: "toggle", value: true },
@@ -215,7 +215,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   changes: {
     title: "Changes", blurb: (w) => `The latest changes to the ${w}, and whether each is still on.`,
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5], l: [6, 5] }, size: "m", min: [3, 3], max: [12, 8],
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5], l: [6, 5] }, size: "m", min: [3, 3], max: [6, 5],
     styles: [["list", "List"], ["count", "Big number"]], tone: "light", frame: "tile", hidden: true,
     options: [
       { key: "undone", label: "Include undone changes", type: "toggle", value: true },
@@ -224,7 +224,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   events: {
     title: "Windows events", blurb: "Crashes, driver resets and other problems Windows logged.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5], l: [6, 5] }, size: "m", min: [3, 3], max: [12, 8],
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5], l: [6, 5] }, size: "m", min: [3, 3], max: [6, 5],
     styles: [["kinds", "By kind"], ["latest", "Latest first"]], tone: "light", frame: "tile", hidden: true,
     options: [
       { key: "days", label: "Days", type: "choice", value: "7", choices: [["7", "7 days"], ["3", "3 days"], ["1", "24 hours"]] },
@@ -233,7 +233,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   games: {
     title: "Games", blurb: "What you played most, for how long, and how hot it ran.",
-    sizes: { s: [3, 3], m: [4, 4], wide: [6, 4], tall: [4, 6], l: [6, 5] }, size: "m", min: [3, 3], max: [12, 8],
+    sizes: { s: [3, 3], m: [4, 4], wide: [6, 4], tall: [4, 6], l: [6, 5] }, size: "m", min: [3, 3], max: [8, 6],
     styles: [["list", "List"], ["top", "Most played"]], tone: "light", frame: "tile", hidden: true,
     options: [
       { key: "range", label: "Time", type: "choice", value: "7d", choices: [["7d", "This week"], ["30d", "This month"]] },
@@ -243,7 +243,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   upgrade: {
     title: "Next upgrade", blurb: "Rig's pick for what to upgrade first, and what it gets you.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 6], l: [6, 5] }, size: "m", min: [3, 3], max: [12, 8],
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 6], l: [6, 5] }, size: "m", min: [3, 3], max: [6, 6],
     styles: [["pick", "Rig's pick"], ["list", "Every idea"]], tone: "light", frame: "tile", hidden: true,
     options: [
       { key: "why", label: "Show why", type: "toggle", value: true },
@@ -252,7 +252,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   drivers: {
     title: "Drivers", blurb: "The graphics driver and BIOS versions, and how old they are.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 3], max: [12, 6],
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 3], max: [6, 5],
     styles: [["list", "List"]], tone: "light", frame: "tile", hidden: true,
     options: [
       { key: "dates", label: "Show when each was installed", type: "toggle", value: true },
@@ -261,7 +261,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   logs: {
     title: "Logs", blurb: "Logs Rig recorded and what each one found.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5], l: [6, 5] }, size: "m", min: [3, 3], max: [12, 8],
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5], l: [6, 5] }, size: "m", min: [3, 3], max: [6, 5],
     styles: [["list", "List"], ["compact", "Compact"]], tone: "light", frame: "tile", hidden: true,
     options: [
       { key: "daily", label: "Include Rig's daily logs", type: "toggle", value: false },
@@ -271,13 +271,13 @@ export const KINDS: Record<Kind, KindMeta> = {
   // Off by default: Home stays as it was, and anything here that needs a look already shows in Things to look at.
   safety: {
     title: "Safe and up to date", blurb: "Windows updates, virus protection, the firewall and backup, and what to do if one isn't fine.",
-    sizes: { s: [3, 3], m: [4, 4], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 3], max: [12, 6],
+    sizes: { s: [3, 3], m: [4, 4], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 3], max: [6, 5],
     styles: [["list", "List"]], tone: "light", frame: "tile", hidden: true,
     options: [{ key: "age", label: "Show when it was checked", type: "toggle", value: true }],
   },
   manuals: {
     title: "Manuals", blurb: "The manuals Rig found for your parts, one tap away.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 3], max: [12, 6],
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 3], max: [6, 5],
     styles: [["list", "List"]], tone: "light", frame: "tile", hidden: true,
     options: [{ key: "pages", label: "Show page counts", type: "toggle", value: true }],
   },
@@ -783,7 +783,7 @@ export const HOME_FIRST: { kind: Kind; cell: [number, number, number, number]; m
   { kind: "todo", cell: [8, 2, 4, 5], md: [3, 7, 5, 3], tablet: "l", frame: "tile" },
   { kind: "temps", cell: [0, 8, 8, 6], md: [0, 10, 8, 6], tablet: "full", frame: "tile", style: "rows" },
   { kind: "storage", cell: [8, 7, 4, 3], md: [0, 16, 4, 3], tablet: "m", frame: "tile" },
-  { kind: "fans", cell: [8, 10, 4, 3], md: [4, 16, 4, 3], tablet: "m", frame: "tile" },
+  { kind: "fans", cell: [8, 10, 4, 4], md: [4, 16, 4, 3], tablet: "m", frame: "tile" },
   { kind: "evenings", cell: [0, 14, 12, 5], md: [0, 19, 8, 5], tablet: "full", frame: "tile" },
 ];
 

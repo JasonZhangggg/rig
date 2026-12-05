@@ -47,16 +47,17 @@ describe("the saved layout", () => {
   it("starts with the PC in 3D large on the left, Health and what needs a look beside it, then the week in cards, with no gaps", () => {
     const d = defaultDashboard();
     const lg = d.layouts.lg!;
-    expect(orderOf(lg)).toEqual(["model", "health", "todo", "temps", "storage", "fans", "evenings"]);
-    // The PC in the left two thirds; Health, then what needs a look, in the column beside it, level with it.
+    expect(orderOf(lg)).toEqual(["model", "health", "todo", "storage", "temps", "fans", "evenings"]);
+    // The PC in the left two thirds; Health, then what needs a look, in the column beside it. What needs a look is as
+    // tall as its rows, not as the PC, so Storage follows it up the column.
     expect(at(lg, "model")).toMatchObject({ x: 0, y: 0, w: 8 });
     expect(at(lg, "health")).toMatchObject({ x: 8, y: 0, w: 4 });
     expect(at(lg, "todo")).toMatchObject({ x: 8, w: 4 });
-    expect(at(lg, "health")!.h + at(lg, "todo")!.h).toBe(at(lg, "model")!.h);
-    // Under the PC, the week's heat; Storage and Fans in the column beside it, to the same depth.
+    expect(at(lg, "health")!.h + at(lg, "todo")!.h).toBeLessThan(at(lg, "model")!.h);
+    // Under the PC, the week's heat; the column beside it, Storage and Fans, ends level with it.
     expect(at(lg, "temps")).toMatchObject({ x: 0, y: at(lg, "model")!.h, w: 8 });
-    expect(at(lg, "storage")).toMatchObject({ x: 8, w: 4 });
-    expect(at(lg, "storage")!.h + at(lg, "fans")!.h).toBe(at(lg, "temps")!.h);
+    expect(at(lg, "storage")).toMatchObject({ x: 8, y: at(lg, "health")!.h + at(lg, "todo")!.h, w: 4 });
+    expect(at(lg, "fans")!.y + at(lg, "fans")!.h).toBe(at(lg, "temps")!.y + at(lg, "temps")!.h);
     // Then the evenings across the page; the questions to ask close Things to look at.
     expect(at(lg, "evenings")).toMatchObject({ x: 0, w: 12 });
     const frame = (k: string) => d.widgets.find((w) => w.kind === k)!.frame;
@@ -326,7 +327,7 @@ describe("the grid while dragging", () => {
 
   it("keeps the PC from getting small", () => {
     const out = resizeFlow(base, "model", 2, 2, 12);
-    expect(at(out, "model")).toMatchObject({ w: 5, h: 4 });
+    expect(at(out, "model")).toMatchObject({ w: 5, h: 5 });
   });
 
   // The drag as the grid runs it: where the held tile is, in cells, becomes a cell, and the cell becomes a layout.

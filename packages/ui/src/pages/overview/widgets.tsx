@@ -181,17 +181,22 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
       ))}
     </ul>
   );
-  // The ring on its own: the score inside it, a small label, and the whole ring opens the readings.
+  // The ring with the score inside it on the left, and Health with the way to its readings beside it: one compact card.
   if (style === "ring") return (
     <section className={`f-health f-health-ring${known ? "" : " unscored"}`} data-style={style} data-level={known && pc.health < 75 ? "look" : undefined}>
-      <h2 className="sr-only">Health</h2>
-      <a className="f-ring" href="#logs" aria-label={`${label}. See readings`} {...(known ? t.on(scoreTip) : {})}>
-        <svg viewBox="0 0 120 120" role="img" aria-label={label}>
-          <circle cx="60" cy="60" r="52" className="tr" />
-          {value != null && <circle cx="60" cy="60" r="52" className="vl" strokeDasharray={`${(ringC * value) / 100} ${ringC}`} transform="rotate(-90 60 60)" />}
-        </svg>
-        <div aria-hidden="true">{value != null ? <b>{value}</b> : <b className="soon">Soon</b>}<span>Health</span></div>
-      </a>
+      <div className="f-health-main">
+        <div className="f-ring" role="img" aria-label={label} {...scoreOn}>
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle cx="60" cy="60" r="52" className="tr" />
+            {value != null && <circle cx="60" cy="60" r="52" className="vl" strokeDasharray={`${(ringC * value) / 100} ${ringC}`} transform="rotate(-90 60 60)" />}
+          </svg>
+          <div aria-hidden="true">{value != null ? <b>{value}</b> : <b className="soon">Soon</b>}</div>
+        </div>
+        <div className="f-health-text">
+          <h2>Health</h2>
+          {on(opts, "link") && <a className="f-link" href="#logs">See readings<Go /></a>}
+        </div>
+      </div>
       {breakdown}
       {t.node}
     </section>

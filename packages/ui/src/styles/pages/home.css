@@ -367,7 +367,7 @@
 .pl-tl-pill.hot { --ev: var(--fill-ink); --ev-ink: var(--on-fill); }
 /* An evening that ran hot is grey like the rest: a small red dot before its name, and its hours in red on a white tag. */
 .pl-tl-pill .pl-tl-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--look); box-shadow: 0 0 0 2px var(--surface); }
-.pl-tl-pill.hot > b { height: 20px; display: inline-flex; align-items: center; gap: .28em; white-space: pre; margin-right: -7px; padding: 0 8px; border-radius: var(--r-pill); background: var(--surface); color: var(--look-text); font-weight: 600; }
+.pl-tl-pill.hot > b { height: 20px; display: inline-flex; align-items: center; white-space: pre; margin-right: -7px; padding: 0 8px; border-radius: var(--r-pill); background: var(--surface); color: var(--look-text); font-weight: 600; }
 .pl-tl-pill.background { --ev: var(--fill-soft); --ev-ink: var(--text); }
 .pl-tl-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pl-tl-pill > b { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -887,8 +887,7 @@
 
 /* A narrow tile and the phone: the PC on top, the part blocks two across under it. */
 @container pcw (max-width: 680px) {
-  .f-pc-in { grid-template-rows: minmax(240px, 1fr) auto; row-gap: 8px; }
-  .f-pc .stage-slot, .f-pc.no-side .stage-slot { --fit-inset: 52px 12px 8px 12px; }
+  .f-pc-in { grid-template-rows: minmax(240px, 1fr) auto; row-gap: 8px; }  .f-pc .stage-slot, .f-pc.no-side .stage-slot { --fit-inset: 52px 12px 8px 12px; }
   .f-blocks { grid-area: 2 / 1; justify-self: stretch; width: auto; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); column-gap: 20px; margin: 0; border-top: 1px solid var(--line); }
   .f-block + .f-block { border-top: 0; }
   .f-pc-tools > :is(button, a) span { display: none; }
@@ -996,16 +995,20 @@
 .dw[data-kind="health"][data-frame="tile"] .f-hnum b { font-size: 4.5rem; }
 .dw[data-kind="health"][data-frame="tile"] .f-health-text { gap: 6px; }
 
-/* Health as the ring alone: the score inside it, a small label under it, and the whole ring opens the readings. */
-.dw[data-kind="health"] .f-health.f-health-ring { height: 100%; display: grid; place-items: center; justify-content: center; }
-.f-health-ring .f-ring { width: clamp(120px, min(78cqi, 78cqh), 230px); height: auto; aspect-ratio: 1; border-radius: 50%; color: inherit; text-decoration: none; }
-.f-health-ring .f-ring .tr, .f-health-ring .f-ring .vl { stroke-width: 7; }
-.f-health-ring .f-ring b { font: 600 clamp(40px, min(17cqi, 17cqh), 64px)/1 var(--font); letter-spacing: -.03em; }
-.f-health-ring .f-ring b.soon { color: var(--text-3); font-size: clamp(24px, min(10cqi, 10cqh), 32px); }
-.f-health-ring .f-ring span, .f-health-ring .f-ring b + span { display: block; max-width: none; margin-top: 6px; color: var(--text-2); font-size: 13px; font-weight: 500; }
-.f-health-ring .f-ring:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
-@media (hover: hover) and (pointer: fine) {
-  .f-health-ring .f-ring:hover span { color: var(--text); }
+/* Health as the ring: one compact card, the ring with the score inside it on the left, the title and the way to the
+   readings beside it. The ring is blue while all is well and red only when the score is poor; the score stays ink.
+   The ring grows with the card, and a tall narrow card stacks the words under it. */
+.dw[data-kind="health"] .f-health.f-health-ring { height: 100%; justify-content: center; }
+.dw[data-kind="health"] .f-health-ring .f-health-main { flex-direction: row; align-items: center; gap: clamp(14px, 6cqi, 28px); }
+.f-health-ring .f-ring { width: clamp(64px, min(36cqi, 78cqh), 260px); height: auto; aspect-ratio: 1; }
+.f-health-ring .f-ring .tr, .f-health-ring .f-ring .vl { stroke-width: 9; }
+.f-health-ring .f-ring b, .f-health[data-level="look"].f-health-ring .f-ring b { color: var(--text); font: 600 clamp(22px, min(11cqi, 22cqh), 72px)/1 var(--font); letter-spacing: -.03em; }
+.f-health-ring .f-ring b.soon { color: var(--text-3); font-size: clamp(15px, min(6cqi, 12cqh), 22px); }
+.f-health-ring h2 { font: var(--t-title); font-size: clamp(15px, min(5cqi, 9cqh), 24px); }
+@container wbox (orientation: portrait) and (max-width: 220px) {
+  .dw[data-kind="health"] .f-health-ring .f-health-main { flex-direction: column; align-items: flex-start; }
+  .f-health-ring .f-ring { width: clamp(56px, min(70cqi, 50cqh), 160px); }
+  .f-health-ring .f-ring b { font-size: clamp(20px, 20cqi, 44px); }
 }
 
 /* Things to look at ends after its last row: the card hugs what it holds, and the room left in its cell sits under it,
@@ -1014,3 +1017,17 @@
 .f-home:not([data-editing]) .dash:not([data-cols="1"]) .dw[data-kind="todo"] :is(.dw-body, .dw-body > .f-todo) { flex: none; }
 /* A size container has no height of its own, so here the body measures only its width. */
 .f-home:not([data-editing]) .dash:not([data-cols="1"]) .dw[data-kind="todo"] .dw-body { container-type: inline-size; }
+
+/* Each widget at any size it can be given. */
+/* The week day by day in a short tile: its rows get the room the line under the title had. */
+@container wbox (max-height: 320px) { .bl-days .pl-head .f-faint { display: none; } }
+/* Questions to ask in a tall tile: each takes a share of the height, larger, so the tile holds them rather than a gap. */
+@container wbox (min-height: 240px) {
+  .f-asks:not([data-style="chips"]) .f-asks-list { flex: 1; justify-content: space-evenly; }
+  .f-asks:not([data-style="chips"]) .f-asks-list button { font-size: clamp(13px, min(4cqi, 6cqh), 20px); }
+}
+/* Right now in a tall tile: the figures sit in the middle and grow with it. */
+@container wbox (min-height: 240px) {
+  .f-live-list, .f-live-list > li { align-content: center; }
+  .f-live[data-style]:not([data-style="list"]) .f-live-list > li > b { font-size: clamp(1.6rem, min(6cqi, 12cqh), 3.25rem); }
+}
