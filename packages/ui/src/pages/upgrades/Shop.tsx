@@ -185,7 +185,7 @@ function Lead({ facts, onShow, pickText }: { facts: HardwareFacts; onShow?: () =
 
 function DemoNote({ from }: { from?: string }) {
   return (
-    <p className="shop-demo" role="note"><b>Demo prices.</b>
+    <p className="shop-demo" role="note"><b>Demo prices.</b>{" "}
       {from ? `Prices marked demo are made up. Rig hasn't found those parts at ${from} yet.` : "Made-up prices from made-up shops, to show how this will work. Rig has no shop feed yet."}
     </p>
   );

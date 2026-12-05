@@ -49,8 +49,8 @@ export function AppearanceSection() {
             <Choice id="look-density" title="Density" body="Compact puts cards closer together and the text a size smaller." options={densities} value={look.density} onPick={(density) => setAppearance({ density })} />
           </div>
         )}
-        <SettingRow title="Reset appearance">
-          <button className="btn ghost sm" type="button" disabled={isDefaultAppearance(look)} onClick={() => { resetAppearance(); toast("Appearance is back to how Rig ships."); }}>Reset appearance</button>
+        <SettingRow title="Reset appearance" body="Back to how Rig ships.">
+          <button className="btn ghost sm" type="button" disabled={isDefaultAppearance(look)} aria-label="Reset appearance" onClick={() => { resetAppearance(); toast("Appearance is back to how Rig ships."); }}>Reset</button>
         </SettingRow>
       </SettingsGroup>
     </>
