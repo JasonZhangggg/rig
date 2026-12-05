@@ -1,11 +1,14 @@
 import { useMemo, useState } from "react";
 import { probeWhen, type CustomInfo, type RecordedPoint, type RecordingInfo } from "@rig/core";
 import { Icon } from "../../components/common";
-import { useTemp } from "../../state";
+import { useTemp, useUI } from "../../state";
 import { Lanes, value, type Lane, type LaneType } from "./Lanes";
 import { clockSec, isPhone, shortDay } from "./words";
 
 /** How a column a custom log wrote is charted: memory in MB, a share, or a plain number. */
+/** The back link names the tab it goes back to. */
+export const backTo = (route: string) => (route === "events" ? "Events" : route === "recorded" ? "Recordings" : "Logs");
+
 function columnLane(name: string, i: number, who?: string): Lane {
   const line = who ?? name;
   if (/mem|mb$/i.test(name)) return { title: "Memory", type: "mb", series: [{ i, cls: "c-look", name: line }] };
@@ -34,6 +37,7 @@ const stateText: Record<CustomInfo["state"], [string, string]> = {
 
 /** A custom log: what it reads and why, who asked for it and when, and what it wrote, newest last. */
 export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack: () => void }) {
+  const { route } = useUI();
   const c = info.custom!;
   const p = c.spec;
   const [word, tone] = stateText[c.state];
@@ -52,7 +56,7 @@ export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack:
     <div className="page rc-log">
       <div className="page-head">
         <div>
-          <button type="button" className="btn ghost sm gm-back" onClick={onBack}><Icon d="M12 4 6 10l6 6" />Logs</button>
+          <button type="button" className="btn ghost sm gm-back" onClick={onBack}><Icon d="M12 4 6 10l6 6" />{backTo(route)}</button>
           <h1>{p.label}</h1>
           <p className="rc-when">Custom log · {p.by === "chat" ? "set up in chat" : "set up by you"} {at(p.createdAt)} · {s.kind === "process" ? `${s.name} ` : ""}{probeWhen(p)} · {c.active ? "until" : "ran until"} {shortDay(info.finishedAt ?? p.expiresAt)}</p>
         </div>

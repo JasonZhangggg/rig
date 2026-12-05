@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { caughtProblem, graphicsWord, isActive, limitsOf, logTitle, recorded, summarise, type HistoryPoint, type PCEvent, type Recording, type RecordingInfo, type RecordingSummary } from "@rig/core";
 import { LineChart } from "../../chart";
 import { Icon } from "../../components/common";
-import { useActions, useData, useHistory, useMachineWord, useStillPC, useTemp, useTempText } from "../../state";
+import { useActions, useData, useHistory, useMachineWord, useStillPC, useTemp, useTempText, useUI } from "../../state";
 import { CaughtChart, CaughtChecks, CaughtLead, CaughtTodo } from "./Caught";
-import { CustomLogDetail } from "./CustomLog";
+import { backTo, CustomLogDetail } from "./CustomLog";
 import { Rows } from "../../components/Rows";
 import { EventRow } from "./Events";
 import { Progress, StateChip } from "./RecordingCard";
@@ -22,6 +22,7 @@ export function Detail({ info, onBack }: { info: RecordingInfo; onBack: () => vo
  */
 function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => void }) {
   const { client, ask, stopRecording } = useActions();
+  const { route } = useUI();
   const pc = useStillPC();
   const data = useData("answering");
   const temp = useTemp();
@@ -86,7 +87,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
     <div className="page rc-log">
       <div className="page-head">
         <div>
-          <button type="button" className="btn ghost sm gm-back" onClick={onBack}><Icon d="M12 4 6 10l6 6" />Logs</button>
+          <button type="button" className="btn ghost sm gm-back" onClick={onBack}><Icon d="M12 4 6 10l6 6" />{backTo(route)}</button>
           <h1>{inUnit(title)}</h1>
           <p className="rc-when">{meta}</p>
           {info.question && <p className="faint rc-asked">You asked: "{info.question}"</p>}

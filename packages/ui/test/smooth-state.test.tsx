@@ -86,7 +86,8 @@ describe("Steady interactions", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Watch temperatures, load and Windows events while you play/ }));
     await screen.findByText("Heat most likely set it off");
     expect(scrolls.at(-1)).toBe(0);
-    fireEvent.click(screen.getByRole("button", { name: "Logs" }));
+    // The back link names the tab it goes back to.
+    fireEvent.click(screen.getByRole("button", { name: "Recordings" }));
     await waitFor(() => expect(scrolls.at(-1)).toBe(640));
     Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
   });
