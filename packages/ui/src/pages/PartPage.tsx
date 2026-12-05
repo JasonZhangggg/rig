@@ -157,8 +157,9 @@ function PartHead({ part, id, thumb, tabs, saysHere }: { part: Part; id: string;
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
           All parts
         </button>
-        {part.type !== part.name && <p className="part-kind">{part.type}</p>}
-        <h1 ref={h} tabIndex={-1}>{part.name}</h1>
+        {/* Storage covers every drive, so it's titled for all of them; each drive's name is on its own card. */}
+        {id !== "ssd" && part.type !== part.name && <p className="part-kind">{part.type}</p>}
+        <h1 ref={h} tabIndex={-1}>{id === "ssd" ? "Storage" : part.name}</h1>
         <PartStatus id={id} part={part} saysHere={saysHere} />
       </div>
       {thumb && <div className={`part-thumb${id === "case" || id === "chassis" ? " is-big" : ""}`} aria-hidden="true"><StageSlot id="part-thumb" interactive={false} zoom={false} /></div>}

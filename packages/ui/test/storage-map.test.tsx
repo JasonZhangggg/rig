@@ -28,6 +28,25 @@ beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = (
 afterEach(() => cleanup());
 
 describe("Storage map", () => {
+  it("is titled Storage, since it covers every drive, with each drive's name only on its own card", async () => {
+    await openStorage();
+    const title = await screen.findByRole("heading", { level: 1 });
+    expect(title.textContent).toBe("Storage");
+    expect(document.querySelector(".part-kind")).toBeNull();
+    const drives = within(screen.getByRole("list", { name: "Drives" }));
+    expect(drives.getAllByText("Samsung SSD 990 PRO 2TB")).toHaveLength(1);
+    expect(screen.getAllByText("Samsung SSD 990 PRO 2TB")).toHaveLength(1);
+  });
+
+  it("keeps the title Storage on a laptop with one drive, with that drive's card under it", async () => {
+    localStorage.setItem("rig.pc", "demo-comet");
+    await openStorage();
+    const title = await screen.findByRole("heading", { level: 1 });
+    expect(title.textContent).toBe("Storage");
+    expect(document.querySelector(".part-kind")).toBeNull();
+    expect(within(screen.getByRole("list", { name: "Drives" })).getAllByRole("listitem")).toHaveLength(1);
+  });
+
   it("opens the storage part on its drives, Windows' drive first", async () => {
     await openStorage();
     expect(screen.getByRole("tab", { name: "Drives", selected: true })).toBeTruthy();
