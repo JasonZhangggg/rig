@@ -207,4 +207,12 @@ describe("the shared look", () => {
     expect(d.background).toBeUndefined();
     expect(d.padding).toBeUndefined();
   });
+
+  // With one cable picked on the board's Cables tab, the other numbers faded to 35% and read at under 2:1.
+  it("keeps the board's other cable numbers readable while one is picked", () => {
+    const d = plain().get(".cable-tag.is-faded");
+    expect(d.opacity).toBeUndefined();
+    expect(d.color).toBe("var(--text-2)");
+    expect(d.background).toBe("var(--surface)");
+  });
 });

@@ -158,7 +158,8 @@
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--shade) 55%, transparent), var(--shadow-float); pointer-events: auto; cursor: pointer; will-change: transform;
   transition: opacity .15s;
 }
-.cable-tag.is-faded { opacity: .35; }
+/* The other cables' numbers step back to a hollow ring while one is picked; the number itself stays readable. */
+.cable-tag.is-faded { background: var(--surface); color: var(--text-2); box-shadow: inset 0 0 0 2px var(--c), var(--shadow-float); }
 .cable-tag:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 /* A phone has no wheel or right button to describe. */
 @media (max-width: 760px) { .board-hint { display: none; } }
