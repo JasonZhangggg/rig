@@ -16,7 +16,6 @@
 
 /* Used by a recording's page: its one-line finding. */
 
-.lg-section { display: flex; flex-direction: column; gap: 14px; padding-top: 20px; border-top: 1px solid var(--line); }
 
 /* The list's head: its count, the filters in force and what the picked count means. */
 .lg-ev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 28px; }
@@ -27,19 +26,6 @@
 @media (hover: hover) and (pointer: fine) { .lg-chip:hover span { background: var(--line); color: var(--text); } }
 @keyframes lg-in { from { opacity: 0; translate: 0 -3px; } to { opacity: 1; translate: 0 0; } }
 
-.rec-list { list-style: none; margin: 0 -12px; padding: 0; }
-.rec-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; gap: 4px 12px; padding: 14px 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.rec-list li:first-child .rec-row { padding-top: 4px; border-top-color: transparent; }
-@media (hover: hover) and (pointer: fine) { .rec-row:hover { border-radius: var(--r-sm); border-top-color: transparent; background: var(--surface-2); } }
-@media (hover: hover) and (pointer: fine) { .rec-list li:hover + li .rec-row { border-top-color: transparent; } }
-.rec-row > span { grid-column: 1; }
-.rec-row > svg { grid-column: 2; grid-row: 1 / span 3; width: 16px; height: 16px; color: var(--text-3); }
-.rec-meta, .rec-why { font-size: 13px; }
-.rec-meta { color: var(--text-3); }
-.rec-why { color: var(--text-2); }
-.rec-result { font-size: 14px; font-weight: 500; line-height: 1.35; text-wrap: pretty; }
-.rec-result .faint { font-weight: 500; }
-.lg-recs-empty { font-size: 13px; }
 
 
 
@@ -141,11 +127,7 @@
 .rc-day .icon { width: 32px; padding: 0; }
 .rc-day-name { margin: 0; min-width: 9em; font: var(--t-title); text-align: center; font-variant-numeric: tabular-nums; }
 .rc-day-name.alone { min-width: 0; text-align: left; }
-.rc-readings, .rc-found, .rc-lead { display: flex; flex-direction: column; gap: 10px; }
-.rc-sech { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
-.rc-sech .faint { font-size: 13px; }
-.rc-readings { padding-top: 18px; border-top: 1px solid var(--line); }
-.rc-lower { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; align-items: start; }
+.rc-found, .rc-lead { display: flex; flex-direction: column; gap: 10px; }
 
 /* One log's own page: what happened, the key readings, then charts. */
 .rc-log { gap: 24px; }
@@ -184,7 +166,6 @@
   .lp-parts .pbp-track:hover .pbp-span { opacity: .85; }
   .lp-parts .pbp-track:hover .pbp-dot { scale: 1.15; }
 }
-.pbp-key .k-span { width: 18px; height: 4px; border-radius: var(--r-pill); background: var(--text-3); opacity: .55; }
 .ln { display: flex; flex-direction: column; min-width: 0; touch-action: pan-y; cursor: crosshair; }
 .ln-lane { display: flex; flex-direction: column; gap: 2px; padding-top: 8px; border-top: 1px solid var(--line); }
 .ln-lane:first-child { border-top: 0; padding-top: 0; }
@@ -291,7 +272,7 @@
 .lv-none { margin: 0; }
 .rd-readings { display: flex; flex-direction: column; gap: 12px; }
 .rd-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
-.rd-views button, .rd-spans button { font-size: 13px; }
+.rd-spans button { font-size: 13px; }
 .st { display: flex; flex-direction: column; gap: 12px; }
 .rd-head { margin-top: 0; flex-wrap: wrap; }
 .rd-source { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-left: auto; }
@@ -301,7 +282,6 @@
   .rd-spans { flex: 1 1 100%; display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .rd-spans button { flex: 0 0 auto; height: 44px; }
   .rd-source { margin-left: 0; flex-basis: 100%; }
-  .rc-lower { grid-template-columns: minmax(0, 1fr); }
   .rc-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rc-log h1 { font-size: 22px; }
   .ln-rows th, .ln-rows td { padding: 4px 5px; }
