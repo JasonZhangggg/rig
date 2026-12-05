@@ -80,9 +80,9 @@ describe("Logs", () => {
     expect(count(/Minor/).textContent).toMatch(/^3Minor/);
     expect(screen.queryByText("Reading the logs…")).toBeNull();
 
-    // Every event is listed straight away, one line each, with everything else that happened.
+    // Every event is listed straight away, one line each, the latest five days first.
     const list = screen.getByRole("region", { name: "Log" });
-    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(7);
+    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(4);
     within(list).getByText("Discord.exe crashed");
 
     fireEvent.click(count(/Driver resets/));
@@ -94,39 +94,33 @@ describe("Logs", () => {
     fireEvent.click(count(/Minor/));
     expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(3);
     fireEvent.click(within(list).getByRole("button", { name: "Remove filter: Minor" }));
-    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(7);
+    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(4);
     expect(count(/Minor/).getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("filters the events to a day from the strip, with what happened on hover", async () => {
+  it("shows each event once, with the recording that caught it as a link in its row, and older days on request", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await open("events");
-    const strip = await screen.findByRole("group", { name: "Last 30 days" });
-    const days = within(strip).getAllByRole("button");
-    expect(days).toHaveLength(30);
-    const day = within(strip).getByRole("button", { name: /1 entry: Turned off without shutting down/ });
-
-    fireEvent.pointerEnter(day, { pointerType: "mouse" });
-    expect(document.querySelector(".tip")!.textContent).toMatch(/Turned off without shutting down/);
-    fireEvent.pointerLeave(day, { pointerType: "mouse" });
-    expect(document.querySelector(".tip")).toBeNull();
-
-    const list = screen.getByRole("region", { name: "Log" });
-    fireEvent.click(day);
-    expect(day.getAttribute("aria-pressed")).toBe("true");
-    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(1);
-    expect(within(list).queryByText("Discord.exe crashed")).toBeNull();
-    const chip = within(list).getByRole("button", { name: /^Remove filter: / });
-    fireEvent.click(day);
-    expect(day.getAttribute("aria-pressed")).toBe("false");
-    expect(chip.isConnected).toBe(false);
-    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(7);
-
-    // A count and a day together.
-    fireEvent.click(day);
-    fireEvent.click(within(screen.getByRole("group", { name: "Show only" })).getByRole("button", { name: /Discord crash/ }));
-    within(list).getByText(/^Nothing here on /);
+    const list = await screen.findByRole("region", { name: "Log" });
+    await within(list).findAllByText("The graphics driver stopped and recovered");
+    // No dot timeline: the counts filter, and the list says the rest.
+    expect(screen.queryByRole("group", { name: "Last 30 days" })).toBeNull();
+    expect(within(list).queryByRole("group", { name: "Show" })).toBeNull();
+    // A closer look and a recording are links in the event's row, not rows of their own.
+    expect(within(list).queryByText(/^Closer look/)).toBeNull();
+    expect(within(list).queryByText(/^Recording, finished/)).toBeNull();
+    const reset = within(list).getAllByRole("button", { name: "Recording: The graphics driver stopped and recovered" });
+    expect(reset).toHaveLength(1);
+    expect(within(list).getAllByText("Discord.exe crashed")).toHaveLength(1);
+    // The latest five days with entries, then older ones on request.
+    expect(within(list).getAllByRole("region")).toHaveLength(5);
+    fireEvent.click(within(list).getByRole("button", { name: /^Show older/ }));
+    expect(within(list).getAllByRole("region").length).toBeGreaterThan(5);
+    expect(within(list).queryByRole("button", { name: /^Show older/ })).toBeNull();
+    // The link opens the recording in place.
+    fireEvent.click(reset[0]);
+    await screen.findByRole("heading", { level: 1, name: "The graphics driver stopped and recovered" });
   });
 
   it("shows each event as a row with its time and kind, opens what Windows wrote under Details, and asks about it", async () => {
@@ -332,10 +326,6 @@ describe("Logs", () => {
     await open("events");
     const log = await screen.findByRole("region", { name: "Log" });
     (await within(log).findAllByText("The graphics driver stopped and recovered"));
-    within(log).getByText(/Discord's memory and processor use/);
-    fireEvent.click(within(log).getByRole("button", { name: /Problems/ }));
-    expect(within(log).queryByText(/Discord's memory and processor use/)).toBeNull();
-    within(log).getAllByText("The graphics driver stopped and recovered");
   }, 15000);
 
   it("redraws today's readings when the background log gets a newer reading, even when its count stays the same", async () => {
@@ -390,8 +380,7 @@ describe("Logs", () => {
 
       await open("events");
       const log = await screen.findByRole("region", { name: "Log" });
-      const look = (await within(log).findAllByText(/^Closer look: Rig read every sensor/))[0].closest("li")!;
-      fireEvent.click(within(look).getByRole("button", { name: "Open" }));
+      fireEvent.click((await within(log).findAllByRole("button", { name: "Recording: The graphics driver stopped and recovered" }))[0]);
       await screen.findByRole("heading", { level: 1, name: "The graphics driver stopped and recovered" });
       const key = screen.getByLabelText("Key readings");
       within(key).getByText("Graphics card");

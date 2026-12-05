@@ -192,26 +192,6 @@ describe("Logs", () => {
     expect(screen.getByText("What Rig found")).toBeTruthy();
     expect(screen.queryByText(/Rig couldn't load this recording/)).toBeNull();
   });
-
-  it("shows a day's tip for a mouse but not after a tap", async () => {
-    await start();
-    await go("events");
-    const strip = await screen.findByRole("group", { name: "Last 30 days" });
-    const day = within(strip).getByRole("button", { name: /1 entry: Turned off without shutting down/ });
-
-    fireEvent.pointerDown(day, { pointerType: "touch" });
-    fireEvent.pointerEnter(day, { pointerType: "touch" });
-    fireEvent.focus(day);
-    fireEvent.click(day);
-    expect(day.getAttribute("aria-pressed")).toBe("true");
-    expect(document.querySelector(".tip")).toBeNull();
-    fireEvent.blur(day);
-
-    fireEvent.pointerEnter(day, { pointerType: "mouse" });
-    expect(document.querySelector(".tip")!.textContent).toMatch(/Turned off without shutting down/);
-    fireEvent.pointerLeave(day, { pointerType: "mouse" });
-    expect(document.querySelector(".tip")).toBeNull();
-  });
 });
 
 describe("Games", () => {

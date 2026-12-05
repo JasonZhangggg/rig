@@ -3,23 +3,48 @@ import { eventTitle, logTitle, type Alert, type PCEvent, type RecordingInfo } fr
 import { DayLabel, FreshCtx, Row, Rows } from "../../components/Rows";
 import { useActions, useAppSelector, useData, useStillPC } from "../../state";
 import { useEvents, useOpenLog } from "../Logs";
-import { Counters, dayStart, EventRow, MINOR, Strip, type EventPick } from "./Events";
+import { Counters, EventRow, MINOR, type EventPick } from "./Events";
 import { LogsHead } from "./Head";
 import { highlights, serious } from "./summary";
-import { clock, clockSec, dayName, shortDay, stateWord } from "./words";
+import { clock, clockSec, dayName } from "./words";
 
 const DAY = 864e5;
 /** How far back the log reaches: as far as Windows keeps its events here. */
 const DAYS = 30;
 /** Windows' event log is read again this often while the log is open. */
 const EVENTS_EVERY_MS = 30_000;
-/** How many log entries show before Show more. */
-const PAGE = 40;
+/** How many days with entries show before "Show older", and how many more each press adds. */
+const PAGE_DAYS = 5;
+/** How near a closer look's start has to be to an event to be the look Rig took at it. */
+const NEAR_MS = 10 * 60_000;
 
-/** One line of the live log. */
-interface Entry { key: string; t: number; problem: boolean; title: string; row: ReactNode; event?: PCEvent }
+/** One line of the log. */
+interface Entry { key: string; t: number; problem: boolean; title: string; row: ReactNode; event?: PCEvent; look?: RecordingInfo }
 
-/** Everything that happened on the PC in the last 30 days, newest first, with new entries added as they're written. */
+/**
+ * The recording that caught each event, so the event's row links to it instead of the recording getting rows of its own:
+ * the closer look Rig took at it, or else a recording that was running when it happened.
+ */
+function caughtBy(events: PCEvent[], recordings: RecordingInfo[]): { by: Map<PCEvent, RecordingInfo>; used: Set<string> } {
+  const by = new Map<PCEvent, RecordingInfo>();
+  const used = new Set<string>();
+  const looks = recordings.filter((r) => r.id.startsWith("bg-a-") && r.startedAt != null);
+  for (const r of looks) {
+    const at = Date.parse(r.createdAt);
+    const title = logTitle(r);
+    const near = events.filter((e) => !by.has(e) && Math.abs(e.t - at) <= NEAR_MS);
+    const e = near.find((x) => eventTitle(x) === title) ?? near.find(serious);
+    if (e) { by.set(e, r); used.add(r.id); }
+  }
+  for (const r of recordings) {
+    if (r.background || r.custom || r.startedAt == null) continue;
+    const end = r.finishedAt ?? r.endsAt ?? r.startedAt;
+    for (const e of events) if (!by.has(e) && e.t >= r.startedAt && e.t <= end) { by.set(e, r); used.add(r.id); }
+  }
+  return { by, used };
+}
+
+/** Everything that went wrong on the PC in the last 30 days, newest first, with new entries added as they're written. */
 export function EventLog() {
   const opened = useOpenLog();
   const { openRecording, ask } = useActions();
@@ -28,98 +53,76 @@ export function EventLog() {
   const data = useData("recordings", "answering");
   const alerts = useAppSelector((c) => c.pc.alerts ?? []);
   const events = useEvents(EVENTS_EVERY_MS);
-  const [only, setOnly] = useState<"all" | "problems">("all");
   const [pick, setPick] = useState<EventPick>(null);
-  const [day, setDay] = useState<number | null>(null);
-  const [shown, setShown] = useState(PAGE);
+  const [days, setDays] = useState(PAGE_DAYS);
   // What was there when the log first loaded; anything after it is new, and says so for a moment.
   const known = useRef<Set<string> | null>(null);
 
   const since = Date.now() - DAYS * DAY;
+  const windows = useMemo(() => (events ?? []).filter((e) => e.t >= since), [events]); // eslint-disable-line react-hooks/exhaustive-deps
   const entries = useMemo(() => {
     const open = (r: RecordingInfo) => <button type="button" className="btn sm" onClick={() => openRecording(r.id)}>Open</button>;
+    const { by, used } = caughtBy(windows, data.recordings);
     const out: Entry[] = [];
-    for (const e of events ?? []) if (e.t >= since) out.push({ key: `e${e.t}${e.source}${e.id}`, t: e.t, problem: serious(e), title: eventTitle(e), row: null, event: e });
+    for (const e of windows) out.push({ key: `e${e.t}${e.source}${e.id}`, t: e.t, problem: serious(e), title: eventTitle(e), row: null, event: e, look: by.get(e) });
     for (const a of alerts) {
       const t = Date.parse(a.since);
       if (t < since) continue;
       out.push({ key: `a${a.id}`, t, problem: true, title: a.title, row: <AlertRow a={a} onAsk={ask} busy={data.answering} /> });
     }
     for (const r of data.recordings) {
+      if (used.has(r.id)) continue;
       if (r.id.startsWith("bg-a-") && r.startedAt != null) {
+        // A closer look at something Windows didn't log keeps a row of its own.
         const t = Date.parse(r.createdAt);
         if (t < since) continue;
         out.push({ key: r.id, t, problem: true, title: logTitle(r), row: <Row name={logTitle(r)} title={logTitle(r)} time={clockSec(t)} at={new Date(t).toISOString()} mark="look"
-          meta={`Closer look: Rig read every sensor every 5 seconds, ${clock(r.startedAt)} to ${clock(r.finishedAt ?? r.endsAt ?? r.startedAt)}.`} action={open(r)} /> });
+          meta={`Closer look, ${clock(r.startedAt)} to ${clock(r.finishedAt ?? r.endsAt ?? r.startedAt)}.`} action={open(r)} /> });
       } else if (r.custom) {
-        const c = r.custom;
-        for (const n of c.notes) if (n.t >= since) out.push({ key: `${r.id}n${n.t}`, t: n.t, problem: false, title: n.text, row: <Row name={n.text} title={n.text} time={clockSec(n.t)} at={new Date(n.t).toISOString()} mark="dot" meta={`Custom log: ${c.spec.label}.`} action={open(r)} /> });
-        const newest = c.rows.reduce<{ t: number; cells: unknown[] } | null>((a, x) => (!a || x.t > a.t ? x : a), null);
-        if (newest && newest.t >= since) {
-          out.push({ key: `${r.id}r${newest.t}`, t: newest.t, problem: false, title: c.spec.label, row: <Row name={c.spec.label} title={c.spec.label} time={clockSec(newest.t)} at={new Date(newest.t).toISOString()} mark="dot"
-            meta={`Custom log, ${c.total} ${c.total === 1 ? "entry" : "entries"} so far.`} action={open(r)} /> });
-        }
-      } else if (!r.background) {
-        const t = r.startedAt ?? Date.parse(r.createdAt);
-        if (t < since) continue;
-        const title = r.state === "done" ? logTitle(r) : r.reason;
-        out.push({ key: r.id, t, problem: r.state === "failed", title, row: <Row name={title} title={title} time={clockSec(t)} at={new Date(t).toISOString()} mark={r.state === "failed" ? "look" : "dot"}
-          meta={`Recording, ${stateWord[r.state].toLowerCase()}${r.minutes ? `, ${r.minutes} min` : ""}.`} action={open(r)} /> });
+        // What a custom log noted; its rows of readings are on its own page, under Recordings.
+        for (const n of r.custom.notes) if (n.t >= since) out.push({ key: `${r.id}n${n.t}`, t: n.t, problem: false, title: n.text, row: <Row name={n.text} title={n.text} time={clockSec(n.t)} at={new Date(n.t).toISOString()} mark="dot" meta={`Custom log: ${r.custom!.spec.label}.`} action={open(r)} /> });
       }
     }
     return out.sort((a, b) => b.t - a.t);
-  }, [events, alerts, data.recordings, data.answering]); // eslint-disable-line react-hooks/exhaustive-deps
-  const windows = useMemo(() => (events ?? []).filter((e) => e.t >= since), [events]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [windows, alerts, data.recordings, data.answering]); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = useMemo(() => highlights(windows, pc.name), [windows, pc.name]);
 
   if (events != null && !known.current) known.current = new Set(entries.map((e) => e.key));
   if (opened) return opened;
   const fresh = (key: string) => !!known.current && !known.current.has(key);
 
-  // A tile narrows the log to one thing Windows logged; All or Problems to everything, or what went wrong.
+  // A count narrows the log to one thing Windows logged, or the minor entries; pressing it again shows everything.
   const group = groups.find((g) => g.key === pick);
   const inGroup = group ? new Set(group.events) : null;
-  const byPick = group ? entries.filter((e) => e.event && inGroup!.has(e.event)) : pick === MINOR ? entries.filter((e) => e.event && !e.problem) : entries;
-  const problems = byPick.filter((e) => e.problem);
-  const byKind = only === "problems" ? problems : byPick;
-  const list = day == null ? byKind : byKind.filter((e) => dayStart(e.t) === day);
+  const list = group ? entries.filter((e) => e.event && inGroup!.has(e.event)) : pick === MINOR ? entries.filter((e) => e.event && !e.problem) : entries;
   const pickLabel = group ? group.short : pick === MINOR ? "Minor" : null;
-  const reset = () => setShown(PAGE);
+  const byDays = byDay(list);
+  const shown = byDays.slice(0, days);
+  const older = byDays.slice(days).reduce((n, g) => n + g.list.length, 0);
 
   return (
     <div className="page lg-page lv-page">
-      <LogsHead
-        right={online ? <span className="lv-badge on">On screen</span> : <span className="lv-badge">Offline</span>} />
-      {windows.length > 0 && <Counters groups={groups} events={windows} pick={pick} all={false} onPick={(p) => { setPick(p); reset(); }} />}
+      <LogsHead right={online ? <span className="lv-badge on">On screen</span> : <span className="lv-badge">Offline</span>} />
+      {windows.length > 0 && <Counters groups={groups} events={windows} pick={pick} all={false} onPick={(p) => { setPick(p); setDays(PAGE_DAYS); }} />}
       <section className="lv-feed" aria-labelledby="lv-feed-h">
-        <div className="rc-sech lv-sech">
-          <div className="lg-ev-head">
-            <h2 id="lv-feed-h" className="lg-h">Log</h2>
-            {pickLabel && <button type="button" className="chip no-dot lg-chip" aria-label={`Remove filter: ${pickLabel}`} onClick={() => { setPick(null); reset(); }}>{pickLabel}<span aria-hidden="true">×</span></button>}
-            {day != null && <button type="button" className="chip no-dot lg-chip" aria-label={`Remove filter: ${shortDay(day)}`} onClick={() => { setDay(null); reset(); }}>{shortDay(day)}<span aria-hidden="true">×</span></button>}
-          </div>
-          {/* With nothing logged there's nothing to narrow, so the counts wait for the first entry. */}
-          {entries.length > 0 && <div className="lv-tools">
-            <div className="counts" role="group" aria-label="Show">
-              <button type="button" className="count quiet" aria-pressed={only === "all"} onClick={() => { setOnly("all"); reset(); }}><span className="count-n num">{byPick.length}</span><span className="count-label">All</span></button>
-              <button type="button" className="count" aria-pressed={only === "problems"} onClick={() => { setOnly(only === "problems" ? "all" : "problems"); reset(); }}><span className="count-n num">{problems.length}</span><span className="count-label">Problems</span></button>
-            </div>
-          </div>}
+        <div className="lg-ev-head">
+          <h2 id="lv-feed-h" className="lg-h">Log</h2>
+          {pickLabel && <button type="button" className="chip no-dot lg-chip" aria-label={`Remove filter: ${pickLabel}`} onClick={() => { setPick(null); setDays(PAGE_DAYS); }}>{pickLabel}<span aria-hidden="true">×</span></button>}
         </div>
-        {entries.length > 0 && <Strip items={byKind.map((e) => ({ t: e.t, key: e.key, bad: e.problem, title: e.title }))} day={day} onDay={(d) => { setDay(d); reset(); }} />}
-        {events == null && !entries.length ? <p className="muted">Reading the logs…</p>
-          : list.length === 0 ? <p className="muted lv-none">{day != null ? `Nothing here on ${shortDay(day)}.` : only === "problems" ? `No problems on ${pc.name} in the last 30 days.` : `Nothing logged on ${pc.name} in the last 30 days.`}</p>
-          : (
-            byDay(list.slice(0, shown)).map((g) => (
-              <section key={g.day} className="ev-group" aria-label={g.day}>
-                <DayLabel day={g.day} count={g.list.length} one="entry" many="entries" />
-                <Rows timeline>
-                  {g.list.map((en) => en.event ? <EventRow key={en.key} e={en.event} seconds fresh={fresh(en.key)} /> : <FreshRow key={en.key} fresh={fresh(en.key)}>{en.row}</FreshRow>)}
-                </Rows>
-              </section>
-            ))
-          )}
-        {list.length > shown && <button type="button" className="f-link lv-more" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, list.length - shown)} more</button>}
+        {/* Everything arrives at once, so rows never push each other down as the log is read. */}
+        {events == null ? <p className="muted lv-wait">Reading the logs…</p>
+          : list.length === 0 ? <p className="muted lv-none">{`Nothing logged on ${pc.name} in the last 30 days.`}</p>
+          : shown.map((g) => (
+            <section key={g.day} className="ev-group" aria-label={g.day}>
+              <DayLabel day={g.day} count={g.list.length} one="entry" many="entries" />
+              <Rows timeline>
+                {g.list.map((en) => en.event
+                  ? <EventRow key={en.key} e={en.event} seconds fresh={fresh(en.key)} caught={en.look && <button type="button" className="f-link" aria-label={`Recording: ${eventTitle(en.event)}`} onClick={() => openRecording(en.look!.id)}>Recording</button>} />
+                  : <FreshRow key={en.key} fresh={fresh(en.key)}>{en.row}</FreshRow>)}
+              </Rows>
+            </section>
+          ))}
+        {older > 0 && <button type="button" className="f-link lv-more" onClick={() => setDays(days + PAGE_DAYS)}>Show older ({older})</button>}
       </section>
     </div>
   );

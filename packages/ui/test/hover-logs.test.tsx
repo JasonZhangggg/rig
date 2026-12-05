@@ -115,19 +115,6 @@ describe("hover cards in Logs", () => {
       window.matchMedia = mm;
     }
   });
-
-  it("lists a day's entries on the strip, with when each happened", async () => {
-    await start();
-    await open("events");
-    const strip = await screen.findByRole("group", { name: "Last 30 days" });
-    const day = within(strip).getByRole("button", { name: /1 entry: Turned off without shutting down/ });
-    mouse(day);
-    expect(text()).toMatch(/^\w{3}, \w{3} \d{1,2}Turned off without shutting down\d{1,2}:\d{2}\s?[AP]M$/);
-    leave(day);
-    const quiet = within(strip).getAllByRole("button").find((b) => /nothing logged/.test(b.getAttribute("aria-label")!))!;
-    fireEvent.focus(quiet);
-    expect(text()).toMatch(/Nothing logged$/);
-  });
 });
 
 describe("hover cards in Games", () => {

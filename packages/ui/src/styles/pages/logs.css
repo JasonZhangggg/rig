@@ -51,20 +51,6 @@
 .lg-all-toggle[aria-expanded="true"] svg { rotate: 90deg; }
 .lg-all-toggle .num { font-weight: 500; }
 
-/* Thirty days, one button per day. */
-.ev-strip { position: relative; display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 2px; margin: 0 0 6px; }
-@media (max-width: 760px) { .ev-strip { grid-template-columns: repeat(30, 24px); overflow-x: auto; scrollbar-width: none; } }
-.ev-day { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0 0; border: 0; border-radius: var(--r-sm); background: transparent; font: inherit; cursor: pointer; }
-.ev-day[aria-pressed="true"] { background: var(--sel); }
-@media (hover: hover) and (pointer: fine) { .ev-day:not([aria-pressed="true"]):hover { background: var(--surface-2); } }
-.ev-strip.picked .ev-day:not([aria-pressed="true"]) .ev-dots { opacity: .45; }
-@media (hover: hover) and (pointer: fine) { .ev-strip.picked .ev-day:hover .ev-dots { opacity: 1; } }
-.ev-dots { width: 100%; height: 44px; display: flex; flex-direction: column-reverse; align-items: center; gap: 3px; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
-.ev-dots i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--text-3); }
-.ev-dots i.bad { background: var(--look-text); box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 3px var(--look-text); }
-.ev-day[aria-pressed="true"] .ev-dots { border-bottom-color: var(--text); }
-.ev-tick { height: 16px; color: var(--text-3); font-size: 11px; white-space: nowrap; }
-.ev-day[aria-pressed="true"] .ev-tick { color: var(--text); }
 
 /* Each event is a row (rows.css): its time, what happened, and Details for what Windows wrote. */
 .ev-group:last-child { padding-bottom: 16px; }
@@ -81,7 +67,6 @@
 @media (hover: hover) and (pointer: fine) { .lg-tile:not([aria-pressed="true"]):hover { box-shadow: var(--shadow-card), inset 0 0 0 1px var(--line-strong); } }
 /* All and Problems: underlined text tabs, as in the page's head. */
 
-.lv-tools .count .count-n { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .rec-live::before, .lg-chip { animation: none; }
   .lg-all-toggle svg, .lg-tile { transition: none; }
@@ -299,9 +284,6 @@
 .lv-badge.on { color: var(--text); }
 .lv-feed { display: flex; flex-direction: column; gap: 10px; }
 .lv-feed { padding-top: 18px; border-top: 1px solid var(--line); }
-.lv-sech { align-items: center; }
-.lv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.lv-tools .faint { font-size: 13px; }
 .lv-more { align-self: flex-start; }
 .lv-since { margin: 8px 0 0; font-size: 13px; }
 .lv-none { margin: 0; }
@@ -314,7 +296,6 @@
 .rd-source .faint { font-size: 13px; }
 
 @media (max-width: 760px) {
-  .lv-sech { align-items: flex-start; flex-direction: column; }
   .rd-spans { flex: 1 1 100%; display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .rd-spans button { flex: 0 0 auto; height: 44px; }
   .rd-source { margin-left: 0; flex-basis: 100%; }
