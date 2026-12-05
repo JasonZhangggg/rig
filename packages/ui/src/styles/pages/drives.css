@@ -19,8 +19,8 @@
 /* The drive's health: a dot and a word in its status color, no badge. */
 .sm-health-word { flex: none; display: inline-flex; align-items: center; gap: 6px; margin-top: 1px; color: var(--text-2); font-size: 13px; font-weight: 500; }
 .sm-health-word::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
-.sm-health-word:is(.is-warn, .is-bad) { color: var(--look-text); }
-.sm-health-word:is(.is-warn, .is-bad)::before { background: var(--look); }
+.sm-health-word:not([class~="is-ok"]) { color: var(--look-text); }
+.sm-health-word:not([class~="is-ok"])::before { background: var(--look); }
 
 /* The block: one share per kind, in proportion, free space as an outline. */
 .sm-block { display: flex; gap: 2px; height: 48px; overflow: hidden; border-radius: var(--r-sm); }

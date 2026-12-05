@@ -342,7 +342,6 @@
 .mt-note { margin: 10px 0 0; font-size: 13px; }
 
 /* A laptop's battery: the charge and the time left as figures, then today's story and ways to stretch it (pages/battery). */
-.batt-how { font-size: 14px; }
 .batt { display: flex; flex-direction: column; gap: 20px; }
 .batt-story { max-width: 60ch; color: var(--text-2); line-height: 1.5; }
 .batt-top { display: flex; flex-direction: column; gap: 6px; }
