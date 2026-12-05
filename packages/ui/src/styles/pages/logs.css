@@ -134,12 +134,15 @@
 .rc-log h1 { font-size: 26px; }
 .rc-when { margin: 4px 0 0; color: var(--text-2); font-size: 14px; }
 .rc-asked { margin: 4px 0 0; font-size: 13px; }
-/* The recording's key readings, each a card as on Home: a quiet label, one big thin figure, a few words. */
-.rc-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 0; }
-.rc-figs > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 18px 16px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
-.rc-figs dt { margin-bottom: 6px; color: var(--text-3); font: var(--t-cap); }
-.rc-figs dd { margin: 0; color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
-.rc-fig { color: var(--text) !important; font: 600 34px/1 var(--font) !important; letter-spacing: -.035em; }
+/* The recording's key readings as a ruled ledger, not cards: the first, the reading that matters, set large across two
+   columns; the rest quieter beside it, each a label, a semibold figure and a few words. */
+.rc-figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 32px; margin: 0; border-top: 1px solid var(--line-strong); }
+.rc-figs > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px 0 14px; border-bottom: 1px solid var(--line); }
+.rc-figs > div:first-child { grid-column: span 2; grid-row: span 2; }
+.rc-figs dt { margin-bottom: 4px; color: var(--text-2); font-size: 13px; }
+.rc-figs dd { margin: 0; color: var(--text-3); font-size: 12px; overflow-wrap: anywhere; }
+.rc-fig { color: var(--text) !important; font: 600 24px/1.05 var(--font) !important; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+.rc-figs > div:first-child .rc-fig { font-size: 52px !important; letter-spacing: -.03em; }
 .rc-fig.look { color: var(--look-text) !important; }
 .rc-fig.text { font-size: 1.05rem !important; line-height: 1.3; padding-top: .35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

@@ -36,10 +36,10 @@ describe("The week as a story", () => {
       expect(screen.queryByRole("region", { name: "Recordings" })).toBeNull();
       // Wednesday's Cyberpunk evening ran the graphics card past its limit, and the driver reset during it.
       within(story).getByText("Cyberpunk 2077 ran hot yesterday and the graphics driver reset");
-      const figures = within(story).getByRole("group", { name: "This week against the week before" });
-      expect(figures.textContent).toMatch(/\d+°resting · \d+° before/);
-      expect(figures.textContent).toMatch(/\d+(\.5)? hplayed · \d+(\.5)? h last week/);
-      expect(figures.textContent).toMatch(/9\d°hottest · \d+° last week/);
+      const figures = within(story).getByLabelText("This week against the week before");
+      expect(figures.textContent).toMatch(/Resting\d+°\d+° before/);
+      expect(figures.textContent).toMatch(/Played\d+(\.5)? h\d+(\.5)? h last week/);
+      expect(figures.textContent).toMatch(/Hottest9\d°\d+° last week/);
       within(story).getByRole("img", { name: "Graphics card temperature, last 7 days" });
 
       // One row per moment, newest first, with a grey line on what Rig saw and a way to it.

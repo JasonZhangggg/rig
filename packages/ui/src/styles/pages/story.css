@@ -1,19 +1,14 @@
 /* ---------- Logs > Readings > Week, shown as a story (pages/logs/Story.tsx) ----------
-   A sentence on what stood out with three figures beside it, the week's chart with its events flagged, then one row per event. */
+   A sentence on what stood out with a quiet list of figures beside it, the week's chart with its events flagged, then one row per event. */
 
 .ws { display: flex; flex-direction: column; gap: 18px; }
-.ws-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 40px; }
-.ws-say { min-width: 0; flex: 1 1 340px; }
+.ws-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); align-items: start; gap: 16px 56px; }
+.ws-say { min-width: 0; }
+.ws-facts { margin-top: 4px; }
 .ws-eyebrow { margin: 0 0 6px; color: var(--text-2); font-size: 13px; font-weight: 500; }
-.ws-headline { margin: 0; max-width: 34ch; font: 500 clamp(1.45rem, 1.9vw, 1.75rem)/1.2 var(--font); letter-spacing: -0.01em; text-wrap: balance; }
+.ws-headline { margin: 0; max-width: 30ch; font: 600 clamp(1.6rem, 2.3vw, 2.1rem)/1.18 var(--font); letter-spacing: -0.02em; text-wrap: balance; }
 .ws-rest { display: block; color: var(--look-text); }
 
-.ws-figs { display: flex; gap: 32px; margin-top: 2px; }
-.ws-fig { display: flex; flex-direction: column; gap: 6px; margin: 0; }
-.ws-fig b { font: 600 34px/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
-.ws-fig > span { color: var(--text-3); font-size: 12px; white-space: nowrap; }
-.ws-fig > span .num { color: var(--text-2); font-weight: 500; }
-.ws-fig.look b { color: var(--look-text); }
 
 .ws-chart { display: flex; flex-direction: column; gap: 6px; }
 .ws-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; color: var(--text-2); font-size: 12px; }
@@ -51,9 +46,7 @@
 
 @media (max-width: 760px) {
   .ws-headline { max-width: none; }
-  .ws-figs { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .ws-fig b { font-size: 22px; }
-  .ws-fig > span { white-space: normal; }
+  .ws-top { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
   .ws .row-time { flex-direction: row; gap: 6px; width: 100%; }

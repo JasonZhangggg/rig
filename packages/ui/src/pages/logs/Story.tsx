@@ -3,6 +3,7 @@ import { graphicsWord, insightContext, type PC, weekStory, type StoryMark, type 
 import { ChartNote } from "../../chart";
 import { useScrub } from "../../components/Tip";
 import { Row, Rows } from "../../components/Rows";
+import { Facts } from "../../components/Lede";
 import { useActions, useData, useHistory, useStillPC, useTemp, useTempText } from "../../state";
 import { useEvents } from "../Logs";
 import { useWidth } from "./Lanes";
@@ -16,7 +17,7 @@ const hours = (h: number) => `${Math.round(h * 2) / 2} h`;
 const played = (min: number) => (min < 60 ? `${min} min` : hours(min / 60));
 const flagText = (m: StoryMark, temp: Temp) => m.label.replace("{temp}", m.temp == null ? "" : temp(m.temp, { mark: "degree" }));
 
-/** The week on one screen: a sentence on what stood out, three figures against the week before, the week's chart and what happened. */
+/** The week on one screen: a sentence on what stood out, a quiet list of figures against the week before, the week's chart and what happened. */
 export function WeekStory() {
   const pc = useStillPC();
   const history = useHistory("30d");
@@ -41,11 +42,11 @@ export function WeekStory() {
           <h2 id="ws-h" className="ws-headline">{headline.lead}{headline.rest && <> <span className="ws-rest">{text(headline.rest)}</span></>}</h2>
         </div>
         {story.points.length > 0 && (
-          <div className="ws-figs" role="group" aria-label="This week against the week before">
-            <Figure value={deg(f.resting.now)} word="resting" before={f.resting.before == null ? null : `${deg(f.resting.before)} before`} look={f.resting.look} />
-            <Figure value={f.played.now == null ? "–" : hours(f.played.now)} word="played" before={f.played.before == null ? null : `${hours(f.played.before)} last week`} />
-            <Figure value={deg(f.hottest.now)} word="hottest" before={f.hottest.before == null ? null : `${deg(f.hottest.before)} last week`} look={f.hottest.look} />
-          </div>
+          <Facts className="ws-facts" label="This week against the week before" facts={[
+            { key: "rest", label: "Resting", value: deg(f.resting.now), note: f.resting.before == null ? null : `${deg(f.resting.before)} before`, tone: f.resting.look && "look" },
+            { key: "played", label: "Played", value: f.played.now == null ? "–" : hours(f.played.now), note: f.played.before == null ? null : `${hours(f.played.before)} last week` },
+            { key: "hot", label: "Hottest", value: deg(f.hottest.now), note: f.hottest.before == null ? null : `${deg(f.hottest.before)} last week`, tone: f.hottest.look && "look" },
+          ]} />
         )}
       </div>
       {story.points.length > 0 ? <WeekChart story={story} temp={temp} kind={pc.kind} /> : <ChartNote>{`Nothing logged on ${pc.name} in the last 7 days.`}</ChartNote>}
@@ -68,15 +69,6 @@ export function WeekStory() {
         </Rows>
       )}
     </section>
-  );
-}
-
-function Figure({ value, word, before, look }: { value: string; word: string; before: string | null; look?: boolean }) {
-  return (
-    <p className={`ws-fig${look ? " look" : ""}`}>
-      <b className="num">{value}</b>
-      <span>{word}{before && <> · <span className="num">{before}</span></>}</span>
-    </p>
   );
 }
 

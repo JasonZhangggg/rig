@@ -5,7 +5,7 @@
 .lede { margin: 0; max-width: 30ch; color: var(--text-2); text-wrap: pretty; }
 .lede-page { font: var(--t-lede); letter-spacing: -.018em; }
 .lede-section { max-width: 40ch; font: var(--t-lede-sm); letter-spacing: -.01em; }
-.lede .n, .facts .n, .says .n { color: var(--text); font-weight: var(--w-n); font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; }
+b.n { color: var(--text); font-weight: var(--w-n); font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; }
 .n.n-look { color: var(--look-text); }
 .n.n-know { color: var(--know-text); }
 .n.n-good { color: var(--good-text); }
