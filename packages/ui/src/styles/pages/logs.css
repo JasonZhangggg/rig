@@ -184,7 +184,9 @@
 .lp-parts .pbp-row { width: 100%; margin: 0; }
 /* The stretch in words under its track: lowest to highest, then the part's usual. */
 .lp-parts .pbp-week > span:not(.pbp-track) { display: block; overflow: hidden; color: var(--text-3); font-size: 12px; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
-.lp-parts .pbp-row { grid-template-columns: minmax(0, 1.1fr) 76px minmax(160px, 1.3fr) minmax(0, 1.5fr); padding-block: 9px; }
+.lp-parts .pbp-row { padding-block: 9px; }
+/* Its four columns under the column names, while they fit; narrower, the rows take the shared narrow layout (partbypart.css). */
+@container pbp (min-width: 501px) { .lp-parts .pbp-row { grid-template-columns: minmax(0, 1.1fr) 76px minmax(160px, 1.3fr) minmax(0, 1.5fr); } }
 @container pbp (max-width: 620px) { .lp-parts .pbp-week > span:not(.pbp-track) { display: none; } }
 .pbp-span { top: 7px; bottom: 7px; border-radius: var(--r-pill); background: var(--text-3); opacity: .55; }
 @media (hover: hover) and (pointer: fine) {

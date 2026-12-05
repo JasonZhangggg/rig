@@ -188,4 +188,14 @@ describe("the shared look", () => {
       expect(bg, sel).toBe("var(--raised, var(--surface))");
     }
   });
+
+  // On a phone Logs kept its four desktop columns for each part, so a part's name got 70px and wrapped a word a line.
+  it("lets Logs' parts take the narrow layout on a phone", () => {
+    const cols = [];
+    for (const [, root] of sheets) root.walkRules((rule) => {
+      if (!rule.selectors.includes(".lp-parts .pbp-row")) return;
+      rule.walkDecls("grid-template-columns", () => cols.push(rule.parent.type === "atrule" ? `${rule.parent.name} ${rule.parent.params}` : "everywhere"));
+    });
+    expect(cols).toEqual(["container pbp (min-width: 501px)"]);
+  });
 });
