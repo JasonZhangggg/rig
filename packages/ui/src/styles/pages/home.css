@@ -153,14 +153,12 @@
 /* A row, as in any list: the mark in its own column, the title, the why in grey beside it, and the way in on the right. */
 .f-todo-row { flex: none; display: flex; align-items: flex-start; gap: 12px; min-height: 40px; margin: 0; padding: 12px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 150ms ease; }
 .f-todo-row:active { background: var(--sel); }
-/* The row the 3D PC's card is showing stands up off the page, a card of its own. */
-.f-todo-row[data-picked] { border-radius: 0 var(--r-sm) var(--r-sm) 0; background: transparent; box-shadow: inset 2px 0 0 var(--accent); }
 .f-todo-ico { width: 18px; height: 20px; flex: none; display: grid; place-items: center; color: var(--text-3); }
 .f-todo-ico svg { width: 18px; height: 18px; }
 .f-todo-row.warn .f-todo-ico { color: var(--look); }
-/* A finding's mark is a small dot: red when it needs a look, grey ink when it's only worth knowing. */
+/* A finding's mark is a small dot: red when it needs a look, Rig's blue when it's only worth knowing. */
 .f-todo-ico svg { display: none; }
-.f-todo-ico::before { content: ""; display: block; width: 6px; height: 6px; margin: 7px auto 0; border-radius: 50%; background: var(--h-gray); }
+.f-todo-ico::before { content: ""; display: block; width: 6px; height: 6px; margin: 7px auto 0; border-radius: 50%; background: var(--accent); }
 .f-todo-row:is(.warn, .bad) .f-todo-ico::before { background: var(--look); }
 .f-todo-row.bad .f-todo-ico { color: var(--h-red); }
 .f-todo-row > span { flex: 1; min-width: 0; display: grid; gap: 1px; }
@@ -1164,3 +1162,14 @@
   .pl-tl-day, .pl-tl-ticks { font-size: 14px; }
   .pl-tl-pill { height: min(34px, calc(100% - 10px)); font-size: 13px; }
 }
+
+/* ----- Open widgets -----
+   Most widgets stand on the page itself rather than in a card: a hairline across their top and some room under it says
+   where each starts. A row's hover is the page's quiet fill, not a white bubble. The 3D PC keeps its own open look. */
+.dw[data-frame="open"] { --chip: var(--hover); }
+.dw[data-frame="open"]:not([data-kind="model"], [data-kind="pc"]) { padding-top: 14px; box-shadow: inset 0 1px 0 var(--line-strong); border-radius: 0; }
+.dash[data-cols="1"] .dw[data-frame="open"]:not([data-kind="model"], [data-kind="pc"]) { padding-bottom: 8px; }
+.dw[data-frame="open"] .f-parts-list button > i { background: transparent; }
+.dw[data-frame="open"] .pl-fc-row.top .pl-fc-range::after { box-shadow: 0 0 0 2px var(--bg); }
+.dw[data-frame="open"] .f-trend-dot { border-color: var(--bg); }
+.dw[data-frame="open"] .pl-tl-pill .pl-tl-dot { box-shadow: 0 0 0 2px var(--bg); }

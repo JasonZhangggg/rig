@@ -178,7 +178,7 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
           <span>{p.label}</span>
           <i aria-hidden="true"><i style={{ width: `${p.value}%` }} /></i>
           <b>{p.value}</b>
-          <small>{p.note}</small>
+          {want && <small>{p.note}</small>}
         </li>
       ))}
     </ul>
