@@ -40,7 +40,7 @@
 .past-ask span { margin-right: auto; color: var(--text); font-weight: 500; }
 @media (hover: hover) and (pointer: fine) {
   .past-open:not(:disabled):hover { background: var(--surface-2); }
-  .past-del:not(:disabled):hover { background: var(--surface-2); color: var(--look-text); }
+  .past-del:not(:disabled):hover { background: var(--surface-2); color: var(--red-text); }
   /* The bin shows on the row you're pointing at, the open one, or the one in focus. */
   .past-list li:not(:hover, :focus-within, .is-open) .past-del { opacity: 0; }
 }

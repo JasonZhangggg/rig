@@ -1,6 +1,6 @@
 /* My PC with the motherboard open: the board close up in the 3D view's place, and its slots beside it.
    In use is the same soft sage on the board (boardScene's IN_USE), its key and the Slots tab. */
-.part-page { --in-use: var(--h-green); --in-use-ink: var(--s-ink); }
+.part-page { --in-use: var(--fill-good); --in-use-ink: var(--on-fill); }
 .board-stage { position: absolute; inset: 0; touch-action: none; }
 .board-stage > canvas { display: block; }
 .board-top { position: absolute; z-index: 1; top: 14px; left: 16px; right: 16px; display: grid; gap: 8px; justify-items: start; pointer-events: none; }
@@ -15,7 +15,7 @@
   -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
 }
 .board-key i { position: relative; display: inline-block; width: 18px; height: 14px; margin-right: -6px; border-radius: 4px; background: var(--pin-ground); }
-.board-key i::after { content: ""; position: absolute; inset: 3px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px var(--in-use); background: color-mix(in srgb, var(--in-use) 55%, transparent); }
+.board-key i::after { content: ""; position: absolute; inset: 3px; border-radius: 2px; background: var(--in-use); }
 .board-key i.is-free::after { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--paper) 50%, transparent); background: none; }
 @media (hover: none) { .board-hint { display: none; } }
 
@@ -57,6 +57,7 @@
   font: 500 12px/1.2 var(--font); letter-spacing: .02em; font-variant-numeric: tabular-nums; cursor: pointer;
   box-shadow: inset 0 0 0 1.5px var(--line-strong);
 }
+/* A port or slot in use: solid green under white words, AA in both themes. Free is the plain outline above. */
 .bu-cell.is-used { background: var(--in-use); color: var(--in-use-ink); box-shadow: none; }
 /* Unseen: a dashed outline, quieter than free. */
 .bu-cell.is-unknown { color: var(--text-3); box-shadow: none; outline: 1.5px dashed var(--line-strong); outline-offset: -1.5px; }
@@ -84,9 +85,9 @@
 
 /* The graphics card close-up shares the board view's stage, tip, key and pin map. */
 /* One of these: a sage outline with a light sage wash, between in use and free. */
-.board-key i.is-some::after { background: color-mix(in srgb, var(--in-use) 25%, transparent); }
-.bu-cell.is-some { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--in-use); background: color-mix(in srgb, var(--in-use) 22%, transparent); }
-.bu-legend i.is-some { box-shadow: inset 0 0 0 1.5px var(--in-use); background: color-mix(in srgb, var(--in-use) 22%, transparent); }
+.board-key i.is-some::after { box-shadow: inset 0 0 0 1.5px var(--in-use); background: none; }
+.bu-cell.is-some { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--in-use); background: transparent; }
+.bu-legend i.is-some { box-shadow: inset 0 0 0 1.5px var(--in-use); background: transparent; }
 .gp-screens { grid-template-columns: none; }
 .gp-screens li { display: block; color: var(--text-2); }
 .gp-elsewhere { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 13px; line-height: 1.4; }

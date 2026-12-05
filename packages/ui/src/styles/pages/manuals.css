@@ -16,7 +16,7 @@
 .mn-meta span + span::before { content: ""; display: inline-block; width: 3px; height: 3px; margin: 0 10px 3px -7px; border-radius: 50%; background: var(--text-3); }
 .mn-note { padding: 9px 12px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); font-size: 13px; }
 .mn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.mn-actions .danger { border-color: var(--look-text); background: var(--look-text); color: var(--surface); }
+.mn-actions .danger { border-color: var(--red-text); background: transparent; color: var(--red-text); }
 .mn-confirm { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
 .mn-progress { display: flex; flex-direction: column; gap: 8px; color: var(--text-2); font-size: 13px; }
 .mn-progress .bar { height: 6px; }

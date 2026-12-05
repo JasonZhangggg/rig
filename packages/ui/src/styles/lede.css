@@ -41,3 +41,20 @@ b.n { color: var(--text); font-weight: var(--w-n); font-variant-numeric: tabular
   .lede-page { font-size: 23px; line-height: 1.25; }
   .lede-section { font-size: 18px; }
 }
+
+/* ---------- The heat line (components/HeatLine.tsx) ----------
+   Under a part's or a game's sentence: a thin line from cool to past the limit, where the part usually sits inked on
+   it in its hue, and the reading as a dot riding along it. Past the limit the line is a step darker; no words. */
+.lede-main { display: grid; gap: 22px; min-width: 0; }
+.hl { --hue: var(--data); max-width: 560px; padding: 8px 0; }
+.hl-track { position: relative; height: 4px; border-radius: 2px; background: var(--s-track); }
+.hl-track > i { position: absolute; top: 0; bottom: 0; }
+.hl-band { border-radius: 2px; background: var(--text-3); }
+.hl-band.quiet { background: var(--line-strong); }
+.hl-track > .hl-past { right: 0; border-radius: 0 2px 2px 0; background: var(--line-strong); }
+.hl-track > .hl-tick { top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text-2); }
+.hl-dot { position: absolute; inset: 0; transition: transform .8s var(--ease-out); pointer-events: none; }
+.hl-dot i { position: absolute; left: 0; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; box-sizing: border-box; border: 2.5px solid var(--ground); border-radius: 50%; background: var(--text); }
+.hl-dot i { background: var(--accent); }
+.hl.is-look .hl-dot i { background: var(--look); }
+@media (prefers-reduced-motion: reduce) { .hl-dot { transition: none; } }

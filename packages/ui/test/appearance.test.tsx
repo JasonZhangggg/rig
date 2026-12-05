@@ -105,14 +105,14 @@ describe("Rig's colors", () => {
 });
 
 describe("the 3D PC", () => {
-  it("is a rendered PC in both themes: a turntable to stand on, a warm light inside, and outlines that show on its case", () => {
+  it("is a rendered PC in both themes: on the page with no turntable and no glow, a light inside, and outlines that show on its case", () => {
     for (const theme of ["light", "dark"] as const) {
       for (const page of pageTones) {
         const t = sceneThemeFor({ ...defaultAppearance, theme, page: page.id });
         expect(t.bg, theme).toBe(theme === "dark" ? page.dark.surface : page.surface);
-        expect(t.glow, theme).toBeGreaterThan(0);
+        expect(t.glow ?? 0, theme).toBe(0);
         expect(t.interior, theme).toBeGreaterThan(0);
-        expect(t.pedestal, theme).toBeTruthy();
+        expect(t.pedestal, theme).toBeFalsy();
         // The case stands off the dark parts inside it, and its outline off the case.
         expect(contrast(t.caseColor, t.board), `${theme} ${page.id}`).toBeGreaterThanOrEqual(1.5);
         expect(contrast(t.edge!, t.caseColor), `${theme} ${page.id}`).toBeGreaterThanOrEqual(3);
@@ -157,10 +157,10 @@ describe("Appearance in Settings", () => {
     await openSettings();
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(theme().getByRole("button", { name: "Light" }).getAttribute("aria-pressed")).toBe("true");
-    expect(applied("--surface")).toBe("#FBF9F6");
+    expect(applied("--surface")).toBe("#FFFFFF");
     expect(applied("--good")).toBe(shipped("--good"));
     expect(applied("--look-text")).toBe(shipped("--look-text"));
-    expect(applied("--graphite")).toBe("#1C1B19");
+    expect(applied("--graphite")).toBe("#1D1D1F");
     expect(applied("--r")).toBe("10px");
     // No palettes, no custom colors, and no key of colors with nothing to pick on it.
     expect(screen.queryByRole("group", { name: "Colors" })).toBeNull();
@@ -200,7 +200,7 @@ describe("Appearance in Settings", () => {
     fireEvent.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("group", { name: "Page" })).toBeNull();
-    expect(more.textContent).toMatch(/Stone page, soft corners, comfortable spacing/);
+    expect(more.textContent).toMatch(/Grey page, soft corners, comfortable spacing/);
     fireEvent.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");
     for (const name of ["Page", "Corners", "Density"]) expect(screen.getByRole("group", { name })).toBeTruthy();
@@ -227,7 +227,7 @@ describe("Appearance in Settings", () => {
     expect(root.dataset.motion).toBe("reduce");
 
     fireEvent.click(screen.getByRole("button", { name: "Reset appearance" }));
-    expect(applied("--graphite")).toBe("#1C1B19");
+    expect(applied("--graphite")).toBe("#1D1D1F");
     expect(applied("--r")).toBe("10px");
     expect(root.dataset.text).toBeUndefined();
     expect(root.dataset.motion).toBeUndefined();
@@ -258,7 +258,7 @@ describe("Appearance in Settings", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Reset appearance" }));
     expect(root.dataset.theme).toBe("light");
-    expect(applied("--surface")).toBe("#FBF9F6");
+    expect(applied("--surface")).toBe("#FFFFFF");
   });
 
   it("reads an appearance saved before there was a theme as light", () => {
@@ -281,7 +281,7 @@ describe("Appearance in Settings", () => {
       expect(applied("--surface")).toBe(pageTones[0].dark.surface);
       await act(async () => { query.matches = false; listeners.forEach((f) => f()); });
       expect(document.documentElement.dataset.theme).toBe("light");
-      expect(applied("--surface")).toBe("#FBF9F6");
+      expect(applied("--surface")).toBe("#FFFFFF");
     } finally {
       query.matches = false;
       window.matchMedia = real;

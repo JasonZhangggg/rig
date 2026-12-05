@@ -50,9 +50,9 @@
 /* The page you're on: one filled graphite item, the strongest mark in the sidebar. */
 /* The page you're on is raised off the ground, a card of its own; the icons stay neutral. */
 .fp-item:is([aria-current="page"], [aria-current="location"]) { background: var(--raised, var(--surface)); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); color: var(--text); font-weight: 600; }
-.fp-item:is([aria-current="page"], [aria-current="location"]) svg { color: var(--text); }
+.fp-item:is([aria-current="page"], [aria-current="location"]) svg { color: var(--accent); }
 /* A count is the number alone in its colour, no badge around it. */
-.fp-count { min-width: 18px; height: 18px; padding: 0 2px; font: 600 12px/18px var(--font); font-style: normal; text-align: right; color: var(--look-text); font-variant-numeric: tabular-nums; }
+.fp-count { min-width: 18px; height: 18px; padding: 0 2px; font: 600 12px/18px var(--font); font-style: normal; text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
 /* Search is a pill on the ground, its shortcut a small key at the end. */
 .fp-search { height: 34px; margin-bottom: 4px; border: 0; border-radius: var(--r-pill); background: var(--well); color: var(--text-3); font-weight: 400; }
 .fp-search svg { color: var(--text-3); }
@@ -69,7 +69,9 @@
 .fp-setup b { font-size: 13px; font-weight: 500; }
 .fp-setup p { font-size: 12px; line-height: 1.45; color: var(--text-2); margin: 0 0 6px; }
 .fp-setup-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
-.fp-ring { width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(var(--text) var(--p), var(--band) 0); -webkit-mask: radial-gradient(circle, transparent 4px, var(--shade) 4.5px); mask: radial-gradient(circle, transparent 4px, var(--shade) 4.5px); }
+.fp-ring { width: 14px; height: 14px; flex: none; fill: none; stroke-width: 3.5; }
+.fp-ring circle:first-child { stroke: var(--band); }
+.fp-ring circle + circle { stroke: var(--text); }
 .fp-skip,
 .fp-next { height: 26px; padding: 0 10px; border-radius: var(--r-sm); border: 0; font: 500 12px var(--font); cursor: pointer; }
 .fp-skip { margin-left: auto; background: transparent; color: var(--text-2); }
@@ -95,7 +97,7 @@
   .shell-fpanel.mini .fp-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
   .shell-fpanel.mini .fp-label { display: none; }
   .shell-fpanel.mini .fp-item { width: 36px; height: 34px; padding: 0; justify-content: center; position: relative; }
-  .shell-fpanel.mini .fp-count { position: absolute; top: -3px; right: -4px; min-width: 15px; height: 15px; padding: 0 4px; font-size: 10px; line-height: 15px; text-align: center; border-radius: 8px; background: var(--look-text); color: var(--ground); }
+  .shell-fpanel.mini .fp-count { position: absolute; top: -3px; right: -4px; min-width: 15px; height: 15px; padding: 0 4px; font-size: 10px; line-height: 15px; text-align: center; border-radius: 8px; background: var(--text); color: var(--ground); }
   .shell-fpanel.mini .fp-foot { display: flex; justify-content: center; }
   .shell-fpanel.mini .fp-rec { display: none; }
   .shell-fpanel.mini .fp-rec-mini { display: grid; }
@@ -157,7 +159,7 @@
   .page-head { padding: 16px 0 14px; }
   /* The phone's top bar names the page too, so a title that only repeats it is kept for screen readers and taken off
      the screen. A head with nothing else in it goes with it. */
-  .f-head h1, .lg-head > .page-head > div:first-child, :is(.set-page, .ch-page) > .page-head { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .lg-head > .page-head > div:first-child, :is(.set-page, .ch-page) > .page-head { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   :is(.set-page, .ch-page) { padding-top: 16px; }
 }
 

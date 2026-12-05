@@ -50,9 +50,9 @@
 }
 /* A widget either sits on a tile, a soft filled card a step off the page, or open on the page itself with no box at all.
    Which is each widget's own choice (its Frame, in its options), so Home is a mix of the two. */
-.dw[data-frame="tile"] { --tile: color-mix(in srgb, var(--band) 45%, var(--bg)); padding: 18px 20px 16px; border-radius: 16px; background: var(--tile); }
+.dw[data-frame="tile"] { --tile: var(--card); padding: 18px 20px 16px; border-radius: 16px; background: var(--tile); }
 /* Inside a tile, what would sit on the page sits on the tile, and a quiet fill is a step darker than it. */
-.dw[data-frame="tile"]:not(.tone-dark) { --chip: var(--band); --surface: var(--tile); --surface-2: var(--band); }
+.dw[data-frame="tile"]:not(.tone-dark) { --chip: var(--bg); --surface: var(--tile); --surface-2: var(--bg); }
 .dw.tone-dark[data-frame="tile"] { padding: var(--pad); border-radius: var(--dr); box-shadow: none; }
 .dw.tone-dark { --chip: var(--surface-2); --line-strong: color-mix(in srgb, var(--on-graphite) 20%, transparent); --look-text: var(--look-on-dark); --good-text: var(--good-on-dark); }
 .dw-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: clip; overflow-clip-margin: 10px; }
@@ -200,7 +200,6 @@
    so starting to customize never moves a tile. */
 .dash-top { order: 1; position: sticky; z-index: 19; top: calc(var(--stick) + 12px); height: 0; margin-bottom: calc(-1 * var(--home-gap, 20px)); }
 .f-home > :not(.f-head, .dash-top) { order: 2; }
-.f-home[data-editing] > .f-readout { visibility: hidden; }
 .dash-bar {
   position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 8px 6px;
   padding: 8px 8px 8px 16px; border-radius: var(--r); box-shadow: var(--shadow-lg), 0 0 0 1px color-mix(in srgb, var(--on-graphite) 6%, transparent);
@@ -235,14 +234,14 @@
 .dbtn:not(:disabled):active { transform: scale(.97); }
 .dbtn:not(:disabled, .primary):active { background: var(--sel); }
 .dbtn:disabled { opacity: .45; cursor: default; }
-.dbtn.primary { padding: 0 16px; border-radius: var(--r-btn); background: var(--primary); color: var(--primary-text); font-weight: 600; }
+.dbtn.primary { padding: 0 16px; border-radius: var(--r-btn); background: var(--accent); color: var(--accent-text); font-weight: 600; }
 .dbtn.quiet { color: var(--text-2); }
 /* On the dark Customize bar the one filled button turns light. */
 .tone-dark .dbtn.primary { background: var(--text); color: var(--graphite); }
 .dbtn em { min-width: 14px; height: 18px; padding: 0; display: grid; place-items: center; background: none; color: var(--text-3); font-size: 12px; font-style: normal; font-variant-numeric: tabular-nums; }
 @media (hover: hover) and (pointer: fine) {
   .dbtn:not(:disabled):not(.primary):hover { background: var(--hover); color: var(--text); }
-  .dbtn.primary:not(:disabled):hover { background: var(--primary-hover, var(--graphite-2)); }
+  .dbtn.primary:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
   .tone-dark .dbtn.primary:not(:disabled):hover { background: var(--paper); }
 }
 

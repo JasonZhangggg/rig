@@ -71,26 +71,26 @@ export type HueSet = Record<Hue, { solid: string; text: string }>;
 // only need telling apart take an ink blue, a plum, a moss and a brick clay from the same family, each a step apart in
 // lightness as well as hue, so the lines on one chart stay apart with color blindness too (test/appearance.test.tsx).
 const light: HueSet = {
-  green: { solid: "#637F52", text: "#435C36" },
-  orange: { solid: "#BE5B39", text: "#97411F" },
+  green: { solid: "#1B9670", text: "#0F6E52" },
+  orange: { solid: "#DC3426", text: "#B0211A" },
   red: { solid: "#B8423A", text: "#9C2F28" },
   blue: { solid: "#2F5278", text: "#2A4A6D" },
   indigo: { solid: "#A0688F", text: "#7D4A6E" },
   teal: { solid: "#5A7232", text: "#455A25" },
   pink: { solid: "#8C4A3E", text: "#7A3E33" },
   yellow: { solid: "#9E782A", text: "#74581C" },
-  gray: { solid: "#857E73", text: "#5C564D" },
+  gray: { solid: "#5A5A5F", text: "#48484C" },
 };
 const dark: HueSet = {
-  green: { solid: "#9DB68A", text: "#B3C9A2" },
-  orange: { solid: "#E48B69", text: "#F0A588" },
+  green: { solid: "#4FD1A5", text: "#6FDDB6" },
+  orange: { solid: "#FF6B60", text: "#FF6B60" },
   red: { solid: "#EC7B6F", text: "#F5A096" },
   blue: { solid: "#9CC0E6", text: "#B5D0EE" },
   indigo: { solid: "#B97AA6", text: "#D2A3C4" },
   teal: { solid: "#A3B86E", text: "#BCCB92" },
   pink: { solid: "#C9806E", text: "#DDA294" },
   yellow: { solid: "#D7AE5A", text: "#E6C47F" },
-  gray: { solid: "#A39C91", text: "#BDB6AB" },
+  gray: { solid: "#C7C7CC", text: "#D1D1D6" },
 };
 
 /** What each status is drawn in. */
@@ -116,7 +116,7 @@ export const partHues = { cpu: "blue", gpu: "indigo", ram: "teal", ssd: "pink", 
 
 export interface Chrome { id: string; name: string; graphite: string; raised: string }
 export const chromes: Chrome[] = [
-  { id: "graphite", name: "Graphite", graphite: "#1C1B19", raised: "#292724" },
+  { id: "graphite", name: "Graphite", graphite: "#1D1D1F", raised: "#2C2C2E" },
   { id: "walnut", name: "Walnut", graphite: "#2A211C", raised: "#382C26" },
   { id: "ink", name: "Ink", graphite: "#172031", raised: "#212B3E" },
   { id: "forest", name: "Forest", graphite: "#16251F", raised: "#20312A" },
@@ -126,12 +126,12 @@ export const chromes: Chrome[] = [
 /** A page tone on the dark theme: the window, a step up from it, the quiet fill inside a page, and the page itself. */
 export interface DarkTone { ground: string; band: string; bg: string; surface: string }
 /**
- * The window's ground (the sidebar sits on it), a step down from it, the quiet fill inside a page and the page itself,
- * which is a touch off white. On dark, each tone has its own near-black set. All are close to neutral grey.
+ * The window's ground (the sidebar sits on it), a step down from it, the quiet fill inside a page and the cards on it.
+ * Grey is Apple's: #F5F5F7 under white cards, or black under #1C1C1E. On dark, each tone has its own near-black set. All are close to neutral grey.
  */
 export interface PageTone { id: string; name: string; ground: string; band: string; bg: string; surface: string; dark: DarkTone }
 export const pageTones: PageTone[] = [
-  { id: "cool", name: "Stone", ground: "#ECE8E1", band: "#E2DDD4", bg: "#F2EEE8", surface: "#FBF9F6", dark: { ground: "#131210", band: "#34302C", bg: "#272421", surface: "#1D1B19" } },
+  { id: "cool", name: "Grey", ground: "#F5F5F7", band: "#E8E8ED", bg: "#F2F2F7", surface: "#FFFFFF", dark: { ground: "#000000", band: "#2C2C2E", bg: "#2C2C2E", surface: "#1C1C1E" } },
   { id: "warm", name: "Sand", ground: "#EEE6DA", band: "#E4DACB", bg: "#F4EEE5", surface: "#FCF9F4", dark: { ground: "#15120E", band: "#37312A", bg: "#2A251F", surface: "#201C17" } },
   { id: "mist", name: "Mist", ground: "#E8EAEC", band: "#DCDFE3", bg: "#F0F1F3", surface: "#FAFAFB", dark: { ground: "#101214", band: "#2E3236", bg: "#24272B", surface: "#1A1C1F" } },
 ];
