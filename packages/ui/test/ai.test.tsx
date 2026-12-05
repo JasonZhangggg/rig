@@ -322,7 +322,7 @@ describe("Settings, AI", () => {
     // Only the way in use, and its own setup. The other ways are behind Change.
     expect(section.getByText("Runs with your API key")).toBeTruthy();
     expect(section.getByText("Ask here in Rig, with your own Anthropic API key.")).toBeTruthy();
-    expect(section.getByText("••••WXYZ")).toBeTruthy();
+    expect(await section.findByText("••••WXYZ")).toBeTruthy();
     expect(await section.findByText("It works")).toBeTruthy();
     expect(section.getByRole("button", { name: "Replace key" })).toBeTruthy();
     expect(section.queryByRole("radio")).toBeNull();
