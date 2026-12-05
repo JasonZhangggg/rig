@@ -127,6 +127,17 @@ describe("The motherboard", () => {
   });
 });
 
+describe("Fans", () => {
+  it("shows one figure per fan and no lone Fan figure above them that repeats one", async () => {
+    await openPart(/^Cooling/);
+    const fans = await screen.findByRole("list", { name: "Fans" });
+    const figures = within(fans).getAllByText(/ rpm$/).map((e) => e.textContent!);
+    expect(figures.length).toBeGreaterThan(1);
+    expect(screen.queryByText(/^Fan$/)).toBeNull();
+    for (const rpm of figures) expect(screen.getAllByText(rpm)).toHaveLength(figures.filter((f) => f === rpm).length);
+  });
+});
+
 describe("Back from a part", () => {
   it("goes back to the parts list with the keyboard on that part's row", async () => {
     await openPart(/^Memory/);

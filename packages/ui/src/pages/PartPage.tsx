@@ -256,6 +256,8 @@ function useStats(id: string, part: Part): Stat[] {
   }
   // Storage with a drive map says each drive's readings on its card.
   if (id === "ssd" && pc.drives?.length) return [];
+  // Fans show one figure per fan in their body, so a lone "Fan" figure above them would repeat one.
+  if (id === "fans" && fanFigures(part).length) return [];
   const ranged = id === "cpu" || id === "gpu";
   const out: Stat[] = [];
   if (part.temp !== undefined && ranged) {
