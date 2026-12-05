@@ -1002,7 +1002,10 @@ button.f-score-says[aria-expanded="true"] svg { transform: rotate(180deg); }
   .f-ruler, .f-leader { display: none; }
   .f-issue { grid-area: 2 / 1; justify-self: stretch; width: auto; margin: 0 12px; }
   .f-reads { grid-area: 3 / 1; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 12px; padding: 4px 16px; column-gap: 16px; }
-  .f-read:nth-child(2) { border-top: 0; }
+  .f-read:nth-child(-n + 3) { border-top: 0; }
+  /* Two across, each name over its figure so neither is cut short. */
+  .f-read { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+  .f-read b { font-size: 28px; }
   .f-pc.hero .f-pc-in { padding-bottom: 0; }
 }
 .dash[data-cols="1"] .dw[data-kind="model"] { height: auto; }

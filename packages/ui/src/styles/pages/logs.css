@@ -448,11 +448,9 @@
 .rc-mark.rec { fill: var(--rec); stroke: var(--rec); }
 .rc-mark.stop { stroke: var(--look-text); }
 .rc-close { width: min(460px, 100%); }
-/* A page's views are a segmented control: a quiet track, the view you're on a white chip on it. */
-.lg-views { flex: none; align-self: flex-start; max-width: 100%; gap: 2px; margin: 0; padding: 3px; border-radius: var(--r-pill); background: var(--well); }
-.lg-views a { height: 30px; padding: 0 14px; border-radius: var(--r-pill); box-shadow: none; font-size: 13px; transition: color 120ms ease, background-color 120ms ease; }
-.lg-views a[aria-current="page"] { background: var(--raised, var(--surface)); box-shadow: var(--shadow-sm); color: var(--text); font-weight: 600; }
-.lg-views-row { box-shadow: none; justify-content: space-between; }
+/* A page's views are plain tabs on a hairline, the one you're on underlined in ink: no track or chip, so the range
+   and view controls under them stay the only segmented ones. */
+.lg-views-row { justify-content: space-between; }
 .lg-views-row .lg-views { flex: 0 1 auto; }
 .page-head.has-tabs { row-gap: 16px; }
 .page-head.has-tabs > .lg-views { margin-right: auto; }

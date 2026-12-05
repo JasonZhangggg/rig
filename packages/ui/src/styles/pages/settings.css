@@ -82,9 +82,9 @@
 
 /* Rig's colors, named: the three for status, then one for each part. */
 .look-key { display: grid; gap: 8px; margin-top: 12px; }
-.look-key ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.look-key li { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px 0 10px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 500; }
-.look-key i { width: 10px; height: 10px; border-radius: 50%; background: var(--h-gray); }
+.look-key ul { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; }
+.look-key li { display: inline-flex; align-items: center; gap: 7px; height: 24px; color: var(--text); font-size: 13px; font-weight: 500; }
+.look-key i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--h-gray); }
 .look-key i[data-c="good"] { background: var(--good); }
 .look-key i[data-c="look"] { background: var(--look); }
 .look-key i[data-c="problem"] { background: var(--red); }
