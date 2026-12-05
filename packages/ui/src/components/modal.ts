@@ -59,5 +59,11 @@ export function arrowKeys(role: "menuitem" | "tab" | "radio") {
   };
 }
 
+/**
+ * The class a menu takes for how it was opened: " instant" from the keyboard (Enter or Space make a click with no
+ * pointer, so `detail` is 0), where it appears at once; nothing from a pointer, where it grows out of its button.
+ */
+export const openedBy = (e: { detail: number }) => (e.detail === 0 ? " instant" : "");
+
 /** Focuses a menu's first item when it opens. */
 export const focusFirstItem = (el: HTMLElement | null) => { el?.querySelector<HTMLElement>('[role="menuitem"]')?.focus(); };

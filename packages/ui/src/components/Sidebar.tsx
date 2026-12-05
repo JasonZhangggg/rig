@@ -3,7 +3,7 @@ import { coveredIssues, machineWord, shownAlerts, type Route } from "@rig/core";
 import { useActions, useAlertKindsOff, useApp, useAppSelector, useMachineWord, useUI } from "../state";
 import { Icon } from "./common";
 import { homeOf, navIcon, navLabel } from "./Shell";
-import { arrowKeys, focusFirstItem, useModal } from "./modal";
+import { arrowKeys, focusFirstItem, openedBy, useModal } from "./modal";
 import { RecorderLine, RecordingChip } from "../pages/logs/Recorder";
 import { SettingsNav } from "../pages/settings/SettingsNav";
 
@@ -42,12 +42,12 @@ const ALL_PCS = "M3.5 3.5h5v5h-5zM11.5 3.5h5v5h-5zM3.5 11.5h5v5h-5zM11.5 11.5h5v
 const SIGN_IN = "M11 4h4.5v12H11M3.5 10h8M8.5 7l3 3-3 3";
 const SIGN_OUT = "M9 4H4.5v12H9M8 10h8.5M13.5 7l3 3-3 3";
 
-function PCMenu({ onPick }: { onPick: () => void }) {
+function PCMenu({ onPick, how }: { onPick: () => void; how: string }) {
   const { data, pc, pickPC, toast, client } = useApp();
   const word = useMachineWord();
   const mine = data.pcs.filter((x) => x.parts);
   return (
-    <div className="sh-menu" role="menu" aria-label={`Switch ${word}`} ref={focusFirstItem} onKeyDown={arrowKeys("menuitem")}>
+    <div className={`sh-menu${how}`} role="menu" aria-label={`Switch ${word}`} ref={focusFirstItem} onKeyDown={arrowKeys("menuitem")}>
       <div className="sh-menu-label" role="presentation">Switch to</div>
       {mine.map((x) => (
         <button key={x.id} type="button" role="menuitem" aria-current={x.id === pc.id ? "true" : undefined} onClick={() => { pickPC(x.id); onPick(); }}>
@@ -105,17 +105,18 @@ function AccountBlock({ pick }: { pick: (e: ClickEvent, r: Route) => void }) {
   const onSettings = ui.route === "settings";
   const a = useAppSelector((c) => c.data.account);
   const [open, setOpen] = useState(false);
+  const [how, setHow] = useState("");
   const box = useOutside(open, () => setOpen(false));
   return (
     <div className="fp-foot" ref={box}>
-      <button type="button" className="fp-me" onClick={() => setOpen(!open)} aria-expanded={open} aria-current={onSettings ? "page" : undefined} aria-haspopup="menu" aria-label={a ? `Account, ${a.name}` : "Account, not signed in"} title={ui.sideMini ? a?.name ?? "Not signed in" : undefined}>
+      <button type="button" className="fp-me" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-expanded={open} aria-current={onSettings ? "page" : undefined} aria-haspopup="menu" aria-label={a ? `Account, ${a.name}` : "Account, not signed in"} title={ui.sideMini ? a?.name ?? "Not signed in" : undefined}>
         <span aria-hidden="true">{a ? a.name[0]?.toUpperCase() : "?"}</span>
         <b>{a ? a.name : "Not signed in"}</b>
         <small>{!a ? "Sign in" : client.kind === "demo" ? "Demo" : "Synced"}</small>
         <Caret />
       </button>
       {open && (
-        <div className="sh-menu up" role="menu" ref={focusFirstItem} onKeyDown={arrowKeys("menuitem")}>
+        <div className={`sh-menu up${how}`} role="menu" ref={focusFirstItem} onKeyDown={arrowKeys("menuitem")}>
           {a && <><div className="sh-menu-head" role="presentation"><b>{a.name}</b><span>{a.email}</span></div><hr /></>}
           {!a && <a href="#signin" role="menuitem" onClick={() => setOpen(false)}><MenuIcon d={SIGN_IN} /><span className="sh-text">Sign in</span></a>}
           {a && <a href="#web" role="menuitem" onClick={() => setOpen(false)}><MenuIcon d={ALL_PCS} /><span className="sh-text">All your PCs</span></a>}
@@ -199,6 +200,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
     name: c.pc.name, nickname: c.pc.nickname, changes: c.data.unseenChanges,
   }));
   const [open, setOpen] = useState(false);
+  const [how, setHow] = useState("");
   const box = useOutside(open, () => setOpen(false));
   const phone = usePhoneMenu();
   const word = useMachineWord();
@@ -246,7 +248,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
               </div>
             ) : (
               <div className="fp-brand" ref={box}>
-                <button type="button" className="fp-brand-btn" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Rig, ${name}, switch ${word}`}>
+                <button type="button" className="fp-brand-btn" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-haspopup="menu" aria-expanded={open} aria-label={`Rig, ${name}, switch ${word}`}>
                   <span className="fp-logo">R<i /></span>
                   <span className="fp-brand-txt"><b>Rig</b><small>{name} · {nickname}</small></span>
                 </button>
@@ -254,7 +256,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
                   <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="3.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 4v12" stroke="currentColor" strokeWidth="1.5" /><path d={mini ? "M11.5 8.5 13 10l-1.5 1.5" : "M13 8.5 11.5 10l1.5 1.5"} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 </button>
                 {closeButton}
-                {open && <PCMenu onPick={() => setOpen(false)} />}
+                {open && <PCMenu how={how} onPick={() => setOpen(false)} />}
               </div>
             )}
             {/* Search sits right under the PC's name, where the hand goes first, as one more row of the list. */}

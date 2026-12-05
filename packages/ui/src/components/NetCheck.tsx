@@ -91,7 +91,7 @@ function OpenNetCheck() {
         )}
         <div className="sheet-foot">
           {(shown.kind === "answer" || shown.kind === "failed") && <button className="btn ghost" type="button" onClick={run}>Check again</button>}
-          <button className="btn" type="button" autoFocus onClick={close}>Done</button>
+          <button className="btn primary" type="button" autoFocus onClick={close}>Done</button>
         </div>
       </div>
     </div>

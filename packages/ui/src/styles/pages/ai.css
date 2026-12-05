@@ -6,22 +6,31 @@
    pointer. The list scrolls between the heading and the buttons, which never leave the screen. */
 .scrim.ai-scrim { align-items: start; padding-top: clamp(20px, 11vh, 120px); }
 .sheet.ai-sheet { display: flex; flex-direction: column; width: min(600px, 100%); max-height: calc(100dvh - clamp(20px, 11vh, 120px) - 20px); overflow: hidden; }
-.ai-sheet-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 6px 22px 0; }
+.ai-sheet-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 6px var(--sheet-pad) 0; }
 /* Use arrives once the picked way can run. */
 .ai-use { transition: background-color 150ms ease, border-color 150ms ease, transform 160ms var(--ease-out), opacity 200ms var(--ease-out); }
 @starting-style { .ai-use { opacity: 0; transform: scale(.96); } }
 
 /* ---------- The three ways ---------- */
 /* What a way costs is said once, over the ways it's true of. */
-.ai-group-label { padding: 14px 0 2px; color: var(--text-3); font-size: 12px; font-weight: 500; }
-.ai-way + .ai-way { border-top: 1px solid var(--line); }
-/* A way's line is the whole button. Its fill hangs out past the text, so the words keep the sheet's edge. */
+.ai-group-label { padding: 20px 2px 7px; color: var(--text-3); font: var(--t-cap); }
+.ai-group-label:first-child { padding-top: 6px; }
+/* The ways under one cost are one grouped list, a quiet well with hairlines between them, as in a phone's settings. */
+.ai-group { display: grid; }
+.ai-group > .ai-group-label + .ai-way,
+.ai-group > .ai-way { background: var(--card-well); }
+.ai-group > .ai-group-label + .ai-way { border-radius: var(--r) var(--r) 0 0; }
+.ai-group > .ai-way:last-child { border-radius: 0 0 var(--r) var(--r); }
+.ai-group > .ai-group-label + .ai-way:last-child { border-radius: var(--r); }
+.ai-way + .ai-way { box-shadow: inset 0 1px 0 var(--line); }
+/* A way's line is the whole button, the width of its well. */
 .ai-way-pick {
   display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: start; gap: 0 12px;
-  width: calc(100% + 20px); margin: 2px -10px; padding: 10px; border: 0; border-radius: var(--r-sm);
+  width: 100%; margin: 0; padding: 13px 14px; border: 0; border-radius: inherit;
   background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer;
   transition: background-color 150ms ease;
 }
+.ai-way:has(> .ai-way-more) > .ai-way-pick { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .ai-way-pick[aria-disabled="true"] { cursor: default; }
 @media (hover: hover) and (pointer: fine) { .ai-way-pick:not([aria-checked="true"], [aria-disabled="true"]):hover { background: var(--hover); } }
 .ai-way-pick:not([aria-checked="true"], [aria-disabled="true"]):active { background: var(--sel); }
@@ -44,7 +53,7 @@
 /* The picked way's setup opens under its line and folds away when another is picked. */
 .ai-way-more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 240ms var(--ease-out); }
 .ai-way-more[data-open] { grid-template-rows: 1fr; }
-.ai-way-more-in { min-height: 0; margin: 0 -16px; padding: 0 16px; overflow: hidden; opacity: 0; transition: opacity 120ms ease; }
+.ai-way-more-in { min-height: 0; margin: 0; padding: 0 14px; overflow: hidden; opacity: 0; transition: opacity 120ms ease; }
 .ai-way-more[data-open] > .ai-way-more-in { opacity: 1; transition: opacity 200ms ease 60ms; }
 @starting-style {
   .ai-way-more[data-open] { grid-template-rows: 0fr; }
@@ -54,9 +63,9 @@
 
 /* A way's setup: under its line in the picker, on the page itself in Settings and on Ask. */
 .ai-setup { display: grid; gap: 12px; }
-.ai-way .ai-setup { padding: 4px 0 18px 30px; }
+.ai-way .ai-setup { padding: 0 0 16px 30px; }
 .ai-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
-.ai-row > .btn.ghost:first-child { margin-left: calc(-1 * var(--hang)); }
+.ai-row > .btn:not(.primary):first-child { margin-left: calc(-1 * var(--hang)); }
 .ai-hint { color: var(--text-3); font-size: 13px; line-height: 1.45; }
 .ai-hint a { color: var(--text-2); font-weight: 500; text-underline-offset: 2px; white-space: nowrap; }
 .ai-said { color: var(--text-2); font-size: 13px; }
@@ -65,6 +74,10 @@
 /* Adding Rig to a Claude app, one app at a time. */
 .ai-apps { display: grid; justify-items: start; gap: 12px; }
 .ai-apps > .copy-line { justify-self: stretch; }
+/* Which Claude app: two underlined words, like any other tabs, not a pill. */
+.ai-apps > .seg { gap: 16px; padding: 0; border-radius: 0; background: none; justify-self: stretch; box-shadow: inset 0 -1px 0 var(--line); }
+.ai-apps > .seg button { height: 32px; padding: 0 1px; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; }
+.ai-apps > .seg button[aria-pressed="true"] { background: none; box-shadow: none; border-bottom-color: var(--text); font-weight: 600; }
 .ai-hand { justify-self: stretch; display: grid; gap: 8px; }
 .ai-try { display: grid; gap: 8px; }
 .ai-conn-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; min-height: 32px; }
@@ -105,13 +118,13 @@
 .ai-said + .ai-row { margin-top: -6px; column-gap: 0; }
 .ai-key-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ai-key-field { position: relative; display: flex; flex: 1 1 240px; min-width: 0; }
-.ai-key-field .input { flex: 1; min-width: 0; padding-right: 100px; font-size: 13px; }
+.ai-key-field .input { flex: 1; min-width: 0; height: 40px; padding-right: 100px; font-size: 13px; }
 .ai-key-field .input::placeholder { font-family: var(--font); font-size: 14px; }
-.ai-key-form > .btn { height: 42px; }
-.ai-show { position: absolute; top: 5px; right: 5px; color: var(--text-2); }
+.ai-key-form > .btn { height: 40px; }
+.ai-show { position: absolute; top: 6px; right: 6px; color: var(--text-2); }
 
 /* ---------- Copying a line ---------- */
-.copy-line { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 4px 4px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.copy-line { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 4px 4px 12px; border: 1px solid var(--line); border-radius: var(--r-field); background: var(--raised, var(--surface)); }
 .copy-line.block { align-items: flex-start; padding: 10px 6px 10px 12px; }
 .copy-line code,
 .copy-line pre { flex: 1; min-width: 0; margin: 0; overflow-x: auto; color: var(--text); font-size: 12px; font-weight: 500; line-height: 1.5; white-space: pre; }
@@ -122,9 +135,9 @@
 .copy-btn[data-said="copied"] { color: var(--ok); }
 
 /* ---------- Where Rig's AI is needed but not set up ---------- */
-.ai-needed { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); font-size: 13px; }
+.ai-needed { display: grid; gap: 10px; padding: 14px 16px; border: 0; border-radius: var(--r); background: var(--surface-2); font-size: 13px; }
 /* Over the message box: the same hairline card as a change or a recording in the thread. */
-.ai-fix { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); font-size: 13px; transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
+.ai-fix { display: grid; gap: 6px; padding: 16px 18px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow-card); font-size: 13px; transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
 @starting-style { .ai-fix { opacity: 0; transform: translateY(6px); } }
 .ai-fix-h { font: var(--t-title); }
 .ai-fix > .ai-row { margin-top: 6px; }

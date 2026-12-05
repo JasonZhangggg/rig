@@ -45,3 +45,6 @@ strong { font-weight: 600; }
 @media (max-width: 760px), (pointer: coarse) {
   :root { --ctl: 40px; --ctl-sm: 36px; --bar: 52px; --page-pad: 16px; }
 }
+@media (max-width: 760px) {
+  :root { --sheet-pad: 20px; }
+}

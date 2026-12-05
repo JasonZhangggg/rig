@@ -118,6 +118,13 @@
   /* A card on the ground, and a glass panel. */
   --r-card: 20px;
   --r-sm: 6px;
+  /* A text field, a menu, and a dialog or the Ctrl K box: each a step rounder than what sits inside it. */
+  /* Worked out from --r and --r-sm, so Settings' corner choice (appearance.ts) carries to them too. */
+  --r-field: calc(var(--r-sm) + 2px);
+  --r-menu: calc(var(--r) + 2px);
+  --r-dialog: calc(var(--r) + 8px);
+  /* How far a dialog's words sit in from its edge. */
+  --sheet-pad: 24px;
   --r-pill: 999px;
   /* Small buttons, chips to press and segmented choices: pills, unless Settings asks for square corners. */
   --r-btn: 999px;

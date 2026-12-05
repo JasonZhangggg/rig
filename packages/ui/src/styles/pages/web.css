@@ -1,17 +1,18 @@
 /* Your PCs: one row per PC, like every list in Rig. The PC's mark, its name with what it is under it, how it's doing,
    whether it's on, its health as a figure, then Open. */
-.pcl { display: grid; margin: 0 -8px; padding: 0; list-style: none; }
+.pcl { display: grid; margin: 0; padding: 6px; list-style: none; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.pcl-row + .pcl-row { box-shadow: inset 0 1px 0 var(--line); }
 .pcl-row {
   display: grid; grid-template-columns: 32px minmax(160px, 1fr) minmax(0, 1.4fr) 152px 64px auto; align-items: center; gap: 16px;
-  min-height: 56px; padding: 8px; border-radius: var(--r-sm); transition: background-color 120ms ease;
+  min-height: 60px; padding: 8px 14px; border-radius: calc(var(--r-card) - 6px); transition: background-color 120ms ease;
 }
-/* Open is a quiet word until the pointer is on its row, as with every row's own button. */
+/* Open is a plain word; the row under the pointer lights it a little. */
 .pcl-row > .btn.ghost { color: var(--text); }
 @media (hover: hover) and (pointer: fine) {
   .pcl-row:hover { background: var(--hover); }
-  .pcl-row:hover > .btn.ghost:not(:hover) { border-color: var(--line-strong); background: var(--surface); box-shadow: var(--shadow-sm); }
+  .pcl-row:hover > .btn.ghost:not(:hover) { background: var(--hover); }
 }
-.pcl-art { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-sm); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); }
+.pcl-art { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-field); background: var(--surface-2); color: var(--text-2); }
 .pcl-art svg { width: 18px; height: 18px; }
 .pcl-name { min-width: 0; display: grid; gap: 1px; }
 .pcl-name b { overflow: hidden; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }

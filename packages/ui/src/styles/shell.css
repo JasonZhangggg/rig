@@ -51,7 +51,8 @@
 /* The page you're on is raised off the ground, a card of its own; the icons stay neutral. */
 .fp-item:is([aria-current="page"], [aria-current="location"]) { background: var(--raised, var(--surface)); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); color: var(--text); font-weight: 600; }
 .fp-item:is([aria-current="page"], [aria-current="location"]) svg { color: var(--text); }
-.fp-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font: 600 11px/18px var(--font); font-style: normal; text-align: center; background: var(--look-bg); color: var(--look-text); font-variant-numeric: tabular-nums; }
+/* A count is the number alone in its colour, no badge around it. */
+.fp-count { min-width: 18px; height: 18px; padding: 0 2px; font: 600 12px/18px var(--font); font-style: normal; text-align: right; color: var(--look-text); font-variant-numeric: tabular-nums; }
 /* Search is a pill on the ground, its shortcut a small key at the end. */
 .fp-search { height: 34px; margin-bottom: 4px; border: 0; border-radius: var(--r-pill); background: var(--well); color: var(--text-3); font-weight: 400; }
 .fp-search svg { color: var(--text-3); }
@@ -94,7 +95,7 @@
   .shell-fpanel.mini .fp-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
   .shell-fpanel.mini .fp-label { display: none; }
   .shell-fpanel.mini .fp-item { width: 36px; height: 34px; padding: 0; justify-content: center; position: relative; }
-  .shell-fpanel.mini .fp-count { position: absolute; top: -3px; right: -4px; min-width: 15px; height: 15px; padding: 0 4px; font-size: 10px; line-height: 15px; background: var(--text); color: var(--ground); }
+  .shell-fpanel.mini .fp-count { position: absolute; top: -3px; right: -4px; min-width: 15px; height: 15px; padding: 0 4px; font-size: 10px; line-height: 15px; text-align: center; border-radius: 8px; background: var(--look-text); color: var(--ground); }
   .shell-fpanel.mini .fp-foot { display: flex; justify-content: center; }
   .shell-fpanel.mini .fp-rec { display: none; }
   .shell-fpanel.mini .fp-rec-mini { display: grid; }

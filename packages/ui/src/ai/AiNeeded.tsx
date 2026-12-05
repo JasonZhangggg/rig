@@ -39,7 +39,7 @@ export function AiNeeded({ block, what, ask, onLeave }: { block: AiBlock; what: 
       <div className="ai-row">
         {block.kind === "unpicked"
           ? <button type="button" className="btn sm primary" onClick={() => { onLeave?.(); store?.openPicker(); }}>Set up Rig's AI</button>
-          : <button type="button" className="btn sm" onClick={() => { onLeave?.(); settings(); }}>Fix it in Settings</button>}
+          : <button type="button" className="btn sm primary" onClick={() => { onLeave?.(); settings(); }}>Fix it in Settings</button>}
       </div>
     </div>
   );
