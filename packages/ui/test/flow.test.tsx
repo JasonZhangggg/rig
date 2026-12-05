@@ -149,12 +149,12 @@ describe("Focus follows", () => {
     await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole("heading", { name: "How should Rig's AI run?" })));
   });
 
-  it("moves to Review after Rig's suggestions are set in Startup apps", async () => {
+  it("starts on the Startup apps dialog, with Rig's suggestions ready to review", async () => {
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: /8 apps start with Windows/ }));
-    const list = within(await screen.findByRole("dialog", { name: "Startup apps" }));
-    fireEvent.click(list.getByRole("button", { name: "Turn off the 5 Rig suggests" }));
-    await waitFor(() => expect(document.activeElement).toBe(list.getByRole("button", { name: "Review 5 changes" })));
+    const dialog = await screen.findByRole("dialog", { name: "Startup apps" });
+    await waitFor(() => expect(document.activeElement).toBe(dialog));
+    expect(within(dialog).getByRole("button", { name: "Review 5 changes" }).className).toContain("primary");
   });
 
   it("goes to a part's name when it's picked, and stays in the box after Send", { timeout: 20000 }, async () => {
@@ -235,7 +235,6 @@ describe("A fix from Home", () => {
     row.focus();
     fireEvent.click(row);
     const list = within(await screen.findByRole("dialog", { name: "Startup apps" }));
-    fireEvent.click(list.getByRole("button", { name: "Turn off the 5 Rig suggests" }));
     fireEvent.click(list.getByRole("button", { name: "Review 5 changes" }));
     const sheet = within(await screen.findByRole("dialog", { name: "Turn off 5 startup apps?" }));
     expect(screen.queryByRole("dialog", { name: /Turned/ })).toBeNull();

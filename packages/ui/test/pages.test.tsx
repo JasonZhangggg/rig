@@ -126,9 +126,12 @@ describe("Upgrades", () => {
     expect(screen.getByRole("link", { name: "Upgrades" }).getAttribute("aria-current")).toBe("page");
     expect(await screen.findByText("Another case fan")).toBeTruthy();
     expect(screen.getAllByText(/Graphics card runs hotter than it used to/).length).toBeGreaterThan(0);
-    // A free fix comes before anything to buy.
+    // A free change is one line under the pick, and the pick has the tab's one filled button.
     expect(screen.getByText(/runs at 60 Hz but can do 165 Hz/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Show parts that fit" }));
+    expect(screen.getByRole("button", { name: "Review change" }).className).not.toContain("primary");
+    const main = screen.getByRole("main");
+    expect(main.querySelectorAll(".btn.primary")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "See parts that fit" }));
     expect(screen.getByRole("heading", { level: 2, name: "Case fans" })).toBeTruthy();
   });
 
@@ -176,9 +179,13 @@ describe("Upgrades", () => {
     expect(list().getByText("Corsair Vengeance 64 GB (2 × 32 GB)")).toBeTruthy();
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Search memory" }), { target: { value: "" } });
+    // Makers sit behind Filter, which counts what's picked.
+    expect(screen.queryByRole("group", { name: "Maker" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     const makers = within(screen.getByRole("group", { name: "Maker" }));
     fireEvent.click(makers.getByRole("button", { name: /G\.Skill/ }));
     expect(makers.getByRole("button", { name: /G\.Skill/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Filter · 1" })).toBeTruthy();
     expect(list().getAllByRole("listitem").every((li) => /G\.Skill/.test(li.textContent ?? ""))).toBe(true);
 
     // A search kept across kinds: "2 TB" matches drives, so the hint opens Storage with the search in place.

@@ -58,7 +58,6 @@
 .mn-fields .input { width: 100%; min-width: 0; }
 .mn-hint { font-size: 12px; }
 
-.mn-part { display: flex; flex-direction: column; gap: 14px; }
 .mn-related { display: flex; flex-direction: column; gap: 8px; }
 .mn-ref { align-self: flex-start; font-size: 13px; font-weight: 500; }
 
@@ -164,9 +163,18 @@
 .mn-sec-p { flex: none; color: var(--text-3); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .mn-sec:hover { background: var(--surface-2); } }
 
-/* The ask box stays at the bottom: it sits where the 3D view ends, and stays in sight while a long tab scrolls. */
-.mn-part { flex: 1; }
-.mn-ask-bar { position: sticky; z-index: 2; bottom: 0; margin: auto 0 -16px; padding: 12px 0 16px; background: var(--bg); }
+/* A part's Manual tab: the manual on the left, Ask about it on the right once there's room for both (under it when
+   there isn't). Nothing sticks; the page is the one thing that scrolls. */
+.mn-part { flex: 1; container-type: inline-size; }
+.mn-part-in { display: grid; gap: 28px; }
+.mn-part-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.mn-part-ask { display: grid; gap: 6px; align-content: start; }
+.mn-ask-h { margin: 0; font: var(--t-label); color: var(--text-2); }
+.mn-ask-note { margin: 0 0 4px; font-size: 12px; }
+@container (min-width: 620px) {
+  .mn-part-in { grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); gap: 40px; align-items: start; }
+}
+.mn-ask-bar { margin: 0; padding: 0; }
 .mn-ask { display: flex; align-items: flex-end; gap: 8px; min-height: 56px; padding: 7px 7px 7px 18px; border-radius: var(--r); background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-field); transition: box-shadow 160ms var(--ease-out); }
 .mn-ask:focus-within { box-shadow: 0 0 0 1.5px var(--text-2), var(--shadow-field); }
 .mn-ask textarea { flex: 1; min-width: 0; height: 42px; padding: 10px 0; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font: inherit; font-size: 15px; line-height: 22px; }
@@ -176,3 +184,19 @@
 .mn-ask-send svg { width: 18px; height: 18px; }
 .mn-ask-send:disabled { background: var(--surface-2); color: var(--text-3); cursor: default; }
 @media (hover: hover) and (pointer: fine) { .mn-ask-send:not(:disabled):hover { background: var(--primary-hover, var(--graphite-2)); } }
+
+/* ---------- Safety tab ----------
+   The verdict is the tab's title, when it was read beside it; the rows; then the tab's one Ask and the note that Rig only
+   reads these. (Its row marks are in pc.css with the rest of My PC's tabs.) */
+.safety .safety-verdict { font: var(--t-title); font-size: 20px; letter-spacing: -.01em; }
+.safety-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
+.safety-foot p { margin: 0; font-size: 13px; }
+.safety-ask { margin-left: calc(-1 * var(--hang)); }
+
+/* ---------- Manuals tab ----------
+   The Manuals title and the search on one line; the pages that match open under them, above the list. */
+.mt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-bottom: 6px; }
+.mt-head .mt-h { margin: 0; }
+.mt-head .mt-q { flex: 0 1 380px; }
+.mt-head + .mt-results { margin: 4px 0 16px; }
+@media (max-width: 640px) { .mt-head .mt-q { flex-basis: 100%; } }

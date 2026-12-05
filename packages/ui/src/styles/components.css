@@ -243,6 +243,8 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .sheet-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; padding: 10px calc(var(--sheet-pad) - 4px) calc(var(--sheet-pad) - 4px); }
 /* A plain text button at the edge hangs its padding, so its word lines up with the rows above (as .row-acts does). */
 .sheet-foot > .btn:not(.primary, .danger, .sm):last-child { margin-right: -12px; }
+/* A long dialog scrolls inside itself; its foot stays at the bottom so the main button is always in reach. */
+.sheet-foot { position: sticky; z-index: 1; bottom: 0; background: var(--raised, var(--surface)); }
 /* A table of what will change sits in a quiet well inside the dialog, not a box. */
 .sheet .diff-wrap { margin: 10px var(--sheet-pad); }
 :is(.change, .sheet) .diff-wrap { border: 0; border-radius: var(--r); background: var(--card-well); }
@@ -280,10 +282,18 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .gm-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* Startup apps: the list scrolls between the heading and the buttons, a switch on the right of each row on any width. */
 .sheet.su-sheet { display: flex; flex-direction: column; overflow: hidden; outline: none; }
-.su-suggest { align-self: flex-start; margin: 4px 0 0 calc(-1 * var(--hang)); }
 .su-list { flex: 1 1 auto; min-height: 0; overflow: auto; margin-top: 4px; padding: 0 var(--sheet-pad); }
 .su-list .row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .su-list .row-acts { margin-left: 16px; }
+/* Each group: a small label with its count on the right, then its rows. Best left on folds to its label. */
+.su-group + .su-group { margin-top: 14px; }
+.su-group-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin: 0; color: var(--text-2); font: var(--t-label); }
+.su-group-h .num { color: var(--text-3); font-weight: 400; }
+.su-fold { display: flex; flex: 1; align-items: center; gap: 8px; min-height: 44px; margin: -6px 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.su-fold > span:first-child { flex: 1; }
+.su-fold svg { width: 16px; height: 16px; color: var(--text-3); transition: transform .2s var(--ease-out); }
+.su-fold[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .su-fold svg { transition: none; } }
 .sheet .su-note { margin-top: 12px; }
 .su-ask { margin-right: auto; margin-left: calc(-1 * var(--hang-lg)); }
 .scrim.su-behind { visibility: hidden; }
@@ -540,7 +550,7 @@ button.fig[aria-pressed="true"] { background: var(--sel); }
 /* ---------- Cards on the ground ----------
    What a page shows sits on the ground in cards: a soft corner, a step lighter than the ground, a shadow you barely see. */
 /* A section is a card on the ground, opened by its label, small and quiet. */
-.fp-main :is(.card, .lp-parts, .ln-lane, .parts, .set-group, .set-folds, .stage-card) {
+.fp-main :is(.card, .lp-parts, .ln-lane, .parts, .set-group, .stage-card) {
   --bg: var(--surface); --surface-2: var(--card-well);
   border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card);
 }
@@ -561,6 +571,6 @@ button.fig[aria-pressed="true"] { background: var(--sel); }
 
 /* Settings: each section's controls sit in a card beside its name. */
 .fp-main .set-section { border-top: 0; }
-.fp-main :is(.set-group, .set-folds) { overflow: hidden; }
+.fp-main .set-group { overflow: hidden; }
 .set-group-label { padding: 0 16px; }
 

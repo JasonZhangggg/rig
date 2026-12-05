@@ -17,6 +17,13 @@ async function open(route: string) {
   await act(async () => { location.hash = route; window.dispatchEvent(new HashChangeEvent("hashchange")); });
 }
 
+/** Settings shows one section at a time: picks one from the Settings sidebar and returns it. */
+async function section(name: string) {
+  const nav = await screen.findByRole("navigation", { name: "Settings sections" });
+  fireEvent.click(within(nav).getByRole("button", { name }));
+  return screen.findByRole("region", { name });
+}
+
 describe("Settings", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -28,9 +35,12 @@ describe("Settings", () => {
     fireEvent.click(within(side).getByRole("menuitem", { name: "Settings" }));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const main = await screen.findByRole("main");
-    expect(await within(main).findByRole("heading", { name: "Settings" })).toBeTruthy();
-    // The page shows every section, so its title names the page alone, not the one section at the top.
-    expect(within(main).getByRole("heading", { level: 1 }).parentElement!.textContent).toBe("Settings");
+    // Settings opens on its first section, its title under a small "Settings".
+    expect(await within(main).findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+    expect(within(main).getByRole("heading", { level: 2, name: "Appearance" })).toBeTruthy();
+    await section("Account");
+    expect(within(main).getByRole("heading", { level: 2, name: "Account" })).toBeTruthy();
+    expect(within(main).queryByRole("heading", { name: "Appearance" })).toBeNull();
     expect(within(main).getByText("demo@rig.app")).toBeTruthy();
     expect(within(main).getByText(/demo account, so it can't be deleted/)).toBeTruthy();
     expect((within(main).getByRole("button", { name: "Delete account" }) as HTMLButtonElement).disabled).toBe(true);
@@ -38,17 +48,33 @@ describe("Settings", () => {
   });
 
   // Settings had a column of section names, each with a line ("How Rig's AI runs on this device."), beside the
-  // settings: three columns with the sidebar. Now each name heads its own settings, a line under it only where it helps.
-  it("heads each section's settings with its name, a line under it only where the settings don't say it", async () => {
+  // settings: three columns with the sidebar. Now each name titles its own screen, a line under it only where it helps.
+  it("titles each section's screen with its name, a line under it only where the settings don't say it", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await open("settings");
-    const main = await screen.findByRole("main");
-    const appearance = (await within(main).findByRole("heading", { level: 2, name: "Appearance" })).closest("section")!;
-    expect(within(appearance).getByText("Saved on this device.")).toBeTruthy();
-    expect(within(main).queryByText("How temperatures show on every screen.")).toBeNull();
-    expect(within(main).queryByText("Which problems Rig alerts you about on this device.")).toBeNull();
-    expect(within(main).queryByText("Who's signed in.")).toBeNull();
+    const appearance = within(await screen.findByRole("region", { name: "Appearance" }));
+    expect(appearance.getByText("Saved on this device.")).toBeTruthy();
+    expect(screen.queryByText("How temperatures show on every screen.")).toBeNull();
+    await section("Units");
+    expect(screen.queryByText("How temperatures show on every screen.")).toBeNull();
+    await section("Notifications");
+    expect(screen.queryByText("Which problems Rig alerts you about on this device.")).toBeNull();
+    await section("Account");
+    expect(screen.queryByText("Who's signed in.")).toBeNull();
+  });
+
+  it("shows one section at a time, from its top, with the keyboard on its title", async () => {
+    const scrolled = vi.fn();
+    window.scrollTo = scrolled as unknown as typeof window.scrollTo;
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    await open("settings");
+    await screen.findByRole("region", { name: "Appearance" });
+    const notes = await section("Notifications");
+    expect(screen.queryByRole("region", { name: "Appearance" })).toBeNull();
+    expect(scrolled).toHaveBeenLastCalledWith(0, 0);
+    expect(document.activeElement).toBe(within(notes).getByRole("heading", { level: 2, name: "Notifications" }));
   });
 
   it("swaps the sidebar for its sections while open, marks the one picked, and goes back to the page before", async () => {
@@ -84,6 +110,7 @@ describe("Settings", () => {
     await waitFor(() => expect(location.hash).toBe("#settings"));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Appearance" })).toBeTruthy();
   });
 
   it("is found by Ctrl K search", async () => {
@@ -100,6 +127,7 @@ describe("Settings", () => {
   it("shows temperatures in °F everywhere once picked, and remembers it", async () => {
     const { unmount } = render(<RigApp client={new DemoClient()} />);
     await open("settings");
+    await section("Units");
     fireEvent.click(within(await screen.findByRole("group", { name: "Temperatures" })).getByRole("button", { name: "°F" }));
     expect(localStorage.getItem("rig.tempUnit")).toBe("f");
 
@@ -116,6 +144,7 @@ describe("Settings", () => {
     unmount();
     render(<RigApp client={new DemoClient()} />);
     await open("settings");
+    await section("Units");
     expect(within(await screen.findByRole("group", { name: "Temperatures" })).getByRole("button", { name: "°F" }).getAttribute("aria-pressed")).toBe("true");
   });
 
@@ -147,9 +176,7 @@ describe("Settings", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     render(<RigApp client={new DemoClient()} />);
     await open("settings");
-    const data = await screen.findByRole("region", { name: "Your data" });
-    expect(within(data).queryByRole("button", { name: "Download my data" })).toBeNull();
-    fireEvent.click(within(data).getByRole("button", { name: /^Your data/ }));
+    const data = await section("Your data");
     fireEvent.click(within(data).getByRole("button", { name: "Download my data" }));
     // The demo builds a month of history for the file: about half a second here, longer on a busy CI runner.
     await screen.findByText(/^Saved rig-data-\d{4}-\d{2}-\d{2}\.json\.$/, {}, { timeout: 10000 });
@@ -169,6 +196,7 @@ describe("Settings", () => {
     Object.assign(client, { kind: "web", deleteAccount, account: async () => ({ id: "u1", name: "Jo", email: "jo@example.com" }) });
     render(<RigApp client={client} />);
     await open("settings");
+    await section("Account");
     fireEvent.click(await screen.findByRole("button", { name: "Delete account…" }));
     const box = screen.getByRole("group", { name: "Delete your account?" });
     expect(within(box).getByText(/All 4 PCs on it, with their recorded history/)).toBeTruthy();
@@ -191,6 +219,7 @@ describe("Settings", () => {
     Object.assign(client, { kind: "web", deleteAccount: async () => { throw new Error("The server didn't answer."); } });
     render(<RigApp client={client} />);
     await open("settings");
+    await section("Account");
     fireEvent.click(await screen.findByRole("button", { name: "Delete account…" }));
     fireEvent.change(screen.getByLabelText("Type DELETE to confirm"), { target: { value: "DELETE" } });
     fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
@@ -201,6 +230,7 @@ describe("Settings", () => {
     const set = vi.fn(async () => {});
     render(<RigApp client={new DemoClient()} host={{ autostart: { get: async () => false, set } }} />);
     await open("settings");
+    await section("App");
     const sw = await screen.findByRole("switch", { name: /Start Rig with Windows/ });
     await waitFor(() => expect((sw as HTMLButtonElement).disabled).toBe(false));
     expect(sw.getAttribute("aria-checked")).toBe("false");
@@ -216,7 +246,7 @@ describe("Settings", () => {
     const recorder = { status: async () => status, set: async () => {}, probes: async () => [] as ProbeSpec[], approveAdmin: async () => [] as ProbeSpec[] };
     render(<RigApp client={new DemoClient()} host={{ autostart: { get: async () => false, set: async () => {} }, recorder }} />);
     await open("settings");
-    const app = within(await screen.findByRole("region", { name: "App" }));
+    const app = within(await section("App"));
     for (const name of ["Start Rig with Windows", "Background log"]) {
       const sw = await app.findByRole("switch", { name });
       expect(sw.className).toBe("switch set-toggle");
@@ -229,38 +259,15 @@ describe("Settings", () => {
     const { version } = rootPackage;
     const { unmount } = render(<RigApp client={new DemoClient()} />);
     await open("settings");
-    const about = await screen.findByRole("region", { name: "About" });
-    fireEvent.click(within(about).getByRole("button", { name: /^About/ }));
+    const about = await section("About");
     expect(within(about).getByText(`Rig ${version}`)).toBeTruthy();
     expect(within(about).queryByText("Server")).toBeNull();
     unmount();
 
     render(<RigApp client={new DemoClient()} host={{ server: "https://rig.example.com/api" }} />);
     await open("settings");
-    const folded = await screen.findByRole("region", { name: "About" });
-    fireEvent.click(within(folded).getByRole("button", { name: /^About/ }));
+    const folded = await section("About");
     expect(within(folded).getByText("Signs in and syncs with https://rig.example.com/api")).toBeTruthy();
-  });
-
-  // Escape folded nothing on the page: About, a row's Details or an upgrade's row stayed open until clicked again.
-  it("folds an opened section back with Escape, from its button or from inside it, and keeps the keyboard there", async () => {
-    render(<RigApp client={new DemoClient()} />);
-    await open("settings");
-    const about = await screen.findByRole("region", { name: "About" });
-    const button = within(about).getByRole("button", { name: /^About/ });
-    fireEvent.click(button);
-    button.focus();
-    fireEvent.keyDown(button, { key: "Escape" });
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-    expect(document.activeElement).toBe(button);
-    fireEvent.click(button);
-    // Anything inside what it opened: the version line, made focusable as a reader might land on it.
-    const inside = within(about).getByText(/^Rig /);
-    inside.tabIndex = -1;
-    inside.focus();
-    fireEvent.keyDown(inside, { key: "Escape" });
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-    expect(document.activeElement).toBe(button);
   });
 
   it("finds the version in Ctrl K search", async () => {
@@ -272,21 +279,17 @@ describe("Settings", () => {
     await waitFor(() => expect(location.hash).toBe("#settings"));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const about = await screen.findByRole("region", { name: "About" });
-    expect(within(about).getByRole("button", { name: /^About/ }).getAttribute("aria-expanded")).toBe("true");
     expect(within(about).getByText(/^Rig \d/)).toBeTruthy();
   });
 
-  it("puts the settings people change most first and folds the rarely needed ones", async () => {
+  it("puts the settings people change most first, and gives the rarely needed ones a screen of their own", async () => {
     render(<RigApp client={new DemoClient()} />);
     await open("settings");
     await screen.findByRole("region", { name: "Appearance" });
-    const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(titles.slice(0, 4)).toEqual(["Appearance", "Units", "Notifications", "Account"]);
-    for (const name of ["Your data", "About"]) {
-      const fold = within(screen.getByRole("region", { name }));
-      expect(fold.getByRole("button", { name: new RegExp(`^${name}`) }).getAttribute("aria-expanded")).toBe("false");
-    }
-    fireEvent.click(within(screen.getByRole("navigation", { name: /settings/i })).getByRole("button", { name: "About" }));
-    expect(within(screen.getByRole("region", { name: "About" })).getByText(/^Rig \d/)).toBeTruthy();
+    const nav = within(screen.getByRole("navigation", { name: "Settings sections" }));
+    expect(nav.getAllByRole("button").map((b) => b.textContent).slice(0, 4)).toEqual(["Appearance", "Units", "Notifications", "Account"]);
+    expect(screen.queryByText(/^Rig \d/)).toBeNull();
+    const about = await section("About");
+    expect(within(about).getByText(/^Rig \d/)).toBeTruthy();
   });
 });

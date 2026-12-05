@@ -14,8 +14,8 @@ const ownKind: Record<string, ManualKind> = { case: "case", psu: "psu", cpu: "co
 const askFirst = new Set(["case", "psu"]);
 
 /**
- * The Manual tab of a part on My PC: its own manual, the pages of the board's manual about it,
- * and a box at the bottom to ask about the part.
+ * The Manual tab of a part on My PC: its own manual and the pages of the board's manual about it on the left, and a
+ * box to ask about the part on the right (under them on a narrow screen). Nothing sticks: the page scrolls as one.
  */
 export function PartManual({ id, about }: { id: string; about: string }) {
   const pc = useStillPC();
@@ -35,8 +35,11 @@ export function PartManual({ id, about }: { id: string; about: string }) {
     ? <AddManual key={id} part={key} kind={kind} maker={part?.maker} model={part?.model} onDone={adding ? () => setAdding(false) : undefined}
       intro={askFirst.has(id) ? `Windows can't see which ${name} this is. Tell Rig the model and it finds the maker's manual.` : `Tell Rig the model of the ${name} and it finds the maker's manual.`} />
     : null;
+  const fromManual = !!(row?.manual?.indexed || related);
   return (
     <div className="mn-part">
+     <div className="mn-part-in">
+      <div className="mn-part-main">
       {row && <ManualCard row={row} store={state.store} compact prefer={helpsWith[id]} outline />}
       {add}
       {related && (
@@ -50,7 +53,13 @@ export function PartManual({ id, about }: { id: string; about: string }) {
       )}
       {kind && !row && !add && <button type="button" className="linkish mn-add-own" onClick={() => setAdding(true)}>Add this {name}'s own manual</button>}
       {!row && !related && !kind && <p className="muted">Rig doesn't keep a manual for this part.</p>}
-      <AskManual about={about} fromManual={!!(row?.manual?.indexed || related)} />
+      </div>
+      <section className="mn-part-ask" aria-labelledby="mn-ask-h">
+        <h3 id="mn-ask-h" className="mn-ask-h">Ask Rig</h3>
+        <p className="faint mn-ask-note">{fromManual ? "Answers say which page they came from." : "Rig answers from what it knows about this part."}</p>
+        <AskManual about={about} fromManual={fromManual} />
+      </section>
+     </div>
     </div>
   );
 }

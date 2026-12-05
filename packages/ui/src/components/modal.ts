@@ -1,13 +1,31 @@
 import { useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
 
+/** How many layers are open, so the page stays locked until the last one closes. */
+let locks = 0;
 /**
- * While a dialog is open, everything outside it is inert, so Tab and a screen reader stay inside it,
- * and focus goes back to where it was when it closes.
+ * Holds the page still under a layer: the wheel, a swipe or PageDown over the scrim no longer scroll the page behind,
+ * which stays where it was. The page's scrollbar gutter is kept (base.css), so nothing shifts sideways.
+ */
+export function lockPage(): () => void {
+  const root = document.documentElement;
+  if (locks++ === 0) { root.style.overflow = "hidden"; root.style.overscrollBehavior = "none"; }
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    if (--locks === 0) { root.style.overflow = ""; root.style.overscrollBehavior = ""; }
+  };
+}
+
+/**
+ * While a dialog is open, everything outside it is inert, so Tab and a screen reader stay inside it, the page behind
+ * holds still, and focus goes back to where it was when it closes.
  */
 export function useModal(ref: RefObject<HTMLElement | null>, open: boolean) {
   useLayoutEffect(() => {
     const box = ref.current;
     if (!open || !box) return;
+    const unlock = lockPage();
     // Where focus goes back to. Not the page body, and not a control inside the dialog itself, which an autofocused button
     // already took before this runs (a dialog opened from Ctrl K, whose box is gone by then): with neither, the section
     // or the page's main area below takes it.
@@ -23,6 +41,7 @@ export function useModal(ref: RefObject<HTMLElement | null>, open: boolean) {
     // section it was in, so it never falls to the page.
     const area = back?.closest<HTMLElement>("section, [role=region], [role=dialog]") ?? null;
     return () => {
+      unlock();
       made.forEach((s) => { s.inert = false; });
       if (back?.isConnected) {
         back.focus({ preventScroll: true });
@@ -53,7 +72,9 @@ export function arrowKeys(role: "menuitem" | "tab" | "radio") {
   const nexts = role === "tab" ? ["ArrowRight"] : role === "radio" ? ["ArrowRight", "ArrowDown"] : ["ArrowDown"];
   const prevs = role === "tab" ? ["ArrowLeft"] : role === "radio" ? ["ArrowLeft", "ArrowUp"] : ["ArrowUp"];
   return (e: KeyboardEvent<HTMLElement>) => {
-    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(`[role="${role}"]`)).filter((el) => role !== "radio" || el.getAttribute("aria-disabled") !== "true");
+    // A menu's items include the ones that tick, like an order to sort by.
+    const sel = role === "menuitem" ? '[role="menuitem"], [role="menuitemradio"]' : `[role="${role}"]`;
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(sel)).filter((el) => role !== "radio" || el.getAttribute("aria-disabled") !== "true");
     const at = items.indexOf(document.activeElement as HTMLElement);
     const to = nexts.includes(e.key) ? (at + 1) % items.length : prevs.includes(e.key) ? (at - 1 + items.length) % items.length : e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : -1;
     if (to < 0 || !items.length) return;

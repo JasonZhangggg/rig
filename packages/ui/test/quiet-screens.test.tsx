@@ -74,21 +74,28 @@ describe("Upgrades", () => {
   const prices = () => within(screen.getByRole("list", { name: /Memory that could go in Atlas/ })).getAllByRole("listitem")
     .map((li) => Number(li.textContent!.match(/\$([\d,]+)/)![1].replace(/,/g, "")));
 
-  it("orders the parts with one row of buttons, the order in use pressed", async () => {
+  it("orders the parts from one Sort menu beside the search, the order in use ticked", async () => {
     await show("upgrades");
-    fireEvent.click(await within(screen.getByRole("navigation", { name: "Kinds of part" })).findByRole("button", { name: /Memory/ }));
+    fireEvent.click(await within(await screen.findByRole("navigation", { name: "Kinds of part" })).findByRole("button", { name: /Memory/ }));
     expect(screen.queryByRole("combobox")).toBeNull();
-    const sort = screen.getByRole("group", { name: "Sort" });
-    expect(within(sort).getByRole("button", { name: "Best fit" }).getAttribute("aria-pressed")).toBe("true");
+    const sortBy = (name: string) => {
+      fireEvent.click(screen.getByRole("button", { name: /^Sort:/ }));
+      const menu = within(screen.getByRole("menu", { name: "Sort" }));
+      fireEvent.click(menu.getByRole("menuitemradio", { name }));
+    };
+    expect(screen.getByRole("button", { name: "Sort: Best fit" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Sort:/ }));
+    expect(within(screen.getByRole("menu", { name: "Sort" })).getByRole("menuitemradio", { name: "Best fit" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /^Sort:/ }));
 
-    fireEvent.click(within(sort).getByRole("button", { name: "Highest price" }));
-    expect(within(sort).getByRole("button", { name: "Highest price" }).getAttribute("aria-pressed")).toBe("true");
-    expect(within(sort).getByRole("button", { name: "Best fit" }).getAttribute("aria-pressed")).toBe("false");
+    sortBy("Highest price");
+    expect(screen.getByRole("button", { name: "Sort: Highest price" })).toBeTruthy();
+    expect(screen.queryByRole("menu", { name: "Sort" })).toBeNull();
     const high = prices();
     expect(high.length).toBeGreaterThan(1);
     expect([...high].sort((a, b) => b - a)).toEqual(high);
 
-    fireEvent.click(within(sort).getByRole("button", { name: "Lowest price" }));
+    sortBy("Lowest price");
     const low = prices();
     expect([...low].sort((a, b) => a - b)).toEqual(low);
   });

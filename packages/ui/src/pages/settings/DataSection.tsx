@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { exportFileName } from "@rig/core";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
-import { SettingRow } from "./parts";
+import { SettingRow, SettingsGroup } from "./parts";
 
 /** Hands the browser a file to save. */
 function saveFile(name: string, text: string) {
@@ -39,12 +39,14 @@ export function DataSection() {
 
   return (
     <>
-      <SettingRow title="Download my data"
+      <SettingsGroup>
+        <SettingRow title="Download my data"
         body={thisPCOnly
           ? `One file with this ${word}'s parts, settings, changes, readings and recordings.`
           : "One file with every PC on your account: parts, settings, changes, readings and recordings."}>
         <button className="btn sm ghost" type="button" onClick={download} disabled={busy}>{busy ? "Preparing…" : "Download my data"}</button>
-      </SettingRow>
+        </SettingRow>
+      </SettingsGroup>
       {error && <div className="callout warn" role="alert">{error}</div>}
     </>
   );

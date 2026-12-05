@@ -33,12 +33,15 @@ export const WAYS: Record<AiMode, Way> = {
   },
 };
 
-/** What a way costs. The picker says each once, over the ways it's true of. */
-export const COSTS: { label: string; modes: AiMode[] }[] = [
-  { label: "Uses your Claude plan", modes: ["mcp", "claude-code"] },
-  { label: "Billed by Anthropic as you use it", modes: ["api-key"] },
-];
-/** Over the ways the website can't run. */
+/** What a way costs, as its row's grey line in the picker. */
+export const COST: Record<AiMode, string> = {
+  mcp: "Uses your Claude plan",
+  "claude-code": "Uses your Claude plan",
+  "api-key": "Billed by Anthropic as you use it",
+};
+/** The way Rig suggests, first in the picker and what Continue picks when nothing is picked yet. */
+export const RECOMMENDED: AiMode = "mcp";
+/** The grey line of a way the website can't run. */
 export const APP_ONLY = "Only in the Rig app on your Windows PC";
 
 /** Which way answers, for the line on Ask. */

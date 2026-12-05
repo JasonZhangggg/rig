@@ -1,4 +1,4 @@
-// The sections of Settings, in order, the ones people change most first. A new
+// The sections of Settings, in order, the ones people change most first, shown one at a time. A new
 // section is one entry here: the page, its side list and the Ctrl K search all read this list.
 
 import type { ComponentType } from "react";
@@ -13,7 +13,7 @@ import { NotificationsSection } from "./NotificationsSection";
 import { UnitsSection } from "./UnitsSection";
 import { UpdatesSection } from "./UpdatesSection";
 
-export { FoldedSection, SettingRow, SettingsGroup, SettingsSection, sectionAnchor } from "./parts";
+export { SettingRow, SettingsGroup, sectionAnchor } from "./parts";
 export { focusSection, onFocusSection, onSectionInView, peekFocusSection, sectionInView, setSectionInView, takeFocusSection } from "./focus";
 
 export interface SettingsSectionDef {
@@ -26,8 +26,6 @@ export interface SettingsSectionDef {
   lineOnPage?: true;
   /** Extra words that find this section in Ctrl K search. */
   keywords: string;
-  /** Rarely needed: folded to one line at the bottom until it's opened. */
-  folded?: boolean;
   /** Which small label it sits under in the Settings sidebar. */
   group: SettingsGroupId;
   /** Its 16px icon in the Settings sidebar, a path on a 20px grid. */
@@ -52,6 +50,6 @@ export const settingsSections: SettingsSectionDef[] = [
   { id: "app", title: "App", group: "device", icon: "M3 4.5h14v11H3zM3 8h14M5.5 6.2h.01M7.5 6.2h.01", intro: (word) => `How the Rig app runs on this ${word}.`, keywords: "app startup start with windows launch login autostart", show: ({ host }) => !!host.autostart, Body: AppSection },
   { id: "updates", title: "Updates", group: "device", icon: "M10 3.5v9M6.5 9 10 12.5 13.5 9M4 16.5h12", intro: "Which version of Rig this is, and getting the newest one.", keywords: "update updates upgrade new version newest latest install check release download", show: ({ host }) => !!host.updates, Body: UpdatesSection },
   { id: "account", title: "Account", group: "account", icon: "M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4.5 17a5.5 5.5 0 0 1 11 0", intro: "Who's signed in.", keywords: "account sign in sign out email delete remove", Body: AccountSection },
-  { id: "data", title: "Your data", group: "account", icon: "M4 5.5C4 4.4 6.7 3.5 10 3.5s6 .9 6 2-2.7 2-6 2-6-.9-6-2zM4 5.5v9c0 1.1 2.7 2 6 2s6-.9 6-2v-9M4 10c0 1.1 2.7 2 6 2s6-.9 6-2", intro: "A copy of everything Rig keeps for you.", folded: true, keywords: "data download export backup json history copy", show: ({ client }) => !!client.exportData, Body: DataSection },
-  { id: "about", title: "About", group: "about", icon: "M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM10 9v4.5M10 6.5v.01", intro: "Which version of Rig this is, and its logs.", folded: true, keywords: "about version release build number server logs log rig.log folder file open debug troubleshoot bug report support", Body: AboutSection },
+  { id: "data", title: "Your data", group: "account", icon: "M4 5.5C4 4.4 6.7 3.5 10 3.5s6 .9 6 2-2.7 2-6 2-6-.9-6-2zM4 5.5v9c0 1.1 2.7 2 6 2s6-.9 6-2v-9M4 10c0 1.1 2.7 2 6 2s6-.9 6-2", intro: "A copy of everything Rig keeps for you.", lineOnPage: true, keywords: "data download export backup json history copy", show: ({ client }) => !!client.exportData, Body: DataSection },
+  { id: "about", title: "About", group: "about", icon: "M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM10 9v4.5M10 6.5v.01", intro: "Which version of Rig this is, and its logs.", keywords: "about version release build number server logs log rig.log folder file open debug troubleshoot bug report support", Body: AboutSection },
 ];

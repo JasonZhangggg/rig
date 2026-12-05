@@ -23,7 +23,8 @@ export function NotificationSettings({ desktop = false, children }: { desktop?: 
           const on = !off.includes(r.kind);
           const id = `alert-kind-${r.kind}`;
           return (
-            <SettingRow key={r.kind} id={id} title={r.label} body={r.description}>
+            // One line per row: the kind's name says it; what exactly sets it off is its tooltip.
+            <SettingRow key={r.kind} id={id} title={r.label} hint={r.description}>
               <button type="button" className="switch set-toggle" role="switch" aria-checked={on} aria-labelledby={id} onClick={() => setAlertKind(r.kind, !on)}><i /></button>
             </SettingRow>
           );
