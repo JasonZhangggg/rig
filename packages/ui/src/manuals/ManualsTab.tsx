@@ -85,8 +85,8 @@ function Drivers() {
               tag={newer ? <span className="chip warn">{r.latest} is out</span> : null}
               action={<>
                 {/* Unless Rig already knows a newer one is out, the first question is whether there is one, so that's always offered. */}
-                {r.ask && !newer && <button type="button" className="btn sm" onClick={() => ask(r.ask!.question)}>{r.ask.label}</button>}
-                {r.link && <a className="btn sm" href={r.link.href} target="_blank" rel="noreferrer">{r.link.label}</a>}
+                {r.ask && !newer && <button type="button" className="btn ghost sm" onClick={() => ask(r.ask!.question)}>{r.ask.label}</button>}
+                {r.link && <a className="btn ghost sm" href={r.link.href} target="_blank" rel="noreferrer">{r.link.label}</a>}
               </>} />
           );
         })}

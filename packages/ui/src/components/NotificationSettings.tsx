@@ -15,8 +15,8 @@ export function NotificationSettings({ desktop = false, children }: { desktop?: 
     <>
       <p className="muted notify-note">
         {desktop
-          ? "At the top of Things to look at, and a Windows notification while Rig is in the background. For this device."
-          : "At the top of Things to look at, and from the Rig app on each PC. For this device."}
+          ? "On Home, and as a Windows notification while Rig is in the background."
+          : "On Home, and from the Rig app on each PC."}
       </p>
       <SettingsGroup>
         {alertRules.map((r) => {

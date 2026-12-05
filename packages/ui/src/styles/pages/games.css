@@ -43,7 +43,8 @@
 .gm-empty-list li { display: flex; flex-direction: column; gap: 2px; }
 .gm-empty-list b { font-weight: 500; }
 
-.gm-back { margin: 0 0 10px -13px; }
+/* In the head's grid the button would stretch and center its words; it keeps to its words, at the left edge. */
+.gm-back { justify-self: start; margin: 0 0 2px calc(-1 * var(--hang)); }
 .gm-back svg { width: 16px; height: 16px; }
 .gm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
@@ -104,7 +105,7 @@
 
 .gm-heat-story { grid-area: story; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .gm-heat-story .label.look { color: var(--look-text); font-weight: 500; }
-.gm-heat-h { margin: 0; font: 500 clamp(1.5rem, 1.9vw, 1.85rem)/1.12 var(--font); letter-spacing: -.01em; text-wrap: balance; }
+.gm-heat-h { margin: 0; font: 500 20px/1.25 var(--font); letter-spacing: -.01em; text-wrap: balance; }
 .gm-heat-story > p { margin: 0; text-wrap: pretty; }
 .gm-heat-compare { display: grid; grid-template-columns: auto auto auto; justify-content: start; align-items: center; gap: 6px 18px; margin-top: 4px; padding: 14px 0; border-block: 1px solid var(--line); }
 .gm-heat-compare > .label { grid-column: 1 / -1; }

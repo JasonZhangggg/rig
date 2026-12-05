@@ -80,7 +80,7 @@ function OpenStartupApps() {
           <h2 id="su-title" className="plain-h">Startup apps</h2>
           <p className="muted">
             {pc.apps
-              ? `${startsNow} of ${apps.length} start with Windows. Turning one off doesn't remove it: it still opens when you start it yourself.`
+              ? `${startsNow} of ${apps.length} start with Windows. Turning one off doesn't remove it.`
               : `Rig hasn't read which apps start with Windows on ${pc.name} yet.`}
           </p>
           {canChange && suggested.length > 0 && (

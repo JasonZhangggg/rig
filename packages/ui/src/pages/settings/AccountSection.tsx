@@ -21,8 +21,8 @@ export function AccountSection() {
   if (!a) {
     return (
       <SettingsGroup>
-        <SettingRow title="Not signed in" body={`Sign in to see this ${word} from any browser and keep its history if you reinstall.`}>
-          <a className="btn sm" href="#signin">Sign in</a>
+        <SettingRow title="Not signed in" body={`See this ${word} from any browser, and keep its history.`}>
+          <a className="btn sm primary" href="#signin">Sign in</a>
         </SettingRow>
       </SettingsGroup>
     );
@@ -41,7 +41,7 @@ export function AccountSection() {
       {/* What can't be undone sits apart, last, in its own box. */}
       {demo ? (
         <SettingsGroup danger>
-          <SettingRow title="Delete account" body="This is the demo account, so it can't be deleted. On your own account, this removes it with every PC and its history.">
+          <SettingRow title="Delete account" body="This is the demo account, so it can't be deleted.">
             <button className="btn ghost sm is-danger" type="button" disabled>Delete account</button>
           </SettingRow>
         </SettingsGroup>

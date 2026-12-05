@@ -127,7 +127,7 @@ function Waiting({ fixes, rows }: { fixes: Issue[]; rows: Record<string, DiffRow
       <Rows timeline>
         {fixes.map((i) => (
           <Row key={i.id} name={i.title} title={i.title} meta="Nothing changes until you say yes." mark="look" markLabel="Waiting for your review."
-            action={<button className="btn sm" type="button" aria-label={`Review: ${i.title}`} disabled={reading === i.id} onClick={() => open(i)}>{reading === i.id ? "Reading settings…" : "Review"}</button>}
+            action={<button className="btn sm primary" type="button" aria-label={`Review: ${i.title}`} disabled={reading === i.id} onClick={() => open(i)}>{reading === i.id ? "Reading settings…" : "Review"}</button>}
             details={<>
               <p className="muted">{i.body}</p>
               {rows[i.id]?.length ? <div className="diff-wrap"><DiffTable rows={rows[i.id]} /></div> : null}
@@ -166,7 +166,7 @@ function OffForNow() {
           <Row key={r.changeId} name={r.row.name} title={`${r.row.name} is off`} meta={<Countdown dueAt={r.dueAt} kept={r.kept} />}
             action={<>
               {!r.kept && keeping !== r.changeId && <button className="btn ghost sm" type="button" disabled={busy === r.changeId} onClick={() => setKeeping(r.changeId)}>Keep it off…</button>}
-              <button className="btn sm" type="button" disabled={busy === r.changeId} onClick={() => on(r.changeId)}>{busy === r.changeId ? "Working…" : TURN_BACK_ON}</button>
+              <button className="btn sm primary" type="button" disabled={busy === r.changeId} onClick={() => on(r.changeId)}>{busy === r.changeId ? "Working…" : TURN_BACK_ON}</button>
             </>} />
         ))}
       </Rows>
@@ -217,7 +217,7 @@ function Entry({ c }: { c: Change }) {
   return (
     <Row name={c.title} title={c.title} meta={meta} time={clock(c.at)} at={c.at}
       mark={c.status === "undone" ? "hollow" : "dot"} tag={c.status === "undone" && <StatusChip status="undone" />}
-      action={client.caps.applyChanges && canToggle && <button className="btn sm" type="button" aria-label={busy ? undefined : `${word}: ${c.title}`} disabled={busy} onClick={toggle}>{word}</button>}
+      action={client.caps.applyChanges && canToggle && <button className="btn sm ghost" type="button" aria-label={busy ? undefined : `${word}: ${c.title}`} disabled={busy} onClick={toggle}>{word}</button>}
       details={<>
         {(c.why || c.result) && <p className="muted">{[c.why, c.result].filter(Boolean).join(" ")}</p>}
         {c.diff.length > 0 && <div className="diff-wrap"><DiffTable rows={c.diff} done={c.status} /></div>}

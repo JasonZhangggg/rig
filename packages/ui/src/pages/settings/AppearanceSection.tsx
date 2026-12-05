@@ -28,7 +28,7 @@ export function AppearanceSection() {
             <ul>{partKey.map(([k, name]) => <li key={k}><i data-c={k} aria-hidden="true" />{name}</li>)}</ul>
           </div>
         </div>
-        <SettingRow id="look-apart" title="Easier to tell apart" body="For color blindness: blue for running well, yellow for needs a look and a darker red for a problem.">
+        <SettingRow id="look-apart" title="Easier to tell apart" body="For color blindness: blue, yellow and a darker red.">
           <button type="button" className="switch set-toggle" role="switch" aria-checked={look.colors === "apart"} aria-labelledby="look-apart" onClick={() => setAppearance({ colors: look.colors === "apart" ? "standard" : "apart" })}><i /></button>
         </SettingRow>
       </SettingsGroup>

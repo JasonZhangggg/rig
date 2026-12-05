@@ -12,8 +12,8 @@ export function AiSection() {
   if (!mode) {
     return (
       <SettingsGroup>
-        <SettingRow id="ai-now" title="Not chosen yet" body="Rig works as usual until you choose. Ask, manuals and game checks say how to set it up.">
-          {mode === null && <button type="button" className="btn sm" onClick={() => store.openPicker()}>Choose</button>}
+        <SettingRow id="ai-now" title="Not chosen yet" body="Ask, manuals and game checks use it. Everything else works without it.">
+          {mode === null && <button type="button" className="btn sm primary" onClick={() => store.openPicker()}>Choose</button>}
         </SettingRow>
       </SettingsGroup>
     );

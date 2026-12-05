@@ -31,7 +31,7 @@ export function Tuning({ game }: { game: Game }) {
           {game.settings.length > 0 && <div className="diff-wrap"><DiffTable rows={game.settings} /></div>}
           {game.settings.length > 0 && (
             <div style={{ display: "flex", justifyContent: "flex-end" }}>
-              <button className="btn sm" type="button" onClick={() => ask(`How do I set ${game.settings.map((s) => `${s[0]} to ${s[2]}`).join(", ")} in ${game.name}?`)}>How to set these</button>
+              <button className="btn sm ghost" type="button" onClick={() => ask(`How do I set ${game.settings.map((s) => `${s[0]} to ${s[2]}`).join(", ")} in ${game.name}?`)}>How to set these</button>
             </div>
           )}
         </div>

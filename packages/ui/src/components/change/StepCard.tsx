@@ -304,7 +304,7 @@ export function RefusedCard({ step, verdict, place, onSteps }: { step: HelperSte
       {step.kind === "command" && <Scripts cmd={step.cmd} />}
       <div className="proposal-foot">
         <span className="faint">You can still do this yourself.</span>
-        <button className="btn sm" type="button" onClick={onSteps}>Show me the steps</button>
+        <button className="btn sm primary" type="button" onClick={onSteps}>Show me the steps</button>
       </div>
     </Frame>
   );

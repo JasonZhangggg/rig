@@ -41,9 +41,9 @@ export function DataSection() {
     <>
       <SettingRow title="Download my data"
         body={thisPCOnly
-          ? `A file with this ${word}'s parts, settings, change log, every temperature reading it has kept, its Windows errors and its recordings.`
-          : "A file with every PC on your account: parts, settings, change log, temperature history, Windows errors and recordings."}>
-        <button className="btn sm" type="button" onClick={download} disabled={busy}>{busy ? "Preparing…" : "Download my data"}</button>
+          ? `One file with this ${word}'s parts, settings, changes, readings and recordings.`
+          : "One file with every PC on your account: parts, settings, changes, readings and recordings."}>
+        <button className="btn sm ghost" type="button" onClick={download} disabled={busy}>{busy ? "Preparing…" : "Download my data"}</button>
       </SettingRow>
       {error && <div className="callout warn" role="alert">{error}</div>}
     </>
