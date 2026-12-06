@@ -206,3 +206,6 @@ button.fp-rec-txt { cursor: pointer; }
 .fp-search { border-radius: 8px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--hair); }
 .fp-search kbd { border-color: var(--hair); }
 .fp-logo { border-radius: 8px; }
+
+/* The page you're on: its icon in the accent on the soft grey fill; every other icon stays grey. */
+.fp-item:is([aria-current="page"], [aria-current="location"]) svg { color: var(--accent); }
