@@ -11,11 +11,11 @@
 
   /* The ground is the window and the sidebar on it. The band is one step down, for what sits on the ground.
      Pages are on the surface; --bg is the quiet fill inside them (wells, tracks, a hovered row). */
-  --ground: #FFFFFF;
-  --band: #EDEDED;
-  --bg: #F7F7F7;
+  --ground: #F5F5F7;
+  --band: #E8E8ED;
+  --bg: #F2F2F7;
   --surface: #FFFFFF;
-  --surface-2: #F7F7F7;
+  --surface-2: #F2F2F7;
   /* A quiet fill on the ground itself, and the one inside a card. */
   --well: color-mix(in srgb, var(--text) 6%, var(--ground));
   --card-well: var(--surface-2);
@@ -139,7 +139,7 @@
   /* The page's own panel, floating on the ground: rounder than anything inside it. */
   --r-panel: 18px;
   /* A card on the ground, and a glass panel. */
-  --r-card: 14px;
+  --r-card: 20px;
   --r-sm: 6px;
   /* A text field, a menu, and a dialog or the Ctrl K box: each a step rounder than what sits inside it. */
   /* Worked out from --r and --r-sm, so Settings' corner choice (appearance.ts) carries to them too. */
@@ -170,7 +170,7 @@
   --shadow-panel: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 28px rgba(0, 0, 0, .06);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .05);
   --shadow-lg: 0 16px 48px rgba(0, 0, 0, .14), 0 2px 6px rgba(0, 0, 0, .06);
-  --shadow-card: 0 0 0 1px var(--hair);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .05), 0 2px 12px rgba(0, 0, 0, .04);
   --card: var(--surface);
   /* What every other shadow is mixed from. */
   --shade: #000000;
