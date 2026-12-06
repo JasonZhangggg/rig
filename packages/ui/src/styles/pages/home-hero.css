@@ -207,8 +207,8 @@
 
 /* A: one thick ring. */
 .f-hv-thick .f-ring { width: clamp(84px, min(40cqi, 82cqh), 150px); }
-.f-hv-thick .f-ring .tr { stroke: var(--s-dim); stroke-width: 16; }
-.f-hv-thick .f-ring .vl { stroke: var(--accent); stroke-width: 16; stroke-linecap: butt; }
+.f-hv-thick .f-ring .tr { stroke: var(--s-dim); stroke-width: 6.4; }
+.f-hv-thick .f-ring .vl { stroke: var(--accent); stroke-width: 6.4; stroke-linecap: round; }
 .f-hv-thick .f-ring b { font-weight: 600; letter-spacing: -.03em; }
 
 /* B: no ring. The score, and a thick bar under it. */
@@ -217,7 +217,7 @@
 .f-hv-fig { display: flex; align-items: baseline; gap: 6px; }
 .f-hv-fig b { font: 600 clamp(32px, min(14cqi, 26cqh), 52px)/1 var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .f-hv-fig span { color: var(--text-3); font-size: 14px; font-weight: 500; }
-.f-hv-track { display: block; height: 14px; border-radius: 999px; background: var(--s-dim); overflow: hidden; }
+.f-hv-track { display: block; height: 8px; border-radius: 999px; background: var(--s-dim); overflow: hidden; }
 .f-hv-track > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left; animation: f-bar-in 600ms cubic-bezier(0.23, 1, 0.32, 1) both; }
 .f-health[data-level="look"] .f-hv-track > i { background: var(--look); }
 @keyframes f-bar-in { from { transform: scaleX(0); } }
@@ -225,6 +225,6 @@
 /* C: no ring. A thick half gauge with the score sitting in it. */
 .f-hv-gauge { position: relative; flex: none; width: clamp(120px, min(48cqi, 120cqh), 190px); display: grid; justify-items: center; }
 .f-hv-gauge svg { width: 100%; display: block; overflow: visible; }
-.f-hv-gauge .tr { fill: none; stroke: var(--s-dim); stroke-width: 14; stroke-linecap: round; }
-.f-hv-gauge .vl { fill: none; stroke: var(--accent); stroke-width: 14; stroke-linecap: round; }
+.f-hv-gauge .tr { fill: none; stroke: var(--s-dim); stroke-width: 5; stroke-linecap: round; }
+.f-hv-gauge .vl { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
 .f-hv-gauge b { position: absolute; bottom: 2px; font: 600 clamp(26px, min(10cqi, 20cqh), 40px)/1 var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
