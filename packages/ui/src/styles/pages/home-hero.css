@@ -140,12 +140,6 @@
 .pl-stat b, .f-live-list > li > b { font: 500 24px/1.1 var(--font); letter-spacing: -.02em; }
 
 /* Health: a thin ink ring and the score in medium. Red only when the score is poor. */
-.f-ring .tr, .f-health-ring .f-ring .tr { stroke: var(--s-dim); stroke-width: 6; }
-.f-ring .vl, .f-health-ring .f-ring .vl { stroke: var(--text); stroke-width: 6; }
-.f-health[data-level="look"] .f-ring .vl, .f-health[data-level="look"].f-health-ring .f-ring .vl { stroke: var(--look); }
-.f-health-ring .f-ring b, .f-health[data-level="look"].f-health-ring .f-ring b { font-weight: 500; font-size: clamp(20px, min(9cqi, 18cqh), 36px); letter-spacing: -.02em; }
-.f-health-ring h2 { font: 500 14px/1.35 var(--font); }
-.f-health-ring .f-ring { width: clamp(64px, min(30cqi, 66cqh), 120px); }
 
 /* Things to look at as task rows: the title, its why in grey, a small mark, and a hairline between. */
 .f-todo-row { padding: 10px 8px; border-radius: 8px; }
@@ -155,7 +149,8 @@
 .f-todo-row small, .f-todo-row small.f-todo-fig { color: var(--text-3); font-size: 12.5px; line-height: 18px; }
 .f-todo-ico::before { background: var(--text-3); }
 .f-todo-row:is(.warn, .bad) .f-todo-ico::before { background: var(--look); }
-.f-todo-asks { border-top-color: var(--hair); }
+.f-todo-asks { margin-top: 8px; padding-top: 10px; border-top-color: var(--hair); }
+.f-todo-asks > div { gap: 0; }
 .f-todo-asks h3 { color: var(--text-3); font: 500 12px/16px var(--font); }
 .f-todo-asks button { color: var(--text-2); font-weight: 400; }
 @media (hover: hover) and (pointer: fine) { .f-todo-asks button:hover { color: var(--text); } }
@@ -192,80 +187,37 @@
 
 /* The blue take: Rig's blue as the selective highlight, on the quiet monochrome look. */
 .f-act.primary { background: var(--accent); color: var(--accent-text); }
-.f-ring .vl, .f-health-ring .f-ring .vl { stroke: var(--accent); }
 .pl-fc-row.today:not(.top) .pl-fc-range { background: var(--accent); }
 .pl-fc-row.today:not(.top) .pl-fc-dot { box-shadow: 0 0 0 1.5px var(--accent); }
 .f-store { --st-0: var(--accent); }
 .bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--accent); }
 
-/* Health, three looks on the white tile. Each draws its blue in once when Home opens, and red takes it when the score is poor. */
-.f-health-ring .vl { animation: f-ring-in 600ms cubic-bezier(0.23, 1, 0.32, 1) both; }
-.f-health[data-level="look"] .vl { stroke: var(--look) !important; }
-@keyframes f-ring-in { from { stroke-dasharray: 0 100; } }
-@media (prefers-reduced-motion: reduce) { .f-health-ring .vl, .f-hv-track > i { animation: none !important; } }
-.f-health-ring h2 { font: 600 17px/1.3 var(--font); }
-
-/* A: one thick ring. */
-.f-hv-thick .f-ring { width: clamp(84px, min(40cqi, 82cqh), 150px); }
-.f-hv-thick .f-ring .tr { stroke: var(--s-dim); stroke-width: 6.4; }
-.f-hv-thick .f-ring .vl { stroke: var(--accent); stroke-width: 6.4; stroke-linecap: round; }
-.f-hv-thick .f-ring b { font-weight: 600; letter-spacing: -.03em; }
-
-/* B: no ring. The score, and a thick bar under it. */
-.f-hv-bar { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
-.f-hv-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.f-hv-fig { display: flex; align-items: baseline; gap: 6px; }
-.f-hv-fig b { font: 600 clamp(32px, min(14cqi, 26cqh), 52px)/1 var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.f-hv-fig span { color: var(--text-3); font-size: 14px; font-weight: 500; }
-.f-hv-track { display: block; height: 8px; border-radius: 999px; background: var(--s-dim); overflow: hidden; }
-.f-hv-track > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left; animation: f-bar-in 600ms cubic-bezier(0.23, 1, 0.32, 1) both; }
-.f-health[data-level="look"] .f-hv-track > i { background: var(--look); }
+/* Health opens like every other widget: its name small with its icon, the score large, a bar in the accent, then what
+   the score is made of in the same quiet list as Storage's drives. Red only for a part that needs a look. */
+.dw .f-hcard { height: 100%; display: flex; flex-direction: column; gap: 14px; }
+.f-hcard .f-hv-track { flex: none; display: block; height: 8px; border-radius: 999px; background: var(--s-dim); overflow: hidden; }
+.f-hcard .f-hv-track > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left; animation: f-bar-in 600ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.f-hcard[data-level="look"] .f-hv-track > i { background: var(--look); }
 @keyframes f-bar-in { from { transform: scaleX(0); } }
-
-/* C: no ring. A thick half gauge with the score sitting in it. */
-.f-hv-gauge { position: relative; flex: none; width: clamp(120px, min(48cqi, 120cqh), 190px); display: grid; justify-items: center; }
-.f-hv-gauge svg { width: 100%; display: block; overflow: visible; }
-.f-hv-gauge .tr { fill: none; stroke: var(--s-dim); stroke-width: 5; stroke-linecap: round; }
-.f-hv-gauge .vl { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
-.f-hv-gauge b { position: absolute; bottom: 2px; font: 600 clamp(26px, min(10cqi, 20cqh), 40px)/1 var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-
-/* Health one row tall: the score, the label and the link on one line, the bar or ring small beside them. */
-@container wbox (max-height: 100px) {
-  .f-hv-bar { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; align-content: center; column-gap: 12px; row-gap: 10px; }
-  .f-hv-bar .f-hv-head { display: contents; }
-  .f-hv-bar .f-hv-head h2 { grid-column: 1; grid-row: 1; }
-  .f-hv-bar .f-hv-fig { grid-column: 2; grid-row: 1; }
-  .f-hv-bar .f-link { grid-column: 3; grid-row: 1; }
-  .f-hv-bar .f-hv-track { grid-column: 1 / -1; grid-row: 2; }
-  .f-hv-fig b { font-size: 26px; }
-  .f-hv-fig span { font-size: 13px; }
-  .f-hv-thick .f-ring { width: clamp(40px, 90cqh, 64px); }
-  .f-hv-thick .f-ring b { font-size: 15px; }
-  .f-hv-gauge { width: clamp(64px, 150cqh, 110px); }
-  .f-hv-gauge b { font-size: 17px; bottom: 0; }
-}
-
-/* Health three rows tall: the ring or the gauge large on the left, and the score's parts filling the room beside it. */
-@container wbox (min-width: 300px) and (min-height: 220px) {
-  .dw[data-kind="health"] .f-health.f-health-ring:has(> .f-hparts) {
-    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; column-gap: 24px; row-gap: 4px;
-  }
-  .f-health-ring:has(> .f-hparts) .f-health-main { display: contents; }
-  .f-hparts[data-auto] { display: grid; }
-  .f-hv-thick:has(> .f-hparts) .f-ring { grid-column: 1; grid-row: 1 / -1; align-self: center; width: clamp(110px, min(40cqi, 76cqh), 150px); }
-  .f-hv-thick:has(> .f-hparts) .f-ring .tr, .f-hv-thick:has(> .f-hparts) .f-ring .vl { stroke-width: 5.6; }
-  .f-hv-thick:has(> .f-hparts) .f-ring b { font-size: clamp(34px, 12cqi, 48px); }
-  .f-hv-arc:has(> .f-hparts) .f-hv-gauge { grid-column: 1; grid-row: 1 / -1; align-self: center; width: clamp(120px, min(42cqi, 110cqh), 156px); }
-  .f-hv-arc:has(> .f-hparts) .f-hv-gauge .tr, .f-hv-arc:has(> .f-hparts) .f-hv-gauge .vl { stroke-width: 5.2; }
-  .f-health-ring:has(> .f-hparts) .f-health-text { grid-column: 2; grid-row: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-  .f-health-ring:has(> .f-hparts) .f-hparts { grid-column: 2; grid-row: 2; align-self: start; gap: 9px; padding-top: 12px; margin-top: 8px; }
-  .f-health-ring .f-hparts > li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 5px; }
-  .f-health-ring .f-hparts > li > span { grid-column: 1; grid-row: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .f-health-ring .f-hparts > li > b { grid-column: 2; grid-row: 1; }
-  .f-health-ring .f-hparts > li > i { grid-column: 1 / -1; grid-row: 2; }
-  .f-health-ring .f-hparts > li > small { display: none; }
-  .f-health-ring .f-hparts > li > :is(span, b) { font-size: 13px; }
-  .f-health-ring .f-hparts > li > i { height: 4px; background: var(--s-dim); }
-  .f-health-ring .f-hparts > li > i > i { background: var(--accent); }
-  .f-health-ring .f-hparts > li:is(.warn, .bad) > i > i { background: var(--look); }
-}
+@media (prefers-reduced-motion: reduce) { .f-hcard .f-hv-track > i { animation: none; } }
+.f-hcard .f-hparts { display: grid; gap: 0; margin: auto 0 0; padding: 0; border-top: 0; }
+.f-hcard .f-hparts[data-auto] { display: none; }
+.f-hcard .f-hparts > li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; font-weight: 500; }
+.f-hcard .f-hparts > li > span { color: var(--text-2); font-size: 13px; }
+.f-hcard .f-hparts > li > b { color: var(--text); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.f-hcard .f-hparts > li:is(.warn, .bad) > b { color: var(--look); }
+.f-hcard .f-hparts > li > :is(i, small) { display: none; }
+.f-hcard:not(.f-hcard-ring) .f-hv-track { margin-top: 2px; }
+/* The ring: the score on the left as on every widget, the ring filling the tile's height on the right. */
+.dw .f-hcard-ring { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr auto; column-gap: 16px; }
+.f-hcard-ring > .pl-head { grid-column: 1; grid-row: 1; }
+.dw .f-hcard-ring > .f-link { grid-column: 1; grid-row: 3; align-self: end; }
+.f-hcard-dial { grid-column: 2; grid-row: 1 / -1; align-self: center; height: clamp(72px, 92cqh, 150px); width: auto; aspect-ratio: 1; }
+.f-hcard-dial circle { fill: none; stroke-width: 8.6; }
+.f-hcard-dial .tr { stroke: var(--s-dim); }
+.f-hcard-dial .vl { stroke: var(--accent); stroke-linecap: round; animation: f-dial-in 600ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.f-hcard[data-level="look"] .f-hcard-dial .vl { stroke: var(--look); }
+@keyframes f-dial-in { from { stroke-dasharray: 0 100; } }
+@media (prefers-reduced-motion: reduce) { .f-hcard-dial .vl { animation: none; } }
+.f-hcard > .f-link { margin-top: auto; align-self: flex-start; }
+.dw[data-kind="health"] .dw-body { position: relative; }

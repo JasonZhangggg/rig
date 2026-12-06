@@ -190,7 +190,7 @@ describe("customizing Home", () => {
     cleanup();
     await customize();
     expect(tile("Fans").getAttribute("aria-label")).toBe("Fans, Medium, place 7 of 9");
-    expect(screen.getByRole("img", { name: /^Health \d+ of 100$/ }).closest(".f-ring")).toBeTruthy();
+    expect(screen.getByRole("img", { name: /^Health \d+ of 100$/ }).closest('[data-style="ring"]')).toBeTruthy();
   });
 
   it("carries a first version layout over to the grid", async () => {
