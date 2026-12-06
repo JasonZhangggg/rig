@@ -190,3 +190,19 @@ button.fp-rec-txt { cursor: pointer; }
 @media (max-width: 760px) {
   .fp-rec-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 0 6px; color: var(--text-2); font-size: 13px; font-weight: 500; text-decoration: none; }
 }
+
+/* ---------- Quiet, monochrome shell ----------
+   The page is white; the sidebar sits a breath off it with a hairline between. Its items are plain words, and the page
+   you're on takes a soft grey fill with no lift, its icon in ink. Labels are faint. */
+@media (min-width: 761px) {
+  /* The frame takes the sidebar's tone, so it runs the full height of a long page; the page lies white over it. */
+  .fp-frame { background: color-mix(in srgb, var(--text) 2.5%, var(--ground)); }
+  .fp-main { background: var(--ground); box-shadow: -1px 0 0 var(--hair); }
+  .fp-main { padding-left: 28px; }
+}
+.fp-item { height: 32px; border-radius: 8px; font-weight: 400; }
+.fp-item:is([aria-current="page"], [aria-current="location"]) { background: var(--sel); box-shadow: none; font-weight: 500; }
+.fp-item:is([aria-current="page"], [aria-current="location"]) svg { color: var(--text); }
+.fp-search { border-radius: 8px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--hair); }
+.fp-search kbd { border-color: var(--hair); }
+.fp-logo { border-radius: 8px; }

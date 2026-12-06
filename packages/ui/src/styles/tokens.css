@@ -11,26 +11,30 @@
 
   /* The ground is the window and the sidebar on it. The band is one step down, for what sits on the ground.
      Pages are on the surface; --bg is the quiet fill inside them (wells, tracks, a hovered row). */
-  --ground: #F5F5F7;
-  --band: #E8E8ED;
-  --bg: #F2F2F7;
+  --ground: #FFFFFF;
+  --band: #EDEDED;
+  --bg: #F7F7F7;
   --surface: #FFFFFF;
-  --surface-2: #F2F2F7;
+  --surface-2: #F7F7F7;
   /* A quiet fill on the ground itself, and the one inside a card. */
   --well: color-mix(in srgb, var(--text) 6%, var(--ground));
   --card-well: var(--surface-2);
-  --line: #D2D2D7;
-  --line-strong: #B8B8BE;
-  --text: #1D1D1F;
-  --text-2: #2C2C2E;
+  --line: #E3E3E3;
+  /* A hairline: the quiet rule between rows and round cards. In this quiet, monochrome look it does the work a shadow would. */
+  --hair: #EBEBEB;
+  /* A quiet fill for a chart's mark that holds ink words (an evening's session), and the mid grey a chart sets beside its ink. */
+  --quiet-fill: #EFEFEF; --ink-mid: #8E8E8E;
+  --line-strong: #CFCFCF;
+  --text: #0D0D0D;
+  --text-2: #303030;
   /* The quietest words, Apple's secondary grey: AA (4.5:1) on the page, a card and a grouped inset. */
-  --text-3: #48484A;
-  --graphite: #1D1D1F;
+  --text-3: #5D5D5D;
+  --graphite: #0D0D0D;
   --graphite-2: #2C2C2E;
   /* The accent is Rig's blue, used sparingly: links, the focus ring, what's picked, the primary button, a live dot. Text
      stays ink; red is for hot and warnings only. */
-  --accent: #2E5BDB; --accent-text: #FFFFFF;
-  --accent-on-dark: #7A9CFF; --accent-on-paper: #2E5BDB;
+  --accent: #0D0D0D; --accent-text: #FFFFFF;
+  --accent-on-dark: #F2F2F2; --accent-on-paper: #0D0D0D;
   /* A faint wash of the accent, for an icon's ground. Never text. */
   --foam: color-mix(in srgb, var(--accent) 12%, transparent);
   --primary: var(--graphite);
@@ -78,7 +82,7 @@
   --expected: var(--h-gray);
   --ok: var(--good-text); --ok-bg: var(--good-bg);
   --warn: var(--look-text); --warn-bg: var(--look-bg);
-  --info: var(--h-blue-text); --info-bg: var(--h-blue-tint);
+  --info: var(--text-3); --info-bg: var(--sel);
   /* A problem, and a change that can't be undone, or not for sure. */
   --red: #B8423A; --red-text: #9C2F28; --red-bg: color-mix(in srgb, var(--red) 12%, var(--surface));
   /* A figure on a status solid, like a pin's number: black on the mid-tones, white on red. */
@@ -117,8 +121,8 @@
   --t-lede: 500 29px/1.22 var(--font);
   --t-lede-sm: 500 21px/1.3 var(--font);
   --t-lead: 600 22px/1.25 var(--font);
-  --t-title: 600 15px/1.35 var(--font);
-  --t-figure: 600 26px/1.05 var(--font);
+  --t-title: 500 14px/1.35 var(--font);
+  --t-figure: 500 26px/1.1 var(--font);
   --t-label: 500 12px/1.3 var(--font);
   /* The weight a number takes inside a sentence. */
   --w-n: 650;
@@ -135,7 +139,7 @@
   /* The page's own panel, floating on the ground: rounder than anything inside it. */
   --r-panel: 18px;
   /* A card on the ground, and a glass panel. */
-  --r-card: 20px;
+  --r-card: 14px;
   --r-sm: 6px;
   /* A text field, a menu, and a dialog or the Ctrl K box: each a step rounder than what sits inside it. */
   /* Worked out from --r and --r-sm, so Settings' corner choice (appearance.ts) carries to them too. */
@@ -166,7 +170,7 @@
   --shadow-panel: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 28px rgba(0, 0, 0, .06);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .05);
   --shadow-lg: 0 16px 48px rgba(0, 0, 0, .14), 0 2px 6px rgba(0, 0, 0, .06);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, .05), 0 2px 12px rgba(0, 0, 0, .04);
+  --shadow-card: 0 0 0 1px var(--hair);
   --card: var(--surface);
   /* What every other shadow is mixed from. */
   --shade: #000000;
@@ -200,10 +204,10 @@
 .tone-dark {
   --surface: var(--graphite); --surface-2: var(--graphite-2);
   --text: #F5F5F7; --text-2: #C7C7CC; --text-3: #A8A8AD;
-  --line: rgba(255, 255, 255, .10);
+  --line: rgba(255, 255, 255, .10); --hair: rgba(255, 255, 255, .10);
   --sel: color-mix(in srgb, var(--text) 10%, transparent);
   --hover: color-mix(in srgb, var(--text) 6%, transparent);
-  --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: #7A9CFF; --data: #D1D1D6; --data-mark: #F5F5F7;
+  --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: #F2F2F2; --data: #D1D1D6; --data-mark: #F5F5F7;
   --data-soft: color-mix(in srgb, var(--data) 22%, transparent);
   --data-2: #7C7C80; --fill-ink: #48484A;
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
@@ -241,7 +245,9 @@
   --text: #F5F5F7;
   --text-2: #C7C7CC;
   --text-3: #A8A8AD;
-  --accent: #7A9CFF; --accent-text: #000000;
+  --accent: #F2F2F2; --accent-text: #0D0D0D;
+  --hair: #2E2E30;
+  --quiet-fill: #2C2C2E; --ink-mid: #6E6E73;
   --primary: #F5F5F7;
   --primary-hover: #FFFFFF;
   --primary-text: #1D1D1F;
@@ -249,7 +255,7 @@
   --glass-solid: #1C1C1E;
   --glass-edge: rgba(255, 255, 255, .08);
   --shadow-glass: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px rgba(0, 0, 0, .35);
-  --shadow-card: none;
+  --shadow-card: 0 0 0 1px var(--hair);
   --shade: #000000;
   --shadow-menu: 0 0 0 1px color-mix(in srgb, var(--text) 9%, transparent), 0 1px 2px color-mix(in srgb, var(--shade) 30%, transparent), 0 4px 10px color-mix(in srgb, var(--shade) 30%, transparent), 0 14px 32px -4px color-mix(in srgb, var(--shade) 55%, transparent);
   --shadow-dialog: 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent), 0 2px 4px color-mix(in srgb, var(--shade) 30%, transparent), 0 12px 24px color-mix(in srgb, var(--shade) 35%, transparent), 0 32px 64px -12px color-mix(in srgb, var(--shade) 60%, transparent);

@@ -90,3 +90,102 @@
 .f-count { gap: 0; }
 .f-count b { color: var(--text-2); font-weight: 500; }
 .f-count > span::before { content: "·"; margin: 0 6px; color: var(--text-3); }
+
+/* ---------- Quiet, monochrome Home ----------
+   The same dashboard in a calmer hand: white cards ringed with a hairline and no lift, small type, medium titles,
+   figures at reading size rather than posters, and every chart in ink on a light grey track. Color is left to tiny
+   marks: red for what needs a look and the hot value, nothing else. */
+
+/* The bar: a smaller greeting, and one small ink button among quiet words. */
+.f-head h1 { font: 600 24px/1.2 var(--font); letter-spacing: -.02em; }
+.f-head .f-verdict { color: var(--text-3); font-size: 14px; }
+.f-act { height: 32px; gap: 6px; padding: 0 10px; border-radius: 8px; color: var(--text-2); font: 500 13px/1 var(--font); }
+.f-act svg { width: 16px; height: 16px; color: var(--text-3); }
+.f-act.primary { margin-left: 4px; padding: 0 12px 0 10px; border-radius: 8px; background: var(--primary); color: var(--primary-text); font-weight: 500; }
+@media (hover: hover) and (pointer: fine) {
+  .f-act.primary:hover { background: color-mix(in srgb, var(--primary) 84%, var(--surface)); }
+  .f-act:not(.primary):hover { color: var(--text); }
+}
+@media (pointer: coarse) { .f-act { height: 40px; } }
+
+/* The PC's views in grey words; what's on is ink. */
+.f-pc-tools > :is(button, a) { font-size: 12px; }
+.f-pc-tools button[aria-pressed="true"] { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .f-pc-tools button[aria-pressed="true"]:hover { color: var(--text); } }
+
+/* The parts as task rows: its kind in grey over the model, the reading small at the right, hairlines between. */
+.f-block { padding: 9px 0; }
+.f-block-type { color: var(--text-3); font: 400 12px/1.35 var(--font); }
+.f-block-name { color: var(--text); font: 500 13px/1.35 var(--font); }
+.f-block-temp { color: var(--text-2); font: 500 13px/1 var(--font); font-variant-numeric: tabular-nums; }
+.f-block-temp .f-blip { width: 5px; height: 5px; background: var(--text-3); }
+.f-block-temp .f-blip.hot { background: var(--look); }
+.f-block + .f-block { border-top-color: var(--hair); }
+@media (hover: hover) and (pointer: fine) {
+  .f-block:hover .f-block-name { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+}
+
+/* Cards: white, one hairline, a 14px corner, no shadow. Their labels quiet, their figures at reading size. */
+.dw[data-frame="tile"] { padding: 16px 18px; border-radius: var(--r-card); box-shadow: 0 0 0 1px var(--hair); }
+.dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 { color: var(--text-3); font: 500 12px/16px var(--font); letter-spacing: 0; }
+.dw .pl-figure { margin-top: 8px; gap: 6px; }
+.dw .pl-figure b { font: 500 26px/1.1 var(--font); letter-spacing: -.02em; }
+.dw .pl-figure span, .dw .pl-figure.look span { color: var(--text-3); font: 400 13px/1 var(--font); }
+.dw .pl-head .f-faint { color: var(--text-3); font-size: 13px; }
+@container wbox (max-height: 260px) { .dw .pl-figure b { font-size: 24px; } }
+@container wbox (min-height: 261px) {
+  .f-list .pl-figure b { font-size: clamp(24px, min(6cqi, 8cqh), 28px); }
+  .f-list .pl-figure span { font-size: 13px; }
+}
+.pl-stat b, .f-live-list > li > b { font: 500 24px/1.1 var(--font); letter-spacing: -.02em; }
+
+/* Health: a thin ink ring and the score in medium. Red only when the score is poor. */
+.f-ring .tr, .f-health-ring .f-ring .tr { stroke: var(--s-dim); stroke-width: 6; }
+.f-ring .vl, .f-health-ring .f-ring .vl { stroke: var(--text); stroke-width: 6; }
+.f-health[data-level="look"] .f-ring .vl, .f-health[data-level="look"].f-health-ring .f-ring .vl { stroke: var(--look); }
+.f-health-ring .f-ring b, .f-health[data-level="look"].f-health-ring .f-ring b { font-weight: 500; font-size: clamp(20px, min(9cqi, 18cqh), 36px); letter-spacing: -.02em; }
+.f-health-ring h2 { font: 500 14px/1.35 var(--font); }
+.f-health-ring .f-ring { width: clamp(64px, min(30cqi, 66cqh), 120px); }
+
+/* Things to look at as task rows: the title, its why in grey, a small mark, and a hairline between. */
+.f-todo-row { padding: 10px 8px; border-radius: 8px; }
+.f-todo-list > li + li { position: relative; }
+.f-todo-list > li + li::before { content: ""; position: absolute; top: 0; left: 8px; right: 8px; height: 1px; background: var(--hair); }
+.f-todo-row b { font-size: 13.5px; }
+.f-todo-row small, .f-todo-row small.f-todo-fig { color: var(--text-3); font-size: 12.5px; line-height: 18px; }
+.f-todo-ico::before { background: var(--text-3); }
+.f-todo-row:is(.warn, .bad) .f-todo-ico::before { background: var(--look); }
+.f-todo-asks { border-top-color: var(--hair); }
+.f-todo-asks h3 { color: var(--text-3); font: 500 12px/16px var(--font); }
+.f-todo-asks button { color: var(--text-2); font-weight: 400; }
+@media (hover: hover) and (pointer: fine) { .f-todo-asks button:hover { color: var(--text); } }
+
+/* Temperatures: grey ranges on a light track. Today and the hottest day are ink; the hottest keeps its red dot. */
+.pl-fc-row { border-top-color: var(--hair); }
+.pl-fc-day, .pl-fc-lo, .pl-fc-hi { font-size: 13px; }
+.pl-fc-track { height: 6px; background: var(--s-dim); }
+.pl-fc-range { background: var(--ink-mid); }
+.pl-fc-dot { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; box-shadow: 0 0 0 1.5px var(--text-2); }
+.pl-fc-row.today:not(.top) .pl-fc-range, .pl-fc-row.top .pl-fc-range { background: var(--text); }
+.pl-fc-row.today:not(.top) .pl-fc-dot, .pl-fc-row.top .pl-fc-dot { box-shadow: 0 0 0 1.5px var(--text); }
+.pl-fc-row.top .pl-fc-range::after { right: -4px; width: 8px; height: 8px; margin-top: -4px; }
+.pl-fc-key i { width: 7px; height: 7px; box-shadow: 0 0 0 1.5px var(--text-2); }
+
+/* Storage: the system drive in ink, the next in grey, free space the track. */
+.f-store { --st-0: var(--text); --st-1: var(--ink-mid); --st-2: var(--s-dim); }
+.f-store-bar { height: 8px; }
+.f-store-list i { width: 6px; height: 6px; }
+
+/* Fans: quiet grey dots, the fastest column in ink. */
+.bl-fans { --s-c: var(--s-dim); --s-a: var(--ink-mid); --s-mark-a: var(--ink-mid); --s-b: var(--ink-mid); }
+.bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--text); }
+
+/* Evenings: light grey sessions with ink words, the background task a hairline outline, the hot one a red dot. */
+.pl-tl-row { border-top-color: var(--hair); }
+.pl-tl-lane, .pl-tl[data-style="pills"] .pl-tl-lane { --hour: var(--hair); }
+.pl-tl-pill { height: min(26px, calc(100% - 10px)); font-weight: 500; }
+.pl-tl-pill.played, .pl-tl-pill.hot { --ev: var(--quiet-fill); --ev-ink: var(--text); }
+.pl-tl-pill.background { --ev: var(--surface); --ev-ink: var(--text-3); box-shadow: inset 0 0 0 1px var(--line); }
+.pl-tl-pill > b { color: var(--text-2); }
+.pl-tl-pill.hot > b { height: 18px; color: var(--look-text); }
+.pl-tl-pill .pl-tl-dot, .dw[data-frame="open"] .pl-tl-pill .pl-tl-dot { width: 6px; height: 6px; box-shadow: none; }

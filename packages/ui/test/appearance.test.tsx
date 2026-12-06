@@ -160,7 +160,7 @@ describe("Appearance in Settings", () => {
     expect(applied("--surface")).toBe("#FFFFFF");
     expect(applied("--good")).toBe(shipped("--good"));
     expect(applied("--look-text")).toBe(shipped("--look-text"));
-    expect(applied("--graphite")).toBe("#1D1D1F");
+    expect(applied("--graphite")).toBe("#0D0D0D");
     expect(applied("--r")).toBe("10px");
     // No palettes, no custom colors, and no key of colors with nothing to pick on it.
     expect(screen.queryByRole("group", { name: "Colors" })).toBeNull();
@@ -227,7 +227,7 @@ describe("Appearance in Settings", () => {
     expect(root.dataset.motion).toBe("reduce");
 
     fireEvent.click(screen.getByRole("button", { name: "Reset appearance" }));
-    expect(applied("--graphite")).toBe("#1D1D1F");
+    expect(applied("--graphite")).toBe("#0D0D0D");
     expect(applied("--r")).toBe("10px");
     expect(root.dataset.text).toBeUndefined();
     expect(root.dataset.motion).toBeUndefined();

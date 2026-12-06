@@ -40,7 +40,8 @@ export function sceneThemeFor(a: Appearance): SceneTheme {
 /** The tabletop every 3D view stands on: the page's card tone for its top, a step darker for its front edge. */
 export function tableOf(a: Appearance): TableTones {
   const p = pageOf(a);
-  return themeOf(a) === "dark" ? { top: p.dark.surface, edge: p.dark.band } : { top: p.surface, edge: p.band };
+  // On a white page the card tone would vanish, so the top steps down to the page's quiet fill.
+  return themeOf(a) === "dark" ? { top: p.dark.surface, edge: p.dark.band } : { top: p.surface === p.ground ? p.bg : p.surface, edge: p.band };
 }
 
 /** Colors a person can pick to mark their PC in the list of PCs. */

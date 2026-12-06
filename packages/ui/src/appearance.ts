@@ -117,7 +117,7 @@ export const partHues = { cpu: "blue", gpu: "indigo", ram: "teal", ssd: "pink", 
 
 export interface Chrome { id: string; name: string; graphite: string; raised: string }
 export const chromes: Chrome[] = [
-  { id: "graphite", name: "Graphite", graphite: "#1D1D1F", raised: "#2C2C2E" },
+  { id: "graphite", name: "Graphite", graphite: "#0D0D0D", raised: "#2C2C2E" },
   { id: "walnut", name: "Walnut", graphite: "#2A211C", raised: "#382C26" },
   { id: "ink", name: "Ink", graphite: "#172031", raised: "#212B3E" },
   { id: "forest", name: "Forest", graphite: "#16251F", raised: "#20312A" },
@@ -132,7 +132,7 @@ export interface DarkTone { ground: string; band: string; bg: string; surface: s
  */
 export interface PageTone { id: string; name: string; ground: string; band: string; bg: string; surface: string; dark: DarkTone }
 export const pageTones: PageTone[] = [
-  { id: "cool", name: "Grey", ground: "#F5F5F7", band: "#E8E8ED", bg: "#F2F2F7", surface: "#FFFFFF", dark: { ground: "#000000", band: "#2C2C2E", bg: "#2C2C2E", surface: "#1C1C1E" } },
+  { id: "cool", name: "Grey", ground: "#FFFFFF", band: "#EDEDED", bg: "#F7F7F7", surface: "#FFFFFF", dark: { ground: "#000000", band: "#2C2C2E", bg: "#2C2C2E", surface: "#1C1C1E" } },
   { id: "warm", name: "Sand", ground: "#EEE6DA", band: "#E4DACB", bg: "#F4EEE5", surface: "#FCF9F4", dark: { ground: "#15120E", band: "#37312A", bg: "#2A251F", surface: "#201C17" } },
   { id: "mist", name: "Mist", ground: "#E8EAEC", band: "#DCDFE3", bg: "#F0F1F3", surface: "#FAFAFB", dark: { ground: "#101214", band: "#2E3236", bg: "#24272B", surface: "#1A1C1F" } },
 ];
