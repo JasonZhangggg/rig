@@ -189,3 +189,11 @@
 .pl-tl-pill > b { color: var(--text-2); }
 .pl-tl-pill.hot > b { height: 18px; color: var(--look-text); }
 .pl-tl-pill .pl-tl-dot, .dw[data-frame="open"] .pl-tl-pill .pl-tl-dot { width: 6px; height: 6px; box-shadow: none; }
+
+/* The blue take: Rig's blue as the selective highlight, on the quiet monochrome look. */
+.f-act.primary { background: var(--accent); color: var(--accent-text); }
+.f-ring .vl, .f-health-ring .f-ring .vl { stroke: var(--accent); }
+.pl-fc-row.today:not(.top) .pl-fc-range { background: var(--accent); }
+.pl-fc-row.today:not(.top) .pl-fc-dot { box-shadow: 0 0 0 1.5px var(--accent); }
+.f-store { --st-0: var(--accent); }
+.bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--accent); }
