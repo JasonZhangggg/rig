@@ -228,3 +228,19 @@
 .f-hv-gauge .tr { fill: none; stroke: var(--s-dim); stroke-width: 5; stroke-linecap: round; }
 .f-hv-gauge .vl { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
 .f-hv-gauge b { position: absolute; bottom: 2px; font: 600 clamp(26px, min(10cqi, 20cqh), 40px)/1 var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+
+/* Health one row tall: the score, the label and the link on one line, the bar or ring small beside them. */
+@container wbox (max-height: 100px) {
+  .f-hv-bar { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; align-content: center; column-gap: 12px; row-gap: 10px; }
+  .f-hv-bar .f-hv-head { display: contents; }
+  .f-hv-bar .f-hv-head h2 { grid-column: 1; grid-row: 1; }
+  .f-hv-bar .f-hv-fig { grid-column: 2; grid-row: 1; }
+  .f-hv-bar .f-link { grid-column: 3; grid-row: 1; }
+  .f-hv-bar .f-hv-track { grid-column: 1 / -1; grid-row: 2; }
+  .f-hv-fig b { font-size: 26px; }
+  .f-hv-fig span { font-size: 13px; }
+  .f-hv-thick .f-ring { width: clamp(40px, 90cqh, 64px); }
+  .f-hv-thick .f-ring b { font-size: 15px; }
+  .f-hv-gauge { width: clamp(64px, 150cqh, 110px); }
+  .f-hv-gauge b { font-size: 17px; bottom: 0; }
+}
