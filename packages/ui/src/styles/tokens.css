@@ -33,8 +33,8 @@
   --graphite-2: #2C2C2E;
   /* The accent is Rig's blue, used sparingly: links, the focus ring, what's picked, the primary button, a live dot. Text
      stays ink; red is for hot and warnings only. */
-  --accent: #0D0D0D; --accent-text: #FFFFFF;
-  --accent-on-dark: #F2F2F2; --accent-on-paper: #0D0D0D;
+  --accent: #2E5BDB; --accent-text: #FFFFFF;
+  --accent-on-dark: #7A9CFF; --accent-on-paper: #2E5BDB;
   /* A faint wash of the accent, for an icon's ground. Never text. */
   --foam: color-mix(in srgb, var(--accent) 12%, transparent);
   --primary: var(--graphite);
@@ -82,7 +82,7 @@
   --expected: var(--h-gray);
   --ok: var(--good-text); --ok-bg: var(--good-bg);
   --warn: var(--look-text); --warn-bg: var(--look-bg);
-  --info: var(--text-3); --info-bg: var(--sel);
+  --info: var(--h-blue-text); --info-bg: var(--h-blue-tint);
   /* A problem, and a change that can't be undone, or not for sure. */
   --red: #B8423A; --red-text: #9C2F28; --red-bg: color-mix(in srgb, var(--red) 12%, var(--surface));
   /* A figure on a status solid, like a pin's number: black on the mid-tones, white on red. */
@@ -207,7 +207,7 @@
   --line: rgba(255, 255, 255, .10); --hair: rgba(255, 255, 255, .10);
   --sel: color-mix(in srgb, var(--text) 10%, transparent);
   --hover: color-mix(in srgb, var(--text) 6%, transparent);
-  --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: #F2F2F2; --data: #D1D1D6; --data-mark: #F5F5F7;
+  --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: #7A9CFF; --data: #D1D1D6; --data-mark: #F5F5F7;
   --data-soft: color-mix(in srgb, var(--data) 22%, transparent);
   --data-2: #7C7C80; --fill-ink: #48484A;
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
@@ -245,7 +245,7 @@
   --text: #F5F5F7;
   --text-2: #C7C7CC;
   --text-3: #A8A8AD;
-  --accent: #F2F2F2; --accent-text: #0D0D0D;
+  --accent: #7A9CFF; --accent-text: #000000;
   --hair: #2E2E30;
   --quiet-fill: #2C2C2E; --ink-mid: #6E6E73;
   --primary: #F5F5F7;
