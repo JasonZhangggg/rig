@@ -125,7 +125,7 @@
   .f-block:hover .f-block-name { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 }
 
-/* Cards: white tiles lifted by a soft shadow on the grey page; their labels quiet, their figures at reading size. */
+/* Cards: white tiles on the grey page, set apart by tone alone as Apple does; their labels quiet, their figures at reading size. */
 .dw[data-frame="tile"] { padding: 16px 18px; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
 .dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 { color: var(--text-3); font: 500 12px/16px var(--font); letter-spacing: 0; }
 .dw .pl-figure { margin-top: 8px; gap: 6px; }
