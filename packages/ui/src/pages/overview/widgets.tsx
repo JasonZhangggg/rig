@@ -185,20 +185,44 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
   );
   // The ring with the score inside it on the left, and Health with the way to its readings beside it: one compact card.
   if (style === "ring") {
+    // Preview only: which of three Health looks to draw.
+    const hv = (typeof localStorage !== "undefined" && localStorage.getItem("rig.hv")) || "thick";
+    const level = known && pc.health < 75 ? "look" : undefined;
+    const link = on(opts, "link") && <a className="f-link" href="#logs">See readings<Go /></a>;
+    if (hv === "bar") return (
+      <section className={`f-health f-health-ring f-hv-bar${known ? "" : " unscored"}`} data-style={style} data-level={level}>
+        <div className="f-hv-head"><h2>Health</h2>{link}</div>
+        <div className="f-hv-fig" role="img" aria-label={label} {...scoreOn}><b>{value ?? "Soon"}</b>{known && <span>of 100</span>}</div>
+        <i className="f-hv-track" aria-hidden="true"><i style={{ width: `${value ?? 0}%` }} /></i>
+        {t.node}
+      </section>
+    );
+    if (hv === "arc") return (
+      <section className={`f-health f-health-ring f-hv-arc${known ? "" : " unscored"}`} data-style={style} data-level={level}>
+        <div className="f-health-main">
+          <div className="f-hv-gauge" role="img" aria-label={label} {...scoreOn}>
+            <svg viewBox="0 0 120 68" aria-hidden="true">
+              <path d="M10 60 A50 50 0 0 1 110 60" className="tr" pathLength={100} />
+              {value != null && <path d="M10 60 A50 50 0 0 1 110 60" className="vl" pathLength={100} strokeDasharray={`${value} 100`} />}
+            </svg>
+            <b aria-hidden="true">{value ?? "Soon"}</b>
+          </div>
+          <div className="f-health-text"><h2>Health</h2>{link}</div>
+        </div>
+        {t.node}
+      </section>
+    );
     return (
-      <section className={`f-health f-health-ring f-health-bold${known ? "" : " unscored"}`} data-style={style} data-level={known && pc.health < 75 ? "look" : undefined}>
+      <section className={`f-health f-health-ring f-hv-thick${known ? "" : " unscored"}`} data-style={style} data-level={level}>
         <div className="f-health-main">
           <div className="f-ring" role="img" aria-label={label} {...scoreOn}>
             <svg viewBox="0 0 120 120" aria-hidden="true">
-              <circle cx="60" cy="60" r="52" className="tr" />
-              {value != null && <circle cx="60" cy="60" r="52" className="vl" pathLength={100} strokeDasharray={`${value} 100`} transform="rotate(-90 60 60)" />}
+              <circle cx="60" cy="60" r="50" className="tr" />
+              {value != null && <circle cx="60" cy="60" r="50" className="vl" pathLength={100} strokeDasharray={`${value} 100`} transform="rotate(-90 60 60)" />}
             </svg>
             <div aria-hidden="true">{value != null ? <b>{value}</b> : <b className="soon">Soon</b>}</div>
           </div>
-          <div className="f-health-text">
-            <h2>Health</h2>
-            {on(opts, "link") && <a className="f-link" href="#logs">See readings<Go /></a>}
-          </div>
+          <div className="f-health-text"><h2>Health</h2>{link}</div>
         </div>
         {breakdown}
         {t.node}
