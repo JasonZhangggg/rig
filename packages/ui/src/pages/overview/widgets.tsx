@@ -209,6 +209,7 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
           </div>
           <div className="f-health-text"><h2>Health</h2>{link}</div>
         </div>
+        {breakdown}
         {t.node}
       </section>
     );

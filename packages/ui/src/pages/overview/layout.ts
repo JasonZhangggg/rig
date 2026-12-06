@@ -798,7 +798,11 @@ export function defaultDashboard(): Dashboard {
     ...HOME_FIRST.map((f): Widget => { const w = defaultWidget(f.kind); return { ...w, hidden: false, frame: f.frame, style: f.style ?? w.style, opts: { ...w.opts, ...f.opts } }; }),
     ...KIND_ORDER.filter((k) => !first.includes(k)).map((k): Widget => ({ ...defaultWidget(k), hidden: true })),
   ];
-  const lg = HOME_FIRST.map((f): Cell => ({ i: f.kind, x: f.cell[0], y: f.cell[1], w: f.cell[2], h: f.cell[3] })).sort(byRow);
+  // Preview only: the ring and the half gauge get three rows, with the score's parts beside them.
+  const tall = typeof localStorage !== "undefined" && (localStorage.getItem("rig.hv") ?? "thick") !== "bar";
+  const cellOf = (f: (typeof HOME_FIRST)[number]): [number, number, number, number] =>
+    !tall ? f.cell : f.kind === "health" ? [8, 0, 4, 3] : f.kind === "todo" ? [8, 3, 4, 4] : f.cell;
+  const lg = HOME_FIRST.map((f): Cell => { const c = cellOf(f); return { i: f.kind, x: c[0], y: c[1], w: c[2], h: c[3] }; }).sort(byRow);
   // On a phone and the narrower grid the PC leads, then the widgets in the order the right column reads.
   const stacked = first;
   const md = HOME_FIRST.map((f): Cell => ({ i: f.kind, x: f.md[0], y: f.md[1], w: f.md[2], h: f.md[3] })).sort(byRow);

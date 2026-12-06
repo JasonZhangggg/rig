@@ -244,3 +244,28 @@
   .f-hv-gauge { width: clamp(64px, 150cqh, 110px); }
   .f-hv-gauge b { font-size: 17px; bottom: 0; }
 }
+
+/* Health three rows tall: the ring or the gauge large on the left, and the score's parts filling the room beside it. */
+@container wbox (min-width: 300px) and (min-height: 220px) {
+  .dw[data-kind="health"] .f-health.f-health-ring:has(> .f-hparts) {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; column-gap: 24px; row-gap: 4px;
+  }
+  .f-health-ring:has(> .f-hparts) .f-health-main { display: contents; }
+  .f-hparts[data-auto] { display: grid; }
+  .f-hv-thick:has(> .f-hparts) .f-ring { grid-column: 1; grid-row: 1 / -1; align-self: center; width: clamp(110px, min(40cqi, 76cqh), 150px); }
+  .f-hv-thick:has(> .f-hparts) .f-ring .tr, .f-hv-thick:has(> .f-hparts) .f-ring .vl { stroke-width: 5.6; }
+  .f-hv-thick:has(> .f-hparts) .f-ring b { font-size: clamp(34px, 12cqi, 48px); }
+  .f-hv-arc:has(> .f-hparts) .f-hv-gauge { grid-column: 1; grid-row: 1 / -1; align-self: center; width: clamp(120px, min(42cqi, 110cqh), 156px); }
+  .f-hv-arc:has(> .f-hparts) .f-hv-gauge .tr, .f-hv-arc:has(> .f-hparts) .f-hv-gauge .vl { stroke-width: 5.2; }
+  .f-health-ring:has(> .f-hparts) .f-health-text { grid-column: 2; grid-row: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .f-health-ring:has(> .f-hparts) .f-hparts { grid-column: 2; grid-row: 2; align-self: start; gap: 9px; padding-top: 12px; margin-top: 8px; }
+  .f-health-ring .f-hparts > li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 5px; }
+  .f-health-ring .f-hparts > li > span { grid-column: 1; grid-row: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .f-health-ring .f-hparts > li > b { grid-column: 2; grid-row: 1; }
+  .f-health-ring .f-hparts > li > i { grid-column: 1 / -1; grid-row: 2; }
+  .f-health-ring .f-hparts > li > small { display: none; }
+  .f-health-ring .f-hparts > li > :is(span, b) { font-size: 13px; }
+  .f-health-ring .f-hparts > li > i { height: 4px; background: var(--s-dim); }
+  .f-health-ring .f-hparts > li > i > i { background: var(--accent); }
+  .f-health-ring .f-hparts > li:is(.warn, .bad) > i > i { background: var(--look); }
+}
