@@ -73,7 +73,6 @@ export function BoardUsage() {
   if (!groups.length) return <p className="muted">Rig shows what's plugged into the board once the Rig app on this PC sends its parts.</p>;
   return (
     <div className="bu">
-      <h2 className="sr-only">Slots and headers</h2>
       <ul className="bu-groups" aria-label="Slots and headers">
         {groups.map((g, i) => <Group key={g.key} g={g} pointed={pointed} open={toggled[g.key] ?? i < 2} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? i < 2) }))} />)}
       </ul>

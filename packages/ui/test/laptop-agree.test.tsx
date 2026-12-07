@@ -67,6 +67,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       const usual = (await homeRow(/^Processor$/)).textContent ?? "";
       const [, lo, hi] = /usual (\d+)–(\d+)°/.exec(usual)!;
       await openPart(/^Processor/);
+      fireEvent.click(await screen.findByRole("tab", { name: "Heat" }));
       const ribbon = await screen.findByRole("img", { name: /^Now / }, { timeout: 10000 });
       const [, plo, phi] = /Usually (\d+)°C to (\d+)°C (in games|when busy)/.exec(ribbon.getAttribute("aria-label")!)!;
       expect([plo, phi]).toEqual([lo, hi]);

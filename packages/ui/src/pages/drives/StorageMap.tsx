@@ -3,7 +3,6 @@ import { moveOne, roomFor, roomWords, type DriveMap } from "@rig/core";
 import { Row, RowFigure, Rows } from "../../components/Rows";
 import { useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
 import { ago } from "../games/words";
-import { FreeSpace } from "./FreeSpace";
 import { useTip } from "../../components/Tip";
 import { Facts, Lede, numbered } from "../../components/Lede";
 
@@ -35,20 +34,17 @@ export function drivesLine(drives: DriveMap[]) {
 
 /**
  * The drives as one ruled list, a drive to a line: how much room it has in games as a sentence, one bar of used and
- * free under it with its two biggest shares named, its used, free and life as a quiet list at its right, and the rest behind What's on it. Then what's safe to clear. Folder sizes come from a scan the helper runs in the background and
+ * free under it with its two biggest shares named, its used, free and life as a quiet list under it, and the rest behind What's on it. The page puts what's safe to clear under it. Folder sizes come from a scan the helper runs in the background and
  * keeps for a day, so this never waits on the disk.
  */
-export function StorageMap() {
+export function DriveList() {
   const drives = useAppSelector((c) => c.pc.drives, Object.is);
   const noAdmin = useAppSelector((c) => !!c.pc.issues?.some((i) => i.id === "needs-admin"));
   if (!drives?.length) return null;
   return (
-    <div className="sm-map">
-      <ul className="sm-drives" aria-label="Drives">
-        {drives.map((d, i) => <Drive key={`${d.model}-${i}`} d={d} all={drives} noAdmin={noAdmin} first={i === 0} />)}
-      </ul>
-      <FreeSpace />
-    </div>
+    <ul className="sm-drives" aria-label="Drives">
+      {drives.map((d, i) => <Drive key={`${d.model}-${i}`} d={d} all={drives} noAdmin={noAdmin} first={i === 0} />)}
+    </ul>
   );
 }
 

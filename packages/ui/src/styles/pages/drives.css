@@ -2,8 +2,7 @@
    room as a sentence over its bar, wide, and its used, free and life as a quiet list in a narrow column at the right.
    One bar per drive in graphite steps, darkest for the biggest share, free left empty; terracotta only once a drive is
    past 90% full. */
-.sm-map { display: grid; gap: 28px; }
-.sm-drives { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line-strong); }
+.sm-drives { display: grid; margin: 0; padding: 0; list-style: none; }
 .sm-drive { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); align-items: start; gap: 16px 56px; padding: 22px 0 18px; border-bottom: 1px solid var(--line); }
 .sm-main { display: grid; gap: 12px; min-width: 0; }
 .sm-facts { margin-top: -9px; border-top: 0; }

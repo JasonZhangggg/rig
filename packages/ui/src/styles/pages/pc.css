@@ -220,25 +220,20 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
 .fp-main .part-card { display: grid; gap: 10px; padding: 16px 20px 16px; }
 .fp-main .part-card .part-card-h { margin: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
-.part-card-foot { margin: 0; font-size: 13px; }
 .part-shop { justify-self: start; }
-/* Memory slots: one chip a slot, filled where a stick is, in the board's own order. */
-.mem-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.mem-slot { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: 13px; }
-.mem-slot b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.mem-slot span { color: var(--text-2); }
-.mem-slot.is-used { background: var(--sel); box-shadow: inset 0 0 0 1.5px var(--data); }
-.mem-slot.is-unknown { box-shadow: none; outline: 1.5px dashed var(--line-strong); outline-offset: -1.5px; }
-/* Fans: a figure per fan, up to four in a row. */
-.part-fans { display: grid; gap: 16px; }
-/* Each fan a ruled line, its speed semibold at the right: a list to read down, not a row of cards. */
-.fan-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 48px; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line-strong); }
-.fan-item { display: flex; align-items: baseline; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.fan-name { color: var(--text-2); font-size: 14px; }
-.fan-note { color: var(--look-text); font-size: 12px; font-weight: 500; }
-.fan-item .n { margin-left: auto; color: var(--text); font: 600 22px/1 var(--font); letter-spacing: -.015em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.fan-item.is-off .n { color: var(--text-3); }
-.part-fans > .f-link { justify-self: start; }
+/* Beside a part in 3D: its table, then a quiet label over each thing to do with it, as the board's notes sit. */
+.part-side-sec { display: grid; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.part-side-h { margin: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
+/* The table's card opens with its label as Home's cards do. */
+.part-side > .part-side-h { display: flex; align-items: center; min-height: 44px; padding: 8px 0 4px; }
+.fp-main .card.part-side { padding-bottom: 16px; }
+.mem-cells { margin: 0; padding: 0; list-style: none; }
+.mem-cells .bu-cell { cursor: default; text-align: center; }
+/* A drive beside the 3D view is one column: its readings go under its bar. */
+.part-side .sm-drive { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 14px; }
+.part-side .sm-drive:first-child { padding-top: 4px; }
+.part-side .sm-drive:last-child { border-bottom: 0; padding-bottom: 0; }
+.part-side .part-empty { justify-items: start; margin: 4px 0 0; text-align: left; }
 .dust { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .dust p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.45; }
 .dust-done { min-height: 32px; }

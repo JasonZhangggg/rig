@@ -55,9 +55,9 @@ describe("The wheel over a 3D view", () => {
 });
 
 describe("Storage", () => {
-  it("lists the drives with no 3D view, and what's safe to clear as one total and the top three", async () => {
+  it("lists the drives beside them in 3D, and what's safe to clear as one total and the top three", async () => {
     await openPart(/Storage/);
-    expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
+    expect(screen.getByRole("region", { name: "3D view" }).closest(".part-split")!.querySelector(".part-side [aria-label='Drives']")).toBeTruthy();
     expect(screen.getByText("2.6 TB free of 5.6 TB · both drives healthy")).toBeTruthy();
     const drives = within(screen.getByRole("list", { name: "Drives" }));
     expect(drives.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Samsung SSD 990 PRO 2TB", "ST4000DM004-2U9104"]);
@@ -131,8 +131,12 @@ describe("The processor", () => {
     expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^\d+°C now, .+ at \d+% load\./);
     expect([...document.querySelectorAll(".part-lede .fact dt")].map((l) => l.textContent)).toEqual(["Slows down at", "Fan", "Speed now"]);
     expect(screen.getAllByText(/ rpm$/)).toHaveLength(1);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Heat", "Specs", "Manual"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Heat", "Manual"]);
     expect(screen.queryByText(/3D shape from its size/)).toBeNull();
+    // It opens as the graphics card's ports do: the part alone in 3D beside its specs as a table, a spec to a line.
+    expect(screen.getByRole("region", { name: "3D view" })).toBeTruthy();
+    const specs = within(screen.getByRole("list", { name: "Specs" }));
+    expect(specs.getByRole("heading", { level: 3, name: "Cores" }).closest("li")!.textContent).toMatch(/^Cores\d+ cores/);
   });
 });
 
@@ -235,7 +239,7 @@ describe("A part's page", () => {
     await openPart(/^Memory/);
     const tabs = screen.getByRole("tablist");
     expect(tabs.closest(".part-head")).toBeNull();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Specs", "Manual", "Upgrade"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Manual", "Upgrade"]);
   });
 
   it("takes the power supply's model once, then names it, and keeps its wattage with the Upgrades tab's", async () => {

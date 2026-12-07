@@ -42,8 +42,7 @@ export function GpuPorts() {
   if (!p) {
     return (
       <div className="bu">
-        <h2 className="sr-only">Outputs and power</h2>
-        {model}
+                {model}
         {elsewhere}
         <ul className="bu-groups" aria-label="Screens on the card">
           <Screens screens={c.use.screens ?? []} />
@@ -57,8 +56,7 @@ export function GpuPorts() {
   if (!p.outputs.length) {
     return (
       <div className="bu">
-        <h2 className="sr-only">Outputs and power</h2>
-        {model}
+                {model}
         {elsewhere}
         <ul className="bu-groups" aria-label="Screens and power">
           <Screens screens={c.use.screens ?? []} />
@@ -70,8 +68,7 @@ export function GpuPorts() {
   }
   return (
     <div className="bu">
-      <h2 className="sr-only">Outputs and power</h2>
-      {model}
+            {model}
       {elsewhere}
       <ul className="bu-groups" aria-label="Outputs and power">
         {c.use.groups.map((g) => <Outputs key={g.kind} g={g} pointed={pointed} fold={fold} />)}

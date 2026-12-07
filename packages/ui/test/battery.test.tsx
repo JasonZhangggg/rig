@@ -68,7 +68,7 @@ describe("The battery on a laptop", { timeout: 25000 }, () => {
     await screen.findByRole("button", { name: /^Processor/ }, { timeout: 10000 });
     expect(screen.queryByRole("button", { name: /^Battery/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Processor/ }));
-    await screen.findByRole("tab", { name: "Specs" });
+    await screen.findByRole("tab", { name: "Overview" });
     expect(screen.queryByRole("tab", { name: "Battery life" })).toBeNull();
     expect(screen.queryByText("Left on battery")).toBeNull();
     expect(screen.queryByText("While asleep")).toBeNull();

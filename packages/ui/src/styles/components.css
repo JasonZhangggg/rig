@@ -574,7 +574,7 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 /* A card that opens with its own heading, not a .card-head, gets the room a head would give. */
 .fp-main .card.card-pad { padding-top: 16px; }
 .page-head + .card { margin-top: 0; }
-.fp-main :is(.card-head h2:not(.plain-h), .gm-sess-head h2, .ln-title, .lg-h, .parts-h, .set-group-label) {
+.fp-main :is(.card-head h2:not(.plain-h), .gm-sess-head h2, .part-side h2.part-side-h, .ln-title, .lg-h, .parts-h, .set-group-label) {
   color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); 
 }
 .tabs, .lg-views { box-shadow: none; }
@@ -602,8 +602,7 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 :is(.part-lede, .gm-lede) .fact:first-child .n { font: 600 44px/1 var(--font); letter-spacing: -.035em; white-space: nowrap; }
 :is(.part-lede, .gm-lede) .fact:last-child { border-bottom: 0; }
 
-/* A part's 3D view has no card: the part stands on its tabletop, drawn in the scene, on the page itself. */
-.fp-main .stage-card.part-stage.part-stage { background: transparent; box-shadow: none; }
+/* A part's 3D view is a card, as Home's is, beside its table in another. */
 /* Its controls sit at the top right, off the tabletop. */
 .fp-main .part-stage > .stage-tools { top: 12px; right: 12px; bottom: auto; left: auto; transform: none; }
 

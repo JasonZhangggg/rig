@@ -73,6 +73,16 @@ describe("the shared look", () => {
     expect(Number(phone["--t-lede"]?.match(/(\d+)px/)?.[1])).toBeLessThan(29);
   });
 
+  // A part's 3D view and its table are Home's cards: the view no longer floats on the ground, the table opens with
+  // Home's small grey label, and its lines are Home's title size, not a size bigger.
+  it("draws a part's 3D view and table as Home's cards", () => {
+    const r = plain();
+    expect([...r.keys()].some((k) => k.includes(".part-stage") && r.get(k).background === "transparent")).toBe(false);
+    const cap = [...r.entries()].find(([k]) => k.includes(".part-side h2.part-side-h"));
+    expect(cap?.[1].font).toBe("var(--t-cap)");
+    expect(r.get(".bu-h")?.font).toBe("var(--t-title)");
+  });
+
   // Settings' Theme, Logs' Now and its stretches, the All / Applied counts and Upgrades' makers were raised chips or
   // grey boxes when picked: a second kind of button beside the one primary.
   it("shows a picked choice as underlined words, with no box around any choice", () => {
