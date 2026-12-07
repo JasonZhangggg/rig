@@ -115,6 +115,8 @@ function stateWord(l: PartLine): { text: string; look?: boolean; quiet?: boolean
   if (l.state === "slowing") return { text: "Slowing itself down", look: true };
   if (l.state === "hot") return { text: "Running hot", look: true };
   if (l.state === "design") return { text: "At its limit, as built" };
+  // A highest that came near the limit outranks "as usual", so the word agrees with the line under it.
+  if (l.hiHot && l.limit != null) return { text: "Came close to its limit" };
   if (l.state === "above") return { text: l.type === "load" ? "Fuller than usual" : l.type === "fan" ? "Faster than usual" : "Warmer than usual" };
   // Calm says so, quietly, so the column always answers how it's doing.
   return { text: l.usual ? "As usual" : "Fine", quiet: true };

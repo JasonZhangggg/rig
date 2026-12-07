@@ -947,6 +947,8 @@ describe("Logs", () => {
     const row = within(screen.getByRole("region", { name: "Parts" })).getAllByRole("button")[0];
     // Over days, a moment says its day too.
     within(row).getByText(/^Highest 87°C at [A-Z][a-z]{2} \d+:\d+ [AP]M, 1° under its limit$/);
+    // The word for how it's doing agrees: it came close, it isn't "as usual".
+    within(row).getByText("Came close to its limit");
     expect(document.querySelector(".chart-limit-label")!.textContent).toBe("88°C limit");
     // The red dotted line has a key.
     screen.getByText("Rig took a closer look");
