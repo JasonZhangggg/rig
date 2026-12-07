@@ -25,6 +25,8 @@
 .callouts[data-mode="callouts"] .co-mark.is-behind { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--co-ink), 0 0 0 2px var(--co-halo); }
 .callouts[data-mode="callouts"] .co-label { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font: 500 13px/1.25 var(--font); letter-spacing: -.01em; }
 .callouts[data-mode="callouts"] .co-label[data-side="left"] { align-items: flex-end; text-align: right; }
+/* A one-line label is 16px tall; its hit area reaches 6px above and below and 4px to each side, without moving its words. */
+.callouts[data-mode="callouts"] .co-label::before { content: ""; position: absolute; inset: -6px -4px; }
 .co-value { font: 500 13px/1.2 var(--font); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .co-value.is-warn { color: var(--look-text); }
 .co-value.is-warn::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 5px 1px 0; border-radius: 50%; background: var(--look); }

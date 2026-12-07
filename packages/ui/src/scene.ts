@@ -127,8 +127,9 @@ export function createScene(
   const layer = document.createElement("div");
   layer.className = "scene-labels";
   container.appendChild(layer);
-  // Pointing at a label lights its part, as pointing at the part does.
-  const labels = createSceneLabels(layer, { onPick: (id) => select(id), onHover: (id) => hoverFromScene(id) });
+  // Pointing at a label lights its part, as pointing at the part does. The parts list beside the view is the keyboard's
+  // way to each part, so the labels aren't Tab stops a second time.
+  const labels = createSceneLabels(layer, { onPick: (id) => select(id), onHover: (id) => hoverFromScene(id), keyboard: false });
 
   const scene = new THREE.Scene();
   scene.environment = bakeRoom(renderer);

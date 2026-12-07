@@ -136,7 +136,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 export function createSceneLabels(
   layer: HTMLElement,
-  opts: { onPick?: (id: string) => void; onHover?: (id: string | null) => void } = {},
+  /** `keyboard: false` keeps the labels out of the Tab order, where a list beside the view already names each part. */
+  opts: { onPick?: (id: string) => void; onHover?: (id: string | null) => void; keyboard?: boolean } = {},
 ): SceneLabels {
   const root = document.createElement("div");
   root.className = "callouts";
@@ -173,6 +174,7 @@ export function createSceneLabels(
         const label = document.createElement("button");
         label.type = "button";
         label.className = "co-label";
+        if (opts.keyboard === false) label.tabIndex = -1;
         label.dataset.part = it.id;
         const row = document.createElement("li");
         row.dataset.id = it.id;
@@ -262,8 +264,10 @@ export function createSceneLabels(
         put(n.mark, `translate(${r1(p.x)}px, ${r1(p.y)}px)`);
         // Out from the part to just outside the model, then level into the label's first line.
         const ly = y + Math.min(n.h / 2, 10);
-        const elbow = s < 0 ? Math.min(box.x0 - 14, p.x - 6) : Math.max(box.x1 + 14, p.x + 6);
+        // When the parts spread wider than the room beside them, as in Exploded view, the label is pushed in over the
+        // model; the bend then stays outside the label, so the line never runs through its words.
         const end = s < 0 ? x + n.w + 6 : x - 6;
+        const elbow = s < 0 ? Math.max(Math.min(box.x0 - 14, p.x - 6), end) : Math.min(Math.max(box.x1 + 14, p.x + 6), end);
         path(n, `M${r1(p.x)} ${r1(p.y)}L${r1(elbow)} ${r1(ly)}L${r1(end)} ${r1(ly)}`);
       });
     }
