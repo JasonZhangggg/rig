@@ -154,9 +154,8 @@
 .chat-send { flex: none; width: var(--ctl); height: var(--ctl); display: grid; place-items: center; border: 0; border-radius: var(--r-btn); background: var(--primary); color: var(--primary-text); cursor: pointer; transition: opacity 120ms ease, background-color 120ms ease, transform 120ms var(--ease-out); }
 .chat-send svg { width: 16px; height: 16px; }
 .chat-send:disabled { opacity: .3; cursor: default; }
-.chat-send:has(.chat-spin) { opacity: .75; }
+
 .chat-send:focus-visible { outline-offset: 2px; }
-.chat-spin { width: 16px; height: 16px; border: 2px solid color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor; border-radius: 50%; animation: rig-spin .8s linear infinite; }
 @keyframes rig-spin { to { transform: rotate(360deg); } }
 .chat-rules { color: var(--text-3); font-size: 12px; line-height: 1.45; text-align: center; text-wrap: balance; }
 .chat-rules a { color: var(--text-2); font-weight: 500; text-underline-offset: 2px; }
@@ -204,7 +203,7 @@
   .msg.claude { gap: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .typing i, .chat-spin { animation: none; }
+  .typing i { animation: none; }
   .typing i { opacity: .6; }
   .starter, .chat-send { transition: none; }
 }

@@ -200,9 +200,8 @@ describe("Ask while Rig's AI isn't set up", { timeout: 20000 }, () => {
   });
 });
 
-// TODO(state.tsx): unskip once `stopAnswer` is in Actions (see Composer.tsx).
 describe("Stopping an answer", { timeout: 20000 }, () => {
-  it.skip("stops Rig mid-answer, keeps what it wrote, and lets the next question go", async () => {
+  it("stops Rig mid-answer, keeps what it wrote, and lets the next question go", async () => {
     const client = new DemoClient();
     let go!: () => void;
     const gate = new Promise<void>((r) => { go = r; });

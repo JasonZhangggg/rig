@@ -217,6 +217,8 @@ export interface Ctx {
   toast: (msg: string, undo?: string) => void;
   /** Sends a question. `fresh` starts a new chat for it first, the way a finding does, so it isn't added to an unrelated one. */
   ask: (q: string, opts?: { fresh?: boolean }) => void;
+  /** Stops the answer Rig is writing. What it wrote so far stays, and the next question can go at once. */
+  stopAnswer: () => void;
   /** Asks a failed answer's question again, in place of the question and the failed answer. Does nothing while Rig is answering. */
   retry: (messageId: string) => void;
   /** Starts a fresh conversation. The one on screen is already saved. Does nothing while Rig is answering. */
@@ -730,6 +732,13 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       pickPC: (id) => set({ pcId: id, selected: null }),
 
       ask: (q, opts) => send(q, [], opts?.fresh),
+
+      stopAnswer: () => {
+        if (!dataNow.current.answering) return;
+        chatAbort.current?.abort();
+        chatAbort.current = null;
+        setData((d) => ({ ...d, answering: false, chat: d.chat.map((m) => (m.pending ? { ...m, pending: false, text: m.text || "You stopped this answer." } : m)) }));
+      },
 
       retry: (messageId) => {
         const chat = dataNow.current.chat;

@@ -235,7 +235,7 @@ describe("A finding's question", () => {
     fireEvent.change(box, { target: { value: "Why is my screen black after sleep?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await screen.findByText("Why is my screen black after sleep?");
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Rig is answering" })).toBeNull(), { timeout: 5000 });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Stop answering" })).toBeNull(), { timeout: 5000 });
 
     location.hash = "overview";
     await screen.findByText("Things to look at");
@@ -260,7 +260,7 @@ describe("Asking about an event in Logs", () => {
     fireEvent.change(box, { target: { value: "Why is my screen black after sleep?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await screen.findByText("Why is my screen black after sleep?");
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Rig is answering" })).toBeNull(), { timeout: 5000 });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Stop answering" })).toBeNull(), { timeout: 5000 });
 
     location.hash = "events";
     const ask = (await screen.findAllByRole("button", { name: /^Ask about this event: / }))[0];
