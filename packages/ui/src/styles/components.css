@@ -385,7 +385,7 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 .legend .lg-gpu { background: var(--text); }
 .legend .lg-limit { height: 0; border-top: 1.5px dashed var(--text-3); border-radius: 0; background: none; }
 /* The readout: a crosshair on the nearest reading with a dot on each line, and its values beside it. */
-.chart-box { position: relative; }
+.chart-box { position: relative; display: flex; flex-direction: column; container: chart / inline-size; }
 .chart-box > .chart { touch-action: pan-y; cursor: crosshair; border-radius: 4px; }
 .chart-box > .chart:focus { outline: none; }
 .chart-box > .chart:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
@@ -403,6 +403,15 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 .chart-tip-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 8px; color: var(--text-2); }
 .chart-tip-row b { color: var(--text); font-weight: 500; }
 .chart-tip-row .chart-line { stroke-width: 3; stroke-linecap: round; }
+/* In a narrow chart the readout it opens with would sit on the line it describes, so it's a line of text above the
+   plot instead. Moving the pointer or keys over the chart still brings the floating readout. */
+@container chart (max-width: 520px) {
+  .chart-tip.pinned {
+    position: static; order: -1; flex-flow: row wrap; gap: 2px 12px; min-width: 0; margin-bottom: 6px; padding: 0;
+    background: none; box-shadow: none; transform: none; white-space: normal;
+  }
+  .chart-tip.pinned .chart-tip-row { display: inline-grid; }
+}
 
 /* The hover card every chart, bar and meter shares (components/Tip.tsx): a title, then rows whose value leads. */
 .tip {
