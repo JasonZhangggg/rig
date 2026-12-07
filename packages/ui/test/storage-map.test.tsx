@@ -141,11 +141,9 @@ describe("Free up space", () => {
     const client = await openStorage();
     const before = (await client.changes("demo-atlas")).length;
     fireEvent.click(await screen.findByRole("button", { name: "Turn on Storage Sense…" }));
-    const review = await screen.findByRole("button", { name: "Show what runs" });
+    const apply = await screen.findByRole("button", { name: "Turn on" }) as HTMLButtonElement;
     // Nothing has changed yet: the card shows what's there now and waits.
     expect(await client.changes("demo-atlas")).toHaveLength(before);
-    fireEvent.click(review);
-    const apply = screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
     await waitFor(() => expect(apply.disabled).toBe(false));
     fireEvent.click(apply);
     expect(await screen.findByText("Storage Sense is on")).toBeTruthy();
@@ -153,6 +151,21 @@ describe("Free up space", () => {
     expect(made).toHaveLength(before + 1);
     expect(made[0]).toMatchObject({ by: "you", status: "applied" });
     expect(screen.getByRole("button", { name: /Undo/ })).toBeTruthy();
+  });
+
+  it("shows Storage Sense's change as the setting now and after, with the scripts folded away", async () => {
+    await openStorage();
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on Storage Sense…" }));
+    const card = within(await screen.findByRole("region", { name: "Storage Sense" }));
+    const row = await card.findByRole("row", { name: /Storage Sense/ });
+    await waitFor(() => expect(row.textContent).toBe("Storage SenseOff→On"));
+    expect(card.getByText("Rig saves the current value first, so you can undo this.")).toBeTruthy();
+    expect(card.getByRole("button", { name: "Not now" })).toBeTruthy();
+    // The registry path and the scripts are there to read, behind one closed fold, and no bare warning chip leads.
+    const runs = card.getByText("Show what runs").closest("details")!;
+    expect(runs.open).toBe(false);
+    expect(within(runs).getAllByText(/StorageSense\\Par/).length).toBeGreaterThan(0);
+    expect(card.queryByText("Check first")).toBeNull();
   });
 
   it("says where it works on the website, and offers to ask instead", async () => {

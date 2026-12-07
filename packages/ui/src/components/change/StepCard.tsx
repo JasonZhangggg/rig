@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { checkStep, helperStep, recipeDoes, recipeOf, rulesVersion, takesEffectWords, type Allowed, type Command, type FoundCommand, type HelperStep, type PreviewReply, type RecipeStep, type Refused, type ScreenLook, type StepOutcome, type Tier, type Touch, type Verdict } from "@rig/core";
+import { checkStep, helperStep, recipeDoes, recipeOf, recipeSetting, rulesVersion, takesEffectWords, type Allowed, type Command, type FoundCommand, type HelperStep, type PreviewReply, type RecipeStep, type Refused, type ScreenLook, type StepOutcome, type Tier, type Touch, type Verdict } from "@rig/core";
 import { knownNative, nativeDoes, nativeOf, nativeOwnDoes, NativeWhat } from "./native";
 import { stale } from "./order";
 import { ClaudeSays, CommandList, Fact, GlanceFrame, NativeSays, Printed, RecipeSays, Scripts, TouchGlance, Untied } from "./parts";
 import { ResultView } from "./Result";
+import { DiffTable } from "../common";
 import { headline, redBack, redKind, redReasons, redWords, riskLine, runCommands, touchName, undoPlan, type RedKind } from "./words";
 
 export interface StepCardProps {
@@ -20,7 +21,7 @@ export interface StepCardProps {
   canApply: boolean;
   /** Rig read text from outside this PC earlier in the conversation. */
   tainted?: boolean;
-  /** The person's own choice from a button of the app's, never from the chat: only the Changes page's Keep it off sets it. */
+  /** The person's own choice from a button of the app's, never from the chat: Keep it off on Changes, Storage Sense, the battery's charge limit. */
   byPerson?: boolean;
   /** The looks the proposal's screen steps came from. */
   looks?: ScreenLook[];
@@ -103,7 +104,8 @@ interface Look {
   /** What Rig read and found, under Claude's sentence. */
   facts: (ready?: Ready) => ReactNode;
   folds: (open?: boolean) => ReactNode;
-  amber: { risk: ReactNode; undo: ReactNode; noUndo: boolean };
+  /** `saved`: Rig keeps a copy of everything it changes, so Undo puts all of it back. */
+  amber: { risk: ReactNode; undo: ReactNode; noUndo: boolean; saved: boolean };
   red: { kind: RedKind; reasons: string[]; risk: string; undo: ReactNode; noUndo: boolean; words?: { head: string; chip: string; word: string } };
   /** What the person ticks before Apply, from Rig's read, or null. */
   confirm: (ready?: Ready) => string | null;
@@ -138,7 +140,7 @@ function commandLook(cmd: Command, verdict: Verdict | undefined, pcName: string,
       </>
     ),
     folds: (open) => <Scripts cmd={cmd} open={open} />,
-    amber: { risk: riskLine(runs, admin), undo: <>{plan.line}<Untied names={plan.untied} /></>, noUndo: plan.kind === "none" },
+    amber: { risk: riskLine(runs, admin), undo: <>{plan.line}<Untied names={plan.untied} /></>, noUndo: plan.kind === "none", saved: plan.kind === "saved" && !plan.untied.length },
     red: {
       kind, reasons: verdict?.status === "allowed" ? redReasons(verdict) : [], risk: `High. Read it slowly.${admin ? " Needs admin, so Windows asks first." : ""}`,
       undo: <>{redBack(kind, plan, word)}{kind !== "none" && <Untied names={plan.untied} />}</>, noUndo: words.word === "permanent",
@@ -161,7 +163,7 @@ function nativeLook(native: NonNullable<ReturnType<typeof nativeOf>>, verdict: V
     what: (ready) => <NativeWhat op={op} part={part} read={ready?.read} look={look} />,
     facts: (ready) => part.more?.(op, ready?.read, pcName, look, word),
     folds: () => null,
-    amber: { risk: <>{nativeRisk[tier]}{reasons.length > 0 && <ul className="cc-plain cc-reasons">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>}</>, undo: nativeBack, noUndo: false },
+    amber: { risk: <>{nativeRisk[tier]}{reasons.length > 0 && <ul className="cc-plain cc-reasons">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>}</>, undo: nativeBack, noUndo: false, saved: true },
     red: {
       kind: own?.kind ?? "lowers", reasons: verdict?.status === "allowed" ? redReasons(verdict) : [], risk: nativeRisk[3],
       undo: own?.undo ?? `${nativeBack} Until you undo it, the ${word} is less protected.`, noUndo: own?.noUndo ?? false, words: own?.words,
@@ -245,6 +247,49 @@ function AmberCard(p: TierProps) {
           {p.ready ? <button ref={review} className="btn primary sm" type="button" onClick={() => setReviewing(true)}>Show what runs</button> : <ReadFirst busy={busy} again={!!p.retry} onRead={() => run(p.onRead)} />}
         </div>
       )}
+    </Frame>
+  );
+}
+
+/**
+ * Tier 2, for one of Rig's recipes the person opened from a button of the app's, like Storage Sense: the setting with
+ * its value now and after, whether Undo puts it back, then the buttons, as the review sheet shows a change. Everything
+ * Rig read and the scripts it runs are one fold below. Approve wakes up a moment after the read, so a double press can't apply.
+ */
+function PlainCard(p: TierProps & { recipe: RecipeStep }) {
+  const [armed, setArmed] = useState(false);
+  const [busy, run] = useBusy();
+  useEffect(() => {
+    setArmed(false);
+    if (!p.ready) return;
+    const t = setTimeout(() => setArmed(true), 500);
+    return () => clearTimeout(t);
+  }, [p.ready]);
+  const [touch] = (p.step as Extract<HelperStep, { kind: "command" }>).cmd.touches;
+  const read = p.ready?.touches.find((t) => touch && key(t.touch) === key(touch));
+  const s = recipeSetting(p.recipe, read ? read.value : undefined)!;
+  const now = !p.ready ? "Not read yet" : s.now ?? "Rig didn't read this";
+  const own = recipeOf(p.recipe.id);
+  const act = s.turn === "on" ? "Turn on" : s.turn === "off" ? "Turn off" : "Apply";
+  return (
+    <Frame tone="t2" title={p.look.title} place={p.place} chips={null}>
+      {p.tainted && <OutsideText />}
+      <div className="diff-wrap cc-diff"><DiffTable rows={[[s.name, now, s.after]]} /></div>
+      {p.look.amber.saved ? <p className="cc-note">Rig saves the current value first, so you can undo this.</p> : <p className={`cc-note${p.look.amber.noUndo ? " cc-no" : ""}`}>{p.look.amber.undo}</p>}
+      {p.retry && <p className="cc-note" role="status">{p.retry}</p>}
+      {!p.canApply ? <ElsewhereFoot pcName={p.pcName} /> : p.waitsFor ? <WaitFoot waitsFor={p.waitsFor} onDecline={p.onDecline} /> : (
+        <div className="proposal-foot">
+          <span className="faint">{own ? takesEffectWords(own) : "Nothing changes until you apply."}</span>
+          <button className="btn ghost sm" type="button" disabled={busy} onClick={p.onDecline}>Not now</button>
+          {p.ready ? <button className="btn primary sm" type="button" disabled={!armed || busy} onClick={() => run(p.onApply)}>{busy ? "Applying…" : act}</button> : <ReadFirst busy={busy} again={!!p.retry} onRead={() => run(p.onRead)} />}
+        </div>
+      )}
+      <details className="cc-fold cc-runs">
+        <summary>Show what runs</summary>
+        <Body {...p} {...p.look.amber} tainted={false} retry={undefined} />
+        <p className="faint cc-note">{p.look.exact}</p>
+        {p.look.folds(true)}
+      </details>
     </Frame>
   );
 }
@@ -377,6 +422,9 @@ function HelperCard(p: HelperCardProps) {
   }
   const ready = back || old ? undefined : fresh;
   const retry = a?.outcome === "refused" ? `Rig didn't run this, so nothing changed. ${a.verdict.refused} Read again to check it fresh.` : back || (fresh && old) ? tooOld : undefined;
+  if (verdict.tier !== 3 && p.byPerson && p.recipe && recipeSetting(p.recipe)) {
+    return <PlainCard {...p} recipe={p.recipe} look={look} verdict={verdict} ready={ready} retry={retry} onApply={() => { pressed.current = true; return p.onApply(); }} />;
+  }
   const Card = verdict.tier === 3 ? RedCard : AmberCard;
   return <Card {...p} look={look} verdict={verdict} ready={ready} retry={retry} onApply={() => { pressed.current = true; return p.onApply(); }} />;
 }
