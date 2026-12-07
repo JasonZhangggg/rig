@@ -26,7 +26,6 @@
   background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer;
   transition: background-color 150ms ease;
 }
-.ai-way:has(> .ai-way-more) > .ai-way-pick { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .ai-way-pick[aria-disabled="true"] { cursor: default; }
 @media (hover: hover) and (pointer: fine) { .ai-way-pick:not([aria-checked="true"], [aria-disabled="true"]):hover { background: var(--hover); } }
 .ai-way-pick:not([aria-checked="true"], [aria-disabled="true"]):active { background: var(--sel); }
@@ -38,8 +37,6 @@
 .ai-way-text { display: grid; gap: 2px; min-width: 0; }
 .ai-way-title { font-weight: 500; }
 .ai-way-line { color: var(--text-3); font-size: 13px; line-height: 1.45; }
-/* What the picked way is, the first line of its setup. */
-.ai-way-what { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 [aria-disabled="true"] > .ai-way-text > .ai-way-title { color: var(--text-2); font-weight: 500; }
 
 /* Where something stands, in a few quiet words: a dot when it's good, rust when it needs a look. */
@@ -48,16 +45,7 @@
 .ai-note.ok::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--good-mark); }
 .ai-note.warn { color: var(--warn); }
 
-/* The picked way's setup opens under its line and folds away when another is picked. */
-.ai-way-more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 240ms var(--ease-out); }
-.ai-way-more[data-open] { grid-template-rows: 1fr; }
-.ai-way-more-in { min-height: 0; margin: 0; padding: 0 14px; overflow: hidden; opacity: 0; transition: opacity 120ms ease; }
-.ai-way-more[data-open] > .ai-way-more-in { opacity: 1; transition: opacity 200ms ease 60ms; }
-@starting-style {
-  .ai-way-more[data-open] { grid-template-rows: 0fr; }
-  .ai-way-more[data-open] > .ai-way-more-in { opacity: 0; }
-}
-.ai-ways[data-instant] :is(.ai-way-more, .ai-way-more-in, .ai-radio, .ai-radio::after) { transition: none; }
+.ai-ways[data-instant] :is(.ai-radio, .ai-radio::after) { transition: none; }
 
 /* A way's setup: under its line in the picker, on the page itself in Settings and on Ask. */
 .ai-setup { display: grid; gap: 12px; }
@@ -190,3 +178,38 @@
 /* The tick arrives rather than swapping in, so the press reads as done. */
 .copy-tick { transition: opacity 150ms var(--ease-out), scale 150ms var(--ease-out), filter 150ms var(--ease-out); }
 @starting-style { .copy-tick { opacity: 0; scale: .8; filter: blur(2px); } }
+
+/* ---------- Two steps, on frosted glass ---------- */
+/* The sheet is frosted glass over a softly blurred app, with a hairline edge. Its first step is the ways as separate
+   cards, the picked one ringed in the accent; its second is that way's own setup, with Back to pick again. Where a
+   step is good, its mark is the accent, not green. */
+.scrim.ai-scrim { background: color-mix(in srgb, var(--ground) 50%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.sheet.ai-sheet {
+  width: min(560px, 100%); border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(16px) saturate(1.15); -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  box-shadow: var(--shadow-lg);
+}
+.ai-head { display: grid; gap: 6px; }
+.ai-step { margin: 0; color: var(--text-3); font: 500 12px/16px var(--font); letter-spacing: .01em; }
+.ai-head h2 { font: 600 20px/1.25 var(--font); letter-spacing: -.015em; }
+.ai-head .muted { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.ai-foot { display: flex; align-items: center; gap: 8px; }
+.ai-foot-gap { flex: 1; }
+.sheet-foot.ai-foot { justify-content: flex-start; }
+
+.ai-group { gap: 8px; margin-top: 10px; background: none; border-radius: 0; }
+.ai-group > .ai-way, .ai-group > .ai-way:first-child, .ai-group > .ai-way:last-child { border-radius: 12px; }
+.ai-way + .ai-way { box-shadow: none; }
+.ai-way-pick {
+  padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+.ai-way-pick[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+@media (hover: hover) and (pointer: fine) { .ai-way-pick:not([aria-checked="true"], [aria-disabled="true"]):hover { background: var(--surface); border-color: var(--line-strong); } }
+.ai-way-pick:not([aria-checked="true"], [aria-disabled="true"]):active { background: var(--surface); transform: scale(.995); }
+[aria-checked="true"] > .ai-radio { border-color: var(--accent); background: var(--accent); }
+.ai-radio::after { background: var(--accent-text); }
+.ai-way-pick[aria-disabled="true"] { background: transparent; border-style: dashed; }
+
+.ai-setup { padding-top: 4px; }
+.ai-check.done .ai-check-mark, .ai-note.ok::before { background: var(--accent); }

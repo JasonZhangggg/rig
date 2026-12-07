@@ -39,14 +39,17 @@ describe("the AI picker", () => {
     ]);
     expect(dialog.queryByRole("button", { name: /^Use / })).toBeNull();
     expect(dialog.queryByRole("region", { name: /^Set up/ })).toBeNull();
+    expect(dialog.getByText("Step 1 of 2")).toBeTruthy();
     expect(dialog.getByRole("button", { name: "Continue" }).className).toContain("primary");
 
-    // Continue picks the suggested way and opens its setup under its row, which says what it is.
+    // Continue takes the suggested way to its own setup, the second step, which says what it is.
     fireEvent.click(dialog.getByRole("button", { name: "Continue" }));
-    expect(dialog.getByRole("radio", { name: "In your Claude app" }).getAttribute("aria-checked")).toBe("true");
+    expect(dialog.getByText("Step 2 of 2")).toBeTruthy();
+    expect(dialog.getByRole("heading", { name: "In your Claude app" })).toBeTruthy();
+    expect(dialog.queryByRole("radiogroup")).toBeNull();
     expect(dialog.queryByRole("button", { name: "Continue" })).toBeNull();
+    expect(dialog.getByText("Ask in Claude Desktop or Claude Code, and approve changes here in Rig.")).toBeTruthy();
     const setup = within(dialog.getByRole("region", { name: "Set up: In your Claude app" }));
-    expect(setup.getByText("Ask in Claude Desktop or Claude Code, and approve changes here in Rig.")).toBeTruthy();
     expect(setup.getByRole("button", { name: "Add to Claude Desktop" })).toBeTruthy();
     fireEvent.click(dialog.getByRole("button", { name: "Use my Claude app" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "How should Rig's AI run?" })).toBeNull());
@@ -59,18 +62,21 @@ describe("the AI picker", () => {
     expect(screen.queryByRole("dialog", { name: "How should Rig's AI run?" })).toBeNull();
   });
 
-  it("shows one way's setup at a time, and says where a way stands beside its name once it's closed", async () => {
+  it("opens the picked way's setup on Continue, and Back keeps the pick and says where the way stands", async () => {
     open();
     const dialog = within(await picker());
     fireEvent.click(dialog.getByRole("radio", { name: "With Claude Code" }));
+    expect(dialog.queryByRole("region", { name: /^Set up/ })).toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: "Continue" }));
     expect(await dialog.findByText("Not signed in yet")).toBeTruthy();
-    fireEvent.click(dialog.getByRole("radio", { name: "With an API key" }));
-    expect(dialog.getByRole("region", { name: "Set up: With an API key" })).toBeTruthy();
-    await waitFor(() => expect(dialog.queryByRole("region", { name: "Set up: With Claude Code" })).toBeNull());
-    expect(dialog.getByRole("radio", { name: "With Claude Code" }).textContent).toContain("Signed out");
+    fireEvent.click(dialog.getByRole("button", { name: "Back" }));
+    const code = dialog.getByRole("radio", { name: "With Claude Code" });
+    expect(code.getAttribute("aria-checked")).toBe("true");
+    expect(code.textContent).toContain("Signed out");
+    expect(dialog.queryByRole("region", { name: /^Set up/ })).toBeNull();
   });
 
-  it("moves between the ways with the arrow keys, and leaves them alone while typing in a way's setup", async () => {
+  it("moves between the ways with the arrow keys, and Continue opens the one picked", async () => {
     open();
     const dialog = within(await picker());
     const [mcp, code, key] = dialog.getAllByRole("radio");
@@ -78,15 +84,12 @@ describe("the AI picker", () => {
     fireEvent.keyDown(mcp, { key: "ArrowRight" });
     expect(code.getAttribute("aria-checked")).toBe("true");
     expect(document.activeElement).toBe(code);
-    expect(dialog.getByRole("region", { name: "Set up: With Claude Code" })).toBeTruthy();
 
     fireEvent.keyDown(code, { key: "ArrowDown" });
     expect(key.getAttribute("aria-checked")).toBe("true");
-    const field = dialog.getByLabelText("Anthropic API key");
-    field.focus();
-    fireEvent.keyDown(field, { key: "ArrowLeft" });
-    expect(key.getAttribute("aria-checked")).toBe("true");
-    expect(document.activeElement).toBe(field);
+    fireEvent.click(dialog.getByRole("button", { name: "Continue" }));
+    expect(dialog.getByRole("region", { name: "Set up: With an API key" })).toBeTruthy();
+    expect(document.activeElement).toBe(dialog.getByRole("heading", { name: "With an API key" }));
   });
 
   it("can be put off: Rig stays usable, and Ask keeps the question and says how to set it up", async () => {
@@ -121,6 +124,7 @@ describe("the AI picker", () => {
     fireEvent.click(within(screen.getByRole("region", { name: "Pick how Rig's AI runs, and Rig can answer" })).getByRole("button", { name: "Choose how it runs" }));
     const dialog = within(await picker());
     fireEvent.click(dialog.getByRole("radio", { name: "With an API key" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Continue" }));
     fireEvent.change(dialog.getByLabelText("Anthropic API key"), { target: { value: GOOD_KEY } });
     fireEvent.click(dialog.getByRole("button", { name: "Check key" }));
     fireEvent.click(await dialog.findByRole("button", { name: "Use my API key" }));
@@ -152,6 +156,7 @@ describe("the AI picker", () => {
     open();
     const dialog = within(await picker());
     fireEvent.click(dialog.getByRole("radio", { name: "With an API key" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Continue" }));
     // Until a key works, the one thing to do is check one. Use my API key only shows once it can be used.
     const use = () => dialog.queryByRole("button", { name: "Use my API key" });
     expect(use()).toBeNull();
@@ -200,6 +205,7 @@ describe("the AI picker", () => {
     open();
     const dialog = within(await picker());
     fireEvent.click(dialog.getByRole("radio", { name: "With Claude Code" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Continue" }));
     const setup = within(dialog.getByRole("region", { name: "Set up: With Claude Code" }));
     expect(await setup.findByText("Installed, version 2.1.0")).toBeTruthy();
     expect(setup.getByText(/Signing in happens in Claude Code itself. Rig never sees it./)).toBeTruthy();
@@ -228,21 +234,22 @@ describe("the AI picker", () => {
     const key = dialog.getByRole("radio", { name: "With an API key" });
     const mcp = dialog.getByRole("radio", { name: "In your Claude app" });
     const code = dialog.getByRole("radio", { name: "With Claude Code" });
-    // The one way that works here comes first and is already open; the others sit under where they do run.
+    // The one way that works here comes first and is already picked; the others sit under where they do run.
     await waitFor(() => expect(key.getAttribute("aria-checked")).toBe("true"));
     expect(dialog.getAllByRole("radio")).toEqual([key, mcp, code]);
     expect(dialog.getAllByText("Only in the Rig app on your Windows PC")).toHaveLength(2);
     expect(disabled(mcp)).toBe(true);
     expect(disabled(code)).toBe(true);
     expect(disabled(key)).toBe(false);
-    expect(dialog.getByText(/Your key stays in this browser/)).toBeTruthy();
 
     fireEvent.click(mcp);
     expect(mcp.getAttribute("aria-checked")).toBe("false");
-    expect(dialog.queryByRole("region", { name: "Set up: In your Claude app" })).toBeNull();
     key.focus();
     fireEvent.keyDown(key, { key: "ArrowRight" });
     expect(document.activeElement).toBe(key);
+    fireEvent.click(dialog.getByRole("button", { name: "Continue" }));
+    expect(dialog.getByRole("region", { name: "Set up: With an API key" })).toBeTruthy();
+    expect(dialog.getByText(/Your key stays in this browser/)).toBeTruthy();
   });
 });
 
@@ -336,6 +343,7 @@ describe("Settings, AI", () => {
     expect(dialog.queryByRole("button", { name: /^Use / })).toBeNull();
 
     fireEvent.click(dialog.getByRole("radio", { name: "In your Claude app" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Continue" }));
     expect(dialog.getByText(/Waiting for Claude to connect/)).toBeTruthy();
     expect(dialog.getByRole("button", { name: "Add to Claude Desktop" })).toBeTruthy();
     expect(dialog.getByRole("button", { name: "Cancel" })).toBeTruthy();

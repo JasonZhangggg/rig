@@ -1,12 +1,12 @@
-// The three ways as one list of plain rows to pick from: a name and one grey line (what it costs, or where it runs),
-// the one Rig suggests first. Picking a way opens its live setup under its row, so the choice and what it needs read as
-// one thing. The first-open picker shows this; Settings and Ask show a way's setup on its own.
+// The three ways as one list of cards to pick from: a name and one grey line (what it costs, or where it runs), the one
+// Rig suggests first. The picker's first step shows this; Continue opens the picked way's setup as its second step.
+// Settings and Ask show a way's setup on its own.
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { AI_MODES, type AiMode, type McpPeer } from "@rig/core";
 import { arrowKeys } from "../components/modal";
 import { CopyLine } from "../components/Copy";
-import { usable, type AiState, type AiStore } from "./store";
+import { type AiState, type AiStore } from "./store";
 import { APP_ONLY, COST, RECOMMENDED, WAYS, appName, keyHome, statusNote } from "./ways";
 
 export const CLAUDE_CODE_SETUP = "https://code.claude.com/docs/en/setup";
@@ -15,8 +15,6 @@ export const ANTHROPIC_KEYS = "https://console.anthropic.com/settings/keys";
 export const TRY_ASKING = "Use Rig to check why my PC is loud.";
 /** How long Rig keeps checking Claude Code after its sign-in opens. */
 const SIGN_IN_WATCH_MS = 3 * 60_000;
-/** How long a way's setup takes to fold away. Matches the transition in ai.css. */
-const FOLD_MS = 240;
 
 const radioKeys = arrowKeys("radio");
 
@@ -26,7 +24,6 @@ export function AiChooser({ store, state, picked, onPick, label }: { store: AiSt
   // The ways that run here, the suggested one first; then the ones that don't.
   const here = AI_MODES.filter((m) => !off(m)).sort((a, b) => Number(b === RECOMMENDED) - Number(a === RECOMMENDED));
   const order = [...here, ...AI_MODES.filter(off)];
-  // Arrow keys move the pick only from a way's own line, never from a field or a button inside its setup.
   const keys = (e: KeyboardEvent<HTMLDivElement>) => { if ((e.target as HTMLElement).getAttribute("role") === "radio") radioKeys(e); };
   return (
     <div className="ai-ways" role="radiogroup" aria-label={label} onKeyDown={keys}>
@@ -38,41 +35,19 @@ export function AiChooser({ store, state, picked, onPick, label }: { store: AiSt
   );
 }
 
-/** True while `on`, and for `ms` after, so what folds away is still there to fold. */
-function useLinger(on: boolean, ms: number) {
-  const [kept, setKept] = useState(on);
-  useEffect(() => {
-    if (on) { setKept(true); return; }
-    const t = setTimeout(() => setKept(false), ms);
-    return () => clearTimeout(t);
-  }, [on, ms]);
-  return on || kept;
-}
-
-function WayRow({ mode, store, state, picked, off, tabStop, onPick, meta }: { mode: AiMode; store: AiStore; state: AiState; picked: boolean; off: boolean; tabStop: boolean; onPick: () => void; meta: string }) {
+function WayRow({ mode, state, picked, off, tabStop, onPick, meta }: { mode: AiMode; store: AiStore; state: AiState; picked: boolean; off: boolean; tabStop: boolean; onPick: () => void; meta: string }) {
   const id = useId();
-  const row = useRef<HTMLDivElement>(null);
-  const byPointer = useRef(false);
   const way = WAYS[mode];
-  const open = picked && !off;
-  const shown = useLinger(open, FOLD_MS);
-  // A way picked with the mouse puts the cursor in its first field, ready to paste into. From the keyboard, focus
-  // stays on the list, so the arrow keys keep moving through it.
-  useEffect(() => {
-    if (open && byPointer.current && matchMedia?.("(pointer: fine)").matches) row.current?.querySelector<HTMLElement>(".ai-setup input")?.focus({ preventScroll: true });
-    byPointer.current = false;
-  }, [open]);
-  // A pick made from the keyboard opens at once: someone stepping through the list shouldn't wait on each one.
+  // A pick made from the keyboard shows at once: someone stepping through the list shouldn't wait on each one.
   const pick = (e: MouseEvent<HTMLButtonElement>) => {
     if (off) return;
-    byPointer.current = e.detail > 0;
     e.currentTarget.closest(".ai-ways")?.toggleAttribute("data-instant", e.detail === 0);
     onPick();
   };
-  // Beside the name: that it's the one in use, or where it stands. An open way says that in its setup instead.
-  const note = state.mode === mode ? { text: "In use", tone: "plain" } : open ? null : statusNote(state.status[mode]);
+  // Beside the name: that it's the one in use, or where it stands.
+  const note = state.mode === mode ? { text: "In use", tone: "plain" } : statusNote(state.status[mode]);
   return (
-    <div className="ai-way" ref={row}>
+    <div className="ai-way">
       <button
         type="button" role="radio" className="ai-way-pick" aria-checked={picked} aria-disabled={off || undefined} tabIndex={tabStop ? 0 : -1}
         aria-labelledby={`${id}-t`} aria-describedby={`${id}-l${note ? ` ${id}-n` : ""}`} onClick={pick}
@@ -84,16 +59,6 @@ function WayRow({ mode, store, state, picked, off, tabStop, onPick, meta }: { mo
         </span>
         {note && <span className={`ai-note ${note.tone}`} id={`${id}-n`}>{note.text}</span>}
       </button>
-      {shown && (
-        <div className="ai-way-more" data-open={open || undefined} ref={(el) => { el?.toggleAttribute("inert", !open); }}>
-          <div className="ai-way-more-in">
-            <section className="ai-setup" aria-label={`Set up: ${way.title}`}>
-              <p className="ai-way-what">{way.line}</p>
-              <WaySetup mode={mode} store={store} state={state} lead={!usable(mode, state.status[mode])} first />
-            </section>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
