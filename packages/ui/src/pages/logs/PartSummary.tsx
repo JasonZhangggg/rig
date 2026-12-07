@@ -111,13 +111,13 @@ function Track({ l, tip }: { l: PartLine; tip: ReturnType<ReturnType<typeof useT
   );
 }
 
-function stateWord(l: PartLine): { text: string; look?: boolean } {
+function stateWord(l: PartLine): { text: string; look?: boolean; quiet?: boolean } {
   if (l.state === "slowing") return { text: "Slowing itself down", look: true };
   if (l.state === "hot") return { text: "Running hot", look: true };
   if (l.state === "design") return { text: "At its limit, as built" };
   if (l.state === "above") return { text: l.type === "load" ? "Fuller than usual" : l.type === "fan" ? "Faster than usual" : "Warmer than usual" };
-  // Calm says nothing: the row's line carries it.
-  return { text: "" };
+  // Calm says so, quietly, so the column always answers how it's doing.
+  return { text: l.usual ? "As usual" : "Fine", quiet: true };
 }
 
 /**
@@ -130,6 +130,10 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
   const when = (t: number) => (span <= 30 * 60_000 ? clockSec(t) : span <= 864e5 ? clock(t) : dateText(new Date(t), { weekday: "short", hour: "numeric", minute: "2-digit" }));
   const range = (l: PartLine, a: number, b: number) => (Math.round(a) === Math.round(b) ? said(l, b) : `${said(l, a)} to ${said(l, b)}`);
   const t = useTip();
+  const limitWords = (d: number) => {
+    const by = temp(Math.abs(Math.round(d)), { delta: true, mark: "degree" });
+    return Math.round(d) > 0 ? `${by} under its limit` : Math.round(d) === 0 ? "at its limit" : `${by} past its limit`;
+  };
   /** The track's marks in figures: where it is, its stretch, its usual and where it slows down. */
   const trackTip = (l: PartLine): TipContent => ({
     title: l.name,
@@ -142,7 +146,8 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
   });
   /** How it's doing, in a word, and the line under it. A battery says whether it's on battery and its drain, or how low it ran. */
   const doing = (l: PartLine): { head: { text: string; look?: boolean }; line: string; look?: boolean } => {
-    if (l.id !== "battery") return { head: stateWord(l), line: `Highest ${said(l, l.hi)} at ${when(l.hiAt)}`, look: l.hiHot };
+    // A highest that came close to the limit says how close, so the rust has its reason in words.
+    if (l.id !== "battery") return { head: stateWord(l), line: `Highest ${said(l, l.hi)} at ${when(l.hiAt)}${l.hiHot && l.limit != null ? `, ${limitWords(l.limit - l.hi)}` : ""}`, look: l.hiHot };
     const b = live ? device?.battery : undefined;
     const lowest = `Lowest ${said(l, l.lo)} at ${when(l.loAt)}`;
     const head = b?.state ? batteryWord[b.state] : Math.round(l.now!) < Math.round(l.first) ? "Ran down" : Math.round(l.now!) > Math.round(l.first) ? "Charged up" : "Held steady";
@@ -151,6 +156,13 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
   return (
     <section className="lp-parts" aria-label="Parts">
       <div className="pbp-cols" aria-hidden="true"><span>Part</span><span>{live ? "Now" : "Last"}</span><span>Lowest to highest</span><span>How it's doing</span></div>
+      {/* What the marks on each track are, once for every row, as the sensor table under the chart has it. */}
+      <p className="lp-key" aria-hidden="true">
+        <span><i className="lp-sw now" />{live ? "Now" : "Last"}</span>
+        <span><i className="lp-sw usual" />Usual this week</span>
+        <span><i className="lp-sw span" />Lowest to highest</span>
+        <span><i className="lp-sw zone" />Past its limit</span>
+      </p>
       <ul className="pbp-list">
         {lines.map((line0) => {
           // Asleep now, a part has no reading now: its last one is from before it slept, so it keeps only its stretch.
@@ -166,10 +178,10 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
                 <span className="pbp-now"><b className="num">{num}{unit && <small>{unit}</small>}</b></span>
                 <span className="pbp-week">
                   <Track l={l} tip={t.on(trackTip(l))} />
-                  <span>{range(l, l.lo, l.hi)}{l.usual ? `, usual ${range(l, l.usual.lo, l.usual.hi)}` : ""}</span>
+                  <span>{range(l, l.lo, l.hi)}{l.usual ? `, usual ${range(l, l.usual.lo, l.usual.hi)}` : ""}{l.limit != null && l.type === "temperature" ? `, slows down at ${said(l, l.limit)}` : ""}</span>
                 </span>
                 <span className="pbp-state">
-                  {s.text && <b className={s.look ? "look" : undefined}>{s.text}</b>}
+                  {s.text && (("quiet" in s && s.quiet) ? <span className="pbp-calm">{s.text}</span> : <b className={s.look ? "look" : undefined}>{s.text}</b>)}
                   <span className={look ? "look" : undefined}>{line}</span>
                 </span>
               </button>

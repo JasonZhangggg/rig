@@ -123,6 +123,21 @@ describe("Logs", () => {
     await screen.findByRole("heading", { level: 1, name: "The graphics driver stopped and recovered" });
   });
 
+  it("gives the views the whole row on a phone, with Record under them beside the view's own controls", async () => {
+    const was = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: /max-width: 760px/.test(q), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    try {
+      render(<RigApp client={new DemoClient()} />);
+      await screen.findByText(/Things to look at/i);
+      await open("games");
+      const tabs = screen.getByRole("navigation", { name: "Logs" });
+      expect(within(tabs.parentElement!).queryByRole("button", { name: "Record" })).toBeNull();
+      const record = screen.getByRole("button", { name: "Record" });
+      // Record shares a row with Games' own control, under the views.
+      expect(within(record.closest(".page-head")!).getByRole("button", { name: "Can it run a game?" })).toBeTruthy();
+    } finally { window.matchMedia = was; }
+  });
+
   it("says the event log couldn't load, not that nothing happened, and tries again", async () => {
     const client = new DemoClient();
     const real = client.events.bind(client);
@@ -922,6 +937,34 @@ describe("Logs", () => {
     screen.getByRole("region", { name: "Parts" });
   });
 
+  it("says in words how near its limit a part's highest came, and names the limit on the chart", () => {
+    const t0 = Date.now() - 3 * 864e5;
+    const sensors = [{ id: "cpu-p", hw: "cpu" as const, hwName: "", type: "temperature" as const, name: "CPU Package", part: "cpu" }];
+    // A reading every 10 minutes for three days, the processor peaking at 87°C, a degree under its 88°C limit.
+    const points = Array.from({ length: 432 }, (_, k) => ({ t: t0 + k * 600_000, v: [k === 200 ? 87 : 60 + (k % 5)] }));
+    const r = { sensors, points, full: true, parts: [{ id: "cpu", name: "Processor", sensors: [0], lead: 0 }] };
+    render(<AllSensors r={r} from={t0} to={t0 + 3 * 864e5} limits={{ cpu: 88 }} marks={[{ t: t0 + 864e5, look: true }]} />);
+    const row = within(screen.getByRole("region", { name: "Parts" })).getAllByRole("button")[0];
+    // Over days, a moment says its day too.
+    within(row).getByText(/^Highest 87°C at [A-Z][a-z]{2} \d+:\d+ [AP]M, 1° under its limit$/);
+    expect(document.querySelector(".chart-limit-label")!.textContent).toBe("88°C limit");
+    // The red dotted line has a key.
+    screen.getByText("Rig took a closer look");
+
+    // The chart reads from the keyboard: the arrows step through the readings, each with its day and time.
+    const svg = document.querySelector<SVGSVGElement>(".ln-svg")!;
+    expect(svg.getAttribute("tabindex")).toBe("0");
+    fireEvent.keyDown(svg, { key: "ArrowRight" });
+    const tip = screen.getByRole("status");
+    expect(tip.textContent).toMatch(/^[A-Z][a-z]{2} \d+:\d+ [AP]M.*\d+°C$/);
+    const first = tip.textContent;
+    fireEvent.keyDown(svg, { key: "ArrowRight" });
+    expect(screen.getByRole("status").textContent).not.toBe(first);
+    expect(screen.getByRole("columnheader", { name: /^[A-Z][a-z]{2} \d+:\d+ [AP]M$/ })).toBeTruthy();
+    fireEvent.keyDown(svg, { key: "Escape" });
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("opens the whole PC on a row per part, and one picker shows a part's every sensor or one reading across every part", () => {
     const t0 = Date.now() - 5 * 60_000;
     const s = (hw: "cpu" | "gpu", part: string, type: "temperature" | "load", name: string) => ({ id: `${part}-${name}`, hw, hwName: "", type, name, part });
@@ -935,10 +978,13 @@ describe("Logs", () => {
     const parts = screen.getByRole("region", { name: "Parts" });
     const rows = within(parts).getAllByRole("button");
     expect(rows.map((b) => b.querySelector("b")?.textContent)).toEqual(["Processor", "Graphics card"]);
-    within(rows[0]).getByText(/^55°C to 81°C$/);
-    within(rows[0]).getByText(/^Highest 81°C at /);
-    // Calm says nothing, so a calm part has no word, just its highest.
-    expect(within(rows[0]).queryByText("Calm")).toBeNull();
+    // Under the track, its stretch and where it slows down, so the limit isn't only in a hover card.
+    within(rows[0]).getByText(/^55°C to 81°C, slows down at 95°C$/);
+    within(rows[0]).getByText(/^Highest 81°C at \d+:\d+:\d+ [AP]M$/);
+    // A part that's fine says so, quietly, with no week to compare it with.
+    within(rows[0]).getByText("Fine");
+    // The marks on the tracks are named once, under the column names.
+    expect(parts.querySelector(".lp-key")!.textContent).toBe("NowUsual this weekLowest to highestPast its limit");
 
     // One button opens a menu with two sides: Parts, with each part's reading now, and Readings across every part.
     const button = screen.getByRole("button", { name: "Show Whole PC" });

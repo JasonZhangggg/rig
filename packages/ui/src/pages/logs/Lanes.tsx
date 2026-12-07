@@ -370,6 +370,29 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
   const view = useRef({ t0, t1 });
   useGlide(ref, { on: !!live, t0, t1, drawnAt: end, win, l: pad.l, iw }, view);
   const shown = marks.filter((m) => m.t >= t0 && m.t <= t1);
+  // A moment on the chart, as precise as its span needs: seconds over a few minutes, the day too over more than a day.
+  const whenAt = (t: number) => (t1 - t0 < 30 * 60_000 ? clockSec(t) : t1 - t0 <= 864e5 ? clock(t) : dateText(new Date(t), { weekday: "short", hour: "numeric", minute: "2-digit" }));
+  const long = t1 - t0 > 864e5;
+  // The arrow keys step the crosshair a reading at a time (ten at a time with Shift), as the pointer moves it; Escape
+  // or leaving the chart lets go.
+  const onKey = (li: number) => (e: KeyEvent<SVGSVGElement>) => {
+    const list = points.filter((p) => p.t >= t0 && p.t <= t1);
+    if (!list.length) return;
+    const i = at ? list.findIndex((p) => p.t === at.t) : -1;
+    const step = e.shiftKey ? 10 : 1;
+    let next: number;
+    if (e.key === "ArrowRight") next = i < 0 ? 0 : Math.min(list.length - 1, i + step);
+    else if (e.key === "ArrowLeft") next = i < 0 ? list.length - 1 : Math.max(0, i - step);
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = list.length - 1;
+    else if (e.key === "Escape" && cursor != null) { e.preventDefault(); onCursor(null); setOver(null); return; }
+    else return;
+    e.preventDefault();
+    setPt(null);
+    setOver(li);
+    onCursor(list[next].t);
+  };
+  const letGo = () => { onCursor(null); setOver(null); };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     // Over the rows, they show the reading now, not at a moment on the chart.
     if ((e.target as Element).closest?.(".ln-rows")) { if (cursor != null) onCursor(null); setOver(null); setPt(null); return; }
@@ -430,7 +453,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
         <g clipPath={live ? `url(#${clip}-${key})` : undefined}>
           {ticksFor(live ? t0 - (t1 - t0) / 10 : t0, t1, iw, live).map((t) => <text key={t} x={x(t)} y={14} data-t={live ? t : undefined} className="chart-tick" textAnchor="middle">{live ? (t1 - t0 > 5 * 60_000 ? clock(t) : clockSec(t)).replace(/\s?[AP]M$/i, "") : tickLabel(t, t1 - t0)}</text>)}
         </g>
-        {at && mine && <g className="ln-when" transform={`translate(${atX},0)`} data-t={glide}><rect x={-42} y={0} width={84} height={20} rx={10} /><text x={0} y={14} textAnchor="middle">{t1 - t0 < 30 * 60_000 ? clockSec(at.t) : clock(at.t)}</text></g>}
+        {at && mine && <g className="ln-when" transform={`translate(${atX},0)`} data-t={glide}><rect x={long ? -52 : -42} y={0} width={long ? 104 : 84} height={20} rx={10} /><text x={0} y={14} textAnchor="middle">{whenAt(at.t)}</text></g>}
       </svg>
   );
   // Pointing at a row, or picking rows out, draws their lines over the others.
@@ -471,7 +494,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
             </span>
           </div>
           <div className="ln-plot">
-          <svg width={w} height={h} className="ln-svg" role="img" aria-label={lane.title}>
+          <svg width={w} height={h} className="ln-svg" role="img" aria-label={lane.title} tabIndex={0} data-scrub="" onKeyDown={onKey(li)} onBlur={letGo}>
             {live && <defs><clipPath id={`${clip}-${li}`}><rect x={pad.l} y={-2} width={iw} height={h + 4} /></clipPath></defs>}
             {bands.filter((b) => b.to > t0 && b.from < t1).map((b) => (
               <rect key={`${b.kind}${b.from}`} x={x(Math.max(b.from, t0))} width={Math.max(2, x(Math.min(b.to, t1)) - x(Math.max(b.from, t0)))} y={0} height={h} className={`ln-band ${b.kind}`} />
@@ -482,7 +505,11 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
                 <text x={pad.l - 6} y={y(v) + 4} className="chart-tick" textAnchor="end">{gridLabel(temp, lane.type, v)}</text>
               </g>
             ))}
-            {lane.limit != null && lane.limit >= sc.lo && lane.limit <= sc.hi && <line x1={pad.l} x2={w - pad.r} y1={y(lane.limit)} y2={y(lane.limit)} className="chart-limit" />}
+            {lane.limit != null && lane.limit >= sc.lo && lane.limit <= sc.hi && <>
+              <line x1={pad.l} x2={w - pad.r} y1={y(lane.limit)} y2={y(lane.limit)} className="chart-limit" />
+              {/* Named at its right end, as the game and recording charts name theirs; under the line when it's at the top. */}
+              <text x={w - pad.r - 4} y={y(lane.limit) < 16 ? y(lane.limit) + 13 : y(lane.limit) - 5} className="chart-tick chart-limit-label" textAnchor="end">{value(temp, lane.type, lane.limit)} limit</text>
+            </>}
             {shown.map((m) => <line key={m.t} x1={x(m.t)} x2={x(m.t)} y1={0} y2={h} className={`ln-mark${m.look ? " look" : ""}`} />)}
             <g clipPath={live ? `url(#${clip}-${li})` : undefined}>
               <g className="ln-move" data-was={sc.was}>
@@ -510,7 +537,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
           </svg>
           {at && over === li && told.length > 0 && (
             <div className={`ln-tip${tipX > pad.l + iw * 0.6 ? " left" : ""}`} style={{ left: tipX }} data-t={glide} role="status">
-              <span className="ln-tip-when">{t1 - t0 < 30 * 60_000 ? clockSec(at.t) : clock(at.t)}</span>
+              <span className="ln-tip-when">{whenAt(at.t)}</span>
               {told.map((p) => (
                 <span key={p.i} className={`ln-tip-row${p === near ? " on" : ""}`}><i className={`ln-sw ${p.cls}`} /><span className="ln-tip-name">{p.name}</span><b className="num">{reading(temp, lane.type, at.v[p.i])}</b></span>
               ))}
@@ -518,7 +545,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
           )}
           </div>
           {rows && axisAt(`a${li}`, mine)}
-          {rows && <SensorRows lane={lane} drawn={paths} fams={fams} rows={rows} sc={sc} at={mine ? at : null} live={live} compact={compact} pinned={pinned} onPin={pin} onHover={setHover}
+          {rows && <SensorRows lane={lane} drawn={paths} fams={fams} rows={rows} sc={sc} at={mine ? at : null} when={whenAt} live={live} compact={compact} pinned={pinned} onPin={pin} onHover={setHover}
             isOpen={(k) => open.has(`${lane.title}|${k}`)} onOpen={(g) => {
               toggle(`${lane.title}|${g.key}`);
               // Closing a group lets go of the members picked out in it.
@@ -528,6 +555,10 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
         );
       })}
       {!rows && axisAt("axis")}
+      {/* The red dotted lines and shading, said once: they're the closer looks Rig took by itself. */}
+      {(shown.some((m) => m.look && m.n == null) || bands.some((b) => b.kind === "look" && b.to > t0 && b.from < t1)) && (
+        <p className="legend ln-legend"><span><i className="ln-key-look" />Rig took a closer look</span></p>
+      )}
     </div>
   );
 }
@@ -555,14 +586,14 @@ export function familiesOf(more: readonly LaneSeries[]): { groups: Family[]; sin
  * and a small track of that span on the chart's own scale, so a row that ran hotter than the rest stands out. Sensors
  * that differ only by a number, like a core each, are one row until opened; sensors with no readings are left out.
  */
-function SensorRows({ lane, drawn, fams, rows, sc, at, live, compact, pinned, onPin, onHover, isOpen, onOpen }: {
+function SensorRows({ lane, drawn, fams, rows, sc, at, when, live, compact, pinned, onPin, onHover, isOpen, onOpen }: {
   lane: Lane; drawn: { i: number; cls: string }[]; fams: { groups: Family[]; singles: LaneSeries[] }; rows: readonly SensorStat[];
-  sc: { lo: number; hi: number }; at: RecordedPoint | null; live?: boolean; compact?: boolean;
+  sc: { lo: number; hi: number }; at: RecordedPoint | null; /** A moment as the chart above says it. */ when: (t: number) => string; live?: boolean; compact?: boolean;
   pinned: ReadonlySet<number>; onPin: (i: number) => void; onHover: (i: number | null) => void;
   isOpen: (key: string) => boolean; onOpen: (g: Family) => void;
 }) {
   const temp = useTemp();
-  const word = at ? clock(at.t) : live ? "Now" : "Last";
+  const word = at ? when(at.t) : live ? "Now" : "Last";
   const stat = (i: number) => rows[i] ?? { last: null, min: null, max: null };
   const nowOf = (i: number) => (at ? at.v[i] ?? null : stat(i).last);
   const read = (i: number) => stat(i).last != null;

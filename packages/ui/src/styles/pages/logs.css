@@ -117,6 +117,12 @@
 @media (max-width: 760px) {
   .lg-views { gap: 18px; }
   .lg-views a { padding: 0 0; font-size: 13px; }
+  /* The views come first and take the whole row; the head, with the view's own controls and Record, sits under them. */
+  .lg-views-row { order: -2; }
+  .lg-head > .page-head { order: -1; align-items: center; min-height: 0; padding: 0; margin: calc(12px - var(--lg-gap, 24px)) 0 0; }
+  .lg-head > .page-head .rc-rec-menu { margin-left: auto; }
+  /* Six stretches don't fit across a small phone: the last ones wrap under the first rather than being cut off. */
+  .rd-spans { flex-wrap: wrap; row-gap: 0; }
 }
 
 .custom-table { overflow-x: auto; }
@@ -477,3 +483,17 @@
 .lg-failed-body { display: grid; justify-items: center; gap: 12px; max-width: 46ch; }
 /* A closer look's answer, under its title: whether heat had a part in it. */
 .rc-verdict { margin: 6px 0 0; max-width: 64ch; color: var(--text); font-size: 15px; line-height: 22px; text-wrap: pretty; }
+
+/* The part rows' key: what each mark on a track is, said once under the column names. */
+.lp-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0 8px; color: var(--text-3); font-size: 12px; line-height: 16px; }
+.lp-key > span { display: inline-flex; align-items: center; gap: 6px; }
+.lp-sw { display: inline-block; flex: none; }
+.lp-sw.now { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
+.lp-sw.usual { width: 14px; height: 8px; border-radius: 4px; background: var(--data); }
+.lp-sw.span { width: 14px; height: 2px; border-radius: 1px; background: var(--text-3); opacity: .55; }
+.lp-sw.zone { width: 10px; height: 2px; background: var(--h-red); opacity: .55; }
+/* A part that's fine says so in the quiet line's colour, not in bold. */
+.lp-parts .pbp-state > .pbp-calm { color: var(--text-2); font-size: 13px; line-height: 18px; }
+/* The key under the sensor charts for the closer looks drawn on them. */
+.ln-legend { margin: 6px 0 0; }
+.legend .ln-key-look { width: 0; height: 12px; border-left: 1.5px dashed var(--look); border-radius: 0; background: color-mix(in srgb, var(--look) 12%, transparent); padding-left: 6px; }
