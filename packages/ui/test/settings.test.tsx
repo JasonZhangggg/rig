@@ -12,6 +12,7 @@ vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => (
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { NotificationSettings } = await import("../src/components/NotificationSettings");
 
 async function open(route: string) {
   await act(async () => { location.hash = route; window.dispatchEvent(new HashChangeEvent("hashchange")); });
@@ -148,6 +149,11 @@ describe("Settings", () => {
     expect(within(await screen.findByRole("group", { name: "Temperatures" })).getByRole("button", { name: "°F" }).getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("says in the Rig app that these alerts also arrive as Windows notifications", () => {
+    render(<NotificationSettings desktop />);
+    expect(screen.getByText("Rig shows these on Home, and as Windows notifications while it's in the background.")).toBeTruthy();
+  });
+
   it("has a Notifications section with a switch for each kind of alert, found by searching for alerts", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
@@ -158,7 +164,8 @@ describe("Settings", () => {
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const section = within(await screen.findByRole("region", { name: "Notifications" }));
     expect(section.getAllByRole("switch")).toHaveLength(6);
-    expect(section.getByText(/from the Rig app on each PC/)).toBeTruthy();
+    // The line over the switches says what they are and where they show, in a sentence.
+    expect(section.getByText("Rig shows these on Home. The Rig app on each PC also sends them as Windows notifications.")).toBeTruthy();
     // What sets each one off is a short line on screen under its name, not a tooltip that touch can't reach.
     expect(section.getByText("Less than a tenth of it is free.")).toBeTruthy();
     expect(section.getByText("Processor or graphics card at its limit for 2 minutes.")).toBeTruthy();
