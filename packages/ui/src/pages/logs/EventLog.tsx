@@ -2,12 +2,13 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { eventTitle, logTitle, type Alert, type PCEvent, type RecordingInfo } from "@rig/core";
 import { DayLabel, FreshCtx, Row, Rows } from "../../components/Rows";
 import { useActions, useAppSelector, useData, useStillPC } from "../../state";
-import { useEvents, useOpenLog } from "../Logs";
+import { useEventsRead, useOpenLog } from "../Logs";
 import { useKept } from "../../nav";
 import { Counters, EventRow, MINOR, type EventPick } from "./Events";
 import { LogsHead } from "./Head";
+import { LoadFailed } from "./LoadFailed";
 import { highlights, serious } from "./summary";
-import { clock, clockSec, dayName } from "./words";
+import { clock, dayName } from "./words";
 
 const DAY = 864e5;
 /** How far back the log reaches: as far as Windows keeps its events here. */
@@ -53,7 +54,8 @@ export function EventLog() {
   const online = useAppSelector((c) => c.pc.online);
   const data = useData("recordings", "answering");
   const alerts = useAppSelector((c) => c.pc.alerts ?? []);
-  const events = useEvents(EVENTS_EVERY_MS);
+  const read = useEventsRead(EVENTS_EVERY_MS);
+  const events = read.events;
   const [pick, setPick] = useState<EventPick>(null);
   // How far the log was opened with "Show older", kept for Back from a recording or another page.
   const [days, setDays] = useKept("events.days", PAGE_DAYS);
@@ -78,16 +80,23 @@ export function EventLog() {
         // A closer look at something Windows didn't log keeps a row of its own.
         const t = Date.parse(r.createdAt);
         if (t < since) continue;
-        out.push({ key: r.id, t, problem: true, title: logTitle(r), row: <Row name={logTitle(r)} title={logTitle(r)} time={clockSec(t)} at={new Date(t).toISOString()} mark="look"
+        out.push({ key: r.id, t, problem: true, title: logTitle(r), row: <Row name={logTitle(r)} title={logTitle(r)} time={clock(t)} at={new Date(t).toISOString()} mark="look"
           meta={`Closer look, ${clock(r.startedAt)} to ${clock(r.finishedAt ?? r.endsAt ?? r.startedAt)}.`} action={open(r)} /> });
       } else if (r.custom) {
         // What a custom log noted; its rows of readings are on its own page, under Recordings.
-        for (const n of r.custom.notes) if (n.t >= since) out.push({ key: `${r.id}n${n.t}`, t: n.t, problem: false, title: n.text, row: <Row name={n.text} title={n.text} time={clockSec(n.t)} at={new Date(n.t).toISOString()} mark="dot" meta={`Custom log: ${r.custom!.spec.label}.`} action={open(r)} /> });
+        for (const n of r.custom.notes) if (n.t >= since) out.push({ key: `${r.id}n${n.t}`, t: n.t, problem: false, title: n.text, row: <Row name={n.text} title={n.text} time={clock(n.t)} at={new Date(n.t).toISOString()} mark="dot" meta={`Custom log: ${r.custom!.spec.label}.`} action={open(r)} /> });
       }
     }
     return out.sort((a, b) => b.t - a.t);
   }, [windows, alerts, data.recordings, data.answering]); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = useMemo(() => highlights(windows, pc.name), [windows, pc.name]);
+  // How often each thing was logged in the stretch, for the rows of one that keeps happening.
+  const repeats = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const e of windows) n.set(eventTitle(e), (n.get(eventTitle(e)) ?? 0) + 1);
+    return n;
+  }, [windows]);
+  const timesOf = (e: PCEvent) => { const n = repeats.get(eventTitle(e)) ?? 1; return n > 1 ? `${n} times in ${DAYS} days` : undefined; };
 
   if (events != null && !known.current) known.current = new Set(entries.map((e) => e.key));
   if (opened) return opened;
@@ -104,26 +113,32 @@ export function EventLog() {
 
   return (
     <div className="page lg-page lv-page">
-      <LogsHead right={online ? <span className="lv-badge on">On screen</span> : <span className="lv-badge">Offline</span>} />
+      <LogsHead />
       {windows.length > 0 && <Counters groups={groups} events={windows} pick={pick} all={false} onPick={(p) => { setPick(p); setDays(PAGE_DAYS); }} />}
       <section className="lv-feed" aria-labelledby="lv-feed-h">
         <div className="lg-ev-head">
           <h2 id="lv-feed-h" className="lg-h">Log</h2>
           {pickLabel && <button type="button" className="chip no-dot lg-chip" aria-label={`Remove filter: ${pickLabel}`} onClick={() => { setPick(null); setDays(PAGE_DAYS); }}>{pickLabel}<span aria-hidden="true">×</span></button>}
+          {/* What keeps the list current, beside the list it's about. */}
+          {online ? <span className="lv-badge on">Updates as Windows logs</span> : <span className="lv-badge">Offline, showing what Rig last read</span>}
         </div>
         {/* Everything arrives at once, so rows never push each other down as the log is read. */}
         {events == null ? <p className="muted lv-wait">Reading the logs…</p>
-          : list.length === 0 ? <p className="muted lv-none">{`Nothing logged on ${pc.name} in the last 30 days.`}</p>
-          : shown.map((g) => (
-            <section key={g.day} className="ev-group" aria-label={g.day}>
-              <DayLabel day={g.day} count={g.list.length} one="entry" many="entries" />
-              <Rows timeline>
-                {g.list.map((en) => en.event
-                  ? <EventRow key={en.key} e={en.event} seconds fresh={fresh(en.key)} caught={en.look && <button type="button" className="f-link" aria-label={`Recording: ${eventTitle(en.event)}`} onClick={() => openRecording(en.look!.id)}>Recording</button>} />
-                  : <FreshRow key={en.key} fresh={fresh(en.key)}>{en.row}</FreshRow>)}
-              </Rows>
-            </section>
-          ))}
+          : <>
+            {/* Windows' log couldn't be read: says so, so it isn't taken for a quiet month. What Rig keeps itself still lists. */}
+            {read.failed && <LoadFailed what="the event log" onRetry={read.retry} />}
+            {list.length === 0 ? !read.failed && <p className="muted lv-none">{`Nothing logged on ${pc.name} in the last 30 days.`}</p>
+              : shown.map((g) => (
+                <section key={g.day} className="ev-group" aria-label={g.day}>
+                  <DayLabel day={g.day} count={g.list.length} one="entry" many="entries" />
+                  <Rows timeline>
+                    {g.list.map((en) => en.event
+                      ? <EventRow key={en.key} e={en.event} times={timesOf(en.event)} fresh={fresh(en.key)} caught={en.look && <CaughtLink look={en.look} title={eventTitle(en.event)} onOpen={openRecording} />} />
+                      : <FreshRow key={en.key} fresh={fresh(en.key)}>{en.row}</FreshRow>)}
+                  </Rows>
+                </section>
+              ))}
+          </>}
         {older > 0 && <button type="button" className="f-link lv-more" onClick={() => setDays(days + PAGE_DAYS)}>Show older ({older})</button>}
       </section>
     </div>
@@ -137,6 +152,12 @@ function byDay(list: Entry[]) {
   return out;
 }
 
+/** The link from an event to what caught it, named for what it opens: a closer look Rig took, or a recording. */
+function CaughtLink({ look, title, onOpen }: { look: RecordingInfo; title: string; onOpen: (id: string) => void }) {
+  const word = look.id.startsWith("bg-a-") ? "Closer look" : "Recording";
+  return <button type="button" className="f-link" aria-label={`${word}: ${title}`} onClick={() => onOpen(look.id)}>{word}</button>;
+}
+
 /** Marks a row that came in while the page was open, so the eye finds it. */
 function FreshRow({ fresh, children }: { fresh: boolean; children: ReactNode }) {
   return <FreshCtx.Provider value={fresh}>{children}</FreshCtx.Provider>;
@@ -146,7 +167,7 @@ function FreshRow({ fresh, children }: { fresh: boolean; children: ReactNode }) 
 function AlertRow({ a, onAsk, busy }: { a: Alert; onAsk: (q: string) => void; busy: boolean }) {
   const t = Date.parse(a.since);
   return (
-    <Row name={a.title} title={a.title} time={clockSec(t)} at={a.since} mark="look" markLabel="Still going"
+    <Row name={a.title} title={a.title} time={clock(t)} at={a.since} mark="look" markLabel="Still going"
       meta={`Still going. ${a.detail}`}
       action={a.ask ? <button type="button" className="btn sm" disabled={busy} aria-label={`Ask about this: ${a.title}`} onClick={() => onAsk(a.ask!)}>Ask</button> : undefined} />
   );

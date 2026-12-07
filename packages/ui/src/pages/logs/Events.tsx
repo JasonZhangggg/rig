@@ -18,7 +18,9 @@ export function Counters({ groups, events, pick, onPick, all = true }: { groups:
     ...(all ? [{ key: null as EventPick, n: events.length, label: "All", last: null, tone: " quiet" }] : []),
   ];
   return (
-    <div className="lg-tiles" role="group" aria-label="Show only">
+    <div className="lg-tiles" role="group" aria-labelledby="lg-tiles-h">
+      {/* Said on screen, so the counts read as filters and not only as figures. */}
+      <span id="lg-tiles-h" className="lg-tiles-h">Show only</span>
       {items.map((it) => (
         <button key={it.key ?? "all"} type="button" className={`lg-tile${it.tone}`} aria-pressed={pick === it.key} onClick={() => onPick(pick === it.key ? null : it.key)}>
           <span className="lg-tile-n num">{it.n}</span>
@@ -34,7 +36,7 @@ export function Counters({ groups, events, pick, onPick, all = true }: { groups:
 const lastWhen = (t: number) => { const d = dayName(t); return d === "Today" || d === "Yesterday" ? d.toLowerCase() : shortDay(t); };
 
 /** One Windows event: when and what, with what Windows wrote behind Details and a button that asks about it. */
-export function EventRow({ e, seconds, fresh, caught }: { e: PCEvent; seconds?: boolean; fresh?: boolean; /** A link to the recording that caught it. */ caught?: ReactNode }) {
+export function EventRow({ e, seconds, fresh, caught, times }: { e: PCEvent; seconds?: boolean; fresh?: boolean; /** A link to the recording that caught it. */ caught?: ReactNode; /** How often the same thing was logged in the list's stretch, as "3 times in 30 days". */ times?: string }) {
   const { ask } = useActions();
   const pc = useStillPC();
   const data = useData("answering");
@@ -43,10 +45,11 @@ export function EventRow({ e, seconds, fresh, caught }: { e: PCEvent; seconds?: 
   return (
     <Row fresh={fresh} name={title} title={title} time={seconds ? clockSec(e.t) : clock(e.t)} at={new Date(e.t).toISOString()}
       mark={serious(e) ? "look" : "dot"} markLabel={kindWord(e.kind)}
-      meta={`${kindWord(e.kind)}, logged by ${e.source}.`}
+      meta={times ? `${kindWord(e.kind)} · ${times}` : kindWord(e.kind)}
       details={<>
         {e.message && <p className="muted">{e.message}</p>}
-        <p className="faint ev-src">{e.source} · event {e.id}</p>
+        {/* Who logged it, and the exact second, are for a closer read: the row says what it was. */}
+        <p className="faint ev-src">Logged by {e.source} at {clockSec(e.t)} · event {e.id}</p>
       </>}
       action={<>{caught}<button type="button" className="btn sm" aria-label={`Ask about this event: ${title}`} disabled={data.answering} onClick={() => ask(question, { fresh: true })}>Ask</button></>} />
   );

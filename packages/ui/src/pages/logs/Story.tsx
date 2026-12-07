@@ -4,8 +4,9 @@ import { ChartNote } from "../../chart";
 import { useScrub } from "../../components/Tip";
 import { Row, Rows } from "../../components/Rows";
 import { Facts } from "../../components/Lede";
-import { useActions, useData, useHistory, useStillPC, useTemp, useTempText } from "../../state";
-import { useEvents } from "../Logs";
+import { useActions, useData, useHistoryRead, useStillPC, useTemp, useTempText } from "../../state";
+import { useEventsRead } from "../Logs";
+import { LoadFailed } from "./LoadFailed";
 import { useWidth } from "./Lanes";
 import { clock } from "./words";
 import { dateText } from "../../dateText";
@@ -17,11 +18,15 @@ const hours = (h: number) => `${Math.round(h * 2) / 2} h`;
 const played = (min: number) => (min < 60 ? `${min} min` : hours(min / 60));
 const flagText = (m: StoryMark, temp: Temp) => m.label.replace("{temp}", m.temp == null ? "" : temp(m.temp, { mark: "degree" }));
 
+/** A link to a log says what it opens: a closer look Rig took by itself, or a recording. */
+const lookWord = (id: string) => (id.startsWith("bg-a-") ? "Closer look" : "Recording");
+
 /** The week on one screen: a sentence on what stood out, a quiet list of figures against the week before, the week's chart and what happened. */
 export function WeekStory() {
   const pc = useStillPC();
-  const history = useHistory("30d");
-  const events = useEvents();
+  const read = useHistoryRead("30d");
+  const eventRead = useEventsRead();
+  const history = read.points, events = eventRead.events;
   const { changes, recordings } = useData("changes", "recordings");
   const temp = useTemp();
   const text = useTempText();
@@ -31,6 +36,8 @@ export function WeekStory() {
     ? weekStory({ points: history, events, changes, recordings }, insightContext({ kind: pc.kind, parts: { cpu: { limit: cpu }, gpu: { limit: gpu } } }, Date.now()))
     : null, [history, events, changes, recordings, pc.kind, cpu, gpu]);
 
+  // A read that failed isn't a quiet week: it says so and offers to try again.
+  if (read.failed || eventRead.failed) return <LoadFailed what="the week" onRetry={() => { if (read.failed) read.retry(); if (eventRead.failed) eventRead.retry(); }} />;
   if (!story) return <ChartNote busy>Loading…</ChartNote>;
   const { figures: f, headline } = story;
   const deg = (v: number | null) => temp(v, { mark: "degree" });
@@ -60,9 +67,11 @@ export function WeekStory() {
               meta={text(m.detail)}
               action={<>
                 {m.changeId && <button type="button" className="f-link" onClick={() => go("changes")}>See the change</button>}
-                {m.recordingId && <button type="button" className="f-link" onClick={() => openRecording(m.recordingId!)}>Recording</button>}
-                {m.logged && <button type="button" className="f-link" onClick={() => go("events")}>In Events</button>}
-                {m.kind === "hot" && !m.logged && <button type="button" className="f-link" onClick={() => go("games")}>In Games</button>}
+                {/* Each link names what it opens, and says which moment it's for to a screen reader. A moment with a
+                    closer look links to that, which already holds its events; otherwise Events has it. */}
+                {m.recordingId && <button type="button" className="f-link" aria-label={`${lookWord(m.recordingId)}: ${text(m.title)}`} onClick={() => openRecording(m.recordingId!)}>{lookWord(m.recordingId)}</button>}
+                {m.logged && !m.recordingId && <button type="button" className="f-link" aria-label={`In Events: ${text(m.title)}`} onClick={() => go("events")}>In Events</button>}
+                {m.kind === "hot" && !m.logged && <button type="button" className="f-link" aria-label={`In Games: ${text(m.title)}`} onClick={() => go("games")}>In Games</button>}
               </>}
             />
           ))}

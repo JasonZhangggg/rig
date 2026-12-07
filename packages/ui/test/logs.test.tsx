@@ -123,20 +123,61 @@ describe("Logs", () => {
     await screen.findByRole("heading", { level: 1, name: "The graphics driver stopped and recovered" });
   });
 
+  it("says the event log couldn't load, not that nothing happened, and tries again", async () => {
+    const client = new DemoClient();
+    const real = client.events.bind(client);
+    let fail = true;
+    client.events = async (...args) => { if (fail) throw new Error("offline"); return real(...args); };
+    render(<RigApp client={client} />);
+    await screen.findByText(/Things to look at/i);
+    await open("events");
+    const log = await screen.findByRole("region", { name: "Log" });
+    const alert = await within(log).findByRole("alert");
+    expect(alert.textContent).toMatch(/Rig couldn't load the event log just now/);
+    expect(within(log).queryByText(/^Nothing logged/)).toBeNull();
+    fail = false;
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await within(log).findAllByText("Discord.exe crashed");
+    expect(within(log).queryByRole("alert")).toBeNull();
+  });
+
+  it("says the week couldn't load, not that nothing was logged, and tries again", async () => {
+    const client = new DemoClient();
+    const real = client.history.bind(client);
+    let fail = true;
+    client.history = async (...args) => { if (fail) throw new Error("offline"); return real(...args); };
+    render(<RigApp client={client} />);
+    await screen.findByText(/Things to look at/i);
+    await open("logs");
+    const readings = await screen.findByRole("region", { name: "Readings" });
+    const alert = await within(readings).findByRole("alert");
+    expect(alert.textContent).toMatch(/Rig couldn't load the week just now/);
+    expect(within(readings).queryByText(/^Nothing logged/)).toBeNull();
+    fail = false;
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await within(readings).findByText(/^This week on /);
+    // Every sensor over the week reads the same history, and says so too when it fails.
+    fail = true;
+    fireEvent.click(within(readings).getByRole("button", { name: "Month" }));
+    expect((await within(readings).findByRole("alert")).textContent).toMatch(/Rig couldn't load the readings just now/);
+  });
+
   it("shows each event as a row with its time and kind, opens what Windows wrote under Details, and asks about it", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await open("events");
     const details = await screen.findByRole("button", { name: "Details: Discord.exe crashed", expanded: false });
     const row = details.closest("li")!;
-    within(row).getByText("Crash, logged by Application Error.");
+    // The row says what it was; who logged it, and the second, wait under Details.
     const body = document.getElementById(details.getAttribute("aria-controls")!)!;
+    expect(within(row).getAllByText("Crash").length).toBeGreaterThan(0);
+    expect(row.textContent!.replace(body.textContent!, "")).not.toMatch(/logged by|\d+:\d+:\d+/i);
     expect(body.hidden).toBe(true);
     fireEvent.click(details);
     expect(details.getAttribute("aria-expanded")).toBe("true");
     expect(details.textContent).toBe("Hide");
     expect(body.hidden).toBe(false);
-    within(body).getByText("Application Error · event 1000");
+    within(body).getByText(/^Logged by Application Error at \d+:\d+:\d+ [AP]M · event 1000$/);
     within(body).getByText(/discord_voice\.node/);
     fireEvent.click(within(row).getByRole("button", { name: /^Ask/ }));
     await waitFor(() => expect(location.hash).toBe("#chat"));
@@ -305,7 +346,7 @@ describe("Logs", () => {
     within(readings).getByRole("heading", { name: "Last 5 minutes" });
     // What's on screen is not a recording, so it carries no record light.
     expect(within(readings).queryByText("Live")).toBeNull();
-    within(readings).getByText(/^On screen · a reading every 2 s$/);
+    within(readings).getByText(/^Live · a reading every 2 s$/);
     // Now, then the stretches back to the month.
     const spans = within(readings).getByRole("group", { name: "How far back" });
     expect(within(spans).getAllByRole("button").map((b) => b.textContent)).toEqual(["Now", "Hour", "Last night", "Day", "Week", "Month"]);
@@ -381,8 +422,11 @@ describe("Logs", () => {
 
       await open("events");
       const log = await screen.findByRole("region", { name: "Log" });
-      fireEvent.click((await within(log).findAllByRole("button", { name: "Recording: The graphics driver stopped and recovered" }))[0]);
+      // A closer look Rig took is named so on the link, the same as on its page.
+      fireEvent.click((await within(log).findAllByRole("button", { name: "Closer look: The graphics driver stopped and recovered" }))[0]);
       await screen.findByRole("heading", { level: 1, name: "The graphics driver stopped and recovered" });
+      // It answers first: whether heat had a part, from the hotter part against its limit.
+      screen.getByText(/^Heat (doesn't look like the cause: the graphics card peaked at \d+°C, \d+° under its 88°C limit|may have played a part: the graphics card .+ 88°C limit)\.$/);
       const key = screen.getByLabelText("Key readings");
       within(key).getByText("Graphics card");
       within(key).getByText("limit 88°C");
@@ -390,7 +434,12 @@ describe("Logs", () => {
       const all = screen.getByRole("region", { name: /^All sensors/ });
       expect(within(all).getByRole("button", { name: /^All sensors/ }).getAttribute("aria-expanded")).toBe("false");
       expect(key.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Ask about this" })).toBeNull();
+      // A finished closer look doesn't say "Finished"; it ends on a question to ask, in words only.
+      expect(screen.queryByText("Finished")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Ask about this" }));
+      await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+      expect(location.hash).toBe("#chat");
+      await screen.findByText(/"The graphics driver stopped and recovered" happened on .+, and Rig took a closer look\. Heat .+ What does it mean, and should I do anything\?/);
     } finally { vi.useRealTimers(); }
   });
 

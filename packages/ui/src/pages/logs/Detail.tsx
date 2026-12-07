@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { caughtProblem, graphicsWord, isActive, limitsOf, logTitle, recorded, summarise, type HistoryPoint, type PCEvent, type Recording, type RecordingInfo, type RecordingSummary } from "@rig/core";
+import { caughtProblem, graphicsWord, isActive, limitsOf, logTitle, recorded, summarise, type HistoryPoint, type PC, type PCEvent, type Recording, type RecordingInfo, type RecordingSummary } from "@rig/core";
 import { LineChart } from "../../chart";
 import { Icon } from "../../components/common";
 import { useActions, useData, useHistory, useMachineWord, useStillPC, useTemp, useTempText, useUI } from "../../state";
@@ -9,7 +9,7 @@ import { Rows } from "../../components/Rows";
 import { EventRow } from "./Events";
 import { Progress, StateChip } from "./RecordingCard";
 import { AllSensors } from "./Lanes";
-import { clock, clockSec, dayName, gb, isPhone } from "./words";
+import { clock, clockSec, dayName, gb, isPhone, shortDay } from "./words";
 
 /** A recording or a log from Logs. Custom logs have a page of their own, since what they write can be anything. */
 export function Detail({ info, onBack }: { info: RecordingInfo; onBack: () => void }) {
@@ -82,6 +82,13 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
     if (top) figs.push({ label: "Busiest app", v: top.name.replace(/\.exe$/i, ""), text: true, note: `${top.cpuAvg}% CPU · ${gb(top.memMaxMb)}` });
     figs.push({ label: "Windows events", v: String(rec?.events.length ?? 0) });
   }
+  // A closer look is Rig's own look at something that went wrong: its page says in a sentence whether heat played a part.
+  const look = info.id.startsWith("bg-a-");
+  const verdict = look && sum ? heatVerdict(sum, limits, pc.kind, temp) : null;
+  // It sends words only, not the readings, so the background log still stays on this PC.
+  const lookQuestion = start != null ? `"${title}" happened on ${pc.name} on ${shortDay(start)} at ${clock(start)}, and Rig took a closer look.${verdict ? ` ${verdict}` : ""} What does it mean, and should I do anything?` : null;
+  // The one moment Rig found is often the thing the page is named for; then the list would only repeat the title.
+  const onlyTitle = sum?.moments.length === 1 && sum.moments[0].title === title;
 
   return (
     <div className="page rc-log">
@@ -90,12 +97,15 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
           <button type="button" className="btn ghost sm gm-back" onClick={onBack}><Icon d="M12 4 6 10l6 6" />{backTo(route)}</button>
           <h1>{inUnit(title)}</h1>
           <p className="rc-when">{meta}</p>
+          {verdict && <p className="rc-verdict">{verdict}</p>}
           {info.question && <p className="faint rc-asked">You asked: "{info.question}"</p>}
         </div>
         <div className="gm-actions">
-          <StateChip state={info.state} />
+          {/* A closer look that finished says nothing more by saying "Finished". */}
+          {!(look && info.state === "done") && <StateChip state={info.state} />}
           {active && <button type="button" className="btn" disabled={stopping} onClick={stop}>{stopping ? "Stopping…" : "Stop recording"}</button>}
           {/* Rig's chat reads recordings on its server, and background logs stay on this PC. */}
+          {look && !active && lookQuestion && <button type="button" className="btn primary sm" disabled={data.answering} onClick={() => ask(lookQuestion, { fresh: true })}>Ask about this</button>}
           {!info.background && !active && <button type="button" className="btn primary sm" disabled={data.answering || info.state === "pending"} onClick={() => ask(question, { fresh: true })}>Ask about this</button>}
         </div>
       </div>
@@ -122,7 +132,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
             </dl>
           )}
 
-          <section className="rc-found" aria-labelledby="rc-found-h">
+          {!onlyTitle && <section className="rc-found" aria-labelledby="rc-found-h">
             <h2 id="rc-found-h" className="lg-h">What Rig found</h2>
             {sum.moments.length === 0 ? <p className="muted">{active ? "Anything unusual shows here as it happens." : "Every reading stayed in its usual range."}</p> : (
               <ol className="rec-moments">
@@ -135,7 +145,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
                 ))}
               </ol>
             )}
-          </section>
+          </section>}
 
           {temps.length > 1 && (
             <section className="card card-pad rec-chart">
@@ -171,6 +181,26 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
       )}
     </div>
   );
+}
+
+/**
+ * Whether heat had a part in what a closer look caught, in one sentence: the hotter part's peak against its limit.
+ * Null when no part has a limit to measure against.
+ */
+export function heatVerdict(sum: RecordingSummary, limits: { cpu?: number; gpu?: number }, kind: PC["kind"], temp: ReturnType<typeof useTemp>): string | null {
+  const near = (["gpu", "cpu"] as const).flatMap((k) => {
+    const st = sum.stats[k], limit = limits[k];
+    return st && limit != null ? [{ k, max: st.max, limit }] : [];
+  });
+  if (!near.length) return null;
+  const p = near.reduce((a, b) => (b.max - b.limit > a.max - a.limit ? b : a));
+  const part = p.k === "cpu" ? "processor" : kind === "laptop" ? "graphics chip" : "graphics card";
+  const by = (d: number) => temp(Math.abs(d), { delta: true, mark: "degree" });
+  const under = Math.round(p.limit - p.max);
+  if (under > 6) return `Heat doesn't look like the cause: the ${part} peaked at ${temp(p.max)}, ${by(under)} under its ${temp(p.limit)} limit.`;
+  if (under > 0) return `Heat may have played a part: the ${part} got within ${by(under)} of its ${temp(p.limit)} limit.`;
+  if (under === 0) return `Heat may have played a part: the ${part} reached its ${temp(p.limit)} limit.`;
+  return `Heat may have played a part: the ${part} went ${by(under)} past its ${temp(p.limit)} limit.`;
 }
 
 /** The busiest apps and what Windows logged, behind a toggle at the foot of a recording's page. */
