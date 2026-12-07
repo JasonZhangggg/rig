@@ -94,7 +94,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
     expect(screen.getByRole("heading", { level: 1 }).closest("header")!.textContent).not.toMatch(/39%/);
     expect(main.textContent!.match(/39%/g)).toHaveLength(1);
     // The score's card names the area it costs; the item itself is where to act.
-    fireEvent.focus(screen.getByRole("img", { name: /^Health \d+ of 100$/ }));
+    fireEvent.focus(screen.getByRole("button", { name: /^Health \d+ of 100$/ }));
     const card = within((await screen.findAllByRole("status")).find((el) => el.classList.contains("tip"))!);
     expect(card.getByText("Lowest score")).toBeTruthy();
     expect(card.getByText("Battery")).toBeTruthy();
