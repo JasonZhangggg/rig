@@ -79,7 +79,7 @@ function Viewer({ manualId, page }: { manualId: string; page: number }) {
   const askPage = () => {
     if (!manual) return;
     closeManual();
-    ask(`Page ${page} of the ${manual.title}: what does it show, and what do I need to know from it?`);
+    ask(`Page ${page} of the ${manual.title}: what does it show, and what do I need to know from it?`, { fresh: true });
   };
 
   return (

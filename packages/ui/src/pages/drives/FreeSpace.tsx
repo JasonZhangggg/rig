@@ -88,7 +88,7 @@ export function FreeSpace() {
       {look.length > 0 && (
         <div className="fs-look">
           <button className="f-link fs-look-btn" type="button" aria-expanded={lookOpen} aria-controls={lookId} onClick={() => setLookOpen(!lookOpen)}>
-            {`${look.length} more to look at, ${spaceText(plan.lookGb)}`}
+            {`${look.length} bigger ${look.length === 1 ? "thing" : "things"} to check yourself, ${spaceText(plan.lookGb)}`}
           </button>
           <div id={lookId} hidden={!lookOpen}>
             <p className="faint fs-tip">Games you haven't played in months and old downloads. Look before you remove them.</p>
@@ -140,13 +140,16 @@ function StorageSense({ offer, pc, onChanged, toast, onClose }: { offer: Storage
   // Read once, as the card opens.
   const started = useRef(false);
   useEffect(() => { if (!started.current) { started.current = true; void read(); } });
+  // The button that opened the card is gone, so the keyboard moves to the card's first line, not the top of the window.
+  const lead = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { lead.current?.focus({ preventScroll: true }); }, []);
   const covers = offer.covers.length ? offer.covers.join(" and ").toLowerCase().replace("recycle bin", "Recycle Bin items older than 30 days") : "temporary files";
   if (steps) {
     return <div className="fs-card"><p className="muted">To do it yourself: open Settings, go to System &gt; Storage, and turn on Storage Sense.</p><button className="f-link" type="button" onClick={onClose}>Close</button></div>;
   }
   return (
     <div className="fs-card">
-      <p className={on ? "fs-on" : "muted"}>{on ? "Storage Sense is on" : `Storage Sense is Windows' own cleaner. It clears ${covers} when the drive runs low.`}</p>
+      <p ref={lead} tabIndex={-1} className={`fs-lead ${on ? "fs-on" : "muted"}`}>{on ? "Storage Sense is on" : `Storage Sense is Windows' own cleaner. It clears ${covers} when the drive runs low.`}</p>
       <StepCard step={offer.step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
         onRead={read}
         onApply={() => run("turn on Storage Sense", async () => {

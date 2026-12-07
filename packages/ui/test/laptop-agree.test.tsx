@@ -51,7 +51,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       const drives = screen.queryByRole("list", { name: "Drives" });
       let now: string | null | undefined;
       if (drives) {
-        fireEvent.click(within(drives).getAllByRole("button", { name: "Details" })[0]);
+        fireEvent.click(within(drives).getAllByRole("button", { name: "What's on it" })[0]);
         now = [...drives.querySelectorAll(".sm-health div")].find((d) => d.querySelector("dt")?.textContent === "Temperature")?.querySelector("dd")?.textContent;
       } else {
         now = [...document.querySelectorAll(".live")].find((t) => t.querySelector(".label")?.textContent === "Temperature")?.querySelector(".big")?.textContent;

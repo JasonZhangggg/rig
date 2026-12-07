@@ -35,7 +35,7 @@ export function drivesLine(drives: DriveMap[]) {
 
 /**
  * The drives as one ruled list, a drive to a line: how much room it has in games as a sentence, one bar of used and
- * free under it, its used, free and life as a quiet list at its right, and the rest behind Details. Then what's safe to clear. Folder sizes come from a scan the helper runs in the background and
+ * free under it with its two biggest shares named, its used, free and life as a quiet list at its right, and the rest behind What's on it. Then what's safe to clear. Folder sizes come from a scan the helper runs in the background and
  * keeps for a day, so this never waits on the disk.
  */
 export function StorageMap() {
@@ -113,7 +113,17 @@ function Drive({ d, all, noAdmin, first }: { d: DriveMap; all: DriveMap[]; noAdm
 
       {t.node}
 
-      <button type="button" className="f-link sm-more-btn" aria-expanded={open} aria-controls={more} onClick={() => setOpen(!open)}>{open ? "Hide details" : "Details"}</button>
+      {/* The two biggest shades named under the bar, in words, so the bar reads without pointing at it (a phone can't). */}
+      {!unscanned && shares.length > 0 && (
+        <p className={`sm-key${full ? " is-full" : ""}`} aria-hidden="true">
+          {shares.map((f, i) => ({ f, i })).sort((a, b) => b.f.gb - a.f.gb).slice(0, 2).sort((a, b) => a.i - b.i).map(({ f, i }) => (
+            <span key={f.kind + f.label}><i className={`sm-step ${STEP[Math.min(i, 4)]}`} />{f.label} <span className="num">{size(f.gb)}</span></span>
+          ))}
+          {shares.length > 2 && <span className="faint">and {shares.length - 2} more</span>}
+        </p>
+      )}
+
+      <button type="button" className="f-link sm-more-btn" aria-expanded={open} aria-controls={more} onClick={() => setOpen(!open)}>{open ? "Hide what's on it" : "What's on it"}</button>
       <div id={more} className="sm-more" hidden={!open}>
         {words && <p className="sm-detail">{words.detail}</p>}
         {!unscanned && shares.length > 0 && (

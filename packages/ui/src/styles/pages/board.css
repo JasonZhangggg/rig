@@ -14,6 +14,8 @@
   background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); color: var(--text-2); font-size: 12px;
   -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
 }
+/* Each swatch keeps its words beside it when the key wraps. */
+.board-key > span { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
 .board-key i { position: relative; display: inline-block; width: 18px; height: 14px; margin-right: -6px; border-radius: 4px; background: var(--pin-ground); }
 .board-key i::after { content: ""; position: absolute; inset: 3px; border-radius: 2px; background: var(--in-use); }
 .board-key i.is-free::after { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--paper) 50%, transparent); background: none; }
@@ -164,3 +166,17 @@
 .cable-tag:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 /* A phone has no wheel or right button to describe. */
 @media (max-width: 760px) { .board-hint { display: none; } }
+
+/* On a phone the view's Reset sits at its top right, so the hint and key stop short of it and the key wraps. */
+@media (max-width: 760px) {
+  .part-stage .board-top { right: 124px; }
+  .board-key { flex-wrap: wrap; }
+}
+/* Under a finger the slot and port names are taller and further apart, so the right one is easy to tap. A swipe up or
+   down over the board or card scrolls the page, as anywhere else; a sideways drag turns it. The 3D controls put
+   touch-action: none on their canvas themselves, so this has to outrank that. */
+@media (pointer: coarse) {
+  .board-stage, .board-stage canvas { touch-action: pan-y !important; }
+  .bu-cells { gap: 8px; }
+  .bu-cell { min-height: 36px; }
+}

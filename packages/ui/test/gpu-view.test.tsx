@@ -165,7 +165,7 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     await openCard();
     const marks = card.calls.filter(([n]) => n === "setUsage").at(-1)?.[1];
     expect(marks).toEqual({ "hdmi-1": "used", "dp-1": "some", "dp-2": "some", "dp-3": "some" });
-    expect(document.querySelector(".board-key")?.textContent).toBe("In useFreeOne of these");
+    expect(document.querySelector(".board-key")?.textContent).toBe("In useFreeOne of these is in use");
     fireEvent.click(within(group("Power")).getByRole("button", { name: /^16-pin power/ }));
     expect(card.calls.at(-1)).toEqual(["focus", "power-1"]);
   });

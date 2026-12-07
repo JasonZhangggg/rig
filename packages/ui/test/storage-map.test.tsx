@@ -22,9 +22,9 @@ async function openStorage(client = new DemoClient()) {
   return client;
 }
 
-/** Opens every drive's Details, where the split, the health figures and the move sit. */
+/** Opens every drive's What's on it, where the split, the health figures and the move sit. */
 function openDetails() {
-  for (const b of within(screen.getByRole("list", { name: "Drives" })).getAllByRole("button", { name: "Details" })) fireEvent.click(b);
+  for (const b of within(screen.getByRole("list", { name: "Drives" })).getAllByRole("button", { name: "What's on it" })) fireEvent.click(b);
 }
 
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
@@ -109,7 +109,7 @@ describe("Free up space", () => {
     await openStorage();
     const section = within((await screen.findByRole("heading", { name: "Free up space" })).closest("section")!);
     expect(await section.findByText(whole("You could free about 38 GB"))).toBeTruthy();
-    expect(section.getByRole("button", { name: "3 more to look at, 321 GB" })).toBeTruthy();
+    expect(section.getByRole("button", { name: "3 bigger things to check yourself, 321 GB" })).toBeTruthy();
     const safe = within(section.getByRole("list", { name: "Safe to clear" }));
     expect(safe.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent)).toEqual(["Previous version of Windows", "Temporary files", "Windows Update files"]);
     fireEvent.click(section.getByRole("button", { name: "Show all 7" }));
@@ -127,7 +127,7 @@ describe("Free up space", () => {
 
   it("lists games not played in months as uninstalls from their launcher, never as files to delete", async () => {
     await openStorage();
-    fireEvent.click(await screen.findByRole("button", { name: "3 more to look at, 321 GB" }));
+    fireEvent.click(await screen.findByRole("button", { name: "3 bigger things to check yourself, 321 GB" }));
     const look = within(await screen.findByRole("list", { name: "Look first" }));
     expect(look.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent)).toEqual(["Microsoft Flight Simulator", "Red Dead Redemption 2", "Old downloads"]);
     expect(look.getByText("Last played 7 months ago")).toBeTruthy();

@@ -111,7 +111,7 @@
 
 /* ---------- My PC tabs ---------- */
 /* My PC's head: its name with how it's doing under it, Customize at the right, then the tabs on the head's line. */
-.pc-head .pc-views { flex: 1 1 100%; margin: 2px 0 0; padding: 0; box-shadow: inset 0 -1px 0 var(--line); }
+.pc-head .pc-views { order: 1; flex: 1 1 100%; margin: 2px 0 0; padding: 0; box-shadow: inset 0 -1px 0 var(--line); }
 
 /* A laptop's battery: the charge and the time left as figures, then today's story and ways to stretch it (pages/battery). */
 .batt { display: flex; flex-direction: column; gap: 20px; }
@@ -152,9 +152,16 @@
 .stage-tools .btn { gap: 6px; }
 .stage-tools .btn svg { width: 16px; height: 16px; flex: none; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .fp-main .stage-tools { background: var(--glass-solid); } }
+/* A part that needs a look says so on its row, under its model. */
+.part-txt .part-look { justify-self: start; margin-top: 2px; font-size: 12px; }
+/* The first thing that needs a look, with its next step, over the list: a phone has no pin or card on the 3D view. */
+.parts-lead { display: none; }
 /* On a phone the parts list under the view says the same; the view keeps to the PC. */
 @media (max-width: 760px) {
   .stage-card .f-marks, .stage-card .f-issue { display: none; }
+  .parts-lead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; color: var(--text); font-size: 14px; font-weight: 500; line-height: 1.4; }
+  .parts-lead > span { flex: 1 1 200px; }
+  .parts-lead .btn { margin-left: calc(-1 * var(--hang)); }
 }
 
 /* ---------- A part's page (PartPage.tsx) ----------
@@ -176,19 +183,18 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-thumb { position: relative; width: 220px; height: 160px; overflow: hidden; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .part-thumb.is-big { width: 100%; max-width: 360px; height: 240px; }
 .part-thumb .stage-slot { position: absolute; inset: 0; --fit-inset: 12px; }
-/* Tabs for a part whose page is one view sit in the head as words, at its right. */
-.part-head > .part-tabs.in-head { grid-column: 2; grid-row: 1; align-self: end; margin-bottom: 4px; }
-.part-head.has-thumb > .part-tabs.in-head { grid-column: 1 / -1; grid-row: auto; }
 
 /* The lede: a sentence carrying the part's readings, with a quiet ruled list of facts at its right. */
 .part-lede { padding: 6px 0 8px; }
 .part-lede .lede { max-width: 34ch; }
 .part-lede.no-say { grid-template-columns: minmax(0, 360px); }
+/* Under the small heat line, its cool end and the limit, named, so it reads without the Heat tab's key. */
+.part-hl-ends { position: relative; height: 16px; margin-top: 4px; color: var(--text-3); font-size: 12px; line-height: 16px; }
+.part-hl-ends > span { position: absolute; top: 0; white-space: nowrap; }
+.part-hl-limit { padding-right: 2px; }
 
 .part-tabs { gap: 24px; margin: 4px 0 0; box-shadow: inset 0 -1px 0 var(--line); }
 .part-tabs button { height: 44px; padding: 0; font-size: 14px; }
-.part-tabs.in-head { gap: 18px; margin: 0; box-shadow: none; }
-.part-tabs.in-head button { height: 36px; font-size: 13px; }
 .part-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .part-body:focus { outline: none; }
 .part-note { margin: 0; font-size: 13px; }
@@ -242,6 +248,14 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-empty p { margin: 0; }
 .part-empty-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 20px; margin-top: 6px; }
 .part-model { display: grid; gap: 20px; }
+/* A power supply or case the person named: its model as the heading, and a way to change it. */
+.part-named { display: grid; gap: 2px; }
+.part-named h2 { margin: 0; font: var(--t-title); }
+.part-named p { margin: 0; font-size: 13px; }
+.part-empty .shop-psu { justify-self: stretch; margin-top: 12px; text-align: left; }
+/* A link that leaves Rig for the browser, with the small arrow that says so. */
+.opens-link { display: inline-flex; align-items: center; gap: 4px; }
+.opens-out { width: 14px; height: 14px; flex: none; }
 .batt-story { margin: 0; max-width: 64ch; color: var(--text-2); font-size: 14px; line-height: 1.5; }
 
 @media (max-width: 1100px) {
@@ -250,7 +264,6 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 }
 @media (max-width: 760px) {
   .part-head { grid-template-columns: minmax(0, 1fr); }
-  .part-head > .part-tabs.in-head { grid-column: 1; grid-row: auto; }
   .part-thumb { grid-row: 1; width: 100%; height: 120px; }
   .part-thumb.is-big { height: 200px; max-width: none; }
   .part-tabs { gap: 20px; scroll-margin-top: calc(var(--stick) + 4px); }

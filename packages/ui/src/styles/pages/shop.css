@@ -54,6 +54,9 @@
 .shop-psu label { flex: 1 1 280px; }
 .shop-psu-in { display: inline-flex; align-items: center; gap: 8px; }
 .shop-psu-in .input { width: 90px; }
+.shop-psu-hint { flex: 1 1 100%; margin: 0; font-size: 12px; }
+.shop-pick-here { font-size: 13px; }
+.shop-cat-head h2:focus { outline: none; }
 
 /* Rows: the part, its fit in a status column, the price, then Add. The whole line lights under the pointer. */
 .shop-list { margin: 0 -8px; padding: 0; list-style: none; }
@@ -69,8 +72,11 @@
 .shop-meta .muted::before { content: "·"; margin-right: 6px; }
 .shop-fitw { flex: none; font-weight: 500; }
 .shop-fitw.ok { color: var(--good-text); }
-.shop-fitw.warn { color: var(--look-text); }
-.shop-fitw.no { color: var(--text-3); }
+/* "Check first" is plain ink with what to check after it; terracotta is kept for a part that won't go in. */
+.shop-fitw.warn { color: var(--text); }
+.shop-fitr { color: var(--text-2); font-weight: 400; }
+.shop-fitw.no { color: var(--look-text); }
+.shop-fitw.unk { color: var(--text-3); }
 .shop-price { display: grid; justify-items: end; gap: 1px; }
 .shop-price b { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .shop-price .faint { font-size: 12px; }

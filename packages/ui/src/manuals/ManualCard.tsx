@@ -28,16 +28,19 @@ export function PickPdf({ onPick, children, className = "btn ghost sm" }: { onPi
 export function ModelForm({ target, intro, cta = "Find manual", onFind, onCancel }: { target: PartTarget; intro: string; cta?: string; onFind: (t: PartTarget) => void; onCancel: () => void }) {
   const [maker, setMaker] = useState(target.maker);
   const [model, setModel] = useState(target.model);
+  // Looking up needs Rig's AI: when it can't run yet, that's said before the typing, not after.
+  const block = useAiBlock();
   const id = `mf-${target.part.replace(/[^a-z0-9]/gi, "")}`;
   return (
-    <form className="mn-form" onSubmit={(e) => { e.preventDefault(); if (model.trim()) onFind({ ...target, maker: maker.trim(), model: model.trim() }); }}>
+    <form className="mn-form" onSubmit={(e) => { e.preventDefault(); if (model.trim() && !block) onFind({ ...target, maker: maker.trim(), model: model.trim() }); }}>
       <p className="muted">{intro}</p>
       <div className="mn-fields">
         <div className="field"><label className="label" htmlFor={`${id}-maker`}>Maker</label><input className="input" id={`${id}-maker`} value={maker} onChange={(e) => setMaker(e.target.value)} placeholder="Like ASUS or Corsair" /></div>
         <div className="field"><label className="label" htmlFor={`${id}-model`}>Model</label><input className="input" id={`${id}-model`} value={model} onChange={(e) => setModel(e.target.value)} autoFocus /></div>
       </div>
+      {block && <AiNeeded block={block} what="find this manual" />}
       <div className="mn-actions">
-        <button className="btn primary sm" type="submit" disabled={!model.trim()}>{cta}</button>
+        {!block && <button className="btn primary sm" type="submit" disabled={!model.trim()}>{cta}</button>}
         <button className="btn ghost sm" type="button" onClick={onCancel}>Cancel</button>
       </div>
     </form>

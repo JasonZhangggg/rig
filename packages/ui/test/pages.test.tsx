@@ -129,10 +129,18 @@ describe("Upgrades", () => {
     // A free change is one line under the pick, and the pick has the tab's one filled button.
     expect(screen.getByText(/runs at 60 Hz but can do 165 Hz/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Review change" }).className).not.toContain("primary");
+    // The list under the pick already shows its kind, so the pick says so in place of a button that would do nothing.
+    expect(screen.getByRole("heading", { level: 2, name: "Case fans" })).toBeTruthy();
+    expect(screen.getByText("Showing below")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "See parts that fit" })).toBeNull();
+    // Another kind open: the pick's one filled button brings its parts back, with the keyboard on their heading.
+    fireEvent.click(rail().getByRole("button", { name: /Memory/ }));
     const main = screen.getByRole("main");
     expect(main.querySelectorAll(".btn.primary")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "See parts that fit" }));
-    expect(screen.getByRole("heading", { level: 2, name: "Case fans" })).toBeTruthy();
+    const head = screen.getByRole("heading", { level: 2, name: "Case fans" });
+    await waitFor(() => expect(document.activeElement).toBe(head));
+    expect(screen.getByText("Showing below")).toBeTruthy();
   });
 
   it("checks memory against Atlas: same kit fits, the wrong type is hidden until asked for", async () => {
@@ -194,6 +202,10 @@ describe("Upgrades", () => {
     fireEvent.click(screen.getByRole("button", { name: /Storage \(\d\)/ }));
     expect(screen.getByRole("heading", { level: 2, name: "Storage" })).toBeTruthy();
     expect((screen.getByRole("searchbox", { name: "Search storage" }) as HTMLInputElement).value).toBe("2 tb");
+    // A kind named as many takes "match".
+    fireEvent.click(rail().getByRole("button", { name: /Case fans/ }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search case fans" }), { target: { value: "zzzz" } });
+    expect(screen.getByText('No case fans match "zzzz".')).toBeTruthy();
   });
 
   it("adds a part Rig doesn't list to the list, marked as not checked", async () => {
@@ -250,7 +262,11 @@ describe("Upgrades", () => {
     await show("upgrades");
     fireEvent.click(await rail().findByRole("button", { name: /Graphics card/ }));
     const chip = () => within(row(/RTX 5080/)).getByText(/Fits|Check first|Won't fit/).textContent;
-    expect(chip()).toBe("Check first");
+    // What to check is said on the row, not only inside it.
+    expect(chip()).toBe("Check first · your power supply's wattage");
+    // A number no power supply has says what to type.
+    fireEvent.change(screen.getByLabelText(/What wattage is yours/), { target: { value: "5" } });
+    expect(screen.getByText("Type the watts printed on the label, like 750.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/What wattage is yours/), { target: { value: "850" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getByText(/Your power supply:/).textContent).toMatch(/850 W/);

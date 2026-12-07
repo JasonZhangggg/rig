@@ -22,7 +22,7 @@ describe("safe and up to date", () => {
     location.hash = "safety";
     render(<RigApp client={new DemoClient()} />);
     const rows = await rowsOf();
-    expect(rows.map((r) => within(r).getAllByText(/./)[0].textContent)).toEqual(["Windows updates", "Virus protection", "Firewall", "Backup"]);
+    expect(rows.map((r) => r.querySelector(".row-title > span")?.textContent)).toEqual(["Windows updates", "Virus protection", "Firewall", "Backup"]);
     expect(within(rows[0]).getByText("Last update 12 days ago")).toBeTruthy();
     expect(within(rows[1]).getByText("9 days old")).toBeTruthy();
     expect(within(rows[1]).getByText("Microsoft Defender, on, updated 9 days ago")).toBeTruthy();
@@ -42,6 +42,10 @@ describe("safe and up to date", () => {
     render(<RigApp client={new DemoClient()} />);
     const rows = await rowsOf();
     expect(within(rows[0]).getByText("Last update yesterday · restart waiting")).toBeTruthy();
+    // Whether the restart matters is said on the row, not behind Details: a row with nothing to do has no Details.
+    expect(within(rows[0]).getByText(/Restart when it suits you\./)).toBeTruthy();
+    expect(within(rows[0]).getByText("Fine:")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Details:/ })).toBeNull();
     expect(rows.flatMap((r) => [...r.querySelectorAll(".chip")]).length).toBe(0);
     expect(screen.getByRole("heading", { level: 2, name: "Nothing needs a look" })).toBeTruthy();
     // Nothing to look at: one quiet Ask for all four, not one per row.

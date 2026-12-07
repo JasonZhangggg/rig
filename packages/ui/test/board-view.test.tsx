@@ -85,7 +85,13 @@ describe("The motherboard on My PC", () => {
     await openBoard();
     expect(within(group("M.2 drives")).getByText("1 of 3 in use")).toBeTruthy();
     expect(within(group("M.2 drives")).getByRole("button", { name: /^M\.2 slot \(processor, fastest\) \(M2_1\): Rig can't tell which/ })).toBeTruthy();
-    expect(within(group("Front panel, USB, audio and lighting")).getByText("Can't see")).toBeTruthy();
+    // The headers say what each is for before the code printed on the board, and that Windows can't see into them.
+    const headers = within(group("Front panel, USB, audio and lighting"));
+    expect(headers.getByText("Windows can't see these")).toBeTruthy();
+    expect(headers.getAllByRole("button").map((b) => b.textContent)).toEqual(expect.arrayContaining(["Front USB · JUSB3", "Audio · JAUD1", "Lights · JRGB1", "Power button · JFP1"]));
+    // Where the positions came from, in plain words, not a note about how they were made.
+    expect(screen.getByText(/Positions on the drawing are close, not exact\./)).toBeTruthy();
+    expect(screen.queryByText(/Placed by hand|traced/)).toBeNull();
   });
 
   it("lights a row's slots on the board while it's pointed at, and zooms in on a click", async () => {
@@ -122,7 +128,9 @@ describe("The motherboard on My PC", () => {
     expect(marks).toMatchObject({ "dimm-0": "free", "dimm-1": "used", "dimm-2": "free", "dimm-3": "used", pcie1: "used" });
     expect(marks["m2-1"]).toBeUndefined();
     expect(marks.fp).toBeUndefined();
-    expect(document.querySelector(".board-key")?.textContent).toBe("In useFree");
+    // One key for the marks, under the list beside the board, not a second one with other swatches over the board.
+    expect(document.querySelector(".board-key")).toBeNull();
+    expect(document.querySelector(".bu-legend")?.textContent).toBe("In useFreeRig can't see");
   });
 
   it("turns and moves with the same mouse buttons as the whole PC, zooms with Ctrl so the wheel scrolls the page, and goes back to all parts", async () => {

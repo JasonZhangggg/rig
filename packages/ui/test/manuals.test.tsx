@@ -81,9 +81,14 @@ describe("Manuals", () => {
     await show("manuals");
     const drivers = within(screen.getByRole("heading", { level: 2, name: "Drivers and BIOS" }).closest("section")!);
     const gpu = within(drivers.getByText("NVIDIA GeForce RTX 4070 SUPER").closest("li, article, [role=listitem], .row") as HTMLElement);
-    expect(gpu.getByRole("link", { name: "NVIDIA downloads" })).toBeTruthy();
+    // The maker's page says it opens in the browser; the row says when the driver went in and that Rig hasn't checked it.
+    expect(gpu.getByRole("link", { name: "NVIDIA downloads (opens in your browser)" })).toBeTruthy();
+    expect(gpu.getByText("installed Oct 22, 2026")).toBeTruthy();
+    expect(gpu.getByText("Rig hasn't checked for a newer one")).toBeTruthy();
     fireEvent.click(gpu.getByRole("button", { name: "Ask if there's a newer one" }));
     expect(await screen.findByText(/Is there a newer driver for my NVIDIA GeForce RTX 4070 SUPER\? I have NVIDIA 565\.90\./)).toBeTruthy();
+    // In a chat of its own, not added to the end of whatever chat was open (the demo's one about a black screen).
+    expect(screen.queryByText(/black screen/i)).toBeNull();
   });
 
   it("on a desktop, lists the graphics card driver and the BIOS, with no laptop maker's page", async () => {
@@ -105,12 +110,12 @@ describe("Manuals", () => {
 
     const laptop = within(rows[0]);
     expect(laptop.getByText("Drivers, BIOS and manual")).toBeTruthy();
-    expect(laptop.getByRole("link", { name: "ASUS support" }).getAttribute("href")).toBe("https://www.asus.com/support/download-center/");
+    expect(laptop.getByRole("link", { name: /^ASUS support/ }).getAttribute("href")).toBe("https://www.asus.com/support/download-center/");
 
     const graphics = within(rows[1]);
     expect(graphics.getByText("Graphics driver")).toBeTruthy();
     expect(graphics.getByText("Intel 32.0.101.6078")).toBeTruthy();
-    expect(graphics.getByRole("link", { name: "Intel downloads" }).getAttribute("href")).toBe("https://www.intel.com/content/www/us/en/support/detect.html");
+    expect(graphics.getByRole("link", { name: /^Intel downloads/ }).getAttribute("href")).toBe("https://www.intel.com/content/www/us/en/support/detect.html");
     expect(drivers.getByText("ASUS's own graphics driver is tested on this laptop, so it can be the safer pick than the newest one from the chip maker.")).toBeTruthy();
     expect(within(rows[2]).getByText("BIOS")).toBeTruthy();
 
@@ -138,8 +143,10 @@ describe("Manuals", () => {
     expect(board.getByText("Motherboard")).toBeTruthy();
     expect(board.queryByText("Ready")).toBeNull();
     expect(board.getByRole("button", { name: "Open manual" }).className).toContain("primary");
+    // Atlas's owner picked the card on its page, so its row is that card and Rig doesn't ask for the model again.
     const gpu = await card(/^Graphics card:/);
-    expect(gpu.getByText("Rig needs the card's exact model to find its manual.")).toBeTruthy();
+    expect(gpu.getByRole("heading", { level: 3 }).textContent).toBe("MSI RTX 4070 SUPER Ventus 2X OC");
+    expect(gpu.getByText("Rig hasn't looked for this one yet.")).toBeTruthy();
     expect(gpu.getByRole("button", { name: "Find manual" }).className).not.toContain("primary");
     expect(list.getAllByRole("listitem").at(-1)!.textContent).toMatch(/^Add a manual/);
   });
@@ -193,7 +200,10 @@ describe("Manuals", () => {
   });
 
   it("asks for the graphics card's exact model, and offers a PDF when the maker has none", async () => {
-    await partTab("Graphics card");
+    // The owner said they aren't sure which card it is, so Rig has only the chip's name.
+    const client = demo();
+    (client as unknown as { pcs: Record<string, { id: { picks?: object } }> }).pcs["demo-atlas"].id.picks = { gpu: "unsure:RTX 4070 SUPER" };
+    await partTab("Graphics card", client);
     const gpu = await card(/^Graphics card:/);
     fireEvent.click(gpu.getByRole("button", { name: "Find manual" }));
     expect(gpu.getByText(/Each card maker writes its own manual/)).toBeTruthy();

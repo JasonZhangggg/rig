@@ -89,6 +89,10 @@ describe("Rig app on demo data", () => {
     fireEvent.click(await screen.findByRole("button", { name: "I cleaned it today" }));
     await screen.findByText(/Cleaned today/);
     expect(screen.queryByRole("button", { name: "I cleaned it today" })).toBeNull();
+    // A mis-click doesn't reset the reminder for three months: Undo puts the old date back.
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByRole("button", { name: "I cleaned it today" })).toBeTruthy();
+    expect(screen.queryByText(/Cleaned today/)).toBeNull();
   });
 
   it("reviews a change before making it, then undoes it", async () => {

@@ -6,6 +6,18 @@ import { useUsage } from "./BoardView";
 
 const stateName: Record<SlotUse["state"], string> = { used: "in use", free: "free", unknown: "Rig can't see it" };
 
+/** What a header on the board is for, in a word, before the code printed beside it ("Front USB · JUSB3"). */
+const headerWords: [RegExp, string][] = [[/USB/, "Front USB"], [/audio/i, "Audio"], [/RGB/, "Lights"], [/front panel/i, "Power button"], [/speaker/i, "Speaker"]];
+const kindWord = (label: string) => headerWords.find(([r]) => r.test(label))?.[1];
+
+/** How near the drawing's positions are, in a person's words, from where Rig got them. */
+function whereFrom(from: string) {
+  const page = /page (\d+) of the manual/.exec(from)?.[1];
+  if (page) return `Positions are read from page ${page} of the manual.`;
+  if (/typical/i.test(from)) return "Positions are a typical board's, so yours may differ.";
+  return "Positions on the drawing are close, not exact.";
+}
+
 /**
  * One kind of slot, port or plug as a row that folds: its name and count with the slots under it always in view, and
  * the sentence about them on opening. Shared by the board's Slots tab and the graphics card's Ports tab.
@@ -61,11 +73,12 @@ export function BoardUsage() {
   if (!groups.length) return <p className="muted">Rig shows what's plugged into the board once the Rig app on this PC sends its parts.</p>;
   return (
     <div className="bu">
+      <h2 className="sr-only">Slots and headers</h2>
       <ul className="bu-groups" aria-label="Slots and headers">
         {groups.map((g, i) => <Group key={g.key} g={g} pointed={pointed} open={toggled[g.key] ?? i < 2} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? i < 2) }))} />)}
       </ul>
       <p className="bu-legend faint" aria-hidden="true"><i className="is-used" />In use<i className="is-free" />Free<i className="is-unknown" />Rig can't see</p>
-      <p className="faint bu-from">Windows doesn't always say which slot a part is in. Slot positions: {board.layoutFrom}</p>
+      <p className="faint bu-from">Windows doesn't always say which slot a part is in. {whereFrom(board.layoutFrom)}</p>
     </div>
   );
 }
@@ -77,7 +90,7 @@ function Group({ g, pointed, open, onToggle }: { g: UsageGroup; pointed: string 
   const count = g.used !== undefined && g.total !== undefined
     ? <span className="num bu-count">{g.used} of {g.total}{g.key === "fan" ? " spinning" : " in use"}</span>
     : g.used !== undefined ? <span className="num bu-count">{g.used} in use</span>
-    : g.slots.every((s) => s.state === "unknown") ? <span className="bu-count faint">Can't see</span> : null;
+    : g.slots.every((s) => s.state === "unknown") ? <span className="bu-count faint">Windows can't see these</span> : null;
   return (
     <Fold id={`bu-${g.key}`} title={g.title} count={count} open={open} onToggle={onToggle} lit={lit}
       onEnter={() => boardStage.hover(ids)} onLeave={() => boardStage.hover([])}
@@ -89,7 +102,7 @@ function Group({ g, pointed, open, onToggle }: { g: UsageGroup; pointed: string 
               onPointerEnter={() => boardStage.hover([s.id])} onPointerLeave={() => boardStage.hover(ids)}
               onFocus={() => boardStage.hover([s.id])} onBlur={() => boardStage.hover([])}
               onClick={() => boardStage.focus(s.id)}>
-              {s.name || s.label}
+              {g.key === "headers" && kindWord(s.label) ? <>{kindWord(s.label)} · {s.name}</> : s.name || s.label}
             </button>
           ))}
         </div>

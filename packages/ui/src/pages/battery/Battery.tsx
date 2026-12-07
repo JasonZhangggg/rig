@@ -117,7 +117,7 @@ function ChargeStep({ offer, step }: { offer: ChargeOffer; step: HelperStep }) {
               await refreshChanges();
             })}
             onDecline={() => { setOpen(false); setPreview(null); setOutcome(null); }}
-            onSteps={() => { setOpen(false); ask(offer.ask); }} />
+            onSteps={() => { setOpen(false); ask(offer.ask, { fresh: true }); }} />
         </li>
       )}
     </>

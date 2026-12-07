@@ -197,7 +197,10 @@
 .safety-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .safety-age { font-size: 13px; }
 /* A settled row's mark is the data color for settled, so the column reads at a glance. */
-.safety .rows.timeline > .row:not(.mark-look, .mark-hollow)::before { background: var(--good-mark); }
+/* A row with nothing to do: its line, then why it's fine, under it. */
+.safety-meta { display: grid; gap: 2px; }
+.safety-meta > span:first-child { color: var(--text-2); }
+.safety-why { color: var(--text-3); }
 .safety .safety-verdict { font: var(--t-title); font-size: 20px; letter-spacing: -.01em; }
 .safety-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
 .safety-foot p { margin: 0; font-size: 13px; }

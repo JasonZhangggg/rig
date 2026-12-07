@@ -11,6 +11,7 @@ import { useManuals } from "./useManuals";
 import { openManual } from "./viewerState";
 import { manualRows } from "./words";
 import { Row, Rows } from "../components/Rows";
+import { OpensOutside } from "./ManualOutline";
 
 const addable: ManualKind[] = ["monitor", "cooler", "case", "psu", "memory", "storage", "other"];
 /** A laptop has no case, cooler or power supply to add; a dock, mouse or charger goes under Other. */
@@ -79,14 +80,18 @@ function Drivers() {
       <Rows>
         {rows.map((r) => {
           const newer = !!r.latest && r.latest !== r.installed;
+          // When it went in, as the part's page says it, and whether Rig knows of anything newer.
+          const note = pc.parts?.[r.id]?.driver?.note;
+          const when = note ? note.replace(/\.$/, "").replace(/^Installed /, "installed ").replace(/^From /, "dated ") : null;
+          const state = r.latest ? (newer ? null : "the newest Rig knows of") : r.installed ? "Rig hasn't checked for a newer one" : null;
           return (
             <Row key={r.id} name={r.name} title={r.name}
-              meta={<span className="mn-meta"><span>{r.what}</span>{r.installed && <span>{r.installed}</span>}</span>}
+              meta={<span className="mn-meta"><span>{r.what}</span>{r.installed && <span>{r.installed}</span>}{when && <span>{when}</span>}{state && <span>{state}</span>}</span>}
               tag={newer ? <span className="chip warn">{r.latest} is out</span> : null}
               action={<>
                 {/* Unless Rig already knows a newer one is out, the first question is whether there is one, so that's always offered. */}
-                {r.ask && !newer && <button type="button" className="btn ghost sm" onClick={() => ask(r.ask!.question)}>{r.ask.label}</button>}
-                {r.link && <a className="btn ghost sm" href={r.link.href} target="_blank" rel="noreferrer">{r.link.label}</a>}
+                {r.ask && !newer && <button type="button" className="btn ghost sm" onClick={() => ask(r.ask!.question, { fresh: true })}>{r.ask.label}</button>}
+                {r.link && <a className="btn ghost sm" href={r.link.href} target="_blank" rel="noreferrer">{r.link.label}<OpensOutside /></a>}
               </>} />
           );
         })}

@@ -1,6 +1,7 @@
 // The Safety tab of My PC: the verdict as its title, then Windows updates, virus protection, the firewall and backup,
 // one row each, as the helper last read them (packages/core/src/safety.ts). A row needing a look gets a chip; Details
-// says why and what to do in Windows. Rig only reads these, so the tab's one action, at its foot, asks the chat.
+// says why and what to do in Windows. A row with nothing to do says its one sentence of why under its line, with no
+// Details to open. Rig only reads these, so the tab's one action, at its foot, asks the chat.
 
 import { memo } from "react";
 import { safetyRows, safetySummary, type SafetyState } from "@rig/core";
@@ -8,7 +9,8 @@ import { Row, Rows, type Mark } from "../../components/Rows";
 import { useActions, useStillPC } from "../../state";
 import { ago } from "../games/words";
 
-/** Each row's mark, in a column of its own: settled, needs a look, or not read. The chip and grey line say the same in words. */
+/** Each row's state for a screen reader, said before its title: the chip and grey line say the same on screen. */
+const markLabel: Record<SafetyState, string> = { ok: "Fine:", look: "Needs a look:", none: "Not read:", unknown: "Not read:" };
 const markOf: Record<SafetyState, Mark> = { ok: "dot", look: "look", none: "hollow", unknown: "hollow" };
 
 /** "Nothing needs a look · checked 5 minutes ago". On the website the age is how old the PC's last upload is. */
@@ -32,17 +34,18 @@ export const SafetyTab = memo(function SafetyTab() {
           <h2 id="safety-h" className="mt-h safety-verdict">{sec?.readAt == null ? "Not read yet" : safetySummary(rows)}</h2>
           {sec?.readAt != null && <span className="faint safety-age">Checked {ago(sec.readAt, now)}</span>}
         </div>
-        <Rows label="Safe and up to date" timeline>
+        <Rows label="Safe and up to date">
           {rows.map((r) => (
-            <Row key={r.id} name={r.title} title={r.title} meta={r.line} mark={markOf[r.state]}
+            <Row key={r.id} name={r.title} title={r.title} mark={markOf[r.state]} markLabel={markLabel[r.state]}
+              meta={r.steps ? r.line : <span className="safety-meta"><span>{r.line}</span><span className="safety-why">{r.why}</span></span>}
               tag={r.chip ? <span className="chip warn">{r.chip}</span> : null}
-              details={<><p>{r.why}</p>{r.steps && <p>{r.steps}</p>}</>} />
+              details={r.steps ? <><p>{r.why}</p><p>{r.steps}</p></> : undefined} />
           ))}
         </Rows>
         <div className="safety-foot">
           {one
-            ? <button type="button" className="btn primary sm" onClick={() => ask(one.ask)}>Ask about {one.title.toLowerCase()}</button>
-            : <button type="button" className="btn ghost sm safety-ask" onClick={() => ask(`Is ${pc.name} safe and up to date? Look at its Windows updates, virus protection, firewall and backup.`)}>Ask Rig about these</button>}
+            ? <button type="button" className="btn primary sm" onClick={() => ask(one.ask, { fresh: true })}>Ask about {one.title.toLowerCase()}</button>
+            : <button type="button" className="btn ghost sm safety-ask" onClick={() => ask(`Is ${pc.name} safe and up to date? Look at its Windows updates, virus protection, firewall and backup.`, { fresh: true })}>Ask Rig about these</button>}
           <p className="faint">{sec ? "Rig only reads these. It never changes them by itself." : `Rig reads these with the rest of ${pc.name}'s settings, from the Rig app on it.`}</p>
         </div>
       </section>

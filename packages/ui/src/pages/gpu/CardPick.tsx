@@ -40,10 +40,11 @@ export function CardPicker({ pc, first, onClose }: { pc: CardPC; first?: boolean
   };
   const unsure = () => save(`unsure:${chip}`);
   const dismiss = () => (first ? unsure() : onClose());
+  // Escape closes the sheet and nothing under it: heard first, and kept from the page, which would leave the part.
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); dismiss(); } };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); dismiss(); } };
+    document.addEventListener("keydown", esc, true);
+    return () => document.removeEventListener("keydown", esc, true);
   });
   const box = useRef<HTMLDivElement>(null);
   useModal(box, true);
@@ -93,6 +94,9 @@ export function CardAsk() {
 export function CardModel({ model, source }: { model: string; source: string }) {
   const pc = useCardPC();
   const [open, setOpen] = useState(false);
+  // Closing the sheet gives the keyboard back to the button that opened it.
+  const btn = useRef<HTMLButtonElement>(null);
+  const close = () => { setOpen(false); requestAnimationFrame(() => btn.current?.focus({ preventScroll: true })); };
   const input = cardInput(pc);
   if (!input) return null;
   const pickable = canPick(pc);
@@ -105,8 +109,8 @@ export function CardModel({ model, source }: { model: string; source: string }) 
         <b>{named ? model : `Rig can't tell which ${gpuChip(input.name) ?? "card"} this is`}</b>
         {how && <span className="faint">{how}</span>}
       </div>
-      {pickable && <button className="f-link" type="button" onClick={() => setOpen(true)}>{source === "picked" ? "Change" : "Pick your card"}</button>}
-      {open && <CardPicker pc={pc} onClose={() => setOpen(false)} />}
+      {pickable && <button ref={btn} className="f-link" type="button" onClick={() => setOpen(true)}>{source === "picked" ? "Change" : "Pick your card"}</button>}
+      {open && <CardPicker pc={pc} onClose={close} />}
     </div>
   );
 }

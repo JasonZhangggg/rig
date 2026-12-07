@@ -65,6 +65,16 @@ export function OpenManualIcon({ manual }: { manual: Manual }) {
   );
 }
 
+/** The small arrow after a link that leaves Rig for the browser, with the words for a screen reader. */
+export function OpensOutside() {
+  return (
+    <>
+      <svg className="opens-out" viewBox="0 0 20 20" aria-hidden="true"><path d="M11 4h5v5M16 4l-7 7M14 11.5V15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      <span className="sr-only"> (opens in your browser)</span>
+    </>
+  );
+}
+
 /** Grows the question box with what's typed, up to four lines, then it scrolls. */
 function grow(el: HTMLTextAreaElement) {
   el.style.height = "auto";
@@ -78,7 +88,7 @@ export function AskManual({ about, fromManual }: { about: string; fromManual: bo
   const text = q.trim();
   return (
     <div className="mn-ask-bar">
-      <form className="mn-ask" onSubmit={(e) => { e.preventDefault(); if (text) { ask(`About my ${about}: ${text}`); setQ(""); const ta = e.currentTarget.querySelector("textarea"); if (ta) ta.style.height = ""; } }}>
+      <form className="mn-ask" onSubmit={(e) => { e.preventDefault(); if (text) { ask(`About my ${about}: ${text}`, { fresh: true }); setQ(""); const ta = e.currentTarget.querySelector("textarea"); if (ta) ta.style.height = ""; } }}>
         <textarea id="ask-manual" rows={1} value={q} placeholder={fromManual ? "Ask about this part or its manual" : "Ask about this part"} aria-label="Ask a question about this part"
           title={fromManual ? "Answers say which page of the manual they came from." : "Rig answers from what it knows about this part."}
           onChange={(e) => { setQ(e.target.value); grow(e.target); }}

@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { formatTemp, machineWord, type Part, type Route, type TempUnit } from "@rig/core";
+import { formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit } from "@rig/core";
 import { StageSlot, getStage, hoverPart, useStageHover, useWheelScrollsPage } from "../components/Stage";
 import { useApp, useTemp, useTempText, useTempUnit } from "../state";
 import { ManualsTab } from "../manuals/ManualsTab";
 import { pcAccents } from "../themes";
-import { partHue } from "./shared";
+import { issueAction, partHue } from "./shared";
 import { isPlaceholderName } from "./partNames";
 import { useUpgrades } from "./upgrades/PCUpgrades";
 import { SafetyTab } from "./safety/SafetyTab";
@@ -28,6 +28,8 @@ export function PCPage() {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || ui.palette || ui.review) return;
+      // A dialog over the page (Which card is it?, the manual) closes itself; the part stays open under it.
+      if (document.querySelector('[aria-modal="true"]')) return;
       if (customize) closeCustomize();
       else if (ui.selected) getStage().scene.select(null);
     };
@@ -70,10 +72,11 @@ export function PCPage() {
     <div className="page pc-page">
       <div className="page-head pc-head has-tabs">
         <div><h1>{pc.name}</h1><p className="sub">{sub}</p></div>
-        {view === "pc" && <button ref={customizeBtn} className="btn ghost sm" type="button" onClick={() => setCustomize(!customize)} aria-expanded={customize}>Customize</button>}
+        {/* The tabs come before Customize for the keyboard, as they're read; the CSS keeps Customize at the title's right. */}
         <nav className="lg-views pc-views" aria-label={`My ${machineWord(pc.kind)}`}>
           {pcViews.map(([r, label]) => <a key={r} href={`#${r}`} aria-current={view === r ? "page" : undefined}>{label}</a>)}
         </nav>
+        {view === "pc" && <button ref={customizeBtn} className="btn ghost sm pc-customize" type="button" onClick={() => setCustomize(!customize)} aria-expanded={customize}>Customize</button>}
       </div>
       {view === "upgrades" ? <UpgradesTab ups={ups} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : (
       <div className="pc-view" ref={viewRef}>
@@ -134,6 +137,11 @@ function useFitStage(view: RefObject<HTMLDivElement | null>, page: string) {
   }, [view, page]);
 }
 
+/** Each accent by the name people call it, for a screen reader. */
+const accentName: Record<string, string> = {
+  "#ea5a72": "Pink", "#e8692e": "Orange", "#3c7bf0": "Blue", "#2e9e6b": "Green", "#c2477a": "Berry", "#8a63d2": "Purple", "#c9a227": "Gold", "#5b6573": "Slate",
+};
+
 function Customize({ onDone }: { onDone: () => void }) {
   const { pc, client, toast } = useApp();
   const [name, setName] = useState(pc.name);
@@ -147,7 +155,7 @@ function Customize({ onDone }: { onDone: () => void }) {
       <div className="field">
         <span className="label">Accent color</span>
         <div className="swatches">
-          {pcAccents.map((a) => <button key={a} type="button" className="swatch" style={{ background: a }} aria-label={`Accent ${a}`} aria-pressed={a.toLowerCase() === pc.accent.toLowerCase()} onClick={() => update({ accent: a })} />)}
+          {pcAccents.map((a) => <button key={a} type="button" className="swatch" style={{ background: a }} aria-label={accentName[a.toLowerCase()] ?? `Accent ${a}`} aria-pressed={a.toLowerCase() === pc.accent.toLowerCase()} onClick={() => update({ accent: a })} />)}
         </div>
       </div>
       <p className="faint customize-note">The accent marks this {machineWord(pc.kind)} in your list of PCs.</p>
@@ -173,14 +181,19 @@ export function partsSummary(parts: Part[], name: string, online: boolean, unit:
 
 /** One part in the list: what it is in its own color, its temperature as a figure with how busy it is or how fast its
  *  fan turns beneath, and a light on it in the 3D view while pointed at. */
-function PartRow({ id, part, lit }: { id: string; part: Part; lit: boolean }) {
+function PartRow({ id, part, lit, issue }: { id: string; part: Part; lit: boolean; issue?: string }) {
   const temp = useTemp();
   const also = part.load !== undefined ? `${Math.round(part.load)}% busy` : part.fan !== undefined ? `${Math.round(part.fan).toLocaleString("en-US")} rpm` : null;
   return (
     <li style={{ "--hue": partHue(id) } as CSSProperties}>
       <button type="button" data-part={id} className={lit ? "is-lit" : undefined} onClick={() => getStage().scene.select(id)}
         onPointerEnter={() => hoverPart(id)} onPointerLeave={() => hoverPart(null)} onFocus={() => hoverPart(id)} onBlur={() => hoverPart(null)}>
-        <span className="part-txt"><span className="pt">{part.type}</span>{!isPlaceholderName(part.name) && <span className="pn">{part.name}</span>}</span>
+        <span className="part-txt">
+          <span className="pt">{part.type}</span>
+          {!isPlaceholderName(part.name) && <span className="pn">{part.name}</span>}
+          {/* Something Home lists as needing a look on this part: said on its row, in words, not only as a dot in 3D. */}
+          {issue && <span className="chip warn part-look">Needs a look<span className="sr-only">: {issue}</span></span>}
+        </span>
         {part.temp !== undefined ? (
           <span className="part-fig">
             <span key={Math.round(part.temp)} className={`num part-temp${part.warn ? " look" : ""}`}>{temp(part.temp)}{part.warn && <Warm />}</span>
@@ -196,15 +209,27 @@ function PartRow({ id, part, lit }: { id: string; part: Part; lit: boolean }) {
 function PartsList() {
   const { ui, pc } = useApp();
   const lit = useStageHover();
+  const { open } = useHomeIssues();
+  const openIssue = useOpenIssue();
+  const inUnit = useTempText();
   // Leaving the page or opening a part takes the light off whatever row was pointed at.
   useEffect(() => () => hoverPart(null), [ui.selected]);
   const list = Object.entries(pc.parts ?? {});
+  const issueOf = (k: string): Issue | undefined => open.find((i) => i.part === k);
+  const lead = open[0];
   return (
     <section className="parts" aria-labelledby="parts-h">
       <h2 id="parts-h" className="parts-h">Parts</h2>
+      {/* On a phone the 3D view's pin and card are hidden, so the first thing that needs a look, and its next step, sit here. */}
+      {lead && (
+        <p className="parts-lead">
+          <span>{inUnit(lead.title)}</span>
+          <button type="button" className="btn sm" onClick={() => openIssue(lead)}>{issueAction(lead)}</button>
+        </p>
+      )}
       {list.length > 0 && (
         <ul className="part-list" aria-label="Parts">
-          {list.map(([k, v]) => <PartRow key={k} id={k} part={v} lit={lit === k} />)}
+          {list.map(([k, v]) => { const i = issueOf(k); return <PartRow key={k} id={k} part={v} lit={lit === k} issue={i && inUnit(i.title)} />; })}
         </ul>
       )}
     </section>

@@ -44,7 +44,15 @@
 .sm-bar { overflow: visible; }
 
 
+/* The bar's two biggest shares, named under it with their shade. */
+.sm-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0; color: var(--text-2); font-size: 12px; }
+.sm-key > span { display: inline-flex; align-items: center; gap: 6px; }
+.sm-key i { width: 10px; height: 10px; border-radius: 3px; }
+.sm-key.is-full .sm-step { background: var(--look); }
 .sm-more-btn { justify-self: start; min-height: 32px; }
+/* "on C:" under a row's figure stays whole on a phone. */
+.fs .row-fig { min-width: max-content; }
+.fs-lead:focus { outline: none; }
 .sm-more { display: grid; gap: 14px; padding: 4px 0 6px; border-top: 1px solid var(--line); padding-top: 14px; }
 .sm-more[hidden] { display: none; }
 .sm-detail { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.45; }
