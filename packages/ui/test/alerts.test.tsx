@@ -129,7 +129,7 @@ describe("NotificationSettings", () => {
     unmount();
     render(<NotificationSettings desktop />);
     expect(screen.getByRole("switch", { name: /A drive is nearly full/ }).getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByText(/a Windows notification while Rig is in the background/)).toBeTruthy();
+    expect(screen.getByText("Rig shows these on Home, and as Windows notifications while it's in the background.")).toBeTruthy();
   });
 
   it("turns everything back on when the saved choice is damaged", () => {
