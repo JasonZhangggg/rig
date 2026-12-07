@@ -98,7 +98,7 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
           <div className="legend">
             {library.subject === "gpu" && <span><i className="lg-cpu" />Processor</span>}
             <span><i className="lg-gpu" />{cap(part)}</span>
-            <span><i className="lg-limit" />Safe limit</span>
+            <span><i className="lg-limit" />Slows down</span>
           </div>
         </div>
         <SessionChart s={shown} subject={library.subject} limit={library.limit} at={picked.at} />

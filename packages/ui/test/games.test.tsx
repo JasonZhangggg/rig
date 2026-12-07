@@ -84,6 +84,8 @@ describe("Games", () => {
     const row = within(await screen.findByRole("list", { name: "Games" })).getAllByRole("button")[0];
     fireEvent.click(row);
     const sessions = await screen.findByRole("list", { name: "Sessions" });
+    // The dashed line's key says what the limit means, in the words the part page uses.
+    expect(within(screen.getByRole("region", { name: "Sessions chart" })).getByText("Slows down")).toBeTruthy();
     const live = () => screen.getByRole("region", { name: "Sessions chart" }).querySelector("[aria-live]")!.textContent!;
     let charted = 0;
     for (const button of within(sessions).getAllByRole("button")) {
