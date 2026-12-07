@@ -20,7 +20,7 @@ export function NoChanges({ quiet }: { quiet: boolean }) {
       </div>
       <div className="ch-empty-text">
         <h2 className="plain-h" id="ch-empty-h">Every change, with an Undo</h2>
-        <p className="muted">Nothing has changed on {pc.name} yet. {quiet ? "Once you say yes to a fix above" : "When you say yes to a fix"}, it shows up here with the old setting saved, so Undo puts it straight back.</p>
+        <p className="muted">Nothing has changed on {pc.name} yet. {quiet ? "Once you say yes to a fix above" : "When you say yes to a fix"}, it shows up here with Undo.</p>
       </div>
       {!quiet && <button className="btn primary" type="button" onClick={() => go("chat")}>Ask Rig what to fix</button>}
     </section>

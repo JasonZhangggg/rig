@@ -3,52 +3,44 @@
 .page.chat-page { --chat-col: 760px; max-width: none; min-height: calc(100dvh - 50px); margin-bottom: -60px; gap: 0; }
 .chat-main { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: var(--chat-col); margin: 0 auto; }
 
-/* ---------- Top bar: which PC, and what Rig can see live ---------- */
+/* ---------- Top bar: the page name, past chats and a new one, on one line ---------- */
 .chat-bar {
-  position: sticky; z-index: 5; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
-  margin: -22px -26px 0; padding: 14px 26px; background: var(--bg); box-shadow: 0 1px 0 var(--line);
+  position: sticky; z-index: 5; top: 0; display: flex; flex-wrap: nowrap; align-items: center; gap: 16px;
+  margin: 0 calc(-1 * var(--page-pad)) 0; padding: 18px var(--page-pad) 14px; background: var(--bg); box-shadow: 0 1px 0 var(--line);
 }
-.chat-id { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.chat-id b { font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
-.chat-seen { font-size: 12.5px; font-weight: 500; color: var(--text-3); white-space: nowrap; }
-.chat-seen.on::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 6px 1px 0; border-radius: 50%; background: var(--good-mark); vertical-align: middle; }
-/* The live readings read as one quiet line of text, with only a part that needs a look in color. */
-.chat-live { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 0; padding: 0; list-style: none; color: var(--text-3); font-size: 13px; font-weight: 500; }
-.chat-live li { white-space: nowrap; }
-.chat-live li + li::before { content: "·"; margin: 0 9px; color: var(--text-3); }
-.chat-live b { color: var(--text-2); font-weight: 600; }
-.chat-live li.look, .chat-live li.look b { color: var(--look-text); }
-.chat-acts { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.chat-title { margin-right: 4px; color: var(--text); font: var(--t-lead); letter-spacing: -.01em; }
+.chat-acts { display: flex; flex: none; align-items: center; gap: 2px; margin-left: auto; }
 .chat-new, .chat-past { gap: 6px; }
+/* Past chats while its list is open: its words in ink, not a grey box. */
+.chat-past[aria-expanded="true"] { color: var(--text); }
 .chat-new svg, .chat-past svg { width: 15px; height: 15px; }
 
 /* ---------- Past chats: a list under the button, newest first ---------- */
 .past-chats { position: relative; }
-.chat-past[aria-expanded="true"] { background: var(--surface-2); }
 .past-list { width: min(380px, calc(100vw - 32px)); max-height: min(460px, calc(100dvh - 140px)); padding: 6px; overflow-y: auto; overscroll-behavior: contain; }
-.past-head { margin: 0; padding: 6px 10px 8px; color: var(--text-3); font-size: 12.5px; }
+.past-head { margin: 0; padding: 6px 10px 8px; color: var(--text-3); font-size: 12px; }
 .past-list ul { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
-.past-list li { position: relative; display: flex; align-items: center; border-radius: calc(var(--r-sm) - 4px); }
+.past-list li { position: relative; display: flex; align-items: center; border-radius: var(--r-sm); }
 .past-list li.is-open { background: var(--sel); }
+.past-list li.is-open .past-open span { color: var(--text-2); }
 .past-open {
   flex: 1; min-width: 0; width: 100%; overflow: hidden; display: flex; flex-direction: column; gap: 2px; padding: 8px 40px 8px 10px; border: 0; border-radius: inherit;
   background: transparent; color: var(--text); text-align: left; cursor: pointer;
 }
-.past-open b { max-width: 100%; overflow: hidden; font-size: 13.5px; font-weight: 500; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.past-open b { max-width: 100%; overflow: hidden; font-size: 13px; font-weight: 500; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .past-open span { color: var(--text-3); font-size: 12px; line-height: 1.3; }
 .past-open:disabled { cursor: default; }
 .past-del {
   position: absolute; right: 4px; top: 50%; width: 30px; height: 30px; display: grid; place-items: center; transform: translateY(-50%);
-  border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text-3); cursor: pointer;
+  border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer;
 }
 .past-del svg { width: 16px; height: 16px; }
 .past-del:disabled { opacity: .4; cursor: default; }
-.past-ask { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 6px 6px 10px; font-size: 13.5px; }
+.past-ask { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 6px 6px 10px; font-size: 13px; }
 .past-ask span { margin-right: auto; color: var(--text); font-weight: 500; }
 @media (hover: hover) and (pointer: fine) {
-  .chat-past:hover { background: var(--surface-2); }
   .past-open:not(:disabled):hover { background: var(--surface-2); }
-  .past-del:not(:disabled):hover { background: var(--surface-2); color: var(--look-text); }
+  .past-del:not(:disabled):hover { background: var(--surface-2); color: var(--red-text); }
   /* The bin shows on the row you're pointing at, the open one, or the one in focus. */
   .past-list li:not(:hover, :focus-within, .is-open) .past-del { opacity: 0; }
 }
@@ -56,8 +48,8 @@
 /* ---------- Empty state ---------- */
 .chat-page.is-empty .chat-main { --chat-col: 640px; justify-content: center; gap: 22px; padding: 48px 0 64px; }
 .chat-hello { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; margin-bottom: 6px; }
-.chat-hello h1 { font: 500 clamp(1.9rem, 1.4rem + 1.6vw, 2.6rem)/1.1 var(--font); letter-spacing: -.035em; text-wrap: balance; }
-.chat-hello p { max-width: 46ch; color: var(--text-2); font-size: 15px; line-height: 1.55; text-wrap: balance; }
+.chat-hello h1 { font: var(--t-lead); letter-spacing: -.01em; text-wrap: balance; }
+.chat-hello p { max-width: 46ch; color: var(--text-2); font-size: 14px; line-height: 1.5; text-wrap: balance; }
 
 /* Starter questions: a quiet list under the box, not a wall of cards. */
 .starters { display: flex; flex-direction: column; margin: 4px 0 0; padding: 0; list-style: none; }
@@ -70,18 +62,22 @@
 .starter-ico { flex: none; width: 20px; height: 20px; display: grid; place-items: center; color: var(--text-3); }
 .starter-ico svg { width: 18px; height: 18px; }
 .starter-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.starter-txt b { font-size: 15px; font-weight: 500; line-height: 1.35; letter-spacing: -.01em; }
+.starter-txt b { font-size: 14px; font-weight: 500; line-height: 1.35; }
 .starter-txt span { color: var(--text-3); font-size: 13px; line-height: 1.4; }
 .starter::after { content: "›"; margin-left: auto; padding-left: 8px; color: var(--text-3); font-size: 18px; line-height: 1; }
 
 /* ---------- Thread ---------- */
-.thread { flex: 1; display: flex; flex-direction: column; gap: 28px; padding: 32px 0 24px; }
+.thread { flex: 1; display: flex; flex-direction: column; gap: 24px; padding: 28px 0 24px; }
 .msg { display: flex; gap: 14px; min-width: 0; }
 .msg.you { align-self: flex-end; max-width: min(560px, 85%); }
-.msg.you .bubble { padding: 11px 16px; border-radius: 22px 22px 6px 22px; background: var(--graphite); color: #FFFFFF; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A tall answer is shown from its question, which sits just under the bar (Chat.tsx reads this margin). */
+.thread .msg.you { scroll-margin-top: 80px; }
+/* What you asked: a quiet grey box on the right, the same corners as every other box in Rig. */
+/* What you asked: a dark bubble with its tail corner at the bottom right, so your side of the talk is plain at a glance. */
+.msg.you .bubble { padding: 10px 16px; border-radius: var(--r) var(--r) var(--r-sm) var(--r); background: var(--primary); color: var(--primary-text); font-size: var(--fs); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.claude { width: 100%; }
-.msg.claude .who-mark { width: 28px; height: 28px; flex: none; display: grid; place-items: center; margin-top: 1px; border-radius: 9px; background: var(--graphite); color: #FFFFFF; font-size: 12.5px; font-weight: 600; }
-.msg.claude .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; font-size: 15.5px; line-height: 1.68; }
+.msg.claude .who-mark { width: 24px; height: 24px; flex: none; display: grid; place-items: center; margin-top: 0; border-radius: var(--r-sm); background: var(--primary); color: var(--primary-text); font-size: 11px; font-weight: 600; }
+.msg.claude .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; font-size: var(--fs); line-height: 1.6; }
 .msg.error .body > p { color: var(--warn); }
 .msg-retry { display: flex; margin-top: -4px; }
 .msg-retry .btn { gap: 6px; }
@@ -104,107 +100,125 @@
 }
 @media (hover: hover) and (pointer: fine) { .source-link:hover { color: var(--text); text-decoration-color: currentColor; } }
 .steps { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0 0 0 22px; line-height: 1.55; }
-.steps li::marker { color: var(--text-3); font-weight: 600; }
+.steps li::marker { color: var(--text-3); font-weight: 500; }
 .answer-list { display: flex; flex-direction: column; gap: 8px; margin: -4px 0 0; padding: 0 0 0 22px; }
 .answer-list li { padding-left: 2px; }
 .answer-list li::marker { color: var(--text-3); }
-.msg.claude .body strong { font-weight: 600; color: var(--text); }
+.msg.claude .body strong { font-weight: 500; color: var(--text); }
 .msg.claude .body code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.88em; padding: 1px 5px; border-radius: 5px; background: var(--surface-2); overflow-wrap: anywhere; }
-.answer-head { font-weight: 600; }
-/* What Rig offers to do: set off by a rule on its left, not a box. */
-.proposal { padding-left: 18px; border-left: 2px solid var(--line-strong); line-height: 1.5; font-size: 15px; }
-.proposal-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 2px 0 8px; }
-.proposal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding: 10px 0 2px; border-top: 1px solid var(--line); }
-.proposal-foot .faint { margin-right: auto; font-size: 12.5px; }
+.answer-head { font-weight: 500; }
+/* What Rig offers to do, or a recording it runs: one hairline card, its title, what it does, then a foot with what it
+   touches on the left and its buttons on the right. */
+/* A proposal or change card is a card as on Home: no outline, the soft card shadow. Its tier is the status words in
+   its head (Check first, Can't be undone), never a colored edge. */
+.proposal { padding: 14px 18px 12px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); line-height: 1.5; font-size: var(--fs); }
+.proposal-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 0 0 6px; }
+.proposal-head h3 { font: var(--t-title); }
+.proposal-what { margin: 0; font-size: 13px; line-height: 20px; }
+.proposal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 4px; padding: 10px 0 0; border-top: 1px solid var(--line); }
+.proposal-foot .faint { margin-right: auto; font-size: 12px; }
 .restart-offer { margin-top: 8px; }
 .restart-card { display: grid; gap: 10px; margin-top: 8px; }
 /* A command's card takes its rule from how careful the change needs the person to be. */
 .step-cards { display: grid; gap: 22px; }
-.step-card.t2 { border-left-color: var(--look); }
-.step-card.t3 { border-left-color: var(--red); }
-.step-card.refused { border-left-style: dashed; }
 .step-card .proposal-head h3 { min-width: 0; overflow-wrap: anywhere; }
 .step-card .cc-first { margin-bottom: 10px; }
 .cc-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.cc-place { font-size: 12.5px; }
+.cc-place { font-size: 12px; }
+/* What a command touches: Rig's reading of it on a line of its own, so it doesn't read as the new value. */
+.cc-now { display: block; }
 @media (max-width: 760px) {
   .step-card .proposal-foot .faint { flex-basis: 100%; }
   .step-card .proposal-foot .btn { flex: 1; }
+  /* A card's buttons, and the fold of what Rig did, are a full finger tall. */
+  .proposal-foot :is(.btn, .f-link), .activity.record summary { min-height: 44px; }
+  .proposal-foot { gap: 8px; }
 }
 
 /* ---------- Composer, pinned to the bottom once there's a conversation ---------- */
 .chat-dock { display: flex; flex-direction: column; gap: 10px; }
 .chat-page:not(.is-empty) .chat-dock { position: sticky; z-index: 4; bottom: 0; padding: 4px 0 18px; background: var(--bg); }
-.chat-page:not(.is-empty) .chat-dock::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 36px; background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; }
+.chat-page:not(.is-empty) .chat-dock::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 12px; background: var(--bg); pointer-events: none; }
 
+/* A bordered field with soft corners and a round send button in its corner. */
 .chat-composer {
-  display: flex; align-items: flex-end; gap: 10px; padding: 8px 8px 8px 20px; border-radius: 26px;
-  background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong), 0 12px 30px -22px rgba(27, 27, 31, .35);
-  transition: box-shadow .15s;
+  display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--line-strong); border-radius: calc(var(--r-btn) + 6px);
+  background: var(--surface); box-shadow: var(--shadow-sm), var(--shadow-field);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
 }
-.chat-composer:focus-within { box-shadow: 0 0 0 1.5px var(--text-2), 0 12px 30px -22px rgba(27, 27, 31, .35); }
-.chat-composer textarea { flex: 1; min-width: 0; min-height: 40px; padding: 9px 0; border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: 15.5px; line-height: 22px; color: var(--text); }
+.chat-composer:focus-within { border-color: color-mix(in srgb, var(--text) 32%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 7%, transparent), var(--shadow-field); }
+.chat-composer textarea { flex: 1; min-width: 0; min-height: 32px; padding: 6px 0; border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: var(--fs); line-height: 20px; color: var(--text); }
 .chat-composer textarea::placeholder { color: var(--text-3); }
-.chat-composer.big { padding: 12px 12px 12px 24px; border-radius: 30px; }
-.chat-composer.big textarea { min-height: 72px; font-size: 16.5px; line-height: 24px; }
-.chat-send { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--graphite); color: #FFFFFF; cursor: pointer; transition: opacity .15s, transform .15s var(--ease-out); }
-.chat-composer.big .chat-send { width: 44px; height: 44px; }
-.chat-send svg { width: 19px; height: 19px; }
+.chat-composer.big { padding: 8px 8px 8px 14px; }
+.chat-composer.big textarea { min-height: 64px; }
+.chat-send { flex: none; width: var(--ctl); height: var(--ctl); display: grid; place-items: center; border: 0; border-radius: var(--r-btn); background: var(--primary); color: var(--primary-text); cursor: pointer; transition: opacity 120ms ease, background-color 120ms ease, transform 120ms var(--ease-out); }
+.chat-send svg { width: 16px; height: 16px; }
 .chat-send:disabled { opacity: .3; cursor: default; }
-.chat-send:has(.chat-spin) { opacity: .75; }
-.chat-send:focus-visible { outline-offset: 3px; }
-.chat-spin { width: 16px; height: 16px; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #FFFFFF; border-radius: 50%; animation: rig-spin .8s linear infinite; }
-@keyframes rig-spin { to { transform: rotate(360deg); } }
-.chat-rules { color: var(--text-3); font-size: 13px; line-height: 1.45; text-align: center; text-wrap: balance; }
-.chat-rules a { color: var(--text-2); font-weight: 600; text-underline-offset: 2px; }
 
-.followups { display: flex; flex-wrap: wrap; gap: 6px; }
-.followups button { height: 32px; max-width: 100%; padding: 0 13px; border: 0; border-radius: var(--r-pill); background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-send:focus-visible { outline-offset: 2px; }
+@keyframes rig-spin { to { transform: rotate(360deg); } }
+.chat-rules { color: var(--text-3); font-size: 12px; line-height: 1.45; text-align: center; text-wrap: balance; }
+.chat-rules a { color: var(--text-2); font-weight: 500; text-underline-offset: 2px; }
+
+/* Follow-ups are plain words with an arrow, not pills. */
+.followups { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.followups button { position: relative; height: 32px; max-width: 100%; padding: 0 0 0 18px; border: 0; border-radius: 0; background: none; color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 120ms ease; }
+.followups button::before { content: "↳"; position: absolute; left: 0; top: 50%; translate: 0 -52%; color: var(--text-3); font-size: 13px; }
+@media (max-width: 760px) { .followups button { height: 44px; } }
 
 @media (hover: hover) and (pointer: fine) {
   .starter:not(:disabled):hover { background: var(--surface-2); }
-  .followups button:hover { background: var(--surface-2); color: var(--text); }
-  .chat-send:not(:disabled):hover { transform: scale(1.05); }
+  .followups button:hover { color: var(--text); }
+  .chat-send:not(:disabled):hover { background: var(--graphite-2); }
 }
-.chat-send:not(:disabled):active { transform: scale(.98); }
+.chat-send:not(:disabled):active { transform: scale(.96); }
 
 @media (min-width: 2000px) {
   .page.chat-page { --chat-col: 840px; }
-  .msg.claude .body { font-size: 16px; }
+  .msg.claude .body { font-size: 14px; }
 }
 @media (max-width: 760px) {
-  .page.chat-page { min-height: calc(100dvh - 22px); }
-  .chat-bar { top: var(--top-bar); gap: 8px 12px; padding: 12px 26px; }
+  /* Under the phone bar (56px) the page is exactly the screen tall, so an empty chat never scrolls. */
+  .page.chat-page { min-height: calc(100dvh - 56px); }
+  /* The bar scrolls away with the thread, and the dock keeps only what's needed to ask, so the conversation has the
+     screen: every card already says nothing changes until you apply, and the empty page keeps the line. */
+  .chat-bar { position: static; gap: 8px 12px; padding: 12px var(--page-pad); }
+  .thread .msg.you { scroll-margin-top: 72px; }
+  .chat-page:not(.is-empty) .chat-rules { display: none; }
+  .chat-dock:focus-within .followups { display: none; }
+  .chat-title { display: none; }
   .chat-page.is-empty .chat-main { padding: 28px 0 32px; }
+  /* The field itself is a full finger tall, as tall as the send button beside it. */
+  .chat-composer textarea { min-height: 44px; padding: 12px 0; }
+  .chat-composer.big textarea { min-height: 64px; }
 }
 @media (max-width: 560px) {
-  .chat-bar .chat-live { order: 3; width: 100%; }
   /* On a phone the list hangs from the bar, the width of the screen. */
   .past-chats { position: static; }
   .past-list { left: 12px; right: 12px; width: auto; top: calc(100% + 4px); }
   .msg.you { max-width: 90%; }
-  .followups { flex-wrap: nowrap; overflow-x: auto; margin: 0 -26px; padding: 2px 26px; scrollbar-width: none; }
+  /* The row fades at the right edge, so a question cut off there reads as more to scroll to. */
+  .followups { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(-1 * var(--page-pad)); padding: 2px var(--page-pad); scrollbar-width: none; mask-image: linear-gradient(to left, transparent, var(--shade) 28px); }
   .followups button { flex: none; }
   .msg.claude { gap: 10px; }
-  .msg.claude .body { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .typing i, .chat-spin { animation: none; }
+  .typing i { animation: none; }
   .typing i { opacity: .6; }
   .starter, .chat-send { transition: none; }
 }
 
 .script-body { display: grid; gap: 10px; padding: 14px 16px; }
-.script-body .faint { margin: 0; font-size: 13.5px; }
-.script-text { margin: 0; max-height: 260px; overflow: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); font: 12.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
-.script-error, .probe-note.warn { color: var(--warn); }
-.probe-note { margin: 0; font-size: 13.5px; color: var(--text-2); }
+.script-body .faint { margin: 0; font-size: 13px; }
+.script-text { margin: 0; max-height: 260px; overflow: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); font: 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+.probe-note.warn { color: var(--warn); }
+.probe-note { margin: 0; font-size: 13px; color: var(--text-2); }
 
 /* Answers read best at about 65 characters a line. */
 .msg.claude .body > :is(p, ul, ol) { max-width: 68ch; }
 
 /* What Rig is doing while it answers, and afterwards the record of it, folded at the top of the answer. */
-.activity { color: var(--text-3); font-size: 14px; line-height: 1.45; }
+.activity { color: var(--text-3); font-size: 13px; line-height: 1.45; }
 .activity-list { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .activity-list li { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
 .activity-list li > span { min-width: 0; overflow-wrap: anywhere; }
@@ -216,7 +230,7 @@
 @keyframes activity-in { from { opacity: 0; transform: translateY(3px); } }
 .activity.record { margin-bottom: -4px; }
 .activity.record summary {
-  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: -4px -8px; padding: 4px 8px; border-radius: 8px;
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: -4px -8px; padding: 4px 8px; border-radius: var(--r-sm);
   color: var(--text-2); font-weight: 500; list-style: none; cursor: pointer; user-select: none;
 }
 .activity.record summary::-webkit-details-marker { display: none; }
@@ -230,3 +244,17 @@
   .activity-spin, .activity.working li { animation: none; }
   .activity-chev { transition: none; }
 }
+
+/* Your words in ink, Rig's on the ground. The message box's corner is the send button's plus the gap between them. */
+.chat-composer { border: 0; background: var(--surface); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); }
+.chat-send { background: var(--primary); color: var(--primary-text); }
+.fp-main .ai-fix { border: 0; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+
+/* ---------- Round 15: the settled look ----------
+   Follow-ups are plain words with an arrow, not pills; cards are cards as on Home; states are a dot and a word. */
+/* From the keyboard the message box shows the same focus ring as every other control. */
+.chat-composer:has(textarea:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* The note after a change sits above the follow-ups, the message box and its line, not over them. A dialog still puts
+   it at the top. */
+body:has(.chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom: 196px; }

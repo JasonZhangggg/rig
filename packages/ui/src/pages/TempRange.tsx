@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { HOT_MARGIN, formatTemp, headroom, standing, tempZones, usualRange, type Part, type RangePart, type Standing, type TempUnit, type UsualRange, type ZoneId } from "@rig/core";
-import { useHistory, useTempUnit } from "../state";
+import { useActions, useHistory, useTempUnit } from "../state";
 import { dateText } from "../dateText";
 import { useTip, type TipContent } from "../components/Tip";
 
@@ -42,23 +42,42 @@ export function rangeWords(s: Standing, temp: number, limit: number, r: UsualRan
   }
 }
 
+/** Where a part usually sits this week, read once from the week's history: its usual ranges, its standing now, its room. */
+export function useTempRange(id: RangePart | null, temp: number | undefined, limit: number | undefined) {
+  const history = useHistory("7d");
+  const range = useMemo(() => (id && history?.length ? usualRange(history, id) : null), [history, id]);
+  if (!id || temp == null || !limit) return null;
+  return { range, standing: standing(temp, limit, range), room: headroom(temp, limit, range)! };
+}
+
+/** "22° to spare at its hottest", "2° over its limit now": the part's room before it slows itself down, in a few words. */
+export function roomText(room: { degrees: number; from: string }, unit: TempUnit) {
+  const deg = formatTemp(Math.abs(room.degrees), unit, { delta: true, mark: "degree" });
+  return `${deg} ${room.degrees < 0 ? "over its limit" : "to spare"}${room.from === "week" ? " at its hottest" : " now"}`;
+}
+
+/** When this week's hottest moment was, as "Wednesday in Cyberpunk 2077". */
+export const whenText = (at: number, game?: string | null) => `${cap(dayWord(at))}${game ? ` in ${game}` : ""}`;
+
 /**
  * A part's temperature on one ribbon from cool to its limit: the plain zones, where it usually sits at rest and in
- * games over the last week, where it is now, and how much room it has before it slows itself down.
+ * games over the last week, and where it is now. The reading itself and the room it has are the page's figures above;
+ * this is the picture of them, with the week's hottest and usual ranges one line each under it.
  */
 export function TempRange({ part, id }: { part: Part & { temp: number; limit: number }; id: RangePart }) {
   const unit = useTempUnit();
   const tip = useTip();
-  const history = useHistory("7d");
-  const range = useMemo(() => (history?.length ? usualRange(history, id) : null), [history, id]);
+  const { set, go } = useActions();
   const { temp, limit } = part;
+  const { range, standing: s, room } = useTempRange(id, temp, limit)!;
   const t = (c: number) => formatTemp(c, unit);
   const deg = (c: number) => formatTemp(Math.abs(c), unit, { delta: true, mark: "degree" });
-  const s = standing(temp, limit, range);
-  const words = rangeWords(s, temp, limit, range, unit);
-  const room = headroom(temp, limit, range)!;
   const hot = s === "over" || s === "near";
   const peak = range?.peak;
+  const keyed = !!range && !!(range.busy || range.resting || peak);
+  const words = rangeWords(s, temp, limit, range, unit);
+  // A highest at or past the limit says so in words, as Logs does, not by its red alone.
+  const pastBy = (c: number) => (Math.round(c - limit) > 0 ? ` · ${deg(Math.round(c - limit))} past its limit` : Math.round(c - limit) === 0 ? " · at its limit" : "");
 
   // The ribbon runs from a little under the coolest thing on it to a little past the limit, so the zone past it shows.
   const coolest = Math.min(35, range?.resting?.low ?? 99, temp);
@@ -85,26 +104,8 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
 
   return (
     <section className={`trange${hot ? " is-hot" : ""}`} aria-label="Temperature">
-      <div className="trange-top">
-        <div className="trange-now">
-          <span className="label">Temperature</span>
-          <span key={Math.round(temp)} className="trange-big live-tick">{t(temp)}</span>
-        </div>
-        <div className={`trange-room${room.degrees < 0 ? " is-over" : ""}`}>
-          <p className="trange-fig"><b>{deg(room.degrees)}</b> {room.degrees < 0 ? "over its limit" : "to spare"}</p>
-          <p className="trange-why">
-            {room.from === "week"
-              ? `At this week's hottest, ${dayWord(room.at!)}${room.game ? ` in ${room.game}` : ""}.`
-              : "Right now."}{" "}
-            It slows itself down from {t(limit)}.
-          </p>
-        </div>
-      </div>
-
-      <div className="trange-head">
-        <h2 className="trange-title">{words.title}</h2>
-        {words.sub && <p className="trange-sub">{words.sub}</p>}
-      </div>
+      {/* Before Rig knows where it usually sits, the one line that says so. */}
+      {!keyed && words.sub && <p className="trange-sub">{words.sub}</p>}
 
       <div className="trange-ribbon" role="img" aria-label={label}>
         <div className="trange-pin" style={{ left: nowLeft }} aria-hidden="true"><span>Now</span></div>
@@ -128,13 +129,15 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
         {tip.node}
       </div>
 
-      {range && (range.busy || range.resting || peak) && (
+      {range && keyed && (
         <dl className="trange-key">
-          {peak && <div><dt><i className={`peak${peak.temp >= limit - HOT_MARGIN ? " is-hot" : ""}`} />Hottest this week</dt><dd>{t(peak.temp)}{peak.at ? `, ${dayWord(peak.at)}` : ""}</dd></div>}
+          {peak && <div><dt><i className={`peak${peak.temp >= limit - HOT_MARGIN ? " is-hot" : ""}`} />Hottest this week</dt><dd>{t(peak.temp)}{peak.at ? `, ${dayWord(peak.at)}` : ""}{pastBy(peak.temp)}</dd></div>}
           {range.busy && <div><dt><i className="busy" />{range.gaming ? "Usual in games" : "Usual when busy"}</dt><dd>{formatTemp(range.busy.low, unit, { mark: "none" })} to {t(range.busy.high)}{room.typical != null && room.typical > 0 ? ` · ${deg(room.typical)} to spare` : ""}</dd></div>}
           {range.resting && <div><dt><i className="rest" />Usual at rest</dt><dd>{formatTemp(range.resting.low, unit, { mark: "none" })} to {t(range.resting.high)}</dd></div>}
         </dl>
       )}
+      {/* The way to the part's readings over the day, on Logs. */}
+      <button type="button" className="f-link trange-history" onClick={() => { set({ logsAt: { part: id, span: "day" } }); go("logs"); }}>See history<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
     </section>
   );
 }

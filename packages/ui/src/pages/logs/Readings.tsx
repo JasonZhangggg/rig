@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { historyRecorded, joinRecordings, limitsOf, liveRecorded, machineWord, partByPart, recorded, type Range as HistoryRange, type Recorded, type Recording, type RecordingInfo } from "@rig/core";
 import { ChartNote } from "../../chart";
 import { Icon } from "../../components/common";
-import { useActions, useAppSelector, useData, useHistory, useStillPC, useUI } from "../../state";
+import { useActions, useAppSelector, useData, useHistory, useHistoryRead, useStillPC, useUI } from "../../state";
 import { useOpenLog } from "../Logs";
 import { LogsHead } from "./Head";
 import { AllSensors, type Band, type ChartMark } from "./Lanes";
-import { CustomLogs, Recordings } from "./Recordings";
+import { LoadFailed } from "./LoadFailed";
 import { WeekStory } from "./Story";
 import { clock, dayName, isPhone } from "./words";
 
@@ -14,12 +14,21 @@ const MIN = 60_000, HOUR = 36e5, DAY = 864e5;
 const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
 /** How far back the chart reaches. Now (the last 5 minutes) and the hour are the live readings, the rest what Rig logged. */
-export type Span = "5m" | "1h" | "day" | "week" | "month";
+export type Span = "5m" | "1h" | "night" | "day" | "week" | "month";
 /** The stretches after Now. */
-export const spanWords: [Span, string][] = [["1h", "Hour"], ["day", "Day"], ["week", "Week"], ["month", "Month"]];
-const spanMs: Record<Exclude<Span, "day">, number> = { "5m": 5 * MIN, "1h": HOUR, week: 7 * DAY, month: 30 * DAY };
+export const spanWords: [Span, string][] = [["1h", "Hour"], ["night", "Last night"], ["day", "Day"], ["week", "Week"], ["month", "Month"]];
+const spanMs: Record<Exclude<Span, "day">, number> = { "5m": 5 * MIN, "1h": HOUR, night: 13 * HOUR, week: 7 * DAY, month: 30 * DAY };
 const isLive = (s: Span) => s === "5m" || s === "1h";
-const historyRange = (s: Span): HistoryRange => (s === "month" ? "30d" : s === "week" ? "7d" : "24h");
+const historyRange = (s: Span): HistoryRange => (s === "month" ? "30d" : s === "week" || s === "night" ? "7d" : "24h");
+
+/** Last night: 6 PM to 7 AM, the one that ended this morning, or the one going on now. */
+export function lastNight(now: number): { from: number; to: number } {
+  const d = new Date(now);
+  const end = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 7).getTime();
+  const to = now >= end ? end : now;
+  const from = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 18).getTime();
+  return { from, to };
+}
 
 /** About this many readings are drawn across a chart, however long it spans. */
 const DRAWN = 400;
@@ -44,11 +53,12 @@ export function thin<T extends { t: number }>(list: readonly T[], from: number, 
 export const looksIn = (list: RecordingInfo[], from: number, to: number) =>
   list.filter((r) => r.id.startsWith("bg-a-") && r.startedAt != null && Date.parse(r.createdAt) >= from && Date.parse(r.createdAt) < to);
 
-/** The days of the background log that hold a stretch, fetched again whenever one of them grows. */
-function useDays(need: RecordingInfo[]): Recording[] | null {
+/** The days of the background log that hold a stretch, fetched again whenever one of them grows. Null while they load. */
+function useDays(need: RecordingInfo[]): { list: Recording[] | null; failed: boolean; retry: () => void } {
   const { client } = useActions();
   const pc = useStillPC();
-  const [got, setGot] = useState<{ key: string; list: Recording[] } | null>(null);
+  const [got, setGot] = useState<{ key: string; list: Recording[]; failed?: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   // A day keeps at most 360 readings, so after a few hours its count stops growing even as newer ones replace the old.
   // Its newest reading is what moves, so that's in the key too.
   const version = need.map((d) => `${d.id}|${d.finishedAt ?? ""}|${d.sampleCount}|${d.eventCount}`).join(",");
@@ -58,27 +68,33 @@ function useDays(need: RecordingInfo[]): Recording[] | null {
     if (!need.length) return;
     Promise.all(need.map((d) => client.recording(pc.id, d.id)))
       .then((list) => live && setGot({ key: ids, list: list.filter((r): r is Recording => !!r) }))
-      .catch(() => live && setGot({ key: ids, list: [] }));
+      .catch(() => live && setGot({ key: ids, list: [], failed: true }));
     return () => { live = false; };
-  }, [client, pc.id, version]); // eslint-disable-line react-hooks/exhaustive-deps
-  return got && got.key === ids ? got.list : null;
+  }, [client, pc.id, version, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mine = got && got.key === ids ? got : null;
+  return { list: mine ? mine.list : null, failed: !!mine?.failed, retry: () => { setGot(null); setAttempt((n) => n + 1); } };
 }
 
 /** What one stretch of the chart shows, and where its readings came from. */
-interface Shown { r: Recorded | null; /** Every reading, not thinned, for each sensor's exact lowest and highest. */ whole?: Recorded | null; from: number; to: number; title: string; source: string; note?: string; live?: boolean; empty?: string }
+interface Shown { /** The read behind it failed, so it says so and offers to try again rather than "nothing logged". */ failed?: () => void; r: Recorded | null; /** Every reading, not thinned, for each sensor's exact lowest and highest. */ whole?: Recorded | null; from: number; to: number; title: string; source: string; note?: string; live?: boolean; empty?: string }
 
 /** Every reading on the PC, over whatever stretch you pick: the last few minutes as they come in, back to the last month. */
-export function Readings() {
+function ReadingsView() {
   const opened = useOpenLog();
   const ui = useUI();
   const pc = useStillPC();
   const full = useAppSelector((c) => c.pc, Object.is);
   const data = useData("recordings", "live");
-  const [span, setSpan] = useState<Span>(ui.route === "recorded" ? "day" : ui.route === "history" ? "week" : "5m");
+  // A part's "See history" opens on that part over its stretch; that ask is taken once.
+  const [at] = useState(ui.logsAt);
+  const { set, ask } = useActions();
+  useEffect(() => { if (at) set({ logsAt: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Logs opens on the week, told as a story: what stood out, and when. A part's "See history" opens on its sensors.
+  const [span, setSpan] = useState<Span>(at?.span ?? "week");
   const [pick, setPick] = useState(0);
-  const [view, setView] = useState<"sensors" | "story">("sensors");
-  // The week can also be told as a story: what stood out, and when.
-  const story = view === "story" && span === "week";
+  // The older "#history" address meant the week's sensors, so it still opens on them.
+  const [allSensors, setAllSensors] = useState(!!at || ui.route === "history");
+  const story = !allSensors && span === "week";
   const limits = limitsOf(full);
   const days = useMemo(() => data.recordings.filter((r) => r.id.startsWith("bg-d-")).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0)), [data.recordings]);
   const logged = !isLive(span) && span !== "month" && days.length > 0;
@@ -86,17 +102,20 @@ export function Readings() {
 
   // The day the arrows picked, or the last stretch of time.
   const dayInfo = span === "day" && logged ? days[Math.min(pick, days.length - 1)] : undefined;
-  const from = dayInfo?.startedAt != null ? startOfDay(dayInfo.startedAt) : span === "day" ? now - DAY : now - spanMs[span];
-  const to = dayInfo ? from + DAY : now;
+  const night = span === "night" ? lastNight(now) : null;
+  const from = dayInfo?.startedAt != null ? startOfDay(dayInfo.startedAt) : night ? night.from : span === "day" ? now - DAY : now - spanMs[span];
+  const to = dayInfo ? from + DAY : night ? night.to : now;
   const need = !logged ? [] : dayInfo ? [dayInfo] : days.filter((d) => d.startedAt != null && d.startedAt < to && startOfDay(d.startedAt) + DAY > from);
-  const recs = useDays(need);
-  const history = useHistory(historyRange(span));
+  const dayRead = useDays(need);
+  const recs = dayRead.list;
+  const read = useHistoryRead(historyRange(span));
+  const history = read.points;
   // Each part's usual over the last week, as Home shows it, for the part rows.
   const weekPoints = useHistory("7d");
   const week = useMemo(() => (weekPoints ? partByPart(full, weekPoints) : null), [full, weekPoints]);
 
   const shown = useMemo((): Shown => {
-    const title = span === "5m" ? "Last 5 minutes" : span === "1h" ? "Last hour" : span === "day" ? (dayInfo ? dayName(from) : "Last 24 hours") : span === "week" ? "Last 7 days" : "Last 30 days";
+    const title = span === "5m" ? "Last 5 minutes" : span === "1h" ? "Last hour" : span === "night" ? "Last night" : span === "day" ? (dayInfo ? dayName(from) : "Last 24 hours") : span === "week" ? "Last 7 days" : "Last 30 days";
     if (isLive(span)) {
       const live = data.live;
       const r = live.length > 1 ? liveRecorded(full.readings ?? [], thin(live, from, to - from), pc.kind) : null;
@@ -108,13 +127,14 @@ export function Readings() {
       // Until then the chart starts where the readings do, so they fill it instead of sitting at its right edge.
       return {
         r: r && r.sensors.length ? r : null, whole, from: since ? Math.min(since, to - 20_000) : from, to, title, live: full.online,
-        source: !full.online ? (last ? `Since ${clock(last.t)}` : "") : every ? `On screen · a reading every ${every} s` : "On screen · waiting for the next reading",
+        source: !full.online ? (last ? `Since ${clock(last.t)}` : "") : every ? `Live · a reading every ${every} s` : "Live · waiting for the next reading",
         note: since ? `Readings start at ${clock(since)}, when Rig opened. For earlier ones, pick Day.` : undefined,
         empty: !full.online ? `${pc.name} is offline, so there's nothing live to show. Pick Day or longer for what it logged.` : "Readings draw here as they come in.",
       };
     }
     if (logged) {
       if (!recs) return { r: null, from, to, title, source: "", empty: "Loading…" };
+      if (dayRead.failed) return { r: null, from, to, title, source: "", failed: dayRead.retry };
       const all = recs.length ? recorded(recs.length === 1 ? recs[0] : joinRecordings(recs), pc.parts?.gpu?.chip, pc.kind) : null;
       const inRange = all ? all.points.filter((p) => p.t >= from && p.t <= to) : [];
       const r = all && { ...all, points: thin(inRange, from, to - from) };
@@ -123,19 +143,20 @@ export function Readings() {
       return {
         r: r && r.points.length ? r : null, title, whole: all ? { ...all, points: inRange } : null,
         from: dayInfo ? first : from, to: dayInfo ? Math.max(last, first + HOUR) : to,
-        source: dayInfo ? `${clock(first)} to ${last >= to - MIN ? "midnight" : clock(last)}, every 30 s` : "Every sensor, every 30 s",
+        source: dayInfo ? `${clock(first)} to ${last >= to - MIN ? "midnight" : clock(last)}, every 30 s` : "",
         empty: "Nothing logged in this stretch.",
       };
     }
     if (!history) return { r: null, from, to, title, source: "", empty: "Loading…" };
+    if (read.failed) return { r: null, from, to, title, source: "", failed: read.retry };
     const points = history.filter((p) => p.t >= from && p.t <= to);
     const r = points.length ? historyRecorded(thin(points, from, to - from), pc.kind) : null;
     return {
       r, whole: r ? historyRecorded(points, pc.kind) : null, from, to, title, source: "Every 10 minutes while Rig was open",
       note: span !== "month" ? `Turn on the background log in Settings on this ${machineWord(pc.kind)} to keep every sensor every 30 seconds, even while Rig is closed.` : undefined,
-      empty: `Nothing logged on ${pc.name} in the last ${span === "month" ? "30 days" : span === "week" ? "7 days" : "24 hours"}.`,
+      empty: span === "night" ? `Nothing logged on ${pc.name} last night.` : `Nothing logged on ${pc.name} in the last ${span === "month" ? "30 days" : span === "week" ? "7 days" : "24 hours"}.`,
     };
-  }, [span, data.live, full.readings, full.online, recs, history, from, to, dayInfo, pc.name, pc.kind, logged]);
+  }, [span, data.live, full.readings, full.online, recs, history, read.failed, dayRead.failed, from, to, dayInfo, pc.name, pc.kind, logged]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (opened) return opened;
   const pickSpan = (k: Span) => { setSpan(k); setPick(0); };
@@ -148,17 +169,17 @@ export function Readings() {
     <div className="page lg-page rd-page">
       <LogsHead />
       <section className="rd-readings" aria-label="Readings">
+        {/* One row: how far back on the left; on the week, its story or every sensor on the right. */}
         <div className="rd-bar">
-          <div className="rd-when" role="group" aria-label="How far back">
+          <div className="seg rd-spans" role="group" aria-label="How far back">
             <button type="button" className={`rd-live${span === "5m" ? " on" : ""}`} aria-pressed={span === "5m"} onClick={() => pickSpan("5m")}>Now</button>
-            <div className="seg rd-spans">
-              {spanWords.map(([k, word]) => <button key={k} type="button" aria-pressed={span === k} onClick={() => pickSpan(k)}>{word}</button>)}
-            </div>
+            {spanWords.map(([k, word]) => <button key={k} type="button" aria-pressed={span === k} onClick={() => pickSpan(k)}>{word}</button>)}
           </div>
-          {span === "week" && <div className="seg rd-views" role="group" aria-label="Show as">
-            <button type="button" aria-pressed={story} onClick={() => setView("story")}>Story</button>
-            <button type="button" aria-pressed={!story} onClick={() => setView("sensors")}>Sensors</button>
-          </div>}
+          {span === "week" && (
+            <button type="button" className="switch rd-all" role="switch" aria-checked={allSensors} onClick={() => setAllSensors(!allSensors)}>
+              <span><b>All sensors</b></span><i />
+            </button>
+          )}
         </div>
         {!story && <div className="rc-day rd-head">
           {dayInfo && <button type="button" className="btn ghost sm icon" aria-label="Day before" disabled={pick >= days.length - 1} onClick={() => setPick(pick + 1)}><Icon d="M12 4 6 10l6 6" /></button>}
@@ -169,14 +190,13 @@ export function Readings() {
             {shown.source && <span className="faint" aria-live="off">{shown.source}</span>}
           </span>
         </div>}
-        {story ? <WeekStory /> : !shown.r ? <ChartNote>{shown.empty ?? "Nothing to show."}</ChartNote>
-          : <AllSensors r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} marks={marks} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
+        {story ? <WeekStory /> : shown.failed ? <LoadFailed what="the readings" onRetry={shown.failed} /> : !shown.r ? <ChartNote>{shown.empty ?? "Nothing to show."}</ChartNote>
+          : <AllSensors startPart={at?.part} onAskFans={isLive(span) ? undefined : () => ask(`Why were my fans loud ${shown.title.replace(/^Last/, "last").replace(/^(?!last)/, "on ")}?`, { fresh: true })} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} marks={marks} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
         {!story && shown.r && shown.note && <p className="faint lv-since">{shown.note}</p>}
       </section>
-      <div className="rc-lower">
-        <Recordings />
-        <CustomLogs />
-      </div>
     </div>
   );
 }
+
+/** Logs' Readings view. */
+export const Readings = ReadingsView;

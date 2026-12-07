@@ -1,4 +1,5 @@
 // Alerts in Things to look at, and the switches that turn each kind off on this device.
+import { seedClassicHome } from "./classic-home";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withAlerts, type Alert, type PC } from "@rig/core";
@@ -14,7 +15,7 @@ const { setAlertKind } = await import("../src/state");
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 
 const full: Alert = { id: "drive-full:C:", kind: "drive-full", part: "ssd", severity: "warn", title: "Drive C: is nearly full", detail: "40 GB free of 1.9 TB.", since: hoursAgo(1), covers: ["vol-C:"] };
-const hot: Alert = { id: "too-hot:gpu", kind: "too-hot", part: "gpu", severity: "bad", title: "Graphics card is staying at its 88°C limit", detail: "It's at 89°C.", since: hoursAgo(2), ask: "My graphics card has been at 89°C for a while. What should I do?" };
+const hot: Alert = { id: "too-hot:gpu", kind: "too-hot", part: "gpu", severity: "bad", title: "Graphics card is staying at its 88°C limit", detail: "It's at 89°C.", since: hoursAgo(2), figure: { value: 89, unit: "°C", at: "now", than: { label: "limit", value: 88 } }, ask: "My graphics card has been at 89°C for a while. What should I do?" };
 
 /** The demo, with these alerts and issues on every reading of the PC on screen. */
 function demoWith(alerts: Alert[], issues?: (pc: PC) => PC["issues"]) {
@@ -36,14 +37,15 @@ const todo = async () => within((await screen.findByText("Things to look at")).c
 const rows = async () => within((await todo()).getByRole("list")).getAllByRole("button").map((b) => b.querySelector("b")!.textContent);
 
 describe("alerts in Things to look at", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
   afterEach(() => cleanup());
 
   it("shows the demo desktop's graphics card running hotter than it used to", async () => {
     render(<RigApp client={new DemoClient()} />);
     const list = await todo();
     expect(await list.findByText("Graphics card runs hotter than it used to")).toBeTruthy();
-    expect(list.getByText(/^Since .+\. In .+ it's been at \d+°C lately/)).toBeTruthy();
+    // The row says its title, the reading it's about and what to do.
+    expect(list.getByText(/^\d+° in .+ · usual \d+°$/)).toBeTruthy();
   });
 
   it("puts the most severe first and leaves out the issues an alert already covers", async () => {
@@ -83,7 +85,7 @@ describe("alerts in Things to look at", () => {
     render(<RigApp client={demoWith([hot])} />);
     const list = await todo();
     expect(await list.findByText("Graphics card is staying at its 190°F limit")).toBeTruthy();
-    expect(list.getByText(/It's at 192°F\.$/)).toBeTruthy();
+    expect(list.getByText("192° now · limit 190°")).toBeTruthy();
     expect(list.queryByText(/°C/)).toBeNull();
     fireEvent.click(list.getByText("Graphics card is staying at its 190°F limit"));
     expect(await screen.findByText("My graphics card has been at 192°F for a while. What should I do?")).toBeTruthy();
@@ -93,7 +95,8 @@ describe("alerts in Things to look at", () => {
     render(<RigApp client={demoCounting([full, hot])} />);
     await (await todo()).findByText(hot.title);
     const health = within(screen.getByRole("heading", { level: 1 }).closest("header")!);
-    expect(health.getByText(/2 things need a look\./)).toBeTruthy();
+    // A part at its limit leads, by name, so the line never says "running well" beside it.
+    expect(health.getByText(/^Atlas needs a look\. Graphics card is staying at its 88°C limit\. One more thing needs a look\.$/)).toBeTruthy();
     await act(async () => { setAlertKind("too-hot", false); });
     await waitFor(() => expect(health.getByText(/One thing needs a look\./)).toBeTruthy());
     await act(async () => { setAlertKind("drive-full", false); });
@@ -126,7 +129,7 @@ describe("NotificationSettings", () => {
     unmount();
     render(<NotificationSettings desktop />);
     expect(screen.getByRole("switch", { name: /A drive is nearly full/ }).getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByText(/Windows notification when one starts while Rig's window isn't in front/)).toBeTruthy();
+    expect(screen.getByText("Rig shows these on Home, and as Windows notifications while it's in the background.")).toBeTruthy();
   });
 
   it("turns everything back on when the saved choice is damaged", () => {

@@ -1,6 +1,7 @@
 // Home's customizing feels steady: finishing doesn't jump the page, focus stays where the person was, moves that can't
 // happen show as dimmed, the bar's buttons shut what they open, a phone's sheet shuts without pressing what's under it,
 // and the week's charts keep their room while history loads.
+import { seedClassicHome } from "./classic-home";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -33,7 +34,7 @@ const titleOf = (tile: HTMLElement) => tile.getAttribute("aria-label")!.split(",
 const inOrder = () => [...tiles()].sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
 
 describe("customizing Home smoothly", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; });
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
@@ -139,7 +140,7 @@ describe("customizing Home smoothly", () => {
 });
 
 describe("customizing Home on a phone", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; phone(); });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; phone(); });
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
@@ -217,12 +218,42 @@ describe("Home's stylesheet", () => {
     return out.join("\n");
   };
 
-  it("lets a finger through the unseen handle outside customizing, so a swipe scrolls and a long press customizes", () => {
-    expect(inMedia("dash.css", /pointer: coarse/)).toMatch(/\.dash:not\(\.editing\) \.dw-grip/);
+  /** A rule outside any media query, as written. */
+  const plain = (file: string, selector: string) => {
+    let out = "";
+    css(file).walkRules((r) => { if (r.parent?.type === "root" && r.selector === selector) out += r.toString(); });
+    return out;
+  };
+
+  it("lets a pointer through the unseen handle outside customizing, so a swipe scrolls and a long press customizes", () => {
+    expect(plain("dash.css", ".dash:not(.editing) .dw-grip")).toMatch(/pointer-events: none/);
   });
 
-  it("answers a pointer over Home's round buttons and a widget's buttons", () => {
-    const hover = inMedia("home.css", /hover: hover/) + inMedia("dash.css", /hover: hover/);
-    for (const sel of [/\.f-cta:hover/, /\.f-round[^\n]*:hover/, /\.dw-del:hover/, /\.dw-opt:hover/, /\.dw-steps button[^\n]*:hover/]) expect(hover).toMatch(sel);
+  it("shows no handle or resize corner outside customizing, even under the pointer", () => {
+    expect(plain("dash.css", ".dash:not(.editing) .dw-rh")).toMatch(/display: none/);
+    expect(inMedia("dash.css", /hover: hover/)).not.toMatch(/\.dash:not\(\.editing\)[^\n]*:hover[^\n]*\.dw-(grip|rh)/);
+  });
+
+  it("puts the customize bar in the greeting's place, over no widget, and moves nothing down to make room for it", () => {
+    // Before the greeting, taking no room: the greeting keeps its height, hidden, and the first widgets stay where they were.
+    expect(plain("dash.css", ".dash-top")).toMatch(/order: -1/);
+    expect(plain("dash.css", ".dash-top")).toMatch(/height: 0/);
+    let pushed = "";
+    css("home.css").walkRules(/data-editing/, (r) => { r.walkDecls(/^(padding|margin)(-top)?$/, (d) => { pushed += `${r.selector} { ${d} }`; }); });
+    expect(pushed).toBe("");
+  });
+
+  it("keeps the words on Ask and Customize on a phone, where a sliders icon alone reads as filters", () => {
+    const hides = /\.f-(act|custom)[^{]*span[^{]*\{[^}]*(display: none|clip-path|width: 1px)/;
+    for (const file of ["home.css", "home-hero.css"]) {
+      let all = "";
+      css(file).walkRules((r) => { all += `${r.toString()}\n`; });
+      expect(all).not.toMatch(hides);
+    }
+  });
+
+  it("answers a pointer over the buttons in Home's bar, the readout and a widget's buttons", () => {
+    const hover = inMedia("home.css", /hover: hover/) + inMedia("home-hero.css", /hover: hover/) + inMedia("dash.css", /hover: hover/);
+    for (const sel of [/\.f-custom[^\n]*:hover/, /\.f-act[^\n]*:hover/, /\.f-block:hover/, /\.dw-del:hover/, /\.dw-opt:hover/, /\.dw-steps button[^\n]*:hover/]) expect(hover).toMatch(sel);
   });
 });

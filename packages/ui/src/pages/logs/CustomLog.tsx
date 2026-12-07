@@ -1,11 +1,14 @@
 import { useMemo, useState } from "react";
 import { probeWhen, type CustomInfo, type RecordedPoint, type RecordingInfo } from "@rig/core";
 import { Icon } from "../../components/common";
-import { useTemp } from "../../state";
+import { useTemp, useUI } from "../../state";
 import { Lanes, value, type Lane, type LaneType } from "./Lanes";
 import { clockSec, isPhone, shortDay } from "./words";
 
 /** How a column a custom log wrote is charted: memory in MB, a share, or a plain number. */
+/** The back link names the tab it goes back to. */
+export const backTo = (route: string) => (route === "events" ? "Events" : route === "recorded" ? "Recordings" : "Logs");
+
 function columnLane(name: string, i: number, who?: string): Lane {
   const line = who ?? name;
   if (/mem|mb$/i.test(name)) return { title: "Memory", type: "mb", series: [{ i, cls: "c-look", name: line }] };
@@ -24,6 +27,9 @@ function useChart(c: CustomInfo, who?: string) {
   }, [c.columns, c.rows, who]);
 }
 
+/** Entries shown at first, and how many more each press shows. */
+const FIRST = 10, PAGE = 100;
+
 const at = (t: number) => `${shortDay(t)}, ${clockSec(t)}`;
 const stateText: Record<CustomInfo["state"], [string, string]> = {
   on: ["Logging", "info"], waiting: ["Waiting for its condition", "info"], paused: ["Paused", ""], error: ["Not working", "warn"], ended: ["Ended", "ok"],
@@ -31,6 +37,7 @@ const stateText: Record<CustomInfo["state"], [string, string]> = {
 
 /** A custom log: what it reads and why, who asked for it and when, and what it wrote, newest last. */
 export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack: () => void }) {
+  const { route } = useUI();
   const c = info.custom!;
   const p = c.spec;
   const [word, tone] = stateText[c.state];
@@ -38,6 +45,7 @@ export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack:
   const temp = useTemp();
   const { points, lanes } = useChart(c, s.kind === "process" ? s.name : undefined);
   const [cursor, setCursor] = useState<number | null>(null);
+  const [shown, setShown] = useState(FIRST);
   const t0 = points[0]?.t ?? p.createdAt, t1 = points.at(-1)?.t ?? t0;
   const figs = lanes.map((l) => {
     const i = l.series[0].i;
@@ -48,19 +56,19 @@ export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack:
     <div className="page rc-log">
       <div className="page-head">
         <div>
-          <button type="button" className="btn ghost sm gm-back" onClick={onBack}><Icon d="M12 4 6 10l6 6" />Logs</button>
+          <button type="button" className="btn ghost sm gm-back" onClick={onBack}><Icon d="M12 4 6 10l6 6" />{backTo(route)}</button>
           <h1>{p.label}</h1>
           <p className="rc-when">Custom log · {p.by === "chat" ? "set up in chat" : "set up by you"} {at(p.createdAt)} · {s.kind === "process" ? `${s.name} ` : ""}{probeWhen(p)} · {c.active ? "until" : "ran until"} {shortDay(info.finishedAt ?? p.expiresAt)}</p>
         </div>
         <div className="gm-actions">
-          <span className={`chip ${tone}`}>{word}</span>
-          <a className="btn ghost" href="#settings">{c.active ? "Pause or turn off" : "Settings"}</a>
+          <span className={`state-word ${tone}`}>{word}</span>
+          <a className="f-link" href="#settings">{c.active ? "Pause or turn off" : "Settings"}</a>
         </div>
       </div>
 
       {figs.length > 0 && (
         <dl className="rc-figs" aria-label="Key readings">
-          {figs.map((f, k) => (
+          {figs.slice(0, 2).map((f, k) => (
             <div key={f.label}><dt>{f.label}, highest</dt><dd className={`num rc-fig${k === 0 ? " look" : ""}`}>{value(temp, f.type, f.max)}</dd><dd className="faint">now {value(temp, f.type, f.last)}</dd></div>
           ))}
           <div><dt>Entries</dt><dd className="num rc-fig">{c.total.toLocaleString("en-US")}</dd></div>
@@ -87,18 +95,25 @@ export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack:
         </section>
       )}
       <section className="card card-pad custom-rows">
-        <h3>Every entry</h3>
+        <h3>Latest entries</h3>
         {!c.rows.length ? <p className="muted">Nothing yet.</p> : (
           <>
-            {c.total > c.rows.length && <p className="faint">The last {c.rows.length} of {c.total} entries.</p>}
-            <div className="custom-scroll">
+            {c.total > c.rows.length && <p className="faint">Rig keeps the last {c.rows.length.toLocaleString("en-US")} of {c.total.toLocaleString("en-US")} entries.</p>}
+            <div className="custom-table">
               <table className="kv rec-table">
                 <thead><tr><th>Time</th>{c.columns.map((x) => <th key={x}>{x}</th>)}</tr></thead>
-                <tbody>{[...c.rows].reverse().map((r, i) => (
+                <tbody>{[...c.rows].reverse().slice(0, shown).map((r, i) => (
                   <tr key={i}><td>{at(r.t)}</td>{r.cells.map((x, j) => <td key={j} className={typeof x === "string" && x.includes("\n") ? "pre" : undefined}>{x == null ? "–" : String(x)}</td>)}</tr>
                 ))}</tbody>
               </table>
             </div>
+            {/* The newest ten, then more a hundred at a time in the page itself: no box that scrolls on its own. */}
+            {c.rows.length > shown && (
+              <div className="custom-more">
+                <button type="button" className="f-link" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, c.rows.length - shown)} more</button>
+                <span className="faint num">{shown} of {c.rows.length.toLocaleString("en-US")}</span>
+              </div>
+            )}
           </>
         )}
       </section>

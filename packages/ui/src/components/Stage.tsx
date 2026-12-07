@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import { createScene, type PCScene } from "../scene";
 
 // One WebGL scene for the whole app. Screens borrow it through <StageSlot>.
@@ -48,4 +48,28 @@ export function StageSlot({ id, interactive = true, zoom = true, spin = false }:
     return () => { s.scene.setZoomable(true); s.scene.setSpin(false); s.park.appendChild(s.el); };
   }, [interactive, zoom, spin]);
   return <div className="stage-slot" id={id} ref={ref} />;
+}
+
+/**
+ * The wheel over a 3D view scrolls the page, as it does everywhere else, until the person is clearly working the model:
+ * after a click or drag in it (until the pointer leaves it), or with Ctrl held, which is also how a trackpad pinch
+ * arrives. Stopped on its way down to the canvas, so the view's own zoom never sees it and the page scrolls.
+ */
+export function useWheelScrollsPage(ref: RefObject<HTMLElement | null>, page?: string) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let working = false;
+    const down = () => { working = true; };
+    const leave = () => { working = false; };
+    const wheel = (e: WheelEvent) => { if (!working && !e.ctrlKey && !e.metaKey) e.stopPropagation(); };
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointerleave", leave);
+    el.addEventListener("wheel", wheel, { capture: true });
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointerleave", leave);
+      el.removeEventListener("wheel", wheel, { capture: true });
+    };
+  }, [ref, page]);
 }

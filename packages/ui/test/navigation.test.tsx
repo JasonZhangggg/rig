@@ -16,6 +16,17 @@ describe("navigation", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
+  it("names every sidebar button with the words it shows, so voice control can say them", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    const side = await screen.findByRole("complementary", { name: "Main" });
+    for (const b of within(side).getAllByRole("button")) {
+      const shown = (b.textContent ?? "").replace(/\s+/g, " ").trim();
+      const name = b.getAttribute("aria-label");
+      if (shown && name) expect(name.toLowerCase()).toContain(shown.toLowerCase());
+    }
+  });
+
   it("groups the pages by what you came to do, and keeps Settings in the account menu", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
@@ -28,7 +39,7 @@ describe("navigation", () => {
     // Settings shows up only once you open your account.
     expect(screen.queryByRole("link", { name: /^Settings/ })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /^Settings/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Account, You/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^You .*account menu$/ }));
     const settings = screen.getByRole("menuitem", { name: /^Settings/ });
     expect(settings.getAttribute("href")).toBe("#settings");
     fireEvent.click(settings);
@@ -36,7 +47,7 @@ describe("navigation", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
     expect(screen.queryByRole("menu")).toBeNull();
     // On Settings, the account is marked as where you are, in the sidebar and in its menu.
-    const account = screen.getByRole("button", { name: /^Account, You/ });
+    const account = screen.getByRole("button", { name: /^You .*account menu$/ });
     expect(account.getAttribute("aria-current")).toBe("page");
     fireEvent.click(account);
     expect(screen.getByRole("menuitem", { name: /^Settings/ }).getAttribute("aria-current")).toBe("page");
@@ -50,7 +61,7 @@ describe("navigation", () => {
       const before = history.length;
       fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
       const menu = within(await screen.findByRole("dialog", { name: "Main" }));
-      fireEvent.click(menu.getByRole("button", { name: /^Account, You/ }));
+      fireEvent.click(menu.getByRole("button", { name: /^You .*account menu$/ }));
       fireEvent.click(menu.getByRole("menuitem", { name: /^Settings/ }));
       await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
       expect(location.hash).toBe("#settings");
@@ -97,7 +108,7 @@ describe("navigation", () => {
     await screen.findByText(/Things to look at/i);
     act(() => getStage().scene.select("gpu"));
     expect(await screen.findByRole("heading", { level: 1, name: "NVIDIA GeForce RTX 4070 SUPER" })).toBeTruthy();
-    expect(location.hash).toBe("#pc");
+    expect(location.hash).toBe("#pc/gpu");
     // The part is shown alone, so there's nothing to pull apart.
     const tools = within(screen.getByRole("toolbar", { name: "View" }));
     expect(tools.queryByRole("button", { name: "Exploded view" })).toBeNull();

@@ -1,65 +1,199 @@
-/* Rig's design tokens. Graphite and warm greys carry the chrome; color lives
-   only in data, in the brass set below. Settings, Appearance, overrides these
-   on the page (see appearance.ts), so these are the defaults. */
+/* Rig's design tokens. The grounds are Apple's: a light grey page with white cards and grouped insets a touch cooler, or
+   black with dark grey cards. The sidebar sits on the page color. Depth is a hairline and a step in tone, never a gradient or a glow; shadows are for menus and
+   dialogs only. Color means something: a status (settled, needs a look, problem) or a part's own hue, the same on every
+   screen. The hues and grounds are also set from appearance.ts (the page tone, and the set for color blindness), which
+   holds the same values, so these are what shows before the app starts. */
 :root {
-  --font: "Inter Tight Variable", "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --fs: 15px;
+  --font: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Raw sensor values in tables, logs, keys and tiny uppercase labels. Figures on a page are Inter with tabular-nums. */
+  --mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --fs: 13px;
 
-  --ground: #E4E1DA;
-  --band: #EAE7E1;
-  --bg: #F2F0EC;
+  /* The ground is the window and the sidebar on it. The band is one step down, for what sits on the ground.
+     Pages are on the surface; --bg is the quiet fill inside them (wells, tracks, a hovered row). */
+  --ground: #F5F5F7;
+  --band: #E8E8ED;
+  --bg: #F2F2F7;
   --surface: #FFFFFF;
-  --surface-2: #F2F0EC;
-  --line: rgba(27, 27, 31, .10);
-  --line-strong: rgba(27, 27, 31, .18);
-  --text: #1B1B1F;
-  --text-2: #5E5D59;
-  --text-3: #65645F;
-  --graphite: #1B1B1F;
-  --graphite-2: #26262B;
-  --foam: #ECE8FA;
+  --surface-2: #F2F2F7;
+  /* A quiet fill on the ground itself, and the one inside a card. */
+  --well: color-mix(in srgb, var(--text) 6%, var(--ground));
+  --card-well: var(--surface-2);
+  --line: #E3E3E3;
+  /* A hairline: the quiet rule between rows and round cards. In this quiet, monochrome look it does the work a shadow would. */
+  --hair: #EBEBEB;
+  /* A quiet fill for a chart's mark that holds ink words (an evening's session), and the mid grey a chart sets beside its ink. */
+  --quiet-fill: #EFEFEF; --ink-mid: #8E8E8E;
+  --line-strong: #CFCFCF;
+  --text: #0D0D0D;
+  --text-2: #303030;
+  /* The quietest words, Apple's secondary grey: AA (4.5:1) on the page, a card and a grouped inset. */
+  --text-3: #5D5D5D;
+  --graphite: #0D0D0D;
+  --graphite-2: #2C2C2E;
+  /* The accent is Rig's blue, used sparingly: links, the focus ring, what's picked, the primary button, a live dot. Text
+     stays ink; red is for hot and warnings only. */
+  --accent: #0071E3; --accent-text: #FFFFFF;
+  --accent-on-dark: #2997FF; --accent-on-paper: #0071E3;
+  /* A faint wash of the accent, for an icon's ground. Never text. */
+  --foam: color-mix(in srgb, var(--accent) 12%, transparent);
   --primary: var(--graphite);
   --primary-text: #FFFFFF;
-  --focus: var(--graphite);
+  --focus: var(--accent);
   /* Selection is neutral, as in most apps: a gray fill for a picked row or item, a raised white chip in a segmented control. Color is for data and status. */
-  --sel: color-mix(in srgb, var(--text) 8%, transparent);
+  --sel: color-mix(in srgb, var(--text) 7%, transparent);
+  /* Under the pointer: lighter than a pick, so the two never read the same. */
+  --hover: color-mix(in srgb, var(--text) 4%, transparent);
 
-  /* Data colors: pale gold is settled, rust needs a look, warm grey is what's normal. */
-  --good: #E6D3A3; --good-mark: #7C6A3A; --good-text: #6A5A2E; --good-bg: #F3EDDD;
-  --look: #D9804F; --look-text: #A4471C; --look-bg: #F8E2D5;
-  --good-on-dark: var(--good); --look-on-dark: var(--look);
-  --expected: #A7A39B;
+  /* Hues. Each has a solid (a dot, an icon, a chart mark), a text shade that reads on the page and on its own tint, and
+     a tint (a chip's ground). A hue never fills a panel. */
+  --h-green: #1B9670; --h-green-text: #0F6E52;
+  --h-orange: #DC3426; --h-orange-text: #B0211A;
+  --h-red: #B8423A; --h-red-text: #9C2F28;
+  --h-blue: #2457D6; --h-blue-text: #2A52C4;
+  --h-indigo: #A26BDB; --h-indigo-text: #7140B0;
+  --h-teal: #0F8A6E; --h-teal-text: #0B6B56;
+  --h-pink: #6C88A8; --h-pink-text: #3F5C78;
+  --h-yellow: #2A3F7A; --h-yellow-text: #2A3F7A;
+  --h-gray: #5A5A5F; --h-gray-text: #48484C;
+  --h-blue-tint: color-mix(in srgb, var(--h-blue) 14%, transparent);
+  --h-indigo-tint: color-mix(in srgb, var(--h-indigo) 14%, transparent);
+  --h-teal-tint: color-mix(in srgb, var(--h-teal) 14%, transparent);
+  --h-green-tint: color-mix(in srgb, var(--h-green) 14%, transparent);
+  --h-yellow-tint: color-mix(in srgb, var(--h-yellow) 14%, transparent);
+  --h-orange-tint: color-mix(in srgb, var(--h-orange) 14%, transparent);
+  --h-red-tint: color-mix(in srgb, var(--h-red) 14%, transparent);
+  --h-pink-tint: color-mix(in srgb, var(--h-pink) 14%, transparent);
+  --h-gray-tint: color-mix(in srgb, var(--h-gray) 14%, transparent);
+  /* Each part keeps one hue on every screen: one cool family with no orange: blue processor, violet graphics card, teal memory, steel
+     storage, navy fans, gray power. The motherboard and the case are gray. The -text shade is for words and figures in that hue. */
+  --p-cpu: var(--h-blue); --p-gpu: var(--h-indigo); --p-ram: var(--h-teal); --p-ssd: var(--h-pink);
+  --p-fans: var(--h-yellow); --p-psu: var(--h-gray); --p-board: var(--h-gray); --p-case: var(--h-gray);
+  --p-cpu-text: var(--h-blue-text); --p-gpu-text: var(--h-indigo-text); --p-ram-text: var(--h-teal-text); --p-ssd-text: var(--h-pink-text);
+  --p-fans-text: var(--h-yellow-text); --p-psu-text: var(--h-gray-text);
+
+  /* Status: teal green is settled, red needs a look, grey ink is only worth knowing, a deeper red is a problem. */
+  --good: #1B9670; --good-mark: var(--good); --good-text: #0F6E52; --good-bg: color-mix(in srgb, var(--good) 13%, var(--surface));
+  --look: #DC3426; --look-text: #B0211A; --look-bg: color-mix(in srgb, var(--look) 13%, var(--surface));
+  --know: var(--h-gray); --know-text: var(--text); --know-bg: color-mix(in srgb, var(--know) 14%, var(--surface));
+  --good-on-dark: #4FD1A5; --look-on-dark: #FF6B60; --know-on-dark: #C7C7CC;
+  /* Status words on the feature block in dark, which is white: the light theme's text shades. */
+  --good-on-paper: #0F6E52; --look-on-paper: #B0211A; --know-on-paper: #48484C;
+  --expected: var(--h-gray);
   --ok: var(--good-text); --ok-bg: var(--good-bg);
   --warn: var(--look-text); --warn-bg: var(--look-bg);
-  --info: var(--graphite); --info-bg: var(--surface-2);
-  /* A change that can't be undone, or not for sure. Apart from the data colors, so no palette makes it look routine. */
-  --red: #C8372D; --red-text: #A1241B; --red-bg: #FBE4E1;
+  --info: var(--h-blue-text); --info-bg: var(--h-blue-tint);
+  /* A problem, and a change that can't be undone, or not for sure. */
+  --red: #B8423A; --red-text: #9C2F28; --red-bg: color-mix(in srgb, var(--red) 12%, var(--surface));
+  /* A figure on a status solid, like a pin's number: black on the mid-tones, white on red. */
+  --on-good: #000000; --on-look: #FFFFFF; --on-know: #FFFFFF; --on-red: var(--paper);
   /* A recording someone started, and nothing else. */
   --rec: var(--red);
 
-  /* Chart series on light cards: a is the usual reading, b needs a look, c is expected. */
-  --s-a: var(--good); --s-mark-a: var(--good-mark); --s-b: var(--look); --s-c: var(--expected);
-  --s-ink: #111111; --s-c-ink: var(--graphite);
-  --s-track: rgba(27, 27, 31, .10); --s-dim: rgba(27, 27, 31, .08); --s-edge: rgba(27, 27, 31, .08);
+  /* Readings: graphite ink for every chart, meter, share and usual range, as a drawing's bars are inked. --data-mark is
+     its shade for words and figures, --data-soft its light wash for what's secondary. Status hues are for the
+     exceptions only, so terracotta is the one color that stands out. */
+  --data: #3A3A3C; --data-mark: #1D1D1F; --data-soft: color-mix(in srgb, var(--data) 14%, transparent);
+  /* The second grey for data: what sits beside the ink as the quieter series. A chart uses ink, this, and the track. */
+  --data-2: #C7C7CC;
+  /* Solid fills under white words (a port in use, an evening's bar): each at AA with white, in both themes. */
+  --fill-ink: #1D1D1F; --fill-good: #13795A; --fill-look: #C9281C; --fill-soft: #E5E5EA; --on-fill: #FFFFFF;
+  /* Chart series: a is the plain reading, b needs a look, c is what's expected. */
+  --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look); --s-c: var(--expected);
+  /* Words on a hue's solid: black, as the light solids are mid-tones that #111 and white both miss AA on. */
+  --s-ink: #000000; --s-c-ink: var(--graphite);
+  --s-track: rgba(0, 0, 0, .10); --s-dim: rgba(0, 0, 0, .07); --s-edge: transparent;
 
-  /* Type: one size per job, so a page reads in order. The page title, then each tile's title,
-     then its one headline number, then labels. Body text is --fs. */
-  --t-page: 500 clamp(2rem, 2.4vw, 2.5rem)/1.05 var(--font);
-  --t-title: 600 18px/1.25 var(--font);
-  --t-figure: 500 2rem/1 var(--font);
-  --t-label: 600 13px/1.3 var(--font);
+  /* Glass: a panel that floats over the 3D PC or beside it, frosted white. Its fill alone meets contrast for every
+     text color, so it reads the same where blur isn't drawn. The blur is small and on few layers. */
+  --glass: rgba(255, 255, 255, .86);
+  --glass-solid: #FFFFFF;
+  --glass-edge: rgba(255, 255, 255, .75);
+  --glass-blur: 14px;
+  /* A frosted panel's corner over the 3D view: a hint, a key, the view's tools, the way back. Rounded, never a pill. */
+  --r-glass: var(--r-menu);
+  --shadow-glass: 0 1px 2px rgba(0, 0, 0, .06), 0 10px 30px rgba(0, 0, 0, .10);
 
-  --r: 28px;
-  --r-sm: 14px;
+  /* Type: hierarchy comes from size and weight, set with confidence: a page's name, the lede sentence that leads a
+     page and carries its numbers, a section's title, a figure, and labels. Numbers are semibold and tabular, never
+     thin. Body text is --fs. */
+  --t-page: 550 40px/1.06 var(--font);
+  --t-lede: 500 29px/1.22 var(--font);
+  --t-lede-sm: 500 21px/1.3 var(--font);
+  --t-lead: 600 22px/1.25 var(--font);
+  --t-title: 500 14px/1.35 var(--font);
+  --t-figure: 500 26px/1.1 var(--font);
+  --t-label: 500 12px/1.3 var(--font);
+  /* The weight a number takes inside a sentence. */
+  --w-n: 650;
+  /* Home's big name, and a big reading beside the PC. */
+  --t-hero: 550 76px/.95 var(--font);
+  --t-big: 600 40px/1 var(--font);
+  /* A card's label: small and quiet, in sentence case. */
+  --t-cap: 500 12px/16px var(--font);
+  --cap-space: 0;
+
+  /* Corners: panels, dialogs and cards take --r, controls and rows --r-sm. A pill is for a status badge, a switch
+     or a dot, never a button. */
+  --r: 10px;
+  /* The page's own panel, floating on the ground: rounder than anything inside it. */
+  --r-panel: 18px;
+  /* A card on the ground, and a glass panel. */
+  --r-card: 20px;
+  --r-sm: 6px;
+  /* A text field, a menu, and a dialog or the Ctrl K box: each a step rounder than what sits inside it. */
+  /* Worked out from --r and --r-sm, so Settings' corner choice (appearance.ts) carries to them too. */
+  --r-field: calc(var(--r-sm) + 2px);
+  --r-menu: calc(var(--r) + 2px);
+  --r-dialog: calc(var(--r) + 8px);
+  /* How far a dialog's words sit in from its edge. */
+  --sheet-pad: 24px;
   --r-pill: 999px;
-  --scrim: rgba(27, 27, 31, .36);
-  --gap: 14px;
+  /* Buttons are rounded rectangles, a step rounder than a row and the same as a field, like Home's own controls.
+     Settings' corner choice (appearance.ts) sets it with the rest. */
+  --r-btn: 8px;
+  /* Controls: one height for buttons and fields, a smaller one inside rows and bars. */
+  --ctl: 32px;
+  --ctl-sm: 28px;
+  /* The bar at the top of every page, how far the page's panel sits in from the window's edge, and the room inside it. */
+  --bar: 44px;
+  --inset: 10px;
+  --page-pad: 32px;
+  --scrim: rgba(0, 0, 0, .32);
+  --gap: 12px;
   /* How far a small text button's words sit in from its edge (padding and border). A text button at a column's edge
      hangs out by this much, so its words line up with the text above it. */
-  --hang: 14px;
-  /* The same for a full-size text button (18px padding and its border), like a sheet's Close. */
-  --hang-lg: 19px;
-  --shadow-lg: 0 24px 60px rgba(27, 27, 31, .16), 0 2px 6px rgba(27, 27, 31, .06);
+  --hang: 11px;
+  /* The same for a full-size text button, like a sheet's Close. */
+  --hang-lg: 13px;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .05);
+  /* Under the page's panel, so it floats a little off the ground. */
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 28px rgba(0, 0, 0, .06);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .05);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, .14), 0 2px 6px rgba(0, 0, 0, .06);
+  --shadow-card: none;
+  --card: var(--surface);
+  /* What every other shadow is mixed from. */
+  --shade: #000000;
+  /* A menu, the Ctrl K box and a dialog: a hairline ring, then a soft lift. */
+  --shadow-menu: 0 0 0 1px var(--line), 0 1px 2px color-mix(in srgb, var(--shade) 4%, transparent), 0 4px 10px color-mix(in srgb, var(--shade) 6%, transparent), 0 14px 32px -4px color-mix(in srgb, var(--shade) 12%, transparent);
+  --shadow-dialog: 0 0 0 1px var(--line), 0 2px 4px color-mix(in srgb, var(--shade) 4%, transparent), 0 12px 24px color-mix(in srgb, var(--shade) 8%, transparent), 0 32px 64px -12px color-mix(in srgb, var(--shade) 24%, transparent);
+  /* A small control floating on a widget or a pin over the PC, a switch's knob, a sheet of paper (a manual page),
+     and a field that floats at the page's foot. */
+  --shadow-float: 0 2px 10px color-mix(in srgb, var(--shade) 22%, transparent);
+  --shadow-knob: 0 1px 3px color-mix(in srgb, var(--shade) 20%, transparent);
+  --shadow-paper: 0 1px 3px color-mix(in srgb, var(--shade) 12%, transparent), 0 8px 24px color-mix(in srgb, var(--shade) 8%, transparent);
+  --shadow-field: 0 8px 24px -16px color-mix(in srgb, var(--shade) 22%, transparent);
+  /* Fixed inks that don't turn with the theme: paper white (a knob, a manual's page, a photo's mat, a dot on a dark
+     chart), near-black words on a light status fill, and the light words on a graphite strip (the toast, sign in). */
+  --paper: #FFFFFF;
+  --ink-fixed: #111111;
+  --on-graphite: #F5F5F7;
+  /* The pin maps' board: a dark panel, its unused pins and their words. */
+  --pin-ground: #1C1C1E;
+  --pin-off: #48484A;
+  --pin-off-text: #C7C7CC;
+  --pin-tag: #F5F5F7;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -67,14 +201,17 @@
   color-scheme: light;
 }
 
-/* Graphite tiles inside a light page. Data uses the full brass set, with dark ink on the brass and rust fills. */
+/* Graphite tiles inside a light page, for a widget someone set to dark. */
 .tone-dark {
   --surface: var(--graphite); --surface-2: var(--graphite-2);
-  --text: #F4F3F0; --text-2: #BDBBB5; --text-3: #A3A29C;
-  --line: rgba(255, 255, 255, .10);
+  --text: #F5F5F7; --text-2: #C7C7CC; --text-3: #A8A8AD;
+  --line: rgba(255, 255, 255, .10); --hair: rgba(255, 255, 255, .10);
   --sel: color-mix(in srgb, var(--text) 10%, transparent);
-  --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: var(--text);
-  --s-a: var(--good); --s-mark-a: var(--good-on-dark); --s-b: var(--look); --s-c: var(--expected);
+  --hover: color-mix(in srgb, var(--text) 6%, transparent);
+  --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: #2997FF; --data: #D1D1D6; --data-mark: #F5F5F7;
+  --data-soft: color-mix(in srgb, var(--data) 22%, transparent);
+  --data-2: #7C7C80; --fill-ink: #48484A;
+  --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
   background: var(--graphite);
@@ -88,3 +225,71 @@
 :root[data-motion="reduce"] *,
 :root[data-motion="reduce"] ::before,
 :root[data-motion="reduce"] ::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+
+/* ---------- Dark ----------
+   Picked in Settings, Appearance; light is how Rig ships. A near-black window with the sidebar on it, the page a step
+   lighter, its quiet fills a step lighter again, hairlines in white at a few percent. Filled controls turn light with
+   dark words. appearance.ts sets the page tone's grounds and the status shades; these are the defaults, so the window
+   is already dark before the app starts. --raised and --primary-hover exist only here: in light the rules that read
+   them fall back to what light always had. */
+:root[data-theme="dark"] {
+  --ground: #000000;
+  --band: #2C2C2E;
+  --bg: #2C2C2E;
+  --surface: #1C1C1E;
+  --surface-2: #2C2C2E;
+  --well: var(--surface);
+  /* A plain button, a field and the picked part of a segmented control: a step up from the page, so they read as raised. */
+  --raised: #3A3A3C;
+  --line: #38383A;
+  --line-strong: #545458;
+  --text: #F5F5F7;
+  --text-2: #C7C7CC;
+  --text-3: #A8A8AD;
+  --accent: #2997FF; --accent-text: #000000;
+  --hair: #2E2E30;
+  --quiet-fill: #2C2C2E; --ink-mid: #6E6E73;
+  --primary: #F5F5F7;
+  --primary-hover: #FFFFFF;
+  --primary-text: #1D1D1F;
+  --glass: rgba(28, 28, 30, .86);
+  --glass-solid: #1C1C1E;
+  --glass-edge: rgba(255, 255, 255, .08);
+  --shadow-glass: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px rgba(0, 0, 0, .35);
+  --shadow-card: 0 0 0 1px var(--hair);
+  --shade: #000000;
+  --shadow-menu: 0 0 0 1px color-mix(in srgb, var(--text) 9%, transparent), 0 1px 2px color-mix(in srgb, var(--shade) 30%, transparent), 0 4px 10px color-mix(in srgb, var(--shade) 30%, transparent), 0 14px 32px -4px color-mix(in srgb, var(--shade) 55%, transparent);
+  --shadow-dialog: 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent), 0 2px 4px color-mix(in srgb, var(--shade) 30%, transparent), 0 12px 24px color-mix(in srgb, var(--shade) 35%, transparent), 0 32px 64px -12px color-mix(in srgb, var(--shade) 60%, transparent);
+  --sel: color-mix(in srgb, var(--text) 9%, transparent);
+  --hover: color-mix(in srgb, var(--text) 5%, transparent);
+
+  --h-green: #4FD1A5; --h-green-text: #6FDDB6;
+  --h-orange: #FF6B60; --h-orange-text: #FF6B60;
+  --h-red: #EC7B6F; --h-red-text: #F5A096;
+  --h-blue: #7397FF; --h-blue-text: #9DB6FF;
+  --h-indigo: #DCA6F7; --h-indigo-text: #E3C2F8;
+  --h-teal: #4CC7A6; --h-teal-text: #74D6BC;
+  --h-pink: #9DB2CC; --h-pink-text: #BACAD9;
+  --h-yellow: #6670C8; --h-yellow-text: #AEBAF0;
+  --h-gray: #C7C7CC; --h-gray-text: #D1D1D6;
+
+  --good: #4FD1A5; --good-text: #6FDDB6;
+  --look: #FF6B60; --look-text: #FF6B60;
+  --red: #EC7B6F; --red-text: #F5A096;
+  --on-good: var(--ink-fixed); --on-look: var(--ink-fixed); --on-know: var(--ink-fixed); --on-red: var(--ink-fixed);
+  --data: #D1D1D6; --data-mark: #F5F5F7; --data-2: #7C7C80;
+  --fill-soft: #3A3A3C; --fill-ink: #48484A;
+
+  --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);
+  --scrim: rgba(0, 0, 0, .55);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, .5), 0 12px 32px rgba(0, 0, 0, .35);
+  --shadow-md: 0 0 0 1px rgba(255, 255, 255, .08), 0 4px 16px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .3);
+  --shadow-lg: 0 0 0 1px rgba(255, 255, 255, .10), 0 16px 48px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .3);
+  color-scheme: dark;
+}
+
+/* On a phone a 40px title takes two lines for most part names, and the lede sentence five: one step down each. */
+@media (max-width: 760px) {
+  :root { --t-page: 550 30px/1.1 var(--font); --t-lede: 500 20px/1.3 var(--font); }
+}

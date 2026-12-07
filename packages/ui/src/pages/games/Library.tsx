@@ -29,14 +29,14 @@ export function sortGames(games: GameStats[], sort: GameSort) {
 }
 
 /** Every game in the range, in the order picked in its header. Each row opens the game; anything more goes in the footer. */
-export function Library({ library, when, sort, onSort, tuned, onOpen, children }: { library: GameLibrary; when: string; sort: GameSort; onSort: (s: GameSort) => void; tuned: (name: string) => boolean; onOpen: (name: string) => void; children?: ReactNode }) {
+export function Library({ library, when, range, sort, onSort, tuned, onOpen, children }: { library: GameLibrary; when: string; /** Week or Month, beside the title it changes. */ range?: ReactNode; sort: GameSort; onSort: (s: GameSort) => void; tuned: (name: string) => boolean; onOpen: (name: string) => void; children?: ReactNode }) {
   const unit = useTempUnit();
   const top = Math.max(...library.games.map((g) => g.hours)) || 1;
   const t = useTip();
   return (
     <section className="card" aria-labelledby="gm-list-h">
       <div className="card-head gm-list-head">
-        <div className="gm-list-title"><h2 id="gm-list-h">Games {when}</h2><span className="faint">{hours(library.hours)} in all</span></div>
+        <div className="gm-list-title"><h2 id="gm-list-h">Games {when}</h2><span className="faint">{hours(library.hours)} in all</span>{range}</div>
         <div className="seg gm-sort" role="group" aria-label="Sort games">
           {sorts.map(([k, label]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => onSort(k)}>{label}</button>)}
         </div>

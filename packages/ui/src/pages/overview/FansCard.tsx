@@ -1,6 +1,6 @@
 import type { FanReading, FanTrend } from "@rig/core";
 import { useTip, type TipContent } from "../../components/Tip";
-import { CardHead, EmptyNote, Legend, longWeekday } from "./parts";
+import { CardHead, EmptyNote, longWeekday, useBox, weekday } from "./parts";
 
 export type FansStyle = "dots" | "bars" | "rings";
 
@@ -9,7 +9,8 @@ export interface FansOptions {
   /** Days of history to chart, four six-hour slices a day. */
   days?: number;
   live?: boolean;
-  legend?: boolean;
+  /** Says the top speed of these days under the chart. */
+  top?: boolean;
   /** Fans left out, by label. */
   off?: readonly string[];
   compact?: boolean;
@@ -23,9 +24,9 @@ interface Headline { fan: FanReading; dir?: "up" | "down"; tone: "warn" | "ok" |
 
 const load = (f: FanReading) => f.rpm / f.max;
 
-/** The fan working hardest and the one working least, against each one's own top speed. */
+/** The fastest fan and the slowest, by speed, as Logs counts them; a fan past BUSY of its own top speed is marked. */
 function headlines(fans: readonly FanReading[]): Headline[] {
-  const sorted = [...fans].sort((a, b) => load(b) - load(a));
+  const sorted = [...fans].sort((a, b) => b.rpm - a.rpm);
   if (!sorted.length) return [];
   const top: Headline = { fan: sorted[0], tone: load(sorted[0]) > BUSY ? "warn" : "plain" };
   if (sorted.length === 1) return [top];
@@ -45,12 +46,10 @@ export function recent(trend: FanTrend, slices: number): FanTrend {
 }
 
 function Stat({ fan, dir, tone }: Headline) {
-  const [value, unit] = rpmParts(fan.rpm);
   return (
     <div className={`pl-stat ${tone}`}>
-      {dir && <i className={`pl-tri ${dir}`} aria-hidden="true" />}
-      <b>{value}{unit && <small>{unit}</small>}</b>
-      <span>{fan.label}{dir && <span className="sr-only">{dir === "up" ? ", working hardest" : ", working least"}</span>}</span>
+      <b>{whole.format(Math.round(fan.rpm))}<small> rpm</small></b>
+      <span>{fan.label}{dir && (dir === "up" ? ", fastest now" : ", slowest now")}</span>
     </div>
   );
 }
@@ -76,27 +75,53 @@ function sliceTip(trend: FanTrend, c: number): TipContent {
   };
 }
 
+/** Under the columns, so they can be read without counting: each day's short name where it starts, and Now under the last. */
+function Days({ trend }: { trend: FanTrend }) {
+  const n = trend.columns.length;
+  const starts = trend.columns.flatMap((col, c) => {
+    const d = new Date(col.from);
+    // A day that starts in the last two columns would run into Now.
+    return d.getHours() === 0 && d.getMinutes() === 0 && c < n - 2 ? [{ c, name: weekday(col.from) }] : [];
+  });
+  return (
+    <div className="pl-axis" aria-hidden="true">
+      {starts.map(({ c, name }) => <span key={c} style={{ left: `${(c / n) * 100}%` }}>{name}</span>)}
+      <span className="now">Now</span>
+    </div>
+  );
+}
+
 /** One column of dots per six-hour slice, lit up to its fan speed. Slices without a reading stay dark. */
 function DotMatrix({ trend }: { trend: FanTrend }) {
   const t = useTip();
-  const gap = 18, r = 4.6;
-  const w = trend.columns.length * gap, h = ROWS * gap;
+  // Once its box is measured the grid spreads over all of it, columns and rows each evenly spaced, so a bigger card gets
+  // a bigger chart rather than a band of empty room above it. The dots grow with the spacing, to a point.
+  const [ref, box] = useBox<HTMLDivElement>();
+  const n = trend.columns.length;
+  const fill = box != null && box.w > 40 && box.h > 40;
+  const w = fill ? box.w : n * 18, h = fill ? box.h : ROWS * 18;
+  const gx = w / n, gy = h / ROWS;
+  const r = fill ? Math.max(3, Math.min(11, Math.min(gx, gy) * 0.3)) : 4.6;
+  // The busiest slice is the one column in blue.
+  const peak = trend.columns.reduce((best, col, c) => (col.rpm ?? -1) > (trend.columns[best]?.rpm ?? -1) ? c : best, 0);
   return (
-    <svg className="pl-dots" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMax meet" role="img" aria-label={describe(trend)}>
-      {trend.columns.map((col, c) => {
-        const on = lit(col.level, col.rpm);
-        return (
-          <g key={c} {...t.on(sliceTip(trend, c))}>
-            <rect x={c * gap} y={0} width={gap} height={h} className="pl-hit" />
-            {Array.from({ length: ROWS }, (_, k) => {
-              const band = k >= on ? "off" : k >= ROWS - 2 ? "b" : k >= 2 ? "a" : "c";
-              return <circle key={k} cx={c * gap + gap / 2} cy={h - k * gap - gap / 2} r={r} className={`pl-dot ${band}`} />;
-            })}
-          </g>
-        );
-      })}
-      {t.node}
-    </svg>
+    <div className="pl-dots-box" ref={ref} data-fill={fill ? "" : undefined}>
+      <svg className="pl-dots" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMax meet" role="img" aria-label={describe(trend)}>
+        {trend.columns.map((col, c) => {
+          const on = lit(col.level, col.rpm);
+          return (
+            <g key={c} className={c === peak ? "peak" : undefined} {...t.on(sliceTip(trend, c))}>
+              <rect x={c * gx} y={0} width={gx} height={h} className="pl-hit" />
+              {Array.from({ length: ROWS }, (_, k) => {
+                const band = k >= on ? "off" : k >= ROWS - 2 ? "b" : k >= 2 ? "a" : "c";
+                return <circle key={k} cx={c * gx + gx / 2} cy={h - k * gy - gy / 2} r={r} className={`pl-dot ${band}`} />;
+              })}
+            </g>
+          );
+        })}
+        {t.node}
+      </svg>
+    </div>
   );
 }
 
@@ -120,6 +145,30 @@ function SliceBars({ trend }: { trend: FanTrend }) {
       })}
       {t.node}
     </svg>
+  );
+}
+
+/**
+ * A small card's dial: the fan working hardest against its own top speed, on an arc that opens at the bottom, with the
+ * speed in the middle. The arc turns to the needs-a-look color once the fan is working hard.
+ */
+function Dial({ fan, tone }: Headline) {
+  const r = 52, sweep = 270, c = 2 * Math.PI * r, arc = (c * sweep) / 360;
+  const share = Math.min(1, Math.max(0, load(fan)));
+  const end = ((135 + sweep * share) * Math.PI) / 180;
+  return (
+    <div className={`pl-dial ${tone}`}>
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r={r} className="tr" strokeDasharray={`${arc} ${c}`} transform="rotate(135 60 60)" />
+        <circle cx="60" cy="60" r={r} className="vl" strokeDasharray={`${arc * share} ${c}`} transform="rotate(135 60 60)" />
+        <circle cx={60 + r * Math.cos(end)} cy={60 + r * Math.sin(end)} r="5" className="kn" />
+      </svg>
+      <div className="pl-stat">
+        <b>{whole.format(Math.round(fan.rpm))}</b>
+        <small>rpm</small>
+      </div>
+      <span className="pl-dial-says">{fan.label}, fastest now<span className="sr-only">, {Math.round(share * 100)}% of its top speed</span></span>
+    </div>
   );
 }
 
@@ -155,29 +204,30 @@ function Rings({ fans }: { fans: readonly FanReading[] }) {
 }
 
 /** Live speeds of the busiest and quietest fans, over the recent trend. `trend` is null while history loads. */
-export function FansCard({ fans, trend: full, style = "dots", days = 4, live = true, legend = true, off = [], compact = false, word = "PC" }: { fans: readonly FanReading[] | undefined; trend: FanTrend | null; word?: string } & FansOptions) {
+export function FansCard({ fans, trend: full, style = "dots", days = 4, live = true, top = true, off = [], compact = false, word = "PC" }: { fans: readonly FanReading[] | undefined; trend: FanTrend | null; word?: string } & FansOptions) {
   const shown = (fans ?? []).filter((f) => !off.includes(f.label));
   const stats = headlines(shown);
   const trend = full && recent(full, days * 4);
   const rings = style === "rings" && !compact;
   // While history loads the chart's room is kept, so the page doesn't grow under the reader when it arrives.
-  const loading = !full && !rings && (!compact || stats.length > 0);
-  const note = rings ? "Each fan against its top speed" : trend?.scale != null && !compact ? "Fastest fan every six hours, rpm" : "rpm";
+  const loading = !full && !rings && !compact;
+  const note = rings ? "Each fan against its top speed" : trend?.scale != null && !compact ? `Fastest fan every six hours, last ${days} days` : undefined;
   const empty = <EmptyNote ghost={!!fans?.length}>{fans?.length ? "Rig is still learning how fast the fans run. Their week shows up here soon." : `This ${word} doesn't report fan speeds, so there's nothing to show here.`}</EmptyNote>;
   return (
     <section className={`f-pane bl-fans${compact ? " compact" : ""}`} aria-busy={loading || undefined}>
       <CardHead title="Fans" note={note} />
-      {(live || compact) && !rings && stats.length > 0 && <div className="pl-stats">{stats.map((s) => <Stat key={s.fan.label} {...s} />)}</div>}
+      {live && !compact && !rings && stats.length > 0 && <div className="pl-stats">{stats.map((s) => <Stat key={s.fan.label} {...s} />)}</div>}
       {loading && <div className="pl-wait" aria-hidden="true" />}
       {rings
         ? (shown.length ? <Rings fans={shown} /> : empty)
         : !compact && trend && (trend.scale != null
           ? <>
             {style === "bars" ? <SliceBars trend={trend} /> : <DotMatrix trend={trend} />}
-            {legend && <Legend items={[["c", "Quiet"], ["a", "Busier"], ["b", "Near the top"]]} total={<>Top <b>{whole.format(trend.scale)} rpm</b></>} />}
+            <Days trend={trend} />
+            {top && <p className="pl-foot">{style === "bars" ? "Taller is faster." : "More dots, faster."} <span>Top speed <b>{whole.format(trend.scale)} rpm</b></span></p>}
           </>
           : empty)}
-      {compact && (stats.length ? full && recent(full, 8).scale != null && <SliceBars trend={recent(full, 8)} /> : empty)}
+      {compact && (stats.length ? <Dial {...stats[0]} /> : empty)}
     </section>
   );
 }

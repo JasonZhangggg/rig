@@ -4,6 +4,7 @@ import { useActions, useData, useStillPC, useTempText } from "../../state";
 import { useManuals } from "../../manuals/useManuals";
 import { partIcon } from "../shared";
 import { netCheckQuestion } from "../../components/NetCheck";
+import { toComposer } from "./ProposalCard";
 
 /** check: opens that check's dialog instead of asking. */
 export interface Starter { q: string; why: string; part?: string; topic?: string; check?: "network" }
@@ -72,7 +73,8 @@ export function FollowUps({ starters }: { starters: Starter[] }) {
   return (
     <div className="followups" aria-label="Ask next">
       {starters.filter((s) => !s.check).slice(0, 3).map((s) => (
-        <button key={s.q} type="button" onClick={() => ask(s.q)}>{s.q}</button>
+        // The question goes out and its button with it: the box takes the keyboard, ready for the next one.
+        <button key={s.q} type="button" onClick={() => { ask(s.q); toComposer(); }}>{s.q}</button>
       ))}
     </div>
   );

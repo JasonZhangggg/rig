@@ -1,23 +1,92 @@
 import { useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
 
+/** How many layers are open, so the page stays locked until the last one closes. */
+let locks = 0;
 /**
- * While a dialog is open, everything outside it is inert, so Tab and a screen reader stay inside it,
- * and focus goes back to where it was when it closes.
+ * Holds the page still under a layer: the wheel, a swipe or PageDown over the scrim no longer scroll the page behind,
+ * which stays where it was. The page's scrollbar gutter is kept (base.css), so nothing shifts sideways.
+ */
+export function lockPage(): () => void {
+  const root = document.documentElement;
+  if (locks++ === 0) { root.style.overflow = "hidden"; root.style.overscrollBehavior = "none"; }
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    if (--locks === 0) { root.style.overflow = ""; root.style.overscrollBehavior = ""; }
+  };
+}
+
+/**
+ * The control a person last clicked or pressed a key on outside any dialog: what opened a dialog. Its autofocused
+ * button takes focus while it renders, before useModal runs, and a click doesn't focus a button everywhere, so the
+ * focused element alone can't say what opened it.
+ */
+let lastPressed: HTMLElement | null = null;
+if (typeof document !== "undefined") {
+  const note = (el: Element | null) => {
+    const c = el?.closest<HTMLElement>("button, a[href], [role=button], [role=menuitem], [tabindex]");
+    if (c && !c.closest("[role=dialog], [role=alertdialog]")) lastPressed = c;
+  };
+  document.addEventListener("click", (e) => note(e.target instanceof Element ? e.target : null), true);
+  document.addEventListener("keydown", () => note(document.activeElement), true);
+}
+
+/**
+ * While a dialog is open, everything outside it is inert, so Tab and a screen reader stay inside it, the page behind
+ * holds still, and focus goes back to where it was when it closes.
  */
 export function useModal(ref: RefObject<HTMLElement | null>, open: boolean) {
   useLayoutEffect(() => {
     const box = ref.current;
     if (!open || !box) return;
-    const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const unlock = lockPage();
+    // Where focus goes back to. Not the page body, and not a control inside the dialog itself, which an autofocused button
+    // already took before this runs (a dialog opened from Ctrl K, whose box is gone by then): with neither, the section
+    // or the page's main area below takes it.
+    const was = document.activeElement;
+    const opener = was instanceof HTMLElement && was !== document.body && !box.contains(was) ? was : lastPressed;
+    const back = opener && opener.isConnected && !box.contains(opener) ? opener : null;
+    // Tab and Shift+Tab go round inside the dialog, rather than out to the browser past its last control.
+    const wrap = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Tab" || !box.contains(document.activeElement)) return;
+      const all = Array.from(box.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])"))
+        .filter((el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0 && !el.closest("[hidden], [inert]"));
+      if (!all.length) return;
+      const first = all[0], last = all[all.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    box.addEventListener("keydown", wrap);
     const made: HTMLElement[] = [];
     for (let el: HTMLElement | null = box; el && el !== document.body; el = el.parentElement) {
       for (const s of Array.from(el.parentElement?.children ?? [])) {
         if (s !== el && s instanceof HTMLElement && !s.inert && s.tagName !== "SCRIPT") { s.inert = true; made.push(s); }
       }
     }
+    // If what opened it is gone when it closes (a finding that a fix just cleared), focus goes to the first control of the
+    // section it was in, so it never falls to the page.
+    const area = back?.closest<HTMLElement>("section, [role=region], [role=dialog]") ?? null;
     return () => {
+      box.removeEventListener("keydown", wrap);
+      unlock();
       made.forEach((s) => { s.inert = false; });
-      if (back?.isConnected) back.focus({ preventScroll: true });
+      if (back?.isConnected) {
+        back.focus({ preventScroll: true });
+        if (document.activeElement === back) return;
+      }
+      // Another dialog closing in the same moment settles first, and lifts the inert it put on the page.
+      queueMicrotask(() => {
+        const now = document.activeElement;
+        if (now && now !== document.body && now.isConnected) return;
+        if (back?.isConnected) back.focus({ preventScroll: true });
+        else if (area?.isConnected) area.querySelector<HTMLElement>("button:not([disabled]), a[href], [tabindex='0']")?.focus({ preventScroll: true });
+        // Nothing left to go back to: the page's main area, so Tab carries on from the page instead of the top.
+        if (document.activeElement === document.body) {
+          const main = document.querySelector<HTMLElement>("main");
+          if (main) { if (!main.hasAttribute("tabindex")) main.tabIndex = -1; main.focus({ preventScroll: true }); }
+        }
+      });
     };
   }, [ref, open]);
 }
@@ -31,7 +100,9 @@ export function arrowKeys(role: "menuitem" | "tab" | "radio") {
   const nexts = role === "tab" ? ["ArrowRight"] : role === "radio" ? ["ArrowRight", "ArrowDown"] : ["ArrowDown"];
   const prevs = role === "tab" ? ["ArrowLeft"] : role === "radio" ? ["ArrowLeft", "ArrowUp"] : ["ArrowUp"];
   return (e: KeyboardEvent<HTMLElement>) => {
-    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(`[role="${role}"]`)).filter((el) => role !== "radio" || el.getAttribute("aria-disabled") !== "true");
+    // A menu's items include the ones that tick, like an order to sort by.
+    const sel = role === "menuitem" ? '[role="menuitem"], [role="menuitemradio"]' : `[role="${role}"]`;
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(sel)).filter((el) => role !== "radio" || el.getAttribute("aria-disabled") !== "true");
     const at = items.indexOf(document.activeElement as HTMLElement);
     const to = nexts.includes(e.key) ? (at + 1) % items.length : prevs.includes(e.key) ? (at - 1 + items.length) % items.length : e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : -1;
     if (to < 0 || !items.length) return;
@@ -40,6 +111,12 @@ export function arrowKeys(role: "menuitem" | "tab" | "radio") {
     if (role !== "menuitem") items[to].click();
   };
 }
+
+/**
+ * The class a menu takes for how it was opened: " instant" from the keyboard (Enter or Space make a click with no
+ * pointer, so `detail` is 0), where it appears at once; nothing from a pointer, where it grows out of its button.
+ */
+export const openedBy = (e: { detail: number }) => (e.detail === 0 ? " instant" : "");
 
 /** Focuses a menu's first item when it opens. */
 export const focusFirstItem = (el: HTMLElement | null) => { el?.querySelector<HTMLElement>('[role="menuitem"]')?.focus(); };

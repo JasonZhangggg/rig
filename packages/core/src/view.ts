@@ -115,7 +115,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     temp: round(ct?.value), tempMax: ct ? round(Math.max(dayMax[ct.id] ?? 0, ct.value ?? 0)) : undefined, limit: cpuLim,
     load: round(cpuLoad?.value), clock: ghz(cpuClock), fan: laptop ? undefined : round(cpuFan?.value),
     warn: warnPart.has("cpu"),
-    specs: [["Cores", `${inv.cpu.cores} cores, ${inv.cpu.threads} threads`], ...(inv.cpu.maxClockMhz ? [["Top speed", ghz(inv.cpu.maxClockMhz)!] as [string, string]] : []), ["Safe limit", `${cpuLim}°C`]],
+    specs: [["Cores", `${inv.cpu.cores} cores, ${inv.cpu.threads} threads`], ...(inv.cpu.maxClockMhz ? [["Top speed", ghz(inv.cpu.maxClockMhz)!] as [string, string]] : []), ["Slows down at", `${cpuLim}°C`]],
     manual: [],
   };
 
@@ -132,7 +132,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       temp: round(gt?.value), tempMax: gt ? round(Math.max(dayMax[gt.id] ?? 0, gt.value ?? 0)) : undefined, limit: gpuLimit(dgpu.vendor),
       load: round(gpuLoad(snap, chip)?.value), clock: ghz(gpuSensor(snap, "clock", /core/i, chip)?.value),
       fan: round(gpuSensor(snap, "fan", undefined, chip)?.value), warn: warnPart.has("gpu"), ...(asleep ? { asleep } : {}), ...(chip ? { chip } : {}),
-      specs: [...(dgpu.vramMb ? [["Memory", `${gb(dgpu.vramMb)} GB`] as [string, string]] : []), ["Safe limit", `${gpuLimit(dgpu.vendor)}°C`]],
+      specs: [...(dgpu.vramMb ? [["Memory", `${gb(dgpu.vramMb)} GB`] as [string, string]] : []), ["Slows down at", `${gpuLimit(dgpu.vendor)}°C`]],
       manual: [],
       driver: dgpu.driverVersion ? { installed: `${dgpu.vendor === "nvidia" ? "NVIDIA" : dgpu.vendor === "amd" ? "AMD" : "Driver"} ${dgpu.driverVersion}`, note: dgpu.driverDate ? `Installed ${dgpu.driverDate}.` : "" } : undefined,
     };
@@ -202,7 +202,12 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
 
   // Fans
   const fanSensors = snap?.sensors.filter((s) => s.type === "fan" && (s.value ?? 0) > 0) ?? [];
-  const fans: FanReading[] = fanSensors.map((s) => ({ label: s.hw === "gpu" ? "Graphics" : s.name.replace(/^Fan #?/, "Fan "), rpm: Math.round(s.value!), max: Math.max(2000, Math.round(s.max ?? 0)) }));
+  // A graphics card's fans are "Graphics", numbered when it has more than one so no two rows read alike.
+  const cardFans = fanSensors.filter((s) => s.hw === "gpu");
+  const fans: FanReading[] = fanSensors.map((s) => ({
+    label: s.hw === "gpu" ? (cardFans.length > 1 ? `Graphics ${cardFans.indexOf(s) + 1}` : "Graphics") : s.name.replace(/^Fan #?/, "Fan "),
+    rpm: Math.round(s.value!), max: Math.max(2000, Math.round(s.max ?? 0)),
+  }));
   parts.fans = {
     name: laptop ? "Laptop fans" : "Case fans", type: "Cooling", modelSource: "generic",
     // The fastest fan, as Home and Logs count the fans, so the figure agrees wherever it shows.
@@ -223,7 +228,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       };
     }
   } else {
-    parts.case = { name: "Your case", type: "Case", modelSource: "generic", specs: [["Model", "Not set yet. Add it in Customize so Rig can find its manual."]], manual: [] };
+    parts.case = { name: "Your case", type: "Case", modelSource: "generic", specs: [["Model", "Not set yet"]], manual: [] };
     const psuPower = findSensor(snap, "psu", "power");
     parts.psu = { name: "Power supply", type: "Power supply", modelSource: "generic", specs: psuPower?.value != null ? [["Drawing now", `${Math.round(psuPower.value)} W`]] : [["Model", "Not set yet"]], manual: [] };
   }

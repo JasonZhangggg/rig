@@ -2,7 +2,6 @@
 @media (max-width: 860px) { .trend { grid-template-columns: 1fr; } }
 
 /* The readings worth a glance, now, under the part's name. */
-@keyframes pf-pop { from { opacity: 0; transform: translateY(-4px) scale(.96); } }
 /* A sensor's name charts it on its own; the whole row is the target. */
 
 /* Each core side by side, like Task Manager's logical processors. */

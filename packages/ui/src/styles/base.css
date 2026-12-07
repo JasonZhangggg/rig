@@ -7,29 +7,64 @@ body {
   background: var(--ground);
   color: var(--text);
   font: 400 var(--fs)/1.5 var(--font);
+  /* Inter with its optical size axis, so large text takes the display cut. A straighter 1 and round quotes at 13px. */
+  font-feature-settings: "cv01", "ss03", "calt";
+  font-optical-sizing: auto;
+  letter-spacing: -.006em;
   -webkit-font-smoothing: antialiased;
 }
 button,
 input,
-select { font: inherit; color: inherit; }
+select { font: inherit; font-feature-settings: inherit; color: inherit; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* A heading that takes focus to start a page or dialog is a place to start reading, not a control: no ring. */
+h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none; }
 h1,
 h2,
 h3 { font-family: var(--font); margin: 0; text-wrap: balance; }
-h1 { font-size: 1.6em; font-weight: 500; letter-spacing: -.03em; }
-h2 { font-size: 1.08em; font-weight: 600; }
-h3 { font-size: 1em; font-weight: 600; }
+h1 { font: var(--t-lead); letter-spacing: -.015em; }
+h2 { font: var(--t-title); }
+h3 { font-size: 1em; font-weight: 500; }
 p { margin: 0; }
+b,
+strong { font-weight: 600; }
 
 .muted { color: var(--text-2); }
 .faint { color: var(--text-3); }
 .num { font-variant-numeric: tabular-nums; }
-.label { font-size: 12.5px; font-weight: 500; color: var(--text-3); }
+.label { font: var(--t-label); color: var(--text-3); }
+/* Every search field's clear button: a small cross in the ink palette, not the browser's own blue one. */
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-left: 6px; background: var(--text-3); cursor: pointer;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+}
+@media (hover: hover) and (pointer: fine) { input[type="search"]::-webkit-search-cancel-button:hover { background: var(--text); } }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 
 /* Numbers that change keep their width: a font shorthand resets this, so it is set again after them. */
-:is(.fig-n, .lg-tile-n, .pl-figure b, .pl-stat b, .f-store-num b, .fp-count) { font-variant-numeric: tabular-nums; }
-/* Under 16px, phones zoom the page when a field gets focus. */
+:is(.lg-tile-n, .pl-figure b, .pl-stat b, .f-store-num b, .fp-count) { font-variant-numeric: tabular-nums; }
+
+/* Under a finger, controls and the page's bar get the room a tap needs. */
+@media (max-width: 760px), (pointer: coarse) {
+  :root { --ctl: 40px; --ctl-sm: 36px; --bar: 52px; --page-pad: 16px; }
+}
+@media (max-width: 760px) {
+  :root { --sheet-pad: 20px; }
+}
+/* Under a finger every control is a tap of at least 44px each way: both control sizes grow to it, and controls drawn at
+   a size of their own (tabs, a folded section's row, a board's slots, a table's sort buttons, a manual's pages, links that act as tabs) reach
+   it too. Not a link or button inside a sentence, which stays in its line; not the 3D view's labels, which point at
+   their part; not a switch, whose 44px row is its own; not the drag handle, as the whole tile is held to move it.
+   :root puts it over a control's own smaller min-height; a control's height never wins over a min-height. A link-styled
+   button on a line of its own (a manual to add, a page to open, the hidden parts) is a control too. */
+@media (pointer: coarse) {
+  :root { --ctl: 44px; --ctl-sm: 44px; }
+  :root :is(button, summary, select, [role="tab"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), .lg-views a, a.btn, a.f-link, .f-open):not(.linkish, [role="switch"], .co-label, .co-mark, .dw-grip, .swatch) {
+    min-height: 44px; min-width: 44px;
+  }
+  :root :is(.mn-add-own, .mn-ref, .shop-hidden, .shop-own .linkish, .shop-check) { min-height: 44px; }
+}

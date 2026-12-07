@@ -37,6 +37,20 @@ async function open(route: string) {
   await act(async () => { location.hash = route; window.dispatchEvent(new HashChangeEvent("hashchange")); });
 }
 
+/** A chart in the Charts card, picked by its switch when the card has one. */
+function chart(name: string, scope: HTMLElement = document.body) {
+  const group = within(scope).queryByRole("group", { name: "Chart" });
+  const pick = group && within(group).queryByRole("button", { name });
+  if (pick && pick.getAttribute("aria-pressed") !== "true") fireEvent.click(pick);
+  return within(scope).getByRole("img", { name });
+}
+
+/** Opens Readings on a day of the background log. */
+async function openDay() {
+  await open("logs");
+  fireEvent.click(within(await screen.findByRole("group", { name: "How far back" })).getByRole("button", { name: "Day" }));
+}
+
 /** Opens the Show menu and picks a part, like "Graphics card", or a reading across every part, like "Temperatures". */
 function show(name: string, side: "Parts" | "Readings" = "Parts", scope: HTMLElement = document.body) {
   fireEvent.click(within(scope).getByRole("button", { name: /^Show / }));
@@ -55,7 +69,7 @@ describe("Logs", () => {
     expect(screen.getByRole("link", { name: /Logs/ }).getAttribute("href")).toBe("#logs");
     await open("logs");
     const tabs = await screen.findByRole("navigation", { name: "Logs" });
-    expect(within(tabs).getAllByRole("link").map((a) => a.textContent)).toEqual(["Readings", "Events", "Games"]);
+    expect(within(tabs).getAllByRole("link").map((a) => a.textContent)).toEqual(["Readings", "Events", "Recordings", "Games"]);
     fireEvent.click(within(tabs).getByRole("link", { name: "Events" }));
     await open("events");
     const counts = await screen.findByRole("group", { name: "Show only" });
@@ -66,9 +80,9 @@ describe("Logs", () => {
     expect(count(/Minor/).textContent).toMatch(/^3Minor/);
     expect(screen.queryByText("Reading the logs…")).toBeNull();
 
-    // Every event is listed straight away, one line each, with everything else that happened.
+    // Every event is listed straight away, one line each, the latest five days first.
     const list = screen.getByRole("region", { name: "Log" });
-    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(7);
+    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(4);
     within(list).getByText("Discord.exe crashed");
 
     fireEvent.click(count(/Driver resets/));
@@ -80,39 +94,87 @@ describe("Logs", () => {
     fireEvent.click(count(/Minor/));
     expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(3);
     fireEvent.click(within(list).getByRole("button", { name: "Remove filter: Minor" }));
-    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(7);
+    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(4);
     expect(count(/Minor/).getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("filters the events to a day from the strip, with what happened on hover", async () => {
+  it("shows each event once, with the recording that caught it as a link in its row, and older days on request", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await open("events");
-    const strip = await screen.findByRole("group", { name: "Last 30 days" });
-    const days = within(strip).getAllByRole("button");
-    expect(days).toHaveLength(30);
-    const day = within(strip).getByRole("button", { name: /1 entry: Turned off without shutting down/ });
+    const list = await screen.findByRole("region", { name: "Log" });
+    await within(list).findAllByText("The graphics driver stopped and recovered");
+    // No dot timeline: the counts filter, and the list says the rest.
+    expect(screen.queryByRole("group", { name: "Last 30 days" })).toBeNull();
+    expect(within(list).queryByRole("group", { name: "Show" })).toBeNull();
+    // A closer look and a recording are links in the event's row, not rows of their own.
+    expect(within(list).queryByText(/^Closer look/)).toBeNull();
+    expect(within(list).queryByText(/^Recording, finished/)).toBeNull();
+    const reset = within(list).getAllByRole("button", { name: "Recording: The graphics driver stopped and recovered" });
+    expect(reset).toHaveLength(1);
+    expect(within(list).getAllByText("Discord.exe crashed")).toHaveLength(1);
+    // The latest five days with entries, then older ones on request.
+    expect(within(list).getAllByRole("region")).toHaveLength(5);
+    fireEvent.click(within(list).getByRole("button", { name: /^Show older/ }));
+    expect(within(list).getAllByRole("region").length).toBeGreaterThan(5);
+    expect(within(list).queryByRole("button", { name: /^Show older/ })).toBeNull();
+    // The link opens the recording in place.
+    fireEvent.click(reset[0]);
+    await screen.findByRole("heading", { level: 1, name: "The graphics driver stopped and recovered" });
+  });
 
-    fireEvent.pointerEnter(day, { pointerType: "mouse" });
-    expect(document.querySelector(".tip")!.textContent).toMatch(/Turned off without shutting down/);
-    fireEvent.pointerLeave(day, { pointerType: "mouse" });
-    expect(document.querySelector(".tip")).toBeNull();
+  it("gives the views the whole row on a phone, with Record under them beside the view's own controls", async () => {
+    const was = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: /max-width: 760px/.test(q), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    try {
+      render(<RigApp client={new DemoClient()} />);
+      await screen.findByText(/Things to look at/i);
+      await open("games");
+      const tabs = screen.getByRole("navigation", { name: "Logs" });
+      expect(within(tabs.parentElement!).queryByRole("button", { name: "Record" })).toBeNull();
+      const record = screen.getByRole("button", { name: "Record" });
+      // Record shares a row with Games' own control, under the views.
+      expect(within(record.closest(".page-head")!).getByRole("button", { name: "Can it run a game?" })).toBeTruthy();
+    } finally { window.matchMedia = was; }
+  });
 
-    const list = screen.getByRole("region", { name: "Log" });
-    fireEvent.click(day);
-    expect(day.getAttribute("aria-pressed")).toBe("true");
-    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(1);
-    expect(within(list).queryByText("Discord.exe crashed")).toBeNull();
-    const chip = within(list).getByRole("button", { name: /^Remove filter: / });
-    fireEvent.click(day);
-    expect(day.getAttribute("aria-pressed")).toBe("false");
-    expect(chip.isConnected).toBe(false);
-    expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(7);
+  it("says the event log couldn't load, not that nothing happened, and tries again", async () => {
+    const client = new DemoClient();
+    const real = client.events.bind(client);
+    let fail = true;
+    client.events = async (...args) => { if (fail) throw new Error("offline"); return real(...args); };
+    render(<RigApp client={client} />);
+    await screen.findByText(/Things to look at/i);
+    await open("events");
+    const log = await screen.findByRole("region", { name: "Log" });
+    const alert = await within(log).findByRole("alert");
+    expect(alert.textContent).toMatch(/Rig couldn't load the event log just now/);
+    expect(within(log).queryByText(/^Nothing logged/)).toBeNull();
+    fail = false;
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await within(log).findAllByText("Discord.exe crashed");
+    expect(within(log).queryByRole("alert")).toBeNull();
+  });
 
-    // A count and a day together.
-    fireEvent.click(day);
-    fireEvent.click(within(screen.getByRole("group", { name: "Show only" })).getByRole("button", { name: /Discord crash/ }));
-    within(list).getByText(/^Nothing here on /);
+  it("says the week couldn't load, not that nothing was logged, and tries again", async () => {
+    const client = new DemoClient();
+    const real = client.history.bind(client);
+    let fail = true;
+    client.history = async (...args) => { if (fail) throw new Error("offline"); return real(...args); };
+    render(<RigApp client={client} />);
+    await screen.findByText(/Things to look at/i);
+    await open("logs");
+    const readings = await screen.findByRole("region", { name: "Readings" });
+    const alert = await within(readings).findByRole("alert");
+    expect(alert.textContent).toMatch(/Rig couldn't load the week just now/);
+    expect(within(readings).queryByText(/^Nothing logged/)).toBeNull();
+    fail = false;
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await within(readings).findByText(/^This week on /);
+    // Every sensor over the week reads the same history, and says so too when it fails.
+    fail = true;
+    fireEvent.click(within(readings).getByRole("button", { name: "Month" }));
+    expect((await within(readings).findByRole("alert")).textContent).toMatch(/Rig couldn't load the readings just now/);
   });
 
   it("shows each event as a row with its time and kind, opens what Windows wrote under Details, and asks about it", async () => {
@@ -121,14 +183,16 @@ describe("Logs", () => {
     await open("events");
     const details = await screen.findByRole("button", { name: "Details: Discord.exe crashed", expanded: false });
     const row = details.closest("li")!;
-    within(row).getByText("Crash, logged by Application Error.");
+    // The row says what it was; who logged it, and the second, wait under Details.
     const body = document.getElementById(details.getAttribute("aria-controls")!)!;
+    expect(within(row).getAllByText("Crash").length).toBeGreaterThan(0);
+    expect(row.textContent!.replace(body.textContent!, "")).not.toMatch(/logged by|\d+:\d+:\d+/i);
     expect(body.hidden).toBe(true);
     fireEvent.click(details);
     expect(details.getAttribute("aria-expanded")).toBe("true");
     expect(details.textContent).toBe("Hide");
     expect(body.hidden).toBe(false);
-    within(body).getByText("Application Error · event 1000");
+    within(body).getByText(/^Logged by Application Error at \d+:\d+:\d+ [AP]M · event 1000$/);
     within(body).getByText(/discord_voice\.node/);
     fireEvent.click(within(row).getByRole("button", { name: /^Ask/ }));
     await waitFor(() => expect(location.hash).toBe("#chat"));
@@ -154,9 +218,11 @@ describe("Logs", () => {
     await screen.findByText(/Things to look at/i);
     await open("recorded");
     const recs = await screen.findByRole("region", { name: "Recordings" });
+    // Each row leads with what it found, then what it watched for, with Open at its end.
     const row = within(recs).getByRole("button", { name: /Watch temperatures, load and Windows events while you play/ });
-    expect(row.textContent).toMatch(/Found: The graphics driver stopped and recovered/);
-    expect(row.textContent).toMatch(/Finished/);
+    const item = row.closest("li")!;
+    expect(item.querySelector(".row-title")!.textContent).toMatch(/^The graphics driver stopped and recovered/);
+    expect(item.querySelector(".row-meta")!.textContent).toMatch(/^Watch temperatures/);
     fireEvent.click(row);
     await screen.findByText("Heat most likely set it off");
   });
@@ -226,7 +292,8 @@ describe("Logs", () => {
     await screen.findByRole("button", { name: "Record" });
 
     // A recording that caught nothing keeps its plain page: what Rig found, and nothing made up about a cause.
-    fireEvent.click(await screen.findByRole("button", { name: /Nothing was recorded/ }));
+    const nothing = (await screen.findAllByText(/Nothing was recorded/))[0].closest("li")!;
+    fireEvent.click(within(nothing).getByRole("button", { name: /^Open: / }));
     await screen.findByText("What Rig found");
     expect(screen.queryByText(/most likely/i)).toBeNull();
     expect(screen.queryByRole("region", { name: "What it ruled out" })).toBeNull();
@@ -236,7 +303,7 @@ describe("Logs", () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
-    await open("logs");
+    await open("recorded");
     await screen.findByText(/No recordings yet/);
     // Nothing running: no line in the sidebar, just Record at the end of the views row.
     expect(screen.queryByLabelText("Recorder")).toBeNull();
@@ -275,12 +342,13 @@ describe("Logs", () => {
     expect(screen.queryByRole("button", { name: /^Performance/ })).toBeNull();
     fireEvent.change(search, { target: { value: "while you play" } });
     fireEvent.click(await screen.findByRole("button", { name: /Watch temperatures, load and Windows events while you play/ }));
-    await waitFor(() => expect(location.hash).toBe("#logs"));
+    // A recording opened from anywhere has its own address under Recordings.
+    await waitFor(() => expect(location.hash).toMatch(/^#recorded\/./));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     await screen.findByText("Heat most likely set it off");
   });
 
-  it("opens on what's happening now: readings that move as they come in, and every log entry on Events", async () => {
+  it("shows what's happening now: readings that move as they come in, and every log entry on Events", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     // Readings that came in on Home are already drawn when Logs opens; nobody waits for the chart to fill.
@@ -288,14 +356,15 @@ describe("Logs", () => {
     await open("logs");
     expect(within(screen.getByRole("navigation", { name: "Logs" })).getByRole("link", { name: "Readings" }).getAttribute("aria-current")).toBe("page");
     const readings = screen.getByRole("region", { name: "Readings" });
+    fireEvent.click(within(readings).getByRole("button", { name: "Now" }));
     const temps = await within(readings).findByRole("img", { name: "Temperatures" }, { timeout: 500 });
     within(readings).getByRole("heading", { name: "Last 5 minutes" });
     // What's on screen is not a recording, so it carries no record light.
     expect(within(readings).queryByText("Live")).toBeNull();
-    within(readings).getByText(/^On screen · a reading every 2 s$/);
+    within(readings).getByText(/^Live · a reading every 2 s$/);
     // Now, then the stretches back to the month.
     const spans = within(readings).getByRole("group", { name: "How far back" });
-    expect(within(spans).getAllByRole("button").map((b) => b.textContent)).toEqual(["Now", "Hour", "Day", "Week", "Month"]);
+    expect(within(spans).getAllByRole("button").map((b) => b.textContent)).toEqual(["Now", "Hour", "Last night", "Day", "Week", "Month"]);
     const liveSwitch = within(spans).getByRole("button", { name: "Now" });
     expect(liveSwitch.getAttribute("aria-pressed")).toBe("true");
     // Rig has only been open a few seconds, so an hour of readings starts partway, and says when.
@@ -314,10 +383,6 @@ describe("Logs", () => {
     await open("events");
     const log = await screen.findByRole("region", { name: "Log" });
     (await within(log).findAllByText("The graphics driver stopped and recovered"));
-    within(log).getByText(/Discord's memory and processor use/);
-    fireEvent.click(within(log).getByRole("button", { name: /Problems/ }));
-    expect(within(log).queryByText(/Discord's memory and processor use/)).toBeNull();
-    within(log).getAllByText("The graphics driver stopped and recovered");
   }, 15000);
 
   it("redraws today's readings when the background log gets a newer reading, even when its count stays the same", async () => {
@@ -340,7 +405,7 @@ describe("Logs", () => {
       };
       render(<RigApp client={client} />);
       await screen.findByText(/Things to look at/i);
-      await open("recorded");
+      await openDay();
       await screen.findByRole("heading", { name: "Today" });
       const readings = screen.getByRole("region", { name: "Readings" });
       const span = await within(readings).findByText(/ to .*, every 30 s$/);
@@ -358,29 +423,38 @@ describe("Logs", () => {
     try {
       render(<RigApp client={new DemoClient()} />);
       await screen.findByText(/Things to look at/i);
-      await open("recorded");
+      await openDay();
       await screen.findByRole("heading", { name: "Today" });
       expect(within(screen.getByRole("navigation", { name: "Logs" })).getByRole("link", { name: "Readings" }).getAttribute("aria-current")).toBe("page");
       fireEvent.click(screen.getByRole("button", { name: "Day before" }));
       await screen.findByRole("heading", { name: "Yesterday" });
       const readings = screen.getByRole("region", { name: "Readings" });
       await within(readings).findByRole("img", { name: "Temperatures" });
-      within(readings).getByRole("img", { name: "Fans" });
+      chart("Fans", readings);
       show("Graphics card", "Parts", readings);
       within(readings).getByRole("rowheader", { name: "Hot spot" });
-      within(readings).getByRole("img", { name: "Power" });
+      chart("Power", readings);
 
       await open("events");
       const log = await screen.findByRole("region", { name: "Log" });
-      const look = (await within(log).findAllByText(/^Closer look: Rig read every sensor/))[0].closest("li")!;
-      fireEvent.click(within(look).getByRole("button", { name: "Open" }));
+      // A closer look Rig took is named so on the link, the same as on its page.
+      fireEvent.click((await within(log).findAllByRole("button", { name: "Closer look: The graphics driver stopped and recovered" }))[0]);
       await screen.findByRole("heading", { level: 1, name: "The graphics driver stopped and recovered" });
+      // It answers first: whether heat had a part, from the hotter part against its limit.
+      screen.getByText(/^Heat (doesn't look like the cause: the graphics card peaked at \d+°C, \d+° under its 88°C limit|may have played a part: the graphics card .+ 88°C limit)\.$/);
       const key = screen.getByLabelText("Key readings");
       within(key).getByText("Graphics card");
       within(key).getByText("limit 88°C");
-      const all = screen.getByRole("region", { name: "All sensors" });
+      // Every sensor is there, folded under the finding and its chart.
+      const all = screen.getByRole("region", { name: /^All sensors/ });
+      expect(within(all).getByRole("button", { name: /^All sensors/ }).getAttribute("aria-expanded")).toBe("false");
       expect(key.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Ask about this" })).toBeNull();
+      // A finished closer look doesn't say "Finished"; it ends on a question to ask, in words only.
+      expect(screen.queryByText("Finished")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Ask about this" }));
+      await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+      expect(location.hash).toBe("#chat");
+      await screen.findByText(/"The graphics driver stopped and recovered" happened on .+, and Rig took a closer look\. Heat .+ What does it mean, and should I do anything\?/);
     } finally { vi.useRealTimers(); }
   });
 
@@ -393,11 +467,13 @@ describe("Logs", () => {
       await open("logs");
       const readings = await screen.findByRole("region", { name: "Readings" });
       const spans = within(readings).getByRole("group", { name: "How far back" });
-      fireEvent.click(within(spans).getByRole("button", { name: "Week" }));
+      // The week opens as its story; the switch shows every sensor instead, on the same chart as the other spans.
+      expect(within(spans).getByRole("button", { name: "Week" }).getAttribute("aria-pressed")).toBe("true");
+      fireEvent.click(within(readings).getByRole("switch", { name: "All sensors" }));
       within(readings).getByRole("heading", { name: "Last 7 days" });
       expect(within(readings).queryByRole("button", { name: "Day before" })).toBeNull();
-      await within(readings).findByText("Every sensor, every 30 s");
       await within(readings).findByRole("img", { name: "Temperatures" });
+      expect(within(readings).queryByText("Every sensor, every 30 s")).toBeNull();
 
       fireEvent.click(within(spans).getByRole("button", { name: "Day" }));
       within(readings).getByRole("heading", { name: "Today" });
@@ -424,7 +500,7 @@ describe("Logs", () => {
     try {
       render(<RigApp client={new DemoClient()} />);
       await screen.findByText(/Things to look at/i);
-      await open("recorded");
+      await openDay();
       await screen.findByRole("heading", { name: "Today" });
       const readings = screen.getByRole("region", { name: "Readings" });
       await within(readings).findByRole("img", { name: "Temperatures" });
@@ -491,7 +567,12 @@ describe("Logs", () => {
     const key = screen.getByLabelText("Key readings");
     within(key).getByText("Memory, highest");
     screen.getByRole("img", { name: "Memory" });
-    screen.getByText("Every entry");
+    // The newest ten entries, then more a hundred at a time in the page, with no box that scrolls on its own.
+    const rows = screen.getByText("Latest entries").closest("section")!;
+    expect(rows.querySelectorAll("tbody tr")).toHaveLength(10);
+    fireEvent.click(within(rows).getByRole("button", { name: "Show 100 more" }));
+    expect(rows.querySelectorAll("tbody tr")).toHaveLength(110);
+    expect(rows.querySelector(".custom-scroll")).toBeNull();
   });
 
   it("fits a chart to its readings, so a few degrees of change fill it", () => {
@@ -539,17 +620,20 @@ describe("Logs", () => {
     const r = { sensors, points, full: true, parts: [{ id: "cpu", name: "Processor", sensors: sensors.map((_, i) => i), lead: 0 }] };
     render(<AllSensors r={r} from={t0} to={t0 + 60_000} limits={{}} />);
     show("Processor");
-    const lines = (name: string) => screen.getByRole("img", { name }).querySelectorAll("path.ln-line").length;
+    const lines = (name: string) => chart(name).querySelectorAll("path.ln-line").length;
+    const names = (lane: HTMLElement) => within(lane).getAllByRole("rowheader").map((r) => r.textContent);
+    // One chart at a time, the part's kinds of reading on a switch over it.
+    expect(within(screen.getByRole("group", { name: "Chart" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Temperatures", "Speeds"]);
     // Temperatures: the package and the hottest core, not all eight.
     expect(lines("Temperatures")).toBe(2);
+    const temps = chart("Temperatures").closest<HTMLElement>(".ln-lane")!;
+    expect(names(temps)).toEqual(["Package", "Core max", "P-cores 6"]);
     // Speeds has no line that sums up its cores, so it draws their highest and average.
     expect(lines("Speeds")).toBe(2);
-    const speeds = screen.getByRole("img", { name: "Speeds" }).closest<HTMLElement>(".ln-lane")!;
+    expect(screen.queryByRole("img", { name: "Temperatures" })).toBeNull();
+    const speeds = chart("Speeds").closest<HTMLElement>(".ln-lane")!;
     // Each line is a row under the chart, and the eight cores are one row that opens.
-    const names = (lane: HTMLElement) => within(lane).getAllByRole("rowheader").map((r) => r.textContent);
     expect(names(speeds)).toEqual(["Highest", "Average", "P-cores 8"]);
-    const temps = screen.getByRole("img", { name: "Temperatures" }).closest<HTMLElement>(".ln-lane")!;
-    expect(names(temps)).toEqual(["Package", "Core max", "P-cores 6"]);
     const cores = within(speeds).getByRole("button", { name: "P-cores 8" });
     fireEvent.click(cores);
     expect(cores.getAttribute("aria-expanded")).toBe("true");
@@ -853,6 +937,36 @@ describe("Logs", () => {
     screen.getByRole("region", { name: "Parts" });
   });
 
+  it("says in words how near its limit a part's highest came, and names the limit on the chart", () => {
+    const t0 = Date.now() - 3 * 864e5;
+    const sensors = [{ id: "cpu-p", hw: "cpu" as const, hwName: "", type: "temperature" as const, name: "CPU Package", part: "cpu" }];
+    // A reading every 10 minutes for three days, the processor peaking at 87°C, a degree under its 88°C limit.
+    const points = Array.from({ length: 432 }, (_, k) => ({ t: t0 + k * 600_000, v: [k === 200 ? 87 : 60 + (k % 5)] }));
+    const r = { sensors, points, full: true, parts: [{ id: "cpu", name: "Processor", sensors: [0], lead: 0 }] };
+    render(<AllSensors r={r} from={t0} to={t0 + 3 * 864e5} limits={{ cpu: 88 }} marks={[{ t: t0 + 864e5, look: true }]} />);
+    const row = within(screen.getByRole("region", { name: "Parts" })).getAllByRole("button")[0];
+    // Over days, a moment says its day too.
+    within(row).getByText(/^Highest 87°C at [A-Z][a-z]{2} \d+:\d+ [AP]M, 1° under its limit$/);
+    // The word for how it's doing agrees: it came close, it isn't "as usual".
+    within(row).getByText("Came close to its limit");
+    expect(document.querySelector(".chart-limit-label")!.textContent).toBe("88°C limit");
+    // The red dotted line has a key.
+    screen.getByText("Rig took a closer look");
+
+    // The chart reads from the keyboard: the arrows step through the readings, each with its day and time.
+    const svg = document.querySelector<SVGSVGElement>(".ln-svg")!;
+    expect(svg.getAttribute("tabindex")).toBe("0");
+    fireEvent.keyDown(svg, { key: "ArrowRight" });
+    const tip = screen.getByRole("status");
+    expect(tip.textContent).toMatch(/^[A-Z][a-z]{2} \d+:\d+ [AP]M.*\d+°C$/);
+    const first = tip.textContent;
+    fireEvent.keyDown(svg, { key: "ArrowRight" });
+    expect(screen.getByRole("status").textContent).not.toBe(first);
+    expect(screen.getByRole("columnheader", { name: /^[A-Z][a-z]{2} \d+:\d+ [AP]M$/ })).toBeTruthy();
+    fireEvent.keyDown(svg, { key: "Escape" });
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("opens the whole PC on a row per part, and one picker shows a part's every sensor or one reading across every part", () => {
     const t0 = Date.now() - 5 * 60_000;
     const s = (hw: "cpu" | "gpu", part: string, type: "temperature" | "load", name: string) => ({ id: `${part}-${name}`, hw, hwName: "", type, name, part });
@@ -866,9 +980,13 @@ describe("Logs", () => {
     const parts = screen.getByRole("region", { name: "Parts" });
     const rows = within(parts).getAllByRole("button");
     expect(rows.map((b) => b.querySelector("b")?.textContent)).toEqual(["Processor", "Graphics card"]);
-    within(rows[0]).getByText(/^55°C to 81°C$/);
-    within(rows[0]).getByText(/^Highest 81°C at /);
-    within(rows[0]).getByText("Calm");
+    // Under the track, its stretch and where it slows down, so the limit isn't only in a hover card.
+    within(rows[0]).getByText(/^55°C to 81°C, slows down at 95°C$/);
+    within(rows[0]).getByText(/^Highest 81°C at \d+:\d+:\d+ [AP]M$/);
+    // A part that's fine says so, quietly, with no week to compare it with.
+    within(rows[0]).getByText("Fine");
+    // The marks on the tracks are named once, under the column names.
+    expect(parts.querySelector(".lp-key")!.textContent).toBe("NowUsual this weekLowest to highestPast its limit");
 
     // One button opens a menu with two sides: Parts, with each part's reading now, and Readings across every part.
     const button = screen.getByRole("button", { name: "Show Whole PC" });
@@ -888,8 +1006,8 @@ describe("Logs", () => {
     expect(screen.queryByRole("dialog", { name: "Show" })).toBeNull();
     screen.getByRole("button", { name: "Show Temperatures, every part" });
     expect(screen.queryByRole("region", { name: "Parts" })).toBeNull();
-    screen.getByRole("img", { name: "Processor" });
-    screen.getByRole("img", { name: "Graphics card" });
+    chart("Processor");
+    chart("Graphics card");
     expect(screen.queryByRole("img", { name: "Usage" })).toBeNull();
     // It opens again on the Readings side, and Escape closes it without a change.
     fireEvent.click(screen.getByRole("button", { name: /^Show / }));
@@ -901,8 +1019,8 @@ describe("Logs", () => {
     show("Whole PC");
     fireEvent.click(within(screen.getByRole("region", { name: "Parts" })).getAllByRole("button")[1]);
     screen.getByRole("button", { name: "Show Graphics card" });
-    screen.getByRole("img", { name: "Temperatures" });
-    screen.getByRole("img", { name: "Usage" });
+    chart("Temperatures");
+    chart("Usage");
     expect(screen.queryByRole("region", { name: "Parts" })).toBeNull();
   });
 
@@ -911,6 +1029,7 @@ describe("Logs", () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await open("logs");
+    fireEvent.click(await screen.findByRole("button", { name: "Now" }));
     const parts = await screen.findByRole("region", { name: "Parts" }, { timeout: 10000 });
     const row = (name: string) => within(within(parts).getAllByRole("button").find((b) => b.querySelector("b")?.textContent === name)!);
     // Each row names its part and nothing under it: no line on what the part does.
@@ -975,7 +1094,7 @@ describe("Logs", () => {
     const r = { sensors, points, full: true, parts: [{ id: "ssd", name: "Storage", sensors: [0, 1, 2, 3], lead: 0 }] };
     render(<AllSensors r={r} from={t0} to={t0 + 60_000} limits={{}} />);
     show("Storage");
-    const steps = (name: string) => [...screen.getByRole("img", { name }).querySelectorAll("text.chart-tick")].map((t) => t.textContent);
+    const steps = (name: string) => [...chart(name).querySelectorAll("text.chart-tick")].map((t) => t.textContent);
     const transfer = steps("Transfer");
     expect(transfer.length).toBeGreaterThan(1);
     expect(transfer.length).toBeLessThanOrEqual(6);

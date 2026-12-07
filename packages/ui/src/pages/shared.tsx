@@ -20,8 +20,30 @@ partIcon.network = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 
 export const shortType = (t: string) => t.replace(" and cooler", "");
 
+/** Makers' names and words a short list doesn't need, at the start of a part's model or anywhere in it. */
+const MAKERS = /^(?:AMD|Intel|NVIDIA|GeForce|MSI|ASUS|ASRock|Gigabyte|GIGABYTE|EVGA|Zotac|ZOTAC|Sapphire|PowerColor)\s+/;
+/** A board's product line before its chipset: "MAG" in "MAG B650 Tomahawk", "ROG Strix" in "ROG Strix X670E-E". */
+const LINE = /^(?:MAG|MPG|MEG|PRO|Pro|ROG(?: STRIX| Strix)?|TUF(?: GAMING| Gaming)?|PRIME|Prime|AORUS|Aorus|Steel Legend)\s+(?=[A-Z]?\d{3})/;
+const NOISE = /\s*(?:\((?:R|TM)\)|®|™|\bProcessor\b|\b\d+-Core\b|\bWIFI\b|\bWiFi\b|\bWi-Fi\b)/g;
+
+/**
+ * A part's model as a short list shows it, so it fits on one line: without the maker, trademarks or "WIFI", and with
+ * words in capitals set in title case. A board drops its product line too. "NVIDIA GeForce RTX 4070 SUPER" reads
+ * "RTX 4070 Super"; "MSI MAG B650 TOMAHAWK WIFI" reads "B650 Tomahawk". A name that would be left empty stays as it was.
+ */
+export function shortModel(name: string) {
+  let n = name.replace(NOISE, "").replace(/\s+/g, " ").trim();
+  for (let k = 0; k < 3 && MAKERS.test(n); k++) n = n.replace(MAKERS, "");
+  n = n.replace(LINE, "");
+  n = n.split(" ").map((w) => (/^[A-Z]{4,}$/.test(w) ? w[0] + w.slice(1).toLowerCase() : w)).join(" ");
+  return n || name;
+}
+
 /** The kind of part on the Upgrades tab for each part on My PC. */
 export const shopCatOf: Record<string, string> = { ram: "memory", ssd: "storage", gpu: "gpu", cpu: "cooler", fans: "fans", psu: "psu" };
+
+/** What opening an issue does, in a few words: the label on its row and on Home's main button. */
+export const issueAction = (i: Issue) => i.action || "Open";
 
 // What clicking an issue does everywhere
 export function issueGo(i: Issue, pc: PC, ctx: Pick<Ctx, "set" | "go" | "ask" | "review">) {
@@ -29,7 +51,7 @@ export function issueGo(i: Issue, pc: PC, ctx: Pick<Ctx, "set" | "go" | "ask" | 
   if (i.open === "startup") { ctx.set({ startupApps: true }); return; }
   // A full drive opens the storage map's Free up space list where the PC has a map, and asks Rig where it doesn't.
   const map = i.tab === "drives" && !!pc.drives?.length;
-  if (i.ask && !map) { ctx.ask(i.ask); return; }
+  if (i.ask && !map) { ctx.ask(i.ask, { fresh: true }); return; }
   if (i.part && i.go === "upgrades") ctx.set({ shopCat: shopCatOf[i.part] ?? null });
   else if (i.part && i.go === "pc") ctx.set({ selected: i.part, tab: i.tab ?? (pc.parts?.[i.part]?.driver ? "drivers" : "live") });
   ctx.go(i.go);
@@ -87,7 +109,7 @@ export function sinceText(iso: string, now = new Date()): string {
 
 /** An alert as a row in Things to look at. Opening it asks Rig about it, except a full drive, which opens what's safe to clear (issueGo). */
 export function alertIssue(a: Alert, now = new Date()): Issue {
-  const row = { id: `alert-${a.id}`, severity: a.severity, part: a.part, title: a.title, body: `Since ${sinceText(a.since, now)}. ${a.detail}` };
+  const row = { id: `alert-${a.id}`, severity: a.severity, part: a.part, title: a.title, body: `Since ${sinceText(a.since, now)}. ${a.detail}`, figure: a.figure };
   if (a.kind === "drive-full") return { ...row, go: "pc", tab: "drives", ask: a.ask, action: "See what to clear" };
   return { ...row, go: "chat", ask: a.ask, action: "Ask about it" };
 }
@@ -96,3 +118,7 @@ const severityOrder: Record<Severity, number> = { bad: 0, warn: 1, info: 2, ok: 
 
 /** Most severe first. Items of the same severity keep their order. */
 export const bySeverity = (items: Issue[]) => [...items].sort((a, b) => severityOrder[a.severity] - severityOrder[b.severity]);
+
+/** The hue a part keeps in every chart and list: the processor blue, the graphics card indigo, and so on (styles/tokens.css). */
+const PART_HUE: Record<string, string> = { cpu: "cpu", gpu: "gpu", ram: "ram", ssd: "ssd", hdd: "ssd", fans: "fans", psu: "psu", battery: "psu", motherboard: "board", board: "board", case: "case", chassis: "case" };
+export const partHue = (id: string) => `var(--p-${PART_HUE[id] ?? "case"})`;

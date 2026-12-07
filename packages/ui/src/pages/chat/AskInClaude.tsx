@@ -35,7 +35,7 @@ export function AskInClaude() {
         </div>
         <div className="ac-side">
           <ConnectionLine peers={state.peers} />
-          <button type="button" className="btn ghost sm" onClick={settings}>AI settings</button>
+          <button type="button" className="f-link" onClick={settings}>AI settings</button>
         </div>
       </div>
 
@@ -48,7 +48,7 @@ export function AskInClaude() {
 
       {held && (
         <section className="card ac-section" aria-labelledby="ac-held">
-          <div className="card-head"><h2 id="ac-held">Ask Claude this</h2><button type="button" className="btn ghost sm" onClick={() => store?.dropHeld()}>Done</button></div>
+          <div className="card-head"><h2 id="ac-held">Ask Claude this</h2><button type="button" className="f-link" onClick={() => store?.dropHeld()}>Done</button></div>
           <CopyLine words text={held} what="your question" />
         </section>
       )}

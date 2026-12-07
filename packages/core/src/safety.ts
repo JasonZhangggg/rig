@@ -134,7 +134,7 @@ function updates(u: UpdateStatus | undefined, now: number, w: string): Check {
       },
     };
   }
-  const pending = u.restartPending ? " · restart waiting" : "";
+  const pending = u.restartPending ? " · restart to finish it" : "";
   return {
     state: last != null ? "ok" : "unknown", line: `${lastLine}${pending}`,
     why: u.restartPending ? "Windows is up to date apart from one restart to finish an update. Restart when it suits you." : "Windows installs updates by itself. Rig checks that they keep coming.",

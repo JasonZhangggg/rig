@@ -12,7 +12,7 @@ export type Point = { x: number; y: number };
 /** Shelves of the library, so a long list reads in a few groups. A kind with no shelf here goes under More. */
 const shelvesFor = (word: string): [string, Kind[]][] => [
   [`Your ${word}`, ["model", "pc", "health", "todo", "live", "parts", "asks"]],
-  ["Heat and fans", ["temps", "fans", "trend", "evenings"]],
+  ["Heat and fans", ["week", "temps", "fans", "trend", "evenings"]],
   ["Storage", ["storage", "drives"]],
   ["What happened", ["changes", "events", "logs", "games"]],
   ["Parts and upkeep", ["upgrade", "drivers", "manuals"]],

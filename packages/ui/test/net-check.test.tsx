@@ -42,6 +42,18 @@ describe("Is it my PC or my internet?", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  // Opened from Ctrl K, the dialog had nothing to hand focus back to (the search box was gone), so closing it with
+  // Escape left focus on the page body and the next Tab started from the top of the window.
+  it("keeps focus on the page when it closes, though Ctrl K that opened it is gone", async () => {
+    const dialog = await openFromSearch();
+    await within(dialog).findByRole("heading", { name: /^Your PC's connection is fine/ });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.closest("main")).toBeTruthy();
+  });
+
   it("finds Pebble's weak Wi-Fi, says what to do, and asks Rig about it", async () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     const dialog = await openFromSearch(new DemoClient(), "laptop");

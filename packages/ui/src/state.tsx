@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { RecorderLink } from "@rig/core";
-import { defaultAppearance, parseAppearance, type Appearance } from "./appearance";
-import { aiStore, blockOf, type AiLink } from "./ai/store";
+import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, systemDark, type Appearance } from "./appearance";
+import { aiStore, type AiLink } from "./ai/store";
+import { goBack, startNav } from "./nav";
 import { appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
 import { AiUnavailable, alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type ChatMessage, type ChatStore, type ChatSummary, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal } from "@rig/core";
 
@@ -69,10 +70,13 @@ export interface Review {
   error?: string;
 }
 
-export interface ToastState { msg: string; undo?: string }
+/** A note at the bottom of the window. One with `error` stays until it's dismissed, so a failure isn't missed. */
+export interface ToastState { msg: string; undo?: string; error?: boolean }
 
 export interface UI {
   route: Route;
+  /** What's open on the page, from the address after its slash: a game, a Settings section. */
+  sub: string | null;
   pcId: string | null;
   exploded: boolean;
   selected: string | null;
@@ -92,6 +96,8 @@ export interface UI {
   /** The startup apps dialog is open. */
   startupApps: boolean;
   sideMini: boolean;
+  /** Where Logs opens next: a part over a stretch, from a part's "See history". Taken once Logs opens. */
+  logsAt: { part: string; span: "day" | "week" } | null;
   /** The recording open on the Logs page. */
   recordingId: string | null;
   /** Temperatures on screen, saved on this device. */
@@ -177,10 +183,25 @@ const unseenOf = (list: Change[], s: SeenChanges) => list.filter((c) => time(c.a
 /** The views of the Logs page, where a log opens in place. */
 const logRoutes: Route[] = ["logs", "recorded", "events"];
 
-function routeFromHash(): Route {
-  const h = location.hash.replace("#", "") as Route;
+/**
+ * The page in the address, and what's open on it after a slash: a part ("#pc/gpu"), a game ("#games/cyberpunk-2077"),
+ * a recording ("#recorded/<id>", "#events/<id>") or a Settings section ("#settings/ai"). Each is a step of its own, so
+ * Back goes to the page it was opened from.
+ */
+function routeFromHash(hash = location.hash): Route {
+  const h = hash.replace("#", "").split("/")[0] as Route;
   return routes.includes(h) ? h : "overview";
 }
+/** What's open on the page, after the slash in the address. */
+function subFromHash(hash = location.hash): string | null {
+  const m = /^#[^/]+\/(.+)$/.exec(hash);
+  if (!m) return null;
+  try { return decodeURIComponent(m[1]); } catch { return m[1]; }
+}
+/** The recording open on a Logs view, as its address names it. */
+const recordingFromHash = (hash = location.hash) => (logRoutes.includes(routeFromHash(hash)) ? subFromHash(hash) : null);
+/** The part in the address, as "#pc/gpu" names it. */
+const partFromHash = (hash = location.hash) => /^#pc\/(.+)$/.exec(hash)?.[1] ?? null;
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -194,7 +215,10 @@ export interface Ctx {
   set: (patch: Partial<UI> | ((u: UI) => Partial<UI>)) => void;
   go: (r: Route) => void;
   toast: (msg: string, undo?: string) => void;
-  ask: (q: string) => void;
+  /** Sends a question. `fresh` starts a new chat for it first, the way a finding does, so it isn't added to an unrelated one. */
+  ask: (q: string, opts?: { fresh?: boolean }) => void;
+  /** Stops the answer Rig is writing. What it wrote so far stays, and the next question can go at once. */
+  stopAnswer: () => void;
   /** Asks a failed answer's question again, in place of the question and the failed answer. Does nothing while Rig is answering. */
   retry: (messageId: string) => void;
   /** Starts a fresh conversation. The one on screen is already saved. Does nothing while Rig is answering. */
@@ -354,21 +378,46 @@ export function useTempText() {
   return useCallback((text: string) => tempsInText(text, unit), [unit]);
 }
 
+/** A history read: the points, the range they're for, and whether the read failed, with a way to try again. */
+export interface HistoryRead {
+  /** Null while the PC's first range loads; empty when there is none or it couldn't be read. */
+  points: HistoryPoint[] | null;
+  /** The range the points are for, which lags the one asked for until the new one arrives. */
+  range: Range | null;
+  /** The last read failed, so an empty list means "couldn't read", not "nothing recorded". */
+  failed: boolean;
+  retry: () => void;
+}
+
 /**
- * The on-screen PC's recorded history over a range. Null while the PC's first range loads, empty when there is none or it
- * couldn't be read. Moving to another range keeps the last one on screen until the new one arrives, so nothing blinks out.
+ * The on-screen PC's recorded history over a range, and whether it could be read. Moving to another range keeps the
+ * last one on screen until the new one arrives, so nothing blinks out; `range` says which one is showing.
  */
-export function useHistory(range: Range): HistoryPoint[] | null {
+export function useHistoryRead(range: Range): HistoryRead {
   const { client } = useActions();
   const pcId = useAppSelector((c) => c.pc.id);
-  const pc = { id: pcId };
-  const [got, setGot] = useState<{ pc: string; points: HistoryPoint[] } | null>(null);
+  const [got, setGot] = useState<{ pc: string; range: Range; points: HistoryPoint[]; failed: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
-    client.history(pc.id, range).then((p) => live && setGot({ pc: pc.id, points: p })).catch(() => live && setGot({ pc: pc.id, points: [] }));
+    client.history(pcId, range)
+      .then((p) => live && setGot({ pc: pcId, range, points: p, failed: false }))
+      .catch(() => live && setGot({ pc: pcId, range, points: [], failed: true }));
     return () => { live = false; };
-  }, [client, pc.id, range]);
-  return got?.pc === pc.id ? got.points : null;
+  }, [client, pcId, range, attempt]);
+  // Trying again shows "Loading" until the read is back.
+  const retry = useCallback(() => { setGot(null); setAttempt((n) => n + 1); }, []);
+  const mine = got?.pc === pcId ? got : null;
+  return { points: mine?.points ?? null, range: mine?.range ?? null, failed: !!mine?.failed, retry };
+}
+
+/**
+ * The on-screen PC's recorded history over a range. Null while the PC's first range loads, empty when there is none or it
+ * couldn't be read (useHistoryRead tells the two apart). Moving to another range keeps the last one on screen until the
+ * new one arrives, so nothing blinks out.
+ */
+export function useHistory(range: Range): HistoryPoint[] | null {
+  return useHistoryRead(range).points;
 }
 
 /** What shows before a PC is on screen: still reading, no PCs, or the list couldn't be read (with a way to try again). */
@@ -380,11 +429,11 @@ const noHost: AppHost = {};
 export const STALL_MS = 45_000;
 
 export function AppProvider({ client, host = noHost, children, fallback, stallMs = STALL_MS }: { client: RigClient; host?: AppHost; children: ReactNode; fallback: (state: Pending, retry: () => void, reason: string | null, word: "PC" | "laptop") => ReactNode; stallMs?: number }) {
-  const [ui, setUI] = useState<UI>(() => ({
-    route: routeFromHash(),
+  const [ui, setUI] = useState<UI>(() => (startNav(), {
+    route: routeFromHash(), sub: subFromHash(), selected: partFromHash(),
     pcId: storage.get("rig.pc"),
-    exploded: false, selected: null, tab: "live", shopCat: null, range: "7d",
-    review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, sideMini: storage.get("rig.sideMini") === "1", recordingId: null,
+    exploded: false, tab: "live", shopCat: null, range: "7d",
+    review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, logsAt: null, sideMini: storage.get("rig.sideMini") === "1", recordingId: recordingFromHash(),
     tempUnit: storedTempUnit(),
   }));
   const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {} });
@@ -476,19 +525,34 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   }, [data.pc, data.pcs, ui.pcId]);
 
   useEffect(() => {
-    const on = () => set({ route: routeFromHash() });
+    const on = (e: HashChangeEvent) => {
+      const part = partFromHash();
+      // A part's address picks it; going from a part's address to "#pc", as Back does, goes back to the list.
+      set({ route: routeFromHash(), sub: subFromHash(), recordingId: recordingFromHash(), ...(part ? { selected: part } : location.hash === "#pc" && partFromHash(e.oldURL ? e.oldURL.slice(e.oldURL.indexOf("#")) : "") ? { selected: null } : {}) });
+    };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, [set]);
+  // The part on screen goes in the address as a step of its own, so Back returns to the parts list.
+  useEffect(() => {
+    if (ui.route !== "pc") return;
+    const want = ui.selected ? `#pc/${ui.selected}` : "#pc";
+    if (location.hash === want || !(ui.selected || partFromHash())) return;
+    // Closing a part (All parts, Escape) is a step back to the list, like the browser's Back.
+    if (!ui.selected) goBack("pc"); else location.hash = want;
+  }, [ui.route, ui.selected]);
   useEffect(() => { storage.set("rig.sideMini", ui.sideMini ? "1" : "0"); }, [ui.sideMini]);
   useEffect(() => { storage.set("rig.tempUnit", ui.tempUnit); }, [ui.tempUnit]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, [contenteditable]") !== null;
-      if (!(((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !typing))) return;
+      // Ctrl , opens Settings, as it does in most apps.
+      const settings = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key === ",";
+      if (!settings && !(((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !typing))) return;
       // Not over another dialog: Escape would then close the wrong one.
       if (document.querySelector('[aria-modal="true"]')) return;
-      e.preventDefault(); set({ palette: true });
+      e.preventDefault();
+      if (settings) { if (location.hash !== "#settings") location.hash = "settings"; } else set({ palette: true });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -501,14 +565,17 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     inFlight.current.add(key);
     try { await run(); } finally { inFlight.current.delete(key); }
   }, []);
-  // Where the Logs list was scrolled to when a recording opened, so going back lands there again.
-  const logsScroll = useRef(0);
 
   const timer = useRef(0);
   const toast = useCallback((msg: string, undo?: string) => {
     set({ toast: { msg, undo } });
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => set({ toast: null }), undo ? 12000 : 6000);
+  }, [set]);
+  /** Something failed: said until the person dismisses it. */
+  const fail = useCallback((msg: string) => {
+    clearTimeout(timer.current);
+    set({ toast: { msg, error: true } });
   }, [set]);
 
   // Say so when a recording finishes while the person is somewhere else in the app.
@@ -522,6 +589,21 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   }, [data.recordings, toast]);
 
   const chatAbort = useRef<AbortController | null>(null);
+  /** Sends a question; set with the actions. */
+  const sendNow = useRef<((q: string) => void) | null>(null);
+  // A question held while Rig's AI couldn't answer goes out by itself once a way is set and ready, so it's never left
+  // sitting in the box after the person did what Ask asked.
+  useEffect(() => {
+    const ai = host.ai && aiStore(host.ai);
+    if (!ai) return;
+    const check = () => {
+      const s = ai.get();
+      if (s.held == null || ai.askBlock() || dataNow.current.answering) return;
+      sendNow.current?.(s.held);
+    };
+    check();
+    return ai.subscribe(check);
+  }, [host.ai]);
   useEffect(() => () => chatAbort.current?.abort(), []);
   const pcId = ui.pcId;
 
@@ -542,7 +624,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const relist = () => chatStore.list(chatFor).then((chats) => setData((d) => (d.chatFor !== chatFor ? d : { ...d, chats }))).catch(() => {});
     chatStore.save({ ...summary, messages: chat }).then(relist, () => {
       void relist();
-      if (!saveFailed.current) toast("Rig couldn't keep this chat on this device. Its storage may be full.");
+      if (!saveFailed.current) fail("Rig couldn't keep this chat on this device. Its storage may be full.");
       saveFailed.current = true;
     });
   }, [data.chat, data.chatFor, data.answering]);
@@ -598,13 +680,18 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const patchScript = (messageId: string, patch: Partial<NonNullable<ChatMessage["script"]>>, home = homeNow()) =>
       patchChat(home, (m) => (m.id === messageId && m.script ? { ...m, script: { ...m.script, ...patch } } : m));
 
-    /** Sends a question, first taking `drop` (a failed question and its answer) out of the chat. */
-    const send = (q: string, drop: string[] = []) => {
+    /** Sends a question, first taking `drop` (a failed question and its answer) out of the chat, or starting a fresh chat. */
+    const send = (q: string, drop: string[] = [], fresh = false) => {
       if (!q.trim() || dataNow.current.answering) return;
       if (location.hash !== "#chat") location.hash = "chat";
+      // The chat on screen is already saved, so a fresh one leaves it in the list.
+      if (fresh && dataNow.current.chat.length) {
+        dataNow.current = { ...dataNow.current, chat: [], chatId: null };
+        setData((d) => ({ ...d, chat: [], chatId: null }));
+      }
       // Rig's AI isn't set up, or runs in the person's Claude app: Ask shows how, with the question kept for them.
       const ai = host.ai && aiStore(host.ai);
-      if (ai && blockOf(ai.get())) { ai.hold(q.trim()); return; }
+      if (ai?.askBlock()) { ai.hold(q.trim()); return; }
       ai?.dropHeld();
       const mine: ChatMessage = { id: uid(), from: "you", text: q.trim() };
       const reply: ChatMessage = { id: uid(), from: "rig", text: "", pending: true };
@@ -640,10 +727,18 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
 
     const ctx: Actions = {
       client, host, set, toast,
-      go: (r) => { location.hash = r; },
+      // Settings asked for a section just now (search, a link) is already at its own address.
+      go: (r) => { if (!(r === "settings" && location.hash.startsWith("#settings/"))) location.hash = r; },
       pickPC: (id) => set({ pcId: id, selected: null }),
 
-      ask: (q) => send(q),
+      ask: (q, opts) => send(q, [], opts?.fresh),
+
+      stopAnswer: () => {
+        if (!dataNow.current.answering) return;
+        chatAbort.current?.abort();
+        chatAbort.current = null;
+        setData((d) => ({ ...d, answering: false, chat: d.chat.map((m) => (m.pending ? { ...m, pending: false, text: m.text || "You stopped this answer." } : m)) }));
+      },
 
       retry: (messageId) => {
         const chat = dataNow.current.chat;
@@ -673,7 +768,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         const d0 = dataNow.current;
         if (d0.chatId === id && d0.answering) return;
         try { await chatStore.remove(pcId, id); } catch {
-          toast("Couldn't delete that chat. Try again in a moment.");
+          fail("Couldn't delete that chat. Try again in a moment.");
           return;
         }
         if (uiNow.current.pcId !== pcId) return;
@@ -683,9 +778,9 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       review: (steps, meta) => once("review", async () => {
         if (!client.caps.applyChanges) { toast(`Changes can only be made in the Rig app on ${pcOf().name}.`); return; }
         let rows: DiffRow[];
-        try { rows = await client.preview(pcId, steps); } catch (e) { toast(`Couldn't read the current settings, so nothing was changed. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim()); return; }
+        try { rows = await client.preview(pcId, steps); } catch (e) { fail(`Couldn't read the current settings, so nothing was changed. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim()); return; }
         const title = meta.title ?? stepsTitle(steps);
-        set({ review: { title, body: meta.body ?? "Here's exactly what will change. Nothing happens until you confirm.", rows, steps, cta: meta.cta ?? (steps.length === 1 ? "Make this change" : `Make ${steps.length} changes`), by: meta.by, why: meta.why, proposalId: meta.proposalId } });
+        set({ review: { title, body: meta.body ?? "Nothing changes until you apply.", rows, steps, cta: meta.cta ?? "Apply", by: meta.by, why: meta.why, proposalId: meta.proposalId } });
       }),
 
       confirmReview: async () => {
@@ -698,8 +793,9 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           const change = await client.apply(pcId, r.steps, { title: r.title, why: r.why, by: r.by, from });
           setData((d) => ({ ...d, changes: [change, ...d.changes.filter((c) => c.id !== change.id)] }));
           if (r.proposalId) patchProposal(r.proposalId, { status: "applied", changeId: change.id }, home);
-          set({ review: null });
-          toast(r.steps.length === 1 ? `Done: ${change.title}.` : `Done: ${change.title}. ${r.steps.length} settings changed.`, change.id);
+          // The change is made: every sheet it came through closes, and the toast says so where the person started, with Undo.
+          set({ review: null, startupApps: false });
+          toast(`Done: ${change.title}.`, change.id);
         } catch (e) {
           set({ review: { ...r, busy: false, error: e instanceof Error ? e.message : "Rig couldn't make this change, so nothing was changed. Try again, and if it keeps happening, restart Rig." } });
         }
@@ -710,26 +806,23 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           const info = await client.startRecording(pcId, { minutes, reason });
           setData((d) => ({ ...d, recordings: [info, ...d.recordings.filter((r) => r.id !== info.id)] }));
           toast(info.state === "pending" ? `${pcOf().name} starts recording the next time its Rig app checks in.` : `Recording for ${minutes} minutes. Nothing on ${pcOf().name} changes.`);
-        } catch (e) { toast(e instanceof Error && e.message ? e.message : "Rig couldn't start recording. Try again, and if it keeps happening, restart Rig."); }
+        } catch (e) { fail(e instanceof Error && e.message ? e.message : "Rig couldn't start recording. Try again, and if it keeps happening, restart Rig."); }
       },
 
       stopRecording: (id) => once(`stop:${id}`, async () => {
         try {
           await client.stopRecording(pcId, id);
           if (!client.caps.local) toast(`${pcOf().name} stops recording the next time its Rig app checks in.`);
-        } catch (e) { toast(`Rig couldn't stop the recording. ${e instanceof Error ? e.message : ""} Try Stop again in a moment.`.replace(/\s+/g, " ").trim()); }
+        } catch (e) { fail(`Rig couldn't stop the recording. ${e instanceof Error ? e.message : ""} Try Stop again in a moment.`.replace(/\s+/g, " ").trim()); }
       }),
 
       openRecording: (id) => {
-        // A log opens over the Logs view it was picked from; from anywhere else, over Logs.
-        const inLogs = logRoutes.includes(uiNow.current.route);
-        const back = id == null && uiNow.current.recordingId != null && inLogs;
-        if (id != null && inLogs && uiNow.current.recordingId == null) logsScroll.current = window.scrollY;
-        set({ recordingId: id });
-        if (id && !inLogs) location.hash = "logs";
-        // Back to the list lands where it was; a recording opens at its top.
-        if (back) requestAnimationFrame(() => window.scrollTo(0, logsScroll.current));
-        else window.scrollTo(0, 0);
+        // A log opens over the Logs view it was picked from (Events, Recordings); from anywhere else, over Recordings.
+        // It's a step in the address, so Back, the browser's or the log's own, goes to the list where it was.
+        const r = uiNow.current.route;
+        const view = logRoutes.includes(r) ? r : "recorded";
+        if (id == null) { if (uiNow.current.recordingId != null) goBack(view); return; }
+        location.hash = `${view}/${encodeURIComponent(id)}`;
       },
 
       commandStep: (proposalId, index, act) => once(`command:${proposalId}:${index}`, async () => {
@@ -766,7 +859,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           setData((d) => ({ ...d, changes }));
         } catch (e) {
           const what = act === "read" ? "read the current settings" : act === "apply" ? "make this change" : "undo this";
-          toast(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""} Try again, and if it keeps happening, restart Rig.`.replace(/\s+/g, " ").trim());
+          fail(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""} Try again, and if it keeps happening, restart Rig.`.replace(/\s+/g, " ").trim());
         }
       }),
 
@@ -792,7 +885,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           if (act === "apply" || act === "cancel") { const changes = await client.changes(pcId); setData((d) => ({ ...d, changes })); }
         } catch (e) {
           const what = act === "read" ? "check whether it can restart into firmware setup" : act === "apply" ? "set the restart" : "cancel the restart";
-          toast(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim());
+          fail(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim());
         }
       }),
 
@@ -845,7 +938,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
             }));
             toast(replies.map(([, u]) => undoneLine(u)).join(" "));
           } catch (e) {
-            toast(`Couldn't undo that. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim());
+            fail(`Couldn't undo that. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim());
           }
           return;
         }
@@ -854,7 +947,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
           setData((d) => ({ ...d, changes: d.changes.map((x) => (x.id === id ? next : x)), chat: d.chat.map((m) => (m.proposal?.changeId === id ? { ...m, proposal: { ...m.proposal, status: next.status === "applied" ? "applied" : "waiting" } } : m)) }));
           toast(next.status === "undone" ? `Undid “${c.title}”. Your ${machineWord(pcOf().kind)} is back to how it was before.` : `Redid “${c.title}”. The change is back on.`);
         } catch (e) {
-          toast(`Couldn't ${c.status === "applied" ? "undo" : "redo"} that, so nothing was changed. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim());
+          fail(`Couldn't ${c.status === "applied" ? "undo" : "redo"} that, so nothing was changed. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim());
         }
       }),
 
@@ -872,6 +965,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         return open;
       },
     };
+    sendNow.current = send;
     return ctx;
   }, [client, chatStore, host, pcId, set, toast, once]);
 
@@ -962,12 +1056,16 @@ const APPEARANCE = "rig.appearance.v1";
 const appearanceListeners = new Set<() => void>();
 let appearanceCache: { raw: string | null | undefined; value: Appearance } = { raw: undefined, value: defaultAppearance };
 
-/** How Rig looks on this device: colors, chrome, corners, density, text size and motion. */
+/** How Rig looks on this device: theme, colors, chrome, corners, density, text size and motion. */
 export function storedAppearance(): Appearance {
-  const raw = storage.get(APPEARANCE);
-  if (raw !== appearanceCache.raw) appearanceCache = { raw, value: parseAppearance(raw) };
+  // The system's light or dark is part of the key, so following it repaints when it changes.
+  const raw = storage.get(APPEARANCE), key = `${raw}|${systemDark()}`;
+  if (key !== appearanceCache.raw) appearanceCache = { raw: key, value: parseAppearance(raw) };
   return appearanceCache.value;
 }
+
+/** Puts the saved appearance on the page before anything draws, so a dark window never flashes light. */
+export const applyStoredAppearance = () => applyAppearance(storedAppearance());
 
 export function setAppearance(patch: Partial<Appearance>) {
   storage.set(APPEARANCE, JSON.stringify({ ...storedAppearance(), ...patch }));
@@ -980,7 +1078,8 @@ function onAppearance(f: () => void) {
   const fromOtherWindow = (e: StorageEvent) => { if (e.key === APPEARANCE) f(); };
   appearanceListeners.add(f);
   window.addEventListener("storage", fromOtherWindow);
-  return () => { appearanceListeners.delete(f); window.removeEventListener("storage", fromOtherWindow); };
+  const offSystem = onSystemTheme(f);
+  return () => { appearanceListeners.delete(f); window.removeEventListener("storage", fromOtherWindow); offSystem(); };
 }
 
 /** The appearance picked on this device, kept current as it changes here or in another window. */

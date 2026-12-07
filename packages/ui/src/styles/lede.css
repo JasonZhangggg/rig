@@ -1,0 +1,59 @@
+/* ---------- The lede (components/Lede.tsx) ----------
+   A page leads with one sentence that carries its numbers, the numbers semibold and in their status color; a short
+   quiet list of supporting facts sits in a narrow column beside it. No cards: the sentence is the figure. */
+
+.lede { margin: 0; max-width: 30ch; color: var(--text-2); text-wrap: pretty; }
+.lede-page { font: var(--t-lede); letter-spacing: -.018em; }
+.lede-section { max-width: 40ch; font: var(--t-lede-sm); letter-spacing: -.01em; }
+b.n { color: var(--text); font-weight: var(--w-n); font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; }
+.n.n-look { color: var(--look-text); }
+.n.n-know { color: var(--know-text); }
+.n.n-good { color: var(--good-text); }
+/* A live reading that changes comes in faint and settles to its own color, so a moving number is seen to move. */
+@keyframes n-tick { from { color: var(--text-3); } }
+
+/* The sentence and its facts: an asymmetric pair, the sentence wide, the facts a narrow ruled column at its right. */
+.lede-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 56px; align-items: start; }
+.lede-block.has-facts { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); }
+@media (max-width: 900px) { .lede-block.has-facts { grid-template-columns: minmax(0, 1fr); } }
+
+.facts { display: grid; margin: 0; padding: 0; border-top: 1px solid var(--line-strong); }
+.fact { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 16px; padding: 9px 0 10px; border-bottom: 1px solid var(--line); }
+.fact dt { color: var(--text-2); font-size: 13px; }
+.fact dd { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; margin: 0; text-align: right; }
+.fact .n { font-size: 15px; }
+.fact-note { color: var(--text-3); font-size: 12px; text-wrap: pretty; }
+
+/* The entrance: once, when the page opens. The sentence rises a few pixels; the facts follow it in. */
+@media (prefers-reduced-motion: reduce) { :is(.lede, .facts) .live-tick { animation: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.lede, .facts) .live-tick { animation: n-tick .9s var(--ease-out); }
+  .lede { animation: lede-in .32s var(--ease-out) both; }
+  .facts .fact { animation: lede-in .28s var(--ease-out) both; }
+  .facts .fact:nth-child(1) { animation-delay: 60ms; }
+  .facts .fact:nth-child(2) { animation-delay: 100ms; }
+  .facts .fact:nth-child(3) { animation-delay: 140ms; }
+  .facts .fact:nth-child(n+4) { animation-delay: 180ms; }
+}
+@keyframes lede-in { from { opacity: 0; transform: translateY(6px); } }
+
+@media (max-width: 760px) {
+  .lede-section { font-size: 18px; }
+}
+
+/* ---------- The heat line (components/HeatLine.tsx) ----------
+   Under a part's or a game's sentence: a thin line from cool to past the limit, where the part usually sits inked on
+   it in its hue, and the reading as a dot riding along it. Past the limit the line is a step darker; no words. */
+.lede-main { display: grid; gap: 22px; min-width: 0; }
+.hl { --hue: var(--data); max-width: 560px; padding: 8px 0; }
+.hl-track { position: relative; height: 4px; border-radius: 2px; background: var(--s-track); }
+.hl-track > i { position: absolute; top: 0; bottom: 0; }
+.hl-band { border-radius: 2px; background: var(--text-3); }
+.hl-band.quiet { background: var(--line-strong); }
+.hl-track > .hl-past { right: 0; border-radius: 0 2px 2px 0; background: var(--line-strong); }
+.hl-track > .hl-tick { top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text-2); }
+.hl-dot { position: absolute; inset: 0; transition: transform .8s var(--ease-out); pointer-events: none; }
+.hl-dot i { position: absolute; left: 0; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; box-sizing: border-box; border: 2.5px solid var(--ground); border-radius: 50%; background: var(--text); }
+.hl-dot i { background: var(--accent); }
+.hl.is-look .hl-dot i { background: var(--look); }
+@media (prefers-reduced-motion: reduce) { .hl-dot { transition: none; } }

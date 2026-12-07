@@ -67,7 +67,7 @@ export const LIMIT_MARGIN = 3;
 const tooHot: AlertRule = {
   kind: "too-hot",
   label: "A part stays at its safe limit",
-  description: "The processor or graphics card stays at its highest safe temperature for a couple of minutes.",
+  description: "Processor or graphics card at its limit for 2 minutes.",
   holdMs: 2 * MIN,
   check: ({ inv, snap, holding }) => watched(inv, snap).flatMap((p): AlertFinding[] => {
     const id = `too-hot:${p.key}`;
@@ -87,6 +87,7 @@ const tooHot: AlertRule = {
       detail: `It's at ${round(t)}°C, so it slows itself down to cool off, which is called throttling.${speed} ${cause}`,
       ask: `My ${p.name.toLowerCase()} has been at ${round(t)}°C for a while. What should I do?`,
       covers: [`${p.key}-hot`, `${p.key}-warm`],
+      figure: { value: round(t), unit: "°C", at: "now", than: { label: "limit", value: p.limit } },
     }];
   }),
 };
@@ -109,7 +110,7 @@ function fansFor(inv: Inventory, snap: Snapshot | null): Record<Watched["key"], 
 const fanStopped: AlertRule = {
   kind: "fan-stopped",
   label: "A fan stops while its part is hot",
-  description: "A fan that was spinning reads 0 rpm while the part it cools is hot.",
+  description: "It reads 0 rpm while its part is hot.",
   holdMs: 30_000,
   check: ({ inv, snap, holding }) => {
     const laptop = inv.machine.kind === "laptop";
@@ -132,6 +133,7 @@ const fanStopped: AlertRule = {
         id, part: p.key, severity: "bad",
         title: `${fan} has stopped`,
         detail: `It reads 0 rpm while the ${what} is at ${round(t)}°C. ${advice}`,
+        figure: { value: round(t), unit: "°C", at: "now, fan at 0 rpm" },
         ask: `My ${fan.replace(/^A /, "").replace(/ \(.*\)$/, "").toLowerCase()} reads 0 rpm while the ${what} is at ${round(t)}°C. What should I do?`,
       }];
     });
@@ -148,7 +150,7 @@ const gbText = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `$
 const driveFull: AlertRule = {
   kind: "drive-full",
   label: "A drive is nearly full",
-  description: "A drive has less than a tenth of its space free.",
+  description: "Less than a tenth of it is free.",
   holdMs: 0,
   check: ({ inv, holding }) => inv.volumes.flatMap((v): AlertFinding[] => {
     if (v.sizeGb <= 0) return [];
@@ -161,6 +163,7 @@ const driveFull: AlertRule = {
       detail: `${gbText(v.freeGb)} free of ${gbText(v.sizeGb)}. Windows slows down and updates can fail when a drive is this full.`,
       ask: `Drive ${v.letter} only has ${round(v.freeGb)} GB free. What can I safely remove?`,
       covers: [`vol-${v.letter}`],
+      figure: { value: round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: round(v.sizeGb) } },
     }];
   }),
 };
@@ -171,7 +174,7 @@ export { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
 const driveWearing: AlertRule = {
   kind: "drive-wearing",
   label: "A drive is wearing out",
-  description: "A drive reports less than a fifth of its life left.",
+  description: "Less than a fifth of its life is left.",
   holdMs: 0,
   check: ({ inv, holding }) => inv.disks.flatMap((d): AlertFinding[] => {
     const id = `drive-wearing:${d.model}`;
@@ -183,6 +186,7 @@ const driveWearing: AlertRule = {
       detail: `It reports ${h}% of its life left. Back up anything important now and plan to replace it.`,
       ask: `My ${d.model} reports ${h}% of its life left. How soon should I replace it?`,
       covers: [`disk-${d.model}`],
+      figure: { value: h, unit: "%", at: "life left" },
     }];
   }),
 };
@@ -226,7 +230,7 @@ function warmSince(points: HistoryPoint[], read: (p: HistoryPoint) => number, li
 const hotterThanUsual: AlertRule = {
   kind: "hotter-than-usual",
   label: "Running hotter than usual",
-  description: "A part runs several degrees warmer in a game than it did in the same game a few weeks ago.",
+  description: "Warmer in a game than it ran a few weeks ago.",
   holdMs: 0,
   check: ({ inv, history, now, holding }) => watched(inv, null).flatMap((p): AlertFinding[] => {
     const id = `hotter-than-usual:${p.key}`;
@@ -277,6 +281,7 @@ function compareUsual(p: Watched, id: string, need: number, history: readonly Hi
     detail: `In ${best.game} it's been at ${lately}°C lately, up from its usual ${usual}°C. ${laptop ? "Dust in the fans and vents is the usual cause." : "Dust on the filters and fans is the usual cause."}`,
     ask: `My ${p.name.toLowerCase()} runs at ${lately}°C in ${best.game}, up from ${usual}°C a few weeks ago. Why, and what should I do?`,
     since: warmSince(best.recent, read, best.usual + need),
+    figure: { value: lately, unit: "°C", at: `in ${best.game}`, than: { label: "usual", value: usual } },
   }];
 }
 

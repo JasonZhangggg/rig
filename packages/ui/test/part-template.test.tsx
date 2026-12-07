@@ -1,0 +1,271 @@
+// Every part's page is built the same way: what it is and its one verdict, three figures, then tabs near the top. The
+// 3D view is only there where it shows something words can't, and the wheel over it scrolls the page.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useRef } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DemoClient } from "@rig/core/demo";
+
+vi.mock("../src/scene", () => ({
+  createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
+    new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
+}));
+vi.mock("../src/styles/index.css", () => ({}));
+
+const { RigApp } = await import("../src/App");
+const { useWheelScrollsPage } = await import("../src/components/Stage");
+
+async function openPart(name: RegExp, client = new DemoClient()) {
+  location.hash = "pc";
+  render(<RigApp client={client} />);
+  await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+  fireEvent.click(await screen.findByRole("button", { name }, { timeout: 10000 }));
+  return client;
+}
+
+beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+afterEach(() => cleanup());
+
+describe("The wheel over a 3D view", () => {
+  /** A 3D view whose canvas zooms on the wheel, the way OrbitControls does: it says so by taking the event. */
+  function View({ onZoom }: { onZoom: () => void }) {
+    const ref = useRef<HTMLElement>(null);
+    useWheelScrollsPage(ref);
+    return <section ref={ref} aria-label="3D view"><canvas data-testid="canvas" ref={(c) => { c?.addEventListener("wheel", (e) => { e.preventDefault(); onZoom(); }); }} /></section>;
+  }
+
+  it("scrolls the page, and zooms only once the person is working the model or holds Ctrl", () => {
+    const zoom = vi.fn();
+    render(<View onZoom={zoom} />);
+    const canvas = screen.getByTestId("canvas");
+    const wheel = (init: WheelEventInit = {}) => { const e = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 100, ...init }); canvas.dispatchEvent(e); return e; };
+    // Passing over it on the way down the page: the page scrolls, the view doesn't zoom.
+    expect(wheel().defaultPrevented).toBe(false);
+    expect(zoom).not.toHaveBeenCalled();
+    // Ctrl (and a trackpad pinch, which arrives as Ctrl) zooms.
+    wheel({ ctrlKey: true });
+    expect(zoom).toHaveBeenCalledTimes(1);
+    // After a click or drag in it, the wheel zooms until the pointer leaves it.
+    fireEvent.pointerDown(canvas);
+    wheel();
+    expect(zoom).toHaveBeenCalledTimes(2);
+    fireEvent.pointerLeave(screen.getByRole("region", { name: "3D view" }));
+    expect(wheel().defaultPrevented).toBe(false);
+    expect(zoom).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Storage", () => {
+  it("lists the drives beside them in 3D, and what's safe to clear as one total and the top three", async () => {
+    await openPart(/Storage/);
+    expect(screen.getByRole("region", { name: "3D view" }).closest(".part-split")!.querySelector(".part-side [aria-label='Drives']")).toBeTruthy();
+    expect(screen.getByText("2.6 TB free of 5.6 TB · both drives healthy")).toBeTruthy();
+    const drives = within(screen.getByRole("list", { name: "Drives" }));
+    expect(drives.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Samsung SSD 990 PRO 2TB", "ST4000DM004-2U9104"]);
+    // The drive's temperature isn't a figure on the page: it waits in the drive's Details.
+    expect(screen.queryByText(/39°C/)).toBeNull();
+    const section = within((await screen.findByRole("heading", { name: "Free up space" })).closest("section")!);
+    // The total is a sentence with its figure set as a number.
+    expect(await section.findByText((_, el) => el?.classList.contains("fs-big") === true && el.textContent === "You could free about 38 GB")).toBeTruthy();
+    expect(section.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent)).toEqual(["Previous version of Windows", "Temporary files", "Windows Update files"]);
+    fireEvent.click(section.getByRole("button", { name: "Show all 7" }));
+    expect(within(section.getByRole("list", { name: "Safe to clear" })).getAllByRole("listitem")).toHaveLength(7);
+    // What to look at first stays folded, as one line with its total.
+    const more = section.getByRole("button", { name: "3 bigger things to check yourself, 321 GB" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(more);
+    expect(section.getByRole("list", { name: "Look first" })).toBeTruthy();
+  });
+
+  it("keeps the manual and upgrade as tabs, and drops the Specs tab whose rows the drives already show", async () => {
+    await openPart(/Storage/);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Drives", "Manual", "Upgrade"]);
+  });
+
+  it("names the two biggest shades of each drive's bar under it, with the rest behind What's on it", async () => {
+    await openPart(/Storage/);
+    const drive = within(screen.getAllByRole("listitem").find((li) => li.classList.contains("sm-drive"))!);
+    const key = document.querySelector(".sm-key")!;
+    expect(key.textContent).toMatch(/GB/);
+    expect(key.querySelectorAll(".sm-step")).toHaveLength(2);
+    expect(drive.getByRole("button", { name: "What's on it" }).getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("The graphics card", () => {
+  it("leads with Home's finding and its next step, then a sentence with its readings, then its tabs, before any 3D view", async () => {
+    await openPart(/^Graphics card/);
+    const lede = await waitFor(() => { const l = document.querySelector(".part-lede .lede"); expect(l?.textContent).toMatch(/hottest this week/); return l!; });
+    const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
+    expect(tabs).toEqual(["Ports", "Heat", "Specs", "Manual"]);
+    // One sentence carries the reading now, the load and the week's hottest; the limit is a quiet fact beside it.
+    expect(lede.textContent).toMatch(/^\d+°C now, (mostly resting|light work|busy|working flat out) at \d+% load\. Its hottest this week was 90°C, /);
+    // Past its limit is said in words, not only by the figure's color.
+    expect(lede.textContent).toMatch(/, past the 88°C where it slows itself down\.$/);
+    // The limit by one name, and no idle clock beside it.
+    expect([...document.querySelectorAll(".part-lede .fact dt")].map((l) => l.textContent)).toEqual(["Slows down at"]);
+    // The small heat line names its cool end and the limit.
+    expect(document.querySelector(".part-hl-ends")?.textContent).toMatch(/°C88°C limit$/);
+    // The tabs come before the 3D view in the page, so they're in reach without scrolling past it.
+    const tablist = screen.getByRole("tablist");
+    const view = screen.getByRole("region", { name: "3D view" });
+    expect(tablist.compareDocumentPosition(view) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText("Highest today")).toBeNull();
+  });
+
+  it("shows the 3D card only on Ports, and keeps the driver on Specs", async () => {
+    await openPart(/^Graphics card/);
+    fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
+    expect(screen.getByText("NVIDIA 565.90")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ask if there's a newer one" })).toBeTruthy();
+    expect(screen.getByText("Rig never installs drivers or BIOS updates by itself.")).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "Drivers" })).toBeNull();
+  });
+});
+
+describe("The processor", () => {
+  it("says its room in one line and reads temperature, load and fan once each", async () => {
+    await openPart(/^Processor and cooler/);
+    expect(screen.getByText(/^\d+° to spare (at its hottest|now)$/)).toBeTruthy();
+    // The temperature and load in the sentence, the fan once, among the facts.
+    expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^\d+°C now, .+ at \d+% load\./);
+    expect([...document.querySelectorAll(".part-lede .fact dt")].map((l) => l.textContent)).toEqual(["Slows down at", "Fan", "Speed now"]);
+    expect(screen.getAllByText(/ rpm$/)).toHaveLength(1);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Heat", "Manual"]);
+    expect(screen.queryByText(/3D shape from its size/)).toBeNull();
+    // It opens as the graphics card's ports do: the part alone in 3D beside its specs as a table, a spec to a line.
+    expect(screen.getByRole("region", { name: "3D view" })).toBeTruthy();
+    const specs = within(screen.getByRole("list", { name: "Specs" }));
+    expect(specs.getByRole("heading", { level: 3, name: "Cores" }).closest("li")!.textContent).toMatch(/^Cores\d+ cores/);
+  });
+});
+
+describe("The motherboard", () => {
+  it("says its temperature once, beside the BIOS it runs under its name, so the slots come up sooner", async () => {
+    await openPart(/^Motherboard/);
+    expect(document.querySelector(".part-lede")).toBeNull();
+    expect(screen.getByText(/^BIOS .+ · \d+°C$/)).toBeTruthy();
+    expect(screen.queryByText("Highest today")).toBeNull();
+  });
+});
+
+describe("Fans", () => {
+  it("shows one figure per fan and no lone Fan figure above them that repeats one", async () => {
+    await openPart(/^Cooling/);
+    const fans = await screen.findByRole("list", { name: "Fans" });
+    const figures = within(fans).getAllByText(/ rpm$/).map((e) => e.textContent!);
+    expect(figures.length).toBeGreaterThan(1);
+    expect(screen.queryByText(/^Fan$/)).toBeNull();
+    for (const rpm of figures) expect(screen.getAllByText(rpm)).toHaveLength(figures.filter((f) => f === rpm).length);
+  });
+});
+
+describe("Back from a part", () => {
+  it("goes back to the parts list with the keyboard on that part's row", async () => {
+    await openPart(/^Memory/);
+    fireEvent.click(screen.getByRole("button", { name: "All parts" }));
+    const row = await screen.findByRole("button", { name: /^Memory/ });
+    expect(document.activeElement).toBe(row);
+  });
+});
+
+describe("My PC's parts list", () => {
+  it("marks the part that needs a look on its row, in words, with the finding and its next step over the list", async () => {
+    location.hash = "pc";
+    render(<RigApp client={new DemoClient()} />);
+    await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    const gpu = await screen.findByRole("button", { name: /^Graphics card/ }, { timeout: 10000 });
+    expect(within(gpu).getByText("Needs a look")).toBeTruthy();
+    expect(gpu.textContent).toContain("Graphics card runs hotter than it used to");
+    expect(within(screen.getByRole("button", { name: /^Motherboard/ })).queryByText("Needs a look")).toBeNull();
+    // A phone has no pin or card on the 3D view, so the first finding and its button sit over the list.
+    const lead = document.querySelector<HTMLElement>(".parts-lead")!;
+    expect(lead.textContent).toMatch(/^Graphics card runs hotter than it used to/);
+    expect(within(lead).getByRole("button", { name: "Ask about it" })).toBeTruthy();
+  });
+
+  it("puts the tabs before Customize for the keyboard", async () => {
+    location.hash = "pc";
+    render(<RigApp client={new DemoClient()} />);
+    await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    const customize = await screen.findByRole("button", { name: "Customize" }, { timeout: 10000 });
+    const tabs = screen.getByRole("navigation", { name: "My PC" });
+    expect(tabs.compareDocumentPosition(customize) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(customize);
+    expect(screen.getByRole("button", { name: "Orange" })).toBeTruthy();
+  });
+});
+
+describe("A part's page", () => {
+  it("keeps the graphics card open when Escape closes Which card is it?, and gives the keyboard back to Change", async () => {
+    await openPart(/^Graphics card/);
+    fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    const change = screen.getByRole("button", { name: "Change" });
+    fireEvent.click(change);
+    expect(screen.getByRole("dialog", { name: /Which .* is it\?/ })).toBeTruthy();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: /Which .* is it\?/ })).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "NVIDIA GeForce RTX 4070 SUPER" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Specs" }).getAttribute("aria-selected")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Change" })));
+  });
+
+  it("names the limit one way on Specs, without the card's idle clock", async () => {
+    await openPart(/^Graphics card/);
+    fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    const specs = document.querySelector<HTMLElement>(".part-specs")!;
+    expect(within(specs).getByText("Slows down at")).toBeTruthy();
+    expect(within(specs).queryByText("Safe limit")).toBeNull();
+    expect(within(specs).queryByText("Clock")).toBeNull();
+  });
+
+  it("hides the small heat line while the Heat tab draws it in full", async () => {
+    await openPart(/^Graphics card/);
+    fireEvent.click(screen.getByRole("tab", { name: "Heat" }));
+    expect(document.querySelector(".part-hl")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Manual" }));
+    expect(document.querySelector(".part-hl")).toBeTruthy();
+  });
+
+  it("starts another part on its own first tab when the address moves to it", async () => {
+    await openPart(/^Graphics card/);
+    fireEvent.click(screen.getByRole("tab", { name: "Manual" }));
+    await act(async () => { location.hash = "pc/ssd"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    await screen.findByRole("heading", { level: 1, name: "Storage" });
+    await waitFor(() => expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Drives"));
+  });
+
+  it("puts every part's tabs in a row under the head, the same place on every part", async () => {
+    await openPart(/^Memory/);
+    const tabs = screen.getByRole("tablist");
+    expect(tabs.closest(".part-head")).toBeNull();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Manual", "Upgrade"]);
+  });
+
+  it("takes the power supply's model once, then names it, and keeps its wattage with the Upgrades tab's", async () => {
+    await openPart(/^Power supply/);
+    expect(screen.getByRole("heading", { level: 2, name: "Rig can't see your power supply" })).toBeTruthy();
+    // One way to add it, and the keyboard goes to the field to fill in.
+    expect(screen.queryByRole("button", { name: "Find its manual" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add its model" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Maker")));
+    fireEvent.change(screen.getByLabelText("Maker"), { target: { value: "Corsair" } });
+    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "RM750x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find manual" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Corsair RM750x" })).toBeTruthy();
+    expect(screen.getByText(/You added it/)).toBeTruthy();
+    expect(screen.queryByText(/Rig can't see your power supply/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/What wattage is it/), { target: { value: "750" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText(/Your power supply:/).textContent).toMatch(/750 W/);
+    expect(JSON.parse(localStorage.getItem("rig.shop.demo-atlas")!).psuW).toBe(750);
+  });
+
+  it("moves the keyboard into the Storage Sense card when it opens", async () => {
+    await openPart(/Storage/);
+    const open = await screen.findByRole("button", { name: "Turn on Storage Sense…" }, { timeout: 10000 });
+    fireEvent.click(open);
+    await waitFor(() => expect(document.activeElement?.classList.contains("fs-lead")).toBe(true));
+  });
+});

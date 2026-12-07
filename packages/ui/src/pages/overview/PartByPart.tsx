@@ -2,9 +2,9 @@ import type { CSSProperties } from "react";
 import { graphicsWord, partByPart, type BatteryView, type HistoryPoint, type PartRow, type PartsView } from "@rig/core";
 import { useApp, useTemp } from "../../state";
 import { useTip, type TipContent } from "../../components/Tip";
-import { shortType } from "../shared";
+import { partHue, shortType } from "../shared";
 import { isPlaceholderName } from "../partNames";
-import { useFit } from "./parts";
+import { useEased, useFit } from "./parts";
 import { Go, type TileBox } from "./widgets";
 
 /** Each part in plain words. */
@@ -140,12 +140,19 @@ function Track({ r, asleep, on }: { r: PartRow; asleep: boolean; on?: ReturnType
   const pos = (v: number) => `${at(r, v)}%`;
   return (
     <span className="pbp-track" aria-hidden="true" {...on}>
-      {r.limit != null && r.limit < r.scale.max && <i className="pbp-zone" style={{ left: pos(r.limit) }} />}
       {r.usual && <i className="pbp-band" style={bandAt(at(r, r.usual.lo), at(r, r.usual.hi))} />}
-      {r.high && <i className={`pbp-high${r.ranHot ? " look" : ""}`} style={{ left: pos(r.high.value) }} />}
-      {r.now != null && <i className={`pbp-dot${r.state === "hot" || r.state === "slowing" ? " look" : ""}`} style={{ left: pos(r.now) }} />}
+      {/* Only a week that ran hot leaves a mark, in the color of the words beside it that say so. */}
+      {r.high && r.ranHot && <i className="pbp-high look" style={{ left: pos(r.high.value) }} />}
+      {r.now != null && <i className={`pbp-dot${r.state === "hot" || r.state === "slowing" ? " look" : ""}`} style={{ "--at": at(r, r.now).toFixed(2) } as CSSProperties} />}
     </span>
   );
+}
+
+/** The reading now. It eases to each new reading, so the list is alive without a figure ever jumping. */
+function Now({ r, parts }: { r: PartRow; parts: (r: PartRow, v: number) => [string, string] }) {
+  const v = useEased(r.now);
+  const [num, unit] = v != null ? parts(r, v) : ["–", ""];
+  return <b>{num}{unit && <small>{unit === "rpm" ? ` ${unit}` : unit}</small>}</b>;
 }
 
 /** Home's PC widget as a calm list: one row per part, with its reading now against its own usual and its limit. */
@@ -157,39 +164,45 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
   const loading = points == null;
   const laptop = pc.kind === "laptop";
   const head = headline(view, pc.name, pc.online, laptop);
-  const [list, fits] = useFit<HTMLUListElement>(view.rows.length, { on: box.cols > 1, reserve: 36, watch: `${names}${loading}` });
-  const rest = view.rows.length - fits;
+  // Parts with nothing to read (and not just asleep) don't take a row each: they close the list in one quiet line.
+  const blind = (r: PartRow) => r.state === "unread" && !pc.parts?.[r.id]?.asleep;
+  const rows = view.rows.filter((r) => !blind(r));
+  const nameOf = (id: string) => (id === "gpu" ? graphicsWord(pc.kind) : (PLAIN[id] ?? { label: shortType(pc.parts![id].type) }).label);
+  const unread = view.rows.filter(blind).map((r) => nameOf(r.id).toLowerCase());
+  const [list, fits] = useFit<HTMLUListElement>(rows.length, { on: box.cols > 1, reserve: 36, watch: `${names}${loading}` });
+  const rest = rows.length - fits;
   const open = (id: string) => { set({ selected: id, tab: "live" }); go("pc"); };
   const usualWord = view.usualWhen === "any" ? "Its usual this week" : view.usualWhen === "busy" ? "Its usual when busy" : "Its usual while you play";
   return (
     <section className="f-pbp" aria-labelledby="f-pbp-title">
       <div className="pbp-head">
-        <div>
-          <div className="f-kicker">{pc.name}, part by part</div>
-          <h2 id="f-pbp-title">{head.title}</h2>
+        <div className="pbp-top">
+          <div className="f-kicker">{pc.name}, part by part{pc.online && !loading && <span className="pbp-live"><i aria-hidden="true" />Live</span>}</div>
+          <button type="button" className="f-link" onClick={() => ask(`What's normal for each part of ${pc.name}, and how close does it get to its limits?`)}>What's normal?<Go /></button>
+        </div>
+        <div className="pbp-says">
+          <h2 id="f-pbp-title">{head.title}</h2><span aria-hidden="true">. </span>
           <p>{head.now && <>{head.now} </>}{!loading && <span className={head.week.look ? "look" : undefined}>{head.week.text}</span>}</p>
         </div>
-        <button type="button" className="f-link" onClick={() => ask(`What's normal for each part of ${pc.name}, and how close does it get to its limits?`)}>What's normal?<Go /></button>
       </div>
-      <div className="pbp-cols" aria-hidden="true"><span>Part</span><span>Now</span><span>This week</span><span>How it's doing</span></div>
       <ul className="pbp-list" ref={list} aria-label="Parts">
-        {view.rows.slice(0, fits).map((r) => {
+        {rows.slice(0, fits).map((r) => {
           const p = pc.parts![r.id];
           const plain = PLAIN[r.id] ?? { label: shortType(p.type) };
           const model = names && !isPlaceholderName(p.name) ? shortModel(p.model ?? p.name) : null;
           // Asleep, the part keeps its week: the usual band and highest from when it last worked.
           const asleep = r.now == null && !!p.asleep;
           const state = stateOf(r, asleep, pc.battery), week = loading && (r.state !== "unread" || asleep) ? null : weekOf(r, !view.usualWhen, fmt.said, asleep);
-          const [num, unit] = r.now != null ? fmt.parts(r, r.now) : ["–", ""];
           const tip = loading ? null : trackTip(r, r.id === "gpu" ? graphicsWord(pc.kind) : plain.label, fmt.said);
           return (
             <li key={r.id}>
-              <button type="button" className={`pbp-row${r.state === "unread" && !asleep ? " unread" : ""}`} onClick={() => open(r.id)}>
+              <button type="button" className="pbp-row" style={{ "--hue": partHue(r.id) } as CSSProperties} onClick={() => open(r.id)}>
                 <span className="pbp-name">
+                  <i aria-hidden="true" />
                   <b>{r.id === "gpu" ? graphicsWord(pc.kind) : plain.label}{model && <small> {model}</small>}</b>
                 </span>
                 <span className="pbp-now">
-                  <b>{num}{unit && <small>{unit === "rpm" ? ` ${unit}` : unit}</small>}</b>
+                  <Now r={r} parts={fmt.parts} />
                 </span>
                 <span className="pbp-week">
                   <Track r={r} asleep={asleep} on={tip ? t.on(tip) : undefined} />
@@ -210,12 +223,11 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
         )}
       </ul>
       {t.node}
+      {unread.length > 0 && <p className="pbp-unread">Rig can't read the {new Intl.ListFormat("en", { type: "disjunction" }).format(unread)}: {unread.length === 1 ? "it has" : "they have"} no sensor.</p>}
       <div className="pbp-key" aria-hidden="true">
         <span><i className="k-now" />Now</span>
-        <span><i className="k-high" />Highest this week</span>
         {view.usualWhen && <span><i className="k-band" />{usualWord}</span>}
-        <span><i className="k-zone" />Where it slows itself down</span>
-        <span className="pbp-scale">Each bar is that part's own scale</span>
+        <span className="k-note">Each line runs to where that part slows itself down</span>
       </div>
     </section>
   );

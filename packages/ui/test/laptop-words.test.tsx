@@ -30,7 +30,7 @@ describe("laptop words", () => {
     expect(side.getByText("Your laptop")).toBeTruthy();
     expect(side.getByRole("link", { name: /^My laptop/ })).toBeTruthy();
     expect(side.queryByText(/\bPC\b/)).toBeNull();
-    expect(side.getByRole("button", { name: "Rig, Pebble, switch laptop" })).toBeTruthy();
+    expect(side.getByRole("button", { name: /^Rig Pebble .*switch laptop$/ })).toBeTruthy();
 
     await go("pc");
     expect(screen.getByRole("navigation", { name: "My laptop" })).toBeTruthy();
@@ -51,7 +51,7 @@ describe("laptop words", () => {
       await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
       expect(shown().match(machinePC)?.[0], `#${route}`).toBeUndefined();
     }
-    expect(screen.getByText(/Makes every screen a little bigger, the 3D laptop included\./)).toBeTruthy();
+    expect(screen.getByText(/Reduce keeps the 3D laptop and the sign-in art still/)).toBeTruthy();
   });
 
   it("draws a laptop in the sidebar and names the tab My laptop", async () => {
@@ -72,7 +72,7 @@ describe("laptop words", () => {
     await screen.findByText(/Things to look at/i);
     await go("logs");
     const readings = await screen.findByRole("region", { name: "Readings" });
-    fireEvent.click(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Week" }));
+    fireEvent.click(within(readings).getByRole("switch", { name: "All sensors" }));
     fireEvent.click(await within(readings).findByRole("button", { name: "Show Whole laptop" }));
     expect(within(screen.getByRole("dialog", { name: "Show" })).getAllByRole("menuitemradio")[0].textContent).toBe("Whole laptop");
   });
@@ -95,6 +95,6 @@ describe("laptop words", () => {
     await go("pc");
     expect(document.title).toBe("My PC · Rig");
     await go("settings");
-    expect(screen.getByText(/Makes every screen a little bigger, the 3D PC included\./)).toBeTruthy();
+    expect(screen.getByText(/Reduce keeps the 3D PC and the sign-in art still/)).toBeTruthy();
   });
 });

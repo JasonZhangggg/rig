@@ -48,7 +48,7 @@ export function FirmwareRestart({ m }: { m: ChatMessage }) {
   if (r.preview.outcome === "refused") {
     return (
       <div className="proposal restart-card">
-        <div className="proposal-head"><h3>{part.title(op)}</h3><span className="chip">Nothing changed</span></div>
+        <div className="proposal-head"><h3>{part.title(op)}</h3><span className="state-word">Nothing changed</span></div>
         <div className="cc-facts"><p className="cc-refused">{r.preview.verdict.refused}</p></div>
       </div>
     );
@@ -61,7 +61,7 @@ export function FirmwareRestart({ m }: { m: ChatMessage }) {
     const t = Date.parse(r.at!);
     return (
       <div className="proposal restart-card">
-        <div className="proposal-head"><h3>{part.title(op)}</h3><span className="chip">Restart set</span></div>
+        <div className="proposal-head"><h3>{part.title(op)}</h3><span className="state-word ok">Restart set</span></div>
         <div className="cc-facts">
           <p className="cc-note" role="status">Rig set {pc.name} to restart into firmware setup on {dateText(t, { month: "short", day: "numeric" })} at {dateText(t, { hour: "numeric", minute: "2-digit" })}.</p>
         </div>
@@ -72,7 +72,7 @@ export function FirmwareRestart({ m }: { m: ChatMessage }) {
     const undo = r.outcome?.undo;
     return (
       <div className="proposal restart-card">
-        <div className="proposal-head"><h3>{part.title(op)}</h3>{undo?.outcome === "undone" ? <span className="chip">Cancelled</span> : <span className="chip tier-red">Restarting</span>}</div>
+        <div className="proposal-head"><h3>{part.title(op)}</h3>{undo?.outcome === "undone" ? <span className="state-word">Cancelled</span> : <span className="state-word bad">Restarting</span>}</div>
         <div className="cc-facts">
           {undo?.outcome === "undone" ? (
             <p className="cc-note" role="status">Restart cancelled. Windows may still open firmware setup the next time {pc.name} restarts.</p>
@@ -99,7 +99,7 @@ export function FirmwareRestart({ m }: { m: ChatMessage }) {
     : "Nothing was set. Check again.";
   return (
     <div className="proposal restart-card">
-      <div className="proposal-head"><h3>{part.title(op)}</h3><span className="chip tier-red">{red.words?.chip}</span></div>
+      <div className="proposal-head"><h3>{part.title(op)}</h3><span className="state-word bad">{red.words?.chip}</span></div>
       <div className="cc-first" role="note"><b>{red.words?.head}</b></div>
       <ChangeList changes={part.changes(op, ready.read)} />
       <div className="cc-facts">
@@ -110,7 +110,7 @@ export function FirmwareRestart({ m }: { m: ChatMessage }) {
       {tick && <label className="cc-confirm"><input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} disabled={busy} /> {tick}</label>}
       <div className="proposal-foot">
         <span className="faint">Nothing happens until you press Restart.</span>
-        <button className="btn ghost sm" type="button" disabled={busy} onClick={() => act("reset")}>Not now</button>
+        <button className="f-link" type="button" disabled={busy} onClick={() => act("reset")}>Not now</button>
         {a && a.outcome !== "declined"
           ? <button className="btn sm" type="button" disabled={busy} onClick={() => act("read")}>Check again</button>
           : <button className="btn danger sm" type="button" disabled={busy || (!!tick && !ticked)} onClick={() => act("apply")}>{busy ? "Waiting for Windows…" : "Restart in 1 minute"}</button>}

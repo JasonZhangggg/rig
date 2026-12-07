@@ -21,15 +21,6 @@ export function useGrowOnce(key: string) {
 
 export type LegendMark = "a" | "b" | "c";
 
-export function Legend({ items, total }: { items: [LegendMark, string][]; total?: ReactNode }) {
-  return (
-    <div className="pl-legend">
-      {items.map(([mark, text]) => <span key={text}><i className={mark} />{text}</span>)}
-      {total && <span className="pl-total">{total}</span>}
-    </div>
-  );
-}
-
 /** A pane's title and note, with its headline number large on the right when there is one. */
 export const CardHead = ({ title, note, figure }: { title: string; note?: string; figure?: { value: string; label: string; tone?: "look" } }) => (
   <div className="pl-head">
@@ -91,4 +82,51 @@ export function useFit<T extends HTMLElement>(count: number, { on = true, reserv
     setFit(Math.max(Math.min(min, count), k));
   }, [fit, can, count, reserve, min]);
   return [ref, fit === MEASURING || !can ? count : Math.min(fit, count)] as const;
+}
+
+/** An element's size in CSS pixels, kept current as it changes. Null until measured, and where nothing measures. */
+export function useBox<T extends Element>() {
+  const ref = useRef<T>(null);
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => {
+      const w = Math.round(e.contentRect.width), h = Math.round(e.contentRect.height);
+      setBox((b) => (b && b.w === w && b.h === h ? b : { w, h }));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, box] as const;
+}
+
+/** True where figures may move: not under Settings' Reduce motion or the system's, and not where nothing draws frames. */
+const mayMove = () => typeof matchMedia === "function" && typeof requestAnimationFrame === "function"
+  && !matchMedia("(prefers-reduced-motion: reduce)").matches && document.documentElement.dataset.motion !== "reduce";
+
+/**
+ * A live figure that eases to its new reading over a moment, whole numbers on the way, so a change is seen but nothing
+ * flashes. It shows the reading at once the first time, and always under reduced motion.
+ */
+export function useEased(value: number | null, ms = 600) {
+  const [shown, setShown] = useState(value);
+  const at = useRef(value);
+  const still = !mayMove();
+  useEffect(() => {
+    const from = at.current;
+    if (still || value == null || from == null || from === value) { at.current = value; setShown(value); return; }
+    const start = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / ms);
+      const v = from + (value - from) * (1 - (1 - k) ** 3);
+      at.current = k === 1 ? value : v;
+      setShown(k === 1 ? value : Math.round(v));
+      if (k < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value, ms, still]);
+  return still ? value : shown;
 }

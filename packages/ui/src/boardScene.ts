@@ -9,6 +9,7 @@ import type { BoardItem, BoardShape } from "@rig/core";
 import { makeBoard, pinNumber, type BoardNode } from "./board3d";
 import { canvasTex, isSharedTexture, rbox, realMaterial, type Kit } from "./parts3d";
 import { contrast, reducedMotion } from "./appearance";
+import { makeTable, type TableTones } from "./table3d";
 import { bakeRoom, redrawOnRestore } from "./room3d";
 import { createSceneLabels, type LabelItem, type LabelPoint } from "./sceneLabels";
 
@@ -144,6 +145,8 @@ export function createBoardScene(
   board: BoardShape,
   opts: {
     accent?: string;
+    /** The tabletop's two tones; without them the board floats on the page. */
+    table?: TableTones;
     onPick?: (id: string | null) => void;
     /** The item (and pin) under the pointer, with the pointer's place in the view, or null when it leaves the board. */
     onHover?: (h: BoardHover | null) => void;
@@ -153,7 +156,7 @@ export function createBoardScene(
     landmarks?: boolean;
   } = {},
 ): BoardScene {
-  const accent = new THREE.Color(opts.accent ?? "#E6D3A3");
+  const accent = new THREE.Color(opts.accent ?? "#8A8F98");
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -228,6 +231,12 @@ export function createBoardScene(
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(BW * 1.45, BH * 1.45), new THREE.MeshBasicMaterial({ map: shadowTex(), transparent: true, depthWrite: false, opacity: 0.55 }));
   shadow.position.set(0.04, -0.06, -0.12);
   root.add(shadow);
+  // The desk the board lies on, just under its shadow, a little larger than the board, its front edge toward you.
+  const table = makeTable("z");
+  table.mesh.scale.set(BW * 1.32, BH * 1.26, 0.05);
+  table.mesh.position.set(0.02, -0.04, -0.12 - 0.025 - 0.001);
+  table.setTones(opts.table);
+  root.add(table.mesh);
 
   // Everything the dimming touches, with its own color to come back to
   const nodes = built.nodes;

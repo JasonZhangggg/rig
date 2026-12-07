@@ -3,8 +3,10 @@ import { graphicsWord, insightContext, type PC, weekStory, type StoryMark, type 
 import { ChartNote } from "../../chart";
 import { useScrub } from "../../components/Tip";
 import { Row, Rows } from "../../components/Rows";
-import { useActions, useData, useHistory, useStillPC, useTemp, useTempText } from "../../state";
-import { useEvents } from "../Logs";
+import { Facts } from "../../components/Lede";
+import { useActions, useData, useHistoryRead, useStillPC, useTemp, useTempText } from "../../state";
+import { useEventsRead } from "../Logs";
+import { LoadFailed } from "./LoadFailed";
 import { useWidth } from "./Lanes";
 import { clock } from "./words";
 import { dateText } from "../../dateText";
@@ -16,11 +18,15 @@ const hours = (h: number) => `${Math.round(h * 2) / 2} h`;
 const played = (min: number) => (min < 60 ? `${min} min` : hours(min / 60));
 const flagText = (m: StoryMark, temp: Temp) => m.label.replace("{temp}", m.temp == null ? "" : temp(m.temp, { mark: "degree" }));
 
-/** The week on one screen: a sentence on what stood out, three figures against the week before, the week's chart and what happened. */
+/** A link to a log says what it opens: a closer look Rig took by itself, or a recording. */
+const lookWord = (id: string) => (id.startsWith("bg-a-") ? "Closer look" : "Recording");
+
+/** The week on one screen: a sentence on what stood out, a quiet list of figures against the week before, the week's chart and what happened. */
 export function WeekStory() {
   const pc = useStillPC();
-  const history = useHistory("30d");
-  const events = useEvents();
+  const read = useHistoryRead("30d");
+  const eventRead = useEventsRead();
+  const history = read.points, events = eventRead.events;
   const { changes, recordings } = useData("changes", "recordings");
   const temp = useTemp();
   const text = useTempText();
@@ -30,6 +36,8 @@ export function WeekStory() {
     ? weekStory({ points: history, events, changes, recordings }, insightContext({ kind: pc.kind, parts: { cpu: { limit: cpu }, gpu: { limit: gpu } } }, Date.now()))
     : null, [history, events, changes, recordings, pc.kind, cpu, gpu]);
 
+  // A read that failed isn't a quiet week: it says so and offers to try again.
+  if (read.failed || eventRead.failed) return <LoadFailed what="the week" onRetry={() => { if (read.failed) read.retry(); if (eventRead.failed) eventRead.retry(); }} />;
   if (!story) return <ChartNote busy>Loading…</ChartNote>;
   const { figures: f, headline } = story;
   const deg = (v: number | null) => temp(v, { mark: "degree" });
@@ -41,11 +49,11 @@ export function WeekStory() {
           <h2 id="ws-h" className="ws-headline">{headline.lead}{headline.rest && <> <span className="ws-rest">{text(headline.rest)}</span></>}</h2>
         </div>
         {story.points.length > 0 && (
-          <div className="ws-figs" role="group" aria-label="This week against the week before">
-            <Figure value={deg(f.resting.now)} word="resting" before={f.resting.before == null ? null : `${deg(f.resting.before)} before`} look={f.resting.look} />
-            <Figure value={f.played.now == null ? "–" : hours(f.played.now)} word="played" before={f.played.before == null ? null : `${hours(f.played.before)} last week`} />
-            <Figure value={deg(f.hottest.now)} word="hottest" before={f.hottest.before == null ? null : `${deg(f.hottest.before)} last week`} look={f.hottest.look} />
-          </div>
+          <Facts className="ws-facts" label="This week against the week before" facts={[
+            { key: "rest", label: "Resting", value: deg(f.resting.now), note: f.resting.before == null ? null : `${deg(f.resting.before)} before` },
+            { key: "played", label: "Played", value: f.played.now == null ? "–" : hours(f.played.now), note: f.played.before == null ? null : `${hours(f.played.before)} last week` },
+            { key: "hot", label: "Hottest", value: deg(f.hottest.now), note: f.hottest.before == null ? null : `${deg(f.hottest.before)} last week`, tone: f.hottest.look && "look" },
+          ]} />
         )}
       </div>
       {story.points.length > 0 ? <WeekChart story={story} temp={temp} kind={pc.kind} /> : <ChartNote>{`Nothing logged on ${pc.name} in the last 7 days.`}</ChartNote>}
@@ -58,25 +66,18 @@ export function WeekStory() {
               title={<span className={m.look ? "ws-look" : undefined}>{text(m.title)}</span>}
               meta={text(m.detail)}
               action={<>
-                {m.changeId && <button type="button" className="btn ghost sm" onClick={() => go("changes")}>See the change</button>}
-                {m.recordingId && <button type="button" className="btn ghost sm" onClick={() => openRecording(m.recordingId!)}>Recording</button>}
-                {m.logged && <button type="button" className="btn ghost sm" onClick={() => go("events")}>In Events</button>}
-                {m.kind === "hot" && !m.logged && <button type="button" className="btn ghost sm" onClick={() => go("games")}>In Games</button>}
+                {m.changeId && <button type="button" className="f-link" onClick={() => go("changes")}>See the change</button>}
+                {/* Each link names what it opens, and says which moment it's for to a screen reader. A moment with a
+                    closer look links to that, which already holds its events; otherwise Events has it. */}
+                {m.recordingId && <button type="button" className="f-link" aria-label={`${lookWord(m.recordingId)}: ${text(m.title)}`} onClick={() => openRecording(m.recordingId!)}>{lookWord(m.recordingId)}</button>}
+                {m.logged && !m.recordingId && <button type="button" className="f-link" aria-label={`In Events: ${text(m.title)}`} onClick={() => go("events")}>In Events</button>}
+                {m.kind === "hot" && !m.logged && <button type="button" className="f-link" aria-label={`In Games: ${text(m.title)}`} onClick={() => go("games")}>In Games</button>}
               </>}
             />
           ))}
         </Rows>
       )}
     </section>
-  );
-}
-
-function Figure({ value, word, before, look }: { value: string; word: string; before: string | null; look?: boolean }) {
-  return (
-    <p className={`ws-fig${look ? " look" : ""}`}>
-      <b className="num">{value}</b>
-      <span>{word}{before && <> · <span className="num">{before}</span></>}</span>
-    </p>
   );
 }
 
@@ -190,7 +191,7 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
       <ul className="ws-key" aria-label="Key">
         <li><i className="ws-sw ws-desk" />Desktop</li>
         <li><i className="ws-sw ws-game" />Games</li>
-        <li><i className="ws-sw ws-hot" />Close to its limit, {hotDeg} and up</li>
+        <li><i className="ws-sw ws-hot" />Close to its limit, {hotDeg}</li>
         <li><i className="ws-sw ws-resting" />Resting temperature</li>
       </ul>
       <div ref={ref} className="ws-plot">

@@ -1,5 +1,6 @@
 // Customizing Home on the page: widgets moved and resized from the keyboard and by pointer, hidden and added back,
 // undone, restyled, reset, and kept. The layout model on its own is tested in layout.test.ts.
+import { seedClassicHome } from "./classic-home";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -15,7 +16,7 @@ const at = (cells: Cell[], i: string) => cells.find((c) => c.i === i)!;
 const gaps = (cells: Cell[], cols = 12) => { let n = 0; for (let x = 0; x < cols; x++) { const col = cells.filter((c) => c.x <= x && x < c.x + c.w); n += Math.max(0, ...col.map((c) => c.y + c.h)) - col.reduce((s, c) => s + c.h, 0); } return n; };
 const overlapping = (cells: Cell[]) => cells.some((a) => cells.some((b) => a !== b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h));
 describe("customizing Home", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
   const customize = async () => {
@@ -27,6 +28,24 @@ describe("customizing Home", () => {
   const said = () => document.querySelector("[aria-live]")!.textContent;
   const options = (name: string) => { fireEvent.click(screen.getByRole("button", { name: `${name} options` })); return within(screen.getByRole("dialog", { name: `${name} options` })); };
   const stored = () => JSON.parse(localStorage.getItem(KEY)!);
+
+  // While customizing Home on a phone, Escape in the open menu finished customizing and left the menu over the page.
+  it("closes just the phone menu with Escape, even while Home is being customized", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width: 760px"), media: q, addEventListener() {}, removeEventListener() {} }));
+    try {
+      render(<RigApp client={new DemoClient()} />);
+      await screen.findByText(/Things to look at/i);
+      fireEvent.click(await screen.findByRole("button", { name: "Customize Home" }));
+      expect(screen.getByRole("toolbar", { name: "Customize Home" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
+      await screen.findByRole("dialog", { name: "Main" });
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Main" })).toBeNull());
+      expect(screen.getByRole("toolbar", { name: "Customize Home" })).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it("moves a widget with the arrow keys and resizes it with shift, saying what changed", async () => {
     await customize();
@@ -47,10 +66,10 @@ describe("customizing Home", () => {
 
   it("gives a chart its compact content once its tile is too short for the full one", async () => {
     await customize();
-    expect(await screen.findByText("Idle processor")).toBeTruthy();
+    expect(await screen.findByText("Idle")).toBeTruthy();
     fireEvent.keyDown(tile("Temperatures"), { key: "ArrowUp", shiftKey: true });
     expect(said()).toBe("Temperatures is now 7 columns by 4 rows.");
-    expect(screen.queryByText("Idle processor")).toBeNull();
+    expect(screen.queryByText("Idle")).toBeNull();
   });
 
   it("hides a widget from its corner, closes the gap, and adds it back from the library", async () => {
@@ -113,7 +132,9 @@ describe("customizing Home", () => {
     fireEvent.keyDown(tile("Fans"), { key: "ArrowLeft" });
     fireEvent.click(screen.getByRole("button", { name: "Hide Storage" }));
     expect(screen.queryByRole("group", { name: /^Storage, / })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    const bar = screen.getByRole("toolbar", { name: "Customize Home" });
+    const note = screen.getAllByRole("button", { name: "Undo" }).find((b) => !bar.contains(b))!;
+    fireEvent.click(note);
     expect(tile("Storage")).toBeTruthy();
     expect(said()).toBe("Undone.");
     expect(tile("Fans").getAttribute("aria-label")).toMatch(/place 7 of 9$/);
@@ -121,21 +142,32 @@ describe("customizing Home", () => {
     expect(tile("Fans").getAttribute("aria-label")).toMatch(/place 8 of 9$/);
   });
 
+  it("keeps Undo in the bar once the note has gone, for touch, where there's no Ctrl Z", async () => {
+    const bar = within(await customize());
+    const undo = bar.getByRole("button", { name: "Undo" }) as HTMLButtonElement;
+    expect(undo.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Hide Storage" }));
+    expect(screen.queryByRole("group", { name: /^Storage, / })).toBeNull();
+    expect(undo.disabled).toBe(false);
+    fireEvent.click(undo);
+    expect(tile("Storage")).toBeTruthy();
+    expect(said()).toBe("Undone.");
+    expect(undo.disabled).toBe(true);
+  });
+
   it("changes what a widget shows when its style and tone change, and sizes and moves it without dragging", async () => {
     await customize();
-    const temps = () => screen.getByRole("heading", { name: "Temperatures" }).closest(".dw")!;
-    await waitFor(() => expect(temps().querySelector(".pl-cap")).toBeTruthy());
+    const temps = () => screen.getByRole("heading", { name: "Temperatures this week" }).closest(".dw")!;
+    await waitFor(() => expect(within(temps() as HTMLElement).getByRole("img").textContent).toMatch(/Gaming/));
     const panel = options("Temperatures");
-    fireEvent.click(panel.getByRole("button", { name: "Range rows" }));
-    await waitFor(() => expect(within(temps() as HTMLElement).getByRole("img").textContent).toMatch(/IdleGamingPeak/));
-    expect(temps().querySelector(".pl-cap")).toBeNull();
     fireEvent.click(panel.getByRole("button", { name: "Big numbers" }));
     expect(temps().querySelector(".pl-big")).toBeTruthy();
     expect(temps().classList.contains("tone-dark")).toBe(false);
     fireEvent.click(panel.getByRole("button", { name: "Dark" }));
     expect(temps().classList.contains("tone-dark")).toBe(true);
-    expect(panel.getByRole("button", { name: "On the page" })).toHaveProperty("disabled", true);
-    fireEvent.click(panel.getByRole("switch", { name: "Show the key" }));
+    // A dark widget is a tile of its own, so sitting open on the page isn't a choice.
+    expect(within(panel.getByRole("group", { name: "Frame" })).getByRole("button", { name: "Open" })).toHaveProperty("disabled", true);
+    fireEvent.click(panel.getByRole("switch", { name: "Name each row" }));
     expect(within(temps() as HTMLElement).queryByText("Graphics card, peak")).toBeNull();
     for (const name of ["Reset this widget", "Hide widget"]) expect(panel.queryByRole("button", { name })).toBeNull();
     const size = within(panel.getByRole("group", { name: "Size" }));
@@ -147,27 +179,33 @@ describe("customizing Home", () => {
 
   it("puts everything back after asking first", async () => {
     await customize();
-    fireEvent.click(options("Temperatures").getByRole("button", { name: "Dark" }));
+    fireEvent.click(options("Health").getByRole("button", { name: "Dark" }));
     fireEvent.keyDown(document, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     const confirm = within(screen.getByRole("dialog", { name: "Reset Home?" }));
     fireEvent.click(confirm.getByRole("button", { name: "Keep my layout" }));
-    expect(screen.getByRole("heading", { name: "Temperatures" }).closest(".dw")!.classList.contains("tone-dark")).toBe(true);
+    expect(screen.getByRole("heading", { name: "Health" }).closest(".dw")!.classList.contains("tone-dark")).toBe(true);
+    expect(screen.getByRole("heading", { name: "Temperatures this week" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Reset Home?" })).getByRole("button", { name: "Reset Home" }));
-    expect(screen.getByRole("heading", { name: "Temperatures" }).closest(".dw")!.classList.contains("tone-dark")).toBe(false);
+    // Home as it ships: the PC in 3D with its part blocks, Health in its first tone beside it, what needs a look, and the week.
+    expect(screen.getByRole("heading", { name: "Health" }).closest(".dw")!.classList.contains("tone-dark")).toBe(false);
+    expect(screen.getByRole("heading", { name: "Things to look at" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Parts and their temperatures now" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Temperatures this week" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Parts" })).toBeNull();
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 
   it("keeps the layout for the account across visits", async () => {
     await customize();
     fireEvent.keyDown(tile("Fans"), { key: "ArrowLeft" });
-    fireEvent.click(options("Health").getByRole("button", { name: "Big number" }));
+    fireEvent.click(options("Storage").getByRole("button", { name: "Big number" }));
     expect(stored()).toMatchObject({ v: LAYOUT_VERSION });
     cleanup();
     await customize();
     expect(tile("Fans").getAttribute("aria-label")).toBe("Fans, Medium, place 7 of 9");
-    expect(screen.getByRole("img", { name: /^Health \d+ of 100$/ }).classList.contains("f-hnum")).toBe(true);
+    expect(screen.getByRole("img", { name: /^Health \d+ of 100$/ }).closest('[data-style="ring"]')).toBeTruthy();
   });
 
   it("carries a first version layout over to the grid", async () => {

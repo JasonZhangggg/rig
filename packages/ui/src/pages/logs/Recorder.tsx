@@ -81,7 +81,7 @@ function Mark({ kind }: { kind: MarkKind }) {
 const lengths = [15, 30, 60];
 
 /** Record, with a menu of how long, at the end of the Logs views row. Recordings only: the background log has its own switch. */
-export function RecordMenu({ reason }: { reason: string }) {
+export function RecordMenu({ reason, primary }: { reason: string; /** Drawn as the view's one filled button. */ primary?: boolean }) {
   const { startRecording, toast } = useActions();
   const { active } = useMyRecording();
   const rec = useRecorder();
@@ -108,7 +108,7 @@ export function RecordMenu({ reason }: { reason: string }) {
   if (active && !starting) return null;
   return (
     <div className="rc-rec-menu" ref={box}>
-      <button type="button" className="rc-rec-btn" aria-haspopup="menu" aria-expanded={open} disabled={starting} onClick={() => setOpen(!open)}>
+      <button type="button" className={`rc-rec-btn${primary ? " btn primary sm" : ""}`} aria-haspopup="menu" aria-expanded={open} disabled={starting} onClick={() => setOpen(!open)}>
         {starting ? "Starting…" : "Record"}
         <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="m6 8 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>

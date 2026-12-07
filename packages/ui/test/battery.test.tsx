@@ -1,8 +1,5 @@
 // A laptop's battery on its part page: how long it lasts, what drained it today, and changes that stretch it, each
 // through the usual review. Desktops show none of it.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import postcss from "postcss";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient, fixtures } from "@rig/core/demo";
@@ -26,8 +23,7 @@ describe("The battery on a laptop", { timeout: 25000 }, () => {
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Battery/ }, { timeout: 10000 }));
     expect(await screen.findByRole("tab", { name: "Battery life", selected: true })).toBeTruthy();
-    expect(screen.getByText("Charge")).toBeTruthy();
-    expect(screen.getByText("58%")).toBeTruthy();
+    expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^58% charged\./);
     expect(screen.getByText("Left on battery")).toBeTruthy();
     expect(screen.getByText("at the last hour's rate")).toBeTruthy();
     expect(screen.getByText(/^Went from 100% to 58% in 2 h [12]0 min\. The fastest drop was .+, while (Teams and Chrome|Chrome and Teams) were busy\./)).toBeTruthy();
@@ -45,7 +41,7 @@ describe("The battery on a laptop", { timeout: 25000 }, () => {
     expect(within(sheet).getByText("Turn off the screen after (plugged in / battery)")).toBeTruthy();
     expect(within(sheet).getByText("10 minutes / 15 minutes")).toBeTruthy();
     expect(within(sheet).getByText("10 minutes / 5 minutes")).toBeTruthy();
-    fireEvent.click(within(sheet).getByRole("button", { name: "Make this change" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Apply" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Review: Turn the screen off after 5 minutes on battery" })).toBeNull(), { timeout: 5000 });
     expect(within(savers()).getAllByRole("listitem")).toHaveLength(3);
   });
@@ -60,7 +56,7 @@ describe("The battery on a laptop", { timeout: 25000 }, () => {
       render(<RigApp client={new DemoClient()} />);
       fireEvent.click(await screen.findByRole("button", { name: /^Battery holds 60% of its original charge/ }, { timeout: 10000 }));
       expect(await screen.findByRole("tab", { name: "Upgrade", selected: true })).toBeTruthy();
-      expect(location.hash).toBe("#pc");
+      expect(location.hash).toBe("#pc/battery");
       expect(await screen.findByText("Replace the battery")).toBeTruthy();
     } finally {
       fixtures.pebble.inv.battery = kept;
@@ -72,7 +68,7 @@ describe("The battery on a laptop", { timeout: 25000 }, () => {
     await screen.findByRole("button", { name: /^Processor/ }, { timeout: 10000 });
     expect(screen.queryByRole("button", { name: /^Battery/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Processor/ }));
-    await screen.findByRole("tab", { name: "Specs" });
+    await screen.findByRole("tab", { name: "Overview" });
     expect(screen.queryByRole("tab", { name: "Battery life" })).toBeNull();
     expect(screen.queryByText("Left on battery")).toBeNull();
     expect(screen.queryByText("While asleep")).toBeNull();
@@ -184,15 +180,15 @@ describe("How much battery each sleep used", { timeout: 25000 }, () => {
   });
 });
 
-describe("The battery's page on a phone", () => {
-  it("keeps a picked part's 3D view short, so the charge shows without scrolling past an empty picture", () => {
-    const decls: Record<string, string> = {};
-    postcss.parse(readFileSync(join(__dirname, "../src/styles/pages/pc.css"), "utf8")).walkAtRules("media", (at) => {
-      if (!/max-width: 760px/.test(at.params)) return;
-      at.walkRules((r) => { if (/\.is-part/.test(r.selector) && /\.stage-card/.test(r.selector)) r.walkDecls((d) => { decls[d.prop] = d.value; }); });
-    });
-    expect(decls["min-height"]).toBe("0");
-    const most = Math.max(...[...decls.height.matchAll(/(\d+)px/g)].map((m) => +m[1]));
-    expect(most).toBeLessThanOrEqual(320);
-  });
+describe("The battery's page", () => {
+  it("puts the charge first, under the name, with no 3D picture to scroll past on a phone", async () => {
+    localStorage.setItem("rig.pc", "demo-pebble");
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Battery/ }, { timeout: 10000 }));
+    const panel = await screen.findByRole("tabpanel");
+    expect(screen.queryByRole("region", { name: "3D view" })).toBeNull();
+    expect(document.querySelector(".part-page canvas, .part-page .part-thumb")).toBeNull();
+    const charge = screen.getByText("58%");
+    expect(charge.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }, 25000);
 });

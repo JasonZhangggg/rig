@@ -12,11 +12,12 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 // The board view's calls, and its pointer, without WebGL.
-const board = vi.hoisted(() => ({ calls: [] as [string, unknown][], point: null as ((h: BoardHover | null) => void) | null, shape: null as null | { form: string; source: string; layoutFrom?: string } }));
+const board = vi.hoisted(() => ({ calls: [] as [string, unknown][], point: null as ((h: BoardHover | null) => void) | null, shape: null as null | { form: string; source: string; layoutFrom?: string }, intro: undefined as boolean | undefined }));
 vi.mock("../src/boardScene", async (real) => ({
   ...(await real<typeof import("../src/boardScene")>()),
-  createBoardScene: (_el: HTMLElement, shape: typeof board.shape, opts: { onHover?: (h: BoardHover | null) => void }) => {
+  createBoardScene: (_el: HTMLElement, shape: typeof board.shape, opts: { onHover?: (h: BoardHover | null) => void; intro?: boolean }) => {
     board.shape = shape;
+    board.intro = opts.intro;
     board.point = opts.onHover ?? null;
     const rec = (name: string) => (arg?: unknown) => { board.calls.push([name, arg]); };
     return {
@@ -85,7 +86,13 @@ describe("The motherboard on My PC", () => {
     expect(within(group("M.2 drives")).getByText("1 of 3 in use")).toBeTruthy();
     expect(within(group("M.2 drives")).getByRole("button", { name: /^M\.2 slot \(processor, fastest\) \(M2_1\): in use, Samsung SSD 990 PRO 2TB/ })).toBeTruthy();
     expect(within(group("M.2 drives")).getByRole("button", { name: /\(M2_2\): free/ })).toBeTruthy();
-    expect(within(group("Front panel, USB, audio and lighting")).getByText("Can't see")).toBeTruthy();
+    // The headers say what each is for before the code printed on the board, and that Windows can't see into them.
+    const headers = within(group("Front panel, USB, audio and lighting"));
+    expect(headers.getByText("Windows can't see these")).toBeTruthy();
+    expect(headers.getAllByRole("button").map((b) => b.textContent)).toEqual(expect.arrayContaining(["Front USB · JUSB3", "Audio · JAUD1", "Lights · JRGB1", "Power button · JFP1"]));
+    // Where the positions came from, in plain words, not a note about how they were made.
+    expect(screen.getByText(/Positions on the drawing are close, not exact\./)).toBeTruthy();
+    expect(screen.queryByText(/Placed by hand|traced/)).toBeNull();
   });
 
   it("lights a row's slots on the board while it's pointed at, and zooms in on a click", async () => {
@@ -122,14 +129,15 @@ describe("The motherboard on My PC", () => {
     expect(marks).toMatchObject({ "dimm-0": "free", "dimm-1": "used", "dimm-2": "free", "dimm-3": "used", pcie1: "used" });
     expect(marks).toMatchObject({ "m2-1": "used", "m2-2": "free", "m2-3": "free" });
     expect(marks.fp).toBeUndefined();
-    expect(document.querySelector(".board-key")?.textContent).toBe("In useFree");
+    // One key for the marks, under the list beside the board, not a second one with other swatches over the board.
+    expect(document.querySelector(".board-key")).toBeNull();
+    expect(document.querySelector(".bu-legend")?.textContent).toBe("In useFreeRig can't see");
   });
 
-  it("turns and moves with the same mouse buttons as the whole PC, and goes back to all parts from inside the 3D view", async () => {
+  it("turns and moves with the same mouse buttons as the whole PC, zooms with Ctrl so the wheel scrolls the page, and goes back to all parts", async () => {
     await openBoard();
-    expect(screen.getByText(/^Drag to turn · Right-drag to move · Scroll to zoom/)).toBeTruthy();
-    const view = screen.getByRole("region", { name: "3D view" });
-    fireEvent.click(within(view).getByRole("button", { name: "All parts" }));
+    expect(screen.getByText(/^Drag to turn · Right-drag to move · Ctrl \+ scroll to zoom/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "All parts" }));
     expect(await screen.findByRole("list", { name: "Parts" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "All parts" })).toBeNull();
   });
@@ -137,8 +145,11 @@ describe("The motherboard on My PC", () => {
   it("shows the board at once, with no fade, when motion is reduced", async () => {
     localStorage.setItem("rig.appearance.v1", JSON.stringify({ motion: "reduce" }));
     await openBoard();
-    expect(document.querySelector(".closeup")!.className).toBe("closeup");
-    expect(document.getElementById("pc-stage")).toBeNull();
+    expect(board.intro).toBe(false);
+    cleanup();
+    localStorage.clear();
+    await openBoard();
+    expect(board.intro).toBe(true);
   });
 
   it("puts Reset view back to the whole board", async () => {

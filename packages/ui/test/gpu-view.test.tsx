@@ -89,11 +89,14 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
 
   it("says which card it is and where its list of outputs and plugs came from", async () => {
     await openCard();
+    expect(screen.getByText("Outputs and plugs: From MSI's spec page")).toBeTruthy();
+    // Once the card is named, its model and Change sit on the Specs tab.
+    fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
     const model = document.querySelector(".gp-model")!;
     expect(within(model as HTMLElement).getByText("MSI RTX 4070 SUPER Ventus 2X OC")).toBeTruthy();
     expect(within(model as HTMLElement).getByText("You picked it")).toBeTruthy();
     expect(within(model as HTMLElement).getByRole("button", { name: "Change" })).toBeTruthy();
-    expect(screen.getByText("Outputs and plugs: From MSI's spec page")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Ports" }));
     expect(within(group("Power")).getByText("1 plug")).toBeTruthy();
     expect(within(group("Power")).getByText("From the power supply. The card won't start without it. Push the 16-pin plug in until it clicks and no gap shows.")).toBeTruthy();
   });
@@ -101,9 +104,10 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
   it("names a card from Windows' ids without asking", async () => {
     await openCard("detected");
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(group("HDMI")).getByText("1 of 1 in use")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
     expect(screen.getByText("Windows names it")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
-    expect(within(group("HDMI")).getByText("1 of 1 in use")).toBeTruthy();
   });
 
   it("asks once which card it is, and shows no outputs or plugs after \"I'm not sure\", only the screens and the plugs such cards come with", async () => {
@@ -135,6 +139,7 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^ASUS TUF RTX 4070 SUPER OC/ }));
     expect(rename).toHaveBeenLastCalledWith("demo-atlas", { picks: { gpu: "asus-tuf-4070s-oc" } });
     expect(await screen.findByRole("heading", { name: "HDMI (2)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
     expect(screen.getByText("You picked it")).toBeTruthy();
   });
 
@@ -146,20 +151,21 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(rows.map((b) => b.textContent)).toEqual(["XFX Speedster SWFT 309 RX 6700 XT8 + 8-pin PCIe", "XFX Speedster QICK 319 RX 6700 XT8 + 8-pin PCIe"]);
     fireEvent.click(rows[1]);
     await openPorts();
-    expect(screen.getByText("XFX Speedster QICK 319 RX 6700 XT")).toBeTruthy();
     expect(within(group("Screens")).getByText("On a DisplayPort output, 2560 × 1440 at 60 Hz")).toBeTruthy();
     const power = group("Power");
     expect(within(power).getByText("2 plugs")).toBeTruthy();
     expect(within(power).getAllByRole("button", { name: /^8-pin power \d\. Show on the card$/ })).toHaveLength(2);
     expect(screen.getByText("Power plugs: From XFX's spec page. Rig doesn't have this card's outputs yet.")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "HDMI" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    expect(screen.getByText("XFX Speedster QICK 319 RX 6700 XT")).toBeTruthy();
   });
 
   it("marks the outputs on the card and zooms in on a click", async () => {
     await openCard();
     const marks = card.calls.filter(([n]) => n === "setUsage").at(-1)?.[1];
     expect(marks).toEqual({ "hdmi-1": "used", "dp-1": "some", "dp-2": "some", "dp-3": "some" });
-    expect(document.querySelector(".board-key")?.textContent).toBe("In useFreeOne of these");
+    expect(document.querySelector(".board-key")?.textContent).toBe("In useFreeOne of these is in use");
     fireEvent.click(within(group("Power")).getByRole("button", { name: /^16-pin power/ }));
     expect(card.calls.at(-1)).toEqual(["focus", "power-1"]);
   });

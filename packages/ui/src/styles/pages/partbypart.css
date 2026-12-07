@@ -1,95 +1,108 @@
 /* ----- Your PC, part by part: a row per part, its reading now against its own usual and the point where it slows down. -----
-   Each track is drawn on that part's own scale: the usual band in the settled data color, the week's highest as a tick,
-   now as a dot, and where the part slows itself down hatched in rust. Rust anywhere else only when something went past usual. */
-.f-pbp { container: pbp / inline-size; min-width: 0; height: 100%; display: flex; flex-direction: column; gap: 14px; }
-.pbp-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 20px; }
-.pbp-head > div { min-width: 0; }
-.pbp-head h2 { margin-top: 4px; color: var(--text); font: 600 clamp(1.25rem, 2.4cqi, 1.5rem)/1.2 var(--font); letter-spacing: -.02em; text-wrap: balance; }
-.pbp-head p { margin-top: 6px; color: var(--text-2); font-size: 14.5px; line-height: 1.45; }
-.pbp-head .look { color: var(--look-text); }
-.pbp-head .f-link { flex: none; }
+   One line each, as in any list: a dot in the part's hue and its name, then a small range (the rail runs to that part's
+   own limit, its usual a thicker grey stretch, the week's highest a tick, now a dot in the part's hue), the reading,
+   and how it's doing in words. Amber only where something went past usual; red only where the part slows itself down. */
+.f-pbp { container: pbp / inline-size; min-width: 0; height: 100%; display: flex; flex-direction: column; }
+.pbp-head { flex: none; display: grid; gap: 6px; }
+.pbp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; min-height: 28px; }
+.pbp-says { max-width: 46em; text-wrap: pretty; }
+.pbp-head .f-kicker { display: flex; align-items: center; gap: 10px; color: var(--text); font: var(--t-title); }
+/* The readings are live: a small dot that breathes says so, in the color of what's settled. */
+.pbp-live { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font: var(--t-label); }
+.pbp-live i { width: 6px; height: 6px; border-radius: 50%; background: var(--good); animation: f-live 2.4s ease-in-out infinite; }
+@keyframes f-live { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .pbp-live i { animation: none; } }
+.pbp-says > span { color: var(--text); font: 400 14px/1.5 var(--font); }
+.pbp-head h2 { display: inline; color: var(--text); font: 400 14px/1.5 var(--font); }
+.pbp-head p { display: inline; color: var(--text-3); font: 400 14px/1.5 var(--font); }
+.pbp-head .look { color: var(--text-3); }
+.pbp-head .f-link { flex: none; padding-block: 0; }
 
-.pbp-cols, .pbp-row {
-  display: grid; align-items: center; column-gap: 18px;
-  grid-template-columns: minmax(0, 1.3fr) 76px minmax(100px, .85fr) minmax(0, 1.3fr);
-}
-.pbp-cols { flex: none; padding: 0 0 6px; border-bottom: 1px solid var(--line); color: var(--text-3); font: var(--t-label); }
-.pbp-cols > :nth-child(2) { text-align: right; }
-
-.pbp-list { flex: 0 1 auto; min-height: 0; display: grid; align-content: start; margin: 0 -8px; padding: 0 8px; list-style: none; }
-.pbp-list > li + li { border-top: 1px solid var(--line); }
-.pbp-list > .f-more { border-top: 0 !important; padding: 6px 0 0; }
 .pbp-row {
-  width: calc(100% + 16px); margin: 0 -8px; padding: 11px 8px; border: 0; border-radius: var(--r-sm);
+  display: grid; align-items: center; column-gap: 16px;
+  grid-template-columns: minmax(0, 1.45fr) 72px minmax(84px, .8fr) minmax(0, 1.4fr);
+}
+.pbp-list { flex: 0 1 auto; min-height: 0; display: grid; align-content: start; margin: 8px -8px 0; padding: 0; list-style: none; }
+.pbp-list > .f-more { padding: 6px 8px 0; }
+.pbp-row {
+  width: 100%; min-height: 40px; padding: 4px 8px; border: 0; border-radius: var(--r-sm);
   background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 150ms ease;
 }
+.pbp-row:active { background: var(--sel); }
 @media (hover: hover) and (pointer: fine) {
-  .pbp-row:hover { background: var(--chip); }
+  .pbp-row:hover { background: var(--hover); transition-duration: 0s; }
 }
 @media (prefers-reduced-motion: reduce) {
   .pbp-row { transition: none; }
 }
-.pbp-row > span { min-width: 0; display: grid; gap: 2px; }
-.pbp-row b { font-weight: 600; }
-.pbp-name b { overflow: hidden; font-size: 14.5px; white-space: nowrap; text-overflow: ellipsis; }
-.pbp-name small { color: var(--text-2); font-size: 13px; font-weight: 500; }
-.pbp-state > span { overflow: hidden; color: var(--text-2); font-size: 13px; line-height: 1.35; white-space: nowrap; text-overflow: ellipsis; }
-.pbp-now { justify-items: end; text-align: right; }
-.pbp-now b { font-size: 17px; font-weight: 500; line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pbp-now b small { margin-left: 1px; color: var(--text-2); font-size: 12px; font-weight: 500; }
-.pbp-week { align-self: stretch; align-content: center; }
-.pbp-week > span:not(.pbp-track) { overflow: hidden; color: var(--text-3); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.pbp-state b { overflow: hidden; font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
+.pbp-row > span { min-width: 0; }
+.pbp-row b { font-weight: 500; }
+.pbp-name { display: flex; align-items: center; gap: 8px; }
+.pbp-name > i { display: none; }
+/* The part in plain words over its model, each on a line of its own, so neither is cut short. */
+.pbp-name b { min-width: 0; display: grid; font-size: 13px; line-height: 18px; }
+.pbp-name small { color: var(--text-3); font-size: 12px; font-weight: 400; line-height: 16px; overflow-wrap: anywhere; }
+.pbp-state { display: grid; font-size: 13px; line-height: 18px; }
+.pbp-state > span { font-size: 12px; line-height: 16px; }
+.pbp-state > span { color: var(--text-3); }
+.pbp-now { text-align: right; }
+.pbp-now b { font: 500 13px/1.1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pbp-now b small { margin-left: 1px; color: var(--text-3); font: 400 12px var(--font); }
+.pbp-week { display: grid; gap: 1px; }
+.pbp-week > span:not(.pbp-track) { display: none; }
 .pbp-state .look { color: var(--look-text); }
-.pbp-row.unread .pbp-now b { color: var(--text-3); }
 
-/* The track: a hairline-thin rail with the usual band on it, a tick for the week's highest and a dot for now. */
-.pbp-track { position: relative; display: block; height: 18px; }
-.pbp-track::before { content: ""; position: absolute; inset: 6px 0; border-radius: var(--r-pill); background: var(--s-track); }
-.pbp-track.none::before { inset: 8.5px 0; height: 1px; border-radius: 0; background: repeating-linear-gradient(to right, var(--line-strong) 0 3px, transparent 3px 7px); }
+/* The range: a thin rail with the usual stretch on it, a tick for the week's highest and a dot for now. */
+.pbp-track { position: relative; display: block; height: 16px; }
+.pbp-track::before { content: ""; position: absolute; inset: 6px 0; border-radius: 2px; background: var(--s-track); }
+.pbp-track.none::before { background: none; border-top: 1px dashed var(--line-strong); inset: 7.5px 0 auto; }
 .pbp-track > i { position: absolute; display: block; }
 /* A taller hit area for the track's hover card. */
 .pbp-track:not(.none)::after { content: ""; position: absolute; inset: -6px 0; }
-@media (hover: hover) and (pointer: fine) {
-  .pbp-track:not(.none):hover::before { background: var(--line-strong); }
-}
-.pbp-zone {
-  top: 6px; bottom: 6px; right: 0; border-radius: 0 var(--r-pill) var(--r-pill) 0;
-  background: repeating-linear-gradient(-45deg, var(--look) 0 1.5px, transparent 1.5px 4.5px); opacity: .75;
-}
-.pbp-band { top: 5px; bottom: 5px; border-radius: 2px; background: var(--s-a); box-shadow: inset 0 0 0 1px var(--s-edge); }
-.pbp-high { top: 2px; bottom: 2px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--s-mark-a); }
-.pbp-high.look { background: var(--look-text); }
-.pbp-dot { top: 4px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
-.dw[data-frame="open"] .pbp-dot { box-shadow: 0 0 0 2px var(--bg); }
-.pbp-dot.look { background: var(--look-text); }
+.pbp-zone { top: 7px; bottom: 7px; right: 0; border-radius: 0 1px 1px 0; background: var(--h-red); opacity: .55; }
+.pbp-band { top: 4px; bottom: 4px; border-radius: 4px; background: var(--data); }
+.pbp-high { top: 3px; bottom: 3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--data-mark); }
+.pbp-high.look { background: var(--look); }
+/* The dot glides to each new reading. It moves by transform, in shares of the track's width, so nothing is laid out again. */
+.pbp-track { container-type: inline-size; }
+.pbp-dot { left: 0; transform: translateX(calc(var(--at, 0) * 1cqw)); transition: transform 600ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .pbp-dot { transition: none; } }
+.pbp-dot { top: 3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
+.pbp-dot.look { background: var(--look); }
 
-.pbp-key { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 12.5px; font-weight: 500; }
+/* The key sits at the tile's foot, so room the list doesn't use stays with the list. */
+.pbp-key { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 12px 0 0; color: var(--text-3); font-size: 12px; }
 .pbp-key > span { display: inline-flex; align-items: center; gap: 7px; }
 .pbp-key i { display: block; flex: none; }
-.pbp-key .k-now { width: 9px; height: 9px; border-radius: 50%; background: var(--text); }
-.pbp-key .k-high { width: 2px; height: 12px; border-radius: 1px; background: var(--s-mark-a); }
-.pbp-key .k-band { width: 18px; height: 8px; border-radius: 2px; background: var(--s-a); box-shadow: inset 0 0 0 1px var(--s-edge); }
-.pbp-key .k-zone { width: 18px; height: 8px; border-radius: 2px; background: repeating-linear-gradient(-45deg, var(--look) 0 1.5px, transparent 1.5px 4.5px); opacity: .75; }
-.pbp-key .pbp-scale { margin-left: auto; color: var(--text-3); }
+.pbp-key .k-now { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
+.pbp-key .k-band { width: 16px; height: 8px; border-radius: 4px; background: var(--data); }
+.pbp-key .k-note { margin-left: auto; }
+@container pbp (max-width: 520px) { .pbp-key .k-note { display: none; } }
 
-/* Narrower: the reading sits beside the name, and the track and how it's doing run under them, full width. */
-@container pbp (max-width: 620px) {
-  .pbp-cols { display: none; }
-  .pbp-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name now" "track track" "state state"; row-gap: 6px; padding: 11px 8px; }
+/* Narrower: how it's doing goes under the part's name, and the range and the reading stay on the right. */
+@container pbp (max-width: 500px) {
+  .pbp-row { grid-template-columns: minmax(0, 1fr) minmax(48px, auto) minmax(72px, .6fr); grid-template-areas: "name now track" "state now track"; row-gap: 0; padding-block: 8px; }
   .pbp-name { grid-area: name; }
-  .pbp-row > .pbp-now { grid-area: now; align-self: start; }
+  .pbp-now { grid-area: now; }
   .pbp-week { grid-area: track; }
-  .pbp-state { grid-area: state; display: flex !important; flex-wrap: wrap; gap: 0 8px !important; }
-  .pbp-state > b, .pbp-state > span { white-space: normal; }
-  .pbp-row.unread .pbp-week { display: none; }
-  .pbp-key .pbp-scale { margin-left: 0; }
+  .pbp-state { grid-area: state; font-size: 12px; }
+  .pbp-head h2, .pbp-head p { font-size: 14px; }
 }
 @container pbp (max-width: 420px) {
-  .pbp-head { flex-direction: column; }
+  .pbp-head .f-link { display: none; }
+  .pbp-row { grid-template-columns: minmax(0, 1fr) minmax(44px, auto) 56px; column-gap: 12px; }
+  .pbp-row.unread .pbp-week { visibility: hidden; }
 }
 
 /* In the phone's list the tile takes its content's height. */
 .dash[data-cols="1"] .dw[data-kind="pc"] { height: auto; }
 .dash[data-cols="1"] .f-pbp { height: auto; }
 .dash[data-cols="1"] .pbp-list { flex: none; }
+
+/* Logs keeps a row of column names over its parts. */
+.pbp-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) 76px minmax(160px, 1.3fr) minmax(0, 1.5fr); align-items: center; gap: 0 16px; padding: 0 8px 6px; border-bottom: 1px solid var(--line); color: var(--text-3); font: var(--t-label); }
+.pbp-cols > :nth-child(2) { text-align: right; }
+@container pbp (max-width: 520px) { .pbp-cols { display: none; } }
+
+/* The parts Rig can't read, in one quiet line under the list. */
+.pbp-unread { flex: none; margin-top: 6px; color: var(--text-3); font-size: 12px; line-height: 18px; }

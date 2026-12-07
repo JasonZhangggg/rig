@@ -1,0 +1,256 @@
+/* ---------- Home's bar and its PC ----------
+   The bar is slim: the greeting with the verdict under it at the left, and one even row of actions at the right, the
+   quick check the one filled button, last at the right edge, and the rest plain icon and word. The PC under it is the
+   largest thing on the first screen, with its main parts in a quiet list low beside it. No pills: one filled button, and plain words elsewhere. */
+
+/* ----- The bar ----- */
+.page-head.f-head { flex-wrap: nowrap; align-items: center; gap: 16px 24px; padding: 22px 0 6px; }
+.page-head.f-head > .f-title { gap: 3px; }
+.f-head h1 { font: 600 28px/1.15 var(--font); letter-spacing: -.025em; }
+.f-head .f-verdict { margin: 0; color: var(--text-2); font: 400 15px/1.4 var(--font); letter-spacing: 0; }
+.f-head-tools { flex: none; gap: 6px; margin-right: 0; }
+.f-act {
+  height: 40px; display: inline-flex; align-items: center; gap: 7px; padding: 0 12px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--text); font: 500 14px/1 var(--font); white-space: nowrap; cursor: pointer;
+  transition: background-color 150ms ease, transform 120ms var(--ease-out);
+}
+.f-act svg { width: 18px; height: 18px; flex: none; color: var(--text-2); }
+.f-act.primary { padding: 0 16px 0 14px; background: var(--accent); color: var(--accent-text); font-weight: 600; }
+.f-act.primary svg { color: currentColor; }
+.f-act[aria-pressed="true"] { background: var(--sel); }
+.f-act:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) {
+  .f-act:not(.primary):hover { background: var(--hover); }
+  .f-act:not(.primary):hover svg { color: var(--text); }
+  .f-act.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
+}
+@media (pointer: coarse) { .f-act { height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .f-act { transition: none; } }
+/* A phone: the greeting, then one row of buttons, the quick check first. Every button keeps its word: a sliders icon
+   alone reads as filters, not Customize. The row wraps on the narrowest phones. */
+@media (max-width: 760px) {
+  .page-head.f-head { display: grid; gap: 10px; padding: 12px 0 4px; }
+  .f-head h1 { font-size: 24px; }
+  .f-head-tools { flex-wrap: wrap; }
+  .f-act { height: 44px; flex: none; }
+  .f-act.primary { order: -1; }
+}
+/* On touch, Home's small text buttons are a full finger tall. */
+@media (pointer: coarse) {
+  .f-link, .f-pc-tools > :is(button, a), .f-todo-asks button, .f-asks-list button { min-height: 44px; display: inline-flex; align-items: center; }
+}
+
+/* ----- The PC: the largest, calmest thing on the first screen -----
+   The model is centred in its space with even room round it, the desk shown whole. The views sit small and quiet in
+   the top left corner, and the parts step back into a narrow list low on the left, over the desk's lower left. */
+.f-pc .stage-slot { --fit-x: .5; --fit-y: .5; --fit-sway: .08; --fit-inset: 24px 44px 24px 204px; inset: 0; }
+.f-pc.no-side .stage-slot { --fit-inset: 20px; }
+
+/* The views: one small group of icon and word buttons, no outline. What's on is in blue. */
+.f-pc-tools { gap: 0; margin: -4px 0 0 -8px; padding: 0; box-shadow: none; }
+.f-pc-tools > :is(button, a) { height: 28px; gap: 5px; padding: 0 8px; border-radius: 7px; color: var(--text-3); font: 500 12.5px/1 var(--font); }
+.f-pc-tools svg { width: 14px; height: 14px; }
+.f-pc-tools button[aria-pressed="true"] { background: transparent; color: var(--accent); }
+.f-pc-tools > button + .f-open { margin-left: 0; box-shadow: none; }
+@media (hover: hover) and (pointer: fine) {
+  .f-pc-tools button[aria-pressed="true"]:hover { color: var(--accent); background: var(--hover); }
+}
+
+/* The parts: a narrow, quiet list. Each row its kind, small, over its model on one line, and its temperature now at
+   the right, at reading size, with a blue dot that says it's live, or red when that part is the hot one. */
+.f-blocks { align-self: end; width: 184px; margin: 0 0 4px; }
+.f-block { grid-template-columns: minmax(0, 1fr) auto; row-gap: 1px; column-gap: 10px; align-items: center; padding: 8px 0; border-radius: 0; }
+.f-block-type { grid-row: 1; grid-column: 1; color: var(--text-3); font: 400 11.5px/1.3 var(--font); }
+.f-block-name { grid-row: 2; grid-column: 1; min-width: 0; color: var(--text-2); font: 500 13px/1.3 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
+.f-block-temp { grid-row: 1 / span 2; grid-column: 2; align-self: center; align-items: center; gap: 6px; color: var(--text); font: 500 14px/1 var(--font); letter-spacing: 0; }
+.f-block-temp .f-blip { margin: 0; width: 6px; height: 6px; vertical-align: 0; }
+.f-blip.hot { background: var(--look); }
+.f-block.hot .f-block-temp { color: var(--look-text); }
+.f-block + .f-block { border-top: 1px solid var(--line); }
+@media (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) and (pointer: fine) {
+    :root:not([data-motion="reduce"]) .f-block:hover { translate: none; }
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .f-block:hover .f-block-name { color: var(--accent); transition-duration: 0s; }
+}
+/* A narrower window or tile: the PC across the whole width, the parts in one quiet row under it. */
+@media (max-width: 1279px) {
+  .f-pc .stage-slot, .f-pc.no-side .stage-slot { --fit-inset: 28px 16px 12px 16px; }
+  .f-blocks { width: auto; margin: 0; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); column-gap: 20px; border-top: 1px solid var(--line); }
+  .f-block + .f-block { border-top: 0; }
+}
+@container pcw (max-width: 680px) {
+  .f-pc .stage-slot, .f-pc.no-side .stage-slot { --fit-inset: 28px 12px 12px 12px; }
+  .f-blocks { width: auto; margin: 0; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); column-gap: 20px; border-top: 1px solid var(--line); }
+  .f-block + .f-block { border-top: 0; }
+}
+
+/* ----- Fewer pills ----- */
+/* What needs a look counts in plain words on the heading's line: "1 needs a look · 2 worth knowing". */
+.f-count { gap: 0; }
+.f-count b { color: var(--text-2); font-weight: 500; }
+.f-count > span::before { content: "·"; margin: 0 6px; color: var(--text-3); }
+
+/* ---------- Quiet, monochrome Home ----------
+   The same dashboard in a calmer hand: white cards ringed with a hairline and no lift, small type, medium titles,
+   figures at reading size rather than posters, and every chart in ink on a light grey track. Color is left to tiny
+   marks: red for what needs a look and the hot value, nothing else. */
+
+/* The bar: a smaller greeting, and one small ink button among quiet words. */
+.f-head h1 { font: 600 24px/1.2 var(--font); letter-spacing: -.02em; }
+.f-head .f-verdict { color: var(--text-3); font-size: 14px; }
+.f-act { height: 32px; gap: 6px; padding: 0 10px; border-radius: 8px; color: var(--text-2); font: 500 13px/1 var(--font); }
+.f-act svg { width: 16px; height: 16px; color: var(--text-3); }
+.f-act.primary { margin-left: 4px; padding: 0 12px 0 10px; border-radius: 8px; background: var(--primary); color: var(--primary-text); font-weight: 500; }
+@media (hover: hover) and (pointer: fine) {
+  .f-act.primary:hover { background: color-mix(in srgb, var(--primary) 84%, var(--surface)); }
+  .f-act:not(.primary):hover { color: var(--text); }
+}
+@media (pointer: coarse) { .f-act { height: 40px; } }
+
+/* The PC's views in grey words; what's on is ink. */
+.f-pc-tools > :is(button, a) { font-size: 12px; }
+.f-pc-tools button[aria-pressed="true"] { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .f-pc-tools button[aria-pressed="true"]:hover { color: var(--text); } }
+
+/* The parts as task rows: its kind in grey over the model, the reading small at the right, hairlines between. */
+.f-block { padding: 9px 0; }
+.f-block-type { color: var(--text-3); font: 400 12px/1.35 var(--font); }
+.f-block-name { color: var(--text); font: 500 13px/1.35 var(--font); }
+.f-block-temp { color: var(--text-2); font: 500 13px/1 var(--font); font-variant-numeric: tabular-nums; }
+.f-block-temp .f-blip { width: 5px; height: 5px; background: var(--text-3); }
+.f-block-temp .f-blip.hot { background: var(--look); }
+.f-block + .f-block { border-top-color: var(--hair); }
+@media (hover: hover) and (pointer: fine) {
+  .f-block:hover .f-block-name { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+}
+
+/* Cards: white tiles on the grey page, set apart by tone alone as Apple does; their labels quiet, their figures at reading size. */
+.dw[data-frame="tile"] { padding: 16px 18px; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+.dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 { color: var(--text-3); font: 500 12px/16px var(--font); letter-spacing: 0; }
+.dw .pl-figure { margin-top: 8px; gap: 6px; }
+.dw .pl-figure b { font: 500 26px/1.1 var(--font); letter-spacing: -.02em; }
+.dw .pl-figure span, .dw .pl-figure.look span { color: var(--text-3); font: 400 13px/1 var(--font); }
+.dw .pl-head .f-faint { color: var(--text-3); font-size: 13px; }
+@container wbox (max-height: 260px) { .dw .pl-figure b { font-size: 24px; } }
+@container wbox (min-height: 261px) {
+  .f-list .pl-figure b { font-size: clamp(24px, min(6cqi, 8cqh), 28px); }
+  .f-list .pl-figure span { font-size: 13px; }
+}
+.pl-stat b, .f-live-list > li > b { font: 500 24px/1.1 var(--font); letter-spacing: -.02em; }
+
+/* Health: a thin ink ring and the score in medium. Red only when the score is poor. */
+
+/* Things to look at as task rows: the title, its why in grey, a small mark, and a hairline between. */
+.f-todo-row { padding: 10px 8px; border-radius: 8px; }
+.f-todo-list > li + li { position: relative; }
+.f-todo-list > li + li::before { content: ""; position: absolute; top: 0; left: 8px; right: 8px; height: 1px; background: var(--hair); }
+.f-todo-row b { font-size: 13.5px; }
+.f-todo-row small, .f-todo-row small.f-todo-fig { color: var(--text-3); font-size: 12.5px; line-height: 18px; }
+.f-todo-ico::before { background: var(--text-3); }
+.f-todo-row:is(.warn, .bad) .f-todo-ico::before { background: var(--look); }
+.f-todo-asks { margin-top: 8px; padding-top: 10px; border-top-color: var(--hair); }
+.f-todo-asks > div { gap: 0; }
+.f-todo-asks h3 { color: var(--text-3); font: 500 12px/16px var(--font); }
+.f-todo-asks button { color: var(--text-2); font-weight: 400; }
+@media (hover: hover) and (pointer: fine) { .f-todo-asks button:hover { color: var(--text); } }
+
+/* Temperatures: grey ranges on a light track. Today and the hottest day are ink; the hottest keeps its red dot. */
+.pl-fc-row { border-top-color: var(--hair); }
+.pl-fc-day, .pl-fc-lo, .pl-fc-hi { font-size: 13px; }
+.pl-fc-track { height: 6px; background: var(--s-dim); }
+.pl-fc-range { background: var(--ink-mid); }
+.pl-fc-dot { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; box-shadow: 0 0 0 1.5px var(--text-2); }
+.pl-fc-row.today:not(.top) .pl-fc-range, .pl-fc-row.top .pl-fc-range { background: var(--text); }
+.pl-fc-row.today:not(.top) .pl-fc-dot, .pl-fc-row.top .pl-fc-dot { box-shadow: 0 0 0 1.5px var(--text); }
+.pl-fc-row.top .pl-fc-range::after { right: -4px; width: 8px; height: 8px; margin-top: -4px; }
+.pl-fc-key i { width: 7px; height: 7px; box-shadow: 0 0 0 1.5px var(--text-2); }
+
+/* Storage: the system drive in ink, the next in grey, free space the track. */
+.f-store { --st-0: var(--text); --st-1: var(--ink-mid); --st-2: var(--s-dim); }
+.f-store-bar { height: 8px; }
+.f-store-list i { width: 6px; height: 6px; }
+
+/* Fans: quiet grey dots, the fastest column in ink. */
+.bl-fans { --s-c: var(--s-dim); --s-a: var(--ink-mid); --s-mark-a: var(--ink-mid); --s-b: var(--ink-mid); }
+.bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--text); }
+
+/* Evenings: light grey sessions with ink words, the background task a hairline outline, the hot one a red dot. */
+.pl-tl-row { border-top-color: var(--hair); }
+.pl-tl-lane, .pl-tl[data-style="pills"] .pl-tl-lane { --hour: var(--hair); }
+.pl-tl-pill { height: min(26px, calc(100% - 10px)); font-weight: 500; }
+.pl-tl-pill.played, .pl-tl-pill.hot { --ev: var(--quiet-fill); --ev-ink: var(--text); }
+.pl-tl-pill.background { --ev: var(--surface); --ev-ink: var(--text-3); box-shadow: inset 0 0 0 1px var(--line); }
+.pl-tl-pill > b { color: var(--text-2); }
+.pl-tl-pill.hot > b { height: 18px; color: var(--look-text); }
+.pl-tl-pill .pl-tl-dot, .dw[data-frame="open"] .pl-tl-pill .pl-tl-dot { width: 6px; height: 6px; box-shadow: none; }
+
+/* The blue take: Rig's blue as the selective highlight, on the quiet monochrome look. */
+.f-act.primary { background: var(--accent); color: var(--accent-text); }
+.pl-fc-row.today:not(.top) .pl-fc-range { background: var(--accent); }
+.pl-fc-row.today:not(.top) .pl-fc-dot { box-shadow: 0 0 0 1.5px var(--accent); }
+.f-store { --st-0: var(--accent); }
+.bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--accent); }
+
+/* Health: its name small with its icon like every other widget, and the ring with the score inside it as large as the
+   tile allows. The ring is the accent, red only when the score is poor, and draws itself in once when Home opens. */
+.dw .f-hcard {
+  height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "head link" "dial dial" "parts parts"; column-gap: 12px; row-gap: 10px;
+}
+.f-hcard > .pl-head { grid-area: head; }
+.f-hcard > .f-link { grid-area: link; align-self: center; font-size: 13px; }
+.f-hcard-why { grid-area: why; display: none; }
+.f-hcard .f-hparts { grid-area: parts; display: grid; gap: 0; margin: 0; padding: 0; border-top: 0; }
+.f-hcard .f-hparts[data-auto] { display: none; }
+.f-hcard .f-hparts > li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; font-weight: 500; }
+.f-hcard .f-hparts > li > span { color: var(--text-2); font-size: 13px; }
+.f-hcard .f-hparts > li > b { color: var(--text); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.f-hcard .f-hparts > li:is(.warn, .bad) > b { color: var(--look); }
+.f-hcard .f-hparts > li > :is(i, small) { display: none; }
+.f-hcard-dial { --d: min(100cqi, calc(100cqh - 36px)); grid-area: dial; position: relative; place-self: center; width: var(--d); height: var(--d); min-height: 0; }
+/* The ring is the button that opens what the score is made of. */
+button.f-hcard-dial { padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; font: inherit; cursor: pointer; transition: transform 160ms var(--ease-out); }
+button.f-hcard-dial:active { transform: scale(.97); }
+button.f-hcard-dial:focus-visible { outline-offset: 4px; }
+@media (hover: hover) and (pointer: fine) { button.f-hcard-dial:hover .tr { stroke: var(--line-strong); } }
+@media (prefers-reduced-motion: reduce) { button.f-hcard-dial { transition: none; } }
+.f-hcard-dial svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.f-hcard-dial circle { fill: none; stroke-width: 5; }
+.f-hcard-dial .tr { stroke: var(--s-dim); }
+.f-hcard-dial .vl { stroke: var(--accent); stroke-linecap: round; animation: f-dial-in 600ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.f-hcard[data-level="look"] .f-hcard-dial .vl { stroke: var(--look); }
+@keyframes f-dial-in { from { stroke-dasharray: 0 100; } }
+@media (prefers-reduced-motion: reduce) { .f-hcard-dial .vl { animation: none; } }
+.f-hcard-ring { display: block; width: 100%; height: 100%; }
+.f-hcard-dial > div, .f-hcard-ring > div { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; }
+.f-hcard-dial b { color: var(--text); font: 600 calc(var(--d) * .3)/1 var(--font); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.f-hcard-dial span { color: var(--text-3); font-size: 13px; font-weight: 500; }
+.f-hcard.unscored .f-hcard-dial b { color: var(--text-3); font-size: calc(var(--d) * .14); }
+/* Wide: the ring the tile's full height on the left; beside it the name, what the score is missing, and the readings. */
+@container wbox (min-aspect-ratio: 3 / 2) {
+  .dw .f-hcard { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto auto auto 1fr; grid-template-areas: "dial ." "dial head" "dial why" "dial parts" "dial link" "dial ."; column-gap: clamp(24px, 6cqi, 48px); row-gap: 10px; }
+  .f-hcard-dial { --d: min(100cqh, 48cqi); }
+  .f-hcard-dial circle { stroke-width: 4; }
+  .f-hcard-why { display: block; max-width: 34ch; color: var(--text); font: 500 clamp(15px, 3.2cqi, 18px)/1.4 var(--font); letter-spacing: -.01em; text-wrap: pretty; }
+  .f-hcard > .f-link { align-self: start; justify-self: start; margin-top: 4px; }
+}
+/* Health as a small square: the name and the ring keep the room. The way to the readings is in what the ring opens,
+   not an arrow with no words. */
+@container wbox (max-width: 200px) {
+  .f-hcard > .f-link { display: none; }
+  .dw .f-hcard { row-gap: 6px; }
+}
+/* In the phone's list nothing sets the card's height: the ring keeps a size of its own, with why beside it. */
+.dash[data-cols="1"] .dw .f-hcard { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head link" "dial why" "parts parts"; column-gap: 20px; }
+.dash[data-cols="1"] .f-hcard-dial { --d: 136px; place-self: center start; }
+.dash[data-cols="1"] .f-hcard-why { display: block; align-self: center; color: var(--text); font: 500 15px/1.4 var(--font); text-wrap: pretty; }
+/* Storage as a small square: how much is free closes it, in place of the list of drives. */
+@container wbox (max-width: 200px) {
+  .f-store .f-store-list { display: none; }
+  .f-store[data-style="bar"] .f-store-free { display: grid; gap: 4px; margin-top: auto; }
+  .f-store-free b { color: var(--text); font: 600 20px/1.1 var(--font); letter-spacing: -.02em; }
+  .f-store-free span { color: var(--text-3); font-size: 13px; font-weight: 500; }
+}

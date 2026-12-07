@@ -94,6 +94,44 @@ describe("Sign-in screen", () => {
     expect(onSkip).toHaveBeenCalled();
   });
 
+  it("never shows a failed request's raw text, and drops the old error on switching to Create account", async () => {
+    const signInEmail = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<SignIn client={{ kind: "web", signInEmail } as unknown as RigClient} onDone={() => {}} />);
+    fill("jo@example.com", "correct horse");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Rig couldn't reach its server. Check your internet connection and try again.");
+    fireEvent.click(screen.getByRole("button", { name: "Create one" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says the demo has nothing to sign in to, with the way back, instead of a form that can't work", () => {
+    render(<SignIn client={{ kind: "demo" } as unknown as RigClient} onDone={() => {}} />);
+    expect(screen.getByText("This is the demo, so there's nothing to sign in to.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to the demo" }).getAttribute("href")).toBe("#overview");
+    expect(screen.queryByLabelText("Password")).toBeNull();
+  });
+
+  it("says it's waiting for the browser, and starts again with a new code", async () => {
+    const signInWithBrowser = vi.fn()
+      .mockResolvedValueOnce({ code: "W4XKLL2V", url: "https://rig.app/device", done: new Promise<never>(() => {}) })
+      .mockResolvedValueOnce({ code: "QQ7TTP3M", url: "https://rig.app/device", done: new Promise<never>(() => {}) });
+    render(<SignIn client={{ kind: "desktop", signInWithBrowser } as unknown as RigClient} onDone={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with your browser" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Waiting for you to approve in the browser…");
+    expect(screen.getByRole("link", { name: "https://rig.app/device" }).getAttribute("href")).toBe("https://rig.app/device");
+    expect(screen.getByRole("button", { name: "Copy sign-in address" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+    await waitFor(() => expect(screen.getByLabelText("Sign-in code").textContent).toBe("QQ7TTP3M"));
+  });
+
+  it("goes back to the button with what happened when the code runs out", async () => {
+    const signInWithBrowser = vi.fn(async () => ({ code: "W4XKLL2V", url: "https://rig.app/device", done: Promise.reject(new Error("The sign-in code ran out. Try again.")) }));
+    render(<SignIn client={{ kind: "desktop", signInWithBrowser } as unknown as RigClient} onDone={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with your browser" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("The sign-in code ran out. Try again.");
+    expect(screen.getByRole("button", { name: "Sign in with your browser" })).toBeTruthy();
+  });
+
   it("shows only the logo and the art beside the form, with no headline", () => {
     const client = { kind: "web", signInEmail: vi.fn() } as unknown as RigClient;
     render(<SignIn client={client} onDone={() => {}} />);

@@ -14,6 +14,7 @@ import { makeBoard } from "./board3d";
 import { bakeRoom, redrawOnRestore } from "./room3d";
 import { makeCase, makePsu } from "./case3d";
 import { BOARD, LAPTOP, makeLaptopBody } from "./laptop3d";
+import { makeTable, type TableTones } from "./table3d";
 
 export interface SceneTheme {
   bg: string; floor: string; caseColor: string; trim: string; glass: string; glassOpacity: number;
@@ -35,6 +36,10 @@ export interface SceneTheme {
   glow?: number; glowBlend?: "add" | "normal";
   /** Colored light inside the case, in the PC's accent color. */
   interior?: number;
+  /** How dark the two shaded steps of the ink look are, 0 to 255 (white is unshaded). Near 255 the PC is a line drawing: flat fills, form carried by its outlines. */
+  shade?: [number, number];
+  /** The tabletop the PC stands on, in two flat tones. */
+  table?: TableTones;
   /** Turntable the PC stands on. */
   pedestal?: string; pedestalRim?: number;
   /** "real": metal, plastic, glass and wood that catch the light like the real parts. "ink" (default): flat toon shading with outlines. */
@@ -58,6 +63,13 @@ export interface PCScene {
   setSpin(v: boolean): void;
   /** The unit the part labels show temperatures in. */
   setTempUnit(unit: TempUnit): void;
+  /** Lights a part up and keeps it lit, without showing it alone: a page's own pick, such as a pin or a ruler on Home. */
+  mark(id: string | null): void;
+  /**
+   * Where each part's anchor is on the stage, every time the view is drawn, so a page can pin its own marks to the parts.
+   * Returns a function that stops it.
+   */
+  watch(f: (points: LabelPoint[]) => void): () => void;
   /** Triangles and draw calls in the last frame. */
   stats(): { triangles: number; calls: number };
   dispose(): void;
@@ -115,8 +127,9 @@ export function createScene(
   const layer = document.createElement("div");
   layer.className = "scene-labels";
   container.appendChild(layer);
-  // Pointing at a label lights its part, as pointing at the part does.
-  const labels = createSceneLabels(layer, { onPick: (id) => select(id), onHover: (id) => hoverFromScene(id) });
+  // Pointing at a label lights its part, as pointing at the part does. The parts list beside the view is the keyboard's
+  // way to each part, so the labels aren't Tab stops a second time.
+  const labels = createSceneLabels(layer, { onPick: (id) => select(id), onHover: (id) => hoverFromScene(id), keyboard: false });
 
   const scene = new THREE.Scene();
   scene.environment = bakeRoom(renderer);
@@ -161,6 +174,10 @@ export function createScene(
   shadowFloor.receiveShadow = true;
   shadowFloor.visible = false;
   scene.add(shadowFloor);
+  // The tabletop the PC stands on: its top just under the shadows.
+  const table = makeTable("y");
+  scene.add(table.mesh);
+  const TABLE_T = 0.08;
   // Soft contact shadow under the PC, like a product photo
   const blobTex = (() => {
     const c = document.createElement("canvas");
@@ -231,7 +248,7 @@ export function createScene(
     pc: null as PC | null,
     theme: null as SceneTheme | null,
     exploded: false, heat: false,
-    selected: null as string | null, hovered: null as string | null,
+    selected: null as string | null, hovered: null as string | null, marked: null as string | null,
     /** The part shown alone: the picked one. Everything else is put away until it's let go. */
     solo: null as string | null,
     explodeT: 0,
@@ -732,6 +749,9 @@ export function createScene(
     floor.visible = !th.transparent;
     shadowFloor.visible = false;
     hemi.intensity = th.hemi; key.intensity = th.key; rim.intensity = th.rim;
+    const [shadeLo, shadeMid] = th.shade ?? [96, 178];
+    toonRamp.image.data.set([shadeLo, shadeMid, 255]);
+    toonRamp.needsUpdate = true;
     rim.color.set(th.rimColor ?? "#ffffff");
     renderer.toneMappingExposure = (th.exposure ?? 1) * (th.finish === "real" ? 1.15 : 1);
     (shadowFloor.material as THREE.ShadowMaterial).opacity = (th.shadow ?? 0.3) * 0.55;
@@ -749,6 +769,9 @@ export function createScene(
     pedMat.color.set(th.pedestal ?? "#ffffff");
     rimMat.color.set(th.accent ?? state.pc!.accent);
     rimMat.opacity = th.pedestalRim ?? 0.8;
+    table.setTones(th.transparent && !ped ? th.table : undefined);
+    table.mesh.scale.set(size.x * 1.08 + 0.22, TABLE_T, size.z * 1.12 + 0.24);
+    table.mesh.position.set(mid.x, -TABLE_T / 2 - 0.001, mid.z);
     const sy = ped ? PED_TOP + 0.002 : 0.003;
     blob.scale.set(size.x * 1.9 + 0.8, size.z * 1.45 + 0.8, 1);
     blob.position.set(mid.x, sy, mid.z);
@@ -760,7 +783,7 @@ export function createScene(
     contact.visible = !!th.transparent;
     // Only the PC's own parts get outlines; the stage, shadows and halos stay clean.
     scene.traverse((o) => {
-      if (o instanceof THREE.Mesh && !o.material.userData?.outlineParameters) o.material.userData.outlineParameters = { visible: false };
+      if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (!m.userData?.outlineParameters) m.userData.outlineParameters = { visible: false };
     });
     keepPart(fade.kept);
     applyHighlights();
@@ -778,6 +801,11 @@ export function createScene(
     });
     if (box3.isEmpty()) box3.copy(bb);
     for (let i = 0; i < 8; i++) fitPts.push({ v: new THREE.Vector3(i & 1 ? box3.max.x : box3.min.x, i & 2 ? box3.max.y : box3.min.y, i & 4 ? box3.max.z : box3.min.z), x: true, y: true });
+    // The tabletop's front edge stays in view under the PC; its sides may run off past the box.
+    if (table.mesh.visible) {
+      const tp = table.mesh.position, ts = table.mesh.scale;
+      for (let i = 0; i < 4; i++) fitPts.push({ v: new THREE.Vector3(tp.x + (i & 1 ? 0.5 : -0.5) * ts.x, -TABLE_T, tp.z + (i & 2 ? 0.5 : -0.5) * ts.z), x: true, y: true });
+    }
     if (ped) for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2;
       for (const [k, x, y] of [[1.02, false, true], [0.62, true, false]] as const) {
@@ -790,14 +818,15 @@ export function createScene(
 
   // ---------- framing ----------
   // A page can ask for the PC to fill a box inside the stage, through CSS on the stage:
-  // --fit-inset (top right bottom left, in px) and --fit-x (0 hugs the box's left, 0.5 centres it).
+  // --fit-inset (top right bottom left, in px), --fit-x (0 hugs the box's left, 0.5 centres it), --fit-y (0 hugs its
+  // top, 1 its bottom) and --fit-sway (how far, in radians, the slow turn is allowed for, so the PC never leaves it).
   // Without it the camera keeps its designed distance.
   const fitPts: { v: THREE.Vector3; x: boolean; y: boolean }[] = [];
   const model = new THREE.Sphere();
   /** Moving the view stops at the PC's edges, so it can't be slid out of sight. */
   const panBox = new THREE.Box3();
   const fitCam = new THREE.PerspectiveCamera();
-  let fit: { t: number; r: number; b: number; l: number; x: number } | null = null;
+  let fit: { t: number; r: number; b: number; l: number; x: number; y: number; sway: number } | null = null;
   let fitD = 0;
   let stageW = 0, stageH = 0, foot = 0;
   const SWAY = 0.32;
@@ -814,15 +843,19 @@ export function createScene(
     const room = labels.room(container.clientWidth);
     if (!raw && !room) { fit = null; return; }
     const [t, r = t, b = t, l = r] = raw ? raw.split(/\s+/).map(parseFloat) : [36, 36, 36, 36];
-    const x = parseFloat(cs.getPropertyValue("--fit-x"));
-    fit = { t: t + (room?.t ?? 0), r: r + (room?.r ?? 0), b: b + (room?.b ?? 0) + (room ? foot : 0), l: l + (room?.l ?? 0), x: Number.isFinite(x) ? x : 0.5 };
+    const x = parseFloat(cs.getPropertyValue("--fit-x")), y = parseFloat(cs.getPropertyValue("--fit-y")), sway = parseFloat(cs.getPropertyValue("--fit-sway"));
+    fit = {
+      t: t + (room?.t ?? 0), r: r + (room?.r ?? 0), b: b + (room?.b ?? 0) + (room ? foot : 0), l: l + (room?.l ?? 0),
+      x: Number.isFinite(x) ? x : 0.5, y: Number.isFinite(y) ? y : 0.5, sway: Number.isFinite(sway) ? sway : SWAY,
+    };
   }
 
   // The PC's outline on screen from a camera dist away along dir, over the whole of the slow sway.
   const _p = new THREE.Vector3(), _d = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   function footprint(dir: THREE.Vector3, dist: number, w: number, h: number) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const a of [-SWAY, 0, SWAY]) {
+    const sway = fit?.sway ?? SWAY;
+    for (const a of [-sway, 0, sway]) {
       fitCam.position.copy(framing!.target).addScaledVector(_d.copy(dir).applyAxisAngle(UP, a), dist);
       fitCam.lookAt(framing!.target);
       fitCam.updateMatrixWorld();
@@ -855,7 +888,7 @@ export function createScene(
       o = footprint(dir, dist, w, h);
     }
     fitD = dist;
-    const ox = fit.l + (bw - (o.x1 - o.x0)) * fit.x - o.x0, oy = fit.t + (bh - (o.y1 - o.y0)) / 2 - o.y0;
+    const ox = fit.l + (bw - (o.x1 - o.x0)) * fit.x - o.x0, oy = fit.t + (bh - (o.y1 - o.y0)) * fit.y - o.y0;
     camera.setViewOffset(w, h, -ox, -oy, w, h);
     // A part shown alone keeps its own framing (focusOn).
     if (state.solo) return;
@@ -941,7 +974,7 @@ export function createScene(
         }
         // The part pointed at, or picked, takes the highlight color. A part shown alone needs none.
         const isSel = state.selected === e.partId;
-        const isHov = state.hovered === e.partId;
+        const isHov = state.hovered === e.partId || state.marked === e.partId;
         if ((isSel || isHov) && !state.solo && !m.userData.glow) {
           m.emissive.set(theme().highlight);
           m.emissiveIntensity = isSel ? 0.6 : 0.5;
@@ -972,6 +1005,7 @@ export function createScene(
     const th = theme();
     pedestal.visible = !!th.pedestal && standing > 0;
     blob.visible = contact.visible = !!th.transparent && standing > 0;
+    table.mesh.visible = !!th.table && !!th.transparent && !th.pedestal && standing > 0;
     floor.visible = !th.transparent && standing > 0;
     pedMat.transparent = standing < 1;
     pedMat.opacity = standing;
@@ -1101,7 +1135,9 @@ export function createScene(
       points.push({ id, x, y, behind: l.hidden, off: _s.z > 1 || x < -0.05 * w || x > 1.05 * w || y < -0.05 * h || y > 1.05 * h });
     }
     labels.layout(points, { width: w, height: h, box: modelBox(w, h), hovered: state.hovered, selected: state.selected, foot });
+    for (const f of watchers) f(points);
   }
+  const watchers = new Set<(points: LabelPoint[]) => void>();
   document.fonts?.ready.then(() => { refreshLabels(); invalidate(); });
 
   // The PC's outline on screen, from its bounds (kept until the build or the explode changes).
@@ -1228,7 +1264,7 @@ export function createScene(
     }
     if (spin && !camAnim && !dragging && !reducedMotion() && awake()) {
       spinT += dt;
-      const off = Math.sin(spinT * 0.35) * SWAY;
+      const off = Math.sin(spinT * 0.35) * (fit?.sway ?? SWAY);
       const d = off - spinOff;
       spinOff = off;
       const v = camera.position.clone().sub(controls.target);
@@ -1310,6 +1346,18 @@ export function createScene(
     setZoomable(v) { controls.enableZoom = v; controls.enablePan = v; },
     setSpin(v) { spin = v; spinT = 0; spinOff = 0; invalidate(); },
     setTempUnit(unit) { state.tempUnit = unit; refreshLabels(); invalidate(); },
+    mark(id) {
+      const next = id && parts()[id] ? id : null;
+      if (next === state.marked) return;
+      state.marked = next;
+      applyHighlights();
+      invalidate();
+    },
+    watch(f) {
+      watchers.add(f);
+      labelsChanged();
+      return () => { watchers.delete(f); };
+    },
     dispose() {
       gone = true;
       cancelAnimationFrame(raf);

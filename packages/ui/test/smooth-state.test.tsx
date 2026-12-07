@@ -40,7 +40,7 @@ describe("Steady interactions", () => {
   it("names the change it just made, with Undo beside it", async () => {
     await show("changes");
     fireEvent.click(await screen.findByRole("button", { name: /^Review: / }));
-    fireEvent.click(await screen.findByRole("button", { name: "Make this change" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Apply/ }));
     expect(await screen.findByText("Done: Set LG 27GP850 to 165 Hz.", {}, { timeout: 3000 })).toBeTruthy();
   });
 
@@ -79,14 +79,16 @@ describe("Steady interactions", () => {
   });
 
   it("goes back to where the Logs list was scrolled after a recording", async () => {
-    await show("logs");
+    await show("recorded");
     const scrolls: number[] = [];
     window.scrollTo = ((_x: number, y: number) => { scrolls.push(y); }) as typeof window.scrollTo;
     Object.defineProperty(window, "scrollY", { configurable: true, value: 640 });
+    window.dispatchEvent(new Event("scroll"));
     fireEvent.click(await screen.findByRole("button", { name: /Watch temperatures, load and Windows events while you play/ }));
     await screen.findByText("Heat most likely set it off");
     expect(scrolls.at(-1)).toBe(0);
-    fireEvent.click(screen.getByRole("button", { name: "Logs" }));
+    // The back link names the tab it goes back to.
+    fireEvent.click(screen.getByRole("button", { name: "Recordings" }));
     await waitFor(() => expect(scrolls.at(-1)).toBe(640));
     Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
   });

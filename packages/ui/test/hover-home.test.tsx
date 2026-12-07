@@ -35,37 +35,35 @@ describe("hover cards on Home", () => {
   afterEach(() => cleanup());
 
   it("reads a day of temperatures from each style", async () => {
-    expect(await hover([{ kind: "temps", style: "caps" }], ".pl-cap-col")).toMatch(/^Today(Idle\d+°)?(Gaming\d+°)?Peak\d+°/);
-    cleanup();
-    expect(await hover([{ kind: "temps", style: "big" }], ".pl-big-day", (els) => els[0])).toMatch(/^[A-Z][a-z]+day(Idle\d+°)?(Gaming\d+°)?Peak\d+°/);
+        expect(await hover([{ kind: "temps", style: "big" }], ".pl-big-day", (els) => els[0])).toMatch(/^[A-Z][a-z]+day(Idle\d+°)?(Gaming\d+°)?Peak\d+°/);
   });
 
   it("names the hottest day when the pointer is on it", async () => {
-    showOnly([{ kind: "temps", style: "caps" }]);
+    showOnly([{ kind: "temps", style: "big" }]);
     render(<RigApp client={new DemoClient()} />);
-    await waitFor(() => expect(document.querySelector(".pl-cap.top")).not.toBeNull());
-    fireEvent.pointerEnter(document.querySelector(".pl-cap.top")!.closest(".pl-cap-col")!);
-    await waitFor(() => expect(card()).toMatch(/The hottest of the 7 days$/));
+    await waitFor(() => expect(document.querySelectorAll(".pl-big-day").length).toBe(7));
+    const said: string[] = [];
+    for (const day of document.querySelectorAll(".pl-big-day")) {
+      fireEvent.pointerEnter(day);
+      await waitFor(() => expect(card()).toMatch(/Peak\d+°/));
+      said.push(card()!);
+      fireEvent.pointerLeave(day);
+    }
+    expect(said.filter((t) => /The hottest of the 7 days$/.test(t))).toHaveLength(1);
   });
 
-  it("gives a fan slice's fastest speed and a fan ring's share of its top", async () => {
-    expect(await hover([{ kind: "fans", style: "dots" }], ".pl-dots > g", (els) => els[els.length - 2])).toMatch(/^[A-Z][a-z]+day .+Fastest fan[\d,]+ rpm/);
-    cleanup();
-    expect(await hover([{ kind: "fans", style: "bars" }], ".pl-bars > g")).toMatch(/Fastest fan[\d,]+ rpmSo far$/);
-    cleanup();
-    expect(await hover([{ kind: "fans", style: "rings" }], ".pl-rings > li", (els) => els[0])).toMatch(/^.+Now[\d,]+ rpmTop speed[\d,]+ rpm\d+% of its top speed$/);
+  it("gives a fan slice's fastest speed", async () => {
+        expect(await hover([{ kind: "fans", style: "bars" }], ".pl-bars > g")).toMatch(/Fastest fan[\d,]+ rpmSo far$/);
   });
 
   it("says when an evening's session started and how long it ran, without a native tooltip", async () => {
-    const text = await hover([{ kind: "evenings", style: "pills" }], ".pl-tl-pill", (els) => els.find((e) => e.textContent?.includes("BG"))!);
+    const text = await hover([{ kind: "evenings", style: "thin" }], ".pl-tl-bar", (els) => els.find((e) => e.textContent?.includes("Baldur"))!);
     expect(text).toMatch(/^Baldur's Gate 3[A-Z][a-z]+day\d{1,2}:\d{2}\s?[AP]MRan for[\d.]+ h/);
     expect(document.querySelector(".pl-tl [title]")).toBeNull();
-    cleanup();
-    expect(await hover([{ kind: "evenings", style: "thin" }], ".pl-tl-bar")).toMatch(/Ran for[\d.]+ h/);
   });
 
   it("lists what holds the health score down, from the ring or the big number", async () => {
-    showOnly([{ kind: "health", style: "ring" }]);
+    showOnly([{ kind: "health", style: "number" }]);
     render(<RigApp client={new DemoClient()} />);
     const ring = await screen.findByRole("img", { name: /^Health \d+ of 100$/ });
     fireEvent.focus(ring);
@@ -85,8 +83,6 @@ describe("hover cards on Home", () => {
 
   it("gives a storage share in GB and against all the space", async () => {
     expect(await hover([{ kind: "storage", style: "bar" }], ".f-store-bar i", (els) => els[0])).toMatch(/^C: WindowsUsed[\d.]+ [GT]BOf all space\d+%$/);
-    cleanup();
-    expect(await hover([{ kind: "storage", style: "ring" }], ".f-store-ring")).toMatch(/^All drivesUsed[\d.]+ [GT]BFree[\d.]+ [GT]B$/);
   });
 
   it("puts a live temperature against where the part slows down", async () => {

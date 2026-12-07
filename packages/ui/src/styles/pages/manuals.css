@@ -1,27 +1,26 @@
 /* ---------- Manuals: on each part in My PC, and the viewer ---------- */
 .mn-hits { list-style: none; margin: 0 -8px; padding: 0; }
-.mn-hit { width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 10px 8px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.mn-hit { width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 10px 8px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .mn-hits li:first-child .mn-hit { border-top-color: transparent; }
-@media (hover: hover) and (pointer: fine) { .mn-hit:hover { border-radius: var(--r-sm); background: var(--surface-2); } }
+@media (hover: hover) and (pointer: fine) { .mn-hit:hover { border-radius: var(--r-sm); background: var(--hover); } }
 .mn-hit-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.mn-hit-top b { font-weight: 600; }
-.mn-page { color: var(--text-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.mn-hit-top b { font-weight: 500; }
+.mn-page { color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
 .mn-snippet { color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
-.mn-snippet mark { padding: 0 2px; border-radius: 4px; background: var(--good-bg); color: var(--text); font-weight: 600; }
+.mn-snippet mark { padding: 0 2px; border-radius: 4px; background: var(--h-yellow-tint); color: var(--text); font-weight: 500; }
 
 .mn-card { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; }
 .mn-card.compact { padding: 0; }
-.mn-title { font-size: 16px; font-weight: 600; letter-spacing: -.02em; overflow-wrap: anywhere; }
-.mn-card.compact .mn-title { font-size: 15px; }
+.mn-title { font: var(--t-title); overflow-wrap: anywhere; }
 .mn-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--text-2); font-size: 13px; }
 .mn-meta span + span::before { content: ""; display: inline-block; width: 3px; height: 3px; margin: 0 10px 3px -7px; border-radius: 50%; background: var(--text-3); }
 .mn-note { padding: 9px 12px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); font-size: 13px; }
 .mn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.mn-actions .danger { border-color: var(--look-text); background: var(--look-text); color: #FFFFFF; }
-.mn-confirm { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; }
-.mn-progress { display: flex; flex-direction: column; gap: 8px; color: var(--text-2); font-size: 13.5px; }
+.mn-actions .danger { border-color: var(--red-text); background: transparent; color: var(--red-text); }
+.mn-confirm { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.mn-progress { display: flex; flex-direction: column; gap: 8px; color: var(--text-2); font-size: 13px; }
 .mn-progress .bar { height: 6px; }
-.mn-progress .bar i { background: var(--good-mark); transition: transform 200ms linear; }
+.mn-progress .bar i { background: var(--data-mark); transition: transform 200ms linear; }
 
 /* The title, with a three-dots menu for replacing or removing the manual. */
 .mn-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -30,17 +29,18 @@
 .mn-title-row .more { margin: -7px -6px -7px 0; }
 
 /* A part's manual as a row of the Manuals tab: its name in bold, one grey line, the buttons on the right of the name. */
-.mn-row { padding: 16px 0; }
+.mn-row { padding: 10px 8px; border-radius: var(--r-sm); transition: background-color 120ms ease; }
+@media (hover: hover) and (pointer: fine) { .mt-list > .mn-row:not(.mt-add):hover { background: var(--hover); } }
 .mn-row .mn-card { gap: 10px; padding: 0; }
 .mn-row-main { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 16px; }
 .mn-row-body { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.mn-row .mn-title { font-size: inherit; letter-spacing: normal; }
+.mn-row .mn-title { font-size: 14px; font-weight: 500; }
 .mn-row .mn-meta { color: var(--text-3); font-size: 13px; }
 .mn-row-acts { flex: none; display: flex; align-items: center; gap: 6px; }
 .mn-row-acts .more { margin-right: -6px; }
 .mn-row .mn-form, .mn-row .mn-confirm { max-width: 640px; }
 .mn-bar { max-width: 320px; height: 4px; }
-.mn-bar i { background: var(--good-mark); transition: transform 200ms linear; }
+.mn-bar i { background: var(--data-mark); transition: transform 200ms linear; }
 /* In a row, the grey line wraps like a sentence, and each dot stays at the end of the words before it. */
 :is(.mn-row, .row-meta) .mn-meta { display: inline; }
 .row-meta .mn-meta { color: inherit; font-size: inherit; }
@@ -52,15 +52,14 @@
 }
 
 
-.mn-form { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; }
+.mn-form { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
 .mn-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 10px; }
 .mn-fields.three { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr); }
-.mn-fields .input { width: 100%; min-width: 0; height: 38px; font-size: 14px; }
-.mn-hint { font-size: 12.5px; }
+.mn-fields .input { width: 100%; min-width: 0; }
+.mn-hint { font-size: 12px; }
 
-.mn-part { display: flex; flex-direction: column; gap: 14px; }
 .mn-related { display: flex; flex-direction: column; gap: 8px; }
-.mn-ref { align-self: flex-start; font-size: 13.5px; font-weight: 500; }
+.mn-ref { align-self: flex-start; font-size: 13px; font-weight: 500; }
 
 /* ---------- Viewer ---------- */
 .mv-scrim { position: fixed; inset: 0; z-index: 55; display: grid; place-items: center; padding: 20px; background: var(--scrim); }
@@ -75,19 +74,19 @@
 .mv-close { width: 36px; padding: 0; font-size: 15px; }
 .mv-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); }
 .mv-rail { min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow: auto; padding: 14px; border-right: 1px solid var(--line); }
-.mv-find input { width: 100%; height: 36px; padding: 0 10px; border: 0; border-radius: 8px; outline: none; background: var(--surface-2); color: var(--text); font: inherit; font-size: 13.5px; }
+.mv-find input { width: 100%; height: 36px; padding: 0 10px; border: 0; border-radius: var(--r-sm); outline: none; background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; }
 .mv-find input:focus-visible { box-shadow: 0 0 0 1.5px var(--text-2); }
 .mv-find { display: flex; flex-direction: column; gap: 8px; }
 .mv-find .mn-hits { margin: 0 -6px; }
-.mv-find .mn-hit { padding: 8px 6px; font-size: 12.5px; }
+.mv-find .mn-hit { padding: 8px 6px; font-size: 12px; }
 .mv-none { font-size: 13px; }
 .mv-rail-h { padding: 6px 4px 0; }
 .mv-diagrams { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.mv-diagrams button { width: 100%; display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; border: 0; border-radius: 0; box-shadow: inset 2px 0 0 transparent; background: transparent; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
-@media (hover: hover) and (pointer: fine) { .mv-diagrams button:hover { background: var(--surface-2); } }
-.mv-diagrams button[aria-current="page"] { box-shadow: inset 2px 0 0 var(--text); font-weight: 600; }
+.mv-diagrams button { width: 100%; display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .mv-diagrams button:not([aria-current="page"]):hover { background: var(--hover); } }
+.mv-diagrams button[aria-current="page"] { background: var(--sel); font-weight: 500; }
 .mv-diagrams button[aria-current="page"] .faint { color: var(--text-2); }
-.mv-rail-note { font-size: 12.5px; }
+.mv-rail-note { font-size: 12px; }
 .mv-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
 .mv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .mv-pager,
@@ -95,20 +94,20 @@
 .mv-icon { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: 500 18px var(--font); cursor: pointer; }
 .mv-icon svg { width: 18px; height: 18px; }
 .mv-icon:disabled { color: var(--text-3); opacity: .5; cursor: default; }
-.mv-text-btn { height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: 500 13.5px var(--font); cursor: pointer; }
+.mv-text-btn { height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: 500 13px var(--font); cursor: pointer; }
 .mv-text-btn:disabled { opacity: .5; cursor: default; }
 @media (hover: hover) and (pointer: fine) { .mv-icon:not(:disabled):hover, .mv-text-btn:not(:disabled):hover { background: var(--surface-2); color: var(--text); } }
 .mv-zoom { padding-left: 14px; border-left: 1px solid var(--line); }
 .mv-zoom-level { min-width: 48px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .mv-pagebox { display: flex; align-items: center; gap: 6px; font-size: 13px; }
-.mv-pagebox input { width: 40px; height: 30px; padding: 0 4px; border: 0; border-radius: 6px; outline: none; background: var(--surface-2); color: var(--text); font: inherit; font-size: 13.5px; text-align: center; }
+.mv-pagebox input { width: 40px; height: 30px; padding: 0 4px; border: 0; border-radius: 6px; outline: none; background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; text-align: center; }
 .mv-pagebox input:focus-visible { box-shadow: 0 0 0 1.5px var(--text-2); }
 .mv-ask { margin-left: auto; }
 .mv-page { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 18px; }
 .mv-page.zoomed { overflow: scroll; }
-.mv-canvas { display: block; margin: 0 auto; border-radius: 4px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(27, 27, 31, .12), 0 8px 24px rgba(27, 27, 31, .08); }
+.mv-canvas { display: block; margin: 0 auto; border-radius: 4px; background: var(--paper); box-shadow: var(--shadow-paper); }
 .mv-canvas.drawing { opacity: .6; }
-.mv-drawing { position: absolute; top: 26px; left: 50%; translate: -50% 0; padding: 6px 12px; border-radius: var(--r-pill); background: var(--surface); color: var(--text-2); font-size: 12.5px; box-shadow: var(--shadow-lg); }
+.mv-drawing { position: absolute; top: 26px; left: 50%; translate: -50% 0; padding: 6px 12px; border-radius: var(--r-sm); background: var(--surface); color: var(--text-2); font-size: 12px; box-shadow: var(--shadow-lg); }
 .mv-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 40px 20px; color: var(--text-2); text-align: center; }
 .mv-body > .mv-empty,
 .mv > .mv-empty { flex: 1; }
@@ -148,15 +147,15 @@
 .mn-open-icon svg { fill: none; }
 .mn-title-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color 160ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .mn-title-link:hover { text-decoration-color: currentColor; } }
-.mn-rel-title { min-width: 0; color: var(--text-2); font-size: 13.5px; font-weight: 500; }
+.mn-rel-title { min-width: 0; color: var(--text-2); font-size: 13px; font-weight: 500; }
 .mn-read { align-self: flex-start; }
 .mn-add-own { align-self: flex-start; }
-.mn-count { color: var(--text-3); font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.mn-count { color: var(--text-3); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .mn-chev { width: 16px; height: 16px; flex: none; color: var(--text-3); transition: transform 160ms var(--ease-out); }
 .mn-chev.open { transform: rotate(90deg); }
 .mn-outline { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
 .mn-og { border-bottom: 1px solid var(--line); }
-.mn-og-head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.mn-og-head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
 .mn-og-head .mn-count { margin-left: auto; }
 .mn-secs { list-style: none; margin: 0 -10px 0 14px; padding: 0 0 6px; }
 .mn-sec { width: 100%; display: flex; align-items: baseline; gap: 12px; padding: 6px 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
@@ -164,15 +163,68 @@
 .mn-sec-p { flex: none; color: var(--text-3); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .mn-sec:hover { background: var(--surface-2); } }
 
-/* The ask box stays at the bottom: it sits where the 3D view ends, and stays in sight while a long tab scrolls. */
-.mn-part { flex: 1; }
-.mn-ask-bar { position: sticky; z-index: 2; bottom: 0; margin: auto 0 -16px; padding: 12px 0 16px; background: linear-gradient(to bottom, transparent, var(--bg) 18px); }
-.mn-ask { display: flex; align-items: flex-end; gap: 8px; min-height: 56px; padding: 7px 7px 7px 18px; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong), 0 10px 28px -16px rgba(27, 27, 31, .28); transition: box-shadow 160ms var(--ease-out); }
-.mn-ask:focus-within { box-shadow: 0 0 0 1.5px var(--text-2), 0 10px 28px -16px rgba(27, 27, 31, .28); }
+/* A part's Manual tab: the manual on the left, Ask about it on the right once there's room for both (under it when
+   there isn't). Nothing sticks; the page is the one thing that scrolls. */
+.mn-part { flex: 1; container-type: inline-size; }
+.mn-part-in { display: grid; gap: 28px; }
+.mn-part-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.mn-part-ask { display: grid; gap: 6px; align-content: start; }
+.mn-ask-h { margin: 0; font: var(--t-label); color: var(--text-2); }
+.mn-ask-note { margin: 0 0 4px; font-size: 12px; }
+@container (min-width: 620px) {
+  .mn-part-in { grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); gap: 40px; align-items: start; }
+}
+.mn-ask-bar { margin: 0; padding: 0; }
+.mn-ask { display: flex; align-items: flex-end; gap: 8px; min-height: 56px; padding: 7px 7px 7px 18px; border-radius: var(--r); background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-field); transition: box-shadow 160ms var(--ease-out); }
+.mn-ask:focus-within { box-shadow: 0 0 0 1.5px var(--text-2), var(--shadow-field); }
 .mn-ask textarea { flex: 1; min-width: 0; height: 42px; padding: 10px 0; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font: inherit; font-size: 15px; line-height: 22px; }
 .mn-ask textarea::placeholder { color: var(--text-3); }
-.mn-ask-send { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border: 0; border-radius: 13px; background: var(--primary); color: var(--primary-text); cursor: pointer; transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 160ms var(--ease-out); }
+.mn-ask-send { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border: 0; border-radius: var(--r); background: var(--primary); color: var(--primary-text); cursor: pointer; transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 160ms var(--ease-out); }
 .mn-ask-send:not(:disabled):active { transform: scale(.94); }
 .mn-ask-send svg { width: 18px; height: 18px; }
+/* Under a finger the box and its send button are full 44px targets. */
+@media (pointer: coarse) {
+  .mn-ask textarea { height: 44px; padding: 11px 0; }
+  .mn-ask-send { width: 44px; height: 44px; }
+}
 .mn-ask-send:disabled { background: var(--surface-2); color: var(--text-3); cursor: default; }
-@media (hover: hover) and (pointer: fine) { .mn-ask-send:not(:disabled):hover { background: var(--graphite-2); } }
+@media (hover: hover) and (pointer: fine) { .mn-ask-send:not(:disabled):hover { background: var(--primary-hover, var(--graphite-2)); } }
+
+/* ---------- Safety tab ----------
+   The verdict is the tab's title, when it was read beside it; the rows; then the tab's one Ask and the note that Rig only
+   reads these. Four rows, read like the Manuals tab's lists and as wide: what was read in grey, a chip only for what
+   needs a look. */
+.safety-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.safety-age { font-size: 13px; }
+/* A settled row's mark is the data color for settled, so the column reads at a glance. */
+/* A row with nothing to do: its line, then why it's fine, under it. */
+.safety-meta { display: grid; gap: 2px; }
+.safety-meta > span:first-child { color: var(--text-2); }
+.safety-why { color: var(--text-3); }
+.safety .safety-verdict { font: var(--t-title); font-size: 20px; letter-spacing: -.01em; }
+.safety-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
+.safety-foot p { margin: 0; font-size: 13px; }
+.safety-ask { margin-left: calc(-1 * var(--hang)); }
+
+/* ---------- Manuals tab ----------
+   The Manuals title and the search on one line; the pages that match open under them, above the list. */
+/* Search, then two lists that read like the Changes page: Manuals, then Drivers and BIOS. No boxes. */
+.mt { display: grid; gap: 36px; }
+.mt-q { width: 100%; max-width: 480px; }
+.mt-results { margin-top: 10px; }
+.mt-h { margin: 0 0 6px; font: var(--t-title); letter-spacing: -.01em; }
+.mt-error { margin: 0 0 8px; }
+/* Manuals are rows like the drivers under them: no lines between, the whole row lights under the pointer. */
+.mt-list { list-style: none; margin: 0 -8px; padding: 0; }
+/* "Add a manual" is the list's last row: a plain text button whose words line up with the names above it. */
+.mt-add { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.mt-list > .mt-add { padding-block: 6px; }
+.mt-add-btn { margin-left: calc(-1 * var(--hang)); font-weight: 500; }
+.mt-add-hint { color: var(--text-3); font-size: 13px; }
+.mt-add .mn-form { flex: 1; max-width: 640px; padding: 4px 0; }
+.mt-note { margin: 10px 0 0; font-size: 13px; }
+.mt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-bottom: 6px; }
+.mt-head .mt-h { margin: 0; }
+.mt-head .mt-q { flex: 0 1 380px; }
+.mt-head + .mt-results { margin: 4px 0 16px; }
+@media (max-width: 640px) { .mt-head .mt-q { flex-basis: 100%; } }

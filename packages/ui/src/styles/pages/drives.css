@@ -1,117 +1,99 @@
-/* The storage map: each drive as a block split by what fills it, with its health beside it.
-   The shares use the same soft hues as the board's pins (boardScene's soft palette), so they sit quietly in light and dark. */
-.sm-map {
-  --f-windows: #7E95B0; --f-apps: #8FA88A; --f-games: #C9A45C; --f-files: #C27B5C; --f-system: #9C849F; --f-other: #A7A39B; --f-used: #A7A39B;
-  display: flex; flex-direction: column; gap: 6px; container-type: inline-size;
-}
-.sm-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.sm-when { margin: 0; font-size: 13px; line-height: 1.4; }
-/* All drives at a glance: one line each, a bar for how full, free space and health. */
-.sm-glance { display: grid; gap: 2px; margin: 4px 0 6px; padding: 0; list-style: none; }
-.sm-glance button {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 170px) auto; align-items: center; gap: 14px;
-  width: 100%; padding: 9px 10px; border: 0; border-radius: 10px; background: var(--surface-2); color: inherit; font: inherit; text-align: left; cursor: pointer;
-}
-.sm-glance button:hover { box-shadow: inset 0 0 0 1px var(--line-strong); }
-.sm-glance button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.sm-g-name { display: grid; min-width: 0; }
-.sm-g-name b { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.sm-g-name span { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.sm-g-use { display: grid; gap: 4px; font-size: 12px; color: var(--text-2); }
-.sm-g-bar { display: block; height: 6px; overflow: hidden; border-radius: 3px; background: var(--line-strong); }
-.sm-g-bar i { display: block; height: 100%; border-radius: 3px; background: var(--f-windows); }
-.sm-g-bar.is-full i { background: var(--f-files); }
-@container (max-width: 420px) {
-  .sm-glance button { grid-template-columns: minmax(0, 1fr) auto; }
-  .sm-g-use { grid-column: 1 / -1; grid-row: 2; }
-}
-.sm-drives { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.sm-drive { display: grid; gap: 10px; padding: 16px 0; }
-.sm-drive + .sm-drive { border-top: 1px solid var(--line); }
+/* Storage: the drives as one ruled list, a drive to a line, then Free up space. Each line is asymmetric: the drive's
+   room as a sentence over its bar, wide, and its used, free and life as a quiet list in a narrow column at the right.
+   One bar per drive in graphite steps, darkest for the biggest share, free left empty; terracotta only once a drive is
+   past 90% full. */
+.sm-drives { display: grid; margin: 0; padding: 0; list-style: none; }
+.sm-drive { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); align-items: start; gap: 16px 56px; padding: 22px 0 18px; border-bottom: 1px solid var(--line); }
+.sm-main { display: grid; gap: 12px; min-width: 0; }
+.sm-facts { margin-top: -9px; border-top: 0; }
+.sm-facts .fact:last-child { border-bottom: 0; }
+@media (max-width: 900px) { .sm-drive { grid-template-columns: minmax(0, 1fr); } }
 
 .sm-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.sm-title h3 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-.sm-title p { margin: 2px 0 0; font-size: 13px; }
-.sm-title .chip { flex: none; margin-top: 1px; }
-
-/* The block: one share per kind, in proportion, free space as an outline. */
-.sm-block { display: flex; gap: 2px; height: 48px; overflow: hidden; border-radius: 10px; }
-.sm-block i { flex-basis: 0; min-width: 4px; background: var(--f-other); container-type: inline-size; transition: filter .16s var(--ease-out), opacity .16s var(--ease-out); }
-/* A share's name and size inside it, when the share is wide enough to hold them. */
-.sm-in { display: flex; flex-direction: column; gap: 1px; padding: 8px 9px 0; overflow: hidden; color: var(--s-ink); font-size: 12px; font-style: normal; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; }
-.sm-in b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
-@container (max-width: 74px) { .sm-in { display: none; } }
-/* Free space counted in games: a dashed box per game that still fits. */
-.sm-block .f-slot { border-radius: 6px; background: transparent; outline: 1.5px dashed var(--good-mark); outline-offset: -1.5px; }
-.sm-block i:first-child { border-radius: 10px 0 0 10px; }
-.sm-block i:last-child { border-radius: 0 10px 10px 0; }
-.sm-block i:only-child { border-radius: 10px; }
-.sm-block .f-windows, .sm-fills .f-windows { background: var(--f-windows); }
-.sm-block .f-apps, .sm-fills .f-apps { background: var(--f-apps); }
-.sm-block .f-games, .sm-fills .f-games { background: var(--f-games); }
-.sm-block .f-files, .sm-fills .f-files { background: var(--f-files); }
-.sm-block .f-system, .sm-fills .f-system { background: var(--f-system); }
-.sm-block .f-other, .sm-fills .f-other { background: var(--f-other); }
-.sm-block .f-used { background: var(--f-used); }
-.sm-block .f-free { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
-.sm-block:has(i.is-lit) i:not(.is-lit) { opacity: .45; }
-/* Measuring: the used share is striped until the sizes come in. */
-.sm-block.is-scanning .f-used { background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, .28) 0 6px, transparent 6px 12px); background-size: 17px 17px; animation: sm-scan 1.2s linear infinite; }
-@keyframes sm-scan { to { background-position: 17px 0; } }
-@media (prefers-reduced-motion: reduce) { .sm-block.is-scanning .f-used { animation: none; } }
-.sm-used { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: -2px 0 0; font-size: 13px; }
-.sm-key { display: inline-flex; align-items: center; gap: 6px; }
-.sm-key i { width: 14px; height: 10px; border-radius: 3px; outline: 1.5px dashed var(--good-mark); outline-offset: -1.5px; }
+.sm-title h3 { margin: 0; font: var(--t-title); overflow-wrap: anywhere; }
+.sm-cap { margin: 2px 0 0; color: var(--text-3); font-size: 13px; line-height: 1.4; }
+/* The drive's health: a dot and a word in its status color, no badge. */
+.sm-health-word { flex: none; display: inline-flex; align-items: center; gap: 6px; margin-top: 1px; color: var(--text-2); font-size: 13px; font-weight: 500; }
+.sm-health-word::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.sm-health-word:not([class~="is-ok"]) { color: var(--look-text); }
+.sm-health-word:not([class~="is-ok"])::before { background: var(--look); }
 
 /* The headline: the free space in the person's own games. */
-.sm-room { display: grid; gap: 4px; margin: 2px 0 4px; }
-.sm-room b { font-size: 24px; font-weight: 500; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
-.sm-room span { color: var(--text-2); font-size: 13.5px; line-height: 1.4; text-wrap: pretty; }
+.sm-room { margin: 2px 0 0; }
+.sm-room .n { font-size: 1.25em; line-height: 1; }
+
+.sm-bar { display: flex; gap: 2px; height: 14px; overflow: hidden; border-radius: var(--r-sm); }
+.sm-bar i { position: relative; flex-basis: 0; min-width: 3px; transition: opacity .15s var(--ease-out); }
+.sm-step.s0 { background: var(--data); }
+.sm-step.s1 { background: color-mix(in srgb, var(--data) 72%, var(--surface)); }
+.sm-step.s2 { background: color-mix(in srgb, var(--data) 50%, var(--surface)); }
+.sm-step.s3 { background: color-mix(in srgb, var(--data) 34%, var(--surface)); }
+.sm-step.s4 { background: color-mix(in srgb, var(--data) 22%, var(--surface)); }
+.sm-bar.is-full .sm-step { background: var(--look); }
+.sm-free { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.sm-bar i:first-child { border-radius: 7px 0 0 7px; }
+.sm-bar i:last-child { border-radius: 0 7px 7px 0; }
+.sm-bar i:only-child { border-radius: 7px; }
+/* Measuring: the used share breathes until the sizes come in. */
+.sm-bar.is-scanning .sm-step { animation: sm-scan 1.4s ease-in-out infinite alternate; }
+@keyframes sm-scan { to { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .sm-bar.is-scanning .sm-step { animation: none; } }
+/* The thin bar's hover area runs past its 14px, so the pointer needn't land on it. */
+.sm-bar i::before { content: ""; position: absolute; inset: -8px -1px; }
+.sm-bar { overflow: visible; }
+
+
+/* The bar's two biggest shares, named under it with their shade. */
+.sm-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0; color: var(--text-2); font-size: 12px; }
+.sm-key > span { display: inline-flex; align-items: center; gap: 6px; }
+.sm-key i { width: 10px; height: 10px; border-radius: 3px; }
+.sm-key.is-full .sm-step { background: var(--look); }
+.sm-more-btn { justify-self: start; min-height: 32px; }
+/* "on C:" under a row's figure stays whole on a phone. */
+.fs .row-fig { min-width: max-content; }
+.fs-lead:focus { outline: none; }
+.sm-more { display: grid; gap: 14px; padding: 4px 0 6px; border-top: 1px solid var(--line); padding-top: 14px; }
+.sm-more[hidden] { display: none; }
+.sm-detail { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.45; }
+.sm-fills { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.sm-fills li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: baseline; column-gap: 9px; padding: 4px 0; font-size: 14px; }
+.sm-fills li > i { width: 10px; height: 10px; border-radius: 3px; translate: 0 1px; }
+.sm-fill-name { font-weight: 500; }
+.sm-fill-gb { color: var(--text-2); font-weight: 500; }
+.sm-fill-top { grid-column: 2 / -1; color: var(--text-3); font-size: 12px; line-height: 1.35; }
+
+.sm-health { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px 16px; margin: 0; }
+.sm-health div { display: grid; gap: 1px; }
+.sm-health dt { color: var(--text-3); font: var(--t-label); }
+.sm-health dd { margin: 0; font-size: 14px; font-weight: 500; }
 
 /* One thing to move to a roomier drive, as a row. */
 .sm-move { display: grid; gap: 0; }
 .sm-move-label { margin: 0; color: var(--text-3); font: var(--t-label); }
 .sm-move .row { padding: 6px 0 8px; }
-.sm-move .row-title { font-weight: 600; }
-.sm-used b { font-weight: 600; }
+.sm-move .row-title { font-weight: 500; }
+.sm-unknown { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.4; }
+.sm-when { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; font-size: 13px; line-height: 1.4; }
+.sm-when .f-link { min-height: 32px; }
 
-/* What fills it on the left, the drive's health on the right when there's room for both. */
-.sm-body { display: grid; gap: 14px; }
-@container (min-width: 400px) { .sm-body:has(.sm-fills):has(.sm-health) { grid-template-columns: minmax(0, 1fr) 150px; gap: 20px; } }
-.sm-fills { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.sm-fills li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: baseline; column-gap: 9px; margin: 0 -8px; padding: 5px 8px; border-radius: var(--r-sm); font-size: 14px; }
-.sm-fills li.is-lit { background: var(--sel); }
-.sm-fills li > i { width: 10px; height: 10px; border-radius: 3px; translate: 0 1px; }
-.sm-fill-name { font-weight: 550; }
-.sm-fill-gb { color: var(--text-2); font-weight: 500; }
-.sm-fill-top { grid-column: 2 / -1; color: var(--text-3); font-size: 12.5px; line-height: 1.35; }
-
-.sm-health { display: grid; gap: 8px; align-content: start; margin: 0; }
-.sm-health div { display: grid; gap: 1px; }
-.sm-health dt { color: var(--text-3); font: var(--t-label); }
-.sm-health dd { margin: 0; font-size: 14px; font-weight: 500; }
-.sm-life dd { display: grid; gap: 5px; }
-.sm-meter { display: block; height: 6px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
-.sm-meter i { display: block; height: 100%; border-radius: inherit; background: var(--f-apps); }
-.sm-meter.is-low i { background: var(--look); }
-/* The life meter's hover area runs past its 6px, so the pointer needn't land on it. */
-.sm-meter-hit { display: block; margin: -8px 0; padding: 8px 0; }
 @media (hover: hover) and (pointer: fine) {
-  .sm-block:has(i:hover) i:not(:hover) { opacity: .45; }
-  .sm-meter-hit:hover .sm-meter { background: color-mix(in srgb, var(--text) 9%, var(--surface-2)); }
+  .sm-bar:has(i:hover) i:not(:hover) { opacity: .5; }
 }
-.sm-unknown { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.4; }
 
-/* Free up space: what's safe to clear under the drives, as rows with what each frees on the right. */
-.fs { display: grid; gap: 4px; padding: 18px 0 4px; border-top: 1px solid var(--line); scroll-margin-top: 16px; }
-.fs-label { margin: 0; color: var(--text-3); font: var(--t-label); }
-.fs-sum { margin: 2px 0 2px; }
-.fs-group { display: grid; }
-.fs-group + .fs-group { margin-top: 6px; }
-.fs-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 2px 0 0; font-size: 13.5px; }
-.fs-tip { margin: 2px 0 0; font-size: 13px; line-height: 1.4; }
+/* Free up space: the total and the one change Rig can make, then the top three things to clear and the rest on request. */
+.fp-main .fs { display: grid; gap: 6px; padding: 18px 20px 14px; scroll-margin-top: calc(var(--stick) + 16px); }
+.fs-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin-bottom: 4px; }
+.fs-head { display: grid; gap: 4px; }
+.fp-main .fs .fs-label { margin: 0; color: var(--text-3); font: var(--t-cap); }
+.fs-big { margin: 0; color: var(--text-2); font: var(--t-lede-sm); letter-spacing: -.01em; }
+.fs-big .n { color: var(--text); font-weight: var(--w-n); font-size: 1.25em; font-variant-numeric: tabular-nums; }
+.fs-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 2px 0 0; font-size: 13px; }
+.fs-tip { margin: 2px 0 6px; font-size: 13px; line-height: 1.4; }
 .fs-steps { display: grid; gap: 4px; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.45; }
 .fs-steps li::marker { color: var(--text-3); font-variant-numeric: tabular-nums; }
-.fs-card { list-style: none; padding: 4px 0 12px; }
-.fs-card > p { margin: 0; }
 .fs .row-more > p { margin: 0; font-size: 14px; line-height: 1.45; }
+.fs-look-btn { justify-self: start; min-height: 36px; }
+.fs-look { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
+.fs-card { display: grid; gap: 10px; padding: 4px 0 12px; }
+.fs-card > p { margin: 0; font-size: 14px; }
+.fs-on { font-weight: 500; }

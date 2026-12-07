@@ -29,7 +29,7 @@ export function DeviceApprove({ client, account, code, onClose }: { client: RigC
             <>
               <h1>Sign-in denied</h1>
               <p className="muted">That PC stays signed out. There's nothing else to do.</p>
-              <button className="btn" type="button" onClick={onClose}>See your PCs</button>
+              <button className="btn primary" type="button" onClick={onClose}>See your PCs</button>
             </>
           ) : (
             <>

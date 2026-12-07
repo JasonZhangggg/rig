@@ -21,100 +21,136 @@
 }
 :root {
   --font: "Inter Tight Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --ground: #E4E1DA;
-  --bg: #F2F0EC;
-  --surface: #FFFFFF;
-  --surface-2: #F2F0EC;
-  --line: rgba(27, 27, 31, .10);
-  --line-strong: rgba(27, 27, 31, .18);
-  --text: #1B1B1F;
-  --text-2: #5E5D59;
-  --text-3: #65645F;
-  --graphite: #1B1B1F;
-  --graphite-2: #26262B;
-  --good-mark: #7C6A3A; --good-bg: #F3EDDD;
-  --look-text: #A4471C; --look-bg: #F8E2D5;
-  --r: 22px;
-  --r-sm: 14px;
+  /* The Ink palette of packages/ui/src/styles/tokens.css: a warm stone ground, a warm-white panel, near-black ink for
+     the one main button, sage for done, terracotta for needs a look, red for what can't be undone. */
+  --ground: #ECE8E1;
+  --surface: #FBF9F6;
+  --line: rgba(64, 54, 40, .12);
+  --hover: rgba(29, 27, 24, .05);
+  --text: #1D1B18;
+  --text-2: #514C45;
+  --text-3: #625D55;
+  --primary: #1C1B19;
+  --primary-hover: #292724;
+  --primary-text: #FFFFFF;
+  --good: #637F52;
+  --look: #BE5B39; --look-text: #97411F;
+  --red: #B8423A; --red-hover: #9C2F28;
+  --switch-off: rgba(64, 54, 40, .24);
+  --knob: #FFFFFF;
+  --shadow-knob: 0 1px 2px rgba(28, 27, 25, .2);
+  --shadow-panel: 0 1px 2px rgba(28, 27, 25, .04), 0 8px 28px rgba(28, 27, 25, .06);
+  --r: 18px;
+  --r-sm: 12px;
   --r-pill: 999px;
+  --r-btn: 8px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light;
+}
+/* Windows in dark mode: the app's dark tokens. The main button turns light, with dark words. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #131210;
+    --surface: #1D1B19;
+    --line: rgba(245, 235, 220, .10);
+    --hover: rgba(242, 238, 231, .06);
+    --text: #F2EEE7;
+    --text-2: #C2BBB0;
+    --text-3: #AFA89D;
+    --primary: #F2EEE7;
+    --primary-hover: #FFFFFF;
+    --primary-text: #1D1B19;
+    --good: #9DB68A;
+    --look: #E48B69; --look-text: #F0A588;
+    --red: #EC7B6F; --red-hover: #F5A096;
+    --switch-off: rgba(245, 235, 220, .24);
+    --knob: #1D1B19;
+    --shadow-knob: 0 1px 2px rgba(0, 0, 0, .3);
+    --shadow-panel: 0 1px 2px rgba(0, 0, 0, .5), 0 12px 32px rgba(0, 0, 0, .35);
+    color-scheme: dark;
+  }
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
   display: flex; flex-direction: column; overflow: hidden;
-  background: var(--bg); color: var(--text);
-  font: 450 15px/1.45 var(--font); letter-spacing: -.005em;
+  background: var(--ground); color: var(--text);
+  font: 450 14px/1.45 var(--font); letter-spacing: -.003em;
   -webkit-font-smoothing: antialiased; user-select: none; cursor: default;
 }
 button { font: inherit; color: inherit; }
 :focus { outline: none; }
-:focus-visible { outline: 2px solid var(--graphite); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+/* A screen's heading takes focus when the screen changes: a place to read from, not a control, so no ring. */
+h1[tabindex="-1"]:focus-visible { outline: none; }
 
 /* Title bar: the whole strip drags the window, like the app's own. */
-.bar { display: flex; align-items: center; gap: 10px; height: 52px; flex: none; padding: 0 10px 0 18px; }
-.mark { position: relative; width: 28px; height: 28px; flex: none; border-radius: 9px; background: var(--graphite); color: #FFFFFF; display: grid; place-items: center; font: 600 13px var(--font); }
-.mark i { position: absolute; right: 6px; bottom: 6px; width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, .55); }
-.bar b { font: 600 15px/1 var(--font); letter-spacing: -.02em; }
+.bar { display: flex; align-items: center; gap: 10px; height: 48px; flex: none; padding: 0 8px 0 16px; }
+.mark { position: relative; width: 26px; height: 26px; flex: none; border-radius: 8px; background: var(--primary); color: var(--primary-text); display: grid; place-items: center; font: 600 12px var(--font); }
+.mark i { position: absolute; right: 5px; bottom: 5px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .55; }
+.bar b { font: 600 14px/1 var(--font); letter-spacing: -.01em; }
 .bar small { color: var(--text-3); font-size: 13px; font-weight: 500; }
 .bar .grow { flex: 1; align-self: stretch; }
-.win { width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent; color: var(--text-3); display: grid; place-items: center; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+.win { width: 44px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--text-3); display: grid; place-items: center; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
 .win svg { width: 16px; height: 16px; }
 .win:disabled { opacity: .35; cursor: default; }
-@media (hover: hover) and (pointer: fine) { .win:not(:disabled):hover { background: rgba(27, 27, 31, .06); color: var(--text); } }
+@media (hover: hover) and (pointer: fine) { .win:not(:disabled):hover { background: var(--hover); color: var(--text); } }
 
-/* The page: one panel, like a screen in the app. */
-main { flex: 1; min-height: 0; margin: 0 12px 12px; padding: 26px 28px 22px; border-radius: var(--r); background: var(--surface); display: flex; flex-direction: column; }
-.screen { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: in .24s var(--ease-out) both; }
+/* The page: one panel floating on the ground, like a screen in the app. */
+main { flex: 1; min-height: 0; margin: 0 10px 10px; padding: 26px 28px 20px; border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-panel); display: flex; flex-direction: column; }
+.screen { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: in .22s var(--ease-out) both; }
 @keyframes in { from { opacity: 0; transform: translateY(4px); } }
-h1 { margin: 0; font: 500 30px/1.08 var(--font); letter-spacing: -.035em; }
-.lede { margin: 10px 0 0; color: var(--text-2); max-width: 50ch; }
+/* The app's page title: big and thin. */
+h1 { margin: 0; font: 300 36px/1.06 var(--font); letter-spacing: -.03em; }
+.lede { margin: 8px 0 0; color: var(--text-2); max-width: 46ch; text-wrap: pretty; }
 .lede strong { color: var(--text); font-weight: 600; }
-.body { flex: 1; min-height: 0; margin-top: 20px; display: grid; align-content: start; gap: 10px; }
+.body { flex: 1; min-height: 0; margin-top: 22px; display: grid; align-content: start; }
 
-.row { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: var(--r-sm); background: var(--surface-2); }
+/* What to know, as rows in one box with a hairline between them, as Settings has them: a small icon, a title, one line. */
+.group { border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; background: transparent; }
+.row + .row { border-top: 1px solid var(--line); }
 .row .t { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.row b { font-size: 14px; font-weight: 600; }
-.row small { color: var(--text-3); font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row b { font-size: 14px; font-weight: 500; }
+.row small { color: var(--text-3); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row small.wrap { white-space: normal; }
-.row .ic { width: 30px; height: 30px; flex: none; border-radius: 10px; display: grid; place-items: center; background: var(--surface); color: var(--text-2); }
+.row .ic { width: 20px; height: 20px; flex: none; display: grid; place-items: center; color: var(--text-2); }
 .row .ic svg { width: 16px; height: 16px; }
-.row.look { background: var(--look-bg); }
-.row.look .ic { color: var(--look-text); }
+/* Needs a look: the icon and title in terracotta, nothing filled. */
+.row.look .ic, .row.look b { color: var(--look-text); }
 button.row { width: 100%; border: 0; text-align: left; cursor: pointer; }
 
-.switch { position: relative; width: 46px; height: 28px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); transition: background .18s; }
-.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transition: transform .18s var(--ease-out); }
-[aria-checked="true"] > .switch { background: var(--graphite); }
-[aria-checked="true"] > .switch::after { transform: translateX(18px); }
+.switch { position: relative; width: 40px; height: 24px; flex: none; border-radius: var(--r-pill); background: var(--switch-off); transition: background-color .18s ease; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--knob); box-shadow: var(--shadow-knob); transition: transform .18s var(--ease-out); }
+[aria-checked="true"] > .switch { background: var(--primary); }
+[aria-checked="true"] > .switch::after { transform: translateX(16px); }
 
-.meter { height: 8px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
+.meter { height: 6px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
 /* The fill is always full width and slides in from the left, so the bar moves on the GPU and keeps its round end. */
-.meter i { display: block; height: 100%; border-radius: inherit; background: var(--graphite); transform: translateX(-100%); transition: transform .4s var(--ease-out); }
+.meter i { display: block; height: 100%; border-radius: inherit; background: var(--primary); transform: translateX(-100%); transition: transform .4s var(--ease-out); }
 .step { margin-top: 14px; display: grid; gap: 2px; }
-.step b { font-size: 15px; font-weight: 600; }
-.step small { color: var(--text-3); font-size: 13px; font-weight: 500; }
-.work { margin-top: 30px; }
+.step b { font-size: 14px; font-weight: 500; }
+.step small { color: var(--text-3); font-size: 13px; }
+.work { margin-top: 32px; }
 
-.badge { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; margin-bottom: 18px; background: var(--good-bg); color: var(--good-mark); }
-.badge svg { width: 24px; height: 24px; }
-.badge.look { background: var(--look-bg); color: var(--look-text); }
-.badge.plain { background: var(--surface-2); color: var(--text-2); }
+/* The end of the work: a small mark in its status color over the title, nothing filled. */
+.badge { width: 28px; height: 28px; margin-bottom: 14px; color: var(--good); }
+.badge svg { width: 28px; height: 28px; }
+.badge.look { color: var(--look); }
+.badge.plain { color: var(--text-3); }
 
-.foot { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
-.foot .ver { flex: 1; color: var(--text-3); font-size: 13px; font-weight: 500; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 18px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font-weight: 600; white-space: nowrap; cursor: pointer; }
-.btn.primary { background: var(--graphite); border-color: var(--graphite); color: #FFFFFF; font-weight: 500; min-width: 112px; }
-.btn.ghost { border-color: transparent; background: transparent; }
-.btn.danger { background: var(--look-text); border-color: var(--look-text); color: #FFFFFF; font-weight: 500; min-width: 112px; }
-.btn:disabled { opacity: .55; cursor: default; }
+/* One filled button, the main one; the rest are words. */
+.foot { display: flex; align-items: center; gap: 6px; margin-top: 18px; }
+.foot .ver { flex: 1; color: var(--text-3); font-size: 13px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text); font-weight: 500; white-space: nowrap; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--primary-text); min-width: 112px; }
+.btn.danger { background: var(--red); color: var(--primary-text); min-width: 112px; }
+.btn:disabled { opacity: .5; cursor: default; }
 @media (hover: hover) and (pointer: fine) {
-  .btn:not(:disabled):hover { background: var(--surface-2); }
-  .btn.ghost:not(:disabled):hover { background: var(--surface-2); }
-  .btn.primary:not(:disabled):hover { background: var(--graphite-2); border-color: var(--graphite-2); }
-  .btn.danger:not(:disabled):hover { background: #8E3C17; border-color: #8E3C17; }
-  button.row:hover { background: #ECE9E4; }
+  .btn:not(:disabled):hover { background: var(--hover); }
+  .btn.primary:not(:disabled):hover { background: var(--primary-hover); }
+  .btn.danger:not(:disabled):hover { background: var(--red-hover); }
+  button.row:hover { background: var(--hover); }
 }
 .btn:active:not(:disabled) { transform: scale(.97); }
 .btn, button.row { transition: background-color 150ms ease, transform 160ms var(--ease-out); }
@@ -179,11 +215,11 @@ function screen(v) {
       if (!install) {
         return `<h1>Uninstall Rig?</h1>
           <p class="lede">This removes Rig and its background recorder from this PC. Your account and your other PCs stay as they are.</p>
-          <div class="body">
-            ${toggle("wipe", "data", "Also delete this PC's readings and settings", "Readings, logs and sign-in kept on this PC. Leave it off to keep them.", wipe)}
-            ${row("shield", "Windows will ask once", "Removing the recorder needs your OK in a Windows prompt.")}
+          <div class="body"><div class="group">
+            ${toggle("wipe", "data", "Also delete this PC's readings and settings", "Off keeps them for next time.", wipe)}
+            ${row("shield", "Windows will ask once", "To remove the background recorder.")}
             ${v.rigOpen ? row("open", "Rig is open", "It closes when you choose Uninstall.", "look") : ""}
-          </div>
+          </div></div>
           ${foot(v.installed, btn("cancel", "Keep Rig", "ghost") + btn("go", "Uninstall", "danger"))}`;
       }
       const title = v.installed ? (v.installed === ver ? "Reinstall Rig" : "Update Rig") : "Install Rig";
@@ -191,14 +227,14 @@ function screen(v) {
         ? (v.installed === ver
           ? `Rig <strong>${esc(ver)}</strong> is already on this PC. Installing again repairs it. Your readings and settings stay as they are.`
           : `This updates Rig from <strong>${esc(v.installed)}</strong> to <strong>${esc(ver)}</strong>. Your readings and settings stay as they are.`)
-        : "Rig reads your PC's temperatures, fans and parts, keeps a log of them, and helps you fix what's slowing it down.";
+        : "Rig watches your PC's temperatures, fans and parts, and helps you fix what slows it down.";
       return `<h1>${title}</h1>
         <p class="lede">${lede}</p>
-        <div class="body">
+        <div class="body"><div class="group">
           ${v.installed ? "" : toggle("desk", "desk", "Add Rig to the desktop", "Rig is always in the Start menu too.", desktop)}
-          ${row("shield", "Windows will ask once", "Say yes so Rig can add its background recorder and the driver it reads temperatures through. If you say no, Rig still installs.")}
+          ${row("shield", "Windows will ask once", "For the background recorder and the temperature driver. Rig installs either way.")}
           ${v.rigOpen ? row("open", "Rig is open", `Setup closes it when you choose ${v.installed ? (v.installed === ver ? "Reinstall" : "Update") : "Install"}.`, "look") : ""}
-        </div>
+        </div></div>
         ${foot(ver, btn("cancel", "Cancel", "ghost") + btn("go", v.installed ? (v.installed === ver ? "Reinstall" : "Update") : "Install", "primary"))}`;
     }
     case "working": {
@@ -217,16 +253,16 @@ function screen(v) {
       if (!install) {
         return `<div class="badge plain">${icons.check}</div>
           <h1>Rig is uninstalled</h1>
-          <p class="lede">${v.wiped ? "Rig, its recorder and this PC's readings are gone." : "Rig and its recorder are gone. This PC's readings and settings are still here, in case you install Rig again."}</p>
+          <p class="lede">${v.wiped ? "Rig, its recorder and this PC's readings are gone." : "Rig and its recorder are gone. This PC's readings and settings stay, in case you install it again."}</p>
           <div class="body"></div>
           ${foot("", btn("close", "Close", "primary"))}`;
       }
       const updated = v.installed && v.installed !== ver;
       return `<div class="badge">${icons.check}</div>
         <h1>${updated ? `Rig is up to date` : "Rig is installed"}</h1>
-        <p class="lede">${updated ? `You're on Rig <strong>${esc(ver)}</strong>.` : "Find it in the Start menu any time. Sign in when it opens to see this PC on rigpc.app too."}</p>
+        <p class="lede">${updated ? `You're on Rig <strong>${esc(ver)}</strong>.` : "It's in the Start menu. Sign in when it opens to see this PC on rigpc.app too."}</p>
         <div class="body">
-          ${v.recorderOff ? row("open", "The background recorder is off", "Rig reads only while it's open until you turn it on in Settings, App.", "look") : ""}
+          ${v.recorderOff ? `<div class="group">${row("open", "The background recorder is off", "Rig reads only while it's open. Turn it on in Settings, App.", "look")}</div>` : ""}
         </div>
         ${foot(ver, btn("close", "Close", "ghost") + btn("open", "Open Rig", "primary"))}`;
     }
@@ -249,6 +285,7 @@ function screen(v) {
 /** Called by the exe with the whole view whenever it changes. */
 function show(v) {
   const same = view && view.screen === v.screen && view.mode === v.mode;
+  const first = !view;
   view = v;
   document.getElementById("kind").textContent = v.mode === "install" ? "Setup" : "Uninstall";
   const busy = v.screen === "working";
@@ -265,8 +302,15 @@ function show(v) {
     main.querySelector(".step small").textContent = s[1];
     return;
   }
+  const hadFocus = !first && (main.contains(document.activeElement) || document.activeElement === document.body);
   main.innerHTML = `<section class="screen">${screen(v)}</section>`;
   wire(v);
+  // The button that was pressed went with the old screen: the new screen's heading takes focus, so it never falls to
+  // the page and Tab carries on from the new screen's first control.
+  if (hadFocus) {
+    const h = main.querySelector("h1");
+    if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  }
 }
 
 function wire(v) {

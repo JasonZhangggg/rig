@@ -21,6 +21,10 @@ export interface ChangeCardsProps {
   /** Opens the review sheet for the proposal's catalog fixes. */
   onReviewFixes: () => Promise<void> | void;
   onDecline: () => void;
+  /** The review sheet for the proposal's fixes is open. */
+  reviewing?: boolean;
+  /** Undoes the applied fixes, the same as Undo on their change in Changes. */
+  onUndoFixes?: () => Promise<void> | void;
   /** The one way a command or native step is read, applied or undone. */
   onCommandStep: (index: number, act: CommandAct) => Promise<void> | void;
   /** The person asked for steps to do a refused change themselves. */
@@ -28,9 +32,11 @@ export interface ChangeCardsProps {
 }
 
 /** The cards for one proposal: Rig's own fixes as rows, and each command or native step as its own card for its tier. Each card is keyed by its preview, so a fresh read starts it over. Steps run in order. */
-export function ChangeCards({ proposal: p, previews = [], outcomes = [], pcName, word, canApply, tainted, onReviewFixes, onDecline, onCommandStep, onSteps }: ChangeCardsProps) {
+export function ChangeCards({ proposal: p, previews = [], outcomes = [], pcName, word, canApply, tainted, reviewing, onReviewFixes, onDecline, onUndoFixes, onCommandStep, onSteps }: ChangeCardsProps) {
   const fixes = p.steps.filter((s) => s.kind === "fix").length;
-  const fixCard = fixes > 0 && <FixCard title={p.title} rows={p.rows} count={fixes} status={p.status} onReview={onReviewFixes} onDecline={onDecline} />;
+  // A change applied and then undone goes back to waiting, keeping the id of the change it made.
+  const fixCard = fixes > 0 && <FixCard title={p.title} rows={p.rows} count={fixes} status={p.status} undone={p.status === "waiting" && !!p.changeId} reviewing={reviewing}
+    onReview={onReviewFixes} onDecline={onDecline} onUndo={canApply && p.changeId ? onUndoFixes : undefined} />;
   if (fixes === p.steps.length) return fixCard || null;
   const helped = p.steps.length - fixes;
   const places = p.steps.map((_, i) => (helped > 1 ? `${p.steps.slice(0, i + 1).filter((s) => s.kind !== "fix").length} of ${helped}` : undefined));

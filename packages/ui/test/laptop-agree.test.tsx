@@ -11,9 +11,11 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { homeWith } = await import("./home");
 
 async function open(pc: string) {
   localStorage.setItem("rig.pc", pc);
+  homeWith("pc");
   render(<RigApp client={new DemoClient()} />);
   await screen.findByText(/Things to look at/i, undefined, { timeout: 10000 });
 }
@@ -31,7 +33,7 @@ async function homeRow(label: RegExp) {
 async function openPart(name: RegExp) {
   await go("pc");
   fireEvent.click(await screen.findByRole("button", { name }, { timeout: 10000 }));
-  await screen.findByRole("tab", { name: "Specs" }, { timeout: 10000 });
+  await screen.findByRole("tab", { name: "Manual" }, { timeout: 10000 });
 }
 
 const degrees = (t: string | null | undefined) => Number((t ?? "").replace(/[^\d]/g, ""));
@@ -45,9 +47,17 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       await open(pc);
       const home = degrees((await homeRow(/^Main drive$/)).querySelector(".pbp-now b")!.textContent);
       await openPart(/^Storage/);
-      const tile = [...document.querySelectorAll(".live")].find((t) => t.querySelector(".label")?.textContent === "Temperature")!;
+      // With a map of the drives, Windows' drive is first and its temperature is in its Details; without one, it's a figure.
+      const drives = screen.queryByRole("list", { name: "Drives" });
+      let now: string | null | undefined;
+      if (drives) {
+        fireEvent.click(within(drives).getAllByRole("button", { name: "What's on it" })[0]);
+        now = [...drives.querySelectorAll(".sm-health div")].find((d) => d.querySelector("dt")?.textContent === "Temperature")?.querySelector("dd")?.textContent;
+      } else {
+        now = [...document.querySelectorAll(".live")].find((t) => t.querySelector(".label")?.textContent === "Temperature")?.querySelector(".big")?.textContent;
+      }
       // A reading can move a degree between the two looks; the hottest sensor and the drive's own differ by several.
-      expect(Math.abs(degrees(tile.querySelector(".big")!.textContent) - home)).toBeLessThanOrEqual(1);
+      expect(Math.abs(degrees(now) - home)).toBeLessThanOrEqual(1);
     });
   }
 
@@ -57,6 +67,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       const usual = (await homeRow(/^Processor$/)).textContent ?? "";
       const [, lo, hi] = /usual (\d+)–(\d+)°/.exec(usual)!;
       await openPart(/^Processor/);
+      fireEvent.click(await screen.findByRole("tab", { name: "Heat" }));
       const ribbon = await screen.findByRole("img", { name: /^Now / }, { timeout: 10000 });
       const [, plo, phi] = /Usually (\d+)°C to (\d+)°C (in games|when busy)/.exec(ribbon.getAttribute("aria-label")!)!;
       expect([plo, phi]).toEqual([lo, hi]);
@@ -67,7 +78,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
     await open("demo-pebble");
     await openPart(/^Battery/);
     await screen.findByRole("tab", { name: "Battery life", selected: true });
-    const page = document.querySelector(".part-detail")!.textContent!;
+    const page = document.querySelector(".part-page")!.textContent!;
     expect(screen.getByText("Left on battery")).toBeTruthy();
     expect(screen.getByText("at the last hour's rate")).toBeTruthy();
     // The rate this second's time isn't said beside it, in the tile or in the story under the tabs.
@@ -79,14 +90,19 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
     const todo = within(screen.getByText("Things to look at").closest("section")!);
     const item = await todo.findByText("Used 39% of the battery asleep last night");
     await homeRow(/^Battery$/);
+    // The verdict in the head says how many things there are; the figure is said once, on the item.
     const main = document.querySelector("main")!;
+    expect(screen.getByRole("heading", { level: 1 }).closest("header")!.textContent).not.toMatch(/39%/);
     expect(main.textContent!.match(/39%/g)).toHaveLength(1);
-    // The health tile names the area it costs; the item itself is where to act.
-    expect(screen.getByText("Below full marks: Battery. Every other check passed.")).toBeTruthy();
+    // The score's card names the area it costs; the item itself is where to act.
+    fireEvent.focus(screen.getByRole("button", { name: /^Health \d+ of 100$/ }));
+    const card = within((await screen.findAllByRole("status")).find((el) => el.classList.contains("tip"))!);
+    expect(card.getByText("Lowest score")).toBeTruthy();
+    expect(card.getByText("Battery")).toBeTruthy();
     expect(item.closest("button")).toBeTruthy();
     await openPart(/^Battery/);
     await screen.findByRole("tab", { name: "Battery life", selected: true });
-    const page = document.querySelector(".part-detail")!;
+    const page = document.querySelector(".part-page")!;
     expect(page.textContent!.match(/39%/g)).toHaveLength(1);
     const night = within(within(page as HTMLElement).getByRole("list", { name: "Recent sleeps on battery" })).getAllByRole("listitem")[0];
     expect(within(night).getByText("Used a lot")).toBeTruthy();
@@ -133,6 +149,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
       expect((await screen.findByText(word, { selector: ".part-kind" }, { timeout: 10000 })).textContent).toBe(word);
       // Logs: the part's row over the readings.
       await go("logs");
+      fireEvent.click(await screen.findByRole("button", { name: "Now" }));
       const names = await waitFor(() => {
         const found = [...document.querySelectorAll(".pbp-name b")].map((b) => b.textContent);
         expect(found).toContain("Processor");

@@ -87,7 +87,7 @@ function OpenCanItRun({ first }: { first: string }) {
   const sub = facts === null ? `Open Rig on that ${word} once, and it can compare.`
     : look.step === "none" ? "Check the name, or ask Rig to look further."
     : look.step === "error" ? look.message
-    : answer?.sub ?? (look.step === "ask" ? `Rig reads its minimum and recommended specs from the game's store or publisher page and compares them with this ${word}'s parts.` : undefined);
+    : answer?.sub ?? (look.step === "ask" ? `Rig reads the game's minimum and recommended specs and compares them with this ${word}.` : undefined);
   const gameName = look.step === "done" ? look.req.game : look.step === "looking" || look.step === "none" || look.step === "noai" ? look.game : name.trim();
 
   return (
@@ -102,7 +102,7 @@ function OpenCanItRun({ first }: { first: string }) {
           {facts !== null && (
             <form className="cr-form" role="search" onSubmit={(e) => { e.preventDefault(); void check(name); }}>
               <input ref={field} className="input" type="search" value={name} onChange={(e) => setName(e.target.value)} placeholder="The game's name" aria-label="Game" autoFocus={!first} maxLength={100} />
-              <button type="submit" className="btn sm" disabled={!name.trim() || !facts || look.step === "looking"}>Check</button>
+              <button type="submit" className={`btn sm ${look.step === "noai" ? "ghost" : "primary"}`} disabled={!name.trim() || !facts || look.step === "looking"}>Check</button>
             </form>
           )}
           {look.step === "noai" && block && <AiNeeded block={block} what="look up a game's requirements" ask={`Use Rig to check whether ${pc.name} can run ${look.game}.`} onLeave={close} />}

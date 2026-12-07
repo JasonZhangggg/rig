@@ -7,6 +7,7 @@ import { useScrub } from "../../components/Tip";
 import { useActions, useData, useStillPC, useTemp, useTempText, useTempUnit } from "../../state";
 import { useWidth } from "./Lanes";
 import { clock, dayName, isPhone } from "./words";
+import { numbered } from "../../components/Lede";
 import { dateText } from "../../dateText";
 
 const MIN = 60_000;
@@ -24,7 +25,7 @@ export function CaughtLead({ caught }: { caught: Caught }) {
     <section className={`cg-lead${caught.cause === "heat" ? " look" : ""}`} aria-labelledby="cg-lead-h">
       <p className="cg-eyebrow">What it caught</p>
       <h2 id="cg-lead-h" className="cg-headline">{caught.headline}</h2>
-      <p className="cg-summary">{inUnit(caught.summary)}{again}</p>
+      <p className="cg-summary">{numbered(inUnit(caught.summary), { tone: caught.cause === "heat" && "look" })}{again}</p>
     </section>
   );
 }

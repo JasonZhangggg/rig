@@ -53,7 +53,6 @@ describe("hover cards in Logs", () => {
       await open("logs");
       const readings = await screen.findByRole("region", { name: "Readings" });
       fireEvent.click(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Week" }));
-      fireEvent.click(within(within(readings).getByRole("group", { name: "Show as" })).getByRole("button", { name: "Story" }));
       const chart = await within(readings).findByRole("img", { name: "Graphics card temperature, last 7 days" });
 
       fireEvent.keyDown(chart, { key: "ArrowLeft" });
@@ -89,6 +88,7 @@ describe("hover cards in Logs", () => {
   it("reads a part's track: now, its stretch, its usual and where it slows down", async () => {
     await start();
     await open("logs");
+    fireEvent.click(await screen.findByRole("button", { name: "Now" }));
     const parts = await screen.findByRole("region", { name: "Parts" });
     const row = within(parts).getAllByRole("button").find((b) => b.textContent!.startsWith("Graphics card"))!;
     mouse(row.querySelector(".pbp-track")!);
@@ -103,6 +103,7 @@ describe("hover cards in Logs", () => {
     try {
       await start();
       await open("logs");
+      fireEvent.click(await screen.findByRole("button", { name: "Now" }));
       const parts = await screen.findByRole("region", { name: "Parts" });
       fireEvent.click(within(parts).getAllByRole("button").find((b) => b.textContent!.startsWith("Graphics card"))!);
       const table = await screen.findByRole("table", { name: /Temperatures, every sensor$/ });
@@ -113,19 +114,6 @@ describe("hover cards in Logs", () => {
     } finally {
       window.matchMedia = mm;
     }
-  });
-
-  it("lists a day's entries on the strip, with when each happened", async () => {
-    await start();
-    await open("events");
-    const strip = await screen.findByRole("group", { name: "Last 30 days" });
-    const day = within(strip).getByRole("button", { name: /1 entry: Turned off without shutting down/ });
-    mouse(day);
-    expect(text()).toMatch(/^\w{3}, \w{3} \d{1,2}Turned off without shutting down\d{1,2}:\d{2}\s?[AP]M$/);
-    leave(day);
-    const quiet = within(strip).getAllByRole("button").find((b) => /nothing logged/.test(b.getAttribute("aria-label")!))!;
-    fireEvent.focus(quiet);
-    expect(text()).toMatch(/Nothing logged$/);
   });
 });
 

@@ -6,7 +6,12 @@ import { AI_MODES, AiUnavailable, type AiHost, type AiMode, type AiStatus, type 
 import { useActions } from "../state";
 
 /** Rig's AI as the app around the screens gives it: what the device offers, and the engine. */
-export interface AiLink { host: AiHost; ai: RigAi }
+export interface AiLink {
+  host: AiHost;
+  ai: RigAi;
+  /** The client answers Ask by itself, as the web demo's scripted replies do, so a question goes out before a way is picked. */
+  answersItself?: boolean;
+}
 
 export interface AiState {
   /** The person's pick, null before they've picked, undefined while it's read. */
@@ -46,6 +51,11 @@ export function usable(mode: AiMode, status: AiStatus | undefined): boolean {
   return status?.state === "ready";
 }
 
+/** Set on this device once the person chose later, so the picker doesn't open over Home on every start. */
+const LATER_KEY = "rig.ai.later";
+const saidLater = () => { try { return localStorage.getItem(LATER_KEY) === "1"; } catch { return false; } };
+const sayLater = (on: boolean) => { try { if (on) localStorage.setItem(LATER_KEY, "1"); else localStorage.removeItem(LATER_KEY); } catch { /* storage unavailable */ } };
+
 export class AiStore {
   private state: AiState = { mode: undefined, status: {}, checking: [], picker: false, peers: [], activity: [], held: null };
   private listeners = new Set<() => void>();
@@ -59,8 +69,8 @@ export class AiStore {
       mcp.subscribe(read);
     }
     link.host.mode().then(
-      (mode) => this.patch({ mode, picker: mode === null }),
-      () => this.patch({ mode: null, picker: true }),
+      (mode) => this.patch({ mode, picker: mode === null && !saidLater() }),
+      () => this.patch({ mode: null, picker: !saidLater() }),
     );
     void this.checkAll();
   }
@@ -90,18 +100,34 @@ export class AiStore {
 
   async choose(mode: AiMode | null) {
     await this.link.host.setMode(mode);
+    if (mode) sayLater(false);
     this.patch({ mode, picker: false });
     if (mode) void this.check(mode);
   }
 
   openPicker() { this.patch({ picker: true }); }
-  /** Choose later: Rig stays usable, and AI features say how to set it up. */
-  later() { this.patch({ picker: false }); }
+  /**
+   * Choose later: Rig stays usable, AI features say how to set it up, and the picker stops opening by itself on this
+   * device. Settings and every AI feature still open it.
+   */
+  later() {
+    if (this.state.mode === null) sayLater(true);
+    this.patch({ picker: false });
+  }
 
   /** Keeps the key on this device, then checks it with Anthropic. */
   async setKey(key: string | null) {
     await this.link.host.apiKey.set(key);
     return this.check("api-key");
+  }
+
+  /**
+   * Why a question on Ask can't go out yet, or null when it can. Where the client answers by itself (the web demo), a
+   * question goes out before a way is picked; picking one still shows what each way is like.
+   */
+  askBlock(s: Pick<AiState, "mode" | "status"> = this.state): AiBlock | null {
+    const b = blockOf(s);
+    return this.link.answersItself && b?.kind === "unpicked" ? null : b;
   }
 
   hold(q: string) { this.patch({ held: q }); }

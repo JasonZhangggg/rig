@@ -43,13 +43,43 @@ describe("Greeting", () => {
     expect(firstName(undefined)).toBeNull();
   });
 
-  it("greets a signed-in person by first name, and nobody in the demo", async () => {
+  it("greets a signed-in person by first name, and nobody by name in the demo", async () => {
     const jason: Account = { id: "u1", name: "Jason Miller", email: "jason@example.com" };
     render(<RigApp client={webClient({ account: async () => jason })} />);
-    expect((await screen.findByRole("heading", { level: 1 })).textContent).toMatch(/^Good (morning|afternoon|evening), Jason$/);
+    expect(await screen.findByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening), Jason$/ })).toBeTruthy();
     cleanup();
     render(<RigApp client={new DemoClient()} />);
-    expect((await screen.findByRole("heading", { level: 1 })).textContent).toMatch(/^Good (morning|afternoon|evening)$/);
+    expect(await screen.findByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeTruthy();
+  });
+
+  it("opens a new Home on how the PC is doing, what to look at, each temperature once on the 3D PC, storage, and the week", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });
+    expect(h1.closest("header")!.textContent).toMatch(/Atlas is running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)\./);
+    const tiles = (await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent);
+    // Health and what needs a look first, beside the PC in 3D; then what's now, then history, each chart saying so.
+    expect(tiles).toEqual(["Health", "Storage", "Things to look at", "Temperatures this week", "Fans", "Evenings this week"]);
+    // Health is one compact card: the score in its ring, with the title and the way to the readings beside it, and no sentence.
+    const health = screen.getByRole("img", { name: /^Health \d+ of 100$/ }).closest("section")!;
+    expect(within(health as HTMLElement).getByRole("link", { name: "See readings" }).getAttribute("href")).toBe("#logs");
+    expect(health.querySelector("p")).toBeNull();
+    // Each live temperature shows once, as now, in the 3D PC's part blocks: the part by part list waits in Add widget.
+    expect(within(screen.getByRole("group", { name: "Parts and their temperatures now" })).getAllByText(/^\d+°$/)).toHaveLength(3);
+    expect(screen.queryByRole("list", { name: "Parts" })).toBeNull();
+    // Storage has its summary: how full, and each drive by name.
+    const storage = within(screen.getByRole("heading", { name: "Storage" }).closest("section")!);
+    expect(storage.getByText(/^\d+%$/).parentElement!.textContent).toMatch(/^\d+%Used$/);
+    expect(storage.getByText(/^C: Samsung SSD 990 PRO 2TB$/)).toBeTruthy();
+    // The week's evenings name what ran, written out.
+    const week = within((await screen.findByRole("heading", { name: "Evenings this week" })).closest("section")!);
+    expect((await week.findAllByText(/^(Baldur's Gate 3|Cyberpunk 2077|Counter-Strike 2)/)).length).toBeGreaterThan(2);
+    expect(week.getAllByRole("listitem")).toHaveLength(7);
+    // Questions to ask sit under Things to look at, and one press asks.
+    const asks = within(screen.getByRole("group", { name: "Ask Rig" }));
+    expect(asks.getAllByRole("button")).toHaveLength(3);
+    fireEvent.click(asks.getByRole("button", { name: "What should I upgrade first?" }));
+    await waitFor(() => expect(screen.queryByText("Things to look at")).toBeNull());
+    expect(screen.getAllByText("What should I upgrade first?").length).toBeGreaterThan(0);
   });
 });
 
@@ -87,15 +117,35 @@ describe("Escape and focus", () => {
     expect(document.activeElement).toBe(search);
   });
 
-  it("lets Tab move through the palette until something is typed", async () => {
+  it("lets Tab move through the palette whatever is typed, and asks Rig with Ctrl Enter", async () => {
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: /Search or ask/ }));
-    const input = within(await screen.findByRole("dialog", { name: "Search" })).getByRole("textbox", { name: "Search" });
-    fireEvent.keyDown(input, { key: "Tab" });
-    expect(location.hash).not.toBe("#chat");
+    const palette = within(await screen.findByRole("dialog", { name: "Search" }));
+    const input = palette.getByRole("textbox", { name: "Search" });
     fireEvent.change(input, { target: { value: "fans" } });
     fireEvent.keyDown(input, { key: "Tab" });
+    expect(screen.getByRole("dialog", { name: "Search" })).toBeTruthy();
+    expect(location.hash).not.toBe("#chat");
+    expect(palette.getByText("to ask Rig").textContent).toMatch(/Ctrl\s*Enter\s*to ask Rig/);
+    // The arrow keys say where the highlight went, since focus stays in the box.
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(palette.getByText(/, 2 of \d+$/)).toBeTruthy();
+    fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
     await waitFor(() => expect(location.hash).toBe("#chat"));
+  });
+
+  it("opens the game picked in the palette, not the list of games", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Search or ask/ }));
+    const palette = within(await screen.findByRole("dialog", { name: "Search" }));
+    fireEvent.change(palette.getByRole("textbox", { name: "Search" }), { target: { value: "cyber" } });
+    const game = await palette.findByRole("button", { name: /^Cyberpunk 2077/ });
+    expect(game.textContent).toMatch(/\d+ fps/);
+    expect(game.textContent).not.toMatch(/FPS/);
+    fireEvent.click(game);
+    expect(location.hash).toBe("#games/cyberpunk-2077");
+    await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    expect(await screen.findByRole("heading", { level: 1, name: "Cyberpunk 2077" })).toBeTruthy();
   });
 
   it("closes Customize, then the part's details, with Escape", async () => {
@@ -109,7 +159,7 @@ describe("Escape and focus", () => {
     expect(document.activeElement).toBe(customize);
 
     fireEvent.click(await screen.findByRole("button", { name: /Storage/ }));
-    await screen.findByRole("tab", { name: "Specs" });
+    await screen.findByRole("tab", { name: "Drives" });
     fireEvent.keyDown(document.body, { key: "Escape" });
     await screen.findByRole("heading", { name: "Parts" });
   });
