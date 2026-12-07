@@ -44,6 +44,14 @@ describe("the shared look", () => {
     }
   });
 
+  // Ask's answers, your messages and the message box were 14px, a size bigger than every other page's text.
+  it("sets Ask's conversation in the same body size as every other page", () => {
+    const r = plain();
+    for (const sel of [".msg.claude .body", ".msg.you .bubble", ".chat-composer textarea", ".proposal"]) {
+      expect(r.get(sel)?.["font-size"], sel).toBe("var(--fs)");
+    }
+  });
+
   // Settings' Theme, Logs' Now and its stretches, the All / Applied counts and Upgrades' makers were raised chips or
   // grey boxes when picked: a second kind of button beside the one primary.
   it("shows a picked choice as underlined words, with no box around any choice", () => {

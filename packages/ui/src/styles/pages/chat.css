@@ -6,9 +6,9 @@
 /* ---------- Top bar: the page name, past chats and a new one, on one line ---------- */
 .chat-bar {
   position: sticky; z-index: 5; top: 0; display: flex; flex-wrap: nowrap; align-items: center; gap: 16px;
-  margin: 0 calc(-1 * var(--page-pad)) 0; padding: 26px var(--page-pad) 18px; background: var(--bg); box-shadow: 0 1px 0 var(--line);
+  margin: 0 calc(-1 * var(--page-pad)) 0; padding: 18px var(--page-pad) 14px; background: var(--bg); box-shadow: 0 1px 0 var(--line);
 }
-.chat-title { margin-right: 4px; color: var(--text); font: var(--t-page); letter-spacing: -.028em; }
+.chat-title { margin-right: 4px; color: var(--text); font: var(--t-lead); letter-spacing: -.01em; }
 .chat-acts { display: flex; flex: none; align-items: center; gap: 2px; margin-left: auto; }
 .chat-new, .chat-past { gap: 6px; }
 /* Past chats while its list is open: its words in ink, not a grey box. */
@@ -71,13 +71,13 @@
 .msg { display: flex; gap: 14px; min-width: 0; }
 .msg.you { align-self: flex-end; max-width: min(560px, 85%); }
 /* A tall answer is shown from its question, which sits just under the bar (Chat.tsx reads this margin). */
-.thread .msg.you { scroll-margin-top: 104px; }
+.thread .msg.you { scroll-margin-top: 80px; }
 /* What you asked: a quiet grey box on the right, the same corners as every other box in Rig. */
 /* What you asked: a dark bubble with its tail corner at the bottom right, so your side of the talk is plain at a glance. */
-.msg.you .bubble { padding: 10px 16px; border-radius: var(--r) var(--r) var(--r-sm) var(--r); background: var(--primary); color: var(--primary-text); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.you .bubble { padding: 10px 16px; border-radius: var(--r) var(--r) var(--r-sm) var(--r); background: var(--primary); color: var(--primary-text); font-size: var(--fs); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.claude { width: 100%; }
 .msg.claude .who-mark { width: 24px; height: 24px; flex: none; display: grid; place-items: center; margin-top: 0; border-radius: var(--r-sm); background: var(--primary); color: var(--primary-text); font-size: 11px; font-weight: 600; }
-.msg.claude .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; font-size: 14px; line-height: 1.6; }
+.msg.claude .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; font-size: var(--fs); line-height: 1.6; }
 .msg.error .body > p { color: var(--warn); }
 .msg-retry { display: flex; margin-top: -4px; }
 .msg-retry .btn { gap: 6px; }
@@ -111,7 +111,7 @@
    touches on the left and its buttons on the right. */
 /* A proposal or change card is a card as on Home: no outline, the soft card shadow. Its tier is the status words in
    its head (Check first, Can't be undone), never a colored edge. */
-.proposal { padding: 14px 18px 12px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); line-height: 1.5; font-size: 14px; }
+.proposal { padding: 14px 18px 12px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); line-height: 1.5; font-size: var(--fs); }
 .proposal-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 0 0 6px; }
 .proposal-head h3 { font: var(--t-title); }
 .proposal-what { margin: 0; font-size: 13px; line-height: 20px; }
@@ -147,10 +147,10 @@
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 .chat-composer:focus-within { border-color: color-mix(in srgb, var(--text) 32%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 7%, transparent), var(--shadow-field); }
-.chat-composer textarea { flex: 1; min-width: 0; min-height: 32px; padding: 6px 0; border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: 14px; line-height: 20px; color: var(--text); }
+.chat-composer textarea { flex: 1; min-width: 0; min-height: 32px; padding: 6px 0; border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: var(--fs); line-height: 20px; color: var(--text); }
 .chat-composer textarea::placeholder { color: var(--text-3); }
 .chat-composer.big { padding: 8px 8px 8px 14px; }
-.chat-composer.big textarea { min-height: 64px; font-size: 14px; line-height: 20px; }
+.chat-composer.big textarea { min-height: 64px; }
 .chat-send { flex: none; width: var(--ctl); height: var(--ctl); display: grid; place-items: center; border: 0; border-radius: var(--r-btn); background: var(--primary); color: var(--primary-text); cursor: pointer; transition: opacity 120ms ease, background-color 120ms ease, transform 120ms var(--ease-out); }
 .chat-send svg { width: 16px; height: 16px; }
 .chat-send:disabled { opacity: .3; cursor: default; }
@@ -175,7 +175,7 @@
 
 @media (min-width: 2000px) {
   .page.chat-page { --chat-col: 840px; }
-  .msg.claude .body { font-size: 15px; }
+  .msg.claude .body { font-size: 14px; }
 }
 @media (max-width: 760px) {
   /* Under the phone bar (56px) the page is exactly the screen tall, so an empty chat never scrolls. */
