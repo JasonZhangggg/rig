@@ -132,12 +132,27 @@ describe("customizing Home", () => {
     fireEvent.keyDown(tile("Fans"), { key: "ArrowLeft" });
     fireEvent.click(screen.getByRole("button", { name: "Hide Storage" }));
     expect(screen.queryByRole("group", { name: /^Storage, / })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    const bar = screen.getByRole("toolbar", { name: "Customize Home" });
+    const note = screen.getAllByRole("button", { name: "Undo" }).find((b) => !bar.contains(b))!;
+    fireEvent.click(note);
     expect(tile("Storage")).toBeTruthy();
     expect(said()).toBe("Undone.");
     expect(tile("Fans").getAttribute("aria-label")).toMatch(/place 7 of 9$/);
     fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
     expect(tile("Fans").getAttribute("aria-label")).toMatch(/place 8 of 9$/);
+  });
+
+  it("keeps Undo in the bar once the note has gone, for touch, where there's no Ctrl Z", async () => {
+    const bar = within(await customize());
+    const undo = bar.getByRole("button", { name: "Undo" }) as HTMLButtonElement;
+    expect(undo.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Hide Storage" }));
+    expect(screen.queryByRole("group", { name: /^Storage, / })).toBeNull();
+    expect(undo.disabled).toBe(false);
+    fireEvent.click(undo);
+    expect(tile("Storage")).toBeTruthy();
+    expect(said()).toBe("Undone.");
+    expect(undo.disabled).toBe(true);
   });
 
   it("changes what a widget shows when its style and tone change, and sizes and moves it without dragging", async () => {

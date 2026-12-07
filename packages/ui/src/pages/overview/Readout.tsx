@@ -1,18 +1,27 @@
 import { seenLabel } from "@rig/core";
-import { useApp } from "../../state";
+import { useApp, useTempText } from "../../state";
 import { firstName, greeting } from "../shared";
 import { scored, useHomeIssues } from "./widgets";
 
-/** How the PC is doing, in two short sentences: its state, then how many things need a look. */
+/**
+ * How the PC is doing, in two short sentences: its state, then what needs a look. A part at its limit or anything else
+ * that's a problem leads, so the first sentence never says "running well" beside a red mark in Things to look at.
+ */
 export function useVerdict() {
   const { pc } = useApp();
   const { open } = useHomeIssues();
+  const inUnit = useTempText();
   const known = scored(pc);
+  const bad = open.filter((i) => i.severity === "bad");
+  const more = open.length - 1;
   const lead = !pc.online ? `${pc.name} is offline`
+    : bad.length ? `${pc.name} needs a look`
     : !known ? `Rig is getting to know ${pc.name}`
     : pc.health < 75 ? `${pc.name} isn't at its best`
     : `${pc.name} is running well`;
   const rest = !pc.online ? seenLabel(pc)
+    // The worst one by name, since that's what the person came to find out; the list says the rest.
+    : bad.length ? `${inUnit(open[0].title)}${more ? `. ${more === 1 ? "One more thing needs" : `${more} more things need`} a look` : ""}`
     : open.length === 0 ? "Nothing needs a look"
     : open.length === 1 ? "One thing needs a look"
     : `${open.length} things need a look`;

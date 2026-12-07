@@ -26,16 +26,18 @@
 }
 @media (pointer: coarse) { .f-act { height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .f-act { transition: none; } }
-/* A phone: the greeting, then one row of icon buttons that scrolls, the quick check first and still in words. */
+/* A phone: the greeting, then one row of buttons, the quick check first. Every button keeps its word: a sliders icon
+   alone reads as filters, not Customize. The row wraps on the narrowest phones. */
 @media (max-width: 760px) {
   .page-head.f-head { display: grid; gap: 10px; padding: 12px 0 4px; }
   .f-head h1 { font-size: 24px; }
-  .f-head-tools { overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
-  .f-head-tools::-webkit-scrollbar { display: none; }
+  .f-head-tools { flex-wrap: wrap; }
   .f-act { height: 44px; flex: none; }
   .f-act.primary { order: -1; }
-  .f-act:not(.primary) { width: 44px; padding: 0; justify-content: center; }
-  .f-act:not(.primary) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* On touch, Home's small text buttons are a full finger tall. */
+@media (pointer: coarse) {
+  .f-link, .f-pc-tools > :is(button, a), .f-todo-asks button, .f-asks-list button { min-height: 44px; display: inline-flex; align-items: center; }
 }
 
 /* ----- The PC: the largest, calmest thing on the first screen -----
@@ -209,6 +211,12 @@
 .f-hcard .f-hparts > li:is(.warn, .bad) > b { color: var(--look); }
 .f-hcard .f-hparts > li > :is(i, small) { display: none; }
 .f-hcard-dial { --d: min(100cqi, calc(100cqh - 36px)); grid-area: dial; position: relative; place-self: center; width: var(--d); height: var(--d); min-height: 0; }
+/* The ring is the button that opens what the score is made of. */
+button.f-hcard-dial { padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; font: inherit; cursor: pointer; transition: transform 160ms var(--ease-out); }
+button.f-hcard-dial:active { transform: scale(.97); }
+button.f-hcard-dial:focus-visible { outline-offset: 4px; }
+@media (hover: hover) and (pointer: fine) { button.f-hcard-dial:hover .tr { stroke: var(--line-strong); } }
+@media (prefers-reduced-motion: reduce) { button.f-hcard-dial { transition: none; } }
 .f-hcard-dial svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .f-hcard-dial circle { fill: none; stroke-width: 5; }
 .f-hcard-dial .tr { stroke: var(--s-dim); }
@@ -216,7 +224,8 @@
 .f-hcard[data-level="look"] .f-hcard-dial .vl { stroke: var(--look); }
 @keyframes f-dial-in { from { stroke-dasharray: 0 100; } }
 @media (prefers-reduced-motion: reduce) { .f-hcard-dial .vl { animation: none; } }
-.f-hcard-dial > div { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; }
+.f-hcard-ring { display: block; width: 100%; height: 100%; }
+.f-hcard-dial > div, .f-hcard-ring > div { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; }
 .f-hcard-dial b { color: var(--text); font: 600 calc(var(--d) * .3)/1 var(--font); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .f-hcard-dial span { color: var(--text-3); font-size: 13px; font-weight: 500; }
 .f-hcard.unscored .f-hcard-dial b { color: var(--text-3); font-size: calc(var(--d) * .14); }
@@ -228,12 +237,16 @@
   .f-hcard-why { display: block; max-width: 34ch; color: var(--text); font: 500 clamp(15px, 3.2cqi, 18px)/1.4 var(--font); letter-spacing: -.01em; text-wrap: pretty; }
   .f-hcard > .f-link { align-self: start; justify-self: start; margin-top: 4px; }
 }
-/* Health as a small square: the way to the readings is its arrow alone, so the name and the ring keep the room. */
+/* Health as a small square: the name and the ring keep the room. The way to the readings is in what the ring opens,
+   not an arrow with no words. */
 @container wbox (max-width: 200px) {
-  .f-hcard > .f-link { min-width: 28px; min-height: 28px; justify-content: center; font-size: 0; gap: 0; }
-  .f-hcard > .f-link .f-go { width: 16px; height: 16px; }
+  .f-hcard > .f-link { display: none; }
   .dw .f-hcard { row-gap: 6px; }
 }
+/* In the phone's list nothing sets the card's height: the ring keeps a size of its own, with why beside it. */
+.dash[data-cols="1"] .dw .f-hcard { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head link" "dial why" "parts parts"; column-gap: 20px; }
+.dash[data-cols="1"] .f-hcard-dial { --d: 136px; place-self: center start; }
+.dash[data-cols="1"] .f-hcard-why { display: block; align-self: center; color: var(--text); font: 500 15px/1.4 var(--font); text-wrap: pretty; }
 /* Storage as a small square: how much is free closes it, in place of the list of drives. */
 @container wbox (max-width: 200px) {
   .f-store .f-store-list { display: none; }

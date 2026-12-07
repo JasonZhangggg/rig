@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { coveredIssues, shownAlerts, shownSummary, type HealthPart, type HistoryPoint, type Issue, type PC, type Stat } from "@rig/core";
 import { StageSlot } from "../../components/Stage";
 import { useTip, type TipContent } from "../../components/Tip";
@@ -8,6 +8,7 @@ import { alertIssue, bySeverity, dustIssue, issueAction, issueGo, partHue, partI
 import type { OptValue, SizeName } from "./layout";
 import { EmptyNote, useEased, useFit } from "./parts";
 import { PartByPart } from "./PartByPart";
+import { Popover } from "./Popover";
 import { StageMarks, figureLine, pickOf, pickedIssue, useFigureText, useLitPart, usePick } from "./PCStage";
 
 export const Go = () => <svg className="f-go" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11.5M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -148,8 +149,12 @@ export function scoreTipOf(breakdown: PC["breakdown"], inUnit: (s: string) => st
     : { title: "Health", note: "Every check passed" };
 }
 
-export function HealthWidget({ style, opts, box }: WidgetProps) {
+export function HealthWidget({ style, opts, box, editing }: WidgetProps) {
   const { pc } = useApp();
+  // The ring opens what the score is made of, on touch as with a mouse; the tip over it only says it in brief.
+  const [at, setAt] = useState<HTMLElement | null>(null);
+  // Focus comes back to the ring when what it opened closes; that shouldn't bring the tip up over the page again.
+  const back = useRef(false);
   const { summary } = useHomeIssues();
   const ringC = 2 * Math.PI * 52;
   const known = scored(pc);
@@ -188,20 +193,51 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
   // allows. A wide tile puts the ring on the left and what the score is missing beside it.
   if (style === "ring") {
     const level = known && pc.health < 75 ? "look" : undefined;
+    const dial = (
+      <>
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="55" className="tr" />
+          {value != null && <circle cx="60" cy="60" r="55" className="vl" pathLength={100} strokeDasharray={`${value} 100`} transform="rotate(-90 60 60)" />}
+        </svg>
+        <div aria-hidden="true"><b>{value ?? "Soon"}</b>{known && <span>of 100</span>}</div>
+      </>
+    );
     return (
       <section className={`f-health f-hcard${known ? "" : " unscored"}`} data-style={style} data-level={level}>
         <div className="pl-head"><div><h2>Health</h2></div></div>
-        <div className="f-hcard-dial" role="img" aria-label={label} {...scoreOn}>
-          <svg viewBox="0 0 120 120" aria-hidden="true">
-            <circle cx="60" cy="60" r="55" className="tr" />
-            {value != null && <circle cx="60" cy="60" r="55" className="vl" pathLength={100} strokeDasharray={`${value} 100`} transform="rotate(-90 60 60)" />}
-          </svg>
-          <div aria-hidden="true"><b>{value ?? "Soon"}</b>{known && <span>of 100</span>}</div>
-        </div>
+        {known && !editing ? (
+          <button
+            type="button" className="f-hcard-dial" aria-haspopup="dialog" aria-expanded={!!at} {...t.on(scoreTip)}
+            onFocus={(e) => { if (back.current) back.current = false; else t.on(scoreTip).onFocus(e); }}
+            onClick={(e) => { t.hide(); setAt(at ? null : e.currentTarget); }}
+          >
+            <span className="f-hcard-ring" role="img" aria-label={label}>{dial}</span>
+          </button>
+        ) : (
+          <div className="f-hcard-dial" role="img" aria-label={label}>{dial}</div>
+        )}
         {known && on(opts, "summary") && <span className="f-hcard-why">{healthWhy(pc.breakdown, summary)}</span>}
         {breakdown}
         {on(opts, "link") && <a className="f-link" href="#logs">See readings<Go /></a>}
-        {t.node}
+        {at && (
+          <Popover anchor={at} label={label} onClose={() => { back.current = true; setAt(null); }} width={320}>
+            <div className="f-hpop">
+              <p>{healthWhy(pc.breakdown, summary)}</p>
+              {(pc.breakdown?.length ?? 0) > 0 && (
+                <ul>
+                  {[...pc.breakdown!].sort((a, b) => a.value - b.value).map((p) => (
+                    <li key={p.label} className={p.sev}>
+                      <span><b>{p.label}</b>{p.sev !== "ok" && p.note && <small>{inUnit(p.note)}</small>}</span>
+                      <i>{p.value}</i>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <a className="f-link" href="#logs" onClick={() => setAt(null)}>See readings<Go /></a>
+            </div>
+          </Popover>
+        )}
+        {!at && t.node}
       </section>
     );
   }

@@ -784,7 +784,8 @@ export const HOME_FIRST: { kind: Kind; cell: [number, number, number, number]; m
   { kind: "storage", cell: [10, 0, 2, 2], md: [0, 16, 4, 3], tablet: "m", frame: "tile" },
   { kind: "todo", cell: [8, 2, 4, 5], md: [3, 7, 5, 3], tablet: "l", frame: "open" },
   { kind: "temps", cell: [0, 7, 8, 6], md: [0, 10, 8, 6], tablet: "full", frame: "tile", style: "rows" },
-  { kind: "fans", cell: [8, 7, 4, 6], md: [4, 16, 4, 3], tablet: "m", frame: "tile" },
+  // Bars, under day names: a field of dots had to be counted to be read.
+  { kind: "fans", cell: [8, 7, 4, 6], md: [4, 16, 4, 3], tablet: "m", frame: "tile", style: "bars" },
   { kind: "evenings", cell: [0, 13, 12, 5], md: [0, 19, 8, 5], tablet: "full", frame: "tile" },
 ];
 
@@ -799,8 +800,9 @@ export function defaultDashboard(): Dashboard {
     ...KIND_ORDER.filter((k) => !first.includes(k)).map((k): Widget => ({ ...defaultWidget(k), hidden: true })),
   ];
   const lg = HOME_FIRST.map((f): Cell => ({ i: f.kind, x: f.cell[0], y: f.cell[1], w: f.cell[2], h: f.cell[3] })).sort(byRow);
-  // On a phone and the narrower grid the PC leads, then the widgets in the order the right column reads.
-  const stacked = first;
+  // On a phone the PC leads, then what needs a look, so the one thing to act on isn't two screens down under the score;
+  // then the rest in the order the right column reads.
+  const stacked = ["model", "todo", ...first.filter((k) => k !== "model" && k !== "todo")];
   const md = HOME_FIRST.map((f): Cell => ({ i: f.kind, x: f.md[0], y: f.md[1], w: f.md[2], h: f.md[3] })).sort(byRow);
   return { v: LAYOUT_VERSION, widgets, layouts: { lg, md }, phone: stacked, spacing: "normal" };
 }

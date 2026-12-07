@@ -74,7 +74,10 @@ describe("the saved layout", () => {
     const md = cellsFor(defaultDashboard(), "md");
     expect(orderOf(md)[0]).toBe("model");
     expect(at(md, "model")).toMatchObject({ x: 0, w: 8 });
-    expect(defaultDashboard().phone).toEqual(["model", "health", "storage", "todo", "temps", "fans", "evenings"]);
+    // On a phone what needs a look comes straight after the PC, before the score.
+    expect(defaultDashboard().phone).toEqual(["model", "todo", "health", "storage", "temps", "fans", "evenings"]);
+    // A new Home's fans are bars under day names, not a field of dots to count.
+    expect(defaultDashboard().widgets.find((w) => w.kind === "fans")!.style).toBe("bars");
     expect(gaps(md, 8)).toBe(0);
   });
 

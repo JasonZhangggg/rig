@@ -234,6 +234,24 @@ describe("Home's stylesheet", () => {
     expect(inMedia("dash.css", /hover: hover/)).not.toMatch(/\.dash:not\(\.editing\)[^\n]*:hover[^\n]*\.dw-(grip|rh)/);
   });
 
+  it("puts the customize bar in the greeting's place, over no widget, and moves nothing down to make room for it", () => {
+    // Before the greeting, taking no room: the greeting keeps its height, hidden, and the first widgets stay where they were.
+    expect(plain("dash.css", ".dash-top")).toMatch(/order: -1/);
+    expect(plain("dash.css", ".dash-top")).toMatch(/height: 0/);
+    let pushed = "";
+    css("home.css").walkRules(/data-editing/, (r) => { r.walkDecls(/^(padding|margin)(-top)?$/, (d) => { pushed += `${r.selector} { ${d} }`; }); });
+    expect(pushed).toBe("");
+  });
+
+  it("keeps the words on Ask and Customize on a phone, where a sliders icon alone reads as filters", () => {
+    const hides = /\.f-(act|custom)[^{]*span[^{]*\{[^}]*(display: none|clip-path|width: 1px)/;
+    for (const file of ["home.css", "home-hero.css"]) {
+      let all = "";
+      css(file).walkRules((r) => { all += `${r.toString()}\n`; });
+      expect(all).not.toMatch(hides);
+    }
+  });
+
   it("answers a pointer over the buttons in Home's bar, the readout and a widget's buttons", () => {
     const hover = inMedia("home.css", /hover: hover/) + inMedia("home-hero.css", /hover: hover/) + inMedia("dash.css", /hover: hover/);
     for (const sel of [/\.f-custom[^\n]*:hover/, /\.f-act[^\n]*:hover/, /\.f-block:hover/, /\.dw-del:hover/, /\.dw-opt:hover/, /\.dw-steps button[^\n]*:hover/]) expect(hover).toMatch(sel);

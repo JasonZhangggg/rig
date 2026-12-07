@@ -196,9 +196,9 @@
 .dash-toast button { flex: none; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text); font: 500 13px var(--font); cursor: pointer; }
 @keyframes dash-rise { from { opacity: 0; transform: translateY(14px) scale(.97); } }
 
-/* The customize bar: at the top, over the greeting it stands in for, and stuck there as the page scrolls. It takes no room,
-   so starting to customize never moves a tile. */
-.dash-top { order: 1; position: sticky; z-index: 19; top: calc(var(--stick) + 12px); height: 0; margin-bottom: calc(-1 * var(--home-gap, 20px)); }
+/* The customize bar: at the top, over the greeting it stands in for, and stuck there as the page scrolls. It comes before
+   the greeting and takes no room, so it sits in the greeting's place and starting to customize never moves a tile. */
+.dash-top { order: -1; position: sticky; z-index: 19; top: calc(var(--stick) + 12px); height: 0; margin-bottom: calc(-1 * var(--home-gap, 20px)); }
 .f-home > :not(.f-head, .dash-top) { order: 2; }
 .dash-bar {
   position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 8px 6px;

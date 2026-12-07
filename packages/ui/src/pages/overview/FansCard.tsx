@@ -1,6 +1,6 @@
 import type { FanReading, FanTrend } from "@rig/core";
 import { useTip, type TipContent } from "../../components/Tip";
-import { CardHead, EmptyNote, longWeekday, useBox } from "./parts";
+import { CardHead, EmptyNote, longWeekday, useBox, weekday } from "./parts";
 
 export type FansStyle = "dots" | "bars" | "rings";
 
@@ -73,6 +73,22 @@ function sliceTip(trend: FanTrend, c: number): TipContent {
     rows: [{ name: "Fastest fan", value: `${whole.format(col.rpm)} rpm` }],
     note: still ? "So far" : col.rpm === trend.scale ? "The fastest of these days" : undefined,
   };
+}
+
+/** Under the columns, so they can be read without counting: each day's short name where it starts, and Now under the last. */
+function Days({ trend }: { trend: FanTrend }) {
+  const n = trend.columns.length;
+  const starts = trend.columns.flatMap((col, c) => {
+    const d = new Date(col.from);
+    // A day that starts in the last two columns would run into Now.
+    return d.getHours() === 0 && d.getMinutes() === 0 && c < n - 2 ? [{ c, name: weekday(col.from) }] : [];
+  });
+  return (
+    <div className="pl-axis" aria-hidden="true">
+      {starts.map(({ c, name }) => <span key={c} style={{ left: `${(c / n) * 100}%` }}>{name}</span>)}
+      <span className="now">Now</span>
+    </div>
+  );
 }
 
 /** One column of dots per six-hour slice, lit up to its fan speed. Slices without a reading stay dark. */
@@ -207,6 +223,7 @@ export function FansCard({ fans, trend: full, style = "dots", days = 4, live = t
         : !compact && trend && (trend.scale != null
           ? <>
             {style === "bars" ? <SliceBars trend={trend} /> : <DotMatrix trend={trend} />}
+            <Days trend={trend} />
             {top && <p className="pl-foot">{style === "bars" ? "Taller is faster." : "More dots, faster."} <span>Top speed <b>{whole.format(trend.scale)} rpm</b></span></p>}
           </>
           : empty)}

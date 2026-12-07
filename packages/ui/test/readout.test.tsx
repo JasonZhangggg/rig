@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postcss from "postcss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { DemoClient } from "@rig/core/demo";
 import type { PC } from "@rig/core";
 
@@ -35,6 +35,17 @@ describe("Home's head", () => {
     const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });
     expect(await within(h1.closest("header")!).findByText(/^Atlas isn't at its best\./)).toBeTruthy();
     expect(screen.getByRole("img", { name: "Health 58 of 100" }).closest(".f-health")!.getAttribute("data-level")).toBe("look");
+  });
+
+  it("never says running well while a part is at its limit, and names that part first", async () => {
+    const limit = { id: "gpu-hot", severity: "bad" as const, part: "gpu", title: "Graphics card is at its 88°C limit", body: "", action: "Ask what to do", go: "chat" as const };
+    class Hot extends DemoClient {
+      override watch(id: string, cb: (pc: PC) => void) { return super.watch(id, (pc) => cb({ ...pc, health: 84, issues: [...(pc.issues ?? []), limit] })); }
+    }
+    render(<RigApp client={new Hot()} />);
+    const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });
+    const verdict = h1.closest("header")!.querySelector(".f-verdict")!;
+    await waitFor(() => expect(verdict.textContent).toBe("Atlas needs a look. Graphics card is at its 88°C limit. One more thing needs a look."));
   });
 });
 
@@ -86,5 +97,26 @@ describe("Home's figures", () => {
     for (const sel of [".f-verdict", ".f-block-type"]) expect(font(root, sel)).not.toMatch(/--mono/);
     expect(font(parts, ".pbp-week > span:not(.pbp-track)")).not.toMatch(/--mono/);
     expect(font(parts, ".pbp-now b small")).toMatch(/var\(--font\)/);
+  });
+});
+
+describe("Health's ring", () => {
+  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+  afterEach(() => cleanup());
+
+  it("opens what the score is made of on a press, touch or mouse, with the way to the readings at its foot", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    const ring = await screen.findByRole("button", { name: /^Health \d+ of 100$/ });
+    expect(ring.getAttribute("aria-haspopup")).toBe("dialog");
+    fireEvent.click(ring);
+    const card = within(await screen.findByRole("dialog", { name: /^Health \d+ of 100$/ }));
+    expect(card.getByText(/^Below full marks: Startup and speed\./)).toBeTruthy();
+    // Each area with its score, the lowest first, and what costs it points.
+    const rows = card.getAllByRole("listitem").map((li) => li.textContent);
+    expect(rows[0]).toMatch(/^Startup and speed\d+ apps? starts? with Windows\d+$/);
+    expect(rows.slice(1).every((r) => /100$/.test(r ?? ""))).toBe(true);
+    expect(card.getByRole("link", { name: "See readings" }).getAttribute("href")).toBe("#logs");
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Health / })).toBeNull());
   });
 });

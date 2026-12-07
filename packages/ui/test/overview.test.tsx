@@ -57,7 +57,8 @@ describe("Home charts", () => {
     render(<TempsCard temps={weekTemps(points, insightContext({ kind: "tower" }, now))} name="Atlas" style="rows" />);
     const chart = screen.getByRole("img");
     expect(chart.textContent).toMatch(/IdleGamingPeak/);
-    expect(chart.lastElementChild!.textContent).toMatch(/44°72°$/);
+    // From the graphics card's own idle to its peak: not the processor's idle at one end and the card's peak at the other.
+    expect(chart.lastElementChild!.textContent).toMatch(/40°72°$/);
   });
 
   it("names the game on each evening it was played", async () => {
@@ -66,18 +67,23 @@ describe("Home charts", () => {
     expect((await evenings.findAllByText(/Baldur's Gate 3/)).length).toBeGreaterThan(0);
   });
 
-  it("draws the week with character and in words: temperature pills with each row named, a dot grid for the fans, and a pill an evening with the game's name written out", async () => {
+  it("draws the week with character and in words: temperature pills with each row named, a dot grid under day names for the fans, and a pill an evening with the game's name written out", async () => {
     render(<RigApp client={new DemoClient()} />);
     const temps = (await screen.findByRole("heading", { name: "Temperatures this week" })).closest("section")!;
     await waitFor(() => expect(temps.querySelectorAll(".pl-cap").length).toBeGreaterThan(6));
     // Each row of pills is named once, where it sits, so there is no key to look up.
     for (const name of ["Peak", "Gaming", "Idle"]) expect(within(temps).getByText(name)).toBeTruthy();
-    expect(within(temps).getByText(/^Graphics card and idle processor, each day/)).toBeTruthy();
+    // One part from end to end, its own idle included, with its limit to judge the red day by.
+    expect(within(temps).getByText(/^Graphics card, each day, °C · limit 88°$/)).toBeTruthy();
     const fans = screen.getByRole("heading", { name: "Fans" }).closest("section")!;
     await waitFor(() => expect(fans.querySelectorAll("circle.pl-dot").length).toBeGreaterThan(0));
     expect(within(fans).getByText(/^Fastest fan every six hours, last 4 days$/)).toBeTruthy();
     expect(within(fans).getByText(/, fastest now$/)).toBeTruthy();
     expect(within(fans).getByText("More dots, faster.")).toBeTruthy();
+    // The columns say when they are, so nobody counts six-hour steps: day names where each day starts, and Now at the end.
+    const axis = fans.querySelector(".pl-axis")!;
+    expect(axis.lastElementChild!.textContent).toBe("Now");
+    expect(axis.children.length).toBeGreaterThanOrEqual(3);
     const evenings = screen.getByRole("heading", { name: "Evenings this week" }).closest("section")!;
     await waitFor(() => expect(evenings.querySelectorAll(".pl-tl-pill").length).toBeGreaterThan(0));
     const pills = [...evenings.querySelectorAll(".pl-tl-pill")].map((p) => p.textContent!);

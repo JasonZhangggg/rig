@@ -25,11 +25,12 @@ describe("Home's panels", () => {
   const options = (name: string) => { fireEvent.click(screen.getByRole("button", { name: `${name} options` })); return within(screen.getByRole("dialog", { name: `${name} options` })); };
 
   it("offers Undo after a style change in a widget's options, and Undo puts it back", async () => {
-    await customize();
+    const bar = await customize();
     fireEvent.click(options("Temperatures").getByRole("button", { name: "Big numbers" }));
     expect(screen.getAllByText("Temperatures now shows Big numbers.").length).toBeGreaterThan(0);
     expect(JSON.parse(localStorage.getItem(KEY)!).widgets.find((w: { kind: string }) => w.kind === "temps").style).toBe("big");
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    const inBar = bar.getByRole("button", { name: "Undo" });
+    fireEvent.click(screen.getAllByRole("button", { name: "Undo" }).find((b) => b !== inBar)!);
     await waitFor(() => expect(JSON.parse(localStorage.getItem(KEY)!).widgets.find((w: { kind: string }) => w.kind === "temps").style).toBe("caps"));
   });
 

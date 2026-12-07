@@ -85,6 +85,10 @@ function Timeline({ days, style, grow }: { days: EveningDay[]; style: EveningsSt
             <span className="pl-tl-lane">
               {Array.from({ length: axis }, (_, h) => <i key={`h${h}`} className="pl-tl-hour" style={{ left: `${(h / axis) * 100}%` }} aria-hidden="true" />)}
               {d.sessions.map((s) => <Mark key={s.from} s={s} axis={axis} on={t.on} day={d.day} />)}
+              {/* A phone's lane is too narrow to write a name in its pill, so there the evening is a line of its own over them. */}
+              {style === "pills" && d.sessions.length > 0 && (
+                <span className="pl-tl-line" aria-hidden="true">{d.sessions.map((s) => `${whatRan(s)} · ${hours(s.hours)} h${s.kind === "hot" ? ", ran hot" : ""}`).join(", ")}</span>
+              )}
               {!d.sessions.length && <span className="pl-tl-none">{i === days.length - 1 ? "Nothing yet today" : "Nothing ran"}</span>}
             </span>
           </li>

@@ -53,6 +53,8 @@ export function useDashboard(key: string) {
       forget(key);
       commit({ key, dash: defaultDashboard(), dirty: false }, cur.current.dash);
     }, [key, commit]),
+    /** Whether there's a change to step back from. */
+    canUndo: past.current.length > 0,
     /** Steps back one change, and saves where that lands. False when there's nothing to undo. */
     undo: useCallback(() => {
       const prev = past.current.at(-1);

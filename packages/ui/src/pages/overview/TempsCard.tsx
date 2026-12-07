@@ -21,7 +21,7 @@ export interface TempsOptions {
 
 /** `gpu`: the graphics part's name, "Graphics" on a laptop. */
 const labelsOf = (subject: TempSubject, gpu: string): Record<Series, string> =>
-  subject === "gpu" ? { idle: "Idle processor", typical: `${gpu}, gaming`, peak: `${gpu}, peak` } : { idle: "Idle processor", typical: "Busy processor", peak: "Peak processor" };
+  subject === "gpu" ? { idle: `${gpu}, idle`, typical: `${gpu}, gaming`, peak: `${gpu}, peak` } : { idle: "Idle processor", typical: "Busy processor", peak: "Peak processor" };
 
 const columns: Record<TempSubject, Record<Series, string>> = { gpu: { idle: "Idle", typical: "Gaming", peak: "Peak" }, cpu: { idle: "Idle", typical: "Busy", peak: "Peak" } };
 const marks: Record<Series, LegendMark> = { idle: "c", typical: "a", peak: "b" };
@@ -187,7 +187,7 @@ function PeakStrip({ days, subject, names, series, peak }: ChartProps) {
 const charts: Record<TempsStyle, (p: ChartProps) => JSX.Element> = { caps: CapsuleChart, rows: RangeRows, big: BigNumbers };
 
 /** The week's temperatures per day. `temps` is null while history loads. */
-export function TempsCard({ temps, name, style = "caps", days: count = 7, show, figure = true, names: keyed = true, compact = false, kind }: { temps: WeekTemps | null; name: string; kind?: PC["kind"] } & TempsOptions) {
+export function TempsCard({ temps, name, style = "caps", days: count = 7, show, figure = true, names: keyed = true, compact = false, kind, limits }: { temps: WeekTemps | null; name: string; kind?: PC["kind"]; limits?: Partial<Record<TempSubject, number>> } & TempsOptions) {
   const grow = useGrowOnce(`home-temps-${style}`);
   const temp = useTemp();
   const unit = useTempUnit();
@@ -201,7 +201,10 @@ export function TempsCard({ temps, name, style = "caps", days: count = 7, show, 
   const any = days.some((d) => hasReadings(d, series));
   const Chart = compact ? PeakStrip : charts[style];
   const part = subject === "gpu" ? graphicsWord(kind) : "Processor";
-  const note = compact ? `${columns[subject][leadOf(series)]} each day, ${tempMark(unit)}` : `${part}${subject === "gpu" && series.includes("idle") ? " and idle processor" : ""}, ${count === 7 ? "each day" : `last ${count} days`}, ${tempMark(unit)}`;
+  // Every figure is the one part's, and its limit is the yardstick for the red one.
+  const limit = limits?.[subject];
+  const note = compact ? `${columns[subject][leadOf(series)]} each day, ${tempMark(unit)}`
+    : `${part}, ${count === 7 ? "each day" : `last ${count} days`}, ${tempMark(unit)}${limit ? ` · limit ${temp(limit, { mark: "degree" })}` : ""}`;
   return (
     <section className={`f-pane bl-temps${compact ? " compact" : ""}`} aria-busy={!temps || undefined}>
       <CardHead title={count === 7 ? "Temperatures this week" : "Temperatures, day by day"} note={note} figure={figure && any && peak != null ? { value: temp(peak, { mark: "degree" }), label: "Hottest", tone: "look" } : undefined} />

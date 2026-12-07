@@ -107,6 +107,8 @@ export function Overview() {
   const [said, setSaid] = useState("");
   const [mode, setMode] = useState<Mode>("lg");
   const [undoNote, setUndoNote] = useState<{ text: string; n: number } | null>(null);
+  /** The pointer or the keyboard is on the note, so it stays until they leave it. */
+  const [holding, setHolding] = useState(false);
   /** A widget dragged in from the library, and the cell it would land in. */
   const [incoming, setIncoming] = useState<{ id: string; x: number; y: number } | null>(null);
   /** The widget just added, which the page shows and lights up for a moment. */
@@ -121,10 +123,11 @@ export function Overview() {
   /** Says what changed, and offers to take it back for a few seconds. */
   const changed = useCallback((text: string) => { setSaid(text); setUndoNote((u) => ({ text, n: (u?.n ?? 0) + 1 })); }, []);
   useEffect(() => {
-    if (!undoNote) return;
+    if (!undoNote || holding) return;
     const t = setTimeout(() => setUndoNote(null), UNDO_FOR);
     return () => clearTimeout(t);
-  }, [undoNote]);
+  }, [undoNote, holding]);
+  useEffect(() => { if (!undoNote) setHolding(false); }, [undoNote]);
   const undo = useCallback(() => {
     setUndoNote(null);
     setSaid(board.undo() ? "Undone." : "Nothing to undo.");
@@ -167,6 +170,7 @@ export function Overview() {
       case "temps": return (
         <TempsCard
           temps={week?.temps ?? null} name={pc.name} kind={pc.kind} style={w.style as TempsStyle} days={Number(o.days)} compact={compact}
+          limits={{ cpu: pc.parts?.cpu?.limit, gpu: pc.parts?.gpu?.limit }}
           show={{ idle: o.idle !== false, typical: o.typical !== false, peak: o.peak !== false }} figure={o.figure !== false} names={o.legend !== false}
         />
       );
@@ -336,6 +340,8 @@ export function Overview() {
             <div className="dash-bar-tools">
               <button type="button" ref={barAdd} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "add"} onClick={(e) => toggle("add", e.currentTarget)}>Add widget{hidden.length > 0 && <em>{hidden.length}</em>}</button>
               <button type="button" ref={barLayout} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "dash"} onClick={(e) => toggle("dash", e.currentTarget)}>Layout</button>
+              {/* Undo stays here after the note has gone, for touch, where there's no Ctrl Z. */}
+              <button type="button" className="dbtn" disabled={!board.canUndo} onClick={undo}>Undo</button>
               <button type="button" ref={barReset} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "reset"} onClick={(e) => toggle("reset", e.currentTarget)}>Reset</button>
             </div>
             <button type="button" className="dbtn primary" onClick={() => done()}>Done</button>
@@ -376,7 +382,11 @@ export function Overview() {
       <div className="dash-dock">
         <div className="dash-dock-in">
           {undoNote && (
-            <div className="dash-toast tone-dark" key={undoNote.n}>
+            <div
+              className="dash-toast tone-dark" key={undoNote.n}
+              onPointerEnter={() => setHolding(true)} onPointerLeave={() => setHolding(false)}
+              onFocus={() => setHolding(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHolding(false); }}
+            >
               <span>{undoNote.text}</span>
               <button type="button" onClick={undo}>Undo</button>
             </div>

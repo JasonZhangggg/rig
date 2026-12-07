@@ -95,7 +95,8 @@ describe("alerts in Things to look at", () => {
     render(<RigApp client={demoCounting([full, hot])} />);
     await (await todo()).findByText(hot.title);
     const health = within(screen.getByRole("heading", { level: 1 }).closest("header")!);
-    expect(health.getByText(/2 things need a look\./)).toBeTruthy();
+    // A part at its limit leads, by name, so the line never says "running well" beside it.
+    expect(health.getByText(/^Atlas needs a look\. Graphics card is staying at its 88°C limit\. One more thing needs a look\.$/)).toBeTruthy();
     await act(async () => { setAlertKind("too-hot", false); });
     await waitFor(() => expect(health.getByText(/One thing needs a look\./)).toBeTruthy());
     await act(async () => { setAlertKind("drive-full", false); });

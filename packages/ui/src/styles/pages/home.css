@@ -37,9 +37,6 @@
 @media (hover: hover) and (pointer: fine) {
   .f-custom:not([aria-pressed="true"]):hover { color: var(--text); }
 }
-@container home (max-width: 520px) {
-  .f-custom span { display: none; }
-}
 @media (max-width: 760px) {
   .f-head { flex-wrap: nowrap; align-items: flex-start; padding: 12px 0 8px; }
   .f-head h1 { font-size: 30px; }
@@ -328,6 +325,10 @@
 .pl-dot.c, .pl-bar.c { fill: var(--s-c); }
 .pl-bars { display: block; flex: 1; min-height: 60px; width: 100%; margin-top: auto; }
 .pl-bar.off { fill: var(--s-dim); }
+/* The fans' days under their columns, and Now under the last. */
+.pl-axis { position: relative; flex: none; height: 14px; margin-top: 6px; color: var(--text-3); font-size: 11px; font-weight: 500; line-height: 14px; }
+.pl-axis span { position: absolute; top: 0; white-space: nowrap; }
+.pl-axis .now { right: 0; color: var(--text-2); }
 
 /* Fans, rings: each fan against its own top speed. */
 .pl-rings { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); align-content: center; gap: 18px 12px; margin: 0; padding: 0; list-style: none; }
@@ -383,6 +384,13 @@
   .pl-tl-pill[data-wide="after"] .pl-tl-what { left: calc(100% + 8px); }
   .pl-tl-pill[data-wide="before"] .pl-tl-what { right: calc(100% + 8px); }
 }
+.pl-tl-line { display: none; }
+/* In the phone's list: each evening's games and hours on a line of their own, the pills slim and unlabelled under it. */
+.dash[data-cols="1"] .pl-tl[data-style="pills"] .pl-tl-row { min-height: 48px; }
+.dash[data-cols="1"] .pl-tl-line { position: absolute; top: 6px; left: 0; right: 0; display: block; overflow: hidden; color: var(--text); font-size: 13px; font-weight: 500; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
+.dash[data-cols="1"] .pl-tl-pill { top: auto; bottom: 8px; height: 10px; min-width: 10px; padding: 0; transform: none; }
+.dash[data-cols="1"] .pl-tl-pill > :not(.pl-tl-dot) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dash[data-cols="1"] .pl-tl-pill .pl-tl-dot { position: absolute; right: -3px; top: 50%; translate: 0 -50%; }
 .pl-tl[data-style="pills"] .pl-tl-row { align-items: stretch; }
 .pl-tl[data-style="pills"] .pl-tl-lane { --hour: var(--s-track); }
 .pl-tl-axis { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 14px; padding-top: 6px; border-top: 1px solid var(--line-strong); }
@@ -718,8 +726,17 @@
 .bl-week { --s-a: color-mix(in srgb, var(--h-blue) 45%, var(--surface)); --s-b: var(--look); }
 .pl-games i { background: color-mix(in srgb, var(--h-blue) 22%, var(--surface)); color: var(--h-blue-text); }
 
-/* While customizing, the head keeps clear of the bar above it. */
-.f-home[data-editing] > .f-head { padding-top: 84px; }
+/* What the health score is made of, opened from its ring: why in a line, then each area lowest first, then the readings. */
+.f-hpop { display: grid; gap: 10px; }
+.f-hpop > p { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.45; }
+.f-hpop ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.f-hpop li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.f-hpop li > span { display: grid; gap: 2px; min-width: 0; }
+.f-hpop li b { color: var(--text); font-size: 13px; font-weight: 500; }
+.f-hpop li small { color: var(--text-3); font-size: 12px; line-height: 1.4; }
+.f-hpop li > i { color: var(--text); font: 500 13px var(--font); font-style: normal; font-variant-numeric: tabular-nums; }
+.f-hpop li:is(.warn, .bad) > i { color: var(--look-text); }
+.f-hpop > .f-link { justify-self: start; }
 
 .pl-tl-none { position: absolute; top: 50%; left: 8px; color: var(--text-3); font-size: 12px; transform: translateY(-50%); }
 
