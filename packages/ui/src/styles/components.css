@@ -1,8 +1,8 @@
 /* ---------- Buttons ----------
-   Two strengths, the same on every screen. Primary: the one thing a region is for, a filled ink capsule, at most one
+   Two strengths, the same on every screen. Primary: the one thing a region is for, a filled rounded rectangle, at most one
    in sight. Everything else (.btn, and the quieter grey .btn.ghost for Cancel and a row's own actions) is a plain text
    button: its words, no box, a soft fill only under the pointer or a press, so a screen never stacks up outlined
-   pills. That fill has a control's small corner: the capsule is the primary's alone. Small (.sm) inside rows and bars. */
+   pills. Every button has the same corner as a field (--r-btn), as Home's controls do: no pills. Small (.sm) inside rows and bars. */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   height: var(--ctl); padding: 0 12px; border: 1px solid transparent; border-radius: var(--r-sm);

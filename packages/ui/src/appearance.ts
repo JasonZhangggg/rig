@@ -162,8 +162,8 @@ export function onSystemTheme(f: () => void) {
 }
 
 export const cornerSets = [
-  { id: "soft", name: "Soft", r: 10, sm: 6, btn: 999 },
-  { id: "rounded", name: "Rounded", r: 16, sm: 9, btn: 999 },
+  { id: "soft", name: "Soft", r: 10, sm: 6, btn: 8 },
+  { id: "rounded", name: "Rounded", r: 16, sm: 9, btn: 12 },
   { id: "square", name: "Square", r: 4, sm: 3, btn: 3 },
 ] as const;
 

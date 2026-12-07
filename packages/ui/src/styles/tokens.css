@@ -149,8 +149,9 @@
   /* How far a dialog's words sit in from its edge. */
   --sheet-pad: 24px;
   --r-pill: 999px;
-  /* Small buttons, chips to press and segmented choices: pills, unless Settings asks for square corners. */
-  --r-btn: 999px;
+  /* Buttons are rounded rectangles, a step rounder than a row and the same as a field, like Home's own controls.
+     Settings' corner choice (appearance.ts) sets it with the rest. */
+  --r-btn: 8px;
   /* Controls: one height for buttons and fields, a smaller one inside rows and bars. */
   --ctl: 32px;
   --ctl-sm: 28px;

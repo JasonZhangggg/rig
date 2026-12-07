@@ -1,5 +1,5 @@
-// The look every screen shares, read from the stylesheet as the browser would apply it: one capsule (the primary
-// button), picked choices as underlined words, frosted panels that aren't pills, hover only for a real pointer.
+// The look every screen shares, read from the stylesheet as the browser would apply it: buttons as rounded rectangles
+// like Home's own controls, never pills, picked choices as underlined words, frosted panels that aren't pills, hover only for a real pointer.
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,19 +21,22 @@ function plain() {
   });
   return out;
 }
-const pill = (v = "") => /var\(--r-(pill|btn)\)|^9{3,}px/.test(v);
+const pill = (v = "") => /var\(--r-pill\)|^9{3,}px/.test(v);
 const filled = (v) => v !== undefined && !/^(transparent|none)$/.test(v);
 
 describe("the shared look", () => {
-  // A row of small text buttons drew a capsule around each one under the pointer, so a bar read as a row of pills.
-  it("keeps the capsule for the primary button alone", () => {
+  // Buttons were capsules beside Home's rounded-rectangle tiles and fields, so the two read as different apps. Every
+  // button, the primary included, is a rounded rectangle at every corner setting.
+  it("draws every button as a rounded rectangle, never a pill", async () => {
     const r = plain();
-    expect(pill(r.get(".btn")["border-radius"])).toBe(false);
-    expect(pill(r.get(".btn.primary")["border-radius"])).toBe(true);
     for (const [sel, d] of r) {
-      if (!/\.btn\b/.test(sel) || /primary|danger/.test(sel)) continue;
+      if (!/\.(btn|dbtn|chat-send|fp-search|fp-next|f-issue-go|look-swatch)\b/.test(sel)) continue;
       expect(pill(d["border-radius"]), sel).toBe(false);
     }
+    const tokens = r.get(":root") ?? {};
+    expect(pill(tokens["--r-btn"])).toBe(false);
+    const { cornerSets } = await import("../src/appearance");
+    for (const c of cornerSets) expect(c.btn, c.id).toBeLessThan(20);
   });
 
   // Settings' Theme, Logs' Now and its stretches, the All / Applied counts and Upgrades' makers were raised chips or
