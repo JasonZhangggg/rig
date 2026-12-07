@@ -192,32 +192,39 @@
 .f-store { --st-0: var(--accent); }
 .bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--accent); }
 
-/* Health opens like every other widget: its name small with its icon, the score large, a bar in the accent, then what
-   the score is made of in the same quiet list as Storage's drives. Red only for a part that needs a look. */
-.dw .f-hcard { height: 100%; display: flex; flex-direction: column; gap: 14px; }
-.f-hcard .f-hv-track { flex: none; display: block; height: 8px; border-radius: 999px; background: var(--s-dim); overflow: hidden; }
-.f-hcard .f-hv-track > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left; animation: f-bar-in 600ms cubic-bezier(0.23, 1, 0.32, 1) both; }
-.f-hcard[data-level="look"] .f-hv-track > i { background: var(--look); }
-@keyframes f-bar-in { from { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .f-hcard .f-hv-track > i { animation: none; } }
-.f-hcard .f-hparts { display: grid; gap: 0; margin: auto 0 0; padding: 0; border-top: 0; }
+/* Health: its name small with its icon like every other widget, and the ring with the score inside it as large as the
+   tile allows. The ring is the accent, red only when the score is poor, and draws itself in once when Home opens. */
+.dw .f-hcard {
+  height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "head link" "dial dial" "parts parts"; column-gap: 12px; row-gap: 10px;
+}
+.f-hcard > .pl-head { grid-area: head; }
+.f-hcard > .f-link { grid-area: link; align-self: center; font-size: 13px; }
+.f-hcard-why { grid-area: why; display: none; }
+.f-hcard .f-hparts { grid-area: parts; display: grid; gap: 0; margin: 0; padding: 0; border-top: 0; }
 .f-hcard .f-hparts[data-auto] { display: none; }
 .f-hcard .f-hparts > li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; font-weight: 500; }
 .f-hcard .f-hparts > li > span { color: var(--text-2); font-size: 13px; }
 .f-hcard .f-hparts > li > b { color: var(--text); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .f-hcard .f-hparts > li:is(.warn, .bad) > b { color: var(--look); }
 .f-hcard .f-hparts > li > :is(i, small) { display: none; }
-.f-hcard:not(.f-hcard-ring) .f-hv-track { margin-top: 2px; }
-/* The ring: the score on the left as on every widget, the ring filling the tile's height on the right. */
-.dw .f-hcard-ring { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr auto; column-gap: 16px; }
-.f-hcard-ring > .pl-head { grid-column: 1; grid-row: 1; }
-.dw .f-hcard-ring > .f-link { grid-column: 1; grid-row: 3; align-self: end; }
-.f-hcard-dial { grid-column: 2; grid-row: 1 / -1; align-self: center; height: clamp(72px, 92cqh, 150px); width: auto; aspect-ratio: 1; }
-.f-hcard-dial circle { fill: none; stroke-width: 8.6; }
+.f-hcard-dial { --d: min(100cqi, calc(100cqh - 36px)); grid-area: dial; position: relative; place-self: center; width: var(--d); height: var(--d); min-height: 0; }
+.f-hcard-dial svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.f-hcard-dial circle { fill: none; stroke-width: 5; }
 .f-hcard-dial .tr { stroke: var(--s-dim); }
 .f-hcard-dial .vl { stroke: var(--accent); stroke-linecap: round; animation: f-dial-in 600ms cubic-bezier(0.23, 1, 0.32, 1) both; }
 .f-hcard[data-level="look"] .f-hcard-dial .vl { stroke: var(--look); }
 @keyframes f-dial-in { from { stroke-dasharray: 0 100; } }
 @media (prefers-reduced-motion: reduce) { .f-hcard-dial .vl { animation: none; } }
-.f-hcard > .f-link { margin-top: auto; align-self: flex-start; }
-.dw[data-kind="health"] .dw-body { position: relative; }
+.f-hcard-dial > div { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; }
+.f-hcard-dial b { color: var(--text); font: 600 calc(var(--d) * .3)/1 var(--font); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.f-hcard-dial span { color: var(--text-3); font-size: 13px; font-weight: 500; }
+.f-hcard.unscored .f-hcard-dial b { color: var(--text-3); font-size: calc(var(--d) * .14); }
+/* Wide: the ring the tile's full height on the left; beside it the name, what the score is missing, and the readings. */
+@container wbox (min-aspect-ratio: 3 / 2) {
+  .dw .f-hcard { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto auto auto 1fr; grid-template-areas: "dial ." "dial head" "dial why" "dial parts" "dial link" "dial ."; column-gap: clamp(24px, 6cqi, 48px); row-gap: 10px; }
+  .f-hcard-dial { --d: min(100cqh, 48cqi); }
+  .f-hcard-dial circle { stroke-width: 4; }
+  .f-hcard-why { display: block; max-width: 34ch; color: var(--text); font: 500 clamp(15px, 3.2cqi, 18px)/1.4 var(--font); letter-spacing: -.01em; text-wrap: pretty; }
+  .f-hcard > .f-link { align-self: start; justify-self: start; margin-top: 4px; }
+}

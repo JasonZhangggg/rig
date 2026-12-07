@@ -184,25 +184,21 @@ export function HealthWidget({ style, opts, box }: WidgetProps) {
     </ul>
   );
   // The ring with the score inside it on the left, and Health with the way to its readings beside it: one compact card.
-  // Like every other widget: Health small with its icon, the score large, then a bar or a ring in the accent.
+  // Health small with its icon like every other widget, and the ring with the score inside it, as large as the tile
+  // allows. A wide tile puts the ring on the left and what the score is missing beside it.
   if (style === "ring") {
     const level = known && pc.health < 75 ? "look" : undefined;
-    // Preview only: the bar or the ring.
-    const ring = typeof localStorage !== "undefined" && localStorage.getItem("rig.hv") === "ring";
     return (
-      <section className={`f-health f-hcard${ring ? " f-hcard-ring" : ""}${known ? "" : " unscored"}`} data-style={style} data-level={level}>
-        <div className="pl-head">
-          <div><h2>Health</h2></div>
-          <div className="pl-figure" role="img" aria-label={label} {...scoreOn}><b>{value ?? "Soon"}</b>{known && <span>of 100</span>}</div>
-        </div>
-        {ring ? (
-          <svg className="f-hcard-dial" viewBox="0 0 120 120" aria-hidden="true">
-            <circle cx="60" cy="60" r="52" className="tr" />
-            {value != null && <circle cx="60" cy="60" r="52" className="vl" pathLength={100} strokeDasharray={`${value} 100`} transform="rotate(-90 60 60)" />}
+      <section className={`f-health f-hcard${known ? "" : " unscored"}`} data-style={style} data-level={level}>
+        <div className="pl-head"><div><h2>Health</h2></div></div>
+        <div className="f-hcard-dial" role="img" aria-label={label} {...scoreOn}>
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle cx="60" cy="60" r="55" className="tr" />
+            {value != null && <circle cx="60" cy="60" r="55" className="vl" pathLength={100} strokeDasharray={`${value} 100`} transform="rotate(-90 60 60)" />}
           </svg>
-        ) : (
-          <i className="f-hv-track" aria-hidden="true"><i style={{ width: `${value ?? 0}%` }} /></i>
-        )}
+          <div aria-hidden="true"><b>{value ?? "Soon"}</b>{known && <span>of 100</span>}</div>
+        </div>
+        {known && on(opts, "summary") && <span className="f-hcard-why">{healthWhy(pc.breakdown, summary)}</span>}
         {breakdown}
         {on(opts, "link") && <a className="f-link" href="#logs">See readings<Go /></a>}
         {t.node}
