@@ -571,8 +571,10 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
   border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card);
 }
 .fp-main .card { padding: 6px 20px 10px; }
+/* A card that opens with its own heading, not a .card-head, gets the room a head would give. */
+.fp-main .card.card-pad { padding-top: 16px; }
 .page-head + .card { margin-top: 0; }
-.fp-main :is(.card-head h2:not(.plain-h), .ln-title, .lg-h, .parts-h, .set-group-label) {
+.fp-main :is(.card-head h2:not(.plain-h), .gm-sess-head h2, .ln-title, .lg-h, .parts-h, .set-group-label) {
   color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); 
 }
 .tabs, .lg-views { box-shadow: none; }
@@ -597,7 +599,7 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 .part-lede .facts, .gm-lede .facts { align-self: start; padding: 22px 22px 8px; border: 0; border-radius: var(--r-card); }
 :is(.part-lede, .gm-lede) .fact:first-child { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0 0 18px; }
 :is(.part-lede, .gm-lede) .fact:first-child dd { align-items: flex-start; text-align: left; }
-:is(.part-lede, .gm-lede) .fact:first-child .n { font: 600 44px/1 var(--font); letter-spacing: -.035em; white-space: normal; }
+:is(.part-lede, .gm-lede) .fact:first-child .n { font: 600 44px/1 var(--font); letter-spacing: -.035em; white-space: nowrap; }
 :is(.part-lede, .gm-lede) .fact:last-child { border-bottom: 0; }
 
 /* A part's 3D view has no card: the part stands on its tabletop, drawn in the scene, on the page itself. */
@@ -606,9 +608,9 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 .fp-main .part-stage > .stage-tools { top: 12px; right: 12px; bottom: auto; left: auto; transform: none; }
 
 
-/* The sentence and its block side by side, close: the block starts right where the sentence's measure ends, level with
-   its middle, and the heat line runs the sentence's width. */
+/* The sentence and its block side by side: the sentence from the left edge under the title, the block at the right
+   edge, both from the top, and the heat line runs the sentence's width. */
 @media (min-width: 901px) {
-  .lede-block:is(.part-lede, .gm-lede).has-facts { grid-template-columns: minmax(0, 560px) minmax(260px, 320px); justify-content: start; column-gap: 56px; align-items: center; }
+  .lede-block:is(.part-lede, .gm-lede).has-facts { grid-template-columns: minmax(0, 560px) minmax(260px, 320px); justify-content: space-between; column-gap: 56px; align-items: start; }
 }
 :is(.part-lede, .gm-lede) .hl { max-width: none; }

@@ -28,14 +28,14 @@
 .ws-hotline { stroke: var(--look); stroke-dasharray: 2 3; stroke-width: 1; }
 .ws-hottick { fill: var(--look-text); font-weight: 500; }
 .ws-rest-line { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 5 4; }
-.ws-rest-label { fill: var(--text); font: 500 12px var(--font); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.ws-rest-label { fill: var(--text); font: 500 12px var(--font); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 .ws-dayname.today { fill: var(--text); font-weight: 500; }
 /* The day a hover, a tap or the arrow keys picked: a faint column, and its name in full ink. */
 .ws-day-on { fill: var(--text); opacity: .05; }
 .ws-dayname.on { fill: var(--text); }
 .ws-flag line { stroke: var(--text); stroke-width: 1; }
 .ws-flag rect { fill: var(--text); }
-.ws-flag text { fill: var(--text); font: 500 12px var(--font); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.ws-flag text { fill: var(--text); font: 500 12px var(--font); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 .ws-flag.look line { stroke: var(--look); }
 .ws-flag.look rect { fill: var(--look); }
 .ws-flag.look text { fill: var(--look-text); }

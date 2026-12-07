@@ -954,7 +954,7 @@
 .f-issue-title { color: var(--text); font: 600 15px/1.3 var(--font); letter-spacing: -.01em; text-wrap: pretty; }
 .f-issue-fig { color: var(--text-2); font: 500 13px/18px var(--font); font-variant-numeric: tabular-nums; text-wrap: pretty; }
 .f-issue-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
-.f-issue-go { height: 30px; padding: 0 13px; border: 0; border-radius: var(--r-btn); background: var(--primary); color: var(--primary-text); font: 600 12.5px/1 var(--font); white-space: nowrap; cursor: pointer; transition: transform 120ms var(--ease-out); }
+.f-issue-go { height: 30px; padding: 0 13px; border: 0; border-radius: var(--r-btn); background: var(--accent); color: var(--accent-text); font: 600 13px/1 var(--font); white-space: nowrap; cursor: pointer; transition: transform 120ms var(--ease-out); }
 .f-issue-go:active { transform: scale(.97); }
 .f-step { display: inline-flex; align-items: center; gap: 0; margin-right: -6px; color: var(--text-2); font: 500 12px/1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Plain chevrons: no fill, so the card's one filled button stays the only strong one. */
@@ -967,7 +967,7 @@
 @media (hover: hover) and (pointer: fine) {
   .f-pin:hover i { transform: scale(1.15); }
   .f-step button:hover { color: var(--text); transition-duration: 0s; }
-  .f-issue-go:hover { background: var(--primary-hover, var(--graphite-2)); }
+  .f-issue-go:hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .f-pin i, .f-issue-go { transition: none; }

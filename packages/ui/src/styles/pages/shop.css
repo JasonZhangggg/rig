@@ -13,7 +13,7 @@
 .shop-pick .muted { margin: 0; max-width: 60ch; font-size: 13px; }
 .shop-pick .btn:active { transform: scale(.97); }
 /* The free change: one line under the card, its action a text button lined up with the words. */
-.shop-free { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0; padding: 0 20px; font-size: 13px; }
+.shop-free { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0; padding: 0; font-size: 13px; }
 .shop-free-l { color: var(--text-3); font: var(--t-label); }
 .shop-free-t { color: var(--text-2); }
 .shop-free .linkish { font-weight: 500; }
@@ -67,10 +67,10 @@
 .shop-name { display: grid; gap: 1px; min-width: 0; }
 .shop-name b { overflow: hidden; font-size: 14px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
 /* The grey line: how it fits in color, then what it adds. */
-.shop-meta { display: flex; gap: 6px; min-width: 0; font-size: 12px; line-height: 16px; }
+.shop-meta { display: flex; flex-wrap: wrap; gap: 0 6px; min-width: 0; font-size: 12px; line-height: 16px; }
 .shop-meta .muted { overflow: hidden; color: var(--text-3); white-space: nowrap; text-overflow: ellipsis; }
 .shop-meta .muted::before { content: "·"; margin-right: 6px; }
-.shop-fitw { flex: none; font-weight: 500; }
+.shop-fitw { flex: 0 1 auto; min-width: 0; font-weight: 500; }
 .shop-fitw.ok { color: var(--good-text); }
 /* "Check first" is plain ink with what to check after it; terracotta is kept for a part that won't go in. */
 .shop-fitw.warn { color: var(--text); }
@@ -135,6 +135,8 @@
   .shop-rail { position: static; display: flex; flex-wrap: wrap; gap: 2px; margin-left: -10px; }
   .shop-rail ul { display: flex; flex-wrap: wrap; gap: 2px; }
   .shop-rail button { width: auto; min-height: 44px; align-content: center; padding: 0 10px; white-space: nowrap; }
+  /* On a phone the categories are a row of words, so the picked one is underlined, as every other picked choice. */
+  .shop-rail button[aria-current="true"] { background: none; text-decoration: underline 2px; text-underline-offset: 6px; }
   .shop-rail-list { margin: 0; }
   .shop-rail-list::before { content: none; }
   .shop-rail-have, .shop-closed { display: none; }

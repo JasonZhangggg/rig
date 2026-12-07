@@ -22,7 +22,7 @@ b.n { color: var(--text); font-weight: var(--w-n); font-variant-numeric: tabular
 .fact dt { color: var(--text-2); font-size: 13px; }
 .fact dd { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; margin: 0; text-align: right; }
 .fact .n { font-size: 15px; }
-.fact-note { color: var(--text-3); font-size: 12px; }
+.fact-note { color: var(--text-3); font-size: 12px; text-wrap: pretty; }
 
 /* The entrance: once, when the page opens. The sentence rises a few pixels; the facts follow it in. */
 @media (prefers-reduced-motion: reduce) { :is(.lede, .facts) .live-tick { animation: none; } }
@@ -38,7 +38,6 @@ b.n { color: var(--text); font-weight: var(--w-n); font-variant-numeric: tabular
 @keyframes lede-in { from { opacity: 0; transform: translateY(6px); } }
 
 @media (max-width: 760px) {
-  .lede-page { font-size: 23px; line-height: 1.25; }
   .lede-section { font-size: 18px; }
 }
 

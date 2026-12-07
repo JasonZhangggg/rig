@@ -176,6 +176,10 @@ describe("Games", () => {
     // The page's sentence says how far over the limit it peaked; when sits among the key figures beside it.
     expect(document.querySelector(".gm-lede .lede")!.textContent).toMatch(/peaked at \d+°C, \d+° over the limit\.$/);
     expect(within(screen.getByLabelText("Key figures")).getByText("Hottest moment")).toBeTruthy();
+    // The hottest moment is a time, with its day small under it, so the big figure fits on one line.
+    const peak = within(screen.getByLabelText("Key figures")).getByText("Hottest moment").closest("div")!;
+    expect(peak.querySelector(".n")!.textContent).toMatch(/^\d{1,2}:\d{2}/);
+    expect(peak.querySelector(".fact-note")!.textContent).toMatch(/[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+/);
   });
 
   it("says no games are recorded yet on a PC without history", async () => {

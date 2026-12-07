@@ -52,6 +52,27 @@ describe("the shared look", () => {
     }
   });
 
+  // An event's title was 26px beside 40px on every other detail page, the quiet count 26px beside 40px counts, an
+  // app's name 16.8px beside 24px figures, and My PC's issue button black where every other main button is blue.
+  it("gives each role one size and one colour across pages", () => {
+    const r = plain();
+    expect(r.get(".rc-log h1")?.["font-size"]).toBeUndefined();
+    expect(r.get(".lg-tile.quiet .lg-tile-n")?.["font-size"]).toBeUndefined();
+    expect(r.get(".rc-fig.text")?.["font-size"]).toBeUndefined();
+    expect(r.get(".f-issue-go")?.background).toBe("var(--accent)");
+    // A timeline's dot is cut out of whatever it sits on, a card or the ground, not always white.
+    expect(r.get(".rows.timeline > .row::before")?.["box-shadow"]).toContain("var(--bg)");
+  });
+
+  // On a phone a 40px title took two lines for most part names and the sentence under it five.
+  it("steps titles and the page sentence down on a phone", () => {
+    const tokens = sheets.find(([f]) => f === "tokens.css")[1];
+    const phone = {};
+    tokens.walkAtRules("media", (m) => { if (/max-width:\s*760px/.test(m.params)) m.walkDecls((d) => { phone[d.prop] = d.value; }); });
+    expect(Number(phone["--t-page"]?.match(/(\d+)px/)?.[1])).toBeLessThan(40);
+    expect(Number(phone["--t-lede"]?.match(/(\d+)px/)?.[1])).toBeLessThan(29);
+  });
+
   // Settings' Theme, Logs' Now and its stretches, the All / Applied counts and Upgrades' makers were raised chips or
   // grey boxes when picked: a second kind of button beside the one primary.
   it("shows a picked choice as underlined words, with no box around any choice", () => {

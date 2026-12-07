@@ -198,7 +198,7 @@
   .past-list { left: 12px; right: 12px; width: auto; top: calc(100% + 4px); }
   .msg.you { max-width: 90%; }
   /* The row fades at the right edge, so a question cut off there reads as more to scroll to. */
-  .followups { flex-wrap: nowrap; overflow-x: auto; margin: 0 -26px; padding: 2px 26px; scrollbar-width: none; mask-image: linear-gradient(to left, transparent, var(--shade) 28px); }
+  .followups { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(-1 * var(--page-pad)); padding: 2px var(--page-pad); scrollbar-width: none; mask-image: linear-gradient(to left, transparent, var(--shade) 28px); }
   .followups button { flex: none; }
   .msg.claude { gap: 10px; }
 }

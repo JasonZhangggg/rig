@@ -8,7 +8,7 @@ import { useActions, useStillPC, useTempUnit } from "../../state";
 import { HeatSooner, heatHeadline, minutes } from "./HeatSooner";
 import { headroomWords, sessionCount } from "./Library";
 import { Tuning } from "./Tuning";
-import { ago, cap, day, hours, longDay, moment, noteText, partName, temp, timeRange } from "./words";
+import { ago, cap, clock, day, hours, longDay, noteText, partName, temp, timeRange } from "./words";
 
 interface Props {
   game: GameStats;
@@ -63,7 +63,7 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
 
       {/* The lede: how hot the game ran, in a sentence; when it peaked, how soon it got hot and the limit beside it. */}
       <LedeBlock className="gm-lede" factsLabel="Key figures" facts={[
-        { key: "peak", label: "Hottest moment", value: game.peakAt != null ? moment(game.peakAt) : "While you played" },
+        { key: "peak", label: "Hottest moment", value: game.peakAt != null ? clock(game.peakAt) : "While you played", note: game.peakAt != null ? day(game.peakAt) : undefined },
         { key: "hot", label: "Time to get hot", value: latest?.hotAfter == null ? "Never" : minutes(latest.hotAfter), tone: latest?.hotAfter != null && "know",
           note: latest?.hotAfter == null ? `Last session stayed under ${temp(trend.bands.hot, unit)}.` : `Last session. Hot is ${temp(trend.bands.hot, unit)} and up.` },
         { key: "limit", label: "Its limit", value: temp(library.limit, unit) },

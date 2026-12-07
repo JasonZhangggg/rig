@@ -4,7 +4,7 @@
    and its settings in bordered boxes, a hairline between rows, the words on the left and the control on the right. */
 .set-section { width: 100%; max-width: 680px; margin-inline: auto; display: grid; gap: 24px; padding-bottom: 32px; }
 /* Lined up with every page's head (shell.css .page-head). */
-.set-top { display: grid; gap: 4px; padding: 34px 2px 0; }
+.set-top { display: grid; gap: 4px; padding: 34px 0 0; }
 .set-kicker { margin: 0; color: var(--text-3); font: var(--t-label); }
 .set-top h2 { margin: 0; font: var(--t-page); letter-spacing: -.035em; outline: none; }
 .set-top h2:focus-visible { outline: 2px solid var(--focus, var(--text)); outline-offset: 4px; border-radius: var(--r-sm); }
