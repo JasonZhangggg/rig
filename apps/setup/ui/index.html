@@ -43,6 +43,7 @@
   --r: 18px;
   --r-sm: 12px;
   --r-pill: 999px;
+  --r-btn: 8px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light;
 }
@@ -141,9 +142,9 @@ button.row { width: 100%; border: 0; text-align: left; cursor: pointer; }
 /* One filled button, the main one; the rest are words. */
 .foot { display: flex; align-items: center; gap: 6px; margin-top: 18px; }
 .foot .ver { flex: 1; color: var(--text-3); font-size: 13px; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font-weight: 500; white-space: nowrap; cursor: pointer; }
-.btn.primary { border-radius: var(--r-pill); background: var(--primary); color: var(--primary-text); min-width: 112px; }
-.btn.danger { border-radius: var(--r-pill); background: var(--red); color: var(--primary-text); min-width: 112px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text); font-weight: 500; white-space: nowrap; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--primary-text); min-width: 112px; }
+.btn.danger { background: var(--red); color: var(--primary-text); min-width: 112px; }
 .btn:disabled { opacity: .5; cursor: default; }
 @media (hover: hover) and (pointer: fine) {
   .btn:not(:disabled):hover { background: var(--hover); }

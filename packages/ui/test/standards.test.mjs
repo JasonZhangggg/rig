@@ -27,7 +27,7 @@ const filled = (v) => v !== undefined && !/^(transparent|none)$/.test(v);
 describe("the shared look", () => {
   // Buttons were capsules beside Home's rounded-rectangle tiles and fields, so the two read as different apps. Every
   // button, the primary included, is a rounded rectangle at every corner setting.
-  it("draws every button as a rounded rectangle, never a pill", async () => {
+  it("draws every button, the message box and your messages as rounded rectangles, never pills", async () => {
     const r = plain();
     for (const [sel, d] of r) {
       if (!/\.(btn|dbtn|chat-send|fp-search|fp-next|f-issue-go|look-swatch)\b/.test(sel)) continue;
@@ -37,6 +37,11 @@ describe("the shared look", () => {
     expect(pill(tokens["--r-btn"])).toBe(false);
     const { cornerSets } = await import("../src/appearance");
     for (const c of cornerSets) expect(c.btn, c.id).toBeLessThan(20);
+    for (const [sel, d] of r) {
+      if (!/\.(chat-composer|bubble)\b/.test(sel) || !d["border-radius"]) continue;
+      expect(pill(d["border-radius"]), sel).toBe(false);
+      for (const px of d["border-radius"].match(/\d+(?=px)/g) ?? []) expect(Number(px), sel).toBeLessThan(16);
+    }
   });
 
   // Settings' Theme, Logs' Now and its stretches, the All / Applied counts and Upgrades' makers were raised chips or
