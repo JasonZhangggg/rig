@@ -46,6 +46,8 @@
 .ai-note.warn { color: var(--warn); }
 
 .ai-ways[data-instant] :is(.ai-radio, .ai-radio::after) { transition: none; }
+/* For someone with no Claude account yet, quiet under the list. */
+.ai-none { margin: 12px 2px 4px; }
 
 /* A way's setup: under its line in the picker, on the page itself in Settings and on Ask. */
 .ai-setup { display: grid; gap: 12px; }

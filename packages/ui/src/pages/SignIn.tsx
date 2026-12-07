@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ApiError, type Account, type RigClient } from "@rig/core";
 import { AsciiArt, type AsciiArtData } from "../components/AsciiArt";
+import { CopyButton } from "../components/Copy";
 import board from "../art/board.json";
 
 /** The art side of sign-in screens: the logo, and a black motherboard drawn in text characters, the same drawing as the website's. */
@@ -13,13 +14,21 @@ export function SignInArt() {
   );
 }
 
-/** The server's sign-in errors in Rig's words: what happened and what to do next. */
+/** Said when the server couldn't be reached, or something failed before it answered. */
+export const OFFLINE = "Rig couldn't reach its server. Check your internet connection and try again.";
+
+/**
+ * The server's sign-in errors in Rig's words: what happened and what to do next. A failed request or a slip in the
+ * page itself (a TypeError, like the browser's "Failed to fetch") never shows its raw text.
+ */
 function signInProblem(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.status === 401) return "That email and password don't match an account. Check them and try again.";
     if (e.status === 429) return "Too many tries in a row. Wait a minute, then try again.";
+    return e.message || OFFLINE;
   }
-  return e instanceof Error && e.message ? e.message : "That didn't work. Try again.";
+  // Rig's own errors (a sign-in code that ran out, a sign-in cancelled in the browser) are already in its words.
+  return e instanceof Error && !(e instanceof TypeError) && e.message ? e.message : OFFLINE;
 }
 
 /** Sign-in for the website (email or Google) and the desktop app (a code approved in the browser). */
@@ -31,6 +40,9 @@ export function SignIn({ client, onDone, onSkip, note }: { client: RigClient; on
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [code, setCode] = useState<{ code: string; url: string } | null>(null);
+  // Each sign-in in the browser is one try; starting again leaves an older one's answer unheard.
+  const tries = useRef(0);
+  const switchTo = (m: "in" | "up") => { setMode(m); setError(null); };
 
   const run = async (f: () => Promise<Account | void>) => {
     setBusy(true); setError(null);
@@ -53,11 +65,21 @@ export function SignIn({ client, onDone, onSkip, note }: { client: RigClient; on
     }
   });
 
-  const browser = () => run(async () => {
-    const s = await client.signInWithBrowser!();
-    setCode({ code: s.code, url: s.url });
-    return s.done;
-  });
+  const browser = async () => {
+    const n = ++tries.current;
+    const mine = () => n === tries.current;
+    setBusy(true); setError(null); setCode(null);
+    try {
+      const s = await client.signInWithBrowser!();
+      if (!mine()) return;
+      setCode({ code: s.code, url: s.url });
+      const a = await s.done;
+      if (mine()) onDone(a);
+    } catch (e) {
+      // The code ran out or the browser said no: back to the button, with what happened.
+      if (mine()) { setCode(null); setError(signInProblem(e)); }
+    } finally { if (mine()) setBusy(false); }
+  };
 
   const google = client.signInGoogle && (
     <>
@@ -70,7 +92,13 @@ export function SignIn({ client, onDone, onSkip, note }: { client: RigClient; on
     <div className="signin">
       <SignInArt />
       <main className="signin-form">
-        {client.signInWithBrowser ? (
+        {!client.signInWithBrowser && !client.signInEmail ? (
+          <div className="signin-box">
+            <h1>Sign in</h1>
+            <p>This is the demo, so there's nothing to sign in to.</p>
+            <a className="btn primary" href="#overview">Back to the demo</a>
+          </div>
+        ) : client.signInWithBrowser ? (
           <div className="signin-box">
             <h1>Sign in</h1>
             <p className="muted">See this PC from any browser, and keep its history if you reinstall.</p>
@@ -78,10 +106,15 @@ export function SignIn({ client, onDone, onSkip, note }: { client: RigClient; on
               <>
                 <p>Check that your browser shows this code, then approve it there.</p>
                 <p className="signin-code num" aria-label="Sign-in code">{code.code}</p>
-                <p className="faint signin-small">Browser didn't open? Go to <b>{code.url}</b>.</p>
+                <p className="signin-wait" role="status"><i aria-hidden="true" />Waiting for you to approve in the browser…</p>
+                <div className="signin-url">
+                  <p className="faint signin-small">Browser didn't open? Go to <a href={code.url} target="_blank" rel="noreferrer">{code.url}</a></p>
+                  <CopyButton text={code.url} what="sign-in address" />
+                </div>
+                <button className="btn" type="button" onClick={() => void browser()}>Start again</button>
               </>
             ) : (
-              <button className="btn primary" type="button" disabled={busy} onClick={browser}>Sign in with your browser</button>
+              <button className="btn primary" type="button" disabled={busy} onClick={() => void browser()}>Sign in with your browser</button>
             )}
             {error && <div className="callout warn" role="alert">{error}</div>}
             {onSkip && <button className="btn ghost" type="button" onClick={onSkip}>Not now</button>}
@@ -101,7 +134,7 @@ export function SignIn({ client, onDone, onSkip, note }: { client: RigClient; on
             <button className="btn primary" disabled={busy}>{busy ? (mode === "in" ? "Signing in…" : "Creating account…") : mode === "in" ? "Sign in" : "Create account"}</button>
             {google}
             <p className="faint signin-small">
-              {mode === "in" ? <>No account? <button type="button" className="linkish" onClick={() => setMode("up")}>Create one</button></> : <>Have an account? <button type="button" className="linkish" onClick={() => setMode("in")}>Sign in</button></>}
+              {mode === "in" ? <>No account? <button type="button" className="linkish" onClick={() => switchTo("up")}>Create one</button></> : <>Have an account? <button type="button" className="linkish" onClick={() => switchTo("in")}>Sign in</button></>}
             </p>
           </form>
         )}

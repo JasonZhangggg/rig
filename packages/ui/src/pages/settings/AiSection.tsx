@@ -12,15 +12,16 @@ export function AiSection() {
   if (!mode) {
     return (
       <SettingsGroup>
-        <SettingRow id="ai-now" title="Not chosen yet" body="Ask, manuals and game checks use it. Everything else works without it.">
-          {mode === null && <button type="button" className="btn sm primary" onClick={() => store.openPicker()}>Choose</button>}
+        <SettingRow id="ai-now" title="Rig's AI isn't set up yet" body="It answers questions about your PC and suggests fixes. Ask, manuals and game checks use it. Everything else works without it.">
+          {mode === null && <button type="button" className="btn sm primary" onClick={() => store.openPicker()}>Set up Rig's AI</button>}
         </SettingRow>
       </SettingsGroup>
     );
   }
   return (
     <SettingsGroup>
-      <SettingRow id="ai-now" title={WAYS[mode].runs} body={WAYS[mode].line}>
+      {/* The Claude app way, kept before Claude has connected, says it's waiting rather than that it runs. */}
+      <SettingRow id="ai-now" title={mode === "mcp" && !state.peers.length ? "Waiting for your Claude app" : WAYS[mode].runs} body={WAYS[mode].line}>
         <button type="button" className="btn ghost sm" onClick={() => store.openPicker()}>Change</button>
       </SettingRow>
       <div className="ai-setup ai-set" role="group" aria-labelledby="ai-now">

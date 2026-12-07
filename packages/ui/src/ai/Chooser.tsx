@@ -7,7 +7,7 @@ import { AI_MODES, type AiMode, type McpPeer } from "@rig/core";
 import { arrowKeys } from "../components/modal";
 import { CopyLine } from "../components/Copy";
 import { type AiState, type AiStore } from "./store";
-import { APP_ONLY, COST, RECOMMENDED, WAYS, appName, keyHome, statusNote } from "./ways";
+import { APP_ONLY, CLAUDE_SIGN_UP, COST, RECOMMENDED, WAYS, appName, keyHome, statusNote } from "./ways";
 
 export const CLAUDE_CODE_SETUP = "https://code.claude.com/docs/en/setup";
 export const CLAUDE_CODE_INSTALL = "irm https://claude.ai/install.ps1 | iex";
@@ -28,12 +28,15 @@ export function AiChooser({ store, state, picked, onPick, label }: { store: AiSt
   const order = [...here, ...AI_MODES.filter(off)];
   const keys = (e: KeyboardEvent<HTMLDivElement>) => { if ((e.target as HTMLElement).getAttribute("role") === "radio") radioKeys(e); };
   return (
+    <>
     <div className="ai-ways" role="radiogroup" aria-label={label} onKeyDown={keys}>
       <div className="ai-group">
         {order.map((m) => <WayRow key={m} mode={m} store={store} state={state} picked={picked === m} off={off(m)} tabStop={tabStop === m} onPick={() => onPick(m)}
-          meta={off(m) ? APP_ONLY : m === RECOMMENDED && here.length > 1 ? `Suggested · ${COST[m][0].toLowerCase()}${COST[m].slice(1)}` : COST[m]} />)}
+          meta={off(m) ? APP_ONLY : m === RECOMMENDED && here.length > 1 ? `Suggested. ${COST[m]}` : COST[m]} />)}
       </div>
     </div>
+    <p className="ai-hint ai-none">No Claude account? <a href={CLAUDE_SIGN_UP} target="_blank" rel="noreferrer">Get one at claude.ai</a>, then come back.</p>
+    </>
   );
 }
 
@@ -71,7 +74,7 @@ function WayRow({ mode, state, picked, off, tabStop, onPick, meta }: { mode: AiM
  * the way up for the first time.
  */
 export function WaySetup({ mode, store, state, lead, first }: { mode: AiMode; store: AiStore; state: AiState; lead?: boolean; first?: boolean }) {
-  return mode === "mcp" ? <McpSetup store={store} state={state} first={first} /> : mode === "claude-code" ? <ClaudeCodeSetup store={store} state={state} lead={lead} /> : <ApiKeySetup store={store} state={state} lead={lead} />;
+  return mode === "mcp" ? <McpSetup store={store} state={state} first={first} lead={lead} /> : mode === "claude-code" ? <ClaudeCodeSetup store={store} state={state} lead={lead} /> : <ApiKeySetup store={store} state={state} lead={lead} />;
 }
 
 /** Whether Claude has connected yet, kept live. Waiting has a calm pulse; connected names the app. */
@@ -110,8 +113,8 @@ function useLaunch(store: AiStore) {
   };
 }
 
-/** How to add Rig to a Claude app, one app at a time. */
-export function McpSnippets({ store }: { store: AiStore }) {
+/** How to add Rig to a Claude app, one app at a time. `lead` makes Add to Claude Desktop the dark button. */
+export function McpSnippets({ store, lead }: { store: AiStore; lead?: boolean }) {
   const add = store.link.host.mcp?.addToClaudeDesktop;
   const [app, setApp] = useState<"desktop" | "code">("desktop");
   const [added, setAdded] = useState<Added | null>(null);
@@ -140,7 +143,7 @@ export function McpSnippets({ store }: { store: AiStore }) {
       ) : add ? (
         <>
           <div className="ai-row">
-            <button type="button" className="btn sm" aria-disabled={added === "adding"} onClick={() => void press()}>{added === "adding" ? "Adding…" : "Add to Claude Desktop"}</button>
+            <button type="button" className={`btn sm${lead ? " primary" : ""}`} aria-disabled={added === "adding"} onClick={() => void press()}>{added === "adding" ? "Adding…" : "Add to Claude Desktop"}</button>
             {byHand && <button type="button" className="btn ghost sm" aria-expanded={byHandOpen} aria-controls={id} onClick={() => setHand(!byHandOpen)}>Add it by hand</button>}
           </div>
           <p className="ai-said" role="status">{added && added !== "adding" ? ADDED[added] : ""}</p>
@@ -165,7 +168,7 @@ export function McpSnippets({ store }: { store: AiStore }) {
  * Whether Claude has connected, then how to add Rig to it. Once it has, the steps fold behind one button, and `first`
  * offers a first question to ask.
  */
-export function McpSetup({ store, state, first }: { store: AiStore; state: AiState; first?: boolean }) {
+export function McpSetup({ store, state, first, lead }: { store: AiStore; state: AiState; first?: boolean; lead?: boolean }) {
   const connected = state.peers.length > 0;
   // Steps that were open while waiting stay open when Claude connects, so nothing moves under the person's hands.
   const [steps, setSteps] = useState(!connected);
@@ -184,9 +187,10 @@ export function McpSetup({ store, state, first }: { store: AiStore; state: AiSta
   return (
     <ol className="ai-checks">
       <Check n={1} done={connected} title="Add Rig to your Claude app">
-        <McpSnippets store={store} />
+        <McpSnippets store={store} lead={lead && !connected} />
       </Check>
-      <Check n={2} done={false} title="Ask Claude something">
+      {/* Done once Claude has used one of Rig's tools, which is what asking it something does. */}
+      <Check n={2} done={state.activity.length > 0} title="Ask Claude something">
         <ConnectionLine peers={state.peers} />
         {ask}
       </Check>
@@ -262,7 +266,7 @@ export function ClaudeCodeSetup({ store, state, lead }: { store: AiStore; state:
           )}
         </Check>
       </ol>
-      <p className="ai-hint ai-terms">Anthropic hasn't said clearly whether apps like Rig may run Claude Code for you.</p>
+      <p className="ai-hint ai-terms">Anthropic's terms don't say whether apps like Rig may run Claude Code for you. If you'd rather not risk it, use your Claude app or an API key.</p>
     </>
   );
 }

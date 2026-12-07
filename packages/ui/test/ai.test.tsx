@@ -30,36 +30,79 @@ describe("the AI picker", () => {
   it("asks on first open, and not again once a way is picked", async () => {
     const first = open();
     const dialog = within(await picker());
-    // Three plain rows, the suggested one first, each with what it costs as its grey line; Choose later and Continue.
+    // What the AI is for, before how it runs.
+    expect(dialog.getByText("Rig's AI answers questions about your PC and suggests fixes. It runs on your own Claude account, never on Rig's. Everything else works without it.")).toBeTruthy();
+    // Three plain rows, the suggested one first and already picked, each saying where you ask and what it needs.
     const list = within(dialog.getByRole("radiogroup", { name: "Ways to run Rig's AI" }));
     expect(list.getAllByRole("radio").map((w) => w.textContent)).toEqual([
-      "In your Claude appSuggested · uses your Claude plan",
-      expect.stringMatching(/^With Claude CodeUses your Claude plan/),
-      "With an API keyBilled by Anthropic as you use it",
+      "In your Claude appSuggested. Ask in the Claude app you already use. Needs a Claude plan.",
+      expect.stringMatching(/^With Claude CodeAsk here in Rig\. Needs Claude Code on this PC and a Claude plan\./),
+      "With an API keyAsk here in Rig. Anthropic bills you for what you use.",
     ]);
+    expect(list.getAllByRole("radio").map((w) => w.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
+    expect(dialog.getByRole("link", { name: "Get one at claude.ai" }).getAttribute("href")).toBe("https://claude.ai");
     expect(dialog.queryByRole("button", { name: /^Use / })).toBeNull();
     expect(dialog.queryByRole("region", { name: /^Set up/ })).toBeNull();
-    expect(dialog.getByText("Step 1 of 2")).toBeTruthy();
+    // No "Step 1 of 2" over a list that has steps of its own: the numbered steps are the only count.
+    expect(dialog.queryByText(/Step \d of/)).toBeNull();
+    expect(dialog.getByText("Choose")).toBeTruthy();
     expect(dialog.getByRole("button", { name: "Continue" }).className).toContain("primary");
 
     // Continue takes the suggested way to its own setup, the second step, which says what it is.
     fireEvent.click(dialog.getByRole("button", { name: "Continue" }));
-    expect(dialog.getByText("Step 2 of 2")).toBeTruthy();
+    expect(dialog.getByText("Set up")).toBeTruthy();
     expect(dialog.getByRole("heading", { name: "In your Claude app" })).toBeTruthy();
     expect(dialog.queryByRole("radiogroup")).toBeNull();
     expect(dialog.queryByRole("button", { name: "Continue" })).toBeNull();
     expect(dialog.getByText("Ask in Claude Desktop or Claude Code, and approve changes here in Rig.")).toBeTruthy();
     const setup = within(dialog.getByRole("region", { name: "Set up: In your Claude app" }));
-    expect(setup.getByRole("button", { name: "Add to Claude Desktop" })).toBeTruthy();
-    fireEvent.click(dialog.getByRole("button", { name: "Use my Claude app" }));
+    // Until Claude connects, adding Rig to it is the next step, so it's the dark button.
+    expect(setup.getByRole("button", { name: "Add to Claude Desktop" }).className).toContain("primary");
+    fireEvent.click(dialog.getByRole("button", { name: "Finish later" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "How should Rig's AI run?" })).toBeNull());
-    expect(await screen.findByText(/Rig's AI runs in your Claude app now/)).toBeTruthy();
+    expect(await screen.findByText(/Rig is waiting for your Claude app/)).toBeTruthy();
     first.unmount();
 
     open();
     await screen.findByText(/Things to look at/i);
     await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
     expect(screen.queryByRole("dialog", { name: "How should Rig's AI run?" })).toBeNull();
+  });
+
+  it("doesn't say the Claude app way runs before Claude has connected", async () => {
+    open({ connectMs: 1e9 });
+    const dialog = within(await picker());
+    fireEvent.click(dialog.getByRole("button", { name: "Continue" }));
+    const setup = within(dialog.getByRole("region", { name: "Set up: In your Claude app" }));
+    expect(setup.getByRole("button", { name: "Add to Claude Desktop" }).className).toContain("primary");
+    // Keeping it is quiet, and says so: no "Use my Claude app" while nothing is connected.
+    expect(dialog.queryByRole("button", { name: "Use my Claude app" })).toBeNull();
+    const keep = dialog.getByRole("button", { name: "Finish later" });
+    expect(keep.className).not.toContain("primary");
+    expect(dialog.queryByRole("button", { name: "Choose later" })).toBeNull();
+    fireEvent.click(keep);
+    expect(await screen.findByText("Saved. Rig is waiting for your Claude app. Add Rig to it in Settings, under AI.")).toBeTruthy();
+    expect(screen.queryByText(/Rig's AI runs in your Claude app now/)).toBeNull();
+
+    await go("settings/ai");
+    expect(await screen.findByText("Waiting for your Claude app")).toBeTruthy();
+    expect(screen.queryByText("Runs in your Claude app")).toBeNull();
+  });
+
+  it("stays shut on later starts once put off, and says where to set it up", async () => {
+    const first = open();
+    fireEvent.click(within(await picker()).getByRole("button", { name: "Choose later" }));
+    expect(await screen.findByText("No problem. Set up Rig's AI any time in Settings, under AI.")).toBeTruthy();
+    first.unmount();
+
+    open();
+    await screen.findByText(/Things to look at/i);
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(screen.queryByRole("dialog", { name: "How should Rig's AI run?" })).toBeNull();
+    // Settings still sets it up.
+    await go("settings/ai");
+    fireEvent.click(await screen.findByRole("button", { name: "Set up Rig's AI" }));
+    expect(await picker()).toBeTruthy();
   });
 
   it("opens the picked way's setup on Continue, and Back keeps the pick and says where the way stands", async () => {
@@ -77,7 +120,7 @@ describe("the AI picker", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Back" }));
     const code = dialog.getByRole("radio", { name: "With Claude Code" });
     expect(code.getAttribute("aria-checked")).toBe("true");
-    expect(code.textContent).toContain("Signed out");
+    expect(code.textContent).toContain("Needs sign-in");
     expect(dialog.queryByRole("region", { name: /^Set up/ })).toBeNull();
   });
 
@@ -215,14 +258,14 @@ describe("the AI picker", () => {
     const setup = within(dialog.getByRole("region", { name: "Set up: With Claude Code" }));
     expect(await setup.findByText("Installed, version 2.1.0")).toBeTruthy();
     expect(setup.getByText(/Signing in happens in Claude Code itself. Rig never sees it./)).toBeTruthy();
-    expect(setup.getByText(/Anthropic hasn't said clearly whether apps like Rig may run Claude Code for you/)).toBeTruthy();
+    expect(setup.getByText(/Anthropic's terms don't say whether apps like Rig may run Claude Code for you/)).toBeTruthy();
     expect(dialog.queryByRole("button", { name: "Use Claude Code" })).toBeNull();
 
     fireEvent.click(setup.getByRole("button", { name: "Sign in to Claude Code" }));
     expect(await setup.findByText(/Finish signing in in the window that opened/)).toBeTruthy();
     expect(await setup.findByText("Signed in with your Claude subscription", {}, { timeout: 4000 })).toBeTruthy();
     expect(setup.queryByRole("button", { name: "Sign in to Claude Code" })).toBeNull();
-    expect(setup.getByText(/Anthropic hasn't said clearly whether apps like Rig may run Claude Code for you/)).toBeTruthy();
+    expect(setup.getByText(/Anthropic's terms don't say whether apps like Rig may run Claude Code for you/)).toBeTruthy();
     fireEvent.click(dialog.getByRole("button", { name: "Use Claude Code" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
@@ -231,7 +274,7 @@ describe("the AI picker", () => {
     const section = within(await screen.findByRole("region", { name: "AI" }));
     expect(section.getByText("Runs with Claude Code")).toBeTruthy();
     expect(await section.findByText("Signed in with your Claude subscription")).toBeTruthy();
-    expect(section.getByText(/Anthropic hasn't said clearly whether apps like Rig may run Claude Code for you/)).toBeTruthy();
+    expect(section.getByText(/Anthropic's terms don't say whether apps like Rig may run Claude Code for you/)).toBeTruthy();
   });
 
   it("on the website, opens on the API key and says where the other two run", async () => {
@@ -314,13 +357,14 @@ describe("Ask in Claude", () => {
 });
 
 describe("Settings, AI", () => {
-  it("asks to choose when no way is picked yet", async () => {
+  it("says what isn't set up and what it's for when no way is picked yet", async () => {
     open();
     fireEvent.click(within(await picker()).getByRole("button", { name: "Choose later" }));
     await go("settings");
     const section = within(await screen.findByRole("region", { name: "AI" }));
-    expect(section.getByText("Not chosen yet")).toBeTruthy();
-    fireEvent.click(section.getByRole("button", { name: "Choose" }));
+    expect(section.getByText("Rig's AI isn't set up yet")).toBeTruthy();
+    expect(section.getByText(/^It answers questions about your PC and suggests fixes\./)).toBeTruthy();
+    fireEvent.click(section.getByRole("button", { name: "Set up Rig's AI" }));
     expect(await picker()).toBeTruthy();
   });
 
@@ -353,8 +397,9 @@ describe("Settings, AI", () => {
     expect(dialog.getByText(/Waiting for Claude to connect/)).toBeTruthy();
     expect(dialog.getByRole("button", { name: "Add to Claude Desktop" })).toBeTruthy();
     expect(dialog.getByRole("button", { name: "Cancel" })).toBeTruthy();
-    fireEvent.click(dialog.getByRole("button", { name: "Use my Claude app" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Finish later" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "How should Rig's AI run?" })).toBeNull());
+    // Waiting until Claude connects, then running in it.
     expect(await section.findByText("Runs in your Claude app")).toBeTruthy();
     expect(localStorage.getItem("rig-ai-mode")).toBe("mcp");
   });

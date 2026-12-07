@@ -139,7 +139,7 @@ describe("Settings", () => {
     await waitFor(() => expect(within(screen.getByRole("region", { name: "Parts" })).getAllByRole("button")[0].textContent).toMatch(/\d+°F/));
     expect(screen.getByRole("main").textContent).not.toMatch(/°C/);
     await open("overview");
-    await screen.findByText(/each day, °F$/);
+    await screen.findByText(/each day, °F · limit \d+°$/);
 
     unmount();
     render(<RigApp client={new DemoClient()} />);
@@ -195,6 +195,38 @@ describe("Settings", () => {
     expect(out.machines[0].events.length).toBeGreaterThan(0);
   }, 15000);
 
+  it("opens on the list of its sections on a phone, and each section has the way back to it", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width: 760px"), media: q, addEventListener() {}, removeEventListener() {} }));
+    try {
+      render(<RigApp client={new DemoClient()} />);
+      await screen.findByText(/Things to look at/i);
+      await open("settings");
+      const main = await screen.findByRole("main");
+      expect(await within(main).findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+      const list = within(within(main).getByRole("navigation", { name: "Settings sections" }));
+      const units = list.getByRole("link", { name: /^Units/ });
+      expect(units.getAttribute("href")).toBe("#settings/units");
+      expect(list.getByRole("link", { name: /^Appearance/ })).toBeTruthy();
+      await open("settings/units");
+      expect(await within(main).findByRole("heading", { level: 2, name: "Units" })).toBeTruthy();
+      expect(within(main).getByRole("link", { name: "All settings" }).getAttribute("href")).toBe("#settings");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("says On or Off beside each switch and makes each choice a full target, the picked one bold", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const css = readFileSync(join(__dirname, "../src/styles/pages/settings.css"), "utf8");
+    expect(css).toMatch(/\.set-page \.switch\.set-toggle::before \{[^}]*content: "Off"/);
+    expect(css).toMatch(/\.set-page \.switch\.set-toggle\[aria-checked="true"\]::before \{[^}]*content: "On"/);
+    expect(css).toMatch(/\.set-page \.switch\.set-toggle\[aria-checked="true"\] i \{ background: var\(--accent\); \}/);
+    // Each choice a full target, the picked one bolder as well as underlined.
+    expect(css).toMatch(/\.set-control \.seg button \{[^}]*min-width: 44px/);
+    expect(css).toMatch(/\.set-control \.seg button\[aria-pressed="true"\] \{[^}]*font-weight: 600/);
+  });
+
   it("deletes an account only after DELETE is typed", async () => {
     const client = new DemoClient();
     const deleteAccount = vi.fn(async () => {});
@@ -205,6 +237,8 @@ describe("Settings", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Delete account…" }));
     const box = screen.getByRole("group", { name: "Delete your account?" });
     expect(within(box).getByText(/All 4 PCs on it, with their recorded history/)).toBeTruthy();
+    // Sections show one at a time, so the copy is a link to its own section, not "below".
+    expect(within(box).getByRole("link", { name: "Download my data" }).getAttribute("href")).toBe("#settings/data");
     const go = within(box).getByRole("button", { name: "Delete my account" }) as HTMLButtonElement;
     expect(go.disabled).toBe(true);
     const input = within(box).getByLabelText("Type DELETE to confirm");

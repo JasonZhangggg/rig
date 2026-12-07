@@ -21,7 +21,7 @@ export const WAYS: Record<AiMode, Way> = {
   },
   "claude-code": {
     title: "With Claude Code",
-    line: "Ask here in Rig. Rig runs the Claude Code on this PC.",
+    line: "Ask here in Rig. Rig uses the Claude Code installed on this PC.",
     use: "Use Claude Code",
     runs: "Runs with Claude Code",
   },
@@ -33,12 +33,14 @@ export const WAYS: Record<AiMode, Way> = {
   },
 };
 
-/** What a way costs, as its row's grey line in the picker. */
+/** Where you ask and what a way needs, as its row's grey line in the picker. */
 export const COST: Record<AiMode, string> = {
-  mcp: "Uses your Claude plan",
-  "claude-code": "Uses your Claude plan",
-  "api-key": "Billed by Anthropic as you use it",
+  mcp: "Ask in the Claude app you already use. Needs a Claude plan.",
+  "claude-code": "Ask here in Rig. Needs Claude Code on this PC and a Claude plan.",
+  "api-key": "Ask here in Rig. Anthropic bills you for what you use.",
 };
+/** For someone with none of the three yet. */
+export const CLAUDE_SIGN_UP = "https://claude.ai";
 /** The way Rig suggests, first in the picker and what Continue picks when nothing is picked yet. */
 export const RECOMMENDED: AiMode = "mcp";
 /** The grey line of a way the website can't run. */
@@ -69,7 +71,7 @@ export function statusNote(s: AiStatus | undefined): { text: string; tone: Tone 
     case "api-key":
       return s.state === "ready" ? { text: "Key works", tone: "ok" } : s.state === "bad-key" ? { text: "Key not accepted", tone: "warn" } : s.state === "unreachable" ? { text: "Couldn't check key", tone: "warn" } : null;
     case "claude-code":
-      return s.state === "ready" ? { text: "Signed in", tone: "ok" } : s.state === "signed-out" ? { text: "Signed out", tone: "plain" } : s.state === "missing" ? { text: "Not installed", tone: "plain" } : { text: "Not working", tone: "warn" };
+      return s.state === "ready" ? { text: "Signed in", tone: "ok" } : s.state === "signed-out" ? { text: "Needs sign-in", tone: "plain" } : s.state === "missing" ? { text: "Not installed", tone: "plain" } : { text: "Not working", tone: "warn" };
     case "mcp":
       return s.state === "connected" ? { text: "Connected", tone: "ok" } : null;
   }

@@ -26,6 +26,20 @@
 .set-me > span { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--band); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); font-size: 13px; font-weight: 600; }
 .set-note { margin: 0; padding: 10px 16px; font-size: 13px; }
 .switch.set-toggle { padding: 0; background: transparent; }
+/* Settings' switches are the accent when on, as Home's are, and say On or Off beside the track so the state is in words
+   too. The word is for the eye: the switch already tells a screen reader its state. */
+.set-page .switch.set-toggle { gap: 10px; }
+.set-page .switch.set-toggle::before { content: "Off"; content: "Off" / ""; color: var(--text-3); font-size: 12px; font-weight: 500; }
+.set-page .switch.set-toggle[aria-checked="true"]::before { content: "On"; content: "On" / ""; }
+.set-page .switch.set-toggle[aria-checked="true"] i { background: var(--accent); }
+.set-page .switch.set-toggle[aria-checked="true"] i::after { background: var(--paper); }
+/* A choice of a few words (Light, Dark, Follow system; °C, °F): underlined words, as everywhere in Rig, but each a full
+   target at least 44 wide, and the picked one bolder as well as underlined, so it doesn't rest on a shade of grey. */
+.set-control .seg { gap: 0; }
+.set-control .seg button { min-width: 44px; height: var(--ctl); padding: 0 10px; }
+.set-control .seg button::after { left: 10px; right: 10px; }
+.set-control .seg button[aria-pressed="true"] { font-weight: 600; }
+@media (pointer: coarse) { .set-control .seg button { height: 44px; } }
 /* On a phone a bare switch is a full finger tall: the button grows around it, the switch itself stays the same. */
 @media (max-width: 760px) { .switch.set-toggle { min-width: 48px; min-height: 44px; justify-content: center; } }
 /* Notifications' line on where alerts show sits under the title, just above its box. */
@@ -65,7 +79,19 @@
 .look-swatch[aria-pressed="true"] { background: var(--sel); }
 .look-swatch[aria-pressed="true"] i { box-shadow: inset 0 0 0 1px var(--line-strong), 0 0 0 2px var(--surface), 0 0 0 3.5px var(--text); }
 
+/* Settings on a phone, opened without a section: each section a row to open, its icon, title and line, and a chevron. */
+.set-index .set-top h1 { margin: 0; font: var(--t-page); letter-spacing: -.035em; }
+.set-link { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 11px 14px; color: var(--text); text-decoration: none; transition: background-color 120ms ease; }
+.set-link > svg:first-child { width: 18px; height: 18px; flex: none; color: var(--text-2); }
+.set-link .set-text { flex: 1; }
+.set-link:active { background: var(--sel); }
+/* On a phone, the way back from a section to the list of them. */
+.set-all { display: inline-flex; align-items: center; gap: 2px; width: fit-content; min-height: 44px; margin: -12px 0 -4px -6px; padding: 0 6px; color: var(--text-2); font: 500 14px/1 var(--font); text-decoration: none; }
+.set-all svg { width: 16px; height: 16px; }
+
 @media (hover: hover) and (pointer: fine) {
+  .set-link:hover { background: var(--hover); }
+  .set-all:hover { color: var(--text); }
   .set-more-btn:hover { background: var(--hover); }
   .set-more-btn:hover .set-chev { color: var(--text); }
   .look-swatch:not([aria-pressed="true"]):hover { background: var(--hover); }
