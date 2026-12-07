@@ -184,13 +184,16 @@ export function partsSummary(parts: Part[], name: string, online: boolean, unit:
 function PartRow({ id, part, lit, issue }: { id: string; part: Part; lit: boolean; issue?: string }) {
   const temp = useTemp();
   const also = part.load !== undefined ? `${Math.round(part.load)}% busy` : part.fan !== undefined ? `${Math.round(part.fan).toLocaleString("en-US")} rpm` : null;
+  const { pc } = useApp();
+  // Storage is the drive Windows runs from; with more drives the row says so, so they aren't missed.
+  const more = id === "ssd" ? (pc.drives ?? []).filter((d) => d.model !== "Other drives").length - 1 : 0;
   return (
     <li style={{ "--hue": partHue(id) } as CSSProperties}>
       <button type="button" data-part={id} className={lit ? "is-lit" : undefined} onClick={() => getStage().scene.select(id)}
         onPointerEnter={() => hoverPart(id)} onPointerLeave={() => hoverPart(null)} onFocus={() => hoverPart(id)} onBlur={() => hoverPart(null)}>
         <span className="part-txt">
           <span className="pt">{part.type}</span>
-          {!isPlaceholderName(part.name) && <span className="pn">{part.name}</span>}
+          {!isPlaceholderName(part.name) && <span className="pn">{part.name}{more > 0 && ` and ${more} more`}</span>}
           {/* Something Home lists as needing a look on this part: said on its row, in words, not only as a dot in 3D. */}
           {issue && <span className="chip warn part-look">Needs a look<span className="sr-only">: {issue}</span></span>}
         </span>

@@ -3,7 +3,7 @@
 // drives by how they connect, the graphics card and the board's fan inputs. It can't see the front
 // panel, USB, audio or RGB headers, so those are shown as "Rig can't see this", never guessed.
 import type { BoardFacts } from "./model";
-import { slotName, type BoardItem, type BoardShape } from "./build";
+import { placeDrives, slotName, withDriveSlots, type BoardItem, type BoardShape } from "./build";
 
 /** used and free are what Windows shows; unknown is a slot Rig can't see into. */
 export type SlotState = "used" | "free" | "unknown";
@@ -31,6 +31,8 @@ export interface UsageGroup {
   note: string;
   /** False when Windows can say how many are in use but not which ones, so the list shows a count, not slot by slot. */
   bySlot: boolean;
+  /** What's plugged in when it can't be shown slot by slot (SATA drives), one line each. */
+  drives?: string[];
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -70,6 +72,7 @@ function stick(m: BoardFacts["memory"][number]) {
  */
 export function boardUsage(board: BoardShape, facts: BoardFacts, fanRpm: Record<string, number | null | undefined> = {}): UsageGroup[] {
   const out: UsageGroup[] = [];
+  board = withDriveSlots(board, facts.drives);
   const typical = board.source === "generic" || board.source === "estimated";
 
   // Memory: Windows names each stick's slot on most boards.
@@ -96,28 +99,37 @@ export function boardUsage(board: BoardShape, facts: BoardFacts, fanRpm: Record<
     });
   }
 
-  // M.2: Windows counts NVMe drives but doesn't say which slot each is in.
+  // M.2: Windows counts NVMe drives but doesn't say which slot each is in, so they go in the order boards ask for
+  // (the drive Windows runs from in the first), the same places the 3D model draws them.
   const m2 = byKind(board, "m2");
-  const nvme = facts.drives.filter((d) => d.media === "nvme");
+  const inside = facts.drives.filter((d) => !d.external);
+  const nvme = inside.filter((d) => d.media === "nvme");
   if (m2.length || nvme.length) {
+    const ids = new Set(m2.map((it) => it.id));
+    const inSlot = new Map<string, (typeof nvme)[number]>();
+    for (const p of placeDrives(inside, board)) if (p.at.kind === "m2" && ids.has(p.at.slot.id)) inSlot.set(p.at.slot.id, p.drive);
+    const slots = m2.map((it) => { const d = inSlot.get(it.id); return d ? slot(it, "used", `${d.model}, ${size(d.sizeGb)}`) : slot(it, "free"); });
+    const extra = nvme.filter((d) => ![...inSlot.values()].includes(d));
     const n = nvme.length, t = m2.length;
-    const sure = n === 0 || n >= t;
-    const slots = m2.map((it) => (n === 0 ? slot(it, "free") : n >= t ? slot(it, "used", t === 1 ? nvme[0].model : undefined) : slot(it, "unknown")));
-    if (n >= t && t > 1) slots.forEach((s, i) => { s.what = nvme[i]?.model; });
     out.push({
-      key: "m2", title: "M.2 drives", slots, used: n, total: t || undefined, bySlot: sure && t <= 1,
-      note: n === 0 ? "No NVMe drives." : `${nvme.map((d) => `${d.model} (${size(d.sizeGb)})`).join(", ")}.${t > 1 && n < t ? " Windows doesn't say which slot." : ""}`,
+      key: "m2", title: "M.2 drives", slots, used: inSlot.size, total: t || undefined, bySlot: true,
+      note: n === 0 ? "No NVMe drives."
+        : [
+          n > 1 && t > 1 ? "Windows doesn't say which slot each drive is in, so they're shown in the slots boards fill first, the drive Windows runs from in the first." : "",
+          extra.length ? `${extra.map((d) => `${d.model} (${size(d.sizeGb)})`).join(", ")} ${extra.length === 1 ? "is" : "are"} past the board's slots, most likely in an adapter card.` : "",
+        ].filter(Boolean).join(" ") || `${plural(n, "NVMe drive")}.`,
     });
   }
 
-  // SATA: SSDs and hard drives that aren't NVMe. A USB drive can show up as one too, so this is a count, not a port map.
+  // SATA: SSDs and hard drives that aren't NVMe or on a USB cable. Windows doesn't say which port, so this is a count with each drive named.
   const sata = byKind(board, "sata");
-  const sataDrives = facts.drives.filter((d) => d.media === "ssd" || d.media === "hdd");
+  const sataDrives = inside.filter((d) => d.media === "ssd" || d.media === "hdd");
   if (sata.length || sataDrives.length) {
     const ports = sata.reduce((n, s) => n + portsOf(s), 0);
     out.push({
       key: "sata", title: "SATA ports", slots: sata.map((s) => slot(s, sataDrives.length ? "used" : "free")), used: sataDrives.length, total: ports || undefined, bySlot: false,
-      note: sataDrives.length ? `${sataDrives.map((d) => d.model).join(", ")}. Windows doesn't say which port.` : "No SATA drives.",
+      drives: sataDrives.map((d) => `${d.model}, ${size(d.sizeGb)}`),
+      note: sataDrives.length ? "Windows doesn't say which port each drive is on." : "No SATA drives.",
     });
   }
 

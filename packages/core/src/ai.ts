@@ -34,9 +34,10 @@ export type AiStatus =
   /** The website and the demo can't start programs on a PC. */
   | { mode: "claude-code"; state: "unsupported" }
   | { mode: "claude-code"; state: "missing" }
-  | { mode: "claude-code"; state: "signed-out"; version: string }
+  /** `path`: the claude.exe Rig runs. `chosen`: the person pointed Rig at it, rather than Rig finding it. */
+  | { mode: "claude-code"; state: "signed-out"; version: string; path?: string; chosen?: boolean }
   /** `account`: how Claude Code is signed in, in its own words, like "Claude subscription". */
-  | { mode: "claude-code"; state: "ready"; version: string; account?: string }
+  | { mode: "claude-code"; state: "ready"; version: string; account?: string; path?: string; chosen?: boolean }
   | { mode: "claude-code"; state: "error"; message: string }
   | { mode: "mcp"; state: "unsupported" }
   /** Rig's tools are ready; no AI app has connected yet. */
@@ -51,6 +52,10 @@ export interface ClaudeCodeInfo {
   loggedIn?: boolean;
   /** Claude Code's own name for how it's signed in, like "claude.ai" or "oauth_token". */
   authMethod?: string;
+  /** The claude.exe Rig found, or the one the person pointed it at. */
+  path?: string;
+  /** True when the person pointed Rig at `path` themselves. */
+  chosen?: boolean;
 }
 
 /** One headless Claude Code run (`claude -p`, stream-json out). Rig's tools reach it through Rig's MCP bridge. */
@@ -71,6 +76,16 @@ export interface ClaudeCodeHost {
   info(): Promise<ClaudeCodeInfo>;
   /** Opens a terminal running Claude Code's own sign-in (`claude auth login`). Rig never sees it. */
   openSignIn(): Promise<void>;
+  /**
+   * Opens a terminal that shows Anthropic's own Claude Code installer command and runs it once the person presses Enter.
+   * Only where Rig can start programs on Windows.
+   */
+  openInstall?(): Promise<void>;
+  /**
+   * Runs this claude.exe from now on, or goes back to finding Claude Code on its own when `path` is null. Throws in plain
+   * words when the file isn't Claude Code.
+   */
+  choosePath?(path: string | null): Promise<void>;
   /** Runs Claude Code headless. Each line of its stream-json output is passed on as it comes. */
   run(req: ClaudeCodeRun, onLine: (line: string) => void, signal?: AbortSignal): Promise<{ code: number; stderr: string }>;
 }

@@ -92,6 +92,15 @@ describe("Claude Code", () => {
     await tauriAi.claudeCode!.openSignIn();
     expect(invoke.mock.calls.map((c) => c[0])).toEqual(["claude_code_info", "claude_code_sign_in"]);
   });
+
+  it("opens Anthropic's installer, and runs the claude.exe the person points it at", async () => {
+    await tauriAi.claudeCode!.openInstall!();
+    await tauriAi.claudeCode!.choosePath!("C:\\Tools\\claude.exe");
+    await tauriAi.claudeCode!.choosePath!(null);
+    expect(invoke.mock.calls).toEqual([
+      ["claude_code_install"], ["claude_code_choose", { path: "C:\\Tools\\claude.exe" }], ["claude_code_choose", { path: null }],
+    ]);
+  });
 });
 
 describe("Rig's tools over MCP", () => {

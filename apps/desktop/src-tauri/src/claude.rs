@@ -1,13 +1,15 @@
 //! Runs the Claude Code the person installed and signed in to, for Rig's AI in its "claude-code" mode. Rig only starts
 //! the `claude` program: Claude Code does its own sign-in, in a terminal Rig opens when asked, and Rig reads nothing from
-//! it. The page asks for a run in a typed request and this side builds the command line, so the page can't pass flags.
+//! it. Installing is Anthropic's own installer, run in a terminal the person sees, after they press Enter there. The page
+//! asks for a run in a typed request and this side builds the command line, so the page can't pass flags.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::ffi::OsStr;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::oneshot;
@@ -31,6 +33,10 @@ pub struct Info {
     pub logged_in: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auth_method: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub chosen: bool,
 }
 
 /// One headless run (ClaudeCodeRun in packages/core/src/ai.ts).
@@ -150,28 +156,183 @@ fn parse_auth(out: &str) -> (Option<bool>, Option<String>) {
     (v.get("loggedIn").and_then(Value::as_bool), v.get("authMethod").and_then(Value::as_str).map(str::to_string))
 }
 
-/// The first of `names` in a folder on PATH, then the first of `extra` that exists.
-fn search(path: Option<&OsStr>, names: &[&str], extra: &[PathBuf], exists: impl Fn(&Path) -> bool) -> Option<PathBuf> {
-    let on_path = path.into_iter().flat_map(std::env::split_paths).flat_map(|dir| names.iter().map(move |n| dir.join(n)));
+/// The first of `names` in a folder on one of `paths`, then the first of `extra` that exists.
+fn search(paths: &[OsString], names: &[&str], extra: &[PathBuf], exists: impl Fn(&Path) -> bool) -> Option<PathBuf> {
+    let on_path = paths.iter().flat_map(std::env::split_paths).flat_map(|dir| names.iter().map(move |n| dir.join(n)));
     on_path.chain(extra.iter().cloned()).find(|p| exists(p))
 }
 
-/// Where Claude Code's installers put it: the native installer in ~/.local/bin, npm in %APPDATA%\npm.
+/// Fills in each %NAME% that `lookup` knows, as Windows does for a PATH kept in the registry. Any other % stays.
+fn expand(s: &str, lookup: impl Fn(&str) -> Option<String>) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(start) = rest.find('%') {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 1..];
+        match after.find('%').map(|end| (end, lookup(&after[..end]))) {
+            Some((end, Some(value))) if end > 0 => {
+                out.push_str(&value);
+                rest = &after[end + 1..];
+            }
+            _ => {
+                out.push('%');
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Where Claude Code's installers and the usual package managers put it.
 fn install_places() -> Vec<PathBuf> {
     let env = |k: &str| std::env::var_os(k).map(PathBuf::from);
     if cfg!(windows) {
-        [env("USERPROFILE").map(|h| h.join(".local").join("bin").join("claude.exe")), env("APPDATA").map(|a| a.join("npm").join("claude.cmd"))]
-            .into_iter()
-            .flatten()
-            .collect()
+        let home = env("USERPROFILE");
+        let local = env("LOCALAPPDATA");
+        [
+            home.as_ref().map(|h| h.join(".local").join("bin").join("claude.exe")),
+            env("APPDATA").map(|a| a.join("npm").join("claude.cmd")),
+            local.as_ref().map(|l| l.join("Microsoft").join("WinGet").join("Links").join("claude.exe")),
+            home.as_ref().map(|h| h.join("scoop").join("shims").join("claude.exe")),
+            home.as_ref().map(|h| h.join(".bun").join("bin").join("claude.exe")),
+            local.as_ref().map(|l| l.join("pnpm").join("claude.cmd")),
+            local.as_ref().map(|l| l.join("Volta").join("bin").join("claude.exe")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     } else {
         env("HOME").map(|h| vec![h.join(".local/bin/claude"), h.join(".claude/local/claude")]).unwrap_or_default()
     }
 }
 
-fn find() -> Option<PathBuf> {
+/// PATH as Windows keeps it now, for the person and then the machine. Rig's own PATH is a copy taken when it started,
+/// usually when the person signed in, so it misses whatever an installer added since.
+#[cfg(windows)]
+fn saved_paths() -> Vec<OsString> {
+    use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+    const USER: &str = "Environment";
+    const MACHINE: &str = "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment";
+    // A name like NVM_SYMLINK may be saved but not yet in Rig's own environment.
+    let lookup = |name: &str| {
+        std::env::var(name).ok().or_else(|| registry::get(HKEY_CURRENT_USER, USER, name)).or_else(|| registry::get(HKEY_LOCAL_MACHINE, MACHINE, name))
+    };
+    [registry::get(HKEY_CURRENT_USER, USER, "Path"), registry::get(HKEY_LOCAL_MACHINE, MACHINE, "Path")]
+        .into_iter()
+        .flatten()
+        .map(|p| OsString::from(expand(&p, lookup)))
+        .collect()
+}
+
+#[cfg(not(windows))]
+fn saved_paths() -> Vec<OsString> {
+    Vec::new()
+}
+
+#[cfg(windows)]
+mod registry {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY, RRF_NOEXPAND, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ};
+
+    /// A text value, as saved: %NAME%s are left for `expand`.
+    pub fn get(root: HKEY, key: &str, name: &str) -> Option<String> {
+        let wide = |s: &str| OsStr::new(s).encode_wide().chain(Some(0)).collect::<Vec<u16>>();
+        let (key, name) = (wide(key), wide(name));
+        let flags = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND;
+        let mut bytes: u32 = 0;
+        let sized = unsafe { RegGetValueW(root, key.as_ptr(), name.as_ptr(), flags, std::ptr::null_mut(), std::ptr::null_mut(), &mut bytes) };
+        if sized != 0 || bytes == 0 {
+            return None;
+        }
+        let mut buf = vec![0u16; (bytes as usize).div_ceil(2)];
+        let read = unsafe { RegGetValueW(root, key.as_ptr(), name.as_ptr(), flags, std::ptr::null_mut(), buf.as_mut_ptr().cast(), &mut bytes) };
+        if read != 0 {
+            return None;
+        }
+        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        Some(String::from_utf16_lossy(&buf[..end]))
+    }
+}
+
+/// The claude.exe the person pointed Rig at, kept in a file beside Rig's data.
+static CHOICE: Mutex<Option<PathBuf>> = Mutex::new(None);
+static CHOICE_FILE: OnceLock<PathBuf> = OnceLock::new();
+
+/// Reads the person's choice, once, when Rig starts.
+pub fn load_choice(dir: &Path) {
+    let file = dir.join("claude-path.txt");
+    let saved = std::fs::read_to_string(&file).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).map(PathBuf::from);
+    if let Some(p) = &saved {
+        log::info!("claude: the person chose {}", p.display());
+    }
+    *CHOICE.lock().unwrap() = saved;
+    let _ = CHOICE_FILE.set(file);
+}
+
+fn chosen() -> Option<PathBuf> {
+    CHOICE.lock().unwrap().clone()
+}
+
+/// Why a path the person typed can't be Claude Code, before Rig runs anything. Quotes from "Copy as path" are dropped.
+fn choice_problem(raw: &str) -> Result<PathBuf, String> {
+    let t = raw.trim().trim_matches('"').trim();
+    if t.is_empty() {
+        return Err("Paste the path to claude.exe first.".into());
+    }
+    let lower = t.to_ascii_lowercase().replace('/', "\\");
+    if lower.starts_with(r"\\wsl$") || lower.starts_with(r"\\wsl.localhost\") {
+        return Err("That's Claude Code inside WSL, and Rig can't run it from there. Install Claude Code in Windows instead.".into());
+    }
+    let p = PathBuf::from(t);
+    let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
     let names: &[&str] = if cfg!(windows) { &["claude.exe", "claude.cmd"] } else { &["claude"] };
-    search(std::env::var_os("PATH").as_deref(), names, &install_places(), |p| p.is_file())
+    if !names.contains(&name.as_str()) {
+        return Err(format!("That isn't Claude Code. Pick the file called {}.", names[0]));
+    }
+    Ok(p)
+}
+
+/// Runs this claude.exe from now on, once it answers like Claude Code; or, with None, finds Claude Code again.
+pub async fn choose(path: Option<String>) -> Result<(), String> {
+    let file = CHOICE_FILE.get().ok_or("Rig isn't ready yet. Try again.")?;
+    let Some(raw) = path else {
+        let _ = std::fs::remove_file(file);
+        *CHOICE.lock().unwrap() = None;
+        log::info!("claude: back to finding Claude Code");
+        return Ok(());
+    };
+    let p = choice_problem(&raw)?;
+    if !p.is_file() {
+        return Err("There's no file there. Check the path and try again.".into());
+    }
+    let out = output(&p, &["--version"]).await.map_err(|e| format!("That file didn't start. {e}"))?;
+    if parse_version(&out).is_none() || !out.contains("Claude Code") {
+        return Err("That file didn't answer like Claude Code does. Pick the claude.exe that Claude Code installed.".into());
+    }
+    std::fs::write(file, p.to_string_lossy().as_bytes()).map_err(|e| format!("Rig couldn't save it. {e}"))?;
+    log::info!("claude: the person chose {}", p.display());
+    *CHOICE.lock().unwrap() = Some(p);
+    Ok(())
+}
+
+fn find() -> Option<PathBuf> {
+    if let Some(p) = chosen() {
+        if p.is_file() {
+            return Some(p);
+        }
+        log::info!("claude: {} is gone, so Rig looks for Claude Code itself", p.display());
+    }
+    let names: &[&str] = if cfg!(windows) { &["claude.exe", "claude.cmd"] } else { &["claude"] };
+    let paths: Vec<OsString> = std::env::var_os("PATH").into_iter().chain(saved_paths()).collect();
+    let places = install_places();
+    let found = search(&paths, names, &places, |p| p.is_file());
+    match &found {
+        Some(exe) => log::info!("claude: found {}", exe.display()),
+        None => log::info!("claude: not found in {} PATH folders or {} install places", paths.iter().flat_map(std::env::split_paths).count(), places.len()),
+    }
+    found
 }
 
 /// A command for Claude Code that shows no console window.
@@ -199,7 +360,8 @@ pub async fn info() -> Result<Info, String> {
     })?;
     // Signed out, `auth status` still prints its JSON (and exits 1).
     let (logged_in, auth_method) = output(&exe, &["auth", "status", "--json"]).await.map(|o| parse_auth(&o)).unwrap_or_default();
-    Ok(Info { installed: true, version: parse_version(&version), logged_in, auth_method })
+    let chosen = chosen().as_deref() == Some(exe.as_path());
+    Ok(Info { installed: true, version: parse_version(&version), logged_in, auth_method, path: Some(exe.display().to_string()), chosen })
 }
 
 /// Opens a terminal window running Claude Code's own sign-in.
@@ -220,6 +382,44 @@ pub fn open_sign_in() -> Result<(), String> {
 #[cfg(not(windows))]
 pub fn open_sign_in() -> Result<(), String> {
     Err("unsupported: Rig opens Claude Code's sign-in on Windows. Run `claude auth login` in a terminal.".into())
+}
+
+/// Anthropic's own installer for Windows, from code.claude.com/docs/en/setup.
+#[cfg_attr(not(windows), allow(dead_code))]
+const INSTALL: &str = "irm https://claude.ai/install.ps1 | iex";
+
+/// What the install window runs: it shows the command, waits for Enter, then runs it and stays open.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn install_script() -> String {
+    [
+        "Write-Host 'Rig will install Claude Code with this command from Anthropic:'".to_string(),
+        "Write-Host ''".into(),
+        format!("Write-Host '  {INSTALL}' -ForegroundColor Cyan"),
+        "Write-Host ''".into(),
+        "Read-Host 'Press Enter to install it, or close this window to stop' | Out-Null".into(),
+        INSTALL.into(),
+        "Write-Host ''".into(),
+        "Write-Host 'Once it says Claude Code is installed, go back to Rig. Rig notices on its own.'".into(),
+    ]
+    .join("; ")
+}
+
+/// Opens a PowerShell window that runs Anthropic's installer once the person presses Enter in it.
+#[cfg(windows)]
+pub fn open_install() -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+    std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NoExit", "-Command", &install_script()])
+        .creation_flags(CREATE_NEW_CONSOLE)
+        .spawn()
+        .map(|_| log::info!("claude: opened its installer"))
+        .map_err(|e| format!("Rig couldn't open a window for the installer. {e}"))
+}
+
+#[cfg(not(windows))]
+pub fn open_install() -> Result<(), String> {
+    Err("unsupported: Rig installs Claude Code on Windows. Follow Anthropic's steps at code.claude.com/docs/en/setup.".into())
 }
 
 /// Runs in progress, so one can be stopped.
@@ -420,9 +620,49 @@ mod tests {
         let path = std::env::join_paths(["/a", "/b"]).unwrap();
         let extra = [PathBuf::from("/home/me/.local/bin/claude")];
         let only = |want: &'static [&'static str]| move |p: &Path| want.iter().any(|w| Path::new(w) == p);
-        assert_eq!(search(Some(&path), &["claude"], &extra, only(&["/b/claude", "/home/me/.local/bin/claude"])), Some("/b/claude".into()));
-        assert_eq!(search(Some(&path), &["claude"], &extra, only(&["/home/me/.local/bin/claude"])), Some(extra[0].clone()));
-        assert_eq!(search(None, &["claude"], &extra, only(&[])), None);
+        assert_eq!(search(&[path.clone()], &["claude"], &extra, only(&["/b/claude", "/home/me/.local/bin/claude"])), Some("/b/claude".into()));
+        assert_eq!(search(&[path], &["claude"], &extra, only(&["/home/me/.local/bin/claude"])), Some(extra[0].clone()));
+        assert_eq!(search(&[], &["claude"], &extra, only(&[])), None);
+    }
+
+    #[test]
+    fn finds_claude_on_a_path_saved_after_rig_started() {
+        let started_with = std::env::join_paths(["/a"]).unwrap();
+        let saved_since = std::env::join_paths(["/c", "/d"]).unwrap();
+        let only = |want: &'static str| move |p: &Path| p == Path::new(want);
+        assert_eq!(search(&[started_with, saved_since], &["claude"], &[], only("/d/claude")), Some("/d/claude".into()));
+    }
+
+    #[test]
+    fn fills_in_names_in_a_saved_path() {
+        let lookup = |n: &str| match n {
+            "USERPROFILE" => Some(r"C:\Users\me".to_string()),
+            "NVM_SYMLINK" => Some(r"C:\nvm4w\nodejs".to_string()),
+            _ => None,
+        };
+        assert_eq!(expand(r"%USERPROFILE%\.local\bin;%NVM_SYMLINK%", lookup), r"C:\Users\me\.local\bin;C:\nvm4w\nodejs");
+        assert_eq!(expand(r"C:\100%\bin;%UNSET%\x;%", lookup), r"C:\100%\bin;%UNSET%\x;%");
+        assert_eq!(expand("%%USERPROFILE%", lookup), r"%C:\Users\me");
+    }
+
+    #[test]
+    fn the_install_window_shows_anthropics_command_and_waits_for_enter() {
+        let s = install_script();
+        let shown = s.find("Write-Host '  irm https://claude.ai/install.ps1 | iex'").unwrap();
+        let waits = s.find("Read-Host").unwrap();
+        let runs = s.rfind("; irm https://claude.ai/install.ps1 | iex;").unwrap();
+        assert!(shown < waits && waits < runs);
+        assert!(!s.contains('"'));
+    }
+
+    #[test]
+    fn only_a_claude_program_can_be_chosen() {
+        let exe = if cfg!(windows) { "claude.exe" } else { "claude" };
+        assert_eq!(choice_problem(&format!("\"/x/{exe}\" ")), Ok(PathBuf::from(format!("/x/{exe}"))));
+        assert!(choice_problem("  ").unwrap_err().contains("Paste the path"));
+        assert!(choice_problem("/x/notepad.exe").unwrap_err().starts_with("That isn't Claude Code"));
+        assert!(choice_problem(r"\\wsl$\Ubuntu\home\me\.local\bin\claude").unwrap_err().contains("inside WSL"));
+        assert!(choice_problem(r"\\wsl.localhost\Ubuntu\usr\bin\claude").unwrap_err().contains("inside WSL"));
     }
 
     #[test]

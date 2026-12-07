@@ -69,7 +69,7 @@ describe("Greeting", () => {
     // Storage has its summary: how full, and each drive by name.
     const storage = within(screen.getByRole("heading", { name: "Storage" }).closest("section")!);
     expect(storage.getByText(/^\d+%$/).parentElement!.textContent).toMatch(/^\d+%Used$/);
-    expect(storage.getByText("C: Windows")).toBeTruthy();
+    expect(storage.getByText(/^C: Samsung SSD 990 PRO 2TB$/)).toBeTruthy();
     // The week's evenings name what ran, written out.
     const week = within((await screen.findByRole("heading", { name: "Evenings this week" })).closest("section")!);
     expect((await week.findAllByText(/^(Baldur's Gate 3|Cyberpunk 2077|Counter-Strike 2)/)).length).toBeGreaterThan(2);

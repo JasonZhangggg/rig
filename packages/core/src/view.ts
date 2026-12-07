@@ -17,6 +17,11 @@ import { makerName } from "./manualParts";
 
 const sizeText = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb)} GB`);
 const mediaText: Record<Disk["media"], string> = { nvme: "NVMe SSD", ssd: "SATA SSD", hdd: "Hard drive", unknown: "Drive" };
+/** ", D: E:" for the letters on a drive, when Windows says which drive each is on. */
+const lettersOn = (inv: Pick<Inventory, "volumes">, d: Disk) => {
+  const l = d.number == null ? [] : inv.volumes.filter((v) => v.disk === d.number).map((v) => v.letter);
+  return l.length ? `, ${l.join(" ")}` : "";
+};
 
 /** What the person set for a PC in Rig: its name and color, the last dust clean, and the models they picked for parts Windows can't name. */
 export interface Identity { name?: string; accent?: string; cleanedAt?: string; picks?: Picks }
@@ -187,8 +192,9 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
         ...(disk.status ? [["Windows health check", { healthy: "Healthy", warning: "Warning", unhealthy: "Failing" }[disk.status]] as [string, string]] : []),
         ...(disk.writtenTb != null ? [["Written so far", `${disk.writtenTb.toFixed(1)} TB`] as [string, string]] : []),
         ...(sys ? [["Free", `${Math.round(sys.freeGb)} GB on ${sys.letter}`] as [string, string]] : []),
-        // The part is the main drive, so the rest are named here; the Drives tab has each one in full.
-        ...(others.length ? [["Other drives", others.map((d) => `${d.model} (${sizeText(d.sizeGb)} ${mediaText[d.media].toLowerCase()})`).join(", ")] as [string, string]] : []),
+        // The part is the main drive, so the rest each get a line here; the Drives tab has each one in full.
+        ...(others.length ? [["Drives in this PC", `${others.length + 1}`] as [string, string]] : []),
+        ...others.map((d, i) => [`Drive ${i + 2}`, `${d.model}, ${sizeText(d.sizeGb)} ${mediaText[d.media].replace(/^Hard drive$|^Drive$/, (m) => m.toLowerCase())}${d.external ? " on USB" : ""}${lettersOn(inv, d)}`] as [string, string]),
       ],
       manual: [],
     };
@@ -281,7 +287,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     board: laptop ? undefined : {
       memory: m.modules.map((x) => ({ slot: x.slot, gb: gb(x.capacityMb), mts: x.speedMhz, maker: x.manufacturer, partNumber: x.partNumber })),
       memorySlots: m.slotsTotal,
-      drives: inv.disks.map((d) => ({ model: d.model, media: d.media, sizeGb: Math.round(d.sizeGb) })),
+      drives: inv.disks.map((d) => ({ model: d.model, media: d.media, sizeGb: Math.round(d.sizeGb), ...(d === disk ? { system: true } : {}), ...(d.external ? { external: true } : {}) })),
       gpu: inv.gpus.find((g) => !g.integrated)?.name,
       fans: (snap?.sensors ?? []).filter((x) => x.hw === "board" && x.type === "fan").map((x) => ({ id: x.id, name: x.name })),
     },

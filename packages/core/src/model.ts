@@ -203,8 +203,8 @@ export interface BoardFacts {
   memory: { slot?: string; gb: number; mts?: number; maker?: string; partNumber?: string }[];
   /** How many memory slots Windows says the board has. */
   memorySlots?: number;
-  /** Drives, by how they connect. */
-  drives: { model: string; media: "nvme" | "ssd" | "hdd" | "unknown"; sizeGb: number }[];
+  /** Drives, by how they connect. system: the drive Windows runs from. external: on a USB cable, not on the board. */
+  drives: { model: string; media: "nvme" | "ssd" | "hdd" | "unknown"; sizeGb: number; system?: boolean; external?: boolean }[];
   /** The graphics card in a slot; missing with only the processor's own graphics. */
   gpu?: string;
   /** The board's own fan inputs, by sensor id, so a reading shows which are spinning. */

@@ -23,12 +23,8 @@ export interface BoardNode {
   top: number;
 }
 
-/** The number printed for a pin. Two-row headers count across the rows, odd pins in the first row (1, 3, 5 over 2, 4, 6). */
-export function pinNumber(item: BoardItem, i: number) {
-  const { cols, rows } = item.pins!;
-  const r = Math.floor(i / cols), c = i % cols;
-  return rows === 2 ? c * 2 + r + 1 : i + 1;
-}
+/** The number printed for a pin; kept in @rig/core with the pinouts it numbers. */
+export { pinNumber } from "@rig/core";
 
 /** Headers whose pins sit inside a plastic housing (power plugs, the 19-pin USB 3 header) rather than bare. */
 export const housed = (it: BoardItem) => it.kind === "power" || it.kind === "sata" || (it.kind === "usb" && !!it.pins && it.pins.cols * it.pins.rows >= 19);

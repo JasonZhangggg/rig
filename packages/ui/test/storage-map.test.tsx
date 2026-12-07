@@ -80,6 +80,13 @@ describe("Storage map", () => {
     expect(hdd.getByText("Wear: hard drives don't count it")).toBeTruthy();
   });
 
+  it("lists every drive beside them in 3D, the one Windows runs from first", async () => {
+    await openStorage();
+    const drives = within(screen.getByRole("list", { name: "Drives" }));
+    expect(drives.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Samsung SSD 990 PRO 2TB", "ST4000DM004-2U9104"]);
+    expect(drives.getAllByText("Healthy")).toHaveLength(2);
+  });
+
   it("measures again in the background, and says so while it runs", async () => {
     await openStorage();
     openDetails();

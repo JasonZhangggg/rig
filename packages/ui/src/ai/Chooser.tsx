@@ -214,51 +214,147 @@ function Check({ n, done, title, children }: { n: number; done: boolean | null; 
   );
 }
 
+/** A terminal's prompt, on the buttons that open one: what happens next happens in a window of its own. */
+const Terminal = () => (
+  <svg className="ai-term" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M3 4.5 6.5 8 3 11.5M8.5 11.5h4.5" />
+  </svg>
+);
+
+/**
+ * Points Rig at the claude.exe to run. Only the app can check a path, so what to fix comes back from it in plain words.
+ * `chosen` offers going back to Rig finding Claude Code on its own.
+ */
+function ClaudePath({ store, chosen, onDone }: { store: AiStore; chosen?: boolean; onDone: () => void }) {
+  const id = useId();
+  const choose = store.link.host.claudeCode!.choosePath!;
+  const [value, setValue] = useState("");
+  const [sent, setSent] = useState(false);
+  const [problem, setProblem] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  const use = async (path: string | null) => {
+    if (sent) return;
+    setSent(true);
+    setProblem("");
+    try {
+      await choose(path);
+      await store.check("claude-code");
+      onDone();
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : String(e));
+      field.current?.focus();
+    } finally { setSent(false); }
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!value.trim()) { field.current?.focus(); return; }
+    void use(value);
+  };
+  return (
+    <div className="ai-path">
+      <form className="ai-key-form" onSubmit={submit}>
+        <label className="sr-only" htmlFor={id}>Path to claude.exe</label>
+        <div className="ai-key-field">
+          <input
+            id={id} ref={field} className="input" value={value} onChange={(e) => setValue(e.target.value)} autoFocus
+            placeholder={"C:\\Users\\you\\.local\\bin\\claude.exe"} autoComplete="off" spellCheck={false} autoCapitalize="off"
+            aria-invalid={problem ? true : undefined} aria-describedby={`${id}-h`}
+          />
+        </div>
+        <button type="submit" className="btn primary" aria-disabled={sent}>{sent ? "Checking…" : "Use this file"}</button>
+        <button type="button" className="btn ghost" onClick={onDone}>Cancel</button>
+      </form>
+      <p className="ai-hint" id={`${id}-h`}>In File Explorer, hold Shift, right-click claude.exe, and pick Copy as path.</p>
+      {problem && <p className="callout warn" role="alert">{problem}</p>}
+      {chosen && (
+        <div className="ai-row"><button type="button" className="btn ghost sm" aria-disabled={sent} onClick={() => void use(null)}>Let Rig find Claude Code again</button></div>
+      )}
+    </div>
+  );
+}
+
 export function ClaudeCodeSetup({ store, state, lead }: { store: AiStore; state: AiState; lead?: boolean }) {
   const was = state.status["claude-code"];
   const s = was?.mode === "claude-code" ? was : undefined;
+  const cc = store.link.host.claudeCode;
   const checking = state.checking.includes("claude-code");
-  const [watching, setWatching] = useState(false);
+  // Which window Rig opened, so it can say what to finish there and look until it's done.
+  const [watching, setWatching] = useState<"install" | "sign-in" | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
   const ready = s?.state === "ready";
-  // After the sign-in opens, Rig looks every couple of seconds, so the list turns over on its own when it's done.
-  useEffect(() => {
-    if (!watching || ready) { if (ready) setWatching(false); return; }
-    const look = setInterval(() => void store.check("claude-code"), 2000);
-    const stop = setTimeout(() => setWatching(false), SIGN_IN_WATCH_MS);
-    return () => { clearInterval(look); clearTimeout(stop); };
-  }, [watching, ready, store]);
   const installed = s?.state === "signed-out" || s?.state === "ready";
-  const signIn = async () => {
+  const done = watching === "install" ? installed : ready;
+  // After a window opens, Rig looks every couple of seconds, so the list turns over on its own when it's done.
+  useEffect(() => {
+    if (!watching) return;
+    if (done) { setWatching(null); return; }
+    const look = setInterval(() => void store.check("claude-code"), 2000);
+    const stop = setTimeout(() => setWatching(null), SIGN_IN_WATCH_MS);
+    return () => { clearInterval(look); clearTimeout(stop); };
+  }, [watching, done, store]);
+  const open = async (what: "install" | "sign-in") => {
     setFailed(null);
-    try { await store.link.host.claudeCode!.openSignIn(); setWatching(true); } catch (e) {
-      setFailed(`Rig couldn't open Claude Code's sign-in. ${e instanceof Error ? e.message : ""} Run the line below in a terminal instead.`.replace(/\s+/g, " ").trim());
+    try {
+      await (what === "install" ? cc!.openInstall!() : cc!.openSignIn());
+      setWatching(what);
+    } catch (e) {
+      const why = e instanceof Error ? e.message : "";
+      setFailed((what === "install"
+        ? `Rig couldn't open the installer. ${why} Install Claude Code with Anthropic's own steps instead.`
+        : `Rig couldn't open Claude Code's sign-in. ${why} In a terminal, run claude, then /login.`).replace(/\s+/g, " ").trim());
     }
   };
   const again = <button type="button" className="btn ghost sm" aria-disabled={checking} onClick={() => { if (!checking) void store.check("claude-code"); }}>{checking ? "Checking…" : "Check again"}</button>;
+  const canPick = !!cc?.choosePath;
+  const pathLine = installed && s.path && canPick && (
+    <div className="ai-where">
+      <code title={s.path}>{s.path}</code>
+      {!picking && <button type="button" className="btn ghost sm" onClick={() => setPicking(true)}>Use a different file</button>}
+    </div>
+  );
   return (
     <>
       <ol className="ai-checks">
         <Check n={1} done={!s ? null : installed} title={installed ? `Installed, version ${s.version}` : s?.state === "missing" ? "Not installed yet" : s?.state === "error" ? "Claude Code didn't answer" : "Looking for Claude Code…"}>
-          {s?.state === "missing" && (
+          {pathLine}
+          {s?.state === "missing" && !picking && (cc?.openInstall ? (
+            <>
+              <p className="ai-hint" role="status">
+                {watching === "install" ? "Finish installing in the window that opened. Rig notices on its own." : "Rig opens a window with Anthropic's own installer. Check the command there, then press Enter to run it."}
+              </p>
+              <div className="ai-row">
+                <button type="button" className={`btn sm${lead ? " primary" : ""}`} onClick={() => void open("install")}><Terminal />Install Claude Code</button>
+                {again}
+              </div>
+            </>
+          ) : (
             <>
               <p className="ai-hint">Run this in PowerShell, or follow Anthropic's own steps. Then check again.</p>
               <CopyLine text={CLAUDE_CODE_INSTALL} what="install command" />
               <div className="ai-row"><a className={`btn sm${lead ? " primary" : ""}`} href={CLAUDE_CODE_SETUP} target="_blank" rel="noreferrer">How to install Claude Code</a>{again}</div>
             </>
+          ))}
+          {s?.state === "missing" && !picking && (
+            <p className="ai-hint ai-elsewhere">
+              Rig looks in Windows, on your PATH and where installers put it. Claude Code in WSL or in the Claude app doesn't count, because Rig can't run those.
+              {canPick && <> <button type="button" className="linkish" onClick={() => setPicking(true)}>Point Rig at claude.exe</button></>}
+            </p>
           )}
           {s?.state === "error" && (
             <>
               <p className="ai-hint">{s.message}</p>
-              <div className="ai-row ai-hang">{again}</div>
+              <div className="ai-row ai-hang">{again}{canPick && !picking && <button type="button" className="btn ghost sm" onClick={() => setPicking(true)}>Point Rig at claude.exe</button>}</div>
             </>
           )}
+          {picking && <ClaudePath store={store} chosen={installed && s.chosen} onDone={() => setPicking(false)} />}
+          {failed && s?.state === "missing" && <p className="callout warn">{failed}</p>}
         </Check>
         <Check n={2} done={!s ? null : ready} title={ready ? `Signed in${s.account ? ` with your ${s.account}` : ""}` : s?.state === "signed-out" ? "Not signed in yet" : "Signed in"}>
           {s?.state === "signed-out" && (
             <>
-              <p className="ai-hint" role="status">{watching ? "Finish signing in in the window that opened. Rig notices on its own." : "Signing in happens in Claude Code itself. Rig never sees it."}</p>
-              <div className="ai-row"><button type="button" className={`btn sm${lead ? " primary" : ""}`} onClick={() => void signIn()}>Sign in to Claude Code</button>{again}</div>
+              <p className="ai-hint" role="status">{watching === "sign-in" ? "Finish signing in in the window that opened. Rig notices on its own." : "Signing in happens in Claude Code itself. Rig never sees it."}</p>
+              <div className="ai-row"><button type="button" className={`btn sm${lead ? " primary" : ""}`} onClick={() => void open("sign-in")}><Terminal />Sign in to Claude Code</button>{again}</div>
               {failed && <p className="callout warn">{failed}</p>}
               <p className="ai-hint">Or run this in a terminal.</p>
               <CopyLine text={CLAUDE_CODE_LOGIN} what="sign-in command" />

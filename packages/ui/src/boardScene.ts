@@ -99,6 +99,22 @@ export function pinGroups(item: BoardItem): PinGroup[] {
   return out.sort((a, b) => a.pins[0].number - b.pins[0].number);
 }
 
+/** The line under a pin map: where the names come from, how to read the map, and how the plug goes on. */
+export function pinNote(item: BoardItem, groups: PinGroup[]): string {
+  const p = item.pins;
+  const read = "Seen from above. Pin 1 is square.";
+  if (p?.from === "manual") {
+    const whose = p.maker ? `${p.maker} wires this header its own way` : "This header's layout differs from board to board";
+    return `${whose}, so Rig can't say which pin is which. Your board's manual shows it on its front panel page, with pin 1 drawn square.`;
+  }
+  const from = p?.from === "maker" && p.maker ? `${p.maker}'s layout for this header. `
+    : p?.from === "typical" ? "The layout most boards use. Check your board's manual before you plug in. " : "";
+  const led = groups.some((g) => g.pins.some((q) => q.sign) && /LED/.test(g.name)) ? " On an LED plug, + is the colored wire." : "";
+  // USB 2 and audio take one plug: the blocked hole shows which way round it goes.
+  const keyed = (item.kind === "usb" || item.kind === "audio") && p?.missing?.length ? " The plug's blocked hole goes over the missing pin." : "";
+  return `${from}${read}${led}${keyed}`;
+}
+
 /** How far from a pin (in scene units, 1 = 100 mm) the pointer still counts as on it. */
 const PIN_REACH = 0.02;
 const reduced = () => { try { return reducedMotion(); } catch { return false; } };
@@ -433,7 +449,8 @@ export function createBoardScene(
         }
       }
     }
-    const parts: HTMLElement[] = [head, grid];
+    // Pins only the manual names get no grid: numbers Rig can't vouch for would only mislead.
+    const parts: HTMLElement[] = p.from === "manual" ? [head] : [head, grid];
     if (!labeled && groups.length) {
       const legend = document.createElement("ul");
       legend.className = "po-legend";
@@ -451,9 +468,7 @@ export function createBoardScene(
     }
     const note = document.createElement("p");
     note.className = "po-note";
-    note.textContent = groups.some((g) => g.pins.some((q) => q.sign))
-      ? "Seen from above. Pin 1 is square. On an LED plug, + is the colored wire."
-      : "Seen from above. Pin 1 is square.";
+    note.textContent = pinNote(it, groups);
     card.append(...parts, note);
     card.hidden = false;
     cells.forEach((c, i) => { c.dataset.pin = String(i); });
@@ -477,17 +492,19 @@ export function createBoardScene(
     for (const n of focus) addHalo(n);
     const one = focus.length === 1 ? focus[0] : null;
     const groups = one ? pinGroups(one.item) : [];
-    if (one && groups.length) {
+    // A header whose pins only the manual names still gets its map, to say so where the reader is looking.
+    const mapped = !!one && (groups.length > 0 || one.item.pins?.from === "manual");
+    if (one && mapped) {
       const runs = groups.map((g) => {
         const m = realMaterial(g.color, { metal: 0.35, rough: 0.32, emissive: g.color, ei: 0.28 });
         pinMats.push(m);
         return { pins: g.pins.map((q) => q.index), material: m };
       });
-      if (one.pins) { one.pins.paint(runs); painted = one; }
+      if (one.pins && runs.length) { one.pins.paint(runs); painted = one; }
       showCard(one, groups);
     }
     // Labels: every lit item, or a few landmarks when nothing is picked. A header with a pin map is named by the map.
-    const named = dim ? focus.filter((n) => !(n === one && groups.length)) : opts.landmarks === false || cables.length ? [] : nodes.filter((n) => landmarks.includes(n.item.id));
+    const named = dim ? focus.filter((n) => !(n === one && mapped)) : opts.landmarks === false || cables.length ? [] : nodes.filter((n) => landmarks.includes(n.item.id));
     const items: LabelItem[] = [];
     for (const n of named) {
       const it = n.item;
