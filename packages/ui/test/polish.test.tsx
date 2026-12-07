@@ -117,15 +117,35 @@ describe("Escape and focus", () => {
     expect(document.activeElement).toBe(search);
   });
 
-  it("lets Tab move through the palette until something is typed", async () => {
+  it("lets Tab move through the palette whatever is typed, and asks Rig with Ctrl Enter", async () => {
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: /Search or ask/ }));
-    const input = within(await screen.findByRole("dialog", { name: "Search" })).getByRole("textbox", { name: "Search" });
-    fireEvent.keyDown(input, { key: "Tab" });
-    expect(location.hash).not.toBe("#chat");
+    const palette = within(await screen.findByRole("dialog", { name: "Search" }));
+    const input = palette.getByRole("textbox", { name: "Search" });
     fireEvent.change(input, { target: { value: "fans" } });
     fireEvent.keyDown(input, { key: "Tab" });
+    expect(screen.getByRole("dialog", { name: "Search" })).toBeTruthy();
+    expect(location.hash).not.toBe("#chat");
+    expect(palette.getByText("to ask Rig").textContent).toMatch(/Ctrl\s*Enter\s*to ask Rig/);
+    // The arrow keys say where the highlight went, since focus stays in the box.
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(palette.getByText(/, 2 of \d+$/)).toBeTruthy();
+    fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
     await waitFor(() => expect(location.hash).toBe("#chat"));
+  });
+
+  it("opens the game picked in the palette, not the list of games", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Search or ask/ }));
+    const palette = within(await screen.findByRole("dialog", { name: "Search" }));
+    fireEvent.change(palette.getByRole("textbox", { name: "Search" }), { target: { value: "cyber" } });
+    const game = await palette.findByRole("button", { name: /^Cyberpunk 2077/ });
+    expect(game.textContent).toMatch(/\d+ fps/);
+    expect(game.textContent).not.toMatch(/FPS/);
+    fireEvent.click(game);
+    expect(location.hash).toBe("#games/cyberpunk-2077");
+    await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    expect(await screen.findByRole("heading", { level: 1, name: "Cyberpunk 2077" })).toBeTruthy();
   });
 
   it("closes Customize, then the part's details, with Escape", async () => {

@@ -56,7 +56,7 @@
 /* Search is a pill on the ground, its shortcut a small key at the end. */
 .fp-search { height: 34px; margin-bottom: 4px; border: 0; border-radius: var(--r-pill); background: var(--well); color: var(--text-3); font-weight: 400; }
 .fp-search svg { color: var(--text-3); }
-.fp-search kbd { height: 20px; padding: 0 6px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text-3); font: 500 10.5px/1 var(--font); }
+.fp-search kbd { height: 20px; padding: 0 6px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text-3); font: 500 11px/1 var(--font); }
 /* Settings' own sidebar: Back to app where the PC's name was, then its sections. The section in view takes the
    picked fill, the way the page you're on does. */
 .fp-set-top { height: 40px; }
@@ -200,7 +200,9 @@ button.fp-rec-txt { cursor: pointer; }
   .fp-main { background: var(--ground); box-shadow: -1px 0 0 var(--hair); }
   .fp-main { padding-left: 28px; }
 }
-.fp-item { height: 32px; border-radius: 8px; font-weight: 400; }
+.fp-item { border-radius: 8px; font-weight: 400; }
+/* Compact rows for the pointer; a phone's menu keeps its 44px rows, set above. */
+@media (min-width: 761px) { .fp-item { height: 32px; } }
 .fp-item:is([aria-current="page"], [aria-current="location"]) { background: var(--sel); box-shadow: none; font-weight: 500; }
 .fp-item:is([aria-current="page"], [aria-current="location"]) svg { color: var(--text); }
 .fp-search { border-radius: 8px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--hair); }
