@@ -193,6 +193,40 @@ describe("Games", () => {
     expect(screen.getByRole("button", { name: "Show the month" })).toBeTruthy();
   });
 
+  it("says the games couldn't load, not that there are none, and tries again", async () => {
+    const client = new DemoClient();
+    const real = client.history.bind(client);
+    let fail = true;
+    client.history = async (...args) => { if (fail) throw new Error("offline"); return real(...args); };
+    await openGames(client);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/Rig couldn't load your games just now/);
+    expect(screen.queryByText("No games recorded yet")).toBeNull();
+    fail = false;
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("list", { name: "Games" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the latest session on the chart after switching a game to the month", async () => {
+    await openGames();
+    fireEvent.click(within(await screen.findByRole("list", { name: "Games" })).getAllByRole("button").find((r) => r.textContent!.includes("Cyberpunk 2077"))!);
+    await screen.findByRole("heading", { level: 1, name: "Cyberpunk 2077" });
+    fireEvent.click(screen.getByRole("button", { name: "Month" }));
+    await waitFor(() => expect(within(screen.getByRole("list", { name: "Sessions" })).getAllByRole("button").length).toBeGreaterThan(1));
+    const rows = within(screen.getByRole("list", { name: "Sessions" })).getAllByRole("button");
+    expect(rows[rows.length - 1].getAttribute("aria-pressed")).toBe("true");
+    expect(rows[0].getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("says when a game's address isn't one Rig has seen, after looking through the month", async () => {
+    location.hash = "games/no-such-game";
+    render(<RigApp client={new DemoClient()} />);
+    expect(await screen.findByText("Rig hasn't seen that game in the last 30 days.")).toBeTruthy();
+    expect(screen.getByText("Games this month")).toBeTruthy();
+    expect(location.hash).toBe("#games");
+  });
+
   it("writes differences as differences in °F", () => {
     expect(noteText({ kind: "hotter", by: 13 }, "gpu", "f")).toBe("Runs 23°F hotter than your other games.");
     expect(noteText({ kind: "hotter", by: 13 }, "gpu")).toBe("Runs 13°C hotter than your other games.");

@@ -51,6 +51,9 @@
 /* A game's lede: how hot it ran in a sentence, the moments and the limit as a quiet list beside it. */
 .gm-lede { margin: 4px 0 8px; }
 .gm-lede .lede { max-width: 32ch; }
+/* A key figure's name keeps to one line and its note wraps under the figure, so "Time to get hot" never stacks a word a line. */
+.gm-lede .fact { grid-template-columns: auto minmax(0, 1fr); }
+.gm-lede .fact dt { white-space: nowrap; }
 
 .gm-notes { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
 .gm-notes ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--text-2); }

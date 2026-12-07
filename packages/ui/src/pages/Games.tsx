@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { gameLibrary, insightContext, type Game, type HistoryPoint, type StillPC } from "@rig/core";
-import { useActions, useHistory, useStillPC, useUI } from "../state";
-import { goBack } from "../nav";
+import { useActions, useHistoryRead, useStillPC, useUI } from "../state";
+import { goBack, replaceHash } from "../nav";
 import { Detail } from "./games/Detail";
 import { Library, type GameSort } from "./games/Library";
 import { RecentSessions } from "./games/Summary";
 import { partName } from "./games/words";
 import { LogsHead } from "./logs/Head";
+import { LoadFailed } from "./logs/LoadFailed";
 import { CAN_RUN_ASK } from "../components/CanItRun";
 
 /** A game's name as its address has it: "Cyberpunk 2077" is "cyberpunk-2077". */
@@ -45,10 +46,15 @@ export function Games() {
   // The open game is in the address ("#games/cyberpunk-2077"), so Back goes to the list where it was.
   const open = ui.route === "games" ? ui.sub : null;
   const [sort, setSort] = useState<GameSort>("played");
-  const points = useHistory(range);
+  const read = useHistoryRead(range);
+  const points = read.points;
   const library = useLibrary(pc, points);
   const tuning = useTuning();
-  const when = rangeWords[range];
+  // Until a new range arrives the last one stays on screen, under its own name, so the heading never names numbers
+  // that aren't the ones shown.
+  const showing: GameRange = read.range === "30d" ? "30d" : read.range === "7d" ? "7d" : range;
+  const fresh = read.range === range;
+  const when = rangeWords[showing];
   const show = (name: string | null) => {
     if (name) location.hash = `games/${gameSlug(name)}`;
     else goBack("games");
@@ -61,34 +67,48 @@ export function Games() {
   );
 
   const game = open ? library?.games.find((g) => gameSlug(g.name) === open) : undefined;
-  if (game && library) return <Detail key={`${game.name}-${range}`} game={game} library={library} tuning={tuning(game.name)} when={when} range={seg} onBack={() => show(null)} />;
+  // A game's address that isn't in the week, as a bookmark or a link from the month: the month is tried once, then the
+  // list says Rig hasn't seen it and the address goes back to the list.
+  const [widened, setWidened] = useState<string | null>(null);
+  const settled = library != null && fresh && !read.failed;
+  useEffect(() => {
+    if (!open || !settled) return;
+    if (game) { setWidened(open); return; }
+    if (range === "7d" && widened !== open) { setWidened(open); setRange("30d"); return; }
+    replaceHash("games");
+  }, [open, settled, game, range]); // eslint-disable-line react-hooks/exhaustive-deps
+  const unseen = !!open && settled && !game && widened === open;
+  if (game && library) return <Detail key={`${game.name}-${showing}`} game={game} library={library} tuning={tuning(game.name)} when={when} range={seg} onBack={() => show(null)} />;
 
   const part = library?.games.length ? partName(library.subject) : pc.kind === "tower" && pc.parts?.gpu ? "graphics card" : "processor";
   const recorded = !!points?.length;
+  const week = showing === "7d";
   return (
     <div className="page pg-focus">
       <LogsHead right={(
         <div className="gm-tools">
           <button type="button" className="btn ghost sm" onClick={() => set({ canRun: "" })}>{CAN_RUN_ASK}</button>
-          {seg}
+          {/* With games listed, the range sits in the list's own head, beside what it changes. */}
+          {library != null && !library.games.length && seg}
         </div>
       )} />
-      {library == null ? <p className="muted" role="status">Loading…</p> : library.games.length ? (
+      {unseen && <p className="callout" role="status">{range === "30d" ? "Rig hasn't seen that game in the last 30 days." : "Rig didn't see that game this week. Month shows the last 30 days."}</p>}
+      {read.failed ? <LoadFailed what="your games" onRetry={read.retry} /> : library == null ? <p className="muted" role="status">Loading…</p> : library.games.length ? (
         <>
-          <Library library={library} when={when} sort={sort} onSort={setSort} tuned={(name) => !!tuning(name)} onOpen={show}>
+          <Library library={library} when={when} range={seg} sort={sort} onSort={setSort} tuned={(name) => !!tuning(name)} onOpen={show}>
             <RecentSessions library={library} onOpen={show} />
           </Library>
         </>
       ) : (
         <section className="card gm-empty">
           <div className="empty">
-            <h2 className="plain-h">{!recorded ? "No games recorded yet" : range === "7d" ? "No games this week" : "No games this month"}</h2>
+            <h2 className="plain-h">{!recorded ? "No games recorded yet" : week ? "No games this week" : "No games this month"}</h2>
             <p className="muted" style={{ maxWidth: "56ch" }}>
-              {recorded && `Rig didn't see a game running on ${pc.name} in the last ${range === "7d" ? 7 : 30} days. `}
+              {recorded && `Rig didn't see a game running on ${pc.name} in the last ${week ? 7 : 30} days. `}
               Leave Rig open while you play and each game shows up here with how long you played and how warm {pc.name} ran.
             </p>
             <div className="gm-actions">
-              {recorded && range === "7d" && <button className="btn ghost" type="button" onClick={() => setRange("30d")}>Show the month</button>}
+              {recorded && week && range === "7d" && <button className="btn ghost" type="button" onClick={() => setRange("30d")}>Show the month</button>}
               <button className="btn primary" type="button" onClick={() => ask("What settings should I use for my games?")}>Ask about game settings</button>
             </div>
           </div>

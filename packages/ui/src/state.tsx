@@ -376,21 +376,46 @@ export function useTempText() {
   return useCallback((text: string) => tempsInText(text, unit), [unit]);
 }
 
+/** A history read: the points, the range they're for, and whether the read failed, with a way to try again. */
+export interface HistoryRead {
+  /** Null while the PC's first range loads; empty when there is none or it couldn't be read. */
+  points: HistoryPoint[] | null;
+  /** The range the points are for, which lags the one asked for until the new one arrives. */
+  range: Range | null;
+  /** The last read failed, so an empty list means "couldn't read", not "nothing recorded". */
+  failed: boolean;
+  retry: () => void;
+}
+
 /**
- * The on-screen PC's recorded history over a range. Null while the PC's first range loads, empty when there is none or it
- * couldn't be read. Moving to another range keeps the last one on screen until the new one arrives, so nothing blinks out.
+ * The on-screen PC's recorded history over a range, and whether it could be read. Moving to another range keeps the
+ * last one on screen until the new one arrives, so nothing blinks out; `range` says which one is showing.
  */
-export function useHistory(range: Range): HistoryPoint[] | null {
+export function useHistoryRead(range: Range): HistoryRead {
   const { client } = useActions();
   const pcId = useAppSelector((c) => c.pc.id);
-  const pc = { id: pcId };
-  const [got, setGot] = useState<{ pc: string; points: HistoryPoint[] } | null>(null);
+  const [got, setGot] = useState<{ pc: string; range: Range; points: HistoryPoint[]; failed: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
-    client.history(pc.id, range).then((p) => live && setGot({ pc: pc.id, points: p })).catch(() => live && setGot({ pc: pc.id, points: [] }));
+    client.history(pcId, range)
+      .then((p) => live && setGot({ pc: pcId, range, points: p, failed: false }))
+      .catch(() => live && setGot({ pc: pcId, range, points: [], failed: true }));
     return () => { live = false; };
-  }, [client, pc.id, range]);
-  return got?.pc === pc.id ? got.points : null;
+  }, [client, pcId, range, attempt]);
+  // Trying again shows "Loading" until the read is back.
+  const retry = useCallback(() => { setGot(null); setAttempt((n) => n + 1); }, []);
+  const mine = got?.pc === pcId ? got : null;
+  return { points: mine?.points ?? null, range: mine?.range ?? null, failed: !!mine?.failed, retry };
+}
+
+/**
+ * The on-screen PC's recorded history over a range. Null while the PC's first range loads, empty when there is none or it
+ * couldn't be read (useHistoryRead tells the two apart). Moving to another range keeps the last one on screen until the
+ * new one arrives, so nothing blinks out.
+ */
+export function useHistory(range: Range): HistoryPoint[] | null {
+  return useHistoryRead(range).points;
 }
 
 /** What shows before a PC is on screen: still reading, no PCs, or the list couldn't be read (with a way to try again). */

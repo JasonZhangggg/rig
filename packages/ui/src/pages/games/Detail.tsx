@@ -28,18 +28,19 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
   const unit = useTempUnit();
   const part = partName(library.subject);
   const { sessions } = game;
-  // The session on the chart, and the moment its readout holds: the session's peak unless a note pointed at another.
-  const [picked, setPicked] = useState<{ i: number; at?: number }>({ i: sessions.length - 1 });
-  const shown = sessions[Math.min(picked.i, sessions.length - 1)];
+  // The session on the chart, by when it started, and the moment its readout holds: the session's peak unless a note
+  // pointed at another. Until one is picked it's the latest, whichever range the sessions came from.
+  const [picked, setPicked] = useState<{ from?: number; at?: number }>({});
+  const shown = sessions.find((s) => s.from === picked.from) ?? sessions[sessions.length - 1];
   const trend = useMemo(() => heatTrend(sessions, library.subject, library.limit), [sessions, library.subject, library.limit]);
   const chartRef = useRef<HTMLDivElement>(null);
   const latest = trend.sessions[trend.sessions.length - 1];
   const status = heatHeadline(game.name, trend, library.subject, temp(trend.bands.hot, unit));
   /** Opens the session holding a moment Rig noted, with the readout on it. */
   const showMoment = (at: number) => {
-    const i = sessions.findIndex((s) => at >= s.from && at <= s.to);
-    if (i < 0) return;
-    setPicked({ i, at });
+    const s = sessions.find((x) => at >= x.from && at <= x.to);
+    if (!s) return;
+    setPicked({ from: s.from, at });
     chartRef.current?.scrollIntoView({ block: "nearest" });
   };
   const question = `How can I make ${game.name} run better and cooler on ${pc.name}? While I play, the ${part} is usually ${temp(game.typical, unit)} and peaks at ${temp(game.peak, unit)}, and its safe limit is ${temp(library.limit, unit)}.`;
@@ -64,7 +65,7 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
       <LedeBlock className="gm-lede" factsLabel="Key figures" facts={[
         { key: "peak", label: "Hottest moment", value: game.peakAt != null ? moment(game.peakAt) : "While you played" },
         { key: "hot", label: "Time to get hot", value: latest?.hotAfter == null ? "Never" : minutes(latest.hotAfter), tone: latest?.hotAfter != null && "know",
-          note: latest?.hotAfter == null ? `Last time it stayed under ${temp(trend.bands.hot, unit)}.` : `Last time, ${day(latest.from)}. Hot is ${temp(trend.bands.hot, unit)} and up.` },
+          note: latest?.hotAfter == null ? `Last session stayed under ${temp(trend.bands.hot, unit)}.` : `Last session. Hot is ${temp(trend.bands.hot, unit)} and up.` },
         { key: "limit", label: "Its limit", value: temp(library.limit, unit) },
       ]}>
         <div className="lede-main">
@@ -88,7 +89,7 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
       {/* One card: every session as squares, then the one picked on the chart. */}
       <section className="card card-pad gm-sessions" aria-label="When it got hot">
       <HeatSooner game={game.name} trend={trend} subject={library.subject} limit={library.limit} shown={shown.from}
-        onPick={(from) => { setPicked({ i: sessions.findIndex((s) => s.from === from) }); chartRef.current?.scrollIntoView({ block: "nearest" }); }} />
+        onPick={(from) => { setPicked({ from }); chartRef.current?.scrollIntoView({ block: "nearest" }); }} />
       <p className="faint gm-played">{hours(game.hours)} over {sessionCount(sessions.length)} {when}, last played {ago(game.lastPlayed)}.</p>
 
       <div ref={chartRef} className="gm-chart" role="region" aria-label="Sessions chart">
