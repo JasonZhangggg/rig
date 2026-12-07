@@ -365,6 +365,9 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 .stage canvas { display: block; width: 100%; height: 100%; cursor: grab; }
 .stage-park { position: absolute; left: -9999px; top: 0; width: 600px; height: 400px; }
 .stage-slot { position: absolute; inset: 0; }
+/* Under a finger, a swipe up or down over the 3D view scrolls the page, as anywhere else; a sideways drag turns the
+   model. The 3D controls put touch-action: none on their canvas themselves, so this has to outrank that. */
+@media (pointer: coarse) { .stage, .stage canvas { touch-action: pan-y !important; } }
 /* ---------- Charts ---------- */
 
 .chart { display: block; width: 100%; height: 240px; }

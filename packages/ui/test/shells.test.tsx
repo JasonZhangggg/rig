@@ -69,6 +69,17 @@ describe("Under a finger", () => {
     expect(found).toMatchObject({ left: "16px", right: "16px", transform: "none", "max-width": "none" });
   });
 
+  // The 3D view filled most of a phone's screen with touch-action: none, so a swipe that started on it turned the
+  // model and the page never scrolled to the parts below. The 3D controls set none on the canvas inline, hence !important.
+  it("lets a swipe up or down over the 3D view scroll the page, and a sideways drag still turn it", () => {
+    const stage = touchRules().find((r) => r.selector.split(",").map((s) => s.trim()).includes(".stage canvas"));
+    expect(stage?.selector).toMatch(/(^|,\s*)\.stage(,|$)/);
+    expect(stage?.["touch-action"]).toBe("pan-y");
+    let important = false;
+    postcss.parse(css).walkDecls("touch-action", (d) => { if ((d.parent as postcss.Rule).selector === stage?.selector) important = d.important; });
+    expect(important).toBe(true);
+  });
+
   it("makes a three-dots button 44px square", () => {
     const dots = touchRules().find((r) => r.selector.includes(".more-btn"));
     expect(dots?.width).toBe("44px");
