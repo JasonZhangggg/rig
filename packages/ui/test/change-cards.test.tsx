@@ -38,6 +38,13 @@ describe("a card of Rig's own fixes", () => {
     expect(on.onReviewFixes).toHaveBeenCalledOnce();
     expect(on.onCommandStep).not.toHaveBeenCalled();
   });
+
+  it("names up to five things in full, then how many more", () => {
+    const names = ["Steam", "Discord", "Spotify", "Epic Games Launcher", "Adobe Creative Cloud", "OneDrive", "Teams"];
+    const steps = fixSteps(names.map((name) => ({ kind: "startup.app" as const, name, enabled: false })));
+    show({ id: "p", title: "Turn off 7 startup apps", steps, tier: 1, rows: names.map((n) => [n, "Starts with Windows", "Off"]), status: "waiting" });
+    expect(screen.getByText("Steam, Discord, Spotify, Epic Games Launcher, Adobe Creative Cloud and 2 more")).toBeTruthy();
+  });
 });
 
 const defender = "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows Defender";
@@ -70,7 +77,9 @@ describe("the amber card", () => {
     expect(screen.getByRole("heading", { name: "Changes a registry value" })).toBeTruthy();
     expect(screen.getByText("Check first")).toBeTruthy();
     const touch = within(screen.getByRole("list", { name: "What it changes" })).getByRole("listitem");
-    expect(touch.textContent).toBe("Registry ShowSecondsInSystemClock now 0HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced");
+    expect(touch.textContent).toBe("Registry ShowSecondsInSystemClock Right now: 0HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced");
+    // Rig reads what it is now; what it becomes is in the script, and the card says so.
+    expect(screen.getByText("The new value is in the change script below.")).toBeTruthy();
     expect(glance("How risky")).toBe("Medium: it changes a setting for your account.");
     expect(glance("Can it be undone")).toBe("Rig saves the listed value first and keeps an undo script.");
     expect(screen.getByText("Claude says").parentElement!.textContent).toContain("Turns on seconds in the taskbar clock");
@@ -115,7 +124,7 @@ describe("the amber card", () => {
     expect(screen.getByRole("heading", { name: "Lets other computers on private networks connect to one program or port" })).toBeTruthy();
     expect(glance("How risky")).toBe("Medium: it changes the firewall. Needs admin, so Windows asks first.");
     expect(glance("Can it be undone")).toBe("Rig will run the undo script, which turns off a firewall rule. It can't save a copy first.");
-    expect(within(screen.getByRole("list", { name: "What it changes" })).getByRole("listitem").textContent).toBe("Firewall rule Minecraft server now Not there");
+    expect(within(screen.getByRole("list", { name: "What it changes" })).getByRole("listitem").textContent).toBe("Firewall rule Minecraft server Right now: Not there");
     expect(within(screen.getByRole("list", { name: "Commands Rig found" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["New-NetFirewallRulelets other computers on private networks connect to one program or port"]);
   });
 
@@ -348,7 +357,7 @@ describe("the shorthands' cards", () => {
     show(shorthand(deviceOff, ["On"]));
     const row = within(screen.getByRole("list", { name: "What it changes" })).getByRole("listitem");
     expect(within(row).getByText("Device", { selector: ".cc-tag" })).toBeTruthy();
-    expect(row.textContent).toBe(`Device ${id} now On`);
+    expect(row.textContent).toBe(`Device ${id} Right now: On`);
     cleanup();
     show(shorthand(deviceOff, ["On"]), { outcomes: [ran(deviceOff, [["On", "Off"]])] });
     expect(within(screen.getByRole("list", { name: "What changed" })).getByRole("listitem").textContent).toBe(`Device${id}On→ changed to Off`);
@@ -559,7 +568,7 @@ describe("the undo promise rests on what's listed", () => {
     show({ ...p, previews: [{ ...ready, touches: [{ touch: cmd.touches[1], value: "7" }] }] });
     const rows = within(screen.getByRole("list", { name: "What it changes" })).getAllByRole("listitem").map((li) => li.textContent);
     expect(rows[0]).toContain("Rig didn't read this");
-    expect(rows[1]).toContain("now 7");
+    expect(rows[1]).toContain("Right now: 7");
   });
 
   it("lists only the commands the change script runs, matched by name", () => {

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ChatMessage } from "@rig/core";
 import { useActions, useData, useStillPC, useTempText } from "../state";
 import { RecordingCard } from "./logs/RecordingCard";
@@ -28,7 +28,10 @@ function AskRig() {
   const box = useRef<HTMLTextAreaElement>(null);
   const empty = data.chat.length === 0;
   useStickToBottom(data.chat, data.answering);
-  const next = data.answering ? [] : notAsked(starters, data.chat);
+  // While Rig's AI can't answer, a question asked waits in the box: a follow-up pressed then would take its place.
+  const { store, state } = useAi();
+  const blocked = !!store?.askBlock(state);
+  const next = data.answering || blocked ? [] : notAsked(starters, data.chat);
   const startOver = () => { clearChat(); box.current?.focus(); };
   return (
     <div className={`page chat-page${empty ? " is-empty" : ""}`}>
@@ -43,7 +46,7 @@ function AskRig() {
           <>
             <h1 className="sr-only">Ask Rig about {pc.name}</h1>
             <h2 className="sr-only">Conversation</h2>
-            <div className="thread" aria-live="polite">
+            <div className="thread">
               {data.chat.map((m, i) => <Message key={m.id} m={m} last={i === data.chat.length - 1} />)}
             </div>
           </>
@@ -54,11 +57,12 @@ function AskRig() {
           <Composer ref={box} big={empty} />
           <p className="chat-rules">
             <AiWith />
-            Nothing changes without your yes. Undo anything in <a href="#changes">Changes</a>.
+            Rig can be wrong, so check what it says. Nothing changes without your yes. Undo anything in <a href="#changes">Changes</a>.
             {!client.caps.applyChanges && <> Fixes are made from the Rig app on {pc.name}.</>}
           </p>
         </div>
         {empty && <StarterGrid starters={starters} />}
+        <AnswerStatus chat={data.chat} answering={data.answering} />
       </div>
     </div>
   );
@@ -80,17 +84,31 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean) {
     seen.current = chat.length;
     if (!stick.current || !chat.length) return;
     const el = document.scrollingElement ?? document.documentElement;
+    // An answer taller than the space under the bar, like a change card, is read from its start: the question stays
+    // just under the bar, and the page stops following, so what the change does is on screen before its buttons.
+    const you = [...document.querySelectorAll<HTMLElement>(".thread .msg.you")].pop();
+    if (you) {
+      const below = el.scrollHeight - el.scrollTop - el.clientHeight;
+      const room = parseFloat(getComputedStyle(you).scrollMarginTop) || 0;
+      if (you.getBoundingClientRect().top - below < room) {
+        you.scrollIntoView({ block: "start" });
+        stick.current = false;
+        return;
+      }
+    }
     el.scrollTop = el.scrollHeight;
   }, [chat.length, last?.text, last?.activity?.length, last?.steps, last?.sources, last?.proposal, last?.script, last?.restart, answering]);
 }
 
 function Message({ m, last }: { m: ChatMessage; last: boolean }) {
   const inUnit = useTempText();
-  if (m.from === "you") return <div className="msg you"><div className="bubble">{m.text}</div></div>;
+  // Who said it, for a screen reader: the bubble's place and color say it on screen.
+  if (m.from === "you") return <><span className="sr-only">You asked:</span><div className="msg you"><div className="bubble">{m.text}</div></div></>;
   const text = inUnit(m.text);
   return (
     <div className={`msg claude${m.error ? " error" : ""}`}>
-      <span className="who-mark" aria-label="Rig">R</span>
+      <span className="who-mark" aria-hidden="true">R</span>
+      <span className="sr-only">Rig said:</span>
       <div className="body">
         <Activity steps={m.activity} live={!!m.pending} written={m.text.length} />
         {text.trim() ? <Answer text={text} /> : m.pending && !m.activity?.length ? <p className="typing" aria-label="Rig is thinking"><i /><i /><i /></p> : null}
@@ -105,6 +123,26 @@ function Message({ m, last }: { m: ChatMessage; last: boolean }) {
       </div>
     </div>
   );
+}
+
+/**
+ * What a screen reader hears while Rig answers: once when it starts, once when it's done, not every word as it streams
+ * in. The answer itself is read from the thread.
+ */
+function AnswerStatus({ chat, answering }: { chat: ChatMessage[]; answering: boolean }) {
+  const [said, setSaid] = useState("");
+  const was = useRef(answering);
+  const last = chat[chat.length - 1];
+  useEffect(() => {
+    if (was.current === answering) return;
+    was.current = answering;
+    if (answering) { setSaid("Rig is answering."); return; }
+    if (!last || last.from !== "rig") { setSaid(""); return; }
+    setSaid(last.error ? "Rig couldn't answer. Retry is under the message."
+      : last.proposal || last.script || last.restart ? "Rig answered and suggests a change. Review it before anything changes."
+      : "Rig answered.");
+  }, [answering, last]);
+  return <p className="sr-only" role="status">{said}</p>;
 }
 
 /** Under the newest answer when it failed: asks the same question again. */

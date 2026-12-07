@@ -91,7 +91,7 @@ describe("Changes", () => {
     location.hash = "changes";
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Review: LG 27GP850 runs at 60 Hz but can do 165 Hz" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply 1 change" }));
     const undo = await screen.findByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
     const entry = undo.closest("li, .row") as HTMLElement;
     const head = [...entry.querySelectorAll("th")].map((t) => t.textContent);

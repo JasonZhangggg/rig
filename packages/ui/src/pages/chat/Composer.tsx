@@ -6,7 +6,8 @@ const MAX = 220;
 
 /** The message box. Enter sends, Shift and Enter starts a new line. */
 export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean }>(function Composer({ big }, outer) {
-  const { ask } = useActions();
+  // TODO(state.tsx): `stopAnswer` joins Actions; until it does there is no Stop, and the button stays the spinner.
+  const { ask, stopAnswer } = useActions() as ReturnType<typeof useActions> & { stopAnswer?: () => void };
   const pc = useStillPC();
   const data = useData("answering");
   const [q, setQ] = useState("");
@@ -24,8 +25,12 @@ export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean }>(funct
       if (was != null) setQ((q) => (q === was ? "" : q));
       return;
     }
-    shownHeld.current = state.held;
-    setQ(state.held);
+    // Words the person typed themselves stay: a starter pressed meanwhile waits behind them, not in their place.
+    const typed = own.current?.value ?? "";
+    if (!typed.trim() || typed === shownHeld.current || typed === state.held) {
+      shownHeld.current = state.held;
+      setQ(state.held);
+    }
     own.current?.focus({ preventScroll: true });
   }, [state.held]);
 
@@ -35,7 +40,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean }>(funct
     t.style.height = "auto";
     t.style.height = `${Math.min(t.scrollHeight, MAX)}px`;
     t.style.overflowY = t.scrollHeight > MAX ? "auto" : "hidden";
-  }, [q, answering]);
+  }, [q, answering, big]);
 
   const send = () => {
     if (answering || !q.trim()) return;
@@ -62,14 +67,22 @@ export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean }>(funct
         value={q}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={onKey}
-        placeholder={answering ? "Rig is answering. You can type your next question." : `Ask about ${pc.name}`}
+        placeholder={answering ? (stopAnswer ? "Rig is answering. Type your next question, or press Stop." : "Rig is answering. You can type your next question.") : `Ask about ${pc.name}`}
         aria-label="Message"
       />
+      {answering && stopAnswer ? (
+        // While Rig answers, the same place stops it: what's written so far stays, and the box keeps the keyboard.
+        <button className="chat-send" type="button" aria-label="Stop answering" title="Stop answering"
+          onClick={() => { stopAnswer(); own.current?.focus({ preventScroll: true }); }}>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="6" y="6" width="8" height="8" rx="1.5" fill="currentColor" /></svg>
+        </button>
+      ) : (
       <button className="chat-send" type="submit" disabled={answering || !q.trim()} aria-label={answering ? "Rig is answering" : "Send"}>
         {answering
           ? <span className="chat-spin" aria-hidden="true" />
           : <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" /></svg>}
       </button>
+      )}
     </form>
   );
 });

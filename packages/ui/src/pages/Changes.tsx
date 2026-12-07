@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fixSteps, type AppliedStep, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type StepOutcome } from "@rig/core";
 import { DiffTable, StatusChip } from "../components/common";
-import { nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../components/change";
+import { applyWord, nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../components/change";
 import { TURN_BACK_ON } from "../components/change/native";
 import { Countdown } from "../components/change/Revert";
 import { DayLabel, Row, Rows } from "../components/Rows";
@@ -55,6 +55,7 @@ export function Changes() {
   const rows = usePreviews(fixes);
   const [all, setAll] = useState(false);
   const logRef = useRef<HTMLElement>(null);
+  const opened = useBackFromSheet();
   // The newest few, then the rest on request.
   const sorted = [...list].sort((a, b) => b.at.localeCompare(a.at));
   const shown = all ? sorted : sorted.slice(0, FIRST);
@@ -67,7 +68,7 @@ export function Changes() {
       </div>
       <div className="ch-main">
         <OffForNow />
-        {fixes.length > 0 && <Waiting fixes={fixes} rows={rows} />}
+        {fixes.length > 0 && <Waiting fixes={fixes} rows={rows} opened={opened} />}
         {!any && <NoChanges quiet={fixes.length > 0} />}
         {any && (
           <section ref={logRef} className="card ch-log" aria-labelledby="ch-log-h">
@@ -91,6 +92,27 @@ export function Changes() {
       </div>
     </div>
   );
+}
+
+/**
+ * The title of the waiting fix whose sheet is open. When the sheet closes, focus goes back to that row's Review, or once
+ * the fix is made, to Undo on its change, never to the page.
+ */
+function useBackFromSheet() {
+  const opened = useRef<string | null>(null);
+  const reviewing = useAppSelector((c) => !!c.ui.review);
+  useEffect(() => {
+    const title = opened.current;
+    if (reviewing || title == null) return;
+    opened.current = null;
+    const a = document.activeElement;
+    if (a && a !== document.body && a.tagName !== "MAIN") return;
+    const page = document.querySelector(".ch-page");
+    const back = [...(page?.querySelectorAll<HTMLButtonElement>(".row-acts .btn") ?? [])].find((b) => b.getAttribute("aria-label") === `Review: ${title}`)
+      ?? page?.querySelector<HTMLButtonElement>(".ch-log .row-acts .btn[aria-label^='Undo: ']");
+    back?.focus({ preventScroll: true });
+  }, [reviewing]);
+  return opened;
 }
 
 /** What each waiting fix would change, fetched once per set of fixes. */
@@ -119,14 +141,20 @@ function Day({ changes }: { changes: Change[] }) {
 }
 
 /** Fixes Rig found but hasn't made. Each opens the review sheet; the before and after wait behind Details. */
-function Waiting({ fixes, rows }: { fixes: Issue[]; rows: Record<string, DiffRow[]> }) {
+function Waiting({ fixes, rows, opened }: { fixes: Issue[]; rows: Record<string, DiffRow[]>; opened: { current: string | null } }) {
   const { set, go, ask, review } = useActions();
   const latest = useLatest();
   const [reading, setReading] = useState<string | null>(null);
   const open = (i: Issue) => {
+    if (reading === i.id) return;
     if (!i.fix) { issueGo(i, latest().pc, { set, go, ask, review }); return; }
     setReading(i.id);
-    void review(fixSteps(i.fix), { by: "you", why: i.title }).finally(() => setReading(null));
+    opened.current = i.title;
+    const steps = fixSteps(i.fix);
+    void review(steps, { by: "you", why: i.title, cta: applyWord(steps.length) }).finally(() => {
+      setReading(null);
+      if (!latest().ui.review) opened.current = null;
+    });
   };
   return (
     <section className="card ch-next" aria-labelledby="ch-next-h">
@@ -134,7 +162,7 @@ function Waiting({ fixes, rows }: { fixes: Issue[]; rows: Record<string, DiffRow
       <Rows timeline>
         {fixes.map((i) => (
           <Row key={i.id} name={i.title} title={i.title} meta="Nothing changes until you say yes." mark="look" markLabel="Waiting for your review."
-            action={<button className="btn sm primary" type="button" aria-label={`Review: ${i.title}`} disabled={reading === i.id} onClick={() => open(i)}>{reading === i.id ? "Reading settings…" : "Review"}</button>}
+            action={<button className="btn sm primary" type="button" aria-label={`Review: ${i.title}`} aria-disabled={reading === i.id || undefined} onClick={() => open(i)}>{reading === i.id ? "Reading settings…" : "Review"}</button>}
             details={<>
               <p className="muted">{i.body}</p>
               {rows[i.id]?.length ? <div className="diff-wrap"><DiffTable rows={rows[i.id]} /></div> : null}
@@ -219,7 +247,7 @@ function Entry({ c }: { c: Change }) {
   const fixed = c.applied.some((a) => a.step.kind === "native" && nativeNoUndo(a.step.op));
   const protection = protectionOf(c);
   const canToggle = fixed || protection ? false : commands.length ? c.status === "applied" && commands.some((a) => undoReach(a.step.cmd, a.undo, recordRuns(a.step.cmd)).can) : true;
-  const state = protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.") : commands.length ? (c.status === "applied" ? "Open it to see what Undo can put back." : "Undone.") : c.status === "applied" ? "Old values saved." : "Old values put back.";
+  const state = protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.") : commands.length ? (c.status === "applied" ? "Open it to see what Undo can put back." : "Undone.") : c.status === "applied" ? "Old values saved, so you can undo this any time." : "Old values put back.";
   const meta = `By ${c.by === "you" ? "you" : "Rig, after you said yes"}. ${state}`.trim();
   return (
     <Row name={c.title} title={c.title} meta={meta} time={clock(c.at)} at={c.at}

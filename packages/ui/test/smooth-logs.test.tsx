@@ -107,7 +107,8 @@ describe("Changes", () => {
     const review = within(waiting).getAllByRole("button", { name: /^Review:/ })[0] as HTMLButtonElement;
     fireEvent.click(review);
     expect(review.textContent).toBe("Reading settings…");
-    expect(review.disabled).toBe(true);
+    // Held, but still focusable, so the sheet can hand focus back to it.
+    expect(review.getAttribute("aria-disabled")).toBe("true");
     expect(screen.queryByRole("dialog")).toBeNull();
     await g.open();
     expect(await screen.findByRole("dialog")).toBeTruthy();
@@ -126,8 +127,8 @@ describe("Chat", () => {
     const g = slow(client, "preview");
     fireEvent.click(button);
     expect(button.textContent).toBe("Reading settings…");
-    expect(button.disabled).toBe(true);
-    expect((screen.getAllByRole("button", { name: "Not now" }).at(-1) as HTMLButtonElement).disabled).toBe(true);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getAllByRole("button", { name: "Not now" }).at(-1)!.getAttribute("aria-disabled")).toBe("true");
     await g.open();
     expect(await screen.findByRole("dialog")).toBeTruthy();
   }, 10000);

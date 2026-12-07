@@ -9,17 +9,19 @@ export const StatusChip = ({ status }: { status: "applied" | "undone" }) =>
 
 /**
  * A change's settings, what they were and what they become. `done` is for a change in the record: once applied its
- * columns are Before and Now; once undone, Now (put back) and what Rig had set.
+ * columns are Before and Now; once undone, what Rig had set and Now, so the struck value is the one no longer in place.
+ * Before anything is applied nothing is struck: the Now column is still what the PC has.
  */
 export function DiffTable({ rows, done }: { rows: DiffRow[]; done?: "applied" | "undone" }) {
-  const [a, b] = done === "applied" ? ["Before", "Now"] : done === "undone" ? ["Now", "Rig had set"] : ["Now", "After"];
+  const [a, b] = done === "applied" ? ["Before", "Now"] : done === "undone" ? ["Rig had set", "Now"] : ["Now", "After"];
   return (
-    <table className="diff">
+    <table className={done ? "diff" : "diff pending"}>
       <thead><tr><th>Setting</th><th>{a}</th><th className="arrow"><span className="sr-only">changes to</span></th><th>{b}</th></tr></thead>
       <tbody>
-        {rows.map(([k, a, b]) => (
-          <tr key={k}><td>{k}</td><td className="before">{a}</td><td className="arrow">→</td><td className="after">{b}</td></tr>
-        ))}
+        {rows.map(([k, was, then]) => {
+          const [from, to] = done === "undone" ? [then, was] : [was, then];
+          return <tr key={k}><td>{k}</td><td className="before">{from}</td><td className="arrow">→</td><td className="after">{to}</td></tr>;
+        })}
       </tbody>
     </table>
   );

@@ -70,6 +70,8 @@
 .thread { flex: 1; display: flex; flex-direction: column; gap: 24px; padding: 28px 0 24px; }
 .msg { display: flex; gap: 14px; min-width: 0; }
 .msg.you { align-self: flex-end; max-width: min(560px, 85%); }
+/* A tall answer is shown from its question, which sits just under the bar (Chat.tsx reads this margin). */
+.thread .msg.you { scroll-margin-top: 104px; }
 /* What you asked: a quiet grey box on the right, the same corners as every other box in Rig. */
 /* What you asked: a dark bubble with its tail corner at the bottom right, so your side of the talk is plain at a glance. */
 .msg.you .bubble { padding: 10px 16px; border-radius: 18px 18px 6px 18px; background: var(--primary); color: var(--primary-text); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -123,9 +125,14 @@
 .step-card .cc-first { margin-bottom: 10px; }
 .cc-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .cc-place { font-size: 12px; }
+/* What a command touches: Rig's reading of it on a line of its own, so it doesn't read as the new value. */
+.cc-now { display: block; }
 @media (max-width: 760px) {
   .step-card .proposal-foot .faint { flex-basis: 100%; }
   .step-card .proposal-foot .btn { flex: 1; }
+  /* A card's buttons, and the fold of what Rig did, are a full finger tall. */
+  .proposal-foot :is(.btn, .f-link), .activity.record summary { min-height: 44px; }
+  .proposal-foot { gap: 8px; }
 }
 
 /* ---------- Composer, pinned to the bottom once there's a conversation ---------- */
@@ -174,7 +181,12 @@
 @media (max-width: 760px) {
   /* Under the phone bar (56px) the page is exactly the screen tall, so an empty chat never scrolls. */
   .page.chat-page { min-height: calc(100dvh - 56px); }
-  .chat-bar { top: var(--top-bar); gap: 8px 12px; padding: 12px var(--page-pad); }
+  /* The bar scrolls away with the thread, and the dock keeps only what's needed to ask, so the conversation has the
+     screen: every card already says nothing changes until you apply, and the empty page keeps the line. */
+  .chat-bar { position: static; gap: 8px 12px; padding: 12px var(--page-pad); }
+  .thread .msg.you { scroll-margin-top: 72px; }
+  .chat-page:not(.is-empty) .chat-rules { display: none; }
+  .chat-dock:focus-within .followups { display: none; }
   .chat-title { display: none; }
   .chat-page.is-empty .chat-main { padding: 28px 0 32px; }
   /* The field itself is a full finger tall, as tall as the send button beside it. */
@@ -186,7 +198,8 @@
   .past-chats { position: static; }
   .past-list { left: 12px; right: 12px; width: auto; top: calc(100% + 4px); }
   .msg.you { max-width: 90%; }
-  .followups { flex-wrap: nowrap; overflow-x: auto; margin: 0 -26px; padding: 2px 26px; scrollbar-width: none; }
+  /* The row fades at the right edge, so a question cut off there reads as more to scroll to. */
+  .followups { flex-wrap: nowrap; overflow-x: auto; margin: 0 -26px; padding: 2px 26px; scrollbar-width: none; mask-image: linear-gradient(to left, transparent, var(--shade) 28px); }
   .followups button { flex: none; }
   .msg.claude { gap: 10px; }
 }
@@ -199,7 +212,7 @@
 .script-body { display: grid; gap: 10px; padding: 14px 16px; }
 .script-body .faint { margin: 0; font-size: 13px; }
 .script-text { margin: 0; max-height: 260px; overflow: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); font: 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
-.script-error, .probe-note.warn { color: var(--warn); }
+.probe-note.warn { color: var(--warn); }
 .probe-note { margin: 0; font-size: 13px; color: var(--text-2); }
 
 /* Answers read best at about 65 characters a line. */
@@ -243,3 +256,7 @@
    Follow-ups are plain words with an arrow, not pills; cards are cards as on Home; states are a dot and a word. */
 /* From the keyboard the message box shows the same focus ring as every other control. */
 .chat-composer:has(textarea:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* The note after a change sits above the follow-ups, the message box and its line, not over them. A dialog still puts
+   it at the top. */
+body:has(.chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom: 196px; }

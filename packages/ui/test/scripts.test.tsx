@@ -67,6 +67,16 @@ describe("Scripts from the chat", () => {
     expect(edits).toEqual([]);
   });
 
+  it("says in words when an approved script couldn't be set up, and that nothing runs", async () => {
+    const { approveAdmin } = setup(true);
+    approveAdmin.mockRejectedValueOnce(new Error("Windows didn't give permission."));
+    await ask();
+    fireEvent.click(screen.getByRole("button", { name: "Approve script" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("Rig couldn't set this up. Windows didn't give permission. Nothing runs until you approve it again.");
+    expect(screen.getByRole("button", { name: "Approve script" })).toBeTruthy();
+  });
+
   it("lists custom logs in Settings with a switch and a way to turn one off", async () => {
     const { edits } = setup(false);
     await screen.findByText(/Things to look at/i);

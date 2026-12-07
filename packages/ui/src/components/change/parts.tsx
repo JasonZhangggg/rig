@@ -110,13 +110,16 @@ export interface GlanceProps {
 function Value({ now }: { now: string | null | false }) {
   if (now === false) return <span className="faint">Rig didn't read this</span>;
   const v = value(now), short = clip(v, 40);
-  return <><span className="faint">now</span> <b title={short !== v ? v : undefined}>{short}</b></>;
+  return <span className="cc-now"><span className="faint">Right now:</span> <b title={short !== v ? v : undefined}>{short}</b></span>;
 }
 
 /** What Claude says a command touches, each with Rig's read of it. */
 export function TouchGlance({ touches }: Pick<GlanceProps, "touches">) {
   if (!touches.length) return <>Nothing listed.</>;
+  // Rig reads what a setting is now; what it becomes is only known from the script, so the card says where to look.
+  const read = touches.some(({ now }) => now !== undefined && now !== false);
   return (
+    <>
     <ul className="cc-plain" aria-label="What it changes">
       {touches.map(({ touch, now }) => {
         const where = touchWhere(touch);
@@ -129,6 +132,8 @@ export function TouchGlance({ touches }: Pick<GlanceProps, "touches">) {
         );
       })}
     </ul>
+    {read && <p className="cc-where">The new value is in the change script below.</p>}
+    </>
   );
 }
 
