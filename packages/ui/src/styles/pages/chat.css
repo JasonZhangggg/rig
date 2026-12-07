@@ -241,3 +241,5 @@
 
 /* ---------- Round 15: the settled look ----------
    Follow-ups are plain words with an arrow, not pills; cards are cards as on Home; states are a dot and a word. */
+/* From the keyboard the message box shows the same focus ring as every other control. */
+.chat-composer:has(textarea:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }

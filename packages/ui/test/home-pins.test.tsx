@@ -58,7 +58,7 @@ describe("The sidebar", () => {
     render(<RigApp client={new DemoClient()} />);
     await home();
     const side = screen.getByRole("complementary", { name: "Main" });
-    expect(within(side).getByRole("button", { name: /^Rig, .+, switch / })).toBeTruthy();
+    expect(within(side).getByRole("button", { name: /^Rig .+, switch / })).toBeTruthy();
     expect(side.textContent).not.toMatch(/°|running well|at its best|needs? a look/);
   });
 });

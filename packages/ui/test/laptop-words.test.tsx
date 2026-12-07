@@ -30,7 +30,7 @@ describe("laptop words", () => {
     expect(side.getByText("Your laptop")).toBeTruthy();
     expect(side.getByRole("link", { name: /^My laptop/ })).toBeTruthy();
     expect(side.queryByText(/\bPC\b/)).toBeNull();
-    expect(side.getByRole("button", { name: "Rig, Pebble, switch laptop" })).toBeTruthy();
+    expect(side.getByRole("button", { name: /^Rig Pebble .*switch laptop$/ })).toBeTruthy();
 
     await go("pc");
     expect(screen.getByRole("navigation", { name: "My laptop" })).toBeTruthy();

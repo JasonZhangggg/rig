@@ -11,7 +11,7 @@
 .dash:not([data-cols="1"]) .dw-body:not(:has(> .f-pc)) { container: wbox / size; }
 
 .f-link {
-  display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; border: 0; background: transparent;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 6px 0; border: 0; background: transparent;
   color: var(--text-2); font: 500 13px/1.2 var(--font); white-space: nowrap; text-decoration: none; cursor: pointer; transition: color 120ms ease;
 }
 .f-link em { color: var(--text); font-style: normal; font-variant-numeric: tabular-nums; }
@@ -142,7 +142,7 @@
 .f-more { flex: none; display: flex; align-items: center; padding: 4px 8px 0; }
 .f-more .f-link { align-self: flex-start; }
 .f-todo-list > li { display: flex; flex-direction: column; }
-.f-todo-check { margin-left: auto; padding-block: 0; }
+.f-todo-check { margin-left: auto; padding-block: 0; min-height: 28px; }
 @container wbox (max-width: 420px) {
   .f-todo-check { display: none; }
 }

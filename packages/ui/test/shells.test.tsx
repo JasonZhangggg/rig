@@ -29,7 +29,7 @@ describe("Menus", () => {
   it("grows a menu out of its button for a click, and shows it at once from the keyboard", async () => {
     render(<RigApp client={new DemoClient()} />);
     await act(async () => {});
-    const account = screen.getByRole("button", { name: /^Account/ });
+    const account = screen.getByRole("button", { name: /account menu$/ });
     fireEvent.click(account, { detail: 1 });
     expect(screen.getByRole("menu").classList.contains("instant")).toBe(false);
     fireEvent.click(account, { detail: 1 });

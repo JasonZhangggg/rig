@@ -42,6 +42,7 @@ function AskRig() {
         ) : (
           <>
             <h1 className="sr-only">Ask Rig about {pc.name}</h1>
+            <h2 className="sr-only">Conversation</h2>
             <div className="thread" aria-live="polite">
               {data.chat.map((m, i) => <Message key={m.id} m={m} last={i === data.chat.length - 1} />)}
             </div>

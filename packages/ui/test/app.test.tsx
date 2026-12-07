@@ -74,7 +74,7 @@ describe("Rig app on demo data", () => {
   it("keeps the account at the bottom of the sidebar", async () => {
     render(<RigApp client={new DemoClient()} />);
     const side = await screen.findByRole("complementary", { name: "Main" });
-    const account = await within(side).findByRole("button", { name: /^Account, You/ });
+    const account = await within(side).findByRole("button", { name: /^You .*account menu$/ });
     const controls = side.querySelectorAll("a, button");
     expect(controls[controls.length - 1]).toBe(account);
     fireEvent.click(account);

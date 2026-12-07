@@ -95,7 +95,7 @@ describe("Changes", () => {
     const undo = await screen.findByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
     const entry = undo.closest("li, .row") as HTMLElement;
     const head = [...entry.querySelectorAll("th")].map((t) => t.textContent);
-    expect(head).toEqual(["Setting", "Before", "", "Now"]);
+    expect(head).toEqual(["Setting", "Before", "changes to", "Now"]);
     // The waiting row is gone while it's applied.
     expect(screen.queryByRole("button", { name: /^Review: LG 27GP850/ })).toBeNull();
 

@@ -230,7 +230,7 @@
 }
 /* Health as a small square: the way to the readings is its arrow alone, so the name and the ring keep the room. */
 @container wbox (max-width: 200px) {
-  .f-hcard > .f-link { font-size: 0; gap: 0; }
+  .f-hcard > .f-link { min-width: 28px; min-height: 28px; justify-content: center; font-size: 0; gap: 0; }
   .f-hcard > .f-link .f-go { width: 16px; height: 16px; }
   .dw .f-hcard { row-gap: 6px; }
 }

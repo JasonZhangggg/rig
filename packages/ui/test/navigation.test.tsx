@@ -28,7 +28,7 @@ describe("navigation", () => {
     // Settings shows up only once you open your account.
     expect(screen.queryByRole("link", { name: /^Settings/ })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /^Settings/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Account, You/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^You .*account menu$/ }));
     const settings = screen.getByRole("menuitem", { name: /^Settings/ });
     expect(settings.getAttribute("href")).toBe("#settings");
     fireEvent.click(settings);
@@ -36,7 +36,7 @@ describe("navigation", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
     expect(screen.queryByRole("menu")).toBeNull();
     // On Settings, the account is marked as where you are, in the sidebar and in its menu.
-    const account = screen.getByRole("button", { name: /^Account, You/ });
+    const account = screen.getByRole("button", { name: /^You .*account menu$/ });
     expect(account.getAttribute("aria-current")).toBe("page");
     fireEvent.click(account);
     expect(screen.getByRole("menuitem", { name: /^Settings/ }).getAttribute("aria-current")).toBe("page");
@@ -50,7 +50,7 @@ describe("navigation", () => {
       const before = history.length;
       fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
       const menu = within(await screen.findByRole("dialog", { name: "Main" }));
-      fireEvent.click(menu.getByRole("button", { name: /^Account, You/ }));
+      fireEvent.click(menu.getByRole("button", { name: /^You .*account menu$/ }));
       fireEvent.click(menu.getByRole("menuitem", { name: /^Settings/ }));
       await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
       expect(location.hash).toBe("#settings");

@@ -109,7 +109,7 @@ function AccountBlock({ pick }: { pick: (e: ClickEvent, r: Route) => void }) {
   const box = useOutside(open, () => setOpen(false));
   return (
     <div className="fp-foot" ref={box}>
-      <button type="button" className="fp-me" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-expanded={open} aria-current={onSettings ? "page" : undefined} aria-haspopup="menu" aria-label={a ? `Account, ${a.name}` : "Account, not signed in"} title={ui.sideMini ? a?.name ?? "Not signed in" : undefined}>
+      <button type="button" className="fp-me" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-expanded={open} aria-current={onSettings ? "page" : undefined} aria-haspopup="menu" aria-label={`${a ? a.name : "Not signed in"} ${!a ? "Sign in" : client.kind === "demo" ? "Demo" : "Synced"}, account menu`} title={ui.sideMini ? a?.name ?? "Not signed in" : undefined}>
         <span aria-hidden="true">{a ? a.name[0]?.toUpperCase() : "?"}</span>
         <b>{a ? a.name : "Not signed in"}</b>
         <small>{!a ? "Sign in" : client.kind === "demo" ? "Demo" : "Synced"}</small>
@@ -254,7 +254,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
               </div>
             ) : (
               <div className="fp-brand" ref={box}>
-                <button type="button" className="fp-brand-btn" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-haspopup="menu" aria-expanded={open} aria-label={`Rig, ${name}, switch ${word}`}>
+                <button type="button" className="fp-brand-btn" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-haspopup="menu" aria-expanded={open} aria-label={`Rig ${name} · ${nickname}, switch ${word}`}>
                   <span className="fp-logo">R<i /></span>
                   <span className="fp-brand-txt"><b>Rig</b><small>{name} · {nickname}</small></span>
                 </button>

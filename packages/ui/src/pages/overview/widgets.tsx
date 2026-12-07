@@ -121,7 +121,7 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
               <button type="button" aria-pressed={views.exploded} onClick={views.toggleExploded}><ExplodeIcon />Exploded</button>
             </>
           )}
-          <a className="f-open" href="#pc"><Expand /><span>Open 3D view</span></a>
+          <a className="f-open" href="#pc" aria-label="Open 3D view"><Expand /><span aria-hidden="true">Open 3D view</span></a>
         </div>
       </div>
     </section>

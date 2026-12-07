@@ -15,7 +15,7 @@ export function DiffTable({ rows, done }: { rows: DiffRow[]; done?: "applied" | 
   const [a, b] = done === "applied" ? ["Before", "Now"] : done === "undone" ? ["Now", "Rig had set"] : ["Now", "After"];
   return (
     <table className="diff">
-      <thead><tr><th>Setting</th><th>{a}</th><th className="arrow" /><th>{b}</th></tr></thead>
+      <thead><tr><th>Setting</th><th>{a}</th><th className="arrow"><span className="sr-only">changes to</span></th><th>{b}</th></tr></thead>
       <tbody>
         {rows.map(([k, a, b]) => (
           <tr key={k}><td>{k}</td><td className="before">{a}</td><td className="arrow">→</td><td className="after">{b}</td></tr>

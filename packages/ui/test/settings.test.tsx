@@ -31,7 +31,7 @@ describe("Settings", () => {
   it("opens from the account menu and shows the demo account, without deleting it", async () => {
     render(<RigApp client={new DemoClient()} />);
     const side = await screen.findByRole("complementary", { name: "Main" });
-    fireEvent.click(await within(side).findByRole("button", { name: /^Account, You/ }));
+    fireEvent.click(await within(side).findByRole("button", { name: /^You .*account menu$/ }));
     fireEvent.click(within(side).getByRole("menuitem", { name: "Settings" }));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const main = await screen.findByRole("main");
@@ -93,7 +93,7 @@ describe("Settings", () => {
     expect(nav.getByRole("button", { name: "Appearance" }).getAttribute("aria-current")).toBeNull();
     // Search stays where it was, and the account under it.
     expect(side.getByRole("button", { name: /Search or ask/ })).toBeTruthy();
-    expect(side.getByRole("button", { name: /^Account, You/ })).toBeTruthy();
+    expect(side.getByRole("button", { name: /^You .*account menu$/ })).toBeTruthy();
     const back = side.getByRole("link", { name: "Back to app" });
     expect(back.getAttribute("href")).toBe("#logs");
     await open("logs");
@@ -104,7 +104,7 @@ describe("Settings", () => {
   it("opens with Ctrl comma, and the account menu says so", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
-    fireEvent.click(screen.getByRole("button", { name: /^Account, You/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^You .*account menu$/ }));
     expect(screen.getByRole("menuitem", { name: "Settings" }).getAttribute("aria-keyshortcuts")).toBe("Control+Comma");
     fireEvent.keyDown(window, { key: ",", ctrlKey: true });
     await waitFor(() => expect(location.hash).toBe("#settings"));

@@ -42,6 +42,7 @@ export function GpuPorts() {
   if (!p) {
     return (
       <div className="bu">
+        <h2 className="sr-only">Outputs and power</h2>
         {model}
         {elsewhere}
         <ul className="bu-groups" aria-label="Screens on the card">
@@ -56,6 +57,7 @@ export function GpuPorts() {
   if (!p.outputs.length) {
     return (
       <div className="bu">
+        <h2 className="sr-only">Outputs and power</h2>
         {model}
         {elsewhere}
         <ul className="bu-groups" aria-label="Screens and power">
@@ -68,6 +70,7 @@ export function GpuPorts() {
   }
   return (
     <div className="bu">
+      <h2 className="sr-only">Outputs and power</h2>
       {model}
       {elsewhere}
       <ul className="bu-groups" aria-label="Outputs and power">
