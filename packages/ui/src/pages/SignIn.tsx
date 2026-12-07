@@ -8,7 +8,7 @@ import board from "../art/board.json";
 export function SignInArt() {
   return (
     <div className="signin-art">
-      <div className="brand"><span className="brand-mark" />Rig</div>
+      <header className="brand"><span className="brand-mark" />Rig</header>
       <AsciiArt art={board as AsciiArtData} className="signin-ink" />
     </div>
   );

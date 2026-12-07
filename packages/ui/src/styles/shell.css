@@ -22,6 +22,8 @@
 .fp-brand .sh-menu { left: 0; right: 0; top: calc(100% + 4px); transform-origin: top left; }
 .fp-brand-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 6px; border: 0; background: transparent; border-radius: 12px; cursor: pointer; color: var(--text); text-align: left; }
 .fp-logo { position: relative; width: 28px; height: 28px; flex: none; border-radius: 9px; background: var(--primary); color: var(--primary-text); display: grid; place-items: center; font: 600 13px var(--font); }
+/* A badge's letter is drawn, not written, so the button's visible words are exactly its name for voice control. */
+[data-letter]::before { content: attr(data-letter); }
 .fp-logo i { position: absolute; right: 5px; bottom: 6px; width: 4px; height: 4px; border-radius: 50%; background: color-mix(in srgb, var(--primary-text) 55%, transparent); }
 .fp-brand-txt { display: grid; min-width: 0; }
 .fp-brand-txt b { font: 600 14px/17px var(--font); letter-spacing: -.01em; }

@@ -16,6 +16,17 @@ describe("navigation", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
+  it("names every sidebar button with the words it shows, so voice control can say them", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    const side = await screen.findByRole("complementary", { name: "Main" });
+    for (const b of within(side).getAllByRole("button")) {
+      const shown = (b.textContent ?? "").replace(/\s+/g, " ").trim();
+      const name = b.getAttribute("aria-label");
+      if (shown && name) expect(name.toLowerCase()).toContain(shown.toLowerCase());
+    }
+  });
+
   it("groups the pages by what you came to do, and keeps Settings in the account menu", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);

@@ -110,8 +110,8 @@ function AccountBlock({ pick }: { pick: (e: ClickEvent, r: Route) => void }) {
   return (
     <div className="fp-foot" ref={box}>
       <button type="button" className="fp-me" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-expanded={open} aria-current={onSettings ? "page" : undefined} aria-haspopup="menu" aria-label={`${a ? a.name : "Not signed in"} ${!a ? "Sign in" : client.kind === "demo" ? "Demo" : "Synced"}, account menu`} title={ui.sideMini ? a?.name ?? "Not signed in" : undefined}>
-        <span aria-hidden="true">{a ? a.name[0]?.toUpperCase() : "?"}</span>
-        <b>{a ? a.name : "Not signed in"}</b>
+        <span data-letter={a ? a.name[0]?.toUpperCase() : "?"} aria-hidden="true" />
+        <b>{a ? a.name : "Not signed in"}</b>{" "}
         <small>{!a ? "Sign in" : client.kind === "demo" ? "Demo" : "Synced"}</small>
         <Caret />
       </button>
@@ -255,8 +255,8 @@ export function Sidebar({ children }: { children: ReactNode }) {
             ) : (
               <div className="fp-brand" ref={box}>
                 <button type="button" className="fp-brand-btn" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-haspopup="menu" aria-expanded={open} aria-label={`Rig ${name} · ${nickname}, switch ${word}`}>
-                  <span className="fp-logo">R<i /></span>
-                  <span className="fp-brand-txt"><b>Rig</b><small>{name} · {nickname}</small></span>
+                  <span className="fp-logo" data-letter="R" aria-hidden="true"><i /></span>
+                  <span className="fp-brand-txt"><b>Rig</b>{" "}<small>{name} · {nickname}</small></span>
                 </button>
                 <button type="button" className="fp-collapse" onClick={() => set({ sideMini: !mini })} aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}>
                   <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="3.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 4v12" stroke="currentColor" strokeWidth="1.5" /><path d={mini ? "M11.5 8.5 13 10l-1.5 1.5" : "M13 8.5 11.5 10l1.5 1.5"} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
