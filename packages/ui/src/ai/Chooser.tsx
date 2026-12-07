@@ -10,6 +10,8 @@ import { type AiState, type AiStore } from "./store";
 import { APP_ONLY, COST, RECOMMENDED, WAYS, appName, keyHome, statusNote } from "./ways";
 
 export const CLAUDE_CODE_SETUP = "https://code.claude.com/docs/en/setup";
+export const CLAUDE_CODE_INSTALL = "irm https://claude.ai/install.ps1 | iex";
+export const CLAUDE_CODE_LOGIN = "claude auth login";
 export const ANTHROPIC_KEYS = "https://console.anthropic.com/settings/keys";
 /** A first question to ask in the person's Claude app, to see Rig's tools work. */
 export const TRY_ASKING = "Use Rig to check why my PC is loud.";
@@ -167,27 +169,37 @@ export function McpSetup({ store, state, first }: { store: AiStore; state: AiSta
   const connected = state.peers.length > 0;
   // Steps that were open while waiting stay open when Claude connects, so nothing moves under the person's hands.
   const [steps, setSteps] = useState(!connected);
-  return (
-    <>
-      <div className="ai-conn-row">
-        <ConnectionLine peers={state.peers} />
-        {!steps && <button type="button" className="btn ghost sm" onClick={() => setSteps(true)}>Add another Claude app</button>}
-      </div>
-      {steps && <McpSnippets store={store} />}
-      {connected && first && (
-        <div className="ai-try">
-          <p className="ai-hint">Now ask Claude something, like this.</p>
-          <CopyLine words text={TRY_ASKING} what="question for Claude" />
+  const ask = connected && first && <CopyLine words text={TRY_ASKING} what="question for Claude" />;
+  if (!steps) {
+    return (
+      <>
+        <div className="ai-conn-row">
+          <ConnectionLine peers={state.peers} />
+          <button type="button" className="btn ghost sm" onClick={() => setSteps(true)}>Add another Claude app</button>
         </div>
-      )}
-    </>
+        {ask && <div className="ai-try"><p className="ai-hint">Now ask Claude something, like this.</p>{ask}</div>}
+      </>
+    );
+  }
+  return (
+    <ol className="ai-checks">
+      <Check n={1} done={connected} title="Add Rig to your Claude app">
+        <McpSnippets store={store} />
+      </Check>
+      <Check n={2} done={false} title="Ask Claude something">
+        <ConnectionLine peers={state.peers} />
+        {ask}
+      </Check>
+    </ol>
   );
 }
 
-function Check({ done, title, children }: { done: boolean | null; title: string; children?: ReactNode }) {
+/** One numbered step. Its number turns into a tick once it's done, so the list reads as how far along it is. */
+function Check({ n, done, title, children }: { n: number; done: boolean | null; title: ReactNode; children?: ReactNode }) {
   return (
     <li className={`ai-check${done ? " done" : done === null ? " wait" : ""}`}>
       <span className="ai-check-mark" aria-hidden="true">
+        {!done && n}
         {done && <svg viewBox="0 0 16 16" width="10" height="10"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
       </span>
       <div className="ai-check-text">
@@ -216,17 +228,18 @@ export function ClaudeCodeSetup({ store, state, lead }: { store: AiStore; state:
   const signIn = async () => {
     setFailed(null);
     try { await store.link.host.claudeCode!.openSignIn(); setWatching(true); } catch (e) {
-      setFailed(`Rig couldn't open Claude Code's sign-in. ${e instanceof Error ? e.message : ""} In a terminal, run claude, then /login.`.replace(/\s+/g, " ").trim());
+      setFailed(`Rig couldn't open Claude Code's sign-in. ${e instanceof Error ? e.message : ""} Run the line below in a terminal instead.`.replace(/\s+/g, " ").trim());
     }
   };
   const again = <button type="button" className="btn ghost sm" aria-disabled={checking} onClick={() => { if (!checking) void store.check("claude-code"); }}>{checking ? "Checking…" : "Check again"}</button>;
   return (
     <>
-      <ul className="ai-checks">
-        <Check done={!s ? null : installed} title={installed ? `Installed, version ${s.version}` : s?.state === "missing" ? "Not installed yet" : s?.state === "error" ? "Claude Code didn't answer" : "Looking for Claude Code…"}>
+      <ol className="ai-checks">
+        <Check n={1} done={!s ? null : installed} title={installed ? `Installed, version ${s.version}` : s?.state === "missing" ? "Not installed yet" : s?.state === "error" ? "Claude Code didn't answer" : "Looking for Claude Code…"}>
           {s?.state === "missing" && (
             <>
-              <p className="ai-hint">Install it with Anthropic's own steps, then check again.</p>
+              <p className="ai-hint">Run this in PowerShell, or follow Anthropic's own steps. Then check again.</p>
+              <CopyLine text={CLAUDE_CODE_INSTALL} what="install command" />
               <div className="ai-row"><a className={`btn sm${lead ? " primary" : ""}`} href={CLAUDE_CODE_SETUP} target="_blank" rel="noreferrer">How to install Claude Code</a>{again}</div>
             </>
           )}
@@ -237,16 +250,18 @@ export function ClaudeCodeSetup({ store, state, lead }: { store: AiStore; state:
             </>
           )}
         </Check>
-        <Check done={!s ? null : ready} title={ready ? `Signed in${s.account ? ` with your ${s.account}` : ""}` : s?.state === "signed-out" ? "Not signed in yet" : "Signed in"}>
+        <Check n={2} done={!s ? null : ready} title={ready ? `Signed in${s.account ? ` with your ${s.account}` : ""}` : s?.state === "signed-out" ? "Not signed in yet" : "Signed in"}>
           {s?.state === "signed-out" && (
             <>
               <p className="ai-hint" role="status">{watching ? "Finish signing in in the window that opened. Rig notices on its own." : "Signing in happens in Claude Code itself. Rig never sees it."}</p>
               <div className="ai-row"><button type="button" className={`btn sm${lead ? " primary" : ""}`} onClick={() => void signIn()}>Sign in to Claude Code</button>{again}</div>
               {failed && <p className="callout warn">{failed}</p>}
+              <p className="ai-hint">Or run this in a terminal.</p>
+              <CopyLine text={CLAUDE_CODE_LOGIN} what="sign-in command" />
             </>
           )}
         </Check>
-      </ul>
+      </ol>
       <p className="ai-hint ai-terms">Anthropic hasn't said clearly whether apps like Rig may run Claude Code for you.</p>
     </>
   );
@@ -297,6 +312,20 @@ export function ApiKeySetup({ store, state, lead }: { store: AiStore; state: AiS
       <button type="button" className="btn ghost sm" onClick={() => setRemoving(true)}>Remove key</button>
     </>
   );
+  const keyForm = (
+    <form className="ai-key-form" onSubmit={(e) => void check(e)}>
+      <label className="sr-only" htmlFor={id}>Anthropic API key</label>
+      <div className="ai-key-field">
+        <input
+          id={id} ref={field} className="input" type={show ? "text" : "password"} value={value} onChange={(e) => setValue(e.target.value)}
+          placeholder="Paste your key, sk-ant-…" autoComplete="off" spellCheck={false} autoCapitalize="off" autoFocus={replacing}
+        />
+        <button type="button" className="btn ghost sm ai-show" aria-controls={id} onClick={() => setShow(!show)}>{show ? "Hide key" : "Show key"}</button>
+      </div>
+      <button type="submit" className={`btn${lead ? " primary" : ""}`} aria-disabled={sent}>{sent ? "Checking…" : "Check key"}</button>
+      {replacing && <button type="button" className="btn ghost" onClick={() => { setReplacing(false); setValue(""); }}>Cancel</button>}
+    </form>
+  );
   return (
     <>
       {end && !replacing && (
@@ -318,24 +347,23 @@ export function ApiKeySetup({ store, state, lead }: { store: AiStore; state: AiS
           </div>
         </div>
       )}
-      {form && (
-        <form className="ai-key-form" onSubmit={(e) => void check(e)}>
-          <label className="sr-only" htmlFor={id}>Anthropic API key</label>
-          <div className="ai-key-field">
-            <input
-              id={id} ref={field} className="input" type={show ? "text" : "password"} value={value} onChange={(e) => setValue(e.target.value)}
-              placeholder="Paste your key, sk-ant-…" autoComplete="off" spellCheck={false} autoCapitalize="off" autoFocus={replacing}
-            />
-            <button type="button" className="btn ghost sm ai-show" aria-controls={id} onClick={() => setShow(!show)}>{show ? "Hide key" : "Show key"}</button>
-          </div>
-          <button type="submit" className={`btn${lead ? " primary" : ""}`} aria-disabled={sent}>{sent ? "Checking…" : "Check key"}</button>
-          {replacing && <button type="button" className="btn ghost" onClick={() => { setReplacing(false); setValue(""); }}>Cancel</button>}
-        </form>
+      {form && !end ? (
+        <ol className="ai-checks">
+          <Check n={1} done={false} title="Make a key">
+            <div className="ai-row"><a className="btn sm" href={ANTHROPIC_KEYS} target="_blank" rel="noreferrer">Get a key from the Anthropic Console</a></div>
+          </Check>
+          <Check n={2} done={false} title="Paste it here">
+            {keyForm}
+            <p className="ai-hint">{keyHome(store.link.host.where)}</p>
+          </Check>
+        </ol>
+      ) : form && keyForm}
+      {end && (
+        <p className="ai-hint">
+          {keyHome(store.link.host.where)}
+          {form && <> <a href={ANTHROPIC_KEYS} target="_blank" rel="noreferrer">Get a key from the Anthropic Console</a></>}
+        </p>
       )}
-      <p className="ai-hint">
-        {keyHome(store.link.host.where)}
-        {form && <> <a href={ANTHROPIC_KEYS} target="_blank" rel="noreferrer">Get a key from the Anthropic Console</a></>}
-      </p>
     </>
   );
 }

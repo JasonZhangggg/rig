@@ -77,17 +77,16 @@
 .ai-conn.on i { background: var(--good-mark); }
 @keyframes ai-pulse { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
 
-/* Claude Code's two steps. */
-.ai-checks { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.ai-check { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 10px; }
-/* Done is a brass tick. Not yet is a small ring, nothing like the list's own radio buttons. */
-.ai-check-mark { display: grid; place-items: center; width: 16px; height: 16px; margin-top: 3px; border-radius: 50%; color: var(--surface); transition: background-color 200ms var(--ease-out); }
-.ai-check-mark:empty::before { content: ""; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--text-3); border-radius: 50%; }
-.ai-check.wait .ai-check-mark::before { opacity: .5; }
-.ai-check.done .ai-check-mark { background: var(--good-mark); }
-.ai-check-text { display: grid; gap: 8px; min-width: 0; }
-.ai-check-text > b { font-size: 14px; font-weight: 500; }
-.ai-check:not(.done) .ai-check-text > b { font-weight: 500; }
+/* Each way's setup as numbered steps. A number in a ring until the step is done, then a tick. */
+.ai-checks { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.ai-check { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: 12px; }
+.ai-check:not(:last-child)::after { content: ""; position: absolute; top: 28px; bottom: -14px; left: 10.5px; width: 1px; background: var(--line); }
+.ai-check-mark { display: grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 50%; color: var(--text-2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out); }
+.ai-check.wait .ai-check-mark { opacity: .5; }
+.ai-check.done .ai-check-mark { border-color: transparent; color: var(--accent-text); }
+.ai-check-text { display: grid; gap: 8px; min-width: 0; padding-top: 1px; }
+.ai-check-text > b { font-size: 14px; font-weight: 600; line-height: 20px; }
+.ai-check.done .ai-check-text > b { font-weight: 500; color: var(--text-2); }
 .ai-check-text > .ai-hint { margin-top: -6px; }
 
 /* The API key: only its last four characters once it's kept. */
@@ -213,3 +212,6 @@
 
 .ai-setup { padding-top: 4px; }
 .ai-check.done .ai-check-mark, .ai-note.ok::before { background: var(--accent); }
+.ai-check .ai-conn { min-height: 24px; }
+/* Inside a step, the step's own action is a quiet outlined button, so it reads as the thing to press, not a line of text. */
+.ai-check .ai-row > .btn:not(.primary, .ghost) { margin-left: 0; border-color: var(--line-strong); background: var(--surface); }

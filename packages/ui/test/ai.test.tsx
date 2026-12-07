@@ -69,6 +69,11 @@ describe("the AI picker", () => {
     expect(dialog.queryByRole("region", { name: /^Set up/ })).toBeNull();
     fireEvent.click(dialog.getByRole("button", { name: "Continue" }));
     expect(await dialog.findByText("Not signed in yet")).toBeTruthy();
+    // Setting up reads as numbered steps, with the sign-in line to copy when Rig can't open it.
+    const steps = dialog.getAllByRole("listitem").map((li) => li.textContent ?? "");
+    expect(steps[0]).toMatch(/^Installed, version/);
+    expect(steps[1]).toMatch(/^2Not signed in yet/);
+    expect(dialog.getByText("claude auth login")).toBeTruthy();
     fireEvent.click(dialog.getByRole("button", { name: "Back" }));
     const code = dialog.getByRole("radio", { name: "With Claude Code" });
     expect(code.getAttribute("aria-checked")).toBe("true");
@@ -160,6 +165,7 @@ describe("the AI picker", () => {
     // Until a key works, the one thing to do is check one. Use my API key only shows once it can be used.
     const use = () => dialog.queryByRole("button", { name: "Use my API key" });
     expect(use()).toBeNull();
+    expect(dialog.getAllByRole("listitem").map((li) => li.querySelector("b")?.firstChild?.textContent)).toEqual(["Make a key", "Paste it here"]);
     fireEvent.click(dialog.getByRole("button", { name: "Check key" }));
     expect(document.activeElement).toBe(dialog.getByLabelText("Anthropic API key"));
     expect(dialog.getByRole("link", { name: "Get a key from the Anthropic Console" }).getAttribute("href")).toBe("https://console.anthropic.com/settings/keys");
