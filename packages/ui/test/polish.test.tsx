@@ -58,7 +58,7 @@ describe("Greeting", () => {
     expect(h1.closest("header")!.textContent).toMatch(/Atlas is running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)\./);
     const tiles = (await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent);
     // Health and what needs a look first, beside the PC in 3D; then what's now, then history, each chart saying so.
-    expect(tiles).toEqual(["Health", "Things to look at", "Temperatures this week", "Storage", "Fans", "Evenings this week"]);
+    expect(tiles).toEqual(["Health", "Storage", "Things to look at", "Temperatures this week", "Fans", "Evenings this week"]);
     // Health is one compact card: the score in its ring, with the title and the way to the readings beside it, and no sentence.
     const health = screen.getByRole("img", { name: /^Health \d+ of 100$/ }).closest("section")!;
     expect(within(health as HTMLElement).getByRole("link", { name: "See readings" }).getAttribute("href")).toBe("#logs");

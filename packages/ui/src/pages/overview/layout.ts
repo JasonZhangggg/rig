@@ -105,7 +105,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   health: {
     title: "Health", blurb: (w) => `One score for how the ${w} is doing, and why.`,
-    sizes: { s: [3, 2], m: [4, 2], wide: [6, 2], tall: [4, 4], l: [6, 4] }, size: "m", min: [3, 2], max: [6, 4],
+    sizes: { s: [3, 2], m: [4, 2], wide: [6, 2], tall: [4, 4], l: [6, 4] }, size: "m", min: [2, 2], max: [6, 4],
     styles: [["ring", "Ring"], ["number", "Number"]], tone: "light", frame: "tile",
     options: [
       { key: "summary", label: "Show the summary", type: "toggle", value: true },
@@ -180,7 +180,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   storage: {
     title: "Storage", blurb: "How full the drives are.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 2], max: [6, 5],
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [2, 2], max: [6, 5],
     styles: [["bar", "Bar"], ["number", "Big number"]], tone: "light", frame: "open",
     options: [{ key: "list", label: "Show each drive", type: "toggle", value: true }],
   },
@@ -780,12 +780,12 @@ export const HOME_FIRST: { kind: Kind; cell: [number, number, number, number]; m
   // across the page under both. The PC and the list beside it stand open on the page; Health and every widget below
   // the PC sit on tiles.
   { kind: "model", cell: [0, 0, 8, 7], md: [0, 0, 8, 7], tablet: "wide", frame: "open" },
-  { kind: "health", cell: [8, 0, 4, 3], md: [0, 7, 3, 3], tablet: "tall", frame: "tile", style: "ring" },
-  { kind: "todo", cell: [8, 3, 4, 4], md: [3, 7, 5, 3], tablet: "l", frame: "open" },
-  { kind: "temps", cell: [0, 7, 8, 7], md: [0, 10, 8, 6], tablet: "full", frame: "tile", style: "rows" },
-  { kind: "storage", cell: [8, 7, 4, 3], md: [0, 16, 4, 3], tablet: "m", frame: "tile" },
-  { kind: "fans", cell: [8, 10, 4, 4], md: [4, 16, 4, 3], tablet: "m", frame: "tile" },
-  { kind: "evenings", cell: [0, 14, 12, 5], md: [0, 19, 8, 5], tablet: "full", frame: "tile" },
+  { kind: "health", cell: [8, 0, 2, 2], md: [0, 7, 3, 3], tablet: "tall", frame: "tile", style: "ring" },
+  { kind: "storage", cell: [10, 0, 2, 2], md: [0, 16, 4, 3], tablet: "m", frame: "tile" },
+  { kind: "todo", cell: [8, 2, 4, 5], md: [3, 7, 5, 3], tablet: "l", frame: "open" },
+  { kind: "temps", cell: [0, 7, 8, 6], md: [0, 10, 8, 6], tablet: "full", frame: "tile", style: "rows" },
+  { kind: "fans", cell: [8, 7, 4, 6], md: [4, 16, 4, 3], tablet: "m", frame: "tile" },
+  { kind: "evenings", cell: [0, 13, 12, 5], md: [0, 19, 8, 5], tablet: "full", frame: "tile" },
 ];
 
 /** The wide grid's columns and rows the 3D PC takes when it leads Home on the left. */

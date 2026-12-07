@@ -228,3 +228,16 @@
   .f-hcard-why { display: block; max-width: 34ch; color: var(--text); font: 500 clamp(15px, 3.2cqi, 18px)/1.4 var(--font); letter-spacing: -.01em; text-wrap: pretty; }
   .f-hcard > .f-link { align-self: start; justify-self: start; margin-top: 4px; }
 }
+/* Health as a small square: the way to the readings is its arrow alone, so the name and the ring keep the room. */
+@container wbox (max-width: 200px) {
+  .f-hcard > .f-link { font-size: 0; gap: 0; }
+  .f-hcard > .f-link .f-go { width: 16px; height: 16px; }
+  .dw .f-hcard { row-gap: 6px; }
+}
+/* Storage as a small square: how much is free closes it, in place of the list of drives. */
+@container wbox (max-width: 200px) {
+  .f-store .f-store-list { display: none; }
+  .f-store[data-style="bar"] .f-store-free { display: grid; gap: 4px; margin-top: auto; }
+  .f-store-free b { color: var(--text); font: 600 20px/1.1 var(--font); letter-spacing: -.02em; }
+  .f-store-free span { color: var(--text-3); font-size: 13px; font-weight: 500; }
+}

@@ -44,19 +44,19 @@ describe("the saved layout", () => {
     expect(parseDashboard(JSON.stringify({ v: LAYOUT_VERSION + 1, widgets: [] }))).toEqual(fallback);
   });
 
-  it("starts with the PC in 3D large on the left, Health and what needs a look beside it, then the week in cards, with no gaps", () => {
+  it("starts with the PC in 3D large on the left, Health and Storage as two squares beside it over what needs a look, then the week in cards, with no gaps", () => {
     const d = defaultDashboard();
     const lg = d.layouts.lg!;
-    expect(orderOf(lg)).toEqual(["model", "health", "todo", "temps", "storage", "fans", "evenings"]);
-    // The PC in the left two thirds; Health, then what needs a look, in the column beside it. What needs a look is as
-    // tall as its rows, not as the PC, so Storage follows it up the column.
+    expect(orderOf(lg)).toEqual(["model", "health", "storage", "todo", "temps", "fans", "evenings"]);
+    // The PC in the left two thirds; beside it Health and Storage side by side, each half the column, then what needs a look.
     expect(at(lg, "model")).toMatchObject({ x: 0, y: 0, w: 8 });
-    expect(at(lg, "health")).toMatchObject({ x: 8, y: 0, w: 4 });
-    expect(at(lg, "todo")).toMatchObject({ x: 8, w: 4 });
+    expect(at(lg, "health")).toMatchObject({ x: 8, y: 0, w: 2, h: 2 });
+    expect(at(lg, "storage")).toMatchObject({ x: 10, y: 0, w: 2, h: 2 });
+    expect(at(lg, "todo")).toMatchObject({ x: 8, y: 2, w: 4 });
     expect(at(lg, "health")!.h + at(lg, "todo")!.h).toBeLessThanOrEqual(at(lg, "model")!.h);
-    // Under the PC, the week's heat; the column beside it, Storage and Fans, ends level with it.
+    // Under the PC, the week's heat; Fans beside it ends level with it.
     expect(at(lg, "temps")).toMatchObject({ x: 0, y: at(lg, "model")!.h, w: 8 });
-    expect(at(lg, "storage")).toMatchObject({ x: 8, y: at(lg, "health")!.h + at(lg, "todo")!.h, w: 4 });
+    expect(at(lg, "fans")).toMatchObject({ x: 8, y: at(lg, "model")!.h, w: 4 });
     expect(at(lg, "fans")!.y + at(lg, "fans")!.h).toBe(at(lg, "temps")!.y + at(lg, "temps")!.h);
     // Then the evenings across the page; the questions to ask close Things to look at.
     expect(at(lg, "evenings")).toMatchObject({ x: 0, w: 12 });
@@ -74,7 +74,7 @@ describe("the saved layout", () => {
     const md = cellsFor(defaultDashboard(), "md");
     expect(orderOf(md)[0]).toBe("model");
     expect(at(md, "model")).toMatchObject({ x: 0, w: 8 });
-    expect(defaultDashboard().phone).toEqual(["model", "health", "todo", "temps", "storage", "fans", "evenings"]);
+    expect(defaultDashboard().phone).toEqual(["model", "health", "storage", "todo", "temps", "fans", "evenings"]);
     expect(gaps(md, 8)).toBe(0);
   });
 
