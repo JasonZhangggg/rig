@@ -156,6 +156,18 @@ describe("each part's readings", () => {
     expect(new Set(rows).size).toBe(rows.length);
   });
 
+  // Specs said "Safe limit 88°C" beside the lede's "Slows down at 88°C", and the case's model said to add it in
+  // Customize, which has no such field.
+  it("names a part's limit as the lede does, and points nowhere it can't keep", () => {
+    const pc = buildPC(atlas(), simulate(atlas(), at3am), facts());
+    for (const id of ["cpu", "gpu"] as const) {
+      const keys = pc.parts![id].specs.map(([k]) => k);
+      expect(keys).toContain("Slows down at");
+      expect(keys).not.toContain("Safe limit");
+    }
+    expect(pc.parts!.case.specs).toEqual([["Model", "Not set yet"]]);
+  });
+
   it("leaves out a memory stick's limit settings, and names virtual memory as such", () => {
     const snap = simulate(atlas(), at3am);
     const mem = (id: string, hwName: string, type: Snapshot["sensors"][number]["type"], name: string, value: number) => ({ id, hw: "memory" as const, hwName, type, name, value });

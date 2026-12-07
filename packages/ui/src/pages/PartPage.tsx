@@ -389,7 +389,7 @@ function Specs({ part, id, skip = [] }: { part: Part; id: string; skip?: string[
   const rows = part.specs.filter(([k]) => !skip.includes(k) && !(id === "ssd" && k === "Other drives"));
   return (
     <div className="part-specs">
-      {rows.length > 0 && <dl className="spec-grid">{rows.map(([k, v]) => <div key={k}><dt>{k === "Safe limit" ? LIMIT_WORD : k}</dt><dd>{inUnit(v)}</dd></div>)}</dl>}
+      {rows.length > 0 && <dl className="spec-grid">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{inUnit(v)}</dd></div>)}</dl>}
       {id === "gpu" && card && <CardModel model={card.shape.model} source={card.shape.source} />}
       {id === "gpu" && part.driver && <Driver part={part} />}
       {part.soldered && <p className="part-note faint">Soldered to the board, so it can't be upgraded.</p>}
