@@ -1,12 +1,16 @@
 /* Fonts ship with the app, so the desktop app works offline. */
-@import "@fontsource-variable/inter-tight";
+@import "@fontsource-variable/inter/opsz.css";
+@import "@fontsource-variable/geist-mono";
 @import "./tokens.css";
 @import "./base.css";
 @import "./components.css";
+@import "./lede.css";
 @import "./shell.css";
 @import "./rows.css";
 @import "./pages/home.css";
+@import "./pages/home-hero.css";
 @import "./pages/pc.css";
+@import "./pages/shop.css";
 @import "./pages/temp-range.css";
 @import "./pages/board.css";
 @import "./pages/drives.css";
@@ -21,3 +25,4 @@
 @import "./pages/settings.css";
 @import "./pages/manuals.css";
 @import "./pages/ai.css";
+@import "./label-icons.css";

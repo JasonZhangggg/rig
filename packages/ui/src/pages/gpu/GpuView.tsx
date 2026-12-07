@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { plugPinout, type CardUse, type GpuPorts, type OutputUse } from "@rig/core";
 import { createGpuScene, type GpuHover, type GpuScene } from "../../gpuScene";
-import { paletteOf } from "../../appearance";
+import { statusOf } from "../../appearance";
+import { tableOf } from "../../themes";
 import { useAppearance } from "../../state";
 import { gpuStage, useCard } from "./gpuStage";
 
@@ -47,7 +48,9 @@ export function GpuView({ intro = false }: { intro?: boolean }) {
   const [tip, setTip] = useState<{ id: string; pin?: number } | null>(null);
   const [no3d, setNo3d] = useState(false);
   const look = useAppearance();
-  const accent = useMemo(() => paletteOf(look).colors.good, [look]);
+  const accent = useMemo(() => statusOf(look).good.solid, [look]);
+  const tones = useMemo(() => tableOf(look), [look]);
+  const table = `${tones.top} ${tones.edge}`;
   const sceneRef = useRef<GpuScene | null>(null);
   const introRef = useRef(intro);
   const marks = useMemo(() => {
@@ -67,6 +70,7 @@ export function GpuView({ intro = false }: { intro?: boolean }) {
       // A card Rig doesn't know is drawn without outputs or plugs, rather than with a guess at them.
       s = createGpuScene(host.current!, shape, shape.ports ?? { outputs: [], power: [], from: "", exact: false }, {
         accent,
+        table: { top: table.split(" ")[0], edge: table.split(" ")[1] },
         intro: introRef.current,
         onHover: (h: GpuHover | null) => {
           gpuStage.pointed(h?.id ?? null);
@@ -85,7 +89,7 @@ export function GpuView({ intro = false }: { intro?: boolean }) {
     sceneRef.current = s;
     gpuStage.attach(s);
     return () => { sceneRef.current = null; gpuStage.attach(null); gpuStage.pointed(null); s.dispose(); };
-  }, [shape, accent]);
+  }, [shape, accent, table]);
 
   function placeTip() {
     const el = tipRef.current, box = host.current;
@@ -111,9 +115,9 @@ export function GpuView({ intro = false }: { intro?: boolean }) {
         </div>
       )}
       <div className="board-top">
-        {no3d ? <p className="board-hint faint">This screen can't draw the card in 3D.</p> : <>
-          <p className="board-hint faint">Drag to turn · Right-drag to move · Scroll to zoom{shape?.ports?.outputs.length ? " · Click an output or the power plug for a closer look" : shape?.ports?.power.length ? " · Click the power plug for a closer look" : ""}</p>
-          {Object.keys(marks).length > 0 && <p className="board-key" aria-hidden="true"><i className="is-used" />In use<i className="is-free" />Free{some && <><i className="is-some" />One of these</>}</p>}
+        {no3d ? <p className="board-hint">This screen can't draw the card in 3D.</p> : <>
+          <p className="board-hint">Drag to turn · Right-drag to move · Ctrl + scroll to zoom</p>
+          {Object.keys(marks).length > 0 && <p className="board-key" aria-hidden="true"><span><i className="is-used" />In use</span><span><i className="is-free" />Free</span>{some && <span><i className="is-some" />One of these is in use</span>}</p>}
         </>}
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { extraPartKey, manualKinds, type ManualKind, type PartTarget } from "@rig/core";
 import { useActions } from "../state";
+import { AiNeeded, useAiBlock } from "../ai/AiNeeded";
 import { PickPdf } from "./ManualCard";
 import { useManuals } from "./useManuals";
 
@@ -24,6 +25,9 @@ export function AddManual({ part, kind: fixed, kinds, maker: knownMaker = "", mo
 }) {
   const { store } = useManuals();
   const { client } = useActions();
+  // Finding a manual needs Rig's AI: when it can't run yet, say so before the typing, and the PDF is the way that works.
+  const block = useAiBlock();
+  const canFind = !!client.findManual && !block;
   const [kind, setKind] = useState<ManualKind>(fixed ?? kinds?.[0] ?? "other");
   const [maker, setMaker] = useState(knownMaker);
   const [model, setModel] = useState(knownModel);
@@ -33,7 +37,7 @@ export function AddManual({ part, kind: fixed, kinds, maker: knownMaker = "", mo
   const [egMaker, egModel] = example[kind] ?? ["Logitech", "MX Master 3S"];
   const done = () => { setMaker(knownMaker); setModel(knownModel); onDone?.(); };
   return (
-    <form className="mn-form" aria-label="Add a manual" onSubmit={(e) => { e.preventDefault(); if (!ok) return; const t = target(); store.addExtra(t); void store.find(t); done(); }}>
+    <form className="mn-form" aria-label="Add a manual" onSubmit={(e) => { e.preventDefault(); if (!ok) return; const t = target(); store.addExtra(t); if (canFind) void store.find(t); done(); }}>
       <p className="muted">{intro}</p>
       <div className={`mn-fields${kinds ? " three" : ""}`}>
         {kinds && (
@@ -48,9 +52,12 @@ export function AddManual({ part, kind: fixed, kinds, maker: knownMaker = "", mo
         <div className="field"><label className="label" htmlFor={`${id}-model`}>Model</label><input className="input" id={`${id}-model`} value={model} onChange={(e) => setModel(e.target.value)} placeholder={`Like ${egModel}`} /></div>
       </div>
       <p className="faint mn-hint">The model is on the box, a sticker on the part, or your order.</p>
+      {client.findManual && block && <AiNeeded block={block} what="find a manual" />}
       <div className="mn-actions">
-        {client.findManual && <button type="submit" className="btn primary sm" disabled={!ok}>Find manual</button>}
-        <PickPdf className={client.findManual ? "btn ghost sm" : "btn sm"} onPick={(f) => { const t = target(model.trim() || f.name.replace(/\.pdf$/i, "")); store.addExtra(t); void store.addFile(t, f); done(); }}>Add a PDF instead</PickPdf>
+        {canFind && <button type="submit" className="btn primary sm" disabled={!ok}>Find manual</button>}
+        {/* Without the AI the model is still worth keeping: it names the part, and Find manual waits on its row. */}
+        {client.findManual && block && <button type="submit" className="btn ghost sm" disabled={!ok}>Save the model</button>}
+        <PickPdf className={canFind || (block && block.kind !== "mcp") ? "btn ghost sm" : "btn primary sm"} onPick={(f) => { const t = target(model.trim() || f.name.replace(/\.pdf$/i, "")); store.addExtra(t); void store.addFile(t, f); done(); }}>Add a PDF instead</PickPdf>
         {onDone && <button type="button" className="btn ghost sm" onClick={done}>Cancel</button>}
       </div>
     </form>

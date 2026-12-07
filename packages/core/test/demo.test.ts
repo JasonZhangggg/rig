@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fanTrend, insightContext, weekEvenings, weekTemps, type HistoryPoint, type PC, type Proposal, type WeekEvenings } from "../src";
-import { DemoClient } from "../src/demo";
+import { DemoClient, fixtures } from "../src/demo";
+import { demoBattery } from "../src/demo/battery";
 
 DemoClient.pace = 0;
 
@@ -183,5 +184,45 @@ describe("the demo's approval cards", () => {
     const read = await demo.previewStep("demo-atlas", { kind: "command", cmd: uninstall.cmd }, true);
     expect(read.outcome === "refused" && read.verdict.why).toBe("tainted");
     expect((await demo.previewStep("demo-atlas", { kind: "command", cmd: uninstall.cmd }, false)).outcome).toBe("ready");
+  });
+});
+
+describe("the demo's answers", () => {
+  it("answers Home's graphics card finding from its own question, not the demo's catch-all", async () => {
+    const demo = new DemoClient();
+    const pc = (await demo.machines())[0];
+    const finding = pc.alerts?.find((a) => a.part === "gpu" && a.ask);
+    expect(finding).toBeTruthy();
+    let text = "";
+    const steps: string[][] = [];
+    await demo.chat(pc.id, [{ id: "q", from: "you", text: finding!.ask! }], (e) => { if (e.type === "text") text += e.text; if (e.type === "steps") steps.push(e.steps); });
+    expect(text).not.toMatch(/This is the demo/);
+    expect(text).toMatch(/dust/);
+    expect(steps).toHaveLength(1);
+  });
+});
+
+describe("the demo laptop's battery", () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
+
+  it("is on battery at about 58% whenever the demo opens, at any hour", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    for (let m = 0; m < 24 * 60; m += 15) {
+      const t = new Date(2026, 11, 4, 0, m).getTime();
+      vi.setSystemTime(t);
+      const b = demoBattery(structuredClone(fixtures.pebble.inv), t)!;
+      expect({ at: hhmm(t), state: b.state }).toEqual({ at: hhmm(t), state: "discharging" });
+      expect(Math.abs(b.level - 58)).toBeLessThan(3);
+    }
+  });
+
+  it("stays on battery when the clock has moved on since it was first read", () => {
+    const inv = structuredClone(fixtures.pebble.inv);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 19, 9, 0));
+    expect(demoBattery(inv, Date.now())!.state).toBe("discharging");
+    vi.setSystemTime(new Date(2026, 11, 4, 22, 50));
+    expect(demoBattery(inv, Date.now())!.state).toBe("discharging");
   });
 });

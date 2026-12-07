@@ -11,9 +11,11 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { homeWith } = await import("./home");
 
 async function open(pc: string) {
   localStorage.setItem("rig.pc", pc);
+  homeWith("pc");
   render(<RigApp client={new DemoClient()} />);
   await screen.findByText(/Things to look at/i);
 }
@@ -41,7 +43,7 @@ describe("Laptop polish", { timeout: 25000 }, () => {
     for (const part of ["Processor", "Graphics", "Cooling", "Battery"]) {
       fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${part}`) }, { timeout: 10000 }));
       fireEvent.click(await screen.findByRole("tab", { name: "Manual" }, { timeout: 10000 }));
-      const body = document.querySelector(".detail-body")!;
+      const body = document.querySelector(".part-body")!;
       expect(await within(body as HTMLElement).findByText("ASUS ROG Zephyrus G14 GA403UV"), part).toBeTruthy();
       expect(body.textContent, part).not.toMatch(/cooler's own manual|card's exact model|doesn't keep a manual/);
       fireEvent.click(screen.getByRole("button", { name: "All parts" }));
@@ -54,10 +56,9 @@ describe("Laptop polish", { timeout: 25000 }, () => {
     const home = row.querySelector(".pbp-now b")!.textContent!.replace(/\D/g, "");
     await act(async () => { location.hash = "pc"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
     fireEvent.click(await screen.findByRole("button", { name: /^Cooling/ }, { timeout: 10000 }));
-    await screen.findByRole("tab", { name: "Specs" }, { timeout: 10000 });
-    const tile = [...document.querySelectorAll(".live")].find((t) => t.querySelector(".label")?.textContent === "Fan")!;
-    const fans = [...document.querySelectorAll("td, dd, .spec-value")].map((e) => e.textContent ?? "").filter((t) => / rpm$/.test(t)).map((t) => Number(t.replace(/\D/g, "")));
-    expect(Number(tile.querySelector(".big")!.textContent!.replace(/\D/g, ""))).toBe(Math.max(...fans));
+    // The page's figures are one per fan; the fastest of them is Home's.
+    const list = await screen.findByRole("list", { name: "Fans" }, { timeout: 10000 });
+    const fans = within(list).getAllByText(/ rpm$/).map((e) => Number(e.textContent!.replace(/\D/g, "")));
     expect(Math.max(...fans)).toBe(Number(home));
   });
 });

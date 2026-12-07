@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { boardUsage, type BoardItem, type BoardShape, type PC, type SlotUse } from "@rig/core";
 import { createBoardScene, pinGroups, pinNumber, type BoardHover, type BoardScene } from "../../boardScene";
-import { paletteOf } from "../../appearance";
+import { statusOf } from "../../appearance";
+import { tableOf } from "../../themes";
 import { useApp, useAppearance } from "../../state";
 import { boardStage, useBoardShape } from "./boardStage";
 
@@ -56,7 +57,9 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
   const [no3d, setNo3d] = useState(false);
   // The glow on a picked or pointed-at slot is the app's own highlight, so it follows Settings, Appearance.
   const look = useAppearance();
-  const accent = useMemo(() => paletteOf(look).colors.good, [look]);
+  const accent = useMemo(() => statusOf(look).good.solid, [look]);
+  const tones = useMemo(() => tableOf(look), [look]);
+  const table = `${tones.top} ${tones.edge}`;
   const sceneRef = useRef<BoardScene | null>(null);
   // Only the first board drawn zooms in; one drawn again for a new look just appears.
   const introRef = useRef(intro);
@@ -79,6 +82,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
     try {
       s = createBoardScene(host.current!, board, {
         accent,
+        table: { top: table.split(" ")[0], edge: table.split(" ")[1] },
         intro: introRef.current,
         landmarks: false,
         onHover: (h) => {
@@ -97,7 +101,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
     sceneRef.current = s;
     boardStage.attach(s);
     return () => { sceneRef.current = null; boardStage.attach(null); boardStage.pointed(null); s.dispose(); };
-  }, [board, accent]);
+  }, [board, accent, table]);
 
   // Beside the pointer, flipped to its left where it would run under the pin map or off the view.
   function placeTip() {
@@ -125,9 +129,8 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
         </div>
       )}
       <div className="board-top">
-        {no3d ? <p className="board-hint faint">This screen can't draw the board in 3D.</p> : <>
-          <p className="board-hint faint">Drag to turn · Right-drag to move · Scroll to zoom · Click a slot or header for a closer look</p>
-          {Object.keys(marks).length > 0 && <p className="board-key" aria-hidden="true"><i className="is-used" />In use<i className="is-free" />Free</p>}
+        {no3d ? <p className="board-hint">This screen can't draw the board in 3D.</p> : <>
+          <p className="board-hint">Drag to turn · Right-drag to move · Ctrl + scroll to zoom</p>
         </>}
       </div>
     </div>

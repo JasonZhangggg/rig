@@ -1,5 +1,6 @@
 // The home charts on a PC with little or no history: calm words instead of
 // broken charts, and gaps instead of zeros.
+import { seedClassicHome } from "./classic-home";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fanTrend, insightContext, weekTemps, type HistoryPoint } from "@rig/core";
@@ -14,7 +15,7 @@ vi.mock("../src/styles/index.css", () => ({}));
 const { RigApp } = await import("../src/App");
 
 describe("Home charts", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
   it("says Rig is still learning on a PC with no history yet", async () => {
@@ -25,16 +26,16 @@ describe("Home charts", () => {
     expect(screen.getByText(/still learning how fast the fans run/)).toBeTruthy();
     expect(screen.queryByRole("img", { name: /°C/ })).toBeNull();
     expect(screen.queryByText("Hottest")).toBeNull();
-    expect(screen.queryByText("In all")).toBeNull();
+    expect(screen.queryByText("Played")).toBeNull();
     expect(document.body.textContent).not.toMatch(/NaN/);
   });
 
   it("leads each chart of the week with its headline number", async () => {
     render(<RigApp client={new DemoClient()} />);
-    const temps = within((await screen.findByRole("heading", { name: "Temperatures" })).closest("section")!);
-    expect((await temps.findByText("Hottest")).parentElement!.textContent).toMatch(/^\d+°CHottest$/);
-    const evenings = within(screen.getByRole("heading", { name: "Evenings" }).closest("section")!);
-    expect((await evenings.findByText("In all")).parentElement!.textContent).toMatch(/^[\d.,]+ hIn all$/);
+    const temps = within((await screen.findByRole("heading", { name: "Temperatures this week" })).closest("section")!);
+    expect((await temps.findByText("Hottest")).parentElement!.textContent).toMatch(/^\d+°Hottest$/);
+    const evenings = within(screen.getByRole("heading", { name: "Evenings this week" }).closest("section")!);
+    expect((await evenings.findByText("Played")).parentElement!.textContent).toMatch(/^[\d.,]+ hPlayed$/);
   });
 
   it("leaves days without readings empty rather than at zero", () => {
@@ -56,23 +57,42 @@ describe("Home charts", () => {
     render(<TempsCard temps={weekTemps(points, insightContext({ kind: "tower" }, now))} name="Atlas" style="rows" />);
     const chart = screen.getByRole("img");
     expect(chart.textContent).toMatch(/IdleGamingPeak/);
-    expect(chart.lastElementChild!.textContent).toMatch(/447272$/);
+    // From the graphics card's own idle to its peak: not the processor's idle at one end and the card's peak at the other.
+    expect(chart.lastElementChild!.textContent).toMatch(/40°72°$/);
   });
 
   it("names the game on each evening it was played", async () => {
     render(<RigApp client={new DemoClient()} />);
-    const evenings = within((await screen.findByRole("heading", { name: "Evenings" })).closest("section")!);
+    const evenings = within((await screen.findByRole("heading", { name: "Evenings this week" })).closest("section")!);
     expect((await evenings.findAllByText(/Baldur's Gate 3/)).length).toBeGreaterThan(0);
   });
 
-  it("brings back the original styles by default: capsules, a dot grid and pills with initials", async () => {
+  it("draws the week with character and in words: temperature pills with each row named, a dot grid under day names for the fans, and a pill an evening with the game's name written out", async () => {
     render(<RigApp client={new DemoClient()} />);
-    const temps = (await screen.findByRole("heading", { name: "Temperatures" })).closest("section")!;
-    await waitFor(() => expect(temps.querySelectorAll(".pl-cap").length).toBeGreaterThan(0));
+    const temps = (await screen.findByRole("heading", { name: "Temperatures this week" })).closest("section")!;
+    await waitFor(() => expect(temps.querySelectorAll(".pl-cap").length).toBeGreaterThan(6));
+    // Each row of pills is named once, where it sits, so there is no key to look up.
+    for (const name of ["Peak", "Gaming", "Idle"]) expect(within(temps).getByText(name)).toBeTruthy();
+    // One part from end to end, its own idle included, with its limit to judge the red day by.
+    expect(within(temps).getByText(/^Graphics card, each day, °C · limit 88°$/)).toBeTruthy();
     const fans = screen.getByRole("heading", { name: "Fans" }).closest("section")!;
     await waitFor(() => expect(fans.querySelectorAll("circle.pl-dot").length).toBeGreaterThan(0));
-    const evenings = screen.getByRole("heading", { name: "Evenings" }).closest("section")!;
-    await waitFor(() => expect(evenings.querySelector(".pl-tl-pill i")?.textContent).toMatch(/^[A-Z]{1,2}$/));
+    expect(within(fans).getByText(/^Fastest fan every six hours, last 4 days$/)).toBeTruthy();
+    expect(within(fans).getByText(/, fastest now$/)).toBeTruthy();
+    expect(within(fans).getByText("More dots, faster.")).toBeTruthy();
+    // The columns say when they are, so nobody counts six-hour steps: day names where each day starts, and Now at the end.
+    const axis = fans.querySelector(".pl-axis")!;
+    expect(axis.lastElementChild!.textContent).toBe("Now");
+    expect(axis.children.length).toBeGreaterThanOrEqual(3);
+    const evenings = screen.getByRole("heading", { name: "Evenings this week" }).closest("section")!;
+    await waitFor(() => expect(evenings.querySelectorAll(".pl-tl-pill").length).toBeGreaterThan(0));
+    const pills = [...evenings.querySelectorAll(".pl-tl-pill")].map((p) => p.textContent!);
+    expect(pills.some((t) => /^Baldur's Gate 3, [\d.,]+ h$/.test(t))).toBe(true);
+    expect(pills.some((t) => /^Cyberpunk 2077, ran hot, [\d.,]+ h ran hot$/.test(t))).toBe(true);
+    // No initials, no unexplained marks, no key under any of the three.
+    for (const t of pills) expect(t).not.toMatch(/^(BG|CS|C)\b/);
+    for (const el of [temps, fans, evenings]) expect(within(el).queryByText(/^(Quiet|Busier|Near the top)$/)).toBeNull();
+    expect(within(evenings).getByText("6 PM")).toBeTruthy();
   });
 
   it("hides the fan speeds on a PC that reports none", () => {
@@ -80,6 +100,14 @@ describe("Home charts", () => {
     const { container } = render(<FansCard fans={[]} trend={fanTrend([], ctx)} />);
     expect(screen.getByText(/doesn't report fan speeds/)).toBeTruthy();
     expect(container.textContent).not.toMatch(/\d/);
+  });
+
+  it("shows the fastest fan on a dial in a small card, against its own top speed", () => {
+    const fans = [{ label: "Fan 1", rpm: 600, max: 2000 }, { label: "Fan 2", rpm: 900, max: 1200 }];
+    render(<FansCard fans={fans as never} trend={null} compact />);
+    expect(screen.getByText("900")).toBeTruthy();
+    expect(screen.getByText(/^Fan 2, fastest now/).textContent).toMatch(/75% of its top speed$/);
+    expect(screen.queryByText(/Fan 1/)).toBeNull();
   });
 });
 
@@ -92,23 +120,27 @@ describe("Home hero in 3D", () => {
   afterEach(() => cleanup());
   const last = (method: string) => sceneCalls.filter(([k]) => k === method).at(-1)?.[1][0];
 
-  it("names each main part's model once and shows its temperature as a big figure by part kind, opening in My PC", async () => {
+  it("names each main part's model once and shows its temperature beside it, opening in My PC", async () => {
     render(<RigApp client={new DemoClient()} />);
     const hero = (await screen.findByRole("link", { name: "Open 3D view" })).closest("section")!;
-    const reads = within(within(hero).getByRole("group", { name: "Temperatures" })).getAllByRole("button");
-    expect(reads.map((b) => b.textContent!.replace(/\d+°$/, ""))).toEqual(["Processor", "Graphics card", "Motherboard", "Storage"]);
-    for (const b of reads) expect(b.textContent).toMatch(/^\D+\d+°$/);
+    const reads = within(within(hero).getByRole("group", { name: "Parts and their temperatures now" })).getAllByRole("button");
+    // Each block is what the part is, its temperature now and its short name. Memory has no temperature, so only its name.
+    expect(reads.map((b) => b.querySelector(".f-block-type")!.textContent)).toEqual(["Processor", "Graphics card", "Memory", "Motherboard"]);
+    expect(reads.filter((b) => /^\d+°$/.test(b.querySelector(".f-block-temp")?.textContent ?? "")).length).toBe(3);
     expect(within(hero).getAllByText(/Ryzen 7 7800X3D/)).toHaveLength(1);
-    expect(within(hero).getAllByText(/RTX 4070 SUPER/)).toHaveLength(1);
+    expect(within(hero).getAllByText(/RTX 4070 Super/)).toHaveLength(1);
     fireEvent.click(reads[0]);
-    expect(await screen.findByRole("button", { name: "Reset view" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: /Ryzen 7 7800X3D/ })).toBeTruthy();
   });
 
-  it("counts what needs a look beside the heading and opens it from the greeting", async () => {
+  it("says what the count beside the heading counts, and opens what needs a look from the greeting", async () => {
     render(<RigApp client={new DemoClient()} />);
     const todo = within((await screen.findByText("Things to look at")).closest("section")!);
-    expect(todo.getByLabelText("1 open").textContent).toBe("1");
-    fireEvent.click(screen.getByRole("button", { name: /^Review\s*1/ }));
+    // One row needs a look and two are only worth knowing: the count says both, so it matches the three rows under it.
+    expect(todo.getByText("1 needs a look")).toBeTruthy();
+    expect(todo.getByText("2 worth knowing")).toBeTruthy();
+    expect(todo.getAllByRole("listitem")).toHaveLength(3);
+    fireEvent.click(todo.getAllByRole("button").find((b) => b.classList.contains("f-todo-row"))!);
     await waitFor(() => expect(screen.queryByText("Things to look at")).toBeNull());
   });
 
@@ -123,8 +155,8 @@ describe("Home hero in 3D", () => {
     expect(exploded.getAttribute("aria-pressed")).toBe("true");
     expect(last("setHeat")).toBe(true);
     expect(last("setExploded")).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: /^Processor/ }));
-    expect(await screen.findByRole("button", { name: "Reset view" })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("group", { name: "Parts and their temperatures now" })).getByRole("button", { name: /^Processor/ }));
+    expect(await screen.findByRole("heading", { level: 1, name: /Ryzen 7 7800X3D/ })).toBeTruthy();
     expect(last("setHeat")).toBe(false);
     expect(last("setExploded")).toBe(false);
   });

@@ -3,16 +3,16 @@
    A day's label and its count over each day. Hairlines between rows, none around the list. */
 
 .rows { position: relative; list-style: none; margin: 0; padding: 0; }
-.rows-day { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 12px 0 2px; color: var(--text-2); font-size: 13px; font-weight: 600; }
+.rows-day { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 16px 0 2px; color: var(--text); font-size: 13px; font-weight: 600; }
 .rows-day span { color: var(--text-3); font-weight: 500; }
 
-.row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; padding: 12px 0; }
+.row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 14px 0; }
 .rows > .row + .row { border-top: 1px solid var(--line); }
 .row-main { min-width: 0; display: flex; align-items: flex-start; gap: 16px; }
-.row-time { flex: none; width: 76px; padding-top: 1px; color: var(--text-2); font-size: 13px; white-space: nowrap; }
+.row-time { flex: none; width: 76px; padding-top: 2px; color: var(--text-3); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 600; }
-.row-title > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; font-weight: 500; }
+.row-title > span:first-child { min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; }
 .row-meta { color: var(--text-3); font-size: 13px; }
 .row-fig { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
 .row-fig b { font-weight: 600; }
@@ -22,7 +22,7 @@
 /* Plain text buttons hang their padding past the column, so their words line up with the edge above (as .counts does). */
 .row-acts:has(> .btn:not(.primary):last-child) { margin-right: calc(-1 * var(--hang)); }
 /* A row's actions are plain text buttons, like Details, so a long list doesn't stack up boxes. */
-.row-acts .btn:not(.primary) { border-color: transparent; background: transparent; }
+.row-acts .btn:not(.primary) { border-color: transparent; background: transparent; box-shadow: none; }
 @media (hover: hover) and (pointer: fine) { .row-acts .btn:not(.primary, :disabled):hover { background: var(--surface-2); } }
 .row-more { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 10px; }
 .row.has-time .row-more { padding-left: 92px; }
@@ -37,13 +37,13 @@
 /* A timeline: a dot per row, and a line joining them when there's more than one. */
 .rows.timeline > .row { padding-left: 22px; }
 /* The line runs from each dot to the next one, so it stops at the day's last dot however tall that row is. */
-.rows.timeline > .row:not(:last-child)::after { content: ""; position: absolute; top: 29px; bottom: -19px; left: 4px; width: 1.5px; background: var(--line-strong); }
+.rows.timeline > .row:not(:last-child)::after { content: ""; position: absolute; top: 32px; bottom: -22px; left: 4px; width: 1.5px; background: var(--line-strong); }
 .rows.timeline > .row::before {
-  content: ""; position: absolute; top: 19px; left: 0; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%;
-  background: var(--graphite); box-shadow: 0 0 0 4px var(--surface);
+  content: ""; position: absolute; top: 22px; left: 0; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%;
+  background: var(--text-2); box-shadow: 0 0 0 4px var(--bg);
 }
-.rows.timeline > .row.mark-look::before { border: 2px solid var(--surface); background: var(--look-text); box-shadow: 0 0 0 1.5px var(--look-text), 0 0 0 5px var(--surface); }
-.rows.timeline > .row.mark-hollow::before { border: 1.5px solid var(--text-3); background: var(--surface); }
+.rows.timeline > .row.mark-look::before { background: var(--look-text); }
+.rows.timeline > .row.mark-hollow::before { border: 1.5px solid var(--text-3); background: var(--bg); }
 .rows.timeline > .row.mark-hollow .row-title { color: var(--text-2); }
 
 @media (max-width: 860px) {
@@ -60,5 +60,5 @@
 
 /* A row that arrived while its list was on screen: lit for a moment, then like the rest. */
 .row.row-new { animation: row-new 2.4s var(--ease-out) both; }
-@keyframes row-new { from { background: color-mix(in srgb, var(--look) 14%, transparent); } to { background: transparent; } }
+@keyframes row-new { from { background: var(--sel); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .row.row-new { animation: none; } }

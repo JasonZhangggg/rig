@@ -52,7 +52,7 @@ export function PastChats() {
   useEffect(() => { if (open && !chats.length) close(false); }, [open, chats.length]);
   // Focus goes to the newest chat when the list opens, and to Keep when a delete asks.
   useEffect(() => { if (open) box.current?.querySelector<HTMLElement>(".past-open")?.focus(); }, [open]);
-  useEffect(() => { if (asking) box.current?.querySelector<HTMLElement>(".past-ask .ghost")?.focus(); }, [asking]);
+  useEffect(() => { if (asking) box.current?.querySelector<HTMLElement>(".past-ask .f-link")?.focus(); }, [asking]);
   // After Keep, focus goes back to that row's bin; after Delete, to the next row, or to the message box when none is left.
   const focusAfter = useRef<{ id: string | null; part: "past-open" | "past-del" } | null>(null);
   useEffect(() => {
@@ -89,7 +89,7 @@ export function PastChats() {
                   <div className="past-ask" role="group" aria-label={`Delete “${c.title}”?`}>
                     <span>Delete this chat?</span>
                     <button type="button" className="btn sm danger" onClick={() => remove(c.id)}>Delete</button>
-                    <button type="button" className="btn ghost sm" onClick={() => keep(c.id)}>Keep</button>
+                    <button type="button" className="f-link" onClick={() => keep(c.id)}>Keep</button>
                   </div>
                 ) : (
                   <>

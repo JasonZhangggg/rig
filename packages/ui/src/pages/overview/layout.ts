@@ -1,10 +1,10 @@
 // The Home dashboard as data: which widgets show, where each sits on the grid, and how each looks.
 // Stored per account on this device, parsed defensively so an old or broken copy never breaks Home.
-export const LAYOUT_VERSION = 2;
+export const LAYOUT_VERSION = 3;
 
-export type Kind = "model" | "pc" | "health" | "todo" | "asks" | "temps" | "fans" | "evenings" | "storage" | "live" | "parts"
+export type Kind = "model" | "pc" | "health" | "todo" | "asks" | "week" | "temps" | "fans" | "evenings" | "storage" | "live" | "parts"
   | "trend" | "drives" | "changes" | "events" | "games" | "upgrade" | "drivers" | "logs" | "manuals" | "safety";
-export type SizeName = "s" | "m" | "l" | "wide" | "tall" | "full";
+export type SizeName = "s" | "m" | "l" | "wide" | "tall" | "full" | "side";
 export type Tone = "light" | "dark";
 export type Frame = "tile" | "open";
 export type Spacing = "tight" | "normal" | "roomy";
@@ -81,15 +81,15 @@ export const kindTitle = (k: Kind, word: string) => said(KINDS[k].title, word);
 /** A widget's line in the Add widget library, for this machine. */
 export const kindBlurb = (k: Kind, word: string) => said(KINDS[k].blurb, word);
 
-export const SIZE_LABEL: Record<SizeName, string> = { s: "Small", m: "Medium", l: "Large", wide: "Wide", tall: "Tall", full: "Full width" };
+export const SIZE_LABEL: Record<SizeName, string> = { s: "Small", m: "Medium", l: "Large", wide: "Wide", tall: "Tall", full: "Full width", side: "Side by side" };
 
 const days: [string, string][] = [["7", "7 days"], ["5", "5 days"], ["3", "3 days"]];
 
 export const KINDS: Record<Kind, KindMeta> = {
   model: {
     title: (w) => `Your ${w} in 3D`, blurb: (w) => `The ${w} in 3D, turning slowly, with heat and exploded views and its temperatures.`,
-    sizes: { m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
-    styles: [["showcase", "Big figures"], ["chips", "Chips"]], tone: "light", frame: "open", heavy: true,
+    sizes: { side: [6, 5], tall: [5, 8], m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
+    styles: [["showcase", "Figures beside"]], tone: "light", frame: "open", heavy: true,
     options: [
       { key: "reads", label: "Show temperatures", type: "toggle", value: true },
       { key: "specs", label: "Show part names", type: "toggle", value: true },
@@ -99,14 +99,14 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   pc: {
     title: (w) => `Your ${w}, part by part`, blurb: "Each part with how it's doing against its usual.",
-    sizes: { m: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
+    sizes: { m: [6, 6], side: [6, 6], l: [8, 8], wide: [12, 6], full: [12, 9] }, size: "l", min: [5, 5], max: [12, 10],
     styles: [["parts", "Part by part"]], tone: "light", frame: "open",
     options: [{ key: "specs", label: "Show part names", type: "toggle", value: true }],
   },
   health: {
     title: "Health", blurb: (w) => `One score for how the ${w} is doing, and why.`,
-    sizes: { s: [3, 2], m: [4, 2], wide: [6, 2], tall: [4, 4], l: [6, 4] }, size: "m", min: [3, 2], max: [8, 5],
-    styles: [["ring", "Ring"], ["number", "Big number"], ["compact", "Compact"]], tone: "light", frame: "tile",
+    sizes: { s: [3, 2], m: [4, 2], wide: [6, 2], tall: [4, 4], l: [6, 4] }, size: "m", min: [2, 2], max: [6, 4],
+    styles: [["ring", "Ring"], ["number", "Number"]], tone: "light", frame: "tile",
     options: [
       { key: "summary", label: "Show the summary", type: "toggle", value: true },
       { key: "breakdown", label: "Show what the score is made of", type: "toggle", value: false },
@@ -115,52 +115,63 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   todo: {
     title: "Things to look at", blurb: "What needs a look, the most pressing first.",
-    sizes: { m: [4, 4], tall: [4, 6], l: [6, 5], wide: [8, 4], full: [12, 4] }, size: "tall", min: [3, 3], max: [12, 9],
+    sizes: { m: [4, 4], tall: [4, 6], l: [6, 5], side: [6, 4], wide: [8, 4], full: [12, 3] }, size: "tall", min: [3, 2], max: [12, 6],
     styles: [["list", "List"], ["cards", "Cards"], ["compact", "Compact"]], tone: "light", frame: "open",
     options: [
       { key: "worth", label: "Include things worth knowing", type: "toggle", value: true },
       { key: "count", label: "Show the count", type: "toggle", value: true },
       { key: "foot", label: "Show the checkup link", type: "toggle", value: true },
+      { key: "asks", label: "Show questions to ask", type: "toggle", value: true },
     ],
   },
   temps: {
     title: "Temperatures", blurb: "Each day's idle, busy and peak temperatures.",
     sizes: { s: [4, 3], m: [5, 5], l: [7, 5], full: [12, 5] }, size: "l", min: [3, 3], max: [12, 7],
-    styles: [["caps", "Capsules"], ["rows", "Range rows"], ["big", "Big numbers"]], tone: "light", frame: "tile",
+    styles: [["caps", "Pills"], ["rows", "Range rows"], ["big", "Big numbers"]], tone: "light", frame: "open",
     options: [
       { key: "days", label: "Days", type: "choice", value: "7", choices: days },
       { key: "idle", label: "Show idle", type: "toggle", value: true },
       { key: "typical", label: "Show busy", type: "toggle", value: true },
       { key: "peak", label: "Show peak", type: "toggle", value: true },
       { key: "figure", label: "Show the hottest", type: "toggle", value: true },
-      { key: "legend", label: "Show the key", type: "toggle", value: true },
+      { key: "legend", label: "Name each row", type: "toggle", value: true },
     ],
   },
   fans: {
     title: "Fans", blurb: "How hard the fans work now and over the last days.",
-    sizes: { s: [3, 3], m: [5, 5], l: [7, 5], full: [12, 5] }, size: "m", min: [3, 3], max: [12, 7],
-    styles: [["dots", "Dot grid"], ["bars", "Bars"], ["rings", "Rings"]], tone: "light", frame: "tile",
+    sizes: { s: [3, 3], wide: [4, 3], m: [5, 5], l: [7, 5], full: [12, 5] }, size: "m", min: [3, 3], max: [12, 6],
+    styles: [["dots", "Dots"], ["bars", "Bars"]], tone: "light", frame: "open",
     options: [
       { key: "span", label: "History", type: "choice", value: "4", choices: [["2", "2 days"], ["4", "4 days"], ["7", "7 days"]] },
       { key: "live", label: "Show live speeds", type: "toggle", value: true },
-      { key: "legend", label: "Show the key", type: "toggle", value: true },
+      { key: "legend", label: "Show the top speed", type: "toggle", value: true },
       { key: "off", label: "Fans to show", type: "set", value: [], source: "fans" },
+    ],
+  },
+  week: {
+    title: "This week, day by day", blurb: "What ran each evening, for how long, and how hot it got.",
+    sizes: { s: [4, 4], m: [5, 5], side: [6, 6], l: [7, 5], wide: [12, 4], full: [12, 5] }, size: "full", min: [4, 4], max: [12, 7],
+    styles: [["days", "Days"]], tone: "light", frame: "open", hidden: true,
+    options: [
+      { key: "days", label: "Days", type: "choice", value: "7", choices: days },
+      { key: "games", label: "Show what ran each evening", type: "toggle", value: true },
+      { key: "figure", label: "Show the hottest", type: "toggle", value: true },
+      { key: "summary", label: "Show the hours played", type: "toggle", value: true },
     ],
   },
   evenings: {
     title: "Evenings", blurb: "What ran after 6 PM each day, game by game.",
-    sizes: { s: [4, 3], m: [6, 6], l: [8, 6], full: [12, 6] }, size: "l", min: [4, 3], max: [12, 8],
-    styles: [["pills", "Pills with initials"], ["thin", "Thin bars"]], tone: "light", frame: "open",
+    sizes: { s: [4, 3], m: [6, 6], l: [8, 6], wide: [12, 5], full: [12, 6] }, size: "l", min: [4, 3], max: [12, 8],
+    styles: [["pills", "Pills"], ["thin", "Bars"]], tone: "light", frame: "open",
     options: [
       { key: "days", label: "Days", type: "choice", value: "7", choices: days },
       { key: "background", label: "Show background tasks", type: "toggle", value: true },
       { key: "total", label: "Show the total", type: "toggle", value: true },
-      { key: "legend", label: "Show the key", type: "toggle", value: true },
     ],
   },
   asks: {
     title: "Ask Rig", blurb: "Questions to start a chat with one tap.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [8, 2], tall: [4, 5] }, size: "m", min: [3, 2], max: [12, 6],
+    sizes: { s: [3, 3], m: [4, 3], wide: [8, 2], tall: [4, 5] }, size: "m", min: [3, 2], max: [8, 5],
     styles: [["rows", "Rows"], ["chips", "Chips"]], tone: "light", frame: "open",
     options: [
       { key: "count", label: "Questions", type: "choice", value: "3", choices: [["3", "Three"], ["5", "Five"]] },
@@ -169,14 +180,14 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   storage: {
     title: "Storage", blurb: "How full the drives are.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 2], max: [8, 6],
-    styles: [["bar", "Bar"], ["ring", "Ring"], ["number", "Big number"]], tone: "light", frame: "tile",
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [2, 2], max: [6, 5],
+    styles: [["bar", "Bar"], ["number", "Big number"]], tone: "light", frame: "open",
     options: [{ key: "list", label: "Show each drive", type: "toggle", value: true }],
   },
   live: {
     title: "Right now", blurb: "Live temperatures, memory and space at a glance.",
     sizes: { s: [3, 3], m: [4, 3], wide: [8, 2], full: [12, 2] }, size: "wide", min: [3, 2], max: [12, 4],
-    styles: [["tiles", "Figures"], ["meters", "Meters"], ["list", "List"]], tone: "dark", frame: "tile", hidden: true,
+    styles: [["tiles", "Figures"], ["meters", "Meters"], ["list", "List"]], tone: "light", frame: "open", hidden: true,
     options: [
       { key: "notes", label: "Show notes", type: "toggle", value: true },
       { key: "off", label: "Readings to show", type: "set", value: [], source: "stats" },
@@ -185,7 +196,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   trend: {
     title: "Last hour", blurb: "Temperatures or load as a live chart, the way Logs draws them.",
     sizes: { s: [4, 3], m: [5, 4], wide: [8, 3], l: [7, 5], full: [12, 4] }, size: "wide", min: [3, 3], max: [12, 7],
-    styles: [["temps", "Temperatures"], ["load", "Load"]], tone: "light", frame: "tile", hidden: true,
+    styles: [["temps", "Temperatures"], ["load", "Load"]], tone: "light", frame: "open", hidden: true,
     options: [
       { key: "span", label: "Time", type: "choice", value: "60", choices: [["10", "10 minutes"], ["30", "30 minutes"], ["60", "1 hour"]] },
       { key: "cpu", label: "Show the processor", type: "toggle", value: true },
@@ -195,8 +206,8 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   drives: {
     title: "Drive health", blurb: "How each drive is holding up: wear, errors and heat.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 3], max: [12, 7],
-    styles: [["list", "List"], ["meters", "Life left bars"]], tone: "light", frame: "tile", hidden: true,
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 4] }, size: "m", min: [3, 3], max: [6, 4],
+    styles: [["list", "List"], ["meters", "Life left bars"]], tone: "light", frame: "open", hidden: true,
     options: [
       { key: "temps", label: "Show temperatures", type: "toggle", value: true },
       { key: "free", label: "Show free space", type: "toggle", value: true },
@@ -204,8 +215,8 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   changes: {
     title: "Changes", blurb: (w) => `The latest changes to the ${w}, and whether each is still on.`,
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5], l: [6, 5] }, size: "m", min: [3, 3], max: [12, 8],
-    styles: [["list", "List"], ["count", "Big number"]], tone: "light", frame: "tile", hidden: true,
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5], l: [6, 5] }, size: "m", min: [3, 3], max: [6, 5],
+    styles: [["list", "List"], ["count", "Big number"]], tone: "light", frame: "open", hidden: true,
     options: [
       { key: "undone", label: "Include undone changes", type: "toggle", value: true },
       { key: "who", label: "Show who made each one", type: "toggle", value: true },
@@ -213,8 +224,8 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   events: {
     title: "Windows events", blurb: "Crashes, driver resets and other problems Windows logged.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5], l: [6, 5] }, size: "m", min: [3, 3], max: [12, 8],
-    styles: [["kinds", "By kind"], ["latest", "Latest first"]], tone: "light", frame: "tile", hidden: true,
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5], l: [6, 5] }, size: "m", min: [3, 3], max: [6, 5],
+    styles: [["kinds", "By kind"], ["latest", "Latest first"]], tone: "light", frame: "open", hidden: true,
     options: [
       { key: "days", label: "Days", type: "choice", value: "7", choices: [["7", "7 days"], ["3", "3 days"], ["1", "24 hours"]] },
       { key: "installs", label: "Include updates and installs", type: "toggle", value: false },
@@ -222,8 +233,8 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   games: {
     title: "Games", blurb: "What you played most, for how long, and how hot it ran.",
-    sizes: { s: [3, 3], m: [4, 4], wide: [6, 4], tall: [4, 6], l: [6, 5] }, size: "m", min: [3, 3], max: [12, 8],
-    styles: [["list", "List"], ["top", "Most played"]], tone: "light", frame: "tile", hidden: true,
+    sizes: { s: [3, 3], m: [4, 4], wide: [6, 4], tall: [4, 6], l: [6, 5] }, size: "m", min: [3, 3], max: [8, 6],
+    styles: [["list", "List"], ["top", "Most played"]], tone: "light", frame: "open", hidden: true,
     options: [
       { key: "range", label: "Time", type: "choice", value: "7d", choices: [["7d", "This week"], ["30d", "This month"]] },
       { key: "temps", label: "Show the hottest moment", type: "toggle", value: true },
@@ -232,8 +243,8 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   upgrade: {
     title: "Next upgrade", blurb: "Rig's pick for what to upgrade first, and what it gets you.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 6], l: [6, 5] }, size: "m", min: [3, 3], max: [12, 8],
-    styles: [["pick", "Rig's pick"], ["list", "Every idea"]], tone: "light", frame: "tile", hidden: true,
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 6], l: [6, 5] }, size: "m", min: [3, 3], max: [6, 6],
+    styles: [["pick", "Rig's pick"], ["list", "Every idea"]], tone: "light", frame: "open", hidden: true,
     options: [
       { key: "why", label: "Show why", type: "toggle", value: true },
       { key: "price", label: "Show the price", type: "toggle", value: true },
@@ -241,8 +252,8 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   drivers: {
     title: "Drivers", blurb: "The graphics driver and BIOS versions, and how old they are.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 3], max: [12, 6],
-    styles: [["list", "List"]], tone: "light", frame: "tile", hidden: true,
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 4] }, size: "m", min: [3, 3], max: [6, 4],
+    styles: [["list", "List"]], tone: "light", frame: "open", hidden: true,
     options: [
       { key: "dates", label: "Show when each was installed", type: "toggle", value: true },
       { key: "ask", label: "Show the check for updates link", type: "toggle", value: true },
@@ -250,8 +261,8 @@ export const KINDS: Record<Kind, KindMeta> = {
   },
   logs: {
     title: "Logs", blurb: "Logs Rig recorded and what each one found.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5], l: [6, 5] }, size: "m", min: [3, 3], max: [12, 8],
-    styles: [["list", "List"], ["compact", "Compact"]], tone: "light", frame: "tile", hidden: true,
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5], l: [6, 5] }, size: "m", min: [3, 3], max: [6, 5],
+    styles: [["list", "List"], ["compact", "Compact"]], tone: "light", frame: "open", hidden: true,
     options: [
       { key: "daily", label: "Include Rig's daily logs", type: "toggle", value: false },
       { key: "found", label: "Show what each found", type: "toggle", value: true },
@@ -260,20 +271,20 @@ export const KINDS: Record<Kind, KindMeta> = {
   // Off by default: Home stays as it was, and anything here that needs a look already shows in Things to look at.
   safety: {
     title: "Safe and up to date", blurb: "Windows updates, virus protection, the firewall and backup, and what to do if one isn't fine.",
-    sizes: { s: [3, 3], m: [4, 4], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 3], max: [12, 6],
-    styles: [["list", "List"]], tone: "light", frame: "tile", hidden: true,
+    sizes: { s: [3, 3], m: [4, 4], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 3], max: [6, 5],
+    styles: [["list", "List"]], tone: "light", frame: "open", hidden: true,
     options: [{ key: "age", label: "Show when it was checked", type: "toggle", value: true }],
   },
   manuals: {
     title: "Manuals", blurb: "The manuals Rig found for your parts, one tap away.",
-    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 5] }, size: "m", min: [3, 3], max: [12, 6],
-    styles: [["list", "List"]], tone: "light", frame: "tile", hidden: true,
+    sizes: { s: [3, 3], m: [4, 3], wide: [6, 3], tall: [4, 4] }, size: "m", min: [3, 3], max: [6, 4],
+    styles: [["list", "List"]], tone: "light", frame: "open", hidden: true,
     options: [{ key: "pages", label: "Show page counts", type: "toggle", value: true }],
   },
   parts: {
     title: "Parts", blurb: "Every part Rig found, by kind.",
     sizes: { m: [4, 4], tall: [4, 6], wide: [8, 3] }, size: "wide", min: [4, 3], max: [12, 7],
-    styles: [["list", "List"], ["grid", "Grid"]], tone: "light", frame: "tile", hidden: true,
+    styles: [["list", "List"], ["grid", "Grid"]], tone: "light", frame: "open", hidden: true,
     options: [
       { key: "temps", label: "Show temperatures", type: "toggle", value: true },
       { key: "off", label: "Parts to show", type: "set", value: [], source: "parts" },
@@ -282,7 +293,7 @@ export const KINDS: Record<Kind, KindMeta> = {
 };
 
 /** Default order: the PC leads, then what needs attention, then the week, then the rest. Storage, a card, sits above Ask Rig, whose short list then ends the column instead of leaving a gap above the card. */
-export const KIND_ORDER: Kind[] = ["model", "pc", "health", "todo", "temps", "fans", "evenings", "storage", "asks", "live", "parts", "trend", "drives", "changes", "events", "games", "upgrade", "drivers", "safety", "logs", "manuals"];
+export const KIND_ORDER: Kind[] = ["model", "pc", "health", "todo", "week", "temps", "fans", "evenings", "storage", "asks", "live", "parts", "trend", "drives", "changes", "events", "games", "upgrade", "drivers", "safety", "logs", "manuals"];
 
 const isKind = (k: unknown): k is Kind => typeof k === "string" && k in KINDS;
 export const kindOf = (i: string): Kind => (isKind(i) ? i : "storage");
@@ -755,9 +766,45 @@ export function packOrder(items: readonly { i: string; size?: SizeName }[], cols
   return settle(place(items.map((it) => { const k = kindOf(it.i); const [w, h] = presetCells(k, it.size ?? KINDS[k].size, cols); return { i: it.i, w, h }; }), cols), cols);
 }
 
+/**
+ * A new Home is the PC on the left and a column of widgets on the right, the way Rig's Home has always read. The 3D PC
+ * takes two thirds of the first rows, with each main part's name, model and temperature in a block over its lower
+ * left. Beside it, top to bottom: the health score as the page's one solid block, what needs a look, and storage.
+ * Under them the week: temperatures large, the fans and questions to ask stacked narrow beside them, then the evenings
+ * across. `cell` is where each sits on the wide grid; `tablet` is its preset size on the narrower one, where they
+ * stack. The rest waits in Add widget.
+ */
+/** Home's first layout: each widget's cell on the wide grid (x, y, w, h) and on the narrower one (`md`, 8 columns). */
+export const HOME_FIRST: { kind: Kind; cell: [number, number, number, number]; md: [number, number, number, number]; tablet: SizeName; frame: Frame; style?: string; opts?: Record<string, OptValue> }[] = [
+  // The PC large in the left two thirds, the week's heat under it; one column at the right, Health first; the evenings
+  // across the page under both. The PC and the list beside it stand open on the page; Health and every widget below
+  // the PC sit on tiles.
+  { kind: "model", cell: [0, 0, 8, 7], md: [0, 0, 8, 7], tablet: "wide", frame: "open" },
+  { kind: "health", cell: [8, 0, 2, 2], md: [0, 7, 3, 3], tablet: "tall", frame: "tile", style: "ring" },
+  { kind: "storage", cell: [10, 0, 2, 2], md: [0, 16, 4, 3], tablet: "m", frame: "tile" },
+  { kind: "todo", cell: [8, 2, 4, 5], md: [3, 7, 5, 3], tablet: "l", frame: "open" },
+  { kind: "temps", cell: [0, 7, 8, 6], md: [0, 10, 8, 6], tablet: "full", frame: "tile", style: "rows" },
+  // Bars, under day names: a field of dots had to be counted to be read.
+  { kind: "fans", cell: [8, 7, 4, 6], md: [4, 16, 4, 3], tablet: "m", frame: "tile", style: "bars" },
+  { kind: "evenings", cell: [0, 13, 12, 5], md: [0, 19, 8, 5], tablet: "full", frame: "tile" },
+];
+
+/** The wide grid's columns and rows the 3D PC takes when it leads Home on the left. */
+const LEAD: [number, number] = [8, 7];
+
 export function defaultDashboard(): Dashboard {
-  const widgets = KIND_ORDER.map(defaultWidget);
-  return { v: LAYOUT_VERSION, widgets, layouts: { lg: packOrder(widgets.filter((w) => !w.hidden).map((w) => ({ i: w.id })), 12).sort(byRow) }, spacing: "normal" };
+  const first = HOME_FIRST.map((f) => f.kind);
+  // These come first, in the order they're read on the page, so a screen reader and the Tab key meet them in that order.
+  const widgets = [
+    ...HOME_FIRST.map((f): Widget => { const w = defaultWidget(f.kind); return { ...w, hidden: false, frame: f.frame, style: f.style ?? w.style, opts: { ...w.opts, ...f.opts } }; }),
+    ...KIND_ORDER.filter((k) => !first.includes(k)).map((k): Widget => ({ ...defaultWidget(k), hidden: true })),
+  ];
+  const lg = HOME_FIRST.map((f): Cell => ({ i: f.kind, x: f.cell[0], y: f.cell[1], w: f.cell[2], h: f.cell[3] })).sort(byRow);
+  // On a phone the PC leads, then what needs a look, so the one thing to act on isn't two screens down under the score;
+  // then the rest in the order the right column reads.
+  const stacked = ["model", "todo", ...first.filter((k) => k !== "model" && k !== "todo")];
+  const md = HOME_FIRST.map((f): Cell => ({ i: f.kind, x: f.md[0], y: f.md[1], w: f.md[2], h: f.md[3] })).sort(byRow);
+  return { v: LAYOUT_VERSION, widgets, layouts: { lg, md }, phone: stacked, spacing: "normal" };
 }
 
 /** A grid's cells for the widgets that show: its own if it has them, or the wide grid's order at this grid's width. */
@@ -889,7 +936,7 @@ export function parseDashboard(text: string | null): Dashboard {
   try { raw = JSON.parse(text); } catch { return fallback; }
   if (!raw || typeof raw !== "object") return fallback;
   const r = raw as Record<string, unknown>;
-  if (r.v !== LAYOUT_VERSION && r.v !== 1) return fallback;
+  if (r.v !== LAYOUT_VERSION && r.v !== 2 && r.v !== 1) return fallback;
   const seen = new Set<Kind>();
   const parsed: (Widget & { size: SizeName })[] = [];
   const saved = Array.isArray(r.widgets) ? r.widgets : [];
@@ -918,6 +965,18 @@ export function parseDashboard(text: string | null): Dashboard {
     layouts.lg ??= packOrder(shown.map((i) => ({ i })), 12);
     const rp = rename(r.phone);
     if (Array.isArray(rp)) phone = [...(arrived ? ["model"] : []), ...rp.filter((i): i is string => typeof i === "string" && shown.includes(i))];
+  }
+  // A Home saved when the 3D PC stood at the top right, beside the verdict, gets it on the left, with the widgets that were
+  // beside and under it placed around it in the order they were in. The narrower grid then follows the wide one.
+  if (r.v === 2 && layouts.lg) {
+    const lg = layouts.lg, m = lg.find((c) => c.i === "model");
+    if (m && m.y === 0 && m.x > 0) {
+      const lead: Cell = { i: "model", x: 0, y: 0, w: LEAD[0], h: LEAD[1] };
+      const rest = orderOf(lg).filter((i) => i !== "model").map((i) => { const c = chosenOf(lg.find((x) => x.i === i)!); return { i, w: c.w, h: c.h }; });
+      layouts.lg = settle([lead, ...place(rest, 12, [lead])], 12);
+      layouts.md = undefined;
+      phone = ["model", ...(phone ?? orderOf(lg)).filter((i) => i !== "model")];
+    }
   }
   const widgets: Widget[] = parsed.map(({ size: _size, ...w }) => w);
   return syncLayouts({

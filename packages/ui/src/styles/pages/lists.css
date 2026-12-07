@@ -1,13 +1,16 @@
 /* Focused pages: the list first, then quiet notes. Games and Changes. The upgrade meters are used on My PC. */
-.page.pg-focus { max-width: 1240px; gap: 26px; }
+.page.pg-focus { --lg-gap: 26px; max-width: 1240px; gap: var(--lg-gap); }
 .pg-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 0 12px; border-top: 1px solid var(--line); }
 .pg-foot > ul { align-self: stretch; }
 .pg-foot > .btn.ghost:first-child { margin-left: calc(-1 * var(--hang)); }
 .pg-note { max-width: 72ch; font-size: 13px; }
 
-
-/* ---------- Changes ---------- */
-
+/* ---------- Changes ----------
+   What waits for review first, then what was done, then how a change goes in one line at the foot. */
+.ch-main { min-width: 0; display: flex; flex-direction: column; gap: 26px; }
+.ch-is-empty .ch-main { flex: 1; }
+.ch-foot { margin: 0; font-size: 13px; }
+.ch-all { margin: 6px 16px 4px; }
 .ch-log { padding-bottom: 10px; }
 .ch-log .card-head { flex-wrap: wrap; padding-bottom: 4px; }
 .ch-next .rows { padding-bottom: 10px; }
@@ -16,6 +19,13 @@
 /* The before and after under Details, in a frame, as wide as the title: the buttons' column stays clear. */
 :is(.ch-log, .ch-next) .row-more { grid-column: 1; align-items: stretch; }
 :is(.ch-log, .ch-next) .row-more .diff-wrap { border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
+/* A change not made yet has replaced nothing, so its Now column isn't struck. (DiffTable, also in the review sheet.) */
+.diff.pending .before { text-decoration: none; }
+/* On a phone a row's buttons are a full finger tall, with room between Details and Undo. */
+@media (max-width: 760px) {
+  .ch-page .row-acts { gap: 12px; }
+  .ch-page .row-acts .btn.sm { min-height: 44px; }
+}
 
 
 /* Empty: what will show up here, a picture of one, then the way to the first fix.
@@ -24,26 +34,26 @@
 .ch-is-empty .ch-empty { flex: 1; justify-content: center; padding: 0 0 12vh; }
 .ch-empty { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 36px 0 8px; text-align: center; }
 .ch-empty-text { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 54ch; }
-.ch-empty-text h2 { font: var(--t-title); font-size: 22px; letter-spacing: -.02em; }
+.ch-empty-text h2 { font: var(--t-title); font-size: 22px; letter-spacing: -.01em; }
 .ch-empty-text p { text-wrap: balance; line-height: 1.55; }
 .ch-fake { pointer-events: none; gap: 6px; }
 .ch-fake svg { color: var(--text-2); }
 
 /* One example change, as it will look */
 .ch-sample { position: relative; width: min(460px, 100%); margin: 16px 0 6px; text-align: left; }
-.ch-sample-card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); box-shadow: 0 12px 32px rgba(27, 27, 31, .08), 0 1px 2px rgba(27, 27, 31, .05); }
+.ch-sample-card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-paper); }
 .ch-sample-back { position: absolute; inset: 0; transform: translateY(-16px) scale(.92); transform-origin: top center; background: var(--surface-2); box-shadow: none; }
-.ch-sample-top { display: flex; align-items: center; justify-content: space-between; color: var(--text-3); font-size: 12.5px; }
-.ch-sample-tag { padding: 2px 8px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 600; }
+.ch-sample-top { display: flex; align-items: center; justify-content: space-between; color: var(--text-3); font-size: 12px; }
+.ch-sample-tag { color: var(--text-2); font: var(--t-cap); }
 .ch-sample-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .ch-sample-row > div { display: flex; flex-direction: column; gap: 2px; }
-.ch-sample-row b { font-weight: 600; }
+.ch-sample-row b { font-weight: 500; }
 .ch-sample-row span { color: var(--text-3); font-size: 13px; }
-.ch-sample-diff { display: flex; align-items: baseline; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 13.5px; }
+.ch-sample-diff { display: flex; align-items: baseline; gap: 10px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); font-size: 13px; }
 .ch-sample-diff > span:first-child { flex: 1; color: var(--text-2); }
 .ch-sample-diff s { color: var(--text-3); text-decoration-color: color-mix(in srgb, var(--text-3) 60%, transparent); }
 .ch-sample-diff i { color: var(--text-3); font-style: normal; }
-.ch-sample-diff b { font-weight: 600; }
+.ch-sample-diff b { font-weight: 500; }
 
 /* ---------- Upgrade meters (My PC) ---------- */
 .up-row-room { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; }
@@ -51,19 +61,32 @@
 .up-row-room .bar { width: 140px; }
 .up-slots { display: flex; gap: 6px; }
 .up-slots i { flex: 1; max-width: 56px; height: 10px; border-radius: var(--r-pill); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
-.up-slots i.on { background: var(--good); box-shadow: inset 0 0 0 1px var(--s-edge); }
-.bar.up-share i { background: var(--good); }
-.up-price { font-weight: 600; }
+.up-slots i.on { background: var(--data); box-shadow: inset 0 0 0 1px var(--s-edge); }
+.bar.up-share i { background: var(--data); }
+.up-price { font-weight: 500; }
 
 .game { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 22px; padding: 18px 0; }
 .bars { display: flex; flex-direction: column; gap: 10px; }
 .bar-row { display: grid; grid-template-columns: 70px minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: 13px; }
 .bar { height: 10px; overflow: hidden; border-radius: var(--r-pill); background: var(--surface-2); }
 .bar i { display: block; height: 100%; border-radius: inherit; background: var(--expected); }
-.bar.tuned i { background: var(--good); }
+.bar.tuned i { background: var(--data); }
 
 @media (max-width: 860px) {
   .page.ch-is-empty { min-height: 0; margin-bottom: 0; }
   .ch-is-empty .ch-empty, .ch-empty { padding: 28px 0 8px; }
   .game { grid-template-columns: 1fr; }
 }
+
+/* ---------- A list with "Show all" (components/Rows.tsx ListSection) ----------
+   A card: the title and its total on one line, the top few rows, then "Show all N", which opens the rest in place. */
+.list-sec { --bg: var(--surface); --surface-2: var(--card-well); display: flex; flex-direction: column; min-width: 0; padding: 14px 20px 12px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); scroll-margin-top: calc(var(--stick) + 56px); }
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+.list-title { color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
+.list-total { color: var(--text-3); font-size: 13px; font-weight: 500; }
+.list-sec > .rows > .row:first-child { padding-top: 10px; }
+.list-all { align-self: flex-start; margin: 2px 0 4px; }
+.list-sec > .muted { padding: 8px 0 6px; font-size: 14px; }
+/* Bare: the rows and Show all inside a card that has its own heading (Free up space, a part's fans). */
+.list-sec.bare { padding: 0; background: none; box-shadow: none; }
+@media (max-width: 760px) { .list-sec { padding: 12px 16px 10px; } .list-sec.bare { padding: 0; } }

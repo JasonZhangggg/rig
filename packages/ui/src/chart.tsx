@@ -249,7 +249,7 @@ function LineChartSvg({ points: raw, series, w = 860, h = 240, limit, bands, uni
         )}
       </svg>
       {cur && (
-        <div className={`chart-tip${cx > w * .6 ? " flip" : ""}`} style={{ left: `${(cx / w) * 100}%`, top: pad.t }} aria-hidden="true">
+        <div className={`chart-tip${cx > w * .6 ? " flip" : ""}${pin != null && at === pin ? " pinned" : ""}`} style={{ left: `${(cx / w) * 100}%`, top: pad.t }} aria-hidden="true">
           <span className="chart-tip-when">{whenText(cur.t)}</span>
           {series.map((s) => (
             <span key={s.key} className="chart-tip-row">

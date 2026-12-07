@@ -1,7 +1,9 @@
 import type { RecordingInfo } from "@rig/core";
-import { Icon } from "../../components/common";
+import { ListSection, Row, RowFigure } from "../../components/Rows";
 import { useActions, useData, useTempText } from "../../state";
-import { minutes, stateWord, whenRan } from "./words";
+import { useOpenLog } from "../Logs";
+import { LogsHead } from "./Head";
+import { minutes, shortDay, stateWord } from "./words";
 import { dateText } from "../../dateText";
 
 /** What a recording came to, in a sentence. */
@@ -12,60 +14,62 @@ function result(r: RecordingInfo, inUnit: (s: string) => string): string {
   return r.headline ? inUnit(r.headline) : r.state === "cancelled" ? "Stopped early." : "Rig has the readings.";
 }
 
-/** Recordings as results: what each watched for and what it found. Opening one shows its readings. */
-export function Recordings() {
+/** Logs' Recordings view: the recordings and custom logs, each opening in place. Record, in the views row, is filled here. */
+export function RecordingsView() {
+  const opened = useOpenLog();
+  if (opened) return opened;
+  return (
+    <div className="page lg-page rl-page">
+      <LogsHead />
+      <Recordings />
+      <CustomLogs />
+    </div>
+  );
+}
+
+const Open = ({ id, name }: { id: string; name: string }) => {
   const { openRecording } = useActions();
+  return <button type="button" className="btn sm" aria-label={`Open: ${name}`} onClick={() => openRecording(id)}>Open</button>;
+};
+
+/** Recordings as results: what each found, then when and how long. Opening one shows its readings. */
+export function Recordings() {
   const data = useData("recordings");
   const inUnit = useTempText();
-  // The background recorder's logs have their own section below.
-  const recordings = data.recordings.filter((r) => !r.background);
-
+  // The background recorder's logs are in Readings and Events; custom logs have their own list.
+  const recordings = data.recordings.filter((r) => !r.background && !r.custom);
   return (
-    <section className="lg-section lg-recs" aria-labelledby="lg-recs-h">
-      <h2 id="lg-recs-h" className="lg-h">Recordings</h2>
-      {recordings.length === 0 ? (
-        <p className="muted lg-recs-empty">No recordings yet. When the log can't explain a black screen or a stutter, pick Record at the top to catch it.</p>
-      ) : (
-        <ul className="rec-list">
-          {recordings.map((r) => (
-            <li key={r.id}>
-              <button type="button" className="rec-row" onClick={() => openRecording(r.id)}>
-                <span className="rec-result">{(r.state === "done" || r.state === "cancelled") && <span className="faint">Found: </span>}{result(r, inUnit)}</span>
-                <span className="rec-why">{r.reason}</span>
-                <span className="rec-meta">{stateWord[r.state]} · {whenRan(r)} · {minutes(r.minutes)}</span>
-                <Icon d="M8 4l6 6-6 6" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <ListSection title="Recordings" className="lg-recs"
+      empty={<p className="muted">No recordings yet. When the log can't explain a black screen or a stutter, pick Record to catch it next time.</p>}>
+      {recordings.map((r) => {
+        const title = result(r, inUnit);
+        return (
+          <Row key={r.id} name={title} title={title}
+            meta={r.state === "done" ? r.reason : `${stateWord[r.state]} · ${r.reason}`}
+            figure={<RowFigure value={r.startedAt != null ? shortDay(r.startedAt) : "Not yet"} word={minutes(r.minutes)} />}
+            action={<Open id={r.id} name={r.reason} />} />
+        );
+      })}
+    </ListSection>
   );
 }
 
 /** The custom logs Rig's chat or the person set up: one thing each, read in the background. Each opens its own page. */
 export function CustomLogs() {
-  const { openRecording } = useActions();
   const data = useData("recordings");
   const custom = data.recordings.filter((r) => r.custom);
   if (!custom.length) return null;
   return (
-    <section className="lg-section lg-bg" aria-labelledby="lg-bg-h">
-      <h2 id="lg-bg-h" className="lg-h">Custom logs</h2>
-      <ul className="rec-list">
-        {custom.map((r) => {
-          const c = r.custom!;
-          return (
-            <li key={r.id}>
-              <button type="button" className="rec-row" onClick={() => openRecording(r.id)}>
-                <span className="rec-result">{c.spec.label}</span>
-                <span className="rec-meta">{c.spec.by === "chat" ? "Set up in chat" : "Set up by you"} {dateText(new Date(c.spec.createdAt), { month: "short", day: "numeric" })} · {c.state === "ended" ? "ended" : c.state === "paused" ? "paused" : c.state === "error" ? "not working" : "logging"}</span>
-                <Icon d="M8 4l6 6-6 6" />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <ListSection title="Custom logs" className="lg-bg">
+      {custom.map((r) => {
+        const c = r.custom!;
+        const state = c.state === "ended" ? "Ended" : c.state === "paused" ? "Paused" : c.state === "error" ? "Not working" : "Logging";
+        return (
+          <Row key={r.id} name={c.spec.label} title={c.spec.label}
+            meta={`${state} · ${c.spec.by === "chat" ? "set up in chat" : "set up by you"} ${dateText(new Date(c.spec.createdAt), { month: "short", day: "numeric" })} · ${c.total.toLocaleString("en-US")} ${c.total === 1 ? "entry" : "entries"}`}
+            action={<Open id={r.id} name={c.spec.label} />} />
+        );
+      })}
+    </ListSection>
   );
 }

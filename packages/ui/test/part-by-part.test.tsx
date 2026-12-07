@@ -12,6 +12,7 @@ vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => (
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { homeWith } = await import("./home");
 
 const KEY = "rig.dashboard.v1:demo";
 const stored = () => JSON.parse(localStorage.getItem(KEY)!);
@@ -25,10 +26,11 @@ async function partByPart() {
 }
 
 describe("Your PC, part by part", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+  // The list is a widget someone adds to Home; a new Home shows each temperature once, under the 3D PC.
+  beforeEach(() => { location.hash = ""; localStorage.clear(); homeWith("pc"); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
-  it("starts a new Home with each part on a line of its own, in plain words, under the 3D view", async () => {
+  it("lists each part on a line of its own, in plain words, and folds the parts Rig can't read into one quiet line", async () => {
     render(<RigApp client={new DemoClient()} />);
     const { heading, widget } = await partByPart();
     // Thursday morning at the desktop, the day after Cyberpunk took the card to its limit.
@@ -36,18 +38,23 @@ describe("Your PC, part by part", () => {
     expect(await widget.findByText("One part ran hot this week: the graphics card, in Cyberpunk 2077.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open 3D view" })).toBeTruthy();
     const rows = within(widget.getByRole("list", { name: "Parts" })).getAllByRole("button");
-    expect(rows.map((r) => r.querySelector(".pbp-name b")!.firstChild!.textContent)).toEqual(["Graphics card", "Processor", "Memory", "Main drive", "Motherboard", "Fans", "Power supply", "Case"]);
+    expect(rows.map((r) => r.querySelector(".pbp-name b")!.firstChild!.textContent)).toEqual(["Graphics card", "Processor", "Memory", "Main drive", "Motherboard", "Fans"]);
     const card = within(rows[0]);
     expect(card.getByText("RTX 4070 SUPER")).toBeTruthy();
     // Each part is named, with no line under it on what the part does.
-    expect(rows[0].querySelector(".pbp-name")!.children).toHaveLength(1);
+    expect(rows[0].querySelectorAll(".pbp-name b")).toHaveLength(1);
     expect(widget.queryByText("Draws every frame of your games")).toBeNull();
     expect(card.getByText(/^usual \d+–\d+°$/)).toBeTruthy();
     expect(card.getByText("Calm")).toBeTruthy();
     expect(card.getByText(/^Hit \d+° in Cyberpunk 2077, [A-Z][a-z]{2} \d+$/).className).toBe("look");
     expect(within(rows[1]).getByText(/^\d+° at most this week$/).className).toBe("");
-    expect(within(rows[6]).getByText("Rig can't read it")).toBeTruthy();
+    expect(widget.getByText("Rig can't read the power supply or case: they have no sensor.")).toBeTruthy();
+    expect(widget.queryByText("Rig can't read it")).toBeNull();
     expect(widget.getByText("Its usual while you play")).toBeTruthy();
+    // The key is two marks, now and the usual: the week's highest and the limit are said in words, not drawn and keyed.
+    expect(widget.getByText("Now")).toBeTruthy();
+    expect(widget.queryByText("Highest this week")).toBeNull();
+    expect(widget.queryByText("Where it slows itself down")).toBeNull();
     expect(document.body.textContent).not.toMatch(/NaN|undefined/);
   });
 
@@ -129,7 +136,7 @@ describe("Your PC, part by part", () => {
     const { widget } = await partByPart();
     fireEvent.click(widget.getByRole("button", { name: /^Processor/ }));
     await waitFor(() => expect(location.hash).toBe("#pc"));
-    expect(await screen.findByRole("button", { name: "Reset view" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: /Ryzen 7 7800X3D/ })).toBeTruthy();
   });
 
   it("says Rig is still learning each part's usual on a PC with no history yet", async () => {
@@ -182,7 +189,7 @@ describe("Your PC, part by part", () => {
 describe("Part by part's stylesheet", () => {
   it("gives the reading now room for a fan's figure and its unit, so 2,580 rpm keeps clear of the track", () => {
     let cols = "";
-    postcss.parse(readFileSync(join(__dirname, "../src/styles/pages/partbypart.css"), "utf8")).walkRules(/^\.pbp-cols, \.pbp-row$/, (r) => r.walkDecls("grid-template-columns", (d) => { cols = d.value; }));
+    postcss.parse(readFileSync(join(__dirname, "../src/styles/pages/partbypart.css"), "utf8")).walkRules(/^\.pbp-row$/, (r) => r.walkDecls("grid-template-columns", (d) => { cols ||= d.value; }));
     const now = cols.split(/\s+(?![^(]*\))/)[1];
     expect(parseFloat(now)).toBeGreaterThanOrEqual(72);
   });

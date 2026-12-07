@@ -101,4 +101,33 @@ describe("part labels", () => {
     layer.querySelector<HTMLButtonElement>('.co-label[data-part="ram"]')!.click();
     expect(picked).toEqual(["ram"]);
   });
+
+  // In Exploded view the parts spread past the room beside them, the labels were pushed in over the model, and the
+  // line from each part ran across its label's words.
+  it("never runs a leader line through its own label when the parts spread wide", () => {
+    const layer = document.createElement("div");
+    const labels = createSceneLabels(layer);
+    labels.setItems(items);
+    for (const l of layer.querySelectorAll<HTMLElement>(".co-label")) Object.defineProperty(l, "offsetWidth", { value: 130 });
+    const wide = { x0: 60, y0: 100, x1: 1140, y1: 620 };
+    labels.layout(points.map((p, i) => ({ ...p, x: 200 + i * 40 })), { width: 1200, height: 720, box: wide });
+    for (const l of layer.querySelectorAll<HTMLElement>('.co-label[data-side="left"]')) {
+      const x = Number(/translate\(([-\d.]+)px/.exec(l.style.transform)![1]);
+      const line = [...layer.querySelectorAll(".co-line")][[...layer.querySelectorAll(".co-label")].indexOf(l)];
+      const xs = [...line.getAttribute("d")!.matchAll(/[ML]([-\d.]+) /g)].map((m) => Number(m[1]));
+      // Every point of the line sits right of the label's right edge.
+      expect(Math.min(...xs)).toBeGreaterThanOrEqual(x + 130);
+    }
+    expect(layer.querySelectorAll('.co-label[data-side="left"]').length).toBeGreaterThan(0);
+  });
+
+  it("keeps the labels out of the Tab order where a list beside the view names each part", () => {
+    const layer = document.createElement("div");
+    const labels = createSceneLabels(layer, { keyboard: false });
+    labels.setItems(items);
+    labels.layout(points, { width: 1200, height: 720, box });
+    expect([...layer.querySelectorAll<HTMLButtonElement>(".co-label")].map((l) => l.tabIndex)).toEqual([-1, -1, -1]);
+    // Still a button a pointer can press.
+    expect(layer.querySelectorAll("button.co-label").length).toBe(3);
+  });
 });

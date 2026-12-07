@@ -146,6 +146,28 @@ describe("each part's readings", () => {
     expect(Object.keys(pc.parts!)).toEqual(expect.arrayContaining([...new Set(pc.readings!.map((r) => r.part))]));
   });
 
+  // A graphics card's two fans were both "Graphics", so the cooling list and Home's fan rings showed two rows alike.
+  it("tells a graphics card's fans apart when it has more than one", () => {
+    const pc = buildPC(atlas(), simulate(atlas(), 1, { game: "Cyberpunk 2077" }), facts());
+    const labels = pc.fans!.map((f) => f.label);
+    expect(labels).toEqual(expect.arrayContaining(["Graphics 1", "Graphics 2"]));
+    expect(new Set(labels).size).toBe(labels.length);
+    const rows = pc.parts!.fans.specs.map(([k]) => k);
+    expect(new Set(rows).size).toBe(rows.length);
+  });
+
+  // Specs said "Safe limit 88°C" beside the lede's "Slows down at 88°C", and the case's model said to add it in
+  // Customize, which has no such field.
+  it("names a part's limit as the lede does, and points nowhere it can't keep", () => {
+    const pc = buildPC(atlas(), simulate(atlas(), at3am), facts());
+    for (const id of ["cpu", "gpu"] as const) {
+      const keys = pc.parts![id].specs.map(([k]) => k);
+      expect(keys).toContain("Slows down at");
+      expect(keys).not.toContain("Safe limit");
+    }
+    expect(pc.parts!.case.specs).toEqual([["Model", "Not set yet"]]);
+  });
+
   it("leaves out a memory stick's limit settings, and names virtual memory as such", () => {
     const snap = simulate(atlas(), at3am);
     const mem = (id: string, hwName: string, type: Snapshot["sensors"][number]["type"], name: string, value: number) => ({ id, hw: "memory" as const, hwName, type, name, value });

@@ -84,7 +84,7 @@ export type TempSubject = "gpu" | "cpu";
 export interface DayTemps {
   /** Local midnight that starts the day, milliseconds since epoch. Format it with Intl in the viewer's zone. */
   day: number;
-  /** The processor's median while nothing heavy ran. */
+  /** The subject's median while nothing heavy ran. */
   idle: number | null;
   /** The subject's median while a game or heavy load ran. */
   typical: number | null;
@@ -114,7 +114,8 @@ export function weekTemps(points: readonly HistoryPoint[], ctx: InsightContext):
     const pts = span.filter((p) => dayIndex(p.t, ctx.offset) === d);
     return {
       day,
-      idle: median(values(pts.filter((p) => !p.busy), (p) => p.cpu)),
+      // The same part's own idle, so a day's range never runs from one part to another.
+      idle: median(values(pts.filter((p) => !p.busy), read)),
       typical: median(values(pts.filter((p) => p.busy), read)),
       peak: highest(values(pts, read)),
     };

@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account, ManualPage, RigClient } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
+import { settingsSection } from "./settings-section";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -111,14 +112,14 @@ describe("Escape closes only what's on top", () => {
     render(<RigApp client={new DemoClient()} />);
     await open("pc");
     fireEvent.click(await screen.findByRole("button", { name: /Storage/ }));
-    await screen.findByRole("tab", { name: "Specs" });
+    await screen.findByRole("tab", { name: "Drives" });
     const brand = screen.getByRole("button", { name: /switch PC$/ });
     fireEvent.click(brand);
     const menu = screen.getByRole("menu");
     (within(menu).getAllByRole("menuitem")[0] as HTMLElement).focus();
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
-    expect(screen.getByRole("tab", { name: "Specs" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Drives" })).toBeTruthy();
     expect(document.activeElement).toBe(brand);
   });
 });
@@ -142,18 +143,17 @@ describe("Search", () => {
   it("opens a Settings section while Settings is already open, and doesn't open it again next time", async () => {
     render(<RigApp client={new DemoClient()} />);
     await open("settings");
-    const about = await screen.findByRole("region", { name: "About" });
-    const fold = within(about).getByRole("button", { name: /^About/ });
-    expect(fold.getAttribute("aria-expanded")).toBe("false");
+    await screen.findByRole("region", { name: "Appearance" });
+    expect(screen.queryByRole("region", { name: "About" })).toBeNull();
     fireEvent.click(searchButton());
     fireEvent.change(screen.getByRole("textbox", { name: "Search" }), { target: { value: "version" } });
     fireEvent.click(within(screen.getByRole("dialog", { name: "Search" })).getByRole("button", { name: /^About/ }));
-    await waitFor(() => expect(fold.getAttribute("aria-expanded")).toBe("true"));
+    expect(await screen.findByRole("region", { name: "About" })).toBeTruthy();
 
     await open("overview");
     await open("settings");
-    const again = within(await screen.findByRole("region", { name: "About" })).getByRole("button", { name: /^About/ });
-    expect(again.getAttribute("aria-expanded")).toBe("false");
+    expect(await screen.findByRole("region", { name: "Appearance" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "About" })).toBeNull();
   });
 });
 
@@ -162,7 +162,7 @@ describe("Presses that take a moment", () => {
     location.hash = "#upgrades";
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Review change" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Make this change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
     const undo = await screen.findByRole("button", { name: "Undo" }, { timeout: 3000 });
     fireEvent.click(undo);
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
@@ -176,6 +176,7 @@ describe("Presses that take a moment", () => {
     Object.assign(client, { kind: "web", account: async () => account, signOut: () => out.promise });
     render(<RigApp client={client as RigClient} />);
     await open("settings");
+    await settingsSection("Account");
     const main = within(await screen.findByRole("main"));
     fireEvent.click(await main.findByRole("button", { name: "Sign out" }));
     const busy = main.getByRole("button", { name: "Signing out…" }) as HTMLButtonElement;
@@ -190,6 +191,7 @@ describe("Presses that take a moment", () => {
     const set = vi.fn(() => answer.promise);
     render(<RigApp client={new DemoClient()} host={{ autostart: { get: async () => false, set } }} />);
     await open("settings");
+    await settingsSection("App");
     const sw = await screen.findByRole("switch", { name: /Start Rig with Windows/ }) as HTMLButtonElement;
     await waitFor(() => expect(sw.disabled).toBe(false));
     fireEvent.click(sw);

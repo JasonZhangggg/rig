@@ -177,6 +177,26 @@ export function recipeDoes(step: RecipeStep): string {
   return pick(step.params, recipe.does, undefined) as string;
 }
 
+const word = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+
+/**
+ * A recipe that sets one value, as a person reads it: the setting's name, what it is now in the recipe's own words,
+ * and what it becomes. `read` is the value the helper read (null when it isn't set); leave it out before Rig has read.
+ * Null for a recipe that sets more than one value or a service, which its card shows in full.
+ */
+export function recipeSetting(step: RecipeStep, read?: string | null): { name: string; now?: string; after: string; turn?: "on" | "off" } | null {
+  const recipe = recipeOf(step.id);
+  const values = [...(recipe?.registry ?? []), ...(recipe?.policy ?? [])];
+  if (!recipe || recipe.service || values.length !== 1) return null;
+  const [v] = values;
+  const given = v.from !== undefined ? step.params[v.from] : Object.values(step.params)[0];
+  if (given === undefined || (v.from === undefined && !v.value)) return null;
+  const after = typeof given === "number" ? String(given) : word(given);
+  const back = v.value && Object.entries(v.value).find(([, w]) => String(w) === read)?.[0];
+  const now = read === undefined ? undefined : read === null ? "Not set" : back ? word(back) : read;
+  return { name: recipe.title, now, after, turn: given === "on" || given === "off" ? given : undefined };
+}
+
 /** When the change is seen, in plain words. */
 export function takesEffectWords(recipe: Recipe): string {
   switch (recipe.takesEffect) {

@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { createDemoAi, DemoClient, resetDemoAi } from "@rig/core/demo";
-import { RigApp } from "@rig/ui";
+import { applyStoredAppearance, RigApp } from "@rig/ui";
 import { CloudClient, paths, type AiData, type ServerConfig } from "@rig/core";
 import { webAi } from "./ai";
 
@@ -10,6 +10,8 @@ import { webAi } from "./ai";
 const params = new URLSearchParams(location.search);
 const demo = params.has("demo");
 const root = createRoot(document.getElementById("root")!);
+// Light or dark before the first frame, so the loading screen is already in the picked theme.
+applyStoredAppearance();
 
 if (demo) {
   if (params.get("ai") === "reset") {
@@ -17,7 +19,8 @@ if (demo) {
     params.delete("ai");
     history.replaceState(null, "", `${location.pathname}?${params.toString().replace(/=(&|$)/g, "$1")}${location.hash}`);
   }
-  const ai = createDemoAi({ where: params.get("ai") === "web" ? "web" : "demo" });
+  // The demo answers Ask with its own replies, so a question goes out even before a way is picked.
+  const ai = { ...createDemoAi({ where: params.get("ai") === "web" ? "web" : "demo" }), answersItself: true };
   root.render(<RigApp client={new DemoClient()} host={{ ai }} />);
 } else {
   void fetch(`/api${paths.config}`).then((r) => (r.ok ? r.json() as Promise<ServerConfig> : null)).catch(() => null).then((config) => {

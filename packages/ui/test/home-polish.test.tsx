@@ -1,5 +1,6 @@
 // Home's panels and words: options that can be undone, panels that keep focus, one home for corners and density,
 // and a new PC that has reported almost nothing yet reading as new rather than broken.
+import { seedClassicHome } from "./classic-home";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -13,7 +14,7 @@ const { RigApp } = await import("../src/App");
 const KEY = "rig.dashboard.v1:demo";
 
 describe("Home's panels", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
   const customize = async () => {
@@ -24,18 +25,19 @@ describe("Home's panels", () => {
   const options = (name: string) => { fireEvent.click(screen.getByRole("button", { name: `${name} options` })); return within(screen.getByRole("dialog", { name: `${name} options` })); };
 
   it("offers Undo after a style change in a widget's options, and Undo puts it back", async () => {
-    await customize();
-    fireEvent.click(options("Temperatures").getByRole("button", { name: "Range rows" }));
-    expect(screen.getAllByText("Temperatures now shows Range rows.").length).toBeGreaterThan(0);
-    expect(JSON.parse(localStorage.getItem(KEY)!).widgets.find((w: { kind: string }) => w.kind === "temps").style).toBe("rows");
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    const bar = await customize();
+    fireEvent.click(options("Temperatures").getByRole("button", { name: "Big numbers" }));
+    expect(screen.getAllByText("Temperatures now shows Big numbers.").length).toBeGreaterThan(0);
+    expect(JSON.parse(localStorage.getItem(KEY)!).widgets.find((w: { kind: string }) => w.kind === "temps").style).toBe("big");
+    const inBar = bar.getByRole("button", { name: "Undo" });
+    fireEvent.click(screen.getAllByRole("button", { name: "Undo" }).find((b) => b !== inBar)!);
     await waitFor(() => expect(JSON.parse(localStorage.getItem(KEY)!).widgets.find((w: { kind: string }) => w.kind === "temps").style).toBe("caps"));
   });
 
   it("says which switch changed, so the Undo note is clear", async () => {
     await customize();
-    fireEvent.click(options("Temperatures").getByRole("switch", { name: "Show the key" }));
-    expect(screen.getAllByText("Temperatures: show the key off.").length).toBeGreaterThan(0);
+    fireEvent.click(options("Temperatures").getByRole("switch", { name: "Name each row" }));
+    expect(screen.getAllByText("Temperatures: name each row off.").length).toBeGreaterThan(0);
   });
 
   it("keeps Tab inside an open panel", async () => {
@@ -76,7 +78,7 @@ describe("Home's panels", () => {
 });
 
 describe("a new PC on Home", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; });
   afterEach(() => cleanup());
 
   it("reads as new, not broken, before Rig has scored it or found its parts", async () => {
@@ -87,9 +89,11 @@ describe("a new PC on Home", () => {
     client.watch = () => () => {};
     localStorage.setItem(KEY, JSON.stringify({ v: 2, widgets: [{ kind: "parts", hidden: false }] }));
     render(<RigApp client={client} />);
-    expect(await screen.findByText(new RegExp(`Rig is getting to know ${pc.name}`))).toBeTruthy();
+    expect(await screen.findByText(/^Rig is getting to know Atlas\./)).toBeTruthy();
     expect(screen.queryByText(/not at its best/)).toBeNull();
     expect(screen.getByRole("img", { name: "Health not scored yet" })).toBeTruthy();
+    // The head says the same, with no number standing in for a score.
+    expect(screen.getByRole("heading", { level: 1 }).closest("header")!.textContent).not.toMatch(/\d/);
     expect(screen.getByText(new RegExp(`Rig lists each part here once it has had a look inside ${pc.name}`))).toBeTruthy();
     expect(screen.queryByText(/switched off/)).toBeNull();
   });

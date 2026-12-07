@@ -78,7 +78,8 @@ function OpenSlowLoud() {
           <div className="sl-body">
             {answer.causes.length > 0 ? (
               <Rows label="What Rig found">
-                {answer.causes.map((c) => (
+                {/* The top cause's step is the sheet's one filled button; the rest are text buttons. */}
+                {answer.causes.map((c, i) => (
                   <Row
                     key={c.id} name={c.title} title={inUnit(c.title)}
                     tag={c.likely && <span className="chip no-dot">Likely</span>}
@@ -86,7 +87,7 @@ function OpenSlowLoud() {
                     details={c.why && <p>{inUnit(c.why)}</p>}
                     action={c.step.kind === "tip"
                       ? <span className="sl-tip">{c.step.label}</span>
-                      : <button type="button" className="btn ghost sm" onClick={() => run(c.step)}>{c.step.label}</button>}
+                      : <button type="button" className={`btn sm${i === 0 ? " primary" : " ghost"}`} onClick={() => run(c.step)}>{c.step.label}</button>}
                   />
                 ))}
               </Rows>

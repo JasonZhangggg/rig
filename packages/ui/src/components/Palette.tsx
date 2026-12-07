@@ -12,6 +12,7 @@ import { partOf } from "../pages/upgrades/PCUpgrades";
 import { shopCatOf } from "../pages/shared";
 import { netCheckQuestion } from "./NetCheck";
 import { dateText } from "../dateText";
+import { gameSlug } from "../pages/Games";
 
 /** What a page is about, so a search in a person's own words finds it. */
 const pageWords = (word: string): Partial<Record<Route, [string, string]>> => ({
@@ -74,6 +75,8 @@ function OpenPalette() {
   const pages = useManualSearch(ui.palette ? q : "");
   const [tab, setTab] = useState<"all" | Kind>("all");
   const [active, setActive] = useState(0);
+  // What the arrow keys moved to, read out, since focus stays in the box while the highlight moves.
+  const [said, setSaid] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
   useModal(box, ui.palette);
@@ -122,7 +125,8 @@ function OpenPalette() {
       });
     }
     for (const c of data.changes) items.push({ id: `c-${c.id}`, kind: "changes", title: c.title, sub: `${dateText(new Date(c.at), { month: "short", day: "numeric" })} · ${c.by === "you" ? "You" : "Rig"}`, badge: { text: c.status === "applied" ? "Applied" : "Undone", tone: c.status === "applied" ? "ok" : "muted" }, run: () => open("changes") });
-    for (const g of extra.games) items.push({ id: `g-${g.id}`, kind: "games", title: g.name, sub: [g.res, g.now && `${g.now.avg} FPS`].filter(Boolean).join(" · "), badge: g.now && g.tuned ? { text: `+${g.tuned.avg - g.now.avg} FPS possible`, tone: "info" } : undefined, run: () => open("games") });
+    // A game opens its own page, as a part or a recording does.
+    for (const g of extra.games) items.push({ id: `g-${g.id}`, kind: "games", title: g.name, sub: [g.res, g.now && `${g.now.avg} fps`].filter(Boolean).join(" · "), badge: g.now && g.tuned ? { text: `+${g.tuned.avg - g.now.avg} fps possible`, tone: "info" } : undefined, run: () => { location.hash = `games/${gameSlug(g.name)}`; close(); } });
     for (const u of extra.upgrades) items.push({ id: `u-${u.title}`, kind: "upgrades", title: u.title, sub: [u.part, u.price].filter(Boolean).join(" · "), badge: u.fit === "fits" ? { text: "Fits", tone: "ok" } : u.fit === "check" ? { text: "Check first", tone: "warn" } : undefined, run: () => { const id = partOf(u, pc); open("upgrades", { shopCat: id ? shopCatOf[id] ?? null : null }); } });
     for (const r of data.recordings) items.push({ id: `r-${r.id}`, kind: "logs", title: r.reason, sub: `Recording · ${whenRan(r)} · ${minutes(r.minutes)}`, keys: r.headline, badge: { text: stateWord[r.state], tone: recTone[r.state] }, run: () => { openRecording(r.id); close(); } });
     for (const m of manuals ?? []) {
@@ -151,6 +155,7 @@ function OpenPalette() {
     return terms.every((t) => text.includes(t));
   });
   const counts = matched.reduce<Record<string, number>>((a, i) => ({ ...a, [i.kind]: (a[i.kind] ?? 0) + 1 }), {});
+  const tabs = (["all", "parts", "manuals", "changes", "games", "upgrades", "logs"] as const).filter((t) => t === "all" || t === tab || counts[t]);
   const shown = tab === "all"
     ? [...matched.filter((i) => i.kind !== "settings").slice(0, 9), ...matched.filter((i) => i.kind === "settings")]
     : matched.filter((i) => i.kind === tab).slice(0, 20);
@@ -164,11 +169,14 @@ function OpenPalette() {
     if (ui.palette) box.current?.querySelector<HTMLElement>('.pal-item[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
   }, [ui.palette, idx]);
 
+  const titleAt = (i: number) => (i < shown.length ? `${shown[i].title}, ${kindLabel[shown[i].kind]}` : askText);
+  const moveTo = (i: number) => { setActive(i); setSaid(`${titleAt(i)}, ${i + 1} of ${total}`); };
+  // Tab moves focus as in any dialog; Ctrl Enter asks Rig about what's typed from anywhere in the list.
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown") { e.preventDefault(); setActive((idx + 1) % total); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((idx - 1 + total) % total); }
+    if (e.key === "ArrowDown") { e.preventDefault(); moveTo((idx + 1) % total); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); moveTo((idx - 1 + total) % total); }
+    else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runAsk(); }
     else if (e.key === "Enter" && e.target === input.current) { e.preventDefault(); if (idx < shown.length) shown[idx].run(); else runAsk(); }
-    else if (e.key === "Tab" && words && !e.shiftKey && e.target === input.current) { e.preventDefault(); runAsk(); }
   };
 
   let n = -1;
@@ -178,17 +186,19 @@ function OpenPalette() {
       <div className="palette" role="dialog" aria-modal="true" aria-label="Search" onKeyDown={onKey}>
         <div className="pal-search">
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M13.5 13.5 17 17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
-          <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} placeholder="Search parts, manuals, games and logs" aria-label="Search" />
+          <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); setSaid(""); }} placeholder="Search parts, manuals, games and logs" aria-label="Search" aria-controls="pal-list" />
           <kbd>Esc</kbd>
         </div>
-        <div className="pal-tabs" role="tablist" aria-label="Show" onKeyDown={arrowKeys("tab")}>
-          {(["all", "parts", "manuals", "changes", "games", "upgrades", "logs"] as const).map((t) => (
+        {/* Only the kinds that have something for what's typed, and none at all when only All would be left. */}
+        {tabs.length > 1 && <div className="pal-tabs" role="tablist" aria-label="Show" onKeyDown={arrowKeys("tab")}>
+          {tabs.map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} onClick={() => { setTab(t); setActive(0); input.current?.focus(); }}>
               {t === "all" ? "All" : kindLabel[t]}<span>{t === "all" ? matched.length : counts[t] ?? 0}</span>
             </button>
           ))}
-        </div>
-        <div className="pal-body">
+        </div>}
+        <span className="sr-only" aria-live="polite">{said}</span>
+        <div className="pal-body" id="pal-list">
           {groups.map(([k, list]) => (
             <div key={k} className="pal-group">
               <div className="pal-label">{kindLabel[k]}</div>
@@ -205,7 +215,7 @@ function OpenPalette() {
               })}
             </div>
           ))}
-          {!shown.length && <div className="pal-empty">Nothing on {pc.name} matches. Rig can still look it up for you.</div>}
+          {!shown.length && <div className="pal-empty" role="status">Nothing on {pc.name} matches. Rig can still look it up for you.</div>}
           <div className="pal-group">
             <div className="pal-label">Ask Rig</div>
             <button type="button" className="pal-item ask" aria-current={idx === shown.length} onMouseEnter={() => setActive(shown.length)} onClick={runAsk}>
@@ -214,7 +224,7 @@ function OpenPalette() {
             </button>
           </div>
         </div>
-        <div className="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Tab</kbd> to ask Rig</span></div>
+        <div className="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Ctrl</kbd><kbd>Enter</kbd> to ask Rig</span></div>
       </div>
     </div>
   );

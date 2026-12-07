@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type MouseEvent as ClickEvent, type ReactNode } from "react";
-import type { Route } from "@rig/core";
-import { useActions, useApp, useAppSelector, useMachineWord, useUI } from "../state";
+import { coveredIssues, machineWord, shownAlerts, type Route } from "@rig/core";
+import { useActions, useAlertKindsOff, useApp, useAppSelector, useMachineWord, useUI } from "../state";
 import { Icon } from "./common";
 import { homeOf, navIcon, navLabel } from "./Shell";
-import { arrowKeys, focusFirstItem, useModal } from "./modal";
+import { arrowKeys, focusFirstItem, lockPage, openedBy, useModal } from "./modal";
 import { RecorderLine, RecordingChip } from "../pages/logs/Recorder";
+import { SettingsNav } from "../pages/settings/SettingsNav";
 
 // Settings isn't here: it opens from the account menu at the bottom.
 const groups = (word: string): [string, Route[]][] => [[`Your ${word}`, ["overview", "pc", "logs"]], ["Fix problems", ["chat", "changes"]]];
@@ -32,24 +33,32 @@ function useOutside(open: boolean, close: () => void) {
   return box;
 }
 
-const Search = () => <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.7" /><path d="M13.2 13.2 17 17" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>;
+const Search = () => <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round"><circle cx="9" cy="9" r="5.5" /><path d="M13.2 13.2 17 17" /></svg>;
 const Check = () => <svg className="sh-check" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 10.5 8.5 14 15 6.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
-function PCMenu({ onPick }: { onPick: () => void }) {
+/** A menu item's 16px icon, a path on a 20px grid. */
+const MenuIcon = ({ d }: { d: string }) => <span className="sh-ico"><Icon d={d} /></span>;
+const ALL_PCS = "M3.5 3.5h5v5h-5zM11.5 3.5h5v5h-5zM3.5 11.5h5v5h-5zM11.5 11.5h5v5h-5z";
+const SIGN_IN = "M11 4h4.5v12H11M3.5 10h8M8.5 7l3 3-3 3";
+const SIGN_OUT = "M9 4H4.5v12H9M8 10h8.5M13.5 7l3 3-3 3";
+
+function PCMenu({ onPick, how }: { onPick: () => void; how: string }) {
   const { data, pc, pickPC, toast, client } = useApp();
+  const word = useMachineWord();
   const mine = data.pcs.filter((x) => x.parts);
   return (
-    <div className="sh-menu" role="menu" ref={focusFirstItem} onKeyDown={arrowKeys("menuitem")}>
+    <div className={`sh-menu${how}`} role="menu" aria-label={`Switch ${word}`} ref={focusFirstItem} onKeyDown={arrowKeys("menuitem")}>
+      <div className="sh-menu-label" role="presentation">Switch to</div>
       {mine.map((x) => (
         <button key={x.id} type="button" role="menuitem" aria-current={x.id === pc.id ? "true" : undefined} onClick={() => { pickPC(x.id); onPick(); }}>
-          <span className="sh-dot" />
-          <span><b>{x.name}</b><br /><span className="faint">{x.nickname}</span></span>
+          <MenuIcon d={navIcon("pc", machineWord(x.kind))} />
+          <span className="sh-text">{x.name}<small>{x.nickname}</small></span>
           {x.id === pc.id && <Check />}
         </button>
       ))}
       <hr />
-      <a href="#web" role="menuitem" onClick={onPick}>All your PCs</a>
-      <button type="button" role="menuitem" onClick={() => { onPick(); toast(client.kind === "web" ? "Install Rig on the PC and sign in with this account. It shows up here on its own." : "Install Rig on the other PC and sign in with the same account."); }}>Add a PC</button>
+      <a href="#web" role="menuitem" onClick={onPick}><MenuIcon d={ALL_PCS} /><span className="sh-text">All your PCs</span></a>
+      <button type="button" role="menuitem" onClick={() => { onPick(); toast(client.kind === "web" ? "Install Rig on the PC and sign in with this account. It shows up here on its own." : "Install Rig on the other PC and sign in with the same account."); }}><MenuIcon d="M10 4.5v11M4.5 10h11" /><span className="sh-text">Add a PC</span></button>
     </div>
   );
 }
@@ -75,11 +84,10 @@ function SetupCard() {
   if (!step) return null;
   return (
     <div className="fp-setup">
-      <span className="fp-setup-ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 3v3M10 14v3M3 10h3M14 10h3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg></span>
       <b>{step.title}</b>
       <p>{step.body}</p>
       <div className="fp-setup-row">
-        <span className="fp-ring" style={{ ["--p" as string]: `${(done / total) * 100}%` }} aria-hidden="true" />
+        <svg className="fp-ring" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.25" /><circle cx="7" cy="7" r="5.25" pathLength="100" strokeDasharray={`${(done / total) * 100} 100`} transform="rotate(-90 7 7)" /></svg>
         <span>{done} of {total}</span>
         <button type="button" className="fp-skip" onClick={() => skip(step.id)}>Skip</button>
         <button type="button" className="fp-next" onClick={step.run}>{step.cta}</button>
@@ -97,22 +105,26 @@ function AccountBlock({ pick }: { pick: (e: ClickEvent, r: Route) => void }) {
   const onSettings = ui.route === "settings";
   const a = useAppSelector((c) => c.data.account);
   const [open, setOpen] = useState(false);
+  const [how, setHow] = useState("");
   const box = useOutside(open, () => setOpen(false));
   return (
     <div className="fp-foot" ref={box}>
-      <button type="button" className="fp-me" onClick={() => setOpen(!open)} aria-expanded={open} aria-current={onSettings ? "page" : undefined} aria-haspopup="menu" aria-label={a ? `Account, ${a.name}` : "Account, not signed in"} title={ui.sideMini ? a?.name ?? "Not signed in" : undefined}>
-        <span aria-hidden="true">{a ? a.name[0]?.toUpperCase() : "?"}</span>
-        <b>{a ? a.name : "Not signed in"}</b>
+      <button type="button" className="fp-me" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-expanded={open} aria-current={onSettings ? "page" : undefined} aria-haspopup="menu" aria-label={`${a ? a.name : "Not signed in"} ${!a ? "Sign in" : client.kind === "demo" ? "Demo" : "Synced"}, account menu`} title={ui.sideMini ? a?.name ?? "Not signed in" : undefined}>
+        <span data-letter={a ? a.name[0]?.toUpperCase() : "?"} aria-hidden="true" />
+        <b>{a ? a.name : "Not signed in"}</b>{" "}
         <small>{!a ? "Sign in" : client.kind === "demo" ? "Demo" : "Synced"}</small>
         <Caret />
       </button>
       {open && (
-        <div className="sh-menu up" role="menu" ref={focusFirstItem} onKeyDown={arrowKeys("menuitem")}>
+        <div className={`sh-menu up${how}`} role="menu" ref={focusFirstItem} onKeyDown={arrowKeys("menuitem")}>
           {a && <><div className="sh-menu-head" role="presentation"><b>{a.name}</b><span>{a.email}</span></div><hr /></>}
-          {!a && <a href="#signin" role="menuitem" onClick={() => setOpen(false)}>Sign in</a>}
-          {a && <a href="#web" role="menuitem" onClick={() => setOpen(false)}>All your PCs</a>}
-          <a href="#settings" role="menuitem" aria-current={onSettings ? "page" : undefined} onClick={(e) => { setOpen(false); pick(e, "settings"); }}>Settings{onSettings && <Check />}</a>
-          {a && client.kind !== "demo" && <button type="button" role="menuitem" onClick={() => { setOpen(false); client.signOut().then(() => { go("signin"); location.reload(); }, () => toast("Couldn't sign out just now. Check your internet connection and try again.")); }}>Sign out</button>}
+          {!a && <a href="#signin" role="menuitem" onClick={() => setOpen(false)}><MenuIcon d={SIGN_IN} /><span className="sh-text">Sign in</span></a>}
+          {a && <a href="#web" role="menuitem" onClick={() => setOpen(false)}><MenuIcon d={ALL_PCS} /><span className="sh-text">All your PCs</span></a>}
+          <a href="#settings" role="menuitem" aria-current={onSettings ? "page" : undefined} aria-keyshortcuts="Control+Comma" onClick={(e) => { setOpen(false); pick(e, "settings"); }}>
+            <MenuIcon d={navIcon("settings", "PC")} /><span className="sh-text">Settings</span>
+            {onSettings ? <Check /> : <kbd className="sh-keys" aria-hidden="true">Ctrl ,</kbd>}
+          </a>
+          {a && client.kind !== "demo" && <><hr /><button type="button" role="menuitem" onClick={() => { setOpen(false); client.signOut().then(() => { go("signin"); location.reload(); }, () => toast("Couldn't sign out just now. Check your internet connection and try again.")); }}><MenuIcon d={SIGN_OUT} /><span className="sh-text">Sign out</span></button></>}
         </div>
       )}
     </div>
@@ -149,14 +161,20 @@ function usePhoneMenu() {
     if (!shown) return;
     side.current?.querySelector<HTMLElement>(".fp-close")?.focus();
     const back = () => setOpen(false);
-    // Escape closes an open PC or account menu first, then the whole menu.
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !side.current?.querySelector(".sh-menu")) close(); };
-    const root = document.documentElement;
-    root.style.overflow = "hidden";
+    // Escape closes an open PC or account menu first, then the whole menu. It's heard first and used up, so the page
+    // under the menu (Home while it's being customized) doesn't take it too. Ctrl K search over the menu has its own.
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || side.current?.querySelector(".sh-menu")) return;
+      const over = e.target instanceof Element ? e.target.closest('[aria-modal="true"]') : null;
+      if (over && side.current && !over.contains(side.current) && !side.current.contains(over)) return;
+      e.preventDefault();
+      close();
+    };
+    const unlock = lockPage();
     window.addEventListener("popstate", back);
     window.addEventListener("hashchange", back);
-    document.addEventListener("keydown", key);
-    return () => { window.removeEventListener("popstate", back); window.removeEventListener("hashchange", back); document.removeEventListener("keydown", key); root.style.overflow = "";
+    document.addEventListener("keydown", key, true);
+    return () => { window.removeEventListener("popstate", back); window.removeEventListener("hashchange", back); document.removeEventListener("keydown", key, true); unlock();
       // Closing without picking a page puts focus back on the menu button; a new page takes focus itself.
       if (!picked.current) button.current?.focus({ preventScroll: true });
     };
@@ -171,23 +189,46 @@ function usePhoneMenu() {
     setOpen(false);
     location.replace(`#${r}`);
   };
-  return { shown, side, button, show, close, pick };
+  /** Runs `go` once the open menu has closed, so Back restoring the scroll doesn't undo a jump on the page. */
+  const closeThen = (go: () => void) => {
+    if (!shown) return go();
+    if (history.state?.rigMenu) { window.addEventListener("popstate", () => requestAnimationFrame(go), { once: true }); history.back(); }
+    else { setOpen(false); requestAnimationFrame(go); }
+  };
+  return { shown, side, button, show, close, pick, closeThen };
 }
 
 export function Sidebar({ children }: { children: ReactNode }) {
   const { set } = useActions();
   const ui = useUI();
   // Only what the sidebar shows, so a new reading doesn't draw it (or the page inside it) again.
-  const { name, nickname, issues, changes } = useAppSelector((c) => ({
-    name: c.pc.name, nickname: c.pc.nickname, issues: c.pc.issues, changes: c.data.unseenChanges,
+  const { name, nickname, changes } = useAppSelector((c) => ({
+    name: c.pc.name, nickname: c.pc.nickname, changes: c.data.unseenChanges,
   }));
   const [open, setOpen] = useState(false);
+  const [how, setHow] = useState("");
   const box = useOutside(open, () => setOpen(false));
   const phone = usePhoneMenu();
   const word = useMachineWord();
   const label = (r: Route) => navLabel(r, word);
-  const mini = ui.sideMini;
-  const warn = (issues ?? []).filter((i) => i.severity === "warn" || i.severity === "bad").length;
+  // Settings swaps the sidebar for its own list of sections (the way Linear does), always at full width.
+  const onSettings = ui.route === "settings";
+  const mini = ui.sideMini && !onSettings;
+  // Back to app goes to the page that was open before Settings.
+  const lastPage = useRef<Route>("overview");
+  if (!onSettings && ui.route !== "signin") lastPage.current = ui.route;
+  const back = lastPage.current;
+  const closeButton = (
+    <button type="button" className="fp-close" onClick={phone.close} aria-label="Close menu">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
+    </button>
+  );
+  // The same count Home shows: alerts that are switched on, then findings they don't already cover, that need a look.
+  const off = useAlertKindsOff();
+  const warn = useAppSelector((c) => {
+    const alerts = shownAlerts(c.pc.alerts, off), covered = coveredIssues(alerts);
+    return [...alerts, ...(c.pc.issues ?? []).filter((i) => !covered.has(i.id))].filter((i) => i.severity === "warn" || i.severity === "bad").length;
+  }, Object.is);
   const count = (r: Route) => r === "overview" && warn > 0 ? <em className="fp-count">{warn}</em>
     : r === "changes" && changes > 0 ? <em className="fp-count" title={changes === 1 ? "1 change you haven't seen" : `${changes} changes you haven't seen`}>{changes}</em> : null;
   return (
@@ -204,39 +245,51 @@ export function Sidebar({ children }: { children: ReactNode }) {
         </header>
         <aside className={`fp-side${phone.shown ? " open" : ""}`} aria-label="Main" ref={phone.side} {...(phone.shown ? { role: "dialog", "aria-modal": true } : {})}>
           <div className="fp-nav">
-            <div className="fp-brand" ref={box}>
-              <button type="button" className="fp-brand-btn" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Rig, ${name}, switch ${word}`}>
-                <span className="fp-logo">R<i /></span>
-                <span className="fp-brand-txt"><b>Rig</b><small>{name} · {nickname}</small></span>
-              </button>
-              <button type="button" className="fp-collapse" onClick={() => set({ sideMini: !mini })} aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}>
-                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="3.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 4v12" stroke="currentColor" strokeWidth="1.5" /><path d={mini ? "M11.5 8.5 13 10l-1.5 1.5" : "M13 8.5 11.5 10l1.5 1.5"} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-              </button>
-              <button type="button" className="fp-close" onClick={phone.close} aria-label="Close menu">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
-              </button>
-              {open && <PCMenu onPick={() => setOpen(false)} />}
-            </div>
-            {groups(word).map(([g, ids]) => (
-              <div key={g || ids[0]} className="fp-group">
-                {g && <div className="fp-label">{g}</div>}
-                {ids.map((r) => (
-                  <a key={r} href={`#${r}`} className="fp-item" title={mini ? label(r) : undefined} aria-current={homeOf(ui.route) === r ? "page" : undefined} onClick={(e) => phone.pick(e, r)}>
-                    <Icon d={navIcon(r, word)} /><span>{label(r)}</span>{count(r)}
-                  </a>
-                ))}
+            {onSettings ? (
+              <div className="fp-brand fp-set-top">
+                <a href={`#${back}`} className="fp-item fp-back" onClick={(e) => phone.pick(e, back)}>
+                  <Icon d="M11.5 5 6.5 10l5 5" /><span>Back to app</span>
+                </a>
+                {closeButton}
               </div>
-            ))}
+            ) : (
+              <div className="fp-brand" ref={box}>
+                <button type="button" className="fp-brand-btn" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-haspopup="menu" aria-expanded={open} aria-label={`Rig ${name} · ${nickname}, switch ${word}`}>
+                  <span className="fp-logo" data-letter="R" aria-hidden="true"><i /></span>
+                  <span className="fp-brand-txt"><b>Rig</b>{" "}<small>{name} · {nickname}</small></span>
+                </button>
+                <button type="button" className="fp-collapse" onClick={() => set({ sideMini: !mini })} aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}>
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="3.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 4v12" stroke="currentColor" strokeWidth="1.5" /><path d={mini ? "M11.5 8.5 13 10l-1.5 1.5" : "M13 8.5 11.5 10l1.5 1.5"} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </button>
+                {closeButton}
+                {open && <PCMenu how={how} onPick={() => setOpen(false)} />}
+              </div>
+            )}
+            {/* Search sits right under the PC's name, where the hand goes first, as one more row of the list. */}
             <button type="button" className="fp-item fp-search" onClick={() => { if (phone.shown) phone.close(); set({ palette: true }); }} title={mini ? "Search or ask" : undefined}>
               <Search /><span>Search or ask</span><kbd>Ctrl K</kbd>
             </button>
-            <SetupCard />
+            {onSettings ? <SettingsNav pick={phone.closeThen} /> : (
+              <>
+                {groups(word).map(([g, ids]) => (
+                  <div key={g || ids[0]} className="fp-group">
+                    {g && <div className="fp-label">{g}</div>}
+                    {ids.map((r) => (
+                      <a key={r} href={`#${r}`} className="fp-item" title={mini ? label(r) : undefined} aria-current={homeOf(ui.route) === r ? "page" : undefined} onClick={(e) => phone.pick(e, r)}>
+                        <Icon d={navIcon(r, word)} /><span>{label(r)}</span>{count(r)}
+                      </a>
+                    ))}
+                  </div>
+                ))}
+                <SetupCard />
+              </>
+            )}
             <RecorderLine />
           </div>
           <AccountBlock pick={phone.pick} />
         </aside>
-        {/* Home is a dashboard of tiles on a warm ground. Every other page reads as one flat sheet. */}
-        <main className={`fp-main${ui.route === "overview" ? "" : " flat"}`} id="main" tabIndex={-1}>{children}</main>
+        {/* Every page is the one white panel: Home's tiles sit on it like any other page's sections. */}
+        <main className="fp-main" id="main" tabIndex={-1}>{children}</main>
       </div>
     </div>
   );

@@ -17,3 +17,6 @@ apps/desktop/src-tauri/pawnio/
 helper-out/
 apps/desktop/src-tauri/setup/
 apps/setup/target/
+
+# Agent worktrees
+.claude/worktrees/

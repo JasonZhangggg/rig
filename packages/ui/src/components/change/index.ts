@@ -5,4 +5,4 @@ export { ChangeList, nativeNoUndo, nativeParts, type NativeChange } from "./nati
 export { AlsoChanged, recordRuns, ResultView, StepRecord, type ResultViewProps } from "./Result";
 export { Claim, ClaudeSays, CommandList, Fact, Glance, Pre, Printed, ReadCompare, ScriptFold, Scripts, TouchList, Untied, type GlanceProps, type TouchRow } from "./parts";
 export { appliedCount, stale, waitingOn } from "./order";
-export { headline, nativeReach, undoneLine, undoReach } from "./words";
+export { applyWord, headline, nativeReach, undoneLine, undoReach } from "./words";

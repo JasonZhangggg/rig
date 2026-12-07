@@ -3,6 +3,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 
+/** A sentence whose figures are set apart as numbers, found by its whole text. */
+const whole = (text: string) => (_: string, el: Element | null) => !!el && el.textContent === text && ![...el.children].some((c) => c.textContent === text);
+
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
     new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
@@ -19,20 +22,46 @@ async function openStorage(client = new DemoClient()) {
   return client;
 }
 
+/** Opens every drive's What's on it, where the split, the health figures and the move sit. */
+function openDetails() {
+  for (const b of within(screen.getByRole("list", { name: "Drives" })).getAllByRole("button", { name: "What's on it" })) fireEvent.click(b);
+}
+
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
 afterEach(() => cleanup());
 
 describe("Storage map", () => {
+  it("is titled Storage, since it covers every drive, with each drive's name only on its own card", async () => {
+    await openStorage();
+    const title = await screen.findByRole("heading", { level: 1 });
+    expect(title.textContent).toBe("Storage");
+    expect(document.querySelector(".part-kind")).toBeNull();
+    const drives = within(screen.getByRole("list", { name: "Drives" }));
+    expect(drives.getAllByText("Samsung SSD 990 PRO 2TB")).toHaveLength(1);
+    expect(screen.getAllByText("Samsung SSD 990 PRO 2TB")).toHaveLength(1);
+  });
+
+  it("keeps the title Storage on a laptop with one drive, with that drive's card under it", async () => {
+    localStorage.setItem("rig.pc", "demo-comet");
+    await openStorage();
+    const title = await screen.findByRole("heading", { level: 1 });
+    expect(title.textContent).toBe("Storage");
+    expect(document.querySelector(".part-kind")).toBeNull();
+    expect(within(screen.getByRole("list", { name: "Drives" })).getAllByRole("listitem")).toHaveLength(1);
+  });
+
   it("opens the storage part on its drives, Windows' drive first", async () => {
     await openStorage();
     expect(screen.getByRole("tab", { name: "Drives", selected: true })).toBeTruthy();
     const drives = within(screen.getByRole("list", { name: "Drives" })).getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     expect(drives).toEqual(["Samsung SSD 990 PRO 2TB", "ST4000DM004-2U9104"]);
+    openDetails();
     expect(screen.getByText(/Folders measured 3 hours ago/)).toBeTruthy();
   });
 
   it("splits each drive by what fills it, naming the biggest things", async () => {
     await openStorage();
+    openDetails();
     const c = within(screen.getByRole("list", { name: "What fills Samsung SSD 990 PRO 2TB" }));
     expect(c.getAllByRole("listitem").map((li) => li.querySelector(".sm-fill-name")?.textContent)).toEqual(["Your files", "Games", "Apps", "Windows", "Page and sleep files", "Other"]);
     expect(c.getByText("Baldur's Gate 3, Counter-Strike 2, Rocket League")).toBeTruthy();
@@ -41,34 +70,36 @@ describe("Storage map", () => {
 
   it("shows each drive's health beside it, and says what Windows doesn't report", async () => {
     await openStorage();
+    expect(screen.getAllByText("Healthy")).toHaveLength(2);
+    openDetails();
     const ssd = within(screen.getByRole("group", { name: "Health of Samsung SSD 990 PRO 2TB" }));
-    expect(ssd.getByText("98%")).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Drives" })).getByText("98%")).toBeTruthy();
     expect(ssd.getByText("14.2 TB")).toBeTruthy();
     expect(ssd.getByText("3,120 hours, about 4 months")).toBeTruthy();
-    // Once in the list of all drives at the top, once beside each drive's map.
-    expect(screen.getAllByText("Healthy")).toHaveLength(4);
     const hdd = within(screen.getByRole("list", { name: "What Windows doesn't tell Rig about ST4000DM004-2U9104" }));
     expect(hdd.getByText("Wear: hard drives don't count it")).toBeTruthy();
   });
 
-  it("lists every drive on one line at the top, the one Windows runs from first", async () => {
+  it("lists every drive beside them in 3D, the one Windows runs from first", async () => {
     await openStorage();
-    const rows = within(screen.getByRole("list", { name: "All drives" })).getAllByRole("button");
-    expect(rows.map((r) => r.getAttribute("aria-label")?.split(":")[0])).toEqual(["Samsung SSD 990 PRO 2TB", "ST4000DM004-2U9104"]);
-    expect(rows[0].getAttribute("aria-label")).toMatch(/% used, .* free, Healthy\. Show its map$/);
+    const drives = within(screen.getByRole("list", { name: "Drives" }));
+    expect(drives.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Samsung SSD 990 PRO 2TB", "ST4000DM004-2U9104"]);
+    expect(drives.getAllByText("Healthy")).toHaveLength(2);
   });
 
   it("measures again in the background, and says so while it runs", async () => {
     await openStorage();
+    openDetails();
     fireEvent.click(screen.getByRole("button", { name: "Measure again" }));
     expect(await screen.findByText(/Measuring folders now/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Measuring…" }) as HTMLButtonElement).disabled).toBe(true);
   });
   it("counts each drive's free space in the games on it, and offers one game to move to the roomier drive", async () => {
     await openStorage();
-    expect(screen.getByText("Room for about 4 more big games")).toBeTruthy();
+    expect(screen.getByText(whole("Room for about 4 more big games"))).toBeTruthy();
     expect(screen.getByText("726 GB free: 4 installs the size of Baldur's Gate 3 (148 GB), with 134 GB to spare.")).toBeTruthy();
-    expect(screen.getByText("Room for about 8 more big games")).toBeTruthy();
+    expect(screen.getByText(whole("Room for about 8 more big games"))).toBeTruthy();
+    openDetails();
     // Only C: has a roomier drive to move to.
     const move = within(screen.getByRole("list", { name: "Move one thing to D:" }));
     expect(move.getByText("Move Baldur's Gate 3 to D:")).toBeTruthy();
@@ -84,11 +115,13 @@ describe("Free up space", () => {
   it("lists what's safe to clear under the drives, with what each frees and the steps behind Details", async () => {
     await openStorage();
     const section = within((await screen.findByRole("heading", { name: "Free up space" })).closest("section")!);
-    expect(await section.findByText("You could free about 38 GB")).toBeTruthy();
-    expect(section.getByText(/Games you haven't played and old downloads hold 321 GB more\./)).toBeTruthy();
+    expect(await section.findByText(whole("You could free about 38 GB"))).toBeTruthy();
+    expect(section.getByRole("button", { name: "3 bigger things to check yourself, 321 GB" })).toBeTruthy();
     const safe = within(section.getByRole("list", { name: "Safe to clear" }));
+    expect(safe.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent)).toEqual(["Previous version of Windows", "Temporary files", "Windows Update files"]);
+    fireEvent.click(section.getByRole("button", { name: "Show all 7" }));
     expect(safe.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent)).toEqual([
-      "Previous version of Windows", "Temporary files", "Windows Update files", "Delivery Optimization files", "Recycle Bin", "Crash reports", "Picture previews", "Let Windows clear these by itself",
+      "Previous version of Windows", "Temporary files", "Windows Update files", "Delivery Optimization files", "Recycle Bin", "Crash reports", "Picture previews",
     ]);
     expect(safe.getByText("18 GB")).toBeTruthy();
     fireEvent.click(safe.getByRole("button", { name: "Details: Previous version of Windows" }));
@@ -101,6 +134,7 @@ describe("Free up space", () => {
 
   it("lists games not played in months as uninstalls from their launcher, never as files to delete", async () => {
     await openStorage();
+    fireEvent.click(await screen.findByRole("button", { name: "3 bigger things to check yourself, 321 GB" }));
     const look = within(await screen.findByRole("list", { name: "Look first" }));
     expect(look.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent)).toEqual(["Microsoft Flight Simulator", "Red Dead Redemption 2", "Old downloads"]);
     expect(look.getByText("Last played 7 months ago")).toBeTruthy();
@@ -113,12 +147,10 @@ describe("Free up space", () => {
   it("turns on Storage Sense only through its own card: read first, applied once approved, and in Changes after", async () => {
     const client = await openStorage();
     const before = (await client.changes("demo-atlas")).length;
-    fireEvent.click(await screen.findByRole("button", { name: "Turn on…" }));
-    const review = await screen.findByRole("button", { name: "Review" });
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on Storage Sense…" }));
+    const apply = await screen.findByRole("button", { name: "Turn on" }) as HTMLButtonElement;
     // Nothing has changed yet: the card shows what's there now and waits.
     expect(await client.changes("demo-atlas")).toHaveLength(before);
-    fireEvent.click(review);
-    const apply = screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
     await waitFor(() => expect(apply.disabled).toBe(false));
     fireEvent.click(apply);
     expect(await screen.findByText("Storage Sense is on")).toBeTruthy();
@@ -126,6 +158,21 @@ describe("Free up space", () => {
     expect(made).toHaveLength(before + 1);
     expect(made[0]).toMatchObject({ by: "you", status: "applied" });
     expect(screen.getByRole("button", { name: /Undo/ })).toBeTruthy();
+  });
+
+  it("shows Storage Sense's change as the setting now and after, with the scripts folded away", async () => {
+    await openStorage();
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on Storage Sense…" }));
+    const card = within(await screen.findByRole("region", { name: "Storage Sense" }));
+    const row = await card.findByRole("row", { name: /Storage Sense/ });
+    await waitFor(() => expect(row.textContent).toBe("Storage SenseOff→On"));
+    expect(card.getByText("Rig saves the current value first, so you can undo this.")).toBeTruthy();
+    expect(card.getByRole("button", { name: "Not now" })).toBeTruthy();
+    // The registry path and the scripts are there to read, behind one closed fold, and no bare warning chip leads.
+    const runs = card.getByText("Show what runs").closest("details")!;
+    expect(runs.open).toBe(false);
+    expect(within(runs).getAllByText(/StorageSense\\Par/).length).toBeGreaterThan(0);
+    expect(card.queryByText("Check first")).toBeNull();
   });
 
   it("says where it works on the website, and offers to ask instead", async () => {

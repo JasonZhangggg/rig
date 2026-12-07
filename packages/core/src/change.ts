@@ -426,6 +426,24 @@ export function stepsTitle(steps: Step[]): string {
   }
 }
 
+/** Past-tense verbs Rig's own titles start with, and how a question asks for them. */
+const NOT_VERB = new Set(["Windows", "Settings", "Updates", "Drivers", "Apps", "Files", "Fans", "Games"]);
+const ASK_VERB: Record<string, string> = { Turned: "Turn", Changed: "Change", Capped: "Cap", Removed: "Remove", Kept: "Keep", Ran: "Run", Restarted: "Restart", Set: "Set", Let: "Let", Cleared: "Clear", Installed: "Install", Updated: "Update", Stopped: "Stop", Started: "Start" };
+
+/**
+ * A change's title as the question before it's made: "Turned off 5 startup apps" asks "Turn off 5 startup apps". Titles
+ * that start "Shows…" or "Turns…" (a command's own words) ask "Show…" and "Turn…". Anything else stays as it is.
+ */
+export function askTitle(title: string): string {
+  const [first = "", ...rest] = title.split(" ");
+  const tail = rest.length ? ` ${rest.join(" ")}` : "";
+  if (ASK_VERB[first]) return ASK_VERB[first] + tail;
+  if (NOT_VERB.has(first)) return title;
+  if (/^[A-Z][a-z]+(ches|shes|sses|xes)$/.test(first)) return first.slice(0, -2) + tail;
+  if (/^[A-Z][a-z]+[^su]s$/.test(first)) return first.slice(0, -1) + tail;
+  return title;
+}
+
 /** The step as the helper stores and checks it, or what is wrong with it. */
 export function canonicalStep(step: HelperStep): HelperStep | string {
   switch (step.kind) {

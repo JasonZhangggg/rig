@@ -84,6 +84,8 @@ describe("Games", () => {
     const row = within(await screen.findByRole("list", { name: "Games" })).getAllByRole("button")[0];
     fireEvent.click(row);
     const sessions = await screen.findByRole("list", { name: "Sessions" });
+    // The dashed line's key says what the limit means, in the words the part page uses.
+    expect(within(screen.getByRole("region", { name: "Sessions chart" })).getByText("Slows down")).toBeTruthy();
     const live = () => screen.getByRole("region", { name: "Sessions chart" }).querySelector("[aria-live]")!.textContent!;
     let charted = 0;
     for (const button of within(sessions).getAllByRole("button")) {
@@ -103,7 +105,8 @@ describe("Games", () => {
     await screen.findByText("Games this month");
     fireEvent.click(within(await screen.findByRole("list", { name: "Games" })).getAllByRole("button").find((r) => r.textContent!.includes("Cyberpunk 2077"))!);
     const heat = await screen.findByRole("region", { name: "When it got hot" });
-    expect(within(heat).getByRole("heading", { name: "Cyberpunk 2077 gets hot sooner" })).toBeTruthy();
+    // The head says how it went, under the game name; the card says what changed.
+    expect(screen.getByRole("heading", { level: 1, name: "Cyberpunk 2077" }).parentElement!.textContent).toContain("Cyberpunk 2077 gets hot sooner");
     expect(within(heat).getByText("Getting worse")).toBeTruthy();
     expect(heat.textContent).toMatch(/now gets hot about \d+ minutes in\. (Two|Three|Four|Five) weeks earlier it (took about|stayed under)/);
     expect(heat.textContent).toMatch(/most likely cooling less well/);
@@ -133,7 +136,8 @@ describe("Games", () => {
     await screen.findByText("Games this month");
     fireEvent.click(within(await screen.findByRole("list", { name: "Games" })).getAllByRole("button").find((r) => r.textContent!.includes("Baldur's Gate 3"))!);
     const heat = await screen.findByRole("region", { name: "When it got hot" });
-    expect(within(heat).getByRole("heading", { name: "The graphics card stayed cool" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Baldur's Gate 3" }).parentElement!.textContent).toContain("The graphics card stayed cool");
+    expect(within(heat).queryByText("Getting worse")).toBeNull();
     expect(within(heat).queryByRole("list", { name: "What to do" })).toBeNull();
     expect(within(heat).getByRole("list", { name: "Sessions" }).querySelector(".hq-hot")).toBeNull();
   });
@@ -169,8 +173,13 @@ describe("Games", () => {
     expect(within(loud).getByText("Over the limit")).toBeTruthy();
     fireEvent.click(loud);
     expect(await screen.findByRole("heading", { level: 1, name: "Loud Game" })).toBeTruthy();
-    const figures = screen.getByRole("group", { name: "Key figures" });
-    expect(within(figures).getByText("Hottest moment").parentElement!.textContent).toMatch(/over the limit\./);
+    // The page's sentence says how far over the limit it peaked; when sits among the key figures beside it.
+    expect(document.querySelector(".gm-lede .lede")!.textContent).toMatch(/peaked at \d+°C, \d+° over the limit\.$/);
+    expect(within(screen.getByLabelText("Key figures")).getByText("Hottest moment")).toBeTruthy();
+    // The hottest moment is a time, with its day small under it, so the big figure fits on one line.
+    const peak = within(screen.getByLabelText("Key figures")).getByText("Hottest moment").closest("div")!;
+    expect(peak.querySelector(".n")!.textContent).toMatch(/^\d{1,2}:\d{2}/);
+    expect(peak.querySelector(".fact-note")!.textContent).toMatch(/[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+/);
   });
 
   it("says no games are recorded yet on a PC without history", async () => {
@@ -188,6 +197,40 @@ describe("Games", () => {
     await openGames(client);
     expect(await screen.findByText("No games this week")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show the month" })).toBeTruthy();
+  });
+
+  it("says the games couldn't load, not that there are none, and tries again", async () => {
+    const client = new DemoClient();
+    const real = client.history.bind(client);
+    let fail = true;
+    client.history = async (...args) => { if (fail) throw new Error("offline"); return real(...args); };
+    await openGames(client);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/Rig couldn't load your games just now/);
+    expect(screen.queryByText("No games recorded yet")).toBeNull();
+    fail = false;
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("list", { name: "Games" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the latest session on the chart after switching a game to the month", async () => {
+    await openGames();
+    fireEvent.click(within(await screen.findByRole("list", { name: "Games" })).getAllByRole("button").find((r) => r.textContent!.includes("Cyberpunk 2077"))!);
+    await screen.findByRole("heading", { level: 1, name: "Cyberpunk 2077" });
+    fireEvent.click(screen.getByRole("button", { name: "Month" }));
+    await waitFor(() => expect(within(screen.getByRole("list", { name: "Sessions" })).getAllByRole("button").length).toBeGreaterThan(1));
+    const rows = within(screen.getByRole("list", { name: "Sessions" })).getAllByRole("button");
+    expect(rows[rows.length - 1].getAttribute("aria-pressed")).toBe("true");
+    expect(rows[0].getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("says when a game's address isn't one Rig has seen, after looking through the month", async () => {
+    location.hash = "games/no-such-game";
+    render(<RigApp client={new DemoClient()} />);
+    expect(await screen.findByText("Rig hasn't seen that game in the last 30 days.")).toBeTruthy();
+    expect(screen.getByText("Games this month")).toBeTruthy();
+    expect(location.hash).toBe("#games");
   });
 
   it("writes differences as differences in °F", () => {

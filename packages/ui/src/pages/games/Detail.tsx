@@ -2,12 +2,13 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { heatTrend, type Game, type GameLibrary, type GameNote, type GameSession, type GameStats, type TempSubject } from "@rig/core";
 import { LineChart } from "../../chart";
 import { Icon } from "../../components/common";
-import { Figure } from "../../components/Figure";
+import { Lede, LedeBlock, N, numbered } from "../../components/Lede";
+import { HeatLine } from "../../components/HeatLine";
 import { useActions, useStillPC, useTempUnit } from "../../state";
-import { HeatSooner } from "./HeatSooner";
+import { HeatSooner, heatHeadline, minutes } from "./HeatSooner";
 import { headroomWords, sessionCount } from "./Library";
 import { Tuning } from "./Tuning";
-import { ago, cap, day, hours, longDay, moment, noteText, partName, temp, timeRange } from "./words";
+import { ago, cap, clock, day, hours, longDay, noteText, partName, temp, timeRange } from "./words";
 
 interface Props {
   game: GameStats;
@@ -27,16 +28,19 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
   const unit = useTempUnit();
   const part = partName(library.subject);
   const { sessions } = game;
-  // The session on the chart, and the moment its readout holds: the session's peak unless a note pointed at another.
-  const [picked, setPicked] = useState<{ i: number; at?: number }>({ i: sessions.length - 1 });
-  const shown = sessions[Math.min(picked.i, sessions.length - 1)];
+  // The session on the chart, by when it started, and the moment its readout holds: the session's peak unless a note
+  // pointed at another. Until one is picked it's the latest, whichever range the sessions came from.
+  const [picked, setPicked] = useState<{ from?: number; at?: number }>({});
+  const shown = sessions.find((s) => s.from === picked.from) ?? sessions[sessions.length - 1];
   const trend = useMemo(() => heatTrend(sessions, library.subject, library.limit), [sessions, library.subject, library.limit]);
-  const chartRef = useRef<HTMLElement>(null);
+  const chartRef = useRef<HTMLDivElement>(null);
+  const latest = trend.sessions[trend.sessions.length - 1];
+  const status = heatHeadline(game.name, trend, library.subject, temp(trend.bands.hot, unit));
   /** Opens the session holding a moment Rig noted, with the readout on it. */
   const showMoment = (at: number) => {
-    const i = sessions.findIndex((s) => at >= s.from && at <= s.to);
-    if (i < 0) return;
-    setPicked({ i, at });
+    const s = sessions.find((x) => at >= x.from && at <= x.to);
+    if (!s) return;
+    setPicked({ from: s.from, at });
     chartRef.current?.scrollIntoView({ block: "nearest" });
   };
   const question = `How can I make ${game.name} run better and cooler on ${pc.name}? While I play, the ${part} is usually ${temp(game.typical, unit)} and peaks at ${temp(game.peak, unit)}, and its safe limit is ${temp(library.limit, unit)}.`;
@@ -47,31 +51,54 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
         <div>
           <button type="button" className="btn ghost sm gm-back" onClick={onBack}><Icon d="M12 4 6 10l6 6" />All games</button>
           <h1>{game.name}</h1>
-          <p className="sub">{hours(game.hours)} over {sessionCount(sessions.length)} {when}, last played {ago(game.lastPlayed)}.</p>
+          {/* One line: how its heat went, Rig's note on it. */}
+          <p className={`gm-status${status.look ? " look" : ""}`}>{status.text}</p>
         </div>
         <div className="gm-actions">
           {range}
-          <button type="button" className="btn primary" onClick={() => ask(question)}>Ask about this game</button>
+          {/* Filled only when there are no settings to try, whose How to set these is then the next step. */}
+          <button type="button" className={`btn${tuning?.settings.length ? "" : " primary"}`} onClick={() => ask(question)}>Ask about this game</button>
         </div>
       </div>
 
-      <div className="figs" role="group" aria-label="Key figures">
-        <Figure label="Hottest moment" figure={temp(game.peak, unit)} warn={game.headroom != null && game.headroom <= 0}
-          note={[game.peakAt != null && moment(game.peakAt), game.headroom != null && cap(headroomWords(game.headroom, unit))].filter(Boolean).map((t) => `${t}.`).join(" ") || "While you played."} />
-        <Figure label="Typical while playing" figure={temp(game.typical, unit)} note={`The ${part} most of the time.`} />
-        <Figure label="Safe limit" figure={temp(library.limit, unit)} note={`Above it, the ${part} slows itself down.`} />
-      </div>
+      {/* The lede: how hot the game ran, in a sentence; when it peaked, how soon it got hot and the limit beside it. */}
+      <LedeBlock className="gm-lede" factsLabel="Key figures" facts={[
+        { key: "peak", label: "Hottest moment", value: game.peakAt != null ? clock(game.peakAt) : "While you played", note: game.peakAt != null ? day(game.peakAt) : undefined },
+        { key: "hot", label: "Time to get hot", value: latest?.hotAfter == null ? "Never" : minutes(latest.hotAfter), tone: latest?.hotAfter != null && "know",
+          note: latest?.hotAfter == null ? `Last session stayed under ${temp(trend.bands.hot, unit)}.` : `Last session. Hot is ${temp(trend.bands.hot, unit)} and up.` },
+        { key: "limit", label: "Its limit", value: temp(library.limit, unit) },
+      ]}>
+        <div className="lede-main">
+        <Lede>
+          {cap(`the ${part}`)} sat at <N>{temp(game.typical, unit)}</N> most of the time and peaked at{" "}
+          <N tone={game.headroom != null && game.headroom <= 0 ? "look" : game.peak != null && game.peak >= trend.bands.hot ? "know" : null}>{temp(game.peak, unit)}</N>
+          {game.headroom != null && <>, {numbered(headroomWords(game.headroom, unit), { tone: game.headroom <= 0 && "look" })}</>}.
+        </Lede>
+        {/* The game's heat on one line: its hottest moment riding it, what's typical as a tick, the limit past which it's darker. */}
+        {game.peak != null && (
+          <HeatLine
+            now={game.peak} limit={library.limit} hue={`var(--p-${library.subject})`} look={game.headroom != null && game.headroom <= 0}
+            lo={Math.floor((Math.min(game.typical ?? 60, game.peak, 70) - 22) / 10) * 10} hi={Math.max(library.limit + 6, game.peak + 3)}
+            ticks={game.typical == null ? [] : [game.typical]}
+            text={`Peaked at ${temp(game.peak, unit)}${game.typical != null ? `, ${temp(game.typical, unit)} most of the time` : ""}, on a line up to its ${temp(library.limit, unit)} limit.`}
+          />
+        )}
+        </div>
+      </LedeBlock>
 
+      {/* One card: every session as squares, then the one picked on the chart. */}
+      <section className="card card-pad gm-sessions" aria-label="When it got hot">
       <HeatSooner game={game.name} trend={trend} subject={library.subject} limit={library.limit} shown={shown.from}
-        onPick={(from) => { setPicked({ i: sessions.findIndex((s) => s.from === from) }); chartRef.current?.scrollIntoView({ block: "nearest" }); }} />
+        onPick={(from) => { setPicked({ from }); chartRef.current?.scrollIntoView({ block: "nearest" }); }} />
+      <p className="faint gm-played">{hours(game.hours)} over {sessionCount(sessions.length)} {when}, last played {ago(game.lastPlayed)}.</p>
 
-      <section ref={chartRef} className="card card-pad gm-sessions" aria-label="Sessions chart">
+      <div ref={chartRef} className="gm-chart" role="region" aria-label="Sessions chart">
         <div className="gm-sess-head">
           <h2>{longDay(shown.from)}, {timeRange(shown.from, shown.to)}</h2>
           <div className="legend">
             {library.subject === "gpu" && <span><i className="lg-cpu" />Processor</span>}
             <span><i className="lg-gpu" />{cap(part)}</span>
-            <span><i className="lg-limit" />Safe limit</span>
+            <span><i className="lg-limit" />Slows down</span>
           </div>
         </div>
         <SessionChart s={shown} subject={library.subject} limit={library.limit} at={picked.at} />
@@ -81,6 +108,7 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
             <ul>{game.notes.map((n) => <li key={n.kind}><Note n={n} subject={library.subject} onShow={showMoment} /></li>)}</ul>
           </div>
         )}
+      </div>
       </section>
 
       {tuning && <Tuning game={tuning} />}

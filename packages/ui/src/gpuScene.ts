@@ -9,6 +9,7 @@ import { plugPinout, type GpuOutput, type GpuPlug, type GpuPorts, type GpuShape,
 import { canvasTex, gpuPlugAt, isSharedTexture, makeGpu, mm, realMaterial, type Kit } from "./parts3d";
 import { INTRO_DELAY, INTRO_FROM, INTRO_MS, pinInk, soft } from "./boardScene";
 import { reducedMotion } from "./appearance";
+import { makeTable, type TableTones } from "./table3d";
 import { bakeRoom, redrawOnRestore } from "./room3d";
 
 /** What the pointer is over: an output or a plug, and the pin when it's over one, with the pointer's place in the view. */
@@ -76,8 +77,8 @@ interface Node {
   plug?: GpuPlug; pinout?: PlugPinout;
 }
 
-export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPorts, opts: { accent?: string; onHover?: (h: GpuHover | null) => void; /** Opens zooming in, as the close-up takes over from the 3D PC. */ intro?: boolean } = {}): GpuScene {
-  const accent = new THREE.Color(opts.accent ?? "#E6D3A3");
+export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPorts, opts: { accent?: string; table?: TableTones; onHover?: (h: GpuHover | null) => void; /** Opens zooming in, as the close-up takes over from the 3D PC. */ intro?: boolean } = {}): GpuScene {
+  const accent = new THREE.Color(opts.accent ?? "#8A8F98");
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -126,6 +127,13 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(L * 1.3, T * 3.2), new THREE.MeshBasicMaterial({ map: shadowTex(), transparent: true, depthWrite: false, opacity: 0.5 }));
   shadow.position.set(L / 2, -T / 2, -0.09);
   body.add(shadow);
+  // The tabletop the card stands on, just under its shadow; its front edge faces you.
+  const table = makeTable("z");
+  const TT = Math.max(0.012, L * 0.04);
+  table.mesh.scale.set(L * 1.12, Math.max(T * 4.5, L * 0.38), TT);
+  table.mesh.position.set(0, -T * 0.4, -Hc / 2 - 0.09 - TT / 2 - 0.001);
+  table.setTones(opts.table);
+  root.add(table.mesh);
 
   const steel = realMaterial("#c7cacf", { metal: 0.95, rough: 0.3 });
   const cavity = realMaterial("#0e0f11", { rough: 0.8 });
@@ -373,12 +381,13 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
       box.expandByObject(focused.group);
       dir = new THREE.Vector3(-0.18, 1, 0.42);
     } else {
-      box.setFromObject(body);
+      // The card and the tabletop under it, so the table's front edge stays in view.
+      box.setFromObject(root);
       dir = new THREE.Vector3(-0.95, 0.32, 0.72);
     }
     box.getCenter(target);
     const radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, focused ? 0.12 : 0.3);
-    const fit = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * (focused ? 1.15 : 0.92);
+    const fit = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * (focused ? 1.15 : 0.74);
     camGoal.copy(target).addScaledVector(dir.normalize(), fit / Math.min(1, camera.aspect));
   }
 

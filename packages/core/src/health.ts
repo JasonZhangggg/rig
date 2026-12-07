@@ -78,7 +78,7 @@ export function findings(input: HealthInput): Finding[] {
       else if (!byDesign) add({ id: "cpu-hot", category: "Temperatures", weight: 40, severity: "bad", part: "cpu", confidence: "sure", evidence: seen, title: `Processor is at its ${lim}°C limit`, body: `It's at ${t}°C and will slow itself down to cool off, which is called throttling. ${airCheck}`, action: "Ask what to do", go: "chat", ask: `My processor is at ${t}°C. What should I do?` });
     } else if (ct.value >= lim - 8 && !byDesign) {
       add({ id: "cpu-warm", category: "Temperatures", weight: 15, severity: "warn", part: "cpu", confidence: "sure", evidence: seen,
-        title: `Processor runs warm at ${t}°C`,
+        title: `Processor runs warm at ${t}°C`, figure: { value: t, unit: "°C", at: "now", than: { label: "limit", value: lim } },
         body: l != null && l <= REST_LOAD ? `That's ${Math.round(lim - ct.value)}° under its ${lim}°C limit with only ${l}% load, which is warm for a processor at rest. ${laptop ? "Check that the vents are clear and the fan spins." : "Check the cooler and the vents."}` : `That's ${Math.round(lim - ct.value)}° under its ${lim}°C limit. Fine for short bursts, but worth a look if it stays there.`,
         action: "Ask about it", go: "chat", ask: `My processor runs at ${t}°C. Is that okay?`,
         fix: laptop && facts && facts.maxProcessorState.ac === 100 ? [{ kind: "power.maxProcessorState", ac: 99, dc: 99 }] : undefined });
@@ -89,24 +89,24 @@ export function findings(input: HealthInput): Finding[] {
   if (gpu && gt?.value != null) {
     const lim = gpuLimit(gpu.vendor);
     const evidence = [`${gt.name} ${Math.round(gt.value)}°C, limit ${lim}°C`];
-    if (gt.value >= lim) add({ id: "gpu-hot", category: "Temperatures", weight: 35, severity: "bad", confidence: "sure", evidence, title: `Graphics card is at its ${lim}°C limit`, body: `It's at ${Math.round(gt.value)}°C and will lower its speed to cool off, which is called throttling. ${laptop ? "Dust in the fans or blocked vents is the usual cause. Keep it on a hard, flat surface." : "Dust on the intake filters is the usual cause."}`, action: "Ask what to do", part: "gpu", go: "chat", ask: `My graphics card is at ${Math.round(gt.value)}°C. What should I do?` });
-    else if (gt.value >= lim - 6) add({ id: "gpu-warm", category: "Temperatures", weight: 12, severity: "warn", confidence: "sure", evidence, title: `Graphics card runs warm at ${Math.round(gt.value)}°C`, body: `${Math.round(lim - gt.value)}° under its limit. If it's warmer than it used to be at the same settings, dust is the usual cause.`, action: "Ask about it", part: "gpu", go: "chat", ask: `My graphics card runs at ${Math.round(gt.value)}°C while gaming. Is that okay?` });
+    if (gt.value >= lim) add({ id: "gpu-hot", category: "Temperatures", weight: 35, severity: "bad", confidence: "sure", evidence, title: `Graphics card is at its ${lim}°C limit`, figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "limit", value: lim } }, body: `It's at ${Math.round(gt.value)}°C and will lower its speed to cool off, which is called throttling. ${laptop ? "Dust in the fans or blocked vents is the usual cause. Keep it on a hard, flat surface." : "Dust on the intake filters is the usual cause."}`, action: "Ask what to do", part: "gpu", go: "chat", ask: `My graphics card is at ${Math.round(gt.value)}°C. What should I do?` });
+    else if (gt.value >= lim - 6) add({ id: "gpu-warm", category: "Temperatures", weight: 12, severity: "warn", confidence: "sure", evidence, title: `Graphics card runs warm at ${Math.round(gt.value)}°C`, figure: { value: Math.round(gt.value), unit: "°C", at: "now", than: { label: "limit", value: lim } }, body: `${Math.round(lim - gt.value)}° under its limit. If it's warmer than it used to be at the same settings, dust is the usual cause.`, action: "Ask about it", part: "gpu", go: "chat", ask: `My graphics card runs at ${Math.round(gt.value)}°C while gaming. Is that okay?` });
   }
 
   // Storage: each opens the storage map's Free up space list.
   for (const v of inv.volumes) {
     const free = pct(v.freeGb, v.sizeGb);
-    if (free < 10) add({ id: `vol-${v.letter}`, category: "Storage", weight: 25, severity: "warn", title: `Drive ${v.letter} is nearly full`, body: `${Math.round(v.freeGb)} GB free of ${Math.round(v.sizeGb)} GB. Windows slows down and updates can fail below 10% free.`, action: "See what to clear", part: "ssd", go: "pc", tab: "drives", ask: `Drive ${v.letter} only has ${Math.round(v.freeGb)} GB free. What can I safely remove?` });
-    else if (free < 15) add({ id: `vol-${v.letter}`, category: "Storage", weight: 8, severity: "info", title: `Drive ${v.letter} is getting full`, body: `${Math.round(v.freeGb)} GB free of ${Math.round(v.sizeGb)} GB.`, action: "See what to clear", part: "ssd", go: "pc", tab: "drives", ask: `How can I free up space on drive ${v.letter}?` });
+    if (free < 10) add({ id: `vol-${v.letter}`, category: "Storage", weight: 25, severity: "warn", title: `Drive ${v.letter} is nearly full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${Math.round(v.freeGb)} GB free of ${Math.round(v.sizeGb)} GB. Windows slows down and updates can fail below 10% free.`, action: "See what to clear", part: "ssd", go: "pc", tab: "drives", ask: `Drive ${v.letter} only has ${Math.round(v.freeGb)} GB free. What can I safely remove?` });
+    else if (free < 15) add({ id: `vol-${v.letter}`, category: "Storage", weight: 8, severity: "info", title: `Drive ${v.letter} is getting full`, figure: { value: Math.round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: Math.round(v.sizeGb) } }, body: `${Math.round(v.freeGb)} GB free of ${Math.round(v.sizeGb)} GB.`, action: "See what to clear", part: "ssd", go: "pc", tab: "drives", ask: `How can I free up space on drive ${v.letter}?` });
   }
   // Life left as the drive reports it. 80% left still means years of use, so only the last fifth counts.
   for (const d of inv.disks) {
-    if (d.healthPercent != null && d.healthPercent < WEAR_LOW) add({ id: `disk-${d.model}`, category: "Storage", weight: d.healthPercent < WEAR_CRITICAL ? 35 : 25, severity: d.healthPercent < WEAR_CRITICAL ? "bad" : "warn", confidence: "sure", evidence: [`Life left ${d.healthPercent}%${d.writtenTb != null ? `, ${d.writtenTb} TB written` : ""}`], title: `${d.model} is wearing out`, body: `It reports ${d.healthPercent}% of its life left. Keep a backup of anything important and plan a replacement.`, action: "See upgrades", part: "ssd", go: "upgrades" });
+    if (d.healthPercent != null && d.healthPercent < WEAR_LOW) add({ id: `disk-${d.model}`, category: "Storage", weight: d.healthPercent < WEAR_CRITICAL ? 35 : 25, severity: d.healthPercent < WEAR_CRITICAL ? "bad" : "warn", confidence: "sure", evidence: [`Life left ${d.healthPercent}%${d.writtenTb != null ? `, ${d.writtenTb} TB written` : ""}`], title: `${d.model} is wearing out`, figure: { value: d.healthPercent, unit: "%", at: "life left" }, body: `It reports ${d.healthPercent}% of its life left. Keep a backup of anything important and plan a replacement.`, action: "See upgrades", part: "ssd", go: "upgrades" });
   }
 
   // Memory pressure
   const mem = findSensor(snap, "memory", "load", /memory$|^memory/i);
-  if (mem?.value != null && mem.value >= 90) add({ id: "mem-full", category: "Startup and speed", weight: 15, severity: "warn", title: `Memory is ${Math.round(mem.value)}% full`, body: "Apps will start to slow down as Windows moves things to disk.", action: "Ask what's using it", part: "ram", go: "chat", ask: "My memory is almost full. What's using it?" });
+  if (mem?.value != null && mem.value >= 90) add({ id: "mem-full", category: "Startup and speed", weight: 15, severity: "warn", title: `Memory is ${Math.round(mem.value)}% full`, figure: { value: Math.round(mem.value), unit: "%", at: "in use" }, body: "Apps will start to slow down as Windows moves things to disk.", action: "Ask what's using it", part: "ram", go: "chat", ask: "My memory is almost full. What's using it?" });
 
   // Startup apps
   // Eight or more, or a few Rig knows open fine when started by hand.
@@ -115,7 +115,7 @@ export function findings(input: HealthInput): Finding[] {
   if (on.length >= 8 || canGo >= 3) add({
     id: "startup", category: "Startup and speed", weight: 10, severity: "info", title: `${on.length} apps start with Windows`,
     body: canGo ? `Each one slows startup a little and keeps running in the background. Rig suggests turning off ${canGo} of them.` : "Each one slows startup a little and keeps running in the background.",
-    action: "Review startup apps", go: "chat", open: "startup", ask: "Which of my startup apps can I safely turn off?",
+    action: "See startup apps", go: "chat", open: "startup", ask: "Which of my startup apps can I safely turn off?",
   });
 
   // Screens below their best refresh rate
@@ -128,7 +128,7 @@ export function findings(input: HealthInput): Finding[] {
   if (b?.designWh && b.fullWh) {
     const wear = Math.min(100, pct(b.fullWh, b.designWh));
     // The replacement is on the battery's own Upgrade tab: the Upgrades page lists parts to buy, and a laptop's are only storage.
-    if (wear < 70) add({ id: "battery", category: "Battery", weight: 30, severity: "warn", confidence: "sure", evidence: [`Holds ${b.fullWh} Wh of its original ${b.designWh} Wh${b.cycles ? ` after ${b.cycles} charge cycles` : ""}`], title: `Battery holds ${wear}% of its original charge`, body: "Most people replace it around this point. Rig can find the right part for your model.", action: "See replacement", part: "battery", go: "pc", tab: "upgrade" });
+    if (wear < 70) add({ id: "battery", category: "Battery", weight: 30, severity: "warn", confidence: "sure", evidence: [`Holds ${b.fullWh} Wh of its original ${b.designWh} Wh${b.cycles ? ` after ${b.cycles} charge cycles` : ""}`], title: `Battery holds ${wear}% of its original charge`, figure: { value: wear, unit: "%", at: "of its first charge" }, body: "Most people replace it around this point. Rig can find the right part for your model.", action: "See replacement", part: "battery", go: "pc", tab: "upgrade" });
   }
 
   // A sleep that used a lot of the battery, only when it clearly did: Battery life lists every sleep.

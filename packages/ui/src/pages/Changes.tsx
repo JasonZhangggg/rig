@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fixSteps, type AppliedStep, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type StepOutcome } from "@rig/core";
 import { DiffTable, StatusChip } from "../components/common";
-import { nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../components/change";
+import { applyWord, nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../components/change";
 import { TURN_BACK_ON } from "../components/change/native";
 import { Countdown } from "../components/change/Revert";
 import { DayLabel, Row, Rows } from "../components/Rows";
@@ -13,6 +13,13 @@ import { dateText } from "../dateText";
 import { whileShown } from "../whileShown";
 
 type CommandApplied = Extract<AppliedStep, { step: CommandStep }>;
+
+/** How many changes show before "Show all". */
+const FIRST = 10;
+/** The filter appears once there are this many changes to filter. */
+const FILTER_AT = 6;
+
+const stepsKey = (steps: readonly unknown[]) => JSON.stringify(steps);
 
 const midnight = (t: number | Date) => new Date(t).setHours(0, 0, 0, 0);
 const clock = (iso: string) => dateText(new Date(iso), { hour: "numeric", minute: "2-digit" });
@@ -42,30 +49,70 @@ export function Changes() {
   const [filter, setFilter] = useState<Filter>("all");
   const any = data.changes.length > 0;
   const list = data.changes.filter((c) => filter === "all" || c.status === filter);
-  const fixes = bySeverity((pc.issues ?? []).filter((i) => i.fix?.length));
+  // A fix you undid shows once, as Redo on its change, not again here.
+  const undone = new Set(data.changes.filter((c) => c.status === "undone").map((c) => stepsKey(c.applied.map((a) => a.step))));
+  const fixes = bySeverity((pc.issues ?? []).filter((i) => i.fix?.length && !undone.has(stepsKey(fixSteps(i.fix)))));
   const rows = usePreviews(fixes);
+  const [all, setAll] = useState(false);
+  const logRef = useRef<HTMLElement>(null);
+  const opened = useBackFromSheet();
+  // The newest few, then the rest on request.
+  const sorted = [...list].sort((a, b) => b.at.localeCompare(a.at));
+  const shown = all ? sorted : sorted.slice(0, FIRST);
   // A filter that would leave the list empty, like Undone after the last undo is redone, falls back to everything.
-  useEffect(() => { if (filter !== "all" && !list.length) setFilter("all"); }, [filter, list.length]);
+  useEffect(() => { if (filter !== "all" && (!list.length || data.changes.length < FILTER_AT)) setFilter("all"); }, [filter, list.length, data.changes.length]);
   return (
-    <div className={`page pg-focus${!any && !fixes.length ? " ch-is-empty" : ""}`}>
+    <div className={`page pg-focus ch-page${!any && !fixes.length ? " ch-is-empty" : ""}`}>
       <div className="page-head">
         <div><h1>Changes</h1></div>
       </div>
-      <OffForNow />
-      {fixes.length > 0 && <Waiting fixes={fixes} rows={rows} />}
-      {!any && <NoChanges quiet={fixes.length > 0} />}
-      {any && (
-        <section className="card ch-log" aria-labelledby="ch-log-h">
-          <div className="card-head">
-            <h2 id="ch-log-h">{filter === "applied" ? "Applied" : filter === "undone" ? "Undone" : "Recent changes"}</h2>
-            <Counts changes={data.changes} filter={filter} onFilter={setFilter} />
-          </div>
-          {/* Keyed by the date, so an entry moving in or out of a day doesn't close what's open in it. */}
-          {byDay(list).map(([date, day]) => <Day key={date} changes={day} />)}
-        </section>
-      )}
+      <div className="ch-main">
+        <OffForNow />
+        {fixes.length > 0 && <Waiting fixes={fixes} rows={rows} opened={opened} />}
+        {!any && <NoChanges quiet={fixes.length > 0} />}
+        {any && (
+          <section ref={logRef} className="card ch-log" aria-labelledby="ch-log-h">
+            <div className="card-head">
+              <h2 id="ch-log-h">{filter === "applied" ? "Applied" : filter === "undone" ? "Undone" : "Recent changes"}</h2>
+              {/* A short list needs no filter. */}
+              {data.changes.length >= FILTER_AT && <Counts changes={data.changes} filter={filter} onFilter={(f) => { setFilter(f); setAll(false); }} />}
+            </div>
+            {/* Keyed by the date, so an entry moving in or out of a day doesn't close what's open in it. */}
+            {byDay(shown).map(([date, day]) => <Day key={date} changes={day} />)}
+            {sorted.length > FIRST && (
+              <button type="button" className="f-link list-all ch-all" aria-expanded={all}
+                onClick={() => { setAll(!all); if (all && logRef.current && logRef.current.getBoundingClientRect().top < 0) logRef.current.scrollIntoView({ block: "start" }); }}>
+                {all ? "Show fewer" : `Show all ${sorted.length}`}
+              </button>
+            )}
+          </section>
+        )}
+        {/* How a change goes, said once at the foot. An empty page explains itself in the middle. */}
+        {any && <p className="ch-foot muted">You see every change first, say yes, and can undo it.</p>}
+      </div>
     </div>
   );
+}
+
+/**
+ * The title of the waiting fix whose sheet is open. When the sheet closes, focus goes back to that row's Review, or once
+ * the fix is made, to Undo on its change, never to the page.
+ */
+function useBackFromSheet() {
+  const opened = useRef<string | null>(null);
+  const reviewing = useAppSelector((c) => !!c.ui.review);
+  useEffect(() => {
+    const title = opened.current;
+    if (reviewing || title == null) return;
+    opened.current = null;
+    const a = document.activeElement;
+    if (a && a !== document.body && a.tagName !== "MAIN") return;
+    const page = document.querySelector(".ch-page");
+    const back = [...(page?.querySelectorAll<HTMLButtonElement>(".row-acts .btn") ?? [])].find((b) => b.getAttribute("aria-label") === `Review: ${title}`)
+      ?? page?.querySelector<HTMLButtonElement>(".ch-log .row-acts .btn[aria-label^='Undo: ']");
+    back?.focus({ preventScroll: true });
+  }, [reviewing]);
+  return opened;
 }
 
 /** What each waiting fix would change, fetched once per set of fixes. */
@@ -94,22 +141,28 @@ function Day({ changes }: { changes: Change[] }) {
 }
 
 /** Fixes Rig found but hasn't made. Each opens the review sheet; the before and after wait behind Details. */
-function Waiting({ fixes, rows }: { fixes: Issue[]; rows: Record<string, DiffRow[]> }) {
+function Waiting({ fixes, rows, opened }: { fixes: Issue[]; rows: Record<string, DiffRow[]>; opened: { current: string | null } }) {
   const { set, go, ask, review } = useActions();
   const latest = useLatest();
   const [reading, setReading] = useState<string | null>(null);
   const open = (i: Issue) => {
+    if (reading === i.id) return;
     if (!i.fix) { issueGo(i, latest().pc, { set, go, ask, review }); return; }
     setReading(i.id);
-    void review(fixSteps(i.fix), { by: "you", why: i.title }).finally(() => setReading(null));
+    opened.current = i.title;
+    const steps = fixSteps(i.fix);
+    void review(steps, { by: "you", why: i.title, cta: applyWord(steps.length) }).finally(() => {
+      setReading(null);
+      if (!latest().ui.review) opened.current = null;
+    });
   };
   return (
     <section className="card ch-next" aria-labelledby="ch-next-h">
       <div className="card-head"><h2 id="ch-next-h">Waiting for review <span className="faint num">{fixes.length}</span></h2></div>
-      <Rows>
+      <Rows timeline>
         {fixes.map((i) => (
-          <Row key={i.id} name={i.title} title={i.title} meta="Nothing changes until you say yes."
-            action={<button className="btn sm" type="button" aria-label={`Review: ${i.title}`} disabled={reading === i.id} onClick={() => open(i)}>{reading === i.id ? "Reading settings…" : "Review"}</button>}
+          <Row key={i.id} name={i.title} title={i.title} meta="Nothing changes until you say yes." mark="look" markLabel="Waiting for your review."
+            action={<button className="btn sm primary" type="button" aria-label={`Review: ${i.title}`} aria-disabled={reading === i.id || undefined} onClick={() => open(i)}>{reading === i.id ? "Reading settings…" : "Review"}</button>}
             details={<>
               <p className="muted">{i.body}</p>
               {rows[i.id]?.length ? <div className="diff-wrap"><DiffTable rows={rows[i.id]} /></div> : null}
@@ -148,7 +201,7 @@ function OffForNow() {
           <Row key={r.changeId} name={r.row.name} title={`${r.row.name} is off`} meta={<Countdown dueAt={r.dueAt} kept={r.kept} />}
             action={<>
               {!r.kept && keeping !== r.changeId && <button className="btn ghost sm" type="button" disabled={busy === r.changeId} onClick={() => setKeeping(r.changeId)}>Keep it off…</button>}
-              <button className="btn sm" type="button" disabled={busy === r.changeId} onClick={() => on(r.changeId)}>{busy === r.changeId ? "Working…" : TURN_BACK_ON}</button>
+              <button className="btn sm primary" type="button" disabled={busy === r.changeId} onClick={() => on(r.changeId)}>{busy === r.changeId ? "Working…" : TURN_BACK_ON}</button>
             </>} />
         ))}
       </Rows>
@@ -194,15 +247,15 @@ function Entry({ c }: { c: Change }) {
   const fixed = c.applied.some((a) => a.step.kind === "native" && nativeNoUndo(a.step.op));
   const protection = protectionOf(c);
   const canToggle = fixed || protection ? false : commands.length ? c.status === "applied" && commands.some((a) => undoReach(a.step.cmd, a.undo, recordRuns(a.step.cmd)).can) : true;
-  const state = protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.") : commands.length ? (c.status === "applied" ? "Open it to see what Undo can put back." : "Undone.") : c.status === "applied" ? "Old values saved." : "Old values put back.";
+  const state = protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.") : commands.length ? (c.status === "applied" ? "Open it to see what Undo can put back." : "Undone.") : c.status === "applied" ? "Old values saved, so you can undo this any time." : "Old values put back.";
   const meta = `By ${c.by === "you" ? "you" : "Rig, after you said yes"}. ${state}`.trim();
   return (
     <Row name={c.title} title={c.title} meta={meta} time={clock(c.at)} at={c.at}
       mark={c.status === "undone" ? "hollow" : "dot"} tag={c.status === "undone" && <StatusChip status="undone" />}
-      action={client.caps.applyChanges && canToggle && <button className="btn sm" type="button" disabled={busy} onClick={toggle}>{word}</button>}
+      action={client.caps.applyChanges && canToggle && <button className="btn sm ghost" type="button" aria-label={busy ? undefined : `${word}: ${c.title}`} disabled={busy} onClick={toggle}>{word}</button>}
       details={<>
         {(c.why || c.result) && <p className="muted">{[c.why, c.result].filter(Boolean).join(" ")}</p>}
-        {c.diff.length > 0 && <div className="diff-wrap"><DiffTable rows={c.diff} /></div>}
+        {c.diff.length > 0 && <div className="diff-wrap"><DiffTable rows={c.diff} done={c.status} /></div>}
         {commands.map((a, i) => <StepRecord key={i} applied={a} />)}
       </>} />
   );

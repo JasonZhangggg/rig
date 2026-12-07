@@ -1,43 +1,99 @@
+import { useEffect, useState, type ReactNode } from "react";
 import type { SlotUse, UsageGroup } from "@rig/core";
+import { reducedMotion } from "../../appearance";
 import { boardStage, useBoardPointed, useBoardShape } from "./boardStage";
 import { useUsage } from "./BoardView";
 
 const stateName: Record<SlotUse["state"], string> = { used: "in use", free: "free", unknown: "Rig can't see it" };
 
+/** What a header on the board is for, in a word, before the code printed beside it ("Front USB · JUSB3"). */
+const headerWords: [RegExp, string][] = [[/USB/, "Front USB"], [/audio/i, "Audio"], [/RGB/, "Lights"], [/front panel/i, "Power button"], [/speaker/i, "Speaker"]];
+const kindWord = (label: string) => headerWords.find(([r]) => r.test(label))?.[1];
+
+/** How near the drawing's positions are, in a person's words, from where Rig got them. */
+function whereFrom(from: string) {
+  const page = /page (\d+) of the manual/.exec(from)?.[1];
+  if (page) return `Positions are read from page ${page} of the manual.`;
+  if (/typical/i.test(from)) return "Positions are a typical board's, so yours may differ.";
+  return "Positions on the drawing are close, not exact.";
+}
+
 /**
- * Which slots, ports and headers on the motherboard are in use, group by group, from what Windows reports.
- * Pointing at a group or a slot lights it on the board; clicking a slot zooms the board to it.
+ * One kind of slot, port or plug as a row that folds: its name and count with the slots under it always in view, and
+ * the sentence about them on opening. Shared by the board's Slots tab and the graphics card's Ports tab.
+ */
+export function Fold({ id, title, count, open, onToggle, lit, onEnter, onLeave, cells, children }: {
+  id: string; title: string; count?: ReactNode; open?: boolean; onToggle?: () => void; lit?: boolean;
+  onEnter?: () => void; onLeave?: () => void; cells?: ReactNode; children?: ReactNode;
+}) {
+  // A group with nothing more to say is a plain heading: no button, no chevron.
+  if (!children) {
+    return (
+      <li id={id} className={`bu-group${lit ? " is-lit" : ""}`} onPointerEnter={onEnter} onPointerLeave={onLeave}>
+        <div className="bu-head"><h3 className="bu-h">{title}</h3>{count}</div>
+        {cells}
+      </li>
+    );
+  }
+  return (
+    <li id={id} className={`bu-group${lit ? " is-lit" : ""}${open ? " is-open" : ""}`} onPointerEnter={onEnter} onPointerLeave={onLeave}>
+      {/* The heading's button is the group's name; it reaches across the whole head, so a click on the count folds it too. */}
+      <div className="bu-head">
+        <h3 className="bu-h"><button type="button" className="bu-toggle" aria-expanded={!!open} aria-controls={`${id}-more`} onClick={onToggle}>{title}</button></h3>
+        {count}
+        <svg className="bu-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </div>
+      {cells}
+      <div id={`${id}-more`} className="bu-more" hidden={!open}>{children}</div>
+    </li>
+  );
+}
+
+/** Brings a picked row into view without moving the page more than it must. */
+export function revealRow(id: string) {
+  requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView?.({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" }));
+}
+
+/**
+ * Which slots, ports and headers on the motherboard are in use, group by group, from what Windows reports. The first
+ * two groups start open. Pointing at a group or a slot lights it on the board; clicking a slot zooms the board to it;
+ * clicking something on the board opens its row and brings it into view.
  */
 export function BoardUsage() {
   const board = useBoardShape();
   const groups = useUsage(board);
   const pointed = useBoardPointed();
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  useEffect(() => boardStage.onPick((sid) => {
+    const g = groups.find((x) => x.slots.some((s) => s.id === sid));
+    if (!g) return;
+    setToggled((t) => ({ ...t, [g.key]: true }));
+    revealRow(`bu-${g.key}`);
+  }), [groups]);
   if (!groups.length) return <p className="muted">Rig shows what's plugged into the board once the Rig app on this PC sends its parts.</p>;
   return (
     <div className="bu">
       <ul className="bu-groups" aria-label="Slots and headers">
-        {groups.map((g) => <Group key={g.key} g={g} pointed={pointed} />)}
+        {groups.map((g, i) => <Group key={g.key} g={g} pointed={pointed} open={toggled[g.key] ?? i < 2} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? i < 2) }))} />)}
       </ul>
       <p className="bu-legend faint" aria-hidden="true"><i className="is-used" />In use<i className="is-free" />Free<i className="is-unknown" />Rig can't see</p>
-      <p className="faint bu-from">Slot positions: {board.layoutFrom}</p>
+      <p className="faint bu-from">Windows doesn't always say which slot a part is in. {whereFrom(board.layoutFrom)}</p>
     </div>
   );
 }
 
-function Group({ g, pointed }: { g: UsageGroup; pointed: string | null }) {
+function Group({ g, pointed, open, onToggle }: { g: UsageGroup; pointed: string | null; open: boolean; onToggle: () => void }) {
   const ids = g.slots.map((s) => s.id);
   const lit = pointed != null && ids.includes(pointed);
   const items = g.bySlot ? g.slots.filter((s) => s.state === "used" && s.what && g.key !== "power") : [];
+  const count = g.used !== undefined && g.total !== undefined
+    ? <span className="num bu-count">{g.used} of {g.total}{g.key === "fan" ? " spinning" : " in use"}</span>
+    : g.used !== undefined ? <span className="num bu-count">{g.used} in use</span>
+    : g.slots.every((s) => s.state === "unknown") ? <span className="bu-count faint">Windows can't see these</span> : null;
   return (
-    <li className={`bu-group${lit ? " is-lit" : ""}`} onPointerEnter={() => boardStage.hover(ids)} onPointerLeave={() => boardStage.hover([])}>
-      <div className="bu-head">
-        <h3>{g.title}</h3>
-        {g.used !== undefined && g.total !== undefined
-          ? <span className="num bu-count">{g.used} of {g.total}{g.key === "fan" ? " spinning" : " in use"}</span>
-          : g.used !== undefined ? <span className="num bu-count">{g.used} in use</span>
-          : g.slots.every((s) => s.state === "unknown") ? <span className="bu-count faint">Can't see</span> : null}
-      </div>
-      {g.slots.length > 0 && (
+    <Fold id={`bu-${g.key}`} title={g.title} count={count} open={open} onToggle={onToggle} lit={lit}
+      onEnter={() => boardStage.hover(ids)} onLeave={() => boardStage.hover([])}
+      cells={g.slots.length > 0 && (
         <div className="bu-cells">
           {g.slots.map((s) => (
             <button key={s.id} type="button" className={`bu-cell is-${g.bySlot ? s.state : "unknown"}${pointed === s.id ? " is-lit" : ""}`}
@@ -45,16 +101,14 @@ function Group({ g, pointed }: { g: UsageGroup; pointed: string | null }) {
               onPointerEnter={() => boardStage.hover([s.id])} onPointerLeave={() => boardStage.hover(ids)}
               onFocus={() => boardStage.hover([s.id])} onBlur={() => boardStage.hover([])}
               onClick={() => boardStage.focus(s.id)}>
-              {s.name || s.label}
+              {g.key === "headers" && kindWord(s.label) ? <>{kindWord(s.label)} · {s.name}</> : s.name || s.label}
             </button>
           ))}
         </div>
-      )}
-      {items.length > 0 && (
-        <ul className="bu-items">{items.map((s) => <li key={s.id}><b>{s.name}</b><span>{s.what}</span></li>)}</ul>
-      )}
+      )}>
+      {items.length > 0 && <ul className="bu-items">{items.map((s) => <li key={s.id}><b>{s.name}</b><span>{s.what}</span></li>)}</ul>}
       {g.drives?.length ? <ul className="bu-items is-plain">{g.drives.map((d, i) => <li key={i}><span>{d}</span></li>)}</ul> : null}
       <p className="bu-note">{g.note}</p>
-    </li>
+    </Fold>
   );
 }

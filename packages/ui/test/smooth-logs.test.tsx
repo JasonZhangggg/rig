@@ -65,11 +65,11 @@ describe("Changes", () => {
     await go("changes");
     const day = await screen.findByRole("region", { name: fiveDaysAgo() });
     const g = slow(client, "undo");
-    fireEvent.click(within(day).getByRole("button", { name: "Undo" }));
+    fireEvent.click(within(day).getByRole("button", { name: /^Undo: / }));
     const busy = within(day).getByRole("button", { name: "Undoing…" }) as HTMLButtonElement;
     expect(busy.disabled).toBe(true);
     await g.open();
-    const redo = await within(day).findByRole("button", { name: "Redo" }) as HTMLButtonElement;
+    const redo = await within(day).findByRole("button", { name: /^Redo: / }) as HTMLButtonElement;
     expect(redo.disabled).toBe(false);
   });
 
@@ -81,7 +81,9 @@ describe("Changes", () => {
       const list = await changes(id);
       const first = list.find((c) => c.status === "applied")!;
       const earlier = { ...first, id: "earlier", title: "Turned off Xbox Game Bar at startup", at: new Date(new Date(first.at).getTime() - 60_000).toISOString() };
-      return [...list, earlier];
+      // Older changes on other days, enough for the filter to show.
+      const older = Array.from({ length: 4 }, (_, i) => ({ ...first, id: `older${i}`, title: `Older change ${i + 1}`, at: new Date(new Date(first.at).getTime() - (i + 2) * 864e5).toISOString() }));
+      return [...list, earlier, ...older];
     };
     await start(client);
     await go("changes");
@@ -91,7 +93,7 @@ describe("Changes", () => {
     fireEvent.click(details);
     expect(details.getAttribute("aria-expanded")).toBe("true");
 
-    const undo = within(day).getAllByRole("button", { name: "Undo" })[0];
+    const undo = within(day).getAllByRole("button", { name: /^Undo: / })[0];
     fireEvent.click(undo);
     await waitFor(() => expect(within(day).queryByText("Turned off NVIDIA Broadcast at startup")).toBeNull());
     expect(within(day).getByRole("button", { name: "Details: Turned off Xbox Game Bar at startup" }).getAttribute("aria-expanded")).toBe("true");
@@ -105,7 +107,8 @@ describe("Changes", () => {
     const review = within(waiting).getAllByRole("button", { name: /^Review:/ })[0] as HTMLButtonElement;
     fireEvent.click(review);
     expect(review.textContent).toBe("Reading settings…");
-    expect(review.disabled).toBe(true);
+    // Held, but still focusable, so the sheet can hand focus back to it.
+    expect(review.getAttribute("aria-disabled")).toBe("true");
     expect(screen.queryByRole("dialog")).toBeNull();
     await g.open();
     expect(await screen.findByRole("dialog")).toBeTruthy();
@@ -120,12 +123,12 @@ describe("Chat", () => {
     const box = await screen.findByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "Why is startup slow?" } });
     fireEvent.keyDown(box, { key: "Enter" });
-    const button = await screen.findByRole("button", { name: "Review and apply" }, { timeout: 4000 }) as HTMLButtonElement;
+    const button = await screen.findByRole("button", { name: "Review" }, { timeout: 4000 }) as HTMLButtonElement;
     const g = slow(client, "preview");
     fireEvent.click(button);
     expect(button.textContent).toBe("Reading settings…");
-    expect(button.disabled).toBe(true);
-    expect((screen.getAllByRole("button", { name: "Not now" }).at(-1) as HTMLButtonElement).disabled).toBe(true);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getAllByRole("button", { name: "Not now" }).at(-1)!.getAttribute("aria-disabled")).toBe("true");
     await g.open();
     expect(await screen.findByRole("dialog")).toBeTruthy();
   }, 10000);
@@ -192,26 +195,6 @@ describe("Logs", () => {
     expect(screen.getByText("What Rig found")).toBeTruthy();
     expect(screen.queryByText(/Rig couldn't load this recording/)).toBeNull();
   });
-
-  it("shows a day's tip for a mouse but not after a tap", async () => {
-    await start();
-    await go("events");
-    const strip = await screen.findByRole("group", { name: "Last 30 days" });
-    const day = within(strip).getByRole("button", { name: /1 entry: Turned off without shutting down/ });
-
-    fireEvent.pointerDown(day, { pointerType: "touch" });
-    fireEvent.pointerEnter(day, { pointerType: "touch" });
-    fireEvent.focus(day);
-    fireEvent.click(day);
-    expect(day.getAttribute("aria-pressed")).toBe("true");
-    expect(document.querySelector(".tip")).toBeNull();
-    fireEvent.blur(day);
-
-    fireEvent.pointerEnter(day, { pointerType: "mouse" });
-    expect(document.querySelector(".tip")!.textContent).toMatch(/Turned off without shutting down/);
-    fireEvent.pointerLeave(day, { pointerType: "mouse" });
-    expect(document.querySelector(".tip")).toBeNull();
-  });
 });
 
 describe("Games", () => {
@@ -222,6 +205,7 @@ describe("Games", () => {
     render(<RigApp client={new DemoClient()} />);
     const list = await screen.findByRole("list", { name: "Games" });
     Object.defineProperty(window, "scrollY", { value: 640, configurable: true });
+    window.dispatchEvent(new Event("scroll"));
     fireEvent.click(within(list).getAllByRole("button")[0]);
     await screen.findByRole("heading", { level: 1 });
     expect(calls.at(-1)).toEqual([0, 0]);

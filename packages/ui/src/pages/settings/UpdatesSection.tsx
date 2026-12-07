@@ -1,6 +1,6 @@
 import { useActions, useUpdates, type UpdateState } from "../../state";
 import { rigVersion } from "../../version";
-import { SettingRow } from "./parts";
+import { SettingRow, SettingsGroup } from "./parts";
 import { dateText } from "../../dateText";
 
 const ago = (t: number) => {
@@ -29,14 +29,14 @@ export function UpdatesSection() {
   const s = useUpdates(host);
   const u = host.updates!;
   const button = s.kind === "ready" || (s.kind === "failed" && s.step === "install")
-    ? <button className="btn primary" type="button" onClick={() => void u.install()}>{s.kind === "ready" ? `Update to ${s.version}` : "Try again"}</button>
-    : <button className="btn" type="button" disabled={s.kind === "idle" || s.kind === "checking" || s.kind === "installing"} onClick={() => void u.check()}>
+    ? <button className="btn sm primary" type="button" onClick={() => void u.install()}>{s.kind === "ready" ? `Update to ${s.version}` : "Try again"}</button>
+    : <button className="btn sm ghost" type="button" disabled={s.kind === "idle" || s.kind === "checking" || s.kind === "installing"} onClick={() => void u.check()}>
         {s.kind === "checking" ? "Checking…" : s.kind === "installing" ? "Updating…" : "Check for updates"}
       </button>;
   return (
-    <>
+    <SettingsGroup>
       <SettingRow title={`Rig ${rigVersion}`} body={<span role="status">{line(s)}</span>}>{button}</SettingRow>
-      <SettingRow title="Checking on its own" body="Rig looks for a new version when it opens and every few hours. When one is ready, a small notice shows in the corner, and nothing installs until you choose Update." />
-    </>
+      <SettingRow title="Checking on its own" body="When it opens and every few hours. Nothing installs until you choose Update." />
+    </SettingsGroup>
   );
 }

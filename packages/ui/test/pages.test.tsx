@@ -37,9 +37,8 @@ describe("Changes", () => {
     expect(body.hidden).toBe(false);
     await within(body).findByText("60 Hz");
 
-    const counts = screen.getByRole("group", { name: "Show only" });
-    expect(within(counts).getByRole("button", { name: /Applied/ }).textContent).toBe("1Applied");
-    expect(within(counts).queryByRole("button", { name: /Undone/ })).toBeNull();
+    // One change needs no filter.
+    expect(screen.queryByRole("group", { name: "Show only" })).toBeNull();
 
     const day = screen.getByRole("region", { name: dayLabel(new Date(Date.now() - 5 * 864e5).toISOString()) });
     expect(within(day).getByText("Turned off NVIDIA Broadcast at startup")).toBeTruthy();
@@ -64,11 +63,20 @@ describe("Changes", () => {
   });
 
   it("filters the list from the counts", async () => {
-    await show("changes");
+    // Six changes, the fewest that get a filter.
+    const client = new DemoClient();
+    const changes = client.changes.bind(client);
+    client.changes = async (id) => {
+      const list = await changes(id);
+      const first = list[0];
+      return [...list, ...Array.from({ length: 5 }, (_, i) => ({ ...first, id: `older${i}`, title: `Older change ${i + 1}`, at: new Date(new Date(first.at).getTime() - (i + 1) * 864e5).toISOString() }))];
+    };
+    await show("changes", client);
     const day = await screen.findByRole("region", { name: dayLabel(new Date(Date.now() - 5 * 864e5).toISOString()) });
-    fireEvent.click(within(day).getByRole("button", { name: "Undo" }));
-    expect(await screen.findByRole("button", { name: "Redo" })).toBeTruthy();
+    fireEvent.click(within(day).getByRole("button", { name: /^Undo: / }));
+    expect(await screen.findByRole("button", { name: /^Redo: / })).toBeTruthy();
     const counts = screen.getByRole("group", { name: "Show only" });
+    expect(within(counts).getByRole("button", { name: /Undone/ }).textContent).toBe("1Undone");
     fireEvent.click(within(counts).getByRole("button", { name: /Undone/ }));
     expect(screen.getByRole("heading", { name: "Undone" })).toBeTruthy();
     fireEvent.click(within(counts).getByRole("button", { name: /All/ }));
@@ -117,11 +125,22 @@ describe("Upgrades", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Atlas" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Upgrades" }).getAttribute("aria-current")).toBe("page");
     expect(await screen.findByText("Another case fan")).toBeTruthy();
-    expect(screen.getByText(/Graphics card runs hotter than it used to/)).toBeTruthy();
-    // A free fix comes before anything to buy.
+    expect(screen.getAllByText(/Graphics card runs hotter than it used to/).length).toBeGreaterThan(0);
+    // A free change is one line under the pick, and the pick has the tab's one filled button.
     expect(screen.getByText(/runs at 60 Hz but can do 165 Hz/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Show parts that fit" }));
+    expect(screen.getByRole("button", { name: "Review change" }).className).not.toContain("primary");
+    // The list under the pick already shows its kind, so the pick says so in place of a button that would do nothing.
     expect(screen.getByRole("heading", { level: 2, name: "Case fans" })).toBeTruthy();
+    expect(screen.getByText("Showing below")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "See parts that fit" })).toBeNull();
+    // Another kind open: the pick's one filled button brings its parts back, with the keyboard on their heading.
+    fireEvent.click(rail().getByRole("button", { name: /Memory/ }));
+    const main = screen.getByRole("main");
+    expect(main.querySelectorAll(".btn.primary")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "See parts that fit" }));
+    const head = screen.getByRole("heading", { level: 2, name: "Case fans" });
+    await waitFor(() => expect(document.activeElement).toBe(head));
+    expect(screen.getByText("Showing below")).toBeTruthy();
   });
 
   it("checks memory against Atlas: same kit fits, the wrong type is hidden until asked for", async () => {
@@ -168,9 +187,13 @@ describe("Upgrades", () => {
     expect(list().getByText("Corsair Vengeance 64 GB (2 × 32 GB)")).toBeTruthy();
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Search memory" }), { target: { value: "" } });
+    // Makers sit behind Filter, which counts what's picked.
+    expect(screen.queryByRole("group", { name: "Maker" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     const makers = within(screen.getByRole("group", { name: "Maker" }));
     fireEvent.click(makers.getByRole("button", { name: /G\.Skill/ }));
     expect(makers.getByRole("button", { name: /G\.Skill/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Filter · 1" })).toBeTruthy();
     expect(list().getAllByRole("listitem").every((li) => /G\.Skill/.test(li.textContent ?? ""))).toBe(true);
 
     // A search kept across kinds: "2 TB" matches drives, so the hint opens Storage with the search in place.
@@ -179,6 +202,10 @@ describe("Upgrades", () => {
     fireEvent.click(screen.getByRole("button", { name: /Storage \(\d\)/ }));
     expect(screen.getByRole("heading", { level: 2, name: "Storage" })).toBeTruthy();
     expect((screen.getByRole("searchbox", { name: "Search storage" }) as HTMLInputElement).value).toBe("2 tb");
+    // A kind named as many takes "match".
+    fireEvent.click(rail().getByRole("button", { name: /Case fans/ }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search case fans" }), { target: { value: "zzzz" } });
+    expect(screen.getByText('No case fans match "zzzz".')).toBeTruthy();
   });
 
   it("adds a part Rig doesn't list to the list, marked as not checked", async () => {
@@ -235,7 +262,11 @@ describe("Upgrades", () => {
     await show("upgrades");
     fireEvent.click(await rail().findByRole("button", { name: /Graphics card/ }));
     const chip = () => within(row(/RTX 5080/)).getByText(/Fits|Check first|Won't fit/).textContent;
-    expect(chip()).toBe("Check first");
+    // What to check is said on the row, not only inside it.
+    expect(chip()).toBe("Check first · your power supply's wattage");
+    // A number no power supply has says what to type.
+    fireEvent.change(screen.getByLabelText(/What wattage is yours/), { target: { value: "5" } });
+    expect(screen.getByText("Type the watts printed on the label, like 750.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/What wattage is yours/), { target: { value: "850" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getByText(/Your power supply:/).textContent).toMatch(/850 W/);
@@ -315,7 +346,7 @@ describe("Upgrades", () => {
     await show("pc");
     fireEvent.click(await screen.findByRole("button", { name: /Storage/ }));
     fireEvent.click(screen.getByRole("tab", { name: "Upgrade" }));
-    expect(screen.getByText(/2.6 TB free/)).toBeTruthy();
+    expect(within(screen.getByRole("tabpanel")).getByText(/2.6 TB free/)).toBeTruthy();
     fireEvent.click(screen.getByRole("link", { name: "See parts that fit" }));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     expect(await screen.findByRole("heading", { level: 2, name: "Storage" })).toBeTruthy();
@@ -343,15 +374,18 @@ describe("My PC", () => {
     await show("pc");
     const list = await screen.findByRole("list", { name: "Parts" });
     expect(screen.getByRole("heading", { level: 1, name: "Atlas" })).toBeTruthy();
-    expect(screen.getByText("Nothing is running hot right now.")).toBeTruthy();
+    // The same verdict as Home: the graphics card finding, not "Nothing is running hot".
+    expect(document.querySelector(".pc-head .sub")!.textContent).toBe("Graphics card runs hotter than it used to.");
     expect(within(list).getAllByRole("button")).toHaveLength(8);
     fireEvent.click(within(list).getByRole("button", { name: /NVIDIA GeForce RTX 4070 SUPER/ }));
     expect(await screen.findByRole("heading", { name: "NVIDIA GeForce RTX 4070 SUPER" })).toBeTruthy();
-    expect(screen.getByText("Temperature")).toBeTruthy();
+    expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^\d+°C now/);
     expect(screen.getByRole("tab", { name: "Ports" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByRole("region", { name: "Upgrades" })).toBeNull();
+    // Going back to every part leaves the keyboard on the part just closed, not lost at the top of the page.
     fireEvent.click(screen.getByRole("button", { name: "All parts" }));
-    expect(await screen.findByRole("list", { name: "Parts" })).toBeTruthy();
+    const back = await screen.findByRole("list", { name: "Parts" });
+    await waitFor(() => expect(document.activeElement).toBe(within(back).getByRole("button", { name: /NVIDIA GeForce RTX 4070 SUPER/ })));
   });
 
   it("names a part once when Rig only has a stand-in name for it", async () => {

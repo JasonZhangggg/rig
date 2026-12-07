@@ -20,6 +20,7 @@ export const longDay = (t: number) => longDayFmt.format(t);
 export const timeRange = (from: number, to: number) =>
   new Date(from).toDateString() === new Date(to).toDateString() ? timeFmt.formatRange(from, to) : `${timeFmt.format(from)} – ${timeFmt.format(to)}`;
 export const moment = (t: number) => momentFmt.format(t);
+export const clock = (t: number) => timeFmt.format(t);
 
 const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0);
 

@@ -8,12 +8,18 @@ import { useApp } from "../../state";
 let view: GpuScene | null = null;
 let pointedId: string | null = null;
 const subs = new Set<() => void>();
+// Told when a click (not a drag) in the view picks what's under the pointer, so its row can come into view.
+const picks = new Set<(id: string) => void>();
 
 export const gpuStage = {
   attach(s: GpuScene | null) { view = s; },
   hover(ids: string[]) { view?.hover(ids); },
   focus(id: string) { view?.focus(id); },
   reset() { view?.reset(); },
+  /** A click in the view picked what the pointer is over. */
+  pick() { if (pointedId) { const id = pointedId; picks.forEach((f) => f(id)); } },
+  /** Hears picks in the view; returns the way to stop. */
+  onPick(f: (id: string) => void) { picks.add(f); return () => { picks.delete(f); }; },
   pointed(id: string | null) {
     if (id === pointedId) return;
     pointedId = id;

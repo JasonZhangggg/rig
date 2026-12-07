@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { fanTrend, insightContext, seenLabel, weekEvenings, weekTemps, type HistoryPoint, type PC } from "@rig/core";
+import { fanTrend, insightContext, weekEvenings, weekTemps, type HistoryPoint, type PC } from "@rig/core";
 import { getStage } from "../components/Stage";
 import { useApp, useAppearance, useHistory, useMachineWord } from "../state";
 import { FansCard, type FansStyle } from "./overview/FansCard";
@@ -7,25 +7,26 @@ import { Grid, type Mode } from "./overview/Grid";
 import { COLS, KINDS, SIZE_LABEL, kindTitle, addCell, arrange, cellsFor, defaultWidget, dragFlow, fullRows, kindOf, orderOf, phoneOrder, presetCells, presetOf, resizeFlow, sizeLabel, stepTarget, syncLayouts, update, type Bp, type Dir, type Kind, type SizeName, type Tone, type Widget } from "./overview/layout";
 import { Gallery, type Point } from "./overview/Gallery";
 import { DashOptions, ResetConfirm, WidgetOptions, type Place } from "./overview/Options";
+import { DayByDay } from "./overview/DayByDay";
 import { Popover } from "./overview/Popover";
 import { TempsCard, type TempsStyle } from "./overview/TempsCard";
 import { dashboardKey, useDashboard } from "./overview/useDashboard";
 import { WeekCard, type EveningsStyle } from "./overview/WeekCard";
 import { ChangesWidget, DriversWidget, DrivesWidget, EventsWidget, GamesWidget, LogsWidget, ManualsWidget, SafetyWidget, TrendWidget, UpgradeWidget } from "./overview/more";
-import { Arrow, AsksWidget, HealthWidget, LiveWidget, ModelWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, checkupQuestion, scored, sourceItems, useHomeIssues, useOpenIssue, type TileBox } from "./overview/widgets";
+import { AsksWidget, HealthWidget, LiveWidget, ModelWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, sourceItems, type TileBox } from "./overview/widgets";
 import { focusSection } from "./settings/sections";
-import { firstName, greeting } from "./shared";
-import { dateText } from "../dateText";
+import { HomeTitle } from "./overview/Readout";
+import { PickContext, type HomePick } from "./overview/PCStage";
 
-const Mic = () => <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>;
-const Pulse = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6" /></svg>;
+const Pulse = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-6 5 12 2.5-6h4" /></svg>;
+const Bubble = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 18.5V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H8.5z" /></svg>;
 const Sliders = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.2" /><circle cx="9" cy="17" r="2.2" /></svg>;
 
-const GAPS = { tight: 14, normal: 24, roomy: 36 } as const;
+const GAPS = { tight: 8, normal: 16, roomy: 24 } as const;
 /** How long the Undo note stays after a change. */
 const UNDO_FOR = 6000;
 
-/** Heat and exploded views for the hero. They belong to this page, so leaving it puts the shared scene back. */
+/** Heat and exploded views for the 3D PC. They belong to this page, so leaving it puts the shared scene back. */
 function useHeroViews() {
   const [heat, setHeat] = useState(false);
   const [exploded, setExploded] = useState(false);
@@ -76,7 +77,7 @@ function saidFor(w: Widget, patch: Partial<Widget>, ctx: Parameters<typeof sourc
   const meta = { ...KINDS[w.kind], title: kindTitle(w.kind, word) };
   if (patch.style) return `${meta.title} now shows ${meta.styles.find(([s]) => s === patch.style)?.[1] ?? patch.style}.`;
   if (patch.tone) return `${meta.title} is now ${patch.tone}.`;
-  if (patch.frame) return `${meta.title} now sits ${patch.frame === "tile" ? "on a tile" : "on the page"}.`;
+  if (patch.frame) return `${meta.title} now ${patch.frame === "tile" ? "sits on a tile" : "sits open on the page"}.`;
   const key = patch.opts && Object.keys(patch.opts).find((k) => JSON.stringify(patch.opts![k]) !== JSON.stringify(w.opts[k]));
   const def = key ? meta.options.find((o) => o.key === key) : undefined;
   if (!def || !patch.opts) return `${meta.title} changed.`;
@@ -90,17 +91,13 @@ function saidFor(w: Widget, patch: Partial<Widget>, ctx: Parameters<typeof sourc
 }
 
 export function Overview() {
-  const { pc, data, client, set, ask, go } = useApp();
+  const { pc, data, go, set } = useApp();
   const look = useAppearance();
   const word = useMachineWord();
-  const { issues, open } = useHomeIssues();
-  const openIssue = useOpenIssue();
-  const top = open[0] ?? issues[0];
-  const name = client.kind === "demo" ? null : firstName(data.account?.name);
-  const known = scored(pc);
-  const status = open.length === 0 ? "Nothing needs a look." : open.length === 1 ? "One thing needs a look." : `${open.length} things need a look.`;
-  const now = new Date();
   const views = useHeroViews();
+  // What's picked on the 3D PC, shared by its pins, its card, its ruler and the Things to look at list.
+  const [pick, setPick] = useState<HomePick>({ issue: null, part: null, lit: false });
+  const picked = useMemo(() => ({ pick, setPick }), [pick]);
   const points = useHistory("7d");
   const week = useWeekInsights(pc, points);
   const board = useDashboard(dashboardKey(data.account?.id ?? pc.id));
@@ -110,6 +107,8 @@ export function Overview() {
   const [said, setSaid] = useState("");
   const [mode, setMode] = useState<Mode>("lg");
   const [undoNote, setUndoNote] = useState<{ text: string; n: number } | null>(null);
+  /** The pointer or the keyboard is on the note, so it stays until they leave it. */
+  const [holding, setHolding] = useState(false);
   /** A widget dragged in from the library, and the cell it would land in. */
   const [incoming, setIncoming] = useState<{ id: string; x: number; y: number } | null>(null);
   /** The widget just added, which the page shows and lights up for a moment. */
@@ -124,15 +123,21 @@ export function Overview() {
   /** Says what changed, and offers to take it back for a few seconds. */
   const changed = useCallback((text: string) => { setSaid(text); setUndoNote((u) => ({ text, n: (u?.n ?? 0) + 1 })); }, []);
   useEffect(() => {
-    if (!undoNote) return;
+    if (!undoNote || holding) return;
     const t = setTimeout(() => setUndoNote(null), UNDO_FOR);
     return () => clearTimeout(t);
-  }, [undoNote]);
+  }, [undoNote, holding]);
+  useEffect(() => { if (!undoNote) setHolding(false); }, [undoNote]);
   const undo = useCallback(() => {
     setUndoNote(null);
     setSaid(board.undo() ? "Undone." : "Nothing to undo.");
   }, [board.undo]);
 
+  const list = mode === "phone";
+  const bpNow: Bp = mode === "md" ? "md" : "lg";
+
+  // The questions to ask show once: in their own widget when it is on Home, otherwise under Things to look at.
+  const asksShown = shown.some((w) => w.kind === "asks");
   const render = useCallback((w: Widget, box: TileBox) => {
     const props = { style: w.style, opts: w.opts, box, editing };
     const compact = box.size === "s" || box.rows < fullRows(w.kind);
@@ -141,7 +146,7 @@ export function Overview() {
       case "model": return <ModelWidget {...props} views={views} />;
       case "pc": return <PCWidget {...props} points={points} />;
       case "health": return <HealthWidget {...props} />;
-      case "todo": return <TodoWidget {...props} />;
+      case "todo": return <TodoWidget {...props} asks={!asksShown} />;
       case "asks": return <AsksWidget {...props} />;
       case "storage": return <StorageWidget {...props} />;
       case "live": return <LiveWidget {...props} />;
@@ -156,29 +161,34 @@ export function Overview() {
       case "logs": return <LogsWidget {...props} />;
       case "manuals": return <ManualsWidget {...props} />;
       case "safety": return <SafetyWidget {...props} />;
+      case "week": return (
+        <DayByDay
+          temps={week?.temps ?? null} evenings={week?.evenings ?? null} name={pc.name} kind={pc.kind} days={Number(o.days)} compact={compact}
+          games={o.games !== false} figure={o.figure !== false} summary={o.summary !== false}
+        />
+      );
       case "temps": return (
         <TempsCard
           temps={week?.temps ?? null} name={pc.name} kind={pc.kind} style={w.style as TempsStyle} days={Number(o.days)} compact={compact}
-          show={{ idle: o.idle !== false, typical: o.typical !== false, peak: o.peak !== false }} figure={o.figure !== false} legend={o.legend !== false}
+          limits={{ cpu: pc.parts?.cpu?.limit, gpu: pc.parts?.gpu?.limit }}
+          show={{ idle: o.idle !== false, typical: o.typical !== false, peak: o.peak !== false }} figure={o.figure !== false} names={o.legend !== false}
         />
       );
       case "fans": return (
         <FansCard
           fans={pc.fans} trend={week?.fans ?? null} style={w.style as FansStyle} days={Number(o.span)} compact={compact}
-          live={o.live !== false} legend={o.legend !== false} off={Array.isArray(o.off) ? o.off : []} word={word}
+          live={o.live !== false} top={o.legend !== false} off={Array.isArray(o.off) ? o.off : []} word={word}
         />
       );
       case "evenings": return (
         <WeekCard
           week={week?.evenings ?? null} recorded={week?.recorded ?? false} name={pc.name} style={w.style as EveningsStyle} days={Number(o.days)} compact={compact}
-          background={o.background !== false} total={o.total !== false} legend={o.legend !== false}
+          background={o.background !== false} total={o.total !== false}
         />
       );
     }
-  }, [editing, views, week, points, pc.name, pc.fans]);
+  }, [editing, views, week, points, pc.name, pc.fans, asksShown]);
 
-  const list = mode === "phone";
-  const bpNow: Bp = mode === "md" ? "md" : "lg";
   // While a widget is held over the grid it shows where it would land, and the others make room, before anything is saved.
   const view = useMemo(() => {
     const w = incoming && dash.widgets.find((x) => x.id === incoming.id && x.hidden);
@@ -320,6 +330,7 @@ export function Overview() {
   };
 
   return (
+    <PickContext.Provider value={picked}>
     <div className="page f-home" data-density={look.density} data-editing={editing || undefined}>
       {/* While customizing, the bar takes the greeting's place at the top and stays there as the page scrolls. */}
       {editing && (
@@ -329,30 +340,22 @@ export function Overview() {
             <div className="dash-bar-tools">
               <button type="button" ref={barAdd} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "add"} onClick={(e) => toggle("add", e.currentTarget)}>Add widget{hidden.length > 0 && <em>{hidden.length}</em>}</button>
               <button type="button" ref={barLayout} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "dash"} onClick={(e) => toggle("dash", e.currentTarget)}>Layout</button>
+              {/* Undo stays here after the note has gone, for touch, where there's no Ctrl Z. */}
+              <button type="button" className="dbtn" disabled={!board.canUndo} onClick={undo}>Undo</button>
               <button type="button" ref={barReset} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "reset"} onClick={(e) => toggle("reset", e.currentTarget)}>Reset</button>
             </div>
             <button type="button" className="dbtn primary" onClick={() => done()}>Done</button>
           </div>
         </div>
       )}
-      <header className="f-head">
-        <div className="f-head-text">
-          <h1>{greeting()}{name ? `, ${name}` : ""}</h1>
-          <p>{pc.online ? `${known ? `${pc.name} is ${pc.health >= 75 ? "running well" : "not at its best"}.` : `Rig is getting to know ${pc.name}.`} ${status}` : `${pc.name} is offline. ${seenLabel(pc)}.`}</p>
-          <button type="button" className="f-check" onClick={() => set({ slowLoud: true })}>Slow or loud? <span>Check now</span></button>
-        </div>
-        <div className="f-head-tools">
-          <div className="f-date"><b>{now.getDate()}</b><span>{dateText(now, { weekday: "short" })},<br />{dateText(now, { month: "long" })}</span></div>
-          {top && (
-            <button type="button" className="f-cta" onClick={() => openIssue(top)}>
-              <span>{open.length ? "Review" : "See what's new"}</span>
-              {open.length > 0 && <em>{open.length}</em>}
-              <i><Arrow /></i>
-            </button>
-          )}
-          <button type="button" className="f-round" aria-label="Run a checkup" title="Run a checkup" onClick={() => ask(checkupQuestion(pc.name))}><Pulse /></button>
-          <button type="button" className="f-round f-mic" aria-label="Ask Rig" title="Ask Rig" onClick={() => set({ palette: true })}><Mic /></button>
-          <button type="button" id="f-customize" className="f-round f-custom" aria-label="Customize Home" title="Customize Home" aria-pressed={editing} onClick={() => (editing ? done() : edit())}><Sliders /></button>
+      {/* The bar: the greeting and the verdict at the left; at the right, one even row of actions ending in the quick
+          check, the one filled button, at the right edge. */}
+      <header className="page-head f-head">
+        <HomeTitle />
+        <div className="f-head-tools" role="group" aria-label="Home">
+          <button type="button" className="f-act" onClick={() => go("chat")}><Bubble /><span>Ask</span></button>
+          <button type="button" id="f-customize" className="f-act f-custom" aria-label="Customize Home" title="Customize Home" aria-pressed={editing} onClick={() => (editing ? done() : edit())}><Sliders /><span>Customize</span></button>
+          <button type="button" className="f-act primary" aria-label="Slow or loud? Check now" title="Slow or loud? Check now" onClick={() => set({ slowLoud: true })}><Pulse /><span>Check now</span></button>
         </div>
       </header>
 
@@ -379,7 +382,11 @@ export function Overview() {
       <div className="dash-dock">
         <div className="dash-dock-in">
           {undoNote && (
-            <div className="dash-toast tone-dark" key={undoNote.n}>
+            <div
+              className="dash-toast tone-dark" key={undoNote.n}
+              onPointerEnter={() => setHolding(true)} onPointerLeave={() => setHolding(false)}
+              onFocus={() => setHolding(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHolding(false); }}
+            >
               <span>{undoNote.text}</span>
               <button type="button" onClick={undo}>Undo</button>
             </div>
@@ -422,5 +429,6 @@ export function Overview() {
         </Popover>
       )}
     </div>
+    </PickContext.Provider>
   );
 }

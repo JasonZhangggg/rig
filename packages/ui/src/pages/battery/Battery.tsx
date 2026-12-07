@@ -1,5 +1,5 @@
-// A laptop's battery on its part page: the charge and how long it lasts as
-// big figures, then a tab with today's story on battery, how much each recent
+// A laptop's battery on its part page: the charge in a sentence, how long it lasts
+// beside it, then a tab with today's story on battery, how much each recent
 // sleep used, and the few changes that would stretch it, each through the
 // usual review. Desktops have none.
 
@@ -7,74 +7,55 @@ import { useState } from "react";
 import { fixSteps, perHourText, sleepCause, sleepMeta, sleepTitle, sleepWhen, type BatterySaver, type BatteryView, type ChargeOffer, type HelperStep, type PreviewReply, type SleepView, type StepOutcome } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { Row, Rows } from "../../components/Rows";
-import type { TipContent } from "../../components/Tip";
+import { N } from "../../components/Lede";
+import type { PartLedeData } from "../PartPage";
 import { useActions, useApp, useAppSelector, useMachineWord } from "../../state";
 
-/** The battery's figures for the top of its page: the charge, and the time left or until full. */
-export function batteryTiles(b: BatteryView, tip: (c: TipContent) => object): JSX.Element[] {
-  const tiles: JSX.Element[] = [];
+/** The battery's lede: the charge and what it's doing in a sentence, the time left as a fact beside it. */
+export function batteryLede(b: BatteryView): PartLedeData {
+  let say = null;
   if (b.level != null) {
     const how = b.state === "discharging" && b.watts != null ? `Drawing ${b.watts} W`
       : b.state === "charging" && b.watts != null ? `Charging at ${Math.round(b.watts)} W`
-      // The charge is the figure above, so held short of full it says what Windows says, not the number again.
+      // The charge is the number, so held short of full it says what Windows says, not the number again.
       : b.state === "plugged" ? (b.level < 99 ? "Plugged in, not charging" : b.time?.text) : undefined;
-    tiles.push(
-      <div key="charge" className="live">
-        <span className="label">Charge</span>
-        <span key={b.level} className="big live-tick">{b.level}%</span>
-        <span className="live-hit" {...tip({ rows: [{ name: "Charge", value: `${b.level}%` }], ...(b.charge ? { note: b.charge.line } : {}) })}>
-          <span className="bar live-load" aria-hidden="true"><i style={{ transform: `translateX(${b.level - 100}%)` }} /></span>
-        </span>
-        {how && <span className="faint batt-how">{how}</span>}
-      </div>,
-    );
+    say = <><N tick={b.level} tone={b.level <= 15 && "look"}>{b.level}%</N> charged.{how && <> <span>{how}</span>.</>}</>;
   }
-  if (b.time?.figure) {
-    tiles.push(
-      <div key="time" className="live">
-        <span className="label">{b.time.label}</span>
-        <span className="big">{b.time.figure}</span>
-        {b.time.basis && <span className="faint batt-how">{b.time.basis}</span>}
-      </div>,
-    );
-  }
-  return tiles;
+  // Last night's sleep is said once, on its row under Battery life, where it can be acted on.
+  const facts = b.time?.figure ? [{ key: "time", label: b.time.label ?? "Time", value: b.time.figure, note: b.time.basis }] : [];
+  return { say, facts };
 }
 
 /** The Battery life tab: what drained it today, and ways to make it last longer. */
 export function BatteryLife({ battery }: { battery: BatteryView }) {
-  const story = battery.story;
   const offer = battery.charge?.offer;
   return (
     <div className="batt">
-      {(story || battery.charge) && (
-        <div className="batt-top">
-          {story && <p className="batt-story">{story}</p>}
-          {battery.charge && <p className="batt-cap">{battery.charge.line}.</p>}
-        </div>
-      )}
-      {battery.sleeps?.length ? <Sleeps sleeps={battery.sleeps} /> : null}
-      <section className="batt-savers" aria-labelledby="batt-savers-h">
-        <h3 id="batt-savers-h" className="label">Make it last longer</h3>
-        {battery.savers.length || offer ? (
-          <Rows label="Ways to make the battery last longer">
-            {battery.savers.map((s) => <Saver key={s.id} saver={s} />)}
-            {offer && <ChargeRow offer={offer} />}
-          </Rows>
-        ) : <p className="muted batt-none">Nothing to change. The settings Rig can change already go easy on the battery.</p>}
-        {(battery.savers.length > 0 || offer?.op) && <p className="faint batt-foot">{offer && !offer.op ? `Each one you review can be undone from Changes.` : "Each one can be undone from Changes."}</p>}
-      </section>
+      {battery.story && <p className="batt-story">{battery.story}</p>}
+      <div className="part-cols">
+        {battery.sleeps?.length ? <Sleeps sleeps={battery.sleeps} /> : null}
+        <section className="card part-card batt-savers" aria-labelledby="batt-savers-h">
+          <h2 id="batt-savers-h" className="part-card-h">Make it last longer</h2>
+          {battery.savers.length || offer ? (
+            <Rows label="Ways to make the battery last longer">
+              {battery.savers.map((s, i) => <Saver key={s.id} saver={s} primary={i === 0} />)}
+              {offer && <ChargeRow offer={offer} />}
+            </Rows>
+          ) : <p className="muted batt-none">Nothing to change. The settings Rig can change already go easy on the battery.</p>}
+          {(battery.savers.length > 0 || offer?.op) && <p className="faint batt-foot">{offer && !offer.op ? `Each one you review can be undone from Changes.` : "Each one can be undone from Changes."}</p>}
+        </section>
+      </div>
     </div>
   );
 }
 
-function Saver({ saver }: { saver: BatterySaver }) {
+function Saver({ saver, primary }: { saver: BatterySaver; primary?: boolean }) {
   const { review } = useActions();
   const [reading, setReading] = useState(false);
   const open = () => { setReading(true); void review(fixSteps(saver.fix), { by: "you", why: saver.title }).finally(() => setReading(false)); };
   return (
     <Row name={saver.title} title={saver.title} meta={saver.meta}
-      action={<button className="btn ghost sm" type="button" aria-label={`Review: ${saver.title}`} disabled={reading} onClick={open}>{reading ? "Reading settings…" : "Review"}</button>} />
+      action={<button className={primary ? "btn primary sm" : "f-link"} type="button" aria-label={`Review: ${saver.title}`} disabled={reading} onClick={open}>{reading ? "Reading settings…" : "Review"}</button>} />
   );
 }
 
@@ -88,7 +69,7 @@ function ChargeRow({ offer }: { offer: ChargeOffer }) {
   if (!offer.op) {
     return (
       <Row name={offer.title} title={offer.title} meta={offer.meta}
-        action={<button className="btn ghost sm" type="button" aria-label={`Ask about it: ${offer.title}`} onClick={() => ask(offer.ask)}>Ask about it</button>} />
+        action={<button className="f-link" type="button" aria-label={`Ask about it: ${offer.title}`} onClick={() => ask(offer.ask, { fresh: true })}>Ask about it</button>} />
     );
   }
   return <ChargeStep offer={offer} step={{ kind: "native", op: offer.op }} />;
@@ -117,7 +98,7 @@ function ChargeStep({ offer, step }: { offer: ChargeOffer; step: HelperStep }) {
   return (
     <>
       <Row name={offer.title} title={offer.title} meta={offer.meta}
-        action={!open && <button className="btn ghost sm" type="button" aria-label={`Review: ${offer.title}`} onClick={review}>Review</button>} />
+        action={!open && <button className="f-link" type="button" aria-label={`Review: ${offer.title}`} onClick={review}>Review</button>} />
       {open && (
         <li className="batt-card">
           <StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
@@ -136,7 +117,7 @@ function ChargeStep({ offer, step }: { offer: ChargeOffer; step: HelperStep }) {
               await refreshChanges();
             })}
             onDecline={() => { setOpen(false); setPreview(null); setOutcome(null); }}
-            onSteps={() => { setOpen(false); ask(offer.ask); }} />
+            onSteps={() => { setOpen(false); ask(offer.ask, { fresh: true }); }} />
         </li>
       )}
     </>
@@ -147,8 +128,8 @@ function ChargeStep({ offer, step }: { offer: ChargeOffer; step: HelperStep }) {
 function Sleeps({ sleeps }: { sleeps: SleepView[] }) {
   const now = Date.now();
   return (
-    <section className="batt-sleeps" aria-labelledby="batt-sleeps-h">
-      <h3 id="batt-sleeps-h" className="label">While asleep</h3>
+    <section className="card part-card batt-sleeps" aria-labelledby="batt-sleeps-h">
+      <h2 id="batt-sleeps-h" className="part-card-h">While asleep</h2>
       <Rows label="Recent sleeps on battery" timeline>
         {sleeps.map((s) => <SleepRow key={s.from} sleep={s} now={now} />)}
       </Rows>
@@ -164,12 +145,12 @@ function SleepRow({ sleep: s, now }: { sleep: SleepView; now: number }) {
   const cause = s.heavy ? sleepCause(s, word) : null;
   return (
     <Row name={`${when}, ${title}`} time={when} at={new Date(s.from).toISOString()} mark={s.heavy ? "look" : "dot"}
-      title={title} tag={s.heavy && <span className="chip warn">Used a lot</span>} meta={sleepMeta(s)}
+      title={title} tag={s.heavy && <span className="batt-heavy">Used a lot</span>} meta={sleepMeta(s)}
       details={s.heavy ? (
         <>
           <p>That's {perHourText(s.perHour)}, where under 1% is usual.{cause ? ` ${cause.what}` : ""}</p>
           {cause && <p className="muted">{cause.next}</p>}
-          {cause && <button className="btn ghost sm batt-ask" type="button" onClick={() => ask(cause.ask)}>Ask about it</button>}
+          {cause && <button className="f-link batt-ask" type="button" onClick={() => ask(cause.ask, { fresh: true })}>Ask about it</button>}
         </>
       ) : undefined} />
   );

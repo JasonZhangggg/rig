@@ -48,7 +48,7 @@ function AskBuy({ u, primary }: { u: Upgrade; primary?: boolean }) {
   const pc = useStillPC();
   if (u.price) return <span className="up-price">{u.price}</span>;
   if (u.fit === "no") return null;
-  return <button className={`btn sm${primary ? " primary" : ""}`} type="button" onClick={() => ask(`${u.title}: what exactly should I buy for ${pc.name}, and will it fit?`)}>Ask what to buy</button>;
+  return <button className={`btn sm${primary ? " primary" : ""}`} type="button" onClick={() => ask(`${u.title}: what exactly should I buy for ${pc.name}, and will it fit?`, { fresh: true })}>Ask what to buy</button>;
 }
 
 function Meter({ r }: { r: Room }) {

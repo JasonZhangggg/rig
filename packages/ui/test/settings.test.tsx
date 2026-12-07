@@ -1,6 +1,7 @@
 // Settings: reached from the account menu and Ctrl K, temperatures in the
 // chosen unit everywhere, the data download, account deletion and starting
 // with Windows.
+import { seedClassicHome } from "./classic-home";
 import rootPackage from "../../../package.json";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,27 +12,106 @@ vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => (
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { NotificationSettings } = await import("../src/components/NotificationSettings");
 
 async function open(route: string) {
   await act(async () => { location.hash = route; window.dispatchEvent(new HashChangeEvent("hashchange")); });
 }
 
+/** Settings shows one section at a time: picks one from the Settings sidebar and returns it. */
+async function section(name: string) {
+  const nav = await screen.findByRole("navigation", { name: "Settings sections" });
+  fireEvent.click(within(nav).getByRole("button", { name }));
+  return screen.findByRole("region", { name });
+}
+
 describe("Settings", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
+  beforeEach(() => { location.hash = ""; localStorage.clear(); seedClassicHome(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
   it("opens from the account menu and shows the demo account, without deleting it", async () => {
     render(<RigApp client={new DemoClient()} />);
     const side = await screen.findByRole("complementary", { name: "Main" });
-    fireEvent.click(await within(side).findByRole("button", { name: /^Account, You/ }));
+    fireEvent.click(await within(side).findByRole("button", { name: /^You .*account menu$/ }));
     fireEvent.click(within(side).getByRole("menuitem", { name: "Settings" }));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const main = await screen.findByRole("main");
-    expect(await within(main).findByRole("heading", { name: "Settings" })).toBeTruthy();
+    // Settings opens on its first section, its title under a small "Settings".
+    expect(await within(main).findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+    expect(within(main).getByRole("heading", { level: 2, name: "Appearance" })).toBeTruthy();
+    await section("Account");
+    expect(within(main).getByRole("heading", { level: 2, name: "Account" })).toBeTruthy();
+    expect(within(main).queryByRole("heading", { name: "Appearance" })).toBeNull();
     expect(within(main).getByText("demo@rig.app")).toBeTruthy();
     expect(within(main).getByText(/demo account, so it can't be deleted/)).toBeTruthy();
     expect((within(main).getByRole("button", { name: "Delete account" }) as HTMLButtonElement).disabled).toBe(true);
     expect(within(main).queryByRole("switch", { name: /Start Rig with Windows/ })).toBeNull();
+  });
+
+  // Settings had a column of section names, each with a line ("How Rig's AI runs on this device."), beside the
+  // settings: three columns with the sidebar. Now each name titles its own screen, a line under it only where it helps.
+  it("titles each section's screen with its name, a line under it only where the settings don't say it", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    await open("settings");
+    const appearance = within(await screen.findByRole("region", { name: "Appearance" }));
+    expect(appearance.getByText("Saved on this device.")).toBeTruthy();
+    expect(screen.queryByText("How temperatures show on every screen.")).toBeNull();
+    await section("Units");
+    expect(screen.queryByText("How temperatures show on every screen.")).toBeNull();
+    await section("Notifications");
+    expect(screen.queryByText("Which problems Rig alerts you about on this device.")).toBeNull();
+    await section("Account");
+    expect(screen.queryByText("Who's signed in.")).toBeNull();
+  });
+
+  it("shows one section at a time, from its top, with the keyboard on its title", async () => {
+    const scrolled = vi.fn();
+    window.scrollTo = scrolled as unknown as typeof window.scrollTo;
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    await open("settings");
+    await screen.findByRole("region", { name: "Appearance" });
+    const notes = await section("Notifications");
+    expect(screen.queryByRole("region", { name: "Appearance" })).toBeNull();
+    expect(scrolled).toHaveBeenLastCalledWith(0, 0);
+    expect(document.activeElement).toBe(within(notes).getByRole("heading", { level: 2, name: "Notifications" }));
+  });
+
+  it("swaps the sidebar for its sections while open, marks the one picked, and goes back to the page before", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    await open("logs");
+    await open("settings");
+    const side = within(await screen.findByRole("complementary", { name: "Main" }));
+    // The app's own pages make way for Settings' sections, under small labels.
+    expect(side.queryByRole("link", { name: /^Home/ })).toBeNull();
+    const nav = within(side.getByRole("navigation", { name: "Settings sections" }));
+    expect(nav.getAllByRole("button").map((b) => b.textContent)).toEqual(["Appearance", "Units", "Notifications", "Account", "Your data", "About"]);
+    expect(nav.getByText("Preferences")).toBeTruthy();
+    fireEvent.click(nav.getByRole("button", { name: "Notifications" }));
+    await waitFor(() => expect(nav.getByRole("button", { name: "Notifications" }).getAttribute("aria-current")).toBe("location"));
+    expect(nav.getByRole("button", { name: "Appearance" }).getAttribute("aria-current")).toBeNull();
+    // Search stays where it was, and the account under it.
+    expect(side.getByRole("button", { name: /Search or ask/ })).toBeTruthy();
+    expect(side.getByRole("button", { name: /^You .*account menu$/ })).toBeTruthy();
+    const back = side.getByRole("link", { name: "Back to app" });
+    expect(back.getAttribute("href")).toBe("#logs");
+    await open("logs");
+    expect(await side.findByRole("link", { name: /^Home/ })).toBeTruthy();
+    expect(side.queryByRole("navigation", { name: "Settings sections" })).toBeNull();
+  });
+
+  it("opens with Ctrl comma, and the account menu says so", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    fireEvent.click(screen.getByRole("button", { name: /^You .*account menu$/ }));
+    expect(screen.getByRole("menuitem", { name: "Settings" }).getAttribute("aria-keyshortcuts")).toBe("Control+Comma");
+    fireEvent.keyDown(window, { key: ",", ctrlKey: true });
+    await waitFor(() => expect(location.hash).toBe("#settings"));
+    await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Appearance" })).toBeTruthy();
   });
 
   it("is found by Ctrl K search", async () => {
@@ -48,6 +128,7 @@ describe("Settings", () => {
   it("shows temperatures in °F everywhere once picked, and remembers it", async () => {
     const { unmount } = render(<RigApp client={new DemoClient()} />);
     await open("settings");
+    await section("Units");
     fireEvent.click(within(await screen.findByRole("group", { name: "Temperatures" })).getByRole("button", { name: "°F" }));
     expect(localStorage.getItem("rig.tempUnit")).toBe("f");
 
@@ -59,12 +140,18 @@ describe("Settings", () => {
     await waitFor(() => expect(within(screen.getByRole("region", { name: "Parts" })).getAllByRole("button")[0].textContent).toMatch(/\d+°F/));
     expect(screen.getByRole("main").textContent).not.toMatch(/°C/);
     await open("overview");
-    await screen.findByText(/Each day, °F/);
+    await screen.findByText(/each day, °F · limit \d+°$/);
 
     unmount();
     render(<RigApp client={new DemoClient()} />);
     await open("settings");
+    await section("Units");
     expect(within(await screen.findByRole("group", { name: "Temperatures" })).getByRole("button", { name: "°F" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("says in the Rig app that these alerts also arrive as Windows notifications", () => {
+    render(<NotificationSettings desktop />);
+    expect(screen.getByText("Rig shows these on Home, and as Windows notifications while it's in the background.")).toBeTruthy();
   });
 
   it("has a Notifications section with a switch for each kind of alert, found by searching for alerts", async () => {
@@ -77,7 +164,13 @@ describe("Settings", () => {
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const section = within(await screen.findByRole("region", { name: "Notifications" }));
     expect(section.getAllByRole("switch")).toHaveLength(6);
-    expect(section.getByText(/The Rig app on each PC can also send a Windows notification/)).toBeTruthy();
+    // The line over the switches says what they are and where they show, in a sentence.
+    expect(section.getByText("Rig shows these on Home. The Rig app on each PC also sends them as Windows notifications.")).toBeTruthy();
+    // What sets each one off is a short line on screen under its name, not a tooltip that touch can't reach.
+    expect(section.getByText("Less than a tenth of it is free.")).toBeTruthy();
+    expect(section.getByText("Processor or graphics card at its limit for 2 minutes.")).toBeTruthy();
+    expect(section.getByText(/^When a recording on this PC is done\.$/)).toBeTruthy();
+    expect(section.queryAllByTitle(/./)).toHaveLength(0);
     fireEvent.click(section.getByRole("switch", { name: /A drive is nearly full/ }));
     expect(JSON.parse(localStorage.getItem("rig.alerts.off")!)).toEqual(["drive-full"]);
     const recording = section.getByRole("switch", { name: "A recording finished" });
@@ -95,9 +188,7 @@ describe("Settings", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     render(<RigApp client={new DemoClient()} />);
     await open("settings");
-    const data = await screen.findByRole("region", { name: "Your data" });
-    expect(within(data).queryByRole("button", { name: "Download my data" })).toBeNull();
-    fireEvent.click(within(data).getByRole("button", { name: /^Your data/ }));
+    const data = await section("Your data");
     fireEvent.click(within(data).getByRole("button", { name: "Download my data" }));
     // The demo builds a month of history for the file: about half a second here, longer on a busy CI runner.
     await screen.findByText(/^Saved rig-data-\d{4}-\d{2}-\d{2}\.json\.$/, {}, { timeout: 10000 });
@@ -109,6 +200,38 @@ describe("Settings", () => {
     expect(out.machines[0].history.length).toBeGreaterThan(100);
     expect(out.machines[0].recordings[0].samples.length).toBeGreaterThan(10);
     expect(out.machines[0].events.length).toBeGreaterThan(0);
+  }, 15000);
+
+  it("opens on the list of its sections on a phone, and each section has the way back to it", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width: 760px"), media: q, addEventListener() {}, removeEventListener() {} }));
+    try {
+      render(<RigApp client={new DemoClient()} />);
+      await screen.findByText(/Things to look at/i);
+      await open("settings");
+      const main = await screen.findByRole("main");
+      expect(await within(main).findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+      const list = within(within(main).getByRole("navigation", { name: "Settings sections" }));
+      const units = list.getByRole("link", { name: /^Units/ });
+      expect(units.getAttribute("href")).toBe("#settings/units");
+      expect(list.getByRole("link", { name: /^Appearance/ })).toBeTruthy();
+      await open("settings/units");
+      expect(await within(main).findByRole("heading", { level: 2, name: "Units" })).toBeTruthy();
+      expect(within(main).getByRole("link", { name: "All settings" }).getAttribute("href")).toBe("#settings");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("says On or Off beside each switch and makes each choice a full target, the picked one bold", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const css = readFileSync(join(__dirname, "../src/styles/pages/settings.css"), "utf8");
+    expect(css).toMatch(/\.set-page \.switch\.set-toggle::before \{[^}]*content: "Off"/);
+    expect(css).toMatch(/\.set-page \.switch\.set-toggle\[aria-checked="true"\]::before \{[^}]*content: "On"/);
+    expect(css).toMatch(/\.set-page \.switch\.set-toggle\[aria-checked="true"\] i \{ background: var\(--accent\); \}/);
+    // Each choice a full target, the picked one bolder as well as underlined.
+    expect(css).toMatch(/\.set-control \.seg button \{[^}]*min-width: 44px/);
+    expect(css).toMatch(/\.set-control \.seg button\[aria-pressed="true"\] \{[^}]*font-weight: 600/);
   });
 
   it("deletes an account only after DELETE is typed", async () => {
@@ -117,9 +240,12 @@ describe("Settings", () => {
     Object.assign(client, { kind: "web", deleteAccount, account: async () => ({ id: "u1", name: "Jo", email: "jo@example.com" }) });
     render(<RigApp client={client} />);
     await open("settings");
+    await section("Account");
     fireEvent.click(await screen.findByRole("button", { name: "Delete account…" }));
     const box = screen.getByRole("group", { name: "Delete your account?" });
     expect(within(box).getByText(/All 4 PCs on it, with their recorded history/)).toBeTruthy();
+    // Sections show one at a time, so the copy is a link to its own section, not "below".
+    expect(within(box).getByRole("link", { name: "Download my data" }).getAttribute("href")).toBe("#settings/data");
     const go = within(box).getByRole("button", { name: "Delete my account" }) as HTMLButtonElement;
     expect(go.disabled).toBe(true);
     const input = within(box).getByLabelText("Type DELETE to confirm");
@@ -139,6 +265,7 @@ describe("Settings", () => {
     Object.assign(client, { kind: "web", deleteAccount: async () => { throw new Error("The server didn't answer."); } });
     render(<RigApp client={client} />);
     await open("settings");
+    await section("Account");
     fireEvent.click(await screen.findByRole("button", { name: "Delete account…" }));
     fireEvent.change(screen.getByLabelText("Type DELETE to confirm"), { target: { value: "DELETE" } });
     fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
@@ -149,6 +276,7 @@ describe("Settings", () => {
     const set = vi.fn(async () => {});
     render(<RigApp client={new DemoClient()} host={{ autostart: { get: async () => false, set } }} />);
     await open("settings");
+    await section("App");
     const sw = await screen.findByRole("switch", { name: /Start Rig with Windows/ });
     await waitFor(() => expect((sw as HTMLButtonElement).disabled).toBe(false));
     expect(sw.getAttribute("aria-checked")).toBe("false");
@@ -164,7 +292,7 @@ describe("Settings", () => {
     const recorder = { status: async () => status, set: async () => {}, probes: async () => [] as ProbeSpec[], approveAdmin: async () => [] as ProbeSpec[] };
     render(<RigApp client={new DemoClient()} host={{ autostart: { get: async () => false, set: async () => {} }, recorder }} />);
     await open("settings");
-    const app = within(await screen.findByRole("region", { name: "App" }));
+    const app = within(await section("App"));
     for (const name of ["Start Rig with Windows", "Background log"]) {
       const sw = await app.findByRole("switch", { name });
       expect(sw.className).toBe("switch set-toggle");
@@ -177,16 +305,14 @@ describe("Settings", () => {
     const { version } = rootPackage;
     const { unmount } = render(<RigApp client={new DemoClient()} />);
     await open("settings");
-    const about = await screen.findByRole("region", { name: "About" });
-    fireEvent.click(within(about).getByRole("button", { name: /^About/ }));
+    const about = await section("About");
     expect(within(about).getByText(`Rig ${version}`)).toBeTruthy();
     expect(within(about).queryByText("Server")).toBeNull();
     unmount();
 
     render(<RigApp client={new DemoClient()} host={{ server: "https://rig.example.com/api" }} />);
     await open("settings");
-    const folded = await screen.findByRole("region", { name: "About" });
-    fireEvent.click(within(folded).getByRole("button", { name: /^About/ }));
+    const folded = await section("About");
     expect(within(folded).getByText("Signs in and syncs with https://rig.example.com/api")).toBeTruthy();
   });
 
@@ -199,21 +325,17 @@ describe("Settings", () => {
     await waitFor(() => expect(location.hash).toBe("#settings"));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const about = await screen.findByRole("region", { name: "About" });
-    expect(within(about).getByRole("button", { name: /^About/ }).getAttribute("aria-expanded")).toBe("true");
     expect(within(about).getByText(/^Rig \d/)).toBeTruthy();
   });
 
-  it("puts the settings people change most first and folds the rarely needed ones", async () => {
+  it("puts the settings people change most first, and gives the rarely needed ones a screen of their own", async () => {
     render(<RigApp client={new DemoClient()} />);
     await open("settings");
     await screen.findByRole("region", { name: "Appearance" });
-    const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(titles.slice(0, 4)).toEqual(["Appearance", "Units", "Notifications", "Account"]);
-    for (const name of ["Your data", "About"]) {
-      const fold = within(screen.getByRole("region", { name }));
-      expect(fold.getByRole("button", { name: new RegExp(`^${name}`) }).getAttribute("aria-expanded")).toBe("false");
-    }
-    fireEvent.click(within(screen.getByRole("navigation", { name: /settings/i })).getByRole("button", { name: "About" }));
-    expect(within(screen.getByRole("region", { name: "About" })).getByText(/^Rig \d/)).toBeTruthy();
+    const nav = within(screen.getByRole("navigation", { name: "Settings sections" }));
+    expect(nav.getAllByRole("button").map((b) => b.textContent).slice(0, 4)).toEqual(["Appearance", "Units", "Notifications", "Account"]);
+    expect(screen.queryByText(/^Rig \d/)).toBeNull();
+    const about = await section("About");
+    expect(within(about).getByText(/^Rig \d/)).toBeTruthy();
   });
 });

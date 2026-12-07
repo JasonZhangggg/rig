@@ -79,19 +79,22 @@ function table(inv: Inventory, fullWh: number, unplugged: number): DemoBattery[]
 function dayOf(inv: Inventory): Day | null {
   const fullWh = inv.battery?.fullWh;
   if (inv.machine.kind !== "laptop" || !fullWh) return null;
-  let d = days.get(inv);
-  if (d) return d;
-  // Find when it came off the charger, so that it's at OPENED_AT now. What it did depends on the hour, so this settles in a few rounds.
   const now = Date.now();
-  let unplugged = now - 133 * MIN, minutes = table(inv, fullWh, unplugged);
-  for (let round = 0; round < 4; round++) {
-    const at = minutes.findIndex((x) => x.level <= OPENED_AT);
-    const next = now - Math.max(0, at) * MIN;
-    if (next === unplugged) break;
-    unplugged = next;
-    minutes = table(inv, fullWh, unplugged);
+  let d = days.get(inv);
+  // Made for this stretch of the clock: a clock that has moved past it (or back before it) lays the day out again.
+  if (d && now >= d.unplugged && now < d.unplugged + d.minutes.length * MIN) return d;
+  // Find when it came off the charger, so that it's on battery at about OPENED_AT now. What it did depends on the hour,
+  // so the table is worked out for each guess; the longer it has been off the charger, the lower it is now.
+  const at = (k: number) => { const minutes = table(inv, fullWh, now - k * MIN); return { minutes, now: minutes[k] }; };
+  let lo = 0, hi = 24 * 60 - 1;
+  while (lo < hi) {
+    const k = (lo + hi) >> 1, x = at(k).now;
+    if (x.state === "discharging" && x.level > OPENED_AT) lo = k + 1; else hi = k;
   }
-  d = { unplugged, minutes };
+  // The first minute at or under OPENED_AT; if that's already past the charger's turn, the minute before.
+  let k = lo;
+  while (k > 0 && at(k).now.state !== "discharging") k--;
+  d = { unplugged: now - k * MIN, minutes: at(k).minutes };
   days.set(inv, d);
   return d;
 }

@@ -227,7 +227,7 @@ describe("a proposal with commands and native steps", () => {
     expect(heads).toEqual(["Changes a registry value", "Changes Low latency mode for cyberpunk2077.exe", "Changes 2 values in GameUserSettings.ini"]);
     expect(screen.getAllByText(/^\d of 3$/).map((x) => x.textContent)).toEqual(["1 of 3", "2 of 3", "3 of 3"]);
     expect(screen.getAllByText("Apply 1 of 3 first.")).toHaveLength(2);
-    fireEvent.click(button("Review")!);
+    fireEvent.click(button("Show what runs")!);
     expect(on.onCommandStep).not.toHaveBeenCalled();
   });
 });
@@ -267,7 +267,7 @@ describe("on the website", () => {
     show(demoProposal(card("fileEdit")), { canApply: false });
     expect(changes()).toHaveLength(2);
     expect(screen.getByText("Changes are made in the Rig app on Atlas. Open Rig there to apply this.")).toBeTruthy();
-    expect(button("Review")).toBeNull();
+    expect(button("Show what runs")).toBeNull();
     expect(button("Apply")).toBeNull();
   });
 });
@@ -324,7 +324,7 @@ describe("applying a native step through the app", () => {
     const box = await screen.findByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: card("fileEdit").ask } });
     fireEvent.keyDown(box, { key: "Enter" });
-    fireEvent.click(await screen.findByRole("button", { name: "Review" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show what runs" }, { timeout: 4000 }));
     expect(screen.getByText("This is exactly what changes on Atlas.")).toBeTruthy();
     const applyButton = screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
     await waitFor(() => expect(applyButton.disabled).toBe(false));

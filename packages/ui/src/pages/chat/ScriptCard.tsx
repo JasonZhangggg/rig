@@ -17,7 +17,7 @@ export function ScriptCard({ m }: { m: ChatMessage }) {
     <div className="proposal script-card">
       <div className="proposal-head">
         <h3>{p.label}</h3>
-        {sc.status === "approved" ? <span className="chip ok">Approved</span> : sc.status === "declined" ? <span className="chip">Not now</span> : <span className="chip info">Waiting for you</span>}
+        {sc.status === "approved" ? <span className="state-word ok">Approved</span> : sc.status === "declined" ? <span className="state-word">Not now</span> : <span className="state-word warn">Waiting for you</span>}
       </div>
       <div className="script-body">
         <p className="faint">
@@ -25,7 +25,7 @@ export function ScriptCard({ m }: { m: ChatMessage }) {
         </p>
         <pre className="script-text">{s.text}</pre>
         {s.admin && sc.status === "waiting" && <p className="faint">Windows will ask for permission when you approve, because this runs as admin.</p>}
-        {sc.error && <p className="script-error">{sc.error}</p>}
+        {sc.error && <div className="callout warn" role="alert">{sc.error.startsWith("Rig couldn't") ? sc.error : `Rig couldn't set this up. ${sc.error}`} Nothing runs until you approve it again.</div>}
       </div>
       <div className="proposal-foot">
         <span className="faint">Runs only if you approve · turn it off in Settings</span>

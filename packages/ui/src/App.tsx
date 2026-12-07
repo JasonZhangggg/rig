@@ -21,6 +21,8 @@ import { Changes } from "./pages/Changes";
 import { Games } from "./pages/Games";
 import { EventLog } from "./pages/logs/EventLog";
 import { Readings } from "./pages/logs/Readings";
+import { RecordingsView } from "./pages/logs/Recordings";
+import { goBack, pageTop, restore, takeBack } from "./nav";
 import { Web } from "./pages/Web";
 import { SignIn } from "./pages/SignIn";
 import { DeviceApprove } from "./pages/DeviceApprove";
@@ -28,6 +30,7 @@ import { Settings } from "./pages/settings/Settings";
 import { ManualViewer } from "./manuals/Viewer";
 import { useBoardLayout } from "./manuals/boardLayout";
 import { AiPicker } from "./ai/AiPicker";
+import { useEscapeFolds } from "./components/disclosure";
 
 export interface RigAppProps {
   client: RigClient;
@@ -127,7 +130,7 @@ export function Splash({ text, detail, retry, logs }: { text: string; detail?: s
       {detail && <p className="splash-detail">{detail}</p>}
       {problem && (
         <div className="splash-actions">
-          {retry && <button className="btn" type="button" onClick={retry}>Try again</button>}
+          {retry && <button className="btn primary" type="button" onClick={retry}>Try again</button>}
           {logs && <button className="btn ghost" type="button" onClick={() => void logs().catch(() => {})}>Open logs folder</button>}
         </div>
       )}
@@ -145,7 +148,15 @@ function SceneFeed() {
   // Picking a part in any 3D view opens its page, where it's shown alone. The view also reports the part a link
   // already opened (a finding that opens the battery's Upgrade tab), and that keeps the tab the link asked for.
   // Wired during the commit, so a part clicked the instant the page draws isn't lost before effects run.
-  useLayoutEffect(() => { getStage().onSelect = (id) => { set((u) => (u.selected === id ? {} : { selected: id, tab: "live" })); if (id && ui.route !== "pc") go("pc"); }; }, [set, go, ui.route]);
+  // Closing a part (All parts, Escape, a click on nothing) is a step back to the parts list, so it lands where the list
+  // was; the address says so first, and the list follows it.
+  useLayoutEffect(() => {
+    getStage().onSelect = (id) => {
+      if (!id && /^#pc\/./.test(location.hash)) { goBack("pc"); return; }
+      set((u) => (u.selected === id ? {} : { selected: id, tab: "live" }));
+      if (id && ui.route !== "pc") go("pc");
+    };
+  }, [set, go, ui.route]);
 
   // Rebuild the 3D model only when its shape or colors change; otherwise just feed it new readings.
   const look = useAppearance();
@@ -168,28 +179,46 @@ function SceneFeed() {
   return null;
 }
 
+const main = () => document.getElementById("main");
+
 function Root() {
   const ui = useUI();
   const word = useMachineWord();
+  useEscapeFolds();
 
   // A new page gets its own tab title, and focus moves to it so a screen reader hears the change.
   const firstRoute = useRef(true);
-  // A new page starts at its top, scrolled once it's drawn so the old page doesn't jump first. Chat keeps its place.
-  const lastRoute = useRef(ui.route);
+  // A new page, or something opened on one (a part, a game, a recording, a Settings section), starts at its top,
+  // scrolled once it's drawn so the old page doesn't jump first. Back lands where the person was, with the keyboard on
+  // what they pressed to leave. Chat keeps its place.
+  const where = `${ui.route}|${ui.sub ?? ""}|${ui.route === "pc" ? ui.selected ?? "" : ""}|${ui.recordingId ?? ""}`;
+  const lastWhere = useRef(where);
   useLayoutEffect(() => {
-    if (lastRoute.current === ui.route) return;
-    lastRoute.current = ui.route;
-    if (ui.route !== "chat") window.scrollTo(0, 0);
-  }, [ui.route]);
+    if (lastWhere.current === where) return;
+    lastWhere.current = where;
+    const back = takeBack();
+    if (back) {
+      restore(back.y, back.from, () => { if (document.activeElement === document.body || !document.activeElement) document.getElementById("main")?.focus({ preventScroll: true }); });
+      return;
+    }
+    if (ui.route !== "chat") pageTop();
+  }, [where]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     document.title = ui.route !== "overview" && navItems.some(([r]) => r === ui.route) ? `${navLabel(ui.route, word)} · Rig` : "Rig";
   }, [ui.route, word]);
+  const lastRoute = useRef(ui.route);
   useEffect(() => {
+    const newRoute = lastRoute.current !== ui.route;
+    lastRoute.current = ui.route;
     if (firstRoute.current) { firstRoute.current = false; return; }
-    document.getElementById("main")?.focus({ preventScroll: true });
-  }, [ui.route]);
+    // Back puts the keyboard on what was pressed to leave (above), and a page may put it on its own title; otherwise a
+    // new page, or a game or recording opened on one, takes it, so it never drops to the body.
+    const at = document.activeElement;
+    if (at && at !== document.body && main()?.contains(at) && at !== main()) return;
+    if (newRoute || !at || at === document.body) main()?.focus({ preventScroll: true });
+  }, [where]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const Page = { overview: Overview, pc: PCPage, chat: Chat, changes: Changes, upgrades: PCPage, games: Games, history: Readings, logs: Readings, recorded: Readings, events: EventLog, manuals: PCPage, safety: PCPage, web: Web, signin: Overview, settings: Settings }[ui.route];
+  const Page = { overview: Overview, pc: PCPage, chat: Chat, changes: Changes, upgrades: PCPage, games: Games, history: Readings, logs: Readings, recorded: RecordingsView, events: EventLog, manuals: PCPage, safety: PCPage, web: Web, signin: Overview, settings: Settings }[ui.route];
   return (
     <>
       <SceneFeed />

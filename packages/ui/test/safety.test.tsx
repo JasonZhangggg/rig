@@ -22,14 +22,18 @@ describe("safe and up to date", () => {
     location.hash = "safety";
     render(<RigApp client={new DemoClient()} />);
     const rows = await rowsOf();
-    expect(rows.map((r) => within(r).getAllByText(/./)[0].textContent)).toEqual(["Windows updates", "Virus protection", "Firewall", "Backup"]);
+    expect(rows.map((r) => r.querySelector(".row-title > span")?.textContent)).toEqual(["Windows updates", "Virus protection", "Firewall", "Backup"]);
     expect(within(rows[0]).getByText("Last update 12 days ago")).toBeTruthy();
     expect(within(rows[1]).getByText("9 days old")).toBeTruthy();
     expect(within(rows[1]).getByText("Microsoft Defender, on, updated 9 days ago")).toBeTruthy();
     expect(within(rows[2]).getByText("On for every network")).toBeTruthy();
     expect(within(rows[3]).getByText("File History copied 2 days ago")).toBeTruthy();
     expect(rows.flatMap((r) => [...r.querySelectorAll(".chip")]).length).toBe(1);
-    expect(screen.getByText("One thing needs a look · checked 5 minutes ago")).toBeTruthy();
+    // The verdict is the tab's title, and the one row that needs a look is its one filled button, at the foot.
+    expect(screen.getByRole("heading", { level: 2, name: "One thing needs a look" })).toBeTruthy();
+    expect(screen.getByText("Checked 5 minutes ago")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^Ask/ })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Ask about virus protection" }).className).toContain("primary");
     expect(screen.getByRole("link", { name: "Safety" }).getAttribute("aria-current")).toBe("page");
   });
 
@@ -37,12 +41,19 @@ describe("safe and up to date", () => {
     location.hash = "safety";
     render(<RigApp client={new DemoClient()} />);
     const rows = await rowsOf();
-    expect(within(rows[0]).getByText("Last update yesterday · restart waiting")).toBeTruthy();
+    expect(within(rows[0]).getByText("Last update yesterday · restart to finish it")).toBeTruthy();
+    // Whether the restart matters is said on the row, not behind Details: a row with nothing to do has no Details.
+    expect(within(rows[0]).getByText(/Restart when it suits you\./)).toBeTruthy();
+    expect(within(rows[0]).getByText("Fine:")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Details:/ })).toBeNull();
     expect(rows.flatMap((r) => [...r.querySelectorAll(".chip")]).length).toBe(0);
-    expect(screen.getByText("Nothing needs a look · checked 5 minutes ago")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Nothing needs a look" })).toBeTruthy();
+    // Nothing to look at: one quiet Ask for all four, not one per row.
+    expect(screen.getAllByRole("button", { name: /^Ask/ })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Ask Rig about these" }).className).not.toContain("primary");
   });
 
-  it("says why and what to do in Details, and asks the chat from the row", async () => {
+  it("says why and what to do in Details, and asks the chat about the one that needs a look", async () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     location.hash = "safety";
     render(<RigApp client={new DemoClient()} />);
@@ -69,7 +80,7 @@ describe("safe and up to date", () => {
   it("isn't on a new Home, and the problem still shows in Things to look at", async () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     render(<RigApp client={new DemoClient()} />);
-    expect(await screen.findByText("Virus definitions are 9 days old")).toBeTruthy();
+    expect((await screen.findAllByText("Virus definitions are 9 days old")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("heading", { name: "Safe and up to date" })).toBeNull();
   });
 });

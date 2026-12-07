@@ -27,7 +27,7 @@ describe("Rig app on demo data", () => {
     await screen.findByText(/Things to look at/i);
     const pages: [string, RegExp][] = [
       ["pc", /Exploded view/i],
-      ["chat", /Rig shows every change first/i],
+      ["chat", /Nothing changes without your yes/i],
       ["changes", /Changes/i],
       ["upgrades", /Upgrades|upgrade/i],
       ["games", /Games|game/i],
@@ -74,7 +74,7 @@ describe("Rig app on demo data", () => {
   it("keeps the account at the bottom of the sidebar", async () => {
     render(<RigApp client={new DemoClient()} />);
     const side = await screen.findByRole("complementary", { name: "Main" });
-    const account = await within(side).findByRole("button", { name: /^Account, You/ });
+    const account = await within(side).findByRole("button", { name: /^You .*account menu$/ });
     const controls = side.querySelectorAll("a, button");
     expect(controls[controls.length - 1]).toBe(account);
     fireEvent.click(account);
@@ -89,6 +89,10 @@ describe("Rig app on demo data", () => {
     fireEvent.click(await screen.findByRole("button", { name: "I cleaned it today" }));
     await screen.findByText(/Cleaned today/);
     expect(screen.queryByRole("button", { name: "I cleaned it today" })).toBeNull();
+    // A mis-click doesn't reset the reminder for three months: Undo puts the old date back.
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByRole("button", { name: "I cleaned it today" })).toBeTruthy();
+    expect(screen.queryByText(/Cleaned today/)).toBeNull();
   });
 
   it("reviews a change before making it, then undoes it", async () => {
@@ -106,8 +110,8 @@ describe("Rig app on demo data", () => {
 
     const main = await screen.findByRole("main");
     // Newest change first: the one just made.
-    fireEvent.click((await within(main).findAllByRole("button", { name: /^Undo$/i }))[0]);
-    await within(main).findByRole("button", { name: /^Redo$/i });
+    fireEvent.click((await within(main).findAllByRole("button", { name: /^Undo: /i }))[0]);
+    await within(main).findByRole("button", { name: /^Redo: /i });
   });
 });
 

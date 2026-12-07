@@ -1,4 +1,4 @@
-import { kindLabel, manualTargets, type DiagramKind, type Manual, type ManualDiagram, type PartTarget, type StillPC } from "@rig/core";
+import { kindLabel, manualTargets, resolveBuild, type DiagramKind, type Manual, type ManualDiagram, type PartTarget, type StillPC } from "@rig/core";
 import type { Job, ManualsState } from "./useManuals";
 
 export const jobText = (j: Job): string =>
@@ -59,10 +59,22 @@ export function manualRows(pc: StillPC, s: Pick<ManualsState, "manuals" | "jobs"
     seen.add(target.part);
     rows.push({ target, manual: s.manuals?.find((m) => m.part === target.part), job: s.jobs[target.part] });
   };
-  manualTargets(pc).forEach(push);
+  manualTargets(pc).map((t) => (t.askModel && t.kind === "gpu" ? exactCard(pc, t) : t)).forEach(push);
   (s.manuals ?? []).forEach((m) => push(targetOf(m)));
   s.extras.forEach(push);
   return rows;
+}
+
+/**
+ * The graphics card by its own model when Rig knows it (Windows names it, or the person picked it on the card's page),
+ * so the Manual tab doesn't ask again for what the person already told Rig.
+ */
+function exactCard(pc: StillPC, t: PartTarget): PartTarget {
+  const name = pc.parts?.gpu?.name;
+  if (!name) return t;
+  const shape = pc.build?.gpu ?? resolveBuild({ gpu: { name, subsysVendor: pc.gpuSubsys?.vendor, subsysId: pc.gpuSubsys?.id }, picks: pc.picks }).gpu;
+  if (!shape || (shape.source !== "picked" && shape.source !== "detected")) return t;
+  return { ...t, maker: shape.model.split(" ")[0], model: shape.model, askModel: undefined };
 }
 
 export const partName = (t: { kind: PartTarget["kind"] }) => kindLabel(t.kind);

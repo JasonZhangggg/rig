@@ -1,7 +1,7 @@
 import type { AiStatus } from "@rig/core";
 import { ApiKeySetup, ClaudeCodeSetup } from "../../ai/Chooser";
 import { useOpenAiSettings } from "../../ai/AiNeeded";
-import { blockOf, useAi, useAiRecheck } from "../../ai/store";
+import { useAi, useAiRecheck } from "../../ai/store";
 import { statusLine } from "../../ai/ways";
 
 /** The fix, said as what it gets the person. */
@@ -18,7 +18,7 @@ function heading(s: AiStatus): string {
 export function AiFix() {
   const { store, state } = useAi();
   const settings = useOpenAiSettings();
-  const block = blockOf(state);
+  const block = store ? store.askBlock(state) : null;
   useAiRecheck(store, block?.kind === "not-ready" ? block.status.mode : null);
   if (!store || !block || block.kind === "mcp") return null;
   const s = block.kind === "not-ready" ? block.status : null;
@@ -32,8 +32,8 @@ export function AiFix() {
         </>
       ) : s.mode === "api-key" ? <ApiKeySetup store={store} state={state} lead />
         : s.mode === "claude-code" && s.state !== "unsupported" ? <ClaudeCodeSetup store={store} state={state} lead />
-        : <div className="ai-row"><button type="button" className="btn sm" onClick={settings}>Open AI settings</button></div>}
-      {state.held && <p className="faint">Your question waits in the box below. Send it once this is set.</p>}
+        : <div className="ai-row"><button type="button" className="f-link" onClick={settings}>Open AI settings</button></div>}
+      {state.held && <p className="faint">Your question waits below and goes out once this is set.</p>}
     </section>
   );
 }

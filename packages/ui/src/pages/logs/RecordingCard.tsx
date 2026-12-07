@@ -29,7 +29,7 @@ export function Progress({ r }: { r: RecordingInfo }) {
 }
 
 export const StateChip = ({ state }: { state: RecordingInfo["state"] }) =>
-  <span className={`chip ${state === "done" ? "ok" : state === "recording" ? "info rec-live" : state === "failed" ? "warn" : ""}`}>{stateWord[state]}</span>;
+  <span className={`state-word${state === "done" ? " ok" : state === "recording" ? " rec rec-live" : state === "failed" ? " warn" : ""}`}>{stateWord[state]}</span>;
 
 /** A recording inside a chat answer. It follows the recording live: waiting, running, then what it found. */
 export function RecordingCard({ request }: { request: RecordingRequest }) {
@@ -60,7 +60,7 @@ export function RecordingCard({ request }: { request: RecordingRequest }) {
         <span className="faint">Only reads · changes nothing on {pc.name}</span>
         {finished ? (
           <>
-            <button className="btn ghost sm" type="button" onClick={() => openRecording(request.id)}>Open the recording</button>
+            <button className="f-link" type="button" onClick={() => openRecording(request.id)}>Open the recording</button>
             <button className="btn primary sm" type="button" disabled={data.answering} onClick={() => ask("The recording finished. What did it find?")}>See what Rig found</button>
           </>
         ) : state !== "failed" && <button className="btn sm" type="button" disabled={stopping} onClick={() => { setStopping(true); void stopRecording(request.id).finally(() => setStopping(false)); }}>{stopping ? "Stopping…" : "Stop"}</button>}

@@ -12,6 +12,8 @@ let hovered: string | null = null;
 // The cable guide's cables, kept here so a board view drawn again (a new size of window, a new look) draws them too.
 let cables: CableDraw[] | null = null;
 const subs = new Set<() => void>();
+// Told when a click (not a drag) in the view picks what's under the pointer, so its row can come into view.
+const picks = new Set<(id: string) => void>();
 
 export const boardStage = {
   attach(s: BoardScene | null) { view = s; s?.setCables(cables); },
@@ -20,6 +22,10 @@ export const boardStage = {
   /** Zooms to one item, with its pin map when it has named pins. */
   focus(id: string) { view?.highlight({ id }); },
   reset() { view?.reset(); },
+  /** A click in the view picked what the pointer is over. */
+  pick() { if (hovered) { const id = hovered; picks.forEach((f) => f(id)); } },
+  /** Hears picks in the view; returns the way to stop. */
+  onPick(f: (id: string) => void) { picks.add(f); return () => { picks.delete(f); }; },
   /** Draws the cable guide on the board, or takes it away with null. */
   cables(list: CableDraw[] | null) { cables = list; view?.setCables(list); },
   hoverCable(id: string | null) { view?.hoverCable(id); },

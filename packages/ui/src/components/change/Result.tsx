@@ -112,13 +112,13 @@ export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply,
       {drifted && canApply && (
         <div className="cc-undo">
           <p className="faint">Putting it back anyway sets these to what Rig saved, over whatever changed them since.</p>
-          <button className="btn sm" type="button" disabled={busy} onClick={() => onUndo(true)}>{busy ? "Undoing…" : "Put back anyway"}</button>
+          <button className="btn sm ghost" type="button" disabled={busy} onClick={() => onUndo(true)}>{busy ? "Undoing…" : "Put back anyway"}</button>
         </div>
       )}
       {(!outcome.undo || again) && button !== "none" && (
         <div className="cc-undo">
           {!again && <p className={reach.can ? "faint" : "cc-undo-line none"}>{reach.line}<Untied names={reach.untied} after />{reach.can && !canApply && <> Undo it in the Rig app on {pcName}.</>}</p>}
-          {reach.can && canApply && <button className="btn sm" type="button" disabled={busy} onClick={() => onUndo()}>{busy ? (button ? "Turning it back on…" : "Undoing…") : again ? (button ? "Try again" : "Try undo again") : button ?? "Undo"}</button>}
+          {reach.can && canApply && <button className="btn sm ghost" type="button" disabled={busy} onClick={() => onUndo()}>{busy ? (button ? "Turning it back on…" : "Undoing…") : again ? (button ? "Try again" : "Try undo again") : button ?? "Undo"}</button>}
         </div>
       )}
     </>

@@ -1,6 +1,6 @@
-// Appearance: color presets and custom colors that keep text readable, the
-// chrome, page, corners, density, text size and motion, applied at once on
-// every screen and remembered on this device.
+// Appearance: light, dark or the system's theme, one family of colors that keeps
+// text readable, a set for color blindness, the chrome, page, corners, density,
+// text size and motion, applied at once on every screen and remembered on this device.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,8 +8,9 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import {
-  brass, chromes, contrast, DISTINCT, derive, FILL_INK, fillProblems, leastDifference, meetsContrast, pageTones, palettes, paletteOf, defaultAppearance,
+  chromes, colorSets, contrast, defaultAppearance, DISTINCT, hueNames, huesOf, leastDifference, luminance, pageTones, parseAppearance, partHues, statusOf, themes, tokensOf,
 } from "../src/appearance";
+import { sceneThemeFor } from "../src/themes";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
@@ -17,7 +18,9 @@ vi.mock("../src/styles/index.css", () => ({}));
 const { RigApp } = await import("../src/App");
 
 const tokensCss = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/styles/tokens.css"), "utf8");
-const shipped = (name: string) => tokensCss.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`))?.[1];
+const darkCss = tokensCss.slice(tokensCss.indexOf(':root[data-theme="dark"]'));
+const shipped = (name: string, css = tokensCss) => css.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`))?.[1];
+const shippedDark = (name: string) => shipped(name, darkCss);
 const applied = (name: string) => document.documentElement.style.getPropertyValue(name);
 
 describe("contrast helper", () => {
@@ -27,152 +30,304 @@ describe("contrast helper", () => {
     expect(contrast("#767676", "#FFFFFF")).toBeCloseTo(4.54, 2);
   });
 
-  it("darkens text until it passes AA on light grounds and lightens marks on graphite", () => {
-    const d = derive({ good: "#FFF3B0", look: "#FFB0B0", expected: "#CCCCCC" });
-    for (const bg of ["#FFFFFF", "#F2F0EC", d.goodBg]) expect(contrast(d.goodText, bg)).toBeGreaterThanOrEqual(4.5);
-    const dark = derive({ good: "#203040", look: "#401010", expected: "#333333" });
-    expect(contrast(dark.goodOnDark, chromes[0].raised)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(dark.lookOnDark, chromes[0].raised)).toBeGreaterThanOrEqual(4.5);
-  });
 });
 
-describe("presets", () => {
-  it("keep Brass exactly as the stylesheet ships it", () => {
-    const p = paletteOf(defaultAppearance);
-    expect(p.colors).toEqual({ good: shipped("--good"), look: shipped("--look"), expected: shipped("--expected") });
-    expect(p.goodMark).toBe(shipped("--good-mark"));
-    expect(p.goodText).toBe(shipped("--good-text"));
-    expect(p.goodBg).toBe(shipped("--good-bg"));
-    expect(p.lookText).toBe(shipped("--look-text"));
-    expect(p.lookBg).toBe(shipped("--look-bg"));
+describe("Rig's colors", () => {
+  const looks = colorSets.flatMap((set) => (["light", "dark"] as const).flatMap((theme) => pageTones.map((page) => ({ ...defaultAppearance, colors: set.id, theme, page: page.id }))));
+  const groundsOf = (a: (typeof looks)[number]) => { const p = pageTones.find((x) => x.id === a.page)!; const g = a.theme === "dark" ? p.dark : p; return [g.surface, g.bg, g.band, g.ground]; };
+
+  it("ships in the stylesheet exactly as the app sets them, light and dark, so the window starts in the right colors", () => {
+    for (const theme of ["light", "dark"] as const) {
+      const t = tokensOf({ ...defaultAppearance, theme });
+      const css = (name: string) => (theme === "dark" ? shippedDark(name) : shipped(name));
+      for (const h of hueNames) {
+        expect(css(`--h-${h}`), `${h} ${theme}`).toBe(t[`--h-${h}`]);
+        expect(css(`--h-${h}-text`), `${h} text ${theme}`).toBe(t[`--h-${h}-text`]);
+      }
+      for (const token of ["--good", "--good-text", "--look", "--look-text", "--red", "--red-text", "--ground", "--band", "--bg", "--surface"]) expect(css(token), `${token} ${theme}`).toBe(t[token]);
+    }
     expect(shipped("--graphite")).toBe(chromes[0].graphite);
     expect(shipped("--graphite-2")).toBe(chromes[0].raised);
-    expect(shipped("--ground")).toBe(pageTones[0].ground);
   });
 
-  it("all pass AA, keep labels on fills readable and keep Settled and Needs a look apart with color blindness, on every chrome and page", () => {
-    for (const preset of palettes) {
-      for (const chrome of chromes) {
-        expect(fillProblems(preset.colors, chrome), `${preset.id} on ${chrome.id}`).toEqual({ goodTooDark: false, lookTooDark: false, tooAlike: false });
-        for (const page of pageTones) {
-          const p = paletteOf({ ...defaultAppearance, palette: preset.id, chrome: chrome.id, page: page.id });
-          expect(meetsContrast(p, chrome, page), `${preset.id} on ${chrome.id}, ${page.id}`).toBe(true);
+  it("keeps words in every color readable, and every mark visible, on every page tone in both themes and both sets", () => {
+    for (const a of looks) {
+      const hues = huesOf(a), [surface, bg] = groundsOf(a), where = `${a.colors}, ${a.theme}, ${a.page}`;
+      for (const h of hueNames) {
+        for (const g of groundsOf(a)) expect(contrast(hues[h].text, g), `${h} text on ${g}, ${where}`).toBeGreaterThanOrEqual(4.5);
+        for (const g of [surface, bg]) expect(contrast(hues[h].solid, g), `${h} mark on ${g}, ${where}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it("gives running well, needs a look and a problem a color each, and each part a hue of its own that is none of those", () => {
+    const s = statusOf(defaultAppearance);
+    expect(new Set([s.good.solid, s.look.solid, s.problem.solid]).size).toBe(3);
+    const parts = Object.values(partHues);
+    expect(new Set(parts).size).toBe(parts.length);
+    for (const h of parts) for (const status of Object.values(colorSets[0].status)) expect(h).not.toBe(status);
+  });
+
+  // The processor, graphics card and memory lines on Logs were a slate, a plum and a moss of one lightness: hard to tell
+  // apart for anyone, and the same line with color blindness.
+  it("draws the parts that share a chart on Logs in hues that are plainly apart, with color blindness too", () => {
+    const together: [string, string][] = [["cpu", "gpu"], ["cpu", "ram"], ["gpu", "ram"], ["cpu", "board"], ["gpu", "board"]];
+    for (const colors of ["standard", "apart"] as const) {
+      for (const theme of ["light", "dark"] as const) {
+        const hues = huesOf({ ...defaultAppearance, colors, theme });
+        const mark = (p: string) => (p === "board" ? hues.gray.solid : hues[partHues[p as keyof typeof partHues]].solid);
+        for (const [a, b] of together) {
+          const where = `${a}/${b}, ${colors}, ${theme}`;
+          expect(leastDifference(mark(a), mark(b)), where).toBeGreaterThanOrEqual(15);
         }
       }
-      expect(leastDifference(preset.colors.good, preset.colors.look)).toBeGreaterThanOrEqual(DISTINCT);
     }
-    expect(contrast(FILL_INK, brass.colors.good)).toBeGreaterThan(4.5);
+  });
+
+  it("keeps the three statuses apart with color blindness in the set made for it", () => {
+    for (const theme of ["light", "dark"] as const) {
+      const s = statusOf({ ...defaultAppearance, colors: "apart", theme });
+      expect(leastDifference(s.good.solid, s.look.solid), theme).toBeGreaterThanOrEqual(DISTINCT);
+      expect(leastDifference(s.good.solid, s.problem.solid), theme).toBeGreaterThanOrEqual(DISTINCT);
+      expect(leastDifference(s.look.solid, s.problem.solid), theme).toBeGreaterThanOrEqual(DISTINCT);
+    }
+  });
+
+  it("keeps the dark theme's own text and buttons readable on every page tone", () => {
+    for (const page of pageTones) {
+      const { surface, bg, band, ground } = page.dark;
+      for (const token of ["--text", "--text-2", "--text-3"]) {
+        for (const g of [surface, bg, band, ground]) expect(contrast(shippedDark(token)!, g), `${token} on ${page.id}`).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(contrast(shippedDark("--primary-text")!, shippedDark("--primary")!)).toBeGreaterThanOrEqual(7);
+    }
   });
 });
 
+describe("the 3D PC", () => {
+  it("is a rendered PC in both themes: on the page with no turntable and no glow, a light inside, and outlines that show on its case", () => {
+    for (const theme of ["light", "dark"] as const) {
+      for (const page of pageTones) {
+        const t = sceneThemeFor({ ...defaultAppearance, theme, page: page.id });
+        expect(t.bg, theme).toBe(theme === "dark" ? page.dark.surface : page.surface);
+        expect(t.glow ?? 0, theme).toBe(0);
+        expect(t.interior, theme).toBeGreaterThan(0);
+        expect(t.pedestal, theme).toBeFalsy();
+        // The case stands off the dark parts inside it, and its outline off the case.
+        expect(contrast(t.caseColor, t.board), `${theme} ${page.id}`).toBeGreaterThanOrEqual(1.5);
+        expect(contrast(t.edge!, t.caseColor), `${theme} ${page.id}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it("takes heat from the status colors and keeps its own light brass", () => {
+    const t = sceneThemeFor(defaultAppearance);
+    expect(t.heatWarm).toBe(statusOf(defaultAppearance).look.solid);
+    expect(t.heatHot).toBe(statusOf(defaultAppearance).problem.solid);
+    expect(luminance(t.accent!)).toBeGreaterThan(0.4);
+  });
+});
+
+/** Settings shows one section at a time: Appearance, from the Settings sidebar, with More options open. */
 async function openSettings() {
   await act(async () => { location.hash = "settings"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
-  return screen.findByRole("group", { name: "Colors" });
+  const nav = await screen.findByRole("navigation", { name: "Settings sections" });
+  fireEvent.click(within(nav).getByRole("button", { name: "Appearance" }));
+  const theme = await screen.findByRole("group", { name: "Theme" });
+  openMore();
+  return theme;
+}
+/** Opens More options under Appearance, if it isn't open already. */
+function openMore() {
+  const more = screen.getByRole("button", { name: /^More options/ });
+  if (more.getAttribute("aria-expanded") !== "true") fireEvent.click(more);
 }
 
 describe("Appearance in Settings", () => {
-  beforeEach(() => { location.hash = ""; localStorage.clear(); document.documentElement.removeAttribute("style"); delete document.documentElement.dataset.motion; delete document.documentElement.dataset.text; });
+  beforeEach(() => {
+    location.hash = ""; localStorage.clear(); document.documentElement.removeAttribute("style");
+    for (const k of ["motion", "text", "theme"]) delete document.documentElement.dataset[k];
+  });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-  it("starts in Brass with the shipped tokens and nothing to reset", async () => {
+  const theme = () => within(screen.getByRole("group", { name: "Theme" }));
+
+  it("starts in Rig's colors with the shipped tokens, no palette to pick and nothing to reset", async () => {
     render(<RigApp client={new DemoClient()} />);
     await openSettings();
-    expect(applied("--good")).toBe("#E6D3A3");
-    expect(applied("--look-text")).toBe("#A4471C");
-    expect(applied("--graphite")).toBe("#1B1B1F");
-    expect(applied("--r")).toBe("28px");
-    expect(screen.getByRole("button", { name: /^Brass/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(theme().getByRole("button", { name: "Light" }).getAttribute("aria-pressed")).toBe("true");
+    expect(applied("--surface")).toBe("#FFFFFF");
+    expect(applied("--good")).toBe(shipped("--good"));
+    expect(applied("--look-text")).toBe(shipped("--look-text"));
+    expect(applied("--graphite")).toBe("#0D0D0D");
+    expect(applied("--r")).toBe("10px");
+    // No palettes, no custom colors, and no key of colors with nothing to pick on it.
+    expect(screen.queryByRole("group", { name: "Colors" })).toBeNull();
+    expect(screen.queryByText(/Custom/)).toBeNull();
+    expect(screen.getByRole("switch", { name: "Easier to tell apart" }).getAttribute("aria-checked")).toBe("false");
     expect((screen.getByRole("button", { name: "Reset appearance" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("applies a preset at once, everywhere, and remembers it after the app reopens", async () => {
+  it("switches to the colors that are easier to tell apart at once, everywhere, and remembers it after the app reopens", async () => {
     const { unmount } = render(<RigApp client={new DemoClient()} />);
-    const colors = await openSettings();
-    fireEvent.click(within(colors).getByRole("button", { name: /^Sage/ }));
-    const sage = palettes.find((p) => p.id === "sage")!;
-    expect(applied("--good")).toBe(sage.colors.good);
-    expect(applied("--look")).toBe(sage.colors.look);
+    await openSettings();
+    const before = applied("--good");
+    fireEvent.click(screen.getByRole("switch", { name: "Easier to tell apart" }));
+    const apart = statusOf({ ...defaultAppearance, colors: "apart" });
+    expect(applied("--good")).toBe(apart.good.solid);
+    expect(applied("--good")).not.toBe(before);
+    expect(applied("--look")).toBe(apart.look.solid);
+    expect(applied("--red")).toBe(apart.problem.solid);
     expect(contrast(applied("--good-text"), "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
-    expect(JSON.parse(localStorage.getItem("rig.appearance.v1")!).palette).toBe("sage");
+    expect(JSON.parse(localStorage.getItem("rig.appearance.v1")!).colors).toBe("apart");
 
     unmount();
     document.documentElement.removeAttribute("style");
     render(<RigApp client={new DemoClient()} />);
-    expect(applied("--good")).toBe(sage.colors.good);
-    expect((await openSettings()).querySelector('[aria-pressed="true"]')?.textContent).toMatch(/^Sage/);
+    expect(applied("--good")).toBe(apart.good.solid);
+    await openSettings();
+    expect(screen.getByRole("switch", { name: "Easier to tell apart" }).getAttribute("aria-checked")).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset appearance" }));
+    expect(applied("--good")).toBe(before);
   });
 
-  it("takes custom colors, warns about a dark one and fixes it, and resets to Brass", async () => {
-    render(<RigApp client={new DemoClient()} />);
-    const colors = await openSettings();
-    fireEvent.click(within(colors).getByRole("button", { name: /^Custom/ }));
-    fireEvent.change(screen.getByLabelText(/usual reading/), { target: { value: "#3a2a8a" } });
-    expect(applied("--good")).toBe("#3A2A8A");
-    expect(screen.getByText(/Labels on Settled are hard to read/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Use a lighter shade" }));
-    expect(contrast(FILL_INK, applied("--good"))).toBeGreaterThanOrEqual(4.5);
-    expect(screen.queryByText(/Labels on Settled are hard to read/)).toBeNull();
-
-    const hex = screen.getByRole("textbox", { name: "Needs a look, hex code" });
-    fireEvent.change(hex, { target: { value: "e36" } });
-    fireEvent.keyDown(hex, { key: "Enter" });
-    expect(applied("--look")).toBe("#EE3366");
-
-    fireEvent.click(screen.getByRole("button", { name: "Reset to Brass" }));
-    expect(applied("--good")).toBe(brass.colors.good);
-    expect(applied("--look")).toBe(brass.colors.look);
-  });
-
-  it("keeps the dark color, page, corners and density under More appearance options", async () => {
+  it("keeps the page, corners and density under More appearance options, with no color to pick for Rig's ink", async () => {
     render(<RigApp client={new DemoClient()} />);
     await openSettings();
-    expect(screen.queryByRole("group", { name: "Dark color" })).toBeNull();
-    const more = screen.getByRole("button", { name: /^More appearance options/ });
-    expect(more.textContent).toMatch(/Graphite menu, warm page, rounded corners, comfortable spacing/);
+    const more = screen.getByRole("button", { name: /^More options/ });
+    fireEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("group", { name: "Page" })).toBeNull();
+    expect(more.textContent).toMatch(/Grey page, soft corners, comfortable spacing/);
     fireEvent.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");
-    for (const name of ["Dark color", "Page", "Corners", "Density"]) expect(screen.getByRole("group", { name })).toBeTruthy();
+    for (const name of ["Page", "Corners", "Density"]) expect(screen.getByRole("group", { name })).toBeTruthy();
+    // No accent picker, and no half-drawn sample of badges and a health tile above the options.
+    expect(screen.queryByRole("group", { name: "Dark color" })).toBeNull();
+    const options = document.getElementById("look-more")!;
+    expect(within(options).queryByText("Settled")).toBeNull();
+    expect(within(options).queryByText("Health")).toBeNull();
   });
 
-  it("changes the dark color, page, corners, density, text size and motion, and resets them all", async () => {
+  it("changes the page, corners, density, text size and motion, and resets them all", async () => {
     render(<RigApp client={new DemoClient()} />);
     await openSettings();
-    fireEvent.click(screen.getByRole("button", { name: /^More appearance options/ }));
-    fireEvent.click(within(screen.getByRole("group", { name: "Dark color" })).getByRole("button", { name: "Ink" }));
+    openMore();
     fireEvent.click(within(screen.getByRole("group", { name: "Page" })).getByRole("button", { name: "Mist" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Corners" })).getByRole("button", { name: "Square" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Density" })).getByRole("button", { name: "Compact" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Text size" })).getByRole("button", { name: "Largest" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Motion" })).getByRole("button", { name: "Reduce" }));
     const root = document.documentElement;
-    expect(applied("--graphite")).toBe(chromes.find((c) => c.id === "ink")!.graphite);
     expect(applied("--ground")).toBe(pageTones.find((p) => p.id === "mist")!.ground);
-    expect([applied("--r"), applied("--r-sm"), applied("--gap"), applied("--fs")]).toEqual(["8px", "5px", "10px", "14px"]);
+    expect([applied("--r"), applied("--r-sm"), applied("--gap"), applied("--fs")]).toEqual(["4px", "3px", "8px", "12px"]);
     expect(root.dataset.text).toBe("larger");
     expect(root.dataset.motion).toBe("reduce");
 
     fireEvent.click(screen.getByRole("button", { name: "Reset appearance" }));
-    expect(applied("--graphite")).toBe("#1B1B1F");
-    expect(applied("--r")).toBe("28px");
+    expect(applied("--graphite")).toBe("#0D0D0D");
+    expect(applied("--r")).toBe("10px");
     expect(root.dataset.text).toBeUndefined();
     expect(root.dataset.motion).toBeUndefined();
     expect(screen.getByText("Appearance is back to how Rig ships.")).toBeTruthy();
+  });
+
+  it("turns every screen dark at once, keeps text readable on it, and remembers it after the app reopens", async () => {
+    const { unmount } = render(<RigApp client={new DemoClient()} />);
+    await openSettings();
+    fireEvent.click(theme().getByRole("button", { name: "Dark" }));
+    const root = document.documentElement, cool = pageTones[0].dark;
+    expect(root.dataset.theme).toBe("dark");
+    expect([applied("--ground"), applied("--surface"), applied("--bg")]).toEqual([cool.ground, cool.surface, cool.bg]);
+    for (const token of ["--good-text", "--look-text"]) expect(contrast(applied(token), applied("--surface")), token).toBeGreaterThanOrEqual(4.5);
+    expect(JSON.parse(localStorage.getItem("rig.appearance.v1")!).theme).toBe("dark");
+
+    // The page tone tints the dark theme too.
+    openMore();
+    fireEvent.click(within(screen.getByRole("group", { name: "Page" })).getByRole("button", { name: "Mist" }));
+    expect(applied("--ground")).toBe(pageTones.find((p) => p.id === "mist")!.dark.ground);
+
+    unmount();
+    root.removeAttribute("style"); delete root.dataset.theme;
+    render(<RigApp client={new DemoClient()} />);
+    expect(root.dataset.theme).toBe("dark");
+    await openSettings();
+    expect(theme().getByRole("button", { name: "Dark" }).getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset appearance" }));
+    expect(root.dataset.theme).toBe("light");
+    expect(applied("--surface")).toBe("#FFFFFF");
+  });
+
+  it("reads an appearance saved before there was a theme as light", () => {
+    expect(parseAppearance(JSON.stringify({ palette: "sage", corners: "square" })).theme).toBe("light");
+    expect(parseAppearance(JSON.stringify({ theme: "sepia" })).theme).toBe("light");
+    expect(themes.map((t) => t.id)).toEqual(["light", "dark", "system"]);
+  });
+
+  it("follows the system's light or dark when asked to, and switches with it", async () => {
+    const listeners = new Set<() => void>();
+    const query = { matches: true, media: "(prefers-color-scheme: dark)", addEventListener: (_: string, f: () => void) => listeners.add(f), removeEventListener: (_: string, f: () => void) => listeners.delete(f) };
+    const real = window.matchMedia;
+    window.matchMedia = ((q: string) => (q.includes("prefers-color-scheme") ? query : { matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    try {
+      render(<RigApp client={new DemoClient()} />);
+      await openSettings();
+      expect(document.documentElement.dataset.theme).toBe("light");
+      fireEvent.click(theme().getByRole("button", { name: "Follow system" }));
+      expect(document.documentElement.dataset.theme).toBe("dark");
+      expect(applied("--surface")).toBe(pageTones[0].dark.surface);
+      await act(async () => { query.matches = false; listeners.forEach((f) => f()); });
+      expect(document.documentElement.dataset.theme).toBe("light");
+      expect(applied("--surface")).toBe("#FFFFFF");
+    } finally {
+      query.matches = false;
+      window.matchMedia = real;
+    }
   });
 
   it("follows a change made in another window", async () => {
     render(<RigApp client={new DemoClient()} />);
     await openSettings();
     await act(async () => {
-      localStorage.setItem("rig.appearance.v1", JSON.stringify({ palette: "cobalt" }));
+      localStorage.setItem("rig.appearance.v1", JSON.stringify({ colors: "apart" }));
       window.dispatchEvent(new StorageEvent("storage", { key: "rig.appearance.v1" }));
     });
-    expect(applied("--good")).toBe(palettes.find((p) => p.id === "cobalt")!.colors.good);
+    expect(applied("--good")).toBe(statusOf({ ...defaultAppearance, colors: "apart" }).good.solid);
   });
 
   it("falls back to the default look for a damaged saved value", async () => {
     localStorage.setItem("rig.appearance.v1", "{not json");
     render(<RigApp client={new DemoClient()} />);
     await openSettings();
-    expect(applied("--good")).toBe("#E6D3A3");
+    expect(applied("--good")).toBe(shipped("--good"));
+  });
+
+  it("opens a look saved when Rig had palettes: the palette and custom colors are ignored and the rest of it applies", async () => {
+    for (const was of ["rig", "clear", "quiet", "custom", "brass", "sage", "nothing-like-it"]) {
+      const read = parseAppearance(JSON.stringify({ palette: was, theme: "dark", corners: "square", page: "mist", custom: { good: "#E6D3A3", look: "#D9804F", expected: "#A7A39B" } }));
+      expect(read, was).toEqual({ ...defaultAppearance, theme: "dark", corners: "square", page: "mist" });
+      expect(read).not.toHaveProperty("palette");
+      expect(read).not.toHaveProperty("custom");
+    }
+
+    localStorage.setItem("rig.appearance.v1", JSON.stringify({ palette: "custom", custom: { good: "#3A2A8A", look: "#EE3366", expected: "#A7A39B" }, corners: "square", theme: "dark" }));
+    render(<RigApp client={new DemoClient()} />);
+    await openSettings();
+    // Rig's own colors, in the saved theme and corners.
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(applied("--good")).toBe(shippedDark("--good"));
+    expect(applied("--look")).toBe(shippedDark("--look"));
+    expect(applied("--r")).toBe("4px");
+    expect(screen.getByRole("switch", { name: "Easier to tell apart" }).getAttribute("aria-checked")).toBe("false");
+
+    // With only a palette saved, nothing differs from how Rig ships, so there is nothing to reset.
+    cleanup();
+    localStorage.setItem("rig.appearance.v1", JSON.stringify({ palette: "brass", custom: { good: "#E6D3A3", look: "#D9804F", expected: "#A7A39B" } }));
+    render(<RigApp client={new DemoClient()} />);
+    await openSettings();
+    expect((screen.getByRole("button", { name: "Reset appearance" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
