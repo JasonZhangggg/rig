@@ -76,7 +76,7 @@ describe("Under a finger", () => {
     expect(stage?.selector).toMatch(/(^|,\s*)\.stage(,|$)/);
     expect(stage?.["touch-action"]).toBe("pan-y");
     let important = false;
-    postcss.parse(css).walkDecls("touch-action", (d) => { if ((d.parent as postcss.Rule).selector === stage?.selector) important = d.important; });
+    postcss.parse(css).walkDecls("touch-action", (d) => { if ((d.parent as postcss.Rule).selector === stage?.selector) important = !!d.important; });
     expect(important).toBe(true);
   });
 
