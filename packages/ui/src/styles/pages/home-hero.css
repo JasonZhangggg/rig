@@ -78,12 +78,12 @@
 /* A narrower window or tile: the PC across the whole width, the parts in one quiet row under it. */
 @media (max-width: 1279px) {
   .f-pc .stage-slot, .f-pc.no-side .stage-slot { --fit-inset: 28px 16px 12px 16px; }
-  .f-blocks { width: auto; margin: 0; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); column-gap: 20px; border-top: 1px solid var(--line); }
+  .f-blocks { width: auto; margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); column-gap: 20px; border-top: 1px solid var(--line); }
   .f-block + .f-block { border-top: 0; }
 }
 @container pcw (max-width: 680px) {
   .f-pc .stage-slot, .f-pc.no-side .stage-slot { --fit-inset: 28px 12px 12px 12px; }
-  .f-blocks { width: auto; margin: 0; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); column-gap: 20px; border-top: 1px solid var(--line); }
+  .f-blocks { width: auto; margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); column-gap: 20px; border-top: 1px solid var(--line); }
   .f-block + .f-block { border-top: 0; }
 }
 
@@ -183,8 +183,8 @@
 .pl-tl-pill { height: min(26px, calc(100% - 10px)); font-weight: 500; }
 .pl-tl-pill.played, .pl-tl-pill.hot { --ev: var(--quiet-fill); --ev-ink: var(--text); }
 .pl-tl-pill.background { --ev: var(--surface); --ev-ink: var(--text-3); box-shadow: inset 0 0 0 1px var(--line); }
-.pl-tl-pill > b { color: var(--text-2); }
-.pl-tl-pill.hot > b { height: 18px; color: var(--look-text); }
+.pl-tl-in > b { color: var(--text-2); }
+.pl-tl-pill.hot .pl-tl-in > b { height: 18px; color: var(--look-text); }
 .pl-tl-pill .pl-tl-dot, .dw[data-frame="open"] .pl-tl-pill .pl-tl-dot { width: 6px; height: 6px; box-shadow: none; }
 
 /* The blue take: Rig's blue as the selective highlight, on the quiet monochrome look. */

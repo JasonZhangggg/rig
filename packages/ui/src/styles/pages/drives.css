@@ -62,7 +62,7 @@
 .sm-fill-gb { color: var(--text-2); font-weight: 500; }
 .sm-fill-top { grid-column: 2 / -1; color: var(--text-3); font-size: 12px; line-height: 1.35; }
 
-.sm-health { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px 16px; margin: 0; }
+.sm-health { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 10px 16px; margin: 0; }
 .sm-health div { display: grid; gap: 1px; }
 .sm-health dt { color: var(--text-3); font: var(--t-label); }
 .sm-health dd { margin: 0; font-size: 14px; font-weight: 500; }

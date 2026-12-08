@@ -17,6 +17,8 @@ export interface TempsOptions {
   names?: boolean;
   /** A small tile: the hottest figure over a strip of the days' peaks. */
   compact?: boolean;
+  /** A narrow tile: the pills name their rows under the days, not beside them. */
+  narrow?: boolean;
 }
 
 /** `gpu`: the graphics part's name, "Graphics" on a laptop. */
@@ -176,7 +178,7 @@ function PeakStrip({ days, subject, names, series, peak }: ChartProps) {
       {days.map((d, i) => (
         <span key={d.day} className={d[lead] != null && d[lead] === peak ? "top" : undefined} {...tip.on(d, i)}>
           <i style={{ height: d[lead] == null ? 0 : `${Math.max(8, ((d[lead]! - lo) / Math.max(1, hi - lo)) * 100)}%` }} />
-          <small>{weekday(d.day).slice(0, 2)}</small>
+          <small>{weekday(d.day).slice(0, 1)}<span>{weekday(d.day).slice(1, 2)}</span></small>
         </span>
       ))}
       {tip.node}
@@ -187,7 +189,7 @@ function PeakStrip({ days, subject, names, series, peak }: ChartProps) {
 const charts: Record<TempsStyle, (p: ChartProps) => JSX.Element> = { caps: CapsuleChart, rows: RangeRows, big: BigNumbers };
 
 /** The week's temperatures per day. `temps` is null while history loads. */
-export function TempsCard({ temps, name, style = "caps", days: count = 7, show, figure = true, names: keyed = true, compact = false, kind, limits }: { temps: WeekTemps | null; name: string; kind?: PC["kind"]; limits?: Partial<Record<TempSubject, number>> } & TempsOptions) {
+export function TempsCard({ temps, name, style = "caps", days: count = 7, show, figure = true, names: keyed = true, compact = false, narrow = false, kind, limits }: { temps: WeekTemps | null; name: string; kind?: PC["kind"]; limits?: Partial<Record<TempSubject, number>> } & TempsOptions) {
   const grow = useGrowOnce(`home-temps-${style}`);
   const temp = useTemp();
   const unit = useTempUnit();
@@ -200,6 +202,8 @@ export function TempsCard({ temps, name, style = "caps", days: count = 7, show, 
   const peak = peaks.length ? Math.max(...peaks) : null;
   const any = days.some((d) => hasReadings(d, series));
   const Chart = compact ? PeakStrip : charts[style];
+  // A narrow tile has no room to name the rows beside the pills, so it names them under the days instead.
+  const under = keyed && narrow && !compact && style === "caps";
   const part = subject === "gpu" ? graphicsWord(kind) : "Processor";
   // Every figure is the one part's, and its limit is the yardstick for the red one.
   const limit = limits?.[subject];
@@ -211,8 +215,9 @@ export function TempsCard({ temps, name, style = "caps", days: count = 7, show, 
       {!temps && <div className="pl-wait" aria-hidden="true" />}
       {temps && (any ? (
         <>
-          <Chart days={days} subject={subject} names={names} series={series} peak={peak} grow={grow} keyed={keyed} />
+          <Chart days={days} subject={subject} names={names} series={series} peak={peak} grow={grow} keyed={keyed && !under} />
           {keyed && !compact && style === "big" && <p className="pl-key">{series.map((s) => <span key={s}><i className={marks[s]} />{names[s]}</span>)}</p>}
+          {under && <p className="pl-key pl-key-caps" aria-hidden="true">{[...series].reverse().map((s) => <span key={s}><i className={marks[s]} />{columns[subject][s]}</span>)}</p>}
         </>
       ) : (
         <EmptyNote>Rig is still learning this week. Each day's temperatures show up here once {name} has run for a while.</EmptyNote>

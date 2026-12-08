@@ -345,6 +345,13 @@ export function fullRows(kind: Kind) {
   return Math.min(...Object.entries(KINDS[kind].sizes).filter(([name]) => name !== "s").map(([, wh]) => wh[1]));
 }
 
+/** A tile narrower than this many pixels shows its widget's small form: its full form has no room for its days. */
+const FULL_PX: Partial<Record<Kind, number>> = { temps: 260 };
+
+/** A tile shorter than its widget's full form, or too narrow for it, shows its small form. */
+export const showsSmall = (kind: Kind, box: { size: SizeName; rows: number; px: number }) =>
+  box.size === "s" || box.rows < fullRows(kind) || box.px < (FULL_PX[kind] ?? 0);
+
 /** How a size reads aloud and in the options: the preset's name, or its cells. */
 export function sizeLabel(kind: Kind, w: number, h: number, cols: number) {
   const p = presetOf(kind, w, h, cols);

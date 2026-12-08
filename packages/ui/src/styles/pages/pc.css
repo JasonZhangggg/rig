@@ -154,14 +154,17 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .fp-main .stage-tools { background: var(--glass-solid); } }
 /* A part that needs a look says so on its row, under its model. */
 .part-txt .part-look { justify-self: start; margin-top: 2px; font-size: 12px; }
-/* The first thing that needs a look, with its next step, over the list: a phone has no pin or card on the 3D view. */
-.parts-lead { display: none; }
+/* The first thing that needs a look, with its next step, over the list: for when the 3D view has no room for its card. */
+.parts-lead { display: none; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; color: var(--text); font-size: 14px; font-weight: 500; line-height: 1.4; }
+.parts-lead > span { flex: 1 1 200px; }
+.parts-lead .btn { margin-left: calc(-1 * var(--hang)); }
+/* A 3D view too narrow for labels beside the PC numbers its parts in a list along its foot, where the card would sit; the card moves over the parts list. */
+.pc-view:has(.callouts[data-mode="numbers"]) .stage-card .f-issue { display: none; }
+.pc-view:has(.callouts[data-mode="numbers"]) .parts-lead { display: flex; }
 /* On a phone the parts list under the view says the same; the view keeps to the PC. */
 @media (max-width: 760px) {
   .stage-card .f-marks, .stage-card .f-issue { display: none; }
-  .parts-lead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; color: var(--text); font-size: 14px; font-weight: 500; line-height: 1.4; }
-  .parts-lead > span { flex: 1 1 200px; }
-  .parts-lead .btn { margin-left: calc(-1 * var(--hang)); }
+  .parts-lead { display: flex; }
 }
 
 /* ---------- A part's page (PartPage.tsx) ----------
