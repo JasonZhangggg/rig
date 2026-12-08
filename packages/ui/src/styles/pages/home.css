@@ -129,9 +129,9 @@
    what's only worth knowing. ----- */
 .f-todo { min-height: 0; display: flex; flex-direction: column; }
 .f-todo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 28px; }
-.f-todo-head h2 { white-space: nowrap; }
 .f-todo-head h2, .f-asks h2 { font: var(--t-title); }
-.f-count { display: inline-flex; align-items: center; gap: 10px; margin-left: 4px; color: var(--text-3); font: var(--t-label); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.f-count { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: 4px; color: var(--text-3); font: var(--t-label); font-variant-numeric: tabular-nums; }
+.f-count > * { white-space: nowrap; }
 /* What needs a look says so in its status color, as words: no chip around it. */
 .f-count b { color: var(--text); font-weight: 600; }
 .f-todo-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 4px -8px 0; padding: 0; list-style: none; }
@@ -765,7 +765,7 @@
 /* Every widget opens the same way: its name, small and quiet, with its icon. The figure that matters most
    sits under it, large and light. */
 .dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 {
-  display: flex; align-items: center; gap: 6px; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); white-space: nowrap;
+  display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space);
 }
 .dw .pl-head h2::before, .dw .f-todo-head h2::before, .dw .f-asks h2::before {
   content: ""; width: 13px; height: 13px; flex: none; background: currentColor;
@@ -1183,6 +1183,7 @@
 /* Pills in a narrow tile: each as wide as its column, closer together, the hottest with a slimmer ring so it keeps clear of its neighbours. */
 @container wbox (max-width: 459.98px) {
   .pl-caps { gap: 3px; }
+  .pl-cap-col:not(.pl-cap-key) .pl-cap-stack { align-self: stretch; }
   .pl-cap { width: 100%; min-width: 0; }
   .pl-cap.b.top { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--look); }
   .dw[data-frame="open"] .pl-cap.b.top { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--look); }
@@ -1193,3 +1194,18 @@
 .pl-key-caps { margin-top: 10px; }
 /* The peaks strip in the narrowest tile names each day by its first letter. */
 @container wbox (max-width: 219.98px) { .pl-strip small span { display: none; } }
+/* Right now in a tile too narrow for two columns: one reading a row, its name beside its figure, the rows that don't fit left out. */
+@container wbox (max-width: 179.98px) {
+  .f-live[data-style] .f-live-list { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0; }
+  .f-live[data-style] .f-live-list > li { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: none; align-items: baseline; align-content: start; padding: 6px 0; border-left: 0; border-top: 1px solid var(--line); }
+  .f-live[data-style] .f-live-list > li > b { align-self: auto; font-size: 1.25rem; font-weight: 500; }
+  .f-live[data-style] .f-live-list > li > :is(.f-meter, small) { display: none; }
+}
+/* The narrowest tiles: the legend and the link under a chart wrap their words rather than run off the edge. */
+@container wbox (max-width: 179.98px) {
+  .f-trend-key { flex-flow: column nowrap; gap: 4px; }
+  .f-trend-key > li { min-width: 0; }
+  .f-trend-key span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dw .f-link, .f-count > * { white-space: normal; }
+  .pl-foot { flex-direction: column; gap: 2px; }
+}

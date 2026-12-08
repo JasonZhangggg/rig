@@ -39,4 +39,13 @@ describe("narrow boxes", () => {
     });
     expect(capped).toEqual([]);
   });
+
+  // In a tile two columns wide, titles ran off the edge as "Temperatures tl" and "Things to look a".
+  it("lets a card's title and its counts wrap rather than run off the tile", () => {
+    const held = [];
+    for (const { root } of sheets) root.walkRules((r) => {
+      if (r.selectors.some((s) => /(\.pl-head h2|\.f-todo-head h2|\.f-asks h2|^\.f-count)$/.test(s))) r.walkDecls("white-space", (d) => { if (d.value === "nowrap") held.push(r.selector); });
+    });
+    expect(held).toEqual([]);
+  });
 });

@@ -75,16 +75,26 @@ function sliceTip(trend: FanTrend, c: number): TipContent {
   };
 }
 
+/** Pixels a short day name and Now each take on the axis, with room to tell them apart. */
+const DAY_PX = 30;
+const NOW_PX = 30;
+
 /** Under the columns, so they can be read without counting: each day's short name where it starts, and Now under the last. */
 function Days({ trend }: { trend: FanTrend }) {
   const n = trend.columns.length;
-  const starts = trend.columns.flatMap((col, c) => {
+  const [axis, box] = useBox<HTMLDivElement>();
+  const days = trend.columns.flatMap((col, c) => {
     const d = new Date(col.from);
-    // A day that starts in the last two columns would run into Now.
-    return d.getHours() === 0 && d.getMinutes() === 0 && c < n - 2 ? [{ c, name: weekday(col.from) }] : [];
+    return d.getHours() === 0 && d.getMinutes() === 0 ? [{ c, name: weekday(col.from) }] : [];
+  });
+  // A day's name needs room before the next one, and the last before Now: in a narrow tile some days go unnamed rather than run together.
+  const per = box ? box.w / n : Infinity;
+  const starts = days.filter(({ c }, i) => {
+    const next = days[i + 1]?.c;
+    return next == null ? c < n - 2 && (n - c) * per >= DAY_PX + NOW_PX : (next - c) * per >= DAY_PX;
   });
   return (
-    <div className="pl-axis" aria-hidden="true">
+    <div className="pl-axis" aria-hidden="true" ref={axis}>
       {starts.map(({ c, name }) => <span key={c} style={{ left: `${(c / n) * 100}%` }}>{name}</span>)}
       <span className="now">Now</span>
     </div>
