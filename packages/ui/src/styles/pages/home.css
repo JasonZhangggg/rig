@@ -263,9 +263,11 @@
 
 /* Temperatures, capsules (the original): a column a day, peak over typical over idle, the cooler days lower. */
 .pl-caps { --lift-max: 90px; flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; }
-.pl-cap-col { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; min-height: 0; }
+.pl-cap-col { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 0; }
+/* A cooler day sits lower, by as much as the column can spare: a short tile squeezes the drop, never the day's name off its foot. */
+.pl-cap-lift { flex: 0 1 calc(var(--lift, 0) * var(--lift-max)); min-height: 0; }
 .pl-cap-col::before { content: ""; position: absolute; top: 0; bottom: 30px; left: 50%; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--s-track); }
-.pl-cap-stack { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; margin-top: calc(var(--lift, 0) * var(--lift-max)); }
+.pl-cap-stack { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; }
 .pl-cap { width: min(46px, 100%); min-width: 28px; height: var(--cap-h, 58px); display: grid; place-items: center; border-radius: var(--r-pill); color: var(--s-ink); font: 700 13px var(--font); font-variant-numeric: tabular-nums; }
 .pl-cap.a { background: var(--s-a); box-shadow: inset 0 0 0 1px var(--s-edge); }
 .pl-cap.b { background: var(--s-b); }
@@ -273,7 +275,7 @@
 .pl-cap.c { background: var(--s-c); color: var(--s-c-ink); }
 .pl-cap-stack > i { width: 8px; height: 8px; border-radius: 50%; background: var(--s-c); }
 .pl-cap-stack > i:first-of-type { background: var(--s-b); }
-.pl-cap-col small { margin-top: auto; color: var(--text-3); font-size: 12px; font-weight: 500; line-height: 20px; }
+.pl-cap-col small { margin-top: auto; padding-top: 10px; color: var(--text-3); font-size: 12px; font-weight: 500; line-height: 20px; }
 .pl-cap-col.today small { color: var(--text); font-weight: 700; }
 @container wbox (min-height: 1px) {
   .pl-caps { --lift-max: clamp(16px, 16cqh, 96px); --cap-h: clamp(34px, 12.5cqh, 68px); }
@@ -384,7 +386,10 @@
   .pl-tl-pill.hot .pl-tl-in > b { margin: 0; padding: 0 6px; }
   .pl-tl-out { display: block; }
 }
+/* The hours show only where they fit whole: "40 min" needs more room than "2 h", and a hot pill's dot takes some too. */
 @container tl-pill (max-width: 39.98px) { .pl-tl-in > b, .pl-tl-pill.hot .pl-tl-in > b { display: none; } }
+@container tl-pill (max-width: 53.98px) { .pl-tl-pill:is([data-unit="min"], .hot) .pl-tl-in > b { display: none; } }
+@container tl-pill (max-width: 67.98px) { .pl-tl-pill.hot[data-unit="min"] .pl-tl-in > b { display: none; } }
 @container tl-pill (max-width: 19.98px) { .pl-tl-pill .pl-tl-dot { display: none; } }
 .pl-tl-line { display: none; }
 /* In the phone's list: each evening's games and hours on a line of their own, the pills slim and unlabelled under it. */

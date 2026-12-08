@@ -37,6 +37,8 @@ const whatRan = (s: EveningSession) => s.game ?? (s.kind === "background" ? "Bac
 const said = (s: EveningSession) => (s.kind === "background" && !s.game ? "" : kindText[s.kind]);
 /** How long a session ran, in minutes under an hour so a short one never reads "0 h". */
 const ranFor = (h: number) => (h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${hours(h)} h`);
+/** The same, short enough for a pill: tenths of an hour, and minutes only where a tenth would round to "0 h". */
+const shortFor = (h: number) => (h < 0.1 ? `${Math.max(1, Math.round(h * 60))} min` : `${hours(h)} h`);
 
 /** A session's card: what ran, the evening, when it started and how long it ran. */
 const sessionTip = (s: EveningSession, day: number): TipContent => ({
@@ -79,12 +81,12 @@ const spoken = (s: EveningSession) => `${whatRan(s)}${said(s)}, ${ranFor(s.hours
 function Pill({ s, axis, on, day, room }: MarkProps) {
   const what = whatRan(s);
   return (
-    <span className={`pl-tl-pill ${s.kind}`} data-side={room.side} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%`, "--room": (room.hours / s.hours).toFixed(3) } as CSSProperties} {...on(sessionTip(s, day))}>
+    <span className={`pl-tl-pill ${s.kind}`} data-side={room.side} data-unit={s.hours < 0.1 ? "min" : "h"} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%`, "--room": (room.hours / s.hours).toFixed(3) } as CSSProperties} {...on(sessionTip(s, day))}>
       <span className="sr-only">{spoken(s)}</span>
       <span className="pl-tl-in" aria-hidden="true">
         {s.kind === "hot" && <i className="pl-tl-dot" />}
         <span className="pl-tl-what">{what}</span>
-        <b>{ranFor(s.hours)}{s.kind === "hot" && <span className="pl-tl-hot"> ran hot</span>}</b>
+        <b>{shortFor(s.hours)}{s.kind === "hot" && <span className="pl-tl-hot"> ran hot</span>}</b>
       </span>
       <span className="pl-tl-out" aria-hidden="true"><span>{what}</span></span>
     </span>
@@ -98,7 +100,7 @@ function Bar({ s, axis, on, day, room }: MarkProps) {
   return (
     <span className={`pl-tl-bar ${s.kind}`} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%`, "--reach": reach.toFixed(3) } as CSSProperties} {...on(sessionTip(s, day))}>
       <span className="sr-only">{spoken(s)}</span>
-      <span className="pl-tl-label" aria-hidden="true"><span><b>{ranFor(s.hours)}</b> {what}{s.kind === "hot" && <span className="warm-mark"><svg viewBox="0 0 10 10" width="8" height="8"><path d="M5 1.5 9 8.5H1z" fill="currentColor" /></svg></span>}</span></span>
+      <span className="pl-tl-label" aria-hidden="true"><span><b>{shortFor(s.hours)}</b> {what}{s.kind === "hot" && <span className="warm-mark"><svg viewBox="0 0 10 10" width="8" height="8"><path d="M5 1.5 9 8.5H1z" fill="currentColor" /></svg></span>}</span></span>
     </span>
   );
 }
@@ -125,7 +127,7 @@ function Timeline({ days, style, grow }: { days: EveningDay[]; style: EveningsSt
                 {d.sessions.map((s, k) => <Mark key={s.from} s={s} axis={axis} on={t.on} day={d.day} room={rooms[k]} />)}
                 {/* A phone's lane is too narrow to write a name in its pill, so there the evening is a line of its own over them. */}
                 {style === "pills" && d.sessions.length > 0 && (
-                  <span className="pl-tl-line" aria-hidden="true">{d.sessions.map((s) => `${whatRan(s)} · ${ranFor(s.hours)}${s.kind === "hot" ? ", ran hot" : ""}`).join(", ")}</span>
+                  <span className="pl-tl-line" aria-hidden="true">{d.sessions.map((s) => `${whatRan(s)} · ${shortFor(s.hours)}${s.kind === "hot" ? ", ran hot" : ""}`).join(", ")}</span>
                 )}
                 {!d.sessions.length && <span className="pl-tl-none">{i === days.length - 1 ? "Nothing yet today" : "Nothing ran"}</span>}
               </span>

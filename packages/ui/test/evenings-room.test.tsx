@@ -76,7 +76,7 @@ describe("Evenings names", () => {
     const short: WeekEvenings = { days: week.days.map((d, i) => (i === 6 ? { ...d, sessions: [session("TFT", 1, 0.04), session("Counter-Strike 2", 2, 0.75)] } : d)), hours: 0.8 };
     const { container } = render(<WeekCard week={short} recorded name="Atlas" />);
     const shown = [...container.querySelectorAll(".pl-tl-pill .pl-tl-in > b")].map((b) => b.textContent);
-    expect(shown).toEqual(["2 min", "45 min"]);
+    expect(shown).toEqual(["2 min", "0.8 h"]);
     expect(container.textContent).not.toMatch(/\b0 h\b/);
   });
 });

@@ -78,6 +78,7 @@ function CapsuleChart({ days, subject, names, series, peak, grow, keyed }: Chart
     <div className={`pl-caps${grow ? " grow" : ""}${first ? " keyed" : ""}`} role="img" aria-label={describe(days, names, series, temp)} style={{ "--n": days.length } as CSSProperties}>
       {first && (
         <div className="pl-cap-col pl-cap-key" aria-hidden="true" style={{ "--lift": (((top - (first[lead] ?? low)) * perDeg) / MAX_LIFT).toFixed(3) } as CSSProperties}>
+          <i className="pl-cap-lift" />
           <div className="pl-cap-stack">{order.flatMap((s, k) => [...(k ? [<i key={`dot${k}`} />] : []), <span key={s} className={`pl-cap-name ${marks[s]}`}>{columns[subject][s]}</span>])}</div>
         </div>
       )}
@@ -86,6 +87,7 @@ function CapsuleChart({ days, subject, names, series, peak, grow, keyed }: Chart
         const lift = ((top - (d[lead] ?? low)) * perDeg) / MAX_LIFT;
         return (
           <div key={d.day} className={`pl-cap-col${i === last ? " today" : ""}`} style={{ "--i": i, "--lift": lift.toFixed(3) } as CSSProperties} {...tip.on(d, i)}>
+            <i className="pl-cap-lift" aria-hidden="true" />
             {hasReadings(d, series) && <div className="pl-cap-stack">{caps.flatMap((c, k) => (k ? [<i key={`dot${k}`} />, c] : [c]))}</div>}
             <small>{weekday(d.day)}</small>
           </div>
