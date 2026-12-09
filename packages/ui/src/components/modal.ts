@@ -18,15 +18,22 @@ export function lockPage(): () => void {
 }
 
 /**
- * The control a person last clicked or pressed a key on outside any dialog: what opened a dialog. Its autofocused
+ * The control a person last clicked or pressed a key on, outside anything inert: what opened a dialog, whether from the
+ * page or from the dialog in front (Startup apps opens its review over itself). Its autofocused
  * button takes focus while it renders, before useModal runs, and a click doesn't focus a button everywhere, so the
  * focused element alone can't say what opened it.
  */
 let lastPressed: HTMLElement | null = null;
+
+/** Inside something inert: behind the dialog in front, so it takes no clicks, keys or focus. */
+export function isInert(el: Element | null) {
+  for (let at = el; at; at = at.parentElement) if ((at as HTMLElement).inert) return true;
+  return false;
+}
 if (typeof document !== "undefined") {
   const note = (el: Element | null) => {
     const c = el?.closest<HTMLElement>("button, a[href], [role=button], [role=menuitem], [tabindex]");
-    if (c && !c.closest("[role=dialog], [role=alertdialog]")) lastPressed = c;
+    if (c && !isInert(c)) lastPressed = c;
   };
   document.addEventListener("click", (e) => note(e.target instanceof Element ? e.target : null), true);
   document.addEventListener("keydown", () => note(document.activeElement), true);

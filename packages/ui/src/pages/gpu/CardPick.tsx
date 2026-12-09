@@ -3,7 +3,7 @@
 // can be changed on the card's page. The pick is the person's word, so the card's power plugs then come from it.
 import { useEffect, useRef, useState } from "react";
 import { cardMakers, gpuChip, gpuModels, gpuPick, resolveBuild, type PC, type PlugKind } from "@rig/core";
-import { useModal } from "../../components/modal";
+import { isInert, useModal } from "../../components/modal";
 import { useActions, useAppSelector, useUI } from "../../state";
 
 /** "8 + 6-pin PCIe", "16-pin". */
@@ -40,13 +40,17 @@ export function CardPicker({ pc, first, onClose }: { pc: CardPC; first?: boolean
   };
   const unsure = () => save(`unsure:${chip}`);
   const dismiss = () => (first ? unsure() : onClose());
-  // Escape closes the sheet and nothing under it: heard first, and kept from the page, which would leave the part.
+  const box = useRef<HTMLDivElement>(null);
+  // Escape closes the sheet and nothing under it: heard first, and kept from the page, which would leave the part. While
+  // another dialog is in front (the AI question on a PC's first open), this one is inert and leaves Escape to that one.
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); dismiss(); } };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || isInert(box.current)) return;
+      e.preventDefault(); e.stopPropagation(); dismiss();
+    };
     document.addEventListener("keydown", esc, true);
     return () => document.removeEventListener("keydown", esc, true);
   });
-  const box = useRef<HTMLDivElement>(null);
   useModal(box, true);
   return (
     <div className="scrim" ref={box} onClick={(e) => { if (e.target === e.currentTarget) dismiss(); }}>
