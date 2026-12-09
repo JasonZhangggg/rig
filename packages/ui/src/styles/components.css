@@ -330,6 +330,8 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 :root[data-theme="dark"] .toast { background: var(--primary); color: var(--primary-text); }
 .toast { width: max-content; max-width: min(560px, calc(100vw - 32px)); }
 .toast > span { line-height: 1.45; }
+/* With no button its words get the same room on both sides. */
+.toast:not(:has(.btn)) { padding-right: 18px; }
 /* Something that went wrong keeps a terracotta dot before its words, and stays until Dismiss. */
 .toast.is-error > span::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--look-on-dark); vertical-align: .08em; }
 :root[data-theme="dark"] .toast.is-error > span::before { background: var(--look); }
@@ -343,6 +345,7 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 @media (max-width: 760px) {
   /* Across the screen, so its words get the full width instead of half of it. */
   .toast { left: 16px; right: 16px; width: auto; max-width: none; transform: none; justify-content: space-between; min-height: 52px; padding: 4px 4px 4px 16px; }
+  .toast:not(:has(.btn)) { padding-right: 16px; }
   @starting-style { .toast { transform: translateY(8px); } }
   .sh-keys { display: none; }
   .toast .btn { height: 44px; min-width: 64px; }
