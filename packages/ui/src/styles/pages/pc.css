@@ -23,7 +23,10 @@
 .swatch { width: 26px; height: 26px; border: 2px solid var(--surface); border-radius: 50%; box-shadow: 0 0 0 1px var(--line-strong); cursor: pointer; transition: box-shadow 150ms ease, transform 160ms var(--ease-out); }
 .swatch:active { transform: scale(.92); }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text); }
+@media (pointer: coarse) { .swatch { width: 32px; height: 32px; } }
 .customize-note { font-size: 13px; }
+/* The numbered list along the view's foot steps aside while Customize is open, as the pins do. */
+.stage-card:has(> .customize) .callouts .co-legend { display: none; }
 .customize-foot { display: flex; justify-content: flex-end; }
 
 .pc-side { min-width: 0; display: flex; flex-direction: column; }
@@ -165,6 +168,8 @@
 @media (max-width: 760px) {
   .stage-card .f-marks, .stage-card .f-issue { display: none; }
   .parts-lead { display: flex; }
+  /* Customize spans the view, solid, so it reads as its own panel over the PC. */
+  .customize { left: 12px; right: 12px; width: auto; background: var(--glass-solid); }
 }
 
 /* ---------- A part's page (PartPage.tsx) ----------
