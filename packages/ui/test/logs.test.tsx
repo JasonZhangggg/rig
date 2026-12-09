@@ -170,7 +170,7 @@ describe("Logs", () => {
     expect(within(readings).queryByText(/^Nothing logged/)).toBeNull();
     fail = false;
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
-    await within(readings).findByText(/^This week on /);
+    await within(readings).findByLabelText("This week against the week before");
     // Every sensor over the week reads the same history, and says so too when it fails.
     fail = true;
     fireEvent.click(within(readings).getByRole("button", { name: "Month" }));
@@ -573,6 +573,13 @@ describe("Logs", () => {
     fireEvent.click(within(rows).getByRole("button", { name: "Show 100 more" }));
     expect(rows.querySelectorAll("tbody tr")).toHaveLength(110);
     expect(rows.querySelector(".custom-scroll")).toBeNull();
+    // Its table says what each column is in the chart's own words and units, not the names the log wrote.
+    expect([...rows.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["Time", "Running", "Processes", "Processor", "Memory"]);
+    const first = [...rows.querySelector("tbody tr")!.querySelectorAll("td")].map((td) => td.textContent);
+    expect(first[1]).toMatch(/^(Yes|No)$/);
+    expect(first[2]).toMatch(/^\d+$/);
+    expect(first[3]).toMatch(/^\d+%$/);
+    expect(first[4]).toMatch(/^\d+(\.\d)? (GB|MB)$/);
   });
 
   it("fits a chart to its readings, so a few degrees of change fill it", () => {
@@ -841,6 +848,24 @@ describe("Logs", () => {
     // The bars by each row are lowest to highest on the chart's own scale, with its two ends named, and a dot for now.
     const head = chart.closest(".ln-lane")!.querySelector("th.ln-track-h")!;
     expect(head.textContent).toMatch(/^\d+°Lowest to highestLast\d+°$/);
+  });
+
+  it("keeps the reading up when a finger lifts off a sensor chart, until a tap off the chart", () => {
+    const t0 = Date.now() - 60_000;
+    const points = Array.from({ length: 30 }, (_, k) => ({ t: t0 + k * 2000, v: [50 + (k % 4)] }));
+    const lanes = [{ title: "Temperatures", type: "temperature" as const, series: [{ i: 0, cls: "c-ink", name: "Processor" }] }];
+    function Chart() {
+      const [cursor, setCursor] = React.useState<number | null>(null);
+      return <Lanes points={points} lanes={lanes} t0={t0} t1={t0 + 58_000} cursor={cursor} onCursor={setCursor} rows={[{ last: 53, min: 50, max: 53 }]} />;
+    }
+    render(<Chart />);
+    const chart = screen.getByRole("img", { name: "Temperatures" });
+    fireEvent.pointerDown(chart, { clientX: 42 + 425, clientY: 8, pointerType: "touch" });
+    expect(screen.getByRole("status").textContent).toMatch(/Processor5\d°C$/);
+    fireEvent.pointerLeave(chart.closest(".ln")!, { pointerType: "touch" });
+    expect(screen.getByRole("status").textContent).toMatch(/Processor5\d°C$/);
+    fireEvent.pointerDown(document.body, { pointerType: "touch" });
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("keeps a live chart's pointer line under the pointer as the readings slide by", () => {

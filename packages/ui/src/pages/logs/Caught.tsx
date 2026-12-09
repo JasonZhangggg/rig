@@ -23,7 +23,6 @@ export function CaughtLead({ caught }: { caught: Caught }) {
     : "";
   return (
     <section className={`cg-lead${caught.cause === "heat" ? " look" : ""}`} aria-labelledby="cg-lead-h">
-      <p className="cg-eyebrow">What it caught</p>
       <h2 id="cg-lead-h" className="cg-headline">{caught.headline}</h2>
       <p className="cg-summary">{numbered(inUnit(caught.summary), { tone: caught.cause === "heat" && "look" })}{again}</p>
     </section>

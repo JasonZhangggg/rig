@@ -393,6 +393,14 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
     onCursor(list[next].t);
   };
   const letGo = () => { onCursor(null); setOver(null); };
+  const away = () => { onCursor(null); setOver(null); setPt(null); };
+  // A finger lifting leaves the reading up, as on the Games chart; a tap anywhere off the chart puts it away.
+  useEffect(() => {
+    if (cursor == null) return;
+    const down = (e: Event) => { if (!ref.current?.contains(e.target as Node)) away(); };
+    document.addEventListener("pointerdown", down);
+    return () => document.removeEventListener("pointerdown", down);
+  }, [cursor == null]); // eslint-disable-line react-hooks/exhaustive-deps
   const move = (e: PointerEvent<HTMLDivElement>) => {
     // Over the rows, they show the reading now, not at a moment on the chart.
     if ((e.target as Element).closest?.(".ln-rows")) { if (cursor != null) onCursor(null); setOver(null); setPt(null); return; }
@@ -461,7 +469,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
   const focus = (paths: { i: number }[]) => paths.some((p) => picked(p.i));
   if (!points.length) return null;
   return (
-    <div ref={ref} className={`ln${side ? " side" : ""}`} style={side ? { "--ln-w": `${w}px` } as CSSProperties : undefined} onPointerMove={move} onPointerDown={move} onPointerLeave={() => { onCursor(null); setOver(null); setPt(null); }}>
+    <div ref={ref} className={`ln${side ? " side" : ""}`} style={side ? { "--ln-w": `${w}px` } as CSSProperties : undefined} onPointerMove={move} onPointerDown={move} onPointerLeave={(e) => { if (e.pointerType !== "touch") away(); }}>
       {drawn.map(({ lane, h, y, grid, paths, sc, fams }, li) => {
         // The lines the readout beside the pointer names: the lane's key lines, and any picked out.
         // With rows, only the chart under the pointer shows the crosshair, its time and the readout.

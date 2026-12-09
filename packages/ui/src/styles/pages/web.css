@@ -4,7 +4,7 @@
 .pcl-row + .pcl-row::before { content: ""; position: absolute; top: 0; left: 14px; right: 14px; border-top: 1px solid var(--line); }
 .pcl-row {
   position: relative; display: grid; grid-template-columns: 32px minmax(160px, 1fr) minmax(0, 1.4fr) 152px 64px auto; align-items: center; gap: 16px;
-  min-height: 60px; padding: 8px 14px; border-radius: calc(var(--r-card) - 6px); transition: background-color 120ms ease;
+  min-height: 60px; padding: 8px 14px; border-radius: calc(var(--r-card) - 6px); cursor: pointer; transition: background-color 120ms ease;
 }
 /* Open is a plain word; the row under the pointer lights it a little. */
 .pcl-row > .btn.ghost { color: var(--text); }
@@ -16,7 +16,9 @@
 .pcl-art svg { width: 18px; height: 18px; }
 .pcl-name { min-width: 0; display: grid; gap: 1px; }
 .pcl-name b { overflow: hidden; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
-.pcl-name span { overflow: hidden; color: var(--text-3); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+/* What the PC is wraps rather than cut, so the Windows version always shows; it breaks before Windows, not inside it. */
+.pcl-name span { color: var(--text-3); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.pcl-os { display: inline-block; }
 .pcl-sum { min-width: 0; color: var(--text-2); font-size: 13px; }
 .pcl-row > .chip { justify-self: start; }
 .pcl-health { display: grid; justify-items: end; gap: 1px; }

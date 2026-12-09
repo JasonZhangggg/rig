@@ -81,7 +81,14 @@
 .rec-moments li.bad .rec-n { background: var(--primary); color: var(--primary-text); }
 .rec-moments li.warn .rec-n { background: var(--sel); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--look); }
 .rec-table th { width: auto; padding-right: 0; font-size: 12px; }
-.rec-table :is(th, td):not(:first-child) { text-align: right; }
+.rec-table :is(th, td):not(:first-child) { padding-left: 12px; text-align: right; }
+/* On the narrowest phones the table scrolls inside its card rather than past it. */
+.rec-apps-fit { overflow-x: auto; }
+.rec-apps-table thead tr + tr th { padding-top: 6px; border-top: 0; }
+.rec-apps-table thead th { vertical-align: bottom; }
+.rec-apps-table th[colspan] { padding-bottom: 4px; border-bottom: 1px solid var(--line); text-align: center; }
+.rec-apps-table td.num { white-space: nowrap; }
+@media (max-width: 760px) { .rec-table :is(th, td):not(:first-child) { padding-left: 8px; } }
 
 .chart-span { fill: color-mix(in srgb, var(--look) 14%, transparent); }
 .chart-mark line { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 2 3; }
@@ -121,6 +128,9 @@
   .lg-views-row { order: -2; }
   .lg-head > .page-head { order: -1; align-items: center; min-height: 0; padding: 0; margin: calc(12px - var(--lg-gap, 24px)) 0 0; }
   .lg-head > .page-head .rc-rec-menu { margin-left: auto; }
+  /* Record in Readings' bar and beside Events' Log heading: at the row's right end, after All sensors or the badge. */
+  .rd-bar > .rd-spans + .rc-rec-menu, .lg-ev-head > .rc-rec-menu { margin-left: auto; }
+  .lg-ev-head .lv-badge + .rc-rec-menu { margin-left: 0; }
   /* Six stretches don't fit across a small phone: the last ones wrap under the first rather than being cut off. */
   .rd-spans { flex-wrap: wrap; row-gap: 0; }
 }
@@ -154,7 +164,8 @@
 .rc-fig { color: var(--text) !important; font: 600 24px/1.05 var(--font) !important; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
 .rc-figs > div:first-child .rc-fig { font-size: 52px !important; letter-spacing: -.03em; }
 .rc-fig.look { color: var(--look-text) !important; }
-.rc-fig.text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A name, like the busiest app, wraps rather than being cut: it is the answer the figure gives. */
+.rc-fig.text { overflow-wrap: anywhere; }
 
 /* Lanes of sensors on one time axis, one crosshair through them all. */
 /* One hue: lines in graphite steps, near-black, mid and light, the third dashed so it reads apart from the second; terracotta only for trouble. */
@@ -174,6 +185,11 @@
 /* Its four columns under the column names, while they fit; narrower, the rows take the shared narrow layout (partbypart.css). */
 @container pbp (min-width: 501px) { .lp-parts .pbp-row { grid-template-columns: minmax(0, 1.1fr) 76px minmax(160px, 1.3fr) minmax(0, 1.5fr); } }
 @container pbp (max-width: 620px) { .lp-parts .pbp-week > span:not(.pbp-track) { display: none; } }
+/* Narrow, how a part is doing and its note each take a line, and the note wraps: its end says why a part is near its limit. */
+@container pbp (max-width: 500px) {
+  .lp-parts .pbp-state { grid-template-columns: minmax(0, 1fr); }
+  .lp-parts .pbp-state > span { overflow: visible; white-space: normal; }
+}
 .pbp-span { top: 7px; bottom: 7px; border-radius: var(--r-pill); background: var(--text-3); opacity: .55; }
 @media (hover: hover) and (pointer: fine) {
   .lp-parts .pbp-track:hover .pbp-span { opacity: .85; }
@@ -298,6 +314,7 @@
   .rd-spans button { flex: 0 0 auto; height: 44px; }
   .rd-source { margin-left: 0; flex-basis: 100%; }
   .rc-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rc-fig.text { font-size: 20px !important; }
   .ln-rows th, .ln-rows td { padding: 4px 5px; }
   .ln-rows thead :is(th, td):first-child { width: auto; }
   .ln-rows thead th:is(:nth-child(2), :nth-child(3), :nth-child(4)) { width: 62px; }
@@ -306,9 +323,7 @@
 /* ---------- A recording that caught a problem (pages/logs/Caught.tsx) ----------
    What happened and its most likely cause first, then the temperature against the game's usual range, then two cards:
    what the recording rules out and what to do. Pale data color for "your normal", rust only for the stretch above it. */
-.cg-lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-areas: "eyebrow eyebrow" "head summary"; align-items: start; gap: 6px 40px; }
-.cg-eyebrow { grid-area: eyebrow; margin: 0; color: var(--text-2); font: var(--t-label); }
-.cg-lead.look .cg-eyebrow { color: var(--text); }
+.cg-lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-areas: "head summary"; align-items: start; gap: 6px 40px; }
 .cg-headline { grid-area: head; margin: 0; font: var(--t-page); font-size: clamp(1.75rem, 2.2vw, 2.25rem); letter-spacing: -.01em; text-wrap: balance; }
 .cg-summary { grid-area: summary; margin: 0; padding-top: 4px; color: var(--text-2); font-size: 14px; line-height: 1.5; text-wrap: pretty; }
 
@@ -353,7 +368,7 @@
   .cg-lower { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
-  .cg-lead { grid-template-columns: minmax(0, 1fr); grid-template-areas: "eyebrow" "head" "summary"; gap: 6px; }
+  .cg-lead { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "summary"; gap: 6px; }
   .cg-checks { grid-template-columns: minmax(0, 1fr); }
   .cg-checks li:nth-child(2) { border-top: 1px solid var(--line); }
 }
@@ -378,7 +393,9 @@
 .ln-search { position: relative; }
 .ln-find-picked { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
 .ln-find-picked .btn { margin-left: 4px; }
-.ln-find-menu { left: 0; right: 0; min-width: 300px; gap: 4px; transition: none; }
+/* It grows leftward from the box's right edge, which sits at the card's right, so the readings at its right stay on screen. */
+.ln-find-menu { left: auto; right: 0; min-width: 300px; gap: 4px; transition: none; }
+@media (max-width: 760px) { .ln-find-menu { left: 0; } }
 .ln-find-all, .ln-find-item { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 5px 8px; font-size: 13px; border-radius: var(--r-sm); cursor: pointer; }
 .ln-find-all { font-weight: 500; border-bottom: 1px solid var(--line); border-radius: var(--r-sm) var(--r-sm) 0 0; }
 .ln-find-all input, .ln-find-item input { width: 14px; height: 14px; margin: 0; flex: none; accent-color: var(--text); cursor: pointer; }

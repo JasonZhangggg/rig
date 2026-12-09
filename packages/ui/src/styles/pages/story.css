@@ -5,7 +5,6 @@
 .ws-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); align-items: start; gap: 16px 56px; }
 .ws-say { min-width: 0; }
 .ws-facts { margin-top: 4px; }
-.ws-eyebrow { margin: 0 0 6px; color: var(--text-2); font-size: 13px; font-weight: 500; }
 .ws-headline { margin: 0; max-width: 30ch; font: 600 clamp(1.6rem, 2.3vw, 2.1rem)/1.18 var(--font); letter-spacing: -0.02em; text-wrap: balance; }
 .ws-rest { display: block; color: var(--text-2); }
 
