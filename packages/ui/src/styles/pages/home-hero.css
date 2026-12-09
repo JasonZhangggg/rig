@@ -88,10 +88,10 @@
 }
 
 /* ----- Fewer pills ----- */
-/* What needs a look counts in plain words on the heading's line: "1 needs a look · 2 worth knowing". */
+/* What needs a look counts in plain words on the heading's line: "1 needs a look, 2 worth knowing". */
 .f-count { gap: 0; }
 .f-count b { color: var(--text-2); font-weight: 500; }
-.f-count > span::before { content: "·"; margin: 0 6px; color: var(--text-3); }
+.f-count > b:has(+ span)::after { content: ","; margin-right: .3em; }
 
 /* ---------- Quiet, monochrome Home ----------
    The same dashboard in a calmer hand: white cards ringed with a hairline and no lift, small type, medium titles,

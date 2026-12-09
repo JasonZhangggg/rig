@@ -13,7 +13,7 @@ import { ago } from "../games/words";
 const markLabel: Record<SafetyState, string> = { ok: "Fine:", look: "Needs a look:", none: "Not read:", unknown: "Not read:" };
 const markOf: Record<SafetyState, Mark> = { ok: "dot", look: "look", none: "hollow", unknown: "hollow" };
 
-/** "Nothing needs a look · checked 5 minutes ago". On the website the age is how old the PC's last upload is. */
+/** "Nothing needs a look, checked 5 minutes ago". On the website the age is how old the PC's last upload is. */
 export function safetyHead(readAt: number | undefined, summary: string, now = Date.now()) {
   return readAt == null ? "Not read yet" : `${summary}, checked ${ago(readAt, now)}`;
 }

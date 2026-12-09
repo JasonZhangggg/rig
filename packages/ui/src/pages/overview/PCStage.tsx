@@ -50,7 +50,7 @@ export function useFigureText() {
     unit === "°C" ? temp(value, { mark: "degree" }) : unit === "%" ? `${value}%` : value >= 1000 ? `${(value / 1000).toFixed(1)} TB` : `${value} GB`;
 }
 
-/** The reading an issue is about, in one line: "76° in Baldur's Gate 3 · usual 71°", "120 GB free on C of 500 GB". */
+/** The reading an issue is about, in one line: "76° in Baldur's Gate 3, usually 71°", "120 GB free on C of 500 GB". */
 export function figureLine(f: IssueFigure, fig: (value: number, unit: IssueFigure["unit"]) => string) {
   const head = [fig(f.value, f.unit), f.at].filter(Boolean).join(" ");
   if (!f.than) return head;

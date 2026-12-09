@@ -1,4 +1,4 @@
-// What to check, in a few words after "Check first ·", for a part that may fit: shown after "Check first" on its row, so the person learns
+// What to check, in a few words after "Check first:", for a part that may fit: shown after "Check first" on its row, so the person learns
 // what stands between it and "Fits" without opening it. Read from core's sentence (fitOf in core/src/shop.ts); a
 // sentence it doesn't know gives none, and the row still says "Check first" and the full reason when opened.
 import type { Fit } from "@rig/core";

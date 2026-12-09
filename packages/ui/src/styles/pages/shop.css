@@ -69,7 +69,8 @@
 /* The grey line: how it fits in color, then what it adds. */
 .shop-meta { display: flex; flex-wrap: wrap; gap: 0 6px; min-width: 0; font-size: 12px; line-height: 16px; }
 .shop-meta .muted { overflow: hidden; color: var(--text-3); white-space: nowrap; text-overflow: ellipsis; }
-.shop-meta .muted::before { content: "·"; margin-right: 6px; }
+.shop-meta { column-gap: .3em; }
+.shop-meta .shop-fitw:has(+ .muted:not(:empty))::after { content: ","; }
 .shop-fitw { flex: 0 1 auto; min-width: 0; font-weight: 500; }
 .shop-fitw.ok { color: var(--good-text); }
 /* "Check first" is plain ink with what to check after it; terracotta is kept for a part that won't go in. */

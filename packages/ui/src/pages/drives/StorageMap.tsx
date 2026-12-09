@@ -23,7 +23,7 @@ function hoursText(h: number) {
 const freeOf = (d: DriveMap) => d.freeGb ?? d.fills.find((f) => f.kind === "free")?.gb ?? 0;
 const totalOf = (d: DriveMap) => d.fills.reduce((n, f) => n + f.gb, 0) || d.sizeGb;
 
-/** The Storage page's verdict: free space across the drives, and whether they're healthy. "2.6 TB free of 5.6 TB · both drives healthy". */
+/** The Storage page's verdict: free space across the drives, and whether they're healthy. "2.6 TB free of 5.6 TB, both drives healthy". */
 export function drivesLine(drives: DriveMap[]) {
   const free = drives.reduce((n, d) => n + freeOf(d), 0), total = drives.reduce((n, d) => n + totalOf(d), 0);
   const sick = drives.filter((d) => d.health.sev !== "ok");
