@@ -121,6 +121,8 @@ h1 { margin: 0; font: 600 32px/1.08 var(--font); font-variation-settings: "wdth"
 /* Needs a look: the icon and title in the needs-a-look red, nothing filled. */
 .row.look .ic, .row.look b { color: var(--look-text); }
 button.row { width: 100%; border: 0; text-align: left; cursor: pointer; }
+/* The box clips anything outside a row, so a row's ring sits just inside it, rounded to the box's corner. */
+button.row:focus-visible { outline-offset: -2px; border-radius: calc(var(--r) - 1px); }
 
 .switch { position: relative; width: 40px; height: 24px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); transition: background-color .18s ease; }
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--paper); box-shadow: var(--shadow-knob); transition: transform .18s var(--ease-out); }
