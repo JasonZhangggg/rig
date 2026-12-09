@@ -90,10 +90,10 @@ describe("Home charts", () => {
     const heard = [...evenings.querySelectorAll(".pl-tl-pill > .sr-only")].map((p) => p.textContent!);
     expect(heard.some((t) => /^Baldur's Gate 3, [\d.,]+ h$/.test(t))).toBe(true);
     expect(heard.some((t) => /^Cyberpunk 2077, ran hot, [\d.,]+ h$/.test(t))).toBe(true);
-    const pills = [...evenings.querySelectorAll(".pl-tl-pill > .pl-tl-in")].map((p) => p.textContent!);
+    const pills = [...evenings.querySelectorAll(".pl-tl-pill > .pl-tl-in")].map((p) => `${p.querySelector(".pl-tl-what")!.textContent}${p.querySelector("b")!.textContent}`);
     expect(pills.some((t) => /^Baldur's Gate 3[\d.,]+ h$/.test(t))).toBe(true);
     expect(pills.some((t) => /^Cyberpunk 2077[\d.,]+ h ran hot$/.test(t))).toBe(true);
-    // No initials, no unexplained marks, no key under any of the three.
+    // Names in full where they fit, no unexplained marks, no key under any of the three.
     for (const t of pills) expect(t).not.toMatch(/^(BG|CS|C)\b/);
     for (const el of [temps, fans, evenings]) expect(within(el).queryByText(/^(Quiet|Busier|Near the top)$/)).toBeNull();
     expect(within(evenings).getByText("6 PM")).toBeTruthy();

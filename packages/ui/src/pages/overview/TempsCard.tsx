@@ -29,9 +29,12 @@ const columns: Record<TempSubject, Record<Series, string>> = { gpu: { idle: "Idl
 const marks: Record<Series, LegendMark> = { idle: "c", typical: "a", peak: "b" };
 const ALL: Series[] = ["idle", "typical", "peak"];
 
-/** Cooler days sit lower, 9 px per degree, squeezed so the coolest day drops no more than this. The stylesheet scales it to the tile. */
-const MAX_LIFT = 90;
-const PX_PER_DEG = 9;
+/** Days within this many degrees of the hottest sit level with it, so a degree's wobble never reads as a misaligned column. */
+const LEVEL_DEG = 2;
+/** How many degrees cooler than that a day must be to drop the whole way. */
+const DROP_DEG = 20;
+/** 0 sits level with the hottest day, 1 drops as far as the stylesheet lets the column spare. */
+const dropOf = (top: number, v: number) => Math.min(1, Math.max(0, top - v - LEVEL_DEG) / DROP_DEG);
 
 const hasReadings = (d: DayTemps, series: Series[]) => series.some((s) => d[s] != null);
 const leadOf = (series: Series[]): Series => (series.includes("peak") ? "peak" : series.includes("typical") ? "typical" : "idle");
@@ -68,23 +71,22 @@ function CapsuleChart({ days, subject, names, series, peak, grow, keyed }: Chart
   const lead = leadOf(series);
   const tops = days.map((d) => d[lead]).filter((v): v is number => v != null);
   const top = tops.length ? Math.max(...tops) : 0;
-  const low = tops.length ? Math.min(...tops) : top;
-  const perDeg = Math.min(PX_PER_DEG, MAX_LIFT / Math.max(1, top - low));
   const last = days.length - 1;
   const order = (["peak", "typical", "idle"] as Series[]).filter((s) => series.includes(s));
   // Each row is named once, beside the first day that has every row, at that day's height: no key to look up.
   const first = keyed ? days.find((d) => order.every((s) => d[s] != null)) : undefined;
+  const most = Math.max(0, ...days.map((d) => dropOf(top, d[lead] ?? top)));
   return (
-    <div className={`pl-caps${grow ? " grow" : ""}${first ? " keyed" : ""}`} role="img" aria-label={describe(days, names, series, temp)} style={{ "--n": days.length } as CSSProperties}>
+    <div className={`pl-caps${grow ? " grow" : ""}${first ? " keyed" : ""}`} role="img" aria-label={describe(days, names, series, temp)} style={{ "--n": days.length, "--rows": order.length, "--most": most.toFixed(3) } as CSSProperties}>
       {first && (
-        <div className="pl-cap-col pl-cap-key" aria-hidden="true" style={{ "--lift": (((top - (first[lead] ?? low)) * perDeg) / MAX_LIFT).toFixed(3) } as CSSProperties}>
+        <div className="pl-cap-col pl-cap-key" aria-hidden="true" style={{ "--lift": dropOf(top, first[lead] ?? top).toFixed(3) } as CSSProperties}>
           <i className="pl-cap-lift" />
           <div className="pl-cap-stack">{order.flatMap((s, k) => [...(k ? [<i key={`dot${k}`} />] : []), <span key={s} className={`pl-cap-name ${marks[s]}`}>{columns[subject][s]}</span>])}</div>
         </div>
       )}
       {days.map((d, i) => {
         const caps = order.flatMap((s) => (d[s] != null ? [<span key={s} className={`pl-cap ${marks[s]}${s === "peak" && d.peak === peak ? " top" : ""}`}>{bare(d[s]!)}</span>] : []));
-        const lift = ((top - (d[lead] ?? low)) * perDeg) / MAX_LIFT;
+        const lift = dropOf(top, d[lead] ?? top);
         return (
           <div key={d.day} className={`pl-cap-col${i === last ? " today" : ""}`} style={{ "--i": i, "--lift": lift.toFixed(3) } as CSSProperties} {...tip.on(d, i)}>
             <i className="pl-cap-lift" aria-hidden="true" />
@@ -179,7 +181,8 @@ function PeakStrip({ days, subject, names, series, peak }: ChartProps) {
     <div className="pl-strip" role="img" aria-label={describe(days, names, [lead], temp)}>
       {days.map((d, i) => (
         <span key={d.day} className={d[lead] != null && d[lead] === peak ? "top" : undefined} {...tip.on(d, i)}>
-          <i style={{ height: d[lead] == null ? 0 : `${Math.max(8, ((d[lead]! - lo) / Math.max(1, hi - lo)) * 100)}%` }} />
+          <b>{d[lead] == null ? "" : temp(d[lead], { mark: "none" })}</b>
+          <span className="pl-strip-track"><i style={{ height: d[lead] == null ? 0 : `${Math.max(8, ((d[lead]! - lo) / Math.max(1, hi - lo)) * 100)}%` }} /></span>
           <small>{weekday(d.day).slice(0, 1)}<span>{weekday(d.day).slice(1, 2)}</span></small>
         </span>
       ))}

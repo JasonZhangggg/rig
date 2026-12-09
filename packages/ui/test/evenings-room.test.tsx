@@ -1,4 +1,4 @@
-// Evenings with short sessions close together: each name written beside its pill or bar stays in its own free lane.
+// Evenings with short sessions close together: every pill says what ran, and each bar's name stays in its own free lane.
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EveningSession, WeekEvenings } from "@rig/core";
@@ -14,32 +14,17 @@ const week: WeekEvenings = {
   hours: 3,
 };
 
-type Span = { from: number; to: number };
-const overlaps = (a: Span, b: Span) => a.from < b.to - 0.01 && b.from < a.to - 0.01;
 const pct = (el: HTMLElement, prop: "left" | "width") => parseFloat(el.style[prop]);
 
 describe("Evenings names", () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-  it("keeps each pill's outside name between its pill and the next evening, on whichever side has more room", () => {
+  // Short pills showed only their hours, and the shortest showed nothing at all.
+  it("names every pill's game, with its initials for when the pill is too short for the name", () => {
     const { container } = render(<WeekCard week={week} recorded name="Atlas" />);
-    const pills = [...container.querySelectorAll<HTMLElement>(".pl-tl-pill")];
-    expect(pills).toHaveLength(busy.length);
-    const marks = pills.map((p): Span => ({ from: pct(p, "left"), to: pct(p, "left") + pct(p, "width") }));
-    pills.forEach((p, i) => {
-      const room = Number(p.style.getPropertyValue("--room")) * pct(p, "width");
-      expect(room).toBeGreaterThanOrEqual(0);
-      const label: Span = p.dataset.side === "before" ? { from: marks[i].from - room, to: marks[i].from } : { from: marks[i].to, to: marks[i].to + room };
-      expect(label.from).toBeGreaterThanOrEqual(-0.01);
-      expect(label.to).toBeLessThanOrEqual(100 + 0.01);
-      marks.forEach((m, j) => { if (j !== i) expect(overlaps(label, m)).toBe(false); });
-      pills.forEach((q, j) => {
-        if (j === i) return;
-        const r = Number(q.style.getPropertyValue("--room")) * pct(q, "width");
-        const other: Span = q.dataset.side === "before" ? { from: marks[j].from - r, to: marks[j].from } : { from: marks[j].to, to: marks[j].to + r };
-        expect(overlaps(label, other)).toBe(false);
-      });
-    });
+    const pills = [...container.querySelectorAll<HTMLElement>(".pl-tl-pill > .pl-tl-in")];
+    expect(pills.map((p) => p.querySelector(".pl-tl-what")!.textContent)).toEqual(busy.map((s) => s.game));
+    expect(pills.map((p) => p.querySelector(".pl-tl-abbr")!.textContent)).toEqual(["ST", "MF", "CS", "T"]);
   });
 
   it("stops each thin bar's name before the next evening starts", () => {

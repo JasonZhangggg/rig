@@ -79,19 +79,33 @@
 .pbp-key .k-note { margin-left: auto; }
 @container pbp (max-width: 520px) { .pbp-key .k-note { display: none; } }
 
-/* Narrower: how it's doing goes under the part's name, and the range and the reading stay on the right. */
+/* Narrower: the reading beside the part's name, its line across the row under them, then how it's doing. */
 @container pbp (max-width: 500px) {
-  .pbp-row { grid-template-columns: minmax(0, 1fr) minmax(48px, auto) minmax(72px, .6fr); grid-template-areas: "name now track" "state now track"; row-gap: 0; padding-block: 8px; }
+  .pbp-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name now" "track track" "state state"; row-gap: 6px; padding-block: 10px; }
   .pbp-name { grid-area: name; }
-  .pbp-now { grid-area: now; }
+  .pbp-now { grid-area: now; align-self: start; }
   .pbp-week { grid-area: track; }
-  .pbp-state { grid-area: state; font-size: 12px; }
+  .pbp-state { grid-area: state; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; font-size: 12px; }
+  .pbp-state > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .pbp-head h2, .pbp-head p { font-size: 14px; }
+  .pbp-says { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+  .pbp-name b { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+  .pbp-name small { min-width: 0; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 }
 @container pbp (max-width: 420px) {
   .pbp-head .f-link { display: none; }
-  .pbp-row { grid-template-columns: minmax(0, 1fr) minmax(44px, auto) 56px; column-gap: 12px; }
-  .pbp-row.unread .pbp-week { visibility: hidden; }
+  .pbp-row.unread .pbp-week { display: none; }
+}
+
+/* On Home's grid the parts share the tile's height, a hairline between them, and the line for each part takes the
+   spare width, so a large tile reads as a table rather than a list at the top of an empty card. */
+.dw .f-pbp .pbp-list { flex: 1 1 auto; display: flex; flex-direction: column; }
+.dw .f-pbp .pbp-list > li { flex: 1 0 auto; display: flex; }
+.dw .f-pbp .pbp-list > li + li:not(.f-more) { box-shadow: inset 0 1px 0 var(--hair, var(--line)); }
+.dw .f-pbp .pbp-list > .f-more { flex: none; }
+.dw .f-pbp .pbp-row { flex: 1; }
+@container pbp (min-width: 501px) {
+  .dw .f-pbp .pbp-row { grid-template-columns: minmax(120px, 1fr) 72px minmax(120px, 2.2fr) minmax(150px, 1fr); }
 }
 
 /* In the phone's list the tile takes its content's height. */

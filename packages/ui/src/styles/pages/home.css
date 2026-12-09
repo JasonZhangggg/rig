@@ -45,7 +45,7 @@
 }
 
 /* ----- Health ----- */
-.f-health { min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+.f-health { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
 .f-health-main { display: flex; align-items: center; gap: 20px; }
 .f-health-text { flex: 1; min-width: 0; display: grid; justify-items: start; gap: 4px; }
 .f-health h2 { font: var(--t-title); }
@@ -63,7 +63,7 @@
 .f-ring b { color: var(--text); font: 600 30px/1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .f-health[data-level="look"] :is(.f-ring b, .f-hnum b) { color: var(--look-text); }
 .f-ring span { margin-top: 2px; color: var(--text-3); font-size: 11px; font-weight: 500; }
-.f-hnum { flex: none; display: grid; grid-template-columns: auto auto; align-items: baseline; gap: 4px 8px; min-width: 140px; }
+.f-hnum { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 4px 8px; min-width: 140px; }
 .f-hnum b { color: var(--text); font: 500 4.5rem/.9 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .f-hnum span { color: var(--text-3); font-size: 13px; font-weight: 500; }
 .f-hnum i { position: relative; grid-column: 1 / -1; height: 6px; overflow: hidden; border-radius: var(--r-pill); background: var(--s-track); }
@@ -226,9 +226,11 @@
 @media (hover: hover) and (pointer: fine) { .f-askbox:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent); } }
 .f-askbox svg { width: 15px; height: 15px; flex: none; color: var(--text-3); }
 /* A roomy tile spreads the questions over it and sets them larger, rather than leaving them in a corner. */
+/* On Home the questions sit at the foot of their box, as the lists there do; on the page they stay under the heading. */
 @container wbox (min-height: 1px) {
   .f-asks-list { flex: 1; }
-  /* On the page the questions stay under their heading, as the other lists there do. */
+  .f-asks[data-style="rows"] .f-asks-list { justify-content: flex-end; }
+  .f-asks[data-style="chips"] .f-asks-list { align-content: flex-end; }
 }
 @container wbox (max-height: 150px) {
   .f-asks { gap: 8px; }
@@ -286,9 +288,10 @@
 .pl-cap-stack > i:first-of-type { background: var(--s-b); }
 .pl-cap-col small { margin-top: auto; padding-top: 10px; color: var(--text-3); font-size: 12px; font-weight: 500; line-height: 20px; }
 .pl-cap-col.today small { color: var(--text); font-weight: 700; }
-@container wbox (min-height: 1px) {
-  .pl-caps { --lift-max: clamp(16px, 16cqh, 96px); --cap-h: clamp(34px, 12.5cqh, 68px); }
-}
+/* On Home the chart sizes its pills from its own height: the day's name, room for this week's coolest day to drop, a dot
+   between rows, and the rest shared by the rows. The column under a day is then never longer than the drop. */
+.dash:not([data-cols="1"]) .dw .pl-caps { container: caps / size; --lift-max: min(14cqh, 72px); }
+.dash:not([data-cols="1"]) .dw .pl-caps :is(.pl-cap, .pl-cap-name) { --cap-h: clamp(26px, calc((100cqh - 30px - var(--lift-max) * var(--most, 1) - (var(--rows) - 1) * 22px) / var(--rows)), 84px); }
 .dw[data-frame="open"] .pl-cap.b.top { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--s-b); }
 
 /* Temperatures, range rows: a row a day, a line from idle to peak, and the figures in columns. */
@@ -322,8 +325,11 @@
 /* A small tile's strip of the days' peaks. */
 .pl-strip { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .pl-strip > span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; min-height: 0; }
-.pl-strip > span > i { width: 100%; max-width: 22px; border-radius: var(--r-pill); background: var(--s-a); box-shadow: inset 0 0 0 1px var(--s-edge); }
-.pl-strip > span.top > i { background: var(--s-b); box-shadow: none; }
+.pl-strip > span > b { color: var(--text-2); font: 600 11px/1 var(--font); font-variant-numeric: tabular-nums; }
+.pl-strip > span.top > b { color: var(--text); font-weight: 700; }
+.pl-strip-track { flex: 1; min-height: 0; width: 100%; max-width: 22px; display: flex; align-items: flex-end; }
+.pl-strip-track > i { width: 100%; border-radius: var(--r-pill); background: var(--s-a); box-shadow: inset 0 0 0 1px var(--s-edge); }
+.pl-strip > span.top .pl-strip-track > i { background: var(--s-b); box-shadow: none; }
 .pl-strip small { color: var(--text-3); font-size: 11px; font-weight: 500; }
 @container wbox (max-width: 190px) { .pl-strip { gap: 3px; } .pl-strip small { font-size: 11px; } }
 
@@ -368,7 +374,6 @@
 .pl-tl-label > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @container tl-label (max-width: 47.98px) { .pl-tl-label > span { visibility: hidden; } }
 .pl-tl-label b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
-/* A pill as long as its session. What ran is written inside when the pill has room, otherwise in the free lane beside it. */
 .pl-tl-pill {
   position: absolute; top: 50%; height: min(30px, calc(100% - 10px)); min-width: 3px; container: tl-pill / inline-size;
   border-radius: var(--r-pill); background: var(--ev); color: var(--ev-ink); font: 600 12px/1 var(--font); white-space: nowrap; transform: translateY(-50%);
@@ -382,30 +387,27 @@
 .pl-tl-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pl-tl-in > b { flex: none; margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
 .pl-tl-pill.hot .pl-tl-in > b { height: 20px; display: inline-flex; align-items: center; white-space: pre; margin-right: -7px; padding: 0 8px; border-radius: var(--r-pill); background: var(--surface); color: var(--look-text); font-weight: 600; }
-.pl-tl-out { position: absolute; top: 50%; display: none; width: calc(var(--room) * 100cqi - 16px); container: tl-out / inline-size; color: var(--text-2); font-weight: 500; transform: translateY(-50%); }
-.pl-tl-out > span { display: block; overflow: hidden; text-overflow: ellipsis; }
-.pl-tl-pill[data-side="after"] .pl-tl-out { left: calc(100% + 8px); }
-.pl-tl-pill[data-side="before"] .pl-tl-out { right: calc(100% + 8px); text-align: right; }
-@container tl-out (max-width: 47.98px) { .pl-tl-out > span { visibility: hidden; } }
+.pl-tl-abbr { display: none; }
 @container tl-pill (max-width: 199.98px) { .pl-tl-hot { display: none; } }
+/* A short pill keeps the game's name and gives up its hours, which its length and its card already say. */
 @container tl-pill (max-width: 129.98px) {
-  .pl-tl-in { justify-content: center; }
-  .pl-tl-in .pl-tl-what { display: none; }
-  .pl-tl-in > b { margin: 0; font-weight: 600; }
-  .pl-tl-pill.hot .pl-tl-in > b { margin: 0; padding: 0 6px; }
-  .pl-tl-out { display: block; }
+  .pl-tl-in { gap: 6px; padding: 0 8px; }
+  .pl-tl-in > b, .pl-tl-pill.hot .pl-tl-in > b { display: none; }
 }
-/* The hours show only where they fit whole: "40 min" needs more room than "2 h", and a hot pill's dot takes some too. */
-@container tl-pill (max-width: 39.98px) { .pl-tl-in > b, .pl-tl-pill.hot .pl-tl-in > b { display: none; } }
-@container tl-pill (max-width: 53.98px) { .pl-tl-pill:is([data-unit="min"], .hot) .pl-tl-in > b { display: none; } }
-@container tl-pill (max-width: 67.98px) { .pl-tl-pill.hot[data-unit="min"] .pl-tl-in > b { display: none; } }
-@container tl-pill (max-width: 19.98px) { .pl-tl-pill .pl-tl-dot { display: none; } }
+/* Too short for a few letters of the name: its initials, then the bare pill, whose card still names it. */
+@container tl-pill (max-width: 47.98px) {
+  .pl-tl-in { justify-content: center; gap: 4px; padding: 0; }
+  .pl-tl-in .pl-tl-what { display: none; }
+  .pl-tl-in .pl-tl-abbr { display: block; }
+}
+@container tl-pill (max-width: 31.98px) { .pl-tl-pill .pl-tl-dot { display: none; } }
+@container tl-pill (max-width: 19.98px) { .pl-tl-in .pl-tl-abbr { display: none; } }
 .pl-tl-line { display: none; }
 /* In the phone's list: each evening's games and hours on a line of their own, the pills slim and unlabelled under it. */
 .dash[data-cols="1"] .pl-tl[data-style="pills"] .pl-tl-row { min-height: 48px; }
 .dash[data-cols="1"] .pl-tl-line { position: absolute; top: 6px; left: 0; right: 0; display: block; overflow: hidden; color: var(--text); font-size: 13px; font-weight: 500; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
 .dash[data-cols="1"] .pl-tl-pill { top: auto; bottom: 8px; height: 10px; min-width: 10px; padding: 0; transform: none; }
-.dash[data-cols="1"] .pl-tl-pill :is(.pl-tl-what, .pl-tl-in > b, .pl-tl-out) { display: none; }
+.dash[data-cols="1"] .pl-tl-pill :is(.pl-tl-what, .pl-tl-abbr, .pl-tl-in > b) { display: none; }
 .dash[data-cols="1"] .pl-tl-pill .pl-tl-dot { position: absolute; right: -3px; top: 50%; translate: 0 -50%; }
 .pl-tl[data-style="pills"] .pl-tl-row { align-items: stretch; }
 .pl-tl[data-style="pills"] .pl-tl-lane { --hour: var(--s-track); }
@@ -469,17 +471,9 @@
 /* A roomy tile sets the bar and its figure larger and puts the drives at the bottom, rather than leaving the lower half bare. */
 @container wbox (min-height: 1px) {
   .f-store-bar { height: clamp(14px, 7cqh, 44px); }
-  .f-store[data-style="bar"] .f-store-list { margin-top: auto; }
   .f-store-ring { width: clamp(88px, min(34cqi, 52cqh), 220px); }
   .f-store-ring b { font-size: clamp(1rem, min(6cqi, 7cqh), 1.9rem); }
   .f-store-num b { font-size: clamp(2rem, min(12cqi, 18cqh), 3.5rem); }
-}
-/* A tall bar tile also says how much is free, large, between the bar and the drives. */
-@container wbox (min-height: 330px) {
-  .f-store[data-style="bar"] .f-store-free { display: grid; gap: 6px; margin-block: auto; }
-  .f-store-free b { color: var(--text); font: 500 clamp(2rem, min(10cqi, 10cqh), 3.5rem)/.95 var(--font); letter-spacing: -.02em; }
-  .f-store-free span { color: var(--text-2); font-size: 14px; font-weight: 500; }
-  .f-store[data-style="bar"] .f-store-free + .f-store-list { margin-top: 0; }
 }
 @container wbox (max-height: 150px) {
   .f-store, .f-live, .f-parts { gap: 10px; }
@@ -496,8 +490,14 @@
 .f-store-list > li > span { color: var(--text-2); }
 .f-store-list > li > b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
 .f-store-list > li.free > b { color: var(--text-3); }
-/* With several drives: a line per drive, its name, a short bar for how full, and what is free. One line, as tall as the others, so as many drives fit. */
-.f-store-list > li.drive { display: grid; grid-template-columns: minmax(0, 1fr) 48px auto; align-items: center; }
+.f-store-list > li.drive { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 6px 10px; }
+.f-store-list > li.drive > span { grid-area: 1 / 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.f-store-list > li.drive > b { grid-area: 1 / 2; }
+.f-store-list > li.drive > .f-store-mini { grid-area: 2 / 1 / 3 / 3; display: block; width: auto; height: 4px; overflow: hidden; border-radius: var(--r-pill); background: var(--s-track); }
+.f-store-list .f-store-mini > i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--st-0); }
+.f-store-list > li.drive[data-full] .f-store-mini > i { background: var(--look); }
+.f-store-list > li.drive[data-full] > b { color: var(--look-text); }
+.f-store[data-style="bar"] .f-store-list { flex: 1; grid-auto-rows: minmax(min-content, 88px); }
 .f-store-list > li.drive > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .f-store-list > li.drive > b { order: 2; }
 .f-store-mini { order: 1; display: block; height: 4px; overflow: hidden; border-radius: 2px; background: var(--line-strong); }
@@ -735,7 +735,7 @@
 .pl-cap-name.b { color: var(--p-gpu-text); font-weight: 600; }
 .pl-cap-name.a { color: var(--p-gpu-text); }
 .pl-cap-name.c { color: var(--p-cpu-text); }
-.bl-temps .pl-big-bar > i, .bl-temps .pl-strip > span > i { background: var(--p-gpu); }
+.bl-temps .pl-big-bar > i, .bl-temps .pl-strip-track > i { background: var(--p-gpu); }
 .pl-key { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--text-2); font-size: 12px; font-weight: 500; }
 .pl-key span { display: inline-flex; align-items: center; gap: 7px; }
 .pl-key i { width: 8px; height: 8px; border-radius: 50%; background: var(--p-cpu); }
@@ -802,8 +802,8 @@
 .pl-cap-name:is(.a, .b, .c) { color: var(--text-2); }
 .pl-cap.b { color: var(--paper); }
 :root[data-theme="dark"] .pl-cap.b:not(.top), .tone-dark .pl-cap.b:not(.top) { color: var(--graphite); }
-.bl-temps :is(.pl-big-bar > i, .pl-strip > span > i) { background: var(--data); }
-.bl-temps :is(.pl-big-bar.top > i, .pl-strip > span.top > i) { background: var(--data); }
+.bl-temps :is(.pl-big-bar > i, .pl-strip-track > i) { background: var(--data); }
+.bl-temps :is(.pl-big-bar.top > i, .pl-strip > span.top .pl-strip-track > i) { background: var(--data); }
 .pl-key i, .pl-key i.a { background: color-mix(in srgb, var(--data) 45%, var(--surface)); }
 .pl-key i.b { background: var(--data); }
 .bl-fans { --s-c: color-mix(in srgb, var(--data) 16%, var(--surface)); --s-a: var(--data-mark); --s-mark-a: var(--data-mark); --s-b: var(--data-mark); }
@@ -844,8 +844,10 @@
 @container tile (max-width: 420px) { .pl-fc-row { grid-template-columns: 44px 34px minmax(0, 1fr) 34px; column-gap: 8px; } .pl-fc-day, .pl-fc-lo, .pl-fc-hi { font-size: 14px; } }
 
 /* A small Fans card: a dial, the fastest fan against its own top speed. */
-.pl-dial { position: relative; flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 2px; }
-.pl-dial svg { grid-row: 1; grid-column: 1; height: 100%; max-width: 100%; aspect-ratio: 1; overflow: visible; }
+/* The dial stops growing at 180px, so a big tile keeps its figure in proportion. */
+.pl-dial { position: relative; flex: 1; min-height: 0; display: grid; grid-template-rows: auto auto; align-content: center; justify-items: center; gap: 2px; }
+.dash:not([data-cols="1"]) .pl-dial { container: dial / size; }
+.pl-dial svg { grid-row: 1; grid-column: 1; height: min(180px, 100cqh - 24px); max-width: 100%; aspect-ratio: 1; overflow: visible; }
 .pl-dial circle { fill: none; stroke-width: 9; stroke-linecap: round; }
 .pl-dial .tr { stroke: var(--s-track); }
 .pl-dial .vl { stroke: var(--data); }
@@ -867,8 +869,8 @@
 
 /* Ask Rig in a card: a list that fills it, a hairline between questions. */
 .dw[data-frame="tile"] .f-asks { gap: 6px; }
-/* The questions spread over the tile up to 56px a row, but a question that wraps keeps the height its words need, and a short tile drops the last ones. */
-.dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list { flex: 1; display: grid; grid-auto-rows: minmax(min-content, 56px); align-content: start; gap: 0; margin: 0; }
+/* A question that wraps keeps the height its words need, and a short tile drops the last ones. */
+.dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(min-content, 48px); align-content: end; gap: 0; margin: 0; }
 .dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list button { padding: 6px 0; border-radius: 0; font-size: 15px; font-weight: 500; }
 .dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list button + button { border-top: 1px solid var(--line); }
 @media (hover: hover) and (pointer: fine) {
@@ -1053,12 +1055,12 @@
 }
 .f-home[data-editing] .dg > .dw { animation: none; }
 
-/* Health as the page's ink block: the score on top with room to stand, the words under it. */
+/* Health as the page's ink block: the score at the top with room to stand, the words at the foot, as the lists do. */
 .dw[data-kind="health"][data-frame="tile"] .f-health:not(.f-hcard) { justify-content: flex-start; }
-.dw[data-kind="health"][data-frame="tile"] .f-health-main { flex-direction: column; align-items: stretch; gap: 22px; }
+.dw[data-kind="health"][data-frame="tile"] .f-health-main { flex: 1; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 22px; }
 .dw[data-kind="health"][data-frame="tile"] .f-hnum { min-width: 0; }
 .dw[data-kind="health"][data-frame="tile"] .f-hnum b { font-size: 4.5rem; }
-.dw[data-kind="health"][data-frame="tile"] .f-health-text { gap: 6px; }
+.dw[data-kind="health"][data-frame="tile"] .f-health-text { flex: none; gap: 6px; }
 /* In a short tile the score shrinks with the tile and the why keeps to one line, so the link under it still shows. */
 @container wbox (max-height: 239.98px) {
   .dw[data-kind="health"][data-frame="tile"] .f-health-main { gap: 12px; }
@@ -1087,12 +1089,12 @@
    their words grow, a further line of detail shows under each row, and charts spread over the room they're given.
    Where there's nothing more to show, what there is sits in the middle of the room rather than above an empty band. */
 
-/* Questions to ask in a tall tile: each takes an even share of the height with a hairline between, and the words grow. */
+/* Questions in a tall box: rows share the height up to a comfortable size, with a hairline between and words that
+   grow a little. */
 @container wbox (min-height: 240px) {
-  .f-asks:not([data-style="chips"]) .f-asks-list { flex: 1; justify-content: stretch; gap: 0; }
-  .f-asks:not([data-style="chips"]) .f-asks-list button { flex: 1 1 0; font-size: clamp(14px, min(3.6cqi, 6cqh), 24px); font-weight: 500; letter-spacing: -.01em; }
-  .f-asks:not([data-style="chips"]) .f-asks-list button + button { border-top: 1px solid var(--line); border-radius: 0; }
-  .f-asks:not([data-style="chips"]) .f-asks-list .f-go { width: clamp(14px, 3cqi, 20px); height: clamp(14px, 3cqi, 20px); }
+  .dw .f-asks[data-style="rows"] .f-asks-list { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(min-content, clamp(48px, 16cqh, 72px)); align-content: end; gap: 0; }
+  .dw[data-frame] .f-asks[data-style="rows"] .f-asks-list button { font-size: clamp(14px, min(3.2cqi, 5cqh), 19px); font-weight: 500; letter-spacing: -.01em; }
+  .dw .f-asks[data-style="rows"] .f-asks-list button + button { border-top: 1px solid var(--line); border-radius: 0; }
 }
 
 /* Lists: the headline figure grows at the top, rows share the height evenly up to a comfortable size and sit at the
@@ -1187,9 +1189,8 @@
   .dd-hi { font-size: clamp(14px, min(1.5cqi, 3.2cqh), 18px); }
 }
 
-/* Temperatures as pills in a big tile: the pills grow and the days spread down more of the height. */
+/* Temperatures as pills in a big tile. */
 @container wbox (min-height: 400px) {
-  .pl-caps { --lift-max: clamp(16px, 24cqh, 160px); --cap-h: clamp(34px, 13cqh, 84px); }
   .pl-cap { width: min(clamp(46px, 6cqi, 64px), 100%); font-size: clamp(13px, 2.4cqh, 17px); }
   .pl-cap-name, .pl-cap-col small { font-size: clamp(12px, 2cqh, 14px); }
 }

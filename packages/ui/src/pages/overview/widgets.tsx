@@ -423,7 +423,7 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
   return (
     <section className="f-store" data-style={style}>
       <div className="pl-head">
-        <div><h2>Storage</h2><span className="f-faint">{size(st.totalGb)} in all</span></div>
+        <div><h2>Storage</h2>{style !== "number" && <span className="f-faint">{size(free)} free of {size(st.totalGb)}</span>}</div>
         {style !== "number" && <div className="pl-figure"><b>{pct}%</b><span>Used</span></div>}
       </div>
       {style === "ring" ? (
@@ -446,7 +446,7 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
       {list && (
         <ul className="f-store-list" ref={drives}>
           {rows.slice(0, fits).map((r, i) => (
-            <li key={r.key} className={r.free ? "free" : r.pct !== undefined ? "drive" : undefined}>
+            <li key={r.key} className={r.free ? "free" : r.pct !== undefined ? "drive" : undefined} data-full={r.pct !== undefined && r.pct >= 90 ? "" : undefined}>
               {r.pct === undefined && <i data-n={i % 3} aria-hidden="true" />}
               <span>{r.label}</span><b>{r.value}</b>
               {r.pct !== undefined && <i className="f-store-mini" aria-hidden="true"><i style={{ width: `${r.pct}%` }} /></i>}

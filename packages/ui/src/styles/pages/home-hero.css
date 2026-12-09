@@ -251,6 +251,7 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
 @container wbox (max-width: 200px) {
   .f-store .f-store-list { display: none; }
   .f-store[data-style="bar"] .f-store-free { display: grid; gap: 4px; margin-top: auto; }
+  .f-store[data-style="bar"] .pl-head .f-faint { display: none; }
   .f-store-free b { color: var(--text); font: 600 20px/1.1 var(--font); letter-spacing: -.02em; }
   .f-store-free span { color: var(--text-3); font-size: 13px; font-weight: 500; }
 }
