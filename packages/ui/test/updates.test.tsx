@@ -88,10 +88,17 @@ describe("Updates", () => {
     await open("settings");
     const section = within(await settingsSection("Updates"));
     expect(section.getByText(/This is the newest version. Checked just now./)).toBeTruthy();
-    fireEvent.click(section.getByRole("button", { name: "Check for updates" }));
+    const check = section.getByRole("button", { name: "Check for updates" });
+    check.focus();
+    fireEvent.click(check);
     expect(u.check).toHaveBeenCalledTimes(1);
     await u.put({ kind: "checking" });
-    expect((section.getByRole("button", { name: "Checking…" }) as HTMLButtonElement).disabled).toBe(true);
+    const checking = section.getByRole("button", { name: "Checking…" });
+    expect(checking.getAttribute("aria-disabled")).toBe("true");
+    // Pressed from the keyboard, the button keeps focus while it checks, rather than dropping it to the top of the page.
+    expect(document.activeElement).toBe(checking);
+    fireEvent.click(checking);
+    expect(u.check).toHaveBeenCalledTimes(1);
     await u.put({ kind: "failed", step: "check", error: "offline" });
     expect(section.getByText(/couldn't check for updates just now/)).toBeTruthy();
   });

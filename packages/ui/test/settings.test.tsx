@@ -297,7 +297,7 @@ describe("Settings", () => {
     await open("settings");
     await section("App");
     const sw = await screen.findByRole("switch", { name: /Start Rig with Windows/ });
-    await waitFor(() => expect((sw as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect(sw.getAttribute("aria-disabled")).toBe("false"));
     expect(sw.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(sw);
     expect(set).toHaveBeenCalledWith(true);
@@ -333,6 +333,14 @@ describe("Settings", () => {
     await open("settings");
     const folded = await section("About");
     expect(within(folded).getByText("Signs in and syncs with https://rig.example.com/api")).toBeTruthy();
+  });
+
+  it("says where Rig.log is when Windows won't open its folder", async () => {
+    render(<RigApp client={new DemoClient()} host={{ openLogs: () => Promise.reject(new Error("no explorer")) }} />);
+    await open("settings");
+    const about = await section("About");
+    fireEvent.click(within(about).getByRole("button", { name: "Open logs folder" }));
+    expect(await screen.findByText(/Couldn't open the logs folder\. Rig\.log is in %LOCALAPPDATA%\\app\.rig\.desktop\\logs\./)).toBeTruthy();
   });
 
   it("finds the version in Ctrl K search", async () => {

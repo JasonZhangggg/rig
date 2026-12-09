@@ -197,14 +197,15 @@ describe("Presses that take a moment", () => {
     render(<RigApp client={new DemoClient()} host={{ autostart: { get: async () => false, set } }} />);
     await open("settings");
     await settingsSection("App");
-    const sw = await screen.findByRole("switch", { name: /Start Rig with Windows/ }) as HTMLButtonElement;
-    await waitFor(() => expect(sw.disabled).toBe(false));
+    const sw = await screen.findByRole("switch", { name: /Start Rig with Windows/ });
+    const held = () => sw.getAttribute("aria-disabled");
+    await waitFor(() => expect(held()).toBe("false"));
     fireEvent.click(sw);
-    expect(sw.disabled).toBe(true);
+    expect(held()).toBe("true");
     fireEvent.click(sw);
     expect(set).toHaveBeenCalledTimes(1);
     await act(async () => { answer.done(); });
-    expect(sw.disabled).toBe(false);
+    expect(held()).toBe("false");
     expect(sw.getAttribute("aria-checked")).toBe("true");
   });
 

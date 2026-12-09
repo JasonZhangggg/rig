@@ -11,6 +11,7 @@ import { tauriUpdates, watchForUpdates } from "./update";
 import { log, logUncaught } from "./log";
 import { installContextMenu } from "./contextmenu";
 import { closeGuard } from "./closing";
+import { helperDetail } from "./helperDetail";
 
 // The Rig server. An installer build fails without VITE_RIG_API (see vite.config.ts); an empty one counts as missing.
 const api = (import.meta.env.VITE_RIG_API as string | undefined) || "http://localhost:8787/api";
@@ -36,9 +37,6 @@ applyStoredAppearance();
 
 const root = createRoot(document.getElementById("root")!);
 
-/** What went wrong starting the helper, without repeating the headline above it. */
-const helperProblem = (e: unknown) => String(e).replace(/^Error:\s*/, "").replace(/^Rig couldn't start its helper\.\s*/, "");
-
 function start() {
   // The helper starts behind the Windows admin prompt, so the window says what's coming instead of staying blank.
   root.render(<Splash text="Starting Rig…" detail={inTauri ? "If Windows asks whether Rig can make changes, choose Yes so it can read every sensor." : undefined} />);
@@ -56,7 +54,7 @@ function start() {
     root.render(
       <Splash
         text="Rig couldn't start its helper, which reads your PC's sensors."
-        detail={`${helperProblem(e)} Try again, and if it keeps happening, reinstall Rig.`.trim()}
+        detail={helperDetail(e)}
         retry={start}
         logs={inTauri ? openLogs : undefined}
       />,

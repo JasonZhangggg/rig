@@ -57,7 +57,7 @@ function CustomLogs({ status, refresh }: { status: RecorderStatus; refresh: () =
         const id = `custom-log-${p.id}`;
         return (
           <SettingRow key={p.id} id={id} title={p.label} body={probeLine(p)}>
-            <button type="button" className="switch set-toggle" role="switch" aria-checked={p.state !== "paused"} aria-labelledby={id} disabled={busy === p.id} onClick={() => void edit(p.id, p.state === "paused" ? "resume" : "pause")}><i /></button>
+            <button type="button" className="switch set-toggle" role="switch" aria-checked={p.state !== "paused"} aria-labelledby={id} aria-disabled={busy === p.id} onClick={() => void edit(p.id, p.state === "paused" ? "resume" : "pause")}><i /></button>
             <button type="button" className="btn ghost sm" disabled={busy === p.id} onClick={() => void edit(p.id, "remove")}>Remove</button>
           </SettingRow>
         );
@@ -121,11 +121,11 @@ export function AppSection() {
     <>
       <SettingsGroup>
         <SettingRow id="app-autostart" title="Start Rig with Windows" body={`Rig opens when you sign in to Windows.${starting ? " Waiting for Windows…" : ""}`}>
-          <button type="button" className="switch set-toggle" role="switch" aria-checked={!!on} aria-labelledby="app-autostart" disabled={on == null || starting} onClick={flip}><i /></button>
+          <button type="button" className="switch set-toggle" role="switch" aria-checked={!!on} aria-labelledby="app-autostart" aria-disabled={on == null || starting} onClick={flip}><i /></button>
         </SettingRow>
         {rec && status?.supported && (
           <SettingRow id="app-recorder" title="Background log" body={`Writes down temperatures, crashes and restarts every 30 seconds while Rig is closed, so Logs can show what happened. It stays on this ${word} and changes nothing.${recording ? " Turning it off deletes what it wrote." : ""} ${busy ? "Waiting for Windows…" : recorderLine(status)}`}>
-            <button type="button" className="switch set-toggle" role="switch" aria-checked={recording} aria-labelledby="app-recorder" disabled={busy} onClick={() => (recording ? setAsking(true) : void flipRecorder())}><i /></button>
+            <button type="button" className="switch set-toggle" role="switch" aria-checked={recording} aria-labelledby="app-recorder" aria-disabled={busy} onClick={() => { if (busy) return; if (recording) setAsking(true); else void flipRecorder(); }}><i /></button>
           </SettingRow>
         )}
         {asking && (

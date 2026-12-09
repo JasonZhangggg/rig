@@ -49,4 +49,11 @@ describe("start problems", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalledOnce();
   });
+
+  it("starts the keyboard on Try again, and says where the log is when its folder won't open", async () => {
+    render(<Splash text="Rig couldn't start its helper." retry={() => {}} logs={() => Promise.reject(new Error("no explorer"))} />);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open logs folder" }));
+    expect(await screen.findByText(/Couldn't open the logs folder\. Rig\.log is in %LOCALAPPDATA%\\app\.rig\.desktop\\logs\./)).toBeTruthy();
+  });
 });
