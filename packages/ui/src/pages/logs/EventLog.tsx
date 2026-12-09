@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { eventTitle, logTitle, type Alert, type PCEvent, type RecordingInfo } from "@rig/core";
+import { Close } from "../../components/common";
 import { DayLabel, FreshCtx, Row, Rows } from "../../components/Rows";
 import { useActions, useAppSelector, useData, useStillPC } from "../../state";
 import { useEventsRead, useOpenLog } from "../Logs";
@@ -118,7 +119,7 @@ export function EventLog() {
       <section className="lv-feed" aria-labelledby="lv-feed-h">
         <div className="lg-ev-head">
           <h2 id="lv-feed-h" className="lg-h">Log</h2>
-          {pickLabel && <button type="button" className="chip no-dot lg-chip" aria-label={`Remove filter: ${pickLabel}`} onClick={() => { setPick(null); setDays(PAGE_DAYS); }}>{pickLabel}<span aria-hidden="true">×</span></button>}
+          {pickLabel && <button type="button" className="chip no-dot lg-chip" aria-label={`Remove filter: ${pickLabel}`} onClick={() => { setPick(null); setDays(PAGE_DAYS); }}>{pickLabel}<span aria-hidden="true"><Close size={14} /></span></button>}
           {/* What keeps the list current, beside the list it's about. */}
           {online ? <span className="lv-badge on">Updates as Windows logs</span> : <span className="lv-badge">Offline, showing what Rig last read</span>}
         </div>

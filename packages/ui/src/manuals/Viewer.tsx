@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Close } from "../components/common";
 import { useModal } from "../components/modal";
 import type { Manual, ManualPage } from "@rig/core";
 import { useActions, useData, useStillPC } from "../state";
@@ -92,7 +93,7 @@ function Viewer({ manualId, page }: { manualId: string; page: number }) {
           </div>
           <div className="mv-head-actions">
             {manual?.url && <a className="btn ghost sm" href={manual.url} target="_blank" rel="noreferrer">On {manual.host ?? "the maker's site"}</a>}
-            <button ref={close} type="button" className="btn ghost sm mv-close" onClick={closeManual} aria-label="Close the manual">✕</button>
+            <button ref={close} type="button" className="btn ghost sm mv-close" onClick={closeManual} aria-label="Close the manual"><Close size={18} /></button>
           </div>
         </header>
         {!manual ? (
