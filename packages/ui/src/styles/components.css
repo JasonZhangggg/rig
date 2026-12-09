@@ -68,10 +68,11 @@
 
 /* ---------- Fields ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; }
-/* A field is a soft well with a hairline, rounder than a row, with no shadow: it is a place to type, not a button. */
-.input { height: var(--ctl); padding: 0 11px; border: 1px solid var(--line-strong); border-radius: var(--r-field); background: var(--raised, var(--surface)); box-shadow: none; font-size: 13px; transition: border-color 120ms ease; }
+/* A field is a soft well with a hairline, rounder than a row, with no shadow: it is a place to type, not a button.
+   Its edge is the quietest grey that still stands 3:1 off the page, a card and a dialog in every page tone and theme. */
+.input { height: var(--ctl); padding: 0 11px; border: 1px solid color-mix(in srgb, var(--text-3) 76%, transparent); border-radius: var(--r-field); background: var(--raised, var(--surface)); box-shadow: none; font-size: 13px; transition: border-color 120ms ease; }
 .input::placeholder { color: var(--text-3); }
-@media (hover: hover) and (pointer: fine) { .input:not(:disabled, :focus):hover { border-color: color-mix(in srgb, var(--text) 26%, transparent); } }
+@media (hover: hover) and (pointer: fine) { .input:not(:disabled, :focus):hover { border-color: var(--text-2); } }
 /* The ring already marks the field, so its own border steps back instead of drawing a second line inside it. */
 .input:focus-visible { border-color: transparent; outline-offset: 0; }
 
