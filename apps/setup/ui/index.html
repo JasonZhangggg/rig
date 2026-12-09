@@ -104,7 +104,8 @@ main { flex: 1; min-height: 0; margin: 0 10px 10px; padding: 26px 28px 20px; bor
 @keyframes in { from { opacity: 0; transform: translateY(4px); } }
 /* The app's page title (--t-page, at the step it takes in a narrow window), set narrow like the app's titles. */
 h1 { margin: 0; font: 600 32px/1.08 var(--font); font-variation-settings: "wdth" 87.5; letter-spacing: -.035em; text-wrap: balance; }
-.lede { margin: 8px 0 0; color: var(--text-2); max-width: 46ch; text-wrap: pretty; }
+/* Selectable, so an error's words and code can be copied. */
+.lede { margin: 8px 0 0; color: var(--text-2); max-width: 46ch; text-wrap: pretty; overflow-wrap: anywhere; user-select: text; cursor: text; }
 .lede strong { color: var(--text); font-weight: 600; }
 .body { flex: 1; min-height: 0; margin-top: 22px; display: grid; align-content: start; }
 
@@ -283,7 +284,7 @@ function screen(v) {
       // A setup with no installer inside can't try again; the words say to download it again.
       return `<div class="badge look">${icons.alert}</div>
         <h1>${install ? "Rig didn't install" : "Rig didn't uninstall"}</h1>
-        <p class="lede">${esc(v.error || "Something stopped setup before it finished.")}</p>
+        <p class="lede">${esc(v.error || "Setup stopped before it finished. Try again.")}</p>
         <div class="body"></div>
         ${foot(ver, v.retry === false ? btn("close", "Close", "primary") : btn("close", "Close", "ghost") + btn("go", "Try again", "primary"))}`;
   }

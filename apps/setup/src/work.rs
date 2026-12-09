@@ -86,7 +86,7 @@ pub fn install(exe: &Path, p: &Payload, tmp: &Path, before: Option<&Installed>, 
 pub fn uninstall(dir: &Path, wipe: bool, notify: impl Fn(Step, f64)) -> Result<(), String> {
     let un = dir.join("uninstall.exe");
     if !un.exists() {
-        return Err(format!("Rig's uninstaller isn't in {}. Rig may already be gone.", dir.display()));
+        return Err(format!("Rig's uninstaller isn't in {}, so Rig may already be gone. If it's still in Installed apps, install Rig again from rigpc.app, then uninstall it.", dir.display()));
     }
     // `_?=` keeps NSIS from copying itself elsewhere first, so setup can wait for it. It must come last, unquoted.
     let mut at = OsString::from("_?=");
