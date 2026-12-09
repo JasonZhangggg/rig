@@ -104,8 +104,9 @@
   background: var(--raised, var(--surface)); color: var(--text); box-shadow: var(--shadow-float); cursor: pointer;
   animation: dw-pop .22s var(--spring) both; transition: transform .12s var(--ease-out);
 }
-.dw-del { top: calc(-12px - var(--b) / 2); left: calc(-12px - var(--b) / 2); }
-.dw-opt { top: calc(-4px - var(--b)); left: 10px; }
+.dw-del, .dw-opt { top: calc(-4px - var(--b)); }
+.dw-del { left: calc(-12px - var(--b) / 2); }
+.dw-opt { left: 10px; }
 .dw-del:active, .dw-opt:active { transform: scale(.9); }
 @media (hover: hover) and (pointer: fine) {
   .dw-del, .dw-opt, .dw-steps button { transition: transform .12s var(--ease-out), background-color .15s; }
@@ -119,8 +120,9 @@
 @keyframes dw-pop { from { scale: .9; opacity: 0; } }
 @media (pointer: coarse) {
   .dw-del, .dw-opt { --b: 40px; }
-  .dw-del { top: -35px; left: -35px; }
-  .dw-opt { top: -42px; left: 12px; }
+  .dw-del, .dw-opt { top: -42px; }
+  .dw-del { left: -35px; }
+  .dw-opt { left: 12px; }
   /* A finger resizes from the corner; the edge pills would sit where the next tile's buttons are. */
   .dw-rh-e, .dw-rh-s { display: none; }
 }
