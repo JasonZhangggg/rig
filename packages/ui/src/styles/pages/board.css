@@ -45,7 +45,7 @@
 .bu-toggle { padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .bu-toggle::after { content: ""; position: absolute; inset: 0; }
 .bu-toggle:focus-visible { outline: none; }
-.bu-head:has(.bu-toggle:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; border-radius: var(--r-sm); }
+.bu-head:has(.bu-toggle:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-sm); }
 .bu-head .bu-count, .bu-chev { pointer-events: none; }
 .bu-chev { flex: none; width: 16px; height: 16px; color: var(--text-3); transition: transform .2s var(--ease-out); }
 .bu-group.is-open .bu-chev { transform: rotate(180deg); }
