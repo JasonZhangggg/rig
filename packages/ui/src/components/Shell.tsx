@@ -27,8 +27,8 @@ const LAPTOP_ICON = "M4.5 5h11v8h-11zM2.5 15.5h15";
 /** A page's icon in the sidebar: My PC shows a laptop on a laptop. */
 export const navIcon = (r: Route, word: string) => (r === "pc" && word === "laptop" ? LAPTOP_ICON : navItems.find(([id]) => id === r)?.[2] ?? "");
 
-/** A page's name as the sidebar and Ctrl K show it: My PC is My laptop on a laptop. */
-export const navLabel = (r: Route, word: string) => (r === "pc" ? `My ${word}` : navItems.find(([id]) => id === r)?.[1] ?? r);
+/** A page's name as the sidebar, the phone's top bar and Ctrl K show it: My PC is My laptop on a laptop. */
+export const navLabel = (r: Route, word: string) => (r === "pc" ? `My ${word}` : r === "web" ? "Your PCs" : navItems.find(([id]) => id === r)?.[1] ?? r);
 
 /** The page a route lives on in the sidebar: upgrades, manuals and safety are on My PC, games and events are views of Logs. */
 export const homeOf = (r: Route): Route => (r === "upgrades" || r === "manuals" || r === "safety" ? "pc" : r === "history" || r === "games" || r === "events" || r === "recorded" ? "logs" : r);
