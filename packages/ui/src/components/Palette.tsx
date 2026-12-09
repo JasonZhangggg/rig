@@ -75,6 +75,8 @@ function OpenPalette() {
   const pages = useManualSearch(ui.palette ? q : "");
   const [tab, setTab] = useState<"all" | Kind>("all");
   const [active, setActive] = useState(0);
+  // Whether the arrow keys or the pointer last moved the highlight: the keys' line also wears the focus ring.
+  const [keyed, setKeyed] = useState(false);
   // What the arrow keys moved to, read out, since focus stays in the box while the highlight moves.
   const [said, setSaid] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -170,7 +172,8 @@ function OpenPalette() {
   }, [ui.palette, idx]);
 
   const titleAt = (i: number) => (i < shown.length ? `${shown[i].title}, ${kindLabel[shown[i].kind]}` : askText);
-  const moveTo = (i: number) => { setActive(i); setSaid(`${titleAt(i)}, ${i + 1} of ${total}`); };
+  const moveTo = (i: number) => { setActive(i); setKeyed(true); setSaid(`${titleAt(i)}, ${i + 1} of ${total}`); };
+  const point = (i: number) => { setActive(i); setKeyed(false); };
   // Tab moves focus as in any dialog; Ctrl Enter asks Rig about what's typed from anywhere in the list.
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); moveTo((idx + 1) % total); }
@@ -198,7 +201,7 @@ function OpenPalette() {
           ))}
         </div>}
         <span className="sr-only" aria-live="polite">{said}</span>
-        <div className="pal-body" id="pal-list">
+        <div className={`pal-body${keyed ? " keyed" : ""}`} id="pal-list">
           {groups.map(([k, list]) => (
             <div key={k} className="pal-group">
               <div className="pal-label">{kindLabel[k]}</div>
@@ -206,7 +209,7 @@ function OpenPalette() {
                 n++;
                 const me = n;
                 return (
-                  <button key={i.id} type="button" className="pal-item" aria-current={idx === me} onMouseEnter={() => setActive(me)} onClick={i.run}>
+                  <button key={i.id} type="button" className="pal-item" aria-current={idx === me} onMouseEnter={() => point(me)} onClick={i.run}>
                     <span className="pal-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icon[k]} /></svg></span>
                     <span className="pal-text"><b>{i.title}</b><span>{i.sub}</span></span>
                     {i.badge && <span className={`pal-badge ${i.badge.tone}`}>{i.badge.text}</span>}
@@ -218,7 +221,7 @@ function OpenPalette() {
           {!shown.length && <div className="pal-empty" role="status">Nothing on {pc.name} matches. Rig can still look it up for you.</div>}
           <div className="pal-group">
             <div className="pal-label">Ask Rig</div>
-            <button type="button" className="pal-item ask" aria-current={idx === shown.length} onMouseEnter={() => setActive(shown.length)} onClick={runAsk}>
+            <button type="button" className="pal-item ask" aria-current={idx === shown.length} onMouseEnter={() => point(shown.length)} onClick={runAsk}>
               <span className="pal-ico spark"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" /></svg></span>
               <span className="pal-text"><b>{askText}</b><span>Answers from your parts' manuals and {pc.name}'s own readings</span></span>
             </button>

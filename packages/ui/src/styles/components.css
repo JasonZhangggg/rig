@@ -148,7 +148,8 @@
   display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 6px 9px; border: 0; border-radius: calc(var(--r-menu) - 5px); background: transparent;
   color: var(--text); font-size: 13px; line-height: 1.3; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; appearance: none;
 }
-.sh-menu > :is(button, a):focus-visible { outline: none; background: var(--hover); }
+/* The keyboard's item keeps the grey fill and adds the app's focus ring, inset so the menu's corners don't cut it. */
+.sh-menu > :is(button, a):focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; background: var(--hover); }
 .sh-menu > button.is-danger { color: var(--red-text); }
 .sh-menu hr { margin: 4px -5px; border: 0; border-top: 1px solid var(--line); }
 /* A small label over a group of items, and the person's name over the account menu. */
@@ -208,6 +209,8 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 /* One line per row, 36px: the title, then what it is in grey after it, cut short at the edge. */
 .pal-item { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 10px; border: 0; border-radius: calc(var(--r-menu) - 4px); background: transparent; color: var(--text); text-align: left; cursor: pointer; }
 .pal-item[aria-current="true"] { background: var(--sel); }
+/* Moved there with the arrow keys, the line Enter opens wears the focus ring too, inset inside its rounded fill. */
+.pal-body.keyed .pal-item[aria-current="true"] { outline: 2px solid var(--focus); outline-offset: -2px; }
 .pal-ico { width: 20px; height: 20px; flex: none; display: grid; place-items: center; color: var(--text-3); }
 .pal-item[aria-current="true"] .pal-ico:not(.spark) { color: var(--text); }
 .pal-ico svg { width: 16px; height: 16px; }
