@@ -40,12 +40,14 @@ export function PartManual({ id, about }: { id: string; about: string }) {
     <div className="mn-part">
      <div className="mn-part-in">
       <div className="mn-part-main">
+      {/* The card names the manual in a smaller heading of its own, so the tab's heading comes first. */}
+      {row && <h2 className="sr-only">Manual</h2>}
       {row && <ManualCard row={row} store={state.store} compact prefer={helpsWith[id]} outline />}
       {add}
       {related && (
         <section className="mn-related" aria-label={`In the ${related.title}`}>
           <div className="mn-title-row">
-            <h3 className="mn-rel-title"><button type="button" className="mn-title-link" onClick={() => openManual(related.id)}>In the {related.title}</button></h3>
+            <h2 className="mn-rel-title"><button type="button" className="mn-title-link" onClick={() => openManual(related.id)}>In the {related.title}</button></h2>
             <OpenManualIcon manual={related} />
           </div>
           <ManualSections manual={related} only={helpsWith[id]} prefer={helpsWith[id]} />
@@ -55,7 +57,7 @@ export function PartManual({ id, about }: { id: string; about: string }) {
       {!row && !related && !kind && <p className="muted">Rig doesn't keep a manual for this part.</p>}
       </div>
       <section className="mn-part-ask" aria-labelledby="mn-ask-h">
-        <h3 id="mn-ask-h" className="mn-ask-h">Ask Rig</h3>
+        <h2 id="mn-ask-h" className="mn-ask-h">Ask Rig</h2>
         <p className="faint mn-ask-note">{fromManual ? "Answers say which page they came from." : "Rig answers from what it knows about this part."}</p>
         <AskManual about={about} fromManual={fromManual} />
       </section>
