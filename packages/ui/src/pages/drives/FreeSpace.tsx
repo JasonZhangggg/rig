@@ -39,7 +39,7 @@ export function FreeSpace() {
     return () => { live = false; };
   }, [client, pc.id, tries]);
 
-  // The heading keeps one place in every state, so it stays the same element while the list loads.
+  // "Free up space" names the card in every state. It's the heading until there's a total to say; then the total is.
   const head = <h2 id="fs-h" className="fs-label">Free up space</h2>;
   if (!client.cleanupSizes) {
     return (
@@ -75,7 +75,7 @@ export function FreeSpace() {
   return (
     <section className="card fs" id={FREE_SPACE_ID} aria-labelledby="fs-h">
       <div className="fs-top">
-        <div className="fs-head">{head}<p className="fs-big">{numbered(words.headline)}</p></div>
+        <div className="fs-head"><p id="fs-h" className="fs-label">Free up space</p><h2 className="fs-big">{numbered(words.headline)}</h2></div>
         {plan.storageSense && !sense && <button className="btn primary" type="button" onClick={() => setSense(true)}>Turn on Storage Sense…</button>}
       </div>
       {plan.storageSense && sense && <StorageSense offer={plan.storageSense} pc={pc} onChanged={refreshChanges} toast={toast} onClose={() => setSense(false)} />}

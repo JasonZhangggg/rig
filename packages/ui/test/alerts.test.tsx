@@ -69,7 +69,7 @@ describe("alerts in Things to look at", () => {
     render(<RigApp client={demoWith([full])} />);
     const row = await (await todo()).findByText(full.title);
     fireEvent.click(row);
-    expect(await screen.findByRole("heading", { name: "Free up space" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Free up space" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Drives", selected: true })).toBeTruthy();
     expect(screen.queryByText(/What can I safely remove/)).toBeNull();
   });

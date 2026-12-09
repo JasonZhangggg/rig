@@ -63,7 +63,7 @@ describe("Storage", () => {
     expect(drives.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Samsung SSD 990 PRO 2TB", "ST4000DM004-2U9104"]);
     // The drive's temperature isn't a figure on the page: it waits in the drive's Details.
     expect(screen.queryByText(/39°C/)).toBeNull();
-    const section = within((await screen.findByRole("heading", { name: "Free up space" })).closest("section")!);
+    const section = within(await screen.findByRole("region", { name: "Free up space" }));
     // The total is a sentence with its figure set as a number.
     expect(await section.findByText((_, el) => el?.classList.contains("fs-big") === true && el.textContent === "You could free about 38 GB")).toBeTruthy();
     expect(section.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent)).toEqual(["Previous version of Windows", "Temporary files", "Windows Update files"]);
