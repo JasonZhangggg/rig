@@ -162,13 +162,14 @@
 
 /* Follow-ups are plain words with an arrow, not pills. */
 .followups { display: flex; flex-wrap: wrap; gap: 4px 18px; }
-.followups button { position: relative; height: 32px; max-width: 100%; padding: 0 0 0 18px; border: 0; border-radius: 0; background: none; color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 120ms ease; }
-.followups button::before { content: "↳"; position: absolute; left: 0; top: 50%; translate: 0 -52%; color: var(--text-3); font-size: 13px; }
+.followups button { position: relative; height: 32px; max-width: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 120ms ease; }
+/* A question to ask next is underlined, the way Rig marks words that act, not with an arrow in front. */
+.followups button { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
 @media (max-width: 760px) { .followups button { height: 44px; } }
 
 @media (hover: hover) and (pointer: fine) {
   .starter:not(:disabled):hover { background: var(--surface-2); }
-  .followups button:hover { color: var(--text); }
+  .followups button:hover { color: var(--text); text-decoration-color: currentColor; }
   .chat-send:not(:disabled):hover { background: var(--graphite-2); }
 }
 .chat-send:not(:disabled):active { transform: scale(.96); }
