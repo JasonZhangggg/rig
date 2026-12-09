@@ -21,7 +21,7 @@
 @media (hover: hover) and (pointer: fine) { .btn.primary:not(:disabled, [aria-disabled="true"]):hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); border-color: color-mix(in srgb, var(--accent) 86%, var(--text)); } }
 .btn.ghost { color: var(--text-2); }
 /* A text button that ends a head row lines its words up with the content edge; its hover fill reaches past it. */
-:is(.page-head, .chat-acts, .gm-tools) > .btn:not(.primary):last-child, .lg-views-row > .rc-rec-menu:last-child > .btn { margin-inline-end: -12px; }
+:is(.page-head, .chat-acts, .gm-tools) > .btn:not(.primary):last-child, .lg-views-row > .rc-rec-menu:last-child > .btn:not(.primary) { margin-inline-end: -12px; }
 /* On a graphite tile the one filled button turns light, so it never sinks into its ground. */
 .tone-dark .btn.primary { background: var(--text); border-color: var(--text); color: var(--graphite); }
 @media (hover: hover) and (pointer: fine) { .btn.ghost:not([aria-pressed="true"], :disabled, [aria-disabled="true"]):hover { background: var(--hover); color: var(--text); } }
