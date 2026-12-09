@@ -113,4 +113,14 @@ describe("Your PCs", () => {
     fireEvent.click(within(rows[0]).getByRole("button", { name: /^Open / }));
     await waitFor(() => expect(location.hash).toBe("#overview"));
   });
+
+  it("opens a PC from anywhere on its row, not only from Open", async () => {
+    await show("web");
+    const list = await screen.findByRole("list", { name: "Your PCs" });
+    const row = within(list).getAllByRole("listitem")[1];
+    const name = row.querySelector(".pcl-name b")!.textContent!;
+    expect(within(row).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([`Open ${name}`]);
+    fireEvent.click(within(row).getByText(name));
+    await waitFor(() => expect(location.hash).toBe("#overview"));
+  });
 });

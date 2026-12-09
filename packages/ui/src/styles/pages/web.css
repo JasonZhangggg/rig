@@ -4,7 +4,7 @@
 .pcl-row + .pcl-row::before { content: ""; position: absolute; top: 0; left: 14px; right: 14px; border-top: 1px solid var(--line); }
 .pcl-row {
   position: relative; display: grid; grid-template-columns: 32px minmax(160px, 1fr) minmax(0, 1.4fr) 152px 64px auto; align-items: center; gap: 16px;
-  min-height: 60px; padding: 8px 14px; border-radius: calc(var(--r-card) - 6px); transition: background-color 120ms ease;
+  min-height: 60px; padding: 8px 14px; border-radius: calc(var(--r-card) - 6px); cursor: pointer; transition: background-color 120ms ease;
 }
 /* Open is a plain word; the row under the pointer lights it a little. */
 .pcl-row > .btn.ghost { color: var(--text); }
