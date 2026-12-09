@@ -149,8 +149,6 @@
 .f-todo-list > li + li::before { content: ""; position: absolute; top: 0; left: 8px; right: 8px; height: 1px; background: var(--hair); }
 .f-todo-row b { font-size: 13.5px; }
 .f-todo-row small, .f-todo-row small.f-todo-fig { color: var(--text-3); font-size: 12.5px; line-height: 18px; }
-.f-todo-ico::before { background: var(--text-3); }
-.f-todo-row:is(.warn, .bad) .f-todo-ico::before { background: var(--look); }
 .f-todo-asks { margin-top: 8px; padding-top: 10px; border-top-color: var(--hair); }
 .f-todo-asks > div { gap: 0; }
 .f-todo-asks h3 { color: var(--text-3); font: 500 12px/16px var(--font); }
@@ -187,12 +185,8 @@
 .pl-tl-pill.hot .pl-tl-in > b { height: 18px; color: var(--look-text); }
 .pl-tl-pill .pl-tl-dot, .dw[data-frame="open"] .pl-tl-pill .pl-tl-dot { width: 6px; height: 6px; box-shadow: none; }
 
-/* The blue take: Rig's blue as the selective highlight, on the quiet monochrome look. */
+/* Rig's blue is for what can be clicked; everything else on the quiet monochrome look is ink. */
 .f-act.primary { background: var(--accent); color: var(--accent-text); }
-.pl-fc-row.today:not(.top) .pl-fc-range { background: var(--accent); }
-.pl-fc-row.today:not(.top) .pl-fc-dot { box-shadow: 0 0 0 1.5px var(--accent); }
-.f-store { --st-0: var(--accent); }
-.bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--accent); }
 
 /* Health: its name small with its icon like every other widget, and the ring with the score inside it as large as the
    tile allows. The ring is the accent, red only when the score is poor, and draws itself in once when Home opens. */
@@ -220,7 +214,7 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
 .f-hcard-dial svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .f-hcard-dial circle { fill: none; stroke-width: 5; }
 .f-hcard-dial .tr { stroke: var(--s-dim); }
-.f-hcard-dial .vl { stroke: var(--accent); stroke-linecap: round; animation: f-dial-in 600ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.f-hcard-dial .vl { stroke: var(--data-mark); stroke-linecap: round; animation: f-dial-in 600ms cubic-bezier(0.23, 1, 0.32, 1) both; }
 .f-hcard[data-level="look"] .f-hcard-dial .vl { stroke: var(--look); }
 @keyframes f-dial-in { from { stroke-dasharray: 0 100; } }
 @media (prefers-reduced-motion: reduce) { .f-hcard-dial .vl { animation: none; } }

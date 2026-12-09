@@ -62,7 +62,7 @@ export const DISTINCT = 20;
  * a ring), a text shade that reads on the page and on its own wash, and the wash is mixed from the solid in the
  * stylesheet. `slate` is the quiet one, for what's normal and for parts with nothing to color.
  */
-export const hueNames = ["green", "orange", "red", "blue", "indigo", "teal", "pink", "yellow", "gray"] as const;
+export const hueNames = ["green", "orange", "red", "blue", "indigo", "teal", "steel", "navy", "gray"] as const;
 export type Hue = (typeof hueNames)[number];
 export type HueSet = Record<Hue, { solid: string; text: string }>;
 
@@ -70,7 +70,7 @@ export type HueSet = Record<Hue, { solid: string; text: string }>;
 // a look and a deeper red for a problem. The parts take one cool family that sits with Rig's blue and has no orange in
 // it: a blue processor, a violet graphics card, a teal memory, a steel storage and a navy for fans. Each is a step apart
 // in lightness as well as hue, so they stay apart from each other and from red with color blindness too
-// (test/appearance.test.tsx). The hue names are only keys: "pink" is the steel and "yellow" the navy.
+// (test/appearance.test.tsx).
 const light: HueSet = {
   green: { solid: "#1B9670", text: "#0F6E52" },
   orange: { solid: "#DC3426", text: "#B0211A" },
@@ -78,8 +78,8 @@ const light: HueSet = {
   blue: { solid: "#2457D6", text: "#2A52C4" },
   indigo: { solid: "#A26BDB", text: "#7140B0" },
   teal: { solid: "#0F8A6E", text: "#0B6B56" },
-  pink: { solid: "#6C88A8", text: "#3F5C78" },
-  yellow: { solid: "#2A3F7A", text: "#2A3F7A" },
+  steel: { solid: "#6C88A8", text: "#3F5C78" },
+  navy: { solid: "#2A3F7A", text: "#2A3F7A" },
   gray: { solid: "#5A5A5F", text: "#48484C" },
 };
 const dark: HueSet = {
@@ -89,8 +89,8 @@ const dark: HueSet = {
   blue: { solid: "#7397FF", text: "#9DB6FF" },
   indigo: { solid: "#DCA6F7", text: "#E3C2F8" },
   teal: { solid: "#4CC7A6", text: "#74D6BC" },
-  pink: { solid: "#9DB2CC", text: "#BACAD9" },
-  yellow: { solid: "#6670C8", text: "#AEBAF0" },
+  steel: { solid: "#9DB2CC", text: "#BACAD9" },
+  navy: { solid: "#6670C8", text: "#AEBAF0" },
   gray: { solid: "#C7C7CC", text: "#D1D1D6" },
 };
 
@@ -113,7 +113,7 @@ export const colorSets = [
 export type ColorSetId = (typeof colorSets)[number]["id"];
 
 /** The hue each part keeps in every chart, on every screen. The motherboard and the case take the quiet gray. */
-export const partHues = { cpu: "blue", gpu: "indigo", ram: "teal", ssd: "pink", fans: "yellow", psu: "gray" } as const satisfies Record<string, Hue>;
+export const partHues = { cpu: "blue", gpu: "indigo", ram: "teal", ssd: "steel", fans: "navy", psu: "gray" } as const satisfies Record<string, Hue>;
 
 export interface Chrome { id: string; name: string; graphite: string; raised: string }
 export const chromes: Chrome[] = [
@@ -132,7 +132,7 @@ export interface DarkTone { ground: string; band: string; bg: string; surface: s
  */
 export interface PageTone { id: string; name: string; ground: string; band: string; bg: string; surface: string; dark: DarkTone }
 export const pageTones: PageTone[] = [
-  { id: "cool", name: "Grey", ground: "#F5F5F7", band: "#E8E8ED", bg: "#F2F2F7", surface: "#FFFFFF", dark: { ground: "#000000", band: "#2C2C2E", bg: "#2C2C2E", surface: "#1C1C1E" } },
+  { id: "cool", name: "Grey", ground: "#F5F5F7", band: "#E8E8ED", bg: "#F2F2F7", surface: "#FFFFFF", dark: { ground: "#111113", band: "#2C2C2E", bg: "#2C2C2E", surface: "#1C1C1E" } },
   { id: "warm", name: "Sand", ground: "#EEE6DA", band: "#E4DACB", bg: "#F4EEE5", surface: "#FCF9F4", dark: { ground: "#15120E", band: "#37312A", bg: "#2A251F", surface: "#201C17" } },
   { id: "mist", name: "Mist", ground: "#E8EAEC", band: "#DCDFE3", bg: "#F0F1F3", surface: "#FAFAFB", dark: { ground: "#101214", band: "#2E3236", bg: "#24272B", surface: "#1A1C1F" } },
 ];

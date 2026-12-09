@@ -54,6 +54,5 @@ b.n { color: var(--text); font-weight: var(--w-n); font-variant-numeric: tabular
 .hl-track > .hl-tick { top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text-2); }
 .hl-dot { position: absolute; inset: 0; transition: transform .8s var(--ease-out); pointer-events: none; }
 .hl-dot i { position: absolute; left: 0; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; box-sizing: border-box; border: 2.5px solid var(--ground); border-radius: 50%; background: var(--text); }
-.hl-dot i { background: var(--accent); }
 .hl.is-look .hl-dot i { background: var(--look); }
 @media (prefers-reduced-motion: reduce) { .hl-dot { transition: none; } }

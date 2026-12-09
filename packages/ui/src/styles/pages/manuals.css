@@ -7,7 +7,7 @@
 .mn-hit-top b { font-weight: 500; }
 .mn-page { color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
 .mn-snippet { color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
-.mn-snippet mark { padding: 0 2px; border-radius: 4px; background: var(--h-yellow-tint); color: var(--text); font-weight: 500; }
+.mn-snippet mark { padding: 0 2px; border-radius: 4px; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); font-weight: 600; }
 
 .mn-card { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; }
 .mn-card.compact { padding: 0; }
