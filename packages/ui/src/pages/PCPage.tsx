@@ -194,7 +194,8 @@ function PartRow({ id, part, lit, issue }: { id: string; part: Part; lit: boolea
         onPointerEnter={() => hoverPart(id)} onPointerLeave={() => hoverPart(null)} onFocus={() => hoverPart(id)} onBlur={() => hoverPart(null)}>
         <span className="part-txt">
           <span className="pt">{part.type}</span>
-          {!isPlaceholderName(part.name) && <span className="pn">{part.name}{more > 0 && ` and ${more} more`}</span>}
+          {/* A long model name gives way, never the count of the other drives. */}
+          {!isPlaceholderName(part.name) && <span className="pn"><span className="pn-name">{part.name}</span>{more > 0 && <span className="pn-more"> and {more} more</span>}</span>}
           {/* Something Home lists as needing a look on this part: said on its row, in words, not only as a dot in 3D. */}
           {issue && <span className="chip warn part-look">Needs a look<span className="sr-only">: {issue}</span></span>}
         </span>
