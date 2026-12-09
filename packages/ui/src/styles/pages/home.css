@@ -956,6 +956,8 @@
 
 /* Pins and temperatures sit on their part's anchor; scene.ts moves them as the model turns. */
 .f-marks { z-index: 2; pointer-events: none; }
+/* An open card taller than the 3D view runs over the parts under it, so it sits above them. */
+.f-marks:has(.f-pin-card) { z-index: 4; }
 .f-pin-at, .f-heat { position: absolute; top: 0; left: 0; pointer-events: auto; }
 .f-pin-at:not([data-placed]), .f-heat:not([data-placed]) { visibility: hidden; }
 .f-pin-at { width: 0; height: 0; }
@@ -966,15 +968,17 @@
 :is(.f-pin-tip, .f-pin-card) { position: absolute; left: 18px; top: -14px; border-radius: 12px; background: var(--glass-solid); box-shadow: var(--shadow-md), inset 0 0 0 1px var(--line); color: var(--text); }
 .f-pin-at[data-x="left"] > :is(.f-pin-tip, .f-pin-card) { left: auto; right: 18px; }
 .f-pin-at[data-y="up"] > :is(.f-pin-tip, .f-pin-card) { top: auto; bottom: -14px; }
-.f-pin-tip { display: grid; gap: 2px; width: max-content; max-width: 240px; padding: 7px 10px 8px; pointer-events: none; }
+.f-pin-tip { display: grid; gap: 2px; width: max-content; max-width: min(240px, calc(100cqw - 16px)); padding: 7px 10px 8px; pointer-events: none; }
 .f-pin-tip small { display: flex; align-items: center; gap: 6px; color: var(--text-2); font: 500 11.5px/15px var(--font); white-space: nowrap; }
 .f-pin-tip b { font: 600 13px/17px var(--font); text-wrap: pretty; }
-.f-pin-card { z-index: 1; width: 264px; display: grid; gap: 12px; padding: 12px 14px 14px; }
+/* No wider than the 3D view (.f-pc is the container), less 8px each side; PCStage slides it in from the edge. */
+.f-pin-card { z-index: 1; width: min(264px, calc(100cqw - 16px)); display: grid; gap: 12px; padding: 12px 14px 14px; }
 .f-pin-card > .f-issue-part { padding-right: 28px; color: var(--text-3); }
 .f-pin-close { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-2); cursor: pointer; }
 .f-pin-close svg { width: 16px; height: 16px; }
 .f-pin-item { display: grid; gap: 4px; }
 .f-pin-item + .f-pin-item { padding-top: 12px; border-top: 1px solid var(--line); }
+.dpop-body .f-pin-item + .f-pin-item { margin-top: 12px; }
 .f-issue-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .f-issue-foot { flex-wrap: wrap; }
 .f-issue-foot > .f-step { margin-left: auto; }
@@ -1034,7 +1038,7 @@
   .f-step button { width: 44px; height: 44px; }
   .f-pin { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
   .f-pin-close { top: 0; right: 0; width: 44px; height: 44px; }
-  .f-issue-done, .f-pin-card .f-issue-go { height: 44px; }
+  .f-issue-done, .f-pin-item .f-issue-go { height: 44px; }
 }
 
 /* ----- Motion -----

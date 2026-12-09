@@ -47,6 +47,32 @@ describe("Home's pins", () => {
     expect(await screen.findByText(`Marked done: ${title}`)).toBeTruthy();
   });
 
+  // On a phone the card beside the pin ran off the right edge, so Close and the end of each line were cut off.
+  it("opens what a pin is about as a sheet on a phone, with Close, and goes back to the pin", async () => {
+    const was = { matchMedia: window.matchMedia, innerWidth: window.innerWidth };
+    const query = (q: string) => ({ matches: /max-width: 559px/.test(q), media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false });
+    Object.defineProperty(window, "matchMedia", { configurable: true, writable: true, value: query });
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
+    try {
+      render(<RigApp client={new DemoClient()} />);
+      await home();
+      const pin = screen.getAllByRole("button", { name: /^(Problem|Needs a look|Worth knowing) on the [^:]+: .+$/ })[0];
+      const [, part, title] = pin.getAttribute("aria-label")!.match(/^[^:]+ on the ([^:]+): (.+)$/)!;
+      fireEvent.click(pin);
+      const sheet = within(await screen.findByRole("dialog", { name: part.charAt(0).toUpperCase() + part.slice(1) }));
+      expect(sheet.getByText(title)).toBeTruthy();
+      expect(sheet.getAllByRole("button", { name: /Mark done/ }).length).toBeGreaterThan(0);
+      // Not also beside the pin, where it doesn't fit.
+      expect(screen.queryByRole("group", { name: `On the ${part}` })).toBeNull();
+      fireEvent.click(sheet.getByRole("button", { name: "Close" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.activeElement).toBe(pin);
+    } finally {
+      Object.defineProperty(window, "matchMedia", { configurable: true, writable: true, value: was.matchMedia });
+      Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: was.innerWidth });
+    }
+  });
+
   it("names what a pin is about while the pointer is on it", async () => {
     // jsdom has no PointerEvent: a mouse event with a pointer type stands in.
     if (!("PointerEvent" in window)) {
