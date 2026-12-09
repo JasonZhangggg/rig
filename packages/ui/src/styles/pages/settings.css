@@ -27,6 +27,8 @@
 .set-me > span { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--band); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); font-size: 13px; font-weight: 600; }
 .set-note { margin: 0; padding: 10px 16px; font-size: 13px; }
 .switch.set-toggle { padding: 0; background: transparent; }
+/* While Windows is asked, a switch stays focusable (aria-disabled) so the keyboard keeps its place, and looks as a disabled one does. */
+.switch.set-toggle[aria-disabled="true"] { cursor: default; opacity: .6; }
 /* Settings' switches are the accent when on, as Home's are, and say On or Off beside the track so the state is in words
    too. The word is for the eye: the switch already tells a screen reader its state. */
 .set-page .switch.set-toggle { gap: 10px; }

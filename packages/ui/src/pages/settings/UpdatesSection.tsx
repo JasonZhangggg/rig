@@ -28,9 +28,11 @@ export function UpdatesSection() {
   const { host } = useActions();
   const s = useUpdates(host);
   const u = host.updates!;
+  // Busy, the button stays focusable (aria-disabled, not disabled), so the keyboard isn't dropped to the top of the page.
+  const busy = s.kind === "idle" || s.kind === "checking" || s.kind === "installing";
   const button = s.kind === "ready" || (s.kind === "failed" && s.step === "install")
     ? <button className="btn sm primary" type="button" onClick={() => void u.install()}>{s.kind === "ready" ? `Update to ${s.version}` : "Try again"}</button>
-    : <button className="btn sm ghost" type="button" disabled={s.kind === "idle" || s.kind === "checking" || s.kind === "installing"} onClick={() => void u.check()}>
+    : <button className="btn sm ghost" type="button" aria-disabled={busy} onClick={() => { if (!busy) void u.check(); }}>
         {s.kind === "checking" ? "Checking…" : s.kind === "installing" ? "Updating…" : "Check for updates"}
       </button>;
   return (

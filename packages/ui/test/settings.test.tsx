@@ -297,7 +297,7 @@ describe("Settings", () => {
     await open("settings");
     await section("App");
     const sw = await screen.findByRole("switch", { name: /Start Rig with Windows/ });
-    await waitFor(() => expect((sw as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect(sw.getAttribute("aria-disabled")).toBe("false"));
     expect(sw.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(sw);
     expect(set).toHaveBeenCalledWith(true);
