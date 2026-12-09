@@ -116,6 +116,16 @@ describe("Startup apps", () => {
     expect((list.getByRole("button", { name: "Review changes" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("puts focus back on Review when the review sheet over it closes", async () => {
+    const { dialog } = await openFromHome();
+    const reviewBtn = dialog.getByRole("button", { name: "Review 5 changes" });
+    fireEvent.click(reviewBtn);
+    const sheet = within(await screen.findByRole("dialog", { name: "Turn off 5 startup apps?" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Turn off 5 startup apps?" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(reviewBtn));
+  });
+
   it("opens from Ctrl K", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
