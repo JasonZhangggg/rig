@@ -14,14 +14,16 @@
 .trange-pin::after { content: ""; display: block; width: 2px; height: 6px; margin: 0 auto; background: var(--text); }
 .trange.is-hot .trange-pin span { color: var(--look-text); }
 .trange.is-hot .trange-pin::after { background: var(--look-text); }
-.trange-track { position: relative; height: 34px; border-radius: var(--r-sm); background: var(--surface-2); overflow: hidden; }
+.trange-track { position: relative; height: 14px; border-radius: var(--r-pill); background: var(--surface-2); }
 .trange-track > i { position: absolute; top: 0; bottom: 0; }
+.trange-band { border-radius: var(--r-pill); }
 .trange-band.rest { background: color-mix(in srgb, var(--data) 55%, var(--surface)); }
 .trange-band.busy { background: var(--data); }
-.trange-past { background: transparent; box-shadow: inset 2px 0 0 var(--look); }
-.trange-track > .trange-peak { top: 7px; bottom: 7px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--data-mark); }
+.trange-past { border-radius: 0 var(--r-pill) var(--r-pill) 0; background: transparent; box-shadow: inset 2px 0 0 var(--look); }
+.trange-track > .trange-peak { top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--data-mark); }
 .trange-track > .trange-peak.is-hot { background: var(--look-text); }
 /* Now: a dark line through the track with a dot on top, gliding as readings land about every second. */
+.trange-track > .trange-mark { top: -6px; bottom: -6px; }
 .trange-mark { width: 2px; margin-left: -1px; background: var(--text); transition: left .6s var(--ease-out); }
 .trange.is-hot .trange-mark { background: var(--look-text); }
 .trange-ticks, .trange-zones { position: relative; height: 16px; }
@@ -44,7 +46,7 @@
 .trange-key > div + div { border-top: 1px solid var(--line); }
 .trange-key dt { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 14px; font-weight: 500; }
 .trange-key dd { margin: 0; color: var(--text); font-size: 14px; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
-.trange-key i { flex: none; width: 14px; height: 10px; border-radius: 3px; }
+.trange-key i { flex: none; width: 14px; height: 8px; border-radius: var(--r-pill); }
 .trange-key i.busy { background: var(--data); }
 .trange-key i.rest { background: color-mix(in srgb, var(--data) 55%, var(--surface)); box-shadow: inset 0 0 0 1px var(--line); }
 .trange-key i.peak { width: 2px; height: 14px; margin: 0 6px; border-radius: 1px; background: var(--data-mark); }

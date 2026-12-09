@@ -145,8 +145,8 @@ function ChartSvg({ samples: all, caught, limit, w, compact, unit, name }: { sam
               const lx = x(l.from), lw = Math.max(2, x(l.to) - lx);
               return (
                 <g key={l.from}>
-                  <rect x={lx} y={0} width={lw} height={laneH} rx={4} className="cg-lane-bar" />
-                  {lw > 90 && <text x={lx + 8} y={15} className="cg-lane-text">{l.game}</text>}
+                  <rect x={lx} y={0} width={lw} height={laneH} rx={laneH / 2} className="cg-lane-bar" />
+                  {lw > 90 && <text x={lx + 10} y={15} className="cg-lane-text">{l.game}</text>}
                 </g>
               );
             })}

@@ -226,8 +226,8 @@
 .ln-sw.c-none { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-3) 35%, transparent); }
 .ln-track .ln-now { opacity: .9; }
 .ln-track { padding-left: 20px !important; }
-.ln-track > span { position: relative; display: block; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--text-3) 12%, transparent); }
-.ln-span { position: absolute; top: 3px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text-2) 55%, transparent); }
+.ln-track > span { position: relative; display: block; height: 10px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text-3) 12%, transparent); }
+.ln-span { position: absolute; top: 3px; height: 4px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text-2) 55%, transparent); }
 .ln-now { position: absolute; top: 1px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 1.5px var(--surface); }
 /* The track column's head: the scale's two ends, and what the bar and the dot mean. */
 .ln-rows thead th.ln-track-h { padding-left: 20px; }
@@ -326,7 +326,7 @@
 .cg-moment-t { fill: var(--text); font: 500 13px var(--font); }
 .cg-moment-s { fill: var(--text-2); font: 12px var(--font); }
 .cg-lane-bar { fill: var(--data); }
-.cg-lane-text { fill: var(--s-ink); font: 500 12px var(--font); }
+.cg-lane-text { fill: var(--surface); font: 500 12px var(--font); }
 .cg-pin line { stroke: var(--text-2); stroke-width: 1; }
 .cg-pin circle { fill: var(--surface); stroke: var(--look-text); stroke-width: 2; }
 .cg-dot { fill: var(--text); stroke: var(--surface); stroke-width: 2; }
@@ -441,8 +441,11 @@
 /* ---------- Record, at the end of the views row ----------
    Plain text like the tabs beside it, so starting a recording is easy to find without a card on the page. The views
    row scrolls sideways, so Record sits beside it rather than in it, or its menu would be cut off; the row's line runs
-   under both. */
-.lg-views-row { min-width: 0; display: flex; align-items: center; gap: 8px; box-shadow: inset 0 -1px 0 var(--line); }
+   under both and stops at the content's edges, like every other page's tabs. */
+.lg-views-row {
+  min-width: 0; display: flex; align-items: center; gap: 8px;
+  background: linear-gradient(var(--line), var(--line)) center bottom / calc(100% - 2 * var(--page-pad)) 1px no-repeat, var(--bg);
+}
 .lg-views-row .lg-views { flex: 1; min-width: 0; }
 .rc-rec-menu { position: relative; flex: none; }
 .rc-rec-btn { display: inline-flex; align-items: center; gap: 4px; height: var(--ctl-sm); padding: 0 6px 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font: 500 13px var(--font); cursor: pointer; }

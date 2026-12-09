@@ -692,7 +692,7 @@
 .dd-day.today .dd-name { color: var(--text); font-weight: 600; }
 .dd-run { min-width: 0; display: flex; align-items: center; gap: 10px; }
 /* The longest evening takes a little over half the row, so the longest name still has room after its bar. */
-.dd-bar { flex: none; width: max(6px, calc(var(--w) * 56%)); height: 20px; border-radius: 5px; background: var(--s-a); }
+.dd-bar { flex: none; width: max(6px, calc(var(--w) * 56%)); height: 20px; border-radius: var(--r-pill); background: var(--s-a); }
 .dd-day.hot .dd-bar { box-shadow: inset -4px 0 0 var(--look); }
 .dd-day.bg .dd-bar { background: var(--s-c); opacity: .55; }
 .dd-run b { min-width: 0; overflow: hidden; color: var(--text); font: 500 13px/1.3 var(--font); letter-spacing: -.01em; white-space: nowrap; text-overflow: ellipsis; }

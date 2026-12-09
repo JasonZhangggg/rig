@@ -34,10 +34,10 @@
 .ws-day-on { fill: var(--text); opacity: .05; }
 .ws-dayname.on { fill: var(--text); }
 .ws-flag line { stroke: var(--text); stroke-width: 1; }
-.ws-flag rect { fill: var(--text); }
+.ws-flag circle { fill: var(--text); }
 .ws-flag text { fill: var(--text); font: 500 12px var(--font); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 .ws-flag.look line { stroke: var(--look); }
-.ws-flag.look rect { fill: var(--look); }
+.ws-flag.look circle { fill: var(--look); }
 .ws-flag.look text { fill: var(--look-text); }
 
 .ws .rows { border-top: 1px solid var(--line); }

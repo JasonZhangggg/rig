@@ -35,4 +35,14 @@ describe("Temperatures this week", () => {
     const figures = [...container.querySelectorAll(".pl-strip > span > b")].map((b) => b.textContent);
     expect(figures).toEqual(["83", "84", "84", "82", "84", "84", "84"]);
   });
+
+  // Today with no readings yet left its column blank, so its bar grew and its figure fell out of line with the rest.
+  it("marks a day with no readings yet in the big numbers", () => {
+    const temps = weekOf([83, 84, 84, 82, 84, 84, 84]);
+    temps.days[6] = { ...temps.days[6], idle: null, typical: null, peak: null } as unknown as DayTemps;
+    const { container } = render(<TempsCard temps={temps} name="Atlas" style="big" />);
+    const today = container.querySelector(".pl-big-day.today")!;
+    expect(today.querySelector("b")!.textContent).toBe("–");
+    expect([...today.querySelectorAll("span")].map((s) => s.textContent)).toEqual(["–", "–"]);
+  });
 });

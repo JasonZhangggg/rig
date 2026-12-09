@@ -20,6 +20,8 @@
 .btn.sm.primary { padding: 0 13px; }
 @media (hover: hover) and (pointer: fine) { .btn.primary:not(:disabled, [aria-disabled="true"]):hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); border-color: color-mix(in srgb, var(--accent) 86%, var(--text)); } }
 .btn.ghost { color: var(--text-2); }
+/* A text button that ends a head row lines its words up with the content edge; its hover fill reaches past it. */
+:is(.page-head, .chat-acts, .gm-tools) > .btn:not(.primary):last-child, .lg-views-row > .rc-rec-menu:last-child > .btn { margin-inline-end: -12px; }
 /* On a graphite tile the one filled button turns light, so it never sinks into its ground. */
 .tone-dark .btn.primary { background: var(--text); border-color: var(--text); color: var(--graphite); }
 @media (hover: hover) and (pointer: fine) { .btn.ghost:not([aria-pressed="true"], :disabled, [aria-disabled="true"]):hover { background: var(--hover); color: var(--text); } }
@@ -413,7 +415,7 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
     position: static; order: -1; flex-flow: row wrap; gap: 2px 12px; min-width: 0; margin-bottom: 6px; padding: 0;
     background: none; box-shadow: none; transform: none; white-space: normal;
   }
-  .chart-tip.pinned .chart-tip-row { display: inline-grid; }
+  .chart-tip.pinned .chart-tip-row { display: inline-grid; grid-template-columns: 14px auto auto; }
 }
 
 /* The hover card every chart, bar and meter shares (components/Tip.tsx): a title, then rows whose value leads. */

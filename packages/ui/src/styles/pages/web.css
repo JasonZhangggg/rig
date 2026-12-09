@@ -1,9 +1,9 @@
 /* Your PCs: one row per PC, like every list in Rig. The PC's mark, its name with what it is under it, how it's doing,
    whether it's on, its health as a figure, then Open. */
 .pcl { display: grid; margin: 0; padding: 6px; list-style: none; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
-.pcl-row + .pcl-row { box-shadow: inset 0 1px 0 var(--line); }
+.pcl-row + .pcl-row::before { content: ""; position: absolute; top: 0; left: 14px; right: 14px; border-top: 1px solid var(--line); }
 .pcl-row {
-  display: grid; grid-template-columns: 32px minmax(160px, 1fr) minmax(0, 1.4fr) 152px 64px auto; align-items: center; gap: 16px;
+  position: relative; display: grid; grid-template-columns: 32px minmax(160px, 1fr) minmax(0, 1.4fr) 152px 64px auto; align-items: center; gap: 16px;
   min-height: 60px; padding: 8px 14px; border-radius: calc(var(--r-card) - 6px); transition: background-color 120ms ease;
 }
 /* Open is a plain word; the row under the pointer lights it a little. */

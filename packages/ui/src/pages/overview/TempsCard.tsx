@@ -161,8 +161,8 @@ function BigNumbers({ days, subject, names, series, peak, grow }: ChartProps) {
         <div key={d.day} className={`pl-big-day${i === last ? " today" : ""}`} style={{ "--i": i } as CSSProperties} {...tip.on(d, i)}>
           <small>{weekday(d.day)}</small>
           <i className={`pl-big-bar${lead === "peak" && d.peak != null && d.peak === peak ? " top" : ""}`}><i style={{ height: d[lead] == null ? 0 : `${Math.max(6, ((d[lead]! - lo) / Math.max(1, hi - lo)) * 100)}%` }} /></i>
-          <b className={lead === "peak" && d.peak != null && d.peak === peak ? "top" : undefined}>{d[lead] == null ? "" : temp(d[lead], { mark: "degree" })}</b>
-          {rest.map((s) => <span key={s}><i className={marks[s]} />{d[s] == null ? "" : temp(d[s], { mark: "degree" })}</span>)}
+          <b className={lead === "peak" && d.peak != null && d.peak === peak ? "top" : undefined}>{d[lead] == null ? "–" : temp(d[lead], { mark: "degree" })}</b>
+          {rest.map((s) => <span key={s}><i className={marks[s]} />{d[s] == null ? "–" : temp(d[s], { mark: "degree" })}</span>)}
         </div>
       ))}
       {tip.node}
