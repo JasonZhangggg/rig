@@ -273,6 +273,10 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
   .part-split > .part-stage { position: relative; top: auto; height: clamp(320px, 56dvh, 520px); }
 }
 @media (max-width: 760px) {
+  /* A part alone in 3D is a picture: short, so its figures start on the first screen. The board's slots and the card's
+     ports are what the page is about, so they keep the room. */
+  .part-split > .part-stage { height: clamp(200px, 32dvh, 280px); }
+  .part-page:is([data-part="motherboard"], [data-part="gpu"]) .part-split > .part-stage { height: clamp(320px, 56dvh, 520px); }
   .part-head { grid-template-columns: minmax(0, 1fr); }
   /* No small picture over the title on a phone, where it pushed the tabs down on some tabs: the big view is a tab away. */
   .part-head.can-thumb { grid-template-rows: none; }
