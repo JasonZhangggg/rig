@@ -42,7 +42,10 @@ describe("Settings", () => {
     await section("Account");
     expect(within(main).getByText("demo@rig.app")).toBeTruthy();
     expect(within(main).getByText(/demo account, so it can't be deleted/)).toBeTruthy();
-    expect((within(main).getByRole("button", { name: "Delete account" }) as HTMLButtonElement).disabled).toBe(true);
+    // The button says the short word beside its row's title, and still names the whole thing to a screen reader.
+    const del = within(main).getByRole("button", { name: "Delete account" }) as HTMLButtonElement;
+    expect(del.disabled).toBe(true);
+    expect(del.textContent).toBe("Delete");
     expect(within(main).queryByRole("switch", { name: /Start Rig with Windows/ })).toBeNull();
   });
 
@@ -203,7 +206,9 @@ describe("Settings", () => {
     render(<RigApp client={new DemoClient()} />);
     await open("settings");
     const data = await section("Your data");
-    fireEvent.click(within(data).getByRole("button", { name: "Download my data" }));
+    const download = within(data).getByRole("button", { name: "Download my data" });
+    expect(download.textContent).toBe("Download");
+    fireEvent.click(download);
     // The demo builds a month of history for the file: about half a second here, longer on a busy CI runner.
     await screen.findByText(/^Saved rig-data-\d{4}-\d{2}-\d{2}\.json\.$/, {}, { timeout: 10000 });
     expect(click).toHaveBeenCalledTimes(1);
@@ -250,7 +255,9 @@ describe("Settings", () => {
     render(<RigApp client={client} />);
     await open("settings");
     await section("Account");
-    fireEvent.click(await screen.findByRole("button", { name: "Delete account…" }));
+    const del = await screen.findByRole("button", { name: "Delete account…" });
+    expect(del.textContent).toBe("Delete…");
+    fireEvent.click(del);
     const box = screen.getByRole("group", { name: "Delete your account?" });
     expect(within(box).getByText(/All 4 PCs on it, with their recorded history/)).toBeTruthy();
     // The copy is a link that jumps to its section.

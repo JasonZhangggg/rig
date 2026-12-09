@@ -44,7 +44,7 @@ export function DataSection() {
         body={thisPCOnly
           ? `One file with this ${word}'s parts, settings, changes, readings and recordings.`
           : "One file with every PC on your account: parts, settings, changes, readings and recordings."}>
-        <button className="btn sm ghost" type="button" onClick={download} disabled={busy}>{busy ? "Preparing…" : "Download my data"}</button>
+        <button className="btn sm ghost" type="button" aria-label={busy ? undefined : "Download my data"} onClick={download} disabled={busy}>{busy ? "Preparing…" : "Download"}</button>
         </SettingRow>
       </SettingsGroup>
       {error && <div className="callout warn" role="alert">{error}</div>}

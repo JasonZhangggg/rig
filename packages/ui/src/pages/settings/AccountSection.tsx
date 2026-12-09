@@ -43,7 +43,7 @@ export function AccountSection() {
       {demo ? (
         <SettingsGroup danger>
           <SettingRow title="Delete account" body="This is the demo account, so it can't be deleted.">
-            <button className="btn ghost sm is-danger" type="button" disabled>Delete account</button>
+            <button className="btn ghost sm is-danger" type="button" aria-label="Delete account" disabled>Delete</button>
           </SettingRow>
         </SettingsGroup>
       ) : client.deleteAccount ? <SettingsGroup danger><DeleteAccount /></SettingsGroup> : null}
@@ -78,7 +78,7 @@ function DeleteAccount() {
   if (!open) {
     return (
       <SettingRow title="Delete account" body="Removes the account and everything on it. This can't be undone.">
-        <button className="btn ghost sm is-danger" type="button" onClick={() => setOpen(true)}>Delete account…</button>
+        <button className="btn ghost sm is-danger" type="button" aria-label="Delete account…" onClick={() => setOpen(true)}>Delete…</button>
       </SettingRow>
     );
   }
