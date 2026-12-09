@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { askTitle, type Route } from "@rig/core";
-import { useActions, useAppSelector, useUI, useUpdates } from "../state";
+import { useActions, useUI, useUpdates } from "../state";
 import { updateWhat } from "../pages/settings/UpdatesSection";
 import { undoDoneKey } from "../pages/overview/done";
 import { DiffTable } from "./common";
@@ -37,7 +37,6 @@ export const homeOf = (r: Route): Route => (r === "upgrades" || r === "manuals" 
 export function ReviewSheet() {
   const { set, confirmReview } = useActions();
   const ui = useUI();
-  const pc = { name: useAppSelector((c) => c.pc.name) };
   const r = ui.review;
   useEffect(() => {
     if (!r) return;
@@ -57,7 +56,6 @@ export function ReviewSheet() {
     <div className="scrim" ref={box} onClick={(e) => { if (e.target === e.currentTarget && !r.busy) set({ review: null }); }}>
       <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
         <div className="sheet-head">
-          <span className="label">{pc.name}</span>
           <h2 id="sheet-title" className="plain-h">{askTitle(r.title)}?</h2>
           <p className="muted">{r.body}</p>
         </div>

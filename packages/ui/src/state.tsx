@@ -780,7 +780,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         let rows: DiffRow[];
         try { rows = await client.preview(pcId, steps); } catch (e) { fail(`Couldn't read the current settings, so nothing was changed. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim()); return; }
         const title = meta.title ?? stepsTitle(steps);
-        set({ review: { title, body: meta.body ?? "Nothing changes until you apply.", rows, steps, cta: meta.cta ?? "Apply", by: meta.by, why: meta.why, proposalId: meta.proposalId } });
+        set({ review: { title, body: meta.body ?? `Nothing changes on ${pcOf().name} until you apply.`, rows, steps, cta: meta.cta ?? "Apply", by: meta.by, why: meta.why, proposalId: meta.proposalId } });
       }),
 
       confirmReview: async () => {
