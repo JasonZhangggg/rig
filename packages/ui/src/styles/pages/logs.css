@@ -315,9 +315,7 @@
 /* ---------- A recording that caught a problem (pages/logs/Caught.tsx) ----------
    What happened and its most likely cause first, then the temperature against the game's usual range, then two cards:
    what the recording rules out and what to do. Pale data color for "your normal", rust only for the stretch above it. */
-.cg-lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-areas: "eyebrow eyebrow" "head summary"; align-items: start; gap: 6px 40px; }
-.cg-eyebrow { grid-area: eyebrow; margin: 0; color: var(--text-2); font: var(--t-label); }
-.cg-lead.look .cg-eyebrow { color: var(--text); }
+.cg-lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-areas: "head summary"; align-items: start; gap: 6px 40px; }
 .cg-headline { grid-area: head; margin: 0; font: var(--t-page); font-size: clamp(1.75rem, 2.2vw, 2.25rem); letter-spacing: -.01em; text-wrap: balance; }
 .cg-summary { grid-area: summary; margin: 0; padding-top: 4px; color: var(--text-2); font-size: 14px; line-height: 1.5; text-wrap: pretty; }
 
@@ -362,7 +360,7 @@
   .cg-lower { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
-  .cg-lead { grid-template-columns: minmax(0, 1fr); grid-template-areas: "eyebrow" "head" "summary"; gap: 6px; }
+  .cg-lead { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "summary"; gap: 6px; }
   .cg-checks { grid-template-columns: minmax(0, 1fr); }
   .cg-checks li:nth-child(2) { border-top: 1px solid var(--line); }
 }

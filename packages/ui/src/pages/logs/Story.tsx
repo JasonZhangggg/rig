@@ -45,7 +45,6 @@ export function WeekStory() {
     <section className="ws" aria-labelledby="ws-h">
       <div className="ws-top">
         <div className="ws-say">
-          <p className="ws-eyebrow">This week on {pc.name}</p>
           <h2 id="ws-h" className="ws-headline">{headline.lead}{headline.rest && <> <span className="ws-rest">{text(headline.rest)}</span></>}</h2>
         </div>
         {story.points.length > 0 && (

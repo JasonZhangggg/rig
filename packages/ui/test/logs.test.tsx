@@ -170,7 +170,7 @@ describe("Logs", () => {
     expect(within(readings).queryByText(/^Nothing logged/)).toBeNull();
     fail = false;
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
-    await within(readings).findByText(/^This week on /);
+    await within(readings).findByLabelText("This week against the week before");
     // Every sensor over the week reads the same history, and says so too when it fails.
     fail = true;
     fireEvent.click(within(readings).getByRole("button", { name: "Month" }));
