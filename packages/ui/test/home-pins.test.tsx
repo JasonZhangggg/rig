@@ -73,6 +73,16 @@ describe("Home's pins", () => {
     }
   });
 
+  // Tab went through the pins and the parts at the bottom, then jumped back up to the views drawn at the top.
+  it("takes the keyboard through the 3D view's buttons first, as they're read from the top", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await home();
+    const tile = screen.getByRole("region", { name: /in 3D$/ });
+    const order = [...tile.querySelectorAll<HTMLElement>("button, a[href]")].map((e) => e.getAttribute("aria-label") ?? e.textContent);
+    expect(order.slice(0, 3)).toEqual(["Heat", "Exploded", "Open 3D view"]);
+    expect(order.length).toBeGreaterThan(3);
+  });
+
   it("names what a pin is about while the pointer is on it", async () => {
     // jsdom has no PointerEvent: a mouse event with a pointer type stands in.
     if (!("PointerEvent" in window)) {

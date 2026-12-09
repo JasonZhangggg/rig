@@ -118,6 +118,16 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
   return (
     <section className={`f-pc${ids.length ? "" : " no-side"}`} aria-label={`${pc.name} in 3D`}>
       <div className="f-pc-in">
+        {/* First for the keyboard, as it's read from the top: it sits over the tile's top left whatever its place here. */}
+        <div className="f-pc-tools" role="group" aria-label="3D view">
+          {on(opts, "views") && (
+            <>
+              <button type="button" aria-pressed={views.heat} onClick={views.toggleHeat}><HeatIcon />Heat</button>
+              <button type="button" aria-pressed={views.exploded} onClick={views.toggleExploded}><ExplodeIcon />Exploded</button>
+            </>
+          )}
+          <a className="f-open" href="#pc" aria-label="Open 3D view"><Expand /><span aria-hidden="true">Open 3D view</span></a>
+        </div>
         <div className="f-stage">
           <StageSlot id="hero-stage" zoom={false} spin={on(opts, "spin")} interactive={!editing} />
         </div>
@@ -137,15 +147,6 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
             })}
           </div>
         )}
-        <div className="f-pc-tools" role="group" aria-label="3D view">
-          {on(opts, "views") && (
-            <>
-              <button type="button" aria-pressed={views.heat} onClick={views.toggleHeat}><HeatIcon />Heat</button>
-              <button type="button" aria-pressed={views.exploded} onClick={views.toggleExploded}><ExplodeIcon />Exploded</button>
-            </>
-          )}
-          <a className="f-open" href="#pc" aria-label="Open 3D view"><Expand /><span aria-hidden="true">Open 3D view</span></a>
-        </div>
       </div>
     </section>
   );
