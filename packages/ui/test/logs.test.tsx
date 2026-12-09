@@ -573,6 +573,13 @@ describe("Logs", () => {
     fireEvent.click(within(rows).getByRole("button", { name: "Show 100 more" }));
     expect(rows.querySelectorAll("tbody tr")).toHaveLength(110);
     expect(rows.querySelector(".custom-scroll")).toBeNull();
+    // Its table says what each column is in the chart's own words and units, not the names the log wrote.
+    expect([...rows.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["Time", "Running", "Processes", "Processor", "Memory"]);
+    const first = [...rows.querySelector("tbody tr")!.querySelectorAll("td")].map((td) => td.textContent);
+    expect(first[1]).toMatch(/^(Yes|No)$/);
+    expect(first[2]).toMatch(/^\d+$/);
+    expect(first[3]).toMatch(/^\d+%$/);
+    expect(first[4]).toMatch(/^\d+(\.\d)? (GB|MB)$/);
   });
 
   it("fits a chart to its readings, so a few degrees of change fill it", () => {
