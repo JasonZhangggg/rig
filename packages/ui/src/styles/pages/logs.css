@@ -15,7 +15,7 @@
 .lg-tile-label { order: -1; display: flex; align-items: center; gap: 6px; color: var(--text-3); font: var(--t-cap); }
 .lg-tile-label::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--text-3); }
 .lg-tile.look .lg-tile-label::before { background: var(--look); }
-.lg-tile-n { margin: 6px 0 6px; font: 600 40px/1 var(--font); letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.lg-tile-n { margin: 6px 0 6px; font: 600 semi-condensed 40px/1 var(--font); letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
 .lg-tile-when { color: var(--text-2); font-size: 13px; }
 .lg-h { font: var(--t-title); letter-spacing: -.01em; }
 
