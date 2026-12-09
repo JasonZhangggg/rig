@@ -243,6 +243,9 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: var(--scrim); }
 .scrim { transition: opacity 200ms var(--ease-out); }
 @starting-style { .scrim { opacity: 0; } }
+/* The page keeps its scrollbar's gutter while a layer is open (base.css), and inset: 0 stops short of it: the full
+   window's width dims that strip too. */
+:is(.scrim, .palette-scrim) { width: 100vw; }
 /* Every dialog is the same three parts: a head (a small grey line, the question as its title, one line about it),
    the body, and a foot with its buttons on the right, the main one last. A dialog is a warm-white card, rounder than
    the cards on the page, with no hairline around it: its shadow lifts it. */
