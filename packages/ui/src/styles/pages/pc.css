@@ -257,7 +257,9 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .batt-story { margin: 0; max-width: 64ch; color: var(--text-2); font-size: 14px; line-height: 1.5; }
 
 @media (max-width: 1100px) {
-  .part-split > .part-stage, .part-split > .part-side { grid-column: 1 / -1; }
+  /* Stacked, the twelve columns' gaps alone would be wider than a small phone. */
+  .part-split { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .part-split > .part-stage, .part-split > .part-side { grid-column: auto; }
   .part-split > .part-stage { position: relative; top: auto; height: clamp(320px, 56dvh, 520px); }
 }
 @media (max-width: 760px) {
