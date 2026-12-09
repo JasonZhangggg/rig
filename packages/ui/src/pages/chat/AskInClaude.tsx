@@ -66,7 +66,7 @@ export function AskInClaude() {
           {examples(pc.name).map((q) => (
             <li className="row" key={q}>
               <div className="row-main"><span className="row-body">{q}</span></div>
-              <div className="row-acts"><CopyButton text={q} what="question for Claude" /></div>
+              <div className="row-acts"><CopyButton text={q} what={`question: ${q}`} /></div>
             </li>
           ))}
         </ul>

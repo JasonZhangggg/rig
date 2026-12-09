@@ -362,7 +362,14 @@ describe("Ask in Claude", () => {
     await go("chat");
     expect(await screen.findByRole("heading", { name: "Ask in Claude" })).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
-    expect(screen.getAllByRole("button", { name: /^Copy question for Claude/ }).length).toBeGreaterThan(0);
+    // Each Copy is named by the question it copies, so a screen reader can tell the four apart.
+    const tries = within(screen.getByRole("region", { name: "Try asking Claude" }));
+    expect(tries.getAllByRole("button", { name: /^Copy/ }).map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Copy question: Use Rig to check why Atlas is loud.",
+      "Copy question: Use Rig to see whether Atlas can run Cyberpunk 2077.",
+      "Copy question: Use Rig to find my motherboard's manual and show me where the fan headers are.",
+      "Copy question: Use Rig to make Atlas start up faster.",
+    ]);
 
     expect(await screen.findByText("Connected to Claude Desktop", {}, { timeout: 4000 })).toBeTruthy();
     const feed = within(screen.getByRole("region", { name: "What Claude did" }));
