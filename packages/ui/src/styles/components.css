@@ -157,7 +157,7 @@
 .sh-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sh-text small { margin-left: 6px; color: var(--text-3); font-size: 12px; }
 /* A shortcut's keys, right-aligned and muted, in the figures' mono. */
-.sh-keys { flex: none; min-width: 0; margin-left: auto; padding: 0 0 0 12px; border: 0; background: none; color: var(--text-3); font: 500 11px/1 var(--mono); letter-spacing: .02em; }
+.sh-keys { flex: none; min-width: 0; margin-left: auto; padding: 0 0 0 12px; border: 0; background: none; color: var(--text-3); font: 500 11px/1 var(--font); }
 .sh-check { width: 16px; height: 16px; flex: none; margin-left: auto; color: var(--text-2); }
 @media (hover: hover) and (pointer: fine) {
   .sh-menu > :is(button, a):hover { background: var(--hover); }

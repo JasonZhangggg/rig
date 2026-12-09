@@ -1,6 +1,5 @@
 /* Fonts ship with the app, so the desktop app works offline. */
-@import "@fontsource-variable/inter/opsz.css";
-@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/ibm-plex-sans/standard.css";
 @import "./tokens.css";
 @import "./base.css";
 @import "./components.css";

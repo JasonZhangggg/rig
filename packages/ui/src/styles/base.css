@@ -7,10 +7,8 @@ body {
   background: var(--ground);
   color: var(--text);
   font: 400 var(--fs)/1.5 var(--font);
-  /* Inter with its optical size axis, so large text takes the display cut. A straighter 1 and round quotes at 13px. */
-  font-feature-settings: "cv01", "ss03", "calt";
-  font-optical-sizing: auto;
-  letter-spacing: -.006em;
+  font-feature-settings: "calt";
+  letter-spacing: 0;
   -webkit-font-smoothing: antialiased;
 }
 button,
@@ -68,3 +66,8 @@ input[type="search"]::-webkit-search-cancel-button {
   }
   :root :is(.mn-add-own, .mn-ref, .shop-hidden, .shop-own .linkish, .shop-check) { min-height: 44px; }
 }
+
+/* Big readings and titles are set narrow, like the figures on a spec sheet. Through the width axis directly, so a rule
+   that sets its own font shorthand can't reset it. */
+:is(.f-head h1, .f-ring b, .f-hnum b, .f-store-num b, .f-store-ring b, .pl-figure b, .pl-stat b, .f-live-list > li > b,
+    .f-pick-main b, .f-trend-key b, .part-temp, .lg-tile-n, .rc-fig, .cg-headline, .fact .n) { font-variation-settings: "wdth" 87.5; }
