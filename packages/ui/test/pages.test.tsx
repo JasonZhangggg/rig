@@ -182,6 +182,8 @@ describe("Upgrades", () => {
     await show("upgrades");
     fireEvent.click(await rail().findByRole("button", { name: /Memory/ }));
     const list = () => within(screen.getByRole("list", { name: /Memory that could go in Atlas/ }));
+    // An empty field says what it does before the example.
+    expect((screen.getByRole("searchbox", { name: "Search memory" }) as HTMLInputElement).placeholder).toBe('Search memory, like "64 GB" or "Corsair"');
     fireEvent.change(screen.getByRole("searchbox", { name: "Search memory" }), { target: { value: "64gb" } });
     expect(list().getAllByRole("listitem")).toHaveLength(1);
     expect(list().getByText("Corsair Vengeance 64 GB (2 × 32 GB)")).toBeTruthy();

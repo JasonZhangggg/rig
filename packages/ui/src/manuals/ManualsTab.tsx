@@ -35,7 +35,7 @@ export const ManualsTab = memo(function ManualsTab() {
         <div className="mt-head">
           <h2 id="mt-h" className="mt-h">Manuals</h2>
           <input className="input mt-q" type="search" value={q} onChange={(e) => setQ(e.target.value)}
-            placeholder={ready ? (laptop ? 'Like "battery" or "M.2"' : 'Like "front panel" or "M.2"') : "Search the manuals"} aria-label="Search the manuals" />
+            placeholder={ready ? (laptop ? 'Search manuals, like "battery"' : 'Search manuals, like "front panel"') : "Search the manuals"} aria-label="Search the manuals" />
         </div>
         {q.trim().length >= 2 && (
           <div className="mt-results" role="region" aria-live="polite" aria-label="Pages that match">
