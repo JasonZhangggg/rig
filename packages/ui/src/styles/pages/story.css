@@ -6,7 +6,9 @@
 .ws-say { min-width: 0; }
 .ws-facts { margin-top: 4px; }
 .ws-headline { margin: 0; max-width: 30ch; font: 600 clamp(1.6rem, 2.3vw, 2.1rem)/1.18 var(--font); letter-spacing: -0.02em; text-wrap: balance; }
-.ws-rest { display: block; color: var(--text-2); }
+.ws-rest { display: block; color: var(--text); }
+/* When the week has an exception, the routine half goes quiet and the exception carries the weight. */
+.ws-headline:has(.ws-rest) { color: var(--text-3); }
 
 
 .ws-chart { display: flex; flex-direction: column; gap: 6px; }
@@ -43,6 +45,9 @@
 .ws .row-time { display: flex; flex-direction: column; width: 108px; color: var(--text); font-weight: 500; }
 .ws .row-time span { color: var(--text-3); font-weight: 400; }
 .ws-look { color: var(--text); }
+/* A row's way in goes to another screen, so it reads as a link. */
+.ws .row-acts .f-link { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .ws .row-acts .f-link:hover { text-decoration-color: currentColor; } }
 
 @media (max-width: 760px) {
   .ws-headline { max-width: none; }
