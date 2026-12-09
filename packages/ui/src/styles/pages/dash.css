@@ -286,9 +286,9 @@
 .dset legend { margin-bottom: 4px; padding: 0; }
 .dtog { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--ctl); color: var(--text); font-size: 13px; cursor: pointer; }
 .dtog input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.dtog i { position: relative; width: 30px; height: 18px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); transition: background .15s; }
+.dtog i { position: relative; width: 30px; height: 18px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-3) 76%, transparent); transition: background .15s, box-shadow .15s; }
 .dtog i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--paper); box-shadow: var(--shadow-knob); transition: transform .16s var(--ease-out); }
-.dtog input:checked + i { background: var(--accent); }
+.dtog input:checked + i { background: var(--accent); box-shadow: none; }
 .dtog input:checked + i::after { transform: translateX(12px); }
 .dtog input:focus-visible + i { outline: 2px solid var(--focus); outline-offset: 2px; }
 .dtog input:disabled + i { opacity: .45; }
