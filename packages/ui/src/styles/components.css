@@ -139,6 +139,10 @@
 /* Opened from the keyboard, a menu is simply there: motion is for the pointer. */
 .sh-menu.instant { transition: none; }
 .sh-menu.up { top: auto; bottom: calc(100% + 6px); transform-origin: bottom left; }
+/* A menu is never wider than the screen, and one whose button sits near the left edge hangs from that button's left
+   edge instead (fitMenu in modal.ts), so its words start on the screen. */
+.sh-menu { max-width: calc(100vw - 16px); }
+.sh-menu[data-side="start"] { left: 0; right: auto; transform-origin: top left; }
 .sh-menu > button,
 .sh-menu > a {
   display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 6px 9px; border: 0; border-radius: calc(var(--r-menu) - 5px); background: transparent;

@@ -120,3 +120,22 @@ export const openedBy = (e: { detail: number }) => (e.detail === 0 ? " instant" 
 
 /** Focuses a menu's first item when it opens. */
 export const focusFirstItem = (el: HTMLElement | null) => { el?.querySelector<HTMLElement>('[role="menuitem"]')?.focus(); };
+
+/**
+ * Keeps a menu that hangs from a button on the screen. It hangs from the button's right edge; when that runs it past
+ * the left edge (a button at the left of a phone), it hangs from the button's left edge instead, and if it would then
+ * run past the right edge it moves back in. Measured from layout, not the box, which is still scaled as it grows.
+ */
+export function fitMenu(el: HTMLElement | null) {
+  const from = el?.offsetParent;
+  if (!el || !from) return;
+  const edge = 8;
+  const left = () => from.getBoundingClientRect().left + el.offsetLeft;
+  if (left() >= edge) return;
+  el.dataset.side = "start";
+  const over = left() + el.offsetWidth - (document.documentElement.clientWidth - edge), room = left() - edge;
+  if (over > 0 && room > 0) el.style.marginLeft = `${-Math.min(over, room)}px`;
+}
+
+/** A menu that hangs from a button, as it opens: kept on the screen, with its first item focused. */
+export const openMenu = (el: HTMLElement | null) => { fitMenu(el); focusFirstItem(el); };

@@ -10,7 +10,7 @@ import { partIcon } from "../shared";
 import type { PCUpgrades } from "./PCUpgrades";
 import { dateText } from "../../dateText";
 import { useScrub } from "../../components/Tip";
-import { arrowKeys, openedBy } from "../../components/modal";
+import { arrowKeys, fitMenu, openedBy } from "../../components/modal";
 import { checkWhat } from "./fitReason";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {})}`;
@@ -202,6 +202,9 @@ function DemoNote({ from }: { from?: string }) {
   );
 }
 
+/** The sort menu as it opens: kept on the screen, with the order in use focused. */
+const openSort = (el: HTMLElement | null) => { fitMenu(el); el?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus(); };
+
 /** The order of the parts, as one button with a short menu: the order in use is ticked. */
 function SortMenu({ sort, setSort }: { sort: Sort; setSort: (s: Sort) => void }) {
   const [open, setOpen] = useState(false);
@@ -230,8 +233,7 @@ function SortMenu({ sort, setSort }: { sort: Sort; setSort: (s: Sort) => void })
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
       {open && (
-        <div className={`sh-menu${how}`} role="menu" aria-label="Sort" onKeyDown={arrowKeys("menuitem")}
-          ref={(el) => el?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus()}>
+        <div className={`sh-menu${how}`} role="menu" aria-label="Sort" onKeyDown={arrowKeys("menuitem")} ref={openSort}>
           {sorts.map(([k, l]) => (
             <button key={k} type="button" role="menuitemradio" aria-checked={sort === k} onClick={() => { setSort(k); setOpen(false); btn.current?.focus(); }}>
               <span className="sh-text">{l}</span>

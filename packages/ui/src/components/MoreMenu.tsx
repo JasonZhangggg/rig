@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./common";
-import { arrowKeys, focusFirstItem, openedBy } from "./modal";
+import { arrowKeys, openedBy, openMenu } from "./modal";
 
 /** An item: its words, what it does, `danger` for one that removes something, and an optional 16px icon path on a 20px grid. */
 export interface MoreItem { label: string; run: () => void; danger?: boolean; icon?: string }
@@ -35,7 +35,7 @@ export function MoreMenu({ label, items, children }: { label: string; items: Mor
     <div className="more" ref={box}>
       <button ref={btn} type="button" className="more-btn" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }}><Dots /></button>
       {open && (
-        <div className={`sh-menu more-menu${how}`} role="menu" aria-label={label} ref={focusFirstItem} onKeyDown={arrowKeys("menuitem")}>
+        <div className={`sh-menu more-menu${how}`} role="menu" aria-label={label} ref={openMenu} onKeyDown={arrowKeys("menuitem")}>
           {items.map((it) => (
             <button key={it.label} type="button" role="menuitem" className={it.danger ? "is-danger" : undefined} onClick={() => { setOpen(false); it.run(); }}>
               {it.icon && <span className="sh-ico"><Icon d={it.icon} /></span>}
