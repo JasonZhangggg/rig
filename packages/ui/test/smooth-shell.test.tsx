@@ -36,7 +36,7 @@ const later = <T,>() => {
   return { promise, done, fail };
 };
 
-const searchButton = () => within(screen.getByRole("complementary", { name: "Main" })).getByRole("button", { name: /Search or ask/ });
+const searchButton = () => within(screen.getByRole("navigation", { name: "Main" })).getByRole("button", { name: /Search or ask/ });
 
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
 afterEach(() => { act(() => closeManual()); cleanup(); vi.restoreAllMocks(); });

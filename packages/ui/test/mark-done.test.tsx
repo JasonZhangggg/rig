@@ -12,7 +12,7 @@ const { RigApp } = await import("../src/App");
 
 const todo = async () => within((await screen.findByText("Things to look at")).closest("section")!);
 const titles = async () => (await todo()).getAllByRole("button").filter((b) => b.classList.contains("f-todo-row")).map((b) => b.querySelector("b")!.textContent);
-const homeCount = () => screen.getByRole("complementary", { name: "Main" }).querySelector(".fp-count")?.textContent;
+const homeCount = () => screen.getByRole("navigation", { name: "Main" }).querySelector(".fp-count")?.textContent;
 
 describe("Marking a finding done", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });

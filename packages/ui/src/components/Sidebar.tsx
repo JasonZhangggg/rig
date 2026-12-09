@@ -248,7 +248,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
             {warn + changes > 0 && <i className="fp-menu-dot" />}
           </button>
         </header>
-        <aside className={`fp-side${phone.shown ? " open" : ""}`} aria-label="Main" ref={phone.side} {...(phone.shown ? { role: "dialog", "aria-modal": true } : {})}>
+        <nav className={`fp-side${phone.shown ? " open" : ""}`} aria-label="Main" ref={phone.side} {...(phone.shown ? { role: "dialog", "aria-modal": true } : {})}>
           <div className="fp-nav">
             {onSettings ? (
               <div className="fp-brand fp-set-top">
@@ -292,7 +292,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
             <RecorderLine />
           </div>
           <AccountBlock pick={phone.pick} />
-        </aside>
+        </nav>
         {/* Every page is the one white panel: Home's tiles sit on it like any other page's sections. */}
         <main className="fp-main" id="main" tabIndex={-1}>{children}</main>
       </div>

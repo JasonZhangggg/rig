@@ -18,6 +18,12 @@ describe("the frame around every page", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+  it("announces the sidebar as the main navigation", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(within(nav).getByRole("link", { name: /^Home/ })).toBeTruthy();
+  });
+
   it("names Your PCs in the phone's top bar", async () => {
     phone();
     location.hash = "#web";

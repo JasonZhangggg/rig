@@ -19,7 +19,7 @@ describe("navigation", () => {
   it("names every sidebar button with the words it shows, so voice control can say them", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
-    const side = await screen.findByRole("complementary", { name: "Main" });
+    const side = await screen.findByRole("navigation", { name: "Main" });
     for (const b of within(side).getAllByRole("button")) {
       const shown = (b.textContent ?? "").replace(/\s+/g, " ").trim();
       const name = b.getAttribute("aria-label");

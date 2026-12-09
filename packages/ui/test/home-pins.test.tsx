@@ -86,7 +86,7 @@ describe("The sidebar", () => {
   it("names Rig and the PC, and leaves how the PC is doing to Home", async () => {
     render(<RigApp client={new DemoClient()} />);
     await home();
-    const side = screen.getByRole("complementary", { name: "Main" });
+    const side = screen.getByRole("navigation", { name: "Main" });
     expect(within(side).getByRole("button", { name: /^Rig .+, switch / })).toBeTruthy();
     expect(side.textContent).not.toMatch(/°|running well|at its best|needs? a look/);
   });

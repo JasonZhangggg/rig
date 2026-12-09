@@ -26,7 +26,7 @@ describe("laptop words", () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
-    const side = within(screen.getByRole("complementary", { name: "Main" }));
+    const side = within(screen.getByRole("navigation", { name: "Main" }));
     expect(side.getByText("Your laptop")).toBeTruthy();
     expect(side.getByRole("link", { name: /^My laptop/ })).toBeTruthy();
     expect(side.queryByText(/\bPC\b/)).toBeNull();
@@ -58,7 +58,7 @@ describe("laptop words", () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
-    const side = within(screen.getByRole("complementary", { name: "Main" }));
+    const side = within(screen.getByRole("navigation", { name: "Main" }));
     const icon = () => side.getByRole("link", { name: /^My laptop/ }).querySelector("path")?.getAttribute("d");
     expect(icon()).toBe(navIcon("pc", "laptop"));
     expect(icon()).not.toBe(navIcon("pc", "PC"));
@@ -87,7 +87,7 @@ describe("laptop words", () => {
   it("still calls a desktop a PC", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
-    const side = within(screen.getByRole("complementary", { name: "Main" }));
+    const side = within(screen.getByRole("navigation", { name: "Main" }));
     expect(side.getByText("Your PC")).toBeTruthy();
     expect(side.getByRole("link", { name: /^My PC/ })).toBeTruthy();
     expect(side.queryByText(/laptop/i)).toBeNull();

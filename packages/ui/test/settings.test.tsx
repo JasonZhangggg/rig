@@ -31,7 +31,7 @@ describe("Settings", () => {
 
   it("opens from the account menu and shows the demo account, without deleting it", async () => {
     render(<RigApp client={new DemoClient()} />);
-    const side = await screen.findByRole("complementary", { name: "Main" });
+    const side = await screen.findByRole("navigation", { name: "Main" });
     fireEvent.click(await within(side).findByRole("button", { name: /^You .*account menu$/ }));
     fireEvent.click(within(side).getByRole("menuitem", { name: "Settings" }));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
@@ -97,7 +97,7 @@ describe("Settings", () => {
     await screen.findByText(/Things to look at/i);
     await open("logs");
     await open("settings");
-    const side = within(await screen.findByRole("complementary", { name: "Main" }));
+    const side = within(await screen.findByRole("navigation", { name: "Main" }));
     // The app's own pages make way for Settings' sections, under small labels.
     expect(side.queryByRole("link", { name: /^Home/ })).toBeNull();
     const nav = within(side.getByRole("navigation", { name: "Settings sections" }));
