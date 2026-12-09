@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { askTitle, type Route } from "@rig/core";
 import { useActions, useAppSelector, useUI, useUpdates } from "../state";
 import { updateWhat } from "../pages/settings/UpdatesSection";
+import { undoDoneKey } from "../pages/overview/done";
 import { DiffTable } from "./common";
 import { useModal } from "./modal";
 
@@ -82,7 +83,7 @@ export function Toast() {
         <div className={`toast${t.error ? " is-error" : ""}`} role={t.error ? "alert" : undefined}>
           <span>{t.msg}</span>
           {t.error && <button className="btn sm" type="button" onClick={() => set({ toast: null })}>Dismiss</button>}
-          {t.undo && <button className="btn sm" type="button" onClick={() => { const id = t.undo!; set({ toast: null }); void toggleChange(id); }}>Undo</button>}
+          {t.undo && <button className="btn sm" type="button" onClick={() => { const id = t.undo!; set({ toast: null }); if (!undoDoneKey(id)) void toggleChange(id); }}>Undo</button>}
         </div>
       )}
     </div>

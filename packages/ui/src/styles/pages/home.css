@@ -138,7 +138,16 @@
 /* The row that says how many more there are, when the tile shows only some. */
 .f-more { flex: none; display: flex; align-items: center; padding: 4px 8px 0; }
 .f-more .f-link { align-self: flex-start; }
-.f-todo-list > li { display: flex; flex-direction: column; }
+.f-todo-list > li { position: relative; display: flex; flex-direction: column; }
+/* Marking a finding done: a ring with a check at the row's right, its own target beside the row's way in. */
+.f-todo-list > li:has(.f-todo-done) > .f-todo-row { padding-right: 44px; }
+.f-todo-done { position: absolute; top: 8px; right: 4px; width: 32px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; transition: color 150ms ease, background-color 150ms ease, transform 160ms var(--ease-out); }
+.f-todo-done svg { width: 18px; height: 18px; }
+.f-todo-done:active { transform: scale(.94); }
+.f-todo[data-style="compact"] .f-todo-done { top: 2px; }
+@media (hover: hover) and (pointer: fine) { .f-todo-done:hover { background: var(--hover); color: var(--good); transition-duration: 0s; } }
+@media (pointer: coarse) { .f-todo-done { top: 0; right: 0; width: 44px; height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .f-todo-done { transition: none; } .f-todo-done:active { transform: none; } }
 .f-todo-check { margin-left: auto; padding-block: 0; min-height: 28px; }
 @container wbox (max-width: 420px) {
   .f-todo-check { display: none; }
@@ -940,9 +949,33 @@
 
 /* Pins and temperatures sit on their part's anchor; scene.ts moves them as the model turns. */
 .f-marks { z-index: 2; pointer-events: none; }
-.f-pin, .f-heat { position: absolute; top: 0; left: 0; pointer-events: auto; }
-.f-pin:not([data-placed]), .f-heat:not([data-placed]) { visibility: hidden; }
-.f-pin { width: 32px; height: 32px; margin: -16px 0 0 -16px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.f-pin-at, .f-heat { position: absolute; top: 0; left: 0; pointer-events: auto; }
+.f-pin-at:not([data-placed]), .f-heat:not([data-placed]) { visibility: hidden; }
+.f-pin-at { width: 0; height: 0; }
+.f-pin-at:has(.f-pin-card) { z-index: 4; }
+.f-pin { position: absolute; width: 32px; height: 32px; margin: -16px 0 0 -16px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+/* What a pin is about: a label on pointing at it, and a card with what to do on pressing it. Both open toward the
+   middle of the model (scene places set data-x and data-y), so they stay on it. */
+:is(.f-pin-tip, .f-pin-card) { position: absolute; left: 18px; top: -14px; border-radius: 12px; background: var(--glass-solid); box-shadow: var(--shadow-md), inset 0 0 0 1px var(--line); color: var(--text); }
+.f-pin-at[data-x="left"] > :is(.f-pin-tip, .f-pin-card) { left: auto; right: 18px; }
+.f-pin-at[data-y="up"] > :is(.f-pin-tip, .f-pin-card) { top: auto; bottom: -14px; }
+.f-pin-tip { display: grid; gap: 2px; width: max-content; max-width: 240px; padding: 7px 10px 8px; pointer-events: none; }
+.f-pin-tip small { display: flex; align-items: center; gap: 6px; color: var(--text-2); font: 500 11.5px/15px var(--font); white-space: nowrap; }
+.f-pin-tip b { font: 600 13px/17px var(--font); text-wrap: pretty; }
+.f-pin-card { z-index: 1; width: 264px; display: grid; gap: 12px; padding: 12px 14px 14px; }
+.f-pin-card > .f-issue-part { padding-right: 28px; color: var(--text-3); }
+.f-pin-close { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-2); cursor: pointer; }
+.f-pin-close svg { width: 16px; height: 16px; }
+.f-pin-item { display: grid; gap: 4px; }
+.f-pin-item + .f-pin-item { padding-top: 12px; border-top: 1px solid var(--line); }
+.f-issue-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.f-issue-foot { flex-wrap: wrap; }
+.f-issue-foot > .f-step { margin-left: auto; }
+.f-pin-item .f-issue-acts { margin-top: 6px; }
+/* Mark done: plain words beside the card's one filled button. */
+.f-issue-done { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text-2); font: 500 13px/1 var(--font); white-space: nowrap; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, transform 120ms var(--ease-out); }
+.f-issue-done svg { width: 15px; height: 15px; }
+.f-issue-done:active { transform: scale(.97); }
 /* The hot marker is a small dot: red marks it, it never covers the part. */
 .f-pin i:empty { width: 9px; height: 9px; }
 .f-pin i { width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; background: var(--st); box-shadow: 0 0 0 2.5px var(--paper), 0 2px 8px color-mix(in srgb, var(--shade) 30%, transparent); color: var(--st-num, var(--paper)); font: 700 10px/1 var(--font); font-style: normal; transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out); }
@@ -959,7 +992,7 @@
 
 /* The card: the picked thing, frosted, beside the model. */
 .f-issue {
-  grid-area: 1 / 1; align-self: end; justify-self: start; z-index: 3; width: min(264px, 100%); margin-bottom: 112px; display: grid; gap: 6px; padding: 14px 16px 12px;
+  grid-area: 1 / 1; align-self: end; justify-self: start; z-index: 3; width: min(304px, 100%); margin-bottom: 112px; display: grid; gap: 6px; padding: 14px 16px 12px;
   border-radius: 18px; background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge);
   -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
 }
@@ -981,15 +1014,20 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .f-issue { background: var(--glass-solid); } }
 @media (hover: hover) and (pointer: fine) {
   .f-pin:hover i { transform: scale(1.15); }
+  .f-pin-close:hover { background: var(--hover); color: var(--text); }
+  .f-issue-done:hover { background: var(--hover); color: var(--text); transition-duration: 0s; }
   .f-step button:hover { color: var(--text); transition-duration: 0s; }
   .f-issue-go:hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .f-pin i, .f-issue-go { transition: none; }
+  .f-pin i, .f-issue-go, .f-issue-done { transition: none; }
 }
 /* On touch the plain controls keep a full-size target. */
 @media (pointer: coarse) {
   .f-step button { width: 44px; height: 44px; }
+  .f-pin { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+  .f-pin-close { top: 0; right: 0; width: 44px; height: 44px; }
+  .f-issue-done, .f-pin-card .f-issue-go { height: 44px; }
 }
 
 /* ----- Motion -----

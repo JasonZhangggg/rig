@@ -1,6 +1,6 @@
-// Home's PC: a pin on each part something in Things to look at is about. Picking a pin picks that thing in the list,
-// where it's said in full; there's no card over the model. The sidebar is a plain brand row: the PC's state is said
-// on Home, not beside the menu as well.
+// Home's PC: a pin on each part something in Things to look at is about. Pointing at a pin names what it's about;
+// pressing it picks that thing in the list and opens a small card beside the pin with what to do and Mark done. The
+// sidebar is a plain brand row: the PC's state is said on Home, not beside the menu as well.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { DemoClient } from "@rig/core/demo";
@@ -25,18 +25,47 @@ describe("Home's pins", () => {
     expect(list.getByText("B650 Tomahawk")).toBeTruthy();
   });
 
-  it("picks the thing a pin is on in Things to look at, with no card over the model", async () => {
+  // A red dot on the model said nothing on hover or on click.
+  it("says what a pin is about when it's pressed, picks it in Things to look at, and can mark it done", async () => {
     render(<RigApp client={new DemoClient()} />);
     await home();
     const pins = screen.getAllByRole("button", { name: /^(Problem|Needs a look|Worth knowing) on the [^:]+: .+$/ });
     expect(pins.length).toBeGreaterThan(0);
     const pin = pins[pins.length - 1];
-    const [, title] = pin.getAttribute("aria-label")!.match(/^[^:]+: (.+)$/)!;
+    const [, part, title] = pin.getAttribute("aria-label")!.match(/^[^:]+ on the ([^:]+): (.+)$/)!;
     fireEvent.click(pin);
-    expect(pin.getAttribute("aria-pressed")).toBe("true");
+    expect(pin.getAttribute("aria-expanded")).toBe("true");
+    const card = within(screen.getByRole("group", { name: `On the ${part}` }));
+    expect(card.getByText(title)).toBeTruthy();
     const list = within(screen.getByText("Things to look at").closest("section")!);
     expect(list.getAllByRole("button").find((b) => b.closest("[data-picked]"))?.textContent).toContain(title);
+    // No big card over the model on Home: the pin's own small one says it.
     expect(screen.queryByRole("group", { name: "Picked from Things to look at" })).toBeNull();
+    fireEvent.click(card.getByRole("button", { name: /Mark done/ }));
+    expect(screen.queryByRole("group", { name: `On the ${part}` })).toBeNull();
+    expect(list.queryByText(title)).toBeNull();
+    expect(await screen.findByText(`Marked done: ${title}`)).toBeTruthy();
+  });
+
+  it("names what a pin is about while the pointer is on it", async () => {
+    // jsdom has no PointerEvent: a mouse event with a pointer type stands in.
+    if (!("PointerEvent" in window)) {
+      class PointerEvent extends MouseEvent {
+        pointerType: string;
+        constructor(type: string, init: PointerEventInit = {}) { super(type, init); this.pointerType = init.pointerType ?? "mouse"; }
+      }
+      Object.assign(window, { PointerEvent });
+    }
+    render(<RigApp client={new DemoClient()} />);
+    await home();
+    const pin = screen.getAllByRole("button", { name: /^(Problem|Needs a look|Worth knowing) on the [^:]+: .+$/ })[0];
+    const [, title] = pin.getAttribute("aria-label")!.match(/^[^:]+: (.+)$/)!;
+    const at = pin.closest(".f-pin-at")!;
+    expect(at.textContent).not.toContain(title);
+    fireEvent.pointerEnter(pin, { pointerType: "mouse" });
+    expect(at.textContent).toContain(title);
+    fireEvent.pointerLeave(pin, { pointerType: "mouse" });
+    expect(at.textContent).not.toContain(title);
   });
 
   it("says each thing to look at as its title and what opening it does, and no paragraph", async () => {

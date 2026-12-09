@@ -19,7 +19,7 @@ const offAll = (names: string[]) => names.map((name) => ({ kind: "fix", call: { 
 
 async function openFromHome(client = new DemoClient()) {
   render(<RigApp client={client} />);
-  fireEvent.click(await screen.findByRole("button", { name: /8 apps start with Windows/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^8 apps start with Windows/ }));
   const dialog = await screen.findByRole("dialog", { name: "Startup apps" });
   return { client, dialog: within(dialog) };
 }

@@ -6,6 +6,8 @@ import { homeOf, navIcon, navLabel } from "./Shell";
 import { arrowKeys, focusFirstItem, lockPage, openedBy, useModal } from "./modal";
 import { RecorderLine, RecordingChip } from "../pages/logs/Recorder";
 import { SettingsNav } from "../pages/settings/SettingsNav";
+import { alertIssue } from "../pages/shared";
+import { useDone } from "../pages/overview/done";
 
 // Settings isn't here: it opens from the account menu at the bottom.
 const groups = (word: string): [string, Route[]][] => [[`Your ${word}`, ["overview", "pc", "logs"]], ["Fix problems", ["chat", "changes"]]];
@@ -225,9 +227,10 @@ export function Sidebar({ children }: { children: ReactNode }) {
   );
   // The same count Home shows: alerts that are switched on, then findings they don't already cover, that need a look.
   const off = useAlertKindsOff();
+  const done = useDone(useAppSelector((c) => c.pc.id, Object.is));
   const warn = useAppSelector((c) => {
     const alerts = shownAlerts(c.pc.alerts, off), covered = coveredIssues(alerts);
-    return [...alerts, ...(c.pc.issues ?? []).filter((i) => !covered.has(i.id))].filter((i) => i.severity === "warn" || i.severity === "bad").length;
+    return [...alerts.map((a) => alertIssue(a)), ...(c.pc.issues ?? []).filter((i) => !covered.has(i.id))].filter((i) => (i.severity === "warn" || i.severity === "bad") && !(i.id in done)).length;
   }, Object.is);
   const count = (r: Route) => r === "overview" && warn > 0 ? <em className="fp-count">{warn}</em>
     : r === "changes" && changes > 0 ? <em className="fp-count" title={changes === 1 ? "1 change you haven't seen" : `${changes} changes you haven't seen`}>{changes}</em> : null;

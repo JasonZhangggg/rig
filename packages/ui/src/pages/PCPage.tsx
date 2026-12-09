@@ -12,7 +12,7 @@ import { UpgradesTab } from "./upgrades/Shop";
 import { Warm } from "../components/common";
 import { PartPage, limitWords } from "./PartPage";
 import { PickContext, StageMarks, useLitPart, type HomePick } from "./overview/PCStage";
-import { ExplodeIcon, useHomeIssues, useOpenIssue } from "./overview/widgets";
+import { ExplodeIcon, useHomeIssues, useMarkDone, useOpenIssue } from "./overview/widgets";
 
 export { limitWords };
 
@@ -56,6 +56,7 @@ export function PCPage() {
   // How the PC is doing, on every tab, in the same words as Home, so the tabs stay put when you switch between them.
   const sub = partsSummary(list.map(([, v]) => v), pc.name, pc.online, unit, open.map((i) => inUnit(i.title)));
   const openIssue = useOpenIssue();
+  const markDone = useMarkDone();
   // Leaving a part (Escape, All parts) takes away what had the keyboard, so it goes back to that part's row.
   const was = useRef(picked);
   useEffect(() => {
@@ -82,7 +83,7 @@ export function PCPage() {
       <div className="pc-view" ref={viewRef}>
         <section className="stage-card" aria-label="3D view" ref={stageRef}>
           <StageSlot id="pc-stage" />
-          {!customize && <StageMarks issues={issues} heat={false} onOpen={openIssue} />}
+          {!customize && <StageMarks issues={issues} heat={false} onOpen={openIssue} onDone={markDone} />}
           {customize && <Customize onDone={closeCustomize} />}
           <div className="stage-tools" role="toolbar" aria-label="View">
             <button className="btn ghost sm" type="button" aria-pressed={ui.exploded} onClick={() => set({ exploded: !ui.exploded })}><ExplodeIcon />Exploded view</button>

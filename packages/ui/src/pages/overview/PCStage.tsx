@@ -58,6 +58,8 @@ export function figureLine(f: IssueFigure, fig: (value: number, unit: IssueFigur
 }
 
 const Prev = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5 7 10l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const Close = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8M14 6l-8 8" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>;
+const Done = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5.5 10.4 3 3 6-6.8" /></svg>;
 const Next = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
 /**
@@ -65,7 +67,7 @@ const Next = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5
  * and in the heat view each part's temperature on the part. Pins follow the parts as the model turns: the scene says
  * where each part is every time it draws, and the pins are moved straight away, without drawing the page again.
  */
-export function StageMarks({ issues, heat, onOpen, card: withCard = true }: { issues: Issue[]; heat: boolean; onOpen?: (i: Issue) => void; card?: boolean }) {
+export function StageMarks({ issues, heat, onOpen, onDone, card: withCard = true }: { issues: Issue[]; heat: boolean; onOpen?: (i: Issue) => void; onDone?: (i: Issue) => void; card?: boolean }) {
   const { pc } = useApp();
   const temp = useTemp();
   const inUnit = useTempText();
@@ -80,6 +82,23 @@ export function StageMarks({ issues, heat, onOpen, card: withCard = true }: { is
   const at = useRef(curPart);
   at.current = curPart;
   const pins = pinsOf(issues, pc);
+  // Without the big card (Home), a pin opens a small card of its own beside it, so the dot always says what it is.
+  const [opened, setOpened] = useState<string | null>(null);
+  const [named, setNamed] = useState<string | null>(null);
+  const openedPin = withCard ? null : pins.find((p) => p.part === opened) ?? null;
+  useEffect(() => {
+    if (!openedPin) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setOpened(null);
+      box.current?.querySelector<HTMLElement>(`[data-at="${openedPin.part}"] .f-pin`)?.focus();
+    };
+    const away = (e: PointerEvent) => { if (!(e.target instanceof Element && e.target.closest(".f-pin-at"))) setOpened(null); };
+    window.addEventListener("keydown", key, true);
+    document.addEventListener("pointerdown", away, true);
+    return () => { window.removeEventListener("keydown", key, true); document.removeEventListener("pointerdown", away, true); };
+  }, [openedPin?.part]); // eslint-disable-line react-hooks/exhaustive-deps
   const temps = heat ? Object.entries(pc.parts ?? {}).filter(([, p]) => p.temp != null) : [];
 
   // Lays the pins, the temperatures and the leader out from the last points the scene gave.
@@ -97,6 +116,11 @@ export function StageMarks({ issues, heat, onOpen, card: withCard = true }: { is
       if (!q || q.off) { delete n.dataset.placed; continue; }
       n.style.transform = `translate(${Math.round(q.x)}px, ${Math.round(q.y)}px)`;
       n.dataset.placed = "";
+      // A pin's label and card open toward the middle of the model, so they stay on it.
+      if (n.classList.contains("f-pin-at")) {
+        n.dataset.x = q.x > el.clientWidth / 2 ? "left" : "right";
+        n.dataset.y = q.y > el.clientHeight * 0.55 ? "up" : "down";
+      }
     }
     if (!path) return;
     if (!r || !o || !p || !r.width) { path.setAttribute("d", ""); return; }
@@ -133,16 +157,48 @@ export function StageMarks({ issues, heat, onOpen, card: withCard = true }: { is
         </span>
       ))}
       {pins.map(({ part, list }) => {
-        const top = list[0], on = curPart === part;
+        const top = list[0], on = curPart === part, open = openedPin?.part === part;
         const name = shortType(pc.parts![part].type);
+        const label = list.length > 1 ? `${list.length} things on the ${name.toLowerCase()}` : `${SEVERITY_WORD[top.severity]} on the ${name.toLowerCase()}: ${inUnit(top.title)}`;
         return (
-          <button
-            key={part} type="button" className={`f-pin ${tone(top.severity)}`} data-at={part} aria-pressed={on}
-            aria-label={`${SEVERITY_WORD[top.severity]} on the ${name.toLowerCase()}: ${inUnit(top.title)}`}
-            onClick={() => setPick(on && pick.lit ? { ...pickOf(top), lit: false } : pickOf(on && cur ? cur : top, true))}
-          >
-            <i aria-hidden="true">{list.length > 1 ? list.length : null}</i>
-          </button>
+          <span key={part} className="f-pin-at" data-at={part}>
+            <button
+              type="button" className={`f-pin ${tone(top.severity)}`} aria-pressed={withCard ? on : undefined} aria-expanded={withCard ? undefined : open}
+              aria-label={label}
+              onPointerEnter={(e) => { if (e.pointerType === "mouse") setNamed(part); }} onPointerLeave={() => setNamed(null)}
+              onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) setNamed(part); }} onBlur={() => setNamed(null)}
+              onClick={() => {
+                setPick(on && pick.lit && (withCard || open) ? { ...pickOf(top), lit: false } : pickOf(on && cur ? cur : top, true));
+                if (!withCard) setOpened(open ? null : part);
+              }}
+            >
+              <i aria-hidden="true">{list.length > 1 ? list.length : null}</i>
+            </button>
+            {/* Pointing at the pin names what it's about; pressing it opens the card with what to do. */}
+            {!open && named === part && (
+              <span className={`f-pin-tip ${tone(top.severity)}`} aria-hidden="true">
+                <small><i className={`f-dot ${tone(top.severity)}`} />{name} · {SEVERITY_WORD[top.severity]}</small>
+                <b>{list.length > 1 ? `${list.length} things to look at` : inUnit(top.title)}</b>
+              </span>
+            )}
+            {open && (
+              <div className="f-pin-card" role="group" aria-label={`On the ${name.toLowerCase()}`}>
+                <p className="f-issue-part">{name}</p>
+                <button type="button" className="f-pin-close" aria-label="Close" onClick={() => { setOpened(null); }}><Close /></button>
+                {list.map((i) => (
+                  <div key={i.id} className="f-pin-item">
+                    <p className="f-issue-part"><i className={`f-dot ${tone(i.severity)}`} aria-hidden="true" />{SEVERITY_WORD[i.severity]}</p>
+                    <b className="f-issue-title">{inUnit(i.title)}</b>
+                    {i.figure && <p className="f-issue-fig">{figureLine(i.figure, fig)}</p>}
+                    <div className="f-issue-acts">
+                      {onOpen && <button type="button" className="f-issue-go" onClick={() => { setOpened(null); onOpen(i); }}>{issueAction(i)}</button>}
+                      {onDone && <button type="button" className="f-issue-done" onClick={() => { if (list.length === 1) setOpened(null); onDone(i); }}><Done />Mark done</button>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </span>
         );
       })}
     </div>
@@ -156,7 +212,10 @@ export function StageMarks({ issues, heat, onOpen, card: withCard = true }: { is
           <b className="f-issue-title">{inUnit(cur.title)}</b>
           {cur.figure && <p className="f-issue-fig">{figureLine(cur.figure, fig)}</p>}
           <div className="f-issue-foot">
-            <button type="button" className="f-issue-go" onClick={() => onOpen?.(cur)}>{issueAction(cur)}</button>
+            <div className="f-issue-acts">
+              <button type="button" className="f-issue-go" onClick={() => onOpen?.(cur)}>{issueAction(cur)}</button>
+              {onDone && <button type="button" className="f-issue-done" aria-label={`Mark done: ${inUnit(cur.title)}`} onClick={() => onDone(cur)}><Done />Done</button>}
+            </div>
             {n > 1 && (
               <div className="f-step" role="group" aria-label="Things to look at">
                 <button type="button" aria-label="Previous" onClick={() => step(-1)}><Prev /></button>

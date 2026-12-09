@@ -128,7 +128,7 @@ describe("Focus follows", () => {
 
   it("starts on the Startup apps dialog, with Rig's suggestions ready to review", async () => {
     render(<RigApp client={new DemoClient()} />);
-    fireEvent.click(await screen.findByRole("button", { name: /8 apps start with Windows/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^8 apps start with Windows/ }));
     const dialog = await screen.findByRole("dialog", { name: "Startup apps" });
     await waitFor(() => expect(document.activeElement).toBe(dialog));
     expect(within(dialog).getByRole("button", { name: "Review 5 changes" }).className).toContain("primary");
@@ -208,7 +208,7 @@ describe("A failure", () => {
 describe("A fix from Home", () => {
   it("asks before in the present tense, then closes every sheet and ends on Done with Undo", async () => {
     render(<RigApp client={new DemoClient()} />);
-    const row = await screen.findByRole("button", { name: /8 apps start with Windows/ });
+    const row = await screen.findByRole("button", { name: /^8 apps start with Windows/ });
     row.focus();
     fireEvent.click(row);
     const list = within(await screen.findByRole("dialog", { name: "Startup apps" }));
