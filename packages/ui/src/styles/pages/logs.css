@@ -128,6 +128,9 @@
   .lg-views-row { order: -2; }
   .lg-head > .page-head { order: -1; align-items: center; min-height: 0; padding: 0; margin: calc(12px - var(--lg-gap, 24px)) 0 0; }
   .lg-head > .page-head .rc-rec-menu { margin-left: auto; }
+  /* Record in Readings' bar and beside Events' Log heading: at the row's right end, after All sensors or the badge. */
+  .rd-bar > .rd-spans + .rc-rec-menu, .lg-ev-head > .rc-rec-menu { margin-left: auto; }
+  .lg-ev-head .lv-badge + .rc-rec-menu { margin-left: 0; }
   /* Six stretches don't fit across a small phone: the last ones wrap under the first rather than being cut off. */
   .rd-spans { flex-wrap: wrap; row-gap: 0; }
 }

@@ -17,22 +17,25 @@ const onWidth = (changed: () => void) => {
 /** A phone-width screen, kept current as the window is resized. */
 const usePhone = () => useSyncExternalStore(onWidth, () => typeof window !== "undefined" && !!window.matchMedia?.(PHONE).matches, () => false);
 
+const REASON = "A recording you started from Logs.";
+
 /**
  * The Logs page head, shared by its views, so it stays put as you switch: the title and a row to switch views, with
- * Record at its end. On a phone the views take the whole row, first, and Record sits with the view's own controls under
- * them, so all four views fit and a view's controls read as that view's.
+ * Record at its end. On a phone the views take the whole row, first, so all four fit, and Record sits with the view's own
+ * controls: in the head with Games' tools or as Recordings' filled button, else in the view's bar (ViewRecord).
  */
 export function LogsHead({ right }: { right?: ReactNode }) {
   const ui = useUI();
   const phone = usePhone();
+  const recorded = viewOf(ui.route) === "recorded";
   // Filled on Recordings, where starting one is the view's next step.
-  const record = <RecordMenu reason="A recording you started from Logs." primary={viewOf(ui.route) === "recorded"} />;
+  const record = <RecordMenu reason={REASON} primary={recorded} />;
   return (
     <div className="lg-head">
       <div className="page-head">
         <div><h1>Logs</h1></div>
         {right}
-        {phone && record}
+        {phone && (recorded || right != null) && record}
       </div>
       <div className="lg-views-row">
         <nav className="lg-views" aria-label="Logs">
@@ -42,4 +45,9 @@ export function LogsHead({ right }: { right?: ReactNode }) {
       </div>
     </div>
   );
+}
+
+/** Record in a view's own bar, on a phone. */
+export function ViewRecord() {
+  return usePhone() ? <RecordMenu reason={REASON} /> : null;
 }
