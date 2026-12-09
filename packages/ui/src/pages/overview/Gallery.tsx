@@ -53,7 +53,7 @@ const Preview = memo(function Preview({ w, frame, render }: { w: Widget; frame: 
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { body.current?.setAttribute("inert", ""); }, []);
   if (KINDS[kind].heavy) return <ModelPreview />;
-  const box: TileBox = { size: KINDS[kind].size, span: cw, rows: ch, cols: 12 };
+  const box: TileBox = { size: KINDS[kind].size, span: cw, rows: ch, cols: 12, px: width };
   return (
     <div className="dgal-scale" aria-hidden="true" style={{ width, height, transform: `translate(-50%, -50%) scale(${scale})` } as CSSProperties}>
       <div className={`dw${w.tone === "dark" ? " tone-dark" : ""}`} data-kind={kind} data-frame={w.tone === "dark" ? "tile" : w.frame} data-size={box.size}>

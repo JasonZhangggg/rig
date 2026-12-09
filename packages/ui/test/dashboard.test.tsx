@@ -72,6 +72,26 @@ describe("customizing Home", () => {
     expect(screen.queryByText("Idle")).toBeNull();
   });
 
+  // On a narrower window the Temperatures tile kept its full form, so its pills, day names and row names ran together.
+  it("gives Temperatures its small form once its tile is too narrow for the days, and names the rows under the days a little wider", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) { return this.classList.contains("dash") ? 1000 : 0; });
+    try {
+      await customize();
+      const temps = () => tile("Temperatures");
+      for (let i = 0; i < 3; i++) fireEvent.keyDown(tile("Temperatures"), { key: "ArrowLeft", shiftKey: true });
+      expect(said()).toBe("Temperatures is now 4 columns by 5 rows.");
+      const text = temps().textContent!;
+      const days = [...temps().querySelectorAll("small")].map((d) => d.textContent!).filter(Boolean);
+      for (const name of ["Peak", "Gaming", "Idle"]) expect(within(temps()).getByText(name)).toBeTruthy();
+      expect(text.indexOf("Idle")).toBeGreaterThan(text.lastIndexOf(days.at(-1)!));
+      fireEvent.keyDown(tile("Temperatures"), { key: "ArrowLeft", shiftKey: true });
+      expect(said()).toBe("Temperatures is now 3 columns by 5 rows.");
+      await waitFor(() => expect(within(temps()).queryByText("Idle")).toBeNull());
+    } finally {
+      width.mockRestore();
+    }
+  });
+
   it("hides a widget from its corner, closes the gap, and adds it back from the library", async () => {
     await customize();
     fireEvent.click(screen.getByRole("button", { name: "Hide Fans" }));

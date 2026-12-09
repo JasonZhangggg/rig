@@ -23,7 +23,8 @@ const Chip = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const Chat = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 18.5V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H8.5z" /></svg>;
 
 /** What a widget knows about its tile: its size name and how many grid cells it covers. */
-export interface TileBox { size: SizeName; span: number; rows: number; cols: number }
+/** A tile's preset size, its columns and rows on the grid, the grid's columns, and its width in pixels. */
+export interface TileBox { size: SizeName; span: number; rows: number; cols: number; px: number }
 export interface WidgetProps { style: string; opts: Record<string, OptValue>; box: TileBox; editing: boolean }
 
 const on = (opts: Record<string, OptValue>, key: string) => opts[key] !== false;

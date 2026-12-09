@@ -68,8 +68,8 @@ interface Api {
   step: (id: string, by: -1 | 1) => void;
 }
 
-const Content = memo(function Content({ w, size, span, rows, cols, render }: { w: Widget; render: GridProps["render"] } & TileBox) {
-  return <>{render(w, { size, span, rows, cols })}</>;
+const Content = memo(function Content({ w, size, span, rows, cols, px, render }: { w: Widget; render: GridProps["render"] } & TileBox) {
+  return <>{render(w, { size, span, rows, cols, px })}</>;
 });
 
 interface TileProps {
@@ -673,7 +673,9 @@ export function Grid(p: GridProps) {
     const n = mode === "phone" ? 12 : cols;
     const src = mode === "phone" ? lg.find((x) => x.i === w.id) ?? c : c;
     const index = order.indexOf(w.id);
-    const box: TileBox = { size: nearestSize(w.kind, src.w, src.h, n), span: mode === "phone" ? 1 : c.w, rows: src.h, cols };
+    const span = mode === "phone" ? 1 : c.w;
+    const px = Math.round(mode === "phone" ? gridWidth : ((gridWidth - gap * (cols - 1)) / cols) * span + gap * (span - 1));
+    const box: TileBox = { size: nearestSize(w.kind, src.w, src.h, n), span, rows: src.h, cols, px };
     const title = titleOf(w);
     return (
       <div key={w.id} className="dg" data-id={w.id} data-heavy={KINDS[w.kind].heavy ? "" : undefined} data-incoming={p.incoming === w.id ? "" : undefined}>
@@ -684,7 +686,7 @@ export function Grid(p: GridProps) {
         />
       </div>
     );
-  }), [widgets, cells, lg, live, mode, cols, order, editing, render, titleOf, p.incoming]);
+  }), [widgets, cells, lg, live, mode, cols, gridWidth, gap, order, editing, render, titleOf, p.incoming]);
 
   const gridConfig = useMemo(() => ({ cols, rowHeight: row, margin: [gap, gap] as [number, number], containerPadding: [0, 0] as [number, number] }), [cols, row, gap]);
   const dragConfig = useMemo(() => ({ enabled: true, handle: editing && !touch ? undefined : ".dw-grip", cancel: ".dw-ctl", threshold: 4 }), [editing, touch]);

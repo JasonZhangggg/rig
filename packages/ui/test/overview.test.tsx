@@ -86,9 +86,13 @@ describe("Home charts", () => {
     expect(axis.children.length).toBeGreaterThanOrEqual(3);
     const evenings = screen.getByRole("heading", { name: "Evenings this week" }).closest("section")!;
     await waitFor(() => expect(evenings.querySelectorAll(".pl-tl-pill").length).toBeGreaterThan(0));
-    const pills = [...evenings.querySelectorAll(".pl-tl-pill")].map((p) => p.textContent!);
-    expect(pills.some((t) => /^Baldur's Gate 3, [\d.,]+ h$/.test(t))).toBe(true);
-    expect(pills.some((t) => /^Cyberpunk 2077, ran hot, [\d.,]+ h ran hot$/.test(t))).toBe(true);
+    // A screen reader hears each evening once, in words; the pill shows the name and the hours.
+    const heard = [...evenings.querySelectorAll(".pl-tl-pill > .sr-only")].map((p) => p.textContent!);
+    expect(heard.some((t) => /^Baldur's Gate 3, [\d.,]+ h$/.test(t))).toBe(true);
+    expect(heard.some((t) => /^Cyberpunk 2077, ran hot, [\d.,]+ h$/.test(t))).toBe(true);
+    const pills = [...evenings.querySelectorAll(".pl-tl-pill > .pl-tl-in")].map((p) => p.textContent!);
+    expect(pills.some((t) => /^Baldur's Gate 3[\d.,]+ h$/.test(t))).toBe(true);
+    expect(pills.some((t) => /^Cyberpunk 2077[\d.,]+ h ran hot$/.test(t))).toBe(true);
     // No initials, no unexplained marks, no key under any of the three.
     for (const t of pills) expect(t).not.toMatch(/^(BG|CS|C)\b/);
     for (const el of [temps, fans, evenings]) expect(within(el).queryByText(/^(Quiet|Busier|Near the top)$/)).toBeNull();

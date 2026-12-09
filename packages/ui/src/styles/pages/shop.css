@@ -90,7 +90,7 @@
 .shop-fit { display: grid; gap: 4px; font-size: 13px; }
 .shop-fit p { margin: 0; max-width: 70ch; }
 .shop-fit p:first-child { font-weight: 500; }
-.shop-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; font-size: 13px; }
+.shop-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 24px; font-size: 13px; }
 .shop-cols .label { display: block; margin-bottom: 6px; }
 .shop-offers td { white-space: nowrap; }
 .shop-offers td.num { text-align: right; padding-right: 16px; font-variant-numeric: tabular-nums; }

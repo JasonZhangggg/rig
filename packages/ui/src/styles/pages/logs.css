@@ -146,7 +146,7 @@
 .rc-asked { margin: 4px 0 0; font-size: 13px; }
 /* The recording's key readings as a ruled ledger, not cards: the first, the reading that matters, set large across two
    columns; the rest quieter beside it, each a label, a semibold figure and a few words. */
-.rc-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0; margin: 0; border-top: 1px solid var(--line-strong); }
+.rc-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 0; margin: 0; border-top: 1px solid var(--line-strong); }
 .rc-figs > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px 16px 14px 0; border-bottom: 1px solid var(--line); }
 .rc-figs > div:first-child { grid-column: span 2; grid-row: span 2; }
 .rc-figs dt { margin-bottom: 4px; color: var(--text-2); font-size: 13px; }

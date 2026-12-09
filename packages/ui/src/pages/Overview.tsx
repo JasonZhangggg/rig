@@ -4,7 +4,7 @@ import { getStage } from "../components/Stage";
 import { useApp, useAppearance, useHistory, useMachineWord } from "../state";
 import { FansCard, type FansStyle } from "./overview/FansCard";
 import { Grid, type Mode } from "./overview/Grid";
-import { COLS, KINDS, SIZE_LABEL, kindTitle, addCell, arrange, cellsFor, defaultWidget, dragFlow, fullRows, kindOf, orderOf, phoneOrder, presetCells, presetOf, resizeFlow, sizeLabel, stepTarget, syncLayouts, update, type Bp, type Dir, type Kind, type SizeName, type Tone, type Widget } from "./overview/layout";
+import { COLS, KINDS, SIZE_LABEL, kindTitle, addCell, arrange, cellsFor, defaultWidget, dragFlow, kindOf, orderOf, phoneOrder, presetCells, presetOf, resizeFlow, showsSmall, sizeLabel, stepTarget, syncLayouts, update, type Bp, type Dir, type Kind, type SizeName, type Tone, type Widget } from "./overview/layout";
 import { Gallery, type Point } from "./overview/Gallery";
 import { DashOptions, ResetConfirm, WidgetOptions, type Place } from "./overview/Options";
 import { DayByDay } from "./overview/DayByDay";
@@ -17,6 +17,9 @@ import { AsksWidget, HealthWidget, LiveWidget, ModelWidget, PCWidget, PartsWidge
 import { focusSection } from "./settings/sections";
 import { HomeTitle } from "./overview/Readout";
 import { PickContext, type HomePick } from "./overview/PCStage";
+
+/** A temperatures tile narrower than this, in pixels, names its rows under the chart rather than beside it. */
+const NARROW_TEMPS = 360;
 
 const Pulse = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-6 5 12 2.5-6h4" /></svg>;
 const Bubble = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 18.5V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H8.5z" /></svg>;
@@ -140,7 +143,7 @@ export function Overview() {
   const asksShown = shown.some((w) => w.kind === "asks");
   const render = useCallback((w: Widget, box: TileBox) => {
     const props = { style: w.style, opts: w.opts, box, editing };
-    const compact = box.size === "s" || box.rows < fullRows(w.kind);
+    const compact = showsSmall(w.kind, box);
     const o = w.opts;
     switch (w.kind as Kind) {
       case "model": return <ModelWidget {...props} views={views} />;
@@ -172,6 +175,7 @@ export function Overview() {
           temps={week?.temps ?? null} name={pc.name} kind={pc.kind} style={w.style as TempsStyle} days={Number(o.days)} compact={compact}
           limits={{ cpu: pc.parts?.cpu?.limit, gpu: pc.parts?.gpu?.limit }}
           show={{ idle: o.idle !== false, typical: o.typical !== false, peak: o.peak !== false }} figure={o.figure !== false} names={o.legend !== false}
+          narrow={box.px < NARROW_TEMPS}
         />
       );
       case "fans": return (

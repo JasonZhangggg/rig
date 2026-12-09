@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import type { EveningDay, EveningSession, SessionKind, WeekEvenings } from "@rig/core";
 import { useTip, type TipContent } from "../../components/Tip";
 import { dateText } from "../../dateText";
-import { CardHead, EmptyNote, hours, longWeekday, useGrowOnce, weekday } from "./parts";
+import { CardHead, EmptyNote, hours, longWeekday, useBox, useGrowOnce, weekday } from "./parts";
 
 export type EveningsStyle = "pills" | "thin";
 
@@ -23,6 +23,10 @@ const kindText: Record<SessionKind, string> = { played: "", hot: ", ran hot", ba
 
 const hourFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric" });
 const sixPm = hourFmt.format(new Date(2000, 0, 1, 18));
+/** The fewest pixels between two named hours on the axis, room for "6 PM" beside the next, and the steps between named hours. */
+const TICK_PX = 44;
+const TICK_STEPS = [1, 2, 3, 6];
+
 /** An hour of the evening for the axis: "6 PM" where it starts, then the bare hour. */
 const clock = (h: number) => (h === 18 ? sixPm : hourFmt.formatToParts(new Date(2000, 0, 1, h % 24)).find((x) => x.type === "hour")?.value ?? "");
 
@@ -31,41 +35,72 @@ export const initials = (game: string) => game.split(/[\s-]+/).filter((w) => /^\
 
 const whatRan = (s: EveningSession) => s.game ?? (s.kind === "background" ? "Background task" : "Busy");
 const said = (s: EveningSession) => (s.kind === "background" && !s.game ? "" : kindText[s.kind]);
+/** How long a session ran, in minutes under an hour so a short one never reads "0 h". */
+const ranFor = (h: number) => (h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${hours(h)} h`);
+/** The same, short enough for a pill: tenths of an hour, and minutes only where a tenth would round to "0 h". */
+const shortFor = (h: number) => (h < 0.1 ? `${Math.max(1, Math.round(h * 60))} min` : `${hours(h)} h`);
 
 /** A session's card: what ran, the evening, when it started and how long it ran. */
 const sessionTip = (s: EveningSession, day: number): TipContent => ({
   title: whatRan(s),
   rows: [
     { name: longWeekday(day), value: dateText(s.from, { hour: "numeric", minute: "2-digit" }) },
-    { name: "Ran for", value: `${hours(s.hours)} h` },
+    { name: "Ran for", value: ranFor(s.hours) },
   ],
   note: s.kind === "hot" ? "Ran hot" : undefined,
 });
 
-type MarkProps = { s: EveningSession; axis: number; on: ReturnType<typeof useTip>["on"]; day: number };
+/** How much free evening lies on each side of a session, in hours, that its name may use. */
+type Room = { side: "before" | "after"; hours: number };
+type MarkProps = { s: EveningSession; axis: number; on: ReturnType<typeof useTip>["on"]; day: number; room: Room };
 
-/** A pill as long as the session, with what ran written out: inside a long pill, beside a short one. */
-function Pill({ s, axis, on, day }: MarkProps) {
+/**
+ * The free stretch each session's name may take when it doesn't fit inside its own pill: the gap on its roomier side,
+ * up to the next session or the edge of the evening, halved where the neighbour wants the same gap.
+ */
+function roomsOf(sessions: readonly EveningSession[], axis: number): Room[] {
+  const ends = sessions.map((s) => s.start + s.hours);
+  const gapBefore = sessions.map((s, i) => Math.max(0, s.start - (i ? ends[i - 1] : 0)));
+  const gapAfter = sessions.map((_, i) => Math.max(0, (i < sessions.length - 1 ? sessions[i + 1].start : axis) - ends[i]));
+  const sides = sessions.map((_, i): Room["side"] => (gapAfter[i] >= gapBefore[i] ? "after" : "before"));
+  return sessions.map((_, i) => {
+    const side = sides[i];
+    const shared = side === "after" ? sides[i + 1] === "before" : sides[i - 1] === "after";
+    const gap = side === "after" ? gapAfter[i] : gapBefore[i];
+    return { side, hours: shared ? gap / 2 : gap };
+  });
+}
+
+/** What ran, how long, and whether it ran hot, read out once for the whole pill or bar. */
+const spoken = (s: EveningSession) => `${whatRan(s)}${said(s)}, ${ranFor(s.hours)}`;
+
+/**
+ * A pill as long as the session. Its name and hours sit inside when the pill has room for them; a shorter pill keeps
+ * its hours and puts the name in the free lane beside it, never past the next session; the shortest show only the pill.
+ */
+function Pill({ s, axis, on, day, room }: MarkProps) {
   const what = whatRan(s);
-  // A name fits inside a pill that covers a good share of the evening; otherwise it sits just after it, or before it near the lane's end.
-  const share = s.hours / axis, end = (s.start + s.hours) / axis;
-  const side = end <= 0.6 ? "after" : "before";
-  const where = share >= 0.42 ? "in" : side, wide = share >= 0.2 ? "in" : side;
   return (
-    <span className={`pl-tl-pill ${s.kind}`} data-name={where} data-wide={wide} style={{ left: `${(s.start / axis) * 100}%`, width: `${share * 100}%` }} {...on(sessionTip(s, day))}>
-      {s.kind === "hot" && <i className="pl-tl-dot" aria-hidden="true" />}
-      <span className="pl-tl-what">{what}<span className="sr-only">{said(s)}, </span></span>
-      <b>{hours(s.hours)} h{s.kind === "hot" && <span className="pl-tl-hot" aria-hidden="true"> ran hot</span>}</b>
+    <span className={`pl-tl-pill ${s.kind}`} data-side={room.side} data-unit={s.hours < 0.1 ? "min" : "h"} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%`, "--room": (room.hours / s.hours).toFixed(3) } as CSSProperties} {...on(sessionTip(s, day))}>
+      <span className="sr-only">{spoken(s)}</span>
+      <span className="pl-tl-in" aria-hidden="true">
+        {s.kind === "hot" && <i className="pl-tl-dot" />}
+        <span className="pl-tl-what">{what}</span>
+        <b>{shortFor(s.hours)}{s.kind === "hot" && <span className="pl-tl-hot"> ran hot</span>}</b>
+      </span>
+      <span className="pl-tl-out" aria-hidden="true"><span>{what}</span></span>
     </span>
   );
 }
 
-/** A thin bar per session with its game named above it. */
-function Bar({ s, axis, on, day }: MarkProps) {
+/** A thin bar per session with its game named above it, as far as the next session starts. */
+function Bar({ s, axis, on, day, room }: MarkProps) {
   const what = whatRan(s);
+  const reach = (room.side === "after" ? s.hours + room.hours : s.hours) / s.hours;
   return (
-    <span className={`pl-tl-bar ${s.kind}`} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%` }} {...on(sessionTip(s, day))}>
-      <span className="pl-tl-label"><b>{hours(s.hours)} h</b> {what}{s.kind === "hot" && <span className="warm-mark" aria-hidden="true"><svg viewBox="0 0 10 10" width="8" height="8"><path d="M5 1.5 9 8.5H1z" fill="currentColor" /></svg></span>}<span className="sr-only">{said(s)}</span></span>
+    <span className={`pl-tl-bar ${s.kind}`} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%`, "--reach": reach.toFixed(3) } as CSSProperties} {...on(sessionTip(s, day))}>
+      <span className="sr-only">{spoken(s)}</span>
+      <span className="pl-tl-label" aria-hidden="true"><span><b>{shortFor(s.hours)}</b> {what}{s.kind === "hot" && <span className="warm-mark"><svg viewBox="0 0 10 10" width="8" height="8"><path d="M5 1.5 9 8.5H1z" fill="currentColor" /></svg></span>}</span></span>
     </span>
   );
 }
@@ -76,27 +111,33 @@ function Timeline({ days, style, grow }: { days: EveningDay[]; style: EveningsSt
   const end = Math.max(0, ...days.flatMap((d) => d.sessions.map((s) => s.start + s.hours)));
   const axis = Math.min(MAX_HOURS, Math.max(MIN_HOURS, Math.ceil(end)));
   const Mark = style === "pills" ? Pill : Bar;
+  const [ticks, box] = useBox<HTMLSpanElement>();
+  // A narrow lane names every second, third or sixth hour, so "6 PM" and the hours after it never run together.
+  const step = box ? (TICK_STEPS.find((n) => (box.w / axis) * n >= TICK_PX) ?? TICK_STEPS.at(-1)!) : 1;
   return (
     <div className={`pl-tl${grow ? " grow" : ""}`} data-style={style} style={{ "--max": axis } as CSSProperties}>
       <ul className="pl-tl-rows">
-        {days.map((d, i) => (
-          <li key={d.day} className="pl-tl-row" style={{ "--i": i } as CSSProperties}>
-            <span className="pl-tl-day">{weekday(d.day)}</span>
-            <span className="pl-tl-lane">
-              {Array.from({ length: axis }, (_, h) => <i key={`h${h}`} className="pl-tl-hour" style={{ left: `${(h / axis) * 100}%` }} aria-hidden="true" />)}
-              {d.sessions.map((s) => <Mark key={s.from} s={s} axis={axis} on={t.on} day={d.day} />)}
-              {/* A phone's lane is too narrow to write a name in its pill, so there the evening is a line of its own over them. */}
-              {style === "pills" && d.sessions.length > 0 && (
-                <span className="pl-tl-line" aria-hidden="true">{d.sessions.map((s) => `${whatRan(s)} · ${hours(s.hours)} h${s.kind === "hot" ? ", ran hot" : ""}`).join(", ")}</span>
-              )}
-              {!d.sessions.length && <span className="pl-tl-none">{i === days.length - 1 ? "Nothing yet today" : "Nothing ran"}</span>}
-            </span>
-          </li>
-        ))}
+        {days.map((d, i) => {
+          const rooms = roomsOf(d.sessions, axis);
+          return (
+            <li key={d.day} className="pl-tl-row" style={{ "--i": i } as CSSProperties}>
+              <span className="pl-tl-day">{weekday(d.day)}</span>
+              <span className="pl-tl-lane">
+                {Array.from({ length: axis }, (_, h) => <i key={`h${h}`} className="pl-tl-hour" style={{ left: `${(h / axis) * 100}%` }} aria-hidden="true" />)}
+                {d.sessions.map((s, k) => <Mark key={s.from} s={s} axis={axis} on={t.on} day={d.day} room={rooms[k]} />)}
+                {/* A phone's lane is too narrow to write a name in its pill, so there the evening is a line of its own over them. */}
+                {style === "pills" && d.sessions.length > 0 && (
+                  <span className="pl-tl-line" aria-hidden="true">{d.sessions.map((s) => `${whatRan(s)} · ${shortFor(s.hours)}${s.kind === "hot" ? ", ran hot" : ""}`).join(", ")}</span>
+                )}
+                {!d.sessions.length && <span className="pl-tl-none">{i === days.length - 1 ? "Nothing yet today" : "Nothing ran"}</span>}
+              </span>
+            </li>
+          );
+        })}
       </ul>
       <div className="pl-tl-axis" aria-hidden="true">
         <span />
-        <span className="pl-tl-ticks">{Array.from({ length: axis + 1 }, (_, h) => <span key={h}>{clock(18 + h)}</span>)}</span>
+        <span className="pl-tl-ticks" ref={ticks}>{Array.from({ length: axis + 1 }, (_, h) => <span key={h}>{h % step ? "" : clock(18 + h)}</span>)}</span>
       </div>
       {t.node}
     </div>
