@@ -161,7 +161,8 @@
 .rc-fig { color: var(--text) !important; font: 600 24px/1.05 var(--font) !important; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
 .rc-figs > div:first-child .rc-fig { font-size: 52px !important; letter-spacing: -.03em; }
 .rc-fig.look { color: var(--look-text) !important; }
-.rc-fig.text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A name, like the busiest app, wraps rather than being cut: it is the answer the figure gives. */
+.rc-fig.text { overflow-wrap: anywhere; }
 
 /* Lanes of sensors on one time axis, one crosshair through them all. */
 /* One hue: lines in graphite steps, near-black, mid and light, the third dashed so it reads apart from the second; terracotta only for trouble. */
@@ -305,6 +306,7 @@
   .rd-spans button { flex: 0 0 auto; height: 44px; }
   .rd-source { margin-left: 0; flex-basis: 100%; }
   .rc-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rc-fig.text { font-size: 20px !important; }
   .ln-rows th, .ln-rows td { padding: 4px 5px; }
   .ln-rows thead :is(th, td):first-child { width: auto; }
   .ln-rows thead th:is(:nth-child(2), :nth-child(3), :nth-child(4)) { width: 62px; }
