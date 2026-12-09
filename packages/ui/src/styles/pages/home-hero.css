@@ -162,8 +162,9 @@
 .f-todo-asks { margin-top: 8px; padding-top: 10px; border-top-color: var(--hair); }
 .f-todo-asks > div { gap: 0; }
 .f-todo-asks h3 { color: var(--text-3); font: 500 12px/16px var(--font); }
-.f-todo-asks button { color: var(--text-2); font-weight: 400; }
-@media (hover: hover) and (pointer: fine) { .f-todo-asks button:hover { color: var(--text); } }
+/* The questions carry the quiet underline Ask's follow-ups have: words you can press look pressable. */
+.f-todo-asks button { color: var(--text-2); font-weight: 400; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .f-todo-asks button:hover { color: var(--text); text-decoration-color: currentColor; } }
 
 /* Temperatures: grey ranges on a light track. Today and the hottest day are ink; the hottest keeps its red dot. */
 .pl-fc-row { border-top-color: var(--hair); }
