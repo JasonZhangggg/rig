@@ -33,6 +33,24 @@ if (typeof document !== "undefined") {
 }
 
 /**
+ * The dialogs open now, the one in front last. Only that one is live: two that open together (the AI picker and the
+ * graphics card question on a PC's first open) must not each make the other inert, and closing the front one hands
+ * the page's inert over to the one behind instead of waking the page.
+ */
+const dialogs: HTMLElement[] = [];
+let madeInert: HTMLElement[] = [];
+function inertAllButFront() {
+  madeInert.forEach((s) => { s.inert = false; });
+  madeInert = [];
+  const front = dialogs[dialogs.length - 1];
+  for (let el: HTMLElement | null = front ?? null; el && el !== document.body; el = el.parentElement) {
+    for (const s of Array.from(el.parentElement?.children ?? [])) {
+      if (s !== el && s instanceof HTMLElement && !s.inert && s.tagName !== "SCRIPT") { s.inert = true; madeInert.push(s); }
+    }
+  }
+}
+
+/**
  * While a dialog is open, everything outside it is inert, so Tab and a screen reader stay inside it, the page behind
  * holds still, and focus goes back to where it was when it closes.
  */
@@ -58,19 +76,16 @@ export function useModal(ref: RefObject<HTMLElement | null>, open: boolean) {
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
     box.addEventListener("keydown", wrap);
-    const made: HTMLElement[] = [];
-    for (let el: HTMLElement | null = box; el && el !== document.body; el = el.parentElement) {
-      for (const s of Array.from(el.parentElement?.children ?? [])) {
-        if (s !== el && s instanceof HTMLElement && !s.inert && s.tagName !== "SCRIPT") { s.inert = true; made.push(s); }
-      }
-    }
+    dialogs.push(box);
+    inertAllButFront();
     // If what opened it is gone when it closes (a finding that a fix just cleared), focus goes to the first control of the
     // section it was in, so it never falls to the page.
     const area = back?.closest<HTMLElement>("section, [role=region], [role=dialog]") ?? null;
     return () => {
       box.removeEventListener("keydown", wrap);
       unlock();
-      made.forEach((s) => { s.inert = false; });
+      dialogs.splice(dialogs.indexOf(box), 1);
+      inertAllButFront();
       if (back?.isConnected) {
         back.focus({ preventScroll: true });
         if (document.activeElement === back) return;
