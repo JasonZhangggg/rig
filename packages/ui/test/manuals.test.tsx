@@ -71,6 +71,8 @@ describe("Manuals", () => {
     expect(board.getByRole("button", { name: "Open manual" })).toBeTruthy();
     expect(board.queryByRole("list")).toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: "Drivers and BIOS" })).toBeTruthy();
+    // An empty field says what it does before the example.
+    expect((screen.getByRole("searchbox", { name: "Search the manuals" }) as HTMLInputElement).placeholder).toBe('Search manuals, like "front panel"');
     fireEvent.change(screen.getByRole("searchbox", { name: "Search the manuals" }), { target: { value: "F_PANEL" } });
     const hit = await screen.findByRole("button", { name: /Page 9/ });
     fireEvent.click(hit);

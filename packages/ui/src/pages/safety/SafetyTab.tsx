@@ -18,6 +18,15 @@ export function safetyHead(readAt: number | undefined, summary: string, now = Da
   return readAt == null ? "Not read yet" : `${summary}, checked ${ago(readAt, now)}`;
 }
 
+/**
+ * The tab's title. My PC's line above it says how the whole PC is doing, so an all-clear here names what it covers;
+ * otherwise it's the same count as Home's Safety tile.
+ */
+function safetyTitle(rows: ReturnType<typeof safetyRows>) {
+  const fine = rows.length > 0 && rows.every((r) => r.state !== "look" && r.state !== "unknown");
+  return fine ? "Updates, virus protection, firewall and backup are fine" : safetySummary(rows);
+}
+
 export const SafetyTab = memo(function SafetyTab() {
   const pc = useStillPC();
   const { ask } = useActions();
@@ -31,7 +40,7 @@ export const SafetyTab = memo(function SafetyTab() {
     <div className="mt safety">
       <section aria-labelledby="safety-h">
         <div className="safety-top">
-          <h2 id="safety-h" className="mt-h safety-verdict">{sec?.readAt == null ? "Not read yet" : safetySummary(rows)}</h2>
+          <h2 id="safety-h" className="mt-h safety-verdict">{sec?.readAt == null ? "Not read yet" : safetyTitle(rows)}</h2>
           {sec?.readAt != null && <span className="faint safety-age">Checked {ago(sec.readAt, now)}</span>}
         </div>
         <Rows label="Safe and up to date">

@@ -85,7 +85,8 @@
 .fs-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin-bottom: 4px; }
 .fs-head { display: grid; gap: 4px; }
 .fp-main .fs .fs-label { margin: 0; color: var(--text-3); font: var(--t-cap); }
-.fs-big { margin: 0; color: var(--text-2); font: var(--t-lede-sm); letter-spacing: -.01em; }
+/* Over the card's own h2 style: the total is a heading set as a sentence. */
+.card.fs .fs-big { margin: 0; color: var(--text-2); font: var(--t-lede-sm); letter-spacing: -.01em; text-wrap: inherit; }
 .fs-big .n { color: var(--text); font-weight: var(--w-n); font-size: 1.25em; font-variant-numeric: tabular-nums; }
 .fs-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 2px 0 0; font-size: 13px; }
 .fs-tip { margin: 2px 0 6px; font-size: 13px; line-height: 1.4; }

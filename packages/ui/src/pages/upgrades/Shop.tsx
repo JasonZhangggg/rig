@@ -297,7 +297,7 @@ function CategoryView({ cat, items, facts, store, demo, from, q, setQ, elsewhere
       {/* The search, the order and Filter on one line; the makers and whether parts that can't go in show open under it. */}
       <div className="shop-bar">
         <input className="input shop-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Search ${kind}`}
-          placeholder={`Like ${searchHint[cat]}`} />
+          placeholder={`Search ${kind}, like ${searchHint[cat]}`} />
         <SortMenu sort={sort} setSort={setSort} />
         <button type="button" className="btn ghost sm shop-filter-btn" aria-expanded={filtering} aria-controls="shop-filters" onClick={() => setFiltering(!filtering)}>
           Filter{filters ? <span className="num"> ({filters})</span> : null}

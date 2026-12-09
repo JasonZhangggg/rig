@@ -47,7 +47,9 @@ describe("safe and up to date", () => {
     expect(within(rows[0]).getByText("Fine:")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Details:/ })).toBeNull();
     expect(rows.flatMap((r) => [...r.querySelectorAll(".chip")]).length).toBe(0);
-    expect(screen.getByRole("heading", { level: 2, name: "Nothing needs a look" })).toBeTruthy();
+    // Under My PC's line about the whole PC (here, a hot graphics card), the all-clear says what it covers.
+    expect(screen.getByRole("heading", { level: 2, name: "Updates, virus protection, firewall and backup are fine" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Nothing needs a look" })).toBeNull();
     // Nothing to look at: one quiet Ask for all four, not one per row.
     expect(screen.getAllByRole("button", { name: /^Ask/ })).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Ask Rig about these" }).className).not.toContain("primary");

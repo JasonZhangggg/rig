@@ -23,7 +23,10 @@
 .swatch { width: 26px; height: 26px; border: 2px solid var(--surface); border-radius: 50%; box-shadow: 0 0 0 1px var(--line-strong); cursor: pointer; transition: box-shadow 150ms ease, transform 160ms var(--ease-out); }
 .swatch:active { transform: scale(.92); }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text); }
+@media (pointer: coarse) { .swatch { width: 32px; height: 32px; } }
 .customize-note { font-size: 13px; }
+/* The numbered list along the view's foot steps aside while Customize is open, as the pins do. */
+.stage-card:has(> .customize) .callouts .co-legend { display: none; }
 .customize-foot { display: flex; justify-content: flex-end; }
 
 .pc-side { min-width: 0; display: flex; flex-direction: column; }
@@ -50,7 +53,9 @@
 .part-txt .pn { padding-left: 16px; }
 .part-fig { flex: none; display: grid; justify-items: end; gap: 3px; }
 .part-also { color: var(--text-3); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
-.part-txt .pn { min-width: 0; color: var(--text-3); font-size: 13px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.part-txt .pn { display: flex; min-width: 0; color: var(--text-3); font-size: 13px; line-height: 1.4; white-space: nowrap; }
+.pn-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pn-more { flex: none; white-space: pre; }
 .part-temp { flex: none; min-width: 3.2em; color: var(--text); font-size: 22px; line-height: 1; letter-spacing: -.03em; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; animation: part-tick .8s var(--ease-out); }
 .part-temp.look { color: var(--look-text); }
 .part-temp.faint { font-size: 14px; letter-spacing: 0; font-weight: 500; }
@@ -152,6 +157,11 @@
 .stage-tools .btn { gap: 6px; }
 .stage-tools .btn svg { width: 16px; height: 16px; flex: none; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .fp-main .stage-tools { background: var(--glass-solid); } }
+/* My PC's views sit at the 3D view's top right, as on a part's page: the view runs to the window's foot, where a toast
+   would cover them. The PC and its labels keep clear of them at the top instead of the foot. */
+.pc-view .stage-card { --stage-foot: 0px; }
+.pc-view .stage-card .stage-slot { --fit-inset: 60px 4px 20px 4px; }
+.pc-view .stage-tools { top: 12px; right: 12px; bottom: auto; left: auto; transform: none; }
 /* A part that needs a look says so on its row, under its model. */
 .part-txt .part-look { justify-self: start; margin-top: 2px; font-size: 12px; }
 /* The first thing that needs a look, with its next step, over the list: for when the 3D view has no room for its card. */
@@ -165,6 +175,8 @@
 @media (max-width: 760px) {
   .stage-card .f-marks, .stage-card .f-issue { display: none; }
   .parts-lead { display: flex; }
+  /* Customize spans the view, solid, so it reads as its own panel over the PC. */
+  .customize { left: 12px; right: 12px; width: auto; background: var(--glass-solid); }
 }
 
 /* ---------- A part's page (PartPage.tsx) ----------
@@ -172,6 +184,8 @@
    across, the tabs, and the tab's body. The big 3D view only on the board's Slots and Cables and the card's Ports. */
 .part-page { gap: 20px; }
 .part-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px 32px; padding-bottom: 4px; }
+/* A part that shows its picture on some tabs keeps its row as tall as the picture on all of them. */
+.part-head.can-thumb { grid-template-rows: minmax(160px, auto); }
 .part-head-text { display: grid; gap: 6px; min-width: 0; }
 .part-kind { margin: 6px 0 0; color: var(--text-3); font: var(--t-label); }
 .part-head h1:focus { outline: none; }
@@ -184,7 +198,6 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 :is(div.part-status.is-look p, p.part-status.is-look)::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--look); transform: translateY(-1px); }
 /* The small picture of the part, drawn from the same 3D scene, still. */
 .part-thumb { position: relative; width: 220px; height: 160px; overflow: hidden; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
-.part-thumb.is-big { width: 100%; max-width: 360px; height: 240px; }
 .part-thumb .stage-slot { position: absolute; inset: 0; --fit-inset: 12px; }
 
 /* The lede: a sentence carrying the part's readings, with a quiet ruled list of facts at its right. */
@@ -195,6 +208,8 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-hl-ends { position: relative; height: 16px; margin-top: 4px; color: var(--text-3); font-size: 12px; line-height: 16px; }
 .part-hl-ends > span { position: absolute; top: 0; white-space: nowrap; }
 .part-hl-limit { padding-right: 2px; }
+/* Its room while the Heat tab has it: the line (20px) and its ends (4px and 16px). */
+.part-hl.is-off { height: 40px; }
 
 .part-tabs { gap: 24px; margin: 4px 0 0; box-shadow: inset 0 -1px 0 var(--line); }
 .part-tabs button { height: 44px; padding: 0; font-size: 14px; }
@@ -257,13 +272,20 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .batt-story { margin: 0; max-width: 64ch; color: var(--text-2); font-size: 14px; line-height: 1.5; }
 
 @media (max-width: 1100px) {
-  .part-split > .part-stage, .part-split > .part-side { grid-column: 1 / -1; }
+  /* Stacked, the twelve columns' gaps alone would be wider than a small phone. */
+  .part-split { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .part-split > .part-stage, .part-split > .part-side { grid-column: auto; }
   .part-split > .part-stage { position: relative; top: auto; height: clamp(320px, 56dvh, 520px); }
 }
 @media (max-width: 760px) {
+  /* A part alone in 3D is a picture: short, so its figures start on the first screen. The board's slots and the card's
+     ports are what the page is about, so they keep the room. */
+  .part-split > .part-stage { height: clamp(200px, 32dvh, 280px); }
+  .part-page:is([data-part="motherboard"], [data-part="gpu"]) .part-split > .part-stage { height: clamp(320px, 56dvh, 520px); }
   .part-head { grid-template-columns: minmax(0, 1fr); }
-  .part-thumb { grid-row: 1; width: 100%; height: 120px; }
-  .part-thumb.is-big { height: 200px; max-width: none; }
+  /* No small picture over the title on a phone, where it pushed the tabs down on some tabs: the big view is a tab away. */
+  .part-head.can-thumb { grid-template-rows: none; }
+  .part-thumb { display: none; }
   .part-tabs { gap: 20px; scroll-margin-top: calc(var(--stick) + 4px); }
   .spec-grid { grid-template-columns: minmax(0, 1fr); }
   .part-cols { grid-template-columns: minmax(0, 1fr); }

@@ -4,8 +4,9 @@
    largest thing on the first screen, with its main parts in a quiet list low beside it. No pills: one filled button, and plain words elsewhere. */
 
 /* ----- The bar ----- */
-.page-head.f-head { flex-wrap: nowrap; align-items: center; gap: 16px 24px; padding: 22px 0 6px; }
-.page-head.f-head > .f-title { gap: 3px; }
+/* The buttons drop under the greeting once the greeting would be narrower than its line, so it never squeezes into a column. */
+.page-head.f-head { flex-wrap: wrap; align-items: center; gap: 16px 24px; padding: 22px 0 6px; }
+.page-head.f-head > .f-title { flex: 1 1 260px; gap: 3px; }
 .f-head h1 { font: 600 28px/1.15 var(--font); letter-spacing: -.025em; }
 .f-head .f-verdict { margin: 0; color: var(--text-2); font: 400 15px/1.4 var(--font); letter-spacing: 0; }
 .f-head-tools { flex: none; gap: 6px; margin-right: 0; }

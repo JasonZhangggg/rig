@@ -147,7 +147,7 @@
 .mn-open-icon svg { fill: none; }
 .mn-title-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color 160ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .mn-title-link:hover { text-decoration-color: currentColor; } }
-.mn-rel-title { min-width: 0; color: var(--text-2); font-size: 13px; font-weight: 500; }
+.mn-rel-title { min-width: 0; color: var(--text-2); font-size: 13px; font-weight: 500; line-height: inherit; }
 .mn-read { align-self: flex-start; }
 .mn-add-own { align-self: flex-start; }
 .mn-count { color: var(--text-3); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
