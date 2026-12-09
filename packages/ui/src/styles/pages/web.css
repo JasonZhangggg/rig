@@ -16,7 +16,9 @@
 .pcl-art svg { width: 18px; height: 18px; }
 .pcl-name { min-width: 0; display: grid; gap: 1px; }
 .pcl-name b { overflow: hidden; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
-.pcl-name span { overflow: hidden; color: var(--text-3); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+/* What the PC is wraps rather than cut, so the Windows version always shows; it breaks before Windows, not inside it. */
+.pcl-name span { color: var(--text-3); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.pcl-os { display: inline-block; }
 .pcl-sum { min-width: 0; color: var(--text-2); font-size: 13px; }
 .pcl-row > .chip { justify-self: start; }
 .pcl-health { display: grid; justify-items: end; gap: 1px; }

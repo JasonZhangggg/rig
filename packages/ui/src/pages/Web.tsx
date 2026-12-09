@@ -28,7 +28,7 @@ export function Web() {
             // The whole row opens the PC. Open is its one button, for the keyboard and screen readers; its press reaches the row.
             <li key={x.id} className="pcl-row" onClick={open}>
               <span className="pcl-art"><PCArt pc={x} /></span>
-              <span className="pcl-name"><b>{x.name}</b><span>{x.nickname}, {x.os}</span></span>
+              <span className="pcl-name"><b>{x.name}</b><span>{x.nickname}, <span className="pcl-os">{x.os}</span></span></span>
               <span className="pcl-sum">{x.summary}</span>
               <span className={`chip${x.online ? " ok" : ""}`}>{seenLabel(x)}</span>
               <span className="pcl-health"><b className="num">{x.health}</b><span>health</span></span>
