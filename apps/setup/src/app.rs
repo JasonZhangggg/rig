@@ -20,8 +20,8 @@ use crate::sys;
 use crate::work;
 
 const PAGE: &str = include_str!(concat!(env!("OUT_DIR"), "/index.html"));
-/// --bg in packages/ui/src/styles/tokens.css, so the window never flashes white.
-const BG: (u8, u8, u8, u8) = (0xF2, 0xF0, 0xEC, 0xFF);
+/// --ground in packages/ui/src/styles/tokens.css, the page's own ground, so the window never flashes another colour.
+const BG: (u8, u8, u8, u8) = (0xF5, 0xF5, 0xF7, 0xFF);
 
 enum Kind {
     Install(Payload),
