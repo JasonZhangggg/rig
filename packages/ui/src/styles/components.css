@@ -473,7 +473,7 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 
 /* ---------- Change cards: what a command reads, runs and touches ---------- */
 .chip.tier-red { color: var(--red-text); }
-.btn.danger { background: var(--red); border-color: var(--red); color: var(--paper); font-weight: 500; }
+.btn.danger { background: var(--red); border-color: var(--red); color: var(--on-red); font-weight: 500; }
 @media (hover: hover) and (pointer: fine) { .btn.danger:not(:disabled):hover { background: var(--red-text); border-color: var(--red-text); } }
 
 .cc-facts, .cc-record { display: grid; gap: 14px; min-width: 0; }
