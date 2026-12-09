@@ -7,6 +7,12 @@
 }
 .shell-fpanel.mini .fp-frame { grid-template-columns: 56px minmax(0, 1fr); }
 #main:focus { outline: none; }
+/* The first Tab stop on every page: out of sight until it has focus, then a small card in the corner. */
+.skip-link {
+  position: fixed; z-index: 200; top: 8px; left: 8px; display: inline-flex; align-items: center; height: var(--ctl); padding: 0 14px;
+  border-radius: var(--r-btn); background: var(--raised, var(--surface)); box-shadow: var(--shadow-menu); color: var(--text); font-size: 13px; font-weight: 500; text-decoration: none;
+}
+.skip-link:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* --stick is where a page's own sticky parts rest: just under its bar. */
 /* Inside the page, the quiet fill is a step off the ground; inside a card it is a step off the card (components.css). */
 .fp-main {

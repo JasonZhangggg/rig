@@ -238,6 +238,8 @@ export function Sidebar({ children }: { children: ReactNode }) {
     : r === "changes" && changes > 0 ? <em className="fp-count" title={changes === 1 ? "1 change you haven't seen" : `${changes} changes you haven't seen`}>{changes}</em> : null;
   return (
     <div className={`shell-fpanel${mini ? " mini" : ""}`}>
+      {/* The page is a route in the hash, so the link moves focus itself rather than change the hash. */}
+      <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to the page</a>
       <div className="fp-frame">
         <header className="fp-top">
           <span className="fp-logo" aria-hidden="true">R<i /></span>

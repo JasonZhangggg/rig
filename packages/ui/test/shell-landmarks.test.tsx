@@ -18,6 +18,20 @@ describe("the frame around every page", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+  it("starts with a link that skips the sidebar and puts focus on the page, without leaving it", async () => {
+    location.hash = "#logs";
+    render(<RigApp client={new DemoClient()} />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Logs" })).toBeTruthy();
+    const skip = screen.getByRole("link", { name: "Skip to the page" });
+    // First in the page, ahead of the sidebar's controls.
+    const first = document.querySelector("a[href], button");
+    expect(first).toBe(skip);
+    fireEvent.click(skip);
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+    expect(location.hash).toBe("#logs");
+    expect(screen.getByRole("heading", { level: 1, name: "Logs" })).toBeTruthy();
+  });
+
   it("announces the sidebar as the main navigation", async () => {
     render(<RigApp client={new DemoClient()} />);
     const nav = await screen.findByRole("navigation", { name: "Main" });
