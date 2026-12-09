@@ -140,20 +140,25 @@ describe("Search", () => {
     expect(seen.at(-1)).toBe(lit);
   });
 
-  it("opens a Settings section while Settings is already open, and doesn't open it again next time", async () => {
+  it("jumps to a Settings section while Settings is already open, and doesn't jump there again next time", async () => {
+    const jumps: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { jumps.push(this.id); };
     render(<RigApp client={new DemoClient()} />);
     await open("settings");
-    await screen.findByRole("region", { name: "Appearance" });
-    expect(screen.queryByRole("region", { name: "About" })).toBeNull();
+    await screen.findByRole("region", { name: "About" });
     fireEvent.click(searchButton());
     fireEvent.change(screen.getByRole("textbox", { name: "Search" }), { target: { value: "version" } });
     fireEvent.click(within(screen.getByRole("dialog", { name: "Search" })).getByRole("button", { name: /^About/ }));
-    expect(await screen.findByRole("region", { name: "About" })).toBeTruthy();
+    await waitFor(() => expect(jumps.at(-1)).toMatch(/about/));
+    const about = screen.getByRole("region", { name: "About" });
+    expect(document.activeElement).toBe(within(about).getByRole("heading", { level: 2, name: "About" }));
 
     await open("overview");
+    jumps.length = 0;
     await open("settings");
-    expect(await screen.findByRole("region", { name: "Appearance" })).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "About" })).toBeNull();
+    await screen.findByRole("region", { name: "Appearance" });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(jumps).toEqual([]);
   });
 });
 

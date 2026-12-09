@@ -1,4 +1,4 @@
-// The sections of Settings, in order, the ones people change most first, shown one at a time. A new
+// The sections of Settings, in order, the ones people change most first, all on one page. A new
 // section is one entry here: the page, its side list and the Ctrl K search all read this list.
 
 import type { ComponentType } from "react";

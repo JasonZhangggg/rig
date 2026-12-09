@@ -18,7 +18,7 @@ async function open(route: string) {
   await act(async () => { location.hash = route; window.dispatchEvent(new HashChangeEvent("hashchange")); });
 }
 
-/** Settings shows one section at a time: picks one from the Settings sidebar and returns it. */
+/** Picks a section from the Settings sidebar and returns it. */
 async function section(name: string) {
   const nav = await screen.findByRole("navigation", { name: "Settings sections" });
   fireEvent.click(within(nav).getByRole("button", { name }));
@@ -36,12 +36,10 @@ describe("Settings", () => {
     fireEvent.click(within(side).getByRole("menuitem", { name: "Settings" }));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const main = await screen.findByRole("main");
-    // Settings opens on its first section, its title under a small "Settings".
+    // Settings is one page: its title, then every section under its own.
     expect(await within(main).findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
-    expect(within(main).getByRole("heading", { level: 2, name: "Appearance" })).toBeTruthy();
+    expect(within(main).getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Appearance", "Units", "Notifications", "Account", "Your data", "About"]);
     await section("Account");
-    expect(within(main).getByRole("heading", { level: 2, name: "Account" })).toBeTruthy();
-    expect(within(main).queryByRole("heading", { name: "Appearance" })).toBeNull();
     expect(within(main).getByText("demo@rig.app")).toBeTruthy();
     expect(within(main).getByText(/demo account, so it can't be deleted/)).toBeTruthy();
     expect((within(main).getByRole("button", { name: "Delete account" }) as HTMLButtonElement).disabled).toBe(true);
@@ -49,8 +47,8 @@ describe("Settings", () => {
   });
 
   // Settings had a column of section names, each with a line ("How Rig's AI runs on this device."), beside the
-  // settings: three columns with the sidebar. Now each name titles its own screen, a line under it only where it helps.
-  it("titles each section's screen with its name, a line under it only where the settings don't say it", async () => {
+  // settings: three columns with the sidebar. Now each name titles its section, a line under it only where it helps.
+  it("titles each section with its name, a line under it only where the settings don't say it", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await open("settings");
@@ -65,17 +63,33 @@ describe("Settings", () => {
     expect(screen.queryByText("Who's signed in.")).toBeNull();
   });
 
-  it("shows one section at a time, from its top, with the keyboard on its title", async () => {
-    const scrolled = vi.fn();
-    window.scrollTo = scrolled as unknown as typeof window.scrollTo;
+  it("shows every section on one page, and the sidebar jumps straight to the one picked with the keyboard on its title", async () => {
+    const jumps: [string, ScrollIntoViewOptions | boolean | undefined][] = [];
+    Element.prototype.scrollIntoView = function (this: Element, o?: ScrollIntoViewOptions | boolean) { jumps.push([this.id, o]); };
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await open("settings");
     await screen.findByRole("region", { name: "Appearance" });
+    expect(screen.getByRole("region", { name: "Notifications" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "About" })).toBeTruthy();
     const notes = await section("Notifications");
-    expect(screen.queryByRole("region", { name: "Appearance" })).toBeNull();
-    expect(scrolled).toHaveBeenLastCalledWith(0, 0);
+    expect(jumps).toHaveLength(1);
+    expect(jumps[0][0]).toBe(notes.id);
+    // A jump, not a glide: no smooth scrolling.
+    expect(jumps[0][1]).toEqual({ block: "start" });
     expect(document.activeElement).toBe(within(notes).getByRole("heading", { level: 2, name: "Notifications" }));
+    expect(screen.getByRole("navigation", { name: "Settings sections" }).querySelector('[aria-current="location"]')?.textContent).toBe("Notifications");
+  });
+
+  it("opens at the section in its address", async () => {
+    const jumps: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { jumps.push(this.id); };
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    await open("settings/data");
+    const data = await screen.findByRole("region", { name: "Your data" });
+    await waitFor(() => expect(jumps).toEqual([data.id]));
+    expect(screen.getByRole("region", { name: "Appearance" })).toBeTruthy();
   });
 
   it("swaps the sidebar for its sections while open, marks the one picked, and goes back to the page before", async () => {
@@ -202,21 +216,16 @@ describe("Settings", () => {
     expect(out.machines[0].events.length).toBeGreaterThan(0);
   }, 15000);
 
-  it("opens on the list of its sections on a phone, and each section has the way back to it", async () => {
+  it("shows every section on one page on a phone too, with no list to open first", async () => {
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width: 760px"), media: q, addEventListener() {}, removeEventListener() {} }));
     try {
       render(<RigApp client={new DemoClient()} />);
       await screen.findByText(/Things to look at/i);
       await open("settings");
       const main = await screen.findByRole("main");
-      expect(await within(main).findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
-      const list = within(within(main).getByRole("navigation", { name: "Settings sections" }));
-      const units = list.getByRole("link", { name: /^Units/ });
-      expect(units.getAttribute("href")).toBe("#settings/units");
-      expect(list.getByRole("link", { name: /^Appearance/ })).toBeTruthy();
-      await open("settings/units");
-      expect(await within(main).findByRole("heading", { level: 2, name: "Units" })).toBeTruthy();
-      expect(within(main).getByRole("link", { name: "All settings" }).getAttribute("href")).toBe("#settings");
+      expect(await within(main).findByRole("region", { name: "Appearance" })).toBeTruthy();
+      expect(within(main).getByRole("region", { name: "Units" })).toBeTruthy();
+      expect(within(main).queryByRole("link", { name: "All settings" })).toBeNull();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -244,8 +253,11 @@ describe("Settings", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Delete account…" }));
     const box = screen.getByRole("group", { name: "Delete your account?" });
     expect(within(box).getByText(/All 4 PCs on it, with their recorded history/)).toBeTruthy();
-    // Sections show one at a time, so the copy is a link to its own section, not "below".
-    expect(within(box).getByRole("link", { name: "Download my data" }).getAttribute("href")).toBe("#settings/data");
+    // The copy is a link that jumps to its section.
+    const jumps: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { jumps.push(this.id); };
+    fireEvent.click(within(box).getByRole("link", { name: "Download my data" }));
+    expect(jumps).toEqual([screen.getByRole("region", { name: "Your data" }).id]);
     const go = within(box).getByRole("button", { name: "Delete my account" }) as HTMLButtonElement;
     expect(go.disabled).toBe(true);
     const input = within(box).getByLabelText("Type DELETE to confirm");
@@ -328,13 +340,12 @@ describe("Settings", () => {
     expect(within(about).getByText(/^Rig \d/)).toBeTruthy();
   });
 
-  it("puts the settings people change most first, and gives the rarely needed ones a screen of their own", async () => {
+  it("puts the settings people change most first, and the rarely needed ones at the end", async () => {
     render(<RigApp client={new DemoClient()} />);
     await open("settings");
     await screen.findByRole("region", { name: "Appearance" });
     const nav = within(screen.getByRole("navigation", { name: "Settings sections" }));
     expect(nav.getAllByRole("button").map((b) => b.textContent).slice(0, 4)).toEqual(["Appearance", "Units", "Notifications", "Account"]);
-    expect(screen.queryByText(/^Rig \d/)).toBeNull();
     const about = await section("About");
     expect(within(about).getByText(/^Rig \d/)).toBeTruthy();
   });

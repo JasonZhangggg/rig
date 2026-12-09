@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { DELETE_WORD } from "@rig/core";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
+import { focusSection } from "./focus";
 import { SettingRow, SettingsGroup } from "./parts";
 
 export function AccountSection() {
@@ -92,7 +93,7 @@ function DeleteAccount() {
         <li>Every sign-in, including the Rig app on your PCs</li>
       </ul>
       {client.kind === "desktop" && <p>What this {word} keeps on its own disk stays, and Rig keeps working here signed out.</p>}
-      <p>Want a copy first? <a href="#settings/data">Download my data</a>.</p>
+      <p>Want a copy first? <a href="#settings/data" onClick={(e) => { e.preventDefault(); focusSection("data"); }}>Download my data</a>.</p>
       <div className="field">
         <label className="label" htmlFor="delete-confirm">Type {DELETE_WORD} to confirm</label>
         <input className="input" id="delete-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
