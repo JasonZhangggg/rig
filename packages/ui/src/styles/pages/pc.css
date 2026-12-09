@@ -157,6 +157,11 @@
 .stage-tools .btn { gap: 6px; }
 .stage-tools .btn svg { width: 16px; height: 16px; flex: none; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .fp-main .stage-tools { background: var(--glass-solid); } }
+/* My PC's views sit at the 3D view's top right, as on a part's page: the view runs to the window's foot, where a toast
+   would cover them. The PC and its labels keep clear of them at the top instead of the foot. */
+.pc-view .stage-card { --stage-foot: 0px; }
+.pc-view .stage-card .stage-slot { --fit-inset: 60px 4px 20px 4px; }
+.pc-view .stage-tools { top: 12px; right: 12px; bottom: auto; left: auto; transform: none; }
 /* A part that needs a look says so on its row, under its model. */
 .part-txt .part-look { justify-self: start; margin-top: 2px; font-size: 12px; }
 /* The first thing that needs a look, with its next step, over the list: for when the 3D view has no room for its card. */
