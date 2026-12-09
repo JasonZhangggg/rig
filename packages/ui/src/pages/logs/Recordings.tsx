@@ -45,7 +45,7 @@ export function Recordings() {
         const title = result(r, inUnit);
         return (
           <Row key={r.id} name={title} title={title}
-            meta={r.state === "done" ? r.reason : `${stateWord[r.state]} · ${r.reason}`}
+            meta={r.state === "done" ? r.reason : `${stateWord[r.state]}. ${r.reason}`}
             figure={<RowFigure value={r.startedAt != null ? shortDay(r.startedAt) : "Not yet"} word={minutes(r.minutes)} />}
             action={<Open id={r.id} name={r.reason} />} />
         );
@@ -66,7 +66,7 @@ export function CustomLogs() {
         const state = c.state === "ended" ? "Ended" : c.state === "paused" ? "Paused" : c.state === "error" ? "Not working" : "Logging";
         return (
           <Row key={r.id} name={c.spec.label} title={c.spec.label}
-            meta={`${state} · ${c.spec.by === "chat" ? "set up in chat" : "set up by you"} ${dateText(new Date(c.spec.createdAt), { month: "short", day: "numeric" })} · ${c.total.toLocaleString("en-US")} ${c.total === 1 ? "entry" : "entries"}`}
+            meta={`${state}, ${c.total.toLocaleString("en-US")} ${c.total === 1 ? "entry" : "entries"}. ${c.spec.by === "chat" ? "Set up in chat" : "Set up by you"} ${dateText(new Date(c.spec.createdAt), { month: "short", day: "numeric" })}`}
             action={<Open id={r.id} name={c.spec.label} />} />
         );
       })}

@@ -99,7 +99,7 @@ describe("navigation", () => {
     expect(palette.getByRole("button", { name: /^Manuals and drivers On My PC/ })).toBeTruthy();
     // Rig's own log file, asked for in plain words, leads to where its folder opens.
     fireEvent.change(search, { target: { value: "open logs folder" } });
-    fireEvent.click(palette.getByRole("button", { name: /^About Settings/ }));
+    fireEvent.click(palette.getByRole("button", { name: /^About In Settings/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
   });
 

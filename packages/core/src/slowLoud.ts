@@ -183,7 +183,7 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
     add({
       id: "cpu-hot-rest", score: 95, noisy: true, likely: true,
       title: "Processor is hot while barely working",
-      evidence: `${r(cpuT)}°C at ${pctOf(cpuLoad)} busy · limit ${cpuLim}°C`,
+      evidence: `${r(cpuT)}°C at ${pctOf(cpuLoad)} busy, limit ${cpuLim}°C`,
       why: laptop
         ? "A processor at rest should run well under its limit. On a laptop that points at the cooling: dust in the fan, vents blocked by a soft surface, or a fan that stopped."
         : "A processor at rest should run well under its limit. That points at the cooler: a fan or pump that stopped, a cooler that came loose, or dried-out paste.",
@@ -231,7 +231,7 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
     add({
       id: `background-${what}`, score: bgTop.cpu >= 20 || driveToo ? 72 : 62, noisy: true,
       title: `${who} ${BG_DOING[what]}`,
-      evidence: `${bgTop.name} uses ${pctOf(bgTop.cpu)} of the processor${driveToo ? ` · drive ${pctOf(disk!)} busy` : ""}`,
+      evidence: `${bgTop.name} uses ${pctOf(bgTop.cpu)} of the processor${driveToo ? `, and the drive is ${pctOf(disk!)} busy` : ""}`,
       why: "This is Windows' own work. It usually finishes on its own, and the fans settle when it does.",
       step: { kind: "ask", label: "Ask about it", ask: `${who} ${BG_DOING[what]} on ${pc.name} (${bgTop.name}, ${pctOf(bgTop.cpu)} of the processor). Is that normal, and can I make it run at a better time?` },
     });
@@ -246,7 +246,7 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
     add({
       id: "gpu-busy", score: 70 + (loud ? 10 : 0), noisy: true,
       title: who ? `${who} keeps the graphics card at ${pctOf(gpuLoad)}` : `Graphics card is ${pctOf(gpuLoad)} busy`,
-      evidence: [top && top.gpu != null && `${top.name} uses ${pctOf(top.gpu)} of it`, temp, loud && fastest && `fans at ${rpm(fastest.rpm)}`].filter(Boolean).join(" · "),
+      evidence: [top && top.gpu != null && `${top.name} uses ${pctOf(top.gpu)} of it`, temp, loud && fastest && `fans at ${rpm(fastest.rpm)}`].filter(Boolean).join(", "),
       why: loud ? "The harder the card works, the faster its fans spin to keep it cool. Lower settings or a frame rate cap make it work less." : undefined,
       step: { kind: "ask", label: "Ask about settings", ask: who ? `${who} keeps my graphics card at ${pctOf(gpuLoad)} and the fans get loud. Which settings would make it quieter without losing much?` : `My graphics card is ${pctOf(gpuLoad)} busy. What's using it?` },
     });
@@ -260,7 +260,7 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
       add({
         id: "cpu-busy", score: 68 + (loud ? 8 : 0), noisy: true,
         title: who ? `${who} keeps the processor at ${pctOf(cpuLoad)}` : `Processor is ${pctOf(cpuLoad)} busy`,
-        evidence: [top && `${top.name} uses ${pctOf(top.cpu)} of it`, cpuT != null && `${r(cpuT)}°C`, loud && fastest && `fans at ${rpm(fastest.rpm)}`].filter(Boolean).join(" · "),
+        evidence: [top && `${top.name} uses ${pctOf(top.cpu)} of it`, cpuT != null && `${r(cpuT)}°C`, loud && fastest && `fans at ${rpm(fastest.rpm)}`].filter(Boolean).join(", "),
         step: { kind: "ask", label: "Ask about it", ask: who ? `${who} keeps my processor at ${pctOf(cpuLoad)}. Is that normal, and how do I calm it down?` : `My processor is ${pctOf(cpuLoad)} busy. What's using it?` },
       });
     }
@@ -323,7 +323,7 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
       add({
         id: "battery-power", score: busyNow ? 70 : 52, noisy: false,
         title: `On battery, the processor is capped at ${cap.dc}%`,
-        evidence: `Unplugged${at} · ${cap.dc}% on battery, ${cap.ac}% plugged in`,
+        evidence: `Unplugged${at}. Capped at ${cap.dc}% on battery, ${cap.ac}% plugged in`,
         why: `Windows' power plan holds the processor to ${cap.dc}% of its speed while the ${word} runs on battery. Lifting the cap makes it faster unplugged, and the charge runs down sooner.`,
         step: { kind: "fix", label: "Review change", fix: [{ kind: "power.maxProcessorState", ac: cap.ac, dc: 100 }], why: `On battery the processor is capped at ${cap.dc}%.` },
       });
@@ -334,7 +334,7 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
       add({
         id: "battery-power", score: busyNow ? 66 : 50, noisy: false,
         title: "On battery, Windows is saving power",
-        evidence: `Unplugged${at} · ${mode.saver ? `${saver} is on` : "Power mode is Best power efficiency"}`,
+        evidence: `Unplugged${at}. ${mode.saver ? `${saver} is on` : "Power mode is Best power efficiency"}`,
         why: plugHelps
           ? `To make the charge last, Windows holds the processor back while the ${word} runs on battery. Plugging in brings back full speed.`
           : `To make the charge last, Windows holds the processor back. The power mode is Best power efficiency plugged in too.`,
@@ -353,7 +353,7 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
     add({
       id: "built-in-graphics", score: 82, noisy: false,
       title: `${who} is running on the built-in graphics`,
-      evidence: [`${wrongChip.name} uses ${pctOf(wrongChip.builtIn!)} of the ${builtIn}`, card.asleep ? `${fast} asleep` : card.load != null ? `${fast} ${pctOf(card.load)} busy` : null].filter(Boolean).join(" · "),
+      evidence: [`${wrongChip.name} uses ${pctOf(wrongChip.builtIn!)} of the ${builtIn}`, card.asleep ? `the ${fast} is asleep` : card.load != null ? `the ${fast} is ${pctOf(card.load)} busy` : null].filter(Boolean).join(", and "),
       why: set
         ? `This ${word} has two graphics chips. ${who} is already set to use the ${fast}, which takes effect the next time it starts.`
         : `This ${word} has two graphics chips. Windows ran ${who} on the built-in ${builtIn}, which saves power but is much slower than the ${fast}. Setting it to use the ${fast} takes effect the next time ${who} starts.`,
@@ -368,7 +368,7 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
     add({
       id: "fans-fast", score: 55, noisy: true, likely: true,
       title: "Fans are fast while nothing is busy",
-      evidence: [upper(fanWords), cpuLoad != null && `processor ${pctOf(cpuLoad)} busy`, gpuLoad != null && `graphics card ${pctOf(gpuLoad)}`].filter(Boolean).join(" · "),
+      evidence: [upper(fanWords), cpuLoad != null && `processor ${pctOf(cpuLoad)} busy`, gpuLoad != null && `graphics card ${pctOf(gpuLoad)}`].filter(Boolean).join(", "),
       why: "With nothing busy or hot, dust in the fans or the fan settings are the likely cause.",
       step: { kind: "go", label: "See the fans", route: "pc", part: "fans" },
     });

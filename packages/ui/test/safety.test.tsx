@@ -41,7 +41,7 @@ describe("safe and up to date", () => {
     location.hash = "safety";
     render(<RigApp client={new DemoClient()} />);
     const rows = await rowsOf();
-    expect(within(rows[0]).getByText("Last update yesterday · restart to finish it")).toBeTruthy();
+    expect(within(rows[0]).getByText("Last update yesterday, restart to finish it")).toBeTruthy();
     // Whether the restart matters is said on the row, not behind Details: a row with nothing to do has no Details.
     expect(within(rows[0]).getByText(/Restart when it suits you\./)).toBeTruthy();
     expect(within(rows[0]).getByText("Fine:")).toBeTruthy();

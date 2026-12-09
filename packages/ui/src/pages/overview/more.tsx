@@ -195,8 +195,8 @@ export function DrivesWidget(props: WidgetProps) {
     return {
       key: d.model + d.volumes.join(),
       title: d.model,
-      meta: bits.join(" · "),
-      more: [d.lifeLeft != null && style !== "meters" ? `${d.lifeLeft}% life left` : null, d.writtenTb != null ? `${Math.round(d.writtenTb * 10) / 10} TB written` : null, d.volumes.length ? d.volumes.join(", ") : null].filter(Boolean).join(" · ") || undefined,
+      meta: bits.join(", "),
+      more: [d.lifeLeft != null && style !== "meters" ? `${d.lifeLeft}% life left` : null, d.writtenTb != null ? `${Math.round(d.writtenTb * 10) / 10} TB written` : null, d.volumes.length ? d.volumes.join(", ") : null].filter(Boolean).join(", ") || undefined,
       value: style === "meters" && d.lifeLeft != null ? `${d.lifeLeft}% left` : on(opts, "temps") && d.temp != null ? temp(d.temp, { mark: "degree" }) : d.lifeLeft != null ? `${d.lifeLeft}% left` : undefined,
       sev: d.health.sev,
       meter: style === "meters" && d.lifeLeft != null ? d.lifeLeft / 100 : undefined,
@@ -228,7 +228,7 @@ export function ChangesWidget(props: WidgetProps) {
   const lines: Line[] = list.map((c) => ({
     key: c.id,
     title: c.title,
-    meta: [ago(Date.parse(c.at)), on(opts, "who") ? (c.by === "you" ? "by you" : "by Rig") : null].filter(Boolean).join(" · "),
+    meta: [ago(Date.parse(c.at)), on(opts, "who") ? (c.by === "you" ? "by you" : "by Rig") : null].filter(Boolean).join(" "),
     more: c.why || undefined,
     value: c.status === "applied" ? "On" : "Undone",
     onClick: open,
@@ -269,7 +269,7 @@ export function EventsWidget(props: WidgetProps) {
     lines = [...kept].sort((a, b) => b.t - a.t).map((e: PCEvent, i) => ({
       key: `${e.t}-${i}`,
       title: eventTitle(e),
-      meta: `${ago(e.t)} · ${eventKinds.find((k) => k.kind === e.kind)?.one ?? "Windows error"}`,
+      meta: `${eventKinds.find((k) => k.kind === e.kind)?.one ?? "Windows error"}, ${ago(e.t)}`,
       sev: e.kind === "change" ? undefined : e.level === "critical" || e.kind === "crash" || e.kind === "shutdown" ? "bad" : "warn",
       onClick: open,
     }));
@@ -333,7 +333,7 @@ export function GamesWidget(props: WidgetProps) {
   const games = lib?.games ?? [];
   const lines: Line[] = games.map((g) => {
     const fps = on(opts, "fps") ? rates.get(g.name.toLowerCase())?.now : undefined;
-    const meta = [`${hours(g.hours)}`, `played ${ago(g.lastPlayed)}`, fps ? `${fps.avg} fps` : null].filter(Boolean).join(" · ");
+    const meta = [`${hours(g.hours)}`, `played ${ago(g.lastPlayed)}`, fps ? `${fps.avg} fps` : null].filter(Boolean).join(", ");
     const near = g.notes.some((n) => n.kind === "near-limit");
     return { key: g.name, title: g.name, meta, value: on(opts, "temps") && g.peak != null ? temp(g.peak, { mark: "degree" }) : undefined, sev: near ? "warn" : undefined, onClick: open };
   });
@@ -367,7 +367,7 @@ export function UpgradeWidget(props: WidgetProps) {
     const lines: Line[] = ideas.map((u) => ({
       key: u.title,
       title: u.title,
-      meta: [fitWords[u.fit], on(opts, "why") ? u.gain : null].filter(Boolean).join(" · "),
+      meta: [fitWords[u.fit], on(opts, "why") ? u.gain : null].filter(Boolean).join(", "),
       value: on(opts, "price") && u.price ? u.price : undefined,
       sev: pick?.idea.title === u.title && pick.pressing ? "warn" : undefined,
       onClick: open,
@@ -427,7 +427,7 @@ export function DriversWidget(props: WidgetProps) {
     return {
       key: id,
       title: d.installed,
-      meta: [shortType(p.type), on(opts, "dates") && d.note ? d.note.replace(/\.$/, "") : null].filter(Boolean).join(" · "),
+      meta: [shortType(p.type), on(opts, "dates") && d.note ? d.note.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase()) : null].filter(Boolean).join(", "),
       more: newer ? `${d.latest} is out` : undefined,
       value: newer ? "Newer one out" : undefined,
       sev: newer ? "warn" : undefined,
@@ -525,7 +525,7 @@ export function ManualsWidget(props: WidgetProps) {
     return {
       key: m.id,
       title: `${m.maker} ${m.model}`,
-      meta: [part ? shortType(part.type) : null, on(opts, "pages") && m.pageCount ? plural(m.pageCount, "page") : null].filter(Boolean).join(" · ") || undefined,
+      meta: [part ? shortType(part.type) : null, on(opts, "pages") && m.pageCount ? plural(m.pageCount, "page") : null].filter(Boolean).join(", ") || undefined,
       onClick: () => { if (part) set({ selected: m.part, tab: "manual" }); go(part ? "pc" : "manuals"); },
     };
   });

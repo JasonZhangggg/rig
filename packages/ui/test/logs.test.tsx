@@ -192,7 +192,7 @@ describe("Logs", () => {
     expect(details.getAttribute("aria-expanded")).toBe("true");
     expect(details.textContent).toBe("Hide");
     expect(body.hidden).toBe(false);
-    within(body).getByText(/^Logged by Application Error at \d+:\d+:\d+ [AP]M · event 1000$/);
+    within(body).getByText(/^Logged by Application Error at \d+:\d+:\d+ [AP]M as event 1000$/);
     within(body).getByText(/discord_voice\.node/);
     fireEvent.click(within(row).getByRole("button", { name: /^Ask/ }));
     await waitFor(() => expect(location.hash).toBe("#chat"));
@@ -361,7 +361,7 @@ describe("Logs", () => {
     within(readings).getByRole("heading", { name: "Last 5 minutes" });
     // What's on screen is not a recording, so it carries no record light.
     expect(within(readings).queryByText("Live")).toBeNull();
-    within(readings).getByText(/^Live · a reading every 2 s$/);
+    within(readings).getByText(/^Live, a reading every 2 s$/);
     // Now, then the stretches back to the month.
     const spans = within(readings).getByRole("group", { name: "How far back" });
     expect(within(spans).getAllByRole("button").map((b) => b.textContent)).toEqual(["Now", "Hour", "Last night", "Day", "Week", "Month"]);

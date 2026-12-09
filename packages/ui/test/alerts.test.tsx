@@ -45,7 +45,7 @@ describe("alerts in Things to look at", () => {
     const list = await todo();
     expect(await list.findByText("Graphics card runs hotter than it used to")).toBeTruthy();
     // The row says its title, the reading it's about and what to do.
-    expect(list.getByText(/^\d+° in .+ · usual \d+°$/)).toBeTruthy();
+    expect(list.getByText(/^\d+° in .+, usually \d+°$/)).toBeTruthy();
   });
 
   it("puts the most severe first and leaves out the issues an alert already covers", async () => {
@@ -85,7 +85,7 @@ describe("alerts in Things to look at", () => {
     render(<RigApp client={demoWith([hot])} />);
     const list = await todo();
     expect(await list.findByText("Graphics card is staying at its 190°F limit")).toBeTruthy();
-    expect(list.getByText("192° now · limit 190°")).toBeTruthy();
+    expect(list.getByText("192° now, limit 190°")).toBeTruthy();
     expect(list.queryByText(/°C/)).toBeNull();
     fireEvent.click(list.getByText("Graphics card is staying at its 190°F limit"));
     expect(await screen.findByText("My graphics card has been at 192°F for a while. What should I do?")).toBeTruthy();

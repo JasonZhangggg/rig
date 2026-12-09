@@ -74,7 +74,7 @@ describe("Home charts", () => {
     // Each row of pills is named once, where it sits, so there is no key to look up.
     for (const name of ["Peak", "Gaming", "Idle"]) expect(within(temps).getByText(name)).toBeTruthy();
     // One part from end to end, its own idle included, with its limit to judge the red day by.
-    expect(within(temps).getByText(/^Graphics card, each day, °C · limit 88°$/)).toBeTruthy();
+    expect(within(temps).getByText(/^Graphics card, each day, °C, limit 88°$/)).toBeTruthy();
     const fans = screen.getByRole("heading", { name: "Fans" }).closest("section")!;
     await waitFor(() => expect(fans.querySelectorAll("circle.pl-dot").length).toBeGreaterThan(0));
     expect(within(fans).getByText(/^Fastest fan every six hours, last 4 days$/)).toBeTruthy();

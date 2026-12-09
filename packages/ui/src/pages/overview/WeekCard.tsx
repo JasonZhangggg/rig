@@ -127,7 +127,7 @@ function Timeline({ days, style, grow }: { days: EveningDay[]; style: EveningsSt
                 {d.sessions.map((s, k) => <Mark key={s.from} s={s} axis={axis} on={t.on} day={d.day} room={rooms[k]} />)}
                 {/* A phone's lane is too narrow to write a name in its pill, so there the evening is a line of its own over them. */}
                 {style === "pills" && d.sessions.length > 0 && (
-                  <span className="pl-tl-line" aria-hidden="true">{d.sessions.map((s) => `${whatRan(s)} · ${shortFor(s.hours)}${s.kind === "hot" ? ", ran hot" : ""}`).join(", ")}</span>
+                  <span className="pl-tl-line" aria-hidden="true">{d.sessions.map((s) => `${whatRan(s)} for ${shortFor(s.hours)}${s.kind === "hot" ? ", ran hot" : ""}`).join(", ")}</span>
                 )}
                 {!d.sessions.length && <span className="pl-tl-none">{i === days.length - 1 ? "Nothing yet today" : "Nothing ran"}</span>}
               </span>

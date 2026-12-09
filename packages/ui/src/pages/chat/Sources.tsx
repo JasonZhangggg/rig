@@ -60,7 +60,7 @@ export function Sources({ sources }: { sources: Source[] }) {
       <span className="sources-head">Sources</span>
       {items.map((it, i) => (
         <Fragment key={it.key}>
-          {i > 0 && <span className="sources-dot" aria-hidden="true"> · </span>}
+          {i > 0 && <span className="sources-dot" aria-hidden="true">; </span>}
           <span className="source">{it.kind === "manual" ? <ManualItem item={it} /> : <OtherItem source={it.source} />}</span>
         </Fragment>
       ))}

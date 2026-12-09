@@ -101,7 +101,7 @@ function Group({ g, pointed, open, onToggle }: { g: UsageGroup; pointed: string 
               onPointerEnter={() => boardStage.hover([s.id])} onPointerLeave={() => boardStage.hover(ids)}
               onFocus={() => boardStage.hover([s.id])} onBlur={() => boardStage.hover([])}
               onClick={() => boardStage.focus(s.id)}>
-              {g.key === "headers" && kindWord(s.label) ? <>{kindWord(s.label)} · {s.name}</> : s.name || s.label}
+              {g.key === "headers" && kindWord(s.label) ? <>{kindWord(s.label)} ({s.name})</> : s.name || s.label}
             </button>
           ))}
         </div>

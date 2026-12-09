@@ -103,7 +103,7 @@ describe("Storage map", () => {
     // Only C: has a roomier drive to move to.
     const move = within(screen.getByRole("list", { name: "Move one thing to D:" }));
     expect(move.getByText("Move Baldur's Gate 3 to D:")).toBeTruthy();
-    expect(move.getByText("148 GB · most likely loads slower from a hard drive")).toBeTruthy();
+    expect(move.getByText("148 GB, most likely loads slower from a hard drive")).toBeTruthy();
     expect(move.getByText("+1")).toBeTruthy();
     fireEvent.click(move.getByRole("button", { name: "Details: Baldur's Gate 3" }));
     expect(move.getByText(/Move it from the launcher it came from/)).toBeTruthy();

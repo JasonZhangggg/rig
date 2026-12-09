@@ -10,6 +10,8 @@ import { alertIssue } from "../pages/shared";
 import { useDone } from "../pages/overview/done";
 
 // Settings isn't here: it opens from the account menu at the bottom.
+/** What kind of PC it is, to follow its name after a comma: "Atlas, desktop", "Pebble, ASUS laptop". */
+const kindWords = (nickname: string) => (/^[A-Z][a-z]/.test(nickname) ? nickname[0].toLowerCase() + nickname.slice(1) : nickname);
 const groups = (word: string): [string, Route[]][] => [[`Your ${word}`, ["overview", "pc", "logs"]], ["Fix problems", ["chat", "changes"]]];
 
 function useOutside(open: boolean, close: () => void) {
@@ -239,7 +241,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
       <div className="fp-frame">
         <header className="fp-top">
           <span className="fp-logo" aria-hidden="true">R<i /></span>
-          <span className="fp-brand-txt"><b>{label(homeOf(ui.route))}</b><small>{name} · {nickname}</small></span>
+          <span className="fp-brand-txt"><b>{label(homeOf(ui.route))}</b><small>{name}, {kindWords(nickname)}</small></span>
           <RecordingChip />
           <button type="button" className="fp-menu-btn" ref={phone.button} onClick={phone.show} aria-label="Open menu" aria-expanded={phone.shown}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 6h13M3.5 10h13M3.5 14h13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
@@ -257,9 +259,9 @@ export function Sidebar({ children }: { children: ReactNode }) {
               </div>
             ) : (
               <div className="fp-brand" ref={box}>
-                <button type="button" className="fp-brand-btn" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-haspopup="menu" aria-expanded={open} aria-label={`Rig ${name} · ${nickname}, switch ${word}`}>
+                <button type="button" className="fp-brand-btn" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-haspopup="menu" aria-expanded={open} aria-label={`Rig ${name}, ${kindWords(nickname)}, switch ${word}`}>
                   <span className="fp-logo" data-letter="R" aria-hidden="true"><i /></span>
-                  <span className="fp-brand-txt"><b>Rig</b>{" "}<small>{name} · {nickname}</small></span>
+                  <span className="fp-brand-txt"><b>Rig</b>{" "}<small>{name}, {kindWords(nickname)}</small></span>
                 </button>
                 <button type="button" className="fp-collapse" onClick={() => set({ sideMini: !mini })} aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}>
                   <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="3.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 4v12" stroke="currentColor" strokeWidth="1.5" /><path d={mini ? "M11.5 8.5 13 10l-1.5 1.5" : "M13 8.5 11.5 10l1.5 1.5"} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>

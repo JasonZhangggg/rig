@@ -67,7 +67,8 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
   const start = info.startedAt, end = info.finishedAt ?? info.endsAt ?? info.startedAt;
   const kind = info.id.startsWith("bg-a-") ? "Closer look" : info.background ? "Background log" : info.by === "rig" ? "Recording Rig started" : "Recording you started";
   const title = caught ? caught.title : info.state === "done" || info.state === "cancelled" ? logTitle(info) : info.reason;
-  const meta = (caught ? [sum?.games[0] ?? null, start != null ? `${dayName(start)}, ${clock(start)} to ${clock(end!)}` : null, kind] : [start != null ? `${dayName(start)}, ${clock(start)} to ${clock(end!)}` : null, sum?.games[0] ?? null, kind]).filter(Boolean).join(" · ");
+  const game = sum?.games[0];
+  const meta = `${kind}${game ? ` in ${game}` : ""}${start != null ? `, ${dayName(start)}, ${clock(start)} to ${clock(end!)}` : ""}`;
   const figs: { label: string; v: string; note?: string; look?: boolean; text?: boolean; /** How near its limit it got, to pick the hotter part. */ near?: number }[] = [];
   const temperOf = (f: (typeof figs)[number]) => f.near ?? -Infinity;
   if (sum) {
@@ -79,7 +80,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
     }
     // Three figures: the hottest part against its limit, the busiest app and the events. The other part is in the chart.
     if (figs.length > 1) figs.splice(0, figs.length, figs.reduce((a, b) => (temperOf(a) >= temperOf(b) ? a : b)));
-    if (top) figs.push({ label: "Busiest app", v: top.name.replace(/\.exe$/i, ""), text: true, note: `${top.cpuAvg}% CPU · ${gb(top.memMaxMb)}` });
+    if (top) figs.push({ label: "Busiest app", v: top.name.replace(/\.exe$/i, ""), text: true, note: `${top.cpuAvg}% CPU, ${gb(top.memMaxMb)}` });
     figs.push({ label: "Windows events", v: String(rec?.events.length ?? 0) });
   }
   // A closer look is Rig's own look at something that went wrong: its page says in a sentence whether heat played a part.

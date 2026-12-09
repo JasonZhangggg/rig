@@ -15,7 +15,7 @@ const markOf: Record<SafetyState, Mark> = { ok: "dot", look: "look", none: "holl
 
 /** "Nothing needs a look · checked 5 minutes ago". On the website the age is how old the PC's last upload is. */
 export function safetyHead(readAt: number | undefined, summary: string, now = Date.now()) {
-  return readAt == null ? "Not read yet" : `${summary} · checked ${ago(readAt, now)}`;
+  return readAt == null ? "Not read yet" : `${summary}, checked ${ago(readAt, now)}`;
 }
 
 export const SafetyTab = memo(function SafetyTab() {

@@ -58,7 +58,7 @@ export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack:
         <div>
           <button type="button" className="btn ghost sm gm-back" onClick={onBack}><Icon d="M12 4 6 10l6 6" />{backTo(route)}</button>
           <h1>{p.label}</h1>
-          <p className="rc-when">Custom log · {p.by === "chat" ? "set up in chat" : "set up by you"} {at(p.createdAt)} · {s.kind === "process" ? `${s.name} ` : ""}{probeWhen(p)} · {c.active ? "until" : "ran until"} {shortDay(info.finishedAt ?? p.expiresAt)}</p>
+          <p className="rc-when">Custom log, {p.by === "chat" ? "set up in chat" : "set up by you"} {at(p.createdAt)}. {c.active ? "Logs" : "Logged"} {s.kind === "process" ? `${s.name} ` : ""}{probeWhen(p)}, until {shortDay(info.finishedAt ?? p.expiresAt)}.</p>
         </div>
         <div className="gm-actions">
           <span className={`state-word ${tone}`}>{word}</span>

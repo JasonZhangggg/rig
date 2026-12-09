@@ -23,7 +23,7 @@ export function Progress({ r }: { r: RecordingInfo }) {
   return (
     <div className="rec-progress">
       <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(done * 100)} aria-label="Recording progress"><i style={{ transform: `translateX(${done * 100 - 100}%)` }} /></div>
-      <span className="num">Ends at {clock(r.endsAt)} · {left <= 1 ? "less than a minute left" : `${left} minutes left`} · {r.sampleCount} {r.sampleCount === 1 ? "reading" : "readings"}</span>
+      <span className="num">Ends at {clock(r.endsAt)}, {left <= 1 ? "less than a minute left" : `${left} minutes left`}, {r.sampleCount} {r.sampleCount === 1 ? "reading" : "readings"}</span>
     </div>
   );
 }
@@ -57,7 +57,7 @@ export function RecordingCard({ request }: { request: RecordingRequest }) {
         {state === "failed" && <p className="muted">{live?.error ?? "No readings came in. Start a new recording, and if it fails again, restart Rig."}</p>}
       </div>
       <div className="proposal-foot">
-        <span className="faint">Only reads · changes nothing on {pc.name}</span>
+        <span className="faint">Only reads. Changes nothing on {pc.name}.</span>
         {finished ? (
           <>
             <button className="f-link" type="button" onClick={() => openRecording(request.id)}>Open the recording</button>

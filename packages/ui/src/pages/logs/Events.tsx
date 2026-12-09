@@ -45,11 +45,11 @@ export function EventRow({ e, seconds, fresh, caught, times }: { e: PCEvent; sec
   return (
     <Row fresh={fresh} name={title} title={title} time={seconds ? clockSec(e.t) : clock(e.t)} at={new Date(e.t).toISOString()}
       mark={serious(e) ? "look" : "dot"} markLabel={kindWord(e.kind)}
-      meta={times ? `${kindWord(e.kind)} · ${times}` : kindWord(e.kind)}
+      meta={times ? `${kindWord(e.kind)}, ${times}` : kindWord(e.kind)}
       details={<>
         {e.message && <p className="muted">{e.message}</p>}
         {/* Who logged it, and the exact second, are for a closer read: the row says what it was. */}
-        <p className="faint ev-src">Logged by {e.source} at {clockSec(e.t)} · event {e.id}</p>
+        <p className="faint ev-src">Logged by {e.source} at {clockSec(e.t)} as event {e.id}</p>
       </>}
       action={<>{caught}<button type="button" className="btn sm" aria-label={`Ask about this event: ${title}`} disabled={data.answering} onClick={() => ask(question, { fresh: true })}>Ask</button></>} />
   );

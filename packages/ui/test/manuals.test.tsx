@@ -283,7 +283,7 @@ describe("Manuals", () => {
     fireEvent.click(screen.getByRole("button", { name: /Search or ask/ }));
     const palette = within(screen.getByRole("dialog", { name: "Search" }));
     fireEvent.change(palette.getByRole("textbox", { name: "Search" }), { target: { value: "memory slot" } });
-    expect(await palette.findByRole("button", { name: /^Memory slot order.*page 7/ })).toBeTruthy();
+    expect(await palette.findByRole("button", { name: /^Memory slot order.*Page 7 of the/ })).toBeTruthy();
   });
 
   it("shows the board's manual on the motherboard's Manual tab", async () => {

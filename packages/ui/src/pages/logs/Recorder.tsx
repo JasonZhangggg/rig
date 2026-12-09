@@ -176,7 +176,7 @@ export function RecorderLine() {
     act = <button type="button" className="fp-rec-act" disabled={rec!.busy} onClick={turnOn}>{rec!.busy ? "Waiting…" : "Restart"}</button>;
   } else return null;
 
-  const title = kind === "rec" ? `Recording · ${text}` : text;
+  const title = kind === "rec" ? `Recording, ${text}` : text;
   return (
     <>
       <a href="#logs" className="fp-rec-mini" title={title} onClick={open ? (e) => { e.preventDefault(); open!(); } : undefined}><Mark kind={kind} />{mini && <span>{mini}</span>}</a>

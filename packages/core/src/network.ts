@@ -292,7 +292,7 @@ export function networkFacts(r: NetworkReading): NetworkFact[] {
   const out: NetworkFact[] = [];
   const wifi = r.adapter?.kind === "wifi";
   if (wifi && r.wifi) {
-    out.push({ label: "Wi-Fi", value: `${r.wifi.signal}%`, sub: [r.wifi.band, wifiGeneration(r.wifi.radio)].filter(Boolean).join(" · ") || "Signal", look: r.wifi.signal < WEAK_SIGNAL });
+    out.push({ label: "Wi-Fi", value: `${r.wifi.signal}%`, sub: [r.wifi.band, wifiGeneration(r.wifi.radio)].filter(Boolean).join(", ") || "Signal", look: r.wifi.signal < WEAK_SIGNAL });
   } else if (r.adapter?.kind === "ethernet") {
     out.push({ label: "Cable", value: r.adapter.linkMbps != null ? linkSpeed(r.adapter.linkMbps) : "Connected", sub: "Link speed", look: r.adapter.linkMbps != null && r.adapter.linkMbps < 1000 });
   }

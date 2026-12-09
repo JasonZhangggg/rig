@@ -54,7 +54,7 @@ export function useFigureText() {
 export function figureLine(f: IssueFigure, fig: (value: number, unit: IssueFigure["unit"]) => string) {
   const head = [fig(f.value, f.unit), f.at].filter(Boolean).join(" ");
   if (!f.than) return head;
-  return f.than.label === "of" ? `${head} of ${fig(f.than.value, f.unit)}` : `${head} · ${f.than.label} ${fig(f.than.value, f.unit)}`;
+  return f.than.label === "of" ? `${head} of ${fig(f.than.value, f.unit)}` : `${head}, ${f.than.label === "usual" ? "usually" : f.than.label} ${fig(f.than.value, f.unit)}`;
 }
 
 const Prev = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5 7 10l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -177,7 +177,7 @@ export function StageMarks({ issues, heat, onOpen, onDone, card: withCard = true
             {/* Pointing at the pin names what it's about; pressing it opens the card with what to do. */}
             {!open && named === part && (
               <span className={`f-pin-tip ${tone(top.severity)}`} aria-hidden="true">
-                <small><i className={`f-dot ${tone(top.severity)}`} />{name} · {SEVERITY_WORD[top.severity]}</small>
+                <small><i className={`f-dot ${tone(top.severity)}`} />{SEVERITY_WORD[top.severity]} on the {name.toLowerCase()}</small>
                 <b>{list.length > 1 ? `${list.length} things to look at` : inUnit(top.title)}</b>
               </span>
             )}

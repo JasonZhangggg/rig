@@ -239,7 +239,7 @@ function statusLine(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"],
   if (id === "motherboard" || id === "board") {
     const bios = spec(part, "BIOS");
     // The board's page has no lede, so the line under its name carries the BIOS it runs and how warm it is.
-    return [bios ? `BIOS ${bios}` : null, temp].filter(Boolean).join(" · ") || null;
+    return [bios ? `BIOS ${bios}` : null, temp].filter(Boolean).join(", ") || null;
   }
   if (id === "ram") {
     // How much is in use leads the page as its sentence, so the line under the name is the slots it fills.
@@ -252,7 +252,7 @@ function statusLine(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"],
     const spinning = rpm.filter((f) => f.rpm > 0).length;
     const days = daysSince(pc.cleanedAt);
     const fans = !rpm.length ? null : spinning === rpm.length ? `${spinning} ${spinning === 1 ? "fan" : "fans"} spinning` : `${spinning} of ${rpm.length} fans spinning`;
-    return [fans, days == null ? null : days === 0 ? "cleaned today" : `cleaned ${days} ${days === 1 ? "day" : "days"} ago`].filter(Boolean).join(" · ") || null;
+    return [fans, days == null ? null : days === 0 ? "cleaned today" : `cleaned ${days} ${days === 1 ? "day" : "days"} ago`].filter(Boolean).join(", ") || null;
   }
   // The time left is a figure under the name, so the verdict is how far it charges.
   if (id === "battery" && pc.battery) return pc.battery.charge ? `${pc.battery.charge.line}.` : null;

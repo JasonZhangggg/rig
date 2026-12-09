@@ -193,7 +193,7 @@ describe("Upgrades", () => {
     const makers = within(screen.getByRole("group", { name: "Maker" }));
     fireEvent.click(makers.getByRole("button", { name: /G\.Skill/ }));
     expect(makers.getByRole("button", { name: /G\.Skill/ }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: "Filter · 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Filter (1)" })).toBeTruthy();
     expect(list().getAllByRole("listitem").every((li) => /G\.Skill/.test(li.textContent ?? ""))).toBe(true);
 
     // A search kept across kinds: "2 TB" matches drives, so the hint opens Storage with the search in place.
@@ -263,7 +263,7 @@ describe("Upgrades", () => {
     fireEvent.click(await rail().findByRole("button", { name: /Graphics card/ }));
     const chip = () => within(row(/RTX 5080/)).getByText(/Fits|Check first|Won't fit/).textContent;
     // What to check is said on the row, not only inside it.
-    expect(chip()).toBe("Check first · your power supply's wattage");
+    expect(chip()).toBe("Check first: your power supply's wattage");
     // A number no power supply has says what to type.
     fireEvent.change(screen.getByLabelText(/What wattage is yours/), { target: { value: "5" } });
     expect(screen.getByText("Type the watts printed on the label, like 750.")).toBeTruthy();

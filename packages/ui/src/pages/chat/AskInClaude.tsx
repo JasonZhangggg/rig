@@ -82,7 +82,7 @@ function FeedItem({ a }: { a: McpActivity }) {
       <div className="ac-line">
         <span className="ac-mark" aria-hidden="true" />
         <span className="ac-text">{a.text}</span>
-        <time className="ac-time" dateTime={a.at}>{appName(a.app)} · {dateText(new Date(a.at), { hour: "numeric", minute: "2-digit" })}</time>
+        <time className="ac-time" dateTime={a.at}>{appName(a.app)} at {dateText(new Date(a.at), { hour: "numeric", minute: "2-digit" })}</time>
       </div>
       {a.steps && <ol className="steps">{a.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
       {a.error && <p className="callout warn">{a.error}</p>}

@@ -213,7 +213,7 @@ export function TempsCard({ temps, name, style = "caps", days: count = 7, show, 
   // Every figure is the one part's, and its limit is the yardstick for the red one.
   const limit = limits?.[subject];
   const note = compact ? `${columns[subject][leadOf(series)]} each day, ${tempMark(unit)}`
-    : `${part}, ${count === 7 ? "each day" : `last ${count} days`}, ${tempMark(unit)}${limit ? ` · limit ${temp(limit, { mark: "degree" })}` : ""}`;
+    : `${part}, ${count === 7 ? "each day" : `last ${count} days`}, ${tempMark(unit)}${limit ? `, limit ${temp(limit, { mark: "degree" })}` : ""}`;
   return (
     <section className={`f-pane bl-temps${compact ? " compact" : ""}`} aria-busy={!temps || undefined}>
       <CardHead title={count === 7 ? "Temperatures this week" : "Temperatures, day by day"} note={note} figure={figure && any && peak != null ? { value: temp(peak, { mark: "degree" }), label: "Hottest", tone: "look" } : undefined} />

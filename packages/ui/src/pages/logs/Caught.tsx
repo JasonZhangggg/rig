@@ -182,7 +182,7 @@ function ChartSvg({ samples: all, caught, limit, w, compact, unit, name }: { sam
         )}
         <rect x={evX} y={pad.t - (compact ? 26 : 40)} width={barW} height={ih + (compact ? 26 : 40)} className="cg-moment" />
         <text x={right ? evX - 8 : evX + barW + 8} y={pad.t - (compact ? 14 : 26)} textAnchor={right ? "end" : "start"} className="cg-moment-t">
-          {clock(ev)} · {caught.moment}
+          {caught.moment} at {clock(ev)}
         </text>
         {!compact && <text x={right ? evX - 8 : evX + barW + 8} y={pad.t - 9} textAnchor={right ? "end" : "start"} className="cg-moment-s">{evLine2}</text>}
         {at && (

@@ -70,7 +70,7 @@ function OpenSlowLoud() {
     <div className="scrim" ref={box} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="sheet sl-sheet" role="dialog" aria-modal="true" aria-labelledby="sl-title" aria-busy={!answer}>
         <div className="sheet-head">
-          <span className="label">{pc.name} · {SLOW_LOUD_ASK}</span>
+          <span className="label">{pc.name}: {SLOW_LOUD_ASK}</span>
           <h2 id="sl-title" className="plain-h">{answer ? inUnit(answer.headline) : `Checking ${pc.name}…`}</h2>
           {answer?.asOf && <p className="muted">{answer.asOf}</p>}
         </div>

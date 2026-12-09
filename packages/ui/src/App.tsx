@@ -204,7 +204,7 @@ function Root() {
     if (ui.route !== "chat") pageTop();
   }, [where]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    document.title = ui.route !== "overview" && navItems.some(([r]) => r === ui.route) ? `${navLabel(ui.route, word)} · Rig` : "Rig";
+    document.title = ui.route !== "overview" && navItems.some(([r]) => r === ui.route) ? `${navLabel(ui.route, word)} – Rig` : "Rig";
   }, [ui.route, word]);
   const lastRoute = useRef(ui.route);
   useEffect(() => {

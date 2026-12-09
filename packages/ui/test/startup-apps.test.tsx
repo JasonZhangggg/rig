@@ -33,14 +33,14 @@ describe("Startup apps", () => {
     for (const n of ["Steam", "Discord", "Spotify", "Epic Games Launcher", "Adobe Creative Cloud"]) {
       expect(suggests.getByRole("switch", { name: n }).getAttribute("aria-checked")).toBe("false");
     }
-    expect(dialog.getAllByText("Game store and launcher · Off after review")).toHaveLength(2);
+    expect(dialog.getAllByText("Game store and launcher. Off after review")).toHaveLength(2);
     expect(dialog.getByRole("switch", { name: "NVIDIA Broadcast" }).getAttribute("aria-checked")).toBe("false");
     expect(dialog.getByText("Chat and meetings for work or school")).toBeTruthy();
     // Best left on is folded until asked for.
     expect(dialog.queryByRole("switch", { name: "OneDrive" })).toBeNull();
     fireEvent.click(dialog.getByRole("button", { name: /Best left on/ }));
     expect(dialog.getByRole("switch", { name: "OneDrive" }).getAttribute("aria-checked")).toBe("true");
-    expect(dialog.getByText("Keeps your files backed up to OneDrive · Best left on")).toBeTruthy();
+    expect(dialog.getByText("Keeps your files backed up to OneDrive. Best left on")).toBeTruthy();
     expect(dialog.getAllByRole("switch")).toHaveLength(9);
     expect(dialog.getByText(/Nothing changes until you approve the review/)).toBeTruthy();
     // The one filled button reviews the five.
@@ -64,7 +64,7 @@ describe("Startup apps", () => {
     fireEvent.click(dialog.getByRole("switch", { name: "Discord" }));
     fireEvent.click(dialog.getByRole("switch", { name: "NVIDIA Broadcast" }));
     expect(dialog.getByRole("switch", { name: "Discord" }).getAttribute("aria-checked")).toBe("true");
-    expect(dialog.getByText("Chat and voice for games · Fine to turn off")).toBeTruthy();
+    expect(dialog.getByText("Chat and voice for games. Fine to turn off")).toBeTruthy();
     // Flipping one back and forth leaves it as it was.
     fireEvent.click(dialog.getByRole("switch", { name: "Microsoft Teams" }));
     fireEvent.click(dialog.getByRole("switch", { name: "Microsoft Teams" }));
@@ -111,7 +111,7 @@ describe("Startup apps", () => {
     fireEvent.change(palette.getByRole("textbox", { name: "Search" }), { target: { value: "startup" } });
     fireEvent.click(palette.getByRole("button", { name: /^Startup apps/ }));
     const list = within(await screen.findByRole("dialog", { name: "Startup apps" }));
-    await waitFor(() => expect(list.getAllByText("Game store and launcher · Turned off")).toHaveLength(2));
+    await waitFor(() => expect(list.getAllByText("Game store and launcher. Turned off")).toHaveLength(2));
     expect(list.getByText(/3 of 9 start with Windows/)).toBeTruthy();
     expect((list.getByRole("button", { name: "Review changes" }) as HTMLButtonElement).disabled).toBe(true);
   });

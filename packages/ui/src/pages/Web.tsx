@@ -27,7 +27,7 @@ export function Web() {
           return (
             <li key={x.id} className="pcl-row">
               <span className="pcl-art"><PCArt pc={x} /></span>
-              <span className="pcl-name"><b>{x.name}</b><span>{x.nickname} · {x.os}</span></span>
+              <span className="pcl-name"><b>{x.name}</b><span>{x.nickname}, {x.os}</span></span>
               <span className="pcl-sum">{x.summary}</span>
               <span className={`chip${x.online ? " ok" : ""}`}>{seenLabel(x)}</span>
               <span className="pcl-health"><b className="num">{x.health}</b><span>health</span></span>

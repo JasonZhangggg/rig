@@ -94,7 +94,7 @@ function OpenCanItRun({ first }: { first: string }) {
     <div className="scrim" ref={box} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="sheet cr-sheet" role="dialog" aria-modal="true" aria-labelledby="cr-title" aria-busy={look.step === "looking" || facts === undefined}>
         <div className="sheet-head">
-          <span className="label">{pc.name} · {CAN_RUN_ASK}</span>
+          <span className="label">{pc.name}: {CAN_RUN_ASK}</span>
           <h2 id="cr-title" className="plain-h">{headline}</h2>
           {sub && <p className="muted">{sub}</p>}
         </div>
@@ -111,7 +111,7 @@ function OpenCanItRun({ first }: { first: string }) {
               <Rows label={`How ${pc.name} compares`}>
                 {answer.parts.map((p) => (
                   <Row
-                    key={p.part} name={p.label} title={p.yours} meta={<>{p.label}<span className={`cr-lv${p.level === "below" ? " look" : ""}`}> · {levelWords(p).filter(Boolean).join(" ")}</span></>}
+                    key={p.part} name={p.label} title={p.yours} meta={<>{p.label}<span className={`cr-lv${p.level === "below" ? " look" : ""}`}>, {levelWords(p).filter(Boolean).join(" ").toLowerCase()}</span></>}
                     tag={answer.holder === p.part && answer.verdict !== "well" && <span className="chip no-dot">Holds it back</span>}
                     figure={<Level p={p} />}
                     details={<PartDetails p={p} />}

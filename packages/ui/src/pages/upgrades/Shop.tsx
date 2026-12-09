@@ -20,7 +20,7 @@ function FitWord({ fit }: { fit: Fit }) {
   if (fit.verdict === "fits") return <span className="shop-fitw ok">Fits</span>;
   if (fit.verdict === "no") return <span className="shop-fitw no">Won't fit</span>;
   const why = checkWhat(fit);
-  return <span className="shop-fitw warn">Check first{why && <span className="shop-fitr"> · {why}</span>}</span>;
+  return <span className="shop-fitw warn">Check first{why && <span className="shop-fitr">: {why}</span>}</span>;
 }
 /** How many parts a kind shows before Show all. */
 const FIRST = 5;
@@ -298,7 +298,7 @@ function CategoryView({ cat, items, facts, store, demo, from, q, setQ, elsewhere
           placeholder={`Like ${searchHint[cat]}`} />
         <SortMenu sort={sort} setSort={setSort} />
         <button type="button" className="btn ghost sm shop-filter-btn" aria-expanded={filtering} aria-controls="shop-filters" onClick={() => setFiltering(!filtering)}>
-          Filter{filters ? <span className="num"> · {filters}</span> : null}
+          Filter{filters ? <span className="num"> ({filters})</span> : null}
         </button>
       </div>
       {filtering && (

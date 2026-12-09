@@ -59,7 +59,7 @@ describe("A fix card in Ask", { timeout: 20000 }, () => {
     fireEvent.click(within(await sheet()).getByRole("button", { name: "Apply 5 changes" }));
     const undo = await within(card).findByRole("button", { name: "Undo" }, { timeout: 3000 });
     expect(within(card).getByText("Applied")).toBeTruthy();
-    expect(within(card).getByText("5 changes · old values saved")).toBeTruthy();
+    expect(within(card).getByText("5 changes, old values saved")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(undo));
 
     fireEvent.click(undo);

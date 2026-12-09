@@ -6,7 +6,7 @@ import { clip, commandSays, lines, saidText, touchKind, touchName, touchShort, t
 export function Fact({ label, note, id, children }: { label: string; note?: string; id?: string; children: ReactNode }) {
   return (
     <div className="cc-fact">
-      <div className="cc-label" id={id}>{label}{note && <span className="faint"> · {note}</span>}</div>
+      <div className="cc-label" id={id}>{label}{note && <span className="faint"> ({note})</span>}</div>
       {children}
     </div>
   );
@@ -177,7 +177,7 @@ export function ScriptFold({ label, text, open }: { label: string; text: string;
   const id = useId();
   return (
     <details className="cc-fold" open={open}>
-      <summary><span id={id}>{label}</span> <span className="faint">· {lines(text)}</span></summary>
+      <summary><span id={id}>{label}</span> <span className="faint">({lines(text)})</span></summary>
       <Pre className="cc-script" text={text} labelledBy={id} />
     </details>
   );

@@ -116,7 +116,7 @@ export function GpuView({ intro = false }: { intro?: boolean }) {
       )}
       <div className="board-top">
         {no3d ? <p className="board-hint">This screen can't draw the card in 3D.</p> : <>
-          <p className="board-hint">Drag to turn · Right-drag to move · Ctrl + scroll to zoom</p>
+          <p className="board-hint">Drag to turn, right-drag to move, Ctrl + scroll to zoom</p>
           {Object.keys(marks).length > 0 && <p className="board-key" aria-hidden="true"><span><i className="is-used" />In use</span><span><i className="is-free" />Free</span>{some && <span><i className="is-some" />One of these is in use</span>}</p>}
         </>}
       </div>

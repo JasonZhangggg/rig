@@ -28,7 +28,7 @@ export function ScriptCard({ m }: { m: ChatMessage }) {
         {sc.error && <div className="callout warn" role="alert">{sc.error.startsWith("Rig couldn't") ? sc.error : `Rig couldn't set this up. ${sc.error}`} Nothing runs until you approve it again.</div>}
       </div>
       <div className="proposal-foot">
-        <span className="faint">Runs only if you approve · turn it off in Settings</span>
+        <span className="faint">Runs only if you approve. Turn it off in Settings.</span>
         {sc.status === "waiting" && (
           <>
             <button className="btn ghost sm" type="button" disabled={approving} onClick={() => declineScript(m.id)}>Not now</button>

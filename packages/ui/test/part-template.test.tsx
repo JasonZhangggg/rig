@@ -58,7 +58,7 @@ describe("Storage", () => {
   it("lists the drives beside them in 3D, and what's safe to clear as one total and the top three", async () => {
     await openPart(/Storage/);
     expect(screen.getByRole("region", { name: "3D view" }).closest(".part-split")!.querySelector(".part-side [aria-label='Drives']")).toBeTruthy();
-    expect(screen.getByText("2.6 TB free of 5.6 TB · both drives healthy")).toBeTruthy();
+    expect(screen.getByText("2.6 TB free of 5.6 TB, both drives healthy")).toBeTruthy();
     const drives = within(screen.getByRole("list", { name: "Drives" }));
     expect(drives.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Samsung SSD 990 PRO 2TB", "ST4000DM004-2U9104"]);
     // The drive's temperature isn't a figure on the page: it waits in the drive's Details.
@@ -144,7 +144,7 @@ describe("The motherboard", () => {
   it("says its temperature once, beside the BIOS it runs under its name, so the slots come up sooner", async () => {
     await openPart(/^Motherboard/);
     expect(document.querySelector(".part-lede")).toBeNull();
-    expect(screen.getByText(/^BIOS .+ · \d+°C$/)).toBeTruthy();
+    expect(screen.getByText(/^BIOS .+, \d+°C$/)).toBeTruthy();
     expect(screen.queryByText("Highest today")).toBeNull();
   });
 });

@@ -110,7 +110,7 @@ function updates(u: UpdateStatus | undefined, now: number, w: string): Check {
   if (u.restartPending && waited != null && waited >= RESTART_LOOK_DAYS) {
     const since = `${waited} days`;
     return {
-      state: "look", chip: "Restart waiting", line: `${lastLine} · waiting ${since}`,
+      state: "look", chip: "Restart waiting", line: `${lastLine}, waiting ${since} for a restart`,
       why: `An update installed ${since} ago and waits for a restart to finish. Until then it isn't protecting this ${w}.`,
       steps: "Save your work, then open Start, Power and choose Update and restart.",
       action: "Ask about it", ask: `A Windows update has waited ${since} for a restart. Is it safe to restart now, and what does it fix?`,
@@ -134,7 +134,7 @@ function updates(u: UpdateStatus | undefined, now: number, w: string): Check {
       },
     };
   }
-  const pending = u.restartPending ? " · restart to finish it" : "";
+  const pending = u.restartPending ? ", restart to finish it" : "";
   return {
     state: last != null ? "ok" : "unknown", line: `${lastLine}${pending}`,
     why: u.restartPending ? "Windows is up to date apart from one restart to finish an update. Restart when it suits you." : "Windows installs updates by itself. Rig checks that they keep coming.",
@@ -251,7 +251,7 @@ function backup(b: BackupStatus | undefined, now: number): Check {
   if (b.oneDrive?.length) parts.push(`OneDrive keeps ${list(b.oneDrive)}`);
   if (b.fileHistoryAt != null) parts.push(`File History copied ${agoWords(daysSince(b.fileHistoryAt, now))}`);
   if (parts.length) {
-    return { state: "ok", line: parts.join(" · "), why: "A copy of your files lives somewhere else, so a failed drive doesn't take them with it.", action, ask: "Is my backup enough if my drive fails?" };
+    return { state: "ok", line: parts.join(", and "), why: "A copy of your files lives somewhere else, so a failed drive doesn't take them with it.", action, ask: "Is my backup enough if my drive fails?" };
   }
   return {
     state: "none", line: "No File History or OneDrive folder backup",

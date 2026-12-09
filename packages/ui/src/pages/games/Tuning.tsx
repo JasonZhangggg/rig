@@ -17,7 +17,7 @@ export function Tuning({ game }: { game: Game }) {
   };
   return (
     <section className="card">
-      <div className="card-head"><h2>Settings to try</h2><span className="faint">{game.res} · {game.measured}</span></div>
+      <div className="card-head"><h2>Settings to try</h2><span className="faint">{game.res}. {game.measured}</span></div>
       <div className="game">
         {game.now ? (
           <div className="bars">

@@ -39,8 +39,8 @@ describe("Temperature range", { timeout: 40000 }, () => {
     for (const zone of ["Cool", "Normal", "Warm", "Near the limit"]) within(box).getByText(zone);
     const key = within(box).getByText("Hottest this week").closest("dl")!;
     // Past the limit in words, not only in red.
-    expect(key.textContent).toMatch(/Hottest this week90°C, yesterday · 2° past its limit/);
-    expect(key.textContent).toMatch(/Usual in games\d+ to \d+°C · \d+° to spare/);
+    expect(key.textContent).toMatch(/Hottest this week90°C, yesterday, 2° past its limit/);
+    expect(key.textContent).toMatch(/Usual in games\d+ to \d+°C, \d+° to spare/);
     expect(key.textContent).toMatch(/Usual at rest\d+ to \d+°C/);
   });
 

@@ -258,7 +258,7 @@ export function NativeWhat({ op, part, read, look }: { op: NativeOp; part: Nativ
     <>
       {part.where(op, read, look).map((w) => (
         <p key={w.label} className="cc-where-line">
-          <span className="cc-tag">{w.label}</span> <b>{w.value}</b>{w.note && <span className="faint"> · {w.note}</span>}
+          <span className="cc-tag">{w.label}</span> <b>{w.value}</b>{w.note && <span className="faint"> ({w.note})</span>}
           {w.full && w.full !== w.value && <Claim className="cc-where" text={w.full} max={96} />}
         </p>
       ))}
