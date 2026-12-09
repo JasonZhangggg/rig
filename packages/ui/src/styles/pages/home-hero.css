@@ -152,8 +152,10 @@
 .f-todo-row { padding: 10px 8px; border-radius: 8px; }
 .f-todo-list > li + li { position: relative; }
 .f-todo-list > li + li::before { content: ""; position: absolute; top: 0; left: 8px; right: 8px; height: 1px; background: var(--hair); }
-.f-todo-row b { font-size: 13.5px; }
-.f-todo-row small, .f-todo-row small.f-todo-fig { color: var(--text-3); font-size: 12.5px; line-height: 18px; }
+.f-todo-row b { font-size: 14px; }
+.f-todo-row small, .f-todo-row small.f-todo-fig { color: var(--text-3); font-size: 13px; line-height: 18px; }
+/* The next step under each item is a step, in ink, not one more grey line of detail. */
+.f-todo-row small.f-todo-act { color: var(--text); font-weight: 500; }
 .f-todo-ico::before { background: var(--text-3); }
 .f-todo-row:is(.warn, .bad) .f-todo-ico::before { background: var(--look); }
 .f-todo-asks { margin-top: 8px; padding-top: 10px; border-top-color: var(--hair); }
