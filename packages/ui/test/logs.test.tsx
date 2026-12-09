@@ -843,6 +843,24 @@ describe("Logs", () => {
     expect(head.textContent).toMatch(/^\d+°Lowest to highestLast\d+°$/);
   });
 
+  it("keeps the reading up when a finger lifts off a sensor chart, until a tap off the chart", () => {
+    const t0 = Date.now() - 60_000;
+    const points = Array.from({ length: 30 }, (_, k) => ({ t: t0 + k * 2000, v: [50 + (k % 4)] }));
+    const lanes = [{ title: "Temperatures", type: "temperature" as const, series: [{ i: 0, cls: "c-ink", name: "Processor" }] }];
+    function Chart() {
+      const [cursor, setCursor] = React.useState<number | null>(null);
+      return <Lanes points={points} lanes={lanes} t0={t0} t1={t0 + 58_000} cursor={cursor} onCursor={setCursor} rows={[{ last: 53, min: 50, max: 53 }]} />;
+    }
+    render(<Chart />);
+    const chart = screen.getByRole("img", { name: "Temperatures" });
+    fireEvent.pointerDown(chart, { clientX: 42 + 425, clientY: 8, pointerType: "touch" });
+    expect(screen.getByRole("status").textContent).toMatch(/Processor5\d°C$/);
+    fireEvent.pointerLeave(chart.closest(".ln")!, { pointerType: "touch" });
+    expect(screen.getByRole("status").textContent).toMatch(/Processor5\d°C$/);
+    fireEvent.pointerDown(document.body, { pointerType: "touch" });
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("keeps a live chart's pointer line under the pointer as the readings slide by", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
