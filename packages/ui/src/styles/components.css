@@ -350,9 +350,10 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
   .sh-keys { display: none; }
   .toast .btn { height: 44px; min-width: 64px; }
 }
-/* A new version of Rig is ready: a small card in the corner that never covers the page or takes focus. */
+/* A new version of Rig is ready: a small card in the corner that never covers the page or takes focus. It sits under
+   a dialog's scrim (50), since a dialog makes it inert and it would otherwise hide the dialog's own buttons. */
 .update-notice {
-  position: fixed; z-index: 55; right: 20px; bottom: max(20px, env(safe-area-inset-bottom, 0px)); width: min(340px, calc(100vw - 40px));
+  position: fixed; z-index: 45; right: 20px; bottom: max(20px, env(safe-area-inset-bottom, 0px)); width: min(340px, calc(100vw - 40px));
   display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 14px; border: 0; border-radius: var(--r-card);
   background: var(--raised, var(--surface)); box-shadow: 0 0 0 1px var(--line), var(--shadow-md);
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
