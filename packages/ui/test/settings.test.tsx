@@ -335,6 +335,14 @@ describe("Settings", () => {
     expect(within(folded).getByText("Signs in and syncs with https://rig.example.com/api")).toBeTruthy();
   });
 
+  it("says where Rig.log is when Windows won't open its folder", async () => {
+    render(<RigApp client={new DemoClient()} host={{ openLogs: () => Promise.reject(new Error("no explorer")) }} />);
+    await open("settings");
+    const about = await section("About");
+    fireEvent.click(within(about).getByRole("button", { name: "Open logs folder" }));
+    expect(await screen.findByText(/Couldn't open the logs folder\. Rig\.log is in %LOCALAPPDATA%\\app\.rig\.desktop\\logs\./)).toBeTruthy();
+  });
+
   it("finds the version in Ctrl K search", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
