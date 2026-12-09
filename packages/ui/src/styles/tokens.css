@@ -19,12 +19,12 @@
   /* A quiet fill on the ground itself, and the one inside a card. */
   --well: color-mix(in srgb, var(--text) 6%, var(--ground));
   --card-well: var(--surface-2);
-  --line: color-mix(in srgb, var(--text) 11%, var(--surface));
+  --line: #E3E3E3;
   /* A hairline: the quiet rule between rows and round cards. In this quiet, monochrome look it does the work a shadow would. */
-  --hair: color-mix(in srgb, var(--text) 8%, var(--surface));
+  --hair: #EBEBEB;
   /* A quiet fill for a chart's mark that holds ink words (an evening's session), and the mid grey a chart sets beside its ink. */
-  --quiet-fill: color-mix(in srgb, var(--text) 6%, var(--surface)); --ink-mid: color-mix(in srgb, var(--text) 47%, var(--surface));
-  --line-strong: color-mix(in srgb, var(--text) 19%, var(--surface));
+  --quiet-fill: #EFEFEF; --ink-mid: #8E8E8E;
+  --line-strong: #CFCFCF;
   --text: #0D0D0D;
   --text-2: #303030;
   /* The quietest words, Apple's secondary grey: AA (4.5:1) on the page, a card and a grouped inset. */
@@ -53,24 +53,24 @@
   --h-blue: #2457D6; --h-blue-text: #2A52C4;
   --h-indigo: #A26BDB; --h-indigo-text: #7140B0;
   --h-teal: #0F8A6E; --h-teal-text: #0B6B56;
-  --h-steel: #6C88A8; --h-steel-text: #3F5C78;
-  --h-navy: #2A3F7A; --h-navy-text: #2A3F7A;
+  --h-pink: #6C88A8; --h-pink-text: #3F5C78;
+  --h-yellow: #2A3F7A; --h-yellow-text: #2A3F7A;
   --h-gray: #5A5A5F; --h-gray-text: #48484C;
   --h-blue-tint: color-mix(in srgb, var(--h-blue) 14%, transparent);
   --h-indigo-tint: color-mix(in srgb, var(--h-indigo) 14%, transparent);
   --h-teal-tint: color-mix(in srgb, var(--h-teal) 14%, transparent);
   --h-green-tint: color-mix(in srgb, var(--h-green) 14%, transparent);
-  --h-navy-tint: color-mix(in srgb, var(--h-navy) 14%, transparent);
+  --h-yellow-tint: color-mix(in srgb, var(--h-yellow) 14%, transparent);
   --h-orange-tint: color-mix(in srgb, var(--h-orange) 14%, transparent);
   --h-red-tint: color-mix(in srgb, var(--h-red) 14%, transparent);
-  --h-steel-tint: color-mix(in srgb, var(--h-steel) 14%, transparent);
+  --h-pink-tint: color-mix(in srgb, var(--h-pink) 14%, transparent);
   --h-gray-tint: color-mix(in srgb, var(--h-gray) 14%, transparent);
   /* Each part keeps one hue on every screen: one cool family with no orange: blue processor, violet graphics card, teal memory, steel
      storage, navy fans, gray power. The motherboard and the case are gray. The -text shade is for words and figures in that hue. */
-  --p-cpu: var(--h-blue); --p-gpu: var(--h-indigo); --p-ram: var(--h-teal); --p-ssd: var(--h-steel);
-  --p-fans: var(--h-navy); --p-psu: var(--h-gray); --p-board: var(--h-gray); --p-case: var(--h-gray);
-  --p-cpu-text: var(--h-blue-text); --p-gpu-text: var(--h-indigo-text); --p-ram-text: var(--h-teal-text); --p-ssd-text: var(--h-steel-text);
-  --p-fans-text: var(--h-navy-text); --p-psu-text: var(--h-gray-text);
+  --p-cpu: var(--h-blue); --p-gpu: var(--h-indigo); --p-ram: var(--h-teal); --p-ssd: var(--h-pink);
+  --p-fans: var(--h-yellow); --p-psu: var(--h-gray); --p-board: var(--h-gray); --p-case: var(--h-gray);
+  --p-cpu-text: var(--h-blue-text); --p-gpu-text: var(--h-indigo-text); --p-ram-text: var(--h-teal-text); --p-ssd-text: var(--h-pink-text);
+  --p-fans-text: var(--h-yellow-text); --p-psu-text: var(--h-gray-text);
 
   /* Status: teal green is settled, red needs a look, grey ink is only worth knowing, a deeper red is a problem. */
   --good: #1B9670; --good-mark: var(--good); --good-text: #0F6E52; --good-bg: color-mix(in srgb, var(--good) 13%, var(--surface));
@@ -102,7 +102,7 @@
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look); --s-c: var(--expected);
   /* Words on a hue's solid: black, as the light solids are mid-tones that #111 and white both miss AA on. */
   --s-ink: #000000; --s-c-ink: var(--graphite);
-  --s-track: color-mix(in srgb, var(--shade) 10%, transparent); --s-dim: color-mix(in srgb, var(--shade) 7%, transparent); --s-edge: transparent;
+  --s-track: rgba(0, 0, 0, .10); --s-dim: rgba(0, 0, 0, .07); --s-edge: transparent;
 
   /* Glass: a panel that floats over the 3D PC or beside it, frosted white. Its fill alone meets contrast for every
      text color, so it reads the same where blur isn't drawn. The blur is small and on few layers. */
@@ -112,7 +112,7 @@
   --glass-blur: 14px;
   /* A frosted panel's corner over the 3D view: a hint, a key, the view's tools, the way back. Rounded, never a pill. */
   --r-glass: var(--r-menu);
-  --shadow-glass: 0 1px 2px color-mix(in srgb, var(--shade) 6%, transparent), 0 10px 30px color-mix(in srgb, var(--shade) 10%, transparent);
+  --shadow-glass: 0 1px 2px rgba(0, 0, 0, .06), 0 10px 30px rgba(0, 0, 0, .10);
 
   /* Type: hierarchy comes from size and weight, set with confidence: a page's name, the lede sentence that leads a
      page and carries its numbers, a section's title, a figure, and labels. Numbers are semibold and tabular, never
@@ -159,22 +159,22 @@
   --bar: 44px;
   --inset: 10px;
   --page-pad: 32px;
-  --scrim: color-mix(in srgb, var(--shade) 32%, transparent);
+  --scrim: rgba(0, 0, 0, .32);
   --gap: 12px;
   /* How far a small text button's words sit in from its edge (padding and border). A text button at a column's edge
      hangs out by this much, so its words line up with the text above it. */
   --hang: 11px;
   /* The same for a full-size text button, like a sheet's Close. */
   --hang-lg: 13px;
-  --shadow-sm: 0 1px 2px color-mix(in srgb, var(--shade) 5%, transparent);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .05);
   /* Under the page's panel, so it floats a little off the ground. */
-  --shadow-panel: 0 1px 2px color-mix(in srgb, var(--shade) 4%, transparent), 0 8px 28px color-mix(in srgb, var(--shade) 6%, transparent);
-  --shadow-md: 0 4px 16px color-mix(in srgb, var(--shade) 8%, transparent), 0 1px 3px color-mix(in srgb, var(--shade) 5%, transparent);
-  --shadow-lg: 0 16px 48px color-mix(in srgb, var(--shade) 14%, transparent), 0 2px 6px color-mix(in srgb, var(--shade) 6%, transparent);
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 28px rgba(0, 0, 0, .06);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .05);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, .14), 0 2px 6px rgba(0, 0, 0, .06);
   --shadow-card: none;
   --card: var(--surface);
-  /* What every other shadow is mixed from: near black, leaning toward the page's own tone so a shadow on Sand is warm. */
-  --shade: color-mix(in srgb, #000000 88%, var(--ground));
+  /* What every other shadow is mixed from. */
+  --shade: #000000;
   /* A menu, the Ctrl K box and a dialog: a hairline ring, then a soft lift. */
   --shadow-menu: 0 0 0 1px var(--line), 0 1px 2px color-mix(in srgb, var(--shade) 4%, transparent), 0 4px 10px color-mix(in srgb, var(--shade) 6%, transparent), 0 14px 32px -4px color-mix(in srgb, var(--shade) 12%, transparent);
   --shadow-dialog: 0 0 0 1px var(--line), 0 2px 4px color-mix(in srgb, var(--shade) 4%, transparent), 0 12px 24px color-mix(in srgb, var(--shade) 8%, transparent), 0 32px 64px -12px color-mix(in srgb, var(--shade) 24%, transparent);
@@ -233,7 +233,7 @@
    is already dark before the app starts. --raised and --primary-hover exist only here: in light the rules that read
    them fall back to what light always had. */
 :root[data-theme="dark"] {
-  --ground: #111113;
+  --ground: #000000;
   --band: #2C2C2E;
   --bg: #2C2C2E;
   --surface: #1C1C1E;
@@ -241,14 +241,14 @@
   --well: var(--surface);
   /* A plain button, a field and the picked part of a segmented control: a step up from the page, so they read as raised. */
   --raised: #3A3A3C;
-  --line: color-mix(in srgb, var(--text) 13%, var(--surface));
-  --line-strong: color-mix(in srgb, var(--text) 26%, var(--surface));
+  --line: #38383A;
+  --line-strong: #545458;
   --text: #F5F5F7;
   --text-2: #C7C7CC;
   --text-3: #A8A8AD;
   --accent: #2997FF; --accent-text: #000000;
-  --hair: color-mix(in srgb, var(--text) 8%, var(--surface));
-  --quiet-fill: color-mix(in srgb, var(--text) 7%, var(--surface)); --ink-mid: color-mix(in srgb, var(--text) 32%, var(--surface));
+  --hair: #2E2E30;
+  --quiet-fill: #2C2C2E; --ink-mid: #6E6E73;
   --primary: #F5F5F7;
   --primary-hover: #FFFFFF;
   --primary-text: #1D1D1F;
@@ -269,8 +269,8 @@
   --h-blue: #7397FF; --h-blue-text: #9DB6FF;
   --h-indigo: #DCA6F7; --h-indigo-text: #E3C2F8;
   --h-teal: #4CC7A6; --h-teal-text: #74D6BC;
-  --h-steel: #9DB2CC; --h-steel-text: #BACAD9;
-  --h-navy: #6670C8; --h-navy-text: #AEBAF0;
+  --h-pink: #9DB2CC; --h-pink-text: #BACAD9;
+  --h-yellow: #6670C8; --h-yellow-text: #AEBAF0;
   --h-gray: #C7C7CC; --h-gray-text: #D1D1D6;
 
   --good: #4FD1A5; --good-text: #6FDDB6;

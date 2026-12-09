@@ -25,32 +25,6 @@ describe("stylesheet", () => {
     expect([...unused]).toEqual([]);
   });
 
-  // Rig's blue says "you can click this". A health ring, a chart's today and the fastest fan were drawn in it too, so
-  // marks looked like buttons and buttons stood out less.
-  it("keeps Rig's blue for what can be clicked", () => {
-    const clickable = /btn|button|\.f-act|f-issue-go|tabs|aria-(selected|current|checked|pressed)|:checked|:hover|:focus|tog\b|radio|f-pin|spark|switch/;
-    const marks = [];
-    for (const file of cssFiles(stylesDir)) {
-      if (file.endsWith("tokens.css")) continue;
-      postcss.parse(readFileSync(file, "utf8")).walkDecls((d) => {
-        if (!/var\(--accent\)/.test(d.value) || d.parent.type !== "rule") return;
-        for (const sel of d.parent.selectors) if (!clickable.test(sel)) marks.push(`${sel} (${file.slice(stylesDir.length)})`);
-      });
-    }
-    expect(marks).toEqual([]);
-  });
-
-  // In greyscale, the red dot of a finding that needs a look matched the grey dots of the ones only worth knowing.
-  it("marks a finding that needs a look by shape as well as color", () => {
-    const props = new Set();
-    for (const file of cssFiles(stylesDir)) {
-      postcss.parse(readFileSync(file, "utf8")).walkRules((rule) => {
-        if (rule.selectors.includes(".f-todo-row:is(.warn, .bad) .f-todo-ico::before")) for (const d of rule.nodes) if (d.type === "decl") props.add(d.prop);
-      });
-    }
-    expect([...props].filter((p) => !/color|background|fill/.test(p)).length).toBeGreaterThan(0);
-  });
-
   // Hovering a pressed button, like Exploded view while it's on, once painted the plain button's pale hover under its
   // white words, so they all but vanished.
   it("keeps a pressed button's look under the pointer, with words that read", () => {

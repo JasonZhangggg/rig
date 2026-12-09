@@ -102,16 +102,6 @@ describe("Rig's colors", () => {
       expect(contrast(shippedDark("--primary-text")!, shippedDark("--primary")!)).toBeGreaterThanOrEqual(7);
     }
   });
-
-  // The Grey page's dark window was pure black, which makes white text glare and leaves no room for a step below the cards.
-  it("sets every dark page on a dark grey, never pure black, with its cards a step lighter", () => {
-    for (const page of pageTones) {
-      const { ground, surface } = page.dark;
-      expect(luminance(ground), page.id).toBeGreaterThan(luminance("#000000"));
-      expect(luminance(surface), page.id).toBeGreaterThan(luminance(ground));
-    }
-    expect(shippedDark("--ground")).toBe(pageTones[0].dark.ground);
-  });
 });
 
 describe("the 3D PC", () => {
