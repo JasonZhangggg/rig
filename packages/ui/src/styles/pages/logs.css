@@ -378,7 +378,9 @@
 .ln-search { position: relative; }
 .ln-find-picked { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
 .ln-find-picked .btn { margin-left: 4px; }
-.ln-find-menu { left: 0; right: 0; min-width: 300px; gap: 4px; transition: none; }
+/* It grows leftward from the box's right edge, which sits at the card's right, so the readings at its right stay on screen. */
+.ln-find-menu { left: auto; right: 0; min-width: 300px; gap: 4px; transition: none; }
+@media (max-width: 760px) { .ln-find-menu { left: 0; } }
 .ln-find-all, .ln-find-item { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 5px 8px; font-size: 13px; border-radius: var(--r-sm); cursor: pointer; }
 .ln-find-all { font-weight: 500; border-bottom: 1px solid var(--line); border-radius: var(--r-sm) var(--r-sm) 0 0; }
 .ln-find-all input, .ln-find-item input { width: 14px; height: 14px; margin: 0; flex: none; accent-color: var(--text); cursor: pointer; }
