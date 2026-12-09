@@ -45,7 +45,9 @@ describe("the AI picker", () => {
     expect(dialog.queryByRole("region", { name: /^Set up/ })).toBeNull();
     // No "Step 1 of 2" over a list that has steps of its own: the numbered steps are the only count.
     expect(dialog.queryByText(/Step \d of/)).toBeNull();
-    expect(dialog.getByText("Choose")).toBeTruthy();
+    // The question is the heading, with no small word over it saying the same.
+    expect(dialog.getByRole("heading", { name: "How should Rig's AI run?" }).previousElementSibling).toBeNull();
+    expect(dialog.queryByText("Choose")).toBeNull();
     expect(dialog.getByRole("button", { name: "Continue" }).className).toContain("primary");
 
     // Continue takes the suggested way to its own setup, the second step, which says what it is.
