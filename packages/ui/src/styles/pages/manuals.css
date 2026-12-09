@@ -12,8 +12,7 @@
 .mn-card { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; }
 .mn-card.compact { padding: 0; }
 .mn-title { font: var(--t-title); overflow-wrap: anywhere; }
-.mn-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--text-2); font-size: 13px; }
-.mn-meta span + span::before { content: ""; display: inline-block; width: 3px; height: 3px; margin: 0 10px 3px -7px; border-radius: 50%; background: var(--text-3); }
+.mn-meta { color: var(--text-2); font-size: 13px; }
 .mn-note { padding: 9px 12px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); font-size: 13px; }
 .mn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .mn-actions .danger { border-color: var(--red-text); background: transparent; color: var(--red-text); }
@@ -41,10 +40,6 @@
 .mn-row .mn-form, .mn-row .mn-confirm { max-width: 640px; }
 .mn-bar { max-width: 320px; height: 4px; }
 .mn-bar i { background: var(--data-mark); transition: transform 200ms linear; }
-/* In a row, the grey line wraps like a sentence, and each dot stays at the end of the words before it. */
-:is(.mn-row, .row-meta) .mn-meta { display: inline; }
-.row-meta .mn-meta { color: inherit; font-size: inherit; }
-:is(.mn-row, .row-meta) .mn-meta span + span::before { content: "\00a0\00a0\00b7\00a0\00a0\200b"; display: inline; width: auto; height: auto; margin: 0; border-radius: 0; background: none; color: var(--text-3); }
 /* Under 860px a row's buttons go under its grey line, as in the Changes list. */
 @media (max-width: 860px) {
   .mn-row-body { flex-basis: 100%; }

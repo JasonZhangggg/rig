@@ -90,9 +90,10 @@
 .switch span { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .switch b { font-size: 14px; font-weight: 500; }
 .switch small { color: var(--text-3); font-size: 13px; font-weight: 500; }
-.switch i { position: relative; width: 40px; height: 24px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); transition: background .18s; }
+/* Off, the track carries a ring in the text fields' edge grey, so it stands 3:1 off whatever it sits on. */
+.switch i { position: relative; width: 40px; height: 24px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-3) 76%, transparent); transition: background .18s, box-shadow .18s; }
 .switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--paper); box-shadow: var(--shadow-knob); transition: transform .18s var(--ease-out); }
-.switch[aria-checked="true"] i { background: var(--primary); }
+.switch[aria-checked="true"] i { background: var(--primary); box-shadow: none; }
 .switch[aria-checked="true"] i::after { background: var(--primary-text); }
 .switch[aria-checked="true"] i::after { transform: translateX(16px); }
 

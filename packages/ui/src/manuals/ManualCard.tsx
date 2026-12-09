@@ -68,7 +68,9 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
 
   // Each state of the card, in four pieces: one line saying where things stand, an aside under it,
   // the buttons, and what goes below. The Manuals tab lays them out as a row of a list; a part's Manual tab stacks them.
-  let line: ReactNode = null;
+  let line: string | null = null;
+  // With a manual, its facts read on after the part's name in a row: "Motherboard, 12 pages, from the maker".
+  let facts: string | null = null;
   let aside: ReactNode = null;
   let actions: ReactNode = null;
   let below: ReactNode = null;
@@ -107,7 +109,9 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
     const canOpen = m.indexed || !fileElsewhere;
     if (canOpen) openable = m;
     menu = <MoreMenu label={`More for the ${m.title}`} items={[{ label: "Replace with another PDF", run: pickReplacement }, { label: "Remove this manual", run: () => setConfirm(true), danger: true }]} />;
-    line = <><span>{pagesText(m)}</span><span>{m.source === "added" ? "Added from a file" : m.host ? `From ${m.host}` : "From the maker"}</span></>;
+    const from = m.source === "added" ? "added from a file" : m.host ? `from ${m.host}` : "from the maker";
+    facts = m.pageCount ? `${pagesText(m)}, ${from}` : `${from}, not read yet`;
+    line = facts[0].toUpperCase() + facts.slice(1);
     if (fileElsewhere) aside = <p className="mn-note">The file is on the device it was added on. {m.indexed ? "Search and the chat still use it." : "Open Rig there to read it."}</p>;
     if (outline) {
       if (!m.indexed && !fileElsewhere) actions = <button type="button" className="btn primary sm mn-read" onClick={() => void store.read(m)}>Read it so search and the chat can use it</button>;
@@ -142,7 +146,7 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
           <div className="mn-row-main">
             <div className="mn-row-body">
               <h3 className="mn-title">{modelName(target)}</h3>
-              <p className="mn-meta" role={status ? "status" : undefined}><span>{partName(target)}</span>{line && (typeof line === "string" ? <span>{line}</span> : line)}</p>
+              <p className="mn-meta" role={status ? "status" : undefined}>{facts ? `${partName(target)}, ${facts}` : line ? `${partName(target)}. ${line}` : partName(target)}</p>
             </div>
             {(actions || menu) && <div className="mn-row-acts">{actions}{menu}</div>}
           </div>
