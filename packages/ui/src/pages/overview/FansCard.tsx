@@ -138,23 +138,19 @@ function DotMatrix({ trend }: { trend: FanTrend }) {
 /** One bar per six-hour slice, as tall as its fastest fan. Slices without a reading keep only a tick on the baseline. */
 function SliceBars({ trend }: { trend: FanTrend }) {
   const t = useTip();
-  const gap = 12, h = 96;
-  const w = trend.columns.length * gap;
   return (
-    <svg className="pl-bars" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={describe(trend)}>
+    <div className="pl-bars" role="img" aria-label={describe(trend)}>
       {trend.columns.map((col, c) => {
         const on = lit(col.level, col.rpm);
         const band = !on ? "off" : on > ROWS - 2 ? "b" : on > 2 ? "a" : "c";
-        const bh = on ? Math.max(4, (col.level ?? 0) * h) : 2;
         return (
-          <g key={c} {...t.on(sliceTip(trend, c))}>
-            <rect x={c * gap} y={0} width={gap} height={h} className="pl-hit" />
-            <rect x={c * gap + 2} y={h - bh} width={gap - 4} height={bh} className={`pl-bar ${band}`} />
-          </g>
+          <span key={c} className={band} {...t.on(sliceTip(trend, c))}>
+            <i style={{ height: on ? `${Math.max(6, (col.level ?? 0) * 100)}%` : undefined }} />
+          </span>
         );
       })}
       {t.node}
-    </svg>
+    </div>
   );
 }
 
