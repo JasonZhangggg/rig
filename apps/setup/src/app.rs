@@ -44,6 +44,8 @@ struct View {
     recorder_off: bool,
     wiped: bool,
     error: String,
+    /// Try again can work: false when this setup has no installer inside it.
+    retry: bool,
 }
 
 enum Msg {
@@ -159,6 +161,7 @@ fn window(kind: Kind, exe: &Path) -> i32 {
         recorder_off: false,
         wiped: false,
         error: String::new(),
+        retry: true,
     };
     match &kind {
         Kind::Install(p) => {
@@ -171,6 +174,7 @@ fn window(kind: Kind, exe: &Path) -> i32 {
         Kind::Broken(why) => {
             view.screen = "error";
             view.error = why.clone();
+            view.retry = false;
         }
         Kind::Preview(_) => {}
     }

@@ -280,11 +280,12 @@ function screen(v) {
         ${foot(ver, btn("close", "Close", "ghost") + btn("open", "Open Rig", "primary"))}`;
     case "error":
     default:
+      // A setup with no installer inside can't try again; the words say to download it again.
       return `<div class="badge look">${icons.alert}</div>
         <h1>${install ? "Rig didn't install" : "Rig didn't uninstall"}</h1>
         <p class="lede">${esc(v.error || "Something stopped setup before it finished.")}</p>
         <div class="body"></div>
-        ${foot(ver, btn("close", "Close", "ghost") + btn("go", "Try again", "primary"))}`;
+        ${foot(ver, v.retry === false ? btn("close", "Close", "primary") : btn("close", "Close", "ghost") + btn("go", "Try again", "primary"))}`;
   }
 }
 
@@ -362,6 +363,7 @@ const SAMPLES = {
   "recorder-off": { mode: "install", screen: "done", version: "0.1.7", installed: null, recorderOff: true },
   newer: { mode: "install", screen: "newer", version: "0.1.7", installed: "0.1.8" },
   error: { mode: "install", screen: "error", version: "0.1.7", error: "Setup stopped before Rig was installed. Try again, and if it happens again, restart the PC first." },
+  broken: { mode: "install", screen: "error", version: "", retry: false, error: "This copy of Rig Setup has no installer inside it. Download Rig again from rigpc.app." },
   uninstall: { mode: "uninstall", screen: "welcome", version: "0.1.7", installed: "0.1.7", rigOpen: true },
   "uninstall-working": { mode: "uninstall", screen: "working", version: "0.1.7", installed: "0.1.7", progress: .6, step: "removing" },
   uninstalled: { mode: "uninstall", screen: "done", version: "0.1.7", wiped: false },
