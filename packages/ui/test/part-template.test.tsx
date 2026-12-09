@@ -221,10 +221,11 @@ describe("A part's page", () => {
 
   it("hides the small heat line while the Heat tab draws it in full", async () => {
     await openPart(/^Graphics card/);
+    const lede = document.querySelector<HTMLElement>(".part-lede")!;
     fireEvent.click(screen.getByRole("tab", { name: "Heat" }));
-    expect(document.querySelector(".part-hl")).toBeNull();
+    expect(within(lede).queryByRole("img")).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Manual" }));
-    expect(document.querySelector(".part-hl")).toBeTruthy();
+    expect(within(lede).getByRole("img").getAttribute("aria-label")).toMatch(/limit/);
   });
 
   it("starts another part on its own first tab when the address moves to it", async () => {

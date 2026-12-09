@@ -45,8 +45,9 @@ function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
       {say && (
         <div className="lede-main">
           <Lede>{say}</Lede>
-          {/* The Heat tab draws the same line with its scale and key, so the small one steps aside while it's open. */}
-          {tab !== "heat" && <PartHeatLine id={id} part={part} />}
+          {/* The Heat tab draws the same line with its scale and key, so the small one steps aside while it's open,
+              keeping its room so the tabs under it stay where they are. */}
+          <PartHeatLine id={id} part={part} off={tab === "heat"} />
         </div>
       )}
     </LedeBlock>
@@ -58,10 +59,11 @@ function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
  * rest and when busy, the week's hottest as a tick, and the reading now riding along it. Its cool end and its limit
  * are named under it, so the line reads without the Heat tab.
  */
-function PartHeatLine({ id, part }: { id: string; part: Part }) {
+function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean }) {
   const unit = useTempUnit();
   const read = useTempRange(rangePart(id), part.temp, part.limit);
   if (part.temp === undefined || !part.limit) return null;
+  if (off) return <div className="part-hl is-off" aria-hidden="true" />;
   const range = read?.range ?? null, peak = range?.peak;
   // From a little under the coolest thing on it to a little past the limit, as the Heat tab's ribbon runs.
   const coolest = Math.min(35, range?.resting?.low ?? 99, part.temp);
@@ -127,8 +129,9 @@ function pickTab(want: string, id: string, tabs: [string, string][]) {
   return tabs.some(([t]) => t === want) ? want : tabs.some(([t]) => t === alias) ? alias : tabs[0][0];
 }
 
-/** Parts the head shows a small picture of, on the tabs without the big view of it. */
-const THUMB = new Set(["cpu", "gpu", "case", "chassis", "board"]);
+/** Parts the head shows a small picture of, on the tabs without the big view of it. Their head keeps the picture's
+ *  height on every tab, so the tabs under it don't move as you switch. */
+const THUMB = new Set(["cpu", "gpu", "board"]);
 /** Parts whose first tab is the part alone in 3D beside its table, and that tab. */
 const SOLO: Record<string, string> = { cpu: "overview", ram: "overview", fans: "overview", psu: "overview", case: "overview", ssd: "drives" };
 
@@ -163,7 +166,7 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
   const thumb = THUMB.has(id) && !big;
   return (
     <div className={`page pc-page is-part part-page${big ? " has-stage" : ""}`} data-part={id}>
-      <PartHead part={part} id={id} thumb={thumb} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
+      <PartHead part={part} id={id} thumb={thumb} canThumb={THUMB.has(id)} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
       <PartLede id={id} part={part} tab={tab} />
       {tabs.length > 1 && tabList}
       <div className="part-body" role="tabpanel" aria-label={tabs.find(([t]) => t === tab)?.[1]}>
@@ -174,14 +177,14 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
 }
 
 /** The head: back to every part, what it is, its name, its one verdict, and for some a small picture of it. */
-function PartHead({ part, id, thumb, saysHere }: { part: Part; id: string; thumb: boolean; saysHere: (i: Issue) => boolean }) {
+function PartHead({ part, id, thumb, canThumb, saysHere }: { part: Part; id: string; thumb: boolean; canThumb: boolean; saysHere: (i: Issue) => boolean }) {
   // Picking a part moves the keyboard to its name, so what comes next is the part's own page.
   const h = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (document.activeElement === document.body || document.activeElement?.closest(".pc-side, .stage-card, .part-list")) h.current?.focus({ preventScroll: true }); }, [part.name]);
   // A page opened from its address (Back, a link) shows the part alone in the 3D scene too, for its picture.
   useEffect(() => { getStage().scene.select(id); }, [id]);
   return (
-    <div className={`page-head part-head${thumb ? " has-thumb" : ""}`}>
+    <div className={`page-head part-head${canThumb ? " can-thumb" : ""}`}>
       <div className="part-head-text">
         <button type="button" className="f-link part-back" onClick={() => getStage().scene.select(null)}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -192,7 +195,7 @@ function PartHead({ part, id, thumb, saysHere }: { part: Part; id: string; thumb
         <h1 ref={h} tabIndex={-1}>{id === "ssd" ? "Storage" : part.name}</h1>
         <PartStatus id={id} part={part} saysHere={saysHere} />
       </div>
-      {thumb && <div className={`part-thumb${id === "case" || id === "chassis" ? " is-big" : ""}`} aria-hidden="true"><StageSlot id="part-thumb" interactive={false} zoom={false} /></div>}
+      {thumb && <div className="part-thumb" aria-hidden="true"><StageSlot id="part-thumb" interactive={false} zoom={false} /></div>}
     </div>
   );
 }
