@@ -204,10 +204,14 @@ export function heatVerdict(sum: RecordingSummary, limits: { cpu?: number; gpu?:
   return `Heat may have played a part: the ${part} went ${by(under)} past its ${temp(p.limit)} limit.`;
 }
 
+/** An app's file name, free to break before its ".exe" on a narrow screen. */
+const appName = (name: string) => { const m = /^(.+)(\.exe)$/i.exec(name); return m ? <>{m[1]}<wbr />{m[2]}</> : name; };
+
 /** The busiest apps and what Windows logged, behind a toggle at the foot of a recording's page. */
 function MoreAbout({ rec, sum, active }: { rec: Recording; sum: RecordingSummary; active: boolean }) {
   const [more, setMore] = useState(false);
   const pc = useStillPC();
+  const gpu = sum.offenders.some((o) => o.gpuMax != null);
   return (
     <section className="lg-all" aria-labelledby="rec-more-h">
       <h2 id="rec-more-h" className="lg-h">
@@ -221,14 +225,20 @@ function MoreAbout({ rec, sum, active }: { rec: Recording; sum: RecordingSummary
             {sum.offenders.length > 0 && (
               <section className="rec-apps">
                 <h2>Busiest apps</h2>
-                <table className="kv rec-table">
-                  <thead><tr><th>App</th><th>Processor, typical</th><th>Processor, highest</th><th>Memory, most</th>{sum.offenders.some((o) => o.gpuMax != null) && <th>{graphicsWord(pc.kind)}, highest</th>}</tr></thead>
-                  <tbody>
-                    {sum.offenders.map((o) => (
-                      <tr key={o.name}><td>{o.name}</td><td className="num">{o.cpuAvg}%</td><td className="num">{o.cpuMax}%</td><td className="num">{gb(o.memMaxMb)}</td>{sum.offenders.some((x) => x.gpuMax != null) && <td className="num">{o.gpuMax != null ? `${o.gpuMax}%` : "–"}</td>}</tr>
-                    ))}
-                  </tbody>
-                </table>
+                {/* Each part named once over its figures, so the table fits a phone and its headings don't run together. */}
+                <div className="rec-apps-fit">
+                  <table className="kv rec-table rec-apps-table">
+                    <thead>
+                      <tr><th rowSpan={2} scope="col">App</th><th colSpan={2} scope="colgroup">Processor</th><th scope="col">Memory</th>{gpu && <th scope="col">{graphicsWord(pc.kind)}</th>}</tr>
+                      <tr><th scope="col">Typical</th><th scope="col">Highest</th><th scope="col">Most</th>{gpu && <th scope="col">Highest</th>}</tr>
+                    </thead>
+                    <tbody>
+                      {sum.offenders.map((o) => (
+                        <tr key={o.name}><td>{appName(o.name)}</td><td className="num">{o.cpuAvg}%</td><td className="num">{o.cpuMax}%</td><td className="num">{gb(o.memMaxMb)}</td>{gpu && <td className="num">{o.gpuMax != null ? `${o.gpuMax}%` : "–"}</td>}</tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </section>
             )}
 
