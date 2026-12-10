@@ -44,6 +44,25 @@ describe("Temperature range", { timeout: 40000 }, () => {
     expect(key.textContent).toMatch(/Usual at rest\d+ to \d+°C/);
   });
 
+  it("names three degrees under the ribbon, and Tab and the arrow keys read each mark on it", async () => {
+    const box = await openPart(/^Graphics card/);
+    // The zone words say what each stretch means, so the scale only needs its two ends and the limit.
+    const ticks = [...box.querySelectorAll(".trange-ticks span")].map((t) => t.textContent);
+    expect(ticks).toHaveLength(3);
+    expect(ticks[1]).toBe("88°");
+    const ribbon = within(box).getByRole("img");
+    expect(ribbon.getAttribute("tabindex")).toBe("0");
+    const card = () => document.querySelector(".tip")?.textContent;
+    fireEvent.keyDown(ribbon, { key: "ArrowRight" });
+    expect(card()).toMatch(/^Usual at rest\d+ to \d+°C$/);
+    fireEvent.keyDown(ribbon, { key: "ArrowRight" });
+    expect(card()).toMatch(/^Usual in games\d+ to \d+°C$/);
+    fireEvent.keyDown(ribbon, { key: "End" });
+    expect(card()).toMatch(/^Now\d+°C$/);
+    fireEvent.keyDown(ribbon, { key: "Escape" });
+    expect(card()).toBeUndefined();
+  });
+
   it("opens the part's day on Logs from See history", async () => {
     const box = await openPart(/^Graphics card/);
     fireEvent.click(within(box).getByRole("button", { name: "See history" }));
