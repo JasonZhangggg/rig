@@ -66,11 +66,18 @@ export function useMarkDone() {
   };
 }
 
-/** Opens an issue the way its row does, in the viewer's temperature unit. */
+/**
+ * Opens an issue the way its row does, in the viewer's temperature unit. One that opens as a question to Rig is then
+ * done: the answer is in the chat, so it leaves Things to look at, with Undo in the note that says so.
+ */
 export function useOpenIssue() {
   const ctx = useApp();
   const inUnit = useTempText();
-  return (i: Issue) => issueGo(i.ask ? { ...i, ask: inUnit(i.ask) } : i, ctx.pc, ctx);
+  const done = useMarkDone();
+  return (i: Issue) => {
+    issueGo(i.ask ? { ...i, ask: inUnit(i.ask) } : i, ctx.pc, ctx);
+    if (!i.fix && !i.open && i.go === "chat" && i.ask) done(i);
+  };
 }
 
 export const checkupQuestion = (name: string) => `Give ${name} a checkup. Is anything running hotter or slower than it should?`;

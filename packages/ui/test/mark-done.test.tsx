@@ -34,6 +34,19 @@ describe("Marking a finding done", () => {
     expect(Number(homeCount())).toBe(count);
   });
 
+  it("is done once you ask Rig about it, and Undo puts it back", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    const title = "Graphics card runs hotter than it used to";
+    const row = (await todo()).getAllByRole("button").find((b) => b.classList.contains("f-todo-row") && b.textContent!.includes(title))!;
+    expect(row.textContent).toContain("Ask about it");
+    fireEvent.click(row);
+    await vi.waitFor(() => expect(location.hash).toBe("#chat"));
+    expect(screen.getByText(`Marked done: ${title}`)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    location.hash = "";
+    expect(await titles()).toContain(title);
+  });
+
   it("stays done after Rig opens again", async () => {
     const title = "Graphics card runs hotter than it used to";
     const first = render(<RigApp client={new DemoClient()} />);
