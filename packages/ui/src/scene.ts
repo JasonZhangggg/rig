@@ -9,7 +9,7 @@ import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
 import { formatTemp, placeDrives, resolveBuild, type DrivePlace, type PC, type Part, type TempUnit } from "@rig/core";
 import { reducedMotion } from "./appearance";
 import { createSceneLabels, type LabelPoint } from "./sceneLabels";
-import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, makeCooler, makeFan, makeGpu, makeRam, mm, realMaterial, span, type Kit, type MakeMat, type MatOpts } from "./parts3d";
+import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, makeCooler, makeFan, makeGpu, makeRam, mm, openUp, realMaterial, span, type Kit, type MakeMat, type MatOpts } from "./parts3d";
 import { makeBoard } from "./board3d";
 import { bakeRoom, redrawOnRestore } from "./room3d";
 import { makeCase, makePsu } from "./case3d";
@@ -286,6 +286,13 @@ export function createScene(
   const fade = { kept: null as string | null, t: 0 };
   /** How much of an entry shows: all of the part that stays, less of the others as they fade. */
   const shownOf = (partId: string) => (!fade.kept || partId === fade.kept ? 1 : 1 - fade.t);
+  /** The part shown alone opens up once the rest of the PC has faded, so you can see inside it, and shuts again before
+   *  the rest comes back. openT is how far (0 shut, 1 open). */
+  let openT = 0, openId: string | null = null;
+  function applyOpen() {
+    const k = easeInOut(openT);
+    for (const e of state.entries) openUp(e.obj, e.partId === openId ? k : 0);
+  }
   const parts = (): Record<string, Part> => state.pc?.parts ?? {};
   const theme = (): SceneTheme => state.theme!;
 
@@ -811,6 +818,7 @@ export function createScene(
     keepPart(fade.kept);
     applyHighlights();
     applyExplode(true);
+    applyOpen();
     // What the camera fits to the stage: the PC's box and the turntable. The turntable's sides may run a little
     // past the box, under a page's text, so the PC itself can be bigger; its front edge always shows.
     // Only the parts' solid shapes count, not the glow around fans. The exploded view gets its own box, with every
@@ -975,12 +983,15 @@ export function createScene(
     const mine = state.entries.filter((e) => e.partId === id && e.obj.visible);
     if (!mine.length) return;
     _box.makeEmpty();
+    // Alone, a part opens up as the camera arrives, so frame it as it will be once open.
+    const alone = state.solo === id;
+    if (alone) for (const e of mine) openUp(e.obj, 1);
     for (const e of mine) _box.union(_part.setFromObject(e.obj));
+    if (alone) applyOpen();
     _box.getBoundingSphere(_sphere);
     let dir = camera.position.clone().sub(controls.target).normalize();
     // Alone, the part fills the stage by its own size, so a small drive shows as large as a graphics card;
     // the camera may come as close as it needs. In the PC, small parts keep a floor so the view doesn't dive in.
-    const alone = state.solo === id;
     // A tower's motherboard opens in its own close-up, which shows the board face on and filling the view:
     // fly to that same view, so the close-up fades in over a picture that already matches it.
     const board = alone && id === "motherboard" && state.pc?.kind === "tower";
@@ -1322,7 +1333,8 @@ export function createScene(
     }
     // The rest of the PC fades out over the first part of the flight to a picked part, so the part shows well before the
     // camera gets there, and fades back in as it's let go.
-    const fadeTo = state.solo ? 1 : 0;
+    // A part that's open shuts before the rest fades back in.
+    const fadeTo = state.solo || openT > 0 ? 1 : 0;
     const fading = fade.t !== fadeTo;
     if (fading) {
       const step = still ? 1 : dt * 5;
@@ -1339,6 +1351,17 @@ export function createScene(
       const v = camera.position.clone().sub(controls.target);
       v.applyAxisAngle(new THREE.Vector3(0, 1, 0), d);
       camera.position.copy(controls.target).add(v);
+    }
+    // Picking another part straight from this one: the old one has already gone, so it shuts at once.
+    if (openId && openId !== fade.kept) { openId = null; openT = 0; applyOpen(); }
+    const openTo = state.solo && fade.kept === state.solo && fade.t >= 0.6 ? 1 : 0;
+    if (openTo && !openId) openId = state.solo;
+    const opening = !!openId && openT !== openTo;
+    if (opening) {
+      const step = still ? 1 : openTo ? dt * 1.4 : dt * 3;
+      openT = openTo > openT ? Math.min(1, openT + step) : Math.max(0, openT - step);
+      applyOpen();
+      if (openT === 0) openId = null;
     }
     if (camAnim) {
       camAnim.t = Math.min(1, camAnim.t + (reducedMotion() ? 1 : dt * (camAnim.speed ?? 1.4)));
@@ -1359,10 +1382,10 @@ export function createScene(
     }
     const moved = controls.update();
     const wasMoving = inMotion;
-    inMotion = !!camAnim || dragging || exploding || fading || moved;
+    inMotion = !!camAnim || dragging || exploding || fading || opening || moved;
     if (wasMoving && !inMotion) settleHover();
     const now = performance.now();
-    if (moved || dragging || exploding || fading || turning) settleUntil = now + SETTLE_MS;
+    if (moved || dragging || exploding || fading || opening || turning) settleUntil = now + SETTLE_MS;
     const settling = now < settleUntil;
     const ambient = !still && awake() && (state.rotors.length > 0 || pulsing || (spin && !dragging));
     if (settling || (ambient && now - lastDraw >= AMBIENT_MS)) {
@@ -1385,7 +1408,7 @@ export function createScene(
     stats: () => ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     setPC(pc, t) {
       state.pc = pc; state.theme = t; state.selected = null; state.solo = null; controls.minDistance = 4;
-      fade.t = 0; fade.kept = null;
+      fade.t = 0; fade.kept = null; openT = 0; openId = null;
       rebuild(); resize(); frame(state.exploded, true);
       built = true;
       invalidate();
