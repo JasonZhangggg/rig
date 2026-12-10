@@ -7,7 +7,7 @@ import { makeFan, plainFan, type Kit } from "../src/parts3d";
 describe("pointing at a fan", () => {
   it("finds the fan wherever its blades are in their turn", () => {
     const rotors: THREE.Object3D[] = [];
-    const kit: Kit = { M: () => new THREE.MeshBasicMaterial(), spin: (r) => rotors.push(r), accent: "#ffffff", lite: true };
+    const kit: Kit = { M: () => new THREE.MeshBasicMaterial(), spin: (r) => rotors.push(r), accent: "#ffffff" };
     const size = 1.2;
     const fan = makeFan(kit, size, 0.25, plainFan("#222222"));
     const ray = new THREE.Raycaster();

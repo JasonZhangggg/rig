@@ -6,7 +6,7 @@ import { makeCooler, makeGpu, makeRam, openUp, plainFan, type Kit } from "../src
 // A part picked in the 3D PC is shown alone. It then opens up so you can see inside it: a graphics card's fan shroud
 // drops away from its fins, a tower cooler's fans lift off its fins, and a memory stick's heatspreader lifts off its chips.
 
-const kit: Kit = { M: () => new THREE.MeshBasicMaterial(), spin: () => {}, accent: "#ffffff", lite: true };
+const kit: Kit = { M: () => new THREE.MeshBasicMaterial(), spin: () => {}, accent: "#ffffff" };
 
 const moves = (o: THREE.Object3D | null): boolean => !!o && (!!o.userData.open || moves(o.parent));
 
