@@ -28,6 +28,14 @@ vi.mock("../src/boardScene", async (real) => ({
 }));
 
 const { RigApp } = await import("../src/App");
+// jsdom has no PointerEvent, so a pointer would carry no type; a mouse event with a pointer type stands in.
+if (!("PointerEvent" in window)) {
+  class PointerEvent extends MouseEvent {
+    pointerType: string;
+    constructor(type: string, init: PointerEventInit = {}) { super(type, init); this.pointerType = init.pointerType ?? "mouse"; }
+  }
+  Object.assign(window, { PointerEvent });
+}
 const { pinGroups } = await import("../src/boardScene");
 const { resolveBuild } = await import("@rig/core");
 
@@ -93,6 +101,21 @@ describe("The motherboard on My PC", () => {
     // Where the positions came from, in plain words, not a note about how they were made.
     expect(screen.getByText(/Positions on the drawing are close, not exact\./)).toBeTruthy();
     expect(screen.queryByText(/Placed by hand|traced/)).toBeNull();
+  });
+
+  it("says what's in a slot in a card, under the pointer or on Tab", async () => {
+    await openBoard();
+    const memory = group("Memory");
+    const used = within(memory).getByRole("button", { name: /^Memory slot A2 \(A2\): in use/ });
+    fireEvent.pointerEnter(used, { pointerType: "mouse" });
+    expect(document.querySelector(".tip")!.textContent).toMatch(/^Memory slot A2In use16 GB Corsair/);
+    fireEvent.pointerLeave(used, { pointerType: "mouse" });
+    expect(document.querySelector(".tip")).toBeNull();
+    const free = within(memory).getByRole("button", { name: /^Memory slot A1 \(A1\): free/ });
+    fireEvent.focus(free);
+    expect(document.querySelector(".tip")!.textContent).toBe("Memory slot A1Free");
+    fireEvent.blur(free);
+    expect(document.querySelector(".tip")).toBeNull();
   });
 
   it("lights a row's slots on the board while it's pointed at, and zooms in on a click", async () => {

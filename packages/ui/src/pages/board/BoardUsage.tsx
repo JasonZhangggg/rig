@@ -3,8 +3,17 @@ import type { SlotUse, UsageGroup } from "@rig/core";
 import { reducedMotion } from "../../appearance";
 import { boardStage, useBoardPointed, useBoardShape } from "./boardStage";
 import { useUsage } from "./BoardView";
+import { useTip, type TipContent } from "../../components/Tip";
 
 const stateName: Record<SlotUse["state"], string> = { used: "in use", free: "free", unknown: "Rig can't see it" };
+const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+
+/** A slot's card: its name, then what's in it, or whether it's free. */
+function slotTip(s: SlotUse, bySlot: boolean): TipContent {
+  if (!bySlot) return { title: s.label, note: "Rig can't tell which of these is in use" };
+  if (s.state === "used" && s.what) return { title: s.label, rows: [{ name: "In use", value: s.what }] };
+  return { title: s.label, note: cap(stateName[s.state]) };
+}
 
 /** What a header on the board is for, in a word, before the code printed beside it ("Front USB (JUSB3)"). */
 const headerWords: [RegExp, string][] = [[/USB/, "Front USB"], [/audio/i, "Audio"], [/RGB/, "Lights"], [/front panel/i, "Power button"], [/speaker/i, "Speaker"]];
@@ -84,6 +93,7 @@ export function BoardUsage() {
 
 function Group({ g, pointed, open, onToggle }: { g: UsageGroup; pointed: string | null; open: boolean; onToggle: () => void }) {
   const ids = g.slots.map((s) => s.id);
+  const t = useTip();
   const lit = pointed != null && ids.includes(pointed);
   const items = g.bySlot ? g.slots.filter((s) => s.state === "used" && s.what && g.key !== "power") : [];
   const count = g.used !== undefined && g.total !== undefined
@@ -95,15 +105,20 @@ function Group({ g, pointed, open, onToggle }: { g: UsageGroup; pointed: string 
       onEnter={() => boardStage.hover(ids)} onLeave={() => boardStage.hover([])}
       cells={g.slots.length > 0 && (
         <div className="bu-cells">
-          {g.slots.map((s) => (
-            <button key={s.id} type="button" className={`bu-cell is-${g.bySlot ? s.state : "unknown"}${pointed === s.id ? " is-lit" : ""}`}
-              aria-label={`${s.label}${s.name && s.name !== s.label ? ` (${s.name})` : ""}: ${g.bySlot ? stateName[s.state] : "Rig can't tell which"}${s.what ? `, ${s.what}` : ""}. Show on the board`}
-              onPointerEnter={() => boardStage.hover([s.id])} onPointerLeave={() => boardStage.hover(ids)}
-              onFocus={() => boardStage.hover([s.id])} onBlur={() => boardStage.hover([])}
-              onClick={() => boardStage.focus(s.id)}>
-              {g.key === "headers" && kindWord(s.label) ? <>{kindWord(s.label)} ({s.name})</> : s.name || s.label}
-            </button>
-          ))}
+          {g.slots.map((s) => {
+            const tip = t.on(slotTip(s, !!g.bySlot));
+            return (
+              <button key={s.id} type="button" className={`bu-cell is-${g.bySlot ? s.state : "unknown"}${pointed === s.id ? " is-lit" : ""}`}
+                aria-label={`${s.label}${s.name && s.name !== s.label ? ` (${s.name})` : ""}: ${g.bySlot ? stateName[s.state] : "Rig can't tell which"}${s.what ? `, ${s.what}` : ""}. Show on the board`}
+                onPointerEnter={(e) => { boardStage.hover([s.id]); tip.onPointerEnter(e); }} onPointerLeave={(e) => { boardStage.hover(ids); tip.onPointerLeave(e); }}
+                onPointerDown={tip.onPointerDown}
+                onFocus={(e) => { boardStage.hover([s.id]); tip.onFocus(e); }} onBlur={() => { boardStage.hover([]); tip.onBlur(); }}
+                onClick={() => boardStage.focus(s.id)}>
+                {g.key === "headers" && kindWord(s.label) ? <>{kindWord(s.label)} ({s.name})</> : s.name || s.label}
+              </button>
+            );
+          })}
+          {t.node}
         </div>
       )}>
       {items.length > 0 && <ul className="bu-items">{items.map((s) => <li key={s.id}><b>{s.name}</b><span>{s.what}</span></li>)}</ul>}
