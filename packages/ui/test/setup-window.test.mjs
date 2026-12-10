@@ -40,6 +40,18 @@ describe("Rig Setup", () => {
     expect(doc.activeElement).toBe(min);
   });
 
+  // A switch that was on was graphite here and blue in the app's Settings.
+  it("draws a switch that's on in Rig's blue with the white knob, in light and dark", () => {
+    const css = readFileSync(file, "utf8").match(/<style>([\s\S]*?)<\/style>/)[1];
+    const on = new Map();
+    postcss.parse(css).walkRules((rule) => { if (rule.selector.startsWith('[aria-checked="true"] > .switch')) rule.walkDecls((d) => { on.set(`${rule.selector} ${d.prop}`, d.value); }); });
+    expect(on.get('[aria-checked="true"] > .switch background')).toBe("var(--accent)");
+    // The knob stays paper white: it isn't recoloured when on, and --paper doesn't turn with the theme.
+    expect(on.get('[aria-checked="true"] > .switch::after background')).toBeUndefined();
+    expect(css).toMatch(/\.switch::after \{[^}]*background: var\(--paper\)/);
+    expect(css.split("prefers-color-scheme: dark")[1]).not.toMatch(/--paper:/);
+  });
+
   // Install was a capsule beside the app's rounded-rectangle buttons.
   it("draws every button as a rounded rectangle, like the app's", () => {
     const css = readFileSync(file, "utf8").match(/<style>([\s\S]*?)<\/style>/)[1];
