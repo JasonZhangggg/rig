@@ -188,7 +188,7 @@ function PeakStrip({ days, subject, names, series, peak, limit }: ChartProps) {
   return (
     <div className="pl-strip" role="img" aria-label={describe(days, names, [lead], temp, limit)} {...m.groupProps}>
       {days.map((d, i) => (
-        <span key={d.day} className={d[lead] != null && d[lead] === peak ? "top" : undefined} {...m.mark(i)}>
+        <span key={d.day} className={[d[lead] != null && d[lead] === peak && "top", i === days.length - 1 && "today"].filter(Boolean).join(" ") || undefined} {...m.mark(i)}>
           <b>{d[lead] == null ? "" : temp(d[lead], { mark: "none" })}</b>
           <span className="pl-strip-track"><i style={{ height: d[lead] == null ? 0 : `${Math.max(8, ((d[lead]! - lo) / Math.max(1, hi - lo)) * 100)}%` }} /></span>
           <small>{weekday(d.day).slice(0, 1)}<span>{weekday(d.day).slice(1, 2)}</span></small>

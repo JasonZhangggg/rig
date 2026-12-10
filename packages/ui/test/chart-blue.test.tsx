@@ -127,6 +127,25 @@ describe.each(["light", "dark"] as const)("one blue mark in each chart, %s", (th
     expect(blueMarks(t)).toEqual([ring]);
   });
 
+  it("draws today's row in Temperatures in blue, and no other day", async () => {
+    home({ kind: "temps", style: "rows" });
+    const chart = await within(await tile("temps")).findByRole("img");
+    const today = within(chart).getByText("Today").closest(".pl-fc-row")!;
+    expect(blueMarks(chart)).toEqual([today.querySelector(".pl-fc-range")]);
+  });
+
+  it("draws today's capsule and today's bar in Temperatures' other styles in blue", async () => {
+    for (const style of ["caps", "big"]) {
+      home({ kind: "temps", style });
+      const chart = await within(await tile("temps")).findByRole("img");
+      const days = chart.querySelectorAll(".pl-cap-col:not(.pl-cap-key), .pl-big-day");
+      const blue = blueMarks(chart);
+      expect(blue, style).toHaveLength(1);
+      expect(days[days.length - 1].contains(blue[0]), style).toBe(true);
+      cleanup();
+    }
+  });
+
   it("draws the fans' Now column in blue", async () => {
     for (const style of ["bars", "dots"]) {
       home({ kind: "fans", style });
@@ -144,6 +163,19 @@ describe.each(["light", "dark"] as const)("one blue mark in each chart, %s", (th
     home({ kind: "storage", style: "bar" });
     const bar = await screen.findByRole("img", { name: /% used, .* free$/ });
     expect(blueMarks(bar)).toEqual([bar.firstElementChild]);
+  });
+
+  it("draws today in Day by day in blue", async () => {
+    // An evening, so something has run today.
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 10, 26, 22, 0));
+    try {
+      home({ kind: "week" });
+      const chart = await screen.findByRole("list", { name: "Each day" });
+      const days = chart.querySelectorAll(".dd-day");
+      const today = days[days.length - 1].querySelector(".dd-bar");
+      expect(today).not.toBeNull();
+      expect(blueMarks(chart)).toEqual([today]);
+    } finally { vi.useRealTimers(); }
   });
 
   it("marks now on each part, part by part, with a blue dot", async () => {

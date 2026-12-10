@@ -180,13 +180,14 @@
 .f-todo-asks button { color: var(--text-2); font-weight: 400; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .f-todo-asks button:hover { color: var(--text); text-decoration-color: currentColor; } }
 
-/* Temperatures: grey ranges on a light track. Today and the hottest day are ink; the hottest keeps its red dot. */
-/* Every day the same data ink on the same light track, with no rule between days; today is named in bold. A day that
-   came near the limit ends in the needs-a-look color, its figure in the needs-a-look ink with the warm mark. */
+/* Temperatures: every day the same data ink on the same light track, with no rule between days, and today in the
+   chart's blue, named in bold. A day that came near the limit ends in the needs-a-look color, its figure in the
+   needs-a-look ink with the warm mark. */
 .pl-fc-row { border-top: 0; }
 .pl-fc-day, .pl-fc-lo, .pl-fc-hi { font-size: 13px; }
 .pl-fc-track { height: 6px; background: var(--s-dim); }
 .pl-fc-range { background: var(--data); }
+.pl-fc-row.today .pl-fc-range { background: var(--hi); }
 .pl-fc-dot { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; box-shadow: 0 0 0 1.5px var(--text-2); }
 .pl-fc-row.hot .pl-fc-range { box-shadow: inset -4px 0 0 var(--look); }
 .pl-fc-row.hot .pl-fc-hi { color: var(--look-text); }
