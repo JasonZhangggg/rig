@@ -53,6 +53,15 @@ describe("LineChart readout", () => {
     expect(card()!.textContent).toMatch(/^8:10\sPM/);
   });
 
+  it("draws three gridlines at most, each with its figure", () => {
+    const { unmount } = render(<LineChart points={points} series={series} label="Temperatures" />);
+    const figures = () => [...document.querySelectorAll(".chart-grid")].map((l) => l.nextElementSibling!.textContent);
+    expect(figures()).toEqual(["40°", "60°", "80°"]);
+    unmount();
+    render(<LineChart points={points} series={series} unit="percent" label="Load" />);
+    expect(figures()).toEqual(["0%", "50%", "100%"]);
+  });
+
   it("in a narrow chart, puts the pinned moment in a line of text above the plot, not in a card over the line", () => {
     render(<LineChart points={points} series={series} pin={t0 + 10 * 6e4} w={400} label="Temperatures" />);
     expect(card()).toBeNull();

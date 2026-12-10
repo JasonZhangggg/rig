@@ -133,8 +133,10 @@ function LineChartSvg({ points: raw, series, w = 860, h = 240, limit, bands, uni
         if ((!p.busy || i === points.length - 1) && start !== null) { bandRects.push([start, p.t]); start = null; }
       });
     }
+    // Three gridlines at most, at the first round step that spaces them that far apart.
+    const every = [1, 2, 5, 10].map((m) => step * m).find((s) => Math.floor(yMax / s) - Math.ceil(yMin / s) < 3) ?? step * 10;
     const grid: number[] = [];
-    for (let v = Math.ceil(yMin / step) * step; v <= yMax; v += step) grid.push(v);
+    for (let v = Math.ceil(yMin / every) * every; v <= yMax; v += every) grid.push(v);
     // Numbers of moments that sit close together step down so each stays readable.
     let lastX = -Infinity, row = 0;
     const labelled = [...marks].filter((m) => m.t >= t0 && m.t <= t1).sort((a, b) => a.t - b.t).map((m) => {
