@@ -133,7 +133,8 @@
 .f-block-type { color: var(--text-3); font: 400 12px/1.35 var(--font); }
 .f-block-name { color: var(--text); font: 500 13px/1.35 var(--font); }
 .f-block-temp { color: var(--text-2); font: 500 13px/1 var(--font); font-variant-numeric: tabular-nums; }
-.f-block-temp .f-blip { width: 5px; height: 5px; background: var(--text-3); }
+/* The live dot says how the part is doing: settled green, or red when it needs a look. */
+.f-block-temp .f-blip { width: 5px; height: 5px; background: var(--good); }
 .f-block-temp .f-blip.hot { background: var(--look); }
 .f-block + .f-block { border-top-color: var(--hair); }
 @media (hover: hover) and (pointer: fine) {
