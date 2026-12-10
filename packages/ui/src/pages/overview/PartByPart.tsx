@@ -186,7 +186,7 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
         </div>
       </div>
       <ul className="pbp-list" ref={list} aria-label="Parts">
-        {rows.slice(0, fits).map((r) => {
+        {rows.slice(0, fits).map((r, i) => {
           const p = pc.parts![r.id];
           const plain = PLAIN[r.id] ?? { label: shortType(p.type) };
           const model = names && !isPlaceholderName(p.name) ? shortModel(p.model ?? p.name) : null;
@@ -208,6 +208,10 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
                   <Track r={r} asleep={asleep} on={tip ? t.on(tip) : undefined} />
                   {r.usual && !(r.id === "battery" && steady(r)) && <span>usual {fmt.range(r, r.usual.lo, r.usual.hi)}</span>}
                 </span>
+                {/* The first row names its dot and band, once, so the list needs no key at its foot. */}
+                {i === 0 && r.now != null && (
+                  <span className="pbp-label" aria-hidden="true"><span><i className="k-now" />Now</span>{r.usual && view.usualWhen && <span><i className="k-band" />{usualWord}</span>}</span>
+                )}
                 <span className="pbp-state">
                   <b className={state.look ? "look" : undefined}>{state.text}</b>
                   {week && <span className={week.look ? "look" : undefined}>{week.text}</span>}
@@ -224,11 +228,6 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
       </ul>
       {t.node}
       {unread.length > 0 && <p className="pbp-unread">Rig can't read the {new Intl.ListFormat("en", { type: "disjunction" }).format(unread)}: {unread.length === 1 ? "it has" : "they have"} no sensor.</p>}
-      <div className="pbp-key" aria-hidden="true">
-        <span><i className="k-now" />Now</span>
-        {view.usualWhen && <span><i className="k-band" />{usualWord}</span>}
-        <span className="k-note">Each line runs to where that part slows itself down</span>
-      </div>
     </section>
   );
 }

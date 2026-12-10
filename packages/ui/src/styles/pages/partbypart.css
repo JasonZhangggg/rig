@@ -70,14 +70,14 @@
 .pbp-dot { top: 3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
 .pbp-dot.look { background: var(--look); }
 
-/* The key sits at the tile's foot, so room the list doesn't use stays with the list. */
-.pbp-key { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 12px 0 0; color: var(--text-3); font-size: 12px; }
-.pbp-key > span { display: inline-flex; align-items: center; gap: 7px; }
-.pbp-key i { display: block; flex: none; }
-.pbp-key .k-now { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
-.pbp-key .k-band { width: 16px; height: 8px; border-radius: 4px; background: var(--data); }
-.pbp-key .k-note { margin-left: auto; }
-@container pbp (max-width: 520px) { .pbp-key .k-note { display: none; } }
+/* The first row names its dot and band, once, in place of a key at the tile's foot: a line under the reading and the
+   track, ending where the track ends, while the name and the words beside it span both lines so the row keeps its height. */
+.pbp-row > .pbp-label { grid-column: 2 / 4; grid-row: 2; justify-self: end; display: flex; gap: 12px; margin-top: 2px; color: var(--text-3); font: 400 12px/16px var(--font); white-space: nowrap; }
+.pbp-row:has(> .pbp-label) > :is(.pbp-name, .pbp-state) { grid-row: 1 / 3; }
+.pbp-label > span { display: inline-flex; align-items: center; gap: 6px; }
+.pbp-label i { display: block; flex: none; }
+.pbp-label .k-now { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
+.pbp-label .k-band { width: 12px; height: 8px; border-radius: 4px; background: var(--data); }
 
 /* Narrower: the reading beside the part's name, its line across the row under them, then how it's doing. */
 @container pbp (max-width: 500px) {
@@ -91,6 +91,11 @@
   .pbp-says { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
   .pbp-name b { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
   .pbp-name small { min-width: 0; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+  /* The first row's names for its marks go under its line. */
+  .pbp-row:has(> .pbp-label) { grid-template-areas: "name now" "track track" "label label" "state state"; }
+  .pbp-row:has(> .pbp-label) > .pbp-name { grid-area: name; }
+  .pbp-row:has(> .pbp-label) > .pbp-state { grid-area: state; }
+  .pbp-row > .pbp-label { grid-area: label; justify-self: start; margin-top: -2px; }
 }
 @container pbp (max-width: 420px) {
   .pbp-head .f-link { display: none; }
