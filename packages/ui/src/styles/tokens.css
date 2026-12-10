@@ -1,7 +1,7 @@
 /* Rig's design tokens. The grounds are Apple's: a light grey page with white cards and grouped insets a touch cooler, or
    black with dark grey cards. The sidebar sits on the page color. Depth is a hairline and a step in tone, never a gradient or a glow; shadows are for menus and
-   dialogs only. Color means something: a status (settled, needs a look, problem) or a part's own hue, the same on every
-   screen. The hues and grounds are also set from appearance.ts (the page tone, and the set for color blindness), which
+   dialogs only. Hue means one of two things: a status (fine, worth a look, a problem) or the accent on a control. Every
+   reading, part and game is a grey. The hues and grounds are also set from appearance.ts (the page tone, and the set for color blindness), which
    holds the same values, so these are what shows before the app starts. */
 :root {
   /* IBM Plex Sans, drawn for engineering: Rig reads like a parts sheet. Its width axis is the one flourish. Titles and
@@ -53,10 +53,10 @@
   --h-red: #B3190F; --h-red-text: #9C1A12;
   --h-blue: #2457D6; --h-blue-text: #2A52C4;
   --h-gray: #5A5A5F; --h-gray-text: #48484C;
-  /* Two parts own a hue, the pair charted together: the processor is indigo and the graphics card violet, on every
-     line, dot and key. Every other part is ink, drawn alone under its own name. Words never wear a part's hue: values
-     and names stay in ink beside its mark. */
-  --p-cpu: #4A3CA8; --p-gpu: #9349E0;
+  /* Parts are greys like every other reading. Where two share a chart the graphics card leads in the data ink and the
+     processor is the quiet grey, each named in a key or at its line's end; every other part is drawn alone in the ink.
+     Words stay in ink beside a part's mark. */
+  --p-cpu: var(--data-quiet); --p-gpu: var(--data);
   --p-ram: var(--data); --p-ssd: var(--data); --p-fans: var(--data); --p-psu: var(--data); --p-board: var(--data); --p-case: var(--data);
   /* Old names for words in a part's hue, now ink. For the Home workstream to remove once home.css stops reading them. */
   --p-cpu-text: var(--text); --p-gpu-text: var(--text); --p-ram-text: var(--text); --p-ssd-text: var(--text);
@@ -229,8 +229,8 @@
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
   --game-a: #F5F5F7; --game-b: #C7C7CC; --game-c: #98989D; --game-more: #636366;
   --game-a-ink: #000000; --game-b-ink: #000000; --game-c-ink: #000000; --game-more-ink: #FFFFFF;
-  --p-cpu: #644AF2; --p-gpu: #B577F7;
-  /* --now and the parts in ink are set again here: a var() set on the page is worked out there, in the page's dark ink. */
+  /* --now and the parts are set again here: a var() set on the page is worked out there, in the page's dark ink. */
+  --p-cpu: var(--data-quiet); --p-gpu: var(--data);
   --p-ram: var(--data); --p-ssd: var(--data); --p-fans: var(--data); --p-psu: var(--data); --p-board: var(--data); --p-case: var(--data);
   /* Old names, as on the page: for the Home workstream to remove. */
   --p-cpu-text: var(--text); --p-gpu-text: var(--text); --p-ram-text: var(--text); --p-ssd-text: var(--text);
@@ -288,7 +288,6 @@
   --h-red: #CD4739; --h-red-text: #F5A096;
   --h-blue: #7397FF; --h-blue-text: #9DB6FF;
   --h-gray: #C7C7CC; --h-gray-text: #D1D1D6;
-  --p-cpu: #644AF2; --p-gpu: #B577F7;
 
   --good: #38B58B; --good-text: #6FDDB6;
   --look: #D68A2C; --look-text: #F0B060;

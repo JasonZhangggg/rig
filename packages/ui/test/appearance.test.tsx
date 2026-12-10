@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import postcss, { type Rule } from "postcss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HistoryPoint } from "@rig/core";
@@ -100,17 +100,6 @@ describe("Rig's colors", () => {
     }
   });
 
-  // The processor, graphics card and memory lines on Logs were a slate, a plum and a moss of one lightness: hard to tell
-  // apart for anyone, and the same line with color blindness. Memory and the motherboard are ink now, beside the two hues.
-  it("draws the parts that share a chart on Logs in colors that are plainly apart, with color blindness too", () => {
-    for (const theme of ["light", "dark"] as const) {
-      const [cpu, gpu, ink] = ["--p-cpu", "--p-gpu", "--p-ram"].map((t) => resolved(t, theme));
-      for (const [a, b, where] of [[cpu, gpu, "cpu/gpu"], [cpu, ink, "cpu/ink"], [gpu, ink, "gpu/ink"]]) {
-        expect(leastDifference(a, b), `${where}, ${theme}`).toBeGreaterThanOrEqual(15);
-      }
-    }
-  });
-
   it("keeps the three statuses apart with color blindness in the set made for it", () => {
     for (const theme of ["light", "dark"] as const) {
       const s = statusOf({ ...defaultAppearance, colors: "apart", theme });
@@ -179,30 +168,32 @@ describe("one colour, one meaning", () => {
     }
   });
 
-  it("draws the processor and the graphics card in hues of their own, apart from each other and from the accent, and every other part in ink", () => {
+  // The processor and the graphics card were indigo and violet, the only parts in colour, so Last hour and a game's
+  // chart were louder than every other chart. Parts are greys now: the graphics card leads in the data ink and the
+  // processor is the quiet grey, a plain step apart.
+  it("draws every part in grey: the graphics card in the data ink, the processor a quiet grey a step apart", () => {
     for (const theme of both) {
-      const cpu = resolved("--p-cpu", theme), gpu = resolved("--p-gpu", theme), accent = resolved("--accent", theme);
+      const cpu = resolved("--p-cpu", theme), gpu = resolved("--p-gpu", theme);
+      expect(gpu, theme).toBe(resolved("--data", theme));
+      expect(cpu, theme).toBe(resolved("--data-quiet", theme));
+      for (const part of [cpu, gpu]) expect(isGrey(part), `${part} ${theme}`).toBe(true);
       expect(leastDifference(cpu, gpu), theme).toBeGreaterThanOrEqual(15);
-      expect(leastDifference(cpu, accent), theme).toBeGreaterThanOrEqual(15);
-      for (const status of ["--good", "--look", "--red"]) for (const part of [cpu, gpu]) expect(part, `${status} ${theme}`).not.toBe(resolved(status, theme));
       for (const part of ["ram", "ssd", "fans", "psu", "board", "case"]) expect(resolved(`--p-${part}`, theme), `${part} ${theme}`).toBe(resolved("--data", theme));
     }
-    expect(lightTokens["--p-cpu-text"], "words stay in ink").toBe("var(--text)");
   });
 
-  // Home's widgets can be set to a dark tile on a light page. A part in ink there took the page's dark ink, near black
-  // on graphite.
-  it("draws parts in ink in a dark tile's own light ink, and the two part hues in their dark steps", () => {
-    // A var() set on the page is worked out there, so the tile has to set its own for them to take its ink.
+  // Home's widgets can be set to a dark tile on a light page. A part set from the page's ink took its dark ink there,
+  // near black on graphite.
+  it("draws parts in a dark tile's own light greys", () => {
+    // A var() set on the page is worked out there, so the tile has to set its own for them to take its greys.
     const own = declared(".tone-dark"), tile = { ...lightTokens, ...own };
-    const graphite = lightTokens["--graphite"];
+    expect(own["--p-gpu"]).toBe("var(--data)");
+    expect(own["--p-cpu"]).toBe("var(--data-quiet)");
     for (const part of ["ram", "ssd", "fans", "psu", "board", "case"]) expect(own[`--p-${part}`], part).toBe("var(--data)");
-    for (const part of ["cpu", "gpu", "ram", "ssd", "fans", "psu"]) expect(own[`--p-${part}-text`], part).toBe("var(--text)");
-    for (const t of ["--data", "--text"]) expect(contrast(tile[t], graphite), t).toBeGreaterThanOrEqual(4.5);
-    for (const t of ["--p-cpu", "--p-gpu"]) expect(tile[t], t).toBe(themeTokens.dark[t]);
+    for (const t of ["--data", "--text"]) expect(contrast(tile[t], lightTokens["--graphite"]), t).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("draws the processor and graphics card the same on a game's chart, its key and its readout as everywhere else", () => {
+  it("names both parts on a chart they share, and keys each line in its own grey, the one part alone as the lead", () => {
     for (const [sel, prop] of [[".chart-line.cpu", "stroke"], [".chart-dot.cpu", "fill"], [".legend .lg-cpu", "background"]]) {
       expect(ruled("components.css", sel, prop), sel).toBe("var(--p-cpu)");
       expect(ruled("components.css", sel.replace("cpu", "gpu"), prop), sel).toBe("var(--p-gpu)");
@@ -214,15 +205,37 @@ describe("one colour, one meaning", () => {
     const keys = () => [...document.querySelectorAll<HTMLElement>(".tip .tip-key")].map((k) => k.style.background);
     expect(keys()).toEqual(["var(--p-cpu)", "var(--p-gpu)"]);
     cleanup();
-    // A chart of the processor alone draws it as the lead line, still in the processor's hue.
+    // A chart of the processor alone draws it as the lead line, and its key in the card matches the line.
     render(<LineChart points={points} series={[{ key: "cpu", cls: "gpu" }]} label="Processor" />);
     fireEvent.keyDown(screen.getByRole("img", { name: "Processor" }), { key: "ArrowRight" });
-    expect(keys()).toEqual(["var(--p-cpu)"]);
+    expect(keys()).toEqual(["var(--p-gpu)"]);
     cleanup();
   });
 
-  // Evenings this week was the one chart on Home in colour, a rose ramp with black words on its pale end, so it stood
-  // out from the grey charts round it. Games are greys now, the most played darkest, and their names read in white.
+  it("names a game's two lines in the key over its chart", async () => {
+    location.hash = "games/cyberpunk-2077";
+    render(<RigApp client={new DemoClient()} />);
+    const chart = await screen.findByRole("region", { name: "Sessions chart" });
+    const key = chart.querySelector(".legend")!;
+    expect([...key.querySelectorAll("span")].map((s) => [s.querySelector("i")?.className, s.textContent])).toEqual([
+      ["lg-cpu", "Processor"], ["lg-gpu", "Graphics card"], ["lg-limit", "Slows down"],
+    ]);
+    cleanup();
+    location.hash = "";
+  });
+
+  it("names Last hour's two lines at their ends when its key is off", async () => {
+    localStorage.setItem("rig.dashboard.v1:demo", JSON.stringify({
+      v: 1, widgets: [{ id: "trend", kind: "trend", size: "l", hidden: false, opts: { legend: false } }],
+    }));
+    render(<RigApp client={new DemoClient()} />);
+    await waitFor(() => expect(document.querySelectorAll(".f-trend-end")).toHaveLength(2));
+    expect([...document.querySelectorAll(".f-trend-end")].map((e) => e.textContent).sort()).toEqual(["Graphics card", "Processor"]);
+    expect(document.querySelector(".f-trend-key")).toBeNull();
+    cleanup();
+    localStorage.clear();
+  });
+
   it("draws a week's games in greys, the most played darkest, with white words on the top game", () => {
     expect(ruled("pages/home.css", ".pl-tl-pill", "color")).toBe("var(--hue-ink)");
     expect(resolved("--game-a-ink", "light")).toBe("#FFFFFF");

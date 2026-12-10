@@ -572,6 +572,8 @@
 .f-trend-key > li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 500; }
 .f-trend-key i { width: 8px; height: 8px; align-self: center; border-radius: 50%; background: var(--p-cpu); }
 .f-trend-key .gpu i { background: var(--p-gpu); }
+.f-trend-end { position: absolute; right: 0; margin-top: 4px; color: var(--text-2); font: var(--t-label); white-space: nowrap; pointer-events: none; }
+.f-trend-end.over { margin-top: 0; translate: 0 calc(-100% - 4px); }
 .f-trend-key span { color: var(--text-2); }
 .f-trend-key b { color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; }
 

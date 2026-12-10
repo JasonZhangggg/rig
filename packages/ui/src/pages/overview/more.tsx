@@ -103,6 +103,19 @@ function pathOf(points: Point[], pick: Series["pick"], from: number, span: numbe
   return d;
 }
 
+/** With the key off, each line is named at its right end: the higher line's name over it, the lower's under it. */
+function EndNames({ series, at, y }: { series: Series[]; at: Point; y: (v: number) => number }) {
+  const ends = series.flatMap((s) => { const v = s.pick(at); return v == null ? [] : [{ s, v }]; });
+  const top = Math.max(...ends.map((e) => e.v));
+  return (
+    <>
+      {ends.map(({ s, v }) => (
+        <span key={s.key} className={`f-trend-end${v === top ? " over" : ""}`} style={{ top: `${y(v)}%` }}>{s.label}</span>
+      ))}
+    </>
+  );
+}
+
 export function TrendWidget(props: WidgetProps) {
   const { style, opts } = props;
   const { pc } = useApp();
@@ -168,6 +181,7 @@ export function TrendWidget(props: WidgetProps) {
             <span className="f-trend-hi" aria-hidden="true">{fmt(hi)}</span>
             <span className="f-trend-lo" aria-hidden="true">{fmt(lo)}</span>
           </div>
+          {!on(opts, "legend") && series.length > 1 && now && <EndNames series={series} at={now} y={(v) => (yOf(v) / 40) * 100} />}
           {on(opts, "legend") && (
             <ul className="f-trend-key">
               {series.map((s) => <li key={s.key} className={s.key}><i aria-hidden="true" /><span>{s.label}</span><b>{fmt(s.pick(now))}</b></li>)}

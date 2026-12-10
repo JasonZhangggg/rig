@@ -60,8 +60,7 @@ export const DISTINCT = 20;
 /**
  * The status hues, named for what they are: green for fine, amber for worth a look, red for a problem, blue for fine in
  * the set made for color blindness, and gray for worth knowing. Each has a solid (a dot, a chart mark, a ring) and a
- * text shade that reads on the page and on its own wash. The processor's indigo and the graphics card's violet don't
- * change with the set, so they live in styles/tokens.css alone.
+ * text shade that reads on the page and on its own wash. Parts and games are greys, in styles/tokens.css alone.
  */
 export const hueNames = ["green", "amber", "red", "blue", "gray"] as const;
 export type Hue = (typeof hueNames)[number];

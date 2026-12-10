@@ -46,8 +46,8 @@ const names: Record<HistoryKey, string> = {
   cpu: "Processor", gpu: "Graphics card", fan: "Fastest fan", cpuLoad: "Processor", gpuLoad: "Graphics card", mem: "Memory", drive: "Drive", board: "Motherboard",
 };
 
-/** Each part's hue, for its key in the card: the same as its line and on every screen. */
-const ink: Partial<Record<HistoryKey, string>> = { cpu: "var(--p-cpu)", gpu: "var(--p-gpu)" };
+/** Each line's grey, by its class, for its key in the card: the same as the line. A part charted alone is classed the lead. */
+const ink: Record<string, string> = { cpu: "var(--p-cpu)", gpu: "var(--p-gpu)" };
 
 /** The index of the reading nearest to t, in points sorted by time. */
 function nearest(points: readonly HistoryPoint[], t: number) {
@@ -222,7 +222,7 @@ function LineChartSvg({ points: raw, series, w = 860, h = 240, limit, bands, uni
   const lead = series[series.length - 1].key;
   const reading = (p: HistoryPoint): TipContent => ({
     title: whenText(p.t),
-    rows: series.map((s) => ({ name: s.name ?? names[s.key], value: fmt(p[s.key]), color: ink[s.key] })),
+    rows: series.map((s) => ({ name: s.name ?? names[s.key], value: fmt(p[s.key]), color: ink[s.cls] })),
   });
   const scrub = useScrub({
     n: points.length, w, h,
