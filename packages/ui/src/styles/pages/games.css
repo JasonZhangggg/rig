@@ -14,7 +14,8 @@
 .gm-tuned { color: var(--text-2); font-weight: 500; }
 .gm-hours { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 10px; font-size: 13px; }
 .gm-hours .bar { height: 6px; }
-.gm-hours .bar i { background: var(--data); }
+.gm-hours .bar i { background: var(--data-quiet); }
+.gm-hours .bar.top i { background: var(--hi); }
 .gm-hours .num { text-align: right; }
 @media (hover: hover) and (pointer: fine) {
   .gm-hours:hover .bar { background: var(--line); }

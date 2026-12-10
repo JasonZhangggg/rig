@@ -204,4 +204,13 @@ describe.each(["light", "dark"] as const)("one blue mark in each chart, %s", (th
     for (const d of dots) expect(isBlue(fillOf(d))).toBe(true);
   });
 
+  it("draws the most played game's bar in the library in blue, however the list is sorted", async () => {
+    location.hash = "games";
+    render(<RigApp client={new DemoClient()} />);
+    const list = await screen.findByRole("list", { name: "Games" });
+    const rows = within(list).getAllByRole("listitem");
+    const blue = rows.filter((r) => blueMarks(r).length > 0);
+    expect(blue).toHaveLength(1);
+    expect(blue[0].textContent).toMatch(/^.{0,4}Baldur's Gate 3/);
+  });
 });

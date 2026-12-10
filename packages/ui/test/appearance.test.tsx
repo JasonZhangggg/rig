@@ -336,6 +336,7 @@ describe("one colour, one meaning", () => {
     expect(ruled("pages/logs.css", ".c-ink", "--c")).toBe("var(--hi)");
     expect(ruled("pages/story.css", ".ws-bar.ws-game", "fill")).toBe("var(--hi)");
     expect(ruled("pages/story.css", ".ws-bar.ws-desk", "fill")).toBe("var(--data-quiet)");
+    expect(ruled("pages/drives.css", ".sm-step.s0", "background")).toBe("var(--hi)");
     for (const theme of both) expect(resolved("--hi", theme), theme).toBe(resolved("--accent", theme));
   });
 
