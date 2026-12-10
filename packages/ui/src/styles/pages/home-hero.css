@@ -224,9 +224,11 @@
 .f-ring span { font-size: 12px; }
 .pl-games i { font-size: 12px; }
 
-/* Fans: slow slices on the light track, busier ones quiet grey, near the top speed and the fastest column in the data ink. */
+/* Fans: slow slices on the light track, busier ones quiet grey, near the top speed and the fastest column in the data
+   ink, and now, the last column, in the chart's blue. */
 .bl-fans { --s-c: var(--s-dim); --s-a: var(--data-quiet); --s-mark-a: var(--data-quiet); --s-b: var(--data); }
 .bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--data); }
+.bl-fans .pl-dots g.now .pl-dot:not(.off) { fill: var(--now); }
 /* Bars at most 24px wide; a slice with no reading is a 2px tick on the baseline. The top speed is written over its column. */
 .pl-bars > span > i { max-width: 24px; height: 2px; border-radius: 1px; }
 .pl-bars > span:not(.off) > i { border-radius: 4px 4px 1px 1px; }

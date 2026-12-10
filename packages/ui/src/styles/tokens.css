@@ -1,7 +1,8 @@
 /* Rig's design tokens. The grounds are Apple's: a light grey page with white cards and grouped insets a touch cooler, or
    black with dark grey cards. The sidebar sits on the page color. Depth is a hairline and a step in tone, never a gradient or a glow; shadows are for menus and
-   dialogs only. Hue means one of two things: a status (fine, worth a look, a problem) or the accent on a control. Every
-   reading, part and game is a grey. The hues and grounds are also set from appearance.ts (the page tone, and the set for color blindness), which
+   dialogs only. Readings are grey, and status keeps its own hues (fine, worth a look, a problem). Each chart or meter
+   gets one blue mark, Rig's accent, on what to look at first: the Health ring, today, now, the lead line, the most
+   played game. Everything else in it stays grey. The hues and grounds are also set from appearance.ts (the page tone, and the set for color blindness), which
    holds the same values, so these are what shows before the app starts. */
 :root {
   /* IBM Plex Sans, drawn for engineering: Rig reads like a parts sheet. Its width axis is the one flourish. Titles and
@@ -31,8 +32,8 @@
   --text-3: #5D5D5D;
   --graphite: #0D0D0D;
   --graphite-2: #2C2C2E;
-  /* The accent is Rig's blue, for controls and selection only: links, the focus ring, what's picked, the primary button,
-     a switch. No reading, part or status is drawn in it. Text stays ink. */
+  /* The accent is Rig's blue: the primary button, a switch, links, the focus ring, and the one highlight in each chart
+     (--hi). Never a status. Text stays ink. */
   --accent: #0071E3; --accent-text: #FFFFFF;
   --accent-on-dark: #2997FF; --accent-on-paper: #0071E3;
   /* A faint wash of the accent, for an icon's ground. Never text. */
@@ -87,9 +88,11 @@
      (idle, resting, desktop, the second series) and the faint one (background tasks, "other", the third series). */
   --data-quiet: #8E8E93; --data-faint: #AEAEB2;
   /* Solid fills under white words (a port in use, an evening's bar): each at AA with white, in both themes. */
-  /* Now, and live: an ink dot ringed in the surface, the same on every chart. Live is the same dot, pulsing. Today is
-     never a colour: its label is bold ink. */
-  --now: var(--text);
+  /* The one highlight in a chart: Rig's blue on the mark to look at first, and on nothing else in that chart. */
+  --hi: var(--accent);
+  /* Now: a blue dot ringed in the surface, the same on every chart. Today's mark is the blue one in a week's chart, and
+     its label bold ink. */
+  --now: var(--hi);
   --fill-ink: #1D1D1F; --fill-look: #96590A; --fill-soft: #E5E5EA; --on-fill: #FFFFFF;
   /* Chart series: a is the plain reading, b needs a look, c is what's expected. */
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look); --s-c: var(--expected);
@@ -220,13 +223,13 @@
   --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: #2997FF; --data: #D1D1D6; --data-mark: #F5F5F7;
   --data-soft: color-mix(in srgb, var(--data) 22%, transparent);
   --data-quiet: #8E8E93; --data-faint: #636366; --fill-ink: #48484A;
-  --now: var(--text);
+  --hi: var(--accent-on-dark); --now: var(--hi);
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
   --game-a: #F5F5F7; --game-b: #C7C7CC; --game-c: #98989D; --game-more: #636366;
   --game-a-ink: #000000; --game-b-ink: #000000; --game-c-ink: #000000; --game-more-ink: #FFFFFF;
-  /* --now and the parts are set again here: a var() set on the page is worked out there, in the page's dark ink. */
+  /* --now and the parts are set again here: a var() set on the page is worked out there, in the page's ink and blue. */
   --p-cpu: var(--data-quiet); --p-gpu: var(--data);
   --p-ram: var(--data); --p-ssd: var(--data); --p-fans: var(--data); --p-psu: var(--data); --p-board: var(--data); --p-case: var(--data);
   background: var(--graphite);

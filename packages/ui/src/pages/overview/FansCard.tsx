@@ -125,7 +125,8 @@ function DotMatrix({ trend }: { trend: FanTrend }) {
   const w = fill ? box.w : n * 18, h = fill ? box.h : ROWS * 18;
   const gx = w / n, gy = h / ROWS;
   const r = fill ? Math.max(3, Math.min(11, Math.min(gx, gy) * 0.3)) : 4.6;
-  // The busiest slice is the one column in blue.
+  // The busiest slice is in the data ink, and the last, now, is the one column in blue.
+  const now = trend.columns.length - 1;
   const peak = trend.columns.reduce((best, col, c) => (col.rpm ?? -1) > (trend.columns[best]?.rpm ?? -1) ? c : best, 0);
   return (
     <div className="pl-dots-box" ref={ref} data-fill={fill ? "" : undefined}>
@@ -133,7 +134,7 @@ function DotMatrix({ trend }: { trend: FanTrend }) {
         {trend.columns.map((col, c) => {
           const on = lit(col.level, col.rpm);
           return (
-            <g key={c} className={c === peak ? "peak" : undefined} {...m.mark(c)}>
+            <g key={c} className={[c === peak && "peak", c === now && "now"].filter(Boolean).join(" ") || undefined} {...m.mark(c)}>
               <rect x={c * gx} y={0} width={gx} height={h} className="pl-hit" />
               {Array.from({ length: ROWS }, (_, k) => {
                 const band = k >= on ? "off" : k >= ROWS - 2 ? "b" : k >= 2 ? "a" : "c";
@@ -163,7 +164,7 @@ function SliceBars({ trend }: { trend: FanTrend }) {
         const on = lit(col.level, col.rpm);
         const band = !on ? "off" : on > ROWS - 2 ? "b" : on > 2 ? "a" : "c";
         return (
-          <span key={c} className={band} {...m.mark(c)}>
+          <span key={c} className={`${band}${c === trend.columns.length - 1 ? " now" : ""}`} {...m.mark(c)}>
             <i style={{ height: on ? `${Math.max(6, (col.level ?? 0) * 100)}%` : undefined }} />
           </span>
         );

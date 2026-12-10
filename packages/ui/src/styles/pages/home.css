@@ -319,6 +319,8 @@
 .pl-bars > .a > i { background: var(--s-a); }
 .pl-bars > .b > i { background: var(--s-b); }
 .pl-bars > .c > i { background: var(--s-c); }
+/* Now, the last column, is the chart's blue. */
+.pl-bars > .now:not(.off) > i { background: var(--now); }
 /* The fans' days under their columns, and Now under the last. */
 .pl-axis { position: relative; flex: none; margin-top: 6px; font-size: 11px; font-weight: 500; line-height: 14px; }
 .pl-axis span { position: absolute; top: 0; white-space: nowrap; }

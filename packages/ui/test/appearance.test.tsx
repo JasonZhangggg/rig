@@ -187,9 +187,11 @@ describe("one colour, one meaning", () => {
 
   // Home's widgets can be set to a dark tile on a light page. A part set from the page's ink took its dark ink there,
   // near black on graphite.
-  it("draws parts in a dark tile's own light greys", () => {
+  it("draws parts in a dark tile's own light greys and light blue", () => {
     // A var() set on the page is worked out there, so the tile has to set its own for them to take its greys.
     const own = declared(".tone-dark"), tile = { ...lightTokens, ...own };
+    expect(own["--hi"]).toBe("var(--accent-on-dark)");
+    expect(own["--now"]).toBe("var(--hi)");
     expect(own["--p-gpu"]).toBe("var(--data)");
     expect(own["--p-cpu"]).toBe("var(--data-quiet)");
     for (const part of ["ram", "ssd", "fans", "psu", "board", "case"]) expect(own[`--p-${part}`], part).toBe("var(--data)");
@@ -254,15 +256,14 @@ describe("one colour, one meaning", () => {
     }
   });
 
-  // Home's Health ring, the system drive's segment and the fastest fan column were the accent blue, the colour of a
-  // button. Every mark on Home is a grey now, or a status colour, and the accent is on Home's buttons alone.
-  it("draws every mark on Home in a grey or a status colour, and keeps the accent to its buttons", () => {
+  // Blue no longer means only "press this": it is also each chart's one highlight (test/chart-blue.test.tsx). Every
+  // other mark on Home is a grey or a status colour, and no other hue creeps in.
+  it("draws every mark on Home in a grey, a status colour or Rig's blue", () => {
     const sheets = ["pages/home.css", "pages/home-hero.css", "pages/partbypart.css"];
     const colourProp = /^(color|fill|stroke|background(-color)?|box-shadow|border(-[a-z]+)?-color|outline-color|--(s|st|hue)\b.*)$/;
-    const control = /button|\.f-act|\.f-issue-go|:focus|\.btn/;
     for (const theme of both) {
       const status = ["--good", "--good-text", "--look", "--look-text", "--red", "--red-text", "--fill-look"].map((t) => resolved(t, theme));
-      const accent = resolved("--accent", theme);
+      const blue = [resolved("--accent", theme), resolved("--accent", "light"), resolved("--accent-on-dark", theme)];
       for (const file of sheets) {
         postcss.parse(readFileSync(join(styles, file), "utf8")).walkDecls((d) => {
           if (!colourProp.test(d.prop)) return;
@@ -271,8 +272,7 @@ describe("one colour, one meaning", () => {
             const v = resolved(name, theme);
             if (!v || !/^#[0-9A-F]{6}$/i.test(v)) continue;
             const where = `${file} ${selector} { ${d.prop}: ${d.value} } ${theme}`;
-            if (v === accent) expect(selector, where).toMatch(control);
-            else expect(isGrey(v) || status.includes(v), where).toBe(true);
+            expect(isGrey(v) || status.includes(v) || blue.includes(v), where).toBe(true);
           }
         });
       }
@@ -322,9 +322,11 @@ describe("one colour, one meaning", () => {
     expect(readFileSync(join(styles, "components.css"), "utf8")).not.toMatch(/:has\(\.(chart-line|lg)-cpu\)/);
   });
 
-  it("marks now on a part's heat line with an ink dot, as everywhere else", () => {
+  it("marks now in blue on a part's heat line, its temperature range and part by part", () => {
     expect(ruled("lede.css", ".hl-dot i", "background")).toBe("var(--now)");
-    for (const theme of both) expect(resolved("--now", theme), theme).toBe(resolved("--text", theme));
+    expect(ruled("pages/temp-range.css", ".trange-mark", "background")).toBe("var(--now)");
+    expect(ruled("pages/partbypart.css", ".pbp-dot", "background")).toBe("var(--now)");
+    for (const theme of both) expect(resolved("--now", theme), theme).toBe(resolved("--accent", theme));
   });
 
   it("keeps the accent off info chips, and washes a manual's search hit in it as a selection", () => {

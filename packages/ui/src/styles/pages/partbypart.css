@@ -1,6 +1,6 @@
 /* ----- Your PC, part by part: a row per part, its reading now against its own usual and the point where it slows down. -----
    One line each, as in any list: the part's name, then a small range (the rail runs to that part's own limit, its usual
-   a thicker grey stretch, the week's highest a tick, now an ink dot), the reading, and how it's doing in words. Amber
+   a thicker grey stretch, the week's highest a tick, now a blue dot), the reading, and how it's doing in words. Amber
    only where something went past usual or past where the part slows itself down. */
 .f-pbp { container: pbp / inline-size; min-width: 0; height: 100%; display: flex; flex-direction: column; }
 .pbp-head { flex: none; display: grid; gap: 6px; }
@@ -67,7 +67,7 @@
 .pbp-track { container-type: inline-size; }
 .pbp-dot { left: 0; transform: translateX(calc(var(--at, 0) * 1cqw)); transition: transform 600ms var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .pbp-dot { transition: none; } }
-.pbp-dot { top: 3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
+.pbp-dot { top: 3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 2px var(--surface); }
 .pbp-dot.look { background: var(--look); }
 
 /* The first row names its dot and band, once, in place of a key at the tile's foot: a line under the reading and the
@@ -76,7 +76,7 @@
 .pbp-row:has(> .pbp-label) > :is(.pbp-name, .pbp-state) { grid-row: 1 / 3; }
 .pbp-label > span { display: inline-flex; align-items: center; gap: 6px; }
 .pbp-label i { display: block; flex: none; }
-.pbp-label .k-now { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
+.pbp-label .k-now { width: 8px; height: 8px; border-radius: 50%; background: var(--now); }
 .pbp-label .k-band { width: 12px; height: 8px; border-radius: 4px; background: var(--data); }
 
 /* Narrower: the reading beside the part's name, its line across the row under them, then how it's doing. */
