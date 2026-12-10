@@ -35,6 +35,8 @@ export interface LabelView {
   selected?: string | null;
   /** Height kept clear along the stage's bottom edge for the page's own buttons, in px. */
   foot?: number;
+  /** Cards laid over the stage, in its px: a column of labels that would run under one ends above it. */
+  clear?: Box[];
 }
 
 /** Space the labels want kept clear of the model, in px. */
@@ -259,9 +261,11 @@ export function createSceneLabels(
     const top = Math.max(12, box.y0 - 8), bottom = Math.min(view.height - 12 - (view.foot ?? 0), box.y1 + 8);
     for (const s of [-1, 1] as const) {
       const col = shown.filter((n) => sides[n.item.id] === s).sort((a, b) => at.get(a.item.id)!.y - at.get(b.item.id)!.y);
-      const ys = spreadColumn(col.map((n) => at.get(n.item.id)!.y), col.map((n) => n.h), top, bottom, 12);
       // The column's inner edge sits just outside the model, never off the stage.
       const edge = s < 0 ? box.x0 - 32 : box.x1 + 32;
+      const lo = s < 0 ? 0 : edge, hi = s < 0 ? edge : view.width;
+      const floor = (view.clear ?? []).reduce((b, c) => (c.x0 < hi && c.x1 > lo && c.y0 > top ? Math.min(b, c.y0 - 12) : b), bottom);
+      const ys = spreadColumn(col.map((n) => at.get(n.item.id)!.y), col.map((n) => n.h), top, floor, 12);
       col.forEach((n, i) => {
         const p = at.get(n.item.id)!;
         const x = Math.min(Math.max(s < 0 ? edge - n.w : edge, 12), view.width - 12 - n.w);

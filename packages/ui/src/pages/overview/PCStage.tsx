@@ -237,7 +237,7 @@ export function StageMarks({ issues, heat, onOpen, onDone, card: withCard = true
         </Popover>
       )}
       {withCard && cur && (
-        <div className={`f-issue ${tone(cur.severity)}`} ref={card} role="group" aria-label="Picked from Things to look at">
+        <div className={`f-issue ${tone(cur.severity)}`} ref={card} data-stage-clear role="group" aria-label="Picked from Things to look at">
           <p className="f-issue-part">
             <i className={`f-dot ${tone(cur.severity)}`} aria-hidden="true" />
             <span className="sr-only">{SEVERITY_WORD[cur.severity]}: </span>
