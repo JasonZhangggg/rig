@@ -260,7 +260,7 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .sheet-head { display: flex; flex-direction: column; gap: 4px; padding: var(--sheet-pad) var(--sheet-pad) 10px; }
 .sheet-head > .label,
 .sheet-head > .faint:first-child { color: var(--text-3); font: var(--t-cap); }
-.sheet h2 { font: 600 17px/1.3 var(--font); letter-spacing: -.012em; }
+.sheet h2 { font: var(--t-section); letter-spacing: -.012em; }
 .sheet-head > p { color: var(--text-2); font-size: 13px; line-height: 1.5; }
 /* The foot needs no line: the buttons on the right, the main one last, and room under them. */
 .sheet-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; padding: 10px calc(var(--sheet-pad) - 4px) calc(var(--sheet-pad) - 4px); }
