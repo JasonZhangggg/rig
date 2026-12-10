@@ -73,7 +73,10 @@ describe("Greeting", () => {
     // The week's evenings name what ran, written out.
     const week = within((await screen.findByRole("heading", { name: "Evenings this week" })).closest("section")!);
     expect((await week.findAllByText(/^(Baldur's Gate 3|Cyberpunk 2077|Counter-Strike 2)/)).length).toBeGreaterThan(2);
-    expect(week.getAllByRole("listitem")).toHaveLength(7);
+    // A row a day, then a key that names each game.
+    const [daysList, key] = week.getAllByRole("list");
+    expect(within(daysList).getAllByRole("listitem")).toHaveLength(7);
+    expect(key).toBe(week.getByRole("list", { name: "Games" }));
     // Questions to ask sit under Things to look at, and one press asks.
     const asks = within(screen.getByRole("group", { name: "Ask Rig" }));
     expect(asks.getAllByRole("button")).toHaveLength(3);

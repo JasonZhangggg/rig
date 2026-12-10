@@ -226,6 +226,11 @@ describe("the shared look", () => {
       for (const hue of ["--h-green", "--h-orange", "--h-indigo"]) expect(ratio(val(t, t["--s-ink"]), val(t, t[hue])), `${name} ${hue}`).toBeGreaterThanOrEqual(4.5);
       for (const [st, on] of [["--good", "--on-good"], ["--look", "--on-look"], ["--know", "--on-know"], ["--red", "--on-red"]]) expect(ratio(val(t, t[on]), val(t, t[st])), `${name} ${st}`).toBeGreaterThanOrEqual(4.5);
     }
+    // A game's name on its session in Home's evenings, in light, dark and a dark tile.
+    const tile = { ...light, ...vars(".tone-dark") };
+    for (const [t, name] of [[light, "light"], [dark, "dark"], [tile, "dark tile"]]) {
+      for (const g of ["a", "b", "c", "more"]) expect(ratio(val(t, t[`--game-${g}-ink`]), val(t, t[`--game-${g}`])), `${name} --game-${g}`).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   // Customizing Home put four filled black circles beside every tile (hide, options, move up, move down) next to Done.
