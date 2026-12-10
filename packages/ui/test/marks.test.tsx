@@ -103,6 +103,7 @@ describe("a chart of marks", () => {
     const picked: number[] = [];
     render(<Peaks onPick={(i) => picked.push(i)} />);
     const tap = (el: Element) => {
+      fireEvent.pointerEnter(el, { pointerType: "touch" });
       fireEvent.pointerDown(el, { pointerType: "touch" });
       fireEvent.pointerLeave(el, { pointerType: "touch" });
       fireEvent.click(el);
@@ -153,12 +154,16 @@ describe("a single mark", () => {
     fireEvent.click(ring);
     expect(picked).toBe(2);
     fireEvent.blur(ring);
-    fireEvent.pointerDown(ring, { pointerType: "touch" });
-    fireEvent.click(ring);
+    // A finger enters the mark just before it presses.
+    const tap = () => {
+      fireEvent.pointerEnter(ring, { pointerType: "touch" });
+      fireEvent.pointerDown(ring, { pointerType: "touch" });
+      fireEvent.click(ring);
+    };
+    tap();
     expect(card()!.textContent).toBe("DriveUsed61%");
     expect(picked).toBe(2);
-    fireEvent.pointerDown(ring, { pointerType: "touch" });
-    fireEvent.click(ring);
+    tap();
     expect(picked).toBe(3);
   });
 });

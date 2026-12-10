@@ -90,7 +90,8 @@ export function useTip() {
    * a click; a finger's first tap only shows the card, and a second tap goes.
    */
   const on = (tip: TipContent, side: "above" | "below" = "above", onPick?: () => void) => ({
-    onPointerEnter: (e: PointerEvent<Element>) => show(e.currentTarget, tip, side),
+    // A finger enters a mark just before it presses, so it shows the card on the press instead.
+    onPointerEnter: (e: PointerEvent<Element>) => { if (e.pointerType !== "touch") show(e.currentTarget, tip, side); },
     onPointerDown: (e: PointerEvent<Element>) => {
       firstTap.current = e.pointerType !== "mouse" && state?.el !== e.currentTarget;
       if (e.pointerType !== "mouse") show(e.currentTarget, tip, side);
@@ -160,7 +161,7 @@ export function useMarks({ n, tip, side = "above", onPick }: { n: number; tip: (
     mark: (k: number) => ({
       ref: (e: Element | null) => { els.current[k] = e; },
       "data-mark": "", "data-on": k === on ? "" : undefined,
-      onPointerEnter: (e: PointerEvent<Element>) => { if (e.pointerType === "mouse") point(k, e); },
+      onPointerEnter: (e: PointerEvent<Element>) => { if (e.pointerType !== "touch") point(k, e); },
       onPointerMove: side === "beside" ? (e: PointerEvent<Element>) => { if (e.pointerType === "mouse") point(k, e); } : undefined,
       onPointerDown: (e: PointerEvent<Element>) => {
         firstTap.current = e.pointerType !== "mouse" && k !== on;
