@@ -98,6 +98,21 @@ describe("Logs", () => {
     expect(count(/Minor/).getAttribute("aria-pressed")).toBe("false");
   });
 
+  // Every row in the log had a red dot, so Discord crashing read as red in the log and grey in its count above.
+  it("gives an event's row the same dot as its count: red for the PC's own problems, grey for an app crashing", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    await open("events");
+    const counts = await screen.findByRole("group", { name: "Show only" });
+    const red = (el: HTMLElement) => el.classList.contains("look") || el.classList.contains("mark-look");
+    expect(red(within(counts).getByRole("button", { name: /Discord crash/ }))).toBe(false);
+    expect(red(within(counts).getByRole("button", { name: /Driver resets/ }))).toBe(true);
+    const list = screen.getByRole("region", { name: "Log" });
+    const row = (title: string) => within(list).getAllByText(title)[0].closest("li")!;
+    expect(red(row("Discord.exe crashed"))).toBe(false);
+    expect(red(row("The graphics driver stopped and recovered"))).toBe(true);
+  });
+
   it("shows each event once, with the recording that caught it as a link in its row, and older days on request", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
