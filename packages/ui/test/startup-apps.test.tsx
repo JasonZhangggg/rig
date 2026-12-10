@@ -96,7 +96,7 @@ describe("Startup apps", () => {
 
     fireEvent.click(dialog.getByRole("button", { name: "Review 5 changes" }));
     const sheet = within(await screen.findByRole("dialog", { name: "Turn off 5 startup apps?" }));
-    fireEvent.click(sheet.getByRole("button", { name: "Apply" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Apply 5 changes" }));
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     const steps = apply.mock.calls[0][1] as Step[];
     expect(steps).toHaveLength(5);

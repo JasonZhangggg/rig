@@ -247,7 +247,7 @@ describe("Changes, by keyboard", { timeout: 20000 }, () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name })));
 
     fireEvent.click(screen.getByRole("button", { name }));
-    fireEvent.click(await screen.findByRole("button", { name: "Apply 1 change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
     const undo = await screen.findByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
     await waitFor(() => expect(document.activeElement).toBe(undo));
   });
@@ -258,7 +258,7 @@ describe("Changes after an undo", { timeout: 20000 }, () => {
     location.hash = "changes";
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Review: LG 27GP850 runs at 60 Hz but can do 165 Hz" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Apply 1 change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
     const undo = await screen.findByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
     const entry = () => screen.getByRole("button", { name: /^(Undo|Redo): Set LG 27GP850/ }).closest("li") as HTMLElement;
     expect(within(entry()).getByText("By you. Old values saved, so you can undo this any time.")).toBeTruthy();

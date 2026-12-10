@@ -121,7 +121,8 @@ export function AppSection() {
     <>
       <SettingsGroup>
         <SettingRow id="app-autostart" title="Start Rig with Windows" body={`Rig opens when you sign in to Windows.${starting ? " Waiting for Windows…" : ""}`}>
-          <button type="button" className="switch set-toggle" role="switch" aria-checked={!!on} aria-labelledby="app-autostart" aria-disabled={on == null || starting} onClick={flip}><i /></button>
+          {/* Until Windows answers, the switch claims neither state: it shows as loading, not as Off. */}
+          <button type="button" className="switch set-toggle" role="switch" aria-checked={on ?? undefined} aria-busy={on == null || undefined} aria-labelledby="app-autostart" aria-disabled={on == null || starting} onClick={flip}><i /></button>
         </SettingRow>
         {rec && status?.supported && (
           <SettingRow id="app-recorder" title="Background log" body={`Writes down temperatures, crashes and restarts every 30 seconds while Rig is closed, so Logs can show what happened. It stays on this ${word} and changes nothing.${recording ? " Turning it off deletes what it wrote." : ""} ${busy ? "Waiting for Windows…" : recorderLine(status)}`}>

@@ -36,6 +36,9 @@
 .set-page .switch.set-toggle[aria-checked="true"]::before { content: "On"; content: "On" / ""; }
 .set-page .switch.set-toggle[aria-checked="true"] i { background: var(--accent); }
 .set-page .switch.set-toggle[aria-checked="true"] i::after { background: var(--paper); }
+/* While its value loads, a switch says neither: no word, and the knob rests in the middle of the track. */
+.set-page .switch.set-toggle[aria-busy="true"]::before { content: none; }
+.switch.set-toggle[aria-busy="true"] i::after { transform: translateX(8px); }
 /* A choice of a few words (Light, Dark, Follow system; °C, °F): underlined words, as everywhere in Rig, but each a full
    target at least 44 wide, and the picked one bolder as well as underlined, so it doesn't rest on a shade of grey. */
 .set-control .seg { gap: 0; }

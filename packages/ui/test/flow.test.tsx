@@ -86,12 +86,30 @@ describe("One fan number", () => {
   });
 });
 
+describe("The review's button", () => {
+  it("says the same thing whether the change is opened from Home or from Changes", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText("Things to look at");
+    const row = list().getAllByRole("button").find((b) => b.classList.contains("f-todo-row") && /LG 27GP850/.test(b.textContent ?? ""))!;
+    fireEvent.click(row);
+    const button = async () => (await screen.findByRole("dialog")).querySelector(".sheet-foot .btn.primary")!.textContent;
+    const fromHome = await button();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    location.hash = "changes";
+    fireEvent.click(await screen.findByRole("button", { name: "Review: LG 27GP850 runs at 60 Hz but can do 165 Hz" }));
+    expect(await button()).toBe(fromHome);
+    expect(fromHome).toBe("Apply");
+  });
+});
+
 describe("Changes", () => {
   it("names Undo for its change, reads Before and Now once applied, and shows an undone fix once, as Redo", async () => {
     location.hash = "changes";
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Review: LG 27GP850 runs at 60 Hz but can do 165 Hz" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Apply 1 change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
     const undo = await screen.findByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
     const entry = undo.closest("li, .row") as HTMLElement;
     const head = [...entry.querySelectorAll("th")].map((t) => t.textContent);
@@ -215,7 +233,7 @@ describe("A fix from Home", () => {
     fireEvent.click(list.getByRole("button", { name: "Review 5 changes" }));
     const sheet = within(await screen.findByRole("dialog", { name: "Turn off 5 startup apps?" }));
     expect(screen.queryByRole("dialog", { name: /Turned/ })).toBeNull();
-    fireEvent.click(sheet.getByRole("button", { name: "Apply" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Apply 5 changes" }));
 
     const status = await screen.findByText("Done: Turned off 5 startup apps.");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
