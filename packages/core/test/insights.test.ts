@@ -124,6 +124,44 @@ describe("weekEvenings", () => {
     expect(sessions.map((s) => [s.start, s.hours, s.game])).toEqual([[1, 2, "Hades II"], [3 + 1 / 3, 2 / 3, "Balatro"]]);
   });
 
+  // Slay the Spire 2 showed as three pills an hour apart on one evening.
+  it("joins a game's sessions into one sitting across a break of up to half an hour, and splits them across a longer one", () => {
+    const pts = [
+      ...windows("2026-11-16T19:00", "2026-11-16T19:40", game("Slay the Spire 2", 50)),
+      ...windows("2026-11-16T20:10", "2026-11-16T21:00", game("Slay the Spire 2", 50)),
+      ...windows("2026-11-16T22:00", "2026-11-16T22:30", game("Slay the Spire 2", 50)),
+    ];
+    const e = weekEvenings(pts, ctx());
+    expect(e.days[5].sessions.map((s) => [s.start, s.hours, s.game, s.kind])).toEqual([[1, 2, "Slay the Spire 2", "played"], [4, 0.5, "Slay the Spire 2", "played"]]);
+    expect(e.hours).toBe(2.5);
+  });
+
+  it("keeps a sitting hot when any part of it ran hot, and never joins two games", () => {
+    const pts = [
+      ...windows("2026-11-16T19:00", "2026-11-16T19:30", game("Cyberpunk 2077", 86)),
+      ...windows("2026-11-16T19:50", "2026-11-16T21:00", game("Cyberpunk 2077", 70)),
+      ...windows("2026-11-16T21:20", "2026-11-16T22:00", game("Balatro", 50)),
+    ];
+    expect(weekEvenings(pts, ctx()).days[5].sessions.map((s) => [s.start, s.hours, s.game, s.kind])).toEqual([[1, 2, "Cyberpunk 2077", "hot"], [3 + 1 / 3, 2 / 3, "Balatro", "played"]]);
+  });
+
+  // LockApp, Windows' lock screen, showed as 7.2 hours of play and counted in the hours played.
+  it("leaves the lock screen out: no session, no hours played", () => {
+    const locked = windows("2026-11-16T21:00", "2026-11-17T04:12", { busy: true, game: "LockApp", cpuLoad: 3, gpuLoad: 1 });
+    const pts = [...windows("2026-11-16T19:00", "2026-11-16T20:00", game("TFT", 60)), ...locked];
+    const e = weekEvenings(pts, ctx());
+    expect(e.days[5].sessions.map((s) => s.game)).toEqual(["TFT"]);
+    expect(e.hours).toBe(1);
+    expect(weekEvenings(windows("2026-11-16T21:00", "2026-11-16T22:00", { busy: true, game: "LockApp.exe" }), ctx()).days[5].sessions).toEqual([]);
+  });
+
+  it("keeps a busy stretch behind the lock screen as a background task, not a game", () => {
+    const pts = windows("2026-11-16T21:00", "2026-11-16T22:00", { busy: true, game: "LockApp", cpuLoad: 92, gpuLoad: 4 });
+    const e = weekEvenings(pts, ctx());
+    expect(e.days[5].sessions.map((s) => [s.game, s.kind])).toEqual([[null, "background"]]);
+    expect(e.hours).toBe(0);
+  });
+
   it("counts an afternoon session from 6 PM", () => {
     const [s] = weekEvenings(windows("2026-11-16T16:00", "2026-11-16T19:00", game("Hades II", 70)), ctx()).days[5].sessions;
     expect(s).toMatchObject({ start: 0, hours: 1, from: at("2026-11-16T16:00") });

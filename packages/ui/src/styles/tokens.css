@@ -24,8 +24,8 @@
   --line: #E3E3E3;
   /* A hairline: the quiet rule between rows and round cards. In this quiet, monochrome look it does the work a shadow would. */
   --hair: #EBEBEB;
-  /* A quiet fill for a chart's mark that holds ink words (an evening's session), and the mid grey a chart sets beside its ink. */
-  --quiet-fill: #EFEFEF; --ink-mid: #8E8E8E;
+  /* The mid grey a chart sets beside its ink. */
+  --ink-mid: #8E8E8E;
   --line-strong: #CFCFCF;
   --text: #0D0D0D;
   --text-2: #303030;
@@ -105,6 +105,13 @@
   /* Words on a hue's solid: black, as the light solids are mid-tones that #111 and white both miss AA on. */
   --s-ink: #000000; --s-c-ink: var(--graphite);
   --s-track: rgba(0, 0, 0, .10); --s-dim: rgba(0, 0, 0, .07); --s-edge: transparent;
+  /* Games in a chart of what was played (Home's evenings): the week's three most played take blue, violet and teal in
+     that order, the rest share a grey. Every pair of the three stays apart for red-green colour blindness (OKLab ΔE ≥ 8,
+     protan and deutan), and each holds its words at AA. Dark steps them into its own lightness band. */
+  --game-a: var(--h-blue); --game-a-ink: #FFFFFF;
+  --game-b: var(--h-indigo); --game-b-ink: #000000;
+  --game-c: var(--h-teal); --game-c-ink: #000000;
+  --game-more: var(--data-2); --game-more-ink: #000000;
 
   /* Glass: a panel that floats over the 3D PC or beside it, frosted white. Its fill alone meets contrast for every
      text color, so it reads the same where blur isn't drawn. The blur is small and on few layers. */
@@ -222,6 +229,7 @@
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
+  --game-a: #5272D7; --game-b: #B985D3; --game-c: #17A384; --game-more: var(--data-2); --game-a-ink: #000000;
   background: var(--graphite);
   color: var(--text);
 }
@@ -256,7 +264,7 @@
   --text-3: #A8A8AD;
   --accent: #2997FF; --accent-text: #000000;
   --hair: #2E2E30;
-  --quiet-fill: #2C2C2E; --ink-mid: #6E6E73;
+  --ink-mid: #6E6E73;
   --primary: #F5F5F7;
   --primary-hover: #FFFFFF;
   --primary-text: #1D1D1F;
@@ -289,6 +297,7 @@
   --fill-soft: #3A3A3C; --fill-ink: #48484A;
 
   --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);
+  --game-a: #5272D7; --game-b: #B985D3; --game-c: #17A384; --game-more: var(--data-2); --game-a-ink: #000000;
   --scrim: rgba(0, 0, 0, .55);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
   --shadow-panel: 0 1px 2px rgba(0, 0, 0, .5), 0 12px 32px rgba(0, 0, 0, .35);

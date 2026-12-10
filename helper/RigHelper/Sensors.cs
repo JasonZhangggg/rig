@@ -125,12 +125,14 @@ public sealed class Sensors : IDisposable
     public void Dispose() { lock (gate) pc.Close(); }
 }
 
-/// The game in front, when there is one: a full-screen window that isn't the desktop or a browser.
+/// The game in front, when there is one: a full-screen window that isn't the desktop, Windows' own screens or a browser.
 static class Foreground
 {
     static readonly HashSet<string> NotGames = new(StringComparer.OrdinalIgnoreCase)
     {
         "explorer", "chrome", "msedge", "firefox", "brave", "opera", "vlc", "mpc-hc64", "applicationframehost", "rig", "powerpnt", "zoom", "teams", "ms-teams",
+        // The lock screen, the sign-in screen, Start and search fill the screen too. Core (gameOf) leaves them out of history already recorded.
+        "lockapp", "logonui", "shellexperiencehost", "startmenuexperiencehost", "searchhost", "searchapp", "searchui", "textinputhost", "dwm",
     };
 
     public static string? Game()

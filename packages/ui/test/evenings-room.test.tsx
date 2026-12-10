@@ -19,12 +19,12 @@ const pct = (el: HTMLElement, prop: "left" | "width") => parseFloat(el.style[pro
 describe("Evenings names", () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-  // Short pills showed only their hours, and the shortest showed nothing at all.
-  it("names every pill's game, with its initials for when the pill is too short for the name", () => {
+  // Short pills showed only their hours, then initials like "ST" and "S" that nobody could read.
+  it("names every pill's game in full, never by its initials", () => {
     const { container } = render(<WeekCard week={week} recorded name="Atlas" />);
     const pills = [...container.querySelectorAll<HTMLElement>(".pl-tl-pill > .pl-tl-in")];
     expect(pills.map((p) => p.querySelector(".pl-tl-what")!.textContent)).toEqual(busy.map((s) => s.game));
-    expect(pills.map((p) => p.querySelector(".pl-tl-abbr")!.textContent)).toEqual(["ST", "MF", "CS", "T"]);
+    expect(container.querySelector(".pl-tl-abbr")).toBeNull();
   });
 
   it("stops each thin bar's name before the next evening starts", () => {

@@ -3,6 +3,7 @@
 // Pure, like the home charts, so the desktop, the website and the demo agree.
 
 import { HOT_MARGIN, highest, median, ranHot, tempSubject, values, windowRuns, type InsightContext, type TempSubject } from "./insights";
+import { asPlayed } from "./history";
 import { HISTORY_WINDOW_MS, type HistoryPoint } from "./model";
 
 const HOUR = 36e5;
@@ -71,7 +72,7 @@ const playedAt = (p: HistoryPoint) => p.game ?? null;
 
 /** Every game in the points, most played first. Pass the points of the range to describe; points after ctx.now are left out. */
 export function gameLibrary(points: readonly HistoryPoint[], ctx: InsightContext): GameLibrary {
-  const past = points.filter((p) => p.t <= ctx.now);
+  const past = points.filter((p) => p.t <= ctx.now).map(asPlayed);
   const subject = tempSubject(past, ctx.kind);
   const limit = ctx.limits[subject];
   const read = (p: HistoryPoint) => p[subject];

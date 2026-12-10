@@ -20,9 +20,26 @@ export function mostCommon(names: Iterable<string | null | undefined>): string |
   return top;
 }
 
+/**
+ * Windows' own full-screen views, which the helper took for the game in front: the lock screen (LockApp), the sign-in
+ * screen, Start, search and the desktop. Nobody plays them, so they name no game and don't make a window busy.
+ */
+const WINDOWS_SHELL = /^(lockapp|windows default lock screen|logonui|shellexperiencehost|startmenuexperiencehost|searchhost|searchapp|searchui|textinputhost|explorer|dwm|applicationframehost)(\.exe)?$/i;
+
+/** The game a reading or a history window names: null when it names none, or only one of Windows' own screens. */
+export const gameOf = (x: { game?: string | null }): string | null => (x.game && !WINDOWS_SHELL.test(x.game.trim()) ? x.game : null);
+
 /** A game ran, or the processor or graphics card worked above 70%. `chip`: the graphics card's name (cardChip), so a second chip's readings don't count as the card's. */
 export function isBusy(s: Snapshot, chip?: string): boolean {
-  return !!s.game || (gpuLoad(s, chip)?.value ?? 0) > 70 || (findSensor(s, "cpu", "load", /total/i)?.value ?? 0) > 70;
+  return !!gameOf(s) || (gpuLoad(s, chip)?.value ?? 0) > 70 || (findSensor(s, "cpu", "load", /total/i)?.value ?? 0) > 70;
+}
+
+/**
+ * A history window as play. One recorded with a Windows screen as its game, before Rig left those out, names no game
+ * and counts as busy only when the processor or graphics card averaged above 70%.
+ */
+export function asPlayed(p: HistoryPoint): HistoryPoint {
+  return p.game && !gameOf(p) ? { ...p, game: null, busy: (p.cpuLoad ?? 0) > 70 || (p.gpuLoad ?? 0) > 70 } : p;
 }
 
 /**
@@ -61,7 +78,8 @@ export class HistoryWindow {
     this.loads.gpuLoad.add(gpuLoad(s, this.chip)?.value);
     this.loads.mem.add(findSensor(s, "memory", "load", /^memory$/i)?.value);
     this.busy ||= isBusy(s, this.chip);
-    if (s.game) this.games.push(s.game);
+    const game = gameOf(s);
+    if (game) this.games.push(game);
     const b = readBattery(s);
     if (b) {
       this.hadBattery = true;
