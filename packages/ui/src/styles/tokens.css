@@ -223,7 +223,6 @@
   --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: #2997FF; --data: #D1D1D6; --data-mark: #F5F5F7;
   --data-soft: color-mix(in srgb, var(--data) 22%, transparent);
   --data-quiet: #8E8E93; --data-faint: #636366; --fill-ink: #48484A;
-  /* Set again here, so they take this tile's light ink rather than the page's. */
   --now: var(--text);
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
@@ -231,6 +230,11 @@
   --game-a: #F596C7; --game-b: #DB3BA6; --game-c: #814269; --game-more: #77777C;
   --game-a-ink: #000000; --game-b-ink: #000000; --game-c-ink: #FFFFFF;
   --p-cpu: #644AF2; --p-gpu: #B577F7;
+  /* --now and the parts in ink are set again here: a var() set on the page is worked out there, in the page's dark ink. */
+  --p-ram: var(--data); --p-ssd: var(--data); --p-fans: var(--data); --p-psu: var(--data); --p-board: var(--data); --p-case: var(--data);
+  /* Old names, as on the page: for the Home workstream to remove. */
+  --p-cpu-text: var(--text); --p-gpu-text: var(--text); --p-ram-text: var(--text); --p-ssd-text: var(--text);
+  --p-fans-text: var(--text); --p-psu-text: var(--text);
   background: var(--graphite);
   color: var(--text);
 }

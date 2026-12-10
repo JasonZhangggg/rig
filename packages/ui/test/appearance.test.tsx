@@ -187,6 +187,18 @@ describe("one colour, one meaning", () => {
     expect(lightTokens["--p-cpu-text"], "words stay in ink").toBe("var(--text)");
   });
 
+  // Home's widgets can be set to a dark tile on a light page. A part in ink there took the page's dark ink, near black
+  // on graphite.
+  it("draws parts in ink in a dark tile's own light ink, and the two part hues in their dark steps", () => {
+    // A var() set on the page is worked out there, so the tile has to set its own for them to take its ink.
+    const own = declared(".tone-dark"), tile = { ...lightTokens, ...own };
+    const graphite = lightTokens["--graphite"];
+    for (const part of ["ram", "ssd", "fans", "psu", "board", "case"]) expect(own[`--p-${part}`], part).toBe("var(--data)");
+    for (const part of ["cpu", "gpu", "ram", "ssd", "fans", "psu"]) expect(own[`--p-${part}-text`], part).toBe("var(--text)");
+    for (const t of ["--data", "--text"]) expect(contrast(tile[t], graphite), t).toBeGreaterThanOrEqual(4.5);
+    for (const t of ["--p-cpu", "--p-gpu"]) expect(tile[t], t).toBe(themeTokens.dark[t]);
+  });
+
   it("draws the processor and graphics card the same on a game's chart, its key and its readout as everywhere else", () => {
     for (const [sel, prop] of [[".chart-line.cpu", "stroke"], [".chart-dot.cpu", "fill"], [".legend .lg-cpu", "background"]]) {
       expect(ruled("components.css", sel, prop), sel).toBe("var(--p-cpu)");
