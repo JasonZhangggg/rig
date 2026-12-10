@@ -110,7 +110,7 @@ button.switch[aria-checked="true"] i::after { background: var(--paper); }
 @media (hover: hover) and (pointer: fine) { .tabs button:not([aria-selected="true"]):hover { color: var(--text); } }
 /* The row scrolls sideways, so a ring outside a tab would be cut off; it sits just inside instead. */
 .tabs button:focus-visible { outline-offset: -2px; border-radius: var(--r-sm); }
-.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--text); font-weight: 600; }
 
 .kv { width: 100%; border-collapse: collapse; }
 .kv th,
@@ -202,7 +202,7 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .pal-tabs { display: flex; flex: none; gap: 16px; margin: 0; padding: 0 18px; box-shadow: inset 0 -1px 0 var(--line); overflow: auto hidden; scrollbar-width: none; }
 .pal-tabs button { display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 1px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-2); font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .pal-tabs button span { color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
-.pal-tabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
+.pal-tabs button[aria-selected="true"] { border-bottom-color: var(--text); color: var(--text); font-weight: 600; }
 .pal-tabs button:focus-visible { outline-offset: -2px; border-radius: var(--r-sm); }
 @media (hover: hover) and (pointer: fine) { .pal-tabs button:not([aria-selected="true"]):hover { color: var(--text); } }
 .pal-search:not(:has(+ .pal-tabs)) { box-shadow: inset 0 -1px 0 var(--line); }
