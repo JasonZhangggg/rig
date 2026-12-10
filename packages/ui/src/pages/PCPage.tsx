@@ -73,7 +73,7 @@ export function PCPage() {
     <div className="page pc-page">
       <div className="page-head pc-head has-tabs">
         <div><h1>{pc.name}</h1><p className="sub">{sub}</p></div>
-        {/* The tabs come before Customize for the keyboard, as they're read; the CSS keeps Customize at the title's right. */}
+        {/* The tabs come before Customize for the keyboard, as they're read; the CSS puts Customize at the tab row's right end. */}
         <nav className="lg-views pc-views" aria-label={`My ${machineWord(pc.kind)}`}>
           {pcViews.map(([r, label]) => <a key={r} href={`#${r}`} aria-current={view === r ? "page" : undefined}>{label}</a>)}
         </nav>

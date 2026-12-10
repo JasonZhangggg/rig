@@ -119,6 +119,11 @@
 /* ---------- My PC tabs ---------- */
 /* My PC's head: its name with how it's doing under it, Customize at the right, then the tabs on the head's line. */
 .pc-head .pc-views { order: 1; flex: 1 1 100%; margin: 2px 0 0; padding: 0; box-shadow: inset 0 -1px 0 var(--line); }
+/* Customize sits at the right end of the tab row, centred on its 40px, as Record does on Logs. It is taken out of the
+   flow, so the head keeps its height and the 3D view under it doesn't move. On a phone it stays under the verdict. */
+@media (min-width: 761px) {
+  .pc-head > .pc-customize { position: absolute; right: 0; bottom: 6px; }
+}
 
 /* A laptop's battery: the charge and the time left as figures, then today's story and ways to stretch it (pages/battery). */
 .batt { display: flex; flex-direction: column; gap: 20px; }
