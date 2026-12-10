@@ -45,7 +45,6 @@ export function WeekStory() {
     <section className="ws" aria-labelledby="ws-h">
       <div className="ws-top">
         <div className="ws-say">
-          <p className="ws-eyebrow">This week on {pc.name}</p>
           <h2 id="ws-h" className="ws-headline">{headline.lead}{headline.rest && <> <span className="ws-rest">{text(headline.rest)}</span></>}</h2>
         </div>
         {story.points.length > 0 && (
@@ -219,7 +218,7 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
             return (
               <g key={`${f.m.kind}${f.m.t}`} className={`ws-flag${f.m.look ? " look" : ""}`}>
                 <line x1={f.x} x2={f.x} y1={from} y2={end - 3} />
-                <rect x={f.x - 3} y={end - 3} width={6} height={6} />
+                <circle cx={f.x} cy={end} r={3.5} />
                 {f.row >= 0 && <text x={f.end ? f.b : f.a} y={from + 11} textAnchor={f.end ? "end" : "start"}>{f.text}</text>}
               </g>
             );

@@ -63,6 +63,15 @@ describe("Ask", () => {
     expect(within(screen.getByLabelText("Ask next")).queryByRole("button", { name: /Why is startup slow/ })).toBeNull();
   });
 
+  it("asks a follow-up when it's pressed", async () => {
+    await openChat();
+    const next = within(await screen.findByLabelText("Ask next")).getAllByRole("button")[0];
+    const question = next.textContent!;
+    fireEvent.click(next);
+    expect(screen.getByText(question, { selector: ".bubble" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Stop answering" })).toBeTruthy();
+  });
+
   it("starts a new chat", async () => {
     const box = await openChat();
     fireEvent.change(box, { target: { value: "Hello" } });

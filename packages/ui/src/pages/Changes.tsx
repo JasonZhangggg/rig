@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fixSteps, type AppliedStep, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type StepOutcome } from "@rig/core";
 import { DiffTable, StatusChip } from "../components/common";
-import { applyWord, nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../components/change";
+import { nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../components/change";
 import { TURN_BACK_ON } from "../components/change/native";
 import { Countdown } from "../components/change/Revert";
 import { DayLabel, Row, Rows } from "../components/Rows";
@@ -151,7 +151,7 @@ function Waiting({ fixes, rows, opened }: { fixes: Issue[]; rows: Record<string,
     setReading(i.id);
     opened.current = i.title;
     const steps = fixSteps(i.fix);
-    void review(steps, { by: "you", why: i.title, cta: applyWord(steps.length) }).finally(() => {
+    void review(steps, { by: "you", why: i.title }).finally(() => {
       setReading(null);
       if (!latest().ui.review) opened.current = null;
     });
@@ -160,8 +160,9 @@ function Waiting({ fixes, rows, opened }: { fixes: Issue[]; rows: Record<string,
     <section className="card ch-next" aria-labelledby="ch-next-h">
       <div className="card-head"><h2 id="ch-next-h">Waiting for review <span className="faint num">{fixes.length}</span></h2></div>
       <Rows timeline>
+        {/* Red only when what's behind the change needs a look, as on Home; otherwise it's worth knowing. */}
         {fixes.map((i) => (
-          <Row key={i.id} name={i.title} title={i.title} meta="Nothing changes until you say yes." mark="look" markLabel="Waiting for your review."
+          <Row key={i.id} name={i.title} title={i.title} meta="Nothing changes until you say yes." mark={i.severity === "warn" || i.severity === "bad" ? "look" : "dot"} markLabel="Waiting for your review."
             action={<button className="btn sm primary" type="button" aria-label={`Review: ${i.title}`} aria-disabled={reading === i.id || undefined} onClick={() => open(i)}>{reading === i.id ? "Reading settings…" : "Review"}</button>}
             details={<>
               <p className="muted">{i.body}</p>

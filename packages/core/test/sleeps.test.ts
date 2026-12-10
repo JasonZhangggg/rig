@@ -43,7 +43,7 @@ describe("working out each sleep", () => {
     expect(s).toMatchObject({ fromPct: 80, toPct: 42, used: 38, hours: 9, heavy: true, woke: 0 });
     expect(sleepWhen(s, now)).toBe("Last night");
     expect(sleepTitle(s)).toBe("9 h asleep, used 38%");
-    expect(sleepMeta(s)).toMatch(/^11:40\sPM to 8:40\sAM · 80% to 42%$/);
+    expect(sleepMeta(s)).toMatch(/^11:40\sPM to 8:40\sAM, 80% to 42%$/);
     // The Logs row says the charge it went to sleep with, and not the stale one on waking.
     const rows = log.cleanEvents().power.map((e) => e.message);
     expect(rows).toContain("Went to sleep (80% charged).");

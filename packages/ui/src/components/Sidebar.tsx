@@ -6,8 +6,12 @@ import { homeOf, navIcon, navLabel } from "./Shell";
 import { arrowKeys, focusFirstItem, lockPage, openedBy, useModal } from "./modal";
 import { RecorderLine, RecordingChip } from "../pages/logs/Recorder";
 import { SettingsNav } from "../pages/settings/SettingsNav";
+import { alertIssue } from "../pages/shared";
+import { useDone } from "../pages/overview/done";
 
 // Settings isn't here: it opens from the account menu at the bottom.
+/** What kind of PC it is, to follow its name after a comma: "Atlas, desktop", "Pebble, ASUS laptop". */
+const kindWords = (nickname: string) => (/^[A-Z][a-z]/.test(nickname) ? nickname[0].toLowerCase() + nickname.slice(1) : nickname);
 const groups = (word: string): [string, Route[]][] => [[`Your ${word}`, ["overview", "pc", "logs"]], ["Fix problems", ["chat", "changes"]]];
 
 function useOutside(open: boolean, close: () => void) {
@@ -225,25 +229,28 @@ export function Sidebar({ children }: { children: ReactNode }) {
   );
   // The same count Home shows: alerts that are switched on, then findings they don't already cover, that need a look.
   const off = useAlertKindsOff();
+  const done = useDone(useAppSelector((c) => c.pc.id, Object.is));
   const warn = useAppSelector((c) => {
     const alerts = shownAlerts(c.pc.alerts, off), covered = coveredIssues(alerts);
-    return [...alerts, ...(c.pc.issues ?? []).filter((i) => !covered.has(i.id))].filter((i) => i.severity === "warn" || i.severity === "bad").length;
+    return [...alerts.map((a) => alertIssue(a)), ...(c.pc.issues ?? []).filter((i) => !covered.has(i.id))].filter((i) => (i.severity === "warn" || i.severity === "bad") && !(i.id in done)).length;
   }, Object.is);
   const count = (r: Route) => r === "overview" && warn > 0 ? <em className="fp-count">{warn}</em>
     : r === "changes" && changes > 0 ? <em className="fp-count" title={changes === 1 ? "1 change you haven't seen" : `${changes} changes you haven't seen`}>{changes}</em> : null;
   return (
     <div className={`shell-fpanel${mini ? " mini" : ""}`}>
+      {/* The page is a route in the hash, so the link moves focus itself rather than change the hash. */}
+      <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to the page</a>
       <div className="fp-frame">
         <header className="fp-top">
           <span className="fp-logo" aria-hidden="true">R<i /></span>
-          <span className="fp-brand-txt"><b>{label(homeOf(ui.route))}</b><small>{name} · {nickname}</small></span>
+          <span className="fp-brand-txt"><b>{label(homeOf(ui.route))}</b><small>{name}, {kindWords(nickname)}</small></span>
           <RecordingChip />
           <button type="button" className="fp-menu-btn" ref={phone.button} onClick={phone.show} aria-label="Open menu" aria-expanded={phone.shown}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 6h13M3.5 10h13M3.5 14h13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
             {warn + changes > 0 && <i className="fp-menu-dot" />}
           </button>
         </header>
-        <aside className={`fp-side${phone.shown ? " open" : ""}`} aria-label="Main" ref={phone.side} {...(phone.shown ? { role: "dialog", "aria-modal": true } : {})}>
+        <nav className={`fp-side${phone.shown ? " open" : ""}`} aria-label="Main" ref={phone.side} {...(phone.shown ? { role: "dialog", "aria-modal": true } : {})}>
           <div className="fp-nav">
             {onSettings ? (
               <div className="fp-brand fp-set-top">
@@ -254,9 +261,9 @@ export function Sidebar({ children }: { children: ReactNode }) {
               </div>
             ) : (
               <div className="fp-brand" ref={box}>
-                <button type="button" className="fp-brand-btn" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-haspopup="menu" aria-expanded={open} aria-label={`Rig ${name} · ${nickname}, switch ${word}`}>
+                <button type="button" className="fp-brand-btn" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-haspopup="menu" aria-expanded={open} aria-label={`Rig ${name}, ${kindWords(nickname)}, switch ${word}`}>
                   <span className="fp-logo" data-letter="R" aria-hidden="true"><i /></span>
-                  <span className="fp-brand-txt"><b>Rig</b>{" "}<small>{name} · {nickname}</small></span>
+                  <span className="fp-brand-txt"><b>Rig</b>{" "}<small>{name}, {kindWords(nickname)}</small></span>
                 </button>
                 <button type="button" className="fp-collapse" onClick={() => set({ sideMini: !mini })} aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}>
                   <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="3.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 4v12" stroke="currentColor" strokeWidth="1.5" /><path d={mini ? "M11.5 8.5 13 10l-1.5 1.5" : "M13 8.5 11.5 10l1.5 1.5"} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -287,7 +294,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
             <RecorderLine />
           </div>
           <AccountBlock pick={phone.pick} />
-        </aside>
+        </nav>
         {/* Every page is the one white panel: Home's tiles sit on it like any other page's sections. */}
         <main className="fp-main" id="main" tabIndex={-1}>{children}</main>
       </div>

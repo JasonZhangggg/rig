@@ -20,6 +20,8 @@
 .btn.sm.primary { padding: 0 13px; }
 @media (hover: hover) and (pointer: fine) { .btn.primary:not(:disabled, [aria-disabled="true"]):hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); border-color: color-mix(in srgb, var(--accent) 86%, var(--text)); } }
 .btn.ghost { color: var(--text-2); }
+/* A text button that ends a head row lines its words up with the content edge; its hover fill reaches past it. */
+:is(.page-head, .chat-acts, .gm-tools) > .btn:not(.primary):last-child, .lg-views-row > .rc-rec-menu:last-child > .btn:not(.primary) { margin-inline-end: -12px; }
 /* On a graphite tile the one filled button turns light, so it never sinks into its ground. */
 .tone-dark .btn.primary { background: var(--text); border-color: var(--text); color: var(--graphite); }
 @media (hover: hover) and (pointer: fine) { .btn.ghost:not([aria-pressed="true"], :disabled, [aria-disabled="true"]):hover { background: var(--hover); color: var(--text); } }
@@ -66,10 +68,11 @@
 
 /* ---------- Fields ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; }
-/* A field is a soft well with a hairline, rounder than a row, with no shadow: it is a place to type, not a button. */
-.input { height: var(--ctl); padding: 0 11px; border: 1px solid var(--line-strong); border-radius: var(--r-field); background: var(--raised, var(--surface)); box-shadow: none; font-size: 13px; transition: border-color 120ms ease; }
+/* A field is a soft well with a hairline, rounder than a row, with no shadow: it is a place to type, not a button.
+   Its edge is the quietest grey that still stands 3:1 off the page, a card and a dialog in every page tone and theme. */
+.input { height: var(--ctl); padding: 0 11px; border: 1px solid color-mix(in srgb, var(--text-3) 76%, transparent); border-radius: var(--r-field); background: var(--raised, var(--surface)); box-shadow: none; font-size: 13px; transition: border-color 120ms ease; }
 .input::placeholder { color: var(--text-3); }
-@media (hover: hover) and (pointer: fine) { .input:not(:disabled, :focus):hover { border-color: color-mix(in srgb, var(--text) 26%, transparent); } }
+@media (hover: hover) and (pointer: fine) { .input:not(:disabled, :focus):hover { border-color: var(--text-2); } }
 /* The ring already marks the field, so its own border steps back instead of drawing a second line inside it. */
 .input:focus-visible { border-color: transparent; outline-offset: 0; }
 
@@ -104,7 +107,7 @@
 @media (hover: hover) and (pointer: fine) { .tabs button:not([aria-selected="true"]):hover { color: var(--text); } }
 /* The row scrolls sideways, so a ring outside a tab would be cut off; it sits just inside instead. */
 .tabs button:focus-visible { outline-offset: -2px; border-radius: var(--r-sm); }
-.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--text); font-weight: 600; }
 
 .kv { width: 100%; border-collapse: collapse; }
 .kv th,
@@ -137,12 +140,17 @@
 /* Opened from the keyboard, a menu is simply there: motion is for the pointer. */
 .sh-menu.instant { transition: none; }
 .sh-menu.up { top: auto; bottom: calc(100% + 6px); transform-origin: bottom left; }
+/* A menu is never wider than the screen, and one whose button sits near the left edge hangs from that button's left
+   edge instead (fitMenu in modal.ts), so its words start on the screen. */
+.sh-menu { max-width: calc(100vw - 16px); }
+.sh-menu[data-side="start"] { left: 0; right: auto; transform-origin: top left; }
 .sh-menu > button,
 .sh-menu > a {
   display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 6px 9px; border: 0; border-radius: calc(var(--r-menu) - 5px); background: transparent;
   color: var(--text); font-size: 13px; line-height: 1.3; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; appearance: none;
 }
-.sh-menu > :is(button, a):focus-visible { outline: none; background: var(--hover); }
+/* The keyboard's item keeps the grey fill and adds the app's focus ring, inset so the menu's corners don't cut it. */
+.sh-menu > :is(button, a):focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; background: var(--hover); }
 .sh-menu > button.is-danger { color: var(--red-text); }
 .sh-menu hr { margin: 4px -5px; border: 0; border-top: 1px solid var(--line); }
 /* A small label over a group of items, and the person's name over the account menu. */
@@ -155,7 +163,7 @@
 .sh-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sh-text small { margin-left: 6px; color: var(--text-3); font-size: 12px; }
 /* A shortcut's keys, right-aligned and muted, in the figures' mono. */
-.sh-keys { flex: none; min-width: 0; margin-left: auto; padding: 0 0 0 12px; border: 0; background: none; color: var(--text-3); font: 500 11px/1 var(--mono); letter-spacing: .02em; }
+.sh-keys { flex: none; min-width: 0; margin-left: auto; padding: 0 0 0 12px; border: 0; background: none; color: var(--text-3); font: 500 11px/1 var(--font); }
 .sh-check { width: 16px; height: 16px; flex: none; margin-left: auto; color: var(--text-2); }
 @media (hover: hover) and (pointer: fine) {
   .sh-menu > :is(button, a):hover { background: var(--hover); }
@@ -191,7 +199,7 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .pal-tabs { display: flex; flex: none; gap: 16px; margin: 0; padding: 0 18px; box-shadow: inset 0 -1px 0 var(--line); overflow: auto hidden; scrollbar-width: none; }
 .pal-tabs button { display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 1px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-2); font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .pal-tabs button span { color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
-.pal-tabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
+.pal-tabs button[aria-selected="true"] { border-bottom-color: var(--text); color: var(--text); font-weight: 600; }
 .pal-tabs button:focus-visible { outline-offset: -2px; border-radius: var(--r-sm); }
 @media (hover: hover) and (pointer: fine) { .pal-tabs button:not([aria-selected="true"]):hover { color: var(--text); } }
 .pal-search:not(:has(+ .pal-tabs)) { box-shadow: inset 0 -1px 0 var(--line); }
@@ -202,6 +210,8 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 /* One line per row, 36px: the title, then what it is in grey after it, cut short at the edge. */
 .pal-item { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 10px; border: 0; border-radius: calc(var(--r-menu) - 4px); background: transparent; color: var(--text); text-align: left; cursor: pointer; }
 .pal-item[aria-current="true"] { background: var(--sel); }
+/* Moved there with the arrow keys, the line Enter opens wears the focus ring too, inset inside its rounded fill. */
+.pal-body.keyed .pal-item[aria-current="true"] { outline: 2px solid var(--focus); outline-offset: -2px; }
 .pal-ico { width: 20px; height: 20px; flex: none; display: grid; place-items: center; color: var(--text-3); }
 .pal-item[aria-current="true"] .pal-ico:not(.spark) { color: var(--text); }
 .pal-ico svg { width: 16px; height: 16px; }
@@ -234,6 +244,9 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: var(--scrim); }
 .scrim { transition: opacity 200ms var(--ease-out); }
 @starting-style { .scrim { opacity: 0; } }
+/* The page keeps its scrollbar's gutter while a layer is open (base.css), and inset: 0 stops short of it: the full
+   window's width dims that strip too. */
+:is(.scrim, .palette-scrim) { width: 100vw; }
 /* Every dialog is the same three parts: a head (a small grey line, the question as its title, one line about it),
    the body, and a foot with its buttons on the right, the main one last. A dialog is a warm-white card, rounder than
    the cards on the page, with no hairline around it: its shadow lifts it. */
@@ -247,7 +260,7 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .sheet-head { display: flex; flex-direction: column; gap: 4px; padding: var(--sheet-pad) var(--sheet-pad) 10px; }
 .sheet-head > .label,
 .sheet-head > .faint:first-child { color: var(--text-3); font: var(--t-cap); }
-.sheet h2 { font: 600 17px/1.3 var(--font); letter-spacing: -.012em; }
+.sheet h2 { font: var(--t-section); letter-spacing: -.012em; }
 .sheet-head > p { color: var(--text-2); font-size: 13px; line-height: 1.5; }
 /* The foot needs no line: the buttons on the right, the main one last, and room under them. */
 .sheet-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; padding: 10px calc(var(--sheet-pad) - 4px) calc(var(--sheet-pad) - 4px); }
@@ -295,13 +308,12 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .su-list { flex: 1 1 auto; min-height: 0; overflow: auto; margin-top: 4px; padding: 0 var(--sheet-pad); }
 .su-list .row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .su-list .row-acts { margin-left: 16px; }
-/* Each group: a small label with its count on the right, then its rows. Best left on folds to its label. */
+/* Each group: a small label with its count beside it, then its rows. Best left on folds to its label. */
 .su-group + .su-group { margin-top: 14px; }
-.su-group-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin: 0; color: var(--text-2); font: var(--t-label); }
+.su-group-h { display: flex; align-items: center; justify-content: flex-start; gap: 6px; min-height: 32px; margin: 0; color: var(--text-2); font: var(--t-label); }
 .su-group-h .num { color: var(--text-3); font-weight: 400; }
-.su-fold { display: flex; flex: 1; align-items: center; gap: 8px; min-height: 44px; margin: -6px 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.su-fold > span:first-child { flex: 1; }
-.su-fold svg { width: 16px; height: 16px; color: var(--text-3); transition: transform .2s var(--ease-out); }
+.su-fold { display: flex; flex: 1; align-items: center; gap: 6px; min-height: 44px; margin: -6px 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.su-fold svg { width: 16px; height: 16px; margin-left: auto; color: var(--text-3); transition: transform .2s var(--ease-out); }
 .su-fold[aria-expanded="true"] svg { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .su-fold svg { transition: none; } }
 .sheet .su-note { margin-top: 12px; }
@@ -318,6 +330,8 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 :root[data-theme="dark"] .toast { background: var(--primary); color: var(--primary-text); }
 .toast { width: max-content; max-width: min(560px, calc(100vw - 32px)); }
 .toast > span { line-height: 1.45; }
+/* With no button its words get the same room on both sides. */
+.toast:not(:has(.btn)) { padding-right: 18px; }
 /* Something that went wrong keeps a terracotta dot before its words, and stays until Dismiss. */
 .toast.is-error > span::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--look-on-dark); vertical-align: .08em; }
 :root[data-theme="dark"] .toast.is-error > span::before { background: var(--look); }
@@ -331,13 +345,15 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 @media (max-width: 760px) {
   /* Across the screen, so its words get the full width instead of half of it. */
   .toast { left: 16px; right: 16px; width: auto; max-width: none; transform: none; justify-content: space-between; min-height: 52px; padding: 4px 4px 4px 16px; }
+  .toast:not(:has(.btn)) { padding-right: 16px; }
   @starting-style { .toast { transform: translateY(8px); } }
   .sh-keys { display: none; }
   .toast .btn { height: 44px; min-width: 64px; }
 }
-/* A new version of Rig is ready: a small card in the corner that never covers the page or takes focus. */
+/* A new version of Rig is ready: a small card in the corner that never covers the page or takes focus. It sits under
+   a dialog's scrim (50), since a dialog makes it inert and it would otherwise hide the dialog's own buttons. */
 .update-notice {
-  position: fixed; z-index: 55; right: 20px; bottom: max(20px, env(safe-area-inset-bottom, 0px)); width: min(340px, calc(100vw - 40px));
+  position: fixed; z-index: 45; right: 20px; bottom: max(20px, env(safe-area-inset-bottom, 0px)); width: min(340px, calc(100vw - 40px));
   display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 14px; border: 0; border-radius: var(--r-card);
   background: var(--raised, var(--surface)); box-shadow: 0 0 0 1px var(--line), var(--shadow-md);
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
@@ -413,7 +429,7 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
     position: static; order: -1; flex-flow: row wrap; gap: 2px 12px; min-width: 0; margin-bottom: 6px; padding: 0;
     background: none; box-shadow: none; transform: none; white-space: normal;
   }
-  .chart-tip.pinned .chart-tip-row { display: inline-grid; }
+  .chart-tip.pinned .chart-tip-row { display: inline-grid; grid-template-columns: 14px auto auto; }
 }
 
 /* The hover card every chart, bar and meter shares (components/Tip.tsx): a title, then rows whose value leads. */
@@ -464,7 +480,7 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 
 /* ---------- Change cards: what a command reads, runs and touches ---------- */
 .chip.tier-red { color: var(--red-text); }
-.btn.danger { background: var(--red); border-color: var(--red); color: var(--paper); font-weight: 500; }
+.btn.danger { background: var(--red); border-color: var(--red); color: var(--on-red); font-weight: 500; }
 @media (hover: hover) and (pointer: fine) { .btn.danger:not(:disabled):hover { background: var(--red-text); border-color: var(--red-text); } }
 
 .cc-facts, .cc-record { display: grid; gap: 14px; min-width: 0; }
@@ -596,10 +612,10 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
    On a part's or a game's page the facts beside the sentence sit on an ordinary card, white (#1C1C1E in dark) with
    ink words: the first figure large, the rest a quiet list. */
 .part-lede .facts, .gm-lede .facts { background: var(--surface); box-shadow: var(--shadow-card); }
-.part-lede .facts, .gm-lede .facts { align-self: start; padding: 22px 22px 8px; border: 0; border-radius: var(--r-card); }
+.part-lede .facts, .gm-lede .facts { align-self: start; padding: 20px 20px 8px; border: 0; border-radius: var(--r-card); }
 :is(.part-lede, .gm-lede) .fact:first-child { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0 0 18px; }
 :is(.part-lede, .gm-lede) .fact:first-child dd { align-items: flex-start; text-align: left; }
-:is(.part-lede, .gm-lede) .fact:first-child .n { font: 600 44px/1 var(--font); letter-spacing: -.035em; white-space: nowrap; }
+:is(.part-lede, .gm-lede) .fact:first-child .n { font: 600 semi-condensed 44px/1 var(--font); letter-spacing: -.03em; white-space: nowrap; }
 :is(.part-lede, .gm-lede) .fact:last-child { border-bottom: 0; }
 
 /* A part's 3D view is a card, as Home's is, beside its table in another. */

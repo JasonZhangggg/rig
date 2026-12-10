@@ -94,6 +94,46 @@ describe("right-click menu", () => {
     expect(entries()).toEqual(["Cut (off)", "Copy", "Paste (off)", "Select all"]);
   });
 
+  it("answers the keyboard after a right-click, though focus stays in the field", () => {
+    const input = document.createElement("input");
+    input.value = "hello";
+    document.body.append(input);
+    input.focus();
+    input.setSelectionRange(0, 5);
+    rightClick(input);
+    const key = (k: string) => {
+      const e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true });
+      document.activeElement!.dispatchEvent(e);
+      return e;
+    };
+    expect(key("ArrowDown").defaultPrevented).toBe(true);
+    expect(document.activeElement!.textContent).toBe("CutCtrl+X");
+    key("End");
+    expect(document.activeElement!.textContent).toBe("Select allCtrl+A");
+    let behind = false;
+    const page = () => { behind = true; };
+    document.addEventListener("keydown", page);
+    key("Escape");
+    document.removeEventListener("keydown", page);
+    expect(menu()).toBeNull();
+    expect(behind).toBe(false);
+    expect(document.activeElement).toBe(input);
+
+    rightClick(input);
+    key("Escape");
+    expect(menu()).toBeNull();
+  });
+
+  it("looks and reads like the app's other menus", () => {
+    const input = document.createElement("input");
+    document.body.append(input);
+    rightClick(input);
+    expect(menu()!.classList.contains("sh-menu")).toBe(true);
+    const cut = document.querySelector(".rig-menu button")!;
+    expect(cut.getAttribute("aria-keyshortcuts")).toBe("Control+X");
+    expect(cut.querySelector("kbd")!.getAttribute("aria-hidden")).toBe("true");
+  });
+
   it("closes with Escape and when clicking elsewhere", () => {
     const input = document.createElement("input");
     document.body.append(input);

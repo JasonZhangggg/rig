@@ -75,6 +75,8 @@ function OpenPalette() {
   const pages = useManualSearch(ui.palette ? q : "");
   const [tab, setTab] = useState<"all" | Kind>("all");
   const [active, setActive] = useState(0);
+  // Whether the arrow keys or the pointer last moved the highlight: the keys' line also wears the focus ring.
+  const [keyed, setKeyed] = useState(false);
   // What the arrow keys moved to, read out, since focus stays in the box while the highlight moves.
   const [said, setSaid] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -114,25 +116,25 @@ function OpenPalette() {
     const startup = pc.settings?.startup;
     if (startup) {
       const on = startup.filter((a) => a.enabled).length;
-      items.push({ id: "startup-apps", kind: "pages", title: "Startup apps", sub: `Choose which apps start with Windows · ${on} of ${startup.length} on`, keys: "startup apps start with windows boot slow autostart sign in login background", searchOnly: true, run: () => { close(); set({ startupApps: true }); } });
+      items.push({ id: "startup-apps", kind: "pages", title: "Startup apps", sub: `Choose which apps start with Windows, ${on} of ${startup.length} on`, keys: "startup apps start with windows boot slow autostart sign in login background", searchOnly: true, run: () => { close(); set({ startupApps: true }); } });
     }
     for (const [id, p] of Object.entries(pc.parts ?? {})) {
       items.push({
-        id: `p-${id}`, kind: "parts", title: p.name, sub: [p.type, p.temp !== undefined ? `${temp(p.temp)} now` : p.sub].filter(Boolean).join(" · "),
+        id: `p-${id}`, kind: "parts", title: p.name, sub: [p.type, p.temp !== undefined ? `${temp(p.temp)} now` : p.sub].filter(Boolean).join(", "),
         // A warned part may be hot, worn or draining: the word says only that it needs a look, as its page says why.
         badge: p.warn ? { text: "Needs a look", tone: "warn" } : undefined,
         run: () => open("pc", { selected: id, tab: "live" }),
       });
     }
-    for (const c of data.changes) items.push({ id: `c-${c.id}`, kind: "changes", title: c.title, sub: `${dateText(new Date(c.at), { month: "short", day: "numeric" })} · ${c.by === "you" ? "You" : "Rig"}`, badge: { text: c.status === "applied" ? "Applied" : "Undone", tone: c.status === "applied" ? "ok" : "muted" }, run: () => open("changes") });
+    for (const c of data.changes) items.push({ id: `c-${c.id}`, kind: "changes", title: c.title, sub: `${c.by === "you" ? "By you" : "By Rig"}, ${dateText(new Date(c.at), { month: "short", day: "numeric" })}`, badge: { text: c.status === "applied" ? "Applied" : "Undone", tone: c.status === "applied" ? "ok" : "muted" }, run: () => open("changes") });
     // A game opens its own page, as a part or a recording does.
-    for (const g of extra.games) items.push({ id: `g-${g.id}`, kind: "games", title: g.name, sub: [g.res, g.now && `${g.now.avg} fps`].filter(Boolean).join(" · "), badge: g.now && g.tuned ? { text: `+${g.tuned.avg - g.now.avg} fps possible`, tone: "info" } : undefined, run: () => { location.hash = `games/${gameSlug(g.name)}`; close(); } });
-    for (const u of extra.upgrades) items.push({ id: `u-${u.title}`, kind: "upgrades", title: u.title, sub: [u.part, u.price].filter(Boolean).join(" · "), badge: u.fit === "fits" ? { text: "Fits", tone: "ok" } : u.fit === "check" ? { text: "Check first", tone: "warn" } : undefined, run: () => { const id = partOf(u, pc); open("upgrades", { shopCat: id ? shopCatOf[id] ?? null : null }); } });
-    for (const r of data.recordings) items.push({ id: `r-${r.id}`, kind: "logs", title: r.reason, sub: `Recording · ${whenRan(r)} · ${minutes(r.minutes)}`, keys: r.headline, badge: { text: stateWord[r.state], tone: recTone[r.state] }, run: () => { openRecording(r.id); close(); } });
+    for (const g of extra.games) items.push({ id: `g-${g.id}`, kind: "games", title: g.name, sub: [g.res, g.now && `${g.now.avg} fps`].filter(Boolean).join(", "), badge: g.now && g.tuned ? { text: `+${g.tuned.avg - g.now.avg} fps possible`, tone: "info" } : undefined, run: () => { location.hash = `games/${gameSlug(g.name)}`; close(); } });
+    for (const u of extra.upgrades) items.push({ id: `u-${u.title}`, kind: "upgrades", title: u.title, sub: [u.part, u.price].filter(Boolean).join(", "), badge: u.fit === "fits" ? { text: "Fits", tone: "ok" } : u.fit === "check" ? { text: "Check first", tone: "warn" } : undefined, run: () => { const id = partOf(u, pc); open("upgrades", { shopCat: id ? shopCatOf[id] ?? null : null }); } });
+    for (const r of data.recordings) items.push({ id: `r-${r.id}`, kind: "logs", title: r.reason, sub: `Recording for ${minutes(r.minutes)}. ${whenRan(r)}`, keys: r.headline, badge: { text: stateWord[r.state], tone: recTone[r.state] }, run: () => { openRecording(r.id); close(); } });
     for (const m of manuals ?? []) {
       if (!m.indexed) continue;
-      items.push({ id: `m-${m.id}`, kind: "manuals", title: m.title, sub: `Manual · ${m.pageCount ?? "?"} pages`, keys: `${m.maker} ${m.model} manual`, searchOnly: true, run: () => { openManual(m.id); close(); } });
-      for (const d of m.diagrams) items.push({ id: `m-${m.id}-${d.kind}-${d.page}`, kind: "manuals", title: d.label, sub: `${m.title} · page ${d.page}`, keys: "diagram", searchOnly: true, run: () => { openManual(m.id, d.page); close(); } });
+      items.push({ id: `m-${m.id}`, kind: "manuals", title: m.title, sub: `Manual, ${m.pageCount ?? "?"} pages`, keys: `${m.maker} ${m.model} manual`, searchOnly: true, run: () => { openManual(m.id); close(); } });
+      for (const d of m.diagrams) items.push({ id: `m-${m.id}-${d.kind}-${d.page}`, kind: "manuals", title: d.label, sub: `Page ${d.page} of the ${m.title}`, keys: "diagram", searchOnly: true, run: () => { openManual(m.id, d.page); close(); } });
     }
     // Pages whose words match what's typed: found by the manual search, so they always count as a match.
     for (const h of (pages.hits ?? []).slice(0, 5)) {
@@ -140,7 +142,7 @@ function OpenPalette() {
     }
     for (const sec of settingsSections) {
       if (sec.show && !sec.show(ctx)) continue;
-      items.push({ id: `s-${sec.id}`, kind: "settings", title: sec.title, sub: `Settings · ${introOf(sec, word)}`, keys: sec.keywords, searchOnly: true, run: () => { focusSection(sec.id); open("settings"); } });
+      items.push({ id: `s-${sec.id}`, kind: "settings", title: sec.title, sub: `In Settings: ${introOf(sec, word)}`, keys: sec.keywords, searchOnly: true, run: () => { focusSection(sec.id); open("settings"); } });
     }
     return items;
   }, [pc, data.changes, data.recordings, extra, temp, manuals, pages.hits, q]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -170,7 +172,8 @@ function OpenPalette() {
   }, [ui.palette, idx]);
 
   const titleAt = (i: number) => (i < shown.length ? `${shown[i].title}, ${kindLabel[shown[i].kind]}` : askText);
-  const moveTo = (i: number) => { setActive(i); setSaid(`${titleAt(i)}, ${i + 1} of ${total}`); };
+  const moveTo = (i: number) => { setActive(i); setKeyed(true); setSaid(`${titleAt(i)}, ${i + 1} of ${total}`); };
+  const point = (i: number) => { setActive(i); setKeyed(false); };
   // Tab moves focus as in any dialog; Ctrl Enter asks Rig about what's typed from anywhere in the list.
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); moveTo((idx + 1) % total); }
@@ -198,7 +201,7 @@ function OpenPalette() {
           ))}
         </div>}
         <span className="sr-only" aria-live="polite">{said}</span>
-        <div className="pal-body" id="pal-list">
+        <div className={`pal-body${keyed ? " keyed" : ""}`} id="pal-list">
           {groups.map(([k, list]) => (
             <div key={k} className="pal-group">
               <div className="pal-label">{kindLabel[k]}</div>
@@ -206,7 +209,7 @@ function OpenPalette() {
                 n++;
                 const me = n;
                 return (
-                  <button key={i.id} type="button" className="pal-item" aria-current={idx === me} onMouseEnter={() => setActive(me)} onClick={i.run}>
+                  <button key={i.id} type="button" className="pal-item" aria-current={idx === me} onMouseEnter={() => point(me)} onClick={i.run}>
                     <span className="pal-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icon[k]} /></svg></span>
                     <span className="pal-text"><b>{i.title}</b><span>{i.sub}</span></span>
                     {i.badge && <span className={`pal-badge ${i.badge.tone}`}>{i.badge.text}</span>}
@@ -218,7 +221,7 @@ function OpenPalette() {
           {!shown.length && <div className="pal-empty" role="status">Nothing on {pc.name} matches. Rig can still look it up for you.</div>}
           <div className="pal-group">
             <div className="pal-label">Ask Rig</div>
-            <button type="button" className="pal-item ask" aria-current={idx === shown.length} onMouseEnter={() => setActive(shown.length)} onClick={runAsk}>
+            <button type="button" className="pal-item ask" aria-current={idx === shown.length} onMouseEnter={() => point(shown.length)} onClick={runAsk}>
               <span className="pal-ico spark"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" /></svg></span>
               <span className="pal-text"><b>{askText}</b><span>Answers from your parts' manuals and {pc.name}'s own readings</span></span>
             </button>

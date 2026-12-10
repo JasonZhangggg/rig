@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { coveredIssues, shownAlerts, shownSummary, type HealthPart, type HistoryPoint, type Issue, type PC, type Stat } from "@rig/core";
 import { StageSlot } from "../../components/Stage";
 import { useTip, type TipContent } from "../../components/Tip";
@@ -9,6 +9,7 @@ import type { OptValue, SizeName } from "./layout";
 import { EmptyNote, useEased, useFit } from "./parts";
 import { PartByPart } from "./PartByPart";
 import { Popover } from "./Popover";
+import { doneUndoKey, markDone, settleDone, useDone } from "./done";
 import { StageMarks, figureLine, pickOf, pickedIssue, useFigureText, useLitPart, usePick } from "./PCStage";
 
 export const Go = () => <svg className="f-go" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11.5M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -19,6 +20,8 @@ const Status = ({ sev }: { sev: string }) => (sev === "warn" || sev === "bad" ? 
 ) : (
   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25" /><path d="M5.4 8.3 7.2 10l3.4-3.9" /></svg>
 ));
+/** Marks a finding done: a ring with a check, as in any to-do list. */
+export const Check = () => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="m6.9 10.2 2.2 2.2 4-4.4" /></svg>;
 const Chip = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" /><path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3" strokeLinecap="round" /></svg>;
 const Chat = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 18.5V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H8.5z" /></svg>;
 
@@ -43,9 +46,24 @@ export function useHomeIssues() {
   const dust = dustIssue(pc);
   const covered = coveredIssues(alerts);
   const found = (dust ? [...(pc.issues ?? []), dust] : pc.issues ?? []).filter((i) => !covered.has(i.id) && !(alerts.length && i.severity === "ok"));
-  const issues = bySeverity([...alerts.map((a) => alertIssue(a)), ...found]);
+  const every = bySeverity([...alerts.map((a) => alertIssue(a)), ...found]);
+  // What was marked done stays off Home, its pins and its counts while it's still found.
+  const done = useDone(pc.id);
+  const ids = every.map((i) => i.id).join("\n");
+  useEffect(() => { settleDone(pc.id, ids ? ids.split("\n") : []); }, [pc.id, ids]);
+  const issues = every.filter((i) => !(i.id in done));
   const open = issues.filter((i) => i.severity === "warn" || i.severity === "bad");
   return { issues, open, summary: shownSummary(pc, alerts) };
+}
+
+/** Marks a finding done: it goes from Things to look at, with Undo in the note that says so. */
+export function useMarkDone() {
+  const { pc, toast } = useApp();
+  const inUnit = useTempText();
+  return (i: Issue) => {
+    markDone(pc.id, i.id);
+    toast(`Marked done: ${inUnit(i.title)}`, doneUndoKey(pc.id, i.id));
+  };
 }
 
 /** Opens an issue the way its row does, in the viewer's temperature unit. */
@@ -82,11 +100,14 @@ const BLOCKS = 4;
 /**
  * The PC in 3D, the larger part of Home: the model on the page, the main parts in a ruled list beside it, each with its
  * kind, its model and its temperature now at the right, and the views as plain buttons over its top left. Pins
- * on the model mark the parts something in Things to look at is about; what they are is that list's to say.
+ * on the model mark the parts something in Things to look at is about: pointing at one names it, pressing it says what
+ * to do.
  */
 export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" | "opts" | "editing"> & { views: HeroViews }) {
   const { pc, set, go } = useApp();
   const { issues } = useHomeIssues();
+  const openIssue = useOpenIssue();
+  const markDone = useMarkDone();
   useLitPart();
   const names = on(opts, "specs"), reads = on(opts, "reads");
   const parts = pc.parts ?? {};
@@ -95,12 +116,22 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
   const ids = [...main, ...more].slice(0, BLOCKS);
   const open = (id: string) => { set({ selected: id, tab: "live" }); go("pc"); };
   return (
-    <section className={`f-pc${ids.length ? "" : " no-side"}`} aria-label={`${pc.name} in 3D`}>
+    <section className={`f-pc${ids.length ? "" : " no-side"}${views.exploded ? " is-exploded" : ""}`} aria-label={`${pc.name} in 3D`}>
       <div className="f-pc-in">
+        {/* First for the keyboard, as it's read from the top: it sits over the tile's top left whatever its place here. */}
+        <div className="f-pc-tools" role="group" aria-label="3D view">
+          {on(opts, "views") && (
+            <>
+              <button type="button" aria-pressed={views.heat} onClick={views.toggleHeat}><HeatIcon />Heat</button>
+              <button type="button" aria-pressed={views.exploded} onClick={views.toggleExploded}><ExplodeIcon />Exploded</button>
+            </>
+          )}
+          <a className="f-open" href="#pc" aria-label="Open 3D view"><Expand /><span aria-hidden="true">Open 3D view</span></a>
+        </div>
         <div className="f-stage">
           <StageSlot id="hero-stage" zoom={false} spin={on(opts, "spin")} interactive={!editing} />
         </div>
-        {!editing && <StageMarks issues={issues} heat={views.heat} card={false} />}
+        {!editing && <StageMarks issues={issues} heat={views.heat} card={false} onOpen={openIssue} onDone={markDone} />}
         {ids.length > 0 && (
           <div className="f-blocks" role="group" aria-label={reads ? "Parts and their temperatures now" : "Parts"}>
             {ids.map((id) => {
@@ -116,15 +147,6 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
             })}
           </div>
         )}
-        <div className="f-pc-tools" role="group" aria-label="3D view">
-          {on(opts, "views") && (
-            <>
-              <button type="button" aria-pressed={views.heat} onClick={views.toggleHeat}><HeatIcon />Heat</button>
-              <button type="button" aria-pressed={views.exploded} onClick={views.toggleExploded}><ExplodeIcon />Exploded</button>
-            </>
-          )}
-          <a className="f-open" href="#pc" aria-label="Open 3D view"><Expand /><span aria-hidden="true">Open 3D view</span></a>
-        </div>
       </div>
     </section>
   );
@@ -285,6 +307,7 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
   const openIssue = useOpenIssue();
   const fig = useFigureText();
   const { issues: all, open } = useHomeIssues();
+  const markDone = useMarkDone();
   const issues = on(opts, "worth") ? all : open;
   // The row the 3D PC's pin is on. Pointing at a row, or moving to it with Tab, lights its pin too.
   const { pick, setPick } = usePick();
@@ -317,6 +340,7 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
                 <span><b>{inUnit(i.title)}</b>{style !== "compact" && i.figure && <small className="f-todo-fig">{figureLine(i.figure, fig)}</small>}{style !== "compact" && <small className="f-todo-act">{issueAction(i)}</small>}</span>
                 <i className="f-todo-go"><Arrow /></i>
               </button>
+              <button type="button" className="f-todo-done" aria-label={`Mark done: ${inUnit(i.title)}`} title="Mark done" onClick={() => markDone(i)}><Check /></button>
             </li>
           ))}
           {rest > 0 && (
@@ -400,7 +424,7 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
   return (
     <section className="f-store" data-style={style}>
       <div className="pl-head">
-        <div><h2>Storage</h2><span className="f-faint">{size(st.totalGb)} in all</span></div>
+        <div><h2>Storage</h2>{style !== "number" && <span className="f-faint">{size(free)} free of {size(st.totalGb)}</span>}</div>
         {style !== "number" && <div className="pl-figure"><b>{pct}%</b><span>Used</span></div>}
       </div>
       {style === "ring" ? (
@@ -423,7 +447,7 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
       {list && (
         <ul className="f-store-list" ref={drives}>
           {rows.slice(0, fits).map((r, i) => (
-            <li key={r.key} className={r.free ? "free" : r.pct !== undefined ? "drive" : undefined}>
+            <li key={r.key} className={r.free ? "free" : r.pct !== undefined ? "drive" : undefined} data-full={r.pct !== undefined && r.pct >= 90 ? "" : undefined}>
               {r.pct === undefined && <i data-n={i % 3} aria-hidden="true" />}
               <span>{r.label}</span><b>{r.value}</b>
               {r.pct !== undefined && <i className="f-store-mini" aria-hidden="true"><i style={{ width: `${r.pct}%` }} /></i>}

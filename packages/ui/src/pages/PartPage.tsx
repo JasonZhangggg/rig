@@ -45,8 +45,9 @@ function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
       {say && (
         <div className="lede-main">
           <Lede>{say}</Lede>
-          {/* The Heat tab draws the same line with its scale and key, so the small one steps aside while it's open. */}
-          {tab !== "heat" && <PartHeatLine id={id} part={part} />}
+          {/* The Heat tab draws the same line with its scale and key, so the small one steps aside while it's open,
+              keeping its room so the tabs under it stay where they are. */}
+          <PartHeatLine id={id} part={part} off={tab === "heat"} />
         </div>
       )}
     </LedeBlock>
@@ -58,10 +59,11 @@ function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
  * rest and when busy, the week's hottest as a tick, and the reading now riding along it. Its cool end and its limit
  * are named under it, so the line reads without the Heat tab.
  */
-function PartHeatLine({ id, part }: { id: string; part: Part }) {
+function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean }) {
   const unit = useTempUnit();
   const read = useTempRange(rangePart(id), part.temp, part.limit);
   if (part.temp === undefined || !part.limit) return null;
+  if (off) return <div className="part-hl is-off" aria-hidden="true" />;
   const range = read?.range ?? null, peak = range?.peak;
   // From a little under the coolest thing on it to a little past the limit, as the Heat tab's ribbon runs.
   const coolest = Math.min(35, range?.resting?.low ?? 99, part.temp);
@@ -127,8 +129,11 @@ function pickTab(want: string, id: string, tabs: [string, string][]) {
   return tabs.some(([t]) => t === want) ? want : tabs.some(([t]) => t === alias) ? alias : tabs[0][0];
 }
 
-/** Parts the head shows a small picture of, on the tabs without the big view of it. */
-const THUMB = new Set(["cpu", "gpu", "case", "chassis", "board"]);
+/** Parts the head shows a small picture of, on the tabs without the big view of it. Their head keeps the picture's
+ *  height on every tab, so the tabs under it don't move as you switch. */
+const THUMB = new Set(["cpu", "gpu", "board"]);
+/** Tabs whose body starts with no heading: the panel gets one only a screen reader hears. */
+const UNTITLED = new Set(["heat", "specs", "bios", "drivers", "upgrade"]);
 /** Parts whose first tab is the part alone in 3D beside its table, and that tab. */
 const SOLO: Record<string, string> = { cpu: "overview", ram: "overview", fans: "overview", psu: "overview", case: "overview", ssd: "drives" };
 
@@ -163,10 +168,12 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
   const thumb = THUMB.has(id) && !big;
   return (
     <div className={`page pc-page is-part part-page${big ? " has-stage" : ""}`} data-part={id}>
-      <PartHead part={part} id={id} thumb={thumb} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
+      <PartHead part={part} id={id} thumb={thumb} canThumb={THUMB.has(id)} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
       <PartLede id={id} part={part} tab={tab} />
       {tabs.length > 1 && tabList}
       <div className="part-body" role="tabpanel" aria-label={tabs.find(([t]) => t === tab)?.[1]}>
+        {/* A tab whose body has no heading of its own gets one for moving by headings, named as its tab is. */}
+        {UNTITLED.has(tab) && <h2 className="sr-only">{tabs.find(([t]) => t === tab)?.[1]}</h2>}
         <TabBody id={id} part={part} tab={tab} ideas={ideas} ups={ups} onTab={pickTabBy} />
       </div>
     </div>
@@ -174,14 +181,14 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
 }
 
 /** The head: back to every part, what it is, its name, its one verdict, and for some a small picture of it. */
-function PartHead({ part, id, thumb, saysHere }: { part: Part; id: string; thumb: boolean; saysHere: (i: Issue) => boolean }) {
+function PartHead({ part, id, thumb, canThumb, saysHere }: { part: Part; id: string; thumb: boolean; canThumb: boolean; saysHere: (i: Issue) => boolean }) {
   // Picking a part moves the keyboard to its name, so what comes next is the part's own page.
   const h = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (document.activeElement === document.body || document.activeElement?.closest(".pc-side, .stage-card, .part-list")) h.current?.focus({ preventScroll: true }); }, [part.name]);
   // A page opened from its address (Back, a link) shows the part alone in the 3D scene too, for its picture.
   useEffect(() => { getStage().scene.select(id); }, [id]);
   return (
-    <div className={`page-head part-head${thumb ? " has-thumb" : ""}`}>
+    <div className={`page-head part-head${canThumb ? " can-thumb" : ""}`}>
       <div className="part-head-text">
         <button type="button" className="f-link part-back" onClick={() => getStage().scene.select(null)}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -192,7 +199,7 @@ function PartHead({ part, id, thumb, saysHere }: { part: Part; id: string; thumb
         <h1 ref={h} tabIndex={-1}>{id === "ssd" ? "Storage" : part.name}</h1>
         <PartStatus id={id} part={part} saysHere={saysHere} />
       </div>
-      {thumb && <div className={`part-thumb${id === "case" || id === "chassis" ? " is-big" : ""}`} aria-hidden="true"><StageSlot id="part-thumb" interactive={false} zoom={false} /></div>}
+      {thumb && <div className="part-thumb" aria-hidden="true"><StageSlot id="part-thumb" interactive={false} zoom={false} /></div>}
     </div>
   );
 }
@@ -239,7 +246,7 @@ function statusLine(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"],
   if (id === "motherboard" || id === "board") {
     const bios = spec(part, "BIOS");
     // The board's page has no lede, so the line under its name carries the BIOS it runs and how warm it is.
-    return [bios ? `BIOS ${bios}` : null, temp].filter(Boolean).join(" · ") || null;
+    return [bios ? `BIOS ${bios}` : null, temp].filter(Boolean).join(", ") || null;
   }
   if (id === "ram") {
     // How much is in use leads the page as its sentence, so the line under the name is the slots it fills.
@@ -252,7 +259,7 @@ function statusLine(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"],
     const spinning = rpm.filter((f) => f.rpm > 0).length;
     const days = daysSince(pc.cleanedAt);
     const fans = !rpm.length ? null : spinning === rpm.length ? `${spinning} ${spinning === 1 ? "fan" : "fans"} spinning` : `${spinning} of ${rpm.length} fans spinning`;
-    return [fans, days == null ? null : days === 0 ? "cleaned today" : `cleaned ${days} ${days === 1 ? "day" : "days"} ago`].filter(Boolean).join(" · ") || null;
+    return [fans, days == null ? null : days === 0 ? "cleaned today" : `cleaned ${days} ${days === 1 ? "day" : "days"} ago`].filter(Boolean).join(", ") || null;
   }
   // The time left is a figure under the name, so the verdict is how far it charges.
   if (id === "battery" && pc.battery) return pc.battery.charge ? `${pc.battery.charge.line}.` : null;
@@ -340,13 +347,14 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
       if (id === "ram") return <Split stage="part" label="Slots and specs"><MemoryBody part={part} ideas={ideas} /></Split>;
       if (id === "fans") return <Split stage="part" label="Fans"><FansBody part={part} ideas={ideas} /></Split>;
       if (id === "cpu") return <Split stage="part" label="Specs"><div className="bu"><PartTable label="Specs" rows={specRows(part, id, inUnit)} />{part.soldered && <p className="bu-note">Soldered to the board, so it can't be upgraded.</p>}</div></Split>;
-      return <Split stage="part" label={id === "psu" ? "Power supply" : "Case"}><ModelBody id={id} part={part} onTab={onTab} /></Split>;
+      // Until the model is known the card opens on "Rig can't see your power supply" (or case): a label over it would say it twice.
+      return <Split stage="part" label={modelUnset(part) ? null : id === "psu" ? "Power supply" : "Case"}><ModelBody id={id} part={part} onTab={onTab} /></Split>;
     default: return <>{id === "ssd" && !pc.drives?.length && <Space />}<Specs part={part} id={id} /></>;
   }
 }
 
 /** The big 3D view beside a tab's list, kept in view while a long list scrolls past it. */
-function Split({ stage, label, children }: { stage: "board" | "gpu" | "part"; label: string; children: ReactNode }) {
+function Split({ stage, label, children }: { stage: "board" | "gpu" | "part"; label: string | null; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   useWheelScrollsPage(ref);
   // The board and the graphics card are drawn on their own; any other part is the PC's own scene with only it shown.
@@ -390,8 +398,8 @@ function Split({ stage, label, children }: { stage: "board" | "gpu" | "part"; la
           <button className="btn ghost sm" type="button" onClick={() => store.reset()}>Reset view</button>
         </div>
       </section>
-      <section className="card part-side" aria-labelledby="part-side-h">
-        <h2 id="part-side-h" className="part-side-h">{label}</h2>
+      <section className="card part-side" aria-labelledby={label ? "part-side-h" : undefined}>
+        {label && <h2 id="part-side-h" className="part-side-h">{label}</h2>}
         {children}
       </section>
     </div>
@@ -520,6 +528,9 @@ function DustClean() {
   );
 }
 
+/** A power supply or case whose model the person hasn't named yet. */
+const modelUnset = (part: Part) => part.specs.some(([k, v]) => k === "Model" && v.startsWith("Not set"));
+
 /**
  * The power supply and the case: Windows can't see either, so until the person names the model, the page is the way to
  * name it. Once named, its rows; the case keeps a big picture of itself, since it is the thing.
@@ -527,7 +538,7 @@ function DustClean() {
 function ModelBody({ id, part, onTab }: { id: string; part: Part; onTab: (t: string) => void }) {
   const still = useStillPC();
   const manuals = useManuals();
-  const unset = part.specs.some(([k, v]) => k === "Model" && v.startsWith("Not set"));
+  const unset = modelUnset(part);
   const name = id === "psu" ? "power supply" : "case";
   // The model the person typed on the Manual tab names the part from then on.
   const added = unset && manuals.manuals ? manualRows(still, manuals).find((r) => r.target.part === id)?.target : undefined;

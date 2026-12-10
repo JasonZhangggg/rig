@@ -45,7 +45,9 @@ describe("the AI picker", () => {
     expect(dialog.queryByRole("region", { name: /^Set up/ })).toBeNull();
     // No "Step 1 of 2" over a list that has steps of its own: the numbered steps are the only count.
     expect(dialog.queryByText(/Step \d of/)).toBeNull();
-    expect(dialog.getByText("Choose")).toBeTruthy();
+    // The question is the heading, with no small word over it saying the same.
+    expect(dialog.getByRole("heading", { name: "How should Rig's AI run?" }).previousElementSibling).toBeNull();
+    expect(dialog.queryByText("Choose")).toBeNull();
     expect(dialog.getByRole("button", { name: "Continue" }).className).toContain("primary");
 
     // Continue takes the suggested way to its own setup, the second step, which says what it is.
@@ -362,7 +364,14 @@ describe("Ask in Claude", () => {
     await go("chat");
     expect(await screen.findByRole("heading", { name: "Ask in Claude" })).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
-    expect(screen.getAllByRole("button", { name: /^Copy question for Claude/ }).length).toBeGreaterThan(0);
+    // Each Copy is named by the question it copies, so a screen reader can tell the four apart.
+    const tries = within(screen.getByRole("region", { name: "Try asking Claude" }));
+    expect(tries.getAllByRole("button", { name: /^Copy/ }).map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Copy question: Use Rig to check why Atlas is loud.",
+      "Copy question: Use Rig to see whether Atlas can run Cyberpunk 2077.",
+      "Copy question: Use Rig to find my motherboard's manual and show me where the fan headers are.",
+      "Copy question: Use Rig to make Atlas start up faster.",
+    ]);
 
     expect(await screen.findByText("Connected to Claude Desktop", {}, { timeout: 4000 })).toBeTruthy();
     const feed = within(screen.getByRole("region", { name: "What Claude did" }));
@@ -391,7 +400,8 @@ describe("Ask in Claude", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "AI settings" }));
     expect(await screen.findByRole("region", { name: "AI" })).toBeTruthy();
-  });
+    // It waits in real time for Claude to connect (up to 4 s above), so it gets the room the other waiting tests have.
+  }, 15_000);
 
   it("turns a question asked elsewhere into one to copy into Claude", async () => {
     localStorage.setItem("rig-ai-mode", "mcp");

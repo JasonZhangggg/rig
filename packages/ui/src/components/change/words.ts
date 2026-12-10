@@ -205,5 +205,5 @@ export const limitLine = (until: string, pcName: string) =>
 export const declinedLine = (pcName: string) =>
   `Nothing changed on ${pcName}. Windows asked for permission first, and didn't get it, so Rig didn't run this. To go ahead, choose Apply again, then Yes when Windows asks.`;
 
-/** The review sheet's button names what it does: "Apply 5 changes". */
-export const applyWord = (n: number) => (n === 1 ? "Apply 1 change" : `Apply ${n} changes`);
+/** The review sheet's button names what it does, the same from every door: "Apply" for one change, "Apply 5 changes". */
+export const applyWord = (n: number) => (n === 1 ? "Apply" : `Apply ${n} changes`);

@@ -3,7 +3,7 @@ import type { RecorderLink } from "@rig/core";
 import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, systemDark, type Appearance } from "./appearance";
 import { aiStore, type AiLink } from "./ai/store";
 import { goBack, startNav } from "./nav";
-import { appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
+import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
 import { AiUnavailable, alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type ChatMessage, type ChatStore, type ChatSummary, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal } from "@rig/core";
 
 export const routes: Route[] = ["overview", "pc", "chat", "changes", "upgrades", "games", "history", "logs", "recorded", "events", "manuals", "safety", "web", "signin", "settings"];
@@ -780,7 +780,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         let rows: DiffRow[];
         try { rows = await client.preview(pcId, steps); } catch (e) { fail(`Couldn't read the current settings, so nothing was changed. ${e instanceof Error ? e.message : ""} Try again in a moment.`.replace(/\s+/g, " ").trim()); return; }
         const title = meta.title ?? stepsTitle(steps);
-        set({ review: { title, body: meta.body ?? "Nothing changes until you apply.", rows, steps, cta: meta.cta ?? "Apply", by: meta.by, why: meta.why, proposalId: meta.proposalId } });
+        set({ review: { title, body: meta.body ?? `Nothing changes on ${pcOf().name} until you apply.`, rows, steps, cta: meta.cta ?? applyWord(steps.length), by: meta.by, why: meta.why, proposalId: meta.proposalId } });
       }),
 
       confirmReview: async () => {

@@ -191,11 +191,11 @@ describe("the shared look", () => {
   });
 
   // Settings put each section's name in a column of its own beside its settings, past the sidebar: three columns.
-  it("lays Settings out in one column, the section's title over it", () => {
+  it("lays Settings out in one column, each section's title over it", () => {
     const r = plain();
-    for (const [sel, d] of r) if (/\.set-(section|top|body)\b/.test(sel)) expect(d["grid-template-columns"], sel).toBeUndefined();
+    for (const [sel, d] of r) if (/\.set-(list|section|top|body)\b/.test(sel)) expect(d["grid-template-columns"], sel).toBeUndefined();
     for (const [, root] of sheets) root.walkAtRules("container", (a) => a.walkRules((rule) => { expect(rule.selector).not.toMatch(/\.set-section/); }));
-    expect(parseInt(r.get(".set-section")["max-width"])).toBeLessThanOrEqual(720);
+    expect(parseInt(r.get(".set-list")["max-width"])).toBeLessThanOrEqual(720);
   });
 
   // On a phone the controls were 40 and 36px tall, and tabs, a board's slots, a table's sort buttons and a manual's

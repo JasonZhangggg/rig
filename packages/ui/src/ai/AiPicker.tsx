@@ -73,7 +73,8 @@ function OpenPicker({ store, state }: { store: AiStore; state: AiState }) {
     <div className="scrim ai-scrim" ref={box}>
       <div className="sheet ai-sheet" role="dialog" aria-modal="true" aria-label="How should Rig's AI run?" aria-describedby="ai-sub" data-step={way ? "setup" : "pick"}>
         <div className="sheet-head ai-head">
-          <p className="ai-step">{way ? "Set up" : "Choose"}</p>
+          {/* The second step's heading is the way's own name, so this says what the step is. The first asks its question. */}
+          {way && <p className="ai-step">Set up</p>}
           <h2 ref={head} tabIndex={-1} className="plain-h">{way ? WAYS[way].title : "How should Rig's AI run?"}</h2>
           <p id="ai-sub" className="muted">{way ? WAYS[way].line : "Rig's AI answers questions about your PC and suggests fixes. It runs on your own Claude account, never on Rig's. Everything else works without it."}</p>
         </div>

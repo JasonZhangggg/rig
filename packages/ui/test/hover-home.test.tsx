@@ -53,7 +53,7 @@ describe("hover cards on Home", () => {
   });
 
   it("gives a fan slice's fastest speed", async () => {
-        expect(await hover([{ kind: "fans", style: "bars" }], ".pl-bars > g")).toMatch(/Fastest fan[\d,]+ rpmSo far$/);
+        expect(await hover([{ kind: "fans", style: "bars" }], ".pl-bars > span")).toMatch(/Fastest fan[\d,]+ rpmSo far$/);
   });
 
   it("says when an evening's session started and how long it ran, without a native tooltip", async () => {

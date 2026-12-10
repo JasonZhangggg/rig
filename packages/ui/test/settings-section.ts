@@ -1,4 +1,4 @@
-// Settings shows one section at a time. Tests reach a section the way a person does: from the Settings sidebar.
+// Settings is one page with every section. Tests reach a section the way a person does: from the Settings sidebar.
 import { fireEvent, screen, within } from "@testing-library/react";
 
 /** Picks a section from the Settings sidebar (Settings must be open) and returns its region once it shows. */

@@ -58,7 +58,7 @@ describe("Is it my PC or my internet?", () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     const dialog = await openFromSearch(new DemoClient(), "laptop");
     // Pebble is a laptop, so the check asks about the laptop, not a PC.
-    expect(within(dialog).getByText("Pebble · Is it my laptop or my internet?")).toBeTruthy();
+    expect(within(dialog).getByText("Pebble: Is it my laptop or my internet?")).toBeTruthy();
     expect(await within(dialog).findByRole("heading", { name: "The Wi-Fi signal is weak (34%), which is the likely cause" })).toBeTruthy();
     const found = within(within(dialog).getByRole("list", { name: "What Rig found" }));
     expect(found.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent)).toEqual(["Wi-Fi signal is weak: 34%", "Connected on 2.4 GHz", "Network driver is from 2023"]);

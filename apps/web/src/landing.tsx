@@ -268,7 +268,7 @@ function Landing() {
     void latestDownload(stop.signal).then((d) => { if (d) setDL(d); });
     return () => stop.abort();
   }, []);
-  const meta = ["Free", `Version ${dl.version}`, "Windows 10 and 11, 64-bit", dl.size ? megabytes(dl.size) : null].filter(Boolean).join(" · ");
+  const meta = ["Free", `version ${dl.version}`, "Windows 10 and 11 (64-bit)", dl.size ? megabytes(dl.size) : null].filter(Boolean).join(", ");
   // After the click, the top of the page says what to do with the file.
   const begin = () => {
     setStarted(true);

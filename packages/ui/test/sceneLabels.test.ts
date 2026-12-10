@@ -80,6 +80,26 @@ describe("part labels", () => {
     expect(layer.querySelectorAll(".co-label:not(.is-off)").length).toBe(0);
   });
 
+  it("makes room for the labels' real width after a view that showed only the picked one", () => {
+    // A hidden label has no width on screen, the way the browser lays out display: none.
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth")!;
+    Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
+      configurable: true,
+      get(this: HTMLElement) { return this.classList.contains("co-label") && !this.classList.contains("is-off") ? 120 : 0; },
+    });
+    try {
+      const layer = document.createElement("div");
+      const labels = createSceneLabels(layer);
+      labels.setItems(items);
+      labels.setPickedOnly(true);
+      labels.layout(points, { width: 1200, height: 720, box });
+      labels.setPickedOnly(false);
+      expect(labels.room(1200)).toEqual(roomFor(1200, items.length, 120));
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, "offsetWidth", width);
+    }
+  });
+
   it("keeps labels clear of the view's buttons along the bottom", () => {
     const layer = document.createElement("div");
     const labels = createSceneLabels(layer);
@@ -90,6 +110,24 @@ describe("part labels", () => {
     const tops = [...layer.querySelectorAll<HTMLElement>(".co-label")].map((l) => Number(/translate\([^,]+,\s*([-\d.]+)px\)/.exec(l.style.transform)![1]));
     expect(tops.length).toBe(3);
     for (const y of tops) expect(y).toBeLessThanOrEqual(720 - 60);
+  });
+
+  it("lifts the labels on the side of a card laid over the view above it, and leaves the other side where it is", () => {
+    const layer = document.createElement("div");
+    const labels = createSceneLabels(layer);
+    labels.setItems(items);
+    const low = items.map((it, i) => ({ id: it.id, x: 440 + i * 120, y: 600 }));
+    const card = { x0: 4, y0: 480, x1: 360, y1: 640 };
+    labels.layout(low, { width: 1200, height: 720, box: { ...box, y1: 715 }, foot: 60, clear: [card] });
+    const at = [...layer.querySelectorAll<HTMLElement>(".co-label")].map((l) => {
+      const [, x, y] = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(l.style.transform)!.map(Number);
+      return { x, y };
+    });
+    const left = at.filter((p) => p.x < 570), right = at.filter((p) => p.x >= 570);
+    expect(left.length).toBeGreaterThan(0);
+    expect(right.length).toBeGreaterThan(0);
+    for (const p of left) expect(p.y).toBeLessThanOrEqual(card.y0 - 12);
+    for (const p of right) expect(p.y).toBeGreaterThan(card.y0);
   });
 
     it("names the part a label points at, for pointing and picking", () => {

@@ -4,6 +4,11 @@ export const Icon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 );
 
+/** A drawn cross for a close or remove button, `size` px square. */
+export const Close = ({ size = 16 }: { size?: number }) => (
+  <svg viewBox="0 0 20 20" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
+);
+
 export const StatusChip = ({ status }: { status: "applied" | "undone" }) =>
   status === "applied" ? <span className="chip ok">Applied</span> : <span className="chip">Undone</span>;
 

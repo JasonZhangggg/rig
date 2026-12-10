@@ -67,7 +67,8 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
   const start = info.startedAt, end = info.finishedAt ?? info.endsAt ?? info.startedAt;
   const kind = info.id.startsWith("bg-a-") ? "Closer look" : info.background ? "Background log" : info.by === "rig" ? "Recording Rig started" : "Recording you started";
   const title = caught ? caught.title : info.state === "done" || info.state === "cancelled" ? logTitle(info) : info.reason;
-  const meta = (caught ? [sum?.games[0] ?? null, start != null ? `${dayName(start)}, ${clock(start)} to ${clock(end!)}` : null, kind] : [start != null ? `${dayName(start)}, ${clock(start)} to ${clock(end!)}` : null, sum?.games[0] ?? null, kind]).filter(Boolean).join(" · ");
+  const game = sum?.games[0];
+  const meta = `${kind}${game ? ` in ${game}` : ""}${start != null ? `, ${dayName(start)}, ${clock(start)} to ${clock(end!)}` : ""}`;
   const figs: { label: string; v: string; note?: string; look?: boolean; text?: boolean; /** How near its limit it got, to pick the hotter part. */ near?: number }[] = [];
   const temperOf = (f: (typeof figs)[number]) => f.near ?? -Infinity;
   if (sum) {
@@ -79,7 +80,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
     }
     // Three figures: the hottest part against its limit, the busiest app and the events. The other part is in the chart.
     if (figs.length > 1) figs.splice(0, figs.length, figs.reduce((a, b) => (temperOf(a) >= temperOf(b) ? a : b)));
-    if (top) figs.push({ label: "Busiest app", v: top.name.replace(/\.exe$/i, ""), text: true, note: `${top.cpuAvg}% CPU · ${gb(top.memMaxMb)}` });
+    if (top) figs.push({ label: "Busiest app", v: top.name.replace(/\.exe$/i, ""), text: true, note: `${top.cpuAvg}% CPU, ${gb(top.memMaxMb)}` });
     figs.push({ label: "Windows events", v: String(rec?.events.length ?? 0) });
   }
   // A closer look is Rig's own look at something that went wrong: its page says in a sentence whether heat played a part.
@@ -203,10 +204,14 @@ export function heatVerdict(sum: RecordingSummary, limits: { cpu?: number; gpu?:
   return `Heat may have played a part: the ${part} went ${by(under)} past its ${temp(p.limit)} limit.`;
 }
 
+/** An app's file name, free to break before its ".exe" on a narrow screen. */
+const appName = (name: string) => { const m = /^(.+)(\.exe)$/i.exec(name); return m ? <>{m[1]}<wbr />{m[2]}</> : name; };
+
 /** The busiest apps and what Windows logged, behind a toggle at the foot of a recording's page. */
 function MoreAbout({ rec, sum, active }: { rec: Recording; sum: RecordingSummary; active: boolean }) {
   const [more, setMore] = useState(false);
   const pc = useStillPC();
+  const gpu = sum.offenders.some((o) => o.gpuMax != null);
   return (
     <section className="lg-all" aria-labelledby="rec-more-h">
       <h2 id="rec-more-h" className="lg-h">
@@ -220,14 +225,20 @@ function MoreAbout({ rec, sum, active }: { rec: Recording; sum: RecordingSummary
             {sum.offenders.length > 0 && (
               <section className="rec-apps">
                 <h2>Busiest apps</h2>
-                <table className="kv rec-table">
-                  <thead><tr><th>App</th><th>Processor, typical</th><th>Processor, highest</th><th>Memory, most</th>{sum.offenders.some((o) => o.gpuMax != null) && <th>{graphicsWord(pc.kind)}, highest</th>}</tr></thead>
-                  <tbody>
-                    {sum.offenders.map((o) => (
-                      <tr key={o.name}><td>{o.name}</td><td className="num">{o.cpuAvg}%</td><td className="num">{o.cpuMax}%</td><td className="num">{gb(o.memMaxMb)}</td>{sum.offenders.some((x) => x.gpuMax != null) && <td className="num">{o.gpuMax != null ? `${o.gpuMax}%` : "–"}</td>}</tr>
-                    ))}
-                  </tbody>
-                </table>
+                {/* Each part named once over its figures, so the table fits a phone and its headings don't run together. */}
+                <div className="rec-apps-fit">
+                  <table className="kv rec-table rec-apps-table">
+                    <thead>
+                      <tr><th rowSpan={2} scope="col">App</th><th colSpan={2} scope="colgroup">Processor</th><th scope="col">Memory</th>{gpu && <th scope="col">{graphicsWord(pc.kind)}</th>}</tr>
+                      <tr><th scope="col">Typical</th><th scope="col">Highest</th><th scope="col">Most</th>{gpu && <th scope="col">Highest</th>}</tr>
+                    </thead>
+                    <tbody>
+                      {sum.offenders.map((o) => (
+                        <tr key={o.name}><td>{appName(o.name)}</td><td className="num">{o.cpuAvg}%</td><td className="num">{o.cpuMax}%</td><td className="num">{gb(o.memMaxMb)}</td>{gpu && <td className="num">{o.gpuMax != null ? `${o.gpuMax}%` : "–"}</td>}</tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </section>
             )}
 

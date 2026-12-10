@@ -75,7 +75,7 @@ export function FixCard({ title, rows, count, status, undone, reviewing, onRevie
       {what && <p className="faint proposal-what">{what}</p>}
       <div className="proposal-foot">
         <span className="faint">
-          {state === "applied" ? `${n} · old values saved` : state === "undone" ? "You undid this. The old values are back." : state === "declined" ? "Nothing here was changed." : `${n} · undo anytime`}
+          {state === "applied" ? `${n}, old values saved` : state === "undone" ? "You undid this. The old values are back." : state === "declined" ? "Nothing here was changed." : `${n}. Undo anytime.`}
         </span>
         {state === "applied" ? (
           <>

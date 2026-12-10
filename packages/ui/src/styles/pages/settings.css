@@ -1,14 +1,15 @@
 /* ---------- Settings ----------
-   One section at a time, in one column in the middle of the panel. The sidebar becomes the list of sections
-   (pages/settings/SettingsNav.tsx), so the page carries no menu. A section is its title (a small "Settings" over it)
-   and its settings in bordered boxes, a hairline between rows, the words on the left and the control on the right. */
-.set-section { width: 100%; max-width: 680px; margin-inline: auto; display: grid; gap: 24px; padding-bottom: 32px; }
-/* Lined up with every page's head (shell.css .page-head). */
-.set-top { display: grid; gap: 4px; padding: 34px 0 0; }
-.set-kicker { margin: 0; color: var(--text-3); font: var(--t-label); }
-.set-top h2 { margin: 0; font: var(--t-page); letter-spacing: -.035em; outline: none; }
+   One page that scrolls, in one column in the middle of the panel, every section on it in order. The sidebar becomes
+   the list of sections (pages/settings/SettingsNav.tsx) and jumps to the one picked, so the page carries no menu. A
+   section is its title over its settings in bordered boxes, a hairline between rows, the words on the left and the
+   control on the right. */
+.set-page > .page-head, .set-list { width: 100%; max-width: 680px; margin-inline: auto; }
+.set-list { display: flex; flex-direction: column; gap: 56px; padding: 6px 0 48px; }
+.set-section { display: grid; gap: 16px; scroll-margin-top: 28px; }
+.set-top { display: grid; gap: 4px; }
+.set-top h2 { margin: 0; font: var(--t-lead); letter-spacing: -.02em; outline: none; }
 .set-top h2:focus-visible { outline: 2px solid var(--focus, var(--text)); outline-offset: 4px; border-radius: var(--r-sm); }
-.set-intro { margin: 4px 0 0; color: var(--text-2); font-size: 15px; line-height: 22px; }
+.set-intro { margin: 0; color: var(--text-2); font-size: 15px; line-height: 22px; }
 .set-body { display: grid; gap: 24px; }
 .set-group-wrap { display: grid; gap: 8px; min-width: 0; }
 .set-group-label { padding: 0 2px; font: var(--t-label); color: var(--text-2); }
@@ -26,6 +27,8 @@
 .set-me > span { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--band); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); font-size: 13px; font-weight: 600; }
 .set-note { margin: 0; padding: 10px 16px; font-size: 13px; }
 .switch.set-toggle { padding: 0; background: transparent; }
+/* While Windows is asked, a switch stays focusable (aria-disabled) so the keyboard keeps its place, and looks as a disabled one does. */
+.switch.set-toggle[aria-disabled="true"] { cursor: default; opacity: .6; }
 /* Settings' switches are the accent when on, as Home's are, and say On or Off beside the track so the state is in words
    too. The word is for the eye: the switch already tells a screen reader its state. */
 .set-page .switch.set-toggle { gap: 10px; }
@@ -33,6 +36,9 @@
 .set-page .switch.set-toggle[aria-checked="true"]::before { content: "On"; content: "On" / ""; }
 .set-page .switch.set-toggle[aria-checked="true"] i { background: var(--accent); }
 .set-page .switch.set-toggle[aria-checked="true"] i::after { background: var(--paper); }
+/* While its value loads, a switch says neither: no word, and the knob rests in the middle of the track. */
+.set-page .switch.set-toggle[aria-busy="true"]::before { content: none; }
+.switch.set-toggle[aria-busy="true"] i::after { transform: translateX(8px); }
 /* A choice of a few words (Light, Dark, Follow system; °C, °F): underlined words, as everywhere in Rig, but each a full
    target at least 44 wide, and the picked one bolder as well as underlined, so it doesn't rest on a shade of grey. */
 .set-control .seg { gap: 0; }
@@ -43,7 +49,7 @@
 /* On a phone a bare switch is a full finger tall: the button grows around it, the switch itself stays the same. */
 @media (max-width: 760px) { .switch.set-toggle { min-width: 48px; min-height: 44px; justify-content: center; } }
 /* Notifications' line on where alerts show sits under the title, just above its box. */
-.set-body > .notify-note { max-width: 62ch; margin: -18px 0 0; padding: 0 2px; color: var(--text-2); font-size: 15px; line-height: 22px; }
+.set-body > .notify-note { max-width: 62ch; margin: -14px 0 0; padding: 0; color: var(--text-2); font-size: 15px; line-height: 22px; }
 
 /* A red word for what can't be undone, in a box of its own at the bottom of its section. */
 .btn.ghost.is-danger { color: var(--red-text); }
@@ -79,28 +85,19 @@
 .look-swatch[aria-pressed="true"] { background: var(--sel); }
 .look-swatch[aria-pressed="true"] i { box-shadow: inset 0 0 0 1px var(--line-strong), 0 0 0 2px var(--surface), 0 0 0 3.5px var(--text); }
 
-/* Settings on a phone, opened without a section: each section a row to open, its icon, title and line, and a chevron. */
-.set-index .set-top h1 { margin: 0; font: var(--t-page); letter-spacing: -.035em; }
-.set-link { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 11px 14px; color: var(--text); text-decoration: none; transition: background-color 120ms ease; }
-.set-link > svg:first-child { width: 18px; height: 18px; flex: none; color: var(--text-2); }
-.set-link .set-text { flex: 1; }
-.set-link:active { background: var(--sel); }
-/* On a phone, the way back from a section to the list of them. */
-.set-all { display: inline-flex; align-items: center; gap: 2px; width: fit-content; min-height: 44px; margin: -12px 0 -4px -6px; padding: 0 6px; color: var(--text-2); font: 500 14px/1 var(--font); text-decoration: none; }
-.set-all svg { width: 16px; height: 16px; }
-
 @media (hover: hover) and (pointer: fine) {
-  .set-link:hover { background: var(--hover); }
-  .set-all:hover { color: var(--text); }
   .set-more-btn:hover { background: var(--hover); }
   .set-more-btn:hover .set-chev { color: var(--text); }
   .look-swatch:not([aria-pressed="true"]):hover { background: var(--hover); }
 }
 
+@media (max-width: 760px) {
+  /* Under the phone's sticky top bar. */
+  .set-section { scroll-margin-top: calc(var(--top-bar) + 16px); }
+}
+
 @media (max-width: 640px) {
-  /* The top bar names Settings on a phone, so the section's title stands alone. */
-  .set-kicker { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .set-top { padding-top: 16px; }
+  .set-list { gap: 44px; padding-top: 0; }
   .set-row { flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 14px; }
   .set-row:has(.set-toggle) { flex-direction: row; align-items: center; }
   .set-more-btn { padding-inline: 14px; }

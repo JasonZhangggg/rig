@@ -41,7 +41,7 @@ describe("the connection check's answer", () => {
     expect(a.sub).toBe("Wi-Fi is strong (82%), your router answers in 4 ms and the internet in 18 ms. A slow website or your internet provider is the more likely cause.");
     expect(a.findings).toEqual([]);
     expect(a.facts.map((f) => [f.label, f.value, f.sub, f.look])).toEqual([
-      ["Wi-Fi", "82%", "5 GHz · Wi-Fi 6", false],
+      ["Wi-Fi", "82%", "5 GHz, Wi-Fi 6", false],
       ["Router", "4 ms", "None lost", false],
       ["Internet", "18 ms", "None lost", false],
       ["Lookups", "24 ms", "Website names", false],
@@ -62,7 +62,7 @@ describe("the connection check's answer", () => {
     const [weak, band] = a.findings;
     expect(weak).toMatchObject({ id: "wifi-weak", title: "Wi-Fi signal is weak: 32%", next: "Move closer to the router, or clear what's between them", ask: "My Wi-Fi signal is only 32%. How can I make it stronger?" });
     expect(band).toMatchObject({ id: "band", title: "Connected on 2.4 GHz", next: "Use your router's 5 GHz network if it has one" });
-    expect(a.facts[0]).toMatchObject({ value: "32%", sub: "2.4 GHz · Wi-Fi 4", look: true });
+    expect(a.facts[0]).toMatchObject({ value: "32%", sub: "2.4 GHz, Wi-Fi 4", look: true });
   });
 
   it("blames a fair signal when the router answers badly over it", () => {

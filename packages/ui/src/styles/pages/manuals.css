@@ -12,8 +12,7 @@
 .mn-card { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; }
 .mn-card.compact { padding: 0; }
 .mn-title { font: var(--t-title); overflow-wrap: anywhere; }
-.mn-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--text-2); font-size: 13px; }
-.mn-meta span + span::before { content: ""; display: inline-block; width: 3px; height: 3px; margin: 0 10px 3px -7px; border-radius: 50%; background: var(--text-3); }
+.mn-meta { color: var(--text-2); font-size: 13px; }
 .mn-note { padding: 9px 12px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); font-size: 13px; }
 .mn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .mn-actions .danger { border-color: var(--red-text); background: transparent; color: var(--red-text); }
@@ -41,10 +40,6 @@
 .mn-row .mn-form, .mn-row .mn-confirm { max-width: 640px; }
 .mn-bar { max-width: 320px; height: 4px; }
 .mn-bar i { background: var(--data-mark); transition: transform 200ms linear; }
-/* In a row, the grey line wraps like a sentence, and each dot stays at the end of the words before it. */
-:is(.mn-row, .row-meta) .mn-meta { display: inline; }
-.row-meta .mn-meta { color: inherit; font-size: inherit; }
-:is(.mn-row, .row-meta) .mn-meta span + span::before { content: "\00a0\00a0\00b7\00a0\00a0\200b"; display: inline; width: auto; height: auto; margin: 0; border-radius: 0; background: none; color: var(--text-3); }
 /* Under 860px a row's buttons go under its grey line, as in the Changes list. */
 @media (max-width: 860px) {
   .mn-row-body { flex-basis: 100%; }
@@ -71,11 +66,11 @@
 .mv-titles { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .mv-titles h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mv-head-actions { display: flex; flex: none; align-items: center; gap: 6px; }
-.mv-close { width: 36px; padding: 0; font-size: 15px; }
+.mv-close { width: 36px; padding: 0; }
 .mv-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); }
 .mv-rail { min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow: auto; padding: 14px; border-right: 1px solid var(--line); }
 .mv-find input { width: 100%; height: 36px; padding: 0 10px; border: 0; border-radius: var(--r-sm); outline: none; background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; }
-.mv-find input:focus-visible { box-shadow: 0 0 0 1.5px var(--text-2); }
+.mv-find input:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .mv-find { display: flex; flex-direction: column; gap: 8px; }
 .mv-find .mn-hits { margin: 0 -6px; }
 .mv-find .mn-hit { padding: 8px 6px; font-size: 12px; }
@@ -101,7 +96,7 @@
 .mv-zoom-level { min-width: 48px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .mv-pagebox { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .mv-pagebox input { width: 40px; height: 30px; padding: 0 4px; border: 0; border-radius: 6px; outline: none; background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; text-align: center; }
-.mv-pagebox input:focus-visible { box-shadow: 0 0 0 1.5px var(--text-2); }
+.mv-pagebox input:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .mv-ask { margin-left: auto; }
 .mv-page { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 18px; }
 .mv-page.zoomed { overflow: scroll; }
@@ -147,7 +142,7 @@
 .mn-open-icon svg { fill: none; }
 .mn-title-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color 160ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .mn-title-link:hover { text-decoration-color: currentColor; } }
-.mn-rel-title { min-width: 0; color: var(--text-2); font-size: 13px; font-weight: 500; }
+.mn-rel-title { min-width: 0; color: var(--text-2); font-size: 13px; font-weight: 500; line-height: inherit; }
 .mn-read { align-self: flex-start; }
 .mn-add-own { align-self: flex-start; }
 .mn-count { color: var(--text-3); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -176,7 +171,7 @@
 }
 .mn-ask-bar { margin: 0; padding: 0; }
 .mn-ask { display: flex; align-items: flex-end; gap: 8px; min-height: 56px; padding: 7px 7px 7px 18px; border-radius: var(--r); background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-field); transition: box-shadow 160ms var(--ease-out); }
-.mn-ask:focus-within { box-shadow: 0 0 0 1.5px var(--text-2), var(--shadow-field); }
+.mn-ask:focus-within { outline: 2px solid var(--focus); outline-offset: 0; }
 .mn-ask textarea { flex: 1; min-width: 0; height: 42px; padding: 10px 0; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font: inherit; font-size: 15px; line-height: 22px; }
 .mn-ask textarea::placeholder { color: var(--text-3); }
 .mn-ask-send { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border: 0; border-radius: var(--r); background: var(--primary); color: var(--primary-text); cursor: pointer; transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 160ms var(--ease-out); }
@@ -199,9 +194,14 @@
 /* A settled row's mark is the data color for settled, so the column reads at a glance. */
 /* A row with nothing to do: its line, then why it's fine, under it. */
 .safety-meta { display: grid; gap: 2px; }
-.safety-meta > span:first-child { color: var(--text-2); }
+.safety-meta > span:first-child { color: var(--text); }
 .safety-why { color: var(--text-3); }
 .safety .safety-verdict { font: var(--t-title); font-size: 20px; letter-spacing: -.01em; }
+/* The verdict's state, as a part's status line draws it: green when all is fine, red when something needs a look. */
+.safety .safety-verdict:is(.is-fine, .is-look) { display: flex; align-items: baseline; gap: 10px; }
+.safety-verdict:is(.is-fine, .is-look)::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; transform: translateY(-3px); }
+.safety-verdict.is-fine::before { background: var(--good); }
+.safety-verdict.is-look::before { background: var(--look); }
 .safety-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
 .safety-foot p { margin: 0; font-size: 13px; }
 .safety-ask { margin-left: calc(-1 * var(--hang)); }
@@ -212,7 +212,7 @@
 .mt { display: grid; gap: 36px; }
 .mt-q { width: 100%; max-width: 480px; }
 .mt-results { margin-top: 10px; }
-.mt-h { margin: 0 0 6px; font: var(--t-title); letter-spacing: -.01em; }
+.mt-h { margin: 0 0 8px; font: var(--t-section); letter-spacing: -.012em; }
 .mt-error { margin: 0 0 8px; }
 /* Manuals are rows like the drivers under them: no lines between, the whole row lights under the pointer. */
 .mt-list { list-style: none; margin: 0 -8px; padding: 0; }

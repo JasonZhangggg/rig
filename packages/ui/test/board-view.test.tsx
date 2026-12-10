@@ -89,7 +89,7 @@ describe("The motherboard on My PC", () => {
     // The headers say what each is for before the code printed on the board, and that Windows can't see into them.
     const headers = within(group("Front panel, USB, audio and lighting"));
     expect(headers.getByText("Windows can't see these")).toBeTruthy();
-    expect(headers.getAllByRole("button").map((b) => b.textContent)).toEqual(expect.arrayContaining(["Front USB · JUSB3", "Audio · JAUD1", "Lights · JRGB1", "Power button · JFP1"]));
+    expect(headers.getAllByRole("button").map((b) => b.textContent)).toEqual(expect.arrayContaining(["Front USB (JUSB3)", "Audio (JAUD1)", "Lights (JRGB1)", "Power button (JFP1)"]));
     // Where the positions came from, in plain words, not a note about how they were made.
     expect(screen.getByText(/Positions on the drawing are close, not exact\./)).toBeTruthy();
     expect(screen.queryByText(/Placed by hand|traced/)).toBeNull();
@@ -136,7 +136,7 @@ describe("The motherboard on My PC", () => {
 
   it("turns and moves with the same mouse buttons as the whole PC, zooms with Ctrl so the wheel scrolls the page, and goes back to all parts", async () => {
     await openBoard();
-    expect(screen.getByText(/^Drag to turn · Right-drag to move · Ctrl \+ scroll to zoom/)).toBeTruthy();
+    expect(screen.getByText(/^Drag to turn, right-drag to move, Ctrl \+ scroll to zoom/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "All parts" }));
     expect(await screen.findByRole("list", { name: "Parts" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "All parts" })).toBeNull();

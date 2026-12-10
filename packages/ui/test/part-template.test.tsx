@@ -58,12 +58,12 @@ describe("Storage", () => {
   it("lists the drives beside them in 3D, and what's safe to clear as one total and the top three", async () => {
     await openPart(/Storage/);
     expect(screen.getByRole("region", { name: "3D view" }).closest(".part-split")!.querySelector(".part-side [aria-label='Drives']")).toBeTruthy();
-    expect(screen.getByText("2.6 TB free of 5.6 TB · both drives healthy")).toBeTruthy();
+    expect(screen.getByText("2.6 TB free of 5.6 TB, both drives healthy")).toBeTruthy();
     const drives = within(screen.getByRole("list", { name: "Drives" }));
     expect(drives.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Samsung SSD 990 PRO 2TB", "ST4000DM004-2U9104"]);
     // The drive's temperature isn't a figure on the page: it waits in the drive's Details.
     expect(screen.queryByText(/39°C/)).toBeNull();
-    const section = within((await screen.findByRole("heading", { name: "Free up space" })).closest("section")!);
+    const section = within(await screen.findByRole("region", { name: "Free up space" }));
     // The total is a sentence with its figure set as a number.
     expect(await section.findByText((_, el) => el?.classList.contains("fs-big") === true && el.textContent === "You could free about 38 GB")).toBeTruthy();
     expect(section.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent)).toEqual(["Previous version of Windows", "Temporary files", "Windows Update files"]);
@@ -144,7 +144,7 @@ describe("The motherboard", () => {
   it("says its temperature once, beside the BIOS it runs under its name, so the slots come up sooner", async () => {
     await openPart(/^Motherboard/);
     expect(document.querySelector(".part-lede")).toBeNull();
-    expect(screen.getByText(/^BIOS .+ · \d+°C$/)).toBeTruthy();
+    expect(screen.getByText(/^BIOS .+, \d+°C$/)).toBeTruthy();
     expect(screen.queryByText("Highest today")).toBeNull();
   });
 });
@@ -221,10 +221,11 @@ describe("A part's page", () => {
 
   it("hides the small heat line while the Heat tab draws it in full", async () => {
     await openPart(/^Graphics card/);
+    const lede = document.querySelector<HTMLElement>(".part-lede")!;
     fireEvent.click(screen.getByRole("tab", { name: "Heat" }));
-    expect(document.querySelector(".part-hl")).toBeNull();
+    expect(within(lede).queryByRole("img")).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Manual" }));
-    expect(document.querySelector(".part-hl")).toBeTruthy();
+    expect(within(lede).getByRole("img").getAttribute("aria-label")).toMatch(/limit/);
   });
 
   it("starts another part on its own first tab when the address moves to it", async () => {

@@ -14,7 +14,7 @@ const page = (n: number): Source => ({ kind: "Manual", label: `H670M Pro RS manu
 describe("Sources", () => {
   it("names a manual once and lists its pages in order, each opening that page", () => {
     const { container } = render(<Sources sources={[{ kind: "Your PC", label: "Atlas's readings" }, page(43), page(89), page(45), page(43)]} />);
-    expect(container.textContent).toBe("SourcesAtlas's readings · H670M Pro RS manual, p. 43, 45, 89");
+    expect(container.textContent).toBe("SourcesAtlas's readings; H670M Pro RS manual, p. 43, 45, 89");
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["43", "45", "89"]);
     fireEvent.click(screen.getByRole("button", { name: "H670M Pro RS manual, page 89" }));
     expect(opened).toEqual([manualLink("asrock-h670m", 89)]);

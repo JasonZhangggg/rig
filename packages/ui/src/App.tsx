@@ -27,6 +27,7 @@ import { Web } from "./pages/Web";
 import { SignIn } from "./pages/SignIn";
 import { DeviceApprove } from "./pages/DeviceApprove";
 import { Settings } from "./pages/settings/Settings";
+import { LOGS_FAILED } from "./pages/settings/AboutSection";
 import { ManualViewer } from "./manuals/Viewer";
 import { useBoardLayout } from "./manuals/boardLayout";
 import { AiPicker } from "./ai/AiPicker";
@@ -123,15 +124,18 @@ const LOOK_AGAIN_MS = 10_000;
 /** A whole-window message while Rig starts, or when it can't. With `logs`, a problem also offers Rig's log folder, which is what to send along when asking for help. */
 export function Splash({ text, detail, retry, logs }: { text: string; detail?: string; retry?: () => void; logs?: () => Promise<void> }) {
   const problem = !!(retry || logs);
+  const [noLogs, setNoLogs] = useState(false);
   return (
     <div className="splash" role={problem ? "alert" : "status"}>
       <span className="fp-logo">R<i /></span>
       <p>{text}</p>
       {detail && <p className="splash-detail">{detail}</p>}
+      {noLogs && <p className="splash-detail">{LOGS_FAILED}</p>}
       {problem && (
         <div className="splash-actions">
-          {retry && <button className="btn primary" type="button" onClick={retry}>Try again</button>}
-          {logs && <button className="btn ghost" type="button" onClick={() => void logs().catch(() => {})}>Open logs folder</button>}
+          {/* The whole window is this message, so the keyboard starts on what to do next. */}
+          {retry && <button className="btn primary" type="button" autoFocus onClick={retry}>Try again</button>}
+          {logs && <button className="btn ghost" type="button" onClick={() => void logs().catch(() => setNoLogs(true))}>Open logs folder</button>}
         </div>
       )}
     </div>
@@ -204,7 +208,7 @@ function Root() {
     if (ui.route !== "chat") pageTop();
   }, [where]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    document.title = ui.route !== "overview" && navItems.some(([r]) => r === ui.route) ? `${navLabel(ui.route, word)} · Rig` : "Rig";
+    document.title = ui.route !== "overview" && navItems.some(([r]) => r === ui.route) ? `${navLabel(ui.route, word)} – Rig` : "Rig";
   }, [ui.route, word]);
   const lastRoute = useRef(ui.route);
   useEffect(() => {

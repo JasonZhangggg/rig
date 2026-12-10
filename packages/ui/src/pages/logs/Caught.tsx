@@ -23,7 +23,6 @@ export function CaughtLead({ caught }: { caught: Caught }) {
     : "";
   return (
     <section className={`cg-lead${caught.cause === "heat" ? " look" : ""}`} aria-labelledby="cg-lead-h">
-      <p className="cg-eyebrow">What it caught</p>
       <h2 id="cg-lead-h" className="cg-headline">{caught.headline}</h2>
       <p className="cg-summary">{numbered(inUnit(caught.summary), { tone: caught.cause === "heat" && "look" })}{again}</p>
     </section>
@@ -145,8 +144,8 @@ function ChartSvg({ samples: all, caught, limit, w, compact, unit, name }: { sam
               const lx = x(l.from), lw = Math.max(2, x(l.to) - lx);
               return (
                 <g key={l.from}>
-                  <rect x={lx} y={0} width={lw} height={laneH} rx={4} className="cg-lane-bar" />
-                  {lw > 90 && <text x={lx + 8} y={15} className="cg-lane-text">{l.game}</text>}
+                  <rect x={lx} y={0} width={lw} height={laneH} rx={laneH / 2} className="cg-lane-bar" />
+                  {lw > 90 && <text x={lx + 10} y={15} className="cg-lane-text">{l.game}</text>}
                 </g>
               );
             })}
@@ -182,7 +181,7 @@ function ChartSvg({ samples: all, caught, limit, w, compact, unit, name }: { sam
         )}
         <rect x={evX} y={pad.t - (compact ? 26 : 40)} width={barW} height={ih + (compact ? 26 : 40)} className="cg-moment" />
         <text x={right ? evX - 8 : evX + barW + 8} y={pad.t - (compact ? 14 : 26)} textAnchor={right ? "end" : "start"} className="cg-moment-t">
-          {clock(ev)} · {caught.moment}
+          {caught.moment} at {clock(ev)}
         </text>
         {!compact && <text x={right ? evX - 8 : evX + barW + 8} y={pad.t - 9} textAnchor={right ? "end" : "start"} className="cg-moment-s">{evLine2}</text>}
         {at && (

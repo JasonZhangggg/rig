@@ -103,7 +103,7 @@ describe("Storage map", () => {
     // Only C: has a roomier drive to move to.
     const move = within(screen.getByRole("list", { name: "Move one thing to D:" }));
     expect(move.getByText("Move Baldur's Gate 3 to D:")).toBeTruthy();
-    expect(move.getByText("148 GB · most likely loads slower from a hard drive")).toBeTruthy();
+    expect(move.getByText("148 GB, most likely loads slower from a hard drive")).toBeTruthy();
     expect(move.getByText("+1")).toBeTruthy();
     fireEvent.click(move.getByRole("button", { name: "Details: Baldur's Gate 3" }));
     expect(move.getByText(/Move it from the launcher it came from/)).toBeTruthy();
@@ -114,8 +114,10 @@ describe("Storage map", () => {
 describe("Free up space", () => {
   it("lists what's safe to clear under the drives, with what each frees and the steps behind Details", async () => {
     await openStorage();
-    const section = within((await screen.findByRole("heading", { name: "Free up space" })).closest("section")!);
+    const section = within(await screen.findByRole("region", { name: "Free up space" }));
     expect(await section.findByText(whole("You could free about 38 GB"))).toBeTruthy();
+    // The total is the card's heading, not a line under a small "Free up space" one.
+    expect(section.getByRole("heading", { level: 2 }).textContent).toBe("You could free about 38 GB");
     expect(section.getByRole("button", { name: "3 bigger things to check yourself, 321 GB" })).toBeTruthy();
     const safe = within(section.getByRole("list", { name: "Safe to clear" }));
     expect(safe.getAllByRole("listitem").map((li) => li.querySelector(".row-title")?.textContent)).toEqual(["Previous version of Windows", "Temporary files", "Windows Update files"]);

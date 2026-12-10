@@ -12,7 +12,7 @@ import { UpgradesTab } from "./upgrades/Shop";
 import { Warm } from "../components/common";
 import { PartPage, limitWords } from "./PartPage";
 import { PickContext, StageMarks, useLitPart, type HomePick } from "./overview/PCStage";
-import { ExplodeIcon, useHomeIssues, useOpenIssue } from "./overview/widgets";
+import { ExplodeIcon, useHomeIssues, useMarkDone, useOpenIssue } from "./overview/widgets";
 
 export { limitWords };
 
@@ -56,6 +56,7 @@ export function PCPage() {
   // How the PC is doing, on every tab, in the same words as Home, so the tabs stay put when you switch between them.
   const sub = partsSummary(list.map(([, v]) => v), pc.name, pc.online, unit, open.map((i) => inUnit(i.title)));
   const openIssue = useOpenIssue();
+  const markDone = useMarkDone();
   // Leaving a part (Escape, All parts) takes away what had the keyboard, so it goes back to that part's row.
   const was = useRef(picked);
   useEffect(() => {
@@ -72,7 +73,7 @@ export function PCPage() {
     <div className="page pc-page">
       <div className="page-head pc-head has-tabs">
         <div><h1>{pc.name}</h1><p className="sub">{sub}</p></div>
-        {/* The tabs come before Customize for the keyboard, as they're read; the CSS keeps Customize at the title's right. */}
+        {/* The tabs come before Customize for the keyboard, as they're read; the CSS puts Customize at the tab row's right end. */}
         <nav className="lg-views pc-views" aria-label={`My ${machineWord(pc.kind)}`}>
           {pcViews.map(([r, label]) => <a key={r} href={`#${r}`} aria-current={view === r ? "page" : undefined}>{label}</a>)}
         </nav>
@@ -80,9 +81,9 @@ export function PCPage() {
       </div>
       {view === "upgrades" ? <UpgradesTab ups={ups} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : (
       <div className="pc-view" ref={viewRef}>
-        <section className="stage-card" aria-label="3D view" ref={stageRef}>
+        <section className={`stage-card${ui.exploded ? " is-exploded" : ""}`} aria-label="3D view" ref={stageRef}>
           <StageSlot id="pc-stage" />
-          {!customize && <StageMarks issues={issues} heat={false} onOpen={openIssue} />}
+          {!customize && <StageMarks issues={issues} heat={false} onOpen={openIssue} onDone={markDone} />}
           {customize && <Customize onDone={closeCustomize} />}
           <div className="stage-tools" role="toolbar" aria-label="View">
             <button className="btn ghost sm" type="button" aria-pressed={ui.exploded} onClick={() => set({ exploded: !ui.exploded })}><ExplodeIcon />Exploded view</button>
@@ -193,7 +194,8 @@ function PartRow({ id, part, lit, issue }: { id: string; part: Part; lit: boolea
         onPointerEnter={() => hoverPart(id)} onPointerLeave={() => hoverPart(null)} onFocus={() => hoverPart(id)} onBlur={() => hoverPart(null)}>
         <span className="part-txt">
           <span className="pt">{part.type}</span>
-          {!isPlaceholderName(part.name) && <span className="pn">{part.name}{more > 0 && ` and ${more} more`}</span>}
+          {/* A long model name gives way, never the count of the other drives. */}
+          {!isPlaceholderName(part.name) && <span className="pn"><span className="pn-name">{part.name}</span>{more > 0 && <span className="pn-more"> and {more} more</span>}</span>}
           {/* Something Home lists as needing a look on this part: said on its row, in words, not only as a dot in 3D. */}
           {issue && <span className="chip warn part-look">Needs a look<span className="sr-only">: {issue}</span></span>}
         </span>

@@ -18,8 +18,8 @@ fn main() {
     println!("cargo:rerun-if-changed=ui");
     println!("cargo:rerun-if-changed=../desktop/src-tauri/tauri.conf.json");
     let html = fs::read_to_string("ui/index.html").expect("ui/index.html");
-    let font = fs::read("ui/inter-tight.woff2").expect("ui/inter-tight.woff2");
-    let from = "url(inter-tight.woff2)";
+    let font = fs::read("ui/ibm-plex-sans.woff2").expect("ui/ibm-plex-sans.woff2");
+    let from = "url(ibm-plex-sans.woff2)";
     assert!(html.contains(from), "index.html should load the font from {from}");
     let html = html.replace(from, &format!("url(data:font/woff2;base64,{})", base64(&font)));
     fs::write(Path::new(&env::var("OUT_DIR").unwrap()).join("index.html"), html).unwrap();

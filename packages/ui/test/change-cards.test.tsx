@@ -33,7 +33,7 @@ describe("a card of Rig's own fixes", () => {
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getByRole("heading", { name: "Turn off Discord at startup?" })).toBeTruthy();
     expect(screen.getByText("Discord")).toBeTruthy();
-    expect(screen.getByText(/1 change · undo anytime/)).toBeTruthy();
+    expect(screen.getByText(/1 change\. Undo anytime\./)).toBeTruthy();
     fireEvent.click(button("Review")!);
     expect(on.onReviewFixes).toHaveBeenCalledOnce();
     expect(on.onCommandStep).not.toHaveBeenCalled();

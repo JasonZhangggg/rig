@@ -25,6 +25,9 @@
 .callouts[data-mode="callouts"] .co-mark.is-behind { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--co-ink), 0 0 0 2px var(--co-halo); }
 .callouts[data-mode="callouts"] .co-label { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font: 500 13px/1.25 var(--font); letter-spacing: -.01em; }
 .callouts[data-mode="callouts"] .co-label[data-side="left"] { align-items: flex-end; text-align: right; }
+/* A long name ("Processor and cooler") takes two short lines, so the columns beside the PC stay narrow and the PC gets the room. */
+.stage .callouts[data-mode="callouts"] .co-label { white-space: normal; }
+.stage .callouts[data-mode="callouts"] .co-title { max-width: 88px; }
 /* A one-line label is 16px tall; its hit area reaches 6px above and below and 4px to each side, without moving its words. */
 .callouts[data-mode="callouts"] .co-label::before { content: ""; position: absolute; inset: -6px -4px; }
 .co-value { font: 500 13px/1.2 var(--font); color: var(--text-2); font-variant-numeric: tabular-nums; }

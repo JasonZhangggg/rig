@@ -77,7 +77,7 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
   const keyed = !!range && !!(range.busy || range.resting || peak);
   const words = rangeWords(s, temp, limit, range, unit);
   // A highest at or past the limit says so in words, as Logs does, not by its red alone.
-  const pastBy = (c: number) => (Math.round(c - limit) > 0 ? ` · ${deg(Math.round(c - limit))} past its limit` : Math.round(c - limit) === 0 ? " · at its limit" : "");
+  const pastBy = (c: number) => (Math.round(c - limit) > 0 ? `, ${deg(Math.round(c - limit))} past its limit` : Math.round(c - limit) === 0 ? ", at its limit" : "");
 
   // The ribbon runs from a little under the coolest thing on it to a little past the limit, so the zone past it shows.
   const coolest = Math.min(35, range?.resting?.low ?? 99, temp);
@@ -132,7 +132,7 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
       {range && keyed && (
         <dl className="trange-key">
           {peak && <div><dt><i className={`peak${peak.temp >= limit - HOT_MARGIN ? " is-hot" : ""}`} />Hottest this week</dt><dd>{t(peak.temp)}{peak.at ? `, ${dayWord(peak.at)}` : ""}{pastBy(peak.temp)}</dd></div>}
-          {range.busy && <div><dt><i className="busy" />{range.gaming ? "Usual in games" : "Usual when busy"}</dt><dd>{formatTemp(range.busy.low, unit, { mark: "none" })} to {t(range.busy.high)}{room.typical != null && room.typical > 0 ? ` · ${deg(room.typical)} to spare` : ""}</dd></div>}
+          {range.busy && <div><dt><i className="busy" />{range.gaming ? "Usual in games" : "Usual when busy"}</dt><dd>{formatTemp(range.busy.low, unit, { mark: "none" })} to {t(range.busy.high)}{room.typical != null && room.typical > 0 ? `, ${deg(room.typical)} to spare` : ""}</dd></div>}
           {range.resting && <div><dt><i className="rest" />Usual at rest</dt><dd>{formatTemp(range.resting.low, unit, { mark: "none" })} to {t(range.resting.high)}</dd></div>}
         </dl>
       )}

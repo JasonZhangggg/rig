@@ -61,7 +61,7 @@ function OpenNetCheck() {
     <div className="scrim" ref={box} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="sheet net-check" role="dialog" aria-modal="true" aria-labelledby="net-check-h" aria-describedby="net-check-p" aria-busy={shown.kind === "checking"}>
         <div className="sheet-head">
-          <span className="label">{pc.name} · {netCheckQuestion(word)}</span>
+          <span className="label">{pc.name}: {netCheckQuestion(word)}</span>
           <h2 id="net-check-h" className="plain-h" aria-live="polite">{head.h}</h2>
           <p id="net-check-p" className="muted">{head.p}</p>
           {shown.kind === "checking" && <p className="typing" aria-hidden="true"><i /><i /><i /></p>}

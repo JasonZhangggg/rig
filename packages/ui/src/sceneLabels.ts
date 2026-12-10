@@ -35,6 +35,8 @@ export interface LabelView {
   selected?: string | null;
   /** Height kept clear along the stage's bottom edge for the page's own buttons, in px. */
   foot?: number;
+  /** Cards laid over the stage, in its px: a column of labels that would run under one ends above it. */
+  clear?: Box[];
 }
 
 /** Space the labels want kept clear of the model, in px. */
@@ -47,7 +49,7 @@ export const calloutsFit = (width: number) => width >= NARROW;
 
 /** Room for the two columns, each as wide as its widest label plus its line; or, when narrow, for the list under the model. */
 export function roomFor(width: number, items: number, widest = 150): Room {
-  if (calloutsFit(width)) { const side = Math.min(240, Math.max(110, widest + 52), width * 0.24); return { t: 24, r: side, b: 24, l: side }; }
+  if (calloutsFit(width)) { const side = Math.min(240, Math.max(110, widest + 44), width * 0.24); return { t: 24, r: side, b: 24, l: side }; }
   return { t: 12, r: 12, b: items * 26 + 24, l: 12 };
 }
 
@@ -220,7 +222,14 @@ export function createSceneLabels(
 
   function measure() {
     if (!dirty) return;
-    for (const n of nodes) { n.w = n.label.offsetWidth; n.h = n.label.offsetHeight; }
+    // A label hidden by the last layout (Home shows only the picked one) still has a size: it is shown for the reading,
+    // or the stage would make room for a guess and keep it until a reading changed.
+    for (const n of nodes) {
+      const off = n.label.classList.contains("is-off");
+      if (off) n.label.classList.remove("is-off");
+      n.w = n.label.offsetWidth; n.h = n.label.offsetHeight;
+      if (off) n.label.classList.add("is-off");
+    }
     dirty = false;
   }
 
@@ -252,9 +261,11 @@ export function createSceneLabels(
     const top = Math.max(12, box.y0 - 8), bottom = Math.min(view.height - 12 - (view.foot ?? 0), box.y1 + 8);
     for (const s of [-1, 1] as const) {
       const col = shown.filter((n) => sides[n.item.id] === s).sort((a, b) => at.get(a.item.id)!.y - at.get(b.item.id)!.y);
-      const ys = spreadColumn(col.map((n) => at.get(n.item.id)!.y), col.map((n) => n.h), top, bottom, 12);
       // The column's inner edge sits just outside the model, never off the stage.
-      const edge = s < 0 ? box.x0 - 40 : box.x1 + 40;
+      const edge = s < 0 ? box.x0 - 32 : box.x1 + 32;
+      const lo = s < 0 ? 0 : edge, hi = s < 0 ? edge : view.width;
+      const floor = (view.clear ?? []).reduce((b, c) => (c.x0 < hi && c.x1 > lo && c.y0 > top ? Math.min(b, c.y0 - 12) : b), bottom);
+      const ys = spreadColumn(col.map((n) => at.get(n.item.id)!.y), col.map((n) => n.h), top, floor, 12);
       col.forEach((n, i) => {
         const p = at.get(n.item.id)!;
         const x = Math.min(Math.max(s < 0 ? edge - n.w : edge, 12), view.width - 12 - n.w);
@@ -267,7 +278,7 @@ export function createSceneLabels(
         // When the parts spread wider than the room beside them, as in Exploded view, the label is pushed in over the
         // model; the bend then stays outside the label, so the line never runs through its words.
         const end = s < 0 ? x + n.w + 6 : x - 6;
-        const elbow = s < 0 ? Math.max(Math.min(box.x0 - 14, p.x - 6), end) : Math.min(Math.max(box.x1 + 14, p.x + 6), end);
+        const elbow = s < 0 ? Math.max(Math.min(box.x0 - 8, p.x - 6), end) : Math.min(Math.max(box.x1 + 8, p.x + 6), end);
         path(n, `M${r1(p.x)} ${r1(p.y)}L${r1(elbow)} ${r1(ly)}L${r1(end)} ${r1(ly)}`);
       });
     }

@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { RecorderLink, RecorderStatus, RecordingInfo } from "@rig/core";
-import { focusFirstItem, arrowKeys } from "../../components/modal";
+import { openMenu, arrowKeys } from "../../components/modal";
 import { useActions, useAppSelector, useData } from "../../state";
 import { useNow } from "./RecordingCard";
 import { minutes } from "./words";
@@ -113,7 +113,7 @@ export function RecordMenu({ reason, primary }: { reason: string; /** Drawn as t
         <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="m6 8 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
       {open && (
-        <div className="sh-menu rc-menu" role="menu" aria-label="Start a recording" ref={focusFirstItem} onKeyDown={arrowKeys("menuitem")}>
+        <div className="sh-menu rc-menu" role="menu" aria-label="Start a recording" ref={openMenu} onKeyDown={arrowKeys("menuitem")}>
           {logOff ? (
             <>
               <div className="sh-menu-head" role="presentation"><b>Start a recording</b><span>Recordings are kept by the background log</span></div>
@@ -176,7 +176,7 @@ export function RecorderLine() {
     act = <button type="button" className="fp-rec-act" disabled={rec!.busy} onClick={turnOn}>{rec!.busy ? "Waiting…" : "Restart"}</button>;
   } else return null;
 
-  const title = kind === "rec" ? `Recording · ${text}` : text;
+  const title = kind === "rec" ? `Recording, ${text}` : text;
   return (
     <>
       <a href="#logs" className="fp-rec-mini" title={title} onClick={open ? (e) => { e.preventDefault(); open!(); } : undefined}><Mark kind={kind} />{mini && <span>{mini}</span>}</a>

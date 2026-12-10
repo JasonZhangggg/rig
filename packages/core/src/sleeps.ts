@@ -216,8 +216,8 @@ export function asleepFor(hours: number): string {
 
 /** The row's title: "9 h asleep, used 38%". */
 export const sleepTitle = (s: SleepView) => `${asleepFor(s.hours)} asleep, used ${s.used}%`;
-/** Its grey line: "11:40 PM to 8:40 AM · 80% to 42%". */
-export const sleepMeta = (s: SleepView) => `${clock(s.from)} to ${clock(s.to)} · ${s.fromPct}% to ${s.toPct}%`;
+/** Its grey line: "11:40 PM to 8:40 AM, 80% to 42%". */
+export const sleepMeta = (s: SleepView) => `${clock(s.from)} to ${clock(s.to)}, ${s.fromPct}% to ${s.toPct}%`;
 
 /** "about 4% an hour", "under 1% an hour". */
 export const perHourText = (v: number) => (v < 1 ? "under 1% an hour" : `about ${Math.round(v)}% an hour`);

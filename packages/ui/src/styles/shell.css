@@ -7,6 +7,12 @@
 }
 .shell-fpanel.mini .fp-frame { grid-template-columns: 56px minmax(0, 1fr); }
 #main:focus { outline: none; }
+/* The first Tab stop on every page: out of sight until it has focus, then a small card in the corner. */
+.skip-link {
+  position: fixed; z-index: 200; top: 8px; left: 8px; display: inline-flex; align-items: center; height: var(--ctl); padding: 0 14px;
+  border-radius: var(--r-btn); background: var(--raised, var(--surface)); box-shadow: var(--shadow-menu); color: var(--text); font-size: 13px; font-weight: 500; text-decoration: none;
+}
+.skip-link:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* --stick is where a page's own sticky parts rest: just under its bar. */
 /* Inside the page, the quiet fill is a step off the ground; inside a card it is a step off the card (components.css). */
 .fp-main {
@@ -154,7 +160,7 @@
 .page-head { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 34px 0 18px; }
 .page-head > div:first-child { display: grid; gap: 8px; min-width: 0; }
 .page-head h1 { font: var(--t-page); letter-spacing: -.035em; text-wrap: balance; }
-.page-head .sub { max-width: 64ch; color: var(--text-2); font-size: 15px; line-height: 22px; }
+.page-head .sub { max-width: 64ch; color: var(--text); font: var(--t-sub); text-wrap: pretty; }
 /* A head with tabs: the tabs are its last row and their line is the head's. */
 .page-head.has-tabs { padding-bottom: 0; border-bottom: 0; }
 @media (max-width: 760px) {

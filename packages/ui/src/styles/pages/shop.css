@@ -9,7 +9,7 @@
 .shop-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 18px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .shop-pick > div { display: grid; gap: 2px; min-width: 0; flex: 1 1 320px; }
 .shop-pick .label { margin-bottom: 4px; }
-.shop-pick h2 { margin: 0; font: var(--t-title); }
+.shop-pick h2 { margin: 0; font: var(--t-section); letter-spacing: -.012em; }
 .shop-pick .muted { margin: 0; max-width: 60ch; font-size: 13px; }
 .shop-pick .btn:active { transform: scale(.97); }
 /* The free change: one line under the card, its action a text button lined up with the words. */
@@ -32,7 +32,7 @@
 
 .shop-main { min-width: 0; display: grid; gap: 16px; }
 .shop-main > section { display: grid; gap: 12px; }
-.shop-cat-head h2 { margin: 0 0 2px; font: var(--t-title); }
+.shop-cat-head h2 { margin: 0 0 2px; font: var(--t-section); letter-spacing: -.012em; }
 .shop-cat-head p { margin: 0; max-width: 70ch; font-size: 13px; }
 .shop-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 4px; }
 .shop-q { flex: 1 1 240px; min-width: 0; max-width: 420px; margin-right: auto; }
@@ -69,7 +69,8 @@
 /* The grey line: how it fits in color, then what it adds. */
 .shop-meta { display: flex; flex-wrap: wrap; gap: 0 6px; min-width: 0; font-size: 12px; line-height: 16px; }
 .shop-meta .muted { overflow: hidden; color: var(--text-3); white-space: nowrap; text-overflow: ellipsis; }
-.shop-meta .muted::before { content: "·"; margin-right: 6px; }
+.shop-meta { column-gap: .3em; }
+.shop-meta .shop-fitw:has(+ .muted:not(:empty))::after { content: ","; }
 .shop-fitw { flex: 0 1 auto; min-width: 0; font-weight: 500; }
 .shop-fitw.ok { color: var(--good-text); }
 /* "Check first" is plain ink with what to check after it; terracotta is kept for a part that won't go in. */

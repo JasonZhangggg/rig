@@ -149,7 +149,7 @@ describe("How much battery each sleep used", { timeout: 25000 }, () => {
     const bad = within(sleeps()).getAllByRole("listitem")[0];
     expect(within(bad).getByText("Used a lot")).toBeTruthy();
     expect(within(bad).getByText(/night$/)).toBeTruthy();
-    expect(within(bad).getByText(/ to .+ · 80% to 41%$/)).toBeTruthy();
+    expect(within(bad).getByText(/ to .+, 80% to 41%$/)).toBeTruthy();
     // Only the bad night has more to say.
     expect(within(sleeps()).getAllByRole("button", { name: /^Details/ })).toHaveLength(1);
     fireEvent.click(within(bad).getByRole("button", { name: /^Details/ }));

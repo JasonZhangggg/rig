@@ -4,7 +4,7 @@ import { ChartNote } from "../../chart";
 import { Icon } from "../../components/common";
 import { useActions, useAppSelector, useData, useHistory, useHistoryRead, useStillPC, useUI } from "../../state";
 import { useOpenLog } from "../Logs";
-import { LogsHead } from "./Head";
+import { LogsHead, ViewRecord } from "./Head";
 import { AllSensors, type Band, type ChartMark } from "./Lanes";
 import { LoadFailed } from "./LoadFailed";
 import { WeekStory } from "./Story";
@@ -127,7 +127,7 @@ function ReadingsView() {
       // Until then the chart starts where the readings do, so they fill it instead of sitting at its right edge.
       return {
         r: r && r.sensors.length ? r : null, whole, from: since ? Math.min(since, to - 20_000) : from, to, title, live: full.online,
-        source: !full.online ? (last ? `Since ${clock(last.t)}` : "") : every ? `Live · a reading every ${every} s` : "Live · waiting for the next reading",
+        source: !full.online ? (last ? `Since ${clock(last.t)}` : "") : every ? `Live, a reading every ${every} s` : "Live, waiting for the next reading",
         note: since ? `Readings start at ${clock(since)}, when Rig opened. For earlier ones, pick Day.` : undefined,
         empty: !full.online ? `${pc.name} is offline, so there's nothing live to show. Pick Day or longer for what it logged.` : "Readings draw here as they come in.",
       };
@@ -180,6 +180,7 @@ function ReadingsView() {
               <span><b>All sensors</b></span><i />
             </button>
           )}
+          <ViewRecord />
         </div>
         {!story && <div className="rc-day rd-head">
           {dayInfo && <button type="button" className="btn ghost sm icon" aria-label="Day before" disabled={pick >= days.length - 1} onClick={() => setPick(pick + 1)}><Icon d="M12 4 6 10l6 6" /></button>}

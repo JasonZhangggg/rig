@@ -1,6 +1,8 @@
 // The home charts on a PC with little or no history: calm words instead of
 // broken charts, and gaps instead of zeros.
 import { seedClassicHome } from "./classic-home";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fanTrend, insightContext, weekTemps, type HistoryPoint } from "@rig/core";
@@ -74,7 +76,7 @@ describe("Home charts", () => {
     // Each row of pills is named once, where it sits, so there is no key to look up.
     for (const name of ["Peak", "Gaming", "Idle"]) expect(within(temps).getByText(name)).toBeTruthy();
     // One part from end to end, its own idle included, with its limit to judge the red day by.
-    expect(within(temps).getByText(/^Graphics card, each day, °C · limit 88°$/)).toBeTruthy();
+    expect(within(temps).getByText(/^Graphics card, each day, °C, limit 88°$/)).toBeTruthy();
     const fans = screen.getByRole("heading", { name: "Fans" }).closest("section")!;
     await waitFor(() => expect(fans.querySelectorAll("circle.pl-dot").length).toBeGreaterThan(0));
     expect(within(fans).getByText(/^Fastest fan every six hours, last 4 days$/)).toBeTruthy();
@@ -90,10 +92,10 @@ describe("Home charts", () => {
     const heard = [...evenings.querySelectorAll(".pl-tl-pill > .sr-only")].map((p) => p.textContent!);
     expect(heard.some((t) => /^Baldur's Gate 3, [\d.,]+ h$/.test(t))).toBe(true);
     expect(heard.some((t) => /^Cyberpunk 2077, ran hot, [\d.,]+ h$/.test(t))).toBe(true);
-    const pills = [...evenings.querySelectorAll(".pl-tl-pill > .pl-tl-in")].map((p) => p.textContent!);
+    const pills = [...evenings.querySelectorAll(".pl-tl-pill > .pl-tl-in")].map((p) => `${p.querySelector(".pl-tl-what")!.textContent}${p.querySelector("b")!.textContent}`);
     expect(pills.some((t) => /^Baldur's Gate 3[\d.,]+ h$/.test(t))).toBe(true);
     expect(pills.some((t) => /^Cyberpunk 2077[\d.,]+ h ran hot$/.test(t))).toBe(true);
-    // No initials, no unexplained marks, no key under any of the three.
+    // Names in full where they fit, no unexplained marks, no key under any of the three.
     for (const t of pills) expect(t).not.toMatch(/^(BG|CS|C)\b/);
     for (const el of [temps, fans, evenings]) expect(within(el).queryByText(/^(Quiet|Busier|Near the top)$/)).toBeNull();
     expect(within(evenings).getByText("6 PM")).toBeTruthy();
@@ -159,6 +161,12 @@ describe("Home hero in 3D", () => {
     expect(exploded.getAttribute("aria-pressed")).toBe("true");
     expect(last("setHeat")).toBe(true);
     expect(last("setExploded")).toBe(true);
+    // Exploded, the parts spread past the case: the PC steps back so the power supply stays off the parts list.
+    const tile = screen.getByRole("region", { name: "Atlas in 3D" });
+    expect(tile.classList.contains("is-exploded")).toBe(true);
+    const hero = readFileSync(join(__dirname, "../src/styles/pages/home-hero.css"), "utf8");
+    const left = (sel: RegExp) => Number(hero.match(new RegExp(`${sel.source}[^{]*\\{[^}]*--fit-inset: [\\d.]+px [\\d.]+px [\\d.]+px ([\\d.]+)px`))![1]);
+    expect(left(/\.f-pc\.is-exploded:not\(\.no-side\) \.stage-slot/)).toBeGreaterThan(left(/^\.f-pc \.stage-slot|\n\.f-pc \.stage-slot/));
     fireEvent.click(within(screen.getByRole("group", { name: "Parts and their temperatures now" })).getByRole("button", { name: /^Processor/ }));
     expect(await screen.findByRole("heading", { level: 1, name: /Ryzen 7 7800X3D/ })).toBeTruthy();
     expect(last("setHeat")).toBe(false);

@@ -84,6 +84,14 @@ describe("Logs", () => {
     const list = screen.getByRole("region", { name: "Log" });
     expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(4);
     within(list).getByText("Discord.exe crashed");
+    // A row's dot is its count's: red for the PC's own problems, grey for an app crashing. Every row used to be red,
+    // so Discord crashing read as red in the log and grey in its count above.
+    const red = (el: HTMLElement) => el.classList.contains("look") || el.classList.contains("mark-look");
+    const row = (title: string) => within(list).getAllByText(title)[0].closest("li")!;
+    expect(red(count(/Discord crash/))).toBe(false);
+    expect(red(row("Discord.exe crashed"))).toBe(false);
+    expect(red(count(/Driver resets/))).toBe(true);
+    expect(red(row("The graphics driver stopped and recovered"))).toBe(true);
 
     fireEvent.click(count(/Driver resets/));
     expect(count(/Driver resets/).getAttribute("aria-pressed")).toBe("true");
@@ -170,7 +178,7 @@ describe("Logs", () => {
     expect(within(readings).queryByText(/^Nothing logged/)).toBeNull();
     fail = false;
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
-    await within(readings).findByText(/^This week on /);
+    await within(readings).findByLabelText("This week against the week before");
     // Every sensor over the week reads the same history, and says so too when it fails.
     fail = true;
     fireEvent.click(within(readings).getByRole("button", { name: "Month" }));
@@ -192,7 +200,7 @@ describe("Logs", () => {
     expect(details.getAttribute("aria-expanded")).toBe("true");
     expect(details.textContent).toBe("Hide");
     expect(body.hidden).toBe(false);
-    within(body).getByText(/^Logged by Application Error at \d+:\d+:\d+ [AP]M · event 1000$/);
+    within(body).getByText(/^Logged by Application Error at \d+:\d+:\d+ [AP]M as event 1000$/);
     within(body).getByText(/discord_voice\.node/);
     fireEvent.click(within(row).getByRole("button", { name: /^Ask/ }));
     await waitFor(() => expect(location.hash).toBe("#chat"));
@@ -278,6 +286,8 @@ describe("Logs", () => {
     const card = screen.getByText("Recording finished").closest(".rec-card") as HTMLElement;
     // The heading already says it finished, so no "Finished" chip repeats it.
     expect(within(card).queryByText("Finished")).toBeNull();
+    // What it found is a status line with a red dot, as "Needs a look" is elsewhere, not a whole red sentence.
+    expect(within(card).getByText(/to look at\.$/).classList.contains("is-look")).toBe(true);
     screen.getByRole("button", { name: "See what Rig found" });
 
     await open("recorded");
@@ -361,7 +371,7 @@ describe("Logs", () => {
     within(readings).getByRole("heading", { name: "Last 5 minutes" });
     // What's on screen is not a recording, so it carries no record light.
     expect(within(readings).queryByText("Live")).toBeNull();
-    within(readings).getByText(/^Live · a reading every 2 s$/);
+    within(readings).getByText(/^Live, a reading every 2 s$/);
     // Now, then the stretches back to the month.
     const spans = within(readings).getByRole("group", { name: "How far back" });
     expect(within(spans).getAllByRole("button").map((b) => b.textContent)).toEqual(["Now", "Hour", "Last night", "Day", "Week", "Month"]);
@@ -573,6 +583,13 @@ describe("Logs", () => {
     fireEvent.click(within(rows).getByRole("button", { name: "Show 100 more" }));
     expect(rows.querySelectorAll("tbody tr")).toHaveLength(110);
     expect(rows.querySelector(".custom-scroll")).toBeNull();
+    // Its table says what each column is in the chart's own words and units, not the names the log wrote.
+    expect([...rows.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["Time", "Running", "Processes", "Processor", "Memory"]);
+    const first = [...rows.querySelector("tbody tr")!.querySelectorAll("td")].map((td) => td.textContent);
+    expect(first[1]).toMatch(/^(Yes|No)$/);
+    expect(first[2]).toMatch(/^\d+$/);
+    expect(first[3]).toMatch(/^\d+%$/);
+    expect(first[4]).toMatch(/^\d+(\.\d)? (GB|MB)$/);
   });
 
   it("fits a chart to its readings, so a few degrees of change fill it", () => {
@@ -841,6 +858,24 @@ describe("Logs", () => {
     // The bars by each row are lowest to highest on the chart's own scale, with its two ends named, and a dot for now.
     const head = chart.closest(".ln-lane")!.querySelector("th.ln-track-h")!;
     expect(head.textContent).toMatch(/^\d+°Lowest to highestLast\d+°$/);
+  });
+
+  it("keeps the reading up when a finger lifts off a sensor chart, until a tap off the chart", () => {
+    const t0 = Date.now() - 60_000;
+    const points = Array.from({ length: 30 }, (_, k) => ({ t: t0 + k * 2000, v: [50 + (k % 4)] }));
+    const lanes = [{ title: "Temperatures", type: "temperature" as const, series: [{ i: 0, cls: "c-ink", name: "Processor" }] }];
+    function Chart() {
+      const [cursor, setCursor] = React.useState<number | null>(null);
+      return <Lanes points={points} lanes={lanes} t0={t0} t1={t0 + 58_000} cursor={cursor} onCursor={setCursor} rows={[{ last: 53, min: 50, max: 53 }]} />;
+    }
+    render(<Chart />);
+    const chart = screen.getByRole("img", { name: "Temperatures" });
+    fireEvent.pointerDown(chart, { clientX: 42 + 425, clientY: 8, pointerType: "touch" });
+    expect(screen.getByRole("status").textContent).toMatch(/Processor5\d°C$/);
+    fireEvent.pointerLeave(chart.closest(".ln")!, { pointerType: "touch" });
+    expect(screen.getByRole("status").textContent).toMatch(/Processor5\d°C$/);
+    fireEvent.pointerDown(document.body, { pointerType: "touch" });
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("keeps a live chart's pointer line under the pointer as the readings slide by", () => {

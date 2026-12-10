@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { askTitle, type Route } from "@rig/core";
-import { useActions, useAppSelector, useUI, useUpdates } from "../state";
+import { useActions, useUI, useUpdates } from "../state";
 import { updateWhat } from "../pages/settings/UpdatesSection";
+import { undoDoneKey } from "../pages/overview/done";
 import { DiffTable } from "./common";
 import { useModal } from "./modal";
 
@@ -26,8 +27,8 @@ const LAPTOP_ICON = "M4.5 5h11v8h-11zM2.5 15.5h15";
 /** A page's icon in the sidebar: My PC shows a laptop on a laptop. */
 export const navIcon = (r: Route, word: string) => (r === "pc" && word === "laptop" ? LAPTOP_ICON : navItems.find(([id]) => id === r)?.[2] ?? "");
 
-/** A page's name as the sidebar and Ctrl K show it: My PC is My laptop on a laptop. */
-export const navLabel = (r: Route, word: string) => (r === "pc" ? `My ${word}` : navItems.find(([id]) => id === r)?.[1] ?? r);
+/** A page's name as the sidebar, the phone's top bar and Ctrl K show it: My PC is My laptop on a laptop. */
+export const navLabel = (r: Route, word: string) => (r === "pc" ? `My ${word}` : r === "web" ? "Your PCs" : navItems.find(([id]) => id === r)?.[1] ?? r);
 
 /** The page a route lives on in the sidebar: upgrades, manuals and safety are on My PC, games and events are views of Logs. */
 export const homeOf = (r: Route): Route => (r === "upgrades" || r === "manuals" || r === "safety" ? "pc" : r === "history" || r === "games" || r === "events" || r === "recorded" ? "logs" : r);
@@ -36,7 +37,6 @@ export const homeOf = (r: Route): Route => (r === "upgrades" || r === "manuals" 
 export function ReviewSheet() {
   const { set, confirmReview } = useActions();
   const ui = useUI();
-  const pc = { name: useAppSelector((c) => c.pc.name) };
   const r = ui.review;
   useEffect(() => {
     if (!r) return;
@@ -56,7 +56,6 @@ export function ReviewSheet() {
     <div className="scrim" ref={box} onClick={(e) => { if (e.target === e.currentTarget && !r.busy) set({ review: null }); }}>
       <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
         <div className="sheet-head">
-          <span className="label">{pc.name}</span>
           <h2 id="sheet-title" className="plain-h">{askTitle(r.title)}?</h2>
           <p className="muted">{r.body}</p>
         </div>
@@ -82,7 +81,7 @@ export function Toast() {
         <div className={`toast${t.error ? " is-error" : ""}`} role={t.error ? "alert" : undefined}>
           <span>{t.msg}</span>
           {t.error && <button className="btn sm" type="button" onClick={() => set({ toast: null })}>Dismiss</button>}
-          {t.undo && <button className="btn sm" type="button" onClick={() => { const id = t.undo!; set({ toast: null }); void toggleChange(id); }}>Undo</button>}
+          {t.undo && <button className="btn sm" type="button" onClick={() => { const id = t.undo!; set({ toast: null }); if (!undoDoneKey(id)) void toggleChange(id); }}>Undo</button>}
         </div>
       )}
     </div>

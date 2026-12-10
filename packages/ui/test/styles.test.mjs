@@ -13,6 +13,19 @@ const cssFiles = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) 
   e.isDirectory() ? cssFiles(join(dir, e.name)) : e.name.endsWith(".css") ? [join(dir, e.name)] : []);
 
 describe("stylesheet", () => {
+  // The desktop app runs offline, so the typeface Rig names first has to ship inside it.
+  it("ships the typeface it asks for", () => {
+    const tokens = readFileSync(join(stylesDir, "tokens.css"), "utf8");
+    const first = tokens.match(/--font:\s*"([^"]+)"/)[1];
+    const imports = [...readFileSync(join(stylesDir, "index.css"), "utf8").matchAll(/@import "(@fontsource[^"]+)"/g)].map((m) => m[1]);
+    const families = imports.map((i) => {
+      const pkg = i.split("/").slice(0, 2).join("/");
+      const css = readFileSync(join(srcDir, "../node_modules", i.endsWith(".css") ? i : `${pkg}/index.css`), "utf8");
+      return css.match(/font-family:\s*'([^']+)'/)[1];
+    });
+    expect(families).toContain(first);
+  });
+
   it("styles only classes that appear in the app's source", () => {
     const used = classesIn([srcDir]);
     const unused = new Set();

@@ -6,7 +6,7 @@ import { useUsage } from "./BoardView";
 
 const stateName: Record<SlotUse["state"], string> = { used: "in use", free: "free", unknown: "Rig can't see it" };
 
-/** What a header on the board is for, in a word, before the code printed beside it ("Front USB · JUSB3"). */
+/** What a header on the board is for, in a word, before the code printed beside it ("Front USB (JUSB3)"). */
 const headerWords: [RegExp, string][] = [[/USB/, "Front USB"], [/audio/i, "Audio"], [/RGB/, "Lights"], [/front panel/i, "Power button"], [/speaker/i, "Speaker"]];
 const kindWord = (label: string) => headerWords.find(([r]) => r.test(label))?.[1];
 
@@ -101,7 +101,7 @@ function Group({ g, pointed, open, onToggle }: { g: UsageGroup; pointed: string 
               onPointerEnter={() => boardStage.hover([s.id])} onPointerLeave={() => boardStage.hover(ids)}
               onFocus={() => boardStage.hover([s.id])} onBlur={() => boardStage.hover([])}
               onClick={() => boardStage.focus(s.id)}>
-              {g.key === "headers" && kindWord(s.label) ? <>{kindWord(s.label)} · {s.name}</> : s.name || s.label}
+              {g.key === "headers" && kindWord(s.label) ? <>{kindWord(s.label)} ({s.name})</> : s.name || s.label}
             </button>
           ))}
         </div>

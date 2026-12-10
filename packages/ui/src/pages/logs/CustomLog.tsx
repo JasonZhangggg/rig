@@ -17,6 +17,20 @@ function columnLane(name: string, i: number, who?: string): Lane {
   return { title: name === "count" ? "Processes" : name, type: "plain" as LaneType, series: [{ i, cls: "c-ink", name: line }] };
 }
 
+/**
+ * The table's heading for a column and how its entries read: in the words and units its chart uses, Yes or No for a
+ * yes-or-no column, and the column's own name only when Rig doesn't know what it holds.
+ */
+function columnText(c: CustomInfo, name: string, i: number, temp: ReturnType<typeof useTemp>) {
+  const numbers = c.rows.some((r) => typeof r.cells[i] === "number");
+  const yesNo = !numbers && c.rows.some((r) => typeof r.cells[i] === "boolean");
+  const lane = columnLane(name, i);
+  const label = numbers ? lane.title : yesNo && name === "running" ? "Running" : name;
+  const cell = (x: CustomInfo["rows"][number]["cells"][number]) =>
+    x == null ? "–" : typeof x === "boolean" ? (x ? "Yes" : "No") : typeof x === "number" && numbers ? value(temp, lane.type, x) : String(x);
+  return { label, cell };
+}
+
 /** The numbers a custom log wrote, as lines: one per column that holds numbers. */
 function useChart(c: CustomInfo, who?: string) {
   return useMemo(() => {
@@ -46,6 +60,7 @@ export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack:
   const { points, lanes } = useChart(c, s.kind === "process" ? s.name : undefined);
   const [cursor, setCursor] = useState<number | null>(null);
   const [shown, setShown] = useState(FIRST);
+  const cols = useMemo(() => c.columns.map((name, i) => columnText(c, name, i, temp)), [c, temp]);
   const t0 = points[0]?.t ?? p.createdAt, t1 = points.at(-1)?.t ?? t0;
   const figs = lanes.map((l) => {
     const i = l.series[0].i;
@@ -58,7 +73,7 @@ export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack:
         <div>
           <button type="button" className="btn ghost sm gm-back" onClick={onBack}><Icon d="M12 4 6 10l6 6" />{backTo(route)}</button>
           <h1>{p.label}</h1>
-          <p className="rc-when">Custom log · {p.by === "chat" ? "set up in chat" : "set up by you"} {at(p.createdAt)} · {s.kind === "process" ? `${s.name} ` : ""}{probeWhen(p)} · {c.active ? "until" : "ran until"} {shortDay(info.finishedAt ?? p.expiresAt)}</p>
+          <p className="rc-when">Custom log, {p.by === "chat" ? "set up in chat" : "set up by you"} {at(p.createdAt)}. {c.active ? "Logs" : "Logged"} {s.kind === "process" ? `${s.name} ` : ""}{probeWhen(p)}, until {shortDay(info.finishedAt ?? p.expiresAt)}.</p>
         </div>
         <div className="gm-actions">
           <span className={`state-word ${tone}`}>{word}</span>
@@ -101,9 +116,9 @@ export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack:
             {c.total > c.rows.length && <p className="faint">Rig keeps the last {c.rows.length.toLocaleString("en-US")} of {c.total.toLocaleString("en-US")} entries.</p>}
             <div className="custom-table">
               <table className="kv rec-table">
-                <thead><tr><th>Time</th>{c.columns.map((x) => <th key={x}>{x}</th>)}</tr></thead>
+                <thead><tr><th>Time</th>{c.columns.map((x, j) => <th key={x}>{cols[j].label}</th>)}</tr></thead>
                 <tbody>{[...c.rows].reverse().slice(0, shown).map((r, i) => (
-                  <tr key={i}><td>{at(r.t)}</td>{r.cells.map((x, j) => <td key={j} className={typeof x === "string" && x.includes("\n") ? "pre" : undefined}>{x == null ? "–" : String(x)}</td>)}</tr>
+                  <tr key={i}><td>{at(r.t)}</td>{r.cells.map((x, j) => <td key={j} className={typeof x === "string" && x.includes("\n") ? "pre" : undefined}>{cols[j].cell(x)}</td>)}</tr>
                 ))}</tbody>
               </table>
             </div>

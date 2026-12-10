@@ -208,7 +208,8 @@
 .ai-head .muted { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
 .ai-foot { display: flex; align-items: center; gap: 8px; }
 .ai-foot-gap { flex: 1; }
-.sheet-foot.ai-foot { justify-content: flex-start; }
+/* The sheet is glass and its body scrolls inside it, so the foot shows the same glass, not a band of its own. */
+.sheet-foot.ai-foot { justify-content: flex-start; background: transparent; }
 
 .ai-group { gap: 8px; margin-top: 10px; background: none; border-radius: 0; }
 .ai-group > .ai-way, .ai-group > .ai-way:first-child, .ai-group > .ai-way:last-child { border-radius: 12px; }

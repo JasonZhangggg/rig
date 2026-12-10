@@ -13,10 +13,20 @@ import { ago } from "../games/words";
 const markLabel: Record<SafetyState, string> = { ok: "Fine:", look: "Needs a look:", none: "Not read:", unknown: "Not read:" };
 const markOf: Record<SafetyState, Mark> = { ok: "dot", look: "look", none: "hollow", unknown: "hollow" };
 
-/** "Nothing needs a look · checked 5 minutes ago". On the website the age is how old the PC's last upload is. */
+/** "Nothing needs a look, checked 5 minutes ago". On the website the age is how old the PC's last upload is. */
 export function safetyHead(readAt: number | undefined, summary: string, now = Date.now()) {
-  return readAt == null ? "Not read yet" : `${summary} · checked ${ago(readAt, now)}`;
+  return readAt == null ? "Not read yet" : `${summary}, checked ${ago(readAt, now)}`;
 }
+
+/**
+ * The tab's title. My PC's line above it says how the whole PC is doing, so an all-clear here names what it covers;
+ * otherwise it's the same count as Home's Safety tile.
+ */
+function safetyTitle(rows: ReturnType<typeof safetyRows>) {
+  return allFine(rows) ? "Updates, virus protection, firewall and backup are fine" : safetySummary(rows);
+}
+
+const allFine = (rows: ReturnType<typeof safetyRows>) => rows.length > 0 && rows.every((r) => r.state !== "look" && r.state !== "unknown");
 
 export const SafetyTab = memo(function SafetyTab() {
   const pc = useStillPC();
@@ -27,11 +37,13 @@ export const SafetyTab = memo(function SafetyTab() {
   const look = rows.filter((r) => r.state === "look");
   // One thing to look at: ask about it, as the tab's next step. Otherwise one quiet question about all four.
   const one = look.length === 1 ? look[0] : null;
+  // The title's dot: green when all four are fine, red when one needs a look, none while something isn't read.
+  const tone = sec?.readAt == null ? "" : allFine(rows) ? " is-fine" : look.length ? " is-look" : "";
   return (
     <div className="mt safety">
       <section aria-labelledby="safety-h">
         <div className="safety-top">
-          <h2 id="safety-h" className="mt-h safety-verdict">{sec?.readAt == null ? "Not read yet" : safetySummary(rows)}</h2>
+          <h2 id="safety-h" className={`mt-h safety-verdict${tone}`}>{sec?.readAt == null ? "Not read yet" : safetyTitle(rows)}</h2>
           {sec?.readAt != null && <span className="faint safety-age">Checked {ago(sec.readAt, now)}</span>}
         </div>
         <Rows label="Safe and up to date">

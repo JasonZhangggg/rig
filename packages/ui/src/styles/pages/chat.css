@@ -98,6 +98,7 @@
   margin: -4px -3px; padding: 4px 3px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer;
   text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px;
 }
+.source-pages .source-link { min-width: 24px; text-align: center; }
 @media (hover: hover) and (pointer: fine) { .source-link:hover { color: var(--text); text-decoration-color: currentColor; } }
 .steps { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0 0 0 22px; line-height: 1.55; }
 .steps li::marker { color: var(--text-3); font-weight: 500; }
@@ -162,13 +163,14 @@
 
 /* Follow-ups are plain words with an arrow, not pills. */
 .followups { display: flex; flex-wrap: wrap; gap: 4px 18px; }
-.followups button { position: relative; height: 32px; max-width: 100%; padding: 0 0 0 18px; border: 0; border-radius: 0; background: none; color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 120ms ease; }
-.followups button::before { content: "↳"; position: absolute; left: 0; top: 50%; translate: 0 -52%; color: var(--text-3); font-size: 13px; }
+.followups button { position: relative; height: 32px; max-width: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 120ms ease; }
+/* A question to ask next is underlined, the way Rig marks words that act, not with an arrow in front. */
+.followups button { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
 @media (max-width: 760px) { .followups button { height: 44px; } }
 
 @media (hover: hover) and (pointer: fine) {
   .starter:not(:disabled):hover { background: var(--surface-2); }
-  .followups button:hover { color: var(--text); }
+  .followups button:hover { color: var(--text); text-decoration-color: currentColor; }
   .chat-send:not(:disabled):hover { background: var(--graphite-2); }
 }
 .chat-send:not(:disabled):active { transform: scale(.96); }
@@ -182,10 +184,11 @@
   .page.chat-page { min-height: calc(100dvh - 56px); }
   /* The bar scrolls away with the thread, and the dock keeps only what's needed to ask, so the conversation has the
      screen: every card already says nothing changes until you apply, and the empty page keeps the line. */
-  .chat-bar { position: static; gap: 8px 12px; padding: 12px var(--page-pad); }
+  .chat-bar { position: relative; gap: 8px 12px; padding: 12px var(--page-pad); }
   .thread .msg.you { scroll-margin-top: 72px; }
   .chat-page:not(.is-empty) .chat-rules { display: none; }
-  .chat-dock:focus-within .followups { display: none; }
+  /* Only while typing: a follow-up takes focus as it's pressed, so hiding on any focus in the dock swallowed the press. */
+  .chat-dock:has(textarea:focus) .followups { display: none; }
   .chat-title { display: none; }
   .chat-page.is-empty .chat-main { padding: 28px 0 32px; }
   /* The field itself is a full finger tall, as tall as the send button beside it. */

@@ -53,6 +53,22 @@ describe("Changes", () => {
     expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
+  // A setting worth knowing about was marked as a problem on Changes, and as worth knowing on Home.
+  it("marks a waiting change as a problem only when what's behind it needs a look", async () => {
+    const red = (title: RegExp) => within(screen.getByRole("region", { name: /^Waiting for review/ })).getByText(title).closest("li")!.classList.contains("mark-look");
+    await show("changes");
+    await screen.findByRole("region", { name: /^Waiting for review/ });
+    expect(red(/runs at 60 Hz/)).toBe(false);
+    cleanup();
+
+    const client = new DemoClient();
+    const watch = client.watch.bind(client);
+    client.watch = (id, cb) => watch(id, (pc) => cb({ ...pc, issues: (pc.issues ?? []).map((i) => (i.fix?.length ? { ...i, severity: "warn" as const } : i)) }));
+    await show("changes", client);
+    await screen.findByRole("region", { name: /^Waiting for review/ });
+    expect(red(/runs at 60 Hz/)).toBe(true);
+  });
+
   it("starts with the timeline when nothing waits for review", async () => {
     const client = new DemoClient();
     const watch = client.watch.bind(client);
@@ -182,6 +198,8 @@ describe("Upgrades", () => {
     await show("upgrades");
     fireEvent.click(await rail().findByRole("button", { name: /Memory/ }));
     const list = () => within(screen.getByRole("list", { name: /Memory that could go in Atlas/ }));
+    // An empty field says what it does before the example.
+    expect((screen.getByRole("searchbox", { name: "Search memory" }) as HTMLInputElement).placeholder).toBe('Search memory, like "64 GB" or "Corsair"');
     fireEvent.change(screen.getByRole("searchbox", { name: "Search memory" }), { target: { value: "64gb" } });
     expect(list().getAllByRole("listitem")).toHaveLength(1);
     expect(list().getByText("Corsair Vengeance 64 GB (2 × 32 GB)")).toBeTruthy();
@@ -193,7 +211,7 @@ describe("Upgrades", () => {
     const makers = within(screen.getByRole("group", { name: "Maker" }));
     fireEvent.click(makers.getByRole("button", { name: /G\.Skill/ }));
     expect(makers.getByRole("button", { name: /G\.Skill/ }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: "Filter · 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Filter (1)" })).toBeTruthy();
     expect(list().getAllByRole("listitem").every((li) => /G\.Skill/.test(li.textContent ?? ""))).toBe(true);
 
     // A search kept across kinds: "2 TB" matches drives, so the hint opens Storage with the search in place.
@@ -263,7 +281,7 @@ describe("Upgrades", () => {
     fireEvent.click(await rail().findByRole("button", { name: /Graphics card/ }));
     const chip = () => within(row(/RTX 5080/)).getByText(/Fits|Check first|Won't fit/).textContent;
     // What to check is said on the row, not only inside it.
-    expect(chip()).toBe("Check first · your power supply's wattage");
+    expect(chip()).toBe("Check first: your power supply's wattage");
     // A number no power supply has says what to type.
     fireEvent.change(screen.getByLabelText(/What wattage is yours/), { target: { value: "5" } });
     expect(screen.getByText("Type the watts printed on the label, like 750.")).toBeTruthy();

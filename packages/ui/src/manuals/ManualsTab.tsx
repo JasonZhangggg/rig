@@ -35,7 +35,7 @@ export const ManualsTab = memo(function ManualsTab() {
         <div className="mt-head">
           <h2 id="mt-h" className="mt-h">Manuals</h2>
           <input className="input mt-q" type="search" value={q} onChange={(e) => setQ(e.target.value)}
-            placeholder={ready ? (laptop ? 'Like "battery" or "M.2"' : 'Like "front panel" or "M.2"') : "Search the manuals"} aria-label="Search the manuals" />
+            placeholder={ready ? (laptop ? 'Search manuals, like "battery"' : 'Search manuals, like "front panel"') : "Search the manuals"} aria-label="Search the manuals" />
         </div>
         {q.trim().length >= 2 && (
           <div className="mt-results" role="region" aria-live="polite" aria-label="Pages that match">
@@ -83,10 +83,10 @@ function Drivers() {
           // When it went in, as the part's page says it, and whether Rig knows of anything newer.
           const note = pc.parts?.[r.id]?.driver?.note;
           const when = note ? note.replace(/\.$/, "").replace(/^Installed /, "installed ").replace(/^From /, "dated ") : null;
-          const state = r.latest ? (newer ? null : "the newest Rig knows of") : r.installed ? "Rig hasn't checked for a newer one" : null;
+          const state = r.latest ? (newer ? "" : ", the newest Rig knows of") : r.installed ? ". Rig hasn't checked for a newer one" : "";
           return (
             <Row key={r.id} name={r.name} title={r.name}
-              meta={<span className="mn-meta"><span>{r.what}</span>{r.installed && <span>{r.installed}</span>}{when && <span>{when}</span>}{state && <span>{state}</span>}</span>}
+              meta={`${[r.what, r.installed].filter(Boolean).join(" ")}${when ? `, ${when}` : ""}${state}`}
               tag={newer ? <span className="chip warn">{r.latest} is out</span> : null}
               action={<>
                 {/* Unless Rig already knows a newer one is out, the first question is whether there is one, so that's always offered. */}

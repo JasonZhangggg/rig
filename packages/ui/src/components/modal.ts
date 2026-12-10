@@ -18,18 +18,43 @@ export function lockPage(): () => void {
 }
 
 /**
- * The control a person last clicked or pressed a key on outside any dialog: what opened a dialog. Its autofocused
+ * The control a person last clicked or pressed a key on, outside anything inert: what opened a dialog, whether from the
+ * page or from the dialog in front (Startup apps opens its review over itself). Its autofocused
  * button takes focus while it renders, before useModal runs, and a click doesn't focus a button everywhere, so the
  * focused element alone can't say what opened it.
  */
 let lastPressed: HTMLElement | null = null;
+
+/** Inside something inert: behind the dialog in front, so it takes no clicks, keys or focus. */
+export function isInert(el: Element | null) {
+  for (let at = el; at; at = at.parentElement) if ((at as HTMLElement).inert) return true;
+  return false;
+}
 if (typeof document !== "undefined") {
   const note = (el: Element | null) => {
     const c = el?.closest<HTMLElement>("button, a[href], [role=button], [role=menuitem], [tabindex]");
-    if (c && !c.closest("[role=dialog], [role=alertdialog]")) lastPressed = c;
+    if (c && !isInert(c)) lastPressed = c;
   };
   document.addEventListener("click", (e) => note(e.target instanceof Element ? e.target : null), true);
   document.addEventListener("keydown", () => note(document.activeElement), true);
+}
+
+/**
+ * The dialogs open now, the one in front last. Only that one is live: two that open together (the AI picker and the
+ * graphics card question on a PC's first open) must not each make the other inert, and closing the front one hands
+ * the page's inert over to the one behind instead of waking the page.
+ */
+const dialogs: HTMLElement[] = [];
+let madeInert: HTMLElement[] = [];
+function inertAllButFront() {
+  madeInert.forEach((s) => { s.inert = false; });
+  madeInert = [];
+  const front = dialogs[dialogs.length - 1];
+  for (let el: HTMLElement | null = front ?? null; el && el !== document.body; el = el.parentElement) {
+    for (const s of Array.from(el.parentElement?.children ?? [])) {
+      if (s !== el && s instanceof HTMLElement && !s.inert && s.tagName !== "SCRIPT") { s.inert = true; madeInert.push(s); }
+    }
+  }
 }
 
 /**
@@ -58,19 +83,16 @@ export function useModal(ref: RefObject<HTMLElement | null>, open: boolean) {
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
     box.addEventListener("keydown", wrap);
-    const made: HTMLElement[] = [];
-    for (let el: HTMLElement | null = box; el && el !== document.body; el = el.parentElement) {
-      for (const s of Array.from(el.parentElement?.children ?? [])) {
-        if (s !== el && s instanceof HTMLElement && !s.inert && s.tagName !== "SCRIPT") { s.inert = true; made.push(s); }
-      }
-    }
+    dialogs.push(box);
+    inertAllButFront();
     // If what opened it is gone when it closes (a finding that a fix just cleared), focus goes to the first control of the
     // section it was in, so it never falls to the page.
     const area = back?.closest<HTMLElement>("section, [role=region], [role=dialog]") ?? null;
     return () => {
       box.removeEventListener("keydown", wrap);
       unlock();
-      made.forEach((s) => { s.inert = false; });
+      dialogs.splice(dialogs.indexOf(box), 1);
+      inertAllButFront();
       if (back?.isConnected) {
         back.focus({ preventScroll: true });
         if (document.activeElement === back) return;
@@ -120,3 +142,22 @@ export const openedBy = (e: { detail: number }) => (e.detail === 0 ? " instant" 
 
 /** Focuses a menu's first item when it opens. */
 export const focusFirstItem = (el: HTMLElement | null) => { el?.querySelector<HTMLElement>('[role="menuitem"]')?.focus(); };
+
+/**
+ * Keeps a menu that hangs from a button on the screen. It hangs from the button's right edge; when that runs it past
+ * the left edge (a button at the left of a phone), it hangs from the button's left edge instead, and if it would then
+ * run past the right edge it moves back in. Measured from layout, not the box, which is still scaled as it grows.
+ */
+export function fitMenu(el: HTMLElement | null) {
+  const from = el?.offsetParent;
+  if (!el || !from) return;
+  const edge = 8;
+  const left = () => from.getBoundingClientRect().left + el.offsetLeft;
+  if (left() >= edge) return;
+  el.dataset.side = "start";
+  const over = left() + el.offsetWidth - (document.documentElement.clientWidth - edge), room = left() - edge;
+  if (over > 0 && room > 0) el.style.marginLeft = `${-Math.min(over, room)}px`;
+}
+
+/** A menu that hangs from a button, as it opens: kept on the screen, with its first item focused. */
+export const openMenu = (el: HTMLElement | null) => { fitMenu(el); focusFirstItem(el); };

@@ -4,8 +4,9 @@
    largest thing on the first screen, with its main parts in a quiet list low beside it. No pills: one filled button, and plain words elsewhere. */
 
 /* ----- The bar ----- */
-.page-head.f-head { flex-wrap: nowrap; align-items: center; gap: 16px 24px; padding: 22px 0 6px; }
-.page-head.f-head > .f-title { gap: 3px; }
+/* The buttons drop under the greeting once the greeting would be narrower than its line, so it never squeezes into a column. */
+.page-head.f-head { flex-wrap: wrap; align-items: center; gap: 16px 24px; padding: 22px 0 6px; }
+.page-head.f-head > .f-title { flex: 1 1 260px; gap: 3px; }
 .f-head h1 { font: 600 28px/1.15 var(--font); letter-spacing: -.025em; }
 .f-head .f-verdict { margin: 0; color: var(--text-2); font: 400 15px/1.4 var(--font); letter-spacing: 0; }
 .f-head-tools { flex: none; gap: 6px; margin-right: 0; }
@@ -30,10 +31,12 @@
    alone reads as filters, not Customize. The row wraps on the narrowest phones. */
 @media (max-width: 760px) {
   .page-head.f-head { display: grid; gap: 10px; padding: 12px 0 4px; }
-  .f-head h1 { font-size: 24px; }
   .f-head-tools { flex-wrap: wrap; }
   .f-act { height: 44px; flex: none; }
   .f-act.primary { order: -1; }
+  /* Things to look at keeps Run a checkup on its heading's line; the count takes the line under them. */
+  .f-todo-head { flex-wrap: wrap; }
+  .f-todo-head .f-count { order: 3; flex: 0 0 100%; margin-left: 0; }
 }
 /* On touch, Home's small text buttons are a full finger tall. */
 @media (pointer: coarse) {
@@ -41,10 +44,15 @@
 }
 
 /* ----- The PC: the largest, calmest thing on the first screen -----
-   The model is centred in its space with even room round it, the desk shown whole. The views sit small and quiet in
-   the top left corner, and the parts step back into a narrow list low on the left, over the desk's lower left. */
-.f-pc .stage-slot { --fit-x: .5; --fit-y: .5; --fit-sway: .08; --fit-inset: 24px 44px 24px 204px; inset: 0; }
+   The model fills its space: clear of the views in the top left corner and of the parts' narrow list low on the left,
+   close to the tile's other edges, the desk shown whole. Its slow turn is kept small so it can be this big. */
+.f-pc .stage-slot { --fit-x: .5; --fit-y: .5; --fit-sway: .05; --fit-inset: 40px 12px 8px 190px; inset: 0; }
 .f-pc.no-side .stage-slot { --fit-inset: 20px; }
+/* Exploded, the parts spread past the case (the power supply down and left, the top panel up), so the PC steps back,
+   clear of the list and of the tile's top. */
+@media (min-width: 1280px) {
+  @container pcw (min-width: 681px) { .f-pc.is-exploded:not(.no-side) .stage-slot { --fit-inset: 70px 30px 30px 280px; } }
+}
 
 /* The views: one small group of icon and word buttons, no outline. What's on is in blue. */
 .f-pc-tools { gap: 0; margin: -4px 0 0 -8px; padding: 0; box-shadow: none; }
@@ -88,19 +96,20 @@
 }
 
 /* ----- Fewer pills ----- */
-/* What needs a look counts in plain words on the heading's line: "1 needs a look · 2 worth knowing". */
+/* What needs a look counts in plain words on the heading's line: "1 needs a look, 2 worth knowing". */
 .f-count { gap: 0; }
 .f-count b { color: var(--text-2); font-weight: 500; }
-.f-count > span::before { content: "·"; margin: 0 6px; color: var(--text-3); }
+.f-count > b:has(+ span)::after { content: ","; margin-right: .3em; }
 
 /* ---------- Quiet, monochrome Home ----------
    The same dashboard in a calmer hand: white cards ringed with a hairline and no lift, small type, medium titles,
    figures at reading size rather than posters, and every chart in ink on a light grey track. Color is left to tiny
    marks: red for what needs a look and the hot value, nothing else. */
 
-/* The bar: a smaller greeting, and one small ink button among quiet words. */
-.f-head h1 { font: 600 24px/1.2 var(--font); letter-spacing: -.02em; }
-.f-head .f-verdict { color: var(--text-3); font-size: 14px; }
+/* The bar: the greeting in the narrow title voice, a step under other pages' titles, and the verdict under it in ink at
+   the size of every page's sub line, so the answer reads before the words round it. One small ink button among quiet words. */
+.f-head h1 { font: var(--t-page-sm); letter-spacing: -.03em; }
+.f-head .f-verdict { color: var(--text); font: var(--t-sub); }
 .f-act { height: 32px; gap: 6px; padding: 0 10px; border-radius: 8px; color: var(--text-2); font: 500 13px/1 var(--font); }
 .f-act svg { width: 16px; height: 16px; color: var(--text-3); }
 .f-act.primary { margin-left: 4px; padding: 0 12px 0 10px; border-radius: 8px; background: var(--primary); color: var(--primary-text); font-weight: 500; }
@@ -127,11 +136,12 @@
   .f-block:hover .f-block-name { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 }
 
-/* Cards: white tiles on the grey page, set apart by tone alone as Apple does; their labels quiet, their figures at reading size. */
+/* Cards: white tiles on the grey page, set apart by tone alone as Apple does; their labels quiet, their figures at reading
+   size, narrow and semibold as My PC's temperatures are. */
 .dw[data-frame="tile"] { padding: 16px 18px; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
 .dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 { color: var(--text-3); font: 500 12px/16px var(--font); letter-spacing: 0; }
 .dw .pl-figure { margin-top: 8px; gap: 6px; }
-.dw .pl-figure b { font: 500 26px/1.1 var(--font); letter-spacing: -.02em; }
+.dw .pl-figure b { font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; }
 .dw .pl-figure span, .dw .pl-figure.look span { color: var(--text-3); font: 400 13px/1 var(--font); }
 .dw .pl-head .f-faint { color: var(--text-3); font-size: 13px; }
 @container wbox (max-height: 260px) { .dw .pl-figure b { font-size: 24px; } }
@@ -139,7 +149,7 @@
   .f-list .pl-figure b { font-size: clamp(24px, min(6cqi, 8cqh), 28px); }
   .f-list .pl-figure span { font-size: 13px; }
 }
-.pl-stat b, .f-live-list > li > b { font: 500 24px/1.1 var(--font); letter-spacing: -.02em; }
+.pl-stat b, .f-live-list > li > b { font: 600 semi-condensed 24px/1.1 var(--font); letter-spacing: -.02em; }
 
 /* Health: a thin ink ring and the score in medium. Red only when the score is poor. */
 
@@ -147,15 +157,18 @@
 .f-todo-row { padding: 10px 8px; border-radius: 8px; }
 .f-todo-list > li + li { position: relative; }
 .f-todo-list > li + li::before { content: ""; position: absolute; top: 0; left: 8px; right: 8px; height: 1px; background: var(--hair); }
-.f-todo-row b { font-size: 13.5px; }
-.f-todo-row small, .f-todo-row small.f-todo-fig { color: var(--text-3); font-size: 12.5px; line-height: 18px; }
+.f-todo-row b { font-size: 14px; }
+.f-todo-row small, .f-todo-row small.f-todo-fig { color: var(--text-3); font-size: 13px; line-height: 18px; }
+/* The next step under each item is a step, in ink, not one more grey line of detail. */
+.f-todo-row small.f-todo-act { color: var(--text); font-weight: 500; }
 .f-todo-ico::before { background: var(--text-3); }
 .f-todo-row:is(.warn, .bad) .f-todo-ico::before { background: var(--look); }
 .f-todo-asks { margin-top: 8px; padding-top: 10px; border-top-color: var(--hair); }
 .f-todo-asks > div { gap: 0; }
 .f-todo-asks h3 { color: var(--text-3); font: 500 12px/16px var(--font); }
-.f-todo-asks button { color: var(--text-2); font-weight: 400; }
-@media (hover: hover) and (pointer: fine) { .f-todo-asks button:hover { color: var(--text); } }
+/* The questions carry the quiet underline Ask's follow-ups have: words you can press look pressable. */
+.f-todo-asks button { color: var(--text-2); font-weight: 400; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .f-todo-asks button:hover { color: var(--text); text-decoration-color: currentColor; } }
 
 /* Temperatures: grey ranges on a light track. Today and the hottest day are ink; the hottest keeps its red dot. */
 .pl-fc-row { border-top-color: var(--hair); }
@@ -251,6 +264,7 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
 @container wbox (max-width: 200px) {
   .f-store .f-store-list { display: none; }
   .f-store[data-style="bar"] .f-store-free { display: grid; gap: 4px; margin-top: auto; }
-  .f-store-free b { color: var(--text); font: 600 20px/1.1 var(--font); letter-spacing: -.02em; }
+  .f-store[data-style="bar"] .pl-head .f-faint { display: none; }
+  .f-store-free b { color: var(--text); font: 600 semi-condensed 20px/1.1 var(--font); letter-spacing: -.02em; }
   .f-store-free span { color: var(--text-3); font-size: 13px; font-weight: 500; }
 }

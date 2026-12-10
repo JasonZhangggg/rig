@@ -19,7 +19,7 @@ const offAll = (names: string[]) => names.map((name) => ({ kind: "fix", call: { 
 
 async function openFromHome(client = new DemoClient()) {
   render(<RigApp client={client} />);
-  fireEvent.click(await screen.findByRole("button", { name: /8 apps start with Windows/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^8 apps start with Windows/ }));
   const dialog = await screen.findByRole("dialog", { name: "Startup apps" });
   return { client, dialog: within(dialog) };
 }
@@ -33,14 +33,14 @@ describe("Startup apps", () => {
     for (const n of ["Steam", "Discord", "Spotify", "Epic Games Launcher", "Adobe Creative Cloud"]) {
       expect(suggests.getByRole("switch", { name: n }).getAttribute("aria-checked")).toBe("false");
     }
-    expect(dialog.getAllByText("Game store and launcher · Off after review")).toHaveLength(2);
+    expect(dialog.getAllByText("Game store and launcher. Off after review")).toHaveLength(2);
     expect(dialog.getByRole("switch", { name: "NVIDIA Broadcast" }).getAttribute("aria-checked")).toBe("false");
     expect(dialog.getByText("Chat and meetings for work or school")).toBeTruthy();
     // Best left on is folded until asked for.
     expect(dialog.queryByRole("switch", { name: "OneDrive" })).toBeNull();
     fireEvent.click(dialog.getByRole("button", { name: /Best left on/ }));
     expect(dialog.getByRole("switch", { name: "OneDrive" }).getAttribute("aria-checked")).toBe("true");
-    expect(dialog.getByText("Keeps your files backed up to OneDrive · Best left on")).toBeTruthy();
+    expect(dialog.getByText("Keeps your files backed up to OneDrive. Best left on")).toBeTruthy();
     expect(dialog.getAllByRole("switch")).toHaveLength(9);
     expect(dialog.getByText(/Nothing changes until you approve the review/)).toBeTruthy();
     // The one filled button reviews the five.
@@ -64,7 +64,7 @@ describe("Startup apps", () => {
     fireEvent.click(dialog.getByRole("switch", { name: "Discord" }));
     fireEvent.click(dialog.getByRole("switch", { name: "NVIDIA Broadcast" }));
     expect(dialog.getByRole("switch", { name: "Discord" }).getAttribute("aria-checked")).toBe("true");
-    expect(dialog.getByText("Chat and voice for games · Fine to turn off")).toBeTruthy();
+    expect(dialog.getByText("Chat and voice for games. Fine to turn off")).toBeTruthy();
     // Flipping one back and forth leaves it as it was.
     fireEvent.click(dialog.getByRole("switch", { name: "Microsoft Teams" }));
     fireEvent.click(dialog.getByRole("switch", { name: "Microsoft Teams" }));
@@ -96,7 +96,7 @@ describe("Startup apps", () => {
 
     fireEvent.click(dialog.getByRole("button", { name: "Review 5 changes" }));
     const sheet = within(await screen.findByRole("dialog", { name: "Turn off 5 startup apps?" }));
-    fireEvent.click(sheet.getByRole("button", { name: "Apply" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Apply 5 changes" }));
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     const steps = apply.mock.calls[0][1] as Step[];
     expect(steps).toHaveLength(5);
@@ -111,9 +111,19 @@ describe("Startup apps", () => {
     fireEvent.change(palette.getByRole("textbox", { name: "Search" }), { target: { value: "startup" } });
     fireEvent.click(palette.getByRole("button", { name: /^Startup apps/ }));
     const list = within(await screen.findByRole("dialog", { name: "Startup apps" }));
-    await waitFor(() => expect(list.getAllByText("Game store and launcher · Turned off")).toHaveLength(2));
+    await waitFor(() => expect(list.getAllByText("Game store and launcher. Turned off")).toHaveLength(2));
     expect(list.getByText(/3 of 9 start with Windows/)).toBeTruthy();
     expect((list.getByRole("button", { name: "Review changes" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("puts focus back on Review when the review sheet over it closes", async () => {
+    const { dialog } = await openFromHome();
+    const reviewBtn = dialog.getByRole("button", { name: "Review 5 changes" });
+    fireEvent.click(reviewBtn);
+    const sheet = within(await screen.findByRole("dialog", { name: "Turn off 5 startup apps?" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Turn off 5 startup apps?" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(reviewBtn));
   });
 
   it("opens from Ctrl K", async () => {

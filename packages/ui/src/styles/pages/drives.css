@@ -22,7 +22,7 @@
 .sm-room { margin: 2px 0 0; }
 .sm-room .n { font-size: 1.25em; line-height: 1; }
 
-.sm-bar { display: flex; gap: 2px; height: 14px; overflow: hidden; border-radius: var(--r-sm); }
+.sm-bar { display: flex; gap: 2px; height: 14px; overflow: hidden; border-radius: var(--r-pill); }
 .sm-bar i { position: relative; flex-basis: 0; min-width: 3px; transition: opacity .15s var(--ease-out); }
 .sm-step.s0 { background: var(--data); }
 .sm-step.s1 { background: color-mix(in srgb, var(--data) 72%, var(--surface)); }
@@ -31,9 +31,9 @@
 .sm-step.s4 { background: color-mix(in srgb, var(--data) 22%, var(--surface)); }
 .sm-bar.is-full .sm-step { background: var(--look); }
 .sm-free { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
-.sm-bar i:first-child { border-radius: 7px 0 0 7px; }
-.sm-bar i:last-child { border-radius: 0 7px 7px 0; }
-.sm-bar i:only-child { border-radius: 7px; }
+.sm-bar i:first-child { border-radius: var(--r-pill) 0 0 var(--r-pill); }
+.sm-bar i:last-child { border-radius: 0 var(--r-pill) var(--r-pill) 0; }
+.sm-bar i:only-child { border-radius: var(--r-pill); }
 /* Measuring: the used share breathes until the sizes come in. */
 .sm-bar.is-scanning .sm-step { animation: sm-scan 1.4s ease-in-out infinite alternate; }
 @keyframes sm-scan { to { opacity: .55; } }
@@ -85,7 +85,8 @@
 .fs-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin-bottom: 4px; }
 .fs-head { display: grid; gap: 4px; }
 .fp-main .fs .fs-label { margin: 0; color: var(--text-3); font: var(--t-cap); }
-.fs-big { margin: 0; color: var(--text-2); font: var(--t-lede-sm); letter-spacing: -.01em; }
+/* Over the card's own h2 style: the total is a heading set as a sentence. */
+.card.fs .fs-big { margin: 0; color: var(--text-2); font: var(--t-lede-sm); letter-spacing: -.01em; text-wrap: inherit; }
 .fs-big .n { color: var(--text); font-weight: var(--w-n); font-size: 1.25em; font-variant-numeric: tabular-nums; }
 .fs-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 2px 0 0; font-size: 13px; }
 .fs-tip { margin: 2px 0 6px; font-size: 13px; line-height: 1.4; }

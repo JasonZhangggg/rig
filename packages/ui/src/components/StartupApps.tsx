@@ -26,7 +26,7 @@ function metaFor(a: StartupAppView, on: boolean, word: string) {
     : g?.suggest === "keep" ? "Best left on"
     : null;
   const what = g?.what ?? (state ? null : a.scope === "machine" ? `Starts for everyone on this ${word}` : "Starts when you sign in");
-  return [what, state].filter(Boolean).join(" · ");
+  return what && state ? `${what}. ${state}` : what ?? state ?? "";
 }
 
 function OpenStartupApps() {

@@ -73,19 +73,18 @@ describe("Back from a game", () => {
 });
 
 describe("Back in Settings", () => {
-  it("steps back to the section before, with the keyboard on the section picked", async () => {
+  // Settings is one page: jumping between its sections isn't a step, so Back leaves Settings in one go.
+  it("goes back to the page Settings was opened from, however many sections were jumped to", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
+    await open("logs");
     await open("settings");
     const nav = within(await screen.findByRole("navigation", { name: "Settings sections" }));
     fireEvent.click(nav.getByRole("button", { name: "Notifications" }));
-    await screen.findByRole("region", { name: "Notifications" });
-    expect(location.hash).toBe("#settings/notifications");
     fireEvent.click(nav.getByRole("button", { name: "About" }));
-    await screen.findByRole("region", { name: "About" });
+    expect(location.hash).toBe("#settings");
     await back();
-    expect(await screen.findByRole("region", { name: "Notifications" })).toBeTruthy();
-    await waitFor(() => expect(document.activeElement).toBe(nav.getByRole("button", { name: "About" })));
+    expect(location.hash).toBe("#logs");
   });
 });
 

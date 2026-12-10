@@ -36,7 +36,7 @@ const later = <T,>() => {
   return { promise, done, fail };
 };
 
-const searchButton = () => within(screen.getByRole("complementary", { name: "Main" })).getByRole("button", { name: /Search or ask/ });
+const searchButton = () => within(screen.getByRole("navigation", { name: "Main" })).getByRole("button", { name: /Search or ask/ });
 
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
 afterEach(() => { act(() => closeManual()); cleanup(); vi.restoreAllMocks(); });
@@ -140,20 +140,25 @@ describe("Search", () => {
     expect(seen.at(-1)).toBe(lit);
   });
 
-  it("opens a Settings section while Settings is already open, and doesn't open it again next time", async () => {
+  it("jumps to a Settings section while Settings is already open, and doesn't jump there again next time", async () => {
+    const jumps: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { jumps.push(this.id); };
     render(<RigApp client={new DemoClient()} />);
     await open("settings");
-    await screen.findByRole("region", { name: "Appearance" });
-    expect(screen.queryByRole("region", { name: "About" })).toBeNull();
+    await screen.findByRole("region", { name: "About" });
     fireEvent.click(searchButton());
     fireEvent.change(screen.getByRole("textbox", { name: "Search" }), { target: { value: "version" } });
     fireEvent.click(within(screen.getByRole("dialog", { name: "Search" })).getByRole("button", { name: /^About/ }));
-    expect(await screen.findByRole("region", { name: "About" })).toBeTruthy();
+    await waitFor(() => expect(jumps.at(-1)).toMatch(/about/));
+    const about = screen.getByRole("region", { name: "About" });
+    expect(document.activeElement).toBe(within(about).getByRole("heading", { level: 2, name: "About" }));
 
     await open("overview");
+    jumps.length = 0;
     await open("settings");
-    expect(await screen.findByRole("region", { name: "Appearance" })).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "About" })).toBeNull();
+    await screen.findByRole("region", { name: "Appearance" });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(jumps).toEqual([]);
   });
 });
 
@@ -192,14 +197,15 @@ describe("Presses that take a moment", () => {
     render(<RigApp client={new DemoClient()} host={{ autostart: { get: async () => false, set } }} />);
     await open("settings");
     await settingsSection("App");
-    const sw = await screen.findByRole("switch", { name: /Start Rig with Windows/ }) as HTMLButtonElement;
-    await waitFor(() => expect(sw.disabled).toBe(false));
+    const sw = await screen.findByRole("switch", { name: /Start Rig with Windows/ });
+    const held = () => sw.getAttribute("aria-disabled");
+    await waitFor(() => expect(held()).toBe("false"));
     fireEvent.click(sw);
-    expect(sw.disabled).toBe(true);
+    expect(held()).toBe("true");
     fireEvent.click(sw);
     expect(set).toHaveBeenCalledTimes(1);
     await act(async () => { answer.done(); });
-    expect(sw.disabled).toBe(false);
+    expect(held()).toBe("false");
     expect(sw.getAttribute("aria-checked")).toBe("true");
   });
 

@@ -343,6 +343,49 @@ describe("the desktop client and recordings", () => {
     stop();
   });
 
+  // A recording that got no readings at all was announced as "Rig finished recording", as if it had worked.
+  it("says a recording stopped, not finished, when it couldn't collect readings", async () => {
+    let now = T0;
+    const notes: { title: string; body: string }[] = [];
+    const store = new MemoryStore();
+    const link = new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts, { now: () => now });
+    const opts = { tickMs: 1e9, syncEveryMs: 1e9, now: () => now, notify: (n: { title: string; body: string }) => notes.push(n) };
+    const first = new LocalClient(link, store, null, opts);
+    await first.start();
+    // The sensors stop answering as it starts, and Windows' event log has nothing for it either.
+    const sensors = vi.spyOn(link, "snapshot").mockRejectedValue(new Error("The helper stopped."));
+    vi.spyOn(link, "events").mockResolvedValue([]);
+    const rec = await first.startRecording(first.id, { reason: "Checking", minutes: 1 });
+    for (const end = now + 30_000; now < end;) { now += 2000; await first.tick(); }
+    first.stop();
+    // Rig opens again after the recording's time is up, with the sensors back.
+    sensors.mockRestore();
+    now += 2 * MIN;
+    const next = new LocalClient(link, store, null, opts);
+    await next.start();
+    expect((await next.recording(next.id, rec.id))!.state).toBe("failed");
+    expect(notes).toEqual([{ title: "Rig's recording stopped", body: "It couldn't collect readings. Open Rig to see why." }]);
+    next.stop();
+  });
+
+  // While Rig stayed open with the sensors failing, a recording never reached its end: it said "Recording" until Rig reopened.
+  it("ends a recording on time while the sensors keep failing, and says it stopped", async () => {
+    let now = T0;
+    const notes: { title: string; body: string }[] = [];
+    const link = new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts, { now: () => now });
+    const client = new LocalClient(link, new MemoryStore(), null, { tickMs: 1e9, syncEveryMs: 1e9, now: () => now, notify: (n) => notes.push(n) });
+    await client.start();
+    vi.spyOn(link, "snapshot").mockRejectedValue(new Error("The helper stopped."));
+    vi.spyOn(link, "events").mockResolvedValue([]);
+    const rec = await client.startRecording(client.id, { reason: "Checking", minutes: 1 });
+    for (const end = now + 70_000; now < end;) { now += 2000; await client.tick(); }
+    const after = (await client.recording(client.id, rec.id))!;
+    expect(after.state).toBe("failed");
+    expect(after.error).toBe("No readings came in while it ran.");
+    expect(notes).toEqual([{ title: "Rig's recording stopped", body: "It couldn't collect readings. Open Rig to see why." }]);
+    client.stop();
+  });
+
   it("picks up a recording asked for on the web at the next sync, and stops one when told", async () => {
     const t = desktop();
     await t.client.start();

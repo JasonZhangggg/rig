@@ -42,7 +42,7 @@ describe("why is my PC slow or loud", () => {
     expect(a.headline).toBe("The fans are loud. Here's why.");
     const top = a.causes[0];
     expect(top.title).toBe("Cyberpunk 2077 keeps the graphics card at 97%");
-    expect(top.evidence).toMatch(/^Cyberpunk2077\.exe uses 94% of it · \d+°C · fans at [\d,]+ rpm$/);
+    expect(top.evidence).toMatch(/^Cyberpunk2077\.exe uses 94% of it, \d+°C, fans at [\d,]+ rpm$/);
     expect(top.likely).toBeFalsy();
     expect(top.step).toMatchObject({ kind: "ask", label: "Ask about settings" });
     if (top.step.kind === "ask") expect(top.step.ask).toMatch(/^Cyberpunk 2077 keeps my graphics card at 97%/);
@@ -66,7 +66,7 @@ describe("why is my PC slow or loud", () => {
     expect(top.id).toBe("cpu-hot-rest");
     expect(top.likely).toBe(true);
     expect(top.title).toBe("Processor is hot while barely working");
-    expect(top.evidence).toBe(`${hot}°C at 8% busy · limit ${hot - 1}°C`);
+    expect(top.evidence).toBe(`${hot}°C at 8% busy, limit ${hot - 1}°C`);
     expect(top.why).toMatch(/points at the cooler/);
     // The health check's own finding is the next step.
     expect(top.step).toMatchObject({ kind: "issue", label: "Ask what to do", issue: { id: "cpu-hot" } });
@@ -90,7 +90,7 @@ describe("why is my PC slow or loud", () => {
     const a = slowOrLoud({ pc, processes: procs, now: AT });
     const top = a.causes[0];
     expect(top.title).toBe("Windows Security is scanning in the background");
-    expect(top.evidence).toBe("MsMpEng.exe uses 22% of the processor · drive 92% busy");
+    expect(top.evidence).toBe("MsMpEng.exe uses 22% of the processor, and the drive is 92% busy");
     expect(top.step).toMatchObject({ kind: "ask", label: "Ask about it" });
     // The busy drive is the scan's doing, not a second cause.
     expect(a.causes.map((c) => c.id)).not.toContain("disk-busy");
@@ -212,7 +212,7 @@ describe("why is my laptop slow: on battery, and a game on the built-in graphics
     const a = slowOrLoud({ pc: cometPc(REST, { unplugged: true }), processes: cometApps(REST), now: AT });
     const c = a.causes.find((x) => x.id === "battery-power")!;
     expect(c.title).toBe("On battery, Windows is saving power");
-    expect(c.evidence).toBe("Unplugged at 46% · Power mode is Best power efficiency");
+    expect(c.evidence).toBe("Unplugged at 46%. Power mode is Best power efficiency");
     expect(c.why).toBe("To make the charge last, Windows holds the processor back while the laptop runs on battery. Plugging in brings back full speed.");
     expect(c.step).toEqual({ kind: "tip", label: "Plug in" });
     expect(a.headline).toBe("Here's what's slowing Comet down.");
@@ -231,8 +231,8 @@ describe("why is my laptop slow: on battery, and a game on the built-in graphics
 
   it("names Windows' battery saver by the name this Windows gives it", () => {
     const pc = cometPc(REST, { unplugged: true, facts: (f) => { f.powerMode = { ac: "balanced", dc: "balanced", saver: true }; } });
-    expect(slowOrLoud({ pc, processes: [], now: AT }).causes.find((x) => x.id === "battery-power")?.evidence).toBe("Unplugged at 46% · Energy saver is on");
-    expect(slowOrLoud({ pc: { ...pc, os: "Windows 10 Home 22H2" }, processes: [], now: AT }).causes.find((x) => x.id === "battery-power")?.evidence).toBe("Unplugged at 46% · Battery saver is on");
+    expect(slowOrLoud({ pc, processes: [], now: AT }).causes.find((x) => x.id === "battery-power")?.evidence).toBe("Unplugged at 46%. Energy saver is on");
+    expect(slowOrLoud({ pc: { ...pc, os: "Windows 10 Home 22H2" }, processes: [], now: AT }).causes.find((x) => x.id === "battery-power")?.evidence).toBe("Unplugged at 46%. Battery saver is on");
   });
 
   it("asks rather than says plug in when the power mode saves power plugged in too", () => {
@@ -246,7 +246,7 @@ describe("why is my laptop slow: on battery, and a game on the built-in graphics
     const pc = cometPc({ cpu: 0.8, gpu: 0.05, game: null }, { unplugged: true, facts: (f) => { f.maxProcessorState = { ac: 100, dc: 60 }; } });
     const c = slowOrLoud({ pc, processes: [], now: AT }).causes.find((x) => x.id === "battery-power")!;
     expect(c.title).toBe("On battery, the processor is capped at 60%");
-    expect(c.evidence).toBe("Unplugged at 46% · 60% on battery, 100% plugged in");
+    expect(c.evidence).toBe("Unplugged at 46%. Capped at 60% on battery, 100% plugged in");
     expect(c.step).toEqual({ kind: "fix", label: "Review change", fix: [{ kind: "power.maxProcessorState", ac: 100, dc: 100 }], why: "On battery the processor is capped at 60%." });
     // Rig's own battery saver turns boost off at 99%: that isn't a cap worth undoing.
     const boostOff = cometPc(REST, { unplugged: true, facts: (f) => { f.maxProcessorState = { ac: 100, dc: 99 }; f.powerMode = { ac: "balanced", dc: "balanced", saver: false }; } });
@@ -258,7 +258,7 @@ describe("why is my laptop slow: on battery, and a game on the built-in graphics
     const c = a.causes[0];
     expect(c.id).toBe("built-in-graphics");
     expect(c.title).toBe("Baldur's Gate 3 is running on the built-in graphics");
-    expect(c.evidence).toMatch(/^bg3\.exe uses \d+% of the Radeon 780M · RTX 4060 asleep$/);
+    expect(c.evidence).toMatch(/^bg3\.exe uses \d+% of the Radeon 780M, and the RTX 4060 is asleep$/);
     expect(c.why).toBe("This laptop has two graphics chips. Windows ran Baldur's Gate 3 on the built-in Radeon 780M, which saves power but is much slower than the RTX 4060. Setting it to use the RTX 4060 takes effect the next time Baldur's Gate 3 starts.");
     expect(c.step).toEqual({ kind: "fix", label: "Review change", fix: [{ kind: "display.appGpu", app: "bg3.exe", gpu: "high" }], why: "Windows ran Baldur's Gate 3 on the built-in graphics. It uses the RTX 4060 the next time it starts." });
     expect(a.headline).toBe("Here's what's slowing Comet down.");

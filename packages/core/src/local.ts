@@ -225,7 +225,9 @@ export class LocalClient implements RigClient {
       onChange: () => this.emitRecordings(),
       log: opts.recorder?.record ? this.recorderLog(opts.recorder) : null,
       onFinish: (r) => {
-        this.o.notify({ title: "Rig finished recording", body: r.state === "failed" ? "It couldn't collect readings. Open Rig to see why." : "Open Logs in Rig to see what it found." });
+        this.o.notify(r.state === "failed"
+          ? { title: "Rig's recording stopped", body: "It couldn't collect readings. Open Rig to see why." }
+          : { title: "Rig finished recording", body: "Open Logs in Rig to see what it found." });
         void this.sendRecording(r.id);
       },
     });
@@ -363,6 +365,8 @@ export class LocalClient implements RigClient {
       const msg = e instanceof Error ? e.message : String(e);
       if (msg !== this.lastError) this.o.log("warn", `sensors: ${msg}`);
       this.lastError = msg;
+      // A recording still ends on time with no reading this tick, so one whose sensors keep failing says it stopped.
+      await this.recorder.tick(null).catch(() => {});
     } finally {
       this.busy = false;
     }

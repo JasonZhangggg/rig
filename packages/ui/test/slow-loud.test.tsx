@@ -71,8 +71,8 @@ describe("why is it slow or loud", () => {
     expect(found.getAllByRole("listitem").map((li) => li.querySelector(".row-title")!.textContent)).toEqual([
       "Baldur's Gate 3 is running on the built-in graphics", "On battery, Windows is saving power",
     ]);
-    expect(found.getByText(/^bg3\.exe uses \d+% of the Radeon 780M · RTX 4060 asleep$/)).toBeTruthy();
-    expect(found.getByText("Unplugged at 46% · Power mode is Best power efficiency")).toBeTruthy();
+    expect(found.getByText(/^bg3\.exe uses \d+% of the Radeon 780M, and the RTX 4060 is asleep$/)).toBeTruthy();
+    expect(found.getByText("Unplugged at 46%. Power mode is Best power efficiency")).toBeTruthy();
     // Plugging in is the person's to do: said, not a button.
     expect(found.getByText("Plug in")).toBeTruthy();
     expect(found.queryByRole("button", { name: "Plug in" })).toBeNull();

@@ -96,7 +96,7 @@ describe("an app window card", () => {
     expect(screen.getByText("Can't promise an undo")).toBeTruthy();
     expect(screen.getByRole("note").textContent).toContain("Rig can't promise to undo this.");
     expect(glance("What changes")).toContain("App NVIDIA Control Panel");
-    expect(glance("What changes")).toContain("Path Change resolution › Output dynamic range · names and values in the app's own words");
+    expect(glance("What changes")).toContain("Path Change resolution › Output dynamic range (names and values in the app's own words)");
     expect(changes()).toEqual(["Output dynamic range:Limited→ changed to Full"]);
     expect(glance("How risky")).toMatch(/^High\./);
     expect(glance("Can it be undone")).toMatch(/^Not for sure\. Undo walks the same path/);

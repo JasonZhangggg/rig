@@ -26,11 +26,11 @@ describe("laptop words", () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
-    const side = within(screen.getByRole("complementary", { name: "Main" }));
+    const side = within(screen.getByRole("navigation", { name: "Main" }));
     expect(side.getByText("Your laptop")).toBeTruthy();
     expect(side.getByRole("link", { name: /^My laptop/ })).toBeTruthy();
     expect(side.queryByText(/\bPC\b/)).toBeNull();
-    expect(side.getByRole("button", { name: /^Rig Pebble .*switch laptop$/ })).toBeTruthy();
+    expect(side.getByRole("button", { name: /^Rig Pebble, .*switch laptop$/ })).toBeTruthy();
 
     await go("pc");
     expect(screen.getByRole("navigation", { name: "My laptop" })).toBeTruthy();
@@ -58,12 +58,12 @@ describe("laptop words", () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
-    const side = within(screen.getByRole("complementary", { name: "Main" }));
+    const side = within(screen.getByRole("navigation", { name: "Main" }));
     const icon = () => side.getByRole("link", { name: /^My laptop/ }).querySelector("path")?.getAttribute("d");
     expect(icon()).toBe(navIcon("pc", "laptop"));
     expect(icon()).not.toBe(navIcon("pc", "PC"));
     await go("pc");
-    expect(document.title).toBe("My laptop · Rig");
+    expect(document.title).toBe("My laptop – Rig");
   });
 
   it("says Whole laptop in the Logs Show menu", async () => {
@@ -87,13 +87,13 @@ describe("laptop words", () => {
   it("still calls a desktop a PC", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
-    const side = within(screen.getByRole("complementary", { name: "Main" }));
+    const side = within(screen.getByRole("navigation", { name: "Main" }));
     expect(side.getByText("Your PC")).toBeTruthy();
     expect(side.getByRole("link", { name: /^My PC/ })).toBeTruthy();
     expect(side.queryByText(/laptop/i)).toBeNull();
     expect(side.getByRole("link", { name: /^My PC/ }).querySelector("path")?.getAttribute("d")).toBe(navIcon("pc", "PC"));
     await go("pc");
-    expect(document.title).toBe("My PC · Rig");
+    expect(document.title).toBe("My PC – Rig");
     await go("settings");
     expect(screen.getByText(/Reduce keeps the 3D PC and the sign-in art still/)).toBeTruthy();
   });

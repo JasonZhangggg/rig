@@ -1,5 +1,5 @@
 import { machineWord, type Proposal } from "@rig/core";
-import { applyWord, ChangeCards } from "../../components/change";
+import { ChangeCards } from "../../components/change";
 import { useActions, useAppSelector, useStillPC } from "../../state";
 
 /** Back to the message box, for the next question, without moving the page. */
@@ -13,7 +13,7 @@ export function ProposalCard({ p }: { p: Proposal }) {
   const reviewing = useAppSelector((c) => c.ui.review?.proposalId === p.id);
   return (
     <ChangeCards proposal={p} previews={p.previews} outcomes={p.outcomes} tainted={p.tainted} pcName={pc.name} word={machineWord(pc.kind)} canApply={client.caps.applyChanges} reviewing={reviewing}
-      onReviewFixes={() => review(fixes, { title: p.title, by: "rig", why: p.why, proposalId: p.id, cta: applyWord(fixes.length) })}
+      onReviewFixes={() => review(fixes, { title: p.title, by: "rig", why: p.why, proposalId: p.id })}
       onDecline={() => { declineProposal(p.id); toComposer(); }}
       onUndoFixes={() => (p.changeId ? toggleChange(p.changeId) : undefined)}
       onCommandStep={(index, act) => commandStep(p.id, index, act)}

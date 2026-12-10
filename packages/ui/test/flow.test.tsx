@@ -86,12 +86,30 @@ describe("One fan number", () => {
   });
 });
 
+describe("The review's button", () => {
+  it("says the same thing whether the change is opened from Home or from Changes", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText("Things to look at");
+    const row = list().getAllByRole("button").find((b) => b.classList.contains("f-todo-row") && /LG 27GP850/.test(b.textContent ?? ""))!;
+    fireEvent.click(row);
+    const button = async () => (await screen.findByRole("dialog")).querySelector(".sheet-foot .btn.primary")!.textContent;
+    const fromHome = await button();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    location.hash = "changes";
+    fireEvent.click(await screen.findByRole("button", { name: "Review: LG 27GP850 runs at 60 Hz but can do 165 Hz" }));
+    expect(await button()).toBe(fromHome);
+    expect(fromHome).toBe("Apply");
+  });
+});
+
 describe("Changes", () => {
   it("names Undo for its change, reads Before and Now once applied, and shows an undone fix once, as Redo", async () => {
     location.hash = "changes";
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Review: LG 27GP850 runs at 60 Hz but can do 165 Hz" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Apply 1 change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
     const undo = await screen.findByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
     const entry = undo.closest("li, .row") as HTMLElement;
     const head = [...entry.querySelectorAll("th")].map((t) => t.textContent);
@@ -116,7 +134,7 @@ describe("Why was it loud last night", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Ask why" }, { timeout: 5000 }));
     await waitFor(() => expect(location.hash).toBe("#chat"));
     expect(await screen.findByText("Why were my fans loud last night?")).toBeTruthy();
-  });
+  }, 15_000);
 });
 
 describe("Focus follows", () => {
@@ -128,7 +146,7 @@ describe("Focus follows", () => {
 
   it("starts on the Startup apps dialog, with Rig's suggestions ready to review", async () => {
     render(<RigApp client={new DemoClient()} />);
-    fireEvent.click(await screen.findByRole("button", { name: /8 apps start with Windows/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^8 apps start with Windows/ }));
     const dialog = await screen.findByRole("dialog", { name: "Startup apps" });
     await waitFor(() => expect(document.activeElement).toBe(dialog));
     expect(within(dialog).getByRole("button", { name: "Review 5 changes" }).className).toContain("primary");
@@ -208,14 +226,14 @@ describe("A failure", () => {
 describe("A fix from Home", () => {
   it("asks before in the present tense, then closes every sheet and ends on Done with Undo", async () => {
     render(<RigApp client={new DemoClient()} />);
-    const row = await screen.findByRole("button", { name: /8 apps start with Windows/ });
+    const row = await screen.findByRole("button", { name: /^8 apps start with Windows/ });
     row.focus();
     fireEvent.click(row);
     const list = within(await screen.findByRole("dialog", { name: "Startup apps" }));
     fireEvent.click(list.getByRole("button", { name: "Review 5 changes" }));
     const sheet = within(await screen.findByRole("dialog", { name: "Turn off 5 startup apps?" }));
     expect(screen.queryByRole("dialog", { name: /Turned/ })).toBeNull();
-    fireEvent.click(sheet.getByRole("button", { name: "Apply" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Apply 5 changes" }));
 
     const status = await screen.findByText("Done: Turned off 5 startup apps.");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

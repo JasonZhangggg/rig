@@ -80,7 +80,7 @@ describe("safe and up to date", () => {
 
   it("flags a restart that has waited more than two days, but not a fresh one", () => {
     const fresh = { ...fine(), updates: { lastInstalledAt: now - DAY, restartPending: true, restartSince: now - DAY } };
-    expect(row(fresh, "updates")).toMatchObject({ state: "ok", line: "Last update yesterday · restart to finish it" });
+    expect(row(fresh, "updates")).toMatchObject({ state: "ok", line: "Last update yesterday, restart to finish it" });
     expect(row(fresh, "updates").chip).toBeUndefined();
     expect(titles(fresh)).toEqual([]);
     const old = { ...fine(), updates: { lastInstalledAt: now - 3 * DAY, restartPending: true, restartSince: now - 3 * DAY } };
@@ -141,7 +141,7 @@ describe("the demo's safety readings", () => {
     const pebble = pcs.find((p) => p.id === "demo-pebble")!;
     // A restart waiting a day isn't a problem yet: the line says so, with no chip and nothing added to Home.
     expect(safetyRows(atlas.security).filter((r) => r.state === "look")).toEqual([]);
-    expect(safetyRows(atlas.security)[0].line).toBe("Last update yesterday · restart to finish it");
+    expect(safetyRows(atlas.security)[0].line).toBe("Last update yesterday, restart to finish it");
     expect(atlas.issues?.some((i) => /restart/i.test(i.title))).toBe(false);
     expect(safetyRows(pebble.security).filter((r) => r.state === "look").map((r) => r.chip)).toEqual(["9 days old"]);
     expect(safetyRows(pebble.security).find((r) => r.id === "backup")!.line).toBe("File History copied 2 days ago");

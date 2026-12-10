@@ -23,13 +23,13 @@ function hoursText(h: number) {
 const freeOf = (d: DriveMap) => d.freeGb ?? d.fills.find((f) => f.kind === "free")?.gb ?? 0;
 const totalOf = (d: DriveMap) => d.fills.reduce((n, f) => n + f.gb, 0) || d.sizeGb;
 
-/** The Storage page's verdict: free space across the drives, and whether they're healthy. "2.6 TB free of 5.6 TB · both drives healthy". */
+/** The Storage page's verdict: free space across the drives, and whether they're healthy. "2.6 TB free of 5.6 TB, both drives healthy". */
 export function drivesLine(drives: DriveMap[]) {
   const free = drives.reduce((n, d) => n + freeOf(d), 0), total = drives.reduce((n, d) => n + totalOf(d), 0);
   const sick = drives.filter((d) => d.health.sev !== "ok");
   const health = sick.length ? `${sick.length === 1 ? sick[0].model : `${sick.length} drives`} ${sick.length === 1 ? "needs" : "need"} a look`
     : drives.length === 1 ? "healthy" : drives.length === 2 ? "both drives healthy" : `all ${drives.length} drives healthy`;
-  return `${size(free)} free of ${size(total)} · ${health}`;
+  return `${size(free)} free of ${size(total)}, ${health}`;
 }
 
 /**
@@ -89,7 +89,7 @@ function Drive({ d, all, noAdmin, first }: { d: DriveMap; all: DriveMap[]; noAdm
       <div className="sm-title">
         <div>
           <h3>{d.model}</h3>
-          <p className="sm-cap">{[d.volumes.join(", "), mediaName[d.media], d.external ? "USB" : null, d.sizeGb ? size(d.sizeGb) : null].filter(Boolean).join(" · ")}</p>
+          <p className="sm-cap">{[d.volumes.join(", "), mediaName[d.media], d.external ? "USB" : null, d.sizeGb ? size(d.sizeGb) : null].filter(Boolean).join(", ")}</p>
         </div>
         <span className={`sm-health-word is-${d.health.sev}`}>{d.health.text}</span>
       </div>
@@ -148,7 +148,7 @@ function Drive({ d, all, noAdmin, first }: { d: DriveMap; all: DriveMap[]; noAdm
             <Rows label={`Move one thing to ${move.to}`}>
               <Row name={move.game.name}
                 title={<>Move {move.game.name} to {move.to}</>}
-                meta={[size(move.game.gb), move.speed === "slower" ? "most likely loads slower from a hard drive" : move.speed === "faster" ? "most likely loads faster from an SSD" : null].filter(Boolean).join(" · ")}
+                meta={[size(move.game.gb), move.speed === "slower" ? "most likely loads slower from a hard drive" : move.speed === "faster" ? "most likely loads faster from an SSD" : null].filter(Boolean).join(", ")}
                 figure={move.gain > 0 ? <RowFigure value={`+${move.gain}`} word={move.gain === 1 ? one : `${one}s`} /> : <RowFigure value={`+${size(move.game.gb)}`} word="free" />}
                 details={<p>Move it from the launcher it came from, so the game still starts: Steam and the Xbox app have a Move button in the game's own settings. Dragging the folder yourself usually leaves the launcher looking in the old place.</p>} />
             </Rows>

@@ -1134,7 +1134,7 @@ export function createScene(
       const x = (_s.x + 1) / 2 * w, y = (1 - _s.y) / 2 * h;
       points.push({ id, x, y, behind: l.hidden, off: _s.z > 1 || x < -0.05 * w || x > 1.05 * w || y < -0.05 * h || y > 1.05 * h });
     }
-    labels.layout(points, { width: w, height: h, box: modelBox(w, h), hovered: state.hovered, selected: state.selected, foot });
+    labels.layout(points, { width: w, height: h, box: modelBox(w, h), hovered: state.hovered, selected: state.selected, foot, clear: clearBoxes() });
     for (const f of watchers) f(points);
   }
   const watchers = new Set<(points: LabelPoint[]) => void>();
@@ -1143,6 +1143,22 @@ export function createScene(
   // The PC's outline on screen, from its bounds (kept until the build or the explode changes).
   const _mb = new THREE.Box3();
   let mbKey = "";
+  // Cards the page lays over the view (marked data-stage-clear), such as the picked issue, in the view's px. A card that
+  // changes size, as when it pages to a longer one, lays the labels out again.
+  let clearCards: HTMLElement[] = [];
+  const clearRO = new ResizeObserver(() => labelsChanged());
+  function clearBoxes() {
+    const cards = [...container.closest(".stage-slot")?.parentElement?.querySelectorAll<HTMLElement>("[data-stage-clear]") ?? []];
+    if (cards.length !== clearCards.length || cards.some((c, i) => c !== clearCards[i])) {
+      clearRO.disconnect();
+      for (const c of cards) clearRO.observe(c);
+      clearCards = cards;
+    }
+    if (!cards.length) return undefined;
+    const o = container.getBoundingClientRect();
+    return [...cards].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0)
+      .map((r) => ({ x0: r.left - o.left, y0: r.top - o.top, x1: r.right - o.left, y1: r.bottom - o.top }));
+  }
   function modelBox(w: number, h: number) {
     const k = `${root.uuid}:${state.explodeT.toFixed(3)}`;
     if (k !== mbKey) { _mb.setFromObject(root); mbKey = k; }
@@ -1331,7 +1347,8 @@ export function createScene(
       if (state.heat || glow) invalidate(); else labelsChanged();
     },
     setTheme(t) { state.theme = t; if (state.pc) rebuild(); invalidate(); },
-    setExploded(v) { state.exploded = v; applyHighlights(); frame(v, false); invalidate(); },
+    // The page may ask for different room while exploded (Home does), so the fit is read again; the glide goes to it.
+    setExploded(v) { state.exploded = v; applyHighlights(); frame(v, false); readFit(); applyFit(); invalidate(); },
     setHeat(v) { state.heat = v; applyHighlights(); invalidate(); },
     select,
     hover(id) {
@@ -1363,6 +1380,7 @@ export function createScene(
       cancelAnimationFrame(raf);
       raf = 0;
       ro.disconnect();
+      clearRO.disconnect();
       io?.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       unRestore();

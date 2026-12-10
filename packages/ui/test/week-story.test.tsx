@@ -31,7 +31,6 @@ describe("The week as a story", () => {
       expect(all.getAttribute("aria-checked")).toBe("false");
 
       const story = await within(readings).findByRole("region", { name: /^A normal week, except/ });
-      within(story).getByText("This week on Atlas");
       // Recordings have their own view, so nothing arrives under the story to push it about.
       expect(screen.queryByRole("region", { name: "Recordings" })).toBeNull();
       // Wednesday's Cyberpunk evening ran the graphics card past its limit, and the driver reset during it.

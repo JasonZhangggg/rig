@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Paints the page's very first frame in the system's light or dark, before the styles below apply. -->
+<meta name="color-scheme" content="light dark">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rig Setup</title>
 <!--
@@ -12,60 +14,62 @@
   address's #hash (see SAMPLES), for checking the design.
 -->
 <style>
+/* IBM Plex Sans, the app's face (@fontsource-variable/ibm-plex-sans, its Latin file), with its weight and width axes. */
 @font-face {
-  font-family: "Inter Tight Variable";
+  font-family: "IBM Plex Sans Variable";
   font-style: normal;
   font-display: block;
-  font-weight: 100 900;
-  src: url(inter-tight.woff2) format("woff2-variations");
+  font-weight: 100 700;
+  font-stretch: 75% 100%;
+  src: url(ibm-plex-sans.woff2) format("woff2-variations");
 }
 :root {
-  --font: "Inter Tight Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  /* The Ink palette of packages/ui/src/styles/tokens.css: a warm stone ground, a warm-white panel, near-black ink for
-     the one main button, sage for done, terracotta for needs a look, red for what can't be undone. */
-  --ground: #ECE8E1;
-  --surface: #FBF9F6;
-  --line: rgba(64, 54, 40, .12);
-  --hover: rgba(29, 27, 24, .05);
-  --text: #1D1B18;
-  --text-2: #514C45;
-  --text-3: #625D55;
-  --primary: #1C1B19;
-  --primary-hover: #292724;
+  --font: "IBM Plex Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* The values of packages/ui/src/styles/tokens.css: a light grey ground, a white panel, Rig's blue for the one main
+     button, a switch that's on and the focus ring, graphite for the progress bar, green for done, red for needs a look
+     and for what can't be undone. */
+  --ground: #F5F5F7;
+  --surface: #FFFFFF;
+  --line: #E3E3E3;
+  --line-strong: #CFCFCF;
+  --hover: color-mix(in srgb, var(--text) 4%, transparent);
+  --text: #0D0D0D;
+  --text-2: #303030;
+  --text-3: #5D5D5D;
+  --accent: #0071E3; --accent-text: #FFFFFF;
+  --primary: #0D0D0D;
   --primary-text: #FFFFFF;
-  --good: #637F52;
-  --look: #BE5B39; --look-text: #97411F;
-  --red: #B8423A; --red-hover: #9C2F28;
-  --switch-off: rgba(64, 54, 40, .24);
-  --knob: #FFFFFF;
-  --shadow-knob: 0 1px 2px rgba(28, 27, 25, .2);
-  --shadow-panel: 0 1px 2px rgba(28, 27, 25, .04), 0 8px 28px rgba(28, 27, 25, .06);
-  --r: 18px;
-  --r-sm: 12px;
+  --focus: var(--accent);
+  --good: #1B9670;
+  --look: #DC3426; --look-text: #B0211A;
+  --red: #B8423A; --red-text: #9C2F28; --on-red: #FFFFFF;
+  --paper: #FFFFFF;
+  --shadow-knob: 0 1px 3px rgba(0, 0, 0, .2);
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 28px rgba(0, 0, 0, .06);
+  --r-panel: 18px;
+  --r: 10px;
   --r-pill: 999px;
   --r-btn: 8px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light;
 }
-/* Windows in dark mode: the app's dark tokens. The main button turns light, with dark words. */
+/* Windows in dark mode: the app's dark tokens. The blue lightens and the bar turns light. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --ground: #131210;
-    --surface: #1D1B19;
-    --line: rgba(245, 235, 220, .10);
-    --hover: rgba(242, 238, 231, .06);
-    --text: #F2EEE7;
-    --text-2: #C2BBB0;
-    --text-3: #AFA89D;
-    --primary: #F2EEE7;
-    --primary-hover: #FFFFFF;
-    --primary-text: #1D1B19;
-    --good: #9DB68A;
-    --look: #E48B69; --look-text: #F0A588;
-    --red: #EC7B6F; --red-hover: #F5A096;
-    --switch-off: rgba(245, 235, 220, .24);
-    --knob: #1D1B19;
-    --shadow-knob: 0 1px 2px rgba(0, 0, 0, .3);
+    --ground: #000000;
+    --surface: #1C1C1E;
+    --line: #38383A;
+    --line-strong: #545458;
+    --hover: color-mix(in srgb, var(--text) 5%, transparent);
+    --text: #F5F5F7;
+    --text-2: #C7C7CC;
+    --text-3: #A8A8AD;
+    --accent: #2997FF; --accent-text: #000000;
+    --primary: #F5F5F7;
+    --primary-text: #1D1D1F;
+    --good: #4FD1A5;
+    --look: #FF6B60; --look-text: #FF6B60;
+    --red: #EC7B6F; --red-text: #F5A096; --on-red: #111111;
     --shadow-panel: 0 1px 2px rgba(0, 0, 0, .5), 0 12px 32px rgba(0, 0, 0, .35);
     color-scheme: dark;
   }
@@ -75,12 +79,12 @@ html, body { height: 100%; margin: 0; }
 body {
   display: flex; flex-direction: column; overflow: hidden;
   background: var(--ground); color: var(--text);
-  font: 450 14px/1.45 var(--font); letter-spacing: -.003em;
+  font: 400 14px/1.45 var(--font); font-feature-settings: "calt";
   -webkit-font-smoothing: antialiased; user-select: none; cursor: default;
 }
-button { font: inherit; color: inherit; }
+button { font: inherit; font-feature-settings: inherit; color: inherit; }
 :focus { outline: none; }
-:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* A screen's heading takes focus when the screen changes: a place to read from, not a control, so no ring. */
 h1[tabindex="-1"]:focus-visible { outline: none; }
 
@@ -97,17 +101,18 @@ h1[tabindex="-1"]:focus-visible { outline: none; }
 @media (hover: hover) and (pointer: fine) { .win:not(:disabled):hover { background: var(--hover); color: var(--text); } }
 
 /* The page: one panel floating on the ground, like a screen in the app. */
-main { flex: 1; min-height: 0; margin: 0 10px 10px; padding: 26px 28px 20px; border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-panel); display: flex; flex-direction: column; }
+main { flex: 1; min-height: 0; margin: 0 10px 10px; padding: 26px 28px 20px; border-radius: var(--r-panel); background: var(--surface); box-shadow: var(--shadow-panel); display: flex; flex-direction: column; }
 .screen { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: in .22s var(--ease-out) both; }
 @keyframes in { from { opacity: 0; transform: translateY(4px); } }
-/* The app's page title: big and thin. */
-h1 { margin: 0; font: 300 36px/1.06 var(--font); letter-spacing: -.03em; }
-.lede { margin: 8px 0 0; color: var(--text-2); max-width: 46ch; text-wrap: pretty; }
+/* The app's page title (--t-page, at the step it takes in a narrow window), set narrow like the app's titles. */
+h1 { margin: 0; font: 600 32px/1.08 var(--font); font-variation-settings: "wdth" 87.5; letter-spacing: -.035em; text-wrap: balance; }
+/* Selectable, so an error's words and code can be copied. */
+.lede { margin: 8px 0 0; color: var(--text-2); max-width: 46ch; text-wrap: pretty; overflow-wrap: anywhere; user-select: text; cursor: text; }
 .lede strong { color: var(--text); font-weight: 600; }
 .body { flex: 1; min-height: 0; margin-top: 22px; display: grid; align-content: start; }
 
 /* What to know, as rows in one box with a hairline between them, as Settings has them: a small icon, a title, one line. */
-.group { border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
+.group { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
 .row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; background: transparent; }
 .row + .row { border-top: 1px solid var(--line); }
 .row .t { flex: 1; min-width: 0; display: grid; gap: 1px; }
@@ -116,13 +121,17 @@ h1 { margin: 0; font: 300 36px/1.06 var(--font); letter-spacing: -.03em; }
 .row small.wrap { white-space: normal; }
 .row .ic { width: 20px; height: 20px; flex: none; display: grid; place-items: center; color: var(--text-2); }
 .row .ic svg { width: 16px; height: 16px; }
-/* Needs a look: the icon and title in terracotta, nothing filled. */
+/* Needs a look: the icon and title in the needs-a-look red, nothing filled. */
 .row.look .ic, .row.look b { color: var(--look-text); }
 button.row { width: 100%; border: 0; text-align: left; cursor: pointer; }
+/* The box clips anything outside a row, so a row's ring sits just inside it, rounded to the box's corner. */
+button.row:focus-visible { outline-offset: -2px; border-radius: calc(var(--r) - 1px); }
 
-.switch { position: relative; width: 40px; height: 24px; flex: none; border-radius: var(--r-pill); background: var(--switch-off); transition: background-color .18s ease; }
-.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--knob); box-shadow: var(--shadow-knob); transition: transform .18s var(--ease-out); }
-[aria-checked="true"] > .switch { background: var(--primary); }
+/* Off, the track carries a ring in the text fields' edge grey, so it stands 3:1 off the panel, as the app's
+   does. On, it's the app's blue with the white knob, as Settings' switches are. */
+.switch { position: relative; width: 40px; height: 24px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-3) 76%, transparent); transition: background-color .18s ease, box-shadow .18s ease; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--paper); box-shadow: var(--shadow-knob); transition: transform .18s var(--ease-out); }
+[aria-checked="true"] > .switch { background: var(--accent); box-shadow: none; }
 [aria-checked="true"] > .switch::after { transform: translateX(16px); }
 
 .meter { height: 6px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
@@ -143,13 +152,15 @@ button.row { width: 100%; border: 0; text-align: left; cursor: pointer; }
 .foot { display: flex; align-items: center; gap: 6px; margin-top: 18px; }
 .foot .ver { flex: 1; color: var(--text-3); font-size: 13px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text); font-weight: 500; white-space: nowrap; cursor: pointer; }
-.btn.primary { background: var(--primary); color: var(--primary-text); min-width: 112px; }
-.btn.danger { background: var(--red); color: var(--primary-text); min-width: 112px; }
-.btn:disabled { opacity: .5; cursor: default; }
+.btn.primary { background: var(--accent); color: var(--accent-text); font-weight: 600; min-width: 112px; }
+.btn.danger { background: var(--red); color: var(--on-red); min-width: 112px; }
+.btn.ghost { color: var(--text-2); }
+.btn:disabled { opacity: .55; cursor: default; }
 @media (hover: hover) and (pointer: fine) {
   .btn:not(:disabled):hover { background: var(--hover); }
-  .btn.primary:not(:disabled):hover { background: var(--primary-hover); }
-  .btn.danger:not(:disabled):hover { background: var(--red-hover); }
+  .btn.ghost:not(:disabled):hover { color: var(--text); }
+  .btn.primary:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
+  .btn.danger:not(:disabled):hover { background: var(--red-text); }
   button.row:hover { background: var(--hover); }
 }
 .btn:active:not(:disabled) { transform: scale(.97); }
@@ -274,11 +285,12 @@ function screen(v) {
         ${foot(ver, btn("close", "Close", "ghost") + btn("open", "Open Rig", "primary"))}`;
     case "error":
     default:
+      // A setup with no installer inside can't try again; the words say to download it again.
       return `<div class="badge look">${icons.alert}</div>
         <h1>${install ? "Rig didn't install" : "Rig didn't uninstall"}</h1>
-        <p class="lede">${esc(v.error || "Something stopped setup before it finished.")}</p>
+        <p class="lede">${esc(v.error || "Setup stopped before it finished. Try again.")}</p>
         <div class="body"></div>
-        ${foot(ver, btn("close", "Close", "ghost") + btn("go", "Try again", "primary"))}`;
+        ${foot(ver, v.retry === false ? btn("close", "Close", "primary") : btn("close", "Close", "ghost") + btn("go", "Try again", "primary"))}`;
   }
 }
 
@@ -305,6 +317,7 @@ function show(v) {
   const hadFocus = !first && (main.contains(document.activeElement) || document.activeElement === document.body);
   main.innerHTML = `<section class="screen">${screen(v)}</section>`;
   wire(v);
+  firstTab = true;
   // The button that was pressed went with the old screen: the new screen's heading takes focus, so it never falls to
   // the page and Tab carries on from the new screen's first control.
   if (hadFocus) {
@@ -329,12 +342,29 @@ document.getElementById("x").onclick = () => send("close");
 document.querySelector(".bar").addEventListener("mousedown", (e) => {
   if (e.button === 0 && !e.target.closest("button")) send("drag");
 });
+/** Whether the next Tab is the screen's first: only that one is taken to the main button. */
+let firstTab = true;
+/** The step's main button (Install, Uninstall, Open Rig, Try again), if it has one that works now. */
+function mainButton() {
+  const b = document.querySelector(".foot .btn.primary, .foot .btn.danger");
+  return b && !b.disabled ? b : null;
+}
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && view && view.screen !== "working") send("close");
   // Enter picks the main button, unless another button has focus.
   if (e.key === "Enter" && !(document.activeElement && document.activeElement.tagName === "BUTTON")) {
-    const main = document.querySelector(".foot .btn.primary, .foot .btn.danger");
-    if (main && !main.disabled) { e.preventDefault(); main.click(); }
+    const main = mainButton();
+    if (main) { e.preventDefault(); main.click(); }
+  }
+  // A screen's first Tab goes to the main button, not to Minimize at the top of the page: from the page itself, as when
+  // the window opens, and from a new screen's heading. Shift+Tab and every Tab after that go in the page's own order,
+  // so Tab from the main button, the last control, carries on round to the title bar.
+  if (e.key === "Tab") {
+    const a = document.activeElement;
+    const main = mainButton();
+    const plain = !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey;
+    if (plain && firstTab && main && (!a || a === document.body || a === document.querySelector("main h1"))) { e.preventDefault(); main.focus(); }
+    firstTab = false;
   }
   // A browser's own keys (reload, print, find, zoom) do nothing in a setup window.
   if (e.key === "F5" || e.key === "F3" || e.key === "F7" || ((e.ctrlKey || e.metaKey) && /^[prfgjuso+=\-0]$/i.test(e.key))) e.preventDefault();
@@ -356,6 +386,7 @@ const SAMPLES = {
   "recorder-off": { mode: "install", screen: "done", version: "0.1.7", installed: null, recorderOff: true },
   newer: { mode: "install", screen: "newer", version: "0.1.7", installed: "0.1.8" },
   error: { mode: "install", screen: "error", version: "0.1.7", error: "Setup stopped before Rig was installed. Try again, and if it happens again, restart the PC first." },
+  broken: { mode: "install", screen: "error", version: "", retry: false, error: "This copy of Rig Setup has no installer inside it. Download Rig again from rigpc.app." },
   uninstall: { mode: "uninstall", screen: "welcome", version: "0.1.7", installed: "0.1.7", rigOpen: true },
   "uninstall-working": { mode: "uninstall", screen: "working", version: "0.1.7", installed: "0.1.7", progress: .6, step: "removing" },
   uninstalled: { mode: "uninstall", screen: "done", version: "0.1.7", wiped: false },

@@ -5,7 +5,7 @@ import { focusSection, groupLabel, type SettingsSectionDef } from "./sections";
 
 /**
  * The sidebar while Settings is open: its sections under small labels, the one in view marked with the grey fill a
- * picked page has. Picking one scrolls Settings to it and opens it if it's folded.
+ * picked page has. Picking one jumps Settings straight to it.
  */
 export function SettingsNav({ pick = (go) => go() }: { pick?: (go: () => void) => void }) {
   const word = useMachineWord();

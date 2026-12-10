@@ -67,10 +67,12 @@ describe("Manuals", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Atlas" })).toBeTruthy();
     expect(location.hash).toBe("#manuals");
     const board = await card(/^Motherboard:/);
-    expect(board.getByText("12 pages")).toBeTruthy();
+    expect(board.getByText("Motherboard, 12 pages, from Sample made by Rig")).toBeTruthy();
     expect(board.getByRole("button", { name: "Open manual" })).toBeTruthy();
     expect(board.queryByRole("list")).toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: "Drivers and BIOS" })).toBeTruthy();
+    // An empty field says what it does before the example.
+    expect((screen.getByRole("searchbox", { name: "Search the manuals" }) as HTMLInputElement).placeholder).toBe('Search manuals, like "front panel"');
     fireEvent.change(screen.getByRole("searchbox", { name: "Search the manuals" }), { target: { value: "F_PANEL" } });
     const hit = await screen.findByRole("button", { name: /Page 9/ });
     fireEvent.click(hit);
@@ -83,8 +85,7 @@ describe("Manuals", () => {
     const gpu = within(drivers.getByText("NVIDIA GeForce RTX 4070 SUPER").closest("li, article, [role=listitem], .row") as HTMLElement);
     // The maker's page says it opens in the browser; the row says when the driver went in and that Rig hasn't checked it.
     expect(gpu.getByRole("link", { name: "NVIDIA downloads (opens in your browser)" })).toBeTruthy();
-    expect(gpu.getByText("installed Oct 22, 2026")).toBeTruthy();
-    expect(gpu.getByText("Rig hasn't checked for a newer one")).toBeTruthy();
+    expect(gpu.getByText("Graphics card driver NVIDIA 565.90, installed Oct 22, 2026. Rig hasn't checked for a newer one")).toBeTruthy();
     fireEvent.click(gpu.getByRole("button", { name: "Ask if there's a newer one" }));
     expect(await screen.findByText(/Is there a newer driver for my NVIDIA GeForce RTX 4070 SUPER\? I have NVIDIA 565\.90\./)).toBeTruthy();
     // In a chat of its own, not added to the end of whatever chat was open (the demo's one about a black screen).
@@ -113,11 +114,10 @@ describe("Manuals", () => {
     expect(laptop.getByRole("link", { name: /^ASUS support/ }).getAttribute("href")).toBe("https://www.asus.com/support/download-center/");
 
     const graphics = within(rows[1]);
-    expect(graphics.getByText("Graphics driver")).toBeTruthy();
-    expect(graphics.getByText("Intel 32.0.101.6078")).toBeTruthy();
+    expect(graphics.getByText(/^Graphics driver Intel 32\.0\.101\.6078\b/)).toBeTruthy();
     expect(graphics.getByRole("link", { name: /^Intel downloads/ }).getAttribute("href")).toBe("https://www.intel.com/content/www/us/en/support/detect.html");
     expect(drivers.getByText("ASUS's own graphics driver is tested on this laptop, so it can be the safer pick than the newest one from the chip maker.")).toBeTruthy();
-    expect(within(rows[2]).getByText("BIOS")).toBeTruthy();
+    expect(within(rows[2]).getByText(/^BIOS /)).toBeTruthy();
 
     fireEvent.click(graphics.getByRole("button", { name: "Ask if there's a newer one" }));
     expect(await screen.findByText(/Is there a newer driver for my Intel Arc Graphics\? I have Intel 32\.0\.101\.6078\./)).toBeTruthy();
@@ -140,13 +140,13 @@ describe("Manuals", () => {
     const list = within(await screen.findByRole("region", { name: "Manuals" }));
     const board = await card(/^Motherboard:/);
     expect(board.getByRole("heading", { level: 3 }).textContent).toBe("MSI MAG B650 TOMAHAWK WIFI");
-    expect(board.getByText("Motherboard")).toBeTruthy();
+    expect(board.getByText("Motherboard, 12 pages, from Sample made by Rig")).toBeTruthy();
     expect(board.queryByText("Ready")).toBeNull();
     expect(board.getByRole("button", { name: "Open manual" }).className).toContain("primary");
     // Atlas's owner picked the card on its page, so its row is that card and Rig doesn't ask for the model again.
     const gpu = await card(/^Graphics card:/);
     expect(gpu.getByRole("heading", { level: 3 }).textContent).toBe("MSI RTX 4070 SUPER Ventus 2X OC");
-    expect(gpu.getByText("Rig hasn't looked for this one yet.")).toBeTruthy();
+    expect(gpu.getByText("Graphics card. Rig hasn't looked for this one yet.")).toBeTruthy();
     expect(gpu.getByRole("button", { name: "Find manual" }).className).not.toContain("primary");
     expect(list.getAllByRole("listitem").at(-1)!.textContent).toMatch(/^Add a manual/);
   });
@@ -154,7 +154,7 @@ describe("Manuals", () => {
   it("opens Atlas's board manual from its name or the icon beside it, with Replace and Remove under the dots", async () => {
     await partTab("Motherboard");
     const board = await card(/^Motherboard:/);
-    expect(board.getByText("12 pages")).toBeTruthy();
+    expect(board.getByText("12 pages, from Sample made by Rig")).toBeTruthy();
     expect(board.queryByRole("button", { name: "Open manual" })).toBeNull();
     expect(board.queryByRole("button", { name: "Replace" })).toBeNull();
     expect(board.queryByRole("button", { name: "Remove" })).toBeNull();
@@ -236,7 +236,7 @@ describe("Manuals", () => {
     const laptop = await card(/^Laptop:/);
     expect(laptop.getByText("Rig hasn't looked for this one yet.")).toBeTruthy();
     fireEvent.click(laptop.getByRole("button", { name: "Find manual" }));
-    expect(await laptop.findByText("6 pages", {}, { timeout: 3000 })).toBeTruthy();
+    expect(await laptop.findByText(/^6 pages, from /, {}, { timeout: 3000 })).toBeTruthy();
     openGroups(laptop);
     expect(laptop.getByRole("button", { name: /^Inside view, page \d/ })).toBeTruthy();
   });
@@ -283,7 +283,7 @@ describe("Manuals", () => {
     fireEvent.click(screen.getByRole("button", { name: /Search or ask/ }));
     const palette = within(screen.getByRole("dialog", { name: "Search" }));
     fireEvent.change(palette.getByRole("textbox", { name: "Search" }), { target: { value: "memory slot" } });
-    expect(await palette.findByRole("button", { name: /^Memory slot order.*page 7/ })).toBeTruthy();
+    expect(await palette.findByRole("button", { name: /^Memory slot order.*Page 7 of the/ })).toBeTruthy();
   });
 
   it("shows the board's manual on the motherboard's Manual tab", async () => {
@@ -291,7 +291,7 @@ describe("Manuals", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Motherboard/ }));
     fireEvent.click(await screen.findByRole("tab", { name: "Manual" }));
     const part = await card(/^Motherboard:/);
-    expect(part.getByText("12 pages")).toBeTruthy();
+    expect(part.getByText("12 pages, from Sample made by Rig")).toBeTruthy();
     fireEvent.click(part.getByRole("button", { name: /^Fitting parts/ }));
     fireEvent.click(part.getByRole("button", { name: "Memory slot order, page 7" }));
     const v = await viewer();
