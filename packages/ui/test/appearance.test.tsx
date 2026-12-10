@@ -217,6 +217,17 @@ describe("one colour, one meaning", () => {
     }
   });
 
+  it("draws the quiet and faint series in two greys, each a step lighter than the lead ink", () => {
+    for (const theme of both) {
+      const surface = resolved("--surface", theme);
+      const [lead, quiet, faint] = ["--data", "--data-quiet", "--data-faint"].map((t) => contrast(resolved(t, theme), surface));
+      expect(lead, theme).toBeGreaterThan(quiet);
+      expect(quiet, theme).toBeGreaterThan(faint);
+      expect(resolved("--data-2", theme), theme).toBe(resolved("--data-quiet", theme));
+      expect(resolved("--ink-mid", theme), theme).toBe(resolved("--data-quiet", theme));
+    }
+  });
+
   it("keeps the accent off info chips, and washes a manual's search hit in it as a selection", () => {
     expect(ruled("components.css", ".chip.info", "color")).toBe("var(--text-2)");
     expect(ruled("components.css", ".pal-badge.info", "color")).toBe("var(--text-2)");

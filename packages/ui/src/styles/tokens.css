@@ -24,8 +24,6 @@
   --line: #E3E3E3;
   /* A hairline: the quiet rule between rows and round cards. In this quiet, monochrome look it does the work a shadow would. */
   --hair: #EBEBEB;
-  /* The mid grey a chart sets beside its ink. */
-  --ink-mid: #8E8E8E;
   --line-strong: #CFCFCF;
   --text: #0D0D0D;
   --text-2: #303030;
@@ -86,10 +84,13 @@
 
   /* Readings: graphite ink for every chart, meter, share and usual range, as a drawing's bars are inked. --data-mark is
      its shade for words and figures, --data-soft its light wash for what's secondary. Status hues are for the
-     exceptions only, so terracotta is the one color that stands out. */
+     exceptions only. */
   --data: #3A3A3C; --data-mark: #1D1D1F; --data-soft: color-mix(in srgb, var(--data) 14%, transparent);
-  /* The second grey for data: what sits beside the ink as the quieter series. A chart uses ink, this, and the track. */
-  --data-2: #C7C7CC;
+  /* Data has three greys, each a step lighter: the lead ink above (gaming, typical, the one series), the quiet series
+     (idle, resting, desktop, the second series) and the faint one (background tasks, "other", the third series). */
+  --data-quiet: #8E8E93; --data-faint: #AEAEB2;
+  /* Old names for the quiet grey. For the Home (home-hero.css) and Logs (story.css) workstreams to remove. */
+  --ink-mid: var(--data-quiet); --data-2: var(--data-quiet);
   /* Solid fills under white words (a port in use, an evening's bar): each at AA with white, in both themes. */
   --fill-ink: #1D1D1F; --fill-good: #13795A; --fill-look: #96590A; --fill-soft: #E5E5EA; --on-fill: #FFFFFF;
   /* Chart series: a is the plain reading, b needs a look, c is what's expected. */
@@ -218,7 +219,7 @@
   --hover: color-mix(in srgb, var(--text) 6%, transparent);
   --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: #2997FF; --data: #D1D1D6; --data-mark: #F5F5F7;
   --data-soft: color-mix(in srgb, var(--data) 22%, transparent);
-  --data-2: #7C7C80; --fill-ink: #48484A;
+  --data-quiet: #8E8E93; --data-faint: #636366; --fill-ink: #48484A;
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
@@ -259,7 +260,6 @@
   --text-3: #A8A8AD;
   --accent: #2997FF; --accent-text: #000000;
   --hair: #2E2E30;
-  --ink-mid: #6E6E73;
   --primary: #F5F5F7;
   --primary-hover: #FFFFFF;
   --primary-text: #1D1D1F;
@@ -287,7 +287,7 @@
   /* Red is just light enough to hold 3:1 on the inset fill (#2C2C2E). Black words on it miss AA (4.1:1), so its figures
      are white (4.6:1). */
   --on-good: var(--ink-fixed); --on-look: var(--ink-fixed); --on-know: var(--ink-fixed); --on-red: var(--paper);
-  --data: #D1D1D6; --data-mark: #F5F5F7; --data-2: #7C7C80;
+  --data: #D1D1D6; --data-mark: #F5F5F7; --data-quiet: #8E8E93; --data-faint: #636366;
   --fill-soft: #3A3A3C; --fill-ink: #48484A;
 
   --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);
