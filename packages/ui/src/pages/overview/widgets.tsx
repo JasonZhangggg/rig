@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { coveredIssues, shownAlerts, shownSummary, type HealthPart, type HistoryPoint, type Issue, type PC, type Stat } from "@rig/core";
 import { StageSlot } from "../../components/Stage";
-import { useTip, type TipContent } from "../../components/Tip";
+import { useMarks, useTip, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
 import { alertIssue, bySeverity, dustIssue, issueAction, issueGo, partHue, partIcon, shortModel, shortType } from "../shared";
@@ -411,6 +411,14 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
     ? perDrive.map((d) => ({ key: `${d.model}-${d.volumes[0] ?? ""}`, label: [d.volumes.map((v) => v.split(" ")[0]).join(" "), d.model].filter(Boolean).join(" "), value: `${size(d.freeGb ?? 0)} free`, free: false, pct: d.sizeGb ? Math.min(100, Math.round(((d.usedGb ?? 0) / d.sizeGb) * 100)) : undefined }))
     : (st?.slices ?? []).map((s) => ({ key: s.label, label: s.label, value: size(s.gb), free: s.label === "Free", pct: undefined as number | undefined }));
   const [drives, fits] = useFit<HTMLUListElement>(rows.length, { on: fixed(box), min: 0, watch: style });
+  // The bar's segments: what fills the drives, then the free space. One Tab stop.
+  const free = (st?.slices ?? []).filter((s) => s.label === "Free").reduce((n, s) => n + s.gb, 0);
+  const segs = [...(st?.slices ?? []).filter((s) => s.label !== "Free"), ...(free > 0 ? [{ label: "Free", gb: free }] : [])];
+  const shareOf = (gb: number) => `${Math.round((gb / (st?.totalGb || 1)) * 100)}%`;
+  const m = useMarks({
+    n: segs.length,
+    tip: (i) => ({ title: segs[i].label, rows: [{ name: segs[i].label === "Free" ? "Free" : "Used", value: size(segs[i].gb) }, { name: "Of all space", value: shareOf(segs[i].gb) }] }),
+  });
   if (!st || !st.totalGb) {
     return (
       <section className="f-store" data-style={style}>
@@ -419,14 +427,10 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
       </section>
     );
   }
-  const free = st.slices.filter((s) => s.label === "Free").reduce((n, s) => n + s.gb, 0);
   const used = st.totalGb - free;
   const pct = Math.round((used / st.totalGb) * 100);
-  const slices = st.slices.filter((s) => s.label !== "Free");
   const c = 2 * Math.PI * 44;
   const list = on(opts, "list");
-  const shareOf = (gb: number) => `${Math.round((gb / st.totalGb) * 100)}%`;
-  const sliceTip = (label: string, gb: number): TipContent => ({ title: label, rows: [{ name: label === "Free" ? "Free" : "Used", value: size(gb) }, { name: "Of all space", value: shareOf(gb) }] });
   return (
     <section className="f-store" data-style={style}>
       <div className="pl-head">
@@ -444,11 +448,11 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
       ) : style === "number" ? (
         <div className="f-store-num"><b>{size(free)}</b><span>free of {size(st.totalGb)}</span></div>
       ) : (
-        <div className="f-store-bar" role="img" aria-label={`${pct}% used, ${size(free)} free`}>
-          {slices.map((s, i) => <i key={s.label} data-n={i % 3} style={{ flexGrow: s.gb }} {...t.on(sliceTip(s.label, s.gb))} />)}
-          {free > 0 && <i className="free" style={{ flexGrow: free }} {...t.on(sliceTip("Free", free))} />}
+        <div className="f-store-bar" role="img" aria-label={`${pct}% used, ${size(free)} free`} {...m.groupProps}>
+          {segs.map((s, i) => <i key={s.label} className={s.label === "Free" ? "free" : undefined} data-n={s.label === "Free" ? undefined : i % 3} style={{ flexGrow: s.gb }} {...m.mark(i)} />)}
         </div>
       )}
+      {m.node}
       {style === "bar" && <div className="f-store-free" aria-hidden="true"><b>{size(free)}</b><span>free of {size(st.totalGb)}</span></div>}
       {list && (
         <ul className="f-store-list" ref={drives}>

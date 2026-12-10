@@ -1,5 +1,5 @@
 import type { FanReading, FanTrend } from "@rig/core";
-import { useTip, type TipContent } from "../../components/Tip";
+import { useMarks, useTip, type TipContent } from "../../components/Tip";
 import { CardHead, EmptyNote, longWeekday, useBox, weekday } from "./parts";
 
 export type FansStyle = "dots" | "bars" | "rings";
@@ -119,7 +119,7 @@ function Days({ trend }: { trend: FanTrend }) {
 
 /** One column of dots per six-hour slice, lit up to its fan speed. Slices without a reading stay dark. */
 function DotMatrix({ trend }: { trend: FanTrend }) {
-  const t = useTip();
+  const m = useSlices(trend);
   // Once its box is measured the grid spreads over all of it, columns and rows each evenly spaced, so a bigger card gets
   // a bigger chart rather than a band of empty room above it. The dots grow with the spacing, to a point.
   const [ref, box] = useBox<HTMLDivElement>();
@@ -132,11 +132,11 @@ function DotMatrix({ trend }: { trend: FanTrend }) {
   const peak = trend.columns.reduce((best, col, c) => (col.rpm ?? -1) > (trend.columns[best]?.rpm ?? -1) ? c : best, 0);
   return (
     <div className="pl-dots-box" ref={ref} data-fill={fill ? "" : undefined}>
-      <svg className="pl-dots" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMax meet" role="img" aria-label={describe(trend)}>
+      <svg className="pl-dots" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMax meet" role="img" aria-label={describe(trend)} {...m.groupProps}>
         {trend.columns.map((col, c) => {
           const on = lit(col.level, col.rpm);
           return (
-            <g key={c} className={c === peak ? "peak" : undefined} {...t.on(sliceTip(trend, c))}>
+            <g key={c} className={c === peak ? "peak" : undefined} {...m.mark(c)}>
               <rect x={c * gx} y={0} width={gx} height={h} className="pl-hit" />
               {Array.from({ length: ROWS }, (_, k) => {
                 const band = k >= on ? "off" : k >= ROWS - 2 ? "b" : k >= 2 ? "a" : "c";
@@ -145,27 +145,32 @@ function DotMatrix({ trend }: { trend: FanTrend }) {
             </g>
           );
         })}
-        {t.node}
+        {m.node}
       </svg>
     </div>
   );
 }
 
+/** The slices as one Tab stop: the arrow keys step through them. */
+function useSlices(trend: FanTrend) {
+  return useMarks({ n: trend.columns.length, tip: (c) => sliceTip(trend, c) });
+}
+
 /** One bar per six-hour slice, as tall as its fastest fan. Slices without a reading keep only a tick on the baseline. */
 function SliceBars({ trend }: { trend: FanTrend }) {
-  const t = useTip();
+  const m = useSlices(trend);
   return (
-    <div className="pl-bars" role="img" aria-label={describe(trend)}>
+    <div className="pl-bars" role="img" aria-label={describe(trend)} {...m.groupProps}>
       {trend.columns.map((col, c) => {
         const on = lit(col.level, col.rpm);
         const band = !on ? "off" : on > ROWS - 2 ? "b" : on > 2 ? "a" : "c";
         return (
-          <span key={c} className={band} {...t.on(sliceTip(trend, c))}>
+          <span key={c} className={band} {...m.mark(c)}>
             <i style={{ height: on ? `${Math.max(6, (col.level ?? 0) * 100)}%` : undefined }} />
           </span>
         );
       })}
-      {t.node}
+      {m.node}
     </div>
   );
 }

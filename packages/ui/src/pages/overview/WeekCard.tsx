@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { EveningDay, EveningSession, SessionKind, WeekEvenings } from "@rig/core";
-import { useTip, type TipContent } from "../../components/Tip";
+import { useMarks, type TipContent } from "../../components/Tip";
 import { dateText } from "../../dateText";
 import { CardHead, EmptyNote, hours, longWeekday, useBox, useGrowOnce, weekday } from "./parts";
 
@@ -76,7 +76,7 @@ const hueOf = (s: EveningSession, played: readonly Played[]) => (s.kind === "bac
 /** How much free evening lies on each side of a session, in hours, that a thin bar's name may run into. */
 type Room = { side: "before" | "after"; hours: number };
 /** `after`: the free hours between a session's end and the next one, or the end of the evening. */
-type MarkProps = { s: EveningSession; axis: number; on: ReturnType<typeof useTip>["on"]; day: number; room: Room; hue: string; after: number };
+type MarkProps = { s: EveningSession; axis: number; mark: ReturnType<ReturnType<typeof useMarks>["mark"]>; room: Room; hue: string; after: number };
 
 /**
  * The free stretch each session's name may take beyond its bar: the gap on its roomier side, up to the next session or
@@ -107,9 +107,9 @@ const RanHot = () => <span className="pl-tl-ran"><span><span className="warm-mar
  * A session that ran hot ends in the needs-a-look color and says so past its end, where the evening has room.
  * A background task is a quiet line with no name.
  */
-function Pill({ s, axis, on, day, hue, after }: MarkProps) {
+function Pill({ s, axis, mark, hue, after }: MarkProps) {
   return (
-    <span className={`pl-tl-pill ${s.kind} ${hue}`.trim()} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%`, "--after": (after / s.hours).toFixed(3) } as CSSProperties} {...on(sessionTip(s, day))}>
+    <span className={`pl-tl-pill ${s.kind} ${hue}`.trim()} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%`, "--after": (after / s.hours).toFixed(3) } as CSSProperties} {...mark}>
       <span className="sr-only">{spoken(s)}</span>
       {s.kind !== "background" && (
         <span className="pl-tl-in" aria-hidden="true">
@@ -123,10 +123,10 @@ function Pill({ s, axis, on, day, hue, after }: MarkProps) {
 }
 
 /** A thin bar per session in its game's hue, its hours and name above it as far as the next session starts, each only where it fits whole. */
-function Bar({ s, axis, on, day, room, hue }: MarkProps) {
+function Bar({ s, axis, mark, room, hue }: MarkProps) {
   const reach = (room.side === "after" ? s.hours + room.hours : s.hours) / s.hours;
   return (
-    <span className={`pl-tl-bar ${s.kind} ${hue}`.trim()} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%`, "--reach": reach.toFixed(3) } as CSSProperties} {...on(sessionTip(s, day))}>
+    <span className={`pl-tl-bar ${s.kind} ${hue}`.trim()} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%`, "--reach": reach.toFixed(3) } as CSSProperties} {...mark}>
       <span className="sr-only">{spoken(s)}</span>
       {s.kind !== "background" && (
         <span className="pl-tl-label" aria-hidden="true">
@@ -164,8 +164,14 @@ function dayLine(sessions: readonly EveningSession[]): string {
 
 /** One row per day with a mark for each session after 6 PM: where it started on the evening and how long it ran. */
 function Timeline({ days, style, grow }: { days: EveningDay[]; style: EveningsStyle; grow: boolean }) {
-  const t = useTip();
   const played = playedOf(days);
+  // Every session in the week, in order, so the arrow keys step from one evening's last into the next one's first.
+  const all = days.flatMap((d) => d.sessions.map((s) => ({ s, day: d.day })));
+  const firsts = days.map((_, i) => days.slice(0, i).reduce((n, d) => n + d.sessions.length, 0));
+  const m = useMarks({
+    n: all.length,
+    tip: (i) => sessionTip(all[i].s, all[i].day),
+  });
   const background = days.flatMap((d) => d.sessions).filter((s) => s.kind === "background").reduce((n, s) => n + s.hours, 0);
   const end = Math.max(0, ...days.flatMap((d) => d.sessions.map((s) => s.start + s.hours)));
   const axis = Math.min(MAX_HOURS, Math.max(MIN_HOURS, Math.ceil(end)));
@@ -175,14 +181,14 @@ function Timeline({ days, style, grow }: { days: EveningDay[]; style: EveningsSt
   const step = box ? (TICK_STEPS.find((n) => (box.w / axis) * n >= TICK_PX) ?? TICK_STEPS.at(-1)!) : 1;
   return (
     <div className={`pl-tl${grow ? " grow" : ""}`} data-style={style} style={{ "--max": axis } as CSSProperties}>
-      <ul className="pl-tl-rows">
+      <ul className="pl-tl-rows" aria-label="What ran each evening" {...m.groupProps}>
         {days.map((d, i) => {
           const rooms = roomsOf(d.sessions, axis);
           return (
             <li key={d.day} className="pl-tl-row" style={{ "--i": i } as CSSProperties}>
               <span className="pl-tl-day">{weekday(d.day)}</span>
               <span className="pl-tl-lane">
-                {d.sessions.map((s, k) => <Mark key={s.from} s={s} axis={axis} on={t.on} day={d.day} room={rooms[k]} hue={hueOf(s, played)} after={(d.sessions[k + 1]?.start ?? axis) - s.start - s.hours} />)}
+                {d.sessions.map((s, k) => <Mark key={s.from} s={s} axis={axis} mark={m.mark(firsts[i] + k)} room={rooms[k]} hue={hueOf(s, played)} after={(d.sessions[k + 1]?.start ?? axis) - s.start - s.hours} />)}
                 {/* A phone's lane is too narrow to write a name in its pill, so there the evening is a line of its own over them. */}
                 {style === "pills" && d.sessions.length > 0 && (
                   <span className="pl-tl-line" aria-hidden="true">{dayLine(d.sessions)}</span>
@@ -198,7 +204,7 @@ function Timeline({ days, style, grow }: { days: EveningDay[]; style: EveningsSt
         <span className="pl-tl-ticks" ref={ticks}>{Array.from({ length: axis + 1 }, (_, h) => <span key={h}>{h % step ? "" : clock(18 + h)}</span>)}</span>
       </div>
       <Key played={played} background={background} />
-      {t.node}
+      {m.node}
     </div>
   );
 }
