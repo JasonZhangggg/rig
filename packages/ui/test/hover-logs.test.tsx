@@ -17,7 +17,8 @@ if (typeof window.PointerEvent === "undefined") {
   (window as unknown as { PointerEvent: unknown }).PointerEvent = PointerEvent;
 }
 
-const card = () => document.querySelector(".tip");
+// The card the pointer opened. A game's chart also holds a quiet card on its hottest moment.
+const card = () => document.querySelector(".tip[role=status]");
 const text = () => card()?.textContent ?? "";
 const mouse = (el: Element) => fireEvent.pointerEnter(el, { pointerType: "mouse" });
 const leave = (el: Element) => fireEvent.pointerLeave(el, { pointerType: "mouse" });

@@ -403,34 +403,16 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 .legend .lg-cpu { background: color-mix(in srgb, var(--text-3) 70%, transparent); }
 .legend .lg-gpu { background: var(--text); }
 .legend .lg-limit { height: 0; border-top: 1.5px dashed var(--text-3); border-radius: 0; background: none; }
-/* The readout: a crosshair on the nearest reading with a dot on each line, and its values beside it. */
-.chart-box { position: relative; display: flex; flex-direction: column; container: chart / inline-size; }
-.chart-box > .chart { touch-action: pan-y; cursor: crosshair; border-radius: 4px; }
-.chart-box > .chart:focus { outline: none; }
-.chart-box > .chart:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+/* The readout: a crosshair on the nearest reading with a dot on each line, and the shared card beside it. */
+.chart-box { display: flex; flex-direction: column; }
 .chart-cross line { stroke: var(--text-2); stroke-width: 1; }
 .chart-dot { stroke: var(--surface); stroke-width: 2; }
 .chart-dot.cpu { fill: var(--text-3); }
 .chart-dot.gpu { fill: var(--text); }
-.chart-tip {
-  position: absolute; z-index: 2; display: flex; flex-direction: column; gap: 3px; min-width: 150px; padding: 8px 10px; pointer-events: none;
-  border: 0; border-radius: var(--r-field); background: var(--raised, var(--surface)); box-shadow: 0 0 0 1px var(--line), var(--shadow-md);
-  font-size: 12px; white-space: nowrap; transform: translateX(12px);
-}
-.chart-tip.flip { transform: translateX(calc(-100% - 12px)); }
-.chart-tip-when { color: var(--text-3); font-weight: 500; }
-.chart-tip-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 8px; color: var(--text-2); }
-.chart-tip-row b { color: var(--text); font-weight: 500; }
-.chart-tip-row .chart-line { stroke-width: 3; stroke-linecap: round; }
-/* In a narrow chart the readout it opens with would sit on the line it describes, so it's a line of text above the
-   plot instead. Moving the pointer or keys over the chart still brings the floating readout. */
-@container chart (max-width: 520px) {
-  .chart-tip.pinned {
-    position: static; order: -1; flex-flow: row wrap; gap: 2px 12px; min-width: 0; margin-bottom: 6px; padding: 0;
-    background: none; box-shadow: none; transform: none; white-space: normal;
-  }
-  .chart-tip.pinned .chart-tip-row { display: inline-grid; grid-template-columns: 14px auto auto; }
-}
+/* A narrow chart's pinned moment, as a line of text above the plot. */
+.chart-pinned { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0 0 8px; font: var(--t-label); color: var(--text-2); }
+.chart-pinned span { display: inline-flex; align-items: center; gap: 8px; }
+.chart-pinned b { color: var(--text); font-weight: 600; }
 
 /* The hover card every chart, bar and meter shares (components/Tip.tsx): a title, then rows whose value leads. */
 .tip {

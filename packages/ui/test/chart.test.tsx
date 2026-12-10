@@ -16,6 +16,7 @@ if (!("PointerEvent" in window)) {
   Object.assign(window, { PointerEvent });
 }
 const live = () => document.querySelector("[aria-live]")!.textContent;
+const card = () => document.querySelector(".tip");
 
 afterEach(() => cleanup());
 
@@ -28,7 +29,7 @@ describe("LineChart readout", () => {
 
     fireEvent.keyDown(chart, { key: "ArrowRight" });
     expect(live()).toMatch(/: Processor 50°C, Graphics card 60°C$/);
-    expect(document.querySelector(".chart-tip")!.textContent).toContain("Graphics card60°C");
+    expect(card()!.textContent).toMatch(/^8:00\sPMProcessor50°CGraphics card60°C$/);
     expect(document.querySelectorAll(".chart-dot")).toHaveLength(2);
 
     fireEvent.keyDown(chart, { key: "ArrowRight", shiftKey: true });
@@ -40,7 +41,25 @@ describe("LineChart readout", () => {
 
     fireEvent.keyDown(chart, { key: "Escape" });
     expect(live()).toBe("");
-    expect(document.querySelector(".chart-tip")).toBeNull();
+    expect(card()).toBeNull();
+  });
+
+  it("opens on the pinned moment's card, which stays with the chart when the page scrolls", () => {
+    render(<LineChart points={points} series={series} pin={t0 + 10 * 6e4} label="Temperatures" />);
+    expect(card()!.textContent).toMatch(/^8:10\sPMProcessor60°CGraphics card70°C$/);
+    // The sentence under the chart says the reading, so the card doesn't say it twice.
+    expect(card()!.getAttribute("aria-hidden")).toBe("true");
+    fireEvent.scroll(window);
+    expect(card()!.textContent).toMatch(/^8:10\sPM/);
+  });
+
+  it("in a narrow chart, puts the pinned moment in a line of text above the plot, not in a card over the line", () => {
+    render(<LineChart points={points} series={series} pin={t0 + 10 * 6e4} w={400} label="Temperatures" />);
+    expect(card()).toBeNull();
+    const line = screen.getByRole("img", { name: "Temperatures" }).previousElementSibling!;
+    expect(line.textContent).toMatch(/^8:10\sPMProcessor60°CGraphics card70°C$/);
+    fireEvent.keyDown(screen.getByRole("img", { name: "Temperatures" }), { key: "ArrowRight" });
+    expect(card()!.textContent).toMatch(/^8:11\sPMProcessor61°C/);
   });
 
   it("shows load in percent and holds a pinned moment, letting go on Escape", () => {

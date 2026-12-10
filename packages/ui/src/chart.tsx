@@ -1,8 +1,9 @@
 // Small SVG charts drawn with theme colors (CSS variables), no chart library.
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatTemp, toUnit, type HistoryKey, type HistoryPoint, type ReadingUnit } from "@rig/core";
 import { useTempUnit } from "./state";
 import { dateText } from "./dateText";
+import { useScrub, type TipContent } from "./components/Tip";
 
 /** The element's width in CSS pixels, so a chart draws at its real size and its text isn't stretched. */
 function useWidth<T extends HTMLElement>(fallback: number) {
@@ -44,6 +45,9 @@ interface LineChartProps {
 const names: Record<HistoryKey, string> = {
   cpu: "Processor", gpu: "Graphics card", fan: "Fastest fan", cpuLoad: "Processor", gpuLoad: "Graphics card", mem: "Memory", drive: "Drive", board: "Motherboard",
 };
+
+/** Each line class's ink, for its key in the card. These match `.chart-line.cpu` and `.chart-line.gpu`. */
+const ink: Record<string, string> = { cpu: "color-mix(in srgb, var(--text-3) 70%, transparent)", gpu: "var(--text)" };
 
 /** The index of the reading nearest to t, in points sorted by time. */
 function nearest(points: readonly HistoryPoint[], t: number) {
@@ -103,11 +107,6 @@ const NO_MARKS: NonNullable<LineChartProps["marks"]> = [];
 
 function LineChartSvg({ points: raw, series, w = 860, h = 240, limit, bands, unit: kind = "temp", label = "Temperature history", marks = NO_MARKS, pin = null, onUnpin }: LineChartProps) {
   const unit = useTempUnit();
-  // The moment the readout shows: where the pointer or keys put it, else the pinned moment, else none.
-  // A new pin takes over in the same render, so the readout never draws a frame at the old moment.
-  const [at, setAt] = useState<number | null>(pin);
-  const [lastPin, setLastPin] = useState(pin);
-  if (pin !== lastPin) { setLastPin(pin); setAt(pin); }
   const percent = kind === "percent", rpm = kind === "rpm";
   // Everything but the readout, worked out once per set of points, so following the pointer stays quick on a month of readings.
   const g = useMemo(() => {
@@ -198,48 +197,43 @@ function LineChartSvg({ points: raw, series, w = 860, h = 240, limit, bands, uni
         ))}
       </>
     );
-    return { points, t0, t1, span, day, pad, iw, ih, x, y, cv, layer };
+    return { points, span, day, pad, ih, x, y, cv, layer };
   }, [raw, series, w, h, limit, bands, kind, unit, marks, percent, rpm]);
-  const { points, t0, t1, span, day, pad, iw, ih, x, y, cv } = g;
+  const { points, span, day, pad, ih, x, y, cv } = g;
 
   const fmt = (v: number | null | undefined) => (v == null ? "–" : percent ? `${Math.round(v)}%` : rpm ? `${Math.round(v).toLocaleString("en-US")} rpm` : formatTemp(v, unit));
   const whenText = (t: number) => span < 10 * 60_000 ? clock(t, true) : span <= 1.5 * day ? clock(t)
     : dateText(new Date(t), span > 10 * day ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" });
-  const cur = at == null ? null : points[nearest(points, at)];
+  const lead = series[series.length - 1].key;
+  const reading = (p: HistoryPoint): TipContent => ({
+    title: whenText(p.t),
+    rows: series.map((s) => ({ name: s.name ?? names[s.key], value: fmt(p[s.key]), color: ink[s.cls] })),
+  });
+  const scrub = useScrub({
+    n: points.length, w, h,
+    x: (i) => x(points[i].t),
+    y: (i) => { const v = points[i][lead]; return v == null ? null : y(cv(v)); },
+    tip: (i) => reading(points[i]),
+    rest: pin == null ? null : nearest(points, pin),
+    onClear: onUnpin,
+    quiet: true,
+  });
+  const cur = scrub.i == null ? null : points[scrub.i];
   const cx = cur ? x(cur.t) : 0;
   const readout = cur ? `${whenText(cur.t)}: ${series.map((s) => `${s.name ?? names[s.key]} ${fmt(cur[s.key])}`).join(", ")}` : "";
-
-  /** The moment under the pointer, from where it sits across the plot. */
-  const pointerT = (e: PointerEvent<SVGSVGElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    if (!r.width) return null;
-    const px = (e.clientX - r.left) * (w / r.width);
-    return t0 + ((px - pad.l) / (iw || 1)) * (t1 - t0);
-  };
-  const onPointer = (e: PointerEvent<SVGSVGElement>) => {
-    const t = pointerT(e);
-    if (t != null) setAt(t);
-  };
-  const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
-    const last = points.length - 1, by = e.shiftKey ? 10 : 1;
-    const i = at == null ? null : nearest(points, at);
-    let next: number;
-    if (e.key === "ArrowRight") next = i == null ? 0 : Math.min(last, i + by);
-    else if (e.key === "ArrowLeft") next = i == null ? last : Math.max(0, i - by);
-    else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = last;
-    else if (e.key === "Escape" && at != null) { e.preventDefault(); setAt(null); onUnpin?.(); return; }
-    else return;
-    e.preventDefault();
-    setAt(points[next].t);
-  };
+  // In a narrow chart a card held on the pinned moment would cover the line it describes, so that moment is a line of
+  // text above the plot instead. Moving the pointer or keys over the chart still brings the card.
+  const inline = cur && scrub.resting && w <= 520 ? reading(cur) : null;
 
   return (
     <div className="chart-box">
-      <svg className="chart" viewBox={`0 0 ${w} ${h}`} style={{ height: h }} role="img" aria-label={label} tabIndex={0}
-        onPointerMove={onPointer} onPointerDown={onPointer}
-        onPointerLeave={(e) => { if (e.pointerType !== "touch") setAt(pin); }}
-        onBlur={() => setAt(pin)} onKeyDown={onKey}>
+      {inline && (
+        <p className="chart-pinned" aria-hidden="true">
+          <span className="chart-pinned-when">{inline.title}</span>
+          {inline.rows!.map((r) => <span key={r.name}><i className="tip-key" style={{ background: r.color }} />{r.name}<b className="num">{r.value}</b></span>)}
+        </p>
+      )}
+      <svg className="chart" viewBox={`0 0 ${w} ${h}`} style={{ height: h }} role="img" aria-label={label} {...scrub.svgProps}>
         {g.layer}
         {cur && (
           <g className="chart-cross" aria-hidden="true">
@@ -248,17 +242,7 @@ function LineChartSvg({ points: raw, series, w = 860, h = 240, limit, bands, uni
           </g>
         )}
       </svg>
-      {cur && (
-        <div className={`chart-tip${cx > w * .6 ? " flip" : ""}${pin != null && at === pin ? " pinned" : ""}`} style={{ left: `${(cx / w) * 100}%`, top: pad.t }} aria-hidden="true">
-          <span className="chart-tip-when">{whenText(cur.t)}</span>
-          {series.map((s) => (
-            <span key={s.key} className="chart-tip-row">
-              <svg width={14} height={4} aria-hidden="true"><line x1={1} x2={13} y1={2} y2={2} className={`chart-line ${s.cls}`} /></svg>
-              {s.name ?? names[s.key]}<b className="num">{fmt(cur[s.key])}</b>
-            </span>
-          ))}
-        </div>
-      )}
+      {!inline && scrub.node}
       <p className="sr-only" aria-live="polite">{readout}</p>
     </div>
   );

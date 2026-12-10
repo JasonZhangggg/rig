@@ -1,6 +1,6 @@
 // One hover card for every chart, bar and meter: a short title, then a value per row, the value strong.
 // It renders on the page's top layer, so a card or widget that clips its contents never cuts it off.
-import { useCallback, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useReducer, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 export interface TipRow {
@@ -43,15 +43,18 @@ function place(a: Anchor, w: number, h: number) {
   return { left, top: (a.side === "below" ? !fitsBelow && fitsAbove : fitsAbove) ? above : Math.min(below, vh - h - EDGE) };
 }
 
-function TipCard({ at, tip }: { at: Anchor; tip: TipContent }) {
+function TipCard({ at, tip, quiet }: { at: Anchor; tip: TipContent; quiet?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (el) setPos(place(at, el.offsetWidth, el.offsetHeight));
   }, [at, tip]);
+  // A card held on a chart that has scrolled out of view would otherwise cling to the window's edge.
+  const away = at.top + at.height < 0 || at.top > window.innerHeight;
   return createPortal(
-    <div ref={ref} className="tip" role="status" style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }}>
+    <div ref={ref} className="tip" role={quiet ? undefined : "status"} aria-hidden={quiet || undefined}
+      style={pos && !away ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }}>
       {tip.title && <span className="tip-title">{tip.title}</span>}
       {tip.rows?.map((r) => (
         <span key={r.name} className={`tip-row${r.on ? " on" : ""}`}>
@@ -192,12 +195,32 @@ function useHideOnScroll(open: boolean, hide: () => void) {
  * A crosshair for a small line chart: the pointer (or the arrow keys) picks the nearest point across the plot,
  * and the card sits beside that point's line. `x(i)` is point i's x in the svg's own viewBox units, `w` that viewBox's width.
  * Give `y(i)` and the viewBox height `h` to center the card on the point's height, so it doesn't cover labels along the top.
+ *
+ * `rest` is a point to hold the crosshair on while the pointer and keys are elsewhere; its card stays with the chart
+ * as the page scrolls. Escape clears even that, and calls `onClear` so whatever chose it can let go. `quiet` keeps the
+ * card out of screen readers, for a chart that says the reading in its own words.
  */
-export function useScrub({ n, x, w, y, h, tip }: { n: number; x: (i: number) => number; w: number; y?: (i: number) => number | null; h?: number; tip: (i: number) => TipContent }) {
-  const [i, setI] = useState<number | null>(null);
+export function useScrub({ n, x, w, y, h, tip, rest = null, onClear, quiet }: {
+  n: number; x: (i: number) => number; w: number; y?: (i: number) => number | null; h?: number; tip: (i: number) => TipContent;
+  rest?: number | null; onClear?: () => void; quiet?: boolean;
+}) {
+  const [i, setI] = useState<number | null>(rest);
+  // A new resting point takes over in the same render, so the card never draws a frame at the old one.
+  const [lastRest, setLastRest] = useState(rest);
+  if (rest !== lastRest) { setLastRest(rest); setI(rest); }
   const svg = useRef<SVGSVGElement | null>(null);
-  const hide = useCallback(() => setI(null), []);
-  useHideOnScroll(i != null, hide);
+  const settle = useCallback(() => setI(rest), [rest]);
+  const resting = i != null && i === rest;
+  useHideOnScroll(i != null && !resting, settle);
+  // A resting card is placed from the chart's box, so it's placed again whenever that box moves on screen.
+  const [, redraw] = useReducer((k: number) => k + 1, 0);
+  useLayoutEffect(() => {
+    if (!resting) return;
+    redraw();
+    window.addEventListener("scroll", redraw, true);
+    window.addEventListener("resize", redraw);
+    return () => { window.removeEventListener("scroll", redraw, true); window.removeEventListener("resize", redraw); };
+  }, [resting]);
   const nearest = (vx: number) => {
     let best = 0;
     for (let k = 1; k < n; k++) if (Math.abs(x(k) - vx) < Math.abs(x(best) - vx)) best = k;
@@ -208,35 +231,33 @@ export function useScrub({ n, x, w, y, h, tip }: { n: number; x: (i: number) => 
     if (!r.width || !n) return;
     setI(nearest(((e.clientX - r.left) / r.width) * w));
   };
+  const on = i != null && i < n ? i : null;
   const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
-    const last = n - 1;
-    let next: number;
-    if (e.key === "ArrowRight") next = i == null ? 0 : Math.min(last, i + 1);
-    else if (e.key === "ArrowLeft") next = i == null ? last : Math.max(0, i - 1);
-    else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = last;
-    else if (e.key === "Escape" && i != null) { e.preventDefault(); setI(null); return; }
-    else return;
+    const next = stepKey(e.key, on, n, e.shiftKey);
+    if (next === undefined) return;
     e.preventDefault();
     setI(next);
+    if (next == null) onClear?.();
   };
   let node: ReactNode = null;
-  if (i != null && i < n && svg.current) {
+  if (on != null && svg.current) {
     const r = svg.current.getBoundingClientRect();
-    const py = y && h ? y(i) : null;
+    const py = y && h ? y(on) : null;
     const at: Anchor = py == null
-      ? { left: r.left + (x(i) / w) * r.width, top: r.top, width: 0, height: r.height, side: "beside" }
-      : { left: r.left + (x(i) / w) * r.width, top: r.top + (py / h!) * r.height, width: 0, height: 0, side: "beside" };
-    node = <TipCard at={at} tip={tip(i)} />;
+      ? { left: r.left + (x(on) / w) * r.width, top: r.top, width: 0, height: r.height, side: "beside" }
+      : { left: r.left + (x(on) / w) * r.width, top: r.top + (py / h!) * r.height, width: 0, height: 0, side: "beside" };
+    node = <TipCard at={at} tip={tip(on)} quiet={quiet} />;
   }
   return {
     /** The index the crosshair is on, or null. */
-    i: i != null && i < n ? i : null,
+    i: on,
+    /** Whether the crosshair is on the resting point, not one the pointer or keys picked. */
+    resting: on != null && resting,
     svgProps: {
       ref: svg, tabIndex: 0, "data-scrub": "",
       onPointerMove: onPointer, onPointerDown: onPointer,
-      onPointerLeave: (e: PointerEvent<SVGSVGElement>) => { if (e.pointerType === "mouse") hide(); },
-      onKeyDown: onKey, onBlur: hide,
+      onPointerLeave: (e: PointerEvent<SVGSVGElement>) => { if (e.pointerType === "mouse") settle(); },
+      onKeyDown: onKey, onBlur: settle,
     },
     node,
   };
