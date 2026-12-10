@@ -31,10 +31,12 @@
    alone reads as filters, not Customize. The row wraps on the narrowest phones. */
 @media (max-width: 760px) {
   .page-head.f-head { display: grid; gap: 10px; padding: 12px 0 4px; }
-  .f-head h1 { font-size: 24px; }
   .f-head-tools { flex-wrap: wrap; }
   .f-act { height: 44px; flex: none; }
   .f-act.primary { order: -1; }
+  /* Things to look at keeps Run a checkup on its heading's line; the count takes the line under them. */
+  .f-todo-head { flex-wrap: wrap; }
+  .f-todo-head .f-count { order: 3; flex: 0 0 100%; margin-left: 0; }
 }
 /* On touch, Home's small text buttons are a full finger tall. */
 @media (pointer: coarse) {
@@ -99,9 +101,14 @@
    figures at reading size rather than posters, and every chart in ink on a light grey track. Color is left to tiny
    marks: red for what needs a look and the hot value, nothing else. */
 
-/* The bar: a smaller greeting, and one small ink button among quiet words. */
-.f-head h1 { font: 600 24px/1.2 var(--font); letter-spacing: -.02em; }
-.f-head .f-verdict { color: var(--text-3); font-size: 14px; }
+/* The bar: the greeting in the narrow title voice, a step under other pages' titles, and the verdict under it in ink at
+   the size of every page's sub line, so the answer reads before the words round it. One small ink button among quiet words. */
+.f-head h1 { font: var(--t-page-sm, 600 semi-condensed 30px/1.1 var(--font)); letter-spacing: -.03em; }
+.f-head .f-verdict { color: var(--text); font: var(--t-sub, 400 17px/1.4 var(--font)); }
+@media (max-width: 760px) {
+  .f-head h1 { font-size: 26px; }
+  .f-head .f-verdict { font-size: 15px; }
+}
 .f-act { height: 32px; gap: 6px; padding: 0 10px; border-radius: 8px; color: var(--text-2); font: 500 13px/1 var(--font); }
 .f-act svg { width: 16px; height: 16px; color: var(--text-3); }
 .f-act.primary { margin-left: 4px; padding: 0 12px 0 10px; border-radius: 8px; background: var(--primary); color: var(--primary-text); font-weight: 500; }
@@ -128,11 +135,12 @@
   .f-block:hover .f-block-name { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 }
 
-/* Cards: white tiles on the grey page, set apart by tone alone as Apple does; their labels quiet, their figures at reading size. */
+/* Cards: white tiles on the grey page, set apart by tone alone as Apple does; their labels quiet, their figures at reading
+   size, narrow and semibold as My PC's temperatures are. */
 .dw[data-frame="tile"] { padding: 16px 18px; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
 .dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 { color: var(--text-3); font: 500 12px/16px var(--font); letter-spacing: 0; }
 .dw .pl-figure { margin-top: 8px; gap: 6px; }
-.dw .pl-figure b { font: 500 26px/1.1 var(--font); letter-spacing: -.02em; }
+.dw .pl-figure b { font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; }
 .dw .pl-figure span, .dw .pl-figure.look span { color: var(--text-3); font: 400 13px/1 var(--font); }
 .dw .pl-head .f-faint { color: var(--text-3); font-size: 13px; }
 @container wbox (max-height: 260px) { .dw .pl-figure b { font-size: 24px; } }
@@ -140,7 +148,7 @@
   .f-list .pl-figure b { font-size: clamp(24px, min(6cqi, 8cqh), 28px); }
   .f-list .pl-figure span { font-size: 13px; }
 }
-.pl-stat b, .f-live-list > li > b { font: 500 24px/1.1 var(--font); letter-spacing: -.02em; }
+.pl-stat b, .f-live-list > li > b { font: 600 semi-condensed 24px/1.1 var(--font); letter-spacing: -.02em; }
 
 /* Health: a thin ink ring and the score in medium. Red only when the score is poor. */
 
@@ -148,15 +156,18 @@
 .f-todo-row { padding: 10px 8px; border-radius: 8px; }
 .f-todo-list > li + li { position: relative; }
 .f-todo-list > li + li::before { content: ""; position: absolute; top: 0; left: 8px; right: 8px; height: 1px; background: var(--hair); }
-.f-todo-row b { font-size: 13.5px; }
-.f-todo-row small, .f-todo-row small.f-todo-fig { color: var(--text-3); font-size: 12.5px; line-height: 18px; }
+.f-todo-row b { font-size: 14px; }
+.f-todo-row small, .f-todo-row small.f-todo-fig { color: var(--text-3); font-size: 13px; line-height: 18px; }
+/* The next step under each item is a step, in ink, not one more grey line of detail. */
+.f-todo-row small.f-todo-act { color: var(--text); font-weight: 500; }
 .f-todo-ico::before { background: var(--text-3); }
 .f-todo-row:is(.warn, .bad) .f-todo-ico::before { background: var(--look); }
 .f-todo-asks { margin-top: 8px; padding-top: 10px; border-top-color: var(--hair); }
 .f-todo-asks > div { gap: 0; }
 .f-todo-asks h3 { color: var(--text-3); font: 500 12px/16px var(--font); }
-.f-todo-asks button { color: var(--text-2); font-weight: 400; }
-@media (hover: hover) and (pointer: fine) { .f-todo-asks button:hover { color: var(--text); } }
+/* The questions carry the quiet underline Ask's follow-ups have: words you can press look pressable. */
+.f-todo-asks button { color: var(--text-2); font-weight: 400; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .f-todo-asks button:hover { color: var(--text); text-decoration-color: currentColor; } }
 
 /* Temperatures: grey ranges on a light track. Today and the hottest day are ink; the hottest keeps its red dot. */
 .pl-fc-row { border-top-color: var(--hair); }
@@ -253,6 +264,6 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
   .f-store .f-store-list { display: none; }
   .f-store[data-style="bar"] .f-store-free { display: grid; gap: 4px; margin-top: auto; }
   .f-store[data-style="bar"] .pl-head .f-faint { display: none; }
-  .f-store-free b { color: var(--text); font: 600 20px/1.1 var(--font); letter-spacing: -.02em; }
+  .f-store-free b { color: var(--text); font: 600 semi-condensed 20px/1.1 var(--font); letter-spacing: -.02em; }
   .f-store-free span { color: var(--text-3); font-size: 13px; font-weight: 500; }
 }

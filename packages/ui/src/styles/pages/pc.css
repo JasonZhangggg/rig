@@ -93,8 +93,9 @@
 /* Off, the track carries a ring in the text fields' edge grey, so it stands 3:1 off whatever it sits on. */
 .switch i { position: relative; width: 40px; height: 24px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-3) 76%, transparent); transition: background .18s, box-shadow .18s; }
 .switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--paper); box-shadow: var(--shadow-knob); transition: transform .18s var(--ease-out); }
-.switch[aria-checked="true"] i { background: var(--primary); box-shadow: none; }
-.switch[aria-checked="true"] i::after { background: var(--primary-text); }
+/* On, the track is the accent with a paper knob, as every switch in Rig is. */
+.switch[aria-checked="true"] i { background: var(--accent); box-shadow: none; }
+.switch[aria-checked="true"] i::after { background: var(--paper); }
 .switch[aria-checked="true"] i::after { transform: translateX(16px); }
 
 @media (prefers-reduced-motion: reduce) { .part-temp, .live-tick { animation: none; } }
@@ -118,6 +119,11 @@
 /* ---------- My PC tabs ---------- */
 /* My PC's head: its name with how it's doing under it, Customize at the right, then the tabs on the head's line. */
 .pc-head .pc-views { order: 1; flex: 1 1 100%; margin: 2px 0 0; padding: 0; box-shadow: inset 0 -1px 0 var(--line); }
+/* Customize sits at the right end of the tab row, centred on its 40px, as Record does on Logs. It is taken out of the
+   flow, so the head keeps its height and the 3D view under it doesn't move. On a phone it stays under the verdict. */
+@media (min-width: 761px) {
+  .pc-head > .pc-customize { position: absolute; right: 0; bottom: 6px; }
+}
 
 /* A laptop's battery: the charge and the time left as figures, then today's story and ways to stretch it (pages/battery). */
 .batt { display: flex; flex-direction: column; gap: 20px; }
@@ -187,9 +193,11 @@
 .part-head h1:focus { outline: none; }
 .part-back { justify-self: start; display: inline-flex; align-items: center; gap: 2px; min-height: 32px; margin-left: -4px; color: var(--text-2); font-size: 13px; font-weight: 500; }
 .part-back svg { width: 16px; height: 16px; }
-/* The verdict: plain words, a terracotta dot before them when it needs a look, its one next step beside them. */
-.part-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 2px 0 0; color: var(--text-2); font-size: 15px; line-height: 22px; }
+/* The verdict: plain words at the size of the line under any page's title, a terracotta dot before them when it needs a
+   look, its one next step beside them. */
+.part-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 2px 0 0; color: var(--text-2); font: var(--t-sub, 400 17px/1.4 var(--font)); }
 .part-status p { margin: 0; }
+@media (max-width: 760px) { .part-status { font-size: 15px; } }
 div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-items: baseline; gap: 8px; color: var(--text); font-weight: 500; }
 :is(div.part-status.is-look p, p.part-status.is-look)::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--look); transform: translateY(-1px); }
 /* The small picture of the part, drawn from the same 3D scene, still. */
