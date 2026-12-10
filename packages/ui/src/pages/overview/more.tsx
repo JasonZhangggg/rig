@@ -143,7 +143,8 @@ export function TrendWidget(props: WidgetProps) {
         <>
           <div className="f-trend-chart">
             <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={series.map((s) => `${s.label} ${fmt(s.pick(now))}`).join(", ")} {...scrub.svgProps}>
-              <line x1="0" x2="100" y1="20" y2="20" className="grid" />
+              {/* Three gridlines at most: the top and foot, whose readings sit beside them, and halfway. */}
+              {[0, 20, 40].map((y) => <line key={y} x1="0" x2="100" y1={y} y2={y} className="grid" />)}
               {series.map((s) => <path key={s.key} d={pathOf(shown, s.pick, from, to - from, lo, hi)} className={`ln ${s.key}`} />)}
               {at && <line x1={xOf(at.t)} x2={xOf(at.t)} y1="0" y2="40" className="scrub-line" />}
             </svg>

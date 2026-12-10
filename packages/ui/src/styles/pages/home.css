@@ -574,15 +574,15 @@
 /* ----- Last hour ----- */
 .f-trend-chart { position: relative; flex: 1; min-height: 60px; }
 .f-trend-chart svg { position: absolute; inset: 0 0 0 44px; width: calc(100% - 44px); height: 100%; overflow: visible; }
-.f-trend-chart .grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.f-trend-chart .grid { stroke: color-mix(in srgb, var(--line) 50%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .f-trend-chart .ln { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .f-trend-chart .ln.cpu { stroke: var(--p-cpu); }
 .f-trend-chart .ln.gpu { stroke: var(--p-gpu); }
 .f-trend-dot { position: absolute; width: 9px; height: 9px; border: 2px solid var(--surface); border-radius: 50%; background: var(--p-cpu); translate: -50% -50%; pointer-events: none; }
 .f-trend-dot.gpu { background: var(--p-gpu); }
-.f-trend-hi, .f-trend-lo { position: absolute; left: 0; color: var(--text-3); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.f-trend-hi { top: -2px; }
-.f-trend-lo { bottom: -2px; }
+.f-trend-hi, .f-trend-lo { position: absolute; left: 0; color: var(--text-3); font: 400 12px/16px var(--font); font-variant-numeric: tabular-nums; }
+.f-trend-hi { top: -8px; }
+.f-trend-lo { bottom: -8px; }
 .f-trend-key { flex: none; display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; padding: 0; list-style: none; }
 .f-trend-key > li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 500; }
 .f-trend-key i { width: 8px; height: 8px; align-self: center; border-radius: 50%; background: var(--p-cpu); }
@@ -846,8 +846,9 @@
 @media (hover: hover) and (pointer: fine) {
   .dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list button:hover { background: transparent; color: var(--data-mark); }
 }
-/* The last hour's lines read at a glance. */
-.f-trend-chart .ln { stroke-width: 2; }
+/* The last hour's lines read at a glance: the graphics card leads at 2px, the processor sits under it at 1.5px. */
+.f-trend-chart .ln { stroke-width: 1.5; }
+.f-trend-chart .ln.gpu { stroke-width: 2; }
 
 /* ----- The PC -----
    The 3D PC stands on the page itself, large, with nothing boxing it: a block for each main part over its lower left,
@@ -1144,7 +1145,6 @@
 @container wbox (min-height: 300px) {
   .f-trend-key > li { font-size: clamp(13px, 2cqi, 16px); }
   .f-trend-key b { font-size: clamp(15px, min(3cqi, 4.4cqh), 26px); }
-  .f-trend-hi, .f-trend-lo { font-size: clamp(12px, 1.6cqi, 14px); }
 }
 
 /* Temperatures as rows: in a taller tile the days share all of its height, up to a comfortable row. */
