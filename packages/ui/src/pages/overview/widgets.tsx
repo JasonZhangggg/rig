@@ -13,7 +13,6 @@ import { doneUndoKey, markDone, settleDone, useDone } from "./done";
 import { StageMarks, figureLine, pickOf, pickedIssue, useFigureText, useLitPart, usePick } from "./PCStage";
 
 export const Go = () => <svg className="f-go" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11.5M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-export const Arrow = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M7 5h8v8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 /** A row's status, small: a filled mark for what needs a look or is a problem, a quiet ring with a check for what's only worth knowing. */
 const Status = ({ sev }: { sev: string }) => (sev === "warn" || sev === "bad" ? (
   <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="M8 4.4v4.2" stroke="var(--surface)" strokeWidth="1.7" strokeLinecap="round" /><circle cx="8" cy="11.3" r="1" fill="var(--surface)" /></svg>
@@ -346,7 +345,6 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
               >
                 <i className="f-todo-ico"><Status sev={i.severity} /></i>
                 <span><b>{inUnit(i.title)}</b>{style !== "compact" && i.figure && <small className="f-todo-fig">{figureLine(i.figure, fig)}</small>}{style !== "compact" && <small className="f-todo-act">{issueAction(i)}</small>}</span>
-                <i className="f-todo-go"><Arrow /></i>
               </button>
               <button type="button" className="f-todo-done" aria-label={`Mark done: ${inUnit(i.title)}`} title="Mark done" onClick={() => markDone(i)}><Check /></button>
             </li>

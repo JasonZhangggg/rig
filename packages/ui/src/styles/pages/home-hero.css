@@ -163,7 +163,7 @@
 /* Health: a thin ink ring and the score in medium. Red only when the score is poor. */
 
 /* Things to look at as task rows: the title, its why in grey, a small mark, and a hairline between. */
-.f-todo-row { padding: 10px 8px; border-radius: 8px; }
+.f-todo-row { padding: 12px 8px; border-radius: 8px; }
 .f-todo-list > li + li { position: relative; }
 .f-todo-list > li + li::before { content: ""; position: absolute; top: 0; left: 8px; right: 8px; height: 1px; background: var(--hair); }
 .f-todo-row b { font-size: 14px; }

@@ -134,17 +134,17 @@
 .f-count > * { white-space: nowrap; }
 /* What needs a look says so in its status color, as words: no chip around it. */
 .f-count b { color: var(--text); font-weight: 600; }
-.f-todo-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 4px -8px 0; padding: 0; list-style: none; }
+.f-todo-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 12px -8px 0; padding: 0; list-style: none; }
 /* The row that says how many more there are, when the tile shows only some. */
 .f-more { flex: none; display: flex; align-items: center; padding: 4px 8px 0; }
 .f-more .f-link { align-self: flex-start; }
 .f-todo-list > li { position: relative; display: flex; flex-direction: column; }
 /* Marking a finding done: a ring with a check at the row's right, its own target beside the row's way in. */
-.f-todo-list > li:has(.f-todo-done) > .f-todo-row { padding-right: 44px; }
-.f-todo-done { position: absolute; top: 8px; right: 4px; width: 32px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; transition: color 150ms ease, background-color 150ms ease, transform 160ms var(--ease-out); }
+.f-todo-list > li:has(.f-todo-done) > .f-todo-row { padding-right: 52px; }
+.f-todo-done { position: absolute; top: 6px; right: 4px; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; transition: color 150ms ease, background-color 150ms ease, transform 160ms var(--ease-out); }
 .f-todo-done svg { width: 18px; height: 18px; }
 .f-todo-done:active { transform: scale(.94); }
-.f-todo[data-style="compact"] .f-todo-done { top: 2px; }
+.f-todo[data-style="compact"] .f-todo-done { top: 0; }
 @media (hover: hover) and (pointer: fine) { .f-todo-done:hover { background: var(--hover); color: var(--good); transition-duration: 0s; } }
 @media (pointer: coarse) { .f-todo-done { top: 0; right: 0; width: 44px; height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .f-todo-done { transition: none; } .f-todo-done:active { transform: none; } }
@@ -168,21 +168,15 @@
 .f-todo-row b { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 14px; font-weight: 500; line-height: 20px; text-wrap: pretty; }
 .f-todo-row small { flex: 1; min-width: 0; overflow: hidden; color: var(--text-3); font-size: 13px; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
 .f-todo-row small.f-todo-fig { color: var(--text-2); font-variant-numeric: tabular-nums; }
-.f-todo-go { width: 16px; height: 20px; flex: none; display: grid; place-items: center; color: var(--text-3); opacity: .7; transition: color 150ms ease, opacity 150ms ease; }
-.f-todo-go svg { width: 12px; height: 12px; }
 @media (hover: hover) and (pointer: fine) {
   .f-todo-row:hover { background: var(--hover); transition-duration: 0s; }
-  .f-todo-row:hover .f-todo-go { color: var(--text); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .f-todo-row, .f-todo-go { transition: none; }
+  .f-todo-row { transition: none; }
 }
 /* Under the title, only what opening the row does; a short tile keeps the title alone. */
 @container wbox (max-height: 190px) {
   .f-todo-row small { display: none; }
-}
-@container wbox (max-width: 260px) {
-  .f-todo-list .f-todo-go { display: none; }
 }
 /* In the phone's list there is no box to measure, and the why always goes under the title. */
 .dash[data-cols="1"] .f-todo-row { align-items: flex-start; }
