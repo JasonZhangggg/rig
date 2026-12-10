@@ -304,6 +304,23 @@ describe("Settings", () => {
     await waitFor(() => expect(sw.getAttribute("aria-checked")).toBe("true"));
   });
 
+  // Start Rig with Windows used to show Off for a moment while its real value loaded, then jump to On.
+  it("shows starting with Windows as loading, not as Off, until Windows answers", async () => {
+    let answer!: (v: boolean) => void;
+    const get = () => new Promise<boolean>((r) => { answer = r; });
+    render(<RigApp client={new DemoClient()} host={{ autostart: { get, set: async () => {} } }} />);
+    await open("settings");
+    await section("App");
+    const sw = await screen.findByRole("switch", { name: /Start Rig with Windows/ });
+    expect(sw.getAttribute("aria-checked")).toBeNull();
+    expect(sw.getAttribute("aria-busy")).toBe("true");
+    expect(sw.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => answer(true));
+    expect(sw.getAttribute("aria-checked")).toBe("true");
+    expect(sw.getAttribute("aria-busy")).toBeNull();
+    expect(sw.getAttribute("aria-disabled")).toBe("false");
+  });
+
   // The App section's switches once kept the filled, rounded look of an old switch panel, so two rows
   // stood out as grey boxes of different widths. Every switch on Settings is a plain row's control.
   it("shows the App section's switches as plain rows, like every other setting", async () => {
