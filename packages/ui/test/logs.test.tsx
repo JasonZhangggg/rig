@@ -1043,13 +1043,18 @@ describe("Logs", () => {
     const parts = screen.getByRole("region", { name: "Parts" });
     const rows = within(parts).getAllByRole("button");
     expect(rows.map((b) => b.querySelector("b")?.textContent)).toEqual(["Processor", "Graphics card"]);
-    // Under the track, its stretch and where it slows down, so the limit isn't only in a hover card.
-    within(rows[0]).getByText(/^55°C to 81°C, slows down at 95°C$/);
     within(rows[0]).getByText(/^Highest 81°C at \d+:\d+:\d+ [AP]M$/);
     // A part that's fine says so, quietly, with no week to compare it with.
     within(rows[0]).getByText("Fine");
-    // The marks on the tracks are named once, under the column names.
-    expect(parts.querySelector(".lp-key")!.textContent).toBe("NowUsual this weekLowest to highestPast its limit");
+    // The track's figures are in its card, not in a key and a sentence on every row. Tab reaches them.
+    expect(within(parts).queryByText("Past its limit")).toBeNull();
+    expect(rows[0].querySelector(".pbp-week")!.textContent).toBe("");
+    fireEvent.focus(rows[0]);
+    expect(document.querySelector(".tip")!.textContent).toMatch(/^ProcessorNow5\d°CLowest to highest55°C to 81°CSlows down at95°C$/);
+    fireEvent.blur(rows[0]);
+    expect(document.querySelector(".tip")).toBeNull();
+    // A screen reader still hears the stretch and the limit with the row.
+    expect(rows[0].textContent).toMatch(/55°C to 81°C, slows down at 95°C/);
 
     // One button opens a menu with two sides: Parts, with each part's reading now, and Readings across every part.
     const button = screen.getByRole("button", { name: "Show Whole PC" });

@@ -180,12 +180,9 @@
 .lp-parts { container: pbp / inline-size; display: flex; flex-direction: column; gap: 10px; }
 .lp-parts .pbp-list { margin: 0; padding: 0; }
 .lp-parts .pbp-row { width: 100%; margin: 0; }
-/* The stretch in words under its track: lowest to highest, then the part's usual. */
-.lp-parts .pbp-week > span:not(.pbp-track) { display: block; overflow: hidden; color: var(--text-3); font-size: 12px; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
 .lp-parts .pbp-row { padding-block: 9px; }
 /* Its four columns under the column names, while they fit; narrower, the rows take the shared narrow layout (partbypart.css). */
 @container pbp (min-width: 501px) { .lp-parts .pbp-row { grid-template-columns: minmax(0, 1.1fr) 76px minmax(160px, 1.3fr) minmax(0, 1.5fr); } }
-@container pbp (max-width: 620px) { .lp-parts .pbp-week > span:not(.pbp-track) { display: none; } }
 /* Narrow, how a part is doing and its note each take a line, and the note wraps: its end says why a part is near its limit. */
 @container pbp (max-width: 500px) {
   .lp-parts .pbp-state { grid-template-columns: minmax(0, 1fr); }
@@ -496,14 +493,6 @@
 /* A closer look's answer, under its title: whether heat had a part in it. */
 .rc-verdict { margin: 6px 0 0; max-width: 64ch; color: var(--text); font-size: 15px; line-height: 22px; text-wrap: pretty; }
 
-/* The part rows' key: what each mark on a track is, said once under the column names. */
-.lp-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0 8px; color: var(--text-3); font-size: 12px; line-height: 16px; }
-.lp-key > span { display: inline-flex; align-items: center; gap: 6px; }
-.lp-sw { display: inline-block; flex: none; }
-.lp-sw.now { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
-.lp-sw.usual { width: 14px; height: 8px; border-radius: 4px; background: var(--data); }
-.lp-sw.span { width: 14px; height: 2px; border-radius: 1px; background: var(--text-3); opacity: .55; }
-.lp-sw.zone { width: 10px; height: 2px; background: var(--h-red); opacity: .55; }
 /* A part that's fine says so in the quiet line's colour, not in bold. */
 .lp-parts .pbp-state > .pbp-calm { color: var(--text-2); font-size: 13px; line-height: 18px; }
 /* The key under the sensor charts for the closer looks drawn on them. */
