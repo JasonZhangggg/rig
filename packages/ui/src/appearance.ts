@@ -241,10 +241,10 @@ export function statusOf(a: Appearance, theme: Theme = themeOf(a)) {
   return { good: h[set.status.good], look: h[set.status.look], problem: h[set.status.problem] };
 }
 
-/** Colors the 3D PC draws heat with: quiet while cool, then needs a look, then a problem. */
+/** Colors the 3D PC draws heat with: settled while cool, then needs a look, then a problem. */
 export function sceneColorsOf(a: Appearance) {
-  const s = statusOf(a), h = huesOf(a);
-  return { heatCool: h.gray.solid, heatWarm: s.look.solid, heatHot: s.problem.solid };
+  const s = statusOf(a);
+  return { heatCool: s.good.solid, heatWarm: s.look.solid, heatHot: s.problem.solid };
 }
 
 /** Every CSS custom property the appearance sets on the page. The rest of the dark theme is in styles/tokens.css. */

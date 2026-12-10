@@ -12,7 +12,7 @@ export const sceneTheme: SceneTheme = {
   gpuShroud: "#2D2E2D", gpuBack: "#555755", gpuFanRing: "#5A5C5A", psu: "#262726", laptopShell: "#D9DAD7",
   chip: "#1B1C1B", battery: "#303130", ssd: "#26331A", keys: "#2B2D31", trackpad: "#C6C7C4",
   screenBg: "#0B0C0F", screenPanel: "#232C3D", screenLine: "#6A7793",
-  heatCool: "#8E8E93", heatWarm: "#D9804F", heatHot: "#B8552A", highlight: "#D1D1D6", accent: "#D1D1D6",
+  heatCool: "#1B9670", heatWarm: "#DC3426", heatHot: "#B8423A", highlight: "#D1D1D6", accent: "#D1D1D6",
   hemi: 0.75, key: 1.8, rim: 0.6, exposure: 1.0, transparent: true, shadow: 0.22, edge: "#8E8E93", edgeOpacity: 0.35,
   glow: 0, glowBlend: "normal", interior: 1.5,
 };
