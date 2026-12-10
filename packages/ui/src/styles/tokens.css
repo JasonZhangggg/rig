@@ -90,7 +90,7 @@
   /* Now, and live: an ink dot ringed in the surface, the same on every chart. Live is the same dot, pulsing. Today is
      never a colour: its label is bold ink. */
   --now: var(--text);
-  --fill-ink: #1D1D1F; --fill-good: #13795A; --fill-look: #96590A; --fill-soft: #E5E5EA; --on-fill: #FFFFFF;
+  --fill-ink: #1D1D1F; --fill-look: #96590A; --fill-soft: #E5E5EA; --on-fill: #FFFFFF;
   /* Chart series: a is the plain reading, b needs a look, c is what's expected. */
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look); --s-c: var(--expected);
   /* Words on a hue's solid: black, as the light solids are mid-tones that #111 and white both miss AA on. */
@@ -200,6 +200,8 @@
   --pin-ground: #1C1C1E;
   --pin-off: #48484A;
   --pin-off-text: #C7C7CC;
+  /* A slot or port in use, framed on the dark board in 3D (boardScene's IN_USE) and in the key over it. */
+  --pin-used: #C7C7CC;
   --pin-tag: #F5F5F7;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);

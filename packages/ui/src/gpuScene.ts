@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { plugPinout, type GpuOutput, type GpuPlug, type GpuPorts, type GpuShape, type OutputKind, type PlugKind, type PlugPinout } from "@rig/core";
 import { canvasTex, gpuPlugAt, isSharedTexture, makeGpu, mm, realMaterial, type Kit } from "./parts3d";
-import { INTRO_DELAY, INTRO_FROM, INTRO_MS, pinInk, soft } from "./boardScene";
+import { IN_USE, INTRO_DELAY, INTRO_FROM, INTRO_MS, pinInk, soft } from "./boardScene";
 import { reducedMotion } from "./appearance";
 import { bakeRoom, redrawOnRestore } from "./room3d";
 
@@ -215,7 +215,7 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
   });
 
   // ---------- marks: in use, free, some of these ----------
-  const USED = new THREE.Color(soft.sage);
+  const USED = new THREE.Color(IN_USE);
   let marks: THREE.Mesh[] = [], marksKey = "";
   const freeMesh = (m: THREE.Mesh) => { m.removeFromParent(); m.geometry.dispose(); (m.material as THREE.Material).dispose(); };
   function ring(n: Node, pad: number, t: number) {

@@ -12,6 +12,7 @@ import { DemoClient } from "@rig/core/demo";
 import {
   chromes, colorSets, contrast, defaultAppearance, DISTINCT, hueNames, huesOf, leastDifference, luminance, pageTones, parseAppearance, statusOf, themes, tokensOf,
 } from "../src/appearance";
+import { IN_USE } from "../src/boardScene";
 import { sceneThemeFor } from "../src/themes";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
@@ -260,7 +261,7 @@ describe("one colour, one meaning", () => {
     const colourProp = /^(color|fill|stroke|background(-color)?|box-shadow|border(-[a-z]+)?-color|outline-color|--(s|st|hue)\b.*)$/;
     const control = /button|\.f-act|\.f-issue-go|:focus|\.btn/;
     for (const theme of both) {
-      const status = ["--good", "--good-text", "--look", "--look-text", "--red", "--red-text", "--fill-good", "--fill-look"].map((t) => resolved(t, theme));
+      const status = ["--good", "--good-text", "--look", "--look-text", "--red", "--red-text", "--fill-look"].map((t) => resolved(t, theme));
       const accent = resolved("--accent", theme);
       for (const file of sheets) {
         postcss.parse(readFileSync(join(styles, file), "utf8")).walkDecls((d) => {
@@ -298,6 +299,21 @@ describe("one colour, one meaning", () => {
 
   // The first pass left old names behind as aliases, so a page could still ask for "the processor's text colour" or a
   // middle ink, and the next change would bring them back. Every page now reads the final names.
+  // A port or slot in use was a dark green, the colour of "fine", though in use is only a fact.
+  it("fills a port in use in ink with white words, and frames it in grey on the 3D board", () => {
+    expect(ruled("pages/board.css", ".part-page", "--in-use")).toBe("var(--fill-ink)");
+    expect(ruled("pages/board.css", ".part-page", "--in-use-ink")).toBe("var(--on-fill)");
+    expect(ruled("pages/board.css", ".bu-cell.is-used", "background")).toBe("var(--in-use)");
+    for (const theme of both) {
+      const fill = resolved("--fill-ink", theme);
+      expect(isGrey(fill), theme).toBe(true);
+      expect(resolved("--on-fill", theme), theme).toBe("#FFFFFF");
+      expect(contrast(fill, "#FFFFFF"), theme).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(IN_USE).toBe(shipped("--pin-used"));
+    expect(isGrey(IN_USE)).toBe(true);
+  });
+
   it("leaves no old colour names for a page to ask for", () => {
     const old = /--(ink-mid|data-2|p-[a-z]+-text)\b/;
     const files = readdirSync(styles, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".css"));
