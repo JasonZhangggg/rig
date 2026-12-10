@@ -169,8 +169,9 @@
 .rc-fig.text { overflow-wrap: anywhere; }
 
 /* Lanes of sensors on one time axis, one crosshair through them all. */
-/* One hue: lines in graphite steps, near-black, mid and light, the third dashed so it reads apart from the second; terracotta only for trouble. */
-.c-ink { --c: var(--data); }
+/* The lead line in the chart's blue, the rest in graphite steps, mid and light, the third dashed so it reads apart from
+   the second; amber only for trouble. */
+.c-ink { --c: var(--hi); }
 .c-look { --c: var(--look); }
 .c-brass { --c: color-mix(in srgb, var(--data) 62%, var(--surface)); }
 .c-grey { --c: color-mix(in srgb, var(--data) 42%, var(--surface)); }

@@ -16,14 +16,15 @@
 .ws-key li { display: inline-flex; align-items: center; gap: 8px; }
 .ws-sw { width: 10px; height: 10px; border-radius: 2px; }
 .ws-sw.ws-desk { background: var(--data-quiet); }
-.ws-sw.ws-game { background: var(--s-a); }
+.ws-sw.ws-game { background: var(--hi); }
 .ws-plot { width: 100%; min-width: 0; }
 .ws-plot svg { display: block; overflow: visible; }
 /* A day with a log to open is a way in; elsewhere the pointer stays as it is. */
 .ws-plot svg[data-pick] { cursor: pointer; }
-/* Two greys: desktop quiet, games ink. A bar's end past the line close to the limit is the one "ran hot" amber. */
+/* Desktop in the quiet grey, games, the lead, in the chart's blue. A bar's end past the line close to the limit is the
+   one "ran hot" amber. */
 .ws-bar.ws-desk { fill: var(--data-quiet); }
-.ws-bar.ws-game { fill: var(--s-a); }
+.ws-bar.ws-game { fill: var(--hi); }
 .ws-bar.ws-hot { fill: var(--look); }
 .ws-hottick { fill: var(--look-text); font-weight: 500; }
 .ws-rest-line { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; }

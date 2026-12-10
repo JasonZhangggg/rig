@@ -171,15 +171,15 @@ describe("one colour, one meaning", () => {
     }
   });
 
-  // The processor and the graphics card were indigo and violet, the only parts in colour, so Last hour and a game's
-  // chart were louder than every other chart. Parts are greys now: the graphics card leads in the data ink and the
-  // processor is the quiet grey, a plain step apart.
-  it("draws every part in grey: the graphics card in the data ink, the processor a quiet grey a step apart", () => {
+  // The processor and the graphics card were indigo and violet, so Last hour and a game's chart were louder than every
+  // other chart. Then both were greys, and nothing in those charts said where to look. The graphics card, the lead
+  // line, is the chart's one blue now, and the processor the quiet grey beside it.
+  it("draws the graphics card in the chart's blue and the processor in a quiet grey, every other part in ink", () => {
     for (const theme of both) {
       const cpu = resolved("--p-cpu", theme), gpu = resolved("--p-gpu", theme);
-      expect(gpu, theme).toBe(resolved("--data", theme));
+      expect(gpu, theme).toBe(resolved("--accent", theme));
       expect(cpu, theme).toBe(resolved("--data-quiet", theme));
-      for (const part of [cpu, gpu]) expect(isGrey(part), `${part} ${theme}`).toBe(true);
+      expect(isGrey(cpu), theme).toBe(true);
       expect(leastDifference(cpu, gpu), theme).toBeGreaterThanOrEqual(15);
       for (const part of ["ram", "ssd", "fans", "psu", "board", "case"]) expect(resolved(`--p-${part}`, theme), `${part} ${theme}`).toBe(resolved("--data", theme));
     }
@@ -192,7 +192,7 @@ describe("one colour, one meaning", () => {
     const own = declared(".tone-dark"), tile = { ...lightTokens, ...own };
     expect(own["--hi"]).toBe("var(--accent-on-dark)");
     expect(own["--now"]).toBe("var(--hi)");
-    expect(own["--p-gpu"]).toBe("var(--data)");
+    expect(own["--p-gpu"]).toBe("var(--hi)");
     expect(own["--p-cpu"]).toBe("var(--data-quiet)");
     for (const part of ["ram", "ssd", "fans", "psu", "board", "case"]) expect(own[`--p-${part}`], part).toBe("var(--data)");
     for (const t of ["--data", "--text"]) expect(contrast(tile[t], lightTokens["--graphite"]), t).toBeGreaterThanOrEqual(4.5);
@@ -330,6 +330,13 @@ describe("one colour, one meaning", () => {
     expect(ruled("pages/temp-range.css", ".trange-mark", "background")).toBe("var(--now)");
     expect(ruled("pages/partbypart.css", ".pbp-dot", "background")).toBe("var(--now)");
     for (const theme of both) expect(resolved("--now", theme), theme).toBe(resolved("--accent", theme));
+  });
+
+  it("draws the lead line on Logs, a week's games and a drive's biggest share in the chart's blue", () => {
+    expect(ruled("pages/logs.css", ".c-ink", "--c")).toBe("var(--hi)");
+    expect(ruled("pages/story.css", ".ws-bar.ws-game", "fill")).toBe("var(--hi)");
+    expect(ruled("pages/story.css", ".ws-bar.ws-desk", "fill")).toBe("var(--data-quiet)");
+    for (const theme of both) expect(resolved("--hi", theme), theme).toBe(resolved("--accent", theme));
   });
 
   it("keeps the accent off info chips, and washes a manual's search hit in it as a selection", () => {

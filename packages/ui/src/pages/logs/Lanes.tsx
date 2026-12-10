@@ -293,7 +293,7 @@ function useGlide(box: RefObject<HTMLElement>, g: { on: boolean; t0: number; t1:
 
 /** Each line's colour, as the card's key draws it. */
 const hue: Record<string, string> = {
-  "c-ink": "var(--data)", "c-look": "var(--look)", "c-brass": "color-mix(in srgb, var(--data) 62%, var(--surface))",
+  "c-ink": "var(--hi)", "c-look": "var(--look)", "c-brass": "color-mix(in srgb, var(--data) 62%, var(--surface))",
   "c-grey": "color-mix(in srgb, var(--data) 42%, var(--surface))", "c-faint": "color-mix(in srgb, var(--text-3) 55%, transparent)",
 };
 

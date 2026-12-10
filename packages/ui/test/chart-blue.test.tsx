@@ -189,6 +189,14 @@ describe.each(["light", "dark"] as const)("one blue mark in each chart, %s", (th
     } finally { vi.useRealTimers(); }
   });
 
+  it("draws the graphics card's line in Last hour in blue, and the processor's in grey", async () => {
+    home({ kind: "trend" });
+    const t = await tile("trend");
+    const gpu = await waitFor(() => { const l = t.querySelector(".ln.gpu"); expect(l).not.toBeNull(); return l!; });
+    expect(isBlue(fillOf(gpu))).toBe(true);
+    expect(isBlue(fillOf(t.querySelector(".ln.cpu")!))).toBe(false);
+  });
+
   it("marks now on each part, part by part, with a blue dot", async () => {
     home({ kind: "pc", style: "parts" });
     const t = await tile("pc");

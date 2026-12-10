@@ -54,10 +54,9 @@
   --h-red: #B3190F; --h-red-text: #9C1A12;
   --h-blue: #2457D6; --h-blue-text: #2A52C4;
   --h-gray: #5A5A5F; --h-gray-text: #48484C;
-  /* Parts are greys like every other reading. Where two share a chart the graphics card leads in the data ink and the
-     processor is the quiet grey, each named in a key or at its line's end; every other part is drawn alone in the ink.
-     Words stay in ink beside a part's mark. */
-  --p-cpu: var(--data-quiet); --p-gpu: var(--data);
+  /* The graphics card is the lead line, in the chart's one blue; the processor is the quiet grey beside it, each named in
+     a key or at its line's end. Every other part is drawn alone in the ink. Words stay in ink beside a part's mark. */
+  --p-cpu: var(--data-quiet); --p-gpu: var(--hi);
   --p-ram: var(--data); --p-ssd: var(--data); --p-fans: var(--data); --p-psu: var(--data); --p-board: var(--data); --p-case: var(--data);
 
   /* Status, and nothing else: green is fine, amber is worth a look, grey ink is only worth knowing, red is a problem.
@@ -231,7 +230,7 @@
   --game-a: #0071E3; --game-b: #767679; --game-c: #636366; --game-more: #505052;
   --game-a-ink: #FFFFFF; --game-b-ink: #FFFFFF; --game-c-ink: #FFFFFF; --game-more-ink: #FFFFFF;
   /* --now and the parts are set again here: a var() set on the page is worked out there, in the page's ink and blue. */
-  --p-cpu: var(--data-quiet); --p-gpu: var(--data);
+  --p-cpu: var(--data-quiet); --p-gpu: var(--hi);
   --p-ram: var(--data); --p-ssd: var(--data); --p-fans: var(--data); --p-psu: var(--data); --p-board: var(--data); --p-case: var(--data);
   background: var(--graphite);
   color: var(--text);
