@@ -9,7 +9,7 @@ import postcss, { type Rule } from "postcss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import {
-  chromes, colorSets, contrast, defaultAppearance, DISTINCT, hueNames, huesOf, leastDifference, luminance, pageTones, parseAppearance, partHues, statusOf, themes, tokensOf,
+  chromes, colorSets, contrast, defaultAppearance, DISTINCT, hueNames, huesOf, leastDifference, luminance, pageTones, parseAppearance, statusOf, themes, tokensOf,
 } from "../src/appearance";
 import { sceneThemeFor } from "../src/themes";
 
@@ -88,26 +88,20 @@ describe("Rig's colors", () => {
     }
   });
 
-  it("gives running well, needs a look and a problem a color each, and each part a hue of its own that is none of those", () => {
-    const s = statusOf(defaultAppearance);
-    expect(new Set([s.good.solid, s.look.solid, s.problem.solid]).size).toBe(3);
-    const parts = Object.values(partHues);
-    expect(new Set(parts).size).toBe(parts.length);
-    for (const h of parts) for (const status of Object.values(colorSets[0].status)) expect(h).not.toBe(status);
+  it("gives running well, needs a look and a problem a color each", () => {
+    for (const set of colorSets) {
+      const s = statusOf({ ...defaultAppearance, colors: set.id });
+      expect(new Set([s.good.solid, s.look.solid, s.problem.solid]).size, set.id).toBe(3);
+    }
   });
 
   // The processor, graphics card and memory lines on Logs were a slate, a plum and a moss of one lightness: hard to tell
-  // apart for anyone, and the same line with color blindness.
-  it("draws the parts that share a chart on Logs in hues that are plainly apart, with color blindness too", () => {
-    const together: [string, string][] = [["cpu", "gpu"], ["cpu", "ram"], ["gpu", "ram"], ["cpu", "board"], ["gpu", "board"]];
-    for (const colors of ["standard", "apart"] as const) {
-      for (const theme of ["light", "dark"] as const) {
-        const hues = huesOf({ ...defaultAppearance, colors, theme });
-        const mark = (p: string) => (p === "board" ? hues.gray.solid : hues[partHues[p as keyof typeof partHues]].solid);
-        for (const [a, b] of together) {
-          const where = `${a}/${b}, ${colors}, ${theme}`;
-          expect(leastDifference(mark(a), mark(b)), where).toBeGreaterThanOrEqual(15);
-        }
+  // apart for anyone, and the same line with color blindness. Memory and the motherboard are ink now, beside the two hues.
+  it("draws the parts that share a chart on Logs in colors that are plainly apart, with color blindness too", () => {
+    for (const theme of ["light", "dark"] as const) {
+      const [cpu, gpu, ink] = ["--p-cpu", "--p-gpu", "--p-ram"].map((t) => resolved(t, theme));
+      for (const [a, b, where] of [[cpu, gpu, "cpu/gpu"], [cpu, ink, "cpu/ink"], [gpu, ink, "gpu/ink"]]) {
+        expect(leastDifference(a, b), `${where}, ${theme}`).toBeGreaterThanOrEqual(15);
       }
     }
   });
@@ -178,6 +172,17 @@ describe("one colour, one meaning", () => {
       const s = statusOf({ ...defaultAppearance, theme }), heat = sceneThemeFor({ ...defaultAppearance, theme });
       expect([heat.heatCool, heat.heatHot], theme).toEqual([s.good.solid, s.look.solid]);
     }
+  });
+
+  it("draws the processor and the graphics card in hues of their own, apart from each other and from the accent, and every other part in ink", () => {
+    for (const theme of both) {
+      const cpu = resolved("--p-cpu", theme), gpu = resolved("--p-gpu", theme), accent = resolved("--accent", theme);
+      expect(leastDifference(cpu, gpu), theme).toBeGreaterThanOrEqual(15);
+      expect(leastDifference(cpu, accent), theme).toBeGreaterThanOrEqual(15);
+      for (const status of ["--good", "--look", "--red"]) for (const part of [cpu, gpu]) expect(part, `${status} ${theme}`).not.toBe(resolved(status, theme));
+      for (const part of ["ram", "ssd", "fans", "psu", "board", "case"]) expect(resolved(`--p-${part}`, theme), `${part} ${theme}`).toBe(resolved("--data", theme));
+    }
+    expect(lightTokens["--p-cpu-text"], "words stay in ink").toBe("var(--text)");
   });
 
   it("colours a week's games from one rose ramp, the most played deepest, in no part's, status's or the accent's colour", () => {

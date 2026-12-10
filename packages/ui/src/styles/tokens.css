@@ -47,29 +47,22 @@
   /* Under the pointer: lighter than a pick, so the two never read the same. */
   --hover: color-mix(in srgb, var(--text) 4%, transparent);
 
-  /* Hues. Each has a solid (a dot, an icon, a chart mark), a text shade that reads on the page and on its own tint, and
-     a tint (a chip's ground). A hue never fills a panel. */
+  /* Status hues, set from appearance.ts. Each has a solid (a dot, an icon, a chart mark) and a text shade that reads on
+     the page and on its own wash. Blue is fine in the "Easier to tell apart" set and nowhere else; grey is worth
+     knowing. A hue never fills a panel. */
   --h-green: #1B9670; --h-green-text: #0F6E52;
   --h-amber: #B8730F; --h-amber-text: #8A5300;
   --h-red: #B3190F; --h-red-text: #9C1A12;
   --h-blue: #2457D6; --h-blue-text: #2A52C4;
-  --h-indigo: #A26BDB; --h-indigo-text: #7140B0;
-  --h-teal: #0F8A6E; --h-teal-text: #0B6B56;
-  --h-pink: #6C88A8; --h-pink-text: #3F5C78;
-  --h-yellow: #2A3F7A; --h-yellow-text: #2A3F7A;
   --h-gray: #5A5A5F; --h-gray-text: #48484C;
-  --h-indigo-tint: color-mix(in srgb, var(--h-indigo) 14%, transparent);
-  --h-teal-tint: color-mix(in srgb, var(--h-teal) 14%, transparent);
-  --h-green-tint: color-mix(in srgb, var(--h-green) 14%, transparent);
-  --h-red-tint: color-mix(in srgb, var(--h-red) 14%, transparent);
-  --h-pink-tint: color-mix(in srgb, var(--h-pink) 14%, transparent);
-  --h-gray-tint: color-mix(in srgb, var(--h-gray) 14%, transparent);
-  /* Each part keeps one hue on every screen: one cool family with no orange: blue processor, violet graphics card, teal memory, steel
-     storage, navy fans, gray power. The motherboard and the case are gray. The -text shade is for words and figures in that hue. */
-  --p-cpu: var(--h-blue); --p-gpu: var(--h-indigo); --p-ram: var(--h-teal); --p-ssd: var(--h-pink);
-  --p-fans: var(--h-yellow); --p-psu: var(--h-gray); --p-board: var(--h-gray); --p-case: var(--h-gray);
-  --p-cpu-text: var(--h-blue-text); --p-gpu-text: var(--h-indigo-text); --p-ram-text: var(--h-teal-text); --p-ssd-text: var(--h-pink-text);
-  --p-fans-text: var(--h-yellow-text); --p-psu-text: var(--h-gray-text);
+  /* Two parts own a hue, the pair charted together: the processor is indigo and the graphics card violet, on every
+     line, dot and key. Every other part is ink, drawn alone under its own name. Words never wear a part's hue: values
+     and names stay in ink beside its mark. */
+  --p-cpu: #4A3CA8; --p-gpu: #9349E0;
+  --p-ram: var(--data); --p-ssd: var(--data); --p-fans: var(--data); --p-psu: var(--data); --p-board: var(--data); --p-case: var(--data);
+  /* Old names for words in a part's hue, now ink. For the Home workstream to remove once home.css stops reading them. */
+  --p-cpu-text: var(--text); --p-gpu-text: var(--text); --p-ram-text: var(--text); --p-ssd-text: var(--text);
+  --p-fans-text: var(--text); --p-psu-text: var(--text);
 
   /* Status, and nothing else: green is fine, amber is worth a look, grey ink is only worth knowing, red is a problem.
      Running hot and a part's limit are worth a look, so they are amber too (--hot): red only ever means Rig found a
@@ -231,6 +224,7 @@
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
   --game-a: #F596C7; --game-b: #DB3BA6; --game-c: #814269; --game-more: #77777C;
   --game-a-ink: #000000; --game-b-ink: #000000; --game-c-ink: #FFFFFF;
+  --p-cpu: #644AF2; --p-gpu: #B577F7;
   background: var(--graphite);
   color: var(--text);
 }
@@ -284,11 +278,8 @@
   --h-amber: #D68A2C; --h-amber-text: #F0B060;
   --h-red: #CD4739; --h-red-text: #F5A096;
   --h-blue: #7397FF; --h-blue-text: #9DB6FF;
-  --h-indigo: #DCA6F7; --h-indigo-text: #E3C2F8;
-  --h-teal: #4CC7A6; --h-teal-text: #74D6BC;
-  --h-pink: #9DB2CC; --h-pink-text: #BACAD9;
-  --h-yellow: #6670C8; --h-yellow-text: #AEBAF0;
   --h-gray: #C7C7CC; --h-gray-text: #D1D1D6;
+  --p-cpu: #644AF2; --p-gpu: #B577F7;
 
   --good: #38B58B; --good-text: #6FDDB6;
   --look: #D68A2C; --look-text: #F0B060;

@@ -223,7 +223,7 @@ describe("the shared look", () => {
     const val = (t, v) => { while (/^var\(/.test(v)) v = t[v.slice(4, -1)]; return v; };
     expect(ratio(dark["--text-3"], "#3F3B37"), "dark menu").toBeGreaterThanOrEqual(4.5);
     for (const [t, name] of [[light, "light"], [dark, "dark"]]) {
-      for (const hue of ["--h-green", "--h-amber", "--h-indigo"]) expect(ratio(val(t, t["--s-ink"]), val(t, t[hue])), `${name} ${hue}`).toBeGreaterThanOrEqual(4.5);
+      for (const hue of ["--h-green", "--h-amber"]) expect(ratio(val(t, t["--s-ink"]), val(t, t[hue])), `${name} ${hue}`).toBeGreaterThanOrEqual(4.5);
       for (const [st, on] of [["--good", "--on-good"], ["--look", "--on-look"], ["--know", "--on-know"], ["--red", "--on-red"]]) expect(ratio(val(t, t[on]), val(t, t[st])), `${name} ${st}`).toBeGreaterThanOrEqual(4.5);
     }
     // A game's name on its session in Home's evenings, in light, dark and a dark tile.

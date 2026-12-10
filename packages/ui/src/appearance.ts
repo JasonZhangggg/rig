@@ -58,28 +58,23 @@ export const DISTINCT = 20;
 // ----- Rig's colors -----
 
 /**
- * One family of colors for every screen: three for status and one for each part. Each has a solid (a dot, a chart mark,
- * a ring), a text shade that reads on the page and on its own wash, and the wash is mixed from the solid in the
- * stylesheet. `slate` is the quiet one, for what's normal and for parts with nothing to color.
+ * The status hues, named for what they are: green for fine, amber for worth a look, red for a problem, blue for fine in
+ * the set made for color blindness, and gray for worth knowing. Each has a solid (a dot, a chart mark, a ring) and a
+ * text shade that reads on the page and on its own wash. The processor's indigo and the graphics card's violet don't
+ * change with the set, so they live in styles/tokens.css alone.
  */
-export const hueNames = ["green", "amber", "red", "blue", "indigo", "teal", "pink", "yellow", "gray"] as const;
+export const hueNames = ["green", "amber", "red", "blue", "gray"] as const;
 export type Hue = (typeof hueNames)[number];
 export type HueSet = Record<Hue, { solid: string; text: string }>;
 
 // Readings are in graphite ink (styles/tokens.css, --data), and only status is in color: green for fine, amber for worth
-// a look (and for running hot) and red for a problem, nothing else. The parts take one cool family that sits with Rig's blue and has no orange in
-// it: a blue processor, a violet graphics card, a teal memory, a steel storage and a navy for fans. Each is a step apart
-// in lightness as well as hue, so they stay apart from each other and from red with color blindness too
-// (test/appearance.test.tsx). The hue names are only keys: "pink" is the steel and "yellow" the navy.
+// a look (and for running hot) and red for a problem, nothing else. Blue is only the color-blind set's fine; Rig's own
+// accent blue is for controls (test/appearance.test.tsx).
 const light: HueSet = {
   green: { solid: "#1B9670", text: "#0F6E52" },
   amber: { solid: "#B8730F", text: "#8A5300" },
   red: { solid: "#B3190F", text: "#9C1A12" },
   blue: { solid: "#2457D6", text: "#2A52C4" },
-  indigo: { solid: "#A26BDB", text: "#7140B0" },
-  teal: { solid: "#0F8A6E", text: "#0B6B56" },
-  pink: { solid: "#6C88A8", text: "#3F5C78" },
-  yellow: { solid: "#2A3F7A", text: "#2A3F7A" },
   gray: { solid: "#5A5A5F", text: "#48484C" },
 };
 const dark: HueSet = {
@@ -87,10 +82,6 @@ const dark: HueSet = {
   amber: { solid: "#D68A2C", text: "#F0B060" },
   red: { solid: "#CD4739", text: "#F5A096" },
   blue: { solid: "#7397FF", text: "#9DB6FF" },
-  indigo: { solid: "#DCA6F7", text: "#E3C2F8" },
-  teal: { solid: "#4CC7A6", text: "#74D6BC" },
-  pink: { solid: "#9DB2CC", text: "#BACAD9" },
-  yellow: { solid: "#6670C8", text: "#AEBAF0" },
   gray: { solid: "#C7C7CC", text: "#D1D1D6" },
 };
 
@@ -111,9 +102,6 @@ export const colorSets = [
   },
 ] as const;
 export type ColorSetId = (typeof colorSets)[number]["id"];
-
-/** The hue each part keeps in every chart, on every screen. The motherboard and the case take the quiet gray. */
-export const partHues = { cpu: "blue", gpu: "indigo", ram: "teal", ssd: "pink", fans: "yellow", psu: "gray" } as const satisfies Record<string, Hue>;
 
 export interface Chrome { id: string; name: string; graphite: string; raised: string }
 export const chromes: Chrome[] = [
