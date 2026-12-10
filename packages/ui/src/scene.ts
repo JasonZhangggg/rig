@@ -97,6 +97,28 @@ export function fovFor(aspect: number) {
 
 interface Framing { target: THREE.Vector3; cam: THREE.Vector3; camExploded: THREE.Vector3 }
 
+/**
+ * How far the rear I/O stands off the motherboard, in scene units: the ATX I/O shield opening is 44.45 mm, and the
+ * board's port cover fills it. The rear fan sits beside it, as in a real case, never through it.
+ */
+export const IO_CLEARANCE = 0.48;
+
+/** Where the rear exhaust fan's centre sits across the case: beside the rear I/O, but inside the glass. */
+export function rearFanX(surf: number, caseW: number, fan: number) {
+  const half = (fan + 0.05) / 2;
+  return Math.max(surf - IO_CLEARANCE - half, -caseW / 2 + 0.06 + half);
+}
+
+/**
+ * Heights of the fans on a dual-chamber case's side mount, bottom to top. They start just over the bottom fans and
+ * stack upward, lowered as a whole when that would take the top one through the top panel.
+ */
+export function sideFanHeights(n: number, fan: number, caseH: number) {
+  const pitch = fan + 0.06, half = (fan + 0.05) / 2;
+  const first = Math.min(0.95 + fan / 2, caseH - 0.12 - half - (n - 1) * pitch);
+  return Array.from({ length: n }, (_, i) => first + i * pitch);
+}
+
 /** The drives inside the PC to draw, from its storage map; before Rig has read them, the one drive a PC always has. */
 export function insideDrives(pc: Pick<PC, "drives">): { model: string; media: DrivePlace["media"]; system?: boolean; external?: boolean }[] {
   if (!pc.drives) return [{ model: "", media: "nvme", system: true }];
@@ -599,12 +621,13 @@ export function createScene(
     row(b.case.fans.front, (i, f) => f.position.set(-0.04, H - 0.32 - cf / 2 - i * (cf + 0.06), D / 2 - 0.17));
     if (dual) row(b.case.fans.bottom, (i, f) => { f.rotation.x = Math.PI / 2; f.position.set(fanX, 0.24, D / 2 - 0.3 - cf / 2 - i * (cf + 0.06)); });
     else row(b.case.fans.bottom, (_i, f) => { f.rotation.x = Math.PI / 2 + 0.45; f.position.set(fanX - 0.05, cs.shroud + 0.2, D / 2 - 0.65); });
-    row(b.case.fans.side, (i, f) => { f.rotation.y = Math.PI / 2; f.position.set(cs.surf - 0.17, 0.95 + cf / 2 + i * (cf + 0.06), D / 2 - 0.3 - cf / 2); });
+    const sideY = sideFanHeights(b.case.fans.side, cf, H);
+    row(b.case.fans.side, (i, f) => { f.rotation.y = Math.PI / 2; f.position.set(cs.surf - 0.17, sideY[i], D / 2 - 0.3 - cf / 2); });
     if (b.cooler.kind !== "aio" || !dual) row(b.case.fans.top, (i, f) => { f.rotation.x = Math.PI / 2; f.position.set(fanX, H - 0.17, D / 2 - 0.4 - cf / 2 - i * (cf + 0.06)); });
     add(fans, "fans", [0, 0, 1.0]);
     if (b.case.fans.rear) {
       const rear = makeFan(kit, cf, 0.25, { ...cs.fan, w: cf + 0.05, h: cf + 0.05 });
-      rear.position.set(cs.surf - 0.12 - cf / 2, cs.yTop - cf / 2 - 0.08, -D / 2 + 0.16);
+      rear.position.set(rearFanX(cs.surf, W, cf), cs.yTop - cf / 2 - 0.08, -D / 2 + 0.16);
       add(rear, "fans", [0, 0, -1.0]);
     }
 
@@ -790,30 +813,40 @@ export function createScene(
     applyExplode(true);
     // What the camera fits to the stage: the PC's box and the turntable. The turntable's sides may run a little
     // past the box, under a page's text, so the PC itself can be bigger; its front edge always shows.
-    fitPts.length = 0;
-    // Only the parts' solid shapes count, not the glow around fans.
-    const box3 = new THREE.Box3(), part = new THREE.Box3();
-    root.updateMatrixWorld(true);
-    for (const e of state.entries) e.obj.traverse((o) => {
-      if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh) return;
-      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-      box3.union(part.copy(o.geometry.boundingBox!).applyMatrix4(o.matrixWorld));
-    });
-    if (box3.isEmpty()) box3.copy(bb);
-    for (let i = 0; i < 8; i++) fitPts.push({ v: new THREE.Vector3(i & 1 ? box3.max.x : box3.min.x, i & 2 ? box3.max.y : box3.min.y, i & 4 ? box3.max.z : box3.min.z), x: true, y: true });
-    // The tabletop's front edge stays in view under the PC; its sides may run off past the box.
-    if (table.mesh.visible) {
-      const tp = table.mesh.position, ts = table.mesh.scale;
-      for (let i = 0; i < 4; i++) fitPts.push({ v: new THREE.Vector3(tp.x + (i & 1 ? 0.5 : -0.5) * ts.x, -TABLE_T, tp.z + (i & 2 ? 0.5 : -0.5) * ts.z), x: true, y: true });
-    }
-    if (ped) for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2;
-      for (const [k, x, y] of [[1.02, false, true], [0.62, true, false]] as const) {
-        for (const h of [PED_TOP, PED_TOP - 0.16]) fitPts.push({ v: new THREE.Vector3(mid.x + Math.cos(a) * pr * k, h, mid.z + Math.sin(a) * pr * k), x, y });
+    // Only the parts' solid shapes count, not the glow around fans. The exploded view gets its own box, with every
+    // part where it flies to, so a stick of memory lifted over a tall cooler stays on the stage too.
+    const part = new THREE.Box3();
+    const boundsAt = (t: 0 | 1) => {
+      const box3 = new THREE.Box3();
+      for (const e of state.entries) e.obj.position.copy(e.obj.userData.basePos).addScaledVector(e.obj.userData.offset, t);
+      root.updateMatrixWorld(true);
+      // A part that fades away as the PC comes apart (the side glass) isn't there to frame.
+      for (const e of state.entries) if (!(t && e.fadeWhenExploded)) e.obj.traverse((o) => {
+        if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        box3.union(part.copy(o.geometry.boundingBox!).applyMatrix4(o.matrixWorld));
+      });
+      return box3.isEmpty() ? box3.copy(bb) : box3;
+    };
+    const box3 = boundsAt(0), apart = boundsAt(1);
+    applyExplode(true);
+    for (const [pts, b] of [[fitPts, box3], [fitPtsApart, apart]] as const) {
+      pts.length = 0;
+      for (let i = 0; i < 8; i++) pts.push({ v: new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z), x: true, y: true });
+      // The tabletop's front edge stays in view under the PC; its sides may run off past the box.
+      if (table.mesh.visible) {
+        const tp = table.mesh.position, ts = table.mesh.scale;
+        for (let i = 0; i < 4; i++) pts.push({ v: new THREE.Vector3(tp.x + (i & 1 ? 0.5 : -0.5) * ts.x, -TABLE_T, tp.z + (i & 2 ? 0.5 : -0.5) * ts.z), x: true, y: true });
+      }
+      if (ped) for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        for (const [k, x, y] of [[1.02, false, true], [0.62, true, false]] as const) {
+          for (const h of [PED_TOP, PED_TOP - 0.16]) pts.push({ v: new THREE.Vector3(mid.x + Math.cos(a) * pr * k, h, mid.z + Math.sin(a) * pr * k), x, y });
+        }
       }
     }
     box3.getBoundingSphere(model);
-    panBox.copy(box3).expandByScalar(0.25);
+    panBox.copy(box3).union(apart).expandByScalar(0.25);
   }
 
   // ---------- framing ----------
@@ -822,12 +855,16 @@ export function createScene(
   // top, 1 its bottom) and --fit-sway (how far, in radians, the slow turn is allowed for, so the PC never leaves it).
   // Without it the camera keeps its designed distance.
   const fitPts: { v: THREE.Vector3; x: boolean; y: boolean }[] = [];
+  /** The same, with the PC taken apart. */
+  const fitPtsApart: { v: THREE.Vector3; x: boolean; y: boolean }[] = [];
   const model = new THREE.Sphere();
   /** Moving the view stops at the PC's edges, so it can't be slid out of sight. */
   const panBox = new THREE.Box3();
   const fitCam = new THREE.PerspectiveCamera();
   let fit: { t: number; r: number; b: number; l: number; x: number; y: number; sway: number } | null = null;
   let fitD = 0;
+  /** The camera's distance for the exploded view: far enough back that every part that flies out stays in the box. */
+  let fitDApart = 0;
   let stageW = 0, stageH = 0, foot = 0;
   const SWAY = 0.32;
 
@@ -852,14 +889,14 @@ export function createScene(
 
   // The PC's outline on screen from a camera dist away along dir, over the whole of the slow sway.
   const _p = new THREE.Vector3(), _d = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  function footprint(dir: THREE.Vector3, dist: number, w: number, h: number) {
+  function footprint(dir: THREE.Vector3, dist: number, w: number, h: number, pts = fitPts) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     const sway = fit?.sway ?? SWAY;
     for (const a of [-sway, 0, sway]) {
       fitCam.position.copy(framing!.target).addScaledVector(_d.copy(dir).applyAxisAngle(UP, a), dist);
       fitCam.lookAt(framing!.target);
       fitCam.updateMatrixWorld();
-      for (const f of fitPts) {
+      for (const f of pts) {
         _p.copy(f.v).project(fitCam);
         const x = (_p.x + 1) / 2 * w, y = (1 - _p.y) / 2 * h;
         if (f.x) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
@@ -872,7 +909,7 @@ export function createScene(
   function applyFit() {
     const wasFit = fitD > 0;
     if (!fit || !framing || !fitPts.length || !stageW) {
-      fitD = 0;
+      fitD = fitDApart = 0;
       camera.clearViewOffset();
       if (wasFit && framing && !state.solo) { camAnim = null; camera.position.copy(wantPos(state.exploded)); }
       return;
@@ -890,20 +927,36 @@ export function createScene(
     fitD = dist;
     const ox = fit.l + (bw - (o.x1 - o.x0)) * fit.x - o.x0, oy = fit.t + (bh - (o.y1 - o.y0)) * fit.y - o.y0;
     camera.setViewOffset(w, h, -ox, -oy, w, h);
+    fitDApart = apartDistance(fitD * explodedRatio(), ox, oy, w, h);
     // A part shown alone keeps its own framing (focusOn).
     if (state.solo) return;
     if (camAnim) camAnim.to = wantPos(state.exploded);
-    else {
-      const k = state.exploded ? explodedRatio() : 1;
-      camera.position.sub(framing.target).setLength(fitD * k).add(framing.target);
-    }
+    else camera.position.sub(framing.target).setLength(state.exploded ? fitDApart : fitD).add(framing.target);
+  }
+
+  /**
+   * The exploded view starts from its designed distance and backs off only as far as it must for every part that flies
+   * out to land inside the page's box, under the same offset as the PC whole, so the view doesn't slide sideways.
+   */
+  function apartDistance(from: number, ox: number, oy: number, w: number, h: number) {
+    if (!fit || !fitPtsApart.length) return from;
+    const dir = framing!.camExploded.clone().sub(framing!.target).normalize();
+    const inside = (d: number) => {
+      const o = footprint(dir, d, w, h, fitPtsApart);
+      return o.x0 + ox >= fit!.l - 1 && o.x1 + ox <= w - fit!.r + 1 && o.y0 + oy >= fit!.t - 1 && o.y1 + oy <= h - fit!.b + 1;
+    };
+    if (inside(from)) return from;
+    let lo = from, hi = from * 3;
+    if (!inside(hi)) return hi;
+    for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (inside(m)) hi = m; else lo = m; }
+    return hi;
   }
 
   const explodedRatio = () => framing!.camExploded.distanceTo(framing!.target) / framing!.cam.distanceTo(framing!.target);
   function wantPos(exploded: boolean) {
     const base = exploded ? framing!.camExploded : framing!.cam;
     if (!fitD) return base.clone();
-    return base.clone().sub(framing!.target).setLength(fitD * (exploded ? explodedRatio() : 1)).add(framing!.target);
+    return base.clone().sub(framing!.target).setLength(exploded ? fitDApart : fitD).add(framing!.target);
   }
 
   function frame(exploded: boolean, instant: boolean) {
