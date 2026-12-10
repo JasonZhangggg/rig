@@ -173,6 +173,19 @@ function LineChartSvg({ points: raw, series, w = 860, h = 240, limit, bands, uni
       }
       return d;
     };
+    // The limit's label sits at the right end, above the line or under it, wherever the lines leave it room.
+    let limitAt = { x: w - pad.r - 4, y: 0, start: false };
+    if (limit) {
+      const ly = y(cv(limit.v)), lw = limit.label.length * 6.5;
+      const clear = (left: number, top: number) => !points.some((p) => {
+        const px = x(p.t);
+        if (px < left - 8 || px > left + lw + 8) return false;
+        return series.some((s) => { const v = p[s.key]; if (v == null) return false; const py = y(cv(v)); return py > top - 3 && py < top + 16; });
+      });
+      const r = w - pad.r - 4, l = pad.l + 4;
+      const spots = [{ x: r, y: ly - 6, start: false }, { x: r, y: ly + 15, start: false }, { x: l, y: ly - 6, start: true }, { x: l, y: ly + 15, start: true }];
+      limitAt = spots.find((s) => clear(s.start ? s.x : s.x - lw, s.y - 11)) ?? spots[0];
+    }
     const layer = (
       <>
         {marks.filter((m) => m.until != null).map((m) => <rect key={`s${m.n}`} x={x(m.t)} y={pad.t} width={Math.max(2, x(m.until!) - x(m.t))} height={ih} className="chart-band chart-span" />)}
@@ -187,7 +200,7 @@ function LineChartSvg({ points: raw, series, w = 860, h = 240, limit, bands, uni
         {limit && (
           <>
             <line x1={pad.l} x2={w - pad.r} y1={y(cv(limit.v))} y2={y(cv(limit.v))} className="chart-limit" />
-            <text x={w - pad.r - 4} y={y(cv(limit.v)) - 6} className="chart-tick chart-limit-label" textAnchor="end">{limit.label}</text>
+            <text x={limitAt.x} y={limitAt.y} className="chart-tick chart-limit-label" textAnchor={limitAt.start ? "start" : "end"}>{limit.label}</text>
           </>
         )}
         {series.map((s) => <path key={s.key} d={path(s.key)} className={`chart-line ${s.cls}`} vectorEffect="non-scaling-stroke" />)}

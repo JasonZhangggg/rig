@@ -91,4 +91,24 @@ describe("LineChart readout", () => {
     fireEvent.pointerLeave(chart, { pointerType: "mouse" });
     expect(live()).toBe("");
   });
+
+  it("keeps the limit's label clear of a line that runs along the limit at the right end", () => {
+    // A game that sat just over its 88° limit for the last stretch, as the graphics card does in a hot session.
+    const hot: HistoryPoint[] = Array.from({ length: 30 }, (_, i) => ({ t: t0 + i * 6e4, cpu: 60, gpu: i < 20 ? 75 + i * 0.6 : 89.5, busy: false }));
+    render(<LineChart points={hot} series={series} limit={{ v: 88, label: "88°C limit" }} label="Temperatures" />);
+    const label = document.querySelector<SVGTextElement>(".chart-limit-label")!;
+    const right = Number(label.getAttribute("x")), base = Number(label.getAttribute("y"));
+    // The label's box: about 6.5px a character at 12px, from its baseline up to its cap height.
+    const box = { l: right - label.textContent!.length * 6.5, r: right, t: base - 11, b: base + 2 };
+    for (const line of document.querySelectorAll(".chart-line")) {
+      const pts = [...line.getAttribute("d")!.matchAll(/[ML]([\d.]+),([\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+      for (let k = 1; k < pts.length; k++) {
+        const [ax, ay] = pts[k - 1], [bx, by] = pts[k];
+        for (let x = Math.max(ax, box.l); x <= Math.min(bx, box.r); x++) {
+          const yy = ay + ((by - ay) * (x - ax)) / (bx - ax || 1);
+          expect(yy < box.t || yy > box.b, `line at ${x},${yy.toFixed(1)} runs through the label`).toBe(true);
+        }
+      }
+    }
+  });
 });
