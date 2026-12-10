@@ -8,6 +8,14 @@ vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => (
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+// jsdom has no PointerEvent, so a pointer would carry no type; a mouse event with a pointer type stands in.
+if (!("PointerEvent" in window)) {
+  class PointerEvent extends MouseEvent {
+    pointerType: string;
+    constructor(type: string, init: PointerEventInit = {}) { super(type, init); this.pointerType = init.pointerType ?? "mouse"; }
+  }
+  Object.assign(window, { PointerEvent });
+}
 const { noteText } = await import("../src/pages/games/words");
 const { headroomWords, sortGames } = await import("../src/pages/games/Library");
 
@@ -146,6 +154,23 @@ describe("Games", () => {
     expect(card()).toMatch(/Hottest\d+°C(\d+ h )?(\d+ min )?in(, \d+°C (under|over) its limit|, at its limit)?$/);
     fireEvent.keyDown(row, { key: "Escape" });
     expect(card()).toBeUndefined();
+  });
+
+  it("shows a square's card on a finger's first tap, and the session on the second", async () => {
+    await openGames();
+    fireEvent.click(await screen.findByRole("button", { name: "Month" }));
+    await screen.findByText("Games this month");
+    fireEvent.click(within(await screen.findByRole("list", { name: "Games" })).getAllByRole("button").find((r) => r.textContent!.includes("Cyberpunk 2077"))!);
+    const heat = await screen.findByRole("region", { name: "When it got hot" });
+    const row = within(within(heat).getByRole("list", { name: "Sessions" })).getAllByRole("button")[0];
+    const square = row.querySelectorAll(".hq")[2];
+    const tap = () => { fireEvent.pointerDown(square, { pointerType: "touch" }); fireEvent.click(square); };
+    tap();
+    // The first tap reads the square, and leaves the chart on the session it was on.
+    expect([...document.querySelectorAll(".tip")].map((c) => c.textContent).join()).toMatch(/Hottest\d+°C20 min in/);
+    expect(row.getAttribute("aria-pressed")).toBe("false");
+    tap();
+    expect(row.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("says the card stayed cool, with no advice, for a game that never got near the limit", async () => {

@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useRef, type CSSProperties, type PointerEvent } from "react";
 import { SQUARE_MIN, type HeatBands, type HeatLevel, type HeatSquare, type HeatTrend, type SessionHeat, type TempSubject } from "@rig/core";
 import { Row, Rows } from "../../components/Rows";
 import { useMarks, type TipContent } from "../../components/Tip";
@@ -92,9 +92,16 @@ function SessionRow({ s, hot, limit, latest, shown, onPick }: { s: SessionHeat; 
     return { title, rows: [{ name: "Hottest", value: temp(q.peak, unit) }], note: `${into}${near}` };
   };
   const m = useMarks({ n: s.squares.length, tip: squareTip });
+  // A finger can't hover, so its first tap on a square only reads it; a tap on the row, or on that square again, shows the session.
+  const firstTap = useRef(false);
+  const tapped = (e: PointerEvent<HTMLButtonElement>) => {
+    const k = [...e.currentTarget.querySelectorAll("[data-mark]")].indexOf(e.target as Element);
+    firstTap.current = e.pointerType !== "mouse" && k >= 0 && k !== m.i;
+  };
   return (
     <li>
-      <button type="button" className="gm-heat-row" aria-pressed={shown} onClick={onPick} {...m.groupProps}>
+      <button type="button" className="gm-heat-row" aria-pressed={shown} {...m.groupProps} onPointerDown={tapped}
+        onClick={() => { if (firstTap.current) firstTap.current = false; else onPick(); }}>
         <span className="gm-heat-when">
           <b>{day(s.from)}</b>
           <span>{s.hotAfter == null ? "Never hot" : s.hotAfter === 0 ? `Hot within ${SQUARE_MIN} min` : `Hot after ${minutes(s.hotAfter)}`}</span>
