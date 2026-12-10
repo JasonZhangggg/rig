@@ -29,8 +29,6 @@ export interface Kit {
   spin?(rotor: THREE.Object3D): void;
   /** The PC's light color, for RGB parts. */
   accent: string;
-  /** Lighter build for the whole-PC view: fewer tiny pieces. */
-  lite?: boolean;
 }
 
 /** Physically based material for the "real" finish and the board view. */
@@ -225,7 +223,9 @@ export function roundRect(w: number, h: number, r: number, cx = 0, cy = 0) {
   s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0);
   return s;
 }
-const circle = (r: number, x = 0, y = 0) => { const p = new THREE.Path(); p.absarc(x, y, r, 0, Math.PI * 2, true); return p; };
+/** A round hole of n straight sides, so a big hole can be smooth and a small one cheap in the same outline. */
+const circle = (r: number, x = 0, y = 0, n = 64) =>
+  new THREE.Path(Array.from({ length: n }, (_, i) => new THREE.Vector2(x + r * Math.cos(-(i / n) * Math.PI * 2), y + r * Math.sin(-(i / n) * Math.PI * 2))));
 
 /** A flat outline (drawn in X and Z) made thick along Y, from y0 up. Lies like a plate on a card's face. */
 export function plateXZ(shape: THREE.Shape, depth: number, y0: number, bevel = 0) {
@@ -251,9 +251,9 @@ function pipes(paths: THREE.Vector3[][], r: number, mat: THREE.Material) {
   const geos: THREE.BufferGeometry[] = [];
   for (const p of paths) {
     const curve = new THREE.CatmullRomCurve3(p, false, "centripetal");
-    geos.push(new THREE.TubeGeometry(curve, Math.max(16, p.length * 10), r, 10, false).toNonIndexed());
+    geos.push(new THREE.TubeGeometry(curve, Math.max(16, p.length * 10), r, 12, false).toNonIndexed());
     for (const end of [p[0], p[p.length - 1]]) {
-      const cap = new THREE.SphereGeometry(r, 10, 6).toNonIndexed();
+      const cap = new THREE.SphereGeometry(r, 12, 6).toNonIndexed();
       cap.translate(end.x, end.y, end.z);
       geos.push(cap);
     }
@@ -286,12 +286,13 @@ export interface FanLook {
 
 /** Blades as one mesh: each a pitched, swept, slightly cupped surface. */
 function bladesGeometry(n: number, r0: number, r1: number, depth: number, sweep: number, fill: number, roundTip: boolean) {
-  const NR = 12, NC = 7;
+  // Rows from root to tip, closer together toward the tip, where the edge curves most and the tip rounds off.
+  const NR = 16, NC = 6;
   const pos: number[] = [], idx: number[] = [];
   for (let b = 0; b < n; b++) {
     const base = (b / n) * Math.PI * 2, start = pos.length / 3;
     for (let i = 0; i <= NR; i++) {
-      const f = i / NR, r = r0 + (r1 - r0) * f;
+      const f = 1 - (1 - i / NR) ** 1.6, r = r0 + (r1 - r0) * f;
       const round = roundTip && f > 0.78 ? Math.sqrt(Math.max(0.12, 1 - ((f - 0.78) / 0.22) ** 2)) : 1;
       const width = ((Math.PI * 2) / n) * fill * (0.7 + 0.3 * f) * round;
       const mid = base + sweep * f * f;
@@ -342,8 +343,8 @@ export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
       const s = roundRect(fw, fh, size * 0.07);
       s.holes.push(circle(R));
       const c = size * 0.058;
-      if (!kit.lite) for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) s.holes.push(circle(size * 0.022, sx * (fw / 2 - c), sy * (fh / 2 - c)));
-      return new THREE.ExtrudeGeometry(s, { depth: ft, bevelEnabled: false, curveSegments: kit.lite ? 20 : 36 });
+      for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) s.holes.push(circle(size * 0.022, sx * (fw / 2 - c), sy * (fh / 2 - c), 12));
+      return new THREE.ExtrudeGeometry(s, { depth: ft, bevelEnabled: false, curveSegments: 8 });
     };
     const front = new THREE.Mesh(flange(), frameMat);
     front.position.z = thick / 2 - ft;
@@ -351,7 +352,7 @@ export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
     back.position.z = -thick / 2;
     g.add(front, back);
     const ductMat = kit.M(look.frame, { rough: 0.6, side: THREE.DoubleSide });
-    const duct = new THREE.Mesh(new THREE.CylinderGeometry(R, R, thick - ft * 2, kit.lite ? 28 : 48, 1, true), ductMat);
+    const duct = new THREE.Mesh(new THREE.CylinderGeometry(R, R, thick - ft * 2, 48, 1, true), ductMat);
     duct.rotation.x = Math.PI / 2;
     g.add(duct);
     for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
@@ -367,7 +368,7 @@ export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
     }
     // Motor housing and the struts that hold it, at the back
     const strutMat = kit.M(look.frame, { rough: 0.6 });
-    const motor = new THREE.Mesh(new THREE.CylinderGeometry(hubR * 0.98, hubR * 0.98, ft * 1.4, 28), strutMat);
+    const motor = new THREE.Mesh(new THREE.CylinderGeometry(hubR * 0.98, hubR * 0.98, ft * 1.4, 36), strutMat);
     motor.rotation.x = Math.PI / 2;
     motor.position.z = -thick / 2 + ft * 0.7;
     g.add(motor);
@@ -379,7 +380,7 @@ export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
       g.add(s);
     }
     if (look.rgb) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(R + size * 0.012, size * 0.01, 6, 64), kit.M(look.rgb, { emissive: look.rgb, ei: 1.6 }));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(R + size * 0.012, size * 0.01, 8, 96), kit.M(look.rgb, { emissive: look.rgb, ei: 1.6 }));
       ring.position.z = thick / 2 + 0.001;
       g.add(ring);
     }
@@ -409,7 +410,7 @@ export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
     // TORX: an arc ties each pair of blade tips together
     for (let i = 0; i < look.blades; i += 2) {
       const a0 = (i / look.blades) * Math.PI * 2 + (look.sweep ?? -0.55) - 0.25;
-      const arc = new THREE.Mesh(new THREE.CylinderGeometry(tipR + 0.003, tipR + 0.003, thick * 0.22, 16, 1, true, a0, (Math.PI * 2 / look.blades) * 1.9), kit.M(look.blade, { rough: 0.5, side: THREE.DoubleSide }));
+      const arc = new THREE.Mesh(new THREE.CylinderGeometry(tipR + 0.003, tipR + 0.003, thick * 0.22, 24, 1, true, a0, (Math.PI * 2 / look.blades) * 1.9), kit.M(look.blade, { rough: 0.5, side: THREE.DoubleSide }));
       arc.rotation.x = Math.PI / 2;
       rotor.add(arc);
     }
@@ -446,7 +447,7 @@ export function fanSpeed(rpm: number, blades: number) {
 function spinBlur(kit: Kit, look: FanLook, r0: number, r1: number, z: number) {
   const m = kit.M(look.blade, { op: 0.72 * (look.bladeOp ?? 1), side: THREE.DoubleSide });
   m.userData.outlineParameters = { visible: false };
-  const disc = new THREE.Mesh(new THREE.RingGeometry(r0, r1, kit.lite ? 40 : 64), m);
+  const disc = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 64), m);
   disc.position.z = -z;
   return disc;
 }
@@ -580,13 +581,13 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
   // Circuit board under the backplate, and the gold fingers in the slot
   const pcbEnd = d.flow ? L * ventFrom : L - 0.03;
   card.add(span(0.015, pcbEnd, -bp - 0.016, -bp, -0.01, Hc - 0.05, kit.M("#141516", { rough: 0.7 }), 0));
-  if (!kit.lite) card.add(span(0.42, 1.31, -bp - 0.015, -bp - 0.001, -0.07, -0.01, kit.M("#c9a24a", { metal: 1, rough: 0.3 }), 0));
+  card.add(span(0.42, 1.31, -bp - 0.015, -bp - 0.001, -0.07, -0.01, kit.M("#c9a24a", { metal: 1, rough: 0.3 }), 0));
 
   // Fin stack: thin aluminum plates across the card, seen through the top edge
   const finTop = -bp - 0.035, finBottom = -T + 0.17;
   const finGeo = new THREE.BoxGeometry(0.004, Math.max(0.05, finTop - finBottom), Hc - 0.1);
   const finAt: THREE.Vector3[] = [];
-  for (let x = 0.14; x < L - 0.06; x += kit.lite ? 0.03 : 0.022) finAt.push(new THREE.Vector3(x, (finTop + finBottom) / 2, Hc / 2));
+  for (let x = 0.14; x < L - 0.06; x += 0.022) finAt.push(new THREE.Vector3(x, (finTop + finBottom) / 2, Hc / 2));
   card.add(instanced(finGeo, kit.M("#c3c7cc", { metal: 0.85, rough: 0.35 }), finAt));
   // Heatpipe bends showing over the top edge
   const pipeMat = kit.M("#d3d6da", { metal: 1, rough: 0.22 });
@@ -630,7 +631,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     f.position.set(cx, -T + 0.08, fanZ);
     card.add(f);
     // A thin lip round each opening
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(fanR, 0.012, 8, 48), look === "strix" ? trimMat : shroudMat);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(fanR, 0.012, 8, 64), look === "strix" ? trimMat : shroudMat);
     lip.rotation.x = Math.PI / 2;
     lip.position.set(cx, -T - 0.002, fanZ);
     card.add(lip);
@@ -649,12 +650,10 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     card.add(new THREE.Mesh(plateXZ(xz([[0.03, 0.03], [0.18, 0.03], [0.1, Hc - 0.03], [0.03, Hc - 0.03]]), 0.012, face - 0.012), armorMat));
     const stripe = kit.M("#9aa0a8", { metal: 0.9, rough: 0.3 });
     card.add(new THREE.Mesh(plateXZ(xz([[L - 0.3, 0.05], [L - 0.27, 0.05], [L - 0.17, Hc - 0.05], [L - 0.2, Hc - 0.05]]), 0.006, face - 0.02), stripe));
-    if (!kit.lite) {
-      const screwMat = kit.M("#c9ccd1", { metal: 1, rough: 0.3 });
-      const sc: THREE.Vector3[] = [];
-      for (const cx of centers) for (const sz of [0.045, Hc - 0.045]) sc.push(new THREE.Vector3(cx - fanR * 0.7, face - 0.004, sz), new THREE.Vector3(cx + fanR * 0.7, face - 0.004, sz));
-      card.add(instanced(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 6), screwMat, sc));
-    }
+    const screwMat = kit.M("#c9ccd1", { metal: 1, rough: 0.3 });
+    const sc: THREE.Vector3[] = [];
+    for (const cx of centers) for (const sz of [0.045, Hc - 0.045]) sc.push(new THREE.Vector3(cx - fanR * 0.7, face - 0.004, sz), new THREE.Vector3(cx + fanR * 0.7, face - 0.004, sz));
+    card.add(instanced(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 12), screwMat, sc));
   } else if (look === "strix") {
     // Silver slashes and a lit stripe across the far end
     for (const x0 of [0.05, L - 0.36]) {
@@ -696,7 +695,10 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     card.add(light);
   }
 
-  for (const piece of card.children.slice(shroudFrom)) if (!piece.userData.open) opensBy(piece, 0, -(wallH + 0.25), 0);
+  // The shroud moves as one piece, so it is drawn as one too.
+  const shroud = new THREE.Group();
+  for (const piece of card.children.slice(shroudFrom)) if (!piece.userData.open) shroud.add(piece);
+  card.add(opensBy(shroud, 0, -(wallH + 0.25), 0));
 
   // Power connector (12V-2x6) on the top edge. The card close-up draws its own plugs, with their pins.
   const pc = gpuPlugAt(s);
@@ -719,9 +721,11 @@ function finShape(tw: number, fw: number, saw: boolean) {
   const teeth = 9, t = 0.016;
   s.moveTo(-tw / 2, -fw / 2);
   s.lineTo(tw / 2, -fw / 2);
-  for (let i = 1; i <= teeth * 2; i++) s.lineTo(tw / 2 - (saw && i % 2 ? t : 0), -fw / 2 + (fw * i) / (teeth * 2));
+  // A straight edge needs no points along it: every fin is drawn, so points that add no shape cost the most here.
+  if (saw) for (let i = 1; i < teeth * 2; i++) s.lineTo(tw / 2 - (i % 2 ? t : 0), -fw / 2 + (fw * i) / (teeth * 2));
+  s.lineTo(tw / 2, fw / 2);
   s.lineTo(-tw / 2, fw / 2);
-  for (let i = 1; i <= teeth * 2; i++) s.lineTo(-tw / 2 + (saw && i % 2 ? t : 0), fw / 2 - (fw * i) / (teeth * 2));
+  if (saw) for (let i = 1; i < teeth * 2; i++) s.lineTo(-tw / 2 + (i % 2 ? t : 0), fw / 2 - (fw * i) / (teeth * 2));
   return s;
 }
 
@@ -730,7 +734,7 @@ function towerCooler(kit: Kit, sp: TowerSpec) {
   // Fins: thin plates parallel to the board, stacked away from it
   const fin = new THREE.ExtrudeGeometry(finShape(sp.tw, sp.fw, sp.saw), { depth: 0.005, bevelEnabled: false });
   const at: THREE.Vector3[] = [];
-  const pitch = kit.lite ? 0.04 : 0.026;
+  const pitch = 0.026;
   for (const tx of sp.towers) for (let z = sp.z0; z <= sp.z1; z += pitch) at.push(new THREE.Vector3(tx, 0, z));
   g.add(instanced(fin, kit.M(sp.fin, { metal: 0.85, rough: 0.36 }), at));
   // A slightly thicker top fin
@@ -754,19 +758,19 @@ function towerCooler(kit: Kit, sp: TowerSpec) {
   // Shown alone, the fans lift clear of the fins.
   const lift = sp.z1 + 0.1 - sp.fanZ + (sp.fanH ?? sp.fanSize) / 2;
   for (const fx of sp.fanAt) {
+    // A fan and the wire clips holding it to the fins lift off together.
+    const unit = new THREE.Group();
     const f = makeFan(kit, sp.fanSize, 0.25, { ...sp.fan, w: sp.fanW, h: sp.fanH });
     f.rotation.y = Math.PI / 2;
     f.position.set(fx, 0, sp.fanZ);
-    g.add(opensBy(f, 0, 0, lift));
-    if (!kit.lite) {
-      // Wire clips holding the fan to the fins
-      const clip = kit.M("#c5c8cc", { metal: 1, rough: 0.3 });
-      for (const sz of [-1, 1]) {
-        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, (sp.fanH ?? sp.fanSize) * 0.8, 6), clip);
-        c.position.set(fx + 0.04, 0, sp.fanZ + sz * ((sp.fanW ?? sp.fanSize) / 2 + 0.012));
-        g.add(opensBy(c, 0, 0, lift));
-      }
+    unit.add(f);
+    const clip = kit.M("#c5c8cc", { metal: 1, rough: 0.3 });
+    for (const sz of [-1, 1]) {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, (sp.fanH ?? sp.fanSize) * 0.8, 8), clip);
+      c.position.set(fx + 0.04, 0, sp.fanZ + sz * ((sp.fanW ?? sp.fanSize) / 2 + 0.012));
+      unit.add(c);
     }
+    g.add(opensBy(unit, 0, 0, lift));
   }
   return g;
 }
@@ -839,7 +843,7 @@ function wraith(kit: Kit, h: number) {
   const shroud = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, h * 0.42, 48, 1, true), kit.M("#141416", { rough: 0.45, side: THREE.DoubleSide }));
   shroud.rotation.x = Math.PI / 2; shroud.position.z = h * 0.72;
   g.add(opensBy(shroud, 0, 0, h * 0.75));
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.025, 8, 64), kit.M("#ffffff", { map: rgbStrip(), emissive: "#ffffff", ei: 1.5, emap: true }));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.025, 10, 96), kit.M("#ffffff", { map: rgbStrip(), emissive: "#ffffff", ei: 1.5, emap: true }));
   ring.position.z = h * 0.93;
   g.add(opensBy(ring, 0, 0, h * 0.75));
   const f = makeFan(kit, 0.98, 0.2, { blades: 7, blade: "#2a2b2e", bladeOp: 0.85, hub: "#141416", sticker: { text: "AMD", bg: "#141416", color: "#e8e8e8" }, sweep: -0.7, fill: 0.85 });
@@ -931,7 +935,9 @@ export function makeRam(kit: Kit, m: MemoryShape) {
       g.add(span(-0.034, 0.034, -L / 2, L / 2, top - 0.012, top + 0.004, kit.M("#c9ccd1", { metal: 1, rough: 0.25, roughMap: brushed([1, 6]) }), 0.004));
     }
   }
-  for (const piece of g.children.slice(shut)) opensBy(piece, 0, 0, H * 0.75);
+  const lid = new THREE.Group();
+  for (const piece of g.children.slice(shut)) lid.add(piece);
+  g.add(opensBy(lid, 0, 0, H * 0.75));
   return g;
 }
 
