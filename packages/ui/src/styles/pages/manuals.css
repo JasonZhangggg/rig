@@ -212,7 +212,7 @@
 .mt { display: grid; gap: 36px; }
 .mt-q { width: 100%; max-width: 480px; }
 .mt-results { margin-top: 10px; }
-.mt-h { margin: 0 0 8px; font: var(--t-section, 600 17px/1.3 var(--font)); letter-spacing: -.012em; }
+.mt-h { margin: 0 0 8px; font: var(--t-section); letter-spacing: -.012em; }
 .mt-error { margin: 0 0 8px; }
 /* Manuals are rows like the drivers under them: no lines between, the whole row lights under the pointer. */
 .mt-list { list-style: none; margin: 0 -8px; padding: 0; }

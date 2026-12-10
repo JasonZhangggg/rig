@@ -27,9 +27,6 @@
 @media (hover: hover) and (pointer: fine) { .btn.ghost:not([aria-pressed="true"], :disabled, [aria-disabled="true"]):hover { background: var(--hover); color: var(--text); } }
 /* A button that stays on, like a view that's showing: a grey fill, the way a picked row is marked. Never inverted. */
 .btn[aria-pressed="true"] { background: var(--sel); border-color: transparent; box-shadow: none; color: var(--text); }
-/* A switch that is on is blue, on every screen, its knob white. The button. prefix outranks pc.css's own rule. */
-button.switch[aria-checked="true"] i { background: var(--accent); box-shadow: none; }
-button.switch[aria-checked="true"] i::after { background: var(--paper); }
 .linkish { padding: 0; border: 0; background: none; color: var(--text); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); cursor: pointer; transition: text-decoration-color 120ms ease; }
 @media (hover: hover) and (pointer: fine) { .linkish:hover { text-decoration-color: currentColor; } }
 

@@ -103,12 +103,8 @@
 
 /* The bar: the greeting in the narrow title voice, a step under other pages' titles, and the verdict under it in ink at
    the size of every page's sub line, so the answer reads before the words round it. One small ink button among quiet words. */
-.f-head h1 { font: var(--t-page-sm, 600 semi-condensed 30px/1.1 var(--font)); letter-spacing: -.03em; }
-.f-head .f-verdict { color: var(--text); font: var(--t-sub, 400 17px/1.4 var(--font)); }
-@media (max-width: 760px) {
-  .f-head h1 { font-size: 26px; }
-  .f-head .f-verdict { font-size: 15px; }
-}
+.f-head h1 { font: var(--t-page-sm); letter-spacing: -.03em; }
+.f-head .f-verdict { color: var(--text); font: var(--t-sub); }
 .f-act { height: 32px; gap: 6px; padding: 0 10px; border-radius: 8px; color: var(--text-2); font: 500 13px/1 var(--font); }
 .f-act svg { width: 16px; height: 16px; color: var(--text-3); }
 .f-act.primary { margin-left: 4px; padding: 0 12px 0 10px; border-radius: 8px; background: var(--primary); color: var(--primary-text); font-weight: 500; }

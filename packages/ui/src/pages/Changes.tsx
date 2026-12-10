@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fixSteps, type AppliedStep, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type StepOutcome } from "@rig/core";
 import { DiffTable, StatusChip } from "../components/common";
-import { applyWord, nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../components/change";
+import { nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../components/change";
 import { TURN_BACK_ON } from "../components/change/native";
 import { Countdown } from "../components/change/Revert";
 import { DayLabel, Row, Rows } from "../components/Rows";
@@ -151,7 +151,7 @@ function Waiting({ fixes, rows, opened }: { fixes: Issue[]; rows: Record<string,
     setReading(i.id);
     opened.current = i.title;
     const steps = fixSteps(i.fix);
-    void review(steps, { by: "you", why: i.title, cta: applyWord(steps.length) }).finally(() => {
+    void review(steps, { by: "you", why: i.title }).finally(() => {
       setReading(null);
       if (!latest().ui.review) opened.current = null;
     });

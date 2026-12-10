@@ -195,9 +195,8 @@
 .part-back svg { width: 16px; height: 16px; }
 /* The verdict: plain words at the size of the line under any page's title, a terracotta dot before them when it needs a
    look, its one next step beside them. */
-.part-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 2px 0 0; color: var(--text-2); font: var(--t-sub, 400 17px/1.4 var(--font)); }
+.part-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 2px 0 0; color: var(--text-2); font: var(--t-sub); }
 .part-status p { margin: 0; }
-@media (max-width: 760px) { .part-status { font-size: 15px; } }
 div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-items: baseline; gap: 8px; color: var(--text); font-weight: 500; }
 :is(div.part-status.is-look p, p.part-status.is-look)::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--look); transform: translateY(-1px); }
 /* The small picture of the part, drawn from the same 3D scene, still. */
