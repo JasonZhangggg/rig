@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { cases } from "@rig/core";
 
 window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
-const { fovFor, insideDrives, soloDistance } = await import("../src/scene");
+const { fovFor, insideDrives, soloDistance, rearFanX, sideFanHeights, IO_CLEARANCE } = await import("../src/scene");
 
 const halfWidth = (aspect: number) => Math.tan((fovFor(aspect) * Math.PI) / 360) * aspect;
 
@@ -34,5 +35,41 @@ describe("drives in the 3D view", () => {
     expect(insideDrives({ drives }).map((x) => x.model)).toEqual(["990 PRO", "ST4000DM004"]);
     // Before the drives are read, the one drive every PC has.
     expect(insideDrives({})).toHaveLength(1);
+  });
+});
+
+describe("case fans in the 3D view", () => {
+  // Scene units are 100 mm. A fan's frame is drawn 0.5 mm proud of its size on each side.
+  const u = (v: number) => v / 100;
+  const half = (fan: number) => (fan + 0.05) / 2;
+  const sizes = Object.entries(cases);
+
+  it("keeps every side fan inside the case, under the top panel", () => {
+    for (const [, c] of sizes) {
+      const fan = u(c.fans.size), H = u(c.h);
+      for (const n of [1, 2, 3]) {
+        const ys = sideFanHeights(n, fan, H);
+        expect(ys).toHaveLength(n);
+        expect(ys[n - 1] + half(fan)).toBeLessThanOrEqual(H - 0.12 + 1e-9);
+        expect(ys[0] - half(fan)).toBeGreaterThan(0.05);
+        // Stacked, not overlapping.
+        for (let i = 1; i < n; i++) expect(ys[i] - ys[i - 1]).toBeGreaterThanOrEqual(2 * half(fan));
+      }
+    }
+  });
+
+  it("puts the rear fan beside the motherboard's rear I/O, not through it, and inside the glass", () => {
+    // The I/O cover stands 32 mm off the board as board3d.ts draws it.
+    const cover = 0.32;
+    for (const [id, c] of sizes) {
+      const fan = u(c.fans.size), W = u(c.w);
+      // The board's surface as the case is drawn (case3d.ts).
+      const surf = c.layout === "dual-chamber" ? W / 2 - 0.95 : W / 2 - 0.24;
+      const x = rearFanX(surf, W, fan);
+      expect(x - half(fan), id).toBeGreaterThanOrEqual(-W / 2 + 0.06 - 1e-9);
+      expect(x + half(fan), id).toBeLessThan(surf - cover);
+      // The full gap wherever the case is wide enough for it.
+      if (W / 2 - 0.06 - 2 * half(fan) >= -surf + IO_CLEARANCE) expect(x + half(fan), id).toBeCloseTo(surf - IO_CLEARANCE, 9);
+    }
   });
 });
