@@ -400,7 +400,8 @@ describe("Ask in Claude", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "AI settings" }));
     expect(await screen.findByRole("region", { name: "AI" })).toBeTruthy();
-  });
+    // It waits in real time for Claude to connect (up to 4 s above), so it gets the room the other waiting tests have.
+  }, 15_000);
 
   it("turns a question asked elsewhere into one to copy into Claude", async () => {
     localStorage.setItem("rig-ai-mode", "mcp");
