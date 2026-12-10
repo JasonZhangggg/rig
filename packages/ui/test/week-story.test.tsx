@@ -87,6 +87,38 @@ describe("The week as a story", () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it("keeps the words on the line close to the limit clear of the bars and flags on a phone", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 19, 9, 0));
+    const width = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth")!;
+    Object.defineProperty(Element.prototype, "clientWidth", { configurable: true, get: () => 320 });
+    try {
+      render(<RigApp client={new DemoClient()} />);
+      await screen.findByText(/Things to look at/i);
+      await open("logs");
+      const story = await screen.findByRole("region", { name: /^A normal week, except/ });
+      const chart = within(story).getByRole("img", { name: "Graphics card temperature, last 7 days" });
+      const label = chart.querySelector<SVGTextElement>(".chart-limit-label")!;
+      const right = Number(label.getAttribute("x")), base = Number(label.getAttribute("y"));
+      // The label's box: about 6.5px a character at 12px, from its baseline up to its cap height.
+      const box = { l: right - label.textContent!.length * 6.5, r: right, t: base - 11, b: base + 2 };
+      // Each bar is drawn from the bottom up: M x bottom V top h width V bottom.
+      for (const bar of chart.querySelectorAll(".ws-bar")) {
+        for (const [, x, b, t, bw] of bar.getAttribute("d")!.matchAll(/M([\d.]+) ([\d.]+)V([\d.]+)h([\d.]+)/g)) {
+          const l = Number(x), r = l + Number(bw), top = Math.min(Number(b), Number(t));
+          expect(r < box.l || l > box.r || top > box.b, `a bar at ${l.toFixed(1)} runs through the label`).toBe(true);
+        }
+      }
+      for (const line of chart.querySelectorAll(".ws-flag line")) {
+        const x = Number(line.getAttribute("x1"));
+        expect(x < box.l || x > box.r, `a flag at ${x.toFixed(1)} runs through the label`).toBe(true);
+      }
+    } finally {
+      Object.defineProperty(Element.prototype, "clientWidth", width);
+      vi.useRealTimers();
+    }
+  });
+
   it("steps through the days with the arrow keys, and Enter opens that day's sensors", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 19, 9, 0));

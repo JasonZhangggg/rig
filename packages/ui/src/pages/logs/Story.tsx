@@ -157,6 +157,15 @@ function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; k
     return out;
   };
   const grid = [20, 25, 40, 50, 100].map(gridAt).find((g) => g.length <= 3) ?? [];
+  // The words on the line close to the limit sit at its right end, or as far right as no bar or flag runs through them.
+  const limitWords = "Close to its limit";
+  const limitAt = (() => {
+    const lw = limitWords.length * 6.5, ly = y(story.hotLine), right = w - pad.r - 4;
+    const blocks = (l: number, r: number) =>
+      story.points.some((p) => p.v != null && y(p.v) < ly - 2 && x(p.t + WINDOW) >= l && x(p.t) <= r) || flags.some((f) => f.x >= l && f.x <= r);
+    for (let e = right; e - lw >= pad.l; e -= 4) if (!blocks(e - lw - 4, e + 2)) return e;
+    return right;
+  })();
   const dayLabel = (d: number, i: number) => {
     if (i === 6) return narrow ? "Now" : "Today";
     const day = new Date(d), name = dateText(day, { weekday: narrow ? "narrow" : "short" });
@@ -229,7 +238,7 @@ function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; k
           <path d={bars.hot} className="ws-bar ws-hot" />
           <line x1={pad.l} x2={w - pad.r} y1={y(story.hotLine)} y2={y(story.hotLine)} className="chart-limit" />
           <text x={pad.l - 6} y={y(story.hotLine) + 4} className="chart-tick ws-hottick" textAnchor="end">{hotDeg}</text>
-          <text x={w - pad.r - 4} y={y(story.hotLine) - 6} className="chart-tick chart-limit-label" textAnchor="end">Close to its limit</text>
+          <text x={limitAt} y={y(story.hotLine) - 6} className="chart-tick chart-limit-label" textAnchor="end">{limitWords}</text>
           <path d={rest} className="ws-rest-line" />
           {restLabels.map((i) => (
             <text key={i} x={x(story.days[i]) + 4} y={y(story.resting[i]!) - 7} className="ws-rest-label">Resting at {temp(story.resting[i], { mark: "degree" })}</text>
