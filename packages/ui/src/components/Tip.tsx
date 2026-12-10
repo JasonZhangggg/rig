@@ -114,11 +114,11 @@ export function useTip() {
  * Where a chart's key moves its pick among n marks or readings: an index, null to clear it, or undefined when the key
  * isn't one a chart takes. Escape with nothing picked is left alone, so it can still close the dialog around the chart.
  */
-function stepKey(key: string, i: number | null, n: number, far = false): number | null | undefined {
+function stepKey(key: string, i: number | null, n: number, far = false, rows = false): number | null | undefined {
   const last = n - 1, by = far ? 10 : 1;
   if (key === "Escape") return i == null ? undefined : null;
-  if (key === "ArrowRight") return i == null ? 0 : Math.min(last, i + by);
-  if (key === "ArrowLeft") return i == null ? last : Math.max(0, i - by);
+  if (key === "ArrowRight" || (rows && key === "ArrowDown")) return i == null ? 0 : Math.min(last, i + by);
+  if (key === "ArrowLeft" || (rows && key === "ArrowUp")) return i == null ? last : Math.max(0, i - by);
   if (key === "Home") return 0;
   if (key === "End") return last;
   return undefined;
@@ -141,7 +141,7 @@ export function useMarks({ n, tip, side = "above", onPick }: { n: number; tip: (
   const on = at != null && at.i < n ? at.i : null;
   const onKeyDown = (e: KeyboardEvent<Element>) => {
     if (e.key === "Enter" && onPick && on != null) { e.preventDefault(); onPick(on); return; }
-    const next = stepKey(e.key, on, n, e.shiftKey);
+    const next = stepKey(e.key, on, n, e.shiftKey, true);
     if (next === undefined) return;
     e.preventDefault();
     setAt(next == null ? null : { i: next, x: null });
@@ -151,7 +151,8 @@ export function useMarks({ n, tip, side = "above", onPick }: { n: number; tip: (
   const el = on != null ? els.current[on] : null;
   if (el && on != null) {
     const box = boxOf(el, side);
-    const x = at!.x ?? box.left + box.width / 2;
+    // Moved by the keys, a row's card sits past the row's end rather than over its middle.
+    const x = at!.x ?? (side === "beside" ? box.left + box.width : box.left + box.width / 2);
     node = <TipCard at={side === "beside" ? { left: x, top: box.top + box.height / 2, width: 0, height: 0, side } : box} tip={tip(on)} />;
   }
   return {

@@ -40,6 +40,22 @@ describe("a chart of marks", () => {
     expect(marks().filter((el) => el.hasAttribute("tabindex"))).toEqual([]);
   });
 
+  it("steps with Down and Up too, for marks that sit in rows", () => {
+    render(<Peaks side="beside" />);
+    fireEvent.keyDown(chart(), { key: "ArrowDown" });
+    fireEvent.keyDown(chart(), { key: "ArrowDown" });
+    expect(card()!.textContent).toBe("TuesdayHottest74°");
+    fireEvent.keyDown(chart(), { key: "ArrowUp" });
+    expect(card()!.textContent).toBe("MondayHottest61°");
+  });
+
+  it("sets a row's card past the row's end when the keys move it, so it doesn't cover the row", () => {
+    render(<Peaks side="beside" />);
+    marks()[0].getBoundingClientRect = () => ({ left: 100, top: 50, width: 200, height: 20, right: 300, bottom: 70, x: 100, y: 50, toJSON: () => ({}) });
+    fireEvent.keyDown(chart(), { key: "ArrowDown" });
+    expect(parseFloat((card() as HTMLElement).style.left)).toBeGreaterThanOrEqual(300);
+  });
+
   it("reads the next or previous mark with Right and Left, and the ends with Home and End", () => {
     render(<Peaks />);
     fireEvent.focus(chart());
