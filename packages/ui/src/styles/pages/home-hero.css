@@ -144,10 +144,10 @@
 /* Cards: white tiles on the grey page, set apart by tone alone as Apple does; their labels quiet, their figures at reading
    size, narrow and semibold as My PC's temperatures are. */
 .dw[data-frame="tile"] { padding: 16px 18px; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
-.dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 { color: var(--text-3); font: 500 12px/16px var(--font); letter-spacing: 0; }
+.dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 { color: var(--text-2); font: 500 12px/16px var(--font); letter-spacing: 0; }
 .dw .pl-figure { margin-top: 8px; gap: 6px; }
 .dw .pl-figure b { font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; }
-.dw .pl-figure span, .dw .pl-figure.look span { color: var(--text-3); font: 400 13px/1 var(--font); }
+.dw .pl-figure span, .dw .pl-figure.look span { color: var(--text-3); font: 400 12px/1 var(--font); }
 /* A card's head: its label and its note share one line, and the figure sits under them. The chart starts 20px lower. */
 .dw .pl-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0 8px; }
 .dw .pl-head .f-faint, .dw .pl-head:has(.pl-figure) .f-faint { order: 1; margin: 0; color: var(--text-3); font: 400 12px/16px var(--font); }
@@ -203,6 +203,21 @@
 .f-store { --st-0: var(--text); --st-1: var(--ink-mid); --st-2: var(--s-dim); }
 .f-store-bar { height: 8px; }
 .f-store-list i { width: 6px; height: 6px; }
+
+/* Home's charts set text in three steps. The label is 12px medium in the second ink (the head, a key). What the data
+   says is 13px medium in ink: names in a pill, a row's day, a row's figures. An axis or a note is 12px regular in the
+   third ink, with figures that line up. Nothing is smaller. */
+.pl-tl-pill { font-size: 13px; }
+.pl-tl-day, .pl-fc-day { color: var(--text); font: 500 13px/1.2 var(--font); }
+.pl-tl-ticks, .pl-axis, .pl-axis .now, .pl-cap-col small, .pl-big-day small, .pl-strip small, .pl-tl-none {
+  color: var(--text-3); font: 400 12px/16px var(--font); font-variant-numeric: tabular-nums;
+}
+.pl-axis { height: 16px; }
+.pl-cap-col.today small, .pl-big-day.today small { color: var(--text); font-weight: 600; }
+.pl-strip > span > b { font: 500 12px/1 var(--font); }
+.pl-stat > span, .bl-fans .pl-stat > span, .pl-stat b small, .bl-fans .pl-stat b small:last-child { color: var(--text-3); font: 400 12px/1.3 var(--font); letter-spacing: 0; }
+.f-ring span { font-size: 12px; }
+.pl-games i { font-size: 12px; }
 
 /* Fans: quiet grey dots, the fastest column in ink. */
 .bl-fans { --s-c: var(--s-dim); --s-a: var(--ink-mid); --s-mark-a: var(--ink-mid); --s-b: var(--ink-mid); }
