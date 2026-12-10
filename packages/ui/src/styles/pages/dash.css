@@ -276,8 +276,8 @@
 .dsec h3 { color: var(--text-3); font: var(--t-cap); }
 .dopt { display: grid; gap: 7px; }
 .dopt-label, .dset legend { color: var(--text); font-size: 13px; font-weight: 500; }
-.dseg { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: calc(var(--r-field) + 2px); background: var(--well); }
-.dseg button { flex: 1 1 auto; min-height: calc(var(--ctl) - 4px); padding: 0 10px; border: 0; border-radius: var(--r-field); background: transparent; color: var(--text-2); font: 500 13px var(--font); white-space: nowrap; cursor: pointer; transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease; }
+.dseg { display: grid; grid-template-columns: var(--cols); gap: 2px; padding: 2px; border-radius: calc(var(--r-field) + 2px); background: var(--well); }
+.dseg button { min-width: 0; min-height: calc(var(--ctl) - 4px); padding: 0 6px; overflow: hidden; text-overflow: ellipsis; border: 0; border-radius: var(--r-field); background: transparent; color: var(--text-2); font: 500 13px var(--font); white-space: nowrap; cursor: pointer; transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease; }
 @media (hover: hover) and (pointer: fine) { .dseg button:not([aria-pressed="true"], :disabled):hover { color: var(--text); } }
 .dseg button[aria-pressed="true"] { background: var(--raised, var(--surface)); color: var(--text); box-shadow: var(--shadow-sm); }
 .dseg button:disabled { cursor: default; opacity: .5; }

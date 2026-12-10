@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useApp } from "../../state";
 import { KINDS, type Dashboard, type Dir, type OptValue, type Spacing, type Tone, type Widget } from "./layout";
 import { sourceItems } from "./widgets";
@@ -8,7 +8,8 @@ function Seg<T extends string>({ label, value, options, onPick, disabled }: { la
   return (
     <div className="dopt">
       <span className="dopt-label" id={id}>{label}</span>
-      <div className="dseg" role="group" aria-labelledby={id}>
+      {/* One row as wide as its words, up to five; six go three to a row, so a long set lines up instead of wrapping ragged. */}
+      <div className="dseg" role="group" aria-labelledby={id} style={{ "--cols": options.length <= 5 ? `repeat(${options.length}, auto)` : "repeat(3, minmax(0, 1fr))" } as CSSProperties}>
         {options.map(([v, text]) => (
           <button key={v} type="button" aria-pressed={v === value} disabled={disabled} onClick={() => onPick(v)}>{text}</button>
         ))}

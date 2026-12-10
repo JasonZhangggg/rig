@@ -55,11 +55,14 @@
 }
 
 /* The views: one small group of icon and word buttons, no outline. What's on is in blue. */
-.f-pc-tools { gap: 0; margin: -4px 0 0 -8px; padding: 0; box-shadow: none; }
+.f-pc-tools { flex-wrap: wrap; gap: 0; margin: -4px 0 0 -8px; padding: 0; box-shadow: none; }
 .f-pc-tools > :is(button, a) { height: 28px; gap: 5px; padding: 0 8px; border-radius: 7px; color: var(--text-3); font: 500 12.5px/1 var(--font); }
 .f-pc-tools svg { width: 14px; height: 14px; }
 .f-pc-tools button[aria-pressed="true"] { background: transparent; color: var(--accent); }
 .f-pc-tools > button + .f-open { margin-left: 0; box-shadow: none; }
+/* Heat view's key: each part's color runs from settled green to red as it nears where it slows itself down. */
+.f-heat-key { flex-basis: 100%; display: flex; align-items: center; gap: 8px; margin: 2px 0 0 8px; color: var(--text-2); font: 500 12px/1.3 var(--font); }
+.f-heat-key i { flex: none; width: 36px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--good), var(--look) 70%, var(--red)); }
 @media (hover: hover) and (pointer: fine) {
   .f-pc-tools button[aria-pressed="true"]:hover { color: var(--accent); background: var(--hover); }
 }
@@ -112,9 +115,9 @@
 .f-head .f-verdict { color: var(--text); font: var(--t-sub); }
 .f-act { height: 32px; gap: 6px; padding: 0 10px; border-radius: 8px; color: var(--text-2); font: 500 13px/1 var(--font); }
 .f-act svg { width: 16px; height: 16px; color: var(--text-3); }
-.f-act.primary { margin-left: 4px; padding: 0 12px 0 10px; border-radius: 8px; background: var(--primary); color: var(--primary-text); font-weight: 500; }
+.f-act.primary { margin-left: 4px; padding: 0 12px 0 10px; border-radius: 8px; background: var(--accent); color: var(--accent-text); font-weight: 500; }
 @media (hover: hover) and (pointer: fine) {
-  .f-act.primary:hover { background: color-mix(in srgb, var(--primary) 84%, var(--surface)); }
+  .f-act.primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
   .f-act:not(.primary):hover { color: var(--text); }
 }
 @media (pointer: coarse) { .f-act { height: 40px; } }
@@ -129,7 +132,8 @@
 .f-block-type { color: var(--text-3); font: 400 12px/1.35 var(--font); }
 .f-block-name { color: var(--text); font: 500 13px/1.35 var(--font); }
 .f-block-temp { color: var(--text-2); font: 500 13px/1 var(--font); font-variant-numeric: tabular-nums; }
-.f-block-temp .f-blip { width: 5px; height: 5px; background: var(--text-3); }
+/* The live dot says how the part is doing: settled green, or red when it needs a look. */
+.f-block-temp .f-blip { width: 5px; height: 5px; background: var(--good); }
 .f-block-temp .f-blip.hot { background: var(--look); }
 .f-block + .f-block { border-top-color: var(--hair); }
 @media (hover: hover) and (pointer: fine) {
@@ -201,7 +205,6 @@
 .pl-tl-pill .pl-tl-dot, .dw[data-frame="open"] .pl-tl-pill .pl-tl-dot { width: 6px; height: 6px; box-shadow: none; }
 
 /* The blue take: Rig's blue as the selective highlight, on the quiet monochrome look. */
-.f-act.primary { background: var(--accent); color: var(--accent-text); }
 .pl-fc-row.today:not(.top) .pl-fc-range { background: var(--accent); }
 .pl-fc-row.today:not(.top) .pl-fc-dot { box-shadow: 0 0 0 1.5px var(--accent); }
 .f-store { --st-0: var(--accent); }

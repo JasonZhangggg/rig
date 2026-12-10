@@ -8,6 +8,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
 import { formatTemp, placeDrives, resolveBuild, type DrivePlace, type PC, type Part, type TempUnit } from "@rig/core";
 import { reducedMotion } from "./appearance";
+import { heatLevel } from "./heat";
 import { createSceneLabels, type LabelPoint } from "./sceneLabels";
 import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, makeCooler, makeFan, makeGpu, makeRam, mm, openUp, realMaterial, span, type Kit, type MakeMat, type MatOpts } from "./parts3d";
 import { makeBoard } from "./board3d";
@@ -1013,9 +1014,8 @@ export function createScene(
     return n.setY(0.12).normalize();
   }
 
-  function heatColor(t: number) {
+  function heatColor(k: number) {
     const th = theme();
-    const k = THREE.MathUtils.clamp((t - 35) / 55, 0, 1);
     const a = new THREE.Color(th.heatCool), b = new THREE.Color(th.heatWarm), c = new THREE.Color(th.heatHot);
     return k < 0.5 ? a.lerp(b, k * 2) : b.lerp(c, (k - 0.5) * 2);
   }
@@ -1032,8 +1032,10 @@ export function createScene(
         m.emissiveIntensity = m.userData.baseEI;
         if (state.heat) {
           if (p && p.temp && !m.userData.glow) {
-            m.emissive.copy(heatColor(p.temp));
-            m.emissiveIntensity = 0.85;
+            const k = heatLevel(p.temp, p.limit);
+            m.emissive.copy(heatColor(k));
+            // A cool part takes a light wash of its color; one near its limit glows.
+            m.emissiveIntensity = 0.4 + 0.45 * k;
           }
         }
         // The part pointed at, or picked, takes the highlight color. A part shown alone needs none.

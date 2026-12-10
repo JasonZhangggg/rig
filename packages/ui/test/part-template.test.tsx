@@ -97,12 +97,12 @@ describe("The graphics card", () => {
     const lede = await waitFor(() => { const l = document.querySelector(".part-lede .lede"); expect(l?.textContent).toMatch(/hottest this week/); return l!; });
     const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
     expect(tabs).toEqual(["Ports", "Heat", "Specs", "Manual"]);
-    // One sentence carries the reading now, the load and the week's hottest; the limit is a quiet fact beside it.
+    // One sentence carries the reading now, the load and the week's hottest; the bar under it marks the limit.
     expect(lede.textContent).toMatch(/^\d+°C now, (mostly resting|light work|busy|working flat out) at \d+% load\. Its hottest this week was 90°C, /);
     // Past its limit is said in words, not only by the figure's color.
     expect(lede.textContent).toMatch(/, past the 88°C where it slows itself down\.$/);
-    // The limit by one name, and no idle clock beside it.
-    expect([...document.querySelectorAll(".part-lede .fact dt")].map((l) => l.textContent)).toEqual(["Slows down at"]);
+    // No block of facts beside it repeating the limit, and no idle clock.
+    expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
     // The small heat line names its cool end and the limit.
     expect(document.querySelector(".part-hl-ends")?.textContent).toMatch(/°C88°C limit$/);
     // The tabs come before the 3D view in the page, so they're in reach without scrolling past it.
@@ -127,9 +127,9 @@ describe("The processor", () => {
   it("says its room in one line and reads temperature, load and fan once each", async () => {
     await openPart(/^Processor and cooler/);
     expect(screen.getByText(/^\d+° to spare (at its hottest|now)$/)).toBeTruthy();
-    // The temperature and load in the sentence, the fan once, among the facts.
-    expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^\d+°C now, .+ at \d+% load\./);
-    expect([...document.querySelectorAll(".part-lede .fact dt")].map((l) => l.textContent)).toEqual(["Slows down at", "Fan", "Speed now"]);
+    // The temperature, load, speed and fan in one sentence, with no block of facts beside it.
+    expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^\d+°C now, .+ at \d+% load, running at [\d.]+ GHz with its fan at [\d,]+ rpm\./);
+    expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
     expect(screen.getAllByText(/ rpm$/)).toHaveLength(1);
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Heat", "Manual"]);
     expect(screen.queryByText(/3D shape from its size/)).toBeNull();
