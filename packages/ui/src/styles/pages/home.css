@@ -632,7 +632,7 @@
 .pl-tl-bar::after, .f-rows-meter::after, .f-store-bar i::after { content: ""; position: absolute; inset: -6px 0; }
 .f-store-bar i { position: relative; }
 .pl-cap-col, .pl-big-day, .pl-strip > span, .pl-dots > g, .pl-bars > span, .pl-rings > li, .pl-tl-pill, .pl-tl-bar,
-.f-hparts > li, .f-store-bar i, .f-live-list > li { transition: opacity 150ms ease; }
+.f-hparts > li, .f-store-bar i, .f-live-list > li { transition: opacity 120ms ease; }
 .f-ring[tabindex] { border-radius: 50%; }
 .f-hnum[tabindex] { border-radius: var(--r-sm); }
 .f-ring[tabindex]:focus-visible, .f-hnum[tabindex]:focus-visible { outline-offset: 4px; }
@@ -646,7 +646,7 @@
   .pl-tl-rows:has(:is(.pl-tl-pill, .pl-tl-bar):hover) :is(.pl-tl-pill, .pl-tl-bar):not(:hover),
   .f-hparts:has(> li:hover) > li:not(:hover),
   .f-store-bar:has(> i:hover) > i:not(:hover),
-  .f-live[data-style="meters"] .f-live-list:has(> li:hover) > li:not(:hover) { opacity: .45; }
+  .f-live[data-style="meters"] .f-live-list:has(> li:hover) > li:not(:hover) { opacity: .45; transition-duration: 0s; }
   .f-ring:hover .tr, .f-store-ring:hover .tr { stroke: var(--line-strong); }
   .f-hnum[tabindex]:hover i { box-shadow: 0 0 0 1px var(--line-strong); }
   .f-rows-meter:hover { background: var(--line-strong); }
@@ -669,7 +669,7 @@
    hot, the calm data color otherwise, grey for a background task. It reads without a key. */
 .bl-days { height: 100%; }
 .dd { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 -8px; padding: 0; list-style: none; }
-.dd-day { flex: 1 1 0; min-height: 30px; max-height: 64px; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 8px; border-radius: var(--r-sm); transition: opacity 150ms ease; }
+.dd-day { flex: 1 1 0; min-height: 30px; max-height: 64px; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 8px; border-radius: var(--r-sm); transition: opacity 120ms ease; }
 .dd-name { color: var(--text-3); font: var(--t-label); }
 .dd-day.today .dd-name { color: var(--text); font-weight: 600; }
 .dd-run { min-width: 0; display: flex; align-items: center; gap: 10px; }
@@ -695,7 +695,7 @@
 @keyframes dd-rise { from { transform: scaleX(.3); opacity: 0; } }
 @keyframes dd-in { from { opacity: 0; } }
 @media (hover: hover) and (pointer: fine) {
-  .dd:has(> .dd-day:hover) > .dd-day:not(:hover) { opacity: .5; }
+  .dd:has(> .dd-day:hover) > .dd-day:not(:hover) { opacity: .45; transition-duration: 0s; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dd-day { transition: none; }
