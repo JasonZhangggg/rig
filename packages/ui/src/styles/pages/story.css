@@ -19,6 +19,8 @@
 .ws-sw.ws-game { background: var(--s-a); }
 .ws-plot { width: 100%; min-width: 0; }
 .ws-plot svg { display: block; overflow: visible; }
+/* A day with a log to open is a way in; elsewhere the pointer stays as it is. */
+.ws-plot svg[data-pick] { cursor: pointer; }
 /* Two greys: desktop light, games ink. A bar's end past the line close to the limit is the one "ran hot" red. */
 .ws-bar.ws-desk { fill: var(--data-2); }
 .ws-bar.ws-game { fill: var(--s-a); }

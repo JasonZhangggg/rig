@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { graphicsWord, insightContext, type PC, weekStory, type StoryMark, type WeekStory as Story } from "@rig/core";
 import { ChartNote } from "../../chart";
 import { useScrub } from "../../components/Tip";
@@ -21,8 +21,11 @@ const flagText = (m: StoryMark, temp: Temp) => m.label.replace("{temp}", m.temp 
 /** A link to a log says what it opens: a closer look Rig took by itself, or a recording. */
 const lookWord = (id: string) => (id.startsWith("bg-a-") ? "Closer look" : "Recording");
 
-/** The week on one screen: a sentence on what stood out, a quiet list of figures against the week before, the week's chart and what happened. */
-export function WeekStory() {
+/**
+ * The week on one screen: a sentence on what stood out, a quiet list of figures against the week before, the week's chart
+ * and what happened. `openDay` is the way to a day's sensors, given the day's start, or null where that day has no log.
+ */
+export function WeekStory({ openDay }: { openDay?: (day: number) => (() => void) | null }) {
   const pc = useStillPC();
   const read = useHistoryRead("30d");
   const eventRead = useEventsRead();
@@ -55,7 +58,7 @@ export function WeekStory() {
           ]} />
         )}
       </div>
-      {story.points.length > 0 ? <WeekChart story={story} temp={temp} kind={pc.kind} /> : <ChartNote>{`Nothing logged on ${pc.name} in the last 7 days.`}</ChartNote>}
+      {story.points.length > 0 ? <WeekChart story={story} temp={temp} kind={pc.kind} openDay={openDay} /> : <ChartNote>{`Nothing logged on ${pc.name} in the last 7 days.`}</ChartNote>}
       {story.marks.length > 0 && (
         <Rows label="What happened this week">
           {[...story.marks].reverse().map((m) => (
@@ -102,7 +105,7 @@ function placeFlags(marks: StoryMark[], x: (t: number) => number, value: (t: num
   return out;
 }
 
-function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["kind"] }) {
+function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; kind: PC["kind"]; openDay?: (day: number) => (() => void) | null }) {
   const [ref, w] = useWidth<HTMLDivElement>(900);
   const narrow = w < 560;
   const rowH = 18;
@@ -171,11 +174,14 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
     return { top, games: gameWindows * (WINDOW / MIN) };
   }), [story]);
   const scrub = useScrub({
-    n: 7, w, h, x: (i) => (x(story.days[i]) + x(story.days[i] + DAY)) / 2, y: (i) => (perDay[i].top == null ? null : y(perDay[i].top!)),
+    // The card sits beside the day, level with the middle of the plot, so the flags' words over the bars stay in view.
+    n: 7, w, h, x: (i) => (x(story.days[i]) + x(story.days[i] + DAY)) / 2, y: () => top + ph / 2,
     tip: (i) => {
       const { top, games } = perDay[i];
       const title = i === 6 ? "Today" : dateText(new Date(story.days[i]), { weekday: "short", month: "short", day: "numeric" });
-      if (top == null) return { title, note: "Nothing logged" };
+      // What the flags over that day say, so the keys reach them too.
+      const happened = story.marks.filter((m) => m.t >= story.days[i] && m.t < story.days[i] + DAY).map((m) => flagText(m, temp));
+      if (top == null) return { title, note: happened.length ? happened.join(". ") : "Nothing logged" };
       const under = Math.round(story.limit - top);
       return {
         title,
@@ -184,11 +190,23 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
           ...(story.resting[i] != null ? [{ name: "Resting", value: temp(story.resting[i], { mark: "degree" }) }] : []),
           ...(games > 0 ? [{ name: "Played", value: played(games) }] : []),
         ],
-        note: top < story.hotLine ? undefined : under > 0 ? `${temp(under, { delta: true, mark: "degree" })} under its limit` : under === 0 ? "At its limit" : `${temp(-under, { delta: true, mark: "degree" })} over its limit`,
+        note: [
+          top < story.hotLine ? null : under > 0 ? `${temp(under, { delta: true, mark: "degree" })} under its limit` : under === 0 ? "At its limit" : `${temp(-under, { delta: true, mark: "degree" })} over its limit`,
+          ...happened,
+        ].filter(Boolean).join(". ") || undefined,
       };
     },
   });
   const on = scrub.i;
+  // A day opens its sensors on Enter or a click. A finger's first tap on a day only shows its card; a second one goes.
+  const pick = on != null && openDay ? openDay(story.days[on]) : null;
+  const tapped = useRef<{ was: number | null; mouse: boolean }>({ was: null, mouse: true });
+  const picking = {
+    "data-pick": pick ? "" : undefined,
+    onKeyDown: (e: KeyboardEvent<SVGSVGElement>) => { if (e.key === "Enter" && pick) { e.preventDefault(); pick(); } else scrub.svgProps.onKeyDown(e); },
+    onPointerDown: (e: PointerEvent<SVGSVGElement>) => { tapped.current = { was: on, mouse: e.pointerType === "mouse" }; scrub.svgProps.onPointerDown(e); },
+    onClick: () => { if (pick && (tapped.current.mouse || tapped.current.was === on)) pick(); },
+  };
 
   return (
     <div className="ws-chart">
@@ -198,7 +216,7 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
         <li><i className="ws-sw ws-game" />Games</li>
       </ul>
       <div ref={ref} className="ws-plot">
-        <svg width={w} height={h} role="img" aria-label={`${story.subject === "gpu" ? graphicsWord(kind) : "Processor"} temperature, last 7 days`} {...scrub.svgProps}>
+        <svg width={w} height={h} role="img" aria-label={`${story.subject === "gpu" ? graphicsWord(kind) : "Processor"} temperature, last 7 days`} {...scrub.svgProps} {...picking}>
           {on != null && <rect x={x(story.days[on])} y={top - 4} width={x(story.days[on] + DAY) - x(story.days[on])} height={base - top + 4} className="ws-day-on" />}
           {grid.map((v) => (
             <g key={v}>

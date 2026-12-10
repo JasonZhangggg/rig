@@ -87,6 +87,28 @@ describe("The week as a story", () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it("steps through the days with the arrow keys, and Enter opens that day's sensors", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 19, 9, 0));
+    try {
+      render(<RigApp client={new DemoClient()} />);
+      await screen.findByText(/Things to look at/i);
+      await open("logs");
+      const readings = await screen.findByRole("region", { name: "Readings" });
+      const story = await within(readings).findByRole("region", { name: /^A normal week, except/ });
+      const chart = within(story).getByRole("img", { name: "Graphics card temperature, last 7 days" });
+      expect(chart.getAttribute("tabindex")).toBe("0");
+      fireEvent.keyDown(chart, { key: "ArrowLeft" });
+      expect(document.querySelector(".tip")!.textContent).toMatch(/^Today/);
+      fireEvent.keyDown(chart, { key: "ArrowLeft" });
+      // Yesterday's card says what happened that day too, as the flags over the chart do.
+      expect(document.querySelector(".tip")!.textContent).toMatch(/^Wed, Nov 18Hottest9\d°.*driver reset/);
+      fireEvent.keyDown(chart, { key: "Enter" });
+      expect(await within(readings).findByRole("heading", { name: "Yesterday" })).toBeTruthy();
+      expect(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Day" }).getAttribute("aria-pressed")).toBe("true");
+    } finally { vi.useRealTimers(); }
+  });
+
   it("follows the temperature unit picked in Settings", async () => {
     // The demo week depends on today's date, so pin it like the test above.
     vi.useFakeTimers({ toFake: ["Date"] });

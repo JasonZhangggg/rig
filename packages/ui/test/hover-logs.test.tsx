@@ -65,7 +65,7 @@ describe("hover cards in Logs", () => {
       let found = false;
       for (let i = 0; i < 7 && !found; i++) {
         fireEvent.keyDown(chart, { key: i === 0 ? "Home" : "ArrowRight" });
-        found = /\d+° (under|over) its limit$|At its limit$/.test(text());
+        found = /\d+° (under|over) its limit(\.|$)|At its limit(\.|$)/.test(text());
       }
       expect(found).toBe(true);
       fireEvent.keyDown(chart, { key: "Escape" });
