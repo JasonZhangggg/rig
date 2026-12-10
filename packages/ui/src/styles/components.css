@@ -43,7 +43,7 @@
 .chip:is(.warn, .bad) { color: var(--text); }
 .chip.warn::before { background: var(--look); }
 .chip.bad::before { background: var(--red); }
-.chip.info { color: var(--info); }
+.chip.info { color: var(--text-2); }
 
 /* Words that pick (a .seg set of choices, the counts over a list, Logs' Now, Upgrades' makers): words in a row, the
    picked one in ink and underlined, as a tab is. No track, no raised chip, no grey box, so a row of options never
@@ -230,7 +230,7 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .pal-badge.bad::before { background: var(--red); }
 .pal-badge.ok { color: var(--ok); }
 .pal-badge.ok::before { background: var(--good-mark); }
-.pal-badge.info { color: var(--info); }
+.pal-badge.info { color: var(--text-2); }
 .pal-badge.muted::before { display: none; }
 .pal-empty { padding: 16px 10px 6px; color: var(--text-2); font-size: 13px; }
 /* What the keys do, quiet along the bottom. */

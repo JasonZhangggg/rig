@@ -180,6 +180,11 @@ describe("one colour, one meaning", () => {
     }
   });
 
+  it("keeps the accent off info chips, and washes a manual's search hit in it as a selection", () => {
+    expect(ruled("components.css", ".chip.info", "color")).toBe("var(--text-2)");
+    expect(ruled("components.css", ".pal-badge.info", "color")).toBe("var(--text-2)");
+    expect(ruled("pages/manuals.css", ".mn-snippet mark", "background")).toMatch(/var\(--accent\)/);
+  });
 });
 
 /** Settings shows one section at a time: Appearance, from the Settings sidebar, with More options open. */

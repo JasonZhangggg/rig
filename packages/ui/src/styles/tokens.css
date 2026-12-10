@@ -58,11 +58,9 @@
   --h-pink: #6C88A8; --h-pink-text: #3F5C78;
   --h-yellow: #2A3F7A; --h-yellow-text: #2A3F7A;
   --h-gray: #5A5A5F; --h-gray-text: #48484C;
-  --h-blue-tint: color-mix(in srgb, var(--h-blue) 14%, transparent);
   --h-indigo-tint: color-mix(in srgb, var(--h-indigo) 14%, transparent);
   --h-teal-tint: color-mix(in srgb, var(--h-teal) 14%, transparent);
   --h-green-tint: color-mix(in srgb, var(--h-green) 14%, transparent);
-  --h-yellow-tint: color-mix(in srgb, var(--h-yellow) 14%, transparent);
   --h-red-tint: color-mix(in srgb, var(--h-red) 14%, transparent);
   --h-pink-tint: color-mix(in srgb, var(--h-pink) 14%, transparent);
   --h-gray-tint: color-mix(in srgb, var(--h-gray) 14%, transparent);
@@ -86,7 +84,6 @@
   --expected: var(--h-gray);
   --ok: var(--good-text); --ok-bg: var(--good-bg);
   --warn: var(--look-text); --warn-bg: var(--look-bg);
-  --info: var(--h-blue-text); --info-bg: var(--h-blue-tint);
   /* A problem, and a change that can't be undone, or not for sure. */
   --red: #B3190F; --red-text: #9C1A12; --red-bg: color-mix(in srgb, var(--red) 12%, var(--surface));
   /* A figure on a status solid, like a pin's number: black on the mid-tones, white on red. */
