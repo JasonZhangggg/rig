@@ -66,3 +66,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) { .trange-pin, .trange-track > i, .trange-track > .trange-mark { transition: none; } }
+
+/* The heat line (components/HeatLine.tsx), the ribbon in one line: a Tab stop with the charts' focus ring. */
+.hl:focus { outline: none; }
+.hl:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }

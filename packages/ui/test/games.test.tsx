@@ -182,6 +182,21 @@ describe("Games", () => {
     expect(peak.querySelector(".fact-note")!.textContent).toMatch(/[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+/);
   });
 
+  it("reads the game's heat line from the keyboard: its hottest, its usual and its limit", async () => {
+    await openGames();
+    fireEvent.click(within(await screen.findByRole("list", { name: "Games" })).getAllByRole("button").find((r) => r.textContent!.includes("Cyberpunk 2077"))!);
+    const line = await screen.findByRole("img", { name: /^Peaked at \d+°C/ });
+    expect(line.getAttribute("tabindex")).toBe("0");
+    // The session chart below holds its own card on the peak, so this one is the card that names the line's marks.
+    const cards = () => [...document.querySelectorAll(".tip")].map((c) => c.textContent!).filter((c) => c.startsWith("Hottest"));
+    expect(cards()).toEqual([]);
+    fireEvent.focus(line);
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0]).toMatch(/^Hottest\d+°CMost of the time\d+°CSlows down at88°C$/);
+    fireEvent.blur(line);
+    expect(cards()).toEqual([]);
+  });
+
   it("says no games are recorded yet on a PC without history", async () => {
     const client = new DemoClient();
     client.history = async () => [];
