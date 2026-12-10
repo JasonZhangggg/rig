@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import postcss, { type Rule } from "postcss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import {
@@ -17,11 +18,38 @@ vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
 
-const tokensCss = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/styles/tokens.css"), "utf8");
+const styles = join(dirname(fileURLToPath(import.meta.url)), "../src/styles/");
+const tokensCss = readFileSync(join(styles, "tokens.css"), "utf8");
 const darkCss = tokensCss.slice(tokensCss.indexOf(':root[data-theme="dark"]'));
 const shipped = (name: string, css = tokensCss) => css.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`))?.[1];
 const shippedDark = (name: string) => shipped(name, darkCss);
 const applied = (name: string) => document.documentElement.style.getPropertyValue(name);
+
+/** The custom properties one rule of tokens.css sets. */
+function declared(selector: string) {
+  const out: Record<string, string> = {};
+  postcss.parse(tokensCss).walkRules((r) => { if (r.selector === selector && r.parent?.type === "root") r.walkDecls((d) => { out[d.prop] = d.value; }); });
+  return out;
+}
+const lightTokens = declared(":root");
+const themeTokens = { light: lightTokens, dark: { ...lightTokens, ...declared(':root[data-theme="dark"]') } };
+/** A token as it reaches the screen before the app starts: its var() chain followed to a hex value, or the var() it
+ *  ends on when that chain leaves the tokens. */
+function resolved(name: string, theme: "light" | "dark") {
+  const t = themeTokens[theme];
+  let v = t[name];
+  for (let m = v?.match(/^var\((--[\w-]+)\)$/); m && t[m[1]]; m = v.match(/^var\((--[\w-]+)\)$/)) v = t[m[1]];
+  return v;
+}
+/** What a stylesheet's last plain rule for a selector sets a property to, as the page would apply it. */
+function ruled(file: string, selector: string, prop: string) {
+  let v: string | undefined;
+  postcss.parse(readFileSync(join(styles, file), "utf8")).walkDecls(prop, (d) => {
+    const rule = d.parent as Rule;
+    if (rule.type === "rule" && rule.parent?.type === "root" && rule.selectors.includes(selector)) v = d.value;
+  });
+  return v;
+}
 
 describe("contrast helper", () => {
   it("measures WCAG contrast", () => {
@@ -120,12 +148,38 @@ describe("the 3D PC", () => {
     }
   });
 
+  // Heat ran to the problem red, so a part near its limit read as a fault. It now runs from fine to worth a look.
   it("takes heat from the status colors and keeps its own light brass", () => {
-    const t = sceneThemeFor(defaultAppearance);
-    expect(t.heatWarm).toBe(statusOf(defaultAppearance).look.solid);
-    expect(t.heatHot).toBe(statusOf(defaultAppearance).problem.solid);
+    const t = sceneThemeFor(defaultAppearance), s = statusOf(defaultAppearance);
+    expect(t.heatCool).toBe(s.good.solid);
+    expect([t.heatWarm, t.heatHot]).not.toContain(s.problem.solid);
     expect(luminance(t.accent!)).toBeGreaterThan(0.4);
   });
+});
+
+// Each colour meant two or three things: one red was "needs a look", "ran hot" and a limit, a second red a problem, and
+// the two read as one; the accent blue was a button, the Health ring and a heat line's dot; a game took the processor's
+// blue, and the game that ran hot took memory's teal, so it read as fine. Now each colour has one meaning.
+describe("one colour, one meaning", () => {
+  const both = ["light", "dark"] as const;
+
+  it("draws worth a look and a problem in two colours anyone can tell apart, in light and dark", () => {
+    for (const theme of both) {
+      const s = statusOf({ ...defaultAppearance, theme });
+      expect(leastDifference(s.look.solid, s.problem.solid), theme).toBeGreaterThanOrEqual(15);
+      expect(resolved("--look", theme), theme).toBe(s.look.solid);
+      expect(resolved("--red", theme), theme).toBe(s.problem.solid);
+    }
+  });
+
+  it("draws running hot, a limit and the 3D view's hottest heat in the worth-a-look colour, so red only means a problem", () => {
+    for (const theme of both) {
+      expect(resolved("--hot", theme), theme).toBe(resolved("--look", theme));
+      const s = statusOf({ ...defaultAppearance, theme }), heat = sceneThemeFor({ ...defaultAppearance, theme });
+      expect([heat.heatCool, heat.heatHot], theme).toEqual([s.good.solid, s.look.solid]);
+    }
+  });
+
 });
 
 /** Settings shows one section at a time: Appearance, from the Settings sidebar, with More options open. */
