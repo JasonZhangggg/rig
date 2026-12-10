@@ -5,6 +5,7 @@
 mod args;
 mod payload;
 mod progress;
+mod theme;
 mod version;
 #[cfg(windows)]
 mod app;

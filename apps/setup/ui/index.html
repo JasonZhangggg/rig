@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Paints the page's very first frame in the system's light or dark, before the styles below apply. -->
+<meta name="color-scheme" content="light dark">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rig Setup</title>
 <!--
@@ -24,8 +26,8 @@
 :root {
   --font: "IBM Plex Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* The values of packages/ui/src/styles/tokens.css: a light grey ground, a white panel, Rig's blue for the one main
-     button and the focus ring, graphite for a switch that's on and the progress bar, green for done, red for needs a
-     look and for what can't be undone. */
+     button, a switch that's on and the focus ring, graphite for the progress bar, green for done, red for needs a look
+     and for what can't be undone. */
   --ground: #F5F5F7;
   --surface: #FFFFFF;
   --line: #E3E3E3;
@@ -51,7 +53,7 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light;
 }
-/* Windows in dark mode: the app's dark tokens. The switch and the bar turn light. */
+/* Windows in dark mode: the app's dark tokens. The blue lightens and the bar turns light. */
 @media (prefers-color-scheme: dark) {
   :root {
     --ground: #000000;
@@ -125,10 +127,12 @@ button.row { width: 100%; border: 0; text-align: left; cursor: pointer; }
 /* The box clips anything outside a row, so a row's ring sits just inside it, rounded to the box's corner. */
 button.row:focus-visible { outline-offset: -2px; border-radius: calc(var(--r) - 1px); }
 
-.switch { position: relative; width: 40px; height: 24px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); transition: background-color .18s ease; }
+/* Off, the track carries a ring in the text fields' edge grey, so it stands 3:1 off the panel, as the app's
+   does. On, it's the app's blue with the white knob, as Settings' switches are. */
+.switch { position: relative; width: 40px; height: 24px; flex: none; border-radius: var(--r-pill); background: var(--line-strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-3) 76%, transparent); transition: background-color .18s ease, box-shadow .18s ease; }
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--paper); box-shadow: var(--shadow-knob); transition: transform .18s var(--ease-out); }
-[aria-checked="true"] > .switch { background: var(--primary); }
-[aria-checked="true"] > .switch::after { background: var(--primary-text); transform: translateX(16px); }
+[aria-checked="true"] > .switch { background: var(--accent); box-shadow: none; }
+[aria-checked="true"] > .switch::after { transform: translateX(16px); }
 
 .meter { height: 6px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
 /* The fill is always full width and slides in from the left, so the bar moves on the GPU and keeps its round end. */
@@ -337,12 +341,24 @@ document.getElementById("x").onclick = () => send("close");
 document.querySelector(".bar").addEventListener("mousedown", (e) => {
   if (e.button === 0 && !e.target.closest("button")) send("drag");
 });
+/** The step's main button (Install, Uninstall, Open Rig, Try again), if it has one that works now. */
+function mainButton() {
+  const b = document.querySelector(".foot .btn.primary, .foot .btn.danger");
+  return b && !b.disabled ? b : null;
+}
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && view && view.screen !== "working") send("close");
   // Enter picks the main button, unless another button has focus.
   if (e.key === "Enter" && !(document.activeElement && document.activeElement.tagName === "BUTTON")) {
-    const main = document.querySelector(".foot .btn.primary, .foot .btn.danger");
-    if (main && !main.disabled) { e.preventDefault(); main.click(); }
+    const main = mainButton();
+    if (main) { e.preventDefault(); main.click(); }
+  }
+  // The first Tab goes to the main button, not to Minimize at the top of the page: from the page itself, as when the
+  // window opens, and from a new screen's heading. Shift+Tab and every Tab after that go in the page's own order.
+  if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    const a = document.activeElement;
+    const main = mainButton();
+    if (main && (!a || a === document.body || a === document.querySelector("main h1"))) { e.preventDefault(); main.focus(); }
   }
   // A browser's own keys (reload, print, find, zoom) do nothing in a setup window.
   if (e.key === "F5" || e.key === "F3" || e.key === "F7" || ((e.ctrlKey || e.metaKey) && /^[prfgjuso+=\-0]$/i.test(e.key))) e.preventDefault();

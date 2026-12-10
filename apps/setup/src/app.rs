@@ -9,7 +9,7 @@ use tao::dpi::{LogicalSize, PhysicalPosition};
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::platform::windows::{IconExtWindows, WindowBuilderExtWindows, WindowExtWindows};
-use tao::window::{Icon, WindowBuilder};
+use tao::window::{Icon, Theme, WindowBuilder};
 use wry::{WebContext, WebViewBuilder, WebViewBuilderExtWindows};
 
 use crate::args::{self, Mode};
@@ -17,11 +17,10 @@ use crate::payload::{self, Payload};
 use crate::progress::Step;
 use crate::version;
 use crate::sys;
+use crate::theme;
 use crate::work;
 
 const PAGE: &str = include_str!(concat!(env!("OUT_DIR"), "/index.html"));
-/// --ground in packages/ui/src/styles/tokens.css, the page's own ground, so the window never flashes another colour.
-const BG: (u8, u8, u8, u8) = (0xF5, 0xF5, 0xF7, 0xFF);
 
 enum Kind {
     Install(Payload),
@@ -193,6 +192,10 @@ fn window(kind: Kind, exe: &Path) -> i32 {
         .with_window_icon(Icon::from_resource(1, None).ok())
         .build(&event_loop);
     let Ok(window) = built else { return without_a_window(&kind, exe) };
+    // Windows' light or dark, as the page picks it, so the window and the webview start on the page's own ground and
+    // a dark PC never sees a light frame while the page loads.
+    let bg = theme::ground(window.theme() == Theme::Dark);
+    window.set_background_color(Some(bg));
     sys::round_corners(window.hwnd());
     if let Some(m) = window.current_monitor().or_else(|| event_loop.primary_monitor()) {
         let (ms, mp, ws) = (m.size(), m.position(), window.outer_size());
@@ -206,7 +209,7 @@ fn window(kind: Kind, exe: &Path) -> i32 {
     let to_loop = proxy.clone();
     let built = WebViewBuilder::new_with_web_context(&mut context)
         .with_html(PAGE)
-        .with_background_color(BG)
+        .with_background_color(bg)
         .with_devtools(false)
         .with_hotkeys_zoom(false)
         .with_browser_accelerator_keys(false)
