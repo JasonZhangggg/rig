@@ -679,7 +679,6 @@
 .dd-day.bg .dd-bar { background: var(--s-c); opacity: .55; }
 .dd-run b { min-width: 0; overflow: hidden; color: var(--text); font: 500 13px/1.3 var(--font); letter-spacing: -.01em; white-space: nowrap; text-overflow: ellipsis; }
 .dd-day.bg .dd-run b { color: var(--text-3); font-weight: 400; }
-.dd-run small { flex: none; color: var(--text-3); font: 400 12px/1.3 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dd-none { color: var(--text-3); font: 400 13px/1.3 var(--font); }
 .dd-hi { min-width: 44px; display: inline-flex; justify-content: flex-end; align-items: center; color: var(--text); font: 600 14px/1 var(--font); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .dd-day.hot .dd-hi { color: var(--warn); }
@@ -692,7 +691,7 @@
 .dash[data-cols="1"] .dd-bar { width: max(6px, calc(var(--w) * 38%)); }
 /* The bars draw once, a day after a day, from the left, and their figures follow. */
 .dd.grow .dd-bar { transform-origin: 0 50%; animation: dd-rise 280ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 35ms); }
-.dd.grow .dd-run :is(b, small), .dd.grow .dd-hi { animation: dd-in 240ms ease-out backwards; animation-delay: calc(var(--i) * 35ms + 180ms); }
+.dd.grow .dd-run b, .dd.grow .dd-hi { animation: dd-in 240ms ease-out backwards; animation-delay: calc(var(--i) * 35ms + 180ms); }
 @keyframes dd-rise { from { transform: scaleX(.3); opacity: 0; } }
 @keyframes dd-in { from { opacity: 0; } }
 @media (hover: hover) and (pointer: fine) {
@@ -700,7 +699,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .dd-day { transition: none; }
-  .dd.grow .dd-bar, .dd.grow .dd-run :is(b, small), .dd.grow .dd-hi { animation: none; }
+  .dd.grow .dd-bar, .dd.grow .dd-run b, .dd.grow .dd-hi { animation: none; }
 }
 
 /* ----- Home's color and its figures -----
@@ -1158,7 +1157,7 @@
   .dd-day { max-height: clamp(64px, 12cqh, 92px); }
   .dd-bar { height: clamp(20px, 4cqh, 28px); }
   .dd-run b, .dd-none { font-size: clamp(13px, min(1.4cqi, 3cqh), 16px); }
-  .dd-name, .dd-run small { font-size: clamp(12px, min(1.3cqi, 2.6cqh), 14px); }
+  .dd-name { font-size: clamp(12px, min(1.3cqi, 2.6cqh), 14px); }
   .dd-hi { font-size: clamp(14px, min(1.5cqi, 3.2cqh), 18px); }
 }
 

@@ -2,6 +2,7 @@
 import { cleanup, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { fixedOffset, weekEvenings, type DayTemps, type FanTrend, type HistoryPoint, type InsightContext, type WeekTemps } from "@rig/core";
+import { DayByDay } from "../src/pages/overview/DayByDay";
 import { FansCard } from "../src/pages/overview/FansCard";
 import { TempsCard } from "../src/pages/overview/TempsCard";
 import { WeekCard } from "../src/pages/overview/WeekCard";
@@ -114,6 +115,13 @@ describe("Temperatures this week", () => {
     const c = tempsCard("caps");
     const figures = [...c.querySelectorAll(".pl-cap-col:not(.pl-cap-key)")].map((d) => d.textContent!.match(/\d+/g));
     expect(figures).toEqual([["78"], ["78"], ["78"], ["50"], ["74"], ["90"], ["51"]]);
+  });
+
+  it("leaves each evening's hours to its bar's length and its card in Day by day", () => {
+    const c = render(<DayByDay temps={temps()} evenings={weekEvenings(evenings, ctx)} name="Atlas" />).container;
+    const sun = [...c.querySelectorAll<HTMLElement>(".dd-day")].find((d) => d.textContent!.includes("Counter-Strike 2"))!;
+    const seen = [...sun.querySelectorAll<HTMLElement>(":scope > :not(.sr-only)")].map((e) => e.textContent).join(" ");
+    expect(seen).toBe("Sun Counter-Strike 2 78°");
   });
 
   it("writes each day's lead figure once in big numbers, with no key under them", () => {

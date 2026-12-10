@@ -110,7 +110,6 @@ export function DayByDay({ temps, evenings, name, kind, days: count = 7, games =
                     <>
                       <i className="dd-bar" style={{ "--w": (d.ran.hours / longest).toFixed(4) } as CSSProperties} />
                       {games && !compact && <b>{d.ran.what}</b>}
-                      <small>{hours(d.ran.hours)} h</small>
                     </>
                   ) : <i className="dd-none">{i === last ? "Nothing yet" : "Nothing ran"}</i>}
                 </span>
