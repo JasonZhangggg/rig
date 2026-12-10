@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { plugPinout, type CardUse, type GpuPorts, type OutputUse } from "@rig/core";
 import { createGpuScene, type GpuHover, type GpuScene } from "../../gpuScene";
 import { statusOf } from "../../appearance";
-import { tableOf } from "../../themes";
 import { useAppearance } from "../../state";
 import { gpuStage, useCard } from "./gpuStage";
 
@@ -49,8 +48,6 @@ export function GpuView({ intro = false }: { intro?: boolean }) {
   const [no3d, setNo3d] = useState(false);
   const look = useAppearance();
   const accent = useMemo(() => statusOf(look).good.solid, [look]);
-  const tones = useMemo(() => tableOf(look), [look]);
-  const table = `${tones.top} ${tones.edge}`;
   const sceneRef = useRef<GpuScene | null>(null);
   const introRef = useRef(intro);
   const marks = useMemo(() => {
@@ -70,7 +67,6 @@ export function GpuView({ intro = false }: { intro?: boolean }) {
       // A card Rig doesn't know is drawn without outputs or plugs, rather than with a guess at them.
       s = createGpuScene(host.current!, shape, shape.ports ?? { outputs: [], power: [], from: "", exact: false }, {
         accent,
-        table: { top: table.split(" ")[0], edge: table.split(" ")[1] },
         intro: introRef.current,
         onHover: (h: GpuHover | null) => {
           gpuStage.pointed(h?.id ?? null);
@@ -89,7 +85,7 @@ export function GpuView({ intro = false }: { intro?: boolean }) {
     sceneRef.current = s;
     gpuStage.attach(s);
     return () => { sceneRef.current = null; gpuStage.attach(null); gpuStage.pointed(null); s.dispose(); };
-  }, [shape, accent, table]);
+  }, [shape, accent]);
 
   function placeTip() {
     const el = tipRef.current, box = host.current;
