@@ -180,6 +180,17 @@ describe("one colour, one meaning", () => {
     }
   });
 
+  it("colours a week's games from one rose ramp, the most played deepest, in no part's, status's or the accent's colour", () => {
+    for (const theme of both) {
+      const surface = resolved("--surface", theme), games = ["a", "b", "c"].map((g) => resolved(`--game-${g}`, theme));
+      const depth = games.map((g) => contrast(g, surface));
+      expect(depth[0], theme).toBeGreaterThan(depth[1]);
+      expect(depth[1], theme).toBeGreaterThan(depth[2]);
+      const taken = ["--p-cpu", "--p-gpu", "--good", "--look", "--red", "--accent"].map((t) => resolved(t, theme));
+      for (const g of games) for (const t of taken) expect(leastDifference(g, t), `${g} ${t} ${theme}`).toBeGreaterThan(5);
+    }
+  });
+
   it("keeps the accent off info chips, and washes a manual's search hit in it as a selection", () => {
     expect(ruled("components.css", ".chip.info", "color")).toBe("var(--text-2)");
     expect(ruled("components.css", ".pal-badge.info", "color")).toBe("var(--text-2)");

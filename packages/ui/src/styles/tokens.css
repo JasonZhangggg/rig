@@ -104,13 +104,14 @@
   /* Words on a hue's solid: black, as the light solids are mid-tones that #111 and white both miss AA on. */
   --s-ink: #000000; --s-c-ink: var(--graphite);
   --s-track: rgba(0, 0, 0, .10); --s-dim: rgba(0, 0, 0, .07); --s-edge: transparent;
-  /* Games in a chart of what was played (Home's evenings): the week's three most played take blue, violet and teal in
-     that order, the rest share a grey. Every pair of the three stays apart for red-green colour blindness (OKLab ΔE ≥ 8,
-     protan and deutan), and each holds its words at AA. Dark steps them into its own lightness band. */
-  --game-a: var(--h-blue); --game-a-ink: #FFFFFF;
-  --game-b: var(--h-indigo); --game-b-ink: #000000;
-  --game-c: var(--h-teal); --game-c-ink: #000000;
-  --game-more: var(--data-2); --game-more-ink: #000000;
+  /* Games in a chart of what was played (Home's evenings): the week's three most played take one rose ramp, the most
+     played deepest, so the order is in the colour; the rest share a grey. Rose is no part's and no status's colour. Each
+     game's name sits on it at AA, and the key and the names on the bars tell the three apart. Dark runs the ramp the
+     other way, the most played lightest. */
+  --game-a: #7A0F5F; --game-a-ink: #FFFFFF;
+  --game-b: #C02C8C; --game-b-ink: #FFFFFF;
+  --game-c: #F08FC6; --game-c-ink: #000000;
+  --game-more: #8E8E93; --game-more-ink: #000000;
 
   /* Glass: a panel that floats over the 3D PC or beside it, frosted white. Its fill alone meets contrast for every
      text color, so it reads the same where blur isn't drawn. The blur is small and on few layers. */
@@ -228,7 +229,8 @@
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
-  --game-a: #5272D7; --game-b: #B985D3; --game-c: #17A384; --game-more: var(--data-2); --game-a-ink: #000000;
+  --game-a: #F596C7; --game-b: #DB3BA6; --game-c: #814269; --game-more: #77777C;
+  --game-a-ink: #000000; --game-b-ink: #000000; --game-c-ink: #FFFFFF;
   background: var(--graphite);
   color: var(--text);
 }
@@ -298,7 +300,8 @@
   --fill-soft: #3A3A3C; --fill-ink: #48484A;
 
   --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);
-  --game-a: #5272D7; --game-b: #B985D3; --game-c: #17A384; --game-more: var(--data-2); --game-a-ink: #000000;
+  --game-a: #F596C7; --game-b: #DB3BA6; --game-c: #814269; --game-more: #77777C;
+  --game-a-ink: #000000; --game-b-ink: #000000; --game-c-ink: #FFFFFF;
   --scrim: rgba(0, 0, 0, .55);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
   --shadow-panel: 0 1px 2px rgba(0, 0, 0, .5), 0 12px 32px rgba(0, 0, 0, .35);
