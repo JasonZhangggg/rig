@@ -258,10 +258,11 @@
    tile allows. The ring is the accent, red only when the score is poor, and draws itself in once when Home opens. */
 .dw .f-hcard {
   height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas: "head link" "dial dial" "parts parts"; column-gap: 12px; row-gap: 10px;
+  grid-template-areas: "head link" "dial dial" "parts parts"; column-gap: 12px; row-gap: 12px;
 }
 .f-hcard > .pl-head { grid-area: head; }
-.f-hcard > .f-link { grid-area: link; align-self: center; font-size: 13px; }
+/* The link keeps its 24px target but takes only the name's 16px line, so the ring sits as close under both. */
+.f-hcard > .f-link { grid-area: link; align-self: center; margin-block: -4px; font-size: 13px; }
 .f-hcard-why { grid-area: why; display: none; }
 .f-hcard .f-hparts { grid-area: parts; display: grid; gap: 0; margin: 0; padding: 0; border-top: 0; }
 .f-hcard .f-hparts[data-auto] { display: none; }
@@ -270,7 +271,8 @@
 .f-hcard .f-hparts > li > b { color: var(--text); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .f-hcard .f-hparts > li:is(.warn, .bad) > b { color: var(--look); }
 .f-hcard .f-hparts > li > :is(i, small) { display: none; }
-.f-hcard-dial { --d: min(100cqi, calc(100cqh - 36px)); grid-area: dial; position: relative; place-self: center; width: var(--d); height: var(--d); min-height: 0; }
+/* The ring sits 12px under the name and keeps at least 16px clear under it: the name's line, the gap and that room. */
+.f-hcard-dial { --d: min(100cqi, calc(100cqh - 44px)); grid-area: dial; position: relative; place-self: start center; width: var(--d); height: var(--d); min-height: 0; }
 /* The ring is the button that opens what the score is made of. */
 button.f-hcard-dial { padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; font: inherit; cursor: pointer; transition: transform 160ms var(--ease-out); }
 button.f-hcard-dial:active { transform: scale(.97); }
@@ -295,7 +297,7 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
   .f-hcard-dial { --d: min(100cqh, 48cqi); }
   .f-hcard-dial circle { stroke-width: 4; }
   .f-hcard-why { display: block; max-width: 34ch; color: var(--text); font: 500 clamp(15px, 3.2cqi, 18px)/1.4 var(--font); letter-spacing: -.01em; text-wrap: pretty; }
-  .f-hcard > .f-link { align-self: start; justify-self: start; margin-top: 4px; }
+  .f-hcard > .f-link { align-self: start; justify-self: start; margin-block: 4px 0; }
 }
 /* A short wide tile: what the score is missing keeps to three smaller lines, so the way to the readings still shows
    under it. Where even those have no room beside the ring, the ring opens them instead. */
@@ -310,7 +312,6 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
    not an arrow with no words. */
 @container wbox (max-width: 200px) {
   .f-hcard > .f-link { display: none; }
-  .dw .f-hcard { row-gap: 6px; }
 }
 /* In the phone's list nothing sets the card's height: the ring keeps a size of its own, with why beside it. */
 .dash[data-cols="1"] .dw .f-hcard { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head link" "dial why" "parts parts"; column-gap: 20px; }
