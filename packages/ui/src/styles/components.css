@@ -616,10 +616,10 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
    On a part's or a game's page the facts beside the sentence sit on an ordinary card, white (#1C1C1E in dark) with
    ink words: the first figure large, the rest a quiet list. */
 .part-lede .facts, .gm-lede .facts { background: var(--surface); box-shadow: var(--shadow-card); }
-.part-lede .facts, .gm-lede .facts { align-self: start; padding: 22px 22px 8px; border: 0; border-radius: var(--r-card); }
+.part-lede .facts, .gm-lede .facts { align-self: start; padding: 20px 20px 8px; border: 0; border-radius: var(--r-card); }
 :is(.part-lede, .gm-lede) .fact:first-child { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0 0 18px; }
 :is(.part-lede, .gm-lede) .fact:first-child dd { align-items: flex-start; text-align: left; }
-:is(.part-lede, .gm-lede) .fact:first-child .n { font: 600 44px/1 var(--font); letter-spacing: -.035em; white-space: nowrap; }
+:is(.part-lede, .gm-lede) .fact:first-child .n { font: 600 semi-condensed 44px/1 var(--font); letter-spacing: -.03em; white-space: nowrap; }
 :is(.part-lede, .gm-lede) .fact:last-child { border-bottom: 0; }
 
 /* A part's 3D view is a card, as Home's is, beside its table in another. */
