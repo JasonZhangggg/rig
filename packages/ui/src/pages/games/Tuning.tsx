@@ -21,8 +21,11 @@ export function Tuning({ game }: { game: Game }) {
       <div className="game">
         {game.now ? (
           <div className="bars">
-            <div className="bar-row" {...(gainTip ? t.on(gainTip) : {})}><span className="muted">Now</span><Bar v={game.now.avg} /><span className="num">{game.now.avg} fps</span></div>
-            {gainTip && <div className="bar-row" {...t.on(gainTip, "below")}><span>Tuned</span><Bar v={game.tuned!.avg} tuned /><span className="num"><b>{game.tuned!.avg}</b> fps</span></div>}
+            {/* Both bars give one card, so they're one Tab stop that shows it. */}
+            <div className="bars-pair" {...(gainTip ? { role: "img", "aria-label": `Frame rate now ${game.now.avg} fps, tuned ${game.tuned!.avg} fps`, tabIndex: 0, ...t.on(gainTip) } : {})}>
+              <div className="bar-row"><span className="muted">Now</span><Bar v={game.now.avg} /><span className="num">{game.now.avg} fps</span></div>
+              {gainTip && <div className="bar-row"><span>Tuned</span><Bar v={game.tuned!.avg} tuned /><span className="num"><b>{game.tuned!.avg}</b> fps</span></div>}
+            </div>
             {game.tuned && <div className="bar-row"><span className="faint">Worst moments</span><span className="faint" style={{ fontSize: 12.5 }}>{game.now.low} → {game.tuned.low} fps, fewer stutters</span><span /></div>}
             {t.node}
           </div>

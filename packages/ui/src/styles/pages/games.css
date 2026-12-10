@@ -18,7 +18,7 @@
 .gm-hours .num { text-align: right; }
 @media (hover: hover) and (pointer: fine) {
   .gm-hours:hover .bar { background: var(--line); }
-  .game .bar-row:hover .bar { background: var(--line); }
+  .game .bars-pair:hover .bar { background: var(--line); }
 }
 .gm-temp { display: flex; flex-direction: column; gap: 1px; font-size: 13px; color: var(--text-2); }
 .gm-temp .faint { font-size: 12px; }
@@ -129,3 +129,8 @@
   .gm-heat-ticks { gap: 2px; }
   .hq { border-radius: 2px; }
 }
+
+/* A game's two frame rate bars, one Tab stop for their one card. */
+.bars-pair { display: flex; flex-direction: column; gap: 10px; border-radius: 4px; }
+.bars-pair:focus { outline: none; }
+.bars-pair:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }

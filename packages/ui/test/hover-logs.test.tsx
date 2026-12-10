@@ -140,10 +140,8 @@ describe("hover cards in Games", () => {
 
   it("gives what tuning changes, since both frame rates are printed beside the bars", async () => {
     await openCyberpunk();
-    const rows = document.querySelectorAll(".game .bar-row");
-    mouse(rows[0]);
+    // Both bars are one target, so the pointer anywhere on them gives the card.
+    mouse(document.querySelector(".game .bars-pair")!);
     expect(text()).toMatch(/^What tuning changesAverage\+\d+ fpsWorst moments\+\d+ fps$/);
-    mouse(rows[1]);
-    expect(text()).toMatch(/^What tuning changesAverage\+\d+ fps/);
   });
 });

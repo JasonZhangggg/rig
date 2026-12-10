@@ -215,6 +215,21 @@ describe("Games", () => {
     expect(cards()).toEqual([]);
   });
 
+  it("shows each game's hours card on Tab, and what tuning changes on the frame rate bars", async () => {
+    await openGames();
+    const list = await screen.findByRole("list", { name: "Games" });
+    const row = within(list).getAllByRole("button").find((r) => r.textContent!.includes("Cyberpunk 2077"))!;
+    fireEvent.focus(row);
+    expect(document.querySelector(".tip")!.textContent).toMatch(/^Cyberpunk 2077Of all play\d+%Longest session[\d.]+ h$/);
+    fireEvent.blur(row);
+    expect(document.querySelector(".tip")).toBeNull();
+    fireEvent.click(row);
+    const bars = await screen.findByRole("img", { name: /^Frame rate now \d+ fps, tuned \d+ fps$/ });
+    expect(bars.getAttribute("tabindex")).toBe("0");
+    fireEvent.focus(bars);
+    expect([...document.querySelectorAll(".tip")].map((c) => c.textContent).some((c) => /^What tuning changesAverage\+\d+ fpsWorst moments\+\d+ fps$/.test(c!))).toBe(true);
+  });
+
   it("says no games are recorded yet on a PC without history", async () => {
     const client = new DemoClient();
     client.history = async () => [];
