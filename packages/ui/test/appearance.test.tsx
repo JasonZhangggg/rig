@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import postcss, { type Rule } from "postcss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { HistoryPoint } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 import {
   chromes, colorSets, contrast, defaultAppearance, DISTINCT, hueNames, huesOf, leastDifference, luminance, pageTones, parseAppearance, statusOf, themes, tokensOf,
@@ -17,6 +18,7 @@ vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => (
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { LineChart } = await import("../src/chart");
 
 const styles = join(dirname(fileURLToPath(import.meta.url)), "../src/styles/");
 const tokensCss = readFileSync(join(styles, "tokens.css"), "utf8");
@@ -183,6 +185,25 @@ describe("one colour, one meaning", () => {
       for (const part of ["ram", "ssd", "fans", "psu", "board", "case"]) expect(resolved(`--p-${part}`, theme), `${part} ${theme}`).toBe(resolved("--data", theme));
     }
     expect(lightTokens["--p-cpu-text"], "words stay in ink").toBe("var(--text)");
+  });
+
+  it("draws the processor and graphics card the same on a game's chart, its key and its readout as everywhere else", () => {
+    for (const [sel, prop] of [[".chart-line.cpu", "stroke"], [".chart-dot.cpu", "fill"], [".legend .lg-cpu", "background"]]) {
+      expect(ruled("components.css", sel, prop), sel).toBe("var(--p-cpu)");
+      expect(ruled("components.css", sel.replace("cpu", "gpu"), prop), sel).toBe("var(--p-gpu)");
+    }
+    const t0 = new Date(2026, 10, 18, 20, 0).getTime();
+    const points: HistoryPoint[] = Array.from({ length: 5 }, (_, i) => ({ t: t0 + i * 6e4, cpu: 50 + i, gpu: 60 + i, busy: false }));
+    render(<LineChart points={points} series={[{ key: "cpu", cls: "cpu" }, { key: "gpu", cls: "gpu" }]} label="Temperatures" />);
+    fireEvent.keyDown(screen.getByRole("img", { name: "Temperatures" }), { key: "ArrowRight" });
+    const keys = () => [...document.querySelectorAll<HTMLElement>(".tip .tip-key")].map((k) => k.style.background);
+    expect(keys()).toEqual(["var(--p-cpu)", "var(--p-gpu)"]);
+    cleanup();
+    // A chart of the processor alone draws it as the lead line, still in the processor's hue.
+    render(<LineChart points={points} series={[{ key: "cpu", cls: "gpu" }]} label="Processor" />);
+    fireEvent.keyDown(screen.getByRole("img", { name: "Processor" }), { key: "ArrowRight" });
+    expect(keys()).toEqual(["var(--p-cpu)"]);
+    cleanup();
   });
 
   it("colours a week's games from one rose ramp, the most played deepest, in no part's, status's or the accent's colour", () => {
