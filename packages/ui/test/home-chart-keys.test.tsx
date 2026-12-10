@@ -123,6 +123,16 @@ describe("Enter and a click on Home's charts", () => {
     await onLogsDay("Today");
   });
 
+  it("opens Logs on an earlier day, not the newest, from a day of temperatures", async () => {
+    home({ kind: "temps", style: "rows" });
+    const chart = within(await findTile("temps")).getByRole("img");
+    key(chart, "Home");
+    const day = card()!.match(/^[A-Z][a-z]+day/)![0];
+    key(chart, "Enter");
+    await waitFor(() => expect(location.hash).toBe("#logs"));
+    expect((await screen.findByRole("heading", { name: new RegExp(`^${day}`) })).textContent).not.toMatch(/^Today/);
+  });
+
   it("opens Logs on that day from Day by day, with a click as with Enter", async () => {
     home({ kind: "week" });
     const chart = await screen.findByRole("list", { name: "Each day" });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { historyRecorded, joinRecordings, limitsOf, liveRecorded, machineWord, partByPart, recorded, type Range as HistoryRange, type Recorded, type Recording, type RecordingInfo } from "@rig/core";
 import { ChartNote } from "../../chart";
 import { Icon } from "../../components/common";
@@ -98,6 +98,14 @@ function ReadingsView() {
   const limits = limitsOf(full);
   const days = useMemo(() => data.recordings.filter((r) => r.id.startsWith("bg-d-")).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0)), [data.recordings]);
   const logged = !isLive(span) && span !== "month" && days.length > 0;
+  // A day picked on Home opens on that day's log once the logs are in, rather than the newest.
+  const wanted = useRef(at?.day);
+  useEffect(() => {
+    if (wanted.current == null || !days.length) return;
+    const k = days.findIndex((d) => d.startedAt != null && startOfDay(d.startedAt) === startOfDay(wanted.current!));
+    if (k >= 0) setPick(k);
+    wanted.current = undefined;
+  }, [days]);
   const now = Date.now();
 
   // The day the arrows picked, or the last stretch of time.
