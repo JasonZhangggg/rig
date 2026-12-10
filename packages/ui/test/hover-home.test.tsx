@@ -57,9 +57,9 @@ describe("hover cards on Home", () => {
         expect(await hover([{ kind: "fans", style: "bars" }], ".pl-bars > span")).toMatch(/Fastest fan[\d,]+ rpmSo far$/);
   });
 
-  it("says when an evening's session started and how long it ran, without a native tooltip", async () => {
+  it("says when an evening's session ran, what it was and how long, without a native tooltip", async () => {
     const text = await hover([{ kind: "evenings", style: "thin" }], ".pl-tl-bar", (els) => els.find((e) => e.textContent?.includes("Baldur"))!);
-    expect(text).toMatch(/^Baldur's Gate 3[A-Z][a-z]+day\d{1,2}:\d{2}\s?[AP]MRan for[\d.]+ h/);
+    expect(text).toMatch(/^[A-Z][a-z]+day, \d{1,2}(:\d{2})?(\s[AP]M)? to (\d{1,2}(:\d{2})?\s[AP]M|midnight)Baldur's Gate 3[\d.]+ h$/);
     expect(document.querySelector(".pl-tl [title]")).toBeNull();
   });
 

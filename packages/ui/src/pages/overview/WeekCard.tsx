@@ -1,8 +1,7 @@
 import type { CSSProperties } from "react";
 import type { EveningDay, EveningSession, SessionKind, WeekEvenings } from "@rig/core";
 import { useMarks, type TipContent } from "../../components/Tip";
-import { dateText } from "../../dateText";
-import { CardHead, EmptyNote, hours, longWeekday, useBox, useGrowOnce, useLeads, weekday } from "./parts";
+import { CardHead, EmptyNote, clockSpan, hours, longWeekday, useBox, useGrowOnce, useLeads, weekday } from "./parts";
 
 export type EveningsStyle = "pills" | "thin";
 
@@ -40,13 +39,10 @@ const ranFor = (h: number) => (h < 1 ? `${Math.max(1, Math.round(h * 60))} min` 
 /** The same, short enough for a pill: tenths of an hour, and minutes only where a tenth would round to "0 h". */
 const shortFor = (h: number) => (h < 0.1 ? `${Math.max(1, Math.round(h * 60))} min` : `${hours(h)} h`);
 
-/** A session's card: what ran, the evening, when it started and how long it ran. */
-const sessionTip = (s: EveningSession, day: number): TipContent => ({
-  title: whatRan(s),
-  rows: [
-    { name: longWeekday(day), value: dateText(s.from, { hour: "numeric", minute: "2-digit" }) },
-    { name: "Ran for", value: ranFor(s.hours) },
-  ],
+/** A session's card: the evening and its hours in words, then what ran in its hue and for how long. */
+const sessionTip = (s: EveningSession, day: number, hue: string): TipContent => ({
+  title: `${longWeekday(day)}, ${clockSpan(s.from, s.from + s.hours * 3_600_000)}`,
+  rows: [{ name: whatRan(s), value: ranFor(s.hours), color: hue ? `var(--${hue})` : "var(--text-3)" }],
   note: s.kind === "hot" ? "Ran hot" : undefined,
 });
 
@@ -171,7 +167,7 @@ function Timeline({ days, style, grow }: { days: EveningDay[]; style: EveningsSt
   const firsts = days.map((_, i) => days.slice(0, i).reduce((n, d) => n + d.sessions.length, 0));
   const m = useMarks({
     n: all.length,
-    tip: (i) => sessionTip(all[i].s, all[i].day),
+    tip: (i) => sessionTip(all[i].s, all[i].day, hueOf(all[i].s, played)),
     // A game opens its page; anything else opens that evening in Logs, on the part it kept busy.
     onPick: (i) => { const { s, day } = all[i]; if (s.game) lead.game(s.game); else lead.logs(s.kind === "background" ? "cpu" : "gpu", day); },
   });

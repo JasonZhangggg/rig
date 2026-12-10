@@ -12,6 +12,24 @@ export const weekday = (day: number) => weekdayFmt.format(day);
 export const longWeekday = (day: number) => longDayFmt.format(day);
 export const hours = (h: number) => oneDecimal.format(h);
 
+const hourMinute = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const hourOnly = new Intl.DateTimeFormat(undefined, { hour: "numeric" });
+
+/** A moment as a clock says it ("6:30 PM", "9 PM", "noon", "midnight"), and without its AM or PM. */
+function clockOf(t: number) {
+  const d = new Date(t);
+  if (!d.getMinutes() && d.getHours() % 12 === 0) return { said: d.getHours() ? "noon" : "midnight", bare: null, half: null };
+  const parts = (d.getMinutes() ? hourMinute : hourOnly).formatToParts(d);
+  const half = parts.find((p) => p.type === "dayPeriod")?.value ?? null;
+  return { said: parts.map((p) => p.value).join(""), bare: parts.filter((p) => p.type !== "dayPeriod").map((p) => p.value).join("").trim(), half };
+}
+
+/** A stretch of an evening or a day in words: "6:30 to 10:30 PM", "11 PM to 1:15 AM", "6 PM to midnight". */
+export function clockSpan(from: number, to: number) {
+  const a = clockOf(from), b = clockOf(to);
+  return `${a.half && a.half === b.half ? a.bare : a.said} to ${b.said}`;
+}
+
 /** The local midnight that starts a moment's day. */
 export const dayOf = (t: number) => new Date(t).setHours(0, 0, 0, 0);
 

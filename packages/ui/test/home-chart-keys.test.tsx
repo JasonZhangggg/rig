@@ -69,6 +69,20 @@ describe("Home's charts and the keyboard", () => {
     key(chart, "Escape");
     expect(card()).toBeNull();
   });
+
+  it("titles an evening's card with its day and its hours, in words", async () => {
+    home({ kind: "evenings", style: "pills" });
+    const chart = await screen.findByRole("list", { name: "What ran each evening" });
+    key(chart, "ArrowRight");
+    expect(card()).toMatch(/^[A-Z][a-z]+day, \d{1,2}(:\d{2})?(\s[AP]M)? to (\d{1,2}(:\d{2})?\s[AP]M|midnight)/);
+  });
+
+  it("titles a fan slice's card with its day and its six hours", async () => {
+    home({ kind: "fans", style: "bars" });
+    const chart = await screen.findByRole("img", { name: /^Fastest fan every six hours/ });
+    key(chart, "ArrowRight");
+    expect(card()).toMatch(/^[A-Z][a-z]+day, (midnight|6\sAM|noon|6\sPM) to (6\sAM|noon|6\sPM|midnight)Fastest fan/);
+  });
 });
 
 describe("Enter and a click on Home's charts", () => {
@@ -129,6 +143,7 @@ describe("Enter and a click on Home's charts", () => {
       fireEvent.click(slice);
     };
     tap();
+    expect(card()).toMatch(/^[A-Z][a-z]+day, /);
     expect(location.hash).toBe("");
     tap();
     await onLogsDay("Today");

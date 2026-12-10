@@ -1,6 +1,6 @@
 import type { FanReading, FanTrend } from "@rig/core";
 import { useMarks, useTip, type TipContent } from "../../components/Tip";
-import { CardHead, EmptyNote, dayOf, longWeekday, useBox, useLeads, weekday } from "./parts";
+import { CardHead, EmptyNote, clockSpan, dayOf, longWeekday, useBox, useLeads, weekday } from "./parts";
 
 export type FansStyle = "dots" | "bars" | "rings";
 
@@ -58,15 +58,12 @@ function Stat({ fan, dir, tone }: Headline) {
 const describe = (trend: FanTrend) => `Fastest fan every six hours over the last ${Math.round(trend.columns.length / 4)} days, up to ${whole.format(trend.scale ?? 0)} rpm.`;
 const lit = (level: number | null, rpm: number | null) => (level == null || !rpm ? 0 : Math.max(1, Math.round(level * ROWS)));
 
-const PART_OF_DAY: Record<number, string> = { 0: "early morning", 6: "morning", 12: "afternoon", 18: "evening" };
-const atHour = new Intl.DateTimeFormat(undefined, { weekday: "long", hour: "numeric" });
+const SLICE_MS = 6 * 3_600_000;
 
-/** A slice's card: when it was, in words, and its fastest fan. */
+/** A slice's card: its day and its six hours in words, and its fastest fan. */
 function sliceTip(trend: FanTrend, c: number): TipContent {
   const col = trend.columns[c];
-  const when = new Date(col.from);
-  const part = when.getMinutes() === 0 ? PART_OF_DAY[when.getHours()] : undefined;
-  const title = part ? `${longWeekday(col.from)} ${part}` : atHour.format(when);
+  const title = `${longWeekday(col.from)}, ${clockSpan(col.from, col.from + SLICE_MS)}`;
   if (col.rpm == null) return { title, note: "No reading" };
   const still = c === trend.columns.length - 1;
   return {
