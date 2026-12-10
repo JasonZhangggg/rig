@@ -226,12 +226,9 @@
 .f-askbox { flex: none; display: flex; align-items: center; gap: 8px; height: var(--ctl); padding: 0 10px; border: 0; border-radius: var(--r-sm); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-3); font: 13px var(--font); text-align: left; cursor: text; transition: box-shadow 120ms ease; }
 @media (hover: hover) and (pointer: fine) { .f-askbox:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent); } }
 .f-askbox svg { width: 15px; height: 15px; flex: none; color: var(--text-3); }
-/* A roomy tile spreads the questions over it and sets them larger, rather than leaving them in a corner. */
-/* On Home the questions sit at the foot of their box, as the lists there do; on the page they stay under the heading. */
+/* The questions start right under the heading, whatever the tile's size: room they don't use stays under them. */
 @container wbox (min-height: 1px) {
   .f-asks-list { flex: 1; }
-  .f-asks[data-style="rows"] .f-asks-list { justify-content: flex-end; }
-  .f-asks[data-style="chips"] .f-asks-list { align-content: flex-end; }
 }
 @container wbox (max-height: 150px) {
   .f-asks { gap: 8px; }
@@ -280,7 +277,9 @@
 .pl-cap-lift { flex: 0 1 calc(var(--lift, 0) * var(--lift-max)); min-height: 0; }
 .pl-cap-col::before { content: ""; position: absolute; top: 0; bottom: 30px; left: 50%; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--s-track); }
 .pl-cap-stack { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; }
-.pl-cap { width: min(46px, 100%); min-width: 28px; height: var(--cap-h, 58px); display: grid; place-items: center; border-radius: var(--r-pill); color: var(--s-ink); font: 700 13px var(--font); font-variant-numeric: tabular-nums; }
+/* A pill is a little narrower than its day's column, so pills on neighbouring days never touch, however narrow the tile. */
+.pl-cap-col:not(.pl-cap-key) .pl-cap-stack { align-self: stretch; }
+.pl-cap { width: clamp(20px, 78%, 46px); height: var(--cap-h, 58px); display: grid; place-items: center; border-radius: var(--r-pill); color: var(--s-ink); font: 700 13px var(--font); font-variant-numeric: tabular-nums; }
 .pl-cap.a { background: var(--s-a); box-shadow: inset 0 0 0 1px var(--s-edge); }
 .pl-cap.b { background: var(--s-b); }
 .pl-cap.b.top { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--s-b); }
@@ -469,7 +468,7 @@
 .f-store-ring > div { display: grid; justify-items: center; }
 .f-store-ring b { color: var(--text); font: 500 clamp(1rem, 5cqi, 1.35rem)/1.1 var(--font); white-space: nowrap; }
 .f-store-ring span { color: var(--text-3); font-size: 12px; font-weight: 500; }
-.f-store-num { display: grid; gap: 6px; margin-top: auto; }
+.f-store-num { display: grid; gap: 6px; }
 .f-store-num b { color: var(--text); font: 500 clamp(2rem, 10cqi, 2.75rem)/.95 var(--font); letter-spacing: -.02em; }
 .f-store-num span { color: var(--text-2); font-size: 14px; font-weight: 500; }
 .f-store-list { min-height: 0; display: grid; align-content: start; gap: 0; margin: 0; padding: 0; list-style: none; }
@@ -876,7 +875,7 @@
 /* Ask Rig in a card: a list that fills it, a hairline between questions. */
 .dw[data-frame="tile"] .f-asks { gap: 6px; }
 /* A question that wraps keeps the height its words need, and a short tile drops the last ones. */
-.dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(min-content, 48px); align-content: end; gap: 0; margin: 0; }
+.dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(min-content, 48px); align-content: start; gap: 0; margin: 0; }
 .dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list button { padding: 6px 0; border-radius: 0; font-size: 15px; font-weight: 500; }
 .dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list button + button { border-top: 1px solid var(--line); }
 @media (hover: hover) and (pointer: fine) {
@@ -1102,13 +1101,13 @@
 /* Questions in a tall box: rows share the height up to a comfortable size, with a hairline between and words that
    grow a little. */
 @container wbox (min-height: 240px) {
-  .dw .f-asks[data-style="rows"] .f-asks-list { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(min-content, clamp(48px, 16cqh, 72px)); align-content: end; gap: 0; }
+  .dw .f-asks[data-style="rows"] .f-asks-list { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(min-content, clamp(48px, 16cqh, 72px)); align-content: start; gap: 0; }
   .dw[data-frame] .f-asks[data-style="rows"] .f-asks-list button { font-size: clamp(14px, min(3.2cqi, 5cqh), 19px); font-weight: 500; letter-spacing: -.01em; }
   .dw .f-asks[data-style="rows"] .f-asks-list button + button { border-top: 1px solid var(--line); border-radius: 0; }
 }
 
-/* Lists: the headline figure grows at the top, rows share the height evenly up to a comfortable size and sit at the
-   bottom, as a phone's widgets do, their words grow with the width, and each row adds its line of detail. */
+/* Lists: the headline figure grows at the top, rows start right under it and share the height evenly up to a
+   comfortable size, their words grow with the width, and each row adds its line of detail. */
 .f-rows-more { display: none; }
 /* A figure only a tall list shows, in the room its rows would otherwise leave empty. */
 .dw .pl-figure.roomy { display: none; }
@@ -1118,7 +1117,7 @@
   .f-list .pl-figure span { font-size: clamp(14px, min(2.8cqi, 3.4cqh), 18px); }
 }
 @container wbox (min-height: 300px) {
-  .f-rows { grid-auto-rows: minmax(min-content, clamp(56px, 19cqh, 104px)); align-content: end; }
+  .f-rows { grid-auto-rows: minmax(min-content, clamp(56px, 19cqh, 104px)); }
   .f-rows > li:not(.f-more) { display: flex; }
   .f-rows > li > button:not(.f-link) { align-self: stretch; }
   .f-rows > li:not(.f-more):not(:has(~ li:not(.f-more))) { border-bottom: 1px solid var(--line); }
@@ -1130,19 +1129,17 @@
   .f-list > .f-link, .f-pick-links { font-size: clamp(14px, 2.6cqi, 16px); }
 }
 
-/* Next upgrade: Rig's pick grows, sits in the middle of the room, and a tall tile lists the other ideas under it. */
+/* Next upgrade: Rig's pick grows, and a tall tile lists the other ideas under it. */
 .f-pick-rest { display: none; }
 @container wbox (min-height: 300px) {
-  .f-pick .f-pick-main { margin-top: auto; }
   .f-pick-main b { font-size: clamp(1.35rem, min(7cqi, 8cqh), 2.5rem); }
   .f-pick-main span { font-size: clamp(14px, min(2.8cqi, 3.4cqh), 17px); }
   .f-pick-facts > div { padding-block: 10px; font-size: clamp(14px, 2.8cqi, 16px); }
 }
 @container wbox (min-height: 440px) {
-  .f-pick .f-pick-main { margin-top: 0; }
   .f-pick-rest { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
   .f-pick-rest h3 { color: var(--text-3); font: var(--t-label); }
-  .f-pick-rest .f-rows { align-content: start; grid-auto-rows: minmax(min-content, 72px); }
+  .f-pick-rest .f-rows { grid-auto-rows: minmax(min-content, 72px); }
 }
 
 /* Right now in a tall tile: a column per reading with a hairline between, its name at the top, and at the bottom its
@@ -1170,7 +1167,7 @@
   .f-parts[data-style="list"] .f-parts-list > li:not(.f-more) { border-top: 1px solid var(--line); }
 }
 @container wbox (min-height: 300px) {
-  .f-parts-list { grid-auto-rows: minmax(min-content, clamp(56px, 22cqh, 128px)); align-content: end; }
+  .f-parts-list { grid-auto-rows: minmax(min-content, clamp(56px, 22cqh, 128px)); }
   .f-parts-list > li:not(.f-more) { display: flex; }
   .f-parts-list > li > button { align-self: stretch; }
   .f-parts-list b, .f-parts-list em { font-size: clamp(14px, min(2.6cqi, 3.6cqh), 18px); }
@@ -1201,7 +1198,7 @@
 
 /* Temperatures as pills in a big tile. */
 @container wbox (min-height: 400px) {
-  .pl-cap { width: min(clamp(46px, 6cqi, 64px), 100%); font-size: clamp(13px, 2.4cqh, 17px); }
+  .pl-cap { width: clamp(20px, 78%, clamp(46px, 6cqi, 64px)); font-size: clamp(13px, 2.4cqh, 17px); }
   .pl-cap-name, .pl-cap-col small { font-size: clamp(12px, 2cqh, 14px); }
 }
 
@@ -1229,11 +1226,10 @@
 .dw[data-frame="open"] .f-trend-dot { border-color: var(--bg); }
 .dw[data-frame="open"] .pl-tl-pill .pl-tl-dot { box-shadow: 0 0 0 2px var(--bg); }
 
-/* Pills in a narrow tile: each as wide as its column, closer together, the hottest with a slimmer ring so it keeps clear of its neighbours. */
+/* Pills in a narrow tile: slimmer, with smaller figures, and the hottest with a slimmer ring so it keeps clear of its neighbours. */
 @container wbox (max-width: 459.98px) {
   .pl-caps { gap: 3px; }
-  .pl-cap-col:not(.pl-cap-key) .pl-cap-stack { align-self: stretch; }
-  .pl-cap { width: 100%; min-width: 0; }
+  .pl-cap { font-size: 12px; }
   .pl-cap.b.top { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--look); }
   .dw[data-frame="open"] .pl-cap.b.top { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--look); }
 }

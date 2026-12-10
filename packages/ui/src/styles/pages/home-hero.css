@@ -251,6 +251,15 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
   .f-hcard-why { display: block; max-width: 34ch; color: var(--text); font: 500 clamp(15px, 3.2cqi, 18px)/1.4 var(--font); letter-spacing: -.01em; text-wrap: pretty; }
   .f-hcard > .f-link { align-self: start; justify-self: start; margin-top: 4px; }
 }
+/* A short wide tile: what the score is missing keeps to three smaller lines, so the way to the readings still shows
+   under it. Where even those have no room beside the ring, the ring opens them instead. */
+@container wbox (min-aspect-ratio: 3 / 2) and (max-height: 170px) {
+  .dw .f-hcard { grid-template-rows: minmax(0, 1fr) auto auto auto auto minmax(0, 1fr); row-gap: 6px; }
+  .f-hcard-why { max-height: 4.2em; overflow: hidden; font-size: clamp(14px, 3.2cqi, 16px); }
+}
+@container wbox (min-aspect-ratio: 3 / 2) and (max-height: 170px) and (max-width: 280px) {
+  .f-hcard-why { display: none; }
+}
 /* Health as a small square: the name and the ring keep the room. The way to the readings is in what the ring opens,
    not an arrow with no words. */
 @container wbox (max-width: 200px) {
