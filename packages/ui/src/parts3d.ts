@@ -198,6 +198,23 @@ export function span(x0: number, x1: number, y0: number, y1: number, z0: number,
   return rbox(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, r);
 }
 
+/** Marks a piece that moves aside when its part is shown alone, so you can see inside: a cooler's fans lift off its fins,
+ *  a graphics card's fan shroud drops away from its heatsink, a memory stick's heatspreader lifts off its chips. */
+export function opensBy<T extends THREE.Object3D>(piece: T, x: number, y: number, z: number): T {
+  piece.userData.open = [x, y, z];
+  return piece;
+}
+
+/** Moves every marked piece of a part k of the way out (0 shut, 1 open). */
+export function openUp(part: THREE.Object3D, k: number) {
+  part.traverse((o) => {
+    const by = o.userData.open as [number, number, number] | undefined;
+    if (!by) return;
+    const from = (o.userData.openFrom ??= o.position.clone()) as THREE.Vector3;
+    o.position.set(from.x + by[0] * k, from.y + by[1] * k, from.z + by[2] * k);
+  });
+}
+
 export function roundRect(w: number, h: number, r: number, cx = 0, cy = 0) {
   const s = new THREE.Shape();
   const x0 = cx - w / 2, y0 = cy - h / 2;
@@ -582,7 +599,9 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
   }
   card.add(pipes(bends, 0.03, pipeMat));
 
-  // Shroud: a plate across the fan side with a round opening for each fan
+  // Shroud: a plate across the fan side with a round opening for each fan. Everything from here to the power plug is the
+  // shroud and what sits on it, which drops away from the fins when the card is shown alone.
+  const shroudFrom = card.children.length;
   const n = s.fans, fs = mm(s.fanMm);
   const fanR = fs * 0.5 + 0.02;
   const centers: number[] = [];
@@ -654,11 +673,11 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     const top = xz([[0.02, 0.02], [L - 0.02, 0.02], [L - 0.02, Hc - 0.02], [0.02, Hc - 0.02]]);
     top.holes.push(new THREE.Path(new THREE.Path().absarc(x2, -fanZ, fanR, 0, Math.PI * 2, true).getPoints(48)));
     const topPlate = new THREE.Mesh(plateXZ(top, 0.03, -0.03), shroudMat);
-    card.add(topPlate);
+    card.add(opensBy(topPlate, 0, 0.3, 0));
     const f2 = makeFan(kit, fs, 0.13, d.fan);
     f2.rotation.x = -Math.PI / 2;
     f2.position.set(x2, -0.1, fanZ);
-    card.add(f2);
+    card.add(opensBy(f2, 0, 0.3, 0));
     // Dark center bands between the frame rails
     const dark = kit.M(d.trim, { metal: 0.3, rough: 0.5 });
     card.add(span(centers[0] + fanR + 0.03, L - 0.05, face - 0.004, face, 0.06, Hc - 0.06, dark, 0.004));
@@ -676,6 +695,8 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     const light = span(x0, x1, -T + wallH * 0.3, -T + wallH * 0.62, Hc - 0.005, Hc + 0.004, kit.M("#ffffff", d.edgeLight === "rgb" ? { map: rgbStrip(), emissive: "#ffffff", ei: 1.4, emap: true } : { emissive: kit.accent, ei: 1.3, rough: 0.3 }), 0.004);
     card.add(light);
   }
+
+  for (const piece of card.children.slice(shroudFrom)) if (!piece.userData.open) opensBy(piece, 0, -(wallH + 0.25), 0);
 
   // Power connector (12V-2x6) on the top edge. The card close-up draws its own plugs, with their pins.
   const pc = gpuPlugAt(s);
@@ -730,18 +751,20 @@ function towerCooler(kit: Kit, sp: TowerSpec) {
   g.add(span(-0.22, 0.22, -0.22, 0.22, 0.02, 0.12, kit.M("#d0d3d7", { metal: 1, rough: 0.25 }), 0.01));
   g.add(span(-0.45, 0.45, -0.06, 0.06, 0.12, 0.15, kit.M("#b7babf", { metal: 0.9, rough: 0.35 }), 0.006));
   // Fans, blowing front to back through the towers
+  // Shown alone, the fans lift clear of the fins.
+  const lift = sp.z1 + 0.1 - sp.fanZ + (sp.fanH ?? sp.fanSize) / 2;
   for (const fx of sp.fanAt) {
     const f = makeFan(kit, sp.fanSize, 0.25, { ...sp.fan, w: sp.fanW, h: sp.fanH });
     f.rotation.y = Math.PI / 2;
     f.position.set(fx, 0, sp.fanZ);
-    g.add(f);
+    g.add(opensBy(f, 0, 0, lift));
     if (!kit.lite) {
       // Wire clips holding the fan to the fins
       const clip = kit.M("#c5c8cc", { metal: 1, rough: 0.3 });
       for (const sz of [-1, 1]) {
         const c = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, (sp.fanH ?? sp.fanSize) * 0.8, 6), clip);
         c.position.set(fx + 0.04, 0, sp.fanZ + sz * ((sp.fanW ?? sp.fanSize) / 2 + 0.012));
-        g.add(c);
+        g.add(opensBy(c, 0, 0, lift));
       }
     }
   }
@@ -815,13 +838,13 @@ function wraith(kit: Kit, h: number) {
   g.add(core);
   const shroud = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, h * 0.42, 48, 1, true), kit.M("#141416", { rough: 0.45, side: THREE.DoubleSide }));
   shroud.rotation.x = Math.PI / 2; shroud.position.z = h * 0.72;
-  g.add(shroud);
+  g.add(opensBy(shroud, 0, 0, h * 0.75));
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.025, 8, 64), kit.M("#ffffff", { map: rgbStrip(), emissive: "#ffffff", ei: 1.5, emap: true }));
   ring.position.z = h * 0.93;
-  g.add(ring);
+  g.add(opensBy(ring, 0, 0, h * 0.75));
   const f = makeFan(kit, 0.98, 0.2, { blades: 7, blade: "#2a2b2e", bladeOp: 0.85, hub: "#141416", sticker: { text: "AMD", bg: "#141416", color: "#e8e8e8" }, sweep: -0.7, fill: 0.85 });
   f.position.z = h * 0.8;
-  g.add(f);
+  g.add(opensBy(f, 0, 0, h * 0.75));
   return g;
 }
 
@@ -860,6 +883,11 @@ export function makeRam(kit: Kit, m: MemoryShape) {
   const g = new THREE.Group();
   const H = mm(m.height), L = 1.33, look = m.look ?? "generic";
   g.add(span(-0.006, 0.006, -L / 2, L / 2, 0.02, H - 0.03, kit.M("#111213", { rough: 0.7 }), 0));
+  // Memory chips on both faces, hidden under the heatspreader until the stick is shown alone and it lifts off
+  const chipAt: THREE.Vector3[] = [];
+  for (const x of [-0.011, 0.011]) for (let i = 0; i < 8; i++) chipAt.push(new THREE.Vector3(x, -L / 2 + 0.11 + i * 0.158, 0.13));
+  g.add(instanced(new THREE.BoxGeometry(0.01, 0.12, 0.1), kit.M("#2c2d31", { metal: 0.3, rough: 0.5 }), chipAt));
+  const shut = g.children.length;
   const lit = look === "vengeance-rgb" ? 0.085 : look === "dominator" ? 0.1 : 0;
   const top = H - lit;
   // Heatspreader outline, drawn along Y and up Z, pressed out to each side
@@ -903,6 +931,7 @@ export function makeRam(kit: Kit, m: MemoryShape) {
       g.add(span(-0.034, 0.034, -L / 2, L / 2, top - 0.012, top + 0.004, kit.M("#c9ccd1", { metal: 1, rough: 0.25, roughMap: brushed([1, 6]) }), 0.004));
     }
   }
+  for (const piece of g.children.slice(shut)) opensBy(piece, 0, 0, H * 0.75);
   return g;
 }
 
