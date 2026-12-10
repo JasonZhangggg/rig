@@ -80,7 +80,7 @@ describe("Home charts", () => {
     await waitFor(() => expect(fans.querySelectorAll("circle.pl-dot").length).toBeGreaterThan(0));
     expect(within(fans).getByText(/^Fastest fan every six hours, last 4 days$/)).toBeTruthy();
     expect(within(fans).getByText(/, fastest now$/)).toBeTruthy();
-    expect(within(fans).getByText("More dots, faster.")).toBeTruthy();
+    expect(within(fans).getByText(/^[\d,]+ rpm$/)).toBeTruthy();
     // The columns say when they are, so nobody counts six-hour steps: day names where each day starts, and Now at the end.
     const axis = fans.querySelector(".pl-axis")!;
     expect(axis.lastElementChild!.textContent).toBe("Now");

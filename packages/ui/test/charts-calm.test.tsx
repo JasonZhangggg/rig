@@ -1,7 +1,8 @@
 // Home's charts, calmer: each says a thing once, and "ran hot" looks the same wherever it shows.
 import { cleanup, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { fixedOffset, weekEvenings, type DayTemps, type HistoryPoint, type InsightContext, type WeekTemps } from "@rig/core";
+import { fixedOffset, weekEvenings, type DayTemps, type FanTrend, type HistoryPoint, type InsightContext, type WeekTemps } from "@rig/core";
+import { FansCard } from "../src/pages/overview/FansCard";
 import { TempsCard } from "../src/pages/overview/TempsCard";
 import { WeekCard } from "../src/pages/overview/WeekCard";
 
@@ -48,6 +49,32 @@ describe("Evenings this week", () => {
   it("keeps the key, so a session too short for its name is still named", () => {
     const key = within(week()).getByRole("list", { name: "Games" });
     expect(within(key).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Cyberpunk 2077 4 h", "Counter-Strike 2 2.5 h"]);
+  });
+});
+
+const SLICE = 6 * 3_600_000;
+/** Four days of six-hour slices, the fastest at 2,494 rpm, one slice with no reading. */
+const fanTrend = (): FanTrend => {
+  const rpms = [900, 950, 1200, 0, 920, 980, 2494, 940, 910, 930, 1800, 960, 900, 950, 990, 1000];
+  return { scale: 2494, columns: rpms.map((rpm, i) => ({ from: Date.UTC(2026, 11, 6) + i * SLICE, rpm: rpm || null, level: rpm ? rpm / 2494 : null })) };
+};
+const twoFans = [{ label: "Fan 1", rpm: 809, max: 2500 }, { label: "Fan 2", rpm: 921, max: 2500 }];
+
+describe("Fans", () => {
+  afterEach(cleanup);
+
+  for (const style of ["bars", "dots"] as const) {
+    it(`names the top speed once, over its ${style === "bars" ? "bar" : "column"}, with no line under the chart`, () => {
+      const c = render(<FansCard fans={twoFans} trend={fanTrend()} style={style} />).container;
+      expect(within(c).getByText("2,494 rpm")).toBeTruthy();
+      expect(within(c).queryByText(/Taller is faster|More dots, faster|Top speed/)).toBeNull();
+    });
+  }
+
+  it("shows the fastest fan now, and not the slowest, whose speed changes every reading", () => {
+    const c = render(<FansCard fans={twoFans} trend={fanTrend()} style="bars" />).container;
+    expect(within(c).getByText("Fan 2, fastest now")).toBeTruthy();
+    expect(within(c).queryByText(/slowest now/)).toBeNull();
   });
 });
 

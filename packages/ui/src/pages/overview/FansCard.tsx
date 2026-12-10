@@ -9,7 +9,7 @@ export interface FansOptions {
   /** Days of history to chart, four six-hour slices a day. */
   days?: number;
   live?: boolean;
-  /** Says the top speed of these days under the chart. */
+  /** Writes the top speed of these days over the column that reached it. */
   top?: boolean;
   /** Fans left out, by label. */
   off?: readonly string[];
@@ -20,17 +20,18 @@ export interface FansOptions {
 const BUSY = 0.75;
 const ROWS = 6;
 
-interface Headline { fan: FanReading; dir?: "up" | "down"; tone: "warn" | "ok" | "plain" }
+interface Headline { fan: FanReading; dir?: "up"; tone: "warn" | "plain" }
 
 const load = (f: FanReading) => f.rpm / f.max;
 
-/** The fastest fan and the slowest, by speed, as Logs counts them; a fan past BUSY of its own top speed is marked. */
+/**
+ * The fastest fan now, as Logs counts it; a fan past BUSY of its own top speed is marked. The slowest isn't shown: which
+ * fan it is changes with every reading and says nothing about the week.
+ */
 function headlines(fans: readonly FanReading[]): Headline[] {
   const sorted = [...fans].sort((a, b) => b.rpm - a.rpm);
   if (!sorted.length) return [];
-  const top: Headline = { fan: sorted[0], tone: load(sorted[0]) > BUSY ? "warn" : "plain" };
-  if (sorted.length === 1) return [top];
-  return [{ ...top, dir: "up" }, { fan: sorted[sorted.length - 1], dir: "down", tone: "ok" }];
+  return [{ fan: sorted[0], tone: load(sorted[0]) > BUSY ? "warn" : "plain", dir: sorted.length > 1 ? "up" : undefined }];
 }
 
 const thousands = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -49,7 +50,7 @@ function Stat({ fan, dir, tone }: Headline) {
   return (
     <div className={`pl-stat ${tone}`}>
       <b>{whole.format(Math.round(fan.rpm))}<small> rpm</small></b>
-      <span>{fan.label}{dir && (dir === "up" ? ", fastest now" : ", slowest now")}</span>
+      <span>{fan.label}{dir && ", fastest now"}</span>
     </div>
   );
 }
@@ -73,6 +74,21 @@ function sliceTip(trend: FanTrend, c: number): TipContent {
     rows: [{ name: "Fastest fan", value: `${whole.format(col.rpm)} rpm` }],
     note: still ? "So far" : col.rpm === trend.scale ? "The fastest of these days" : undefined,
   };
+}
+
+/** The slice with the week's top speed: the first that reached the scale. */
+const topOf = (trend: FanTrend) => trend.columns.findIndex((c) => c.rpm != null && c.rpm === trend.scale);
+
+/**
+ * The top speed, written once over the column that reached it, so the chart needs no line under it. Near either edge it
+ * lines up with that edge rather than run past it.
+ */
+function TopSpeed({ trend }: { trend: FanTrend }) {
+  const n = trend.columns.length, c = topOf(trend);
+  if (c < 0 || trend.scale == null) return null;
+  const mid = (c + 0.5) / n;
+  const at = mid < 0.15 ? { left: `${(c / n) * 100}%` } : mid > 0.85 ? { right: `${((n - c - 1) / n) * 100}%` } : { left: `${mid * 100}%`, translate: "-50% 0" };
+  return <div className="pl-top" aria-hidden="true"><b style={at}>{whole.format(trend.scale)} rpm</b></div>;
 }
 
 /** Pixels a short day name and Now each take on the axis, with room to tell them apart. */
@@ -228,9 +244,9 @@ export function FansCard({ fans, trend: full, style = "dots", days = 4, live = t
         ? (shown.length ? <Rings fans={shown} /> : empty)
         : !compact && trend && (trend.scale != null
           ? <>
+            {top && <TopSpeed trend={trend} />}
             {style === "bars" ? <SliceBars trend={trend} /> : <DotMatrix trend={trend} />}
             <Days trend={trend} />
-            {top && <p className="pl-foot">{style === "bars" ? "Taller is faster." : "More dots, faster."} <span>Top speed <b>{whole.format(trend.scale)} rpm</b></span></p>}
           </>
           : empty)}
       {compact && (stats.length ? <Dial {...stats[0]} /> : empty)}

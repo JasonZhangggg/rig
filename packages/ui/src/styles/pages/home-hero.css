@@ -207,6 +207,12 @@
 /* Fans: quiet grey dots, the fastest column in ink. */
 .bl-fans { --s-c: var(--s-dim); --s-a: var(--ink-mid); --s-mark-a: var(--ink-mid); --s-b: var(--ink-mid); }
 .bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--text); }
+/* Bars at most 24px wide; a slice with no reading is a 2px tick on the baseline. The top speed is written over its column. */
+.pl-bars > span > i { max-width: 24px; height: 2px; border-radius: 1px; }
+.pl-bars > span:not(.off) > i { border-radius: 4px 4px 1px 1px; }
+.pl-top { position: relative; flex: none; height: 16px; }
+.pl-top b { position: absolute; bottom: 0; color: var(--text-2); font: var(--t-label); line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.f-pane > .pl-top + * { margin-top: -10px; }
 
 /* Evenings: each game's sessions in its hue with its words in the hue's ink, the background task a quiet line. A rule
    between days and no line across them: the hours are ticked on the axis. */

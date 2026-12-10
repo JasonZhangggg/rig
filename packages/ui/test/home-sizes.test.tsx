@@ -43,13 +43,13 @@ describe("Home's widgets in a dragged size", () => {
   // A Fans tile dragged narrow and tall showed its small dial alone in the middle of a tall, empty card.
   it("charts the fans' days in a narrow tile once it is four rows tall, and keeps the dial for a small one", async () => {
     const tall = await homeWithFans(3, 4);
-    expect(await tall.findByText(/^Fan \d, slowest now$/)).toBeTruthy();
-    expect(await tall.findByText(/^Top speed/)).toBeTruthy();
+    expect(await tall.findByText(/^Fan \d, fastest now$/)).toBeTruthy();
+    expect(await tall.findByText(/^[\d,]+ rpm$/)).toBeTruthy();
     cleanup();
     const small = await homeWithFans(3, 3);
     expect(await small.findByText(/^Fan \d, fastest now/)).toBeTruthy();
     expect(small.queryByText(/slowest now/)).toBeNull();
-    expect(small.queryByText(/^Top speed/)).toBeNull();
+    expect(small.queryByText(/^[\d,]+ rpm$/)).toBeNull();
   });
 });
 

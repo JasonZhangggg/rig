@@ -730,8 +730,6 @@
 /* Fans are gold: paler while quiet, full when busier, and orange only near their top speed. */
 .bl-fans { --s-c: color-mix(in srgb, var(--p-fans) 45%, var(--surface)); --s-a: var(--p-fans); --s-mark-a: var(--p-fans); --s-b: var(--look); }
 .bl-fans .pl-stat b small:last-child { margin-left: 4px; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--text-3); }
-.pl-foot { display: flex; justify-content: space-between; gap: 12px; color: var(--text-3); font-size: 12px; line-height: 16px; }
-.pl-foot b { color: var(--text-2); font-weight: 500; font-variant-numeric: tabular-nums; }
 .bl-week { --s-a: color-mix(in srgb, var(--h-blue) 45%, var(--surface)); --s-b: var(--look); }
 .pl-games i { background: color-mix(in srgb, var(--h-blue) 22%, var(--surface)); color: var(--h-blue-text); }
 
@@ -1216,5 +1214,4 @@
   .f-trend-key > li { min-width: 0; }
   .f-trend-key span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dw .f-link, .f-count > * { white-space: normal; }
-  .pl-foot { flex-direction: column; gap: 2px; }
 }
