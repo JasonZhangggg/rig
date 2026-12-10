@@ -163,6 +163,8 @@ describe("one colour, one meaning", () => {
   it("draws running hot, a limit and the 3D view's hottest heat in the worth-a-look colour, so red only means a problem", () => {
     for (const theme of both) {
       expect(resolved("--hot", theme), theme).toBe(resolved("--look", theme));
+      // Past its limit, on Logs' part rows and Home's part by part: the same amber, not the problem red.
+      expect(ruled("pages/partbypart.css", ".pbp-zone", "background"), theme).toBe("var(--hot)");
       const s = statusOf({ ...defaultAppearance, theme }), heat = sceneThemeFor({ ...defaultAppearance, theme });
       expect([heat.heatCool, heat.heatHot], theme).toEqual([s.good.solid, s.look.solid]);
     }

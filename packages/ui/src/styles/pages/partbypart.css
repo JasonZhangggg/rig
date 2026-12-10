@@ -1,7 +1,7 @@
 /* ----- Your PC, part by part: a row per part, its reading now against its own usual and the point where it slows down. -----
-   One line each, as in any list: a dot in the part's hue and its name, then a small range (the rail runs to that part's
-   own limit, its usual a thicker grey stretch, the week's highest a tick, now a dot in the part's hue), the reading,
-   and how it's doing in words. Amber only where something went past usual; red only where the part slows itself down. */
+   One line each, as in any list: the part's name, then a small range (the rail runs to that part's own limit, its usual
+   a thicker grey stretch, the week's highest a tick, now an ink dot), the reading, and how it's doing in words. Amber
+   only where something went past usual or past where the part slows itself down. */
 .f-pbp { container: pbp / inline-size; min-width: 0; height: 100%; display: flex; flex-direction: column; }
 .pbp-head { flex: none; display: grid; gap: 6px; }
 .pbp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; min-height: 28px; }
@@ -59,7 +59,7 @@
 .pbp-track > i { position: absolute; display: block; }
 /* A taller hit area for the track's hover card. */
 .pbp-track:not(.none)::after { content: ""; position: absolute; inset: -6px 0; }
-.pbp-zone { top: 7px; bottom: 7px; right: 0; border-radius: 0 1px 1px 0; background: var(--h-red); opacity: .55; }
+.pbp-zone { top: 7px; bottom: 7px; right: 0; border-radius: 0 1px 1px 0; background: var(--hot); opacity: .55; }
 .pbp-band { top: 4px; bottom: 4px; border-radius: 4px; background: var(--data); }
 .pbp-high { top: 3px; bottom: 3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--data-mark); }
 .pbp-high.look { background: var(--look); }
