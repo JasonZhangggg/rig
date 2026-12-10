@@ -41,6 +41,25 @@ describe("Storage map", () => {
     expect(screen.getAllByText("Samsung SSD 990 PRO 2TB")).toHaveLength(1);
   });
 
+  it("reads each share of a drive's bar with the arrow keys, its card under the bar", async () => {
+    await openStorage();
+    const bar = await screen.findByRole("img", { name: /^Samsung SSD 990 PRO 2TB: / });
+    expect(bar.getAttribute("tabindex")).toBe("0");
+    const card = () => document.querySelector(".tip")?.textContent;
+    fireEvent.keyDown(bar, { key: "ArrowRight" });
+    expect(card()).toMatch(/^.+Size[\d.]+ [GT]BShare(\d+%|Under 1%)$/);
+    const first = card();
+    fireEvent.keyDown(bar, { key: "ArrowRight" });
+    expect(card()).not.toBe(first);
+    fireEvent.keyDown(bar, { key: "End" });
+    expect(card()).toMatch(/^FreeSize/);
+    // The card sits under the bar, clear of the drive's own name above it.
+    bar.querySelector("[data-on]")!.getBoundingClientRect = () => ({ left: 300, top: 200, width: 100, height: 14, right: 400, bottom: 214, x: 300, y: 200, toJSON: () => ({}) });
+    fireEvent.keyDown(bar, { key: "ArrowLeft" });
+    fireEvent.keyDown(bar, { key: "End" });
+    expect(Number.parseFloat((document.querySelector(".tip") as HTMLElement).style.top)).toBeGreaterThan(214);
+  });
+
   it("keeps the title Storage on a laptop with one drive, with that drive's card under it", async () => {
     localStorage.setItem("rig.pc", "demo-comet");
     await openStorage();

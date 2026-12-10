@@ -3,7 +3,7 @@ import { moveOne, roomFor, roomWords, type DriveMap } from "@rig/core";
 import { Row, RowFigure, Rows } from "../../components/Rows";
 import { useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
 import { ago } from "../games/words";
-import { useTip } from "../../components/Tip";
+import { useMarks } from "../../components/Tip";
 import { Facts, Lede, numbered } from "../../components/Lede";
 
 const size = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb).toLocaleString()} GB`);
@@ -68,7 +68,6 @@ function Measured() {
 
 function Drive({ d, all, noAdmin, first }: { d: DriveMap; all: DriveMap[]; noAdmin: boolean; first: boolean }) {
   const temp = useTemp();
-  const t = useTip();
   const [open, setOpen] = useState(false);
   const more = useId();
   const total = totalOf(d);
@@ -83,6 +82,9 @@ function Drive({ d, all, noAdmin, first }: { d: DriveMap; all: DriveMap[]; noAdm
   const full = total > 0 && used / total > FULL;
   const share = (gb: number) => { const p = (gb / total) * 100; return p > 0 && p < 1 ? "Under 1%" : `${Math.round(p)}%`; };
   const summary = d.fills.map((f) => `${f.label} ${size(f.gb)}`).join(", ");
+  // The bar's shares and its free space, one Tab stop; the card opens under the bar, clear of the drive's name above it.
+  const parts = [...shares.map((f) => ({ label: f.label, gb: f.gb })), ...(free > 0 ? [{ label: "Free", gb: free }] : [])];
+  const m = useMarks({ n: parts.length, side: "below", tip: (k) => ({ title: parts[k].label, rows: [{ name: "Size", value: size(parts[k].gb) }, { name: "Share", value: share(parts[k].gb) }] }) });
   return (
     <li className="sm-drive">
       <div className="sm-main">
@@ -97,17 +99,16 @@ function Drive({ d, all, noAdmin, first }: { d: DriveMap; all: DriveMap[]; noAdm
       <Lede size="section" className="sm-room">{words ? numbered(words.headline, { bare: true, tone: full && "look" }) : d.scanning ? "Measuring…" : numbered(`${size(free)} free`)}</Lede>
 
       {total > 0 && (
-        <div className={`sm-bar${full ? " is-full" : ""}${d.scanning && unscanned ? " is-scanning" : ""}`} role="img" aria-label={`${d.model}: ${summary}`}>
+        <div className={`sm-bar${full ? " is-full" : ""}${d.scanning && unscanned ? " is-scanning" : ""}`} role="img" aria-label={`${d.model}: ${summary}`} {...m.groupProps}>
           {/* Each share a step of graphite, darkest first, so Details' key can name them; free is left empty. */}
           {shares.map((f, i) => (
-            <i key={f.kind + f.label} className={`sm-step ${STEP[Math.min(i, 4)]}`} style={{ flexGrow: f.gb }}
-              {...t.on({ title: f.label, rows: [{ name: "Size", value: size(f.gb) }, { name: "Share", value: share(f.gb) }] })} />
+            <i key={f.kind + f.label} className={`sm-step ${STEP[Math.min(i, 4)]}`} style={{ flexGrow: f.gb }} {...m.mark(i)} />
           ))}
-          {free > 0 && <i className="sm-free" style={{ flexGrow: free }} {...t.on({ title: "Free", rows: [{ name: "Size", value: size(free) }, { name: "Share", value: share(free) }] })} />}
+          {free > 0 && <i className="sm-free" style={{ flexGrow: free }} {...m.mark(shares.length)} />}
         </div>
       )}
 
-      {t.node}
+      {m.node}
 
       {/* The two biggest shades named under the bar, in words, so the bar reads without pointing at it (a phone can't). */}
       {!unscanned && shares.length > 0 && (
