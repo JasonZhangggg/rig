@@ -1013,7 +1013,7 @@ describe("Logs", () => {
     // The word for how it's doing agrees: it came close, it isn't "as usual".
     within(row).getByText("Came close to its limit");
     expect(document.querySelector(".chart-limit-label")!.textContent).toBe("88°C limit");
-    // The red dotted line has a key.
+    // The closer look's grey line has a key.
     screen.getByText("Rig took a closer look");
 
     // The chart reads from the keyboard: the arrows step through the readings, each with its day and time.

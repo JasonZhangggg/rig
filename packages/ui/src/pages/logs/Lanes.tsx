@@ -574,7 +574,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
         );
       })}
       {!rows && axisAt("axis")}
-      {/* The red dotted lines and shading, said once: they're the closer looks Rig took by itself. */}
+      {/* The grey lines and shading, said once: they're the closer looks Rig took by itself. */}
       {(shown.some((m) => m.look && m.n == null) || bands.some((b) => b.kind === "look" && b.to > t0 && b.from < t1)) && (
         <p className="legend ln-legend"><span><i className="ln-key-look" />Rig took a closer look</span></p>
       )}
