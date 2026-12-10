@@ -63,7 +63,8 @@
   .lg-all-toggle svg, .lg-tile { transition: none; }
 }
 
-.rec-found { color: var(--warn); font-weight: 500; }
+.rec-found { color: var(--text); font-weight: 500; }
+.rec-found.is-look::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--look); vertical-align: .08em; }
 .rec-card-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 12px; }
 
 .rec-more { display: flex; flex-direction: column; gap: 28px; padding: 20px 0 0; }
