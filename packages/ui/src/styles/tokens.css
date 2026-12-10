@@ -123,6 +123,12 @@
   --t-lede: 500 29px/1.22 var(--font);
   --t-lede-sm: 500 21px/1.3 var(--font);
   --t-lead: 600 semi-condensed 22px/1.25 var(--font);
+  /* Home's greeting: the title voice, a step under --t-page. */
+  --t-page-sm: 600 semi-condensed 30px/1.1 var(--font);
+  /* The line under a page's title: its verdict, in ink. */
+  --t-sub: 400 17px/1.4 var(--font);
+  /* A section's heading with no card round it, clearly above the rows under it. */
+  --t-section: 600 17px/1.3 var(--font);
   --t-title: 500 14px/1.35 var(--font);
   --t-figure: 600 semi-condensed 28px/1.1 var(--font);
   --t-label: 500 12px/1.3 var(--font);
@@ -293,5 +299,8 @@
 
 /* On a phone a 40px title takes two lines for most part names, and the lede sentence five: one step down each. */
 @media (max-width: 760px) {
-  :root { --t-page: 600 semi-condensed 32px/1.08 var(--font); --t-lede: 500 20px/1.3 var(--font); }
+  :root {
+    --t-page: 600 semi-condensed 32px/1.08 var(--font); --t-lede: 500 20px/1.3 var(--font);
+    --t-page-sm: 600 semi-condensed 26px/1.1 var(--font); --t-sub: 400 15px/1.4 var(--font);
+  }
 }
