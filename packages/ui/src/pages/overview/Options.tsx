@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useApp } from "../../state";
 import { KINDS, type Dashboard, type Dir, type OptValue, type Spacing, type Tone, type Widget } from "./layout";
 import { sourceItems } from "./widgets";
@@ -8,12 +8,24 @@ function Seg<T extends string>({ label, value, options, onPick, disabled }: { la
   return (
     <div className="dopt">
       <span className="dopt-label" id={id}>{label}</span>
-      {/* One row as wide as its words, up to five; six go three to a row, so a long set lines up instead of wrapping ragged. */}
-      <div className="dseg" role="group" aria-labelledby={id} style={{ "--cols": options.length <= 5 ? `repeat(${options.length}, auto)` : "repeat(3, minmax(0, 1fr))" } as CSSProperties}>
+      <div className="dseg" role="group" aria-labelledby={id}>
         {options.map(([v, text]) => (
           <button key={v} type="button" aria-pressed={v === value} disabled={disabled} onClick={() => onPick(v)}>{text}</button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** A choice from a list too long for a row of buttons, like a widget's sizes. */
+function Pick({ label, value, options, onPick }: { label: string; value: string; options: [string, string][]; onPick: (v: string) => void }) {
+  const id = `dopt-${label.toLowerCase().replace(/\W+/g, "-")}`;
+  return (
+    <div className="dopt">
+      <label className="dopt-label" htmlFor={id}>{label}</label>
+      <select className="input dpick" id={id} value={value} onChange={(e) => onPick(e.target.value)}>
+        {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+      </select>
     </div>
   );
 }
@@ -66,7 +78,7 @@ export function WidgetOptions({ w, onChange, place }: { w: Widget; onChange: (pa
     <>
       {place && (
         <Section title="Place">
-          <Seg label="Size" value={place.size} options={place.sizes} onPick={place.onSize} />
+          <Pick label="Size" value={place.size} options={place.sizes} onPick={place.onSize} />
           <div className="dopt">
             <span className="dopt-label" id="dopt-move">Move</span>
             <div className="dseg dmove" role="group" aria-labelledby="dopt-move" ref={move}>
