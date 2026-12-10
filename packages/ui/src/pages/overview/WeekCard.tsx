@@ -75,7 +75,8 @@ const hueOf = (s: EveningSession, played: readonly Played[]) => (s.kind === "bac
 
 /** How much free evening lies on each side of a session, in hours, that a thin bar's name may run into. */
 type Room = { side: "before" | "after"; hours: number };
-type MarkProps = { s: EveningSession; axis: number; on: ReturnType<typeof useTip>["on"]; day: number; room: Room; hue: string };
+/** `after`: the free hours between a session's end and the next one, or the end of the evening. */
+type MarkProps = { s: EveningSession; axis: number; on: ReturnType<typeof useTip>["on"]; day: number; room: Room; hue: string; after: number };
 
 /**
  * The free stretch each session's name may take beyond its bar: the gap on its roomier side, up to the next session or
@@ -97,22 +98,26 @@ function roomsOf(sessions: readonly EveningSession[], axis: number): Room[] {
 /** What ran, how long, and whether it ran hot, read out once for the whole pill or bar. */
 const spoken = (s: EveningSession) => `${whatRan(s)}${said(s)}, ${ranFor(s.hours)}`;
 
+/** "Ran hot" in words after the warm mark, the one way every Home chart says it. The mark's spoken words are the pill's. */
+const RanHot = () => <span className="pl-tl-ran"><span><span className="warm-mark"><svg viewBox="0 0 10 10" width="8" height="8"><path d="M5 1.5 9 8.5H1z" fill="currentColor" /></svg></span>ran hot</span></span>;
+
 /**
  * A pill as long as the session, in its game's hue, named inside where the whole name fits, with its hours where they
  * fit too. A name that doesn't fit is left out rather than cut short: the key under the chart and the pill's card name it.
+ * A session that ran hot ends in the needs-a-look color and says so past its end, where the evening has room.
  * A background task is a quiet line with no name.
  */
-function Pill({ s, axis, on, day, hue }: MarkProps) {
+function Pill({ s, axis, on, day, hue, after }: MarkProps) {
   return (
-    <span className={`pl-tl-pill ${s.kind} ${hue}`.trim()} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%` }} {...on(sessionTip(s, day))}>
+    <span className={`pl-tl-pill ${s.kind} ${hue}`.trim()} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%`, "--after": (after / s.hours).toFixed(3) } as CSSProperties} {...on(sessionTip(s, day))}>
       <span className="sr-only">{spoken(s)}</span>
       {s.kind !== "background" && (
         <span className="pl-tl-in" aria-hidden="true">
-          {s.kind === "hot" && <i className="pl-tl-dot" />}
           <span className="pl-tl-what">{whatRan(s)}</span>
-          <b>{shortFor(s.hours)}{s.kind === "hot" && <span className="pl-tl-hot"> ran hot</span>}</b>
+          <b>{shortFor(s.hours)}</b>
         </span>
       )}
+      {s.kind === "hot" && <span className="pl-tl-after" aria-hidden="true"><RanHot /></span>}
     </span>
   );
 }
@@ -127,7 +132,8 @@ function Bar({ s, axis, on, day, room, hue }: MarkProps) {
         <span className="pl-tl-label" aria-hidden="true">
           <span>
             <b>{shortFor(s.hours)}</b>
-            <span className="pl-tl-what">{whatRan(s)}{s.kind === "hot" && <span className="warm-mark"><svg viewBox="0 0 10 10" width="8" height="8"><path d="M5 1.5 9 8.5H1z" fill="currentColor" /></svg></span>}</span>
+            <span className="pl-tl-what">{whatRan(s)}</span>
+            {s.kind === "hot" && <RanHot />}
           </span>
         </span>
       )}
@@ -176,8 +182,7 @@ function Timeline({ days, style, grow }: { days: EveningDay[]; style: EveningsSt
             <li key={d.day} className="pl-tl-row" style={{ "--i": i } as CSSProperties}>
               <span className="pl-tl-day">{weekday(d.day)}</span>
               <span className="pl-tl-lane">
-                {Array.from({ length: axis }, (_, h) => <i key={`h${h}`} className="pl-tl-hour" style={{ left: `${(h / axis) * 100}%` }} aria-hidden="true" />)}
-                {d.sessions.map((s, k) => <Mark key={s.from} s={s} axis={axis} on={t.on} day={d.day} room={rooms[k]} hue={hueOf(s, played)} />)}
+                {d.sessions.map((s, k) => <Mark key={s.from} s={s} axis={axis} on={t.on} day={d.day} room={rooms[k]} hue={hueOf(s, played)} after={(d.sessions[k + 1]?.start ?? axis) - s.start - s.hours} />)}
                 {/* A phone's lane is too narrow to write a name in its pill, so there the evening is a line of its own over them. */}
                 {style === "pills" && d.sessions.length > 0 && (
                   <span className="pl-tl-line" aria-hidden="true">{dayLine(d.sessions)}</span>

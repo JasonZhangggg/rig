@@ -109,7 +109,7 @@ describe("Evenings with a real week's data", () => {
   it("keeps the ran hot mark on the evening that ran hot", () => {
     const wed = rows(card())[5];
     expect(heard(wed)).toEqual(["Cyberpunk 2077, ran hot, 4 h"]);
-    expect(wed.querySelector(".pl-tl-pill.hot .pl-tl-dot")).not.toBeNull();
-    expect(wed.querySelector(".pl-tl-pill.hot b")!.textContent).toBe("4 h ran hot");
+    expect(wed.querySelector(".pl-tl-pill.hot b")!.textContent).toBe("4 h");
+    expect(within(wed).getByText("ran hot")).toBeTruthy();
   });
 });

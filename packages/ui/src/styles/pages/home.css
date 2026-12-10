@@ -368,8 +368,7 @@
 .pl-tl-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .pl-tl-row { flex: 1; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: end; column-gap: 14px; min-height: 0; border-top: 1px solid var(--line); }
 .pl-tl-day { align-self: center; color: var(--text-2); font-size: 13px; font-weight: 500; }
-.pl-tl-lane { --hour: var(--line); position: relative; height: 100%; box-shadow: inset -1px 0 0 var(--hour); }
-.pl-tl-hour { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--hour); pointer-events: none; }
+.pl-tl-lane { position: relative; height: 100%; }
 .pl-tl-bar { position: absolute; bottom: 8px; height: 12px; }
 .pl-tl-bar::before { content: ""; position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--hue); }
 .pl-tl-bar.played::before { box-shadow: inset 0 0 0 1px var(--s-edge); }
@@ -394,12 +393,8 @@
 /* The name and the hours inside a pill, the same way: whole on the pill's one line, or wrapped out of sight. */
 .pl-tl-in { height: 100%; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 0 min(12px, 10cqi); overflow: hidden; }
 .pl-tl-in::before { content: ""; height: 100%; margin-right: -8px; }
-/* An evening that ran hot keeps its game's hue: a small red dot before its name, and its hours in red on a white tag. */
-.pl-tl-pill .pl-tl-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--look); box-shadow: 0 0 0 2px var(--surface); }
 .pl-tl-what { flex: none; white-space: nowrap; }
 .pl-tl-in > b { flex: none; margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
-.pl-tl-pill.hot .pl-tl-in > b { height: 20px; display: inline-flex; align-items: center; white-space: pre; margin-right: -7px; padding: 0 8px; border-radius: var(--r-pill); background: var(--surface); color: var(--look-text); font-weight: 600; }
-@container tl-pill (max-width: 199.98px) { .pl-tl-hot { display: none; } }
 .pl-tl-line { display: none; }
 /* In the phone's list: each evening's games and hours on a line of their own, the pills slim and unlabelled under it. */
 .dash[data-cols="1"] .pl-tl[data-style="pills"] .pl-tl-row { min-height: 48px; }
@@ -407,9 +402,7 @@
 .dash[data-cols="1"] .pl-tl-pill { top: auto; bottom: 8px; height: 10px; min-width: 10px; padding: 0; transform: none; }
 .dash[data-cols="1"] .pl-tl-pill.background { bottom: 10px; height: 6px; }
 .dash[data-cols="1"] .pl-tl-pill :is(.pl-tl-what, .pl-tl-in > b) { display: none; }
-.dash[data-cols="1"] .pl-tl-pill .pl-tl-dot { position: absolute; right: -3px; top: 50%; translate: 0 -50%; }
 .pl-tl[data-style="pills"] .pl-tl-row { align-items: stretch; }
-.pl-tl[data-style="pills"] .pl-tl-lane { --hour: var(--s-track); }
 .pl-tl-axis { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 14px; padding-top: 6px; border-top: 1px solid var(--line-strong); }
 .pl-tl-ticks { display: flex; justify-content: space-between; color: var(--text-3); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .pl-tl-ticks > span { width: 0; display: flex; justify-content: center; white-space: nowrap; }
@@ -814,8 +807,6 @@
 .bl-fans { --s-c: color-mix(in srgb, var(--data) 16%, var(--surface)); --s-a: var(--data-mark); --s-mark-a: var(--data-mark); --s-b: var(--data-mark); }
 .bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--accent); }
 .bl-week { --s-a: var(--fill-ink); --s-b: var(--fill-look); }
-/* The week's hot evening: a red ring around its bar, in its game's hue like the rest. */
-.bl-week .pl-tl-bar.hot { border-radius: var(--r-pill); box-shadow: 0 0 0 1.5px var(--look); }
 .pl-games i { background: var(--hue); color: var(--hue-ink); }
 /* The system drive in blue, the others in grey ink. */
 .f-store { --st-0: var(--accent); --st-1: var(--data-mark); --st-2: color-mix(in srgb, var(--data) 18%, var(--surface)); }
@@ -1212,7 +1203,7 @@
 /* Evenings in a big tile: the days and the names in the pills a little larger. */
 @container wbox (min-width: 900px) and (min-height: 480px) {
   .pl-tl-day, .pl-tl-ticks { font-size: 14px; }
-  .pl-tl-pill { height: min(34px, calc(100% - 10px)); font-size: 13px; }
+  .pl-tl-pill { font-size: 13px; }
 }
 
 /* ----- Open widgets -----
@@ -1224,7 +1215,6 @@
 .dw[data-frame="open"] .f-parts-list button > i { background: transparent; }
 .dw[data-frame="open"] .pl-fc-row.top .pl-fc-range::after { box-shadow: 0 0 0 2px var(--bg); }
 .dw[data-frame="open"] .f-trend-dot { border-color: var(--bg); }
-.dw[data-frame="open"] .pl-tl-pill .pl-tl-dot { box-shadow: 0 0 0 2px var(--bg); }
 
 /* Pills in a narrow tile: slimmer, with smaller figures, and the hottest with a slimmer ring so it keeps clear of its neighbours. */
 @container wbox (max-width: 459.98px) {
