@@ -346,7 +346,7 @@
 .pl-tl-bar { position: absolute; bottom: 8px; height: 12px; }
 .pl-tl-bar::before { content: ""; position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--hue); }
 .pl-tl-bar.played::before { box-shadow: inset 0 0 0 1px var(--s-edge); }
-/* Each game's hue from tokens.css, on its marks and in the key; a background task is a quiet track with no name. */
+/* Each game's grey from tokens.css, on its marks and in the key; a background task is a quiet track with no name. */
 .game-a { --hue: var(--game-a); --hue-ink: var(--game-a-ink); }
 .game-b { --hue: var(--game-b); --hue-ink: var(--game-b-ink); }
 .game-c { --hue: var(--game-c); --hue-ink: var(--game-c-ink); }
@@ -381,7 +381,7 @@
 .pl-tl-ticks > span { width: 0; display: flex; justify-content: center; white-space: nowrap; }
 .pl-tl-ticks > span:first-child { justify-content: flex-start; }
 .pl-tl-ticks > span:last-child { justify-content: flex-end; }
-/* The key under the chart: each game's hue, its name in full and its hours, most played first. */
+/* The key under the chart: each game's grey, its name in full and its hours, most played first. */
 .pl-tl-key { display: flex; flex-wrap: wrap; margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; font-weight: 500; line-height: 16px; }
 .pl-tl-key li { display: inline-flex; align-items: center; min-width: 0; }
 .pl-tl-key i { flex: none; width: 12px; height: 8px; border-radius: var(--r-pill); background: var(--hue); }

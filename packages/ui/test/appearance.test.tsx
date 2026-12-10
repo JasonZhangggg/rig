@@ -53,6 +53,9 @@ function ruled(file: string, selector: string, prop: string) {
   return v;
 }
 
+/** A grey: no channel more than a few steps from the others. */
+const isGrey = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return Math.max(r, g, b) - Math.min(r, g, b) <= 8; };
+
 describe("contrast helper", () => {
   it("measures WCAG contrast", () => {
     expect(contrast("#000000", "#FFFFFF")).toBeCloseTo(21, 5);
@@ -218,14 +221,20 @@ describe("one colour, one meaning", () => {
     cleanup();
   });
 
-  it("colours a week's games from one rose ramp, the most played deepest, in no part's, status's or the accent's colour", () => {
+  // Evenings this week was the one chart on Home in colour, a rose ramp with black words on its pale end, so it stood
+  // out from the grey charts round it. Games are greys now, the most played darkest, and their names read in white.
+  it("draws a week's games in greys, the most played darkest, with white words on the top game", () => {
+    expect(ruled("pages/home.css", ".pl-tl-pill", "color")).toBe("var(--hue-ink)");
+    expect(resolved("--game-a-ink", "light")).toBe("#FFFFFF");
     for (const theme of both) {
-      const surface = resolved("--surface", theme), games = ["a", "b", "c"].map((g) => resolved(`--game-${g}`, theme));
+      const surface = resolved("--surface", theme), games = ["a", "b", "c", "more"].map((g) => resolved(`--game-${g}`, theme));
+      for (const g of games) expect(isGrey(g), `${g} ${theme}`).toBe(true);
       const depth = games.map((g) => contrast(g, surface));
       expect(depth[0], theme).toBeGreaterThan(depth[1]);
       expect(depth[1], theme).toBeGreaterThan(depth[2]);
-      const taken = ["--p-cpu", "--p-gpu", "--good", "--look", "--red", "--accent"].map((t) => resolved(t, theme));
-      for (const g of games) for (const t of taken) expect(leastDifference(g, t), `${g} ${t} ${theme}`).toBeGreaterThan(5);
+      for (const g of ["a", "b", "c", "more"]) {
+        expect(contrast(resolved(`--game-${g}`, theme), resolved(`--game-${g}-ink`, theme)), `${g} words ${theme}`).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 

@@ -101,14 +101,14 @@
   /* Words on a hue's solid: black, as the light solids are mid-tones that #111 and white both miss AA on. */
   --s-ink: #000000; --s-c-ink: var(--graphite);
   --s-track: rgba(0, 0, 0, .10); --s-dim: rgba(0, 0, 0, .07); --s-edge: transparent;
-  /* Games in a chart of what was played (Home's evenings): the week's three most played take one rose ramp, the most
-     played deepest, so the order is in the colour; the rest share a grey. Rose is no part's and no status's colour. Each
-     game's name sits on it at AA, and the key and the names on the bars tell the three apart. Dark runs the ramp the
-     other way, the most played lightest. */
-  --game-a: #7A0F5F; --game-a-ink: #FFFFFF;
-  --game-b: #C02C8C; --game-b-ink: #FFFFFF;
-  --game-c: #F08FC6; --game-c-ink: #000000;
-  --game-more: #8E8E93; --game-more-ink: #000000;
+  /* Games in a chart of what was played (Home's evenings) are greys like every other reading: the week's three most
+     played darkest first, so the order is in the grey, and the rest one pale grey. The names on the bars and the key
+     tell them apart. Words on them are white (16.8, 9.1 and 5.1 to 1), black on the pale one. Dark runs the other
+     way, the most played lightest, with black words, and the rest a dark grey with white. */
+  --game-a: #1D1D1F; --game-a-ink: #FFFFFF;
+  --game-b: #48484A; --game-b-ink: #FFFFFF;
+  --game-c: #6E6E73; --game-c-ink: #FFFFFF;
+  --game-more: #C7C7CC; --game-more-ink: #000000;
 
   /* Glass: a panel that floats over the 3D PC or beside it, frosted white. Its fill alone meets contrast for every
      text color, so it reads the same where blur isn't drawn. The blur is small and on few layers. */
@@ -227,8 +227,8 @@
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
-  --game-a: #F596C7; --game-b: #DB3BA6; --game-c: #814269; --game-more: #77777C;
-  --game-a-ink: #000000; --game-b-ink: #000000; --game-c-ink: #FFFFFF;
+  --game-a: #F5F5F7; --game-b: #C7C7CC; --game-c: #98989D; --game-more: #636366;
+  --game-a-ink: #000000; --game-b-ink: #000000; --game-c-ink: #000000; --game-more-ink: #FFFFFF;
   --p-cpu: #644AF2; --p-gpu: #B577F7;
   /* --now and the parts in ink are set again here: a var() set on the page is worked out there, in the page's dark ink. */
   --p-ram: var(--data); --p-ssd: var(--data); --p-fans: var(--data); --p-psu: var(--data); --p-board: var(--data); --p-case: var(--data);
@@ -300,8 +300,8 @@
   --fill-soft: #3A3A3C; --fill-ink: #48484A;
 
   --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);
-  --game-a: #F596C7; --game-b: #DB3BA6; --game-c: #814269; --game-more: #77777C;
-  --game-a-ink: #000000; --game-b-ink: #000000; --game-c-ink: #FFFFFF;
+  --game-a: #F5F5F7; --game-b: #C7C7CC; --game-c: #98989D; --game-more: #636366;
+  --game-a-ink: #000000; --game-b-ink: #000000; --game-c-ink: #000000; --game-more-ink: #FFFFFF;
   --scrim: rgba(0, 0, 0, .55);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
   --shadow-panel: 0 1px 2px rgba(0, 0, 0, .5), 0 12px 32px rgba(0, 0, 0, .35);

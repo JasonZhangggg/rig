@@ -46,7 +46,7 @@ const sessionTip = (s: EveningSession, day: number, hue: string): TipContent => 
   note: s.kind === "hot" ? "Ran hot" : undefined,
 });
 
-/** The week's three most played games each keep a hue, in this order; the rest share a grey. */
+/** The week's three most played games each keep a grey, darkest first; the rest share a pale one. */
 const HUES = ["game-a", "game-b", "game-c"] as const;
 const MORE = "game-more";
 /** A background task shorter than this is left off the chart: a few minutes of an update isn't worth a mark. */

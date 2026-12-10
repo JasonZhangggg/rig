@@ -233,7 +233,7 @@
 .pl-top b { position: absolute; bottom: 0; color: var(--text-2); font: var(--t-label); line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .f-pane > .pl-top + * { margin-top: -10px; }
 
-/* Evenings: each game's sessions in its hue with its words in the hue's ink, the background task a quiet line. A rule
+/* Evenings: each game's sessions in its grey with its words in white, the background task a quiet line. A rule
    between days and no line across them: the hours are ticked on the axis. */
 .pl-tl-row { border-top-color: var(--hair); }
 .pl-tl-pill { height: min(24px, calc(100% - 10px)); font-weight: 500; }
