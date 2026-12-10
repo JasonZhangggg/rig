@@ -251,6 +251,31 @@ describe("one colour, one meaning", () => {
     }
   });
 
+  // Home's Health ring, the system drive's segment and the fastest fan column were the accent blue, the colour of a
+  // button. Every mark on Home is a grey now, or a status colour, and the accent is on Home's buttons alone.
+  it("draws every mark on Home in a grey or a status colour, and keeps the accent to its buttons", () => {
+    const sheets = ["pages/home.css", "pages/home-hero.css", "pages/partbypart.css"];
+    const colourProp = /^(color|fill|stroke|background(-color)?|box-shadow|border(-[a-z]+)?-color|outline-color|--(s|st|hue)\b.*)$/;
+    const control = /button|\.f-act|\.f-issue-go|:focus|\.btn/;
+    for (const theme of both) {
+      const status = ["--good", "--good-text", "--look", "--look-text", "--red", "--red-text", "--fill-good", "--fill-look"].map((t) => resolved(t, theme));
+      const accent = resolved("--accent", theme);
+      for (const file of sheets) {
+        postcss.parse(readFileSync(join(styles, file), "utf8")).walkDecls((d) => {
+          if (!colourProp.test(d.prop)) return;
+          const selector = (d.parent as Rule).selector ?? "";
+          for (const [, name] of d.value.matchAll(/var\((--[\w-]+)\)/g)) {
+            const v = resolved(name, theme);
+            if (!v || !/^#[0-9A-F]{6}$/i.test(v)) continue;
+            const where = `${file} ${selector} { ${d.prop}: ${d.value} } ${theme}`;
+            if (v === accent) expect(selector, where).toMatch(control);
+            else expect(isGrey(v) || status.includes(v), where).toBe(true);
+          }
+        });
+      }
+    }
+  });
+
   it("draws the quiet and faint series in two greys, each a step lighter than the lead ink", () => {
     for (const theme of both) {
       const surface = resolved("--surface", theme);

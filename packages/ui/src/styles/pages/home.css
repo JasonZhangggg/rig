@@ -57,7 +57,7 @@
 .f-ring svg { width: 100%; height: 100%; }
 .f-ring .tr { fill: none; stroke: var(--s-track); stroke-width: 8; }
 /* The ring is ink while the PC is running well, and only turns the look color when the score says it isn't. */
-.f-ring .vl { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; }
+.f-ring .vl { fill: none; stroke: var(--data); stroke-width: 8; stroke-linecap: round; }
 .f-health[data-level="look"] .f-ring .vl { stroke: var(--look); }
 .f-ring > div { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; }
 .f-ring b { color: var(--text); font: 600 30px/1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
@@ -67,7 +67,7 @@
 .f-hnum b { color: var(--text); font: 500 4.5rem/.9 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .f-hnum span { color: var(--text-3); font-size: 13px; font-weight: 500; }
 .f-hnum i { position: relative; grid-column: 1 / -1; height: 6px; overflow: hidden; border-radius: var(--r-pill); background: var(--s-track); }
-.f-hnum i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--v); border-radius: inherit; background: var(--accent); }
+.f-hnum i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--v); border-radius: inherit; background: var(--data); }
 .f-health[data-level="look"] .f-hnum i::before { background: var(--look); }
 .f-health[data-style="compact"] .f-ring { width: 72px; height: 72px; }
 .f-health[data-style="compact"] .f-ring .tr, .f-health[data-style="compact"] .f-ring .vl { stroke-width: 12; }
@@ -871,9 +871,9 @@
 .dash[data-cols="1"] .dw[data-kind="model"] { height: auto; }
 .dash[data-cols="1"] .f-pc-in { grid-template-rows: 340px auto; }
 
-/* Status, as a pin or a dot: red needs a look or is a problem, grey ink is worth knowing. A pin on a part that isn't hot
-   is Rig's blue. */
-.f-pin { --st: var(--accent); --st-num: var(--accent-text); }
+/* Status, as a pin or a dot: amber needs a look, red is a problem, grey ink is worth knowing, and a pin with no status
+   of its own is worth knowing too. */
+.f-pin { --st: var(--know); --st-num: var(--on-know); }
 :is(.f-pin, .f-dot).look { --st: var(--look); --st-bg: var(--look-bg); --st-text: var(--look-text); --st-num: var(--on-look); }
 :is(.f-pin, .f-dot).bad { --st: var(--red); --st-bg: var(--red-bg); --st-text: var(--red-text); --st-num: var(--on-red); }
 :is(.f-pin, .f-dot).know { --st: var(--know); --st-bg: var(--know-bg); --st-text: var(--know-text); --st-num: var(--on-know); }
@@ -972,7 +972,7 @@
    A block lifts a little under the pointer. None of it runs with reduced motion, from the system or from Settings. */
 @keyframes f-enter { from { opacity: 0; translate: 0 8px; } }
 @keyframes f-blip { 0%, 100% { opacity: 1; scale: 1; } 50% { opacity: .35; scale: .7; } }
-.f-blip { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--accent); vertical-align: .1em; }
+.f-blip { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--good); vertical-align: .1em; }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduce"]) .f-head { animation: f-enter 240ms var(--ease-out) both; }
   :root:not([data-motion="reduce"]) .f-home .dg > .dw { animation: f-enter 260ms var(--ease-out) both; animation-delay: calc(var(--n, 0) * 40ms + 40ms); }
