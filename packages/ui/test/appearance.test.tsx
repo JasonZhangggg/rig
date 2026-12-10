@@ -147,8 +147,8 @@ describe("the 3D PC", () => {
 });
 
 // Each colour meant two or three things: one red was "needs a look", "ran hot" and a limit, a second red a problem, and
-// the two read as one; the accent blue was a button, the Health ring and a heat line's dot; a game took the processor's
-// blue, and the game that ran hot took memory's teal, so it read as fine. Now each colour has one meaning.
+// the two read as one; a game took the processor's blue, and the game that ran hot took memory's teal, so it read as
+// fine. Now status has its own colours, readings are greys, and Rig's blue is the one highlight in each chart.
 describe("one colour, one meaning", () => {
   const both = ["light", "dark"] as const;
 
@@ -241,11 +241,14 @@ describe("one colour, one meaning", () => {
     localStorage.clear();
   });
 
-  it("draws a week's games in greys, the most played darkest, with white words on the top game", () => {
+  // The week's games were all greys, so Evenings had nothing to look at first. The most played is Rig's blue now, with
+  // white words, and the rest stay greys under it.
+  it("draws a week's most played game in blue with white words, and the rest in greys a step apart", () => {
     expect(ruled("pages/home.css", ".pl-tl-pill", "color")).toBe("var(--hue-ink)");
-    expect(resolved("--game-a-ink", "light")).toBe("#FFFFFF");
     for (const theme of both) {
-      const surface = resolved("--surface", theme), games = ["a", "b", "c", "more"].map((g) => resolved(`--game-${g}`, theme));
+      const surface = resolved("--surface", theme), games = ["b", "c", "more"].map((g) => resolved(`--game-${g}`, theme));
+      expect(resolved("--game-a", theme), theme).toBe(resolved("--accent", "light"));
+      expect(resolved("--game-a-ink", theme), theme).toBe("#FFFFFF");
       for (const g of games) expect(isGrey(g), `${g} ${theme}`).toBe(true);
       const depth = games.map((g) => contrast(g, surface));
       expect(depth[0], theme).toBeGreaterThan(depth[1]);

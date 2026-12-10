@@ -237,8 +237,9 @@
 .pl-top b { position: absolute; bottom: 0; color: var(--text-2); font: var(--t-label); line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .f-pane > .pl-top + * { margin-top: -10px; }
 
-/* Evenings: each game's sessions in its grey with its words in white, the background task a quiet line. A rule
-   between days and no line across them: the hours are ticked on the axis. */
+/* Evenings: the most played game's sessions in the chart's blue, the others in their greys, each with its words in
+   white, and the background task a quiet line. A rule between days and no line across them: the hours are ticked on
+   the axis. */
 .pl-tl-row { border-top-color: var(--hair); }
 .pl-tl-pill { height: min(24px, calc(100% - 10px)); font-weight: 500; }
 /* What ran hot ends in the needs-a-look color, then says "ran hot" after the warm mark, in the needs-a-look ink. */

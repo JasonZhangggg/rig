@@ -165,6 +165,17 @@ describe.each(["light", "dark"] as const)("one blue mark in each chart, %s", (th
     expect(blueMarks(bar)).toEqual([bar.firstElementChild]);
   });
 
+  it("draws the most played game in blue with white words, and every other game in grey", async () => {
+    home({ kind: "evenings", style: "pills" });
+    const chart = await screen.findByRole("list", { name: "What ran each evening" });
+    const pills = [...chart.querySelectorAll<HTMLElement>(".pl-tl-pill")].filter((p) => !p.classList.contains("background"));
+    const blue = pills.filter((p) => isBlue(fillOf(p)));
+    expect(blue.length).toBeGreaterThan(0);
+    expect(new Set(blue.map((p) => p.querySelector(".pl-tl-what")?.textContent))).toEqual(new Set(["Baldur's Gate 3"]));
+    for (const p of pills) expect(contrast(hex(fillOf(p))!, hex(paint(p, "color"))!), p.textContent!).toBeGreaterThanOrEqual(4.5);
+    for (const p of blue) expect(hex(paint(p, "color"))).toBe("#FFFFFF");
+  });
+
   it("draws today in Day by day in blue", async () => {
     // An evening, so something has run today.
     vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 10, 26, 22, 0));
