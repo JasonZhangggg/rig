@@ -8,7 +8,7 @@ import { FAN_FPS, fanSpeed, makeFan, plainFan, type Kit } from "../src/parts3d";
 describe("a turning fan", () => {
   it("never shows what's behind it through the gaps between its blades", () => {
     const rotors: THREE.Object3D[] = [];
-    const kit: Kit = { M: () => new THREE.MeshBasicMaterial(), spin: (r) => rotors.push(r), accent: "#ffffff", lite: true };
+    const kit: Kit = { M: () => new THREE.MeshBasicMaterial(), spin: (r) => rotors.push(r), accent: "#ffffff" };
     const size = 1.2;
     const fan = makeFan(kit, size, 0.25, plainFan("#222222"));
     const shown: THREE.Object3D[] = [];

@@ -9,6 +9,7 @@ import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
 import { formatTemp, placeDrives, resolveBuild, type DrivePlace, type PC, type Part, type TempUnit } from "@rig/core";
 import { reducedMotion } from "./appearance";
 import { createSceneLabels, type LabelPoint } from "./sceneLabels";
+import { mergeStatic } from "./merge3d";
 import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, makeCooler, makeFan, makeGpu, makeRam, mm, openUp, realMaterial, span, type Kit, type MakeMat, type MatOpts } from "./parts3d";
 import { makeBoard } from "./board3d";
 import { bakeRoom, redrawOnRestore } from "./room3d";
@@ -457,7 +458,7 @@ export function createScene(
     // Every size and design comes from the PC's build (build.ts); without one, a typical tower.
     const b = pc.build ?? resolveBuild({});
     const accent = th.accent ?? pc.accent;
-    const kit: Kit = { M, spin: (r) => state.rotors.push({ rotor: r, partId: spinPart }), accent, lite: true };
+    const kit: Kit = { M, spin: (r) => state.rotors.push({ rotor: r, partId: spinPart }), accent };
     const W = mm(b.case.w), H = mm(b.case.h), D = mm(b.case.d);
     const dual = b.case.layout === "dual-chamber";
 
@@ -552,7 +553,7 @@ export function createScene(
         const end = new THREE.Vector3(-len / 2 + 0.1, 0.19, dz * 1.6).applyMatrix4(rad.matrix);
         hoses.push([a, a.clone().add(new THREE.Vector3(0, 0.35, 0.1)), end.clone().add(new THREE.Vector3(0.2, -0.3, 0)), end]);
       }
-      for (const path of hoses) cool.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 40, 0.05, 10, false), M("#141516", { rough: 0.7 })));
+      for (const path of hoses) cool.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 64, 0.05, 12, false), M("#141516", { rough: 0.7 })));
       coolTop = 0.55;
     }
     add(cool, "cpu", [-1.9, 0.9, 0.4]);
@@ -786,6 +787,13 @@ export function createScene(
     renderer.toneMappingExposure = (th.exposure ?? 1) * (th.finish === "real" ? 1.15 : 1);
     (shadowFloor.material as THREE.ShadowMaterial).opacity = (th.shadow ?? 0.3) * 0.55;
     framing = state.pc!.kind === "laptop" ? buildLaptop(state.pc!, th) : buildTower(state.pc!, th);
+    // Each part's pieces that never move on their own are joined into a few shapes, so a frame takes a few hundred
+    // fewer draw calls.
+    const pickable = new Set<THREE.Object3D>(state.pickables);
+    const moving = new Set(state.rotors.map((r) => r.rotor));
+    // (The board's pieces carry the id of the slot or header they belong to, which only the board's own close-up reads.)
+    for (const e of state.entries) mergeStatic(e.obj, moving, pickable, ["id"]);
+    state.pickables = [...pickable] as THREE.Mesh[];
     // Light from the side the camera looks from
     const side = Math.sign(framing.cam.x) || 1;
     key.position.set(6 * side, 10, 7); rim.position.set(-6 * side, 5, -6); fill.position.set(-7 * side, 3, 6);

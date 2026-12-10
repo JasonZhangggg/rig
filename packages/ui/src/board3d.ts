@@ -309,11 +309,9 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         t.rotation.z = Math.PI / 2;
         t.position.set(0, 0.1, 0.314);
         g.add(t);
-        if (!kit.lite) {
-          // Rear ports sticking out past the board's edge
-          const ports: [number, number, string][] = [[0.1, 0.2, "#d7d9dc"], [0.38, 0.14, "#2f6fd6"], [0.58, 0.14, "#d63a3a"], [0.78, 0.16, "#b9bcc0"], [1.0, 0.14, "#2f6fd6"], [1.24, 0.24, "#e2c35a"]];
-          for (const [y, h, c] of ports) g.add(span(-W / 2 - 0.08, -W / 2 + 0.02, H / 2 - y - h, H / 2 - y, 0.02, 0.18, M(c, { metal: c === "#e2c35a" ? 0.9 : 0.3, rough: 0.4 }), 0.004));
-        }
+        // Rear ports sticking out past the board's edge
+        const ports: [number, number, string][] = [[0.1, 0.2, "#d7d9dc"], [0.38, 0.14, "#2f6fd6"], [0.58, 0.14, "#d63a3a"], [0.78, 0.16, "#b9bcc0"], [1.0, 0.14, "#2f6fd6"], [1.24, 0.24, "#e2c35a"]];
+        for (const [y, h, c] of ports) g.add(span(-W / 2 - 0.08, -W / 2 + 0.02, H / 2 - y - h, H / 2 - y, 0.02, 0.18, M(c, { metal: c === "#e2c35a" ? 0.9 : 0.3, rough: 0.4 }), 0.004));
         node.top = 0.32;
         break;
       }
