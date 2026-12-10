@@ -53,7 +53,9 @@ export function RecordingCard({ request }: { request: RecordingRequest }) {
         <p>{request.reason}</p>
         {live && <Progress r={live} />}
         {state === "pending" && <p className="muted">Waiting for the Rig app on {pc.name} to pick it up. That takes up to five minutes while the {word} is on.</p>}
-        {finished && <p className="rec-found">{live?.headline ? inUnit(live.headline) : "Rig has the readings."}</p>}
+        {/* What it found reads as a status: ink words, a red dot only when it found something to look at. Core's
+            headline starts "Nothing" when it found nothing (recordings.ts, headlineOf). */}
+        {finished && <p className={`rec-found${live?.headline && !/^Nothing\b/.test(live.headline) ? " is-look" : ""}`}>{live?.headline ? inUnit(live.headline) : "Rig has the readings."}</p>}
         {state === "failed" && <p className="muted">{live?.error ?? "No readings came in. Start a new recording, and if it fails again, restart Rig."}</p>}
       </div>
       <div className="proposal-foot">

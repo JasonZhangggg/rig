@@ -84,6 +84,14 @@ describe("Logs", () => {
     const list = screen.getByRole("region", { name: "Log" });
     expect(within(list).getAllByRole("button", { expanded: false })).toHaveLength(4);
     within(list).getByText("Discord.exe crashed");
+    // A row's dot is its count's: red for the PC's own problems, grey for an app crashing. Every row used to be red,
+    // so Discord crashing read as red in the log and grey in its count above.
+    const red = (el: HTMLElement) => el.classList.contains("look") || el.classList.contains("mark-look");
+    const row = (title: string) => within(list).getAllByText(title)[0].closest("li")!;
+    expect(red(count(/Discord crash/))).toBe(false);
+    expect(red(row("Discord.exe crashed"))).toBe(false);
+    expect(red(count(/Driver resets/))).toBe(true);
+    expect(red(row("The graphics driver stopped and recovered"))).toBe(true);
 
     fireEvent.click(count(/Driver resets/));
     expect(count(/Driver resets/).getAttribute("aria-pressed")).toBe("true");
@@ -278,6 +286,8 @@ describe("Logs", () => {
     const card = screen.getByText("Recording finished").closest(".rec-card") as HTMLElement;
     // The heading already says it finished, so no "Finished" chip repeats it.
     expect(within(card).queryByText("Finished")).toBeNull();
+    // What it found is a status line with a red dot, as "Needs a look" is elsewhere, not a whole red sentence.
+    expect(within(card).getByText(/to look at\.$/).classList.contains("is-look")).toBe(true);
     screen.getByRole("button", { name: "See what Rig found" });
 
     await open("recorded");

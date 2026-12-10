@@ -53,6 +53,22 @@ describe("Changes", () => {
     expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
+  // A setting worth knowing about was marked as a problem on Changes, and as worth knowing on Home.
+  it("marks a waiting change as a problem only when what's behind it needs a look", async () => {
+    const red = (title: RegExp) => within(screen.getByRole("region", { name: /^Waiting for review/ })).getByText(title).closest("li")!.classList.contains("mark-look");
+    await show("changes");
+    await screen.findByRole("region", { name: /^Waiting for review/ });
+    expect(red(/runs at 60 Hz/)).toBe(false);
+    cleanup();
+
+    const client = new DemoClient();
+    const watch = client.watch.bind(client);
+    client.watch = (id, cb) => watch(id, (pc) => cb({ ...pc, issues: (pc.issues ?? []).map((i) => (i.fix?.length ? { ...i, severity: "warn" as const } : i)) }));
+    await show("changes", client);
+    await screen.findByRole("region", { name: /^Waiting for review/ });
+    expect(red(/runs at 60 Hz/)).toBe(true);
+  });
+
   it("starts with the timeline when nothing waits for review", async () => {
     const client = new DemoClient();
     const watch = client.watch.bind(client);

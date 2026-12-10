@@ -15,7 +15,7 @@
 .lg-tile-label { order: -1; display: flex; align-items: center; gap: 6px; color: var(--text-3); font: var(--t-cap); }
 .lg-tile-label::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--text-3); }
 .lg-tile.look .lg-tile-label::before { background: var(--look); }
-.lg-tile-n { margin: 6px 0 6px; font: 600 40px/1 var(--font); letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.lg-tile-n { margin: 6px 0 6px; font: 600 semi-condensed 40px/1 var(--font); letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
 .lg-tile-when { color: var(--text-2); font-size: 13px; }
 .lg-h { font: var(--t-title); letter-spacing: -.01em; }
 
@@ -63,7 +63,8 @@
   .lg-all-toggle svg, .lg-tile { transition: none; }
 }
 
-.rec-found { color: var(--warn); font-weight: 500; }
+.rec-found { color: var(--text); font-weight: 500; }
+.rec-found.is-look::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--look); vertical-align: .08em; }
 .rec-card-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 12px; }
 
 .rec-more { display: flex; flex-direction: column; gap: 28px; padding: 20px 0 0; }

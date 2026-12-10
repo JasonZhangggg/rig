@@ -23,9 +23,10 @@ export function safetyHead(readAt: number | undefined, summary: string, now = Da
  * otherwise it's the same count as Home's Safety tile.
  */
 function safetyTitle(rows: ReturnType<typeof safetyRows>) {
-  const fine = rows.length > 0 && rows.every((r) => r.state !== "look" && r.state !== "unknown");
-  return fine ? "Updates, virus protection, firewall and backup are fine" : safetySummary(rows);
+  return allFine(rows) ? "Updates, virus protection, firewall and backup are fine" : safetySummary(rows);
 }
+
+const allFine = (rows: ReturnType<typeof safetyRows>) => rows.length > 0 && rows.every((r) => r.state !== "look" && r.state !== "unknown");
 
 export const SafetyTab = memo(function SafetyTab() {
   const pc = useStillPC();
@@ -36,11 +37,13 @@ export const SafetyTab = memo(function SafetyTab() {
   const look = rows.filter((r) => r.state === "look");
   // One thing to look at: ask about it, as the tab's next step. Otherwise one quiet question about all four.
   const one = look.length === 1 ? look[0] : null;
+  // The title's dot: green when all four are fine, red when one needs a look, none while something isn't read.
+  const tone = sec?.readAt == null ? "" : allFine(rows) ? " is-fine" : look.length ? " is-look" : "";
   return (
     <div className="mt safety">
       <section aria-labelledby="safety-h">
         <div className="safety-top">
-          <h2 id="safety-h" className="mt-h safety-verdict">{sec?.readAt == null ? "Not read yet" : safetyTitle(rows)}</h2>
+          <h2 id="safety-h" className={`mt-h safety-verdict${tone}`}>{sec?.readAt == null ? "Not read yet" : safetyTitle(rows)}</h2>
           {sec?.readAt != null && <span className="faint safety-age">Checked {ago(sec.readAt, now)}</span>}
         </div>
         <Rows label="Safe and up to date">

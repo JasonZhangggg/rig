@@ -37,8 +37,14 @@ function describe(e: PCEvent, pcName: string, n: number): Omit<Highlight, "event
   }
 }
 
+/** Whether a count's key is one app crashing or freezing: a grey count, not a red one, as the PC itself is fine. */
+export const isApp = (key: string) => key.startsWith("app:");
+
+/** Whether an event's dot is red: a problem with the PC itself. An app crashing is grey, as its count is. */
+export const needsLook = (e: PCEvent) => serious(e) && !isApp(describe(e, "", 1).key);
+
 /** System problems first, then by how often, then the newest. */
-const weight = (h: Highlight) => (h.key.startsWith("app:") ? 1 : 0);
+const weight = (h: Highlight) => (isApp(h.key) ? 1 : 0);
 
 /** The events that matter, one group per thing that went wrong. */
 export function highlights(events: readonly PCEvent[], pcName: string): Highlight[] {

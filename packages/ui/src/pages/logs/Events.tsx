@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { eventTitle, type PCEvent } from "@rig/core";
 import { Row } from "../../components/Rows";
 import { useActions, useData, useStillPC } from "../../state";
-import { serious, type Highlight } from "./summary";
+import { isApp, needsLook, serious, type Highlight } from "./summary";
 import { clock, clockSec, dayName, kindWord, shortDay } from "./words";
 
 /** What the counts can pick: one thing that went wrong (its key), the minor entries, or everything (null). */
@@ -13,7 +13,7 @@ export const MINOR = "minor";
 export function Counters({ groups, events, pick, onPick, all = true }: { groups: Highlight[]; events: PCEvent[]; pick: EventPick; onPick: (p: EventPick) => void; /** Show a tile for every event, when nothing else in view clears the pick. */ all?: boolean }) {
   const minor = events.filter((e) => !serious(e));
   const items = [
-    ...groups.map((g) => ({ key: g.key as EventPick, n: g.events.length, label: g.short, last: g.last, tone: g.key.startsWith("app:") ? "" : " look" })),
+    ...groups.map((g) => ({ key: g.key as EventPick, n: g.events.length, label: g.short, last: g.last, tone: isApp(g.key) ? "" : " look" })),
     ...(minor.length ? [{ key: MINOR as EventPick, n: minor.length, label: "Minor", last: Math.max(...minor.map((e) => e.t)), tone: " quiet" }] : []),
     ...(all ? [{ key: null as EventPick, n: events.length, label: "All", last: null, tone: " quiet" }] : []),
   ];
@@ -44,7 +44,7 @@ export function EventRow({ e, seconds, fresh, caught, times }: { e: PCEvent; sec
   const question = `Windows logged "${title}" on ${pc.name} on ${shortDay(e.t)} at ${clock(e.t)} (${e.source}, event ${e.id}). What does it mean, and should I do anything?`;
   return (
     <Row fresh={fresh} name={title} title={title} time={seconds ? clockSec(e.t) : clock(e.t)} at={new Date(e.t).toISOString()}
-      mark={serious(e) ? "look" : "dot"} markLabel={kindWord(e.kind)}
+      mark={needsLook(e) ? "look" : "dot"} markLabel={kindWord(e.kind)}
       meta={times ? `${kindWord(e.kind)}, ${times}` : kindWord(e.kind)}
       details={<>
         {e.message && <p className="muted">{e.message}</p>}

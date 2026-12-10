@@ -13,6 +13,8 @@
 .ch-all { margin: 6px 16px 4px; }
 .ch-log { padding-bottom: 10px; }
 .ch-log .card-head { flex-wrap: wrap; padding-bottom: 4px; }
+/* A card's count sits beside its name, as a list's does: the word space and this make 6px. */
+.ch-next .card-head h2 > .num { margin-left: 2px; }
 .ch-next .rows { padding-bottom: 10px; }
 .ch-keep { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 16px 14px; }
 .ch-keep p { flex-basis: 100%; margin: 0; }
@@ -81,7 +83,7 @@
 /* ---------- A list with "Show all" (components/Rows.tsx ListSection) ----------
    A card: the title and its total on one line, the top few rows, then "Show all N", which opens the rest in place. */
 .list-sec { --bg: var(--surface); --surface-2: var(--card-well); display: flex; flex-direction: column; min-width: 0; padding: 14px 20px 12px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); scroll-margin-top: calc(var(--stick) + 56px); }
-.list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+.list-head { display: flex; align-items: center; justify-content: flex-start; gap: 6px; min-height: 32px; }
 .list-title { color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
 .list-total { color: var(--text-3); font-size: 13px; font-weight: 500; }
 .list-sec > .rows > .row:first-child { padding-top: 10px; }
