@@ -317,6 +317,7 @@ function show(v) {
   const hadFocus = !first && (main.contains(document.activeElement) || document.activeElement === document.body);
   main.innerHTML = `<section class="screen">${screen(v)}</section>`;
   wire(v);
+  firstTab = true;
   // The button that was pressed went with the old screen: the new screen's heading takes focus, so it never falls to
   // the page and Tab carries on from the new screen's first control.
   if (hadFocus) {
@@ -341,6 +342,8 @@ document.getElementById("x").onclick = () => send("close");
 document.querySelector(".bar").addEventListener("mousedown", (e) => {
   if (e.button === 0 && !e.target.closest("button")) send("drag");
 });
+/** Whether the next Tab is the screen's first: only that one is taken to the main button. */
+let firstTab = true;
 /** The step's main button (Install, Uninstall, Open Rig, Try again), if it has one that works now. */
 function mainButton() {
   const b = document.querySelector(".foot .btn.primary, .foot .btn.danger");
@@ -353,12 +356,15 @@ document.addEventListener("keydown", (e) => {
     const main = mainButton();
     if (main) { e.preventDefault(); main.click(); }
   }
-  // The first Tab goes to the main button, not to Minimize at the top of the page: from the page itself, as when the
-  // window opens, and from a new screen's heading. Shift+Tab and every Tab after that go in the page's own order.
-  if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+  // A screen's first Tab goes to the main button, not to Minimize at the top of the page: from the page itself, as when
+  // the window opens, and from a new screen's heading. Shift+Tab and every Tab after that go in the page's own order,
+  // so Tab from the main button, the last control, carries on round to the title bar.
+  if (e.key === "Tab") {
     const a = document.activeElement;
     const main = mainButton();
-    if (main && (!a || a === document.body || a === document.querySelector("main h1"))) { e.preventDefault(); main.focus(); }
+    const plain = !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey;
+    if (plain && firstTab && main && (!a || a === document.body || a === document.querySelector("main h1"))) { e.preventDefault(); main.focus(); }
+    firstTab = false;
   }
   // A browser's own keys (reload, print, find, zoom) do nothing in a setup window.
   if (e.key === "F5" || e.key === "F3" || e.key === "F7" || ((e.ctrlKey || e.metaKey) && /^[prfgjuso+=\-0]$/i.test(e.key))) e.preventDefault();

@@ -64,6 +64,21 @@ describe("Rig Setup", () => {
     expect(doc.activeElement).toBe(before);
   });
 
+  // Tab from the main button, the last control, fell to the page and the next Tab took it straight back to the main
+  // button, so Minimize, Close, Cancel and the switches could only be reached backwards.
+  it("lets Tab go on round the window after the main button", () => {
+    const { w, doc } = open();
+    const tab = () => doc.activeElement.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    w.rig.preview("welcome");
+    doc.activeElement.blur();
+    tab();
+    expect(doc.activeElement?.textContent).toBe("Install");
+    // The browser moves on past the last control to the page itself; the next Tab is the browser's again.
+    doc.activeElement.blur();
+    expect(tab()).toBe(true);
+    expect(doc.activeElement).toBe(doc.body);
+  });
+
   // A switch that was on was graphite here and blue in the app's Settings.
   it("draws a switch that's on in Rig's blue with the white knob, in light and dark", () => {
     const css = readFileSync(file, "utf8").match(/<style>([\s\S]*?)<\/style>/)[1];
