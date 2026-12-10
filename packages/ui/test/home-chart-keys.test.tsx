@@ -83,6 +83,13 @@ describe("Home's charts and the keyboard", () => {
     key(chart, "ArrowRight");
     expect(card()).toMatch(/^[A-Z][a-z]+day, (midnight|6\sAM|noon|6\sPM) to (6\sAM|noon|6\sPM|midnight)Fastest fan/);
   });
+
+  it("marks the part's limit on the range rows, which the note names", async () => {
+    home({ kind: "temps", style: "rows" });
+    const chart = within(await findTile("temps")).getByRole("img");
+    expect(tile("temps").textContent).toMatch(/limit 88°/);
+    expect(chart.textContent).toContain("Limit 88°");
+  });
 });
 
 describe("Enter and a click on Home's charts", () => {

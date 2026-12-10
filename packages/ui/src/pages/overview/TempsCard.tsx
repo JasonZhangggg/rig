@@ -122,7 +122,8 @@ function RangeRows({ days, subject, names, series, peak, grow, limit }: ChartPro
   const m = useDayMarks({ days, subject, series, peak, limit }, "beside");
   const deg = (v: number) => temp(v, { mark: "degree" });
   const all = days.flatMap((d) => series.map((s) => d[s])).filter((v): v is number => v != null);
-  const lo = Math.min(...all), span = Math.max(1, Math.max(...all) - lo);
+  // The scale reaches the part's limit, so each row shows how far its hottest stayed from it.
+  const lo = Math.min(...all), span = Math.max(1, Math.max(...all, limit ?? -Infinity) - lo);
   const at = (c: number) => ((c - lo) / span) * 100;
   const last = days.length - 1;
   const middle = series.length === 3 ? series[1] : null;
@@ -140,6 +141,8 @@ function RangeRows({ days, subject, names, series, peak, grow, limit }: ChartPro
             <span className="pl-fc-track">
               {shown.length > 0 && <i className="pl-fc-range" style={{ left: `${at(from)}%`, width: `${at(to) - at(from)}%` }} />}
               {mid != null && shown.length === 3 && <i className="pl-fc-dot" style={{ left: `${at(mid)}%` }} />}
+              {/* A tick at the limit on every row, named once over the first. */}
+              {limit != null && <i className="pl-fc-limit" style={{ left: `${at(limit)}%` }}>{i === 0 && <span>Limit {deg(limit)}</span>}</i>}
             </span>
             <span className="pl-fc-hi">{shown.length ? deg(to) : "–"}{hot && <Warm />}</span>
           </div>
