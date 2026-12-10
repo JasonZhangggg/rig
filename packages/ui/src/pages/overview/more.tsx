@@ -1,6 +1,6 @@
 // Home widgets for the rest of Rig: the live chart, drive health, Changes, Windows events, games, upgrades, drivers,
 // logs and manuals. Each is a list of hairline rows under a heading, opening its page when a row is pressed.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity } from "@rig/core";
 import { useActions, useApp, useData, useHistory, useMachineWord, useTemp } from "../../state";
 import { useEvents } from "../Logs";
@@ -11,7 +11,7 @@ import { stateWord, whenRan } from "../logs/words";
 import { shortType } from "../shared";
 import { useUpgrades } from "../upgrades/PCUpgrades";
 import type { OptValue } from "./layout";
-import { EmptyNote, useFit } from "./parts";
+import { EmptyNote, useFit, useLeads } from "./parts";
 import { Go, type WidgetProps } from "./widgets";
 import { useScrub, useTip, type TipContent } from "../../components/Tip";
 import { dateText } from "../../dateText";
@@ -109,6 +109,9 @@ export function TrendWidget(props: WidgetProps) {
   const { live } = useData("live");
   const past = useHistory("24h");
   const temp = useTemp();
+  const lead = useLeads();
+  // Whether the last press was a mouse's, so its click opens Logs and a finger's tap doesn't.
+  const mouse = useRef(true);
   const minutes = Number(opts.span) || 60;
   const load = style === "load";
   const series = seriesOf(graphicsWord(pc.kind))[load ? "load" : "temps"].filter((s) => on(opts, s.key));
@@ -136,13 +139,22 @@ export function TrendWidget(props: WidgetProps) {
     }),
   });
   const at = scrub.i == null ? null : shown[scrub.i];
+  // Enter, or a mouse's click, opens Logs on the last hour, on the lead line's part. A finger's tap only reads a moment.
+  const part = series.find((s) => s.key === "gpu")?.key ?? series[0]?.key ?? "gpu";
+  const svgProps = {
+    ...scrub.svgProps,
+    onPointerDown: (e: PointerEvent<SVGSVGElement>) => { mouse.current = e.pointerType === "mouse"; scrub.svgProps.onPointerDown(e); },
+    onKeyDown: (e: KeyboardEvent<SVGSVGElement>) => { if (e.key === "Enter") { e.preventDefault(); lead.hour(part); } else scrub.svgProps.onKeyDown(e); },
+    onClick: () => { if (mouse.current) lead.hour(part); },
+    "data-pick": "",
+  };
   return (
     <section className="f-trend" data-style={style}>
       <Head title="Last hour" sub={sub} />
       {enough ? (
         <>
           <div className="f-trend-chart">
-            <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={series.map((s) => `${s.label} ${fmt(s.pick(now))}`).join(", ")} {...scrub.svgProps}>
+            <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={series.map((s) => `${s.label} ${fmt(s.pick(now))}`).join(", ")} {...svgProps}>
               {/* Three gridlines at most: the top and foot, whose readings sit beside them, and halfway. */}
               {[0, 20, 40].map((y) => <line key={y} x1="0" x2="100" y1={y} y2={y} className="grid" />)}
               {series.map((s) => <path key={s.key} d={pathOf(shown, s.pick, from, to - from, lo, hi)} className={`ln ${s.key}`} />)}

@@ -3,7 +3,7 @@ import { graphicsWord, type DayTemps, type EveningDay, type PC, type WeekEvening
 import { useTemp } from "../../state";
 import { useMarks, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
-import { CardHead, EmptyNote, hours, longWeekday, useGrowOnce, weekday } from "./parts";
+import { CardHead, EmptyNote, hours, longWeekday, useGrowOnce, useLeads, weekday } from "./parts";
 
 export interface DayByDayOptions {
   /** Days to show, the newest last. */
@@ -61,6 +61,7 @@ function join(temps: WeekTemps, evenings: WeekEvenings | null, count: number): D
 export function DayByDay({ temps, evenings, name, kind, days: count = 7, games = true, figure = true, summary = true, compact = false }: { temps: WeekTemps | null; evenings: WeekEvenings | null; name: string; kind?: PC["kind"] } & DayByDayOptions) {
   const grow = useGrowOnce("home-daybyday");
   const temp = useTemp();
+  const lead = useLeads();
   const days = temps ? join(temps, evenings, count) : [];
   const read = days.filter((d) => d.hi != null);
   const max = Math.max(...read.map((d) => d.hi!));
@@ -89,8 +90,8 @@ export function DayByDay({ temps, evenings, name, kind, days: count = 7, games =
     d.hi == null ? "no readings." : d.lo === d.hi ? `${temp(d.hi)}.` : `from ${temp(d.lo)} at rest to ${temp(d.hi)} at its hottest.`,
     d.ran ? `${d.ran.what}, ${hours(d.ran.hours)} hours${d.hot ? ", ran hot" : ""}.` : "Nothing ran in the evening.",
   ].join(" ");
-  // Each day is a row, so its card sits beside the pointer rather than over the day above.
-  const m = useMarks({ n: days.length, tip: (i) => tip(days[i], i), side: "beside" });
+  // Each day is a row, so its card sits beside the pointer rather than over the day above. A day opens Logs on that day.
+  const m = useMarks({ n: days.length, tip: (i) => tip(days[i], i), side: "beside", onPick: (i) => lead.logs(temps?.subject ?? "gpu", days[i].day) });
   return (
     <section className={`f-pane bl-days${compact ? " compact" : ""}`} aria-busy={!temps || undefined}>
       <CardHead

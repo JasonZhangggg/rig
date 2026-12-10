@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import { useActions, type Actions } from "../../state";
+import { gameSlug } from "../Games";
 
 const weekdayFmt = new Intl.DateTimeFormat(undefined, { weekday: "short" });
 const longDayFmt = new Intl.DateTimeFormat(undefined, { weekday: "long" });
@@ -9,6 +11,24 @@ const oneDecimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }
 export const weekday = (day: number) => weekdayFmt.format(day);
 export const longWeekday = (day: number) => longDayFmt.format(day);
 export const hours = (h: number) => oneDecimal.format(h);
+
+/** The local midnight that starts a moment's day. */
+export const dayOf = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+
+/**
+ * Where a mark on a Home chart leads: Logs on its day for one part, the last hour, a game's page, or the drives. A chart
+ * drawn outside the app (a widget's preview) has nowhere to go, so there they do nothing.
+ */
+export function useLeads() {
+  const app = useActions() as Actions | null;
+  const to = (ui: Parameters<Actions["set"]>[0], page: Parameters<Actions["go"]>[0]) => { if (app) { app.set(ui); app.go(page); } };
+  return {
+    logs: (part: string, day?: number) => to({ logsAt: { part, span: "day", day } }, "logs"),
+    hour: (part: string) => to({ logsAt: { part, span: "1h" } }, "logs"),
+    game: (name: string) => { if (app) location.hash = `games/${gameSlug(name)}`; },
+    drives: () => to({ selected: "ssd", tab: "drives" }, "pc"),
+  };
+}
 
 const grown = new Set<string>();
 

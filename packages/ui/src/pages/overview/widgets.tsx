@@ -6,7 +6,7 @@ import { Warm } from "../../components/common";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
 import { alertIssue, bySeverity, dustIssue, issueAction, issueGo, partHue, partIcon, shortModel, shortType } from "../shared";
 import type { OptValue, SizeName } from "./layout";
-import { EmptyNote, useEased, useFit } from "./parts";
+import { EmptyNote, useEased, useFit, useLeads } from "./parts";
 import { PartByPart } from "./PartByPart";
 import { Popover } from "./Popover";
 import { doneUndoKey, markDone, settleDone, useDone } from "./done";
@@ -411,13 +411,15 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
     ? perDrive.map((d) => ({ key: `${d.model}-${d.volumes[0] ?? ""}`, label: [d.volumes.map((v) => v.split(" ")[0]).join(" "), d.model].filter(Boolean).join(" "), value: `${size(d.freeGb ?? 0)} free`, free: false, pct: d.sizeGb ? Math.min(100, Math.round(((d.usedGb ?? 0) / d.sizeGb) * 100)) : undefined }))
     : (st?.slices ?? []).map((s) => ({ key: s.label, label: s.label, value: size(s.gb), free: s.label === "Free", pct: undefined as number | undefined }));
   const [drives, fits] = useFit<HTMLUListElement>(rows.length, { on: fixed(box), min: 0, watch: style });
-  // The bar's segments: what fills the drives, then the free space. One Tab stop.
+  // The bar's segments: what fills the drives, then the free space. One Tab stop; a segment opens the drives' map.
   const free = (st?.slices ?? []).filter((s) => s.label === "Free").reduce((n, s) => n + s.gb, 0);
   const segs = [...(st?.slices ?? []).filter((s) => s.label !== "Free"), ...(free > 0 ? [{ label: "Free", gb: free }] : [])];
+  const lead = useLeads();
   const shareOf = (gb: number) => `${Math.round((gb / (st?.totalGb || 1)) * 100)}%`;
   const m = useMarks({
     n: segs.length,
     tip: (i) => ({ title: segs[i].label, rows: [{ name: segs[i].label === "Free" ? "Free" : "Used", value: size(segs[i].gb) }, { name: "Of all space", value: shareOf(segs[i].gb) }] }),
+    onPick: lead.drives,
   });
   if (!st || !st.totalGb) {
     return (

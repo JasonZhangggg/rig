@@ -569,6 +569,8 @@
 /* ----- Last hour ----- */
 .f-trend-chart { position: relative; flex: 1; min-height: 60px; }
 .f-trend-chart svg { position: absolute; inset: 0 0 0 44px; width: calc(100% - 44px); height: 100%; overflow: visible; }
+/* A click opens Logs on the last hour, so the pointer says it can be pressed. */
+.f-trend-chart svg[data-pick] { cursor: pointer; }
 .f-trend-chart .grid { stroke: color-mix(in srgb, var(--line) 50%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .f-trend-chart .ln { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .f-trend-chart .ln.cpu { stroke: var(--p-cpu); }

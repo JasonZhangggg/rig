@@ -3,7 +3,7 @@ import { HOT_MARGIN, graphicsWord, tempMark, type PC, type DayTemps, type TempSu
 import { useTemp, useTempUnit } from "../../state";
 import { useMarks, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
-import { CardHead, EmptyNote, longWeekday, useGrowOnce, weekday, type LegendMark } from "./parts";
+import { CardHead, EmptyNote, longWeekday, useGrowOnce, useLeads, weekday, type LegendMark } from "./parts";
 
 export type TempsStyle = "caps" | "rows" | "big";
 type Series = "idle" | "typical" | "peak";
@@ -55,10 +55,11 @@ const keyColor: Record<Series, string> = { idle: "var(--s-c)", typical: "var(--s
 
 /**
  * The days as one Tab stop: the arrow keys step through them, each day's card gives the day and each figure shown, idle
- * to peak. `side` "beside" suits rows, one above another.
+ * to peak, and Enter or a click opens Logs on that day for the part. `side` "beside" suits rows, one above another.
  */
 function useDayMarks({ days, subject, series, peak, limit }: Pick<ChartProps, "days" | "subject" | "series" | "peak" | "limit">, side?: "beside") {
   const temp = useTemp();
+  const lead = useLeads();
   const last = days.length - 1;
   const tip = (i: number): TipContent => {
     const d = days[i];
@@ -66,7 +67,7 @@ function useDayMarks({ days, subject, series, peak, limit }: Pick<ChartProps, "d
     const hottest = d.peak != null && d.peak === peak && series.includes("peak");
     return { title: i === last ? "Today" : longWeekday(d.day), rows, note: !rows.length ? "No readings this day" : ranHot(d, limit) ? "Ran hot" : hottest ? `The hottest of the ${days.length} days` : undefined };
   };
-  return useMarks({ n: days.length, tip, side });
+  return useMarks({ n: days.length, tip, side, onPick: (i) => lead.logs(subject, days[i].day) });
 }
 
 /**

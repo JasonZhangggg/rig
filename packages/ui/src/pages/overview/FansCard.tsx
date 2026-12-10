@@ -1,6 +1,6 @@
 import type { FanReading, FanTrend } from "@rig/core";
 import { useMarks, useTip, type TipContent } from "../../components/Tip";
-import { CardHead, EmptyNote, longWeekday, useBox, weekday } from "./parts";
+import { CardHead, EmptyNote, dayOf, longWeekday, useBox, useLeads, weekday } from "./parts";
 
 export type FansStyle = "dots" | "bars" | "rings";
 
@@ -151,9 +151,10 @@ function DotMatrix({ trend }: { trend: FanTrend }) {
   );
 }
 
-/** The slices as one Tab stop: the arrow keys step through them. */
+/** The slices as one Tab stop: the arrow keys step through them, and Enter or a click opens that day's fans in Logs. */
 function useSlices(trend: FanTrend) {
-  return useMarks({ n: trend.columns.length, tip: (c) => sliceTip(trend, c) });
+  const lead = useLeads();
+  return useMarks({ n: trend.columns.length, tip: (c) => sliceTip(trend, c), onPick: (c) => lead.logs("fans", dayOf(trend.columns[c].from)) });
 }
 
 /** One bar per six-hour slice, as tall as its fastest fan. Slices without a reading keep only a tick on the baseline. */

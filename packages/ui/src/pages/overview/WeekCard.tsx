@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import type { EveningDay, EveningSession, SessionKind, WeekEvenings } from "@rig/core";
 import { useMarks, type TipContent } from "../../components/Tip";
 import { dateText } from "../../dateText";
-import { CardHead, EmptyNote, hours, longWeekday, useBox, useGrowOnce, weekday } from "./parts";
+import { CardHead, EmptyNote, hours, longWeekday, useBox, useGrowOnce, useLeads, weekday } from "./parts";
 
 export type EveningsStyle = "pills" | "thin";
 
@@ -165,12 +165,15 @@ function dayLine(sessions: readonly EveningSession[]): string {
 /** One row per day with a mark for each session after 6 PM: where it started on the evening and how long it ran. */
 function Timeline({ days, style, grow }: { days: EveningDay[]; style: EveningsStyle; grow: boolean }) {
   const played = playedOf(days);
+  const lead = useLeads();
   // Every session in the week, in order, so the arrow keys step from one evening's last into the next one's first.
   const all = days.flatMap((d) => d.sessions.map((s) => ({ s, day: d.day })));
   const firsts = days.map((_, i) => days.slice(0, i).reduce((n, d) => n + d.sessions.length, 0));
   const m = useMarks({
     n: all.length,
     tip: (i) => sessionTip(all[i].s, all[i].day),
+    // A game opens its page; anything else opens that evening in Logs, on the part it kept busy.
+    onPick: (i) => { const { s, day } = all[i]; if (s.game) lead.game(s.game); else lead.logs(s.kind === "background" ? "cpu" : "gpu", day); },
   });
   const background = days.flatMap((d) => d.sessions).filter((s) => s.kind === "background").reduce((n, s) => n + s.hours, 0);
   const end = Math.max(0, ...days.flatMap((d) => d.sessions.map((s) => s.start + s.hours)));
