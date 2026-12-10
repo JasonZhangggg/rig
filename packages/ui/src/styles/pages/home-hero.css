@@ -180,15 +180,24 @@
 @media (hover: hover) and (pointer: fine) { .f-todo-asks button:hover { color: var(--text); text-decoration-color: currentColor; } }
 
 /* Temperatures: grey ranges on a light track. Today and the hottest day are ink; the hottest keeps its red dot. */
-.pl-fc-row { border-top-color: var(--hair); }
+/* Every day the same grey on the same light track, with no rule between days; today is named in bold. A day that came near
+   the limit ends in the needs-a-look color, its figure in the needs-a-look ink with the warm mark. */
+.pl-fc-row { border-top: 0; }
 .pl-fc-day, .pl-fc-lo, .pl-fc-hi { font-size: 13px; }
 .pl-fc-track { height: 6px; background: var(--s-dim); }
 .pl-fc-range { background: var(--ink-mid); }
 .pl-fc-dot { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; box-shadow: 0 0 0 1.5px var(--text-2); }
-.pl-fc-row.today:not(.top) .pl-fc-range, .pl-fc-row.top .pl-fc-range { background: var(--text); }
-.pl-fc-row.today:not(.top) .pl-fc-dot, .pl-fc-row.top .pl-fc-dot { box-shadow: 0 0 0 1.5px var(--text); }
-.pl-fc-row.top .pl-fc-range::after { right: -4px; width: 8px; height: 8px; margin-top: -4px; }
-.pl-fc-key i { width: 7px; height: 7px; box-shadow: 0 0 0 1.5px var(--text-2); }
+.pl-fc-row.hot .pl-fc-range { box-shadow: inset -4px 0 0 var(--look); }
+.pl-fc-row.hot .pl-fc-hi { color: var(--look-text); }
+.pl-fc-hi .warm-mark { margin-left: 2px; }
+/* Pills: at most 24px wide, the day's lead figure written once over them. */
+.pl-cap { width: clamp(12px, 78%, 24px); }
+.pl-cap.hot { box-shadow: inset 0 4px 0 var(--look); }
+.pl-cap-fig { flex: none; height: 18px; margin-bottom: 6px; color: var(--text); font: 500 13px/18px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pl-cap-col.hot .pl-cap-fig, .pl-big-day.hot b { color: var(--look-text); }
+.pl-cap-col::before { top: 24px; }
+.dash:not([data-cols="1"]) .dw .pl-caps :is(.pl-cap, .pl-cap-name) { --cap-h: clamp(26px, calc((100cqh - 54px - var(--lift-max) * var(--most, 1) - (var(--rows) - 1) * 22px) / var(--rows)), 84px); }
+.pl-big-day.hot .pl-big-bar > i { box-shadow: inset 0 4px 0 var(--look); }
 
 /* Storage: the system drive in ink, the next in grey, free space the track. */
 .f-store { --st-0: var(--text); --st-1: var(--ink-mid); --st-2: var(--s-dim); }
@@ -221,8 +230,6 @@
 .pl-tl-key b { color: var(--text-2); font-weight: 500; }
 
 /* The blue take: Rig's blue as the selective highlight, on the quiet monochrome look. */
-.pl-fc-row.today:not(.top) .pl-fc-range { background: var(--accent); }
-.pl-fc-row.today:not(.top) .pl-fc-dot { box-shadow: 0 0 0 1.5px var(--accent); }
 .f-store { --st-0: var(--accent); }
 .bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--accent); }
 

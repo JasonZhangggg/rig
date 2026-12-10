@@ -49,7 +49,8 @@ describe("hover cards on Home", () => {
       said.push(card()!);
       fireEvent.pointerLeave(day);
     }
-    expect(said.filter((t) => /The hottest of the 7 days$/.test(t))).toHaveLength(1);
+    // The hottest day came near the limit, so its card says it ran hot.
+    expect(said.filter((t) => /Ran hot$/.test(t))).toHaveLength(1);
   });
 
   it("gives a fan slice's fastest speed", async () => {

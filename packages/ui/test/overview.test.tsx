@@ -58,7 +58,6 @@ describe("Home charts", () => {
     ];
     render(<TempsCard temps={weekTemps(points, insightContext({ kind: "tower" }, now))} name="Atlas" style="rows" />);
     const chart = screen.getByRole("img");
-    expect(chart.textContent).toMatch(/IdleGamingPeak/);
     // From the graphics card's own idle to its peak: not the processor's idle at one end and the card's peak at the other.
     expect(chart.lastElementChild!.textContent).toMatch(/40°72°$/);
   });

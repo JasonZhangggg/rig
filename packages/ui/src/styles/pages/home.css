@@ -282,7 +282,6 @@
 .pl-cap { width: clamp(20px, 78%, 46px); height: var(--cap-h, 58px); display: grid; place-items: center; border-radius: var(--r-pill); color: var(--s-ink); font: 700 13px var(--font); font-variant-numeric: tabular-nums; }
 .pl-cap.a { background: var(--s-a); box-shadow: inset 0 0 0 1px var(--s-edge); }
 .pl-cap.b { background: var(--s-b); }
-.pl-cap.b.top { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--s-b); }
 .pl-cap.c { background: var(--s-c); color: var(--s-c-ink); }
 .pl-cap-stack > i { width: 8px; height: 8px; border-radius: 50%; background: var(--s-c); }
 .pl-cap-stack > i:first-of-type { background: var(--s-b); }
@@ -292,7 +291,6 @@
    between rows, and the rest shared by the rows. The column under a day is then never longer than the drop. */
 .dash:not([data-cols="1"]) .dw .pl-caps { container: caps / size; --lift-max: min(14cqh, 72px); }
 .dash:not([data-cols="1"]) .dw .pl-caps :is(.pl-cap, .pl-cap-name) { --cap-h: clamp(26px, calc((100cqh - 30px - var(--lift-max) * var(--most, 1) - (var(--rows) - 1) * 22px) / var(--rows)), 84px); }
-.dw[data-frame="open"] .pl-cap.b.top { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--s-b); }
 
 /* Temperatures, range rows: a row a day, a line from idle to peak, and the figures in columns. */
 
@@ -301,25 +299,16 @@
 .pl-big-day { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 4px 0 0 12px; border-left: 1px solid var(--line); }
 .pl-big-bar { position: relative; flex: 1; min-height: 24px; width: 10px; margin: 4px 0; border-radius: var(--r-pill); background: var(--s-track); }
 .pl-big-bar > i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: inherit; background: var(--s-a); box-shadow: inset 0 0 0 1px var(--s-edge); }
-.pl-big-bar.top > i { background: var(--s-b); box-shadow: none; }
 .pl-big-day:first-child { padding-left: 0; border-left: 0; }
 .pl-big-day small { color: var(--text-3); font-size: 12px; font-weight: 500; }
 .pl-big-day.today small { color: var(--text); font-weight: 700; }
 .pl-big-day b { color: var(--text); font: 500 clamp(1rem, min(4.2cqi, 100cqi / var(--n) * .4), 2.4rem)/1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.pl-big-day b.top { color: var(--warn); }
-.pl-big-day span { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.pl-big-day span i { width: 8px; height: 8px; flex: none; border-radius: 2px; background: var(--x, var(--s-c)); }
-.pl-big-day span i.a { --x: var(--s-a); }
-.pl-big-day span i.b { --x: var(--s-b); }
 /* A narrow tile: tighter columns, and the range keeps only its two ends on the scale. */
 @container wbox (max-width: 380px) {
   .pl-big-day { padding-left: 6px; }
-  .pl-big-day span { gap: 3px; font-size: 12px; }
-  .pl-big-day span i { width: 6px; height: 6px; }
 }
 @container wbox (max-width: 300px) {
   .pl-big-day { padding-left: 4px; gap: 6px; }
-  .pl-big-day span { gap: 2px; font-size: 11px; }
 }
 
 /* A small tile's strip of the days' peaks. */
@@ -721,7 +710,6 @@
    violet. The hottest day of the week is the one orange pill. */
 .bl-temps { --s-c: color-mix(in srgb, var(--p-cpu) 22%, var(--surface)); --s-c-ink: var(--p-cpu-text); --s-a: color-mix(in srgb, var(--p-gpu) 24%, var(--surface)); --s-mark-a: var(--s-a); --s-ink: var(--p-gpu-text); --s-b: var(--p-gpu-text); }
 .pl-cap.b { color: var(--surface); }
-.pl-cap.b.top { background: var(--data); color: var(--surface); box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--look); }
 .pl-cap-stack > i, .pl-cap-stack > i:first-of-type { width: 6px; height: 6px; background: var(--s-track); }
 /* Each row is named once, before the first day, at that day's height. */
 .pl-caps.keyed { grid-template-columns: auto repeat(var(--n), minmax(0, 1fr)); }
@@ -799,9 +787,8 @@
 .bl-temps { --s-c: color-mix(in srgb, var(--data) 18%, var(--surface)); --s-c-ink: var(--data-mark); --s-a: color-mix(in srgb, var(--data) 38%, var(--surface)); --s-mark-a: var(--s-a); --s-ink: var(--data-mark); --s-b: var(--data); }
 .pl-cap-name:is(.a, .b, .c) { color: var(--text-2); }
 .pl-cap.b { color: var(--paper); }
-:root[data-theme="dark"] .pl-cap.b:not(.top), .tone-dark .pl-cap.b:not(.top) { color: var(--graphite); }
+:root[data-theme="dark"] .pl-cap.b, .tone-dark .pl-cap.b { color: var(--graphite); }
 .bl-temps :is(.pl-big-bar > i, .pl-strip-track > i) { background: var(--data); }
-.bl-temps :is(.pl-big-bar.top > i, .pl-strip > span.top .pl-strip-track > i) { background: var(--data); }
 .pl-key i, .pl-key i.a { background: color-mix(in srgb, var(--data) 45%, var(--surface)); }
 .pl-key i.b { background: var(--data); }
 .bl-fans { --s-c: color-mix(in srgb, var(--data) 16%, var(--surface)); --s-a: var(--data-mark); --s-mark-a: var(--data-mark); --s-b: var(--data-mark); }
@@ -815,24 +802,14 @@
    shares, and its hottest figure. The dot is the middle figure. */
 .pl-fc { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pl-fc-row { flex: 1; min-height: 30px; max-height: 64px; display: grid; grid-template-columns: 52px 40px minmax(0, 1fr) 40px; align-items: center; column-gap: 12px; border-top: 1px solid var(--line); }
-.pl-fc-head { flex: none; min-height: 22px; border-top: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
-.pl-fc-key { display: flex; align-items: center; justify-content: center; gap: 6px; }
-.pl-fc-key i { width: 8px; height: 8px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 2px var(--data); }
 .pl-fc-day { color: var(--text); font-size: 15px; font-weight: 500; }
 .pl-fc-row.today .pl-fc-day { font-weight: 600; }
 .pl-fc-lo, .pl-fc-hi { font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
 .pl-fc-lo { color: var(--text-3); }
 .pl-fc-hi { color: var(--text); }
-.pl-fc-head :is(.pl-fc-lo, .pl-fc-hi) { color: inherit; font: inherit; letter-spacing: inherit; }
-.pl-fc-row.top .pl-fc-hi { color: var(--warn); font-weight: 600; }
 .pl-fc-track { position: relative; height: 8px; border-radius: var(--r-pill); background: var(--s-track); }
 .pl-fc-range { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: var(--r-pill); background: var(--data); transform-origin: left center; }
-/* The hottest day stays ink like the rest: only a small red dot at its peak, and its figure, say it ran hot. */
-.pl-fc-row.top .pl-fc-range::after { content: ""; position: absolute; top: 50%; right: -5px; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--look); box-shadow: 0 0 0 2px var(--surface); }
 .pl-fc-dot { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 2px var(--data); }
-/* Today is the one row in blue. */
-.pl-fc-row.today:not(.top) .pl-fc-range { background: var(--accent); }
-.pl-fc-row.today:not(.top) .pl-fc-dot { box-shadow: 0 0 0 2px var(--accent); }
 .pl-fc.grow .pl-fc-range { animation: pl-fc-run 280ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 30ms); }
 .pl-fc.grow .pl-fc-dot { animation: pl-fade 200ms ease-out backwards; animation-delay: calc(var(--i) * 30ms + 260ms); }
 @keyframes pl-fc-run { from { transform: scaleX(.2); opacity: 0; } }
@@ -1189,7 +1166,7 @@
 
 /* Temperatures as pills in a big tile. */
 @container wbox (min-height: 400px) {
-  .pl-cap { width: clamp(20px, 78%, clamp(46px, 6cqi, 64px)); font-size: clamp(13px, 2.4cqh, 17px); }
+  .pl-cap-fig { font-size: clamp(13px, 2.4cqh, 17px); }
   .pl-cap-name, .pl-cap-col small { font-size: clamp(12px, 2cqh, 14px); }
 }
 
@@ -1213,15 +1190,12 @@
 .dw[data-frame="open"]:not([data-kind="model"], [data-kind="pc"]) { padding-top: 14px; box-shadow: inset 0 1px 0 var(--line-strong); border-radius: 0; }
 .dash[data-cols="1"] .dw[data-frame="open"]:not([data-kind="model"], [data-kind="pc"]) { padding-bottom: 8px; }
 .dw[data-frame="open"] .f-parts-list button > i { background: transparent; }
-.dw[data-frame="open"] .pl-fc-row.top .pl-fc-range::after { box-shadow: 0 0 0 2px var(--bg); }
 .dw[data-frame="open"] .f-trend-dot { border-color: var(--bg); }
 
 /* Pills in a narrow tile: slimmer, with smaller figures, and the hottest with a slimmer ring so it keeps clear of its neighbours. */
 @container wbox (max-width: 459.98px) {
   .pl-caps { gap: 3px; }
   .pl-cap { font-size: 12px; }
-  .pl-cap.b.top { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--look); }
-  .dw[data-frame="open"] .pl-cap.b.top { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--look); }
 }
 .pl-key-caps i.c { background: var(--s-c); }
 .pl-key-caps i.a { background: var(--s-a); box-shadow: inset 0 0 0 1px var(--s-edge); }

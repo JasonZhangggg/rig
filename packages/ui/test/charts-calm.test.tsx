@@ -1,7 +1,8 @@
 // Home's charts, calmer: each says a thing once, and "ran hot" looks the same wherever it shows.
 import { cleanup, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { fixedOffset, weekEvenings, type HistoryPoint, type InsightContext } from "@rig/core";
+import { fixedOffset, weekEvenings, type DayTemps, type HistoryPoint, type InsightContext, type WeekTemps } from "@rig/core";
+import { TempsCard } from "../src/pages/overview/TempsCard";
 import { WeekCard } from "../src/pages/overview/WeekCard";
 
 const at = (local: string) => Date.parse(`${local}:00Z`);
@@ -47,5 +48,50 @@ describe("Evenings this week", () => {
   it("keeps the key, so a session too short for its name is still named", () => {
     const key = within(week()).getByRole("list", { name: "Games" });
     expect(within(key).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Cyberpunk 2077 4 h", "Counter-Strike 2 2.5 h"]);
+  });
+});
+
+const DAY = 86_400_000;
+/** A graphics card's week, Wednesday at 90° against a limit of 88°. */
+const temps = (peaks = [78, 78, 78, 50, 74, 90, 51]): WeekTemps => ({
+  subject: "gpu",
+  days: peaks.map((peak, i): DayTemps => ({ day: Date.UTC(2026, 11, 4) + i * DAY, idle: 46, typical: Math.min(peak, 69), peak })),
+  peak: Math.max(...peaks),
+});
+const tempsCard = (style: "rows" | "caps" | "big", peaks?: number[]) =>
+  render(<TempsCard temps={temps(peaks)} name="Atlas" style={style} limits={{ gpu: 88 }} />).container;
+const warm = (el: Element) => el.querySelectorAll(".warm-mark").length;
+
+describe("Temperatures this week", () => {
+  afterEach(cleanup);
+
+  it("lists the days with no row of column names over them", () => {
+    const c = tempsCard("rows");
+    expect(c.querySelector('[role="img"]')!.textContent).not.toMatch(/Idle|Gaming|Peak/);
+  });
+
+  it("marks the day that came near the limit with the warm mark, and no other", () => {
+    for (const style of ["rows", "caps", "big"] as const) {
+      const days = [...tempsCard(style).querySelectorAll(".pl-fc-row, .pl-cap-col:not(.pl-cap-key), .pl-big-day")];
+      expect(days.map(warm)).toEqual([0, 0, 0, 0, 0, 1, 0]);
+      cleanup();
+    }
+  });
+
+  it("marks no day when the hottest stayed well under the limit", () => {
+    const c = tempsCard("rows", [70, 72, 71, 50, 74, 76, 51]);
+    expect(warm(c)).toBe(0);
+  });
+
+  it("writes only each day's peak on the pills, and leaves the other figures to its card", () => {
+    const c = tempsCard("caps");
+    const figures = [...c.querySelectorAll(".pl-cap-col:not(.pl-cap-key)")].map((d) => d.textContent!.match(/\d+/g));
+    expect(figures).toEqual([["78"], ["78"], ["78"], ["50"], ["74"], ["90"], ["51"]]);
+  });
+
+  it("writes each day's lead figure once in big numbers, with no key under them", () => {
+    const c = tempsCard("big");
+    expect(c.querySelector(".pl-key")).toBeNull();
+    expect([...c.querySelectorAll(".pl-big-day")].map((d) => d.textContent!.match(/\d+/g))).toEqual([["78"], ["78"], ["78"], ["50"], ["74"], ["90"], ["51"]]);
   });
 });
