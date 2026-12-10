@@ -105,7 +105,8 @@
 /* A hot square is the darkest ink with a thin red ring: the red marks it, the fill stays grey like the rest. */
 .hq-hot { background: var(--hq-hot); box-shadow: inset 0 0 0 2px var(--look); }
 .hq-none { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
-@media (hover: hover) and (pointer: fine) { .gm-heat-sq .hq:hover { outline: 1.5px solid var(--text); outline-offset: 1px; } }
+/* The square the pointer or the arrow keys are on is outlined, as well as its row stepping back around it. */
+.gm-heat-sq .hq[data-on] { outline: 1.5px solid var(--text); outline-offset: 1px; }
 .gm-heat-peak { justify-self: end; font-size: 13px; font-weight: 500; color: var(--text-2); }
 .gm-heat-peak.look { color: var(--look-text); }
 

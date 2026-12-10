@@ -130,12 +130,12 @@ describe("hover cards in Games", () => {
     expect(text()).toMatch(/^.+Of all play\d+%Longest session[\d.]+ h$/);
   });
 
-  it("reads a session's square: how far in, its hottest and how near the limit", async () => {
+  it("reads a session's square: its ten minutes, its hottest, how far in and how near the limit", async () => {
     const heat = await openCyberpunk();
     mouse(heat.querySelector(".hq-hot")!);
-    expect(text()).toMatch(/^(First 10 min|.+ in)Hottest\d+°C(\d+°C under its limit|At its limit|\d+°C over its limit)$/);
+    expect(text()).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+, .+[AP]MHottest\d+°C(First 10 min|.+ in)(, \d+°C under its limit|, at its limit|, \d+°C over its limit)$/);
     mouse(heat.querySelector(".hq-cool, .hq-normal")!);
-    expect(text()).toMatch(/^(First 10 min|.+ in)Hottest\d+°C$/);
+    expect(text()).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+, .+[AP]MHottest\d+°C(First 10 min|.+ in)$/);
   });
 
   it("gives what tuning changes, since both frame rates are printed beside the bars", async () => {

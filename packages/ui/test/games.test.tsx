@@ -130,6 +130,24 @@ describe("Games", () => {
     expect(await screen.findByText(/Cyberpunk 2077 gets my graphics card hot sooner than it did/)).toBeTruthy();
   });
 
+  it("reads a session's squares with the arrow keys, each with its ten minutes and its hottest", async () => {
+    await openGames();
+    fireEvent.click(within(await screen.findByRole("list", { name: "Games" })).getAllByRole("button").find((r) => r.textContent!.includes("Cyberpunk 2077"))!);
+    const heat = await screen.findByRole("region", { name: "When it got hot" });
+    const row = within(within(heat).getByRole("list", { name: "Sessions" })).getAllByRole("button").at(-1)!;
+    const card = () => [...document.querySelectorAll(".tip")].map((c) => c.textContent!).find((c) => /\s–\s/.test(c) && /Hottest/.test(c));
+    fireEvent.focus(row);
+    fireEvent.keyDown(row, { key: "ArrowRight" });
+    // The first square: the session's day, its first ten minutes as times, and how hot it got.
+    expect(card()).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+, \d+:\d\d\s–\s\d+:\d\d\s[AP]MHottest\d+°CFirst 10 min$/);
+    fireEvent.keyDown(row, { key: "ArrowRight" });
+    expect(card()).toMatch(/Hottest\d+°C10 min in$/);
+    fireEvent.keyDown(row, { key: "End" });
+    expect(card()).toMatch(/Hottest\d+°C(\d+ h )?(\d+ min )?in(, \d+°C (under|over) its limit|, at its limit)?$/);
+    fireEvent.keyDown(row, { key: "Escape" });
+    expect(card()).toBeUndefined();
+  });
+
   it("says the card stayed cool, with no advice, for a game that never got near the limit", async () => {
     await openGames();
     fireEvent.click(await screen.findByRole("button", { name: "Month" }));
