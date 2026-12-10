@@ -365,6 +365,8 @@ export class LocalClient implements RigClient {
       const msg = e instanceof Error ? e.message : String(e);
       if (msg !== this.lastError) this.o.log("warn", `sensors: ${msg}`);
       this.lastError = msg;
+      // A recording still ends on time with no reading this tick, so one whose sensors keep failing says it stopped.
+      await this.recorder.tick(null).catch(() => {});
     } finally {
       this.busy = false;
     }
