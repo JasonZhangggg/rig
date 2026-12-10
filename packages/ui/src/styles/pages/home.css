@@ -625,9 +625,14 @@
 
 /* ----- Hover cards: the mark under the pointer keeps its strength while the others step back. ----- */
 .pl-hit { fill: transparent; }
-/* Thin marks get a taller invisible hit area, so the pointer needn't land on the pixels. */
-.pl-tl-bar::after, .f-rows-meter::after, .f-store-bar i::after { content: ""; position: absolute; inset: -6px 0; }
+/* Thin marks get a taller invisible hit area, so the pointer needn't land on the pixels. A storage segment's is 24px tall. */
+.f-rows-meter::after { content: ""; position: absolute; inset: -6px 0; }
+.f-store-bar i::after { content: ""; position: absolute; inset: -8px -1.5px; }
 .f-store-bar i { position: relative; }
+/* An evening's pill or bar answers anywhere in its row's height and across at least 24px, so even a 6px background
+   line is easy to point at. The lane clips that reach, so it never takes the pointer from the row above or below. */
+.pl-tl-lane { overflow: clip; }
+.pl-tl-pill::after, .pl-tl-bar::after { content: ""; position: absolute; inset: -200px min(0px, (100% - 24px) / 2); }
 /* Marks with a card of their own step back gently. Charts of marks (useMarks) do it for keys and taps too, in components.css. */
 .pl-rings > li, .f-hparts > li, .f-live-list > li { transition: opacity 120ms ease; }
 .f-ring[tabindex] { border-radius: 50%; }
