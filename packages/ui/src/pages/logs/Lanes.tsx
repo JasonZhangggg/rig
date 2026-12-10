@@ -495,7 +495,9 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
         const near = told.length && pt && over === li
           ? told.reduce((b, p) => (Math.abs(y(valOf(p)) - pt.y) < Math.abs(y(valOf(b)) - pt.y) ? p : b))
           : told[0];
-        const card: TipContent | null = at && over === li && told.length > 0 ? {
+        const reads = at && over === li && told.length > 0;
+        // With sensor rows, they read the moment beside or under the chart, so no card covers the lines.
+        const card: TipContent | null = reads && !rows ? {
           title: whenAt(at.t),
           rows: told.map((p) => ({ name: p.name, value: reading(temp, lane.type, at.v[p.i]), color: hue[p.cls], on: p === near })),
         } : null;
@@ -561,7 +563,8 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
             ))}
           </LaneSvg>
           {rows && axisAt(`a${li}`, mine)}
-          {rows && <SensorRows lane={lane} drawn={paths} fams={fams} rows={rows} sc={sc} at={mine ? at : null} when={whenAt} live={live} compact={compact} pinned={pinned} onPin={pin} onHover={setHover}
+          {rows && reads && <span className="sr-only" role="status">{whenAt(at.t)}: {told.map((p) => `${p.name} ${reading(temp, lane.type, at.v[p.i])}`).join(", ")}</span>}
+          {rows && <SensorRows lane={lane} drawn={paths} fams={fams} rows={rows} sc={sc} at={mine ? at : null} near={reads ? near?.i : undefined} when={whenAt} live={live} compact={compact} pinned={pinned} onPin={pin} onHover={setHover}
             isOpen={(k) => open.has(`${lane.title}|${k}`)} onOpen={(g) => {
               toggle(`${lane.title}|${g.key}`);
               // Closing a group lets go of the members picked out in it.
@@ -602,9 +605,9 @@ export function familiesOf(more: readonly LaneSeries[]): { groups: Family[]; sin
  * and a small track of that span on the chart's own scale, so a row that ran hotter than the rest stands out. Sensors
  * that differ only by a number, like a core each, are one row until opened; sensors with no readings are left out.
  */
-function SensorRows({ lane, drawn, fams, rows, sc, at, when, live, compact, pinned, onPin, onHover, isOpen, onOpen }: {
+function SensorRows({ lane, drawn, fams, rows, sc, at, near: nearest, when, live, compact, pinned, onPin, onHover, isOpen, onOpen }: {
   lane: Lane; drawn: { i: number; cls: string }[]; fams: { groups: Family[]; singles: LaneSeries[] }; rows: readonly SensorStat[];
-  sc: { lo: number; hi: number }; at: RecordedPoint | null; /** A moment as the chart above says it. */ when: (t: number) => string; live?: boolean; compact?: boolean;
+  sc: { lo: number; hi: number }; at: RecordedPoint | null; /** The sensor whose line the crosshair's dot is on. */ near?: number; /** A moment as the chart above says it. */ when: (t: number) => string; live?: boolean; compact?: boolean;
   pinned: ReadonlySet<number>; onPin: (i: number) => void; onHover: (i: number | null) => void;
   isOpen: (key: string) => boolean; onOpen: (g: Family) => void;
 }) {
@@ -640,7 +643,7 @@ function SensorRows({ lane, drawn, fams, rows, sc, at, when, live, compact, pinn
   const row = (s: LaneSeries, sub?: boolean) => {
     const st = stat(s.i), now = nowOf(s.i);
     return (
-      <tr key={s.i} className={[pinned.has(s.i) && "on", sub && "sub"].filter(Boolean).join(" ") || undefined} onPointerEnter={() => onHover(s.i)}>
+      <tr key={s.i} className={[pinned.has(s.i) && "on", s.i === nearest && "near", sub && "sub"].filter(Boolean).join(" ") || undefined} onPointerEnter={() => onHover(s.i)}>
         <th scope="row">
           <button type="button" aria-pressed={pinned.has(s.i)} onClick={() => onPin(s.i)}><i className={`ln-sw ${clsOf(s.i)}`} />{s.name}</button>
         </th>

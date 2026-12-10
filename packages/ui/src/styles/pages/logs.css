@@ -234,6 +234,8 @@
 .ln-rows td { font-variant-numeric: tabular-nums; }
 .ln-rows th[scope="row"] button { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .ln-rows tr.on th[scope="row"] button { font-weight: 500; }
+/* The row for the line the crosshair's dot is on reads as the card would: its name and reading in full ink. */
+.ln-rows tr.near :is(th[scope="row"] button, td:nth-child(2)) { color: var(--text); font-weight: 600; }
 .ln-rows td.look { color: var(--look-text); font-weight: 500; }
 .ln-rows tr.sub th[scope="row"] { padding-left: 22px; }
 .ln-group th[scope="row"] button { gap: 6px; font-weight: 500; }

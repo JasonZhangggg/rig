@@ -833,14 +833,13 @@ describe("Logs", () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it("shows the time and each line's reading beside the pointer, and names what each row's bar means", () => {
+  it("shows the time and each line's reading beside the pointer", () => {
     const t0 = Date.now() - 60_000;
     const points = Array.from({ length: 30 }, (_, k) => ({ t: t0 + k * 2000, v: [50 + (k % 4), 60] }));
     const lanes = [{ title: "Temperatures", type: "temperature" as const, series: [{ i: 0, cls: "c-ink", name: "Processor" }, { i: 1, cls: "c-brass", name: "Graphics card" }] }];
-    const rows = [{ last: 53, min: 50, max: 53 }, { last: 60, min: 60, max: 60 }];
     function Chart() {
       const [cursor, setCursor] = React.useState<number | null>(null);
-      return <Lanes points={points} lanes={lanes} t0={t0} t1={t0 + 58_000} cursor={cursor} onCursor={setCursor} rows={rows} />;
+      return <Lanes points={points} lanes={lanes} t0={t0} t1={t0 + 58_000} cursor={cursor} onCursor={setCursor} />;
     }
     render(<Chart />);
     expect(screen.queryByRole("status")).toBeNull();
@@ -855,6 +854,30 @@ describe("Logs", () => {
     expect(tip.querySelector(".tip-row.on")!.textContent).toBe("Graphics card60°C");
     expect(tip.querySelectorAll(".tip-key")).toHaveLength(2);
     expect(chart.querySelector(".ln-cross")).not.toBeNull();
+    fireEvent.pointerLeave(chart.closest(".ln")!);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("reads the pointer's moment in the sensor rows, with no card over the chart, and names what each row's bar means", () => {
+    const t0 = Date.now() - 60_000;
+    const points = Array.from({ length: 30 }, (_, k) => ({ t: t0 + k * 2000, v: [50 + (k % 4), 60] }));
+    const lanes = [{ title: "Temperatures", type: "temperature" as const, series: [{ i: 0, cls: "c-ink", name: "Processor" }, { i: 1, cls: "c-brass", name: "Graphics card" }] }];
+    const rows = [{ last: 53, min: 50, max: 53 }, { last: 60, min: 60, max: 60 }];
+    function Chart() {
+      const [cursor, setCursor] = React.useState<number | null>(null);
+      return <Lanes points={points} lanes={lanes} t0={t0} t1={t0 + 58_000} cursor={cursor} onCursor={setCursor} rows={rows} />;
+    }
+    render(<Chart />);
+    const chart = screen.getByRole("img", { name: "Temperatures" });
+    const table = within(chart.closest(".ln-lane")!.querySelector("table")!);
+    fireEvent.pointerMove(chart, { clientX: 42 + 425, clientY: 8 });
+    // The rows beside the chart already say every reading at that moment, so no card covers the lines.
+    expect(document.querySelector(".tip")).toBeNull();
+    expect(table.getAllByRole("columnheader")[1].textContent).toMatch(/^\d+:\d\d:\d\d [AP]M$/);
+    // The row for the line the dot is on stands out, and a screen reader hears the moment.
+    expect(table.getByRole("rowheader", { name: "Graphics card" }).closest("tr")!.classList.contains("near")).toBe(true);
+    expect(table.getByRole("rowheader", { name: "Processor" }).closest("tr")!.classList.contains("near")).toBe(false);
+    expect(screen.getByRole("status").textContent).toMatch(/^\d+:\d\d:\d\d [AP]M: Processor 5\d°C, Graphics card 60°C$/);
     fireEvent.pointerLeave(chart.closest(".ln")!);
     expect(screen.queryByRole("status")).toBeNull();
     // The bars by each row are lowest to highest on the chart's own scale, with its two ends named, and a dot for now.
@@ -873,9 +896,9 @@ describe("Logs", () => {
     render(<Chart />);
     const chart = screen.getByRole("img", { name: "Temperatures" });
     fireEvent.pointerDown(chart, { clientX: 42 + 425, clientY: 8, pointerType: "touch" });
-    expect(screen.getByRole("status").textContent).toMatch(/Processor5\d°C$/);
+    expect(screen.getByRole("status").textContent).toMatch(/Processor 5\d°C$/);
     fireEvent.pointerLeave(chart.closest(".ln")!, { pointerType: "touch" });
-    expect(screen.getByRole("status").textContent).toMatch(/Processor5\d°C$/);
+    expect(screen.getByRole("status").textContent).toMatch(/Processor 5\d°C$/);
     fireEvent.pointerDown(document.body, { pointerType: "touch" });
     expect(screen.queryByRole("status")).toBeNull();
   });
