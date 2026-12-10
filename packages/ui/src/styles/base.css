@@ -1,7 +1,9 @@
 * { box-sizing: border-box; }
 html,
 body { height: 100%; }
-:root { scrollbar-gutter: stable; }
+:root { scrollbar-gutter: stable; caret-color: var(--accent); }
+/* Picked text in Rig's blue, faint enough that the words stay ink. */
+::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 body {
   margin: 0;
   background: var(--ground);
