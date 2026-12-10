@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { graphicsWord, partByPart, type BatteryView, type HistoryPoint, type PartRow, type PartsView } from "@rig/core";
 import { useApp, useTemp } from "../../state";
 import { useTip, type TipContent } from "../../components/Tip";
-import { partHue, shortType } from "../shared";
+import { shortType } from "../shared";
 import { isPlaceholderName } from "../partNames";
 import { useEased, useFit } from "./parts";
 import { Go, type TileBox } from "./widgets";
@@ -203,7 +203,7 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
           return (
             <li key={r.id}>
               {/* A row reached by the keyboard shows its track's card too, so the usual and the limit aren't for the pointer only. */}
-              <button type="button" className="pbp-row" style={{ "--hue": partHue(r.id) } as CSSProperties} onClick={() => open(r.id)}
+              <button type="button" className="pbp-row" onClick={() => open(r.id)}
                 onFocus={(e) => { const track = e.currentTarget.querySelector(".pbp-track:not(.none)"); if (tip && track && byKeys(e.currentTarget)) t.show(track, tip); }} onBlur={t.hide}>
                 <span className="pbp-name">
                   <i aria-hidden="true" />

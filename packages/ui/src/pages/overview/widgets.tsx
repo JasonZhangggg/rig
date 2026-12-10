@@ -4,7 +4,7 @@ import { StageSlot } from "../../components/Stage";
 import { useMarks, useTip, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
-import { alertIssue, bySeverity, dustIssue, issueAction, issueGo, partHue, partIcon, shortModel, shortType } from "../shared";
+import { alertIssue, bySeverity, dustIssue, issueAction, issueGo, partIcon, shortModel, shortType } from "../shared";
 import type { OptValue, SizeName } from "./layout";
 import { EmptyNote, useEased, useFit, useLeads } from "./parts";
 import { PartByPart } from "./PartByPart";
@@ -145,7 +145,7 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
               const p = parts[id];
               const shows = reads && p.temp != null;
               return (
-                <button key={id} type="button" className={`f-block${p.warn ? " hot" : ""}`} style={{ "--hue": partHue(id) } as CSSProperties} onClick={() => open(id)}>
+                <button key={id} type="button" className={`f-block${p.warn ? " hot" : ""}`} onClick={() => open(id)}>
                   <span className="f-block-type">{shortType(p.type)}</span>
                   {shows && <b className="f-block-temp">{p.warn ? <i className="f-blip hot" aria-hidden="true" /> : <i className="f-blip" aria-hidden="true" />}<Eased value={p.temp!} />{p.warn && <Warm />}</b>}
                   {names && <span className="f-block-name" title={p.name}>{shortModel(p.name)}</span>}

@@ -15,14 +15,14 @@
 .ws-key { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; padding: 0; list-style: none; color: var(--text-2); font: var(--t-label); }
 .ws-key li { display: inline-flex; align-items: center; gap: 8px; }
 .ws-sw { width: 10px; height: 10px; border-radius: 2px; }
-.ws-sw.ws-desk { background: var(--data-2); }
+.ws-sw.ws-desk { background: var(--data-quiet); }
 .ws-sw.ws-game { background: var(--s-a); }
 .ws-plot { width: 100%; min-width: 0; }
 .ws-plot svg { display: block; overflow: visible; }
 /* A day with a log to open is a way in; elsewhere the pointer stays as it is. */
 .ws-plot svg[data-pick] { cursor: pointer; }
-/* Two greys: desktop light, games ink. A bar's end past the line close to the limit is the one "ran hot" red. */
-.ws-bar.ws-desk { fill: var(--data-2); }
+/* Two greys: desktop quiet, games ink. A bar's end past the line close to the limit is the one "ran hot" amber. */
+.ws-bar.ws-desk { fill: var(--data-quiet); }
 .ws-bar.ws-game { fill: var(--s-a); }
 .ws-bar.ws-hot { fill: var(--look); }
 .ws-hottick { fill: var(--look-text); font-weight: 500; }

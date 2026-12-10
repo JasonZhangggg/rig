@@ -77,7 +77,7 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
         {/* The game's heat on one line: its hottest moment riding it, what's typical as a tick, the limit past which it's darker. */}
         {game.peak != null && (
           <HeatLine
-            now={game.peak} limit={library.limit} hue={`var(--p-${library.subject})`} look={game.headroom != null && game.headroom <= 0}
+            now={game.peak} limit={library.limit} look={game.headroom != null && game.headroom <= 0}
             lo={Math.floor((Math.min(game.typical ?? 60, game.peak, 70) - 22) / 10) * 10} hi={Math.max(library.limit + 6, game.peak + 3)}
             ticks={game.typical == null ? [] : [game.typical]} nowName="Hottest" tickName="Most of the time"
             text={`Peaked at ${temp(game.peak, unit)}${game.typical != null ? `, ${temp(game.typical, unit)} most of the time` : ""}, on a line up to its ${temp(library.limit, unit)} limit.`}

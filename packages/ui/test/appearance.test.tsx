@@ -1,7 +1,7 @@
 // Appearance: light, dark or the system's theme, one family of colors that keeps
 // text readable, a set for color blindness, the chrome, page, corners, density,
 // text size and motion, applied at once on every screen and remembered on this device.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -293,9 +293,17 @@ describe("one colour, one meaning", () => {
       const [lead, quiet, faint] = ["--data", "--data-quiet", "--data-faint"].map((t) => contrast(resolved(t, theme), surface));
       expect(lead, theme).toBeGreaterThan(quiet);
       expect(quiet, theme).toBeGreaterThan(faint);
-      expect(resolved("--data-2", theme), theme).toBe(resolved("--data-quiet", theme));
-      expect(resolved("--ink-mid", theme), theme).toBe(resolved("--data-quiet", theme));
     }
+  });
+
+  // The first pass left old names behind as aliases, so a page could still ask for "the processor's text colour" or a
+  // middle ink, and the next change would bring them back. Every page now reads the final names.
+  it("leaves no old colour names for a page to ask for", () => {
+    const old = /--(ink-mid|data-2|p-[a-z]+-text)\b/;
+    const files = readdirSync(styles, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".css"));
+    for (const f of files) expect(readFileSync(join(styles, f), "utf8"), f).not.toMatch(old);
+    expect(tokensCss).not.toMatch(/:has\(\.(chart-line|lg)-cpu\)/);
+    expect(readFileSync(join(styles, "components.css"), "utf8")).not.toMatch(/:has\(\.(chart-line|lg)-cpu\)/);
   });
 
   it("marks now on a part's heat line with an ink dot, as everywhere else", () => {

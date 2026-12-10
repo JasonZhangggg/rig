@@ -79,9 +79,9 @@
 }
 
 /* When it got hot: every session as a row of ten-minute squares, oldest at the top, with what changed beside them.
-   Denim for the readings (mist, pale, deep), rust only for hot. No boxes: rows and hairlines, like the other lists. */
+   Greys for the readings (pale, quiet, ink), amber only for hot. No boxes: rows and hairlines, like the other lists. */
 .gm-heat {
-  --hq-cool: color-mix(in srgb, var(--h-gray) 22%, var(--surface)); --hq-normal: color-mix(in srgb, var(--h-gray) 55%, var(--surface)); --hq-warm: var(--h-gray-text); --hq-hot: var(--look);
+  --hq-cool: color-mix(in srgb, var(--data) 22%, var(--surface)); --hq-normal: var(--data-quiet); --hq-warm: var(--data); --hq-hot: var(--look);
   display: flex; flex-direction: column; gap: 16px;
 }
 .gm-heat-main { grid-area: main; min-width: 0; display: flex; flex-direction: column; gap: 10px; }

@@ -46,7 +46,7 @@ b.n { color: var(--text); font-weight: var(--w-n); font-variant-numeric: tabular
    it, and the reading as an ink dot riding along it, amber when the part needs a look. Past the limit the line is a
    step darker; no words. */
 .lede-main { display: grid; gap: 22px; min-width: 0; }
-.hl { --hue: var(--data); max-width: 560px; padding: 8px 0; }
+.hl { max-width: 560px; padding: 8px 0; }
 .hl-track { position: relative; height: 4px; border-radius: var(--r-pill); background: var(--s-track); }
 .hl-track > i { position: absolute; top: 0; bottom: 0; }
 .hl-band { border-radius: var(--r-pill); background: var(--text-3); }

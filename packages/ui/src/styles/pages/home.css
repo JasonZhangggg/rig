@@ -159,7 +159,7 @@
 /* A finding's mark is a small dot: red when it needs a look, Rig's blue when it's only worth knowing. */
 .f-todo-ico svg { display: none; }
 .f-todo-ico::before { content: ""; display: block; width: 6px; height: 6px; margin: 7px auto 0; border-radius: 50%; }
-.f-todo-row.bad .f-todo-ico { color: var(--h-red); }
+.f-todo-row.bad .f-todo-ico { color: var(--red); }
 .f-todo-row > span { flex: 1; min-width: 0; display: grid; gap: 1px; }
 /* A title wraps to a second line rather than lose its end (often the figure it's about), and stops there. */
 .f-todo-row b { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 500; line-height: 20px; text-wrap: pretty; }
@@ -230,9 +230,7 @@
 }
 
 /* ----- Chart panes ----- */
-/* A part keeps its hue: in Temperatures the processor's idle is blue, and the graphics card's gaming and peak are indigo,
-   the gaming mark paler. Amber stays for a day that ran hot. Fans and evenings are grey, with amber only where a fan
-   neared its top speed or a game ran hot. */
+/* Every chart pane is greys, the lead in the data ink. Amber is only for a day, a fan or a game that ran hot. */
 
 .f-pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .pl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -686,9 +684,7 @@
   .dd.grow .dd-bar, .dd.grow .dd-run b, .dd.grow .dd-hi { animation: none; }
 }
 
-/* ----- Home's color and its figures -----
-   Each part keeps its hue: the processor blue, the graphics card violet, storage pink, the fans gold. Orange is only for
-   what ran hot or needs a look. */
+/* ----- Home's figures ----- */
 .pl-cap-stack > i, .pl-cap-stack > i:first-of-type { width: 6px; height: 6px; background: var(--s-track); }
 /* Each row is named once, before the first day, at that day's height. */
 .pl-caps.keyed { grid-template-columns: auto repeat(var(--n), minmax(0, 1fr)); }
@@ -697,10 +693,7 @@
 .pl-cap-key .pl-cap-stack { align-items: flex-end; }
 .pl-cap-key .pl-cap-stack > i { visibility: hidden; }
 .pl-cap-name { height: var(--cap-h, 58px); display: grid; align-items: center; color: var(--text-2); font: 500 12px/1 var(--font); white-space: nowrap; }
-.pl-cap-name.b { color: var(--p-gpu-text); font-weight: 600; }
-.pl-cap-name.a { color: var(--p-gpu-text); }
-.pl-cap-name.c { color: var(--p-cpu-text); }
-.bl-temps .pl-big-bar > i, .bl-temps .pl-strip-track > i { background: var(--p-gpu); }
+.pl-cap-name.b { font-weight: 600; }
 .pl-key { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--text-2); font-size: 12px; font-weight: 500; }
 .pl-key span { display: inline-flex; align-items: center; gap: 7px; }
 .pl-key i { width: 8px; height: 8px; border-radius: 50%; }

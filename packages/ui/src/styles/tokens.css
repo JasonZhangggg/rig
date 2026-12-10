@@ -58,9 +58,6 @@
      Words stay in ink beside a part's mark. */
   --p-cpu: var(--data-quiet); --p-gpu: var(--data);
   --p-ram: var(--data); --p-ssd: var(--data); --p-fans: var(--data); --p-psu: var(--data); --p-board: var(--data); --p-case: var(--data);
-  /* Old names for words in a part's hue, now ink. For the Home workstream to remove once home.css stops reading them. */
-  --p-cpu-text: var(--text); --p-gpu-text: var(--text); --p-ram-text: var(--text); --p-ssd-text: var(--text);
-  --p-fans-text: var(--text); --p-psu-text: var(--text);
 
   /* Status, and nothing else: green is fine, amber is worth a look, grey ink is only worth knowing, red is a problem.
      Running hot and a part's limit are worth a look, so they are amber too (--hot): red only ever means Rig found a
@@ -89,8 +86,6 @@
   /* Data has three greys, each a step lighter: the lead ink above (gaming, typical, the one series), the quiet series
      (idle, resting, desktop, the second series) and the faint one (background tasks, "other", the third series). */
   --data-quiet: #8E8E93; --data-faint: #AEAEB2;
-  /* Old names for the quiet grey. For the Home (home-hero.css) and Logs (story.css) workstreams to remove. */
-  --ink-mid: var(--data-quiet); --data-2: var(--data-quiet);
   /* Solid fills under white words (a port in use, an evening's bar): each at AA with white, in both themes. */
   /* Now, and live: an ink dot ringed in the surface, the same on every chart. Live is the same dot, pulsing. Today is
      never a colour: its label is bold ink. */
@@ -232,9 +227,6 @@
   /* --now and the parts are set again here: a var() set on the page is worked out there, in the page's dark ink. */
   --p-cpu: var(--data-quiet); --p-gpu: var(--data);
   --p-ram: var(--data); --p-ssd: var(--data); --p-fans: var(--data); --p-psu: var(--data); --p-board: var(--data); --p-case: var(--data);
-  /* Old names, as on the page: for the Home workstream to remove. */
-  --p-cpu-text: var(--text); --p-gpu-text: var(--text); --p-ram-text: var(--text); --p-ssd-text: var(--text);
-  --p-fans-text: var(--text); --p-psu-text: var(--text);
   background: var(--graphite);
   color: var(--text);
 }

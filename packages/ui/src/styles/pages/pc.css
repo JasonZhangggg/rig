@@ -53,8 +53,8 @@
 .part-list li + li { border-top: 1px solid var(--line); }
 .part-txt { flex: 1; min-width: 0; min-height: 44px; display: grid; align-content: center; gap: 1px; padding: 6px 0; }
 .part-txt .pt { flex: none; font-weight: 600; line-height: 1.4; }
-/* Each part's own color, the same one it has on Home and in Logs, as a dot before its name. */
-.part-txt .pt::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--hue, var(--h-gray)); vertical-align: 1px; }
+/* An ink dot before each part's name. */
+.part-txt .pt::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--data); vertical-align: 1px; }
 .part-txt .pn { padding-left: 16px; }
 .part-fig { flex: none; display: grid; justify-items: end; gap: 3px; }
 .part-also { color: var(--text-3); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }

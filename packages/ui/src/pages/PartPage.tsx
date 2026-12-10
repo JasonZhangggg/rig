@@ -14,7 +14,7 @@ import { OpensOutside } from "../manuals/ManualOutline";
 import { useManuals } from "../manuals/useManuals";
 import { manualRows, modelName } from "../manuals/words";
 import { useApp, useStillPC, useTemp, useTempText, useTempUnit } from "../state";
-import { CLEAN_EVERY, daysSince, issueAction, partHue, shopCatOf } from "./shared";
+import { CLEAN_EVERY, daysSince, issueAction, shopCatOf } from "./shared";
 import { PartUpgrade, partOf, type PCUpgrades } from "./upgrades/PCUpgrades";
 import { PsuWatts } from "./upgrades/Shop";
 import { useHomeIssues, useOpenIssue } from "./overview/widgets";
@@ -77,7 +77,7 @@ function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean
   return (
     <div className="part-hl">
       <HeatLine
-        now={part.temp} limit={part.limit} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} hue={partHue(id)} look={part.warn}
+        now={part.temp} limit={part.limit} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn}
         text={`${t(part.temp)} now, on a line up to its ${t(part.limit)} limit.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}${peak ? ` Its hottest this week was ${t(peak.temp)}.` : ""}`}
       />
       <div className="part-hl-ends" aria-hidden="true">

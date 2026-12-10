@@ -1,7 +1,6 @@
-// A temperature on one thin line from cool to past the limit: where the part usually sits inked on it in its hue, a
+// A temperature on one thin line from cool to past the limit: where the part usually sits inked on it, a
 // single moment as a tick, and the reading as a dot riding along it. No key and no words: the sentence above says what
 // the numbers are, and this is the picture of them. Its card, under the pointer or on Tab, names each in figures.
-import type { CSSProperties } from "react";
 import { useTemp } from "../state";
 import { useTip, type TipRow } from "./Tip";
 
@@ -9,7 +8,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 
 export interface HeatBand { from: number; to: number; quiet?: boolean }
 
-export function HeatLine({ now, limit, lo, hi, bands = [], ticks = [], hue, look, text, nowName = "Now", tickName = "Hottest this week" }: {
+export function HeatLine({ now, limit, lo, hi, bands = [], ticks = [], look, text, nowName = "Now", tickName = "Hottest this week" }: {
   /** The reading the dot rides at: the live temperature, or a game's hottest moment. */
   now: number;
   limit?: number;
@@ -17,7 +16,6 @@ export function HeatLine({ now, limit, lo, hi, bands = [], ticks = [], hue, look
   bands?: HeatBand[];
   /** Single moments, as a short upright mark: the week's hottest, a game's typical. */
   ticks?: number[];
-  hue?: string;
   /** Needs a look: the dot takes the status color. */
   look?: boolean;
   /** The whole line in a sentence, for a screen reader. */
@@ -37,7 +35,7 @@ export function HeatLine({ now, limit, lo, hi, bands = [], ticks = [], hue, look
     ...(limit != null ? [{ name: "Slows down at", value: temp(limit) }] : []),
   ];
   return (
-    <div className={`hl${look ? " is-look" : ""}`} style={{ "--hue": hue } as CSSProperties} role="img" aria-label={text} tabIndex={0} {...tip.on({ rows })}>
+    <div className={`hl${look ? " is-look" : ""}`} role="img" aria-label={text} tabIndex={0} {...tip.on({ rows })}>
       <div className="hl-track" aria-hidden="true">
         {bands.map((b) => <i key={`${b.from}-${b.to}`} className={`hl-band${b.quiet ? " quiet" : ""}`} style={{ left: `${pct(b.from)}%`, width: `${Math.max(1.2, pct(b.to) - pct(b.from))}%` }} />)}
         {limit != null && <i className="hl-past" style={{ left: `${pct(limit)}%` }} />}
