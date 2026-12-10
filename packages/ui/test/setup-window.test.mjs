@@ -40,6 +40,30 @@ describe("Rig Setup", () => {
     expect(doc.activeElement).toBe(min);
   });
 
+  // The first Tab after the window opened went to Minimize in the title bar, not to Install.
+  it("takes the first Tab to the screen's main button", () => {
+    const { w, doc } = open();
+    const tab = () => doc.activeElement.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    for (const [name, label] of [["welcome", "Install"], ["update", "Update"], ["uninstall", "Uninstall"], ["error", "Try again"]]) {
+      w.rig.preview(name);
+      doc.activeElement.blur();
+      expect(doc.activeElement).toBe(doc.body);
+      tab();
+      expect(doc.activeElement?.textContent, name).toBe(label);
+    }
+    // From a new screen's heading too: after Install, the done screen's first Tab is Open Rig.
+    w.rig.preview("welcome");
+    doc.querySelector("main .btn.primary").focus();
+    w.rig.preview("done");
+    expect(doc.activeElement?.tagName).toBe("H1");
+    tab();
+    expect(doc.activeElement?.textContent).toBe("Open Rig");
+    // Once on a control, Tab is left to the browser.
+    const before = doc.activeElement;
+    expect(tab()).toBe(true);
+    expect(doc.activeElement).toBe(before);
+  });
+
   // A switch that was on was graphite here and blue in the app's Settings.
   it("draws a switch that's on in Rig's blue with the white knob, in light and dark", () => {
     const css = readFileSync(file, "utf8").match(/<style>([\s\S]*?)<\/style>/)[1];

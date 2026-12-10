@@ -339,12 +339,24 @@ document.getElementById("x").onclick = () => send("close");
 document.querySelector(".bar").addEventListener("mousedown", (e) => {
   if (e.button === 0 && !e.target.closest("button")) send("drag");
 });
+/** The step's main button (Install, Uninstall, Open Rig, Try again), if it has one that works now. */
+function mainButton() {
+  const b = document.querySelector(".foot .btn.primary, .foot .btn.danger");
+  return b && !b.disabled ? b : null;
+}
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && view && view.screen !== "working") send("close");
   // Enter picks the main button, unless another button has focus.
   if (e.key === "Enter" && !(document.activeElement && document.activeElement.tagName === "BUTTON")) {
-    const main = document.querySelector(".foot .btn.primary, .foot .btn.danger");
-    if (main && !main.disabled) { e.preventDefault(); main.click(); }
+    const main = mainButton();
+    if (main) { e.preventDefault(); main.click(); }
+  }
+  // The first Tab goes to the main button, not to Minimize at the top of the page: from the page itself, as when the
+  // window opens, and from a new screen's heading. Shift+Tab and every Tab after that go in the page's own order.
+  if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    const a = document.activeElement;
+    const main = mainButton();
+    if (main && (!a || a === document.body || a === document.querySelector("main h1"))) { e.preventDefault(); main.focus(); }
   }
   // A browser's own keys (reload, print, find, zoom) do nothing in a setup window.
   if (e.key === "F5" || e.key === "F3" || e.key === "F7" || ((e.ctrlKey || e.metaKey) && /^[prfgjuso+=\-0]$/i.test(e.key))) e.preventDefault();
