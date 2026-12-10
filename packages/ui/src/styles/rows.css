@@ -13,7 +13,7 @@
 .row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; font-weight: 500; }
 .row-title > span:first-child { min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; }
-.row-meta { color: var(--text-3); font-size: 13px; }
+.row-meta { color: var(--text-3); font-size: 13px; text-wrap: pretty; }
 .row-fig { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
 .row-fig b { font-weight: 600; }
 .row-fig span { color: var(--text-3); font-size: 13px; }

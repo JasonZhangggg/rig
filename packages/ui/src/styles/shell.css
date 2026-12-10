@@ -160,7 +160,7 @@
 .page-head { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 34px 0 18px; }
 .page-head > div:first-child { display: grid; gap: 8px; min-width: 0; }
 .page-head h1 { font: var(--t-page); letter-spacing: -.035em; text-wrap: balance; }
-.page-head .sub { max-width: 64ch; color: var(--text); font: var(--t-sub); }
+.page-head .sub { max-width: 64ch; color: var(--text); font: var(--t-sub); text-wrap: pretty; }
 /* A head with tabs: the tabs are its last row and their line is the head's. */
 .page-head.has-tabs { padding-bottom: 0; border-bottom: 0; }
 @media (max-width: 760px) {
