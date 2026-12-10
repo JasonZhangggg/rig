@@ -26,6 +26,14 @@ describe("Menus", () => {
     expect(screen.getByRole("button", { name: /switch PC$/ }).getAttribute("aria-haspopup")).toBe("menu");
   });
 
+  it("shows the PC switcher whole past the sidebar's edge, even with the sidebar collapsed to icons", () => {
+    const shell = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/styles/shell.css"), "utf8");
+    // The sidebar's list scrolls and hides what runs past its edges, so while a menu is open in it, it lets it show.
+    let open = "";
+    postcss.parse(shell).walkRules((r) => { if (r.selector === ".fp-nav:has(.sh-menu)") r.walkDecls("overflow", (d) => { open = d.value; }); });
+    expect(open).toBe("visible");
+  });
+
   it("grows a menu out of its button for a click, and shows it at once from the keyboard", async () => {
     render(<RigApp client={new DemoClient()} />);
     await act(async () => {});
