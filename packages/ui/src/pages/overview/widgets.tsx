@@ -116,7 +116,7 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
   const ids = [...main, ...more].slice(0, BLOCKS);
   const open = (id: string) => { set({ selected: id, tab: "live" }); go("pc"); };
   return (
-    <section className={`f-pc${ids.length ? "" : " no-side"}`} aria-label={`${pc.name} in 3D`}>
+    <section className={`f-pc${ids.length ? "" : " no-side"}${views.exploded ? " is-exploded" : ""}`} aria-label={`${pc.name} in 3D`}>
       <div className="f-pc-in">
         {/* First for the keyboard, as it's read from the top: it sits over the tile's top left whatever its place here. */}
         <div className="f-pc-tools" role="group" aria-label="3D view">

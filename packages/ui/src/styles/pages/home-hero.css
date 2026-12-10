@@ -48,6 +48,11 @@
    close to the tile's other edges, the desk shown whole. Its slow turn is kept small so it can be this big. */
 .f-pc .stage-slot { --fit-x: .5; --fit-y: .5; --fit-sway: .05; --fit-inset: 40px 12px 8px 190px; inset: 0; }
 .f-pc.no-side .stage-slot { --fit-inset: 20px; }
+/* Exploded, the parts spread past the case (the power supply down and left, the top panel up), so the PC steps back,
+   clear of the list and of the tile's top. */
+@media (min-width: 1280px) {
+  @container pcw (min-width: 681px) { .f-pc.is-exploded:not(.no-side) .stage-slot { --fit-inset: 70px 30px 30px 280px; } }
+}
 
 /* The views: one small group of icon and word buttons, no outline. What's on is in blue. */
 .f-pc-tools { gap: 0; margin: -4px 0 0 -8px; padding: 0; box-shadow: none; }

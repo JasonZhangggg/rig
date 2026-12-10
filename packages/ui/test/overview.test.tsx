@@ -1,6 +1,8 @@
 // The home charts on a PC with little or no history: calm words instead of
 // broken charts, and gaps instead of zeros.
 import { seedClassicHome } from "./classic-home";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fanTrend, insightContext, weekTemps, type HistoryPoint } from "@rig/core";
@@ -159,6 +161,12 @@ describe("Home hero in 3D", () => {
     expect(exploded.getAttribute("aria-pressed")).toBe("true");
     expect(last("setHeat")).toBe(true);
     expect(last("setExploded")).toBe(true);
+    // Exploded, the parts spread past the case: the PC steps back so the power supply stays off the parts list.
+    const tile = screen.getByRole("region", { name: "Atlas in 3D" });
+    expect(tile.classList.contains("is-exploded")).toBe(true);
+    const hero = readFileSync(join(__dirname, "../src/styles/pages/home-hero.css"), "utf8");
+    const left = (sel: RegExp) => Number(hero.match(new RegExp(`${sel.source}[^{]*\\{[^}]*--fit-inset: [\\d.]+px [\\d.]+px [\\d.]+px ([\\d.]+)px`))![1]);
+    expect(left(/\.f-pc\.is-exploded:not\(\.no-side\) \.stage-slot/)).toBeGreaterThan(left(/^\.f-pc \.stage-slot|\n\.f-pc \.stage-slot/));
     fireEvent.click(within(screen.getByRole("group", { name: "Parts and their temperatures now" })).getByRole("button", { name: /^Processor/ }));
     expect(await screen.findByRole("heading", { level: 1, name: /Ryzen 7 7800X3D/ })).toBeTruthy();
     expect(last("setHeat")).toBe(false);

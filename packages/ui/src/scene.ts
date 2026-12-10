@@ -1331,7 +1331,8 @@ export function createScene(
       if (state.heat || glow) invalidate(); else labelsChanged();
     },
     setTheme(t) { state.theme = t; if (state.pc) rebuild(); invalidate(); },
-    setExploded(v) { state.exploded = v; applyHighlights(); frame(v, false); invalidate(); },
+    // The page may ask for different room while exploded (Home does), so the fit is read again; the glide goes to it.
+    setExploded(v) { state.exploded = v; applyHighlights(); frame(v, false); readFit(); applyFit(); invalidate(); },
     setHeat(v) { state.heat = v; applyHighlights(); invalidate(); },
     select,
     hover(id) {
