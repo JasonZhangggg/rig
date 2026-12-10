@@ -148,7 +148,11 @@
 .dw .pl-figure { margin-top: 8px; gap: 6px; }
 .dw .pl-figure b { font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; }
 .dw .pl-figure span, .dw .pl-figure.look span { color: var(--text-3); font: 400 13px/1 var(--font); }
-.dw .pl-head .f-faint { color: var(--text-3); font-size: 13px; }
+/* A card's head: its label and its note share one line, and the figure sits under them. The chart starts 20px lower. */
+.dw .pl-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0 8px; }
+.dw .pl-head .f-faint, .dw .pl-head:has(.pl-figure) .f-faint { order: 1; margin: 0; color: var(--text-3); font: 400 12px/16px var(--font); }
+.dw .pl-figure { order: 2; flex: 1 0 100%; margin-top: 12px; }
+.dw .f-pane > .pl-head + * { margin-top: 4px; }
 @container wbox (max-height: 260px) { .dw .pl-figure b { font-size: 24px; } }
 @container wbox (min-height: 261px) {
   .f-list .pl-figure b { font-size: clamp(24px, min(6cqi, 8cqh), 28px); }
