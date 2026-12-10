@@ -348,9 +348,12 @@ export function fullRows(kind: Kind) {
 /** A tile narrower than this many pixels shows its widget's small form: its full form has no room for its days. */
 const FULL_PX: Partial<Record<Kind, number>> = { temps: 260 };
 
+/** A Small tile dragged this many rows tall has room for the full form after all: Fans' dial would sit alone in a tall card. */
+const TALL_ROWS: Partial<Record<Kind, number>> = { fans: 4 };
+
 /** A tile shorter than its widget's full form, or too narrow for it, shows its small form. */
 export const showsSmall = (kind: Kind, box: { size: SizeName; rows: number; px: number }) =>
-  box.size === "s" || box.rows < fullRows(kind) || box.px < (FULL_PX[kind] ?? 0);
+  (box.size === "s" && box.rows < (TALL_ROWS[kind] ?? Infinity)) || box.rows < fullRows(kind) || box.px < (FULL_PX[kind] ?? 0);
 
 /** How a size reads aloud and in the options: the preset's name, or its cells. */
 export function sizeLabel(kind: Kind, w: number, h: number, cols: number) {

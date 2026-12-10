@@ -106,6 +106,15 @@
 .dw .f-pbp .pbp-row { flex: 1; }
 @container pbp (min-width: 501px) {
   .dw .f-pbp .pbp-row { grid-template-columns: minmax(120px, 1fr) 72px minmax(120px, 2.2fr) minmax(150px, 1fr); }
+  /* A row grows a little with the tile but is never taller than a comfortable line, so a tall tile's list ends after
+     its last part, with the key right under it, rather than stretching six parts over the whole height. */
+  .dw .f-pbp .pbp-list { flex: 0 1 auto; }
+  .dw .f-pbp .pbp-list > li:not(.f-more) { flex: 0 1 clamp(56px, 9cqh, 76px); }
+}
+/* A tile across the page: the name and the line keep a readable width and the words follow straight after them, so the
+   line doesn't run the whole width with the words far off at the right edge. */
+@container pbp (min-width: 900px) {
+  .dw .f-pbp .pbp-row { grid-template-columns: 240px 72px minmax(240px, 480px) minmax(150px, 1fr); }
 }
 
 /* In the phone's list the tile takes its content's height. */
