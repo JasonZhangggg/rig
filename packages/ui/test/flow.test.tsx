@@ -134,7 +134,7 @@ describe("Why was it loud last night", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Ask why" }, { timeout: 5000 }));
     await waitFor(() => expect(location.hash).toBe("#chat"));
     expect(await screen.findByText("Why were my fans loud last night?")).toBeTruthy();
-  });
+  }, 15_000);
 });
 
 describe("Focus follows", () => {

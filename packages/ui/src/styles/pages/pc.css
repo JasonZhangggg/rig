@@ -9,6 +9,10 @@
 /* The PC fills the view: only a little air around it and its labels. It doesn't turn on its own here, so no room is
    kept for a turn. */
 .stage-card .stage-slot { --fit-inset: 20px 4px 20px 4px; --fit-sway: .05; }
+/* Exploded, the parts spread past the case (the top panel well up), so with labels beside it the PC steps back to keep
+   the panels and labels clear of each other and of the view's edges. */
+.stage-card { container: stage / inline-size; }
+@container stage (min-width: 640px) { .stage-card.is-exploded .stage-slot { --fit-inset: 110px 60px 50px 60px; } }
 /* Exploded view, while on, reads as chosen in the toolbar's quiet grey, like a picked row, not a dark button. */
 .stage-tools .btn[aria-pressed="true"] { background: var(--sel); border-color: transparent; color: var(--text); }
 .stage-tools { position: absolute; z-index: 2; bottom: 16px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 28px); overflow-x: auto; scrollbar-width: none; display: flex; gap: 2px; padding: 4px; border-radius: var(--r-sm); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow-md); }

@@ -80,6 +80,26 @@ describe("part labels", () => {
     expect(layer.querySelectorAll(".co-label:not(.is-off)").length).toBe(0);
   });
 
+  it("makes room for the labels' real width after a view that showed only the picked one", () => {
+    // A hidden label has no width on screen, the way the browser lays out display: none.
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth")!;
+    Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
+      configurable: true,
+      get(this: HTMLElement) { return this.classList.contains("co-label") && !this.classList.contains("is-off") ? 120 : 0; },
+    });
+    try {
+      const layer = document.createElement("div");
+      const labels = createSceneLabels(layer);
+      labels.setItems(items);
+      labels.setPickedOnly(true);
+      labels.layout(points, { width: 1200, height: 720, box });
+      labels.setPickedOnly(false);
+      expect(labels.room(1200)).toEqual(roomFor(1200, items.length, 120));
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, "offsetWidth", width);
+    }
+  });
+
   it("keeps labels clear of the view's buttons along the bottom", () => {
     const layer = document.createElement("div");
     const labels = createSceneLabels(layer);
