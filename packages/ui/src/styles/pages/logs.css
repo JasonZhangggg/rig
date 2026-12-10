@@ -256,15 +256,6 @@
 @container lnkey (max-width: 250px) { .ln-track-h .ln-track-key { display: none; } }
 .ln-key-span { width: 14px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text-2) 55%, transparent); }
 .ln-key-now { width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--text); }
-/* Pointing at a chart: a card beside the pointer with each line's reading at that moment. */
-.ln-plot { position: relative; }
-.ln-tip { position: absolute; top: 4px; z-index: 5; display: grid; gap: 3px; min-width: 150px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--shadow-lg); font-size: 12px; pointer-events: none; transform: translateX(12px); }
-.ln-tip.left { transform: translateX(calc(-100% - 12px)); }
-.ln-tip-when { color: var(--text-3); font-size: 11px; font-weight: 500; }
-.ln-tip-row { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-.ln-tip-name { flex: 1; color: var(--text-2); }
-.ln-tip-row b { margin-left: 12px; font-weight: 500; }
-.ln-tip-row.on .ln-tip-name { color: var(--text); font-weight: 500; }
 .ln-line, .ln-cross { vector-effect: non-scaling-stroke; }
 .ln-track .look .ln-span { background: color-mix(in srgb, var(--look) 60%, transparent); }
 /* A taller reach than the 10px track, for its hover card. */

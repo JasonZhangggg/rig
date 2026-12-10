@@ -847,11 +847,13 @@ describe("Logs", () => {
     const chart = screen.getByRole("img", { name: "Temperatures" });
     // The pointer near the top of the chart, by the graphics card's line.
     fireEvent.pointerMove(chart, { clientX: 42 + 425, clientY: 8 });
-    const tip = screen.getByRole("status");
+    const tip = document.querySelector(".tip")!;
+    expect(tip.getAttribute("role")).toBe("status");
     expect(tip.textContent).toMatch(/^\d+:\d\d:\d\d [AP]MProcessor5\d°CGraphics card60°C$/);
     // One dot, on the line nearest the pointer, which the readout picks out, and a line down through it.
     expect([...chart.querySelectorAll(".ln-dot")].map((d) => d.getAttribute("class"))).toEqual(["ln-dot c-brass"]);
-    expect(tip.querySelector(".ln-tip-row.on")!.textContent).toBe("Graphics card60°C");
+    expect(tip.querySelector(".tip-row.on")!.textContent).toBe("Graphics card60°C");
+    expect(tip.querySelectorAll(".tip-key")).toHaveLength(2);
     expect(chart.querySelector(".ln-cross")).not.toBeNull();
     fireEvent.pointerLeave(chart.closest(".ln")!);
     expect(screen.queryByRole("status")).toBeNull();
@@ -933,7 +935,10 @@ describe("Logs", () => {
     // The cores' row has one marker on its bar, at the highest of them, as its reading says.
     const cores = within(laneOf(temps).querySelector("table")!).getByRole("rowheader", { name: /Cores/ }).closest("tr")!;
     expect(cores.querySelectorAll(".ln-now")).toHaveLength(1);
+    // Moving onto the rows puts the chart's card away, and the bar's own card shows.
+    fireEvent.pointerMove(cores.querySelector(".ln-track span")!, { clientX: 42 + 425, clientY: 300 });
     fireEvent.pointerEnter(cores.querySelector(".ln-track span")!, { pointerType: "mouse" });
+    expect(document.querySelectorAll(".tip")).toHaveLength(1);
     expect(document.querySelector(".tip")!.textContent).toMatch(/^Cores(Slows down at\d+°C|Range48°C to 56°C)/);
   });
 

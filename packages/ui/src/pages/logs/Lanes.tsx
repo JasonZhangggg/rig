@@ -1,6 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type MutableRefObject, type PointerEvent, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type MutableRefObject, type PointerEvent, type ReactNode, type RefObject, type SVGProps } from "react";
 import { findReadings, machineWord, sensorGroups, type PartsView, type Recorded, type RecordedPoint, type SensorType } from "@rig/core";
-import { useTip } from "../../components/Tip";
+import { useScrub, useTip, type TipContent } from "../../components/Tip";
 import { useTemp } from "../../state";
 import { clock, clockSec } from "./words";
 import { dateText } from "../../dateText";
@@ -291,6 +291,21 @@ function useGlide(box: RefObject<HTMLElement>, g: { on: boolean; t0: number; t1:
   });
 }
 
+/** Each line's colour, as the card's key draws it. */
+const hue: Record<string, string> = {
+  "c-ink": "var(--data)", "c-look": "var(--look)", "c-brass": "color-mix(in srgb, var(--data) 62%, var(--surface))",
+  "c-grey": "color-mix(in srgb, var(--data) 42%, var(--surface))", "c-faint": "color-mix(in srgb, var(--text-3) 55%, transparent)",
+};
+
+/**
+ * A lane's chart, with the shared hover card beside the point the crosshair's dot is on. The lanes move the crosshair
+ * themselves, by pointer and keys across every lane at once, so only the card comes from the shared crosshair.
+ */
+function LaneSvg({ card, cx, cy, children, ...svg }: Omit<SVGProps<SVGSVGElement>, "ref"> & { card: TipContent | null; cx: number; cy: number; children: ReactNode; width: number; height: number }) {
+  const s = useScrub({ n: 1, w: svg.width, h: svg.height, x: () => cx, y: () => cy, tip: () => card!, rest: card ? 0 : null });
+  return <><svg ref={s.svgProps.ref} {...svg}>{children}</svg>{card && s.node}</>;
+}
+
 /** How many lines a lane names in its head; the rest are drawn faint. */
 const NAMED = 4;
 
@@ -480,7 +495,10 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
         const near = told.length && pt && over === li
           ? told.reduce((b, p) => (Math.abs(y(valOf(p)) - pt.y) < Math.abs(y(valOf(b)) - pt.y) ? p : b))
           : told[0];
-        const tipX = atX;
+        const card: TipContent | null = at && over === li && told.length > 0 ? {
+          title: whenAt(at.t),
+          rows: told.map((p) => ({ name: p.name, value: reading(temp, lane.type, at.v[p.i]), color: hue[p.cls], on: p === near })),
+        } : null;
         return (
         <div key={lane.title} className="ln-lane" data-li={li}>
           <div className="ln-head" style={{ paddingLeft: pad.l }}>
@@ -501,8 +519,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
               )}
             </span>
           </div>
-          <div className="ln-plot">
-          <svg width={w} height={h} className="ln-svg" role="img" aria-label={lane.title} tabIndex={0} data-scrub="" onKeyDown={onKey(li)} onBlur={letGo}>
+          <LaneSvg card={card} cx={still ? atX : at ? x(at.t) : 0} cy={near ? y(valOf(near)) : 0} width={w} height={h} className="ln-svg" role="img" aria-label={lane.title} tabIndex={0} data-scrub="" onKeyDown={onKey(li)} onBlur={letGo}>
             {live && <defs><clipPath id={`${clip}-${li}`}><rect x={pad.l} y={-2} width={iw} height={h + 4} /></clipPath></defs>}
             {bands.filter((b) => b.to > t0 && b.from < t1).map((b) => (
               <rect key={`${b.kind}${b.from}`} x={x(Math.max(b.from, t0))} width={Math.max(2, x(Math.min(b.to, t1)) - x(Math.max(b.from, t0)))} y={0} height={h} className={`ln-band ${b.kind}`} />
@@ -542,16 +559,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
                 <circle cx={x(m.t)} cy={9} r={8} /><text x={x(m.t)} y={13} textAnchor="middle">{m.n}</text>
               </g>
             ))}
-          </svg>
-          {at && over === li && told.length > 0 && (
-            <div className={`ln-tip${tipX > pad.l + iw * 0.6 ? " left" : ""}`} style={{ left: tipX }} data-t={glide} role="status">
-              <span className="ln-tip-when">{whenAt(at.t)}</span>
-              {told.map((p) => (
-                <span key={p.i} className={`ln-tip-row${p === near ? " on" : ""}`}><i className={`ln-sw ${p.cls}`} /><span className="ln-tip-name">{p.name}</span><b className="num">{reading(temp, lane.type, at.v[p.i])}</b></span>
-              ))}
-            </div>
-          )}
-          </div>
+          </LaneSvg>
           {rows && axisAt(`a${li}`, mine)}
           {rows && <SensorRows lane={lane} drawn={paths} fams={fams} rows={rows} sc={sc} at={mine ? at : null} when={whenAt} live={live} compact={compact} pinned={pinned} onPin={pin} onHover={setHover}
             isOpen={(k) => open.has(`${lane.title}|${k}`)} onOpen={(g) => {
