@@ -277,7 +277,8 @@
 .dopt { display: grid; gap: 7px; }
 .dopt-label, .dset legend { color: var(--text); font-size: 13px; font-weight: 500; }
 .dseg { display: grid; grid-template-columns: var(--cols); gap: 2px; padding: 2px; border-radius: calc(var(--r-field) + 2px); background: var(--well); }
-.dseg button { min-width: 0; min-height: calc(var(--ctl) - 4px); padding: 0 6px; overflow: hidden; text-overflow: ellipsis; border: 0; border-radius: var(--r-field); background: transparent; color: var(--text-2); font: 500 13px var(--font); white-space: nowrap; cursor: pointer; transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease; }
+.dseg button { min-width: 0; min-height: calc(var(--ctl) - 4px); padding: 0 6px; overflow: hidden; text-overflow: ellipsis; border: 0; border-radius: var(--r-field); background: transparent; color: var(--text-2); font: 500 13px var(--font); white-space: nowrap; cursor: pointer; transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease, transform 120ms var(--ease-out); }
+.dseg button:active:not(:disabled) { transform: scale(.97); }
 @media (hover: hover) and (pointer: fine) { .dseg button:not([aria-pressed="true"], :disabled):hover { color: var(--text); } }
 .dseg button[aria-pressed="true"] { background: var(--raised, var(--surface)); color: var(--text); box-shadow: var(--shadow-sm); }
 .dseg button:disabled { cursor: default; opacity: .5; }

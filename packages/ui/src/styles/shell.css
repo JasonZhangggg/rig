@@ -112,7 +112,7 @@
   .shell-fpanel.mini .fp-rec { display: none; }
   .shell-fpanel.mini .fp-rec-mini { display: grid; }
   .shell-fpanel.mini .fp-me { width: auto; padding: 0 5px; }
-  .shell-fpanel.mini .sh-menu { width: 232px; right: auto; }
+  .shell-fpanel.mini .sh-menu { width: 232px; right: auto; transform-origin: top left; }
 }
 
 @media (hover: hover) and (pointer: fine) {
