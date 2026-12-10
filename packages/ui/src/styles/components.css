@@ -446,8 +446,14 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 .tip-row.on .tip-name { color: var(--text); font-weight: 500; }
 .tip-note { max-width: 240px; color: var(--text-3); font-size: 11px; white-space: normal; }
 [data-scrub] { cursor: crosshair; touch-action: pan-y; }
-[data-scrub]:focus { outline: none; }
-[data-scrub]:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
+:is([data-scrub], [data-marks]):focus { outline: none; }
+:is([data-scrub], [data-marks]):focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
+/* A chart of marks (useMarks). The mark the card reads keeps its strength and the others step back at once, then come
+   back gently when the card goes. This follows the card, not :hover, so it shows for keys and taps as well as a mouse. */
+[data-mark] { transition: opacity 120ms ease; }
+[data-mark][data-on], [data-marks][data-active] [data-mark]:not([data-on]) { transition-duration: 0ms; }
+[data-marks][data-active] [data-mark]:not([data-on]) { opacity: .45; }
+[data-marks][data-pick] [data-mark] { cursor: pointer; }
 /* A crosshair inside a small chart: a hairline at the picked point. */
 .scrub-line { stroke: var(--text-2); stroke-width: 1; vector-effect: non-scaling-stroke; }
 
