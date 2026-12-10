@@ -44,9 +44,9 @@
 }
 
 /* ----- The PC: the largest, calmest thing on the first screen -----
-   The model is centred in its space with even room round it, the desk shown whole. The views sit small and quiet in
-   the top left corner, and the parts step back into a narrow list low on the left, over the desk's lower left. */
-.f-pc .stage-slot { --fit-x: .5; --fit-y: .5; --fit-sway: .08; --fit-inset: 24px 44px 24px 204px; inset: 0; }
+   The model fills its space: clear of the views in the top left corner and of the parts' narrow list low on the left,
+   close to the tile's other edges, the desk shown whole. Its slow turn is kept small so it can be this big. */
+.f-pc .stage-slot { --fit-x: .5; --fit-y: .5; --fit-sway: .05; --fit-inset: 40px 12px 8px 190px; inset: 0; }
 .f-pc.no-side .stage-slot { --fit-inset: 20px; }
 
 /* The views: one small group of icon and word buttons, no outline. What's on is in blue. */
