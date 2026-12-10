@@ -47,7 +47,7 @@ export const calloutsFit = (width: number) => width >= NARROW;
 
 /** Room for the two columns, each as wide as its widest label plus its line; or, when narrow, for the list under the model. */
 export function roomFor(width: number, items: number, widest = 150): Room {
-  if (calloutsFit(width)) { const side = Math.min(240, Math.max(110, widest + 52), width * 0.24); return { t: 24, r: side, b: 24, l: side }; }
+  if (calloutsFit(width)) { const side = Math.min(240, Math.max(110, widest + 36), width * 0.24); return { t: 24, r: side, b: 24, l: side }; }
   return { t: 12, r: 12, b: items * 26 + 24, l: 12 };
 }
 
@@ -254,7 +254,7 @@ export function createSceneLabels(
       const col = shown.filter((n) => sides[n.item.id] === s).sort((a, b) => at.get(a.item.id)!.y - at.get(b.item.id)!.y);
       const ys = spreadColumn(col.map((n) => at.get(n.item.id)!.y), col.map((n) => n.h), top, bottom, 12);
       // The column's inner edge sits just outside the model, never off the stage.
-      const edge = s < 0 ? box.x0 - 40 : box.x1 + 40;
+      const edge = s < 0 ? box.x0 - 24 : box.x1 + 24;
       col.forEach((n, i) => {
         const p = at.get(n.item.id)!;
         const x = Math.min(Math.max(s < 0 ? edge - n.w : edge, 12), view.width - 12 - n.w);
