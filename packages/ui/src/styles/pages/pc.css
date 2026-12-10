@@ -188,9 +188,11 @@
 .part-head h1:focus { outline: none; }
 .part-back { justify-self: start; display: inline-flex; align-items: center; gap: 2px; min-height: 32px; margin-left: -4px; color: var(--text-2); font-size: 13px; font-weight: 500; }
 .part-back svg { width: 16px; height: 16px; }
-/* The verdict: plain words, a terracotta dot before them when it needs a look, its one next step beside them. */
-.part-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 2px 0 0; color: var(--text-2); font-size: 15px; line-height: 22px; }
+/* The verdict: plain words at the size of the line under any page's title, a terracotta dot before them when it needs a
+   look, its one next step beside them. */
+.part-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 2px 0 0; color: var(--text-2); font: var(--t-sub, 400 17px/1.4 var(--font)); }
 .part-status p { margin: 0; }
+@media (max-width: 760px) { .part-status { font-size: 15px; } }
 div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-items: baseline; gap: 8px; color: var(--text); font-weight: 500; }
 :is(div.part-status.is-look p, p.part-status.is-look)::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--look); transform: translateY(-1px); }
 /* The small picture of the part, drawn from the same 3D scene, still. */
