@@ -160,8 +160,9 @@ function Waiting({ fixes, rows, opened }: { fixes: Issue[]; rows: Record<string,
     <section className="card ch-next" aria-labelledby="ch-next-h">
       <div className="card-head"><h2 id="ch-next-h">Waiting for review <span className="faint num">{fixes.length}</span></h2></div>
       <Rows timeline>
+        {/* Red only when what's behind the change needs a look, as on Home; otherwise it's worth knowing. */}
         {fixes.map((i) => (
-          <Row key={i.id} name={i.title} title={i.title} meta="Nothing changes until you say yes." mark="look" markLabel="Waiting for your review."
+          <Row key={i.id} name={i.title} title={i.title} meta="Nothing changes until you say yes." mark={i.severity === "warn" || i.severity === "bad" ? "look" : "dot"} markLabel="Waiting for your review."
             action={<button className="btn sm primary" type="button" aria-label={`Review: ${i.title}`} aria-disabled={reading === i.id || undefined} onClick={() => open(i)}>{reading === i.id ? "Reading settings…" : "Review"}</button>}
             details={<>
               <p className="muted">{i.body}</p>
