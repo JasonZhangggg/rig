@@ -6,7 +6,7 @@
 // zone, so the same history reads the same way in tests and in any zone.
 
 import { cpuLimit, gpuLimit } from "./health";
-import { mostCommon } from "./history";
+import { asPlayed, mostCommon } from "./history";
 import { HISTORY_WINDOW_MS, type HistoryPoint, type PC } from "./model";
 import type { PCKind } from "./telemetry";
 
@@ -134,7 +134,9 @@ export type SessionKind = "played" | "hot" | "background";
 
 /**
  * A stretch of busy history windows in one evening. Windows join when the
- * gap between them is at most one quiet window. An evening runs from 6 PM to
+ * gap between them is at most one quiet window, and a game's stretches join
+ * into one sitting across a break of up to SITTING_GAP_MS. Windows of Windows'
+ * own screens, like the lock screen, are no game. An evening runs from 6 PM to
  * 6 AM the next morning, so a session past midnight stays with the evening
  * it started in, and one already running at 6 PM counts from 6 PM.
  */
@@ -189,8 +191,27 @@ function sessionKind(points: readonly HistoryPoint[], game: string | null, limit
   return ranHot(points, limits) ? "hot" : game ? "played" : "background";
 }
 
+/**
+ * A game's sessions this close together are one sitting, so the evening shows one bar for it, the break included.
+ * Half an hour: three quiet history windows, room for a turn-based game's slow turns, a menu or a drink, while a
+ * dinner break still splits the evening.
+ */
+export const SITTING_GAP_MS = 30 * 60_000;
+
+/** The day's sessions, each game's back-to-back sessions joined across a break of up to SITTING_GAP_MS. */
+function sittings(sessions: readonly EveningSession[]): EveningSession[] {
+  const out: EveningSession[] = [];
+  for (const s of sessions) {
+    const last = out[out.length - 1];
+    if (s.game != null && last?.game === s.game && s.from - last.to <= SITTING_GAP_MS) {
+      out[out.length - 1] = { ...last, to: s.to, hours: s.start + s.hours - last.start, kind: last.kind === "hot" || s.kind === "hot" ? "hot" : "played" };
+    } else out.push(s);
+  }
+  return out;
+}
+
 export function weekEvenings(points: readonly HistoryPoint[], ctx: InsightContext): WeekEvenings {
-  const runs = windowRuns(points, (p) => p.busy && p.t <= ctx.now);
+  const runs = windowRuns(points.map(asPlayed), (p) => p.busy && p.t <= ctx.now);
   const days = week(ctx).map((d): EveningDay => {
     const open = fromWall(d * DAY + EVENING_FROM * HOUR, ctx.offset);
     const close = fromWall(d * DAY + EVENING_TO * HOUR, ctx.offset);
@@ -203,7 +224,7 @@ export function weekEvenings(points: readonly HistoryPoint[], ctx: InsightContex
       const game = mostCommon(inside.map((p) => p.game));
       return [{ from, to, start: (a - open) / HOUR, hours: (b - a) / HOUR, game, kind: sessionKind(inside, game, ctx.limits) }];
     });
-    return { day: fromWall(d * DAY, ctx.offset), sessions };
+    return { day: fromWall(d * DAY, ctx.offset), sessions: sittings(sessions) };
   });
   const hours = days.flatMap((d) => d.sessions).filter((s) => s.kind !== "background").reduce((n, s) => n + s.hours, 0);
   return { days, hours };

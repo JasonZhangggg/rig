@@ -190,15 +190,12 @@
 .bl-fans { --s-c: var(--s-dim); --s-a: var(--ink-mid); --s-mark-a: var(--ink-mid); --s-b: var(--ink-mid); }
 .bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--text); }
 
-/* Evenings: light grey sessions with ink words, the background task a hairline outline, the hot one a red dot. */
+/* Evenings: each game's sessions in its hue with its words in the hue's ink, the background task a quiet line, the hot one a red dot. */
 .pl-tl-row { border-top-color: var(--hair); }
 .pl-tl-lane, .pl-tl[data-style="pills"] .pl-tl-lane { --hour: var(--hair); }
 .pl-tl-pill { height: min(26px, calc(100% - 10px)); font-weight: 500; }
-.pl-tl-pill.played, .pl-tl-pill.hot { --ev: var(--quiet-fill); --ev-ink: var(--text); }
-.pl-tl-pill.background { --ev: var(--surface); --ev-ink: var(--text-3); box-shadow: inset 0 0 0 1px var(--line); }
-.pl-tl-in > b { color: var(--text-2); }
 .pl-tl-pill.hot .pl-tl-in > b { height: 18px; color: var(--look-text); }
-.pl-tl-pill .pl-tl-dot, .dw[data-frame="open"] .pl-tl-pill .pl-tl-dot { width: 6px; height: 6px; box-shadow: none; }
+.pl-tl-pill .pl-tl-dot, .dw[data-frame="open"] .pl-tl-pill .pl-tl-dot { width: 6px; height: 6px; box-shadow: 0 0 0 1.5px var(--surface); }
 
 /* The blue take: Rig's blue as the selective highlight, on the quiet monochrome look. */
 .f-act.primary { background: var(--accent); color: var(--accent-text); }

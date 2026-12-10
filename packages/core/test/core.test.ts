@@ -202,6 +202,15 @@ describe("each part's readings", () => {
     expect(new HistoryWindow(0).point()).toMatchObject({ cpuLoad: null, gpuLoad: null, mem: null, drive: null, board: null });
   });
 
+  // The helper took Windows' lock screen, full screen in front, for a game: LockApp showed as hours of play.
+  it("records no game for the lock screen, and a quiet locked PC as quiet", () => {
+    const w = new HistoryWindow(0);
+    const quiet = simulate(atlas(), 0, { activity: { cpu: 0, gpu: 0, game: null } });
+    w.add({ ...quiet, game: "LockApp" });
+    w.add({ ...quiet, game: "LockApp" });
+    expect(w.point()).toMatchObject({ game: null, busy: false });
+  });
+
   it("reads the PC as it is now in the shape of a history point, for the live charts", () => {
     const pc = buildPC(atlas(), simulate(atlas(), at3am), facts());
     const p = livePoint(pc, 5);
