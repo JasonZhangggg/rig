@@ -418,15 +418,15 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 .tip {
   position: fixed; z-index: 1000; display: grid; gap: 3px; min-width: 132px; max-width: 280px; padding: 8px 10px; pointer-events: none;
   border: 0; border-radius: var(--r-field); background: var(--raised, var(--surface)); box-shadow: 0 0 0 1px var(--line), var(--shadow-md); color: var(--text);
-  font-size: 12px; line-height: 1.35;
+  font-size: 13px; line-height: 1.35;
 }
-.tip-title { color: var(--text-3); font-size: 11px; font-weight: 500; }
+.tip-title { margin-bottom: 1px; font: var(--t-label); color: var(--text-2); }
 .tip-row { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .tip-key { width: 12px; height: 3px; flex: none; border-radius: 2px; }
 .tip-name { flex: 1; color: var(--text-2); }
-.tip-row b { margin-left: 12px; font-weight: 500; }
+.tip-row b { margin-left: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tip-row.on .tip-name { color: var(--text); font-weight: 500; }
-.tip-note { max-width: 240px; color: var(--text-3); font-size: 11px; white-space: normal; }
+.tip-note { max-width: 240px; color: var(--text-3); font-size: 12px; white-space: normal; }
 [data-scrub] { cursor: crosshair; touch-action: pan-y; }
 :is([data-scrub], [data-marks]):focus { outline: none; }
 :is([data-scrub], [data-marks]):focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
