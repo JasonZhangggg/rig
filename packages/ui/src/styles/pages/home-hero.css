@@ -34,6 +34,9 @@
   .f-head-tools { flex-wrap: wrap; }
   .f-act { height: 44px; flex: none; }
   .f-act.primary { order: -1; }
+  /* Things to look at keeps Run a checkup on its heading's line; the count takes the line under them. */
+  .f-todo-head { flex-wrap: wrap; }
+  .f-todo-head .f-count { order: 3; flex: 0 0 100%; margin-left: 0; }
 }
 /* On touch, Home's small text buttons are a full finger tall. */
 @media (pointer: coarse) {
