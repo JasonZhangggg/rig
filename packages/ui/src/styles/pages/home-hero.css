@@ -116,9 +116,9 @@
 .f-head .f-verdict { color: var(--text); font: var(--t-sub); }
 .f-act { height: 32px; gap: 6px; padding: 0 10px; border-radius: 8px; color: var(--text-2); font: 500 13px/1 var(--font); }
 .f-act svg { width: 16px; height: 16px; color: var(--text-3); }
-.f-act.primary { margin-left: 4px; padding: 0 12px 0 10px; border-radius: 8px; background: var(--primary); color: var(--primary-text); font-weight: 500; }
+.f-act.primary { margin-left: 4px; padding: 0 12px 0 10px; border-radius: 8px; background: var(--accent); color: var(--accent-text); font-weight: 500; }
 @media (hover: hover) and (pointer: fine) {
-  .f-act.primary:hover { background: color-mix(in srgb, var(--primary) 84%, var(--surface)); }
+  .f-act.primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
   .f-act:not(.primary):hover { color: var(--text); }
 }
 @media (pointer: coarse) { .f-act { height: 40px; } }
@@ -206,7 +206,6 @@
 .pl-tl-pill .pl-tl-dot, .dw[data-frame="open"] .pl-tl-pill .pl-tl-dot { width: 6px; height: 6px; box-shadow: none; }
 
 /* The blue take: Rig's blue as the selective highlight, on the quiet monochrome look. */
-.f-act.primary { background: var(--accent); color: var(--accent-text); }
 .pl-fc-row.today:not(.top) .pl-fc-range { background: var(--accent); }
 .pl-fc-row.today:not(.top) .pl-fc-dot { box-shadow: 0 0 0 1.5px var(--accent); }
 .f-store { --st-0: var(--accent); }
