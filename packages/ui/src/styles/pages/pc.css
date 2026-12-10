@@ -178,6 +178,11 @@
 /* A 3D view too narrow for labels beside the PC numbers its parts in a list along its foot, where the card would sit; the card moves over the parts list. */
 .pc-view:has(.callouts[data-mode="numbers"]) .stage-card .f-issue { display: none; }
 .pc-view:has(.callouts[data-mode="numbers"]) .parts-lead { display: flex; }
+/* So does a window too short for the labels on the card's side to fit above it. */
+@media (max-height: 720px) {
+  .stage-card .f-issue { display: none; }
+  .parts-lead { display: flex; }
+}
 /* On a phone the parts list under the view says the same; the view keeps to the PC. */
 @media (max-width: 760px) {
   .stage-card .f-marks, .stage-card .f-issue { display: none; }

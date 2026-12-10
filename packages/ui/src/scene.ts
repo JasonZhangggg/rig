@@ -1143,10 +1143,18 @@ export function createScene(
   // The PC's outline on screen, from its bounds (kept until the build or the explode changes).
   const _mb = new THREE.Box3();
   let mbKey = "";
-  // Cards the page lays over the view (marked data-stage-clear), such as the picked issue, in the view's px.
+  // Cards the page lays over the view (marked data-stage-clear), such as the picked issue, in the view's px. A card that
+  // changes size, as when it pages to a longer one, lays the labels out again.
+  let clearCards: HTMLElement[] = [];
+  const clearRO = new ResizeObserver(() => labelsChanged());
   function clearBoxes() {
-    const cards = container.closest(".stage-slot")?.parentElement?.querySelectorAll<HTMLElement>("[data-stage-clear]");
-    if (!cards?.length) return undefined;
+    const cards = [...container.closest(".stage-slot")?.parentElement?.querySelectorAll<HTMLElement>("[data-stage-clear]") ?? []];
+    if (cards.length !== clearCards.length || cards.some((c, i) => c !== clearCards[i])) {
+      clearRO.disconnect();
+      for (const c of cards) clearRO.observe(c);
+      clearCards = cards;
+    }
+    if (!cards.length) return undefined;
     const o = container.getBoundingClientRect();
     return [...cards].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0)
       .map((r) => ({ x0: r.left - o.left, y0: r.top - o.top, x1: r.right - o.left, y1: r.bottom - o.top }));
@@ -1372,6 +1380,7 @@ export function createScene(
       cancelAnimationFrame(raf);
       raf = 0;
       ro.disconnect();
+      clearRO.disconnect();
       io?.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       unRestore();
