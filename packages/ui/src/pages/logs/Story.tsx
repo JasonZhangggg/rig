@@ -147,8 +147,13 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
   const lastRest = story.resting.length - 1 - [...story.resting].reverse().findIndex((r) => r != null);
   const restLabels = firstRest < 0 ? [] : [firstRest, ...(!narrow && lastRest > firstRest && story.resting[lastRest] !== story.resting[firstRest] ? [lastRest] : [])];
 
-  const grid: number[] = [];
-  for (let v = Math.ceil(lo / 20) * 20; v <= hi; v += 20) if (Math.abs(v - story.hotLine) >= 6) grid.push(v);
+  // Three gridlines at most, at round steps far enough apart, and none on top of the line close to the limit.
+  const gridAt = (step: number) => {
+    const out: number[] = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) if (Math.abs(v - story.hotLine) >= 6) out.push(v);
+    return out;
+  };
+  const grid = [20, 25, 40, 50, 100].map(gridAt).find((g) => g.length <= 3) ?? [];
   const dayLabel = (d: number, i: number) => {
     if (i === 6) return narrow ? "Now" : "Today";
     const day = new Date(d), name = dateText(day, { weekday: narrow ? "narrow" : "short" });
@@ -187,11 +192,10 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
 
   return (
     <div className="ws-chart">
+      {/* The line close to the limit and the resting line are named on the chart, so the key only has the bars. */}
       <ul className="ws-key" aria-label="Key">
         <li><i className="ws-sw ws-desk" />Desktop</li>
         <li><i className="ws-sw ws-game" />Games</li>
-        <li><i className="ws-sw ws-hot" />Close to its limit, {hotDeg}</li>
-        <li><i className="ws-sw ws-resting" />Resting temperature</li>
       </ul>
       <div ref={ref} className="ws-plot">
         <svg width={w} height={h} role="img" aria-label={`${story.subject === "gpu" ? graphicsWord(kind) : "Processor"} temperature, last 7 days`} {...scrub.svgProps}>
@@ -202,12 +206,12 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
               <text x={pad.l - 6} y={y(v) + 4} className="chart-tick" textAnchor="end">{temp(v, { mark: "degree" })}</text>
             </g>
           ))}
-          {story.days.slice(1).map((d) => <line key={d} x1={x(d)} x2={x(d)} y1={top - 4} y2={base} className="ws-day" />)}
           <path d={bars.desktop} className="ws-bar ws-desk" />
           <path d={bars.game} className="ws-bar ws-game" />
           <path d={bars.hot} className="ws-bar ws-hot" />
-          <line x1={pad.l} x2={w - pad.r} y1={y(story.hotLine)} y2={y(story.hotLine)} className="ws-hotline" />
+          <line x1={pad.l} x2={w - pad.r} y1={y(story.hotLine)} y2={y(story.hotLine)} className="chart-limit" />
           <text x={pad.l - 6} y={y(story.hotLine) + 4} className="chart-tick ws-hottick" textAnchor="end">{hotDeg}</text>
+          <text x={w - pad.r - 4} y={y(story.hotLine) - 6} className="chart-tick chart-limit-label" textAnchor="end">Close to its limit</text>
           <path d={rest} className="ws-rest-line" />
           {restLabels.map((i) => (
             <text key={i} x={x(story.days[i]) + 4} y={y(story.resting[i]!) - 7} className="ws-rest-label">Resting at {temp(story.resting[i], { mark: "degree" })}</text>
