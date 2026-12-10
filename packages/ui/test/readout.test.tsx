@@ -80,7 +80,8 @@ describe("the 3D PC's part blocks", () => {
 });
 
 describe("Home's figures", () => {
-  const root = postcss.parse(readFileSync(join(__dirname, "../src/styles/pages/home.css"), "utf8"));
+  // Home's look is home.css with home-hero.css over it, and each selector is set in one of them.
+  const root = postcss.parse(["home.css", "home-hero.css"].map((f) => readFileSync(join(__dirname, "../src/styles/pages", f), "utf8")).join("\n"));
   const parts = postcss.parse(readFileSync(join(__dirname, "../src/styles/pages/partbypart.css"), "utf8"));
   const font = (sheet: postcss.Root, selector: string) => {
     let out = "";
