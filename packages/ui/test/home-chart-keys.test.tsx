@@ -90,6 +90,16 @@ describe("Home's charts and the keyboard", () => {
     expect(tile("temps").textContent).toMatch(/limit 88°/);
     expect(chart.textContent).toContain("Limit 88°");
   });
+
+  it("reads a part's track when the keyboard reaches its row, not only under the pointer", async () => {
+    home({ kind: "pc", style: "parts" });
+    await screen.findAllByText(/ran hot this week/);
+    const row = screen.getByRole("button", { name: /^Graphics card/ });
+    row.focus();
+    await waitFor(() => expect(card()).toMatch(/^Graphics cardNow\d+°Usual\d+–\d+°Highest this week\d+°/));
+    row.blur();
+    await waitFor(() => expect(card()).toBeNull());
+  });
 });
 
 describe("Enter and a click on Home's charts", () => {

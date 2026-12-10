@@ -125,9 +125,15 @@ const shortDay = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "
 const dayWord = (t: number) => (new Date(t).toDateString() === new Date().toDateString() ? "Today" : shortDay.format(t));
 
 /** What the track shows beyond the figures beside it: the week's highest (a battery's lowest), when it was, and where the part slows down. */
-function trackTip(r: PartRow, label: string, said: (r: PartRow, v: number) => string): TipContent | null {
+/** Whether an element took focus from the keyboard, not a press, as the browser judges it for its focus ring. */
+const byKeys = (el: Element) => { try { return el.matches(":focus-visible"); } catch { return false; } };
+
+function trackTip(r: PartRow, label: string, { said, range }: ReturnType<typeof useFormat>): TipContent | null {
   const mark = r.id === "battery" ? r.low && { name: "Lowest this week", value: r.low.value, at: r.low.at, game: null } : r.high && { name: "Highest this week", ...r.high };
   const rows = [
+    // The reading now and its usual lead, as the row's dot and band do; the week's extreme and the limit follow.
+    ...(r.now != null ? [{ name: "Now", value: said(r, r.now) }] : []),
+    ...(r.usual ? [{ name: "Usual", value: range(r, r.usual.lo, r.usual.hi) }] : []),
     ...(mark ? [{ name: mark.name, value: said(r, mark.value), color: r.id === "battery" ? undefined : r.ranHot ? "var(--look-text)" : "var(--s-mark-a)" }] : []),
     ...(r.limit != null && r.limit < r.scale.max ? [{ name: "Slows down at", value: said(r, r.limit) }] : []),
   ];
@@ -193,10 +199,12 @@ export function PartByPart({ points, names, box }: { points: HistoryPoint[] | nu
           // Asleep, the part keeps its week: the usual band and highest from when it last worked.
           const asleep = r.now == null && !!p.asleep;
           const state = stateOf(r, asleep, pc.battery), week = loading && (r.state !== "unread" || asleep) ? null : weekOf(r, !view.usualWhen, fmt.said, asleep);
-          const tip = loading ? null : trackTip(r, r.id === "gpu" ? graphicsWord(pc.kind) : plain.label, fmt.said);
+          const tip = loading ? null : trackTip(r, r.id === "gpu" ? graphicsWord(pc.kind) : plain.label, fmt);
           return (
             <li key={r.id}>
-              <button type="button" className="pbp-row" style={{ "--hue": partHue(r.id) } as CSSProperties} onClick={() => open(r.id)}>
+              {/* A row reached by the keyboard shows its track's card too, so the usual and the limit aren't for the pointer only. */}
+              <button type="button" className="pbp-row" style={{ "--hue": partHue(r.id) } as CSSProperties} onClick={() => open(r.id)}
+                onFocus={(e) => { const track = e.currentTarget.querySelector(".pbp-track:not(.none)"); if (tip && track && byKeys(e.currentTarget)) t.show(track, tip); }} onBlur={t.hide}>
                 <span className="pbp-name">
                   <i aria-hidden="true" />
                   <b>{r.id === "gpu" ? graphicsWord(pc.kind) : plain.label}{model && <small> {model}</small>}</b>

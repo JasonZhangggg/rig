@@ -91,12 +91,12 @@ describe("hover cards on Home", () => {
     expect(text).toMatch(/^CPUNow\d+°Slows down at\d+°\d+% busy$/);
   });
 
-  it("reads a part's track: its highest this week, when that was, and where it slows down", async () => {
+  it("reads a part's track: its reading now and its usual first, then its highest this week, when that was, and where it slows down", async () => {
     showOnly([{ kind: "pc", style: "parts" }]);
     render(<RigApp client={new DemoClient()} />);
     await screen.findAllByText(/ran hot this week/);
     fireEvent.pointerEnter(document.querySelector(".pbp-track:not(.none)")!);
-    await waitFor(() => expect(card()).toMatch(/^Graphics cardHighest this week\d+°(Slows down at\d+°)?(Today|[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+), in Cyberpunk 2077$/));
+    await waitFor(() => expect(card()).toMatch(/^Graphics cardNow\d+°Usual\d+–\d+°Highest this week\d+°(Slows down at\d+°)?(Today|[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+), in Cyberpunk 2077$/));
   });
 
   it("says what wore a drive from its life left bar", async () => {
