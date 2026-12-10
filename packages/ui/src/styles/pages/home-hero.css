@@ -58,7 +58,7 @@
 /* Heat view's key: each part's color runs from settled green to red as it nears where it slows itself down. */
 .f-heat-key { flex-basis: 100%; display: flex; align-items: center; gap: 8px; margin: 2px 0 0 8px; color: var(--text-2); font: 500 12px/1.3 var(--font); transition: opacity 150ms var(--ease-out); }
 @starting-style { .f-heat-key { opacity: 0; } }
-.f-heat-key i { flex: none; width: 36px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--good), var(--look) 70%, var(--red)); }
+.f-heat-key i { flex: none; width: 36px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--good), var(--look)); }
 @media (hover: hover) and (pointer: fine) {
   .f-pc-tools button[aria-pressed="true"]:hover { background: var(--hover); }
 }

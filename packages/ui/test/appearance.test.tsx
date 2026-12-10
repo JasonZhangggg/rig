@@ -276,6 +276,15 @@ describe("one colour, one meaning", () => {
     }
   });
 
+  // The 3D PC's heat runs from green to amber, but its key ran on to red and said "red is near where it slows down".
+  it("keys Home's Heat view from green to amber, as the PC is drawn, with no red", async () => {
+    expect(ruled("pages/home-hero.css", ".f-heat-key i", "background")).toBe("linear-gradient(90deg, var(--good), var(--look))");
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Heat" }));
+    expect(await screen.findByText("Green is cool for that part, amber is near where it slows down")).toBeTruthy();
+    cleanup();
+  });
+
   it("draws the quiet and faint series in two greys, each a step lighter than the lead ink", () => {
     for (const theme of both) {
       const surface = resolved("--surface", theme);
