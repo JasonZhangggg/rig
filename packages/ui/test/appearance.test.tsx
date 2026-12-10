@@ -228,6 +228,11 @@ describe("one colour, one meaning", () => {
     }
   });
 
+  it("marks now on a part's heat line with an ink dot, as everywhere else", () => {
+    expect(ruled("lede.css", ".hl-dot i", "background")).toBe("var(--now)");
+    for (const theme of both) expect(resolved("--now", theme), theme).toBe(resolved("--text", theme));
+  });
+
   it("keeps the accent off info chips, and washes a manual's search hit in it as a selection", () => {
     expect(ruled("components.css", ".chip.info", "color")).toBe("var(--text-2)");
     expect(ruled("components.css", ".pal-badge.info", "color")).toBe("var(--text-2)");

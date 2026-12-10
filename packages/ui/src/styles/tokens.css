@@ -31,8 +31,8 @@
   --text-3: #5D5D5D;
   --graphite: #0D0D0D;
   --graphite-2: #2C2C2E;
-  /* The accent is Rig's blue, used sparingly: links, the focus ring, what's picked, the primary button, a live dot. Text
-     stays ink; red is for hot and warnings only. */
+  /* The accent is Rig's blue, for controls and selection only: links, the focus ring, what's picked, the primary button,
+     a switch. No reading, part or status is drawn in it. Text stays ink. */
   --accent: #0071E3; --accent-text: #FFFFFF;
   --accent-on-dark: #2997FF; --accent-on-paper: #0071E3;
   /* A faint wash of the accent, for an icon's ground. Never text. */
@@ -92,6 +92,9 @@
   /* Old names for the quiet grey. For the Home (home-hero.css) and Logs (story.css) workstreams to remove. */
   --ink-mid: var(--data-quiet); --data-2: var(--data-quiet);
   /* Solid fills under white words (a port in use, an evening's bar): each at AA with white, in both themes. */
+  /* Now, and live: an ink dot ringed in the surface, the same on every chart. Live is the same dot, pulsing. Today is
+     never a colour: its label is bold ink. */
+  --now: var(--text);
   --fill-ink: #1D1D1F; --fill-good: #13795A; --fill-look: #96590A; --fill-soft: #E5E5EA; --on-fill: #FFFFFF;
   /* Chart series: a is the plain reading, b needs a look, c is what's expected. */
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look); --s-c: var(--expected);
@@ -220,6 +223,8 @@
   --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: #2997FF; --data: #D1D1D6; --data-mark: #F5F5F7;
   --data-soft: color-mix(in srgb, var(--data) 22%, transparent);
   --data-quiet: #8E8E93; --data-faint: #636366; --fill-ink: #48484A;
+  /* Set again here, so they take this tile's light ink rather than the page's. */
+  --now: var(--text);
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
