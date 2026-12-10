@@ -56,8 +56,8 @@
 .f-ring { position: relative; width: 116px; height: 116px; flex: none; }
 .f-ring svg { width: 100%; height: 100%; }
 .f-ring .tr { fill: none; stroke: var(--s-track); stroke-width: 8; }
-/* The ring is ink while the PC is running well, and only turns the look color when the score says it isn't. */
-.f-ring .vl { fill: none; stroke: var(--data); stroke-width: 8; stroke-linecap: round; }
+/* The ring is blue while the PC is running well, and only turns the look color when the score says it isn't. */
+.f-ring .vl { fill: none; stroke: var(--hi); stroke-width: 8; stroke-linecap: round; }
 .f-health[data-level="look"] .f-ring .vl { stroke: var(--look); }
 .f-ring > div { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; }
 .f-ring b { color: var(--text); font: 600 30px/1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
@@ -67,7 +67,7 @@
 .f-hnum b { color: var(--text); font: 500 4.5rem/.9 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .f-hnum span { color: var(--text-3); font-size: 13px; font-weight: 500; }
 .f-hnum i { position: relative; grid-column: 1 / -1; height: 6px; overflow: hidden; border-radius: var(--r-pill); background: var(--s-track); }
-.f-hnum i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--v); border-radius: inherit; background: var(--data); }
+.f-hnum i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--v); border-radius: inherit; background: var(--hi); }
 .f-health[data-level="look"] .f-hnum i::before { background: var(--look); }
 .f-health[data-style="compact"] .f-ring { width: 72px; height: 72px; }
 .f-health[data-style="compact"] .f-ring .tr, .f-health[data-style="compact"] .f-ring .vl { stroke-width: 12; }
@@ -230,7 +230,8 @@
 }
 
 /* ----- Chart panes ----- */
-/* Every chart pane is greys, the lead in the data ink. Amber is only for a day, a fan or a game that ran hot. */
+/* Every chart pane is greys, the lead in the data ink, and one blue mark on what to look at first: today, now, the most
+   played. Amber is only for a day, a fan or a game that ran hot. */
 
 .f-pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .pl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -465,6 +466,7 @@
 .f-store-list > li.drive > b { grid-area: 2 / 2; text-align: right; }
 .f-store-list > li.drive > .f-store-mini { grid-area: 2 / 1; display: block; width: auto; height: 4px; overflow: hidden; border-radius: var(--r-pill); background: var(--s-track); }
 .f-store-list .f-store-mini > i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--st-0); }
+.f-store-list > li.drive ~ li.drive .f-store-mini > i { background: var(--st-1); }
 .f-store-list > li.drive[data-full] .f-store-mini > i { background: var(--look); }
 .f-store-list > li.drive[data-full] > b { color: var(--look-text); }
 .f-store[data-style="bar"] .f-store-list { flex: 1; grid-auto-rows: minmax(min-content, 88px); }

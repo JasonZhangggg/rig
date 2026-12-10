@@ -102,8 +102,8 @@
 
 /* ---------- Quiet, monochrome Home ----------
    The same dashboard in a calmer hand: white cards ringed with a hairline and no lift, small type, medium titles,
-   figures at reading size rather than posters, and every chart in ink on a light grey track. Color is left to tiny
-   marks: red for what needs a look and the hot value, nothing else. */
+   figures at reading size rather than posters, and every chart in greys on a light grey track. Each chart has one blue
+   mark, on what to look at first; amber is for what needs a look and the hot value. */
 
 /* The bar: the greeting in the narrow title voice, a step under other pages' titles, and the verdict under it in ink at
    the size of every page's sub line, so the answer reads before the words round it. One small ink button among quiet words. */
@@ -161,7 +161,7 @@
 }
 .pl-stat b, .f-live-list > li > b { font: 600 semi-condensed 24px/1.1 var(--font); letter-spacing: -.02em; }
 
-/* Health: a thin ink ring and the score in medium. Red only when the score is poor. */
+/* Health: a thin blue ring and the score in medium. Amber only when the score is poor. */
 
 /* Things to look at as task rows: the title, its why in grey, a small mark, and a hairline between. */
 .f-todo-row { padding: 12px 8px; border-radius: 8px; }
@@ -204,8 +204,8 @@
 .dash:not([data-cols="1"]) .dw .pl-caps :is(.pl-cap, .pl-cap-name) { --cap-h: clamp(26px, calc((100cqh - 54px - var(--lift-max) * var(--most, 1) - (var(--rows) - 1) * 22px) / var(--rows)), 84px); }
 .pl-big-day.hot .pl-big-bar > i { box-shadow: inset 0 4px 0 var(--look); }
 
-/* Storage: the system drive in the data ink, the next quieter, the third fainter, free space the track. */
-.f-store { --st-0: var(--data); --st-1: var(--data-quiet); --st-2: var(--data-faint); }
+/* Storage: the system drive in the chart's blue, the next a quiet grey, the third fainter, free space the track. */
+.f-store { --st-0: var(--hi); --st-1: var(--data-quiet); --st-2: var(--data-faint); }
 .f-store-bar { height: 8px; }
 .f-store-list i { width: 6px; height: 6px; }
 
@@ -258,7 +258,8 @@
 .pl-tl-key b { color: var(--text-2); font-weight: 500; }
 
 /* Health: its name small with its icon like every other widget, and the ring with the score inside it as large as the
-   tile allows. The ring is the data ink, the look colour only when the score is poor, and draws itself in once when Home opens. */
+   tile allows. The ring is the chart's blue, the look colour only when the score is poor, and draws itself in once when
+   Home opens. */
 .dw .f-hcard {
   height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas: "head link" "dial dial" "parts parts"; column-gap: 12px; row-gap: 12px;
@@ -285,7 +286,7 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
 .f-hcard-dial svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .f-hcard-dial circle { fill: none; stroke-width: 5; }
 .f-hcard-dial .tr { stroke: var(--s-dim); }
-.f-hcard-dial .vl { stroke: var(--data); stroke-linecap: round; animation: f-dial-in 600ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.f-hcard-dial .vl { stroke: var(--hi); stroke-linecap: round; animation: f-dial-in 600ms cubic-bezier(0.23, 1, 0.32, 1) both; }
 .f-hcard[data-level="look"] .f-hcard-dial .vl { stroke: var(--look); }
 @keyframes f-dial-in { from { stroke-dasharray: 0 100; } }
 @media (prefers-reduced-motion: reduce) { .f-hcard-dial .vl { animation: none; } }

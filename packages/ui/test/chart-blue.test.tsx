@@ -120,6 +120,13 @@ describe.each(["light", "dark"] as const)("one blue mark in each chart, %s", (th
   });
   afterEach(() => { cleanup(); document.documentElement.removeAttribute("style"); delete document.documentElement.dataset.theme; });
 
+  it("draws the Health ring in blue", async () => {
+    home({ kind: "health", style: "ring" });
+    const t = await tile("health");
+    const ring = await waitFor(() => { const r = t.querySelector(".vl"); expect(r).not.toBeNull(); return r!; });
+    expect(blueMarks(t)).toEqual([ring]);
+  });
+
   it("draws the fans' Now column in blue", async () => {
     for (const style of ["bars", "dots"]) {
       home({ kind: "fans", style });
@@ -131,6 +138,12 @@ describe.each(["light", "dark"] as const)("one blue mark in each chart, %s", (th
       for (const mark of blue) expect(now.contains(mark), style).toBe(true);
       cleanup();
     }
+  });
+
+  it("draws the system drive's share of Storage in blue, and the other drives grey", async () => {
+    home({ kind: "storage", style: "bar" });
+    const bar = await screen.findByRole("img", { name: /% used, .* free$/ });
+    expect(blueMarks(bar)).toEqual([bar.firstElementChild]);
   });
 
   it("marks now on each part, part by part, with a blue dot", async () => {

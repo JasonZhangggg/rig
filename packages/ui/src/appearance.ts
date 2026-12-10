@@ -66,9 +66,9 @@ export const hueNames = ["green", "amber", "red", "blue", "gray"] as const;
 export type Hue = (typeof hueNames)[number];
 export type HueSet = Record<Hue, { solid: string; text: string }>;
 
-// Readings are in graphite ink (styles/tokens.css, --data), and only status is in color: green for fine, amber for worth
-// a look (and for running hot) and red for a problem, nothing else. Blue is only the color-blind set's fine; Rig's own
-// accent blue is for controls (test/appearance.test.tsx).
+// Readings are in graphite ink (styles/tokens.css, --data), and status is in color: green for fine, amber for worth a
+// look (and for running hot) and red for a problem. Blue here is only the color-blind set's fine; Rig's own accent blue
+// is for controls and the one highlight in each chart (--hi in styles/tokens.css).
 const light: HueSet = {
   green: { solid: "#1B9670", text: "#0F6E52" },
   amber: { solid: "#B8730F", text: "#8A5300" },
