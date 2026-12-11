@@ -40,9 +40,14 @@ describe("Evenings this week", () => {
     expect(c.querySelectorAll(".ev-bar")).toHaveLength(2);
   });
 
-  it("keeps a key of the week's hours by game under the rows", () => {
+  it("keeps a line of the week's hours by game under the rows", () => {
     const key = within(week()).getByRole("list", { name: "Games" });
     expect(within(key).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Cyberpunk 2077 4 h", "Counter-Strike 2 2.5 h"]);
+  });
+
+  it("leaves the line out when the week had one game, as it would only repeat the total", () => {
+    const one = render(<WeekCard week={weekEvenings(evenings.filter((p) => p.game === "Cyberpunk 2077"), ctx)} recorded name="Atlas" />).container;
+    expect(within(one).queryByRole("list", { name: "Games" })).toBeNull();
   });
 });
 

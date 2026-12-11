@@ -70,9 +70,16 @@ describe("Evenings with a real week's data", () => {
     expect(rows(card()).map(words)).toEqual(["2.5 h TFT", "1 h Slay the Spire 2", "1.2 h Slay the Spire 2", "3 h Slay the Spire 2", null, "4 h Cyberpunk 2077 ran hot", null]);
   });
 
-  it("names each game in full in a key under the chart, with its week's hours, most played first", () => {
+  it("names each game in full in a line under the chart, with its week's hours, most played first", () => {
     const key = within(card()).getByRole("list", { name: "Games" });
     expect(within(key).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Slay the Spire 2 5.2 h", "Cyberpunk 2077 4 h", "TFT 2.5 h", "Background tasks 40 min"]);
+  });
+
+  // Every grey game had the same grey swatch in the key, which told them apart from nothing.
+  it("gives a swatch in that line only to the blue game and the faint background tasks", () => {
+    const key = within(card()).getByRole("list", { name: "Games" });
+    const swatched = within(key).getAllByRole("listitem").filter((li) => li.querySelector("i")).map((li) => li.querySelector("span")!.textContent);
+    expect(swatched).toEqual(["Slay the Spire 2", "Background tasks"]);
   });
 
   it("draws the week's most played game as the chart's highlight on its bars and in the key, and no other game", () => {
@@ -80,7 +87,7 @@ describe("Evenings with a real week's data", () => {
     const top = [...c.querySelectorAll(".ev-part.top")].map((p) => p.textContent);
     expect(top).toEqual(["Slay the Spire 2, 1 h", "Slay the Spire 2, 1.2 h", "Slay the Spire 2, 3 h"]);
     const key = within(c).getByRole("list", { name: "Games" });
-    expect([...key.querySelectorAll("i.top")].map((i) => i.parentElement!.querySelector("span")!.textContent)).toEqual(["Slay the Spire 2"]);
+    expect([...key.querySelectorAll("li.top")].map((li) => li.querySelector("span")!.textContent)).toEqual(["Slay the Spire 2"]);
   });
 
   it("draws a long background task as a quiet tail after the games, unnamed, and leaves off a few minutes of one", () => {

@@ -381,18 +381,14 @@
 .ev-none { color: var(--text-3); }
 .dash[data-cols="1"] .ev-row { flex: none; height: auto; min-height: 40px; }
 .dash[data-cols="1"] .ev[data-fit="above"] .ev-row { padding: 7px 0; }
-/* Under the rows, the week by game: each game's hours, the blue one first. */
-.ev-key { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; color: var(--text-2); font: var(--t-label); }
-.ev-key li { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.ev-key i { flex: none; width: 12px; height: 8px; border-radius: 2px; background: var(--ev-other); }
-.ev-key i.top { background: var(--hi); }
+/* Under the rows, one quiet line of the week by game, most played first: only the blue game carries a swatch, and the
+   background tasks come last in the tail's faint look. */
+.ev-key { flex: none; display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; color: var(--text-2); font: var(--t-label); }
+.ev-key li { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.ev-key i { flex: none; width: 12px; height: 8px; border-radius: 2px; background: var(--hi); }
+.ev-key b { color: var(--text-3); font-weight: 400; font-variant-numeric: tabular-nums; }
+.ev-key .background { color: var(--text-3); }
 .ev-key .background i { height: 4px; background: var(--data-faint); }
-.ev-key b { font-weight: 500; font-variant-numeric: tabular-nums; }
-/* A wide tile puts the week's key in a column beside the evenings, where the bars leave room. */
-@container wbox (min-width: 980px) {
-  .ev { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 26%); align-content: start; column-gap: 40px; }
-  .ev-key { flex-direction: column; flex-wrap: nowrap; gap: 10px; padding-top: 14px; }
-}
 /* A short tile keeps the evenings and lets the week's key go. */
 @container wbox (max-height: 300px) { .ev-key { display: none; } }
 @container wbox (max-height: 460px) { .ev[data-fit="above"] .ev-key { display: none; } }

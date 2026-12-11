@@ -103,7 +103,7 @@ const spoken = (p: Part) => `${p.name}${p.hot ? ", ran hot" : ""}, ${ranFor(p.ho
 /** "Ran hot" in words after the warm mark, the one way every Home chart says it. */
 const RanHot = () => <span className="ev-hot"><span className="warm-mark"><svg viewBox="0 0 10 10" width="8" height="8"><path d="M5 1.5 9 8.5H1z" fill="currentColor" /></svg></span>ran hot</span>;
 
-/** The key under the rows names this many games with their week's hours, and counts the rest together. */
+/** The line under the rows names this many games with their week's hours, and counts the rest together. */
 const KEY_GAMES = 3;
 
 /** Room between a bar and its words, and between the bar and a background tail, in CSS pixels. */
@@ -210,11 +210,15 @@ function Evenings({ days, grow }: { days: EveningDay[]; grow: boolean }) {
           );
         })}
       </ul>
-      <ul className="ev-key" aria-label="Games">
-        {games.slice(0, KEY_GAMES).map((g) => <li key={g.name}><i className={g.name === top ? "top" : undefined} aria-hidden="true" /><span>{g.name}</span> <b>{ranFor(g.hours)}</b></li>)}
-        {rest.length > 0 && <li><i aria-hidden="true" /><span>{rest.length} more {rest.length === 1 ? "game" : "games"}</span> <b>{ranFor(rest.reduce((n, g) => n + g.hours, 0))}</b></li>}
-        {background > 0 && <li className="background"><i aria-hidden="true" /><span>Background tasks</span> <b>{ranFor(background)}</b></li>}
-      </ul>
+      {/* The week by game in one quiet line, most played first. Only the blue game and the faint tail need a swatch: every
+          other game is the one grey and is named on its rows. A line of one thing would only repeat the total. */}
+      {games.length + Number(background > 0) > 1 && (
+        <ul className="ev-key" aria-label="Games">
+          {games.slice(0, KEY_GAMES).map((g) => <li key={g.name} className={g.name === top ? "top" : undefined}>{g.name === top && <i aria-hidden="true" />}<span>{g.name}</span> <b>{ranFor(g.hours)}</b></li>)}
+          {rest.length > 0 && <li><span>{rest.length} more {rest.length === 1 ? "game" : "games"}</span> <b>{ranFor(rest.reduce((n, g) => n + g.hours, 0))}</b></li>}
+          {background > 0 && <li className="background"><i aria-hidden="true" /><span>Background tasks</span> <b>{ranFor(background)}</b></li>}
+        </ul>
+      )}
       {m.node}
     </div>
   );
