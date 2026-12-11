@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent as ClickEvent, type ReactN
 import { coveredIssues, machineWord, shownAlerts, type Route } from "@rig/core";
 import { useActions, useAlertKindsOff, useApp, useAppSelector, useMachineWord, useUI } from "../state";
 import { Icon } from "./common";
+import { useHint } from "./Tip";
 import { homeOf, navIcon, navLabel } from "./Shell";
 import { arrowKeys, focusFirstItem, lockPage, openedBy, useModal } from "./modal";
 import { RecorderLine, RecordingChip } from "../pages/logs/Recorder";
@@ -111,14 +112,16 @@ function AccountBlock({ pick }: { pick: (e: ClickEvent, r: Route) => void }) {
   const [open, setOpen] = useState(false);
   const [how, setHow] = useState("");
   const box = useOutside(open, () => setOpen(false));
+  const hint = useHint("right");
   return (
     <div className="fp-foot" ref={box}>
-      <button type="button" className="fp-me" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-expanded={open} aria-current={onSettings ? "page" : undefined} aria-haspopup="menu" aria-label={`${a ? a.name : "Not signed in"} ${!a ? "Sign in" : client.kind === "demo" ? "Demo" : "Synced"}, account menu`} title={ui.sideMini ? a?.name ?? "Not signed in" : undefined}>
+      <button type="button" className="fp-me" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-expanded={open} aria-current={onSettings ? "page" : undefined} aria-haspopup="menu" aria-label={`${a ? a.name : "Not signed in"} ${!a ? "Sign in" : client.kind === "demo" ? "Demo" : "Synced"}, account menu`} {...(ui.sideMini ? hint.on(a?.name ?? "Not signed in") : {})}>
         <span data-letter={a ? a.name[0]?.toUpperCase() : "?"} aria-hidden="true" />
         <b>{a ? a.name : "Not signed in"}</b>{" "}
         <small>{!a ? "Sign in" : client.kind === "demo" ? "Demo" : "Synced"}</small>
         <Caret />
       </button>
+      {hint.node}
       {open && (
         <div className={`sh-menu up${how}`} role="menu" ref={focusFirstItem} onKeyDown={arrowKeys("menuitem")}>
           {a && <><div className="sh-menu-head" role="presentation"><b>{a.name}</b><span>{a.email}</span></div><hr /></>}
@@ -218,6 +221,10 @@ export function Sidebar({ children }: { children: ReactNode }) {
   // Settings swaps the sidebar for its own list of sections (the way Linear does), always at full width.
   const onSettings = ui.route === "settings";
   const mini = ui.sideMini && !onSettings;
+  // Collapsed to icons, each row's name shows on the hover card beside it, and is its name for a screen reader.
+  const hint = useHint("right");
+  const named = (name: string, spoken = name) => (mini ? { "aria-label": spoken, ...hint.on(name) } : {});
+  const unseen = changes === 1 ? "1 change you haven't seen" : `${changes} changes you haven't seen`;
   // Back to app goes to the page that was open before Settings.
   const lastPage = useRef<Route>("overview");
   if (!onSettings && ui.route !== "signin") lastPage.current = ui.route;
@@ -235,7 +242,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
     return [...alerts.map((a) => alertIssue(a)), ...(c.pc.issues ?? []).filter((i) => !covered.has(i.id))].filter((i) => (i.severity === "warn" || i.severity === "bad") && !(i.id in done)).length;
   }, Object.is);
   const count = (r: Route) => r === "overview" && warn > 0 ? <em className="fp-count">{warn}</em>
-    : r === "changes" && changes > 0 ? <em className="fp-count" title={changes === 1 ? "1 change you haven't seen" : `${changes} changes you haven't seen`}>{changes}</em> : null;
+    : r === "changes" && changes > 0 ? <em className="fp-count" {...(mini ? {} : hint.on(unseen))}>{changes}</em> : null;
   return (
     <div className={`shell-fpanel${mini ? " mini" : ""}`}>
       {/* The page is a route in the hash, so the link moves focus itself rather than change the hash. */}
@@ -265,7 +272,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
                   <span className="fp-logo" data-letter="R" aria-hidden="true"><i /></span>
                   <span className="fp-brand-txt"><b>Rig</b>{" "}<small>{name}, {kindWords(nickname)}</small></span>
                 </button>
-                <button type="button" className="fp-collapse" onClick={() => set({ sideMini: !mini })} aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}>
+                <button type="button" className="fp-collapse" onClick={() => set({ sideMini: !mini })} aria-label={mini ? "Expand sidebar" : "Collapse sidebar"} {...hint.on(mini ? "Expand sidebar" : "Collapse sidebar")}>
                   <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="3.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 4v12" stroke="currentColor" strokeWidth="1.5" /><path d={mini ? "M11.5 8.5 13 10l-1.5 1.5" : "M13 8.5 11.5 10l1.5 1.5"} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 </button>
                 {closeButton}
@@ -273,7 +280,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
               </div>
             )}
             {/* Search sits right under the PC's name, where the hand goes first, as one more row of the list. */}
-            <button type="button" className="fp-item fp-search" onClick={() => { if (phone.shown) phone.close(); set({ palette: true }); }} title={mini ? "Search or ask" : undefined}>
+            <button type="button" className="fp-item fp-search" onClick={() => { if (phone.shown) phone.close(); set({ palette: true }); }} {...named("Search or ask")}>
               <Search /><span>Search or ask</span><kbd>Ctrl K</kbd>
             </button>
             {onSettings ? <SettingsNav pick={phone.closeThen} /> : (
@@ -282,7 +289,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
                   <div key={g || ids[0]} className="fp-group">
                     {g && <div className="fp-label">{g}</div>}
                     {ids.map((r) => (
-                      <a key={r} href={`#${r}`} className="fp-item" title={mini ? label(r) : undefined} aria-current={homeOf(ui.route) === r ? "page" : undefined} onClick={(e) => phone.pick(e, r)}>
+                      <a key={r} href={`#${r}`} className="fp-item" {...named(label(r), r === "changes" && changes > 0 ? `${label(r)}, ${unseen}` : label(r))} aria-current={homeOf(ui.route) === r ? "page" : undefined} onClick={(e) => phone.pick(e, r)}>
                         <Icon d={navIcon(r, word)} /><span>{label(r)}</span>{count(r)}
                       </a>
                     ))}
@@ -295,6 +302,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
           </div>
           <AccountBlock pick={phone.pick} />
         </nav>
+        {hint.node}
         {/* Every page is the one white panel: Home's tiles sit on it like any other page's sections. */}
         <main className="fp-main" id="main" tabIndex={-1}>{children}</main>
       </div>

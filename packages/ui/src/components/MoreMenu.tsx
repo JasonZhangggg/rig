@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./common";
 import { arrowKeys, openedBy, openMenu } from "./modal";
+import { useHint } from "./Tip";
 
 /** An item: its words, what it does, `danger` for one that removes something, and an optional 16px icon path on a 20px grid. */
 export interface MoreItem { label: string; run: () => void; danger?: boolean; icon?: string }
@@ -18,6 +19,7 @@ export function MoreMenu({ label, items, children }: { label: string; items: Mor
   const box = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const [how, setHow] = useState("");
+  const hint = useHint();
   useEffect(() => {
     if (!open) return;
     const click = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
@@ -33,7 +35,8 @@ export function MoreMenu({ label, items, children }: { label: string; items: Mor
   }, [open]);
   return (
     <div className="more" ref={box}>
-      <button ref={btn} type="button" className="more-btn" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }}><Dots /></button>
+      <button ref={btn} type="button" className="more-btn" aria-label={label} aria-haspopup="menu" aria-expanded={open} {...hint.on(label)} onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }}><Dots /></button>
+      {!open && hint.node}
       {open && (
         <div className={`sh-menu more-menu${how}`} role="menu" aria-label={label} ref={openMenu} onKeyDown={arrowKeys("menuitem")}>
           {items.map((it) => (

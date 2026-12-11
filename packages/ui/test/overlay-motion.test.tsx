@@ -12,6 +12,15 @@ import { DemoClient } from "@rig/core/demo";
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
 
+// jsdom has no PointerEvent, so a pointer would carry no type; a mouse event with a pointer type stands in.
+if (!("PointerEvent" in window)) {
+  class PointerEvent extends MouseEvent {
+    pointerType: string;
+    constructor(type: string, init: PointerEventInit = {}) { super(type, init); this.pointerType = init.pointerType ?? "mouse"; }
+  }
+  Object.assign(window, { PointerEvent });
+}
+
 const { RigApp } = await import("../src/App");
 
 const stylesDir = join(dirname(fileURLToPath(import.meta.url)), "../src/styles/");
@@ -38,6 +47,7 @@ async function show(route: string, client = new DemoClient()) {
   await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
   return client;
 }
+const wait = (ms: number) => act(() => new Promise<void>((r) => { setTimeout(r, ms); }));
 
 /**
  * A browser that animates: whatever a `[data-closing]` rule would animate runs until the test lets it end. jsdom
@@ -156,6 +166,59 @@ describe("Leaving", () => {
     expect(top).toMatchObject({ bottom: "auto", "animation-name": "toast-at-top" });
     expect(c.find((r) => r.sel === ".toast:not([data-closing])")?.decls.animation).toMatch(/^toast-at 160ms/);
     expect(keyframes("components.css", "toast-at-top")).not.toMatch(/scale|translate/);
+  });
+});
+
+describe("An icon's name", () => {
+  // Collapsed to icons, the sidebar named its rows only with the browser's own tooltip, slow and unstyled.
+  it("shows on Rig's own card beside a collapsed sidebar's row, soon after the pointer rests there", async () => {
+    localStorage.setItem("rig.sideMini", "1");
+    await show("overview");
+    const nav = document.querySelector(".fp-side")!;
+    expect(nav.querySelectorAll("[title]")).toHaveLength(0);
+    const pc = screen.getByRole("link", { name: "My PC" });
+    fireEvent.pointerEnter(pc, { pointerType: "mouse" });
+    expect(document.querySelector(".tip.hint")).toBeNull();
+    await wait(450);
+    const card = document.querySelector(".tip.hint");
+    expect(card?.textContent).toBe("My PC");
+    expect(card?.getAttribute("aria-hidden")).toBe("true");
+    // The next row along shows its name at once, with no fade.
+    fireEvent.pointerLeave(pc, { pointerType: "mouse" });
+    fireEvent.pointerEnter(screen.getByRole("link", { name: "Logs" }), { pointerType: "mouse" });
+    expect(document.querySelector(".tip.hint")?.textContent).toBe("Logs");
+    expect(document.querySelector(".tip.hint")?.hasAttribute("data-instant")).toBe(true);
+    // A press hides it.
+    fireEvent.pointerDown(screen.getByRole("link", { name: "Logs" }), { pointerType: "mouse" });
+    expect(document.querySelector(".tip.hint")).toBeNull();
+  });
+
+  it("shows at once for the keyboard", async () => {
+    localStorage.setItem("rig.sideMini", "1");
+    await show("overview");
+    act(() => { screen.getByRole("button", { name: "Search or ask" }).focus(); });
+    expect(document.querySelector(".tip.hint")?.textContent).toBe("Search or ask");
+  });
+
+  it("names a three-dots button the same way, and steps aside while its menu is open", async () => {
+    await show("manuals");
+    const more = await screen.findByRole("button", { name: /^More for the / }, { timeout: 3000 });
+    expect(more.hasAttribute("title")).toBe(false);
+    fireEvent.pointerEnter(more, { pointerType: "mouse" });
+    await wait(450);
+    expect(document.querySelector(".tip.hint")?.textContent).toBe(more.getAttribute("aria-label"));
+    act(() => { more.focus(); });
+    fireEvent.keyDown(more, { key: "Enter" });
+    fireEvent.click(more, { detail: 0 });
+    expect(screen.getByRole("menu")).toBeTruthy();
+    expect(document.querySelector(".tip.hint")).toBeNull();
+  });
+
+  it("fades the hover card in as it first shows", () => {
+    const c = rules("components.css");
+    expect(c.filter((r) => r.sel === ".tip").map((r) => r.decls.animation).find(Boolean)).toMatch(/^tip-in 100ms/);
+    expect(c.find((r) => r.sel === ".tip[data-instant]")?.decls.animation).toBe("none");
+    expect(keyframes("components.css", "tip-in")).not.toMatch(/scale|translate/);
   });
 });
 

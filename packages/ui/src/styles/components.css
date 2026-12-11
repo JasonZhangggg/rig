@@ -446,6 +446,13 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 .tip-row b { margin-left: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tip-row.on .tip-name { color: var(--text); font-weight: 500; }
 .tip-note { max-width: 240px; color: var(--text-3); font-size: 12px; white-space: normal; }
+/* The card fades in as it first shows; moving on to the next mark keeps it, so it doesn't fade again. */
+.tip { animation: tip-in 100ms var(--ease-out); }
+.tip[data-instant] { animation: none; }
+@keyframes tip-in { from { opacity: 0; } }
+/* A control's name (useHint): one short line in ink, on the same card. */
+.tip.hint { min-width: 0; max-width: 240px; padding: 5px 9px; }
+.tip.hint .tip-title { margin: 0; color: var(--text); font: 500 12px/1.35 var(--font); text-wrap: balance; }
 [data-scrub] { cursor: crosshair; touch-action: pan-y; }
 :is([data-scrub], [data-marks]):focus { outline: none; }
 :is([data-scrub], [data-marks]):focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
