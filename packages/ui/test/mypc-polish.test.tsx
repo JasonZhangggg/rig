@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postcss, { type Rule } from "postcss";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 
@@ -115,5 +115,21 @@ describe("Customize", () => {
     // It hangs from the button's corner: the two share a box, which the CSS places at the tab row's right end.
     expect(panel.parentElement).toBe(button.parentElement);
     expect(ruled("pages/pc.css", ".pc-customize > .customize", "right")).toBe("0");
+  });
+});
+
+describe("Memory's page", () => {
+  it("says how much is in use and how many slots are filled once each, not again in its table", async () => {
+    location.hash = "pc";
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Memory/ }, { timeout: 10000 }));
+    const table = within(await screen.findByRole("list", { name: "Memory" }));
+    expect(table.getByText("Total")).toBeTruthy();
+    expect(table.getByText("Speed")).toBeTruthy();
+    expect(table.queryByText("In use")).toBeNull();
+    expect(table.queryByText("Slots used")).toBeNull();
+    // The sentence still carries what's in use, and the line under the name the slots.
+    expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^[\d.]+ GB of 32 GB in use/);
+    expect(screen.getByText("2 of 4 slots filled")).toBeTruthy();
   });
 });

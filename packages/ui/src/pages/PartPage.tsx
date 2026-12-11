@@ -513,7 +513,9 @@ function MemoryBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades
     : { key: "slots", name: "Slots", under: <p className="bu-note">{part.soldered ? "Soldered to the board, so it can't be upgraded." : "Rig shows which slots hold a stick once the Rig app sends the board's details."}</p> };
   return (
     <div className="bu">
-      <PartTable label="Memory" rows={[slots, ...specRows(part, "ram", inUnit)]} />
+      {/* How much is in use leads the page as its sentence and bar, and the slots filled sit under the name and in the
+          Slots row, so the table doesn't say either again. */}
+      <PartTable label="Memory" rows={[slots, ...specRows(part, "ram", inUnit, ["In use", "Slots used"])]} />
       <SideUpgrade ideas={ideas} cat="memory" none={part.soldered ? "Nothing to add: it's built in." : "Nothing worth adding for what you run now."} />
     </div>
   );
