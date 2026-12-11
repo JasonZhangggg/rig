@@ -161,7 +161,11 @@
    and its views in one frosted pill. A part's page and the close-ups keep their tinted frame. */
 .fp-main .stage-card { --bg: var(--ground); background: transparent; box-shadow: none; }
 .stage-card .f-marks { position: absolute; inset: 0; z-index: 2; }
-.stage-card .f-issue { position: absolute; z-index: 3; left: 4px; bottom: 76px; margin: 0; }
+.stage-card .f-issue { position: absolute; z-index: 3; left: 4px; bottom: 76px; margin: 0; transition: opacity 150ms ease, visibility 0s; }
+/* Taken apart, the power supply drops to where the card sits, so the card steps aside and its finding, with its next
+   step, sits over the parts list instead. */
+.stage-card.is-exploded .f-issue { opacity: 0; visibility: hidden; transition: opacity 120ms ease, visibility 0s 120ms; }
+.pc-view:has(.stage-card.is-exploded) .parts-lead { display: flex; }
 .fp-main .stage-tools {
   border-radius: var(--r-glass); background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge);
   -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));

@@ -89,3 +89,10 @@ describe("A part's address this PC doesn't have", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Atlas");
   });
 });
+
+describe("The exploded view", () => {
+  it("moves the finding's card off the model, over the parts list, so it doesn't cover the power supply", () => {
+    expect(ruled("pages/pc.css", ".stage-card.is-exploded .f-issue", "visibility")).toBe("hidden");
+    expect(ruled("pages/pc.css", ".pc-view:has(.stage-card.is-exploded) .parts-lead", "display")).toBe("flex");
+  });
+});
