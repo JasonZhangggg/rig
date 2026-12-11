@@ -56,8 +56,12 @@
 .starters li + li { border-top: 1px solid var(--line); }
 .starter {
   display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 10px; border: 0; border-radius: var(--r-sm);
-  background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background .15s;
+  background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background .15s, transform 120ms var(--ease-out);
 }
+/* A starter gives under the press, before its question goes out. */
+.starter:not(:disabled):active { transform: scale(.985); background: var(--sel); }
+/* A starter pressed: the greeting and the other questions fade before the conversation takes the page (Chat.tsx). */
+.chat-page.is-leaving :is(.chat-hello, .starters) { opacity: 0; transition: opacity 120ms var(--ease-out); }
 .starter:disabled { opacity: .55; cursor: default; }
 .starter-ico { flex: none; width: 20px; height: 20px; display: grid; place-items: center; color: var(--text-3); }
 .starter-ico svg { width: 18px; height: 18px; }

@@ -248,3 +248,40 @@ describe("reviewing a change in Ask", () => {
     expect(scroll).not.toHaveBeenCalled();
   });
 });
+
+describe("from the empty page to a conversation", () => {
+  const wait = (ms: number) => act(() => new Promise<void>((r) => { setTimeout(r, ms); }));
+  async function emptyAsk() {
+    const c = new DemoClient();
+    const asked: string[] = [];
+    c.chat = async (_pc, history, on) => { asked.push(history[history.length - 1].text); on({ type: "text", text: "Here's why." }); on({ type: "done" }); };
+    await openAsk(c);
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    const starter = within(screen.getByRole("list", { name: "Questions to start with" })).getByRole("button", { name: /Why is Atlas loud\?/ });
+    return { asked, starter };
+  }
+
+  it("lets the greeting fade before a pressed starter's question goes out", async () => {
+    const { asked, starter } = await emptyAsk();
+    fireEvent.click(starter, { detail: 1 });
+    expect(document.querySelector(".chat-page")!.classList.contains("is-leaving")).toBe(true);
+    expect(screen.getByRole("heading", { name: /What's going on with Atlas\?/ })).toBeTruthy();
+    expect(asked).toEqual([]);
+    await wait(160);
+    await screen.findByText("Here's why.");
+    expect(asked).toEqual(["Why is Atlas loud?"]);
+    expect(document.querySelector(".chat-page")!.classList.contains("is-leaving")).toBe(false);
+    expect(at("pages/chat.css", ".chat-page.is-leaving :is(.chat-hello, .starters)").opacity).toBe("0");
+  });
+
+  it("asks at once from the keyboard", async () => {
+    const { asked, starter } = await emptyAsk();
+    fireEvent.click(starter, { detail: 0 });
+    await screen.findByText("Here's why.");
+    expect(asked).toEqual(["Why is Atlas loud?"]);
+  });
+
+  it("gives under the press", () => {
+    expect(at("pages/chat.css", ".starter:not(:disabled):active").transform).toBe("scale(.985)");
+  });
+});

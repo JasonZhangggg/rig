@@ -34,8 +34,9 @@ function AskRig() {
   const blocked = !!store?.askBlock(state);
   const next = data.answering || blocked ? [] : notAsked(starters, data.chat);
   const startOver = () => { clearChat(); box.current?.focus(); };
+  const [leaving, setLeaving, glide] = useHandOff(empty);
   return (
-    <div className={`page chat-page${empty ? " is-empty" : ""}`}>
+    <div className={`page chat-page${empty ? " is-empty" : ""}${leaving ? " is-leaving" : ""}`}>
       <ChatBar onNew={startOver} />
       <div className="chat-main">
         {empty ? (
@@ -62,11 +63,32 @@ function AskRig() {
             {!client.caps.applyChanges && <> Fixes are made from the Rig app on {pc.name}.</>}
           </p>
         </div>
-        {empty && <StarterGrid starters={starters} />}
+        {empty && <StarterGrid starters={starters} onLeave={(on) => { if (on) glide(); setLeaving(on); }} />}
         <AnswerStatus chat={data.chat} answering={data.answering} />
       </div>
     </div>
   );
+}
+
+/**
+ * From the empty page to the conversation, when a starter is pressed: the greeting and starters fade, then the message
+ * box glides from the middle of the page down to its place at the foot. `glide` notes where the box was.
+ */
+function useHandOff(empty: boolean): [boolean, (on: boolean) => void, () => void] {
+  const [leaving, setLeaving] = useState(false);
+  const from = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const was = from.current;
+    from.current = null;
+    if (empty || was == null) return;
+    const el = document.querySelector<HTMLElement>(".chat-composer");
+    if (!el || typeof el.animate !== "function") return;
+    el.animate([{ transform: `translateY(${was - el.getBoundingClientRect().top}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
+  }, [empty]);
+  const glide = () => { from.current = document.querySelector(".chat-composer")?.getBoundingClientRect().top ?? null; };
+  // A question that didn't go out, like one held while Rig's AI isn't set up, leaves the box where it is.
+  const set = (on: boolean) => { setLeaving(on); if (!on) requestAnimationFrame(() => { from.current = null; }); };
+  return [leaving, set, glide];
 }
 
 /**
