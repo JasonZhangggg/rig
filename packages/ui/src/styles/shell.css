@@ -177,6 +177,15 @@
   :is(.set-page, .ch-page) { padding-top: 16px; }
 }
 
+/* ---------- Arriving on a page ----------
+   A page picked with the pointer fades in, quickly. Opacity only: a transform would carry the page's fixed parts with
+   it. A page with an entrance of its own keeps it alone: Home's widgets, a part's or a game's sentence, Logs' week
+   drawing in. Back, Forward and the keyboard land at once (App.tsx). */
+@keyframes route-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .fp-main[data-enter] > .page:not(.f-home, :has(.lede, .facts, .ws-reveal)) { animation: route-in 140ms var(--ease-out); }
+}
+
 .splash { min-height: 100vh; display: grid; place-items: center; align-content: center; gap: 14px; background: var(--ground); color: var(--text-2); font-size: 13px; text-align: center; padding: 24px; }
 .splash p { max-width: 44ch; }
 .splash .splash-detail { margin-top: -6px; color: var(--text-3); font-size: 12px; }

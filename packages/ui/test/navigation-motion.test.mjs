@@ -34,3 +34,33 @@ describe("the sidebar's rows", () => {
     expect(t).not.toMatch(/font-weight|\ball\b/);
   });
 });
+
+/** Rules inside `@media (prefers-reduced-motion: no-preference)`, by selector, so reduced motion never sees them. */
+function moving() {
+  const out = new Map();
+  shell.walkAtRules("media", (a) => {
+    if (!/prefers-reduced-motion:\s*no-preference/.test(a.params)) return;
+    a.walkRules((r) => { for (const sel of r.selectors) out.set(sel, Object.fromEntries(r.nodes.filter((d) => d.type === "decl").map((d) => [d.prop, d.value]))); });
+  });
+  return out;
+}
+/** A keyframes' properties, so a fade can be told from a slide. */
+function keyframes(name) {
+  const props = new Set();
+  shell.walkAtRules(/keyframes$/, (a) => { if (a.params === name) a.walkDecls((d) => props.add(d.prop)); });
+  return [...props];
+}
+const ms = (v) => { const t = /(\d*\.?\d+)(ms|s)\b/.exec(v); return t ? (t[2] === "s" ? +t[1] * 1000 : +t[1]) : NaN; };
+
+describe("arriving on a page", () => {
+  // Only Home, a part and Logs came in; every other page swapped in one frame.
+  it("fades the page in quickly, without moving it, and leaves pages with their own entrance alone", () => {
+    const [sel, d] = [...moving()].find(([s]) => s.includes(".fp-main[data-enter]")) ?? [];
+    expect(sel).toBeTruthy();
+    expect(sel).toMatch(/:root:not\(\[data-motion="reduce"\]\)/);
+    for (const own of [".f-home", ".lede", ".facts", ".ws-reveal"]) expect(sel).toContain(own);
+    const [name] = d.animation.split(" ");
+    expect(keyframes(name)).toEqual(["opacity"]);
+    expect(ms(d.animation)).toBeLessThanOrEqual(200);
+  });
+});

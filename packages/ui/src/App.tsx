@@ -3,7 +3,7 @@ import type { Account, RigClient } from "@rig/core";
 import { AppProvider, useApp, useAppearance, useMachineWord, useUI, type AppHost } from "./state";
 import { applyAppearance } from "./appearance";
 import { getStage } from "./components/Stage";
-import { ReviewSheet, Toast, UpdateNotice, navItems, navLabel } from "./components/Shell";
+import { ReviewSheet, Toast, UpdateNotice, homeOf, navItems, navLabel } from "./components/Shell";
 import { CardAsk } from "./pages/gpu/CardPick";
 import { Sidebar } from "./components/Sidebar";
 import { Palette } from "./components/Palette";
@@ -22,7 +22,7 @@ import { Games } from "./pages/Games";
 import { EventLog } from "./pages/logs/EventLog";
 import { Readings } from "./pages/logs/Readings";
 import { RecordingsView } from "./pages/logs/Recordings";
-import { goBack, pageTop, restore, takeBack } from "./nav";
+import { goBack, pageTop, pointerLed, restore, takeBack } from "./nav";
 import { Web } from "./pages/Web";
 import { SignIn } from "./pages/SignIn";
 import { DeviceApprove } from "./pages/DeviceApprove";
@@ -185,6 +185,31 @@ function SceneFeed() {
 
 const main = () => document.getElementById("main");
 
+/** The longest a page stays marked as arriving when its fade never runs: reduced motion, or a page that has its own. */
+const ENTER_MS = 1000;
+let entered = () => {};
+/**
+ * Fades in the page just picked (styles/shell.css), once: the mark comes off when the fade ends, so nothing that
+ * changes on the page afterwards can start it again.
+ */
+function enter() {
+  const m = main();
+  if (!m) return;
+  entered();
+  const end = (e: AnimationEvent) => { if (e.animationName === "route-in") entered(); };
+  const timer = window.setTimeout(() => entered(), ENTER_MS);
+  entered = () => {
+    clearTimeout(timer);
+    m.removeEventListener("animationend", end);
+    m.removeEventListener("animationcancel", end);
+    delete m.dataset.enter;
+    entered = () => {};
+  };
+  m.dataset.enter = "";
+  m.addEventListener("animationend", end);
+  m.addEventListener("animationcancel", end);
+}
+
 function Root() {
   const ui = useUI();
   const word = useMachineWord();
@@ -197,14 +222,21 @@ function Root() {
   // what they pressed to leave. Chat keeps its place.
   const where = `${ui.route}|${ui.sub ?? ""}|${ui.route === "pc" ? ui.selected ?? "" : ""}|${ui.recordingId ?? ""}`;
   const lastWhere = useRef(where);
+  // A page picked from the sidebar or a link with the pointer fades in; a view or tab of the same page doesn't, and Back,
+  // Forward and the keyboard land at once.
+  const home = homeOf(ui.route);
+  const lastHome = useRef(home);
   useLayoutEffect(() => {
     if (lastWhere.current === where) return;
     lastWhere.current = where;
+    const moved = lastHome.current !== home;
+    lastHome.current = home;
     const back = takeBack();
     if (back) {
       restore(back.y, back.from, () => { if (document.activeElement === document.body || !document.activeElement) document.getElementById("main")?.focus({ preventScroll: true }); });
       return;
     }
+    if (moved && pointerLed()) enter();
     if (ui.route !== "chat") pageTop();
   }, [where]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

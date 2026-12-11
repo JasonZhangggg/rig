@@ -19,6 +19,8 @@ let back: { hash: string; y: number; from?: Mark } | null = null;
 let started = false;
 /** Set while the shell's jump to a new page's top hasn't been heard yet. */
 let toTop = false;
+/** True when the person's last press was a pointer's, not a key's. Motion follows a pointer; the keyboard never waits on it. */
+let byPointer = false;
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const stepOf = (k: string) => { let s = steps.get(k); if (!s) { s = { y: 0, kept: {} }; steps.set(k, s); } return s; };
@@ -73,7 +75,12 @@ export function startNav() {
   }, { passive: true });
   document.addEventListener("click", onPress, true);
   document.addEventListener("keydown", onPress, true);
+  window.addEventListener("pointerdown", () => { byPointer = true; }, true);
+  window.addEventListener("keydown", () => { byPointer = false; }, true);
 }
+
+/** Whether the person's last press was with a mouse, pen or finger rather than a key. */
+export const pointerLed = () => byPointer;
 
 /**
  * Goes back one step to `to` ("games", "events"): the browser's Back when the step before is that address, so the
