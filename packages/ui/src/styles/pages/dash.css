@@ -342,11 +342,12 @@
 /* The card is too small for part labels, so only a picked part would get one, as on Home. */
 .dgal-3d { position: absolute; inset: 6px; pointer-events: none; --labels: picked; --fit-inset: 12px; }
 .dgal-3d canvas { display: block; width: 100%; height: 100%; }
-.dgal-meta { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; }
+/* Add sits on the name's line, so it lines up across a row however long each card's line under the name is. */
+.dgal-meta { display: flex; align-items: flex-start; gap: 12px; padding: 10px 10px 10px 14px; }
 .dgal-meta > span { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .dgal-meta b { font-size: 13px; font-weight: 500; }
 .dgal-meta small { color: var(--text-2); font-size: 12px; line-height: 1.4; }
-.dgal-meta .dbtn { flex: none; height: var(--ctl-sm); padding: 0 10px 0 6px; gap: 4px; }
+.dgal-meta .dbtn { flex: none; height: var(--ctl-sm); margin-block: -5px; padding: 0 10px 0 6px; gap: 4px; }
 .dgal-meta .dbtn svg { width: 16px; height: 16px; }
 /* What the pointer carries while a widget is dragged out: its name, until it's over Home and the widget itself shows there. */
 .dgal-ghost {

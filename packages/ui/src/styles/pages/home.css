@@ -153,6 +153,8 @@
 /* A row, as in any list: the mark in its own column, the title, the why in grey beside it, and the way in on the right. */
 .f-todo-row { flex: none; display: flex; align-items: flex-start; gap: 12px; min-height: 40px; margin: 0; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 150ms ease; }
 .f-todo-row:active { background: var(--sel); }
+/* The ring sits inside the row, which reaches past the column's edge, so the tile never cuts its corners. */
+.f-todo-row:focus-visible { outline-offset: -2px; }
 .f-todo-ico { width: 18px; height: 20px; flex: none; display: grid; place-items: center; color: var(--text-3); }
 .f-todo-ico svg { width: 18px; height: 18px; }
 .f-todo-row.warn .f-todo-ico { color: var(--look); }
@@ -611,18 +613,19 @@
   .f-live-list > li { padding-left: 10px; }
   .f-live[data-style]:not([data-style="list"]) .f-live-list > li > b { font-size: 1.35rem; }
 }
-/* A short tile puts the title beside the readings and drops the notes, so a row of figures fits in two grid rows. */
+/* A short tile puts the readings in one row straight under the title, starting at its left edge, as every other widget
+   starts under its title. On a tile the row sits at the foot instead, where the tile's edge holds it. */
 @container wbox (max-height: 170px) {
-  .f-live { display: grid; grid-template-columns: minmax(96px, auto) minmax(0, 1fr); align-items: end; column-gap: 24px; }
-  .f-live > .pl-head { align-self: start; }
-  .f-live[data-style] .f-live-list { align-self: stretch; align-content: end; grid-template-columns: repeat(auto-fit, minmax(min(96px, 100%), 1fr)); gap: 10px 16px; }
+  .f-live { gap: 10px; }
+  .f-live[data-style] .f-live-list { align-content: start; grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr)); gap: 10px 16px; }
+  .dw[data-frame="tile"] .f-live[data-style] .f-live-list { align-content: end; }
   .f-live[data-style] .f-live-list > li > b { font-size: 1.85rem; font-weight: 500; }
   .f-live .f-meter { margin: 2px 0 0; }
   .f-live[data-style="list"] .f-live-list > li { grid-template-columns: minmax(0, 1fr); padding: 0 0 0 14px; border-top: 0; border-left: 1px solid var(--line); }
   .f-live[data-style="list"] .f-live-list > li > b { text-align: left; }
 }
 @container wbox (max-height: 170px) and (max-width: 420px) {
-  .f-live { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); row-gap: 8px; }
+  .f-live { gap: 8px; }
   .f-live .f-faint, .f-live .f-live-list > li > small { display: none; }
   .f-live[data-style] .f-live-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
   .f-live[data-style] .f-live-list > li > b { font-size: 1.5rem; }
@@ -644,6 +647,8 @@
 .f-rows-main > b { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; font-weight: 500; }
 .f-rows-main > b > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .f-rows-main > small { overflow: hidden; color: var(--text-3); font-size: 12px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+/* A log's reason says what Rig watched for and its find says what to do next: each takes a second line rather than lose its end. */
+.dw[data-kind="logs"] .f-rows-main :is(b > span, small) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; text-wrap: pretty; }
 .f-rows > li > button > em { flex: none; color: var(--text-2); font-size: 14px; font-weight: 500; font-style: normal; font-variant-numeric: tabular-nums; }
 /* A row that needs a look leads with the look dot, as Things to look at does. */
 .f-rows .f-dot { --st: var(--look); }
@@ -666,6 +671,8 @@
 .f-pick-facts dt { color: var(--text-2); }
 .f-pick-facts dd { margin: 0; color: var(--text); text-align: right; }
 .f-pick-links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+/* The pick's links are its footer, under a hairline at the foot of the tile, so the facts above read as a table that ends. */
+.f-pick > .f-pick-links { padding-top: 8px; border-top: 1px solid var(--line); }
 @container wbox (max-height: 240px) {
   .f-pick-main small, .f-bignum span { display: none; }
 }
