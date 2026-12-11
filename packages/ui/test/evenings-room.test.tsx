@@ -1,6 +1,9 @@
 // Evenings read as sentences: a row an evening, a bar as long as the hours played on one scale for every evening, and
 // the evening in words at the bar's end. A busy evening of short sessions used to be pills too short for their names.
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import postcss from "postcss";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EveningSession, WeekEvenings } from "@rig/core";
 import { WeekCard } from "../src/pages/overview/WeekCard";
@@ -146,5 +149,19 @@ describe("Evenings, a sentence an evening", () => {
 
   it("puts the words over the bars where after them would leave the bars too short", () => {
     expect(measured(300, 200).dataset.fit).toBe("above");
+  });
+
+  // At size l the rows bunched at the top in 48 px each, leaving blank tile under the key. jsdom lays nothing out, so
+  // this reads Home's stylesheet: the rows take the tile's height and share it, as Temperatures' and Day by day's do.
+  it("shares a tall tile's height among the evenings instead of leaving blank under them", () => {
+    const root = postcss.parse(readFileSync(join(__dirname, "../src/styles/pages/home.css"), "utf8"));
+    const rule = (selector: string) => {
+      const out: Record<string, string> = {};
+      root.walkRules((r) => { if (r.selector === selector && r.parent?.type === "root") r.walkDecls((d) => { out[d.prop] = d.value; }); });
+      return out;
+    };
+    expect(rule(".ev-rows").flex).toMatch(/^1 /);
+    expect(rule(".ev-row").flex).toBe("1 1 0");
+    expect(rule(".ev-row").height).toBeUndefined();
   });
 });

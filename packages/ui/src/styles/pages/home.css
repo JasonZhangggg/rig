@@ -351,8 +351,9 @@
    tile's longest bar short enough that the eye carries from the day to the words. */
 .ev { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; --room: 45%; --cap: 560px; --bar-h: 14px; }
 .ev[data-fit="above"] { --room: 0px; --bar-h: 8px; }
-.ev-rows { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.ev-row { flex: 1 1 auto; height: 48px; min-height: 26px; display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 12px; }
+/* The rows share the tile's height, as Temperatures' and Day by day's do, so a tall tile has no blank under the key. */
+.ev-rows { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.ev-row { flex: 1 1 0; min-height: 26px; max-height: 72px; display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 12px; }
 .ev-day { align-self: center; }
 .ev-lane { min-width: 0; display: flex; align-items: center; overflow: clip; }
 .ev-bar { flex: none; width: max(3px, min((100% - var(--room)) * var(--f), var(--cap) * var(--f))); height: var(--bar-h); display: flex; gap: 2px; }
@@ -374,12 +375,12 @@
 .ev-hot .warm-mark { margin: 0 4px 0 0; vertical-align: 0; }
 /* When the longest evening's words won't fit after its bar, every evening's words go on a line over its bar. */
 /* Each row is then as tall as its words and bar need, and the words wrap rather than lose the end of a name. */
-.ev[data-fit="above"] .ev-row { height: 56px; min-height: auto; align-content: center; align-items: start; }
+.ev[data-fit="above"] .ev-row { min-height: auto; max-height: 80px; align-content: center; align-items: start; }
 .ev[data-fit="above"] .ev-day { align-self: start; }
 .ev[data-fit="above"] .ev-lane { flex-wrap: wrap; row-gap: 5px; }
 .ev[data-fit="above"] .ev-said { order: -1; flex: 1 0 100%; margin: 0; white-space: normal; }
 .ev-none { color: var(--text-3); }
-.dash[data-cols="1"] .ev-row { flex: none; height: auto; min-height: 40px; }
+.dash[data-cols="1"] .ev-row { flex: none; min-height: 40px; }
 .dash[data-cols="1"] .ev[data-fit="above"] .ev-row { padding: 7px 0; }
 /* Under the rows, one quiet line of the week by game, most played first: only the blue game carries a swatch, and the
    background tasks come last in the tail's faint look. */
