@@ -285,3 +285,32 @@ describe("from the empty page to a conversation", () => {
     expect(at("pages/chat.css", ".starter:not(:disabled):active").transform).toBe("scale(.985)");
   });
 });
+
+describe("Past chats from the keyboard", () => {
+  it("moves between chats with the arrow keys, reaches a chat's bin with Right, and asks before deleting with Delete", async () => {
+    await openAsk();
+    fireEvent.click(screen.getByRole("button", { name: "Past chats" }));
+    const list = within(screen.getByRole("dialog", { name: "Past chats" }));
+    const rows = () => list.getAllByRole("button").filter((b) => b.classList.contains("past-open"));
+    expect(document.activeElement).toBe(rows()[0]);
+    const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+    press("ArrowDown");
+    expect(document.activeElement).toBe(rows()[1]);
+    press("End");
+    expect(document.activeElement).toBe(rows()[2]);
+    press("ArrowDown");
+    expect(document.activeElement).toBe(rows()[0]);
+    press("ArrowUp");
+    expect(document.activeElement).toBe(rows()[2]);
+    // Tab reaches only the chat in focus and its bin, not every bin in the list.
+    const tabbable = list.getAllByRole("button").filter((b) => b.tabIndex === 0);
+    expect(tabbable).toEqual([rows()[2], rows()[2].nextElementSibling]);
+    press("ArrowRight");
+    expect(document.activeElement).toBe(list.getByRole("button", { name: "Delete “Why did my PC restart by itself?”" }));
+    press("ArrowLeft");
+    expect(document.activeElement).toBe(rows()[2]);
+    press("Delete");
+    expect(list.getByRole("group", { name: "Delete “Why did my PC restart by itself?”?" })).toBeTruthy();
+    expect(document.activeElement).toBe(list.getByRole("button", { name: "Keep" }));
+  });
+});

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as KeyEvent } from "react";
 import { dateText } from "../../dateText";
 import { useActions, useData, useMachineWord } from "../../state";
 
@@ -51,7 +51,7 @@ export function PastChats() {
   }, [open]);
   useEffect(() => { if (open && !chats.length) close(false); }, [open, chats.length]);
   // Focus goes to the newest chat when the list opens, and to Keep when a delete asks.
-  useEffect(() => { if (open) box.current?.querySelector<HTMLElement>(".past-open")?.focus(); }, [open]);
+  useEffect(() => { if (open) box.current?.querySelector<HTMLElement>(".past-open")?.focus(); else setCur(null); }, [open]);
   useEffect(() => { if (asking) box.current?.querySelector<HTMLElement>(".past-ask .f-link")?.focus(); }, [asking]);
   // After Keep, focus goes back to that row's bin; after Delete, to the next row, or to the message box when none is left.
   const focusAfter = useRef<{ id: string | null; part: "past-open" | "past-del" } | null>(null);
@@ -71,6 +71,21 @@ export function PastChats() {
     setAsking(null);
     void deleteChat(id);
   };
+  // One row at a time takes Tab, its chat then its bin; the arrow keys move between rows, and Delete asks as the bin does.
+  const [cur, setCur] = useState<string | null>(null);
+  const tabRow = chats.some((c) => c.id === cur) ? cur : (chats.find((c) => c.id === chatId) ?? chats[0])?.id;
+  const onKey = (e: KeyEvent<HTMLUListElement>) => {
+    const el = e.target as HTMLElement;
+    const li = el.closest<HTMLElement>("li[data-id]");
+    if (!li || el.closest(".past-ask")) return;
+    const rows = [...e.currentTarget.querySelectorAll<HTMLElement>(".past-open:not(:disabled)")];
+    const at = rows.findIndex((r) => li.contains(r));
+    const to = e.key === "ArrowDown" ? at + 1 : e.key === "ArrowUp" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? rows.length - 1 : null;
+    if (to != null && rows.length) { e.preventDefault(); rows[(to + rows.length) % rows.length].focus(); return; }
+    if (e.key === "ArrowRight" && el.classList.contains("past-open")) { e.preventDefault(); li.querySelector<HTMLElement>(".past-del:not(:disabled)")?.focus(); }
+    else if (e.key === "ArrowLeft" && el.classList.contains("past-del")) { e.preventDefault(); li.querySelector<HTMLElement>(".past-open")?.focus(); }
+    else if ((e.key === "Delete" || e.key === "Backspace") && !li.querySelector(".past-del:disabled")) { e.preventDefault(); setAsking(li.dataset.id!); }
+  };
   if (!chats.length) return null;
   const where = client.kind === "web" ? "in this browser" : `on this ${word}`;
   return (
@@ -82,9 +97,9 @@ export function PastChats() {
       {open && (
         <div className="sh-menu past-list" role="dialog" aria-label="Past chats">
           <p className="past-head">Kept {where}</p>
-          <ul>
+          <ul onKeyDown={onKey}>
             {chats.map((c) => (
-              <li key={c.id} data-id={c.id} className={c.id === chatId ? "is-open" : undefined}>
+              <li key={c.id} data-id={c.id} className={c.id === chatId ? "is-open" : undefined} onFocus={() => setCur(c.id)}>
                 {asking === c.id ? (
                   <div className="past-ask" role="group" aria-label={`Delete “${c.title}”?`}>
                     <span>Delete this chat?</span>
@@ -93,12 +108,12 @@ export function PastChats() {
                   </div>
                 ) : (
                   <>
-                    <button type="button" className="past-open" disabled={answering} aria-current={c.id === chatId ? "true" : undefined}
+                    <button type="button" className="past-open" disabled={answering} aria-current={c.id === chatId ? "true" : undefined} tabIndex={c.id === tabRow ? 0 : -1}
                       onClick={() => { close(false); if (c.id !== chatId) void openChat(c.id); }}>
                       <b>{c.title}</b>
                       <span>{c.id === chatId ? "Open now" : chatWhen(c.updatedAt)}</span>
                     </button>
-                    <button type="button" className="past-del" aria-label={`Delete “${c.title}”`} title="Delete" disabled={answering && c.id === chatId} onClick={() => setAsking(c.id)}><Bin /></button>
+                    <button type="button" className="past-del" aria-label={`Delete “${c.title}”`} title="Delete" tabIndex={c.id === tabRow ? 0 : -1} disabled={answering && c.id === chatId} onClick={() => setAsking(c.id)}><Bin /></button>
                   </>
                 )}
               </li>
