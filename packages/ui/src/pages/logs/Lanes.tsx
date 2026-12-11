@@ -474,11 +474,14 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
   // Where the crosshair is drawn: under the pointer while live, else at the reading it picked.
   const atX = at ? (still ? pad.l + pt!.x : x(at.t)) : 0;
   const glide = live && !still ? at?.t : undefined;
+  // Live, before the first reading the plot is empty, so it has no times under it either: just after Rig opens, a lone
+  // time far left of the first reading read as if something had been charted there.
+  const firstAt = live ? points.find((p) => p.t >= t0 - (t1 - t0) / 10)?.t : undefined;
   const axisAt = (key: string, mine = true) => (
     <svg width={w} height={22} className="ln-axis" aria-hidden="true">
         {live && <defs><clipPath id={`${clip}-${key}`}><rect x={pad.l - 30} y={0} width={iw + 38} height={22} /></clipPath></defs>}
         <g clipPath={live ? `url(#${clip}-${key})` : undefined}>
-          {ticksFor(live ? t0 - (t1 - t0) / 10 : t0, t1, iw, live).map((t) => <text key={t} x={x(t)} y={14} data-t={live ? t : undefined} className="chart-tick" textAnchor="middle">{live ? (t1 - t0 > 5 * 60_000 ? clock(t) : clockSec(t)).replace(/\s?[AP]M$/i, "") : tickLabel(t, t1 - t0)}</text>)}
+          {ticksFor(live ? t0 - (t1 - t0) / 10 : t0, t1, iw, live).filter((t) => firstAt == null || t >= firstAt).map((t) => <text key={t} x={x(t)} y={14} data-t={live ? t : undefined} className="chart-tick" textAnchor="middle">{live ? (t1 - t0 > 5 * 60_000 ? clock(t) : clockSec(t)).replace(/\s?[AP]M$/i, "") : tickLabel(t, t1 - t0)}</text>)}
         </g>
         {at && mine && (() => {
           // The pill fits its words, at least as wide as a clock time, so it doesn't change size as it moves along a day.

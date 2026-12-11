@@ -197,3 +197,23 @@ describe("Logs, a recording under way", () => {
     expect(chart.compareDocumentPosition(found) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   }, 15000);
 });
+
+describe("Logs, live", () => {
+  // Just after Rig opens, the live chart has a few seconds of readings at its right end, and a time far left of them.
+  it("puts no times under the empty part of the chart before the first reading", async () => {
+    vi.useRealTimers();
+    await start();
+    await open("logs");
+    const readings = await screen.findByRole("region", { name: "Readings" });
+    fireEvent.click(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Now" }));
+    const chart = await within(readings).findByRole("img", { name: "Temperatures" });
+    const lane = chart.closest(".ln")!;
+    // Wait for a line, then read where it starts and where the times sit.
+    await waitFor(() => expect(chart.querySelector("path[d^='M']")).not.toBeNull(), { timeout: 8000 });
+    const start0 = Math.min(...[...chart.querySelectorAll("path")].map((p) => /^M\s*([\d.-]+)/.exec(p.getAttribute("d") ?? "")?.[1]).filter((v) => v != null).map(Number));
+    // The readings so far sit in the right half of the 900-wide chart.
+    expect(start0).toBeGreaterThan(450);
+    const ticks = [...lane.querySelectorAll(".ln-axis text.chart-tick")].map((t) => Number(t.getAttribute("x")));
+    expect(ticks.filter((x) => x < start0 - 1)).toEqual([]);
+  }, 20000);
+});
