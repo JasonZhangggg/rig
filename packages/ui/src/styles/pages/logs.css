@@ -54,12 +54,17 @@
 .rec-progress .bar { background: var(--s-track); }
 .rec-progress .bar i { background: var(--s-a); transition: transform 1s linear; }
 .rec-live::before { animation: rec-pulse 1.6s infinite ease-in-out; }
+/* A recording under way in the list: a dot after its title and a thin bar of how far along it is under its words. */
+.rl-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--rec); animation: rec-pulse 1.6s infinite ease-in-out; }
+.bar.rl-bar { display: block; width: min(240px, 100%); height: 3px; margin-top: 8px; background: var(--s-track); }
+.rl-bar i { background: var(--s-a); transition: transform 1s linear; }
 @keyframes rec-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
 @media (hover: hover) and (pointer: fine) { .lg-tile:not([aria-pressed="true"]):hover { box-shadow: inset 0 -2px 0 var(--line-strong); } }
 /* All and Problems: underlined text tabs, as in the page's head. */
 
 @media (prefers-reduced-motion: reduce) {
-  .rec-live::before, .lg-chip { animation: none; }
+  .rec-live::before, .lg-chip, .rl-dot { animation: none; }
+  .rl-bar i { transition: none; }
   .lg-all-toggle svg, .lg-tile { transition: none; }
 }
 
@@ -518,8 +523,8 @@
 
 /* A read that failed: the words and Try again where the chart or list would be. */
 .lg-failed-body { display: grid; justify-items: center; gap: 12px; max-width: 46ch; }
-/* A closer look's answer, under its title: whether heat had a part in it. */
-.rc-verdict { margin: 6px 0 0; max-width: 64ch; color: var(--text); font-size: 15px; line-height: 22px; text-wrap: pretty; }
+/* A closer look's answer, under its title: whether heat had a part in it; a recording under way, what it's for. */
+.rc-verdict, .rc-why { margin: 6px 0 0; max-width: 64ch; color: var(--text); font-size: 15px; line-height: 22px; text-wrap: pretty; }
 
 /* A part that's fine says so in the quiet line's colour, not in bold. */
 .lp-parts .pbp-state > .pbp-calm { color: var(--text-2); font-size: 13px; line-height: 18px; }

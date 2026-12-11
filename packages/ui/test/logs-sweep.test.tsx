@@ -175,3 +175,25 @@ describe("Logs, the week", () => {
     expect(Math.abs(parseFloat(card.style.left) - (box.left + box.width * 13 / 14))).toBeLessThan(6);
   });
 });
+
+describe("Logs, a recording under way", () => {
+  // The row said "Recording now." over "Recording. A recording you started from Logs." with nothing of how far along
+  // it was, and its page was titled by that sentence and kept its readings under an empty "What Rig found".
+  it("shows how far along it is, and its readings first", async () => {
+    vi.useRealTimers();
+    await start();
+    await open("recorded");
+    fireEvent.click(await screen.findByRole("button", { name: "Record" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "15 minutes" }));
+    const list = await screen.findByRole("region", { name: "Recordings" });
+    const row = (await within(list).findByText("Recording now.")).closest("li")!;
+    expect(row.querySelector(".row-meta")!.textContent).toBe("Started from Logs. 15 min left.");
+    within(row).getByRole("progressbar", { name: "Recording progress" });
+
+    fireEvent.click(within(row).getByRole("button", { name: /^Open: / }));
+    await screen.findByRole("heading", { level: 1, name: "Recording now" });
+    const chart = await screen.findByRole("img", { name: "Temperatures during the recording" }, { timeout: 10000 });
+    const found = screen.getByRole("heading", { name: "What Rig found" });
+    expect(chart.compareDocumentPosition(found) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }, 15000);
+});
