@@ -344,7 +344,7 @@ function RedCard(p: TierProps) {
 /** Rig said no. There is nothing to apply; the person can ask for steps to do it themselves. */
 export function RefusedCard({ step, verdict, place, onSteps }: { step: HelperStep | RecipeStep; verdict: Refused; place?: string; onSteps: () => void }) {
   return (
-    <Frame tone="refused" title="Rig won't make this change" place={place} chips={<span className="chip">Nothing changed</span>}>
+    <Frame tone="refused" title="Rig won't make this change" place={place} chips={<span className="chip quiet">Nothing changed</span>}>
       <div className="cc-facts">
         <p className="cc-refused">{verdict.refused}{verdict.why === "never" && " Rig never makes this change, whoever asks."}</p>
         {step.kind === "command" ? <ClaudeSays text={step.cmd.does} /> : step.kind === "native" && <NativeSays own={nativeOwnDoes(step.op)} said={nativeDoes(step.op)} />}
@@ -364,8 +364,8 @@ const newerKind = refusal("This copy of Rig doesn't know this kind of change, so
 
 function resultChip(o: StepOutcome) {
   const a = o.apply.outcome;
-  if (a === "applied") return o.undo?.outcome === "undone" ? <span className="chip">Undone</span> : <span className="chip ok">Applied</span>;
-  return <span className="chip">{a === "rolledBack" ? "Put back" : "Nothing changed"}</span>;
+  if (a === "applied") return o.undo?.outcome === "undone" ? <span className="chip quiet">Undone</span> : <span className="chip ok">Applied</span>;
+  return <span className="chip quiet">{a === "rolledBack" ? "Put back" : "Nothing changed"}</span>;
 }
 
 function DoneCard(p: HelperCardProps & { look: Look; outcome: StepOutcome; focus: boolean }) {
@@ -418,7 +418,7 @@ function HelperCard(p: HelperCardProps) {
   if (verdict.status === "refused" || !look) return <RefusedCard step={p.step} verdict={verdict.status === "refused" ? verdict : refusal("This isn't a kind of change Rig makes.")} place={p.place} onSteps={p.onSteps} />;
   if (p.declined) {
     return (
-      <Frame tone="plain" title={look.title} place={p.place} chips={<span className="chip">Not now</span>}>
+      <Frame tone="plain" title={look.title} place={p.place} chips={<span className="chip quiet">Not now</span>}>
         <div className="cc-facts">{look.says}<p className="cc-note">This step didn't run, so it changed nothing on {p.pcName}.</p></div>
         {look.folds()}
       </Frame>

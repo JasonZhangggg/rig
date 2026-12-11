@@ -354,6 +354,16 @@ describe("an applied change card", () => {
     expect(readBack()!.textContent).toBe("Rig read it back (1 of 2)bUseVSyncTrue→ changed to False");
   });
 
+  it("offers Undo in ink as the card's action, and marks Undone with a grey dot, not Applied's green", () => {
+    show(demoProposal(card("registry")), { outcomes: [done("registry")] });
+    // A grey ghost Undo read as a bare word; ink says it's the thing to press here.
+    expect(screen.getByRole("button", { name: "Undo" }).className).toBe("btn sm");
+    cleanup();
+    show(demoProposal(card("registry")), { outcomes: [done("registry", true)] });
+    expect(screen.getByText("Undone").className).toBe("chip quiet");
+    expect(at("components.css", ".chip.quiet::before").background).toBe("var(--text-3)");
+  });
+
   it("says nothing of it once the change is undone", () => {
     show(demoProposal(card("registry")), { outcomes: [done("registry", true)] });
     expect(screen.getByText("Undone")).toBeTruthy();

@@ -44,6 +44,8 @@
 .chip.warn::before { background: var(--look); }
 .chip.bad::before { background: var(--red); }
 .chip.info { color: var(--text-2); }
+/* A state that is neither fine nor a worry, like Undone or Not now: a grey dot, so it never reads as Applied's green. */
+.chip.quiet::before { background: var(--text-3); }
 
 /* Words that pick (a .seg set of choices, the counts over a list, Logs' Now, Upgrades' makers): words in a row, the
    picked one in ink and underlined, as a tab is. No track, no raised chip, no grey box, so a row of options never

@@ -70,7 +70,7 @@ export function FixCard({ title, rows, count, status, undone, reviewing, onRevie
     <div className="proposal">
       <div className="proposal-head">
         <h3>{state === "applied" ? title : state === "waiting" ? `${askTitle(title)}?` : askTitle(title)}</h3>
-        {state === "applied" ? <StatusChip status="applied" /> : state === "undone" ? <StatusChip status="undone" /> : state === "declined" ? <span className="chip">Not now</span> : <span className="chip info">Waiting for you</span>}
+        {state === "applied" ? <StatusChip status="applied" /> : state === "undone" ? <StatusChip status="undone" /> : state === "declined" ? <span className="chip quiet">Not now</span> : <span className="chip info">Waiting for you</span>}
       </div>
       {what && <p className="faint proposal-what">{what}</p>}
       <div className="proposal-foot">
@@ -79,7 +79,7 @@ export function FixCard({ title, rows, count, status, undone, reviewing, onRevie
         </span>
         {state === "applied" ? (
           <>
-            {onUndo && <button ref={toNext} className="btn ghost sm" type="button" aria-disabled={undoing || undefined} onClick={undo}>{undoing ? "Undoing…" : "Undo"}</button>}
+            {onUndo && <button ref={toNext} className="btn sm" type="button" aria-disabled={undoing || undefined} onClick={undo}>{undoing ? "Undoing…" : "Undo"}</button>}
             <a ref={onUndo ? undefined : toNext} className="btn ghost sm" href="#changes">View in Changes</a>
           </>
         ) : state === "undone" ? reviewBtn("Review again", true) : state === "declined" ? (

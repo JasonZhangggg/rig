@@ -12,7 +12,7 @@ export const Close = ({ size = 16 }: { size?: number }) => (
 );
 
 export const StatusChip = ({ status }: { status: "applied" | "undone" }) =>
-  status === "applied" ? <span className="chip ok">Applied</span> : <span className="chip">Undone</span>;
+  status === "applied" ? <span className="chip ok">Applied</span> : <span className="chip quiet">Undone</span>;
 
 /**
  * A change's settings, what they were and what they become. `done` is for a change in the record: once applied its
