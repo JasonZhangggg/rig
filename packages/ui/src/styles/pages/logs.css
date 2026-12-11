@@ -146,6 +146,11 @@
 .custom-more .faint { font-size: 13px; }
 .custom-rows td.pre { white-space: pre-wrap; font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .custom-rows .faint { margin: 0 0 8px; font-size: 13px; }
+/* A day over its entries, as the event log names its days. */
+.custom-rows .custom-day th { padding: 16px 0 6px; border-top: 0; color: var(--text); font-size: 13px; font-weight: 500; text-align: left; }
+.custom-rows tbody .custom-day:first-child th { padding-top: 10px; }
+.custom-rows td:first-child { white-space: nowrap; }
+@media (max-width: 760px) { .custom-rows .rec-table :is(th, td):not(:first-child) { padding-left: 6px; } }
 
 .lg-bg { display: grid; gap: 10px; }
 
@@ -529,6 +534,8 @@
 /* A custom log's charts share one time axis, so they sit together in one card. */
 .fp-main .rc-lead { padding: 14px 18px 10px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .fp-main .rc-lead .ln-lane { padding: 6px 0; border-radius: 0; background: transparent; box-shadow: none; }
+/* Room between one chart's lowest label and the next chart's name, so the name reads as the next chart's. */
+.fp-main .rc-lead .ln-lane + .ln-lane { margin-top: 14px; }
 
 /* A read that failed: the words and Try again where the chart or list would be. */
 .lg-failed-body { display: grid; justify-items: center; gap: 12px; max-width: 46ch; }

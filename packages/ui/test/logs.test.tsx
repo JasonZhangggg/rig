@@ -584,16 +584,22 @@ describe("Logs", () => {
     await screen.findByRole("heading", { level: 1, name: /Discord's memory and processor use/ });
     const key = screen.getByLabelText("Key readings");
     within(key).getByText("Memory, highest");
+    // Logging is the good state, so it has the green dot "Finished" has, not the grey of a log that's waiting.
+    expect(screen.getByText("Logging").className).toContain("ok");
     screen.getByRole("img", { name: "Memory" });
     // The newest ten entries, then more a hundred at a time in the page, with no box that scrolls on its own.
     const rows = screen.getByText("Latest entries").closest("section")!;
-    expect(rows.querySelectorAll("tbody tr")).toHaveLength(10);
+    const entries = () => [...rows.querySelectorAll("tbody tr")].filter((tr) => tr.querySelector("td"));
+    expect(entries()).toHaveLength(10);
     fireEvent.click(within(rows).getByRole("button", { name: "Show 100 more" }));
-    expect(rows.querySelectorAll("tbody tr")).toHaveLength(110);
+    expect(entries()).toHaveLength(110);
     expect(rows.querySelector(".custom-scroll")).toBeNull();
     // Its table says what each column is in the chart's own words and units, not the names the log wrote.
     expect([...rows.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["Time", "Running", "Processes", "Processor", "Memory"]);
-    const first = [...rows.querySelector("tbody tr")!.querySelectorAll("td")].map((td) => td.textContent);
+    // Each day is named once over its entries, so an entry's time is only a time and fits a phone on one line.
+    expect(rows.querySelector("tbody tr")!.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
+    const first = [...entries()[0].querySelectorAll("td")].map((td) => td.textContent);
+    expect(first[0]).toMatch(/^\d{1,2}:\d{2}:\d{2} [AP]M$/);
     expect(first[1]).toMatch(/^(Yes|No)$/);
     expect(first[2]).toMatch(/^\d+$/);
     expect(first[3]).toMatch(/^\d+%$/);

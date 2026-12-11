@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { probeWhen, type CustomInfo, type RecordedPoint, type RecordingInfo } from "@rig/core";
 import { Icon } from "../../components/common";
 import { useTemp, useUI } from "../../state";
@@ -46,7 +46,7 @@ const FIRST = 10, PAGE = 100;
 
 const at = (t: number) => `${shortDay(t)}, ${clockSec(t)}`;
 const stateText: Record<CustomInfo["state"], [string, string]> = {
-  on: ["Logging", "info"], waiting: ["Waiting for its condition", "info"], paused: ["Paused", ""], error: ["Not working", "warn"], ended: ["Ended", "ok"],
+  on: ["Logging", "ok"], waiting: ["Waiting for its condition", "info"], paused: ["Paused", ""], error: ["Not working", "warn"], ended: ["Ended", "ok"],
 };
 
 /** A custom log: what it reads and why, who asked for it and when, and what it wrote, newest last. */
@@ -117,8 +117,12 @@ export function CustomLogDetail({ info, onBack }: { info: RecordingInfo; onBack:
             <div className="custom-table">
               <table className="kv rec-table">
                 <thead><tr><th>Time</th>{c.columns.map((x, j) => <th key={x}>{cols[j].label}</th>)}</tr></thead>
-                <tbody>{[...c.rows].reverse().slice(0, shown).map((r, i) => (
-                  <tr key={i}><td>{at(r.t)}</td>{r.cells.map((x, j) => <td key={j} className={typeof x === "string" && x.includes("\n") ? "pre" : undefined}>{cols[j].cell(x)}</td>)}</tr>
+                {/* Each day is a row of its own over its entries, so each entry is just a time and fits a phone on one line. */}
+                <tbody>{[...c.rows].reverse().slice(0, shown).map((r, i, list) => (
+                  <Fragment key={i}>
+                    {(i === 0 || shortDay(list[i - 1].t) !== shortDay(r.t)) && <tr className="custom-day"><th colSpan={c.columns.length + 1} scope="colgroup">{shortDay(r.t)}</th></tr>}
+                    <tr><td className="num">{clockSec(r.t)}</td>{r.cells.map((x, j) => <td key={j} className={typeof x === "string" && x.includes("\n") ? "pre" : undefined}>{cols[j].cell(x)}</td>)}</tr>
+                  </Fragment>
                 ))}</tbody>
               </table>
             </div>
