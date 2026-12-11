@@ -154,8 +154,14 @@
 @keyframes chip-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
 /* While a card eases to its new height, what's past that height is hidden, but not its shadow. */
 .settle.is-settling { overflow: clip; overflow-clip-margin: 24px; }
+/* As Rig writes, each new paragraph or list item fades in where it lands: no rise, since it's read as it comes, and
+   never word by word. When it's done, the questions to ask next rise in one after another. The send button's icon
+   fades between Send and Stop. */
+.msg.claude.is-new .body > p, .msg.claude.is-new :is(.answer-list, .steps) > li { animation: card-swap 160ms var(--ease-out); }
+.followups button { animation: msg-in 200ms var(--ease-out) calc(var(--i, 0) * 40ms) backwards; }
+.chat-send svg { animation: card-swap 120ms var(--ease-out); }
 @media (prefers-reduced-motion: reduce) {
-  .thread > .msg.is-new, .msg.is-new .body > :is(.proposal, .step-cards, .settle) { animation-name: card-swap; }
+  .thread > .msg.is-new, .msg.is-new .body > :is(.proposal, .step-cards, .settle), .followups button { animation-name: card-swap; }
   .msg.is-new :is(.step-card, .proposal) .chip.ok::before { animation: none; }
 }
 

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { machineWord, type ChatMessage, type Issue, type StillPC } from "@rig/core";
 import { Icon } from "../../components/common";
 import { useActions, useData, useStillPC, useTempText } from "../../state";
@@ -72,9 +73,9 @@ export function FollowUps({ starters }: { starters: Starter[] }) {
   if (!starters.length) return null;
   return (
     <div className="followups" aria-label="Ask next">
-      {starters.filter((s) => !s.check).slice(0, 3).map((s) => (
+      {starters.filter((s) => !s.check).slice(0, 3).map((s, i) => (
         // The question goes out and its button with it: the box takes the keyboard, ready for the next one.
-        <button key={s.q} type="button" onClick={() => { ask(s.q); toComposer(); }}>{s.q}</button>
+        <button key={s.q} type="button" style={{ "--i": i } as CSSProperties} onClick={() => { ask(s.q); toComposer(); }}>{s.q}</button>
       ))}
     </div>
   );

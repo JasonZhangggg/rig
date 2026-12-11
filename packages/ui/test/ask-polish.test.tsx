@@ -154,11 +154,24 @@ describe("messages arriving in Ask", () => {
     expect(document.querySelectorAll(".msg.is-new")).toHaveLength(0);
   });
 
+  it("fades each new paragraph in as Rig writes it, then brings the next questions in one after another", async () => {
+    const c = new DemoClient();
+    c.chat = async (_pc, history, on) => { on({ type: "text", text: `Answer to: ${history[history.length - 1].text}` }); on({ type: "done" }); };
+    await openAsk(c);
+    await send("Why is it loud?");
+    await screen.findByText("Answer to: Why is it loud?");
+    const next = within(screen.getByLabelText("Ask next")).getAllByRole("button");
+    expect(next.map((b) => b.style.getPropertyValue("--i"))).toEqual(next.map((_, i) => String(i)));
+    expect(at("pages/chat.css", ".followups button").animation).toBe("msg-in 200ms var(--ease-out) calc(var(--i, 0) * 40ms) backwards");
+    // Words are read as they come, so a block only fades, and only in an answer arriving now.
+    expect(at("pages/chat.css", ".msg.claude.is-new .body > p, .msg.claude.is-new :is(.answer-list, .steps) > li").animation).toBe("card-swap 160ms var(--ease-out)");
+  });
+
   it("rises from below, the question from its corner, and only fades with less motion asked for", () => {
     expect(at("pages/chat.css", ".thread > .msg.is-new").animation).toMatch(/^msg-in \d+ms var\(--ease-out\) backwards$/);
     expect(at("pages/chat.css", ".thread > .msg.you.is-new")["transform-origin"]).toBe("bottom right");
     expect(at("pages/chat.css", ".msg.is-new .body > :is(.proposal, .step-cards, .settle)").animation).toMatch(/^msg-in/);
-    const reduce = at("pages/chat.css", ".thread > .msg.is-new, .msg.is-new .body > :is(.proposal, .step-cards, .settle)", "(prefers-reduced-motion: reduce)");
+    const reduce = at("pages/chat.css", ".thread > .msg.is-new, .msg.is-new .body > :is(.proposal, .step-cards, .settle), .followups button", "(prefers-reduced-motion: reduce)");
     expect(reduce["animation-name"]).toBe("card-swap");
   });
 });
