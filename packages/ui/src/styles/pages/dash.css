@@ -170,6 +170,8 @@
   0%, 100% { rotate: calc(var(--jig) * -1); }
   50% { rotate: var(--jig); }
 }
+/* Hidden with a pointer, a tile fades and shrinks a little before it goes (Grid.tsx); nothing on it takes a press meanwhile. */
+.dash.editing .dg[data-leaving] { pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .dash { --glide: 0s; }
@@ -191,11 +193,14 @@
 .dash-dock-in > * { pointer-events: auto; }
 .dash-toast {
   display: flex; align-items: center; gap: 12px; max-width: min(560px, 100%); padding: 6px 6px 6px 14px; border-radius: calc(var(--r-sm) + 2px);
-  background: var(--raised, var(--surface)); box-shadow: 0 0 0 1px var(--line), var(--shadow-lg); color: var(--text); font-size: 13px; font-weight: 500; animation: dash-rise .2s var(--ease-out) both;
+  background: var(--raised, var(--surface)); box-shadow: 0 0 0 1px var(--line), var(--shadow-lg); color: var(--text); font-size: 13px; font-weight: 500; animation: dash-rise .2s var(--ease-out) backwards;
 }
 .dash-toast span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dash-toast button { flex: none; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--accent); font: 600 13px var(--font); cursor: pointer; }
 @keyframes dash-rise { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+/* Its time up, or Undo pressed, it sinks and fades a little faster than it rose. Its rise holds nothing once done
+   (backwards, not both), or it would hold the opacity and this would jump. */
+.dash-toast[data-leaving] { opacity: 0; transform: translateY(8px) scale(.98); pointer-events: none; animation: none; transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); }
 
 /* The customize bar: at the top, over the greeting it stands in for, and stuck there as the page scrolls. It comes before
    the greeting and takes no room, so it sits in the greeting's place and starting to customize never moves a tile. */
@@ -212,6 +217,7 @@
 @keyframes dash-drop { from { opacity: 0; transform: translateY(-10px); } }
 @media (prefers-reduced-motion: reduce) {
   .dash-bar, .dash-toast { animation: none; }
+  .dash-toast[data-leaving] { transition: none; }
 }
 @media (max-width: 760px) {
   /* Under the phone's own top bar. */

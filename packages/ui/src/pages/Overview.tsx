@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fanTrend, insightContext, weekEvenings, weekTemps, type HistoryPoint, type PC } from "@rig/core";
+import { reducedMotion } from "../appearance";
 import { getStage } from "../components/Stage";
 import { useApp, useAppearance, useHistory, useMachineWord } from "../state";
 import { FansCard, type FansStyle } from "./overview/FansCard";
@@ -28,6 +29,8 @@ const Sliders = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const GAPS = { tight: 8, normal: 16, roomy: 24 } as const;
 /** How long the Undo note stays after a change. */
 const UNDO_FOR = 6000;
+/** How long the Undo note takes to fade out. */
+const NOTE_OUT = 160;
 
 /** Heat and exploded views for the 3D PC. They belong to this page, so leaving it puts the shared scene back. */
 function useHeroViews() {
@@ -132,6 +135,15 @@ export function Overview() {
     return () => clearTimeout(t);
   }, [undoNote, holding]);
   useEffect(() => { if (!undoNote) setHolding(false); }, [undoNote]);
+  // The note on screen, which stays a moment after its time is up, or after Undo, to fade out rather than vanish.
+  const [note, setNote] = useState(undoNote);
+  if (undoNote && undoNote !== note) setNote(undoNote);
+  const leaving = !undoNote && !!note;
+  useEffect(() => {
+    if (!leaving) return;
+    const t = setTimeout(() => setNote(null), reducedMotion() ? 0 : NOTE_OUT);
+    return () => clearTimeout(t);
+  }, [leaving]);
   const undo = useCallback(() => {
     setUndoNote(null);
     setSaid(board.undo() ? "Undone." : "Nothing to undo.");
@@ -387,13 +399,13 @@ export function Overview() {
       {/* Floats over the bottom of the window and takes no room, so customizing never moves the page. */}
       <div className="dash-dock">
         <div className="dash-dock-in">
-          {undoNote && (
+          {note && (
             <div
-              className="dash-toast" key={undoNote.n}
+              className="dash-toast" key={note.n} data-leaving={leaving ? "" : undefined}
               onPointerEnter={() => setHolding(true)} onPointerLeave={() => setHolding(false)}
               onFocus={() => setHolding(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHolding(false); }}
             >
-              <span>{undoNote.text}</span>
+              <span>{note.text}</span>
               <button type="button" onClick={undo}>Undo</button>
             </div>
           )}
