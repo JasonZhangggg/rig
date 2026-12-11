@@ -179,6 +179,16 @@ function Rail({ manual, page, go }: { manual: Manual; page: number; go: (n: numb
   );
 }
 
+/**
+ * How wide a page draws at Fit: the pane's width inside its padding, a pixel spare so rounding never adds a scrollbar.
+ * The pane's padding is 18px, 10px on a phone, so it's read rather than assumed.
+ */
+export function fitWidth(el: HTMLElement) {
+  const cs = getComputedStyle(el);
+  const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  return Math.max(240, Math.floor(el.clientWidth - pad - 1));
+}
+
 function PageView({ manual, page, zoom, file, onCount, retry }: { manual: Manual; page: number; zoom: number; file: File; onCount: (n: number) => void; retry: () => void }) {
   const { client } = useActions();
   const pc = useStillPC();
@@ -191,7 +201,7 @@ function PageView({ manual, page, zoom, file, onCount, retry }: { manual: Manual
   useLayoutEffect(() => {
     const el = wrap.current;
     if (!el) return;
-    const measure = () => setWidth(Math.max(240, el.clientWidth - 2));
+    const measure = () => setWidth(fitWidth(el));
     measure();
     if (typeof ResizeObserver === "undefined") return;
     // A window being dragged wider reports a new size every frame; each would start a full redraw.

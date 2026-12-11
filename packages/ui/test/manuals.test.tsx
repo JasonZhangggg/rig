@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ManualPage } from "@rig/core";
 import { createDemoAi, DemoClient, renderSampleManual, sampleLaptopGuide } from "@rig/core/demo";
 
-const read = vi.hoisted(() => ({ pages: [] as ManualPage[] }));
+const read = vi.hoisted(() => ({ pages: [] as ManualPage[], widths: [] as number[] }));
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -20,7 +20,7 @@ vi.mock("../src/manuals/pdf", () => ({
     read.pages.forEach((p) => onProgress?.(p.n, read.pages.length));
     return { pages: read.pages, pageCount: read.pages.length };
   },
-  renderPage: async () => ({ pageCount: 12, height: 900 }),
+  renderPage: async (_b: ArrayBuffer, _p: number, _c: HTMLCanvasElement, width: number) => { read.widths.push(width); return { pageCount: 12, height: 900 }; },
   isCancelled: () => false,
 }));
 
@@ -56,7 +56,7 @@ const card = async (name: RegExp) => within(await screen.findByRole("article", {
 const openGroups = (c: ReturnType<typeof within>) => c.queryAllByRole("button", { expanded: false }).filter((b: HTMLElement) => b.classList.contains("mn-og-head")).forEach((b: HTMLElement) => fireEvent.click(b));
 const viewer = async () => within(await screen.findByRole("dialog", { name: /Manual|MAG B650|Zenbook/ }));
 
-beforeEach(() => { location.hash = ""; localStorage.clear(); read.pages = []; });
+beforeEach(() => { location.hash = ""; localStorage.clear(); read.pages = []; read.widths = []; });
 afterEach(() => { act(() => closeManual()); cleanup(); });
 
 describe("Manuals", () => {
@@ -276,6 +276,26 @@ describe("Manuals", () => {
     expect((v.getByLabelText("Page number") as HTMLInputElement).value).toBe("10");
     fireEvent.keyDown(document.body, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  // At Fit the page drew 2px narrower than its pane but ignored the pane's 18px padding, so it ran past the right edge
+  // and the pane scrolled sideways.
+  it("draws the page at Fit inside its pane, padding and all", async () => {
+    const style = document.head.appendChild(document.createElement("style"));
+    style.textContent = ".mv-page { padding: 18px; }";
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get(this: HTMLElement) { return this.classList.contains("mv-page") ? 800 : 0; } });
+    try {
+      await partTab("Motherboard");
+      const board = await card(/^Motherboard:/);
+      fireEvent.click(within(board.getByRole("heading", { level: 3 })).getByRole("button"));
+      await viewer();
+      await waitFor(() => expect(read.widths.length).toBeGreaterThan(0));
+      expect(read.widths.at(-1)!).toBeLessThanOrEqual(800 - 36);
+      expect(read.widths.at(-1)!).toBeGreaterThan(800 - 40);
+    } finally {
+      delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+      style.remove();
+    }
   });
 
   it("lists the diagram pages in Ctrl K by name", async () => {
