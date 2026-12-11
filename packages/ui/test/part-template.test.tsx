@@ -193,7 +193,8 @@ describe("Memory", () => {
     await waitFor(() => expect(bar()).toBeTruthy());
     expect(bar()!.textContent).toBe("10.3 / 32 GB");
     expect(bar()!.querySelector("b")!.textContent).toBe("10.3");
-    expect(parseFloat(bar()!.querySelector<HTMLElement>(".mem-bar-track > i")!.style.width)).toBeCloseTo(32.2, 0);
+    // The fill shows 32% of the track: the whole track, slid left by the 68% that's free.
+    expect(100 + parseFloat(/translateX\((-?[\d.]+)%\)/.exec(bar()!.querySelector<HTMLElement>(".mem-bar-track > i")!.style.transform)![1])).toBeCloseTo(32.2, 0);
     // The sentence above says the same numbers, so a screen reader hears them there, once.
     expect(bar()!.getAttribute("aria-hidden")).toBe("true");
     expect(bar()!.classList.contains("is-look")).toBe(false);

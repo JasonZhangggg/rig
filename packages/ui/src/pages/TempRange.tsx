@@ -88,6 +88,8 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
   const zones = tempZones(limit, lo).map((z) => (z.id === "near" ? { ...z, to: hi } : z));
 
   const nowLeft = at(temp);
+  // Now glides as readings land, so it moves by transform: the pin across the ribbon, the mark across the track.
+  const nowX = ((Math.min(hi, Math.max(lo, temp)) - lo) / (hi - lo)) * 100;
   const span = (lo: number, hi: number) => (Math.round(lo) === Math.round(hi) ? t(lo) : `${formatTemp(lo, unit, { mark: "none" })} to ${t(hi)}`);
   const one = (name: string, value: string, more: Omit<TipContent, "rows"> = {}, side?: "below") => tip.on({ rows: [{ name, value }], ...more }, side);
   // Zone names sit under the track, so their card opens below them and leaves the track and its ticks in view.
@@ -102,7 +104,7 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
     { cls: "trange-past", style: { left: at(limit), width: width(limit, hi) }, tip: { rows: [{ name: "Limit", value: t(limit) }], note: "It slows itself down from here." } },
     ...(peak ? [{ cls: `trange-peak${peak.temp >= limit - HOT_MARGIN ? " is-hot" : ""}`, style: { left: at(peak.temp) },
       tip: { rows: [{ name: "Hottest this week", value: t(peak.temp) }], ...(peak.at ? { title: cap(dayWord(peak.at)) } : {}) } }] : []),
-    { cls: "trange-mark", style: { left: nowLeft }, tip: { rows: [{ name: "Now", value: t(temp) }] } },
+    { cls: "trange-mark", style: { "--x": nowX } as CSSProperties, tip: { rows: [{ name: "Now", value: t(temp) }] } },
   ];
   const marked = useMarks({ n: marks.length, tip: (k) => marks[k].tip });
   const label = [
@@ -118,7 +120,7 @@ export function TempRange({ part, id }: { part: Part & { temp: number; limit: nu
       {!keyed && words.sub && <p className="trange-sub">{words.sub}</p>}
 
       <div className="trange-ribbon" role="img" aria-label={label} {...marked.groupProps}>
-        <div className="trange-pin" style={{ left: nowLeft }} aria-hidden="true"><span>Now</span></div>
+        <div className="trange-pin" style={{ transform: `translateX(${nowLeft})` }} aria-hidden="true"><span>Now</span></div>
         <div className="trange-track" aria-hidden="true">
           {marks.map((m, k) => <i key={m.cls} className={m.cls} style={m.style} {...marked.mark(k)} />)}
         </div>

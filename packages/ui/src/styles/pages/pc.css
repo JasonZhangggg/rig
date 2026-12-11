@@ -227,7 +227,8 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
    10.0 GB doesn't move it. */
 .mem-bar { display: grid; grid-template-columns: minmax(0, 480px) auto; justify-content: start; align-items: center; gap: 8px 16px; }
 .mem-bar-track { position: relative; height: 10px; overflow: hidden; border-radius: var(--r-pill); background: var(--s-track); }
-.mem-bar-track > i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: var(--r-pill); background: var(--hi); transition: width .8s var(--ease-out); }
+/* The fill is the whole track slid left by what's free, so it moves by transform and keeps its round end. */
+.mem-bar-track > i { position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--hi); transition: transform .8s var(--ease-out); }
 .mem-bar.is-look .mem-bar-track > i { background: var(--look); }
 .mem-bar-said { color: var(--text-2); font: 500 15px/1.2 var(--font); white-space: nowrap; }
 .mem-bar-said > b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }

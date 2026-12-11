@@ -101,7 +101,7 @@ function MemoryBar({ part }: { part: Part }) {
   if (!use || !total || !(used >= 0) || !(all > 0)) return null;
   return (
     <div className={`mem-bar${full ? " is-look" : ""}`} aria-hidden="true">
-      <span className="mem-bar-track"><i style={{ width: `${Math.min(100, (used / all) * 100)}%` }} /></span>
+      <span className="mem-bar-track"><i style={{ transform: `translateX(${Math.min(100, (used / all) * 100) - 100}%)` }} /></span>
       <span className="mem-bar-said"><b>{use.replace(/\s*GB$/, "")}</b> / {total}</span>
     </div>
   );
