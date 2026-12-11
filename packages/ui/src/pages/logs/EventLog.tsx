@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { eventTitle, logTitle, type Alert, type PCEvent, type RecordingInfo } from "@rig/core";
-import { Close } from "../../components/common";
+import { Close, Icon } from "../../components/common";
 import { DayLabel, FreshCtx, Row, Rows } from "../../components/Rows";
 import { useActions, useAppSelector, useData, useStillPC } from "../../state";
 import { useEventsRead, useOpenLog } from "../Logs";
@@ -121,14 +121,17 @@ export function EventLog() {
           <h2 id="lv-feed-h" className="lg-h">Log</h2>
           {pickLabel && <button type="button" className="chip no-dot lg-chip" aria-label={`Remove filter: ${pickLabel}`} onClick={() => { setPick(null); setDays(PAGE_DAYS); }}>{pickLabel}<span aria-hidden="true"><Close size={14} /></span></button>}
           {/* What keeps the list current, beside the list it's about. */}
-          {online ? <span className="lv-badge on">Updates as Windows logs</span> : <span className="lv-badge">Offline, showing what Rig last read</span>}
+          {online ? <span className="lv-badge on">Live</span> : <span className="lv-badge">Offline, showing what Rig last read</span>}
         </div>
         {/* Everything arrives at once, so rows never push each other down as the log is read. */}
         {events == null ? <p className="muted lv-wait">Reading the logs…</p>
           : <>
             {/* Windows' log couldn't be read: says so, so it isn't taken for a quiet month. What Rig keeps itself still lists. */}
             {read.failed && <LoadFailed what="the event log" onRetry={read.retry} />}
-            {list.length === 0 ? !read.failed && <p className="muted lv-none">{`Nothing logged on ${pc.name} in the last 30 days.`}</p>
+            {list.length === 0 ? !read.failed && (
+              // A quiet month is good news, so it reads as one: a tick, then the words.
+              <p className="lv-none"><span className="lv-none-mark"><Icon d="M5 10.5 8.5 14 15 6.5" /></span>{`Nothing logged on ${pc.name} in the last 30 days.`}</p>
+            )
               : shown.map((g) => (
                 <section key={g.day} className="ev-group" aria-label={g.day}>
                   <DayLabel day={g.day} count={g.list.length} one="entry" many="entries" />

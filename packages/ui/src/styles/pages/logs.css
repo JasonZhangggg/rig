@@ -297,7 +297,9 @@
 .lv-feed { padding-top: 18px; border-top: 1px solid var(--line); }
 .lv-more { align-self: flex-start; }
 .lv-since { margin: 8px 0 0; font-size: 13px; }
-.lv-none { margin: 0; }
+.lv-none { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--text-2); }
+.lv-none-mark { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--good-bg); color: var(--good-text); }
+.lv-none-mark svg { width: 16px; height: 16px; stroke-width: 2; }
 .rd-readings { display: flex; flex-direction: column; gap: 12px; }
 .rd-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .rd-spans button { font-size: 13px; }

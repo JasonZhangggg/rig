@@ -217,3 +217,21 @@ describe("Logs, live", () => {
     expect(ticks.filter((x) => x < start0 - 1)).toEqual([]);
   }, 20000);
 });
+
+describe("Logs, Events", () => {
+  // "Updates as Windows logs" read as half a sentence; a quiet month was one grey line, as easily read as a failure.
+  it("says the log is live", async () => {
+    await start();
+    await open("events");
+    const log = await screen.findByRole("region", { name: "Log" });
+    within(log).getByText("Live");
+  });
+
+  it("shows a quiet month as good news", async () => {
+    localStorage.setItem("rig.pc", "demo-pebble");
+    await start();
+    await open("events");
+    const quiet = await screen.findByText("Nothing logged on Pebble in the last 30 days.");
+    expect(quiet.querySelector(".lv-none-mark svg")).not.toBeNull();
+  });
+});
