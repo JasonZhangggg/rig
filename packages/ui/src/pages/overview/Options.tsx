@@ -92,7 +92,8 @@ export function WidgetOptions({ w, onChange, place }: { w: Widget; onChange: (pa
         </Section>
       )}
       <Section title="Look">
-        <Seg label="Style" value={w.style} options={meta.styles} onPick={(style) => onChange({ style })} />
+        {/* A widget with one style has nothing to choose, so no lone button that looks pressable and does nothing. */}
+        {meta.styles.length > 1 && <Seg label="Style" value={w.style} options={meta.styles} onPick={(style) => onChange({ style })} />}
         <Seg<Tone> label="Tone" value={w.tone} options={[["light", "Light"], ["dark", "Dark"]]} onPick={(tone) => onChange({ tone })} />
         <Seg label="Frame" value={dark ? "tile" : w.frame} options={[["tile", "Tile"], ["open", "Open"]]} onPick={(frame) => onChange({ frame })} disabled={dark} />
         {dark && <p className="dnote">Dark widgets always sit on a tile.</p>}

@@ -362,7 +362,7 @@ export function Overview() {
       {editing && (
         <div className="dash-top">
           <div className="dash-bar" role="toolbar" aria-label="Customize Home">
-            <p><b>Customizing Home</b><span>{list ? "Use the arrows on a widget to move it up or down." : "Drag widgets to move them and pull an edge to resize, or use a widget's options."}</span></p>
+            <p><b>Customizing Home</b><span>{list ? "Use the arrows on a widget to move it up or down." : "Drag to move, pull an edge to resize."}</span></p>
             <div className="dash-bar-tools">
               <button type="button" ref={barAdd} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "add"} onClick={(e) => toggle("add", e.currentTarget)}>Add widget{hidden.length > 0 && <em>{hidden.length}</em>}</button>
               <button type="button" ref={barLayout} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "dash"} onClick={(e) => toggle("dash", e.currentTarget)}>Layout</button>

@@ -1,5 +1,5 @@
 // Customizing Home: hiding a widget keeps the page where it was and lets the tile fade out, the Undo note fades too,
-// and widgets added from the library light up once it closes.
+// widgets added from the library light up once it closes, and the options and hint offer only what helps.
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -87,5 +87,27 @@ describe("adding widgets with the library's Add button", () => {
     await waitFor(() => expect(tile("logs")!.hasAttribute("data-fresh")).toBe(true));
     expect(tile("live")!.hasAttribute("data-fresh")).toBe(true);
     expect(document.activeElement).toBe(tile("logs")!.querySelector(".dw"));
+  });
+});
+
+describe("a widget's options", () => {
+  beforeEach(() => { location.hash = ""; localStorage.clear(); });
+  afterEach(() => cleanup());
+
+  it("offer a style only when there is more than one to pick from", async () => {
+    await customize();
+    fireEvent.click(screen.getByRole("button", { name: "Your PC in 3D options" }));
+    expect(within(screen.getByRole("dialog", { name: "Your PC in 3D options" })).queryByRole("group", { name: "Style" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Health options" }));
+    const health = within(screen.getByRole("dialog", { name: "Health options" }));
+    expect(health.getAllByRole("button", { name: /^(Ring|Number)$/ })).toHaveLength(2);
+  });
+
+  // At 1024 wide the hint wrapped to a second line and the bar covered the first row's Hide and Options buttons.
+  it("are named in a customize hint short enough for one line beside the bar's buttons", async () => {
+    const bar = await customize();
+    const hint = bar.getByText("Customizing Home").nextElementSibling!.textContent!;
+    expect(hint.length).toBeLessThanOrEqual(40);
+    expect(hint).toMatch(/drag/i);
   });
 });
