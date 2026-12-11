@@ -102,6 +102,11 @@
 .switch[aria-checked="true"] i { background: var(--accent); box-shadow: none; }
 .switch[aria-checked="true"] i::after { background: var(--paper); }
 .switch[aria-checked="true"] i::after { transform: translateX(16px); }
+/* Held down, the knob stretches toward where it will go, so the press shows before the switch flips. */
+.switch i::after { transition: transform .18s var(--ease-out), width .12s var(--ease-out); }
+.switch:not(:disabled, [aria-disabled="true"]):active i::after { width: 22px; }
+.switch[aria-checked="true"]:not(:disabled, [aria-disabled="true"]):active i::after { transform: translateX(12px); }
+@media (prefers-reduced-motion: reduce) { .switch i::after { transition: none; } }
 
 @media (prefers-reduced-motion: reduce) { .part-temp, .live-tick { animation: none; } }
 

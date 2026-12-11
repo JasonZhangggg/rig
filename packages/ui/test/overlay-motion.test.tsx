@@ -276,3 +276,11 @@ describe("Scrollbars", () => {
   });
 });
 
+describe("A switch", () => {
+  // Pressing a switch gave nothing back until it let go and flipped.
+  it("stretches its knob while held, and keeps it inside the track when on", () => {
+    const pc = rules("pages/pc.css");
+    expect(pc.find((r) => r.sel === '.switch:not(:disabled, [aria-disabled="true"]):active i::after')?.decls.width).toBe("22px");
+    expect(pc.find((r) => r.sel === '.switch[aria-checked="true"]:not(:disabled, [aria-disabled="true"]):active i::after')?.decls.transform).toBe("translateX(12px)");
+  });
+});
