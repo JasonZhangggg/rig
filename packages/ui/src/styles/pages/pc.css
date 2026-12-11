@@ -216,7 +216,6 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 /* The lede: a sentence carrying the part's readings, with a quiet ruled list of facts at its right. */
 .part-lede { padding: 6px 0 8px; }
 .part-lede .lede { max-width: 34ch; }
-.part-lede.no-say { grid-template-columns: minmax(0, 360px); }
 /* Under the small heat line, its cool end and the limit, named, so it reads without the Heat tab's key. */
 .part-hl-ends { position: relative; height: 16px; margin-top: 4px; color: var(--text-3); font-size: 12px; line-height: 16px; }
 .part-hl-ends > span { position: absolute; top: 0; white-space: nowrap; }

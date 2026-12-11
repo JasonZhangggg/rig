@@ -160,6 +160,21 @@ describe("Fans", () => {
   });
 });
 
+describe("Memory", () => {
+  // It read "52.4 GB of 32 GB in use" (Windows' virtual memory, not the PC's own), beside a white box with its speed.
+  it("says how much of its memory is in use in one sentence, with no block of facts beside it", async () => {
+    await openPart(/^Memory/);
+    const lede = await waitFor(() => { const l = document.querySelector(".part-lede .lede"); expect(l).toBeTruthy(); return l!; });
+    const [, used, total, pct] = /^([\d.]+) GB of (\d+) GB in use, about (\d+)%\.$/.exec(lede.textContent!)!;
+    expect(Number(used)).toBeLessThanOrEqual(Number(total));
+    expect(Math.abs((Number(used) / Number(total)) * 100 - Number(pct))).toBeLessThan(2);
+    expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
+    // Its speed stays in its table, beside the slots it fills.
+    const table = within(screen.getByRole("list", { name: "Memory" }));
+    expect(table.getByRole("heading", { level: 3, name: "Speed" }).closest("li")!.textContent).toMatch(/MT\/s$/);
+  });
+});
+
 describe("Back from a part", () => {
   it("goes back to the parts list with the keyboard on that part's row", async () => {
     await openPart(/^Memory/);

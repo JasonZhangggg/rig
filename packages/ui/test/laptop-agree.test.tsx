@@ -79,8 +79,7 @@ describe("Two screens, one figure", { timeout: 30000 }, () => {
     await openPart(/^Battery/);
     await screen.findByRole("tab", { name: "Battery life", selected: true });
     const page = document.querySelector(".part-page")!.textContent!;
-    expect(screen.getByText("Left on battery")).toBeTruthy();
-    expect(screen.getByText("at the last hour's rate")).toBeTruthy();
+    expect(page.match(/left at the last hour's rate/g)).toHaveLength(1);
     // The rate this second's time isn't said beside it, in the tile or in the story under the tabs.
     expect(page).not.toMatch(/at this rate|would last/);
   });

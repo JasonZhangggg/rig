@@ -599,14 +599,14 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 .set-group-label { padding: 0 16px; }
 
 /* ---------- The figure card ----------
-   On a part's or a game's page the facts beside the sentence sit on an ordinary card, white (#1C1C1E in dark) with
-   ink words: the first figure large, the rest a quiet list. */
-.part-lede .facts, .gm-lede .facts { background: var(--surface); box-shadow: var(--shadow-card); }
-.part-lede .facts, .gm-lede .facts { align-self: start; padding: 20px 20px 8px; border: 0; border-radius: var(--r-card); }
-:is(.part-lede, .gm-lede) .fact:first-child { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0 0 18px; }
-:is(.part-lede, .gm-lede) .fact:first-child dd { align-items: flex-start; text-align: left; }
-:is(.part-lede, .gm-lede) .fact:first-child .n { font: 600 semi-condensed 44px/1 var(--font); letter-spacing: -.03em; white-space: nowrap; }
-:is(.part-lede, .gm-lede) .fact:last-child { border-bottom: 0; }
+   On a game's page the facts beside the sentence sit on an ordinary card, white (#1C1C1E in dark) with ink words: the
+   first figure large, the rest a quiet list. A part's page says its readings in the sentence, with no card. */
+.gm-lede .facts { background: var(--surface); box-shadow: var(--shadow-card); }
+.gm-lede .facts { align-self: start; padding: 20px 20px 8px; border: 0; border-radius: var(--r-card); }
+.gm-lede .fact:first-child { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0 0 18px; }
+.gm-lede .fact:first-child dd { align-items: flex-start; text-align: left; }
+.gm-lede .fact:first-child .n { font: 600 semi-condensed 44px/1 var(--font); letter-spacing: -.03em; white-space: nowrap; }
+.gm-lede .fact:last-child { border-bottom: 0; }
 
 /* A part's 3D view is a card, as Home's is, beside its table in another. */
 /* Its controls sit at the top right, off the tabletop. */
@@ -616,6 +616,6 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 /* The sentence and its block side by side: the sentence from the left edge under the title, the block at the right
    edge, both from the top, and the heat line runs the sentence's width. */
 @media (min-width: 901px) {
-  .lede-block:is(.part-lede, .gm-lede).has-facts { grid-template-columns: minmax(0, 560px) minmax(260px, 320px); justify-content: space-between; column-gap: 56px; align-items: start; }
+  .lede-block.gm-lede.has-facts { grid-template-columns: minmax(0, 560px) minmax(260px, 320px); justify-content: space-between; column-gap: 56px; align-items: start; }
 }
 :is(.part-lede, .gm-lede) .hl { max-width: none; }
