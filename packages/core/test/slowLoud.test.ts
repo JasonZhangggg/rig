@@ -79,7 +79,8 @@ describe("why is my PC slow or loud", () => {
     const a = slowOrLoud({ pc, processes: procs, now: AT });
     expect(a.headline).toBe("Here's what's slowing Atlas down.");
     expect(a.causes[0].evidence).toBe("Chrome holds the most, 9.6 GB");
-    expect(a.causes[0].step).toMatchObject({ kind: "issue", label: "Ask what's using it", issue: { id: "mem-full" } });
+    // Full this moment, with no half hour of history behind it: not on Things to look at, so the step asks Rig.
+    expect(a.causes[0].step).toMatchObject({ kind: "ask", label: "Ask what's using it" });
     // With a cause of slowness, the startup apps come along as a smaller one.
     expect(a.causes.map((c) => c.id)).toContain("startup");
   });
