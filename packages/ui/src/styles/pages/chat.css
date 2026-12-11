@@ -129,8 +129,9 @@
 /* What a command touches: Rig's reading of it on a line of its own, so it doesn't read as the new value. */
 .cc-now { display: block; }
 @media (max-width: 760px) {
-  .step-card .proposal-foot .faint { flex-basis: 100%; }
-  .step-card .proposal-foot .btn { flex: 1; }
+  /* Every card's foot on a phone: its line of words, then its buttons side by side, each an equal share. */
+  .proposal-foot .faint { flex-basis: 100%; }
+  .proposal-foot .btn { flex: 1; }
   /* A card's buttons, and the fold of what Rig did, are a full finger tall. */
   .proposal-foot :is(.btn, .f-link), .activity.record summary { min-height: 44px; }
   .proposal-foot { gap: 8px; }

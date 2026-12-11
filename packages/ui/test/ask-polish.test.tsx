@@ -60,3 +60,11 @@ describe("a change card's values and paths", () => {
     expect(at("components.css", ".cc-list code")["overflow-wrap"]).toBe("break-word");
   });
 });
+
+describe("a card's buttons on a phone", () => {
+  it("puts the foot's words on their own line and its buttons side by side on every card, Rig's fixes too", () => {
+    // Only command cards had this, so the startup apps card put "Not now" beside its words and Review alone under them.
+    expect(at("pages/chat.css", ".proposal-foot .faint", "(max-width: 760px)")["flex-basis"]).toBe("100%");
+    expect(at("pages/chat.css", ".proposal-foot .btn", "(max-width: 760px)").flex).toBe("1");
+  });
+});
