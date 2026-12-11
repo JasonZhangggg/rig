@@ -5,6 +5,7 @@
 // same colors on the pins in 3D so the two can be matched at a glance.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { endDragsOnRelease } from "./dragEnd";
 import type { BoardItem, BoardShape } from "@rig/core";
 import { makeBoard, pinNumber, type BoardNode } from "./board3d";
 import { canvasTex, isSharedTexture, rbox, realMaterial, type Kit } from "./parts3d";
@@ -213,6 +214,8 @@ export function createBoardScene(
   controls.screenSpacePanning = true;
   controls.minDistance = 0.12;
   controls.maxDistance = 12;
+  // A drag ends when the button comes up, even outside the window where WebView2 can lose the release.
+  const stopDragWatch = endDragsOnRelease(renderer.domElement);
 
   // ---------- the board ----------
   const kit: Kit = { M: (c, o) => realMaterial(c, o), accent: `#${accent.getHexString()}` };
@@ -946,6 +949,7 @@ export function createBoardScene(
       clearFocus();
       hoverHalos.forEach(freeMesh);
       freeCables();
+      stopDragWatch();
       controls.dispose();
       // Geometry and materials are the board's own; textures drawn once and shared between views stay.
       scene.traverse((o) => {
