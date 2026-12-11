@@ -72,7 +72,7 @@
 .fp-search kbd { height: 20px; padding: 0 6px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text-3); font: 500 11px/1 var(--font); }
 /* Settings' own sidebar: Back to app where the PC's name was, then its sections. The section in view takes the
    picked fill, the way the page you're on does. */
-.fp-set-top { height: 40px; }
+.fp-set-top { height: 44px; }
 .fp-back { flex: 1; min-width: 0; color: var(--text-2); }
 .fp-back svg { color: var(--text-3); }
 .fp-setnav { display: flex; flex-direction: column; }
