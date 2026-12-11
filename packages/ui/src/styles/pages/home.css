@@ -352,7 +352,7 @@
 .ev { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; --room: 45%; --cap: 560px; --bar-h: 14px; }
 .ev[data-fit="above"] { --room: 0px; --bar-h: 8px; }
 .ev-rows { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.ev-row { flex: 1 1 auto; height: 48px; min-height: 26px; display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; }
+.ev-row { flex: 1 1 auto; height: 48px; min-height: 26px; display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 12px; }
 .ev-day { align-self: center; }
 .ev-lane { min-width: 0; display: flex; align-items: center; overflow: clip; }
 .ev-bar { flex: none; width: max(3px, min((100% - var(--room)) * var(--f), var(--cap) * var(--f))); height: var(--bar-h); display: flex; gap: 2px; }
@@ -614,7 +614,7 @@
 @container home (max-width: 640px) {
   .f-home { --home-gap: 16px; }
   .f-head-tools { flex-wrap: wrap; }
-  .ev-row { grid-template-columns: 34px minmax(0, 1fr); column-gap: 8px; }
+  .ev-row { grid-template-columns: 40px minmax(0, 1fr); column-gap: 8px; }
   .pl-caps { gap: 3px; }
   .pl-cap { --cap-h: 50px; font-size: 12px; }
   .pl-figure b { font-size: 1.85rem; }

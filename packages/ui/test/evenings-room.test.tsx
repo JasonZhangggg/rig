@@ -67,7 +67,17 @@ describe("Evenings, a sentence an evening", () => {
     expect(rows(c)[0].textContent).toBe(`${rows(c)[0].querySelector(".ev-day")!.textContent}Nothing ran`);
     expect(within(rows(c)[5]).getByText("Nothing ran")).toBeTruthy();
     const today = evenings({ 2: [session("TFT", 1, 1.5)] });
-    expect(within(rows(render(<WeekCard week={today} recorded name="Atlas" />).container).at(-1)!).getByText("Nothing yet today")).toBeTruthy();
+    expect(rows(render(<WeekCard week={today} recorded name="Atlas" />).container).at(-1)!.textContent).toBe("TodayNothing yet");
+  });
+
+  // Temperatures and Day by day name today's row "Today"; Evenings gave it a weekday like the rest.
+  it("names the last evening Today, on its row and on its card", () => {
+    const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
+    const days = rows(c).map((r) => r.querySelector(".ev-day")!.textContent);
+    expect(days.at(-1)).toBe("Today");
+    expect(days.slice(0, -1)).not.toContain("Today");
+    fireEvent.pointerEnter(rows(c)[6].querySelector(".ev-part")!, { pointerType: "mouse" });
+    expect(document.querySelector(".tip-title")!.textContent).toMatch(/^Today, /);
   });
 
   it("shows the evening's card from its words too, not only from its bar", () => {

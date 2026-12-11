@@ -33,6 +33,8 @@ interface Part { name: string; game: string | null; hours: number; hot: boolean;
 
 interface Evening {
   day: number;
+  /** The last evening shown is today's, named "Today" as Home's other charts name it. */
+  today: boolean;
   /** Games longest first, then the background tasks, the order they sit in the bar and are named in its words. */
   parts: Part[];
   played: number;
@@ -48,7 +50,7 @@ function weekGames(days: readonly EveningDay[]): { name: string; hours: number }
   return [...by].map(([name, h]) => ({ name, hours: h })).sort((a, b) => b.hours - a.hours || a.name.localeCompare(b.name));
 }
 
-function eveningOf(d: EveningDay, top: string | undefined): Evening {
+function eveningOf(d: EveningDay, top: string | undefined, today: boolean): Evening {
   const by = new Map<string, Part>();
   for (const s of d.sessions) {
     const background = s.kind === "background";
@@ -62,6 +64,7 @@ function eveningOf(d: EveningDay, top: string | undefined): Evening {
   const at = (h: number) => d.day + (18 + h) * HOUR;
   return {
     day: d.day,
+    today,
     parts,
     played: parts.filter((p) => !p.background).reduce((n, p) => n + p.hours, 0),
     from: at(Math.min(...timed.map((s) => s.start))),
@@ -81,7 +84,7 @@ function saidOf(e: Evening): { hours: string; what: string; hot: boolean; quiet:
 function partTip(e: Evening, k: number): TipContent {
   const p = e.parts[k];
   return {
-    title: `${longWeekday(e.day)}, ${clockSpan(e.from, e.to)}`,
+    title: `${e.today ? "Today" : longWeekday(e.day)}, ${clockSpan(e.from, e.to)}`,
     rows: e.parts.map((q, j) => ({ name: q.name, value: ranFor(q.hours), color: q.top ? "var(--hi)" : q.background ? "var(--data-faint)" : "var(--game-c)", on: e.parts.length > 1 && j === k })),
     note: p.hot ? "Ran hot" : undefined,
   };
@@ -121,7 +124,7 @@ function fitOf(lane: number, rows: { f: number; tail: boolean; words: number }[]
 function Evenings({ days, grow }: { days: EveningDay[]; grow: boolean }) {
   const games = weekGames(days);
   const top = games[0]?.name;
-  const evenings = days.map((d) => eveningOf(d, top));
+  const evenings = days.map((d, i) => eveningOf(d, top, i === days.length - 1));
   const lead = useLeads();
   const all = evenings.flatMap((e) => e.parts.map((_, k) => ({ e, k })));
   const firsts = evenings.map((_, i) => evenings.slice(0, i).reduce((n, e) => n + e.parts.length, 0));
@@ -168,7 +171,7 @@ function Evenings({ days, grow }: { days: EveningDay[]; grow: boolean }) {
           const leads = { onPointerEnter: first.onPointerEnter, onPointerDown: first.onPointerDown, onPointerLeave: first.onPointerLeave, onClick: first.onClick };
           return (
             <li key={e.day} className="ev-row" style={{ "--i": i } as CSSProperties}>
-              <span className="ev-day">{weekday(e.day)}</span>
+              <span className="ev-day">{e.today ? "Today" : weekday(e.day)}</span>
               <span className="ev-lane">
                 {words ? (
                   <>
@@ -193,7 +196,7 @@ function Evenings({ days, grow }: { days: EveningDay[]; grow: boolean }) {
                       {words.hot && <RanHot />}
                     </span>
                   </>
-                ) : <span className="ev-none">{i === evenings.length - 1 ? "Nothing yet today" : "Nothing ran"}</span>}
+                ) : <span className="ev-none">{e.today ? "Nothing yet" : "Nothing ran"}</span>}
               </span>
             </li>
           );
