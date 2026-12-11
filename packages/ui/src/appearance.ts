@@ -62,16 +62,17 @@ export const DISTINCT = 20;
  * the set made for color blindness, and gray for worth knowing. Each has a solid (a dot, a chart mark, a ring) and a
  * text shade that reads on the page and on its own wash. Parts and games are greys, in styles/tokens.css alone.
  */
-export const hueNames = ["green", "amber", "red", "blue", "gray"] as const;
+export const hueNames = ["green", "amber", "orange", "red", "blue", "gray"] as const;
 export type Hue = (typeof hueNames)[number];
 export type HueSet = Record<Hue, { solid: string; text: string }>;
 
 // Readings are in graphite ink (styles/tokens.css, --data), and status is in color: green for fine, amber for worth a
-// look (and for running hot) and red for a problem. Blue here is only the color-blind set's fine; Rig's own accent blue
+// look and red for a problem. Heat has its own orange: what ran hot, a hot reading, the warm end of the 3D PC. Blue here is only the color-blind set's fine; Rig's own accent blue
 // is for controls and the one highlight in each chart (--hi in styles/tokens.css).
 const light: HueSet = {
   green: { solid: "#1B9670", text: "#0F6E52" },
   amber: { solid: "#B8730F", text: "#8A5300" },
+  orange: { solid: "#D85C08", text: "#A3360A" },
   red: { solid: "#B3190F", text: "#9C1A12" },
   blue: { solid: "#2457D6", text: "#2A52C4" },
   gray: { solid: "#5A5A5F", text: "#48484C" },
@@ -79,23 +80,24 @@ const light: HueSet = {
 const dark: HueSet = {
   green: { solid: "#38B58B", text: "#6FDDB6" },
   amber: { solid: "#D68A2C", text: "#F0B060" },
+  orange: { solid: "#FF8A2B", text: "#FFA552" },
   red: { solid: "#CD4739", text: "#F5A096" },
   blue: { solid: "#7397FF", text: "#9DB6FF" },
   gray: { solid: "#C7C7CC", text: "#D1D1D6" },
 };
 
 /** What each status is drawn in. */
-export interface StatusHues { good: Hue; look: Hue; problem: Hue }
+export interface StatusHues { good: Hue; look: Hue; problem: Hue; hot: Hue }
 
 /**
  * The two ways Rig colors status. Standard is green, amber and red. Easier to tell apart is for color blindness:
- * blue for settled, yellow for needs a look and a dark red for a problem, with no orange, so the three differ in lightness as
- * well as hue. Every status also has its own words and icon, so color is never the only sign.
+ * blue for settled, yellow for needs a look and for heat, and a dark red for a problem, with no orange, so they differ in
+ * lightness as well as hue. Every status also has its own words and icon, so color is never the only sign.
  */
 export const colorSets = [
-  { id: "standard", name: "Standard", status: { good: "green", look: "amber", problem: "red" } as StatusHues, light, dark },
+  { id: "standard", name: "Standard", status: { good: "green", look: "amber", problem: "red", hot: "orange" } as StatusHues, light, dark },
   {
-    id: "apart", name: "Easier to tell apart", status: { good: "blue", look: "amber", problem: "red" } as StatusHues,
+    id: "apart", name: "Easier to tell apart", status: { good: "blue", look: "amber", problem: "red", hot: "amber" } as StatusHues,
     light: { ...light, amber: { solid: "#9C8200", text: "#6B5900" }, red: { solid: "#A3261E", text: "#8E1C15" } },
     dark: { ...dark, amber: { solid: "#E8CC3A", text: "#F0D86A" }, red: { solid: "#E2564C", text: "#F5A096" } },
   },
@@ -222,19 +224,19 @@ export function huesOf(a: Appearance, theme: Theme = themeOf(a)): HueSet {
   return set[theme];
 }
 
-/** The three status colors as shown, solid and text. */
+/** The status colors and heat's as shown, solid and text. */
 export function statusOf(a: Appearance, theme: Theme = themeOf(a)) {
   const set = colorSets.find((c) => c.id === a.colors) ?? colorSets[0], h = set[theme];
-  return { good: h[set.status.good], look: h[set.status.look], problem: h[set.status.problem] };
+  return { good: h[set.status.good], look: h[set.status.look], problem: h[set.status.problem], hot: h[set.status.hot] };
 }
 
 /**
- * Colors the 3D PC draws heat with: settled while cool, running evenly to the worth-a-look amber near the part's limit,
- * the same run as the Heat key's gradient. Red stays off the heat scale: it only means Rig found a problem.
+ * Colors the 3D PC draws heat with: settled while cool, running evenly to heat's orange near the part's limit, the same
+ * run as the Heat key's gradient. Red stays off the heat scale: it only means Rig found a problem.
  */
 export function sceneColorsOf(a: Appearance) {
   const s = statusOf(a);
-  return { heatCool: s.good.solid, heatWarm: mix(s.good.solid, s.look.solid, 0.5), heatHot: s.look.solid };
+  return { heatCool: s.good.solid, heatWarm: mix(s.good.solid, s.hot.solid, 0.5), heatHot: s.hot.solid };
 }
 
 /** Every CSS custom property the appearance sets on the page. The rest of the dark theme is in styles/tokens.css. */
@@ -250,6 +252,7 @@ export function tokensOf(a: Appearance): Record<string, string> {
     ...Object.fromEntries(hueNames.flatMap((h) => [[`--h-${h}`, hues[h].solid], [`--h-${h}-text`, hues[h].text]])),
     "--good": s.good.solid, "--good-text": s.good.text,
     "--look": s.look.solid, "--look-text": s.look.text,
+    "--hot": s.hot.solid, "--hot-text": s.hot.text, "--hot-on-dark": on.hot.solid, "--hot-text-on-dark": on.hot.text,
     "--red": s.problem.solid, "--red-text": s.problem.text,
     "--good-on-dark": on.good.solid, "--look-on-dark": on.look.solid,
     "--graphite": chrome.graphite, "--graphite-2": chrome.raised,

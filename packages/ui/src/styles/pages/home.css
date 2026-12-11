@@ -365,8 +365,8 @@
 .ev-col { position: relative; min-height: 0; }
 .ev-s { position: absolute; left: 3px; right: 3px; top: calc(var(--y) * 100% + 1px); height: max(4px, calc(var(--h) * 100% - 2px)); border-radius: 6px; background: var(--ev-other); color: var(--ev-other-ink); }
 .ev-s.top { background: var(--ev-top); color: var(--ev-top-ink); }
-/* A sitting that ran hot ends in the needs-a-look color, and says so under its block where the evening has room. */
-.ev-s.hot { box-shadow: inset 0 -3px 0 var(--look); }
+/* A sitting that ran hot ends in the heat orange, and says so under its block where the evening has room. */
+.ev-s.hot { box-shadow: inset 0 -3px 0 var(--hot); }
 .ev-s.background { background: none; }
 .ev-s.background::before { content: ""; position: absolute; inset: 0 auto 0 calc(50% - 2px); width: 4px; border-radius: 2px; background: var(--data-faint); }
 /* A short block answers the pointer a little past its edges. */
@@ -375,8 +375,8 @@
 .ev-line { display: block; overflow: hidden; font-variant-numeric: tabular-nums; }
 .ev-line.name { font-weight: 600; }
 .ev-line.hot .warm-mark { margin: 0 4px 0 0; color: inherit; vertical-align: 0; }
-.ev-hot { position: absolute; left: 3px; right: 0; top: calc(var(--y) * 100% + 4px); display: flex; align-items: center; gap: 4px; overflow: hidden; color: var(--look-text); font: 500 12px/14px var(--font); white-space: nowrap; }
-.ev-hot .warm-mark { margin: 0; color: var(--look); vertical-align: 0; }
+.ev-hot { position: absolute; left: 3px; right: 0; top: calc(var(--y) * 100% + 4px); display: flex; align-items: center; gap: 4px; overflow: hidden; color: var(--hot-text); font: 500 12px/14px var(--font); white-space: nowrap; }
+.ev-hot .warm-mark { margin: 0; color: var(--hot); vertical-align: 0; }
 .ev-none { position: absolute; top: 8px; left: 2px; right: 2px; overflow: hidden; text-align: center; }
 /* Words that don't fit whole are hidden, never cut (fitWords in WeekCard.tsx). "Nothing ran" stays for a screen reader. */
 .ev [data-cut] { visibility: hidden; }
@@ -417,7 +417,7 @@
 .evd-sit.background .evd-arc { stroke: var(--data-faint); stroke-width: 2.5; }
 /* A sitting answers the pointer a little past its stroke, so a short one needn't be hit exactly. */
 .evd-hit { stroke: transparent; stroke-width: 18; pointer-events: stroke; }
-.evd-cap { fill: var(--look); }
+.evd-cap { fill: var(--hot); }
 /* A day with nothing in it is the bare face, quieter. */
 .evd-dial.none .evd-ticks { opacity: .6; }
 .evd-mid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--text); font: 600 clamp(11px, 17cqi, 22px)/1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
@@ -442,7 +442,7 @@
 .evd-what > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .evd-what > span + span { flex: none; white-space: pre; }
 .evd-note { min-height: 16px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.evd-hot { color: var(--look-text); }
+.evd-hot { color: var(--hot-text); }
 .evd-hot .warm-mark { margin: 0 4px 0 0; vertical-align: 0; }
 /* A narrow dial, as on a phone, says its hours under the day, where they read larger than they would in its middle,
    and the first face names its sides in the room that leaves. */
@@ -742,7 +742,7 @@
 .dd-run { min-width: 0; display: flex; align-items: center; gap: 10px; }
 /* The longest evening takes a little over half the row, so the longest name still has room after its bar. */
 .dd-bar { flex: none; width: max(6px, calc(var(--w) * 56%)); height: 20px; border-radius: var(--r-pill); background: var(--s-a); }
-.dd-day.hot .dd-bar { box-shadow: inset -4px 0 0 var(--look); }
+.dd-day.hot .dd-bar { box-shadow: inset -4px 0 0 var(--hot); }
 .dd-day.bg .dd-bar { background: var(--s-c); opacity: .55; }
 .dd-day.today:not(.bg) .dd-bar { background: var(--hi); }
 .dd-run b { min-width: 0; overflow: hidden; color: var(--text); font: 500 13px/1.3 var(--font); letter-spacing: -.01em; white-space: nowrap; text-overflow: ellipsis; }
@@ -997,7 +997,7 @@
 /* In the heat view each part says its temperature on the part. */
 .f-heat > span { position: absolute; left: 12px; top: -13px; display: inline-flex; align-items: baseline; gap: 6px; height: 26px; padding: 0 9px; border-radius: 8px; background: var(--glass-solid); box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--line); color: var(--text); font: 600 13px/26px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .f-heat small { color: var(--text-2); font: 500 11.5px/1 var(--font); }
-.f-heat.hot > span { color: var(--look-text); }
+.f-heat.hot > span { color: var(--hot-text); }
 .f-heat::before { content: ""; position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--glass-solid); }
 .f-heat::after { content: ""; position: absolute; top: 0; left: 4px; width: 8px; height: 1px; background: var(--text); opacity: .5; }
 

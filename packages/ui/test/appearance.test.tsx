@@ -161,13 +161,21 @@ describe("one colour, one meaning", () => {
     }
   });
 
-  it("draws running hot, a limit and the 3D view's hottest heat in the worth-a-look colour, so red only means a problem", () => {
+  // Ran hot shared the worth-a-look amber, which read as brown next to the charts' greys. Heat is its own orange now,
+  // on every Home chart and the 3D PC, except in the set for color blindness, which keeps orange out.
+  it("draws running hot, a limit and the 3D view's hottest heat in heat's own orange, so red only means a problem", () => {
     for (const theme of both) {
-      expect(resolved("--hot", theme), theme).toBe(resolved("--look", theme));
-      // Past its limit, on Logs' part rows and Home's part by part: the same amber, not the problem red.
+      const hot = resolved("--hot", theme);
+      expect(hot, theme).not.toBe(resolved("--look", theme));
+      expect(hot, theme).not.toBe(resolved("--red", theme));
+      expect(contrast(resolved("--hot-text", theme), resolved("--surface", theme)), theme).toBeGreaterThanOrEqual(4.5);
       expect(ruled("pages/partbypart.css", ".pbp-zone", "background"), theme).toBe("var(--hot)");
+      expect(ruled("components.css", ".warm-mark", "color"), theme).toBe("var(--hot)");
       const s = statusOf({ ...defaultAppearance, theme }), heat = sceneThemeFor({ ...defaultAppearance, theme });
-      expect([heat.heatCool, heat.heatHot], theme).toEqual([s.good.solid, s.look.solid]);
+      expect(s.hot.solid, theme).toBe(hot);
+      expect([heat.heatCool, heat.heatHot], theme).toEqual([s.good.solid, s.hot.solid]);
+      const apart = statusOf({ ...defaultAppearance, theme, colors: "apart" });
+      expect(apart.hot, theme).toEqual(apart.look);
     }
   });
 
@@ -265,7 +273,7 @@ describe("one colour, one meaning", () => {
     const sheets = ["pages/home.css", "pages/home-hero.css", "pages/partbypart.css"];
     const colourProp = /^(color|fill|stroke|background(-color)?|box-shadow|border(-[a-z]+)?-color|outline-color|--(s|st|hue)\b.*)$/;
     for (const theme of both) {
-      const status = ["--good", "--good-text", "--look", "--look-text", "--red", "--red-text", "--fill-look"].map((t) => resolved(t, theme));
+      const status = ["--good", "--good-text", "--look", "--look-text", "--hot", "--hot-text", "--red", "--red-text", "--fill-look"].map((t) => resolved(t, theme));
       const blue = [resolved("--accent", theme), resolved("--accent", "light"), resolved("--accent-on-dark", theme)];
       for (const file of sheets) {
         postcss.parse(readFileSync(join(styles, file), "utf8")).walkDecls((d) => {
@@ -282,12 +290,12 @@ describe("one colour, one meaning", () => {
     }
   });
 
-  // The 3D PC's heat runs from green to amber, but its key ran on to red and said "red is near where it slows down".
-  it("keys Home's Heat view from green to amber, as the PC is drawn, with no red", async () => {
-    expect(ruled("pages/home-hero.css", ".f-heat-key i", "background")).toBe("linear-gradient(90deg, var(--good), var(--look))");
+  // The 3D PC's heat runs from green to heat's orange, but its key once ran on to red and said "red is near where it slows down".
+  it("keys Home's Heat view from green to orange, as the PC is drawn, with no red", async () => {
+    expect(ruled("pages/home-hero.css", ".f-heat-key i", "background")).toBe("linear-gradient(90deg, var(--good), var(--hot))");
     render(<RigApp client={new DemoClient()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Heat" }));
-    expect(await screen.findByText("Green is cool for that part, amber is near where it slows down")).toBeTruthy();
+    expect(await screen.findByText("Green is cool for that part, orange is near where it slows down")).toBeTruthy();
     cleanup();
   });
 

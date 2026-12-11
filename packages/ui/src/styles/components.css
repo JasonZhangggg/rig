@@ -466,7 +466,7 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 
 .notify-note { max-width: 58ch; margin: 0; padding: 6px 0 4px; font-size: 13px; }
 
-.warm-mark { display: inline-flex; margin-left: 3px; color: var(--warn); vertical-align: .12em; }
+.warm-mark { display: inline-flex; margin-left: 3px; color: var(--hot); vertical-align: .12em; }
 
 /* ---------- Change cards: what a command reads, runs and touches ---------- */
 .chip.tier-red { color: var(--red-text); }
