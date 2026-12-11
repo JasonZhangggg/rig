@@ -166,6 +166,8 @@
    step, sits over the parts list instead. */
 .stage-card.is-exploded .f-issue { opacity: 0; visibility: hidden; transition: opacity 120ms ease, visibility 0s 120ms; }
 .pc-view:has(.stage-card.is-exploded) .parts-lead { display: flex; }
+/* A toast on My PC sits above the 3D view's buttons along its foot, not on them. */
+body:has(.pc-view .stage-tools) .toast { bottom: max(84px, env(safe-area-inset-bottom, 0px)); }
 .fp-main .stage-tools {
   border-radius: var(--r-glass); background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge);
   -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));

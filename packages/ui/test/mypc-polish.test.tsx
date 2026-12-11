@@ -96,3 +96,10 @@ describe("The exploded view", () => {
     expect(ruled("pages/pc.css", ".pc-view:has(.stage-card.is-exploded) .parts-lead", "display")).toBe("flex");
   });
 });
+
+describe("A toast on My PC", () => {
+  it("sits above the 3D view's Exploded view and Reset view buttons, not on them", () => {
+    // The buttons sit 16 px up from the view's foot and are 44 px tall, so the toast clears them from 84 px up.
+    expect(ruled("pages/pc.css", "body:has(.pc-view .stage-tools) .toast", "bottom")).toMatch(/^max\(84px/);
+  });
+});
