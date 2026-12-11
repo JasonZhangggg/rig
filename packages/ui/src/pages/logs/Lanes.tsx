@@ -5,6 +5,7 @@ import { useTemp } from "../../state";
 import { clock, clockSec, momentText } from "./words";
 import { dateText } from "../../dateText";
 import { PartSummary, partLines, type Device } from "./PartSummary";
+import { Icon } from "../../components/common";
 
 type Temp = ReturnType<typeof useTemp>;
 
@@ -1068,7 +1069,22 @@ export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, b
   })];
   // Something new to show starts on its first chart.
   const choose = (p: Pick) => { setPick(p); setQuery(""); setChosen(new Set()); setLaneOn(null); };
+  // One part or one kind of reading has a way back to the whole PC beside its charts, and Escape takes it too. The
+  // keyboard lands on the part's row it came from.
+  const away = !overview && !finding && !ticked;
   const card = useRef<HTMLElement>(null);
+  const backTo = useRef<string | null>(null);
+  const back = () => { backTo.current = part; choose({ part: "all" }); };
+  // A part picked from its row lands the keyboard on the way back, since the row it pressed is gone.
+  const backBtn = useRef<HTMLButtonElement>(null);
+  const fromRow = useRef(false);
+  useEffect(() => { if (away && fromRow.current) backBtn.current?.focus({ preventScroll: true }); fromRow.current = false; }, [away]);
+  useEffect(() => {
+    if (!overview || backTo.current == null) return;
+    const k = r.parts.findIndex((p) => p.id === backTo.current);
+    backTo.current = null;
+    card.current?.parentElement?.querySelectorAll<HTMLElement>(".lp-parts .pbp-row")[k]?.focus({ preventScroll: true });
+  }, [overview]); // eslint-disable-line react-hooks/exhaustive-deps
   // While a search is typed, the card keeps the height it had, so the page doesn't fold up under the box.
   const [hold, setHold] = useState<number | null>(null);
   useLayoutEffect(() => { setHold(finding && card.current ? card.current.offsetHeight || null : null); }, [!!finding]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1079,9 +1095,11 @@ export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, b
   const active = switched ? lanes.find((l) => l.title === laneOn) ?? lanes[0] : null;
   return (
     <div className="ln-all">
-      {overview && lines.length > 0 && <PartSummary lines={lines} span={to - from} live={live} device={device} onPick={(id) => choose({ part: id })} />}
-      <section ref={card} className={`ln-card${switched ? " switched" : ""}`} aria-label="Charts" style={hold ? { minHeight: hold } : undefined}>
+      {overview && lines.length > 0 && <PartSummary lines={lines} span={to - from} live={live} device={device} onPick={(id) => { fromRow.current = true; choose({ part: id }); }} />}
+      <section ref={card} className={`ln-card${switched ? " switched" : ""}`} aria-label="Charts" style={hold ? { minHeight: hold } : undefined}
+        onKeyDown={(e) => { if (e.key === "Escape" && away && !e.defaultPrevented) { e.preventDefault(); back(); } }}>
         <div className="ln-bar">
+          {away && <button ref={backBtn} type="button" className="btn ghost sm ln-back" onClick={back}><Icon d="M12 4 6 10l6 6" />{parts[0].name}</button>}
           {switched && (
             <div className="seg ln-switch" role="group" aria-label="Chart">
               {lanes.map((l) => <button key={l.title} type="button" aria-pressed={l === active} onClick={() => setLaneOn(l.title)}>{l.title}</button>)}

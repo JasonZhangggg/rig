@@ -92,6 +92,25 @@ describe("Logs, Readings", () => {
     within(readings).getByRole("switch", { name: "All sensors" });
   });
 
+  // A part's row swapped the page for its charts, and the only way back was the Show menu.
+  it("goes back to the whole PC from a part's charts, by its button or Escape", async () => {
+    await start();
+    const readings = await readingsOver("Day");
+    const parts = await within(readings).findByRole("region", { name: "Parts" });
+    fireEvent.click(within(parts).getAllByRole("button").find((b) => b.textContent!.startsWith("Graphics card"))!);
+    expect(within(readings).queryByRole("region", { name: "Parts" })).toBeNull();
+    const back = within(readings).getByRole("button", { name: "Whole PC" });
+    // The row pressed is gone, so the keyboard lands on the way back.
+    expect(document.activeElement).toBe(back);
+    fireEvent.keyDown(back, { key: "Escape" });
+    const again = within(readings).getByRole("region", { name: "Parts" });
+    expect(document.activeElement?.textContent).toMatch(/^Graphics card/);
+    expect(within(readings).queryByRole("button", { name: "Whole PC" })).toBeNull();
+    fireEvent.click(within(again).getAllByRole("button").find((b) => b.textContent!.startsWith("Processor"))!);
+    fireEvent.click(within(readings).getByRole("button", { name: "Whole PC" }));
+    within(readings).getByRole("region", { name: "Parts" });
+  });
+
   // With nothing found the list said "Nothing matches" over the card that already said so.
   it("opens no list of sensors when a search finds none", async () => {
     await start();

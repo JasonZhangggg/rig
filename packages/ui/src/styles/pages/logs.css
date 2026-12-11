@@ -374,6 +374,9 @@
 
 /* What to show: one button opens a menu with two sides, Parts and Readings. */
 .ln-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+/* Back to the whole PC from one part or kind, its arrow on the card's inner edge. */
+.ln-back { flex: none; gap: 4px; margin-left: calc(-1 * var(--hang)); color: var(--text-2); }
+.ln-back svg { width: 16px; height: 16px; }
 /* The charts' card: a switch for which chart on the left, Show and Find on the right, then the one chart. Its lane is
    part of the card, not a card of its own, and the switch names it. */
 .fp-main .ln-card { --bg: var(--surface); --surface-2: var(--card-well); display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 14px 18px 12px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
