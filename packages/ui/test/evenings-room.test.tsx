@@ -14,13 +14,13 @@ if (!("PointerEvent" in window)) {
   Object.assign(window, { PointerEvent });
 }
 
-const DAY = 86_400_000;
 const session = (game: string | null, start: number, hours: number, kind: EveningSession["kind"] = "played"): EveningSession =>
   ({ from: 0, to: 0, start, hours, game, kind });
 // Short sessions packed into the first two hours, then a long one: the evening that used to write names over each other.
 const busy = [session("Slay the Spire 2", 0.2, 0.3), session("Microsoft Flight Simulator 2024", 0.7, 0.2, "hot"), session("Counter-Strike 2", 1.1, 0.25), session("TFT", 4, 2), session("Slay the Spire 2", 6.5, 0.5)];
+// Each day from local midnight, so the card's clock reads 6 PM where a session starts at 6 PM.
 const evenings = (byDay: Record<number, EveningSession[]>): WeekEvenings => ({
-  days: Array.from({ length: 7 }, (_, i) => ({ day: Date.UTC(2026, 11, 1) + i * DAY, sessions: byDay[i] ?? [] })),
+  days: Array.from({ length: 7 }, (_, i) => ({ day: new Date(2026, 11, 1 + i).getTime(), sessions: byDay[i] ?? [] })),
   hours: 0,
 });
 const week = evenings({ 2: [session("TFT", 1, 1.5)], 6: busy });
@@ -33,6 +33,8 @@ const words = (row: HTMLElement) => {
 };
 const heard = (row: HTMLElement) => [...row.querySelectorAll(".ev-part .sr-only")].map((s) => s.textContent);
 const share = (el: Element | null) => Number((el as HTMLElement).style.getPropertyValue("--f"));
+/** A card's rows as they read, with the narrow space some locales put before PM as a plain one. */
+const cardRows = (sel = ".tip-row") => [...document.querySelectorAll(sel)].map((r) => r.textContent!.replace(/\s/g, " "));
 
 describe("Evenings, a sentence an evening", () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -77,7 +79,7 @@ describe("Evenings, a sentence an evening", () => {
     expect(days.at(-1)).toBe("Today");
     expect(days.slice(0, -1)).not.toContain("Today");
     fireEvent.pointerEnter(rows(c)[6].querySelector(".ev-part")!, { pointerType: "mouse" });
-    expect(document.querySelector(".tip-title")!.textContent).toMatch(/^Today, /);
+    expect(document.querySelector(".tip-title")!.textContent).toBe("Today");
   });
 
   it("shows the evening's card from its words too, not only from its bar", () => {
@@ -85,18 +87,39 @@ describe("Evenings, a sentence an evening", () => {
     const said = rows(c)[6].querySelector(".ev-said")!;
     fireEvent.pointerEnter(said, { pointerType: "mouse" });
     const card = document.querySelector(".tip")!;
-    // The card says when the evening ran and lists each game in it, the one pointed at marked.
-    expect(card.querySelector(".tip-title")!.textContent).toMatch(/^[A-Z][a-z]+day, /);
-    expect([...card.querySelectorAll(".tip-row")].map((r) => r.textContent)).toEqual(["TFT2 h", "Slay the Spire 248 min", "Counter-Strike 215 min", "Microsoft Flight Simulator 202412 min"]);
-    expect(card.querySelector(".tip-row.on")!.textContent).toBe("TFT2 h");
+    expect(card.querySelector(".tip-title")!.textContent).toBe("Today");
+    expect(cardRows(".tip-row.on")).toEqual(["TFT, 10 PM to midnight2 h"]);
     fireEvent.pointerLeave(said, { pointerType: "mouse" });
     expect(document.querySelector(".tip")).toBeNull();
+  });
+
+  // The bars add an evening's sittings up and have no clock, so the card gives back when each one ran.
+  it("gives each sitting on the card in the order it ran, with its clock and hours, then the hours played", () => {
+    const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
+    fireEvent.pointerEnter(rows(c)[6].querySelector(".ev-part")!, { pointerType: "mouse" });
+    expect(cardRows()).toEqual([
+      "Slay the Spire 2, 6:12 to 6:30 PM18 min",
+      "Microsoft Flight Simulator 2024, 6:42 to 6:54 PM12 min",
+      "Counter-Strike 2, 7:06 to 7:21 PM15 min",
+      "TFT, 10 PM to midnight2 h",
+      "Slay the Spire 2, 12:30 to 1 AM30 min",
+      "Played3.3 h",
+    ]);
+    // Both of Slay the Spire 2's sittings are marked when its part of the bar is the one pointed at.
+    fireEvent.pointerEnter(rows(c)[6].querySelectorAll(".ev-part")[1], { pointerType: "mouse" });
+    expect(cardRows(".tip-row.on").map((r) => r.replace(/,.*/, ""))).toEqual(["Slay the Spire 2", "Slay the Spire 2"]);
+  });
+
+  it("gives no Played line on the card of an evening of one game", () => {
+    const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
+    fireEvent.pointerEnter(rows(c)[2].querySelector(".ev-part")!, { pointerType: "mouse" });
+    expect(cardRows()).toEqual(["TFT, 7 to 8:30 PM1.5 h"]);
   });
 
   it("says a part ran hot on its card", () => {
     render(<WeekCard week={week} recorded name="Atlas" />);
     fireEvent.keyDown(screen.getByRole("list", { name: "What ran each evening" }), { key: "End" });
-    expect(document.querySelector(".tip-row.on")!.textContent).toBe("Microsoft Flight Simulator 202412 min");
+    expect(cardRows(".tip-row.on")).toEqual(["Microsoft Flight Simulator 2024, 6:42 to 6:54 PM12 min"]);
     expect(document.querySelector(".tip-note")!.textContent).toBe("Ran hot");
   });
 

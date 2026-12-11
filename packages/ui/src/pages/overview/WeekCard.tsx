@@ -31,6 +31,9 @@ const SLIVER = 1 / 3;
  */
 interface Part { name: string; game: string | null; hours: number; hot: boolean; background: boolean; top: boolean }
 
+/** One sitting in an evening, as the card gives it: the part it adds to, from when to when, and for how long. */
+interface Sitting { part: Part; from: number; to: number; hours: number }
+
 interface Evening {
   day: number;
   /** The last evening shown is today's, named "Today" as Home's other charts name it. */
@@ -38,9 +41,8 @@ interface Evening {
   /** Games longest first, then the background tasks, the order they sit in the bar and are named in its words. */
   parts: Part[];
   played: number;
-  /** When the evening's first session reached it and its last one ended, as moments. */
-  from: number;
-  to: number;
+  /** The evening's sittings in the order they ran, for the card: the bar adds them up and has no clock. */
+  sittings: Sitting[];
 }
 
 /** What was played over the days shown, most played first. A busy stretch with no game counts as "Busy". */
@@ -59,16 +61,14 @@ function eveningOf(d: EveningDay, top: string | undefined, today: boolean): Even
     by.set(name, { ...was, hours: was.hours + s.hours, hot: was.hot || s.kind === "hot" });
   }
   const parts = [...by.values()].sort((a, b) => Number(a.background) - Number(b.background) || b.hours - a.hours);
-  // The evening's span in the card: its played sessions, or the background tasks when nothing was played.
-  const timed = d.sessions.some((s) => s.kind !== "background") ? d.sessions.filter((s) => s.kind !== "background") : d.sessions;
+  // The hours past 6 PM as a moment, the same way weekEvenings counts them.
   const at = (h: number) => d.day + (18 + h) * HOUR;
   return {
     day: d.day,
     today,
     parts,
     played: parts.filter((p) => !p.background).reduce((n, p) => n + p.hours, 0),
-    from: at(Math.min(...timed.map((s) => s.start))),
-    to: at(Math.max(...timed.map((s) => s.start + s.hours))),
+    sittings: [...d.sessions].sort((a, b) => a.start - b.start).map((s) => ({ part: by.get(whatRan(s))!, from: at(s.start), to: at(s.start + s.hours), hours: s.hours })),
   };
 }
 
@@ -80,12 +80,20 @@ function saidOf(e: Evening): { hours: string; what: string; hot: boolean; quiet:
   return { hours: ranFor(games.length ? e.played : e.parts[0].hours), what, hot: games.some((p) => p.hot), quiet: !games.length };
 }
 
-/** A part's card: the evening and when it ran, then each thing it held with its hours, the one pointed at marked. */
+/**
+ * A part's card: the evening, then each sitting in the order it ran with its clock and hours, the pointed part's marked,
+ * and the hours played in all when more than one game shared the evening.
+ */
 function partTip(e: Evening, k: number): TipContent {
   const p = e.parts[k];
+  const color = (q: Part) => (q.top ? "var(--hi)" : q.background ? "var(--data-faint)" : "var(--game-c)");
+  const games = e.parts.filter((q) => !q.background).length;
   return {
-    title: `${e.today ? "Today" : longWeekday(e.day)}, ${clockSpan(e.from, e.to)}`,
-    rows: e.parts.map((q, j) => ({ name: q.name, value: ranFor(q.hours), color: q.top ? "var(--hi)" : q.background ? "var(--data-faint)" : "var(--game-c)", on: e.parts.length > 1 && j === k })),
+    title: e.today ? "Today" : longWeekday(e.day),
+    rows: [
+      ...e.sittings.map((s) => ({ name: `${s.part.name}, ${clockSpan(s.from, s.to)}`, value: ranFor(s.hours), color: color(s.part), on: e.parts.length > 1 && s.part === p })),
+      ...(games > 1 ? [{ name: "Played", value: ranFor(e.played) }] : []),
+    ],
     note: p.hot ? "Ran hot" : undefined,
   };
 }

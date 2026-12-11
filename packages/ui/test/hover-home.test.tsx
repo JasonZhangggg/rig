@@ -59,7 +59,7 @@ describe("hover cards on Home", () => {
 
   it("says when an evening's session ran, what it was and how long, without a native tooltip", async () => {
     const text = await hover([{ kind: "evenings" }], ".ev-part", (els) => els.find((e) => e.textContent?.includes("Baldur"))!);
-    expect(text).toMatch(/^[A-Z][a-z]+day, \d{1,2}(:\d{2})?(\s[AP]M)? to (\d{1,2}(:\d{2})?\s[AP]M|midnight)Baldur's Gate 3[\d.]+ h$/);
+    expect(text).toMatch(/^([A-Z][a-z]+day|Today)Baldur's Gate 3, \d{1,2}(:\d{2})?(\s[AP]M)? to (\d{1,2}(:\d{2})?\s[AP]M|midnight)[\d.]+ h$/);
     expect(document.querySelector(".ev [title]")).toBeNull();
   });
 
