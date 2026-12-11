@@ -137,3 +137,26 @@ describe("Logs, Readings", () => {
     expect(usage.closest(".ln")).not.toBeNull();
   });
 });
+
+describe("Logs, the week", () => {
+  /** Lays the page out `width` wide; jsdom lays nothing out. */
+  function wide(width: number) {
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => width });
+  }
+  afterEach(() => { delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth; });
+
+  async function week() {
+    await start();
+    await open("logs");
+    const readings = await screen.findByRole("region", { name: "Readings" });
+    return within(readings).findByRole("img", { name: "Graphics card temperature, last 7 days" });
+  }
+
+  // One letter a day put "S S" and "T W T" side by side, and the last day said "Now" where the wide chart says "Today".
+  it("names each day on a phone so no two read the same", async () => {
+    wide(360);
+    const chart = await week();
+    const days = [...chart.querySelectorAll(".ws-dayname")].map((d) => d.textContent);
+    expect(days).toEqual(["Fr", "Sa", "Su", "Mo", "Tu", "We", "Today"]);
+  });
+});

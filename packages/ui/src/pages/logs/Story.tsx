@@ -184,10 +184,11 @@ function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; k
     }
     return { limitWords: "Close to its limit", limitAt: right };
   })();
+  // On a phone a day is its first two letters, as "Sa" and "Su", where one letter left two S and two T side by side.
   const dayLabel = (d: number, i: number) => {
-    if (i === 6) return narrow ? "Now" : "Today";
-    const day = new Date(d), name = dateText(day, { weekday: narrow ? "narrow" : "short" });
-    return narrow ? name : `${name} ${day.getDate()}`;
+    if (i === 6) return "Today";
+    const day = new Date(d), name = dateText(day, { weekday: "short" });
+    return narrow ? name.slice(0, 2) : `${name} ${day.getDate()}`;
   };
   const hotDeg = temp(story.hotLine, { mark: "degree" });
 
