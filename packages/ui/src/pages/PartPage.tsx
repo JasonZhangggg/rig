@@ -29,7 +29,7 @@ import { gpuStage, useCard } from "./gpu/gpuStage";
 import { CardModel } from "./gpu/CardPick";
 import { DriveList, drivesLine } from "./drives/StorageMap";
 import { FreeSpace } from "./drives/FreeSpace";
-import { BatteryLife, batteryLede } from "./battery/Battery";
+import { BatteryHealth, BatteryLife, ChargeBar, batteryLede } from "./battery/Battery";
 import { Lede, LedeBlock, N } from "../components/Lede";
 import { HeatLine, type HeatBand } from "../components/HeatLine";
 
@@ -42,6 +42,7 @@ export interface PartLedeData { say: ReactNode | null }
 /** The lede under a part's head: the sentence, and the heat line under it. */
 function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
   const { say } = usePartLede(id, part);
+  const battery = useAppSelector((c) => c.pc.battery);
   if (!say) return null;
   return (
     <LedeBlock className="part-lede">
@@ -51,6 +52,7 @@ function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
             keeping its room so the tabs under it stay where they are. */}
         <PartHeatLine id={id} part={part} off={tab === "heat"} />
         {id === "ram" && <MemoryBar part={part} />}
+        {id === "battery" && battery && <ChargeBar battery={battery} part={part} />}
       </div>
     </LedeBlock>
   );
@@ -462,8 +464,11 @@ function Specs({ part, id, skip = [] }: { part: Part; id: string; skip?: string[
   const inUnit = useTempText();
   const card = useCard();
   const rows = part.specs.filter(([k]) => !skip.includes(k) && !(id === "ssd" && k === "Other drives"));
+  const gpu = id === "gpu" && (!!card || !!part.driver);
+  if (!rows.length && !gpu && !part.soldered) return null;
   return (
-    <div className="part-specs">
+    <div className="card part-specs">
+      {id === "battery" && <BatteryHealth part={part} />}
       {rows.length > 0 && <dl className="spec-grid">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{inUnit(v)}</dd></div>)}</dl>}
       {id === "gpu" && card && <CardModel model={card.shape.model} source={card.shape.source} />}
       {id === "gpu" && part.driver && <Driver part={part} />}

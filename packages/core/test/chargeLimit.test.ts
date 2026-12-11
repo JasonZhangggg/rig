@@ -33,7 +33,7 @@ const helperRead = (now: string, extra: Record<string, unknown> = { canSet: ["on
 
 describe("the charge limit line", () => {
   it("says charging stops where the battery holds on the charger, whoever made the laptop", () => {
-    expect(chargeLimitView(as("ASUSTeK COMPUTER INC."), { level: 80, state: "plugged", watts: 0 }, [], NOW)).toEqual({ line: "Charging stops at 80% to slow wear" });
+    expect(chargeLimitView(as("ASUSTeK COMPUTER INC."), { level: 80, state: "plugged", watts: 0 }, [], NOW)).toEqual({ line: "Charging stops at 80% to slow wear", stopsAt: 80 });
     // Held at 79-81% for an hour earlier, on battery now.
     const held = day([{ hours: 1, batt: 79 }, { hours: 1, batt: 70, drain: 8 }]);
     expect(chargeLimitView(as("Lenovo"), onBattery, held, NOW)?.line).toBe("Charging stops at 80% to slow wear");
@@ -49,7 +49,7 @@ describe("the charge limit line", () => {
   });
 
   it("takes a Dell or HP firmware's own value, with HP's documented 80%", () => {
-    expect(chargeLimitView(as("HP"), onBattery, onChargerAllDay, NOW, chargeReadOf(helperRead("On")))).toEqual({ line: "Charging stops at 80% to slow wear" });
+    expect(chargeLimitView(as("HP"), onBattery, onChargerAllDay, NOW, chargeReadOf(helperRead("On")))).toEqual({ line: "Charging stops at 80% to slow wear", stopsAt: 80 });
     expect(chargeLimitView(as("Dell Inc."), onBattery, [], NOW, { maker: "dell", now: "on", canSet: true })?.line).toBe("Charging stops short of full to slow wear");
   });
 });
@@ -129,7 +129,7 @@ describe("the charge limit on the PC view", () => {
   it("shows the demo's two laptops: one held at 80%, one on the charger at 100% with its maker's app", async () => {
     const pcs = await new DemoClient().machines();
     const pc = (id: string) => pcs.find((x) => x.id === id)!;
-    expect(pc("demo-comet").battery?.charge).toEqual({ line: "Charging stops at 80% to slow wear" });
+    expect(pc("demo-comet").battery?.charge).toEqual({ line: "Charging stops at 80% to slow wear", stopsAt: 80 });
     expect(pc("demo-pebble").battery?.charge).toMatchObject({ line: "Charges to 100%", offer: { title: "Stop charging at 80%", meta: "Plugged in at 100% most of the time. Set it in MyASUS." } });
     expect(pc("demo-atlas").battery).toBeUndefined();
   });

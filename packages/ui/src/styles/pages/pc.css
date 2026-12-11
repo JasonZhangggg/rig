@@ -254,6 +254,15 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .mem-bar.is-look .mem-bar-track > i { background: var(--look); }
 .mem-bar-said { color: var(--text-2); font: 500 15px/1.2 var(--font); white-space: nowrap; }
 .mem-bar-said > b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* The battery's charge on the same bar, a tick where charging stops when it stops short of full. */
+.batt-track { position: relative; display: block; }
+.batt-track > .mem-bar-track { display: block; }
+.batt-stop { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text-2); }
+/* Its health on the Specs tab: what a full charge holds against new, in words over the bar. */
+.batt-health { display: grid; gap: 10px; padding: 14px 0 8px; }
+.batt-health > .mem-bar-track { max-width: 480px; }
+.batt-health-said { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.4; }
+.batt-health-said > b { color: var(--text); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .mem-bar-track > i { transition: none; } }
 @media (max-width: 760px) {
   .mem-bar { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
@@ -275,9 +284,18 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-split > .part-side { grid-column: span 5; min-width: 0; }
 .fp-main .stage-card.part-stage { background: var(--surface); box-shadow: var(--shadow-card); }
 
-/* Specs: names and values in two columns. */
-.part-specs, .part-driver { display: grid; gap: 16px; max-width: 880px; }
-.spec-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; margin: 0; }
+/* Specs: names and values in a card across the page, in two columns, or one when there's a single row. */
+.part-specs, .part-driver { display: grid; gap: 16px; }
+.part-driver { max-width: 880px; }
+.part-specs .part-driver { max-width: none; }
+.fp-main .card.part-specs { padding: 4px 20px; }
+/* In the card a rule runs between rows, not under the last, as in the tables beside the 3D view. */
+.card.part-specs { container: specs / inline-size; }
+.card.part-specs .spec-grid > div { border-bottom: 0; border-top: 1px solid var(--line); }
+.card.part-specs .spec-grid > div:first-child { border-top: 0; }
+@container specs (min-width: 592px) { .card.part-specs .spec-grid > div:nth-child(2) { border-top: 0; } }
+.part-specs > :last-child:not(.spec-grid) { margin-bottom: 12px; }
+.spec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(280px, calc(50% - 16px)), 1fr)); gap: 0 32px; margin: 0; }
 .spec-grid > div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .spec-grid dt { color: var(--text-2); }
 .spec-grid dd { margin: 0; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }

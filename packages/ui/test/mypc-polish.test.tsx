@@ -133,3 +133,40 @@ describe("Memory's page", () => {
     expect(screen.getByText("2 of 4 slots filled")).toBeTruthy();
   });
 });
+
+describe("The battery's page", () => {
+  async function openBattery(pc: string) {
+    localStorage.setItem("rig.pc", pc);
+    location.hash = "pc";
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Wh battery/ }, { timeout: 10000 }));
+    return screen.findByRole("heading", { level: 1, name: /Wh battery/ });
+  }
+  const fill = (bar: Element) => 100 + parseFloat(/translateX\((-?[\d.]+)%\)/.exec(bar.querySelector<HTMLElement>(".mem-bar-track > i")!.style.transform)![1]);
+
+  it("draws the charge as a bar under its sentence, with what's left beside it", async () => {
+    await openBattery("demo-pebble");
+    const level = Number(/^(\d+)% charged/.exec(document.querySelector(".part-lede .lede")!.textContent!)![1]);
+    const bar = document.querySelector(".part-lede .batt-bar")!;
+    expect(fill(bar)).toBe(level);
+    expect(bar.querySelector(".mem-bar-said")!.textContent).toMatch(/^\d+ Wh left$/);
+    // The sentence says the charge, so the bar isn't read out again.
+    expect(bar.getAttribute("aria-hidden")).toBe("true");
+    // It charges to full, so no tick marks where charging stops.
+    expect(bar.querySelector(".batt-stop")).toBeNull();
+  });
+
+  it("marks where charging stops when it stops short of full", async () => {
+    await openBattery("demo-comet");
+    const stop = document.querySelector<HTMLElement>(".part-lede .batt-bar .batt-stop")!;
+    expect(stop.style.left).toBe("80%");
+  });
+
+  it("shows on Specs how much a full charge holds against new, as a bar over its rows", async () => {
+    await openBattery("demo-pebble");
+    fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    const health = screen.getByRole("region", { name: "Battery health" });
+    expect(health.textContent).toBe("Holds 66.8 Wh of 75 Wh, 89% of new.");
+    expect(fill(health)).toBe(89);
+  });
+});

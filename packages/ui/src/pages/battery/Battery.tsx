@@ -4,7 +4,7 @@
 // usual review. Desktops have none.
 
 import { useState } from "react";
-import { fixSteps, perHourText, sleepCause, sleepMeta, sleepTitle, sleepWhen, type BatterySaver, type BatteryView, type ChargeOffer, type HelperStep, type PreviewReply, type SleepView, type StepOutcome } from "@rig/core";
+import { fixSteps, perHourText, sleepCause, sleepMeta, sleepTitle, sleepWhen, type BatterySaver, type BatteryView, type ChargeOffer, type HelperStep, type Part, type PreviewReply, type SleepView, type StepOutcome } from "@rig/core";
 import { StepCard } from "../../components/change";
 import { Row, Rows } from "../../components/Rows";
 import { N } from "../../components/Lede";
@@ -23,6 +23,50 @@ export function batteryLede(b: BatteryView): PartLedeData {
   const [before, after] = t ? t.text.split(t.figure!) : [];
   // Last night's sleep is said once, on its row under Battery life, where it can be acted on.
   return { say: <><N tick={b.level} tone={b.level <= 15 && "look"}>{b.level}%</N> charged.{how && <> <span>{how}</span>.</>}{t && <> {before}<N>{t.figure}</N>{after}.</>}</> };
+}
+
+/** "66.8 Wh (89%)", the Capacity now row: what a full charge holds now, and that as a share of new. */
+function capacityOf(part: Part) {
+  const m = /^([\d.]+) Wh \((\d+)%\)$/.exec(part.specs.find(([k]) => k === "Capacity now")?.[1] ?? "");
+  return m ? { wh: parseFloat(m[1]), share: Number(m[2]) } : null;
+}
+
+/**
+ * Under the battery's sentence, the charge as a bar along all of it, what that holds beside it, and a tick where
+ * charging stops when it stops short of full. The sentence says the charge, so a screen reader hears it there, once.
+ */
+export function ChargeBar({ battery, part }: { battery: BatteryView; part: Part }) {
+  if (battery.level == null) return null;
+  const level = Math.max(0, Math.min(100, battery.level));
+  const full = capacityOf(part)?.wh;
+  const stops = battery.charge?.stopsAt;
+  return (
+    <div className={`mem-bar batt-bar${level <= 15 ? " is-look" : ""}`} aria-hidden="true">
+      <span className="batt-track">
+        <span className="mem-bar-track"><i style={{ transform: `translateX(${level - 100}%)` }} /></span>
+        {stops != null && stops < 100 && <b className="batt-stop" style={{ left: `${stops}%` }} />}
+      </span>
+      {/* On battery, what's left; on the charger, what it holds of a full charge. */}
+      {full != null && (battery.state === "discharging"
+        ? <span className="mem-bar-said"><b>{Math.round((full * level) / 100)} Wh</b> left</span>
+        : <span className="mem-bar-said"><b>{Math.round((full * level) / 100)}</b> / {Math.round(full)} Wh</span>)}
+    </div>
+  );
+}
+
+/** On the battery's Specs tab, how much a full charge holds now against new, as a bar, before its rows. */
+export function BatteryHealth({ part }: { part: Part }) {
+  const cap = capacityOf(part);
+  if (!cap) return null;
+  const design = /^(\d+) Wh battery$/.exec(part.name)?.[1];
+  return (
+    <section className="batt-health" aria-label="Battery health">
+      <p className="batt-health-said">
+        Holds <b className="num">{cap.wh} Wh</b>{design && <> of {design} Wh</>}, <b className="num">{cap.share}%</b> of new.
+      </p>
+      <span className="mem-bar-track" aria-hidden="true"><i style={{ transform: `translateX(${Math.min(100, cap.share) - 100}%)` }} /></span>
+    </section>
+  );
 }
 
 /** The Battery life tab: what drained it today, and ways to make it last longer. */
