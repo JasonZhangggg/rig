@@ -11,7 +11,7 @@ import { toComposer } from "./ProposalCard";
 /** check: opens that check's dialog instead of asking. */
 export interface Starter { q: string; why: string; part?: string; topic?: string; check?: "network" }
 
-const askPath = "M4 5h12v8H9l-4 3v-3H4z";
+export const askPath = "M4 5h12v8H9l-4 3v-3H4z";
 
 const partOf = (i: Issue) => i.part ?? (i.id.startsWith("vol-") ? "ssd" : undefined);
 

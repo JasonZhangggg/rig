@@ -207,7 +207,15 @@
 .safety-verdict.is-look::before { background: var(--look); }
 .safety-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
 .safety-foot p { margin: 0; font-size: 13px; }
+/* The quiet Ask, in ink with the chat's mark, its words lined up with the rows above. */
 .safety-ask { margin-left: calc(-1 * var(--hang)); }
+.safety-ask svg { width: 16px; height: 16px; }
+/* Each row's state as a dot beside its title: green when fine, terracotta when it needs a look, an empty ring when Rig
+   couldn't read it. Unlike a timeline, nothing joins them: they are four separate things. */
+.safety .rows > .row { padding-left: 20px; }
+.safety .rows > .row::before { content: ""; position: absolute; top: 20px; left: 0; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; background: var(--good-mark); }
+.safety .rows > .row.mark-look::before { background: var(--look); }
+.safety .rows > .row.mark-hollow::before { border: 1.5px solid var(--text-3); background: transparent; }
 
 /* ---------- Manuals tab ----------
    The Manuals title and the search on one line; the pages that match open under them, above the list. */
