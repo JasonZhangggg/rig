@@ -78,7 +78,7 @@ describe("Settings", () => {
     const notes = await section("Notifications");
     expect(jumps).toHaveLength(1);
     expect(jumps[0][0]).toBe(notes.id);
-    // A jump, not a glide: no smooth scrolling.
+    // Picked without a click (Enter or Space give no click count): a jump, not a glide.
     expect(jumps[0][1]).toEqual({ block: "start" });
     expect(document.activeElement).toBe(within(notes).getByRole("heading", { level: 2, name: "Notifications" }));
     expect(screen.getByRole("navigation", { name: "Settings sections" }).querySelector('[aria-current="location"]')?.textContent).toBe("Notifications");

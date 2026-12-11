@@ -155,3 +155,23 @@ describe("switching PCs", () => {
     expect(shell().hasAttribute("data-swap")).toBe(false);
   });
 });
+
+describe("Settings' sections", () => {
+  afterEach(() => { delete document.documentElement.dataset.motion; Element.prototype.scrollIntoView = () => {}; });
+
+  it("scrolls to a section clicked in the sidebar, and jumps by keyboard or with reduced motion", async () => {
+    const jumps: (ScrollIntoViewOptions | boolean | undefined)[] = [];
+    Element.prototype.scrollIntoView = function (o?: ScrollIntoViewOptions | boolean) { jumps.push(o); };
+    location.hash = "settings";
+    render(<RigApp client={new DemoClient()} />);
+    const nav = within(await screen.findByRole("navigation", { name: "Settings sections" }));
+    await screen.findByRole("region", { name: "About" });
+    jumps.length = 0;
+    // A click (detail 1, as a mouse or a tap gives it) glides; Enter or Space on the button (detail 0) jumps.
+    fireEvent.click(nav.getByRole("button", { name: "About" }), { detail: 1 });
+    fireEvent.click(nav.getByRole("button", { name: "Units" }), { detail: 0 });
+    document.documentElement.dataset.motion = "reduce";
+    fireEvent.click(nav.getByRole("button", { name: "Account" }), { detail: 1 });
+    expect(jumps).toEqual([{ block: "start", behavior: "smooth" }, { block: "start" }, { block: "start" }]);
+  });
+});

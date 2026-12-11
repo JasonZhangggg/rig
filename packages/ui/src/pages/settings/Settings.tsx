@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useActions, useMachineWord, useUI } from "../../state";
+import { reducedMotion } from "../../appearance";
 import {
   introOf, onFocusSection, onSectionInView, sectionAnchor, sectionInView, setSectionInView, settingsSections,
   takeFocusSection, type SettingsSectionDef,
@@ -19,7 +20,7 @@ const READ_LINE = 140;
 
 /**
  * Settings is one page that scrolls, every section on it in order. The sidebar turns into the list of sections while
- * Settings is open and marks the one in view; picking one jumps straight to it, with the keyboard on its title. A
+ * Settings is open and marks the one in view; picking one takes the page to it, with the keyboard on its title. A
  * section's address ("#settings/ai", from Ctrl K or a link) opens Settings there.
  */
 export function Settings() {
@@ -29,19 +30,21 @@ export function Settings() {
   const sub = ui.route === "settings" ? ui.sub : null;
   // A section jumped to stays marked until the person scrolls on their own, even when the page can't bring it to the top.
   const held = useRef(false);
-  const jump = (id: string) => {
+  // A click in the sidebar scrolls there, so the long way down reads as the way down; the keyboard, Ctrl K, a link and
+  // opening on a section jump straight there.
+  const jump = (id: string, glide = false) => {
     const el = document.getElementById(sectionAnchor(id));
     if (!el) return;
     held.current = true;
     setSectionInView(id);
-    el.scrollIntoView({ block: "start" });
+    el.scrollIntoView(glide && !reducedMotion() ? { block: "start", behavior: "smooth" } : { block: "start" });
     el.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
   };
   const jumpTo = useRef(jump);
   jumpTo.current = jump;
   useEffect(() => {
     // Picked from Ctrl K or the sidebar while Settings is open: jump here.
-    return onFocusSection((id) => jumpTo.current(id));
+    return onFocusSection((id, glide) => jumpTo.current(id, glide));
   }, []);
   // Opened on a section, or sent to one by a link: once the shell has put the page at its top, jump to it.
   useEffect(() => {
