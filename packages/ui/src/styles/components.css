@@ -348,8 +348,12 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .toast .btn { height: 32px; padding: 0 12px; border: 0; background: transparent; color: var(--accent); font-weight: 600; }
 .toast .btn:not(:disabled):active { background: color-mix(in srgb, currentColor 20%, transparent); }
 @media (hover: hover) and (pointer: fine) { .toast .btn:not(:disabled):hover { background: color-mix(in srgb, currentColor 14%, transparent); } }
-/* While a dialog is open the toast sits at the top, so it never covers the dialog's buttons. */
-body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom: auto; }
+/* While a dialog is open the toast sits at the top, so it never covers the dialog's buttons. It fades in at its new
+   place each time it moves, rather than jumping across the screen; a dialog that is only fading out doesn't count. */
+.toast:not([data-closing]) { animation: toast-at 160ms var(--ease-out); }
+body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom: auto; animation-name: toast-at-top; }
+@keyframes toast-at { from { opacity: 0; } }
+@keyframes toast-at-top { from { opacity: 0; } }
 /* On a phone its button is a full finger's height. */
 @media (max-width: 760px) {
   /* Across the screen, so its words get the full width instead of half of it. */

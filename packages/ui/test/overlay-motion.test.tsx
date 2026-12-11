@@ -130,5 +130,13 @@ describe("Leaving", () => {
     expect(calm.map((r) => r.decls.animation ?? r.decls["animation-name"])).toEqual(["none", "fade-out"]);
   });
 
+  // With a dialog open the toast jumped from the bottom of the window to the top in one frame.
+  it("fades the toast in at the top as a dialog opens, and doesn't hold it there while one only fades out", () => {
+    const c = rules("components.css");
+    const top = c.find((r) => r.sel === "body:has(.scrim:not([data-closing])) .toast")?.decls;
+    expect(top).toMatchObject({ bottom: "auto", "animation-name": "toast-at-top" });
+    expect(c.find((r) => r.sel === ".toast:not([data-closing])")?.decls.animation).toMatch(/^toast-at 160ms/);
+    expect(keyframes("components.css", "toast-at-top")).not.toMatch(/scale|translate/);
+  });
 });
 
