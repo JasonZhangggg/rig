@@ -171,6 +171,15 @@ describe("weekEvenings", () => {
     expect(weekEvenings(windows("2026-11-16T13:00", "2026-11-16T15:00", game("Hades II", 70)), ctx()).days[5].sessions).toEqual([]);
   });
 
+  it("counts the whole day from 6 AM when asked, a late night still with the day it started in", () => {
+    const pts = [...windows("2026-11-16T13:00", "2026-11-16T15:00", game("Hades II", 70)), ...windows("2026-11-16T23:00", "2026-11-17T01:00", game("TFT", 60))];
+    const e = weekEvenings(pts, ctx(), 6);
+    expect(e.opens).toBe(6);
+    expect(e.days[5].sessions.map((s) => [s.game, s.start, s.hours])).toEqual([["Hades II", 7, 2], ["TFT", 17, 2]]);
+    expect(e.hours).toBe(4);
+    expect(weekEvenings(pts, ctx()).hours).toBe(2);
+  });
+
   it("marks a laptop session hot when the processor nears its limit", () => {
     const pts = windows("2026-11-16T19:00", "2026-11-16T20:00", { busy: true, cpu: 91, gpu: null });
     const [s] = weekEvenings(pts, ctx({ kind: "laptop" })).days[5].sessions;

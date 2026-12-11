@@ -136,17 +136,18 @@ export type SessionKind = "played" | "hot" | "background";
  * A stretch of busy history windows in one evening. Windows join when the
  * gap between them is at most one quiet window, and a game's stretches join
  * into one sitting across a break of up to SITTING_GAP_MS. Windows of Windows'
- * own screens, like the lock screen, are no game. An evening runs from 6 PM to
- * 6 AM the next morning, so a session past midnight stays with the evening
- * it started in, and one already running at 6 PM counts from 6 PM.
+ * own screens, like the lock screen, are no game. A day's play opens at 6 PM
+ * for its evening or 6 AM for the whole day (`PlayFrom`) and runs to 6 AM the
+ * next morning, so a session past midnight stays with the day it started in,
+ * and one already running when the day opens counts from then.
  */
 export interface EveningSession {
   /** The busy stretch's first and last moment, milliseconds since epoch, before clipping to the evening. */
   from: number;
   to: number;
-  /** Hours after 6 PM that the session reached the evening: 0 when it was already running at 6 PM. Past 6 when it started after midnight. */
+  /** Hours after the day opened (WeekEvenings.opens) that the session reached it: 0 when it was already running then. */
   start: number;
-  /** Hours of the session inside the evening. */
+  /** Hours of the session inside the day. */
   hours: number;
   /** The game that ran in the most windows, or null when none did. */
   game: string | null;
@@ -161,14 +162,18 @@ export interface EveningDay {
 }
 
 export interface WeekEvenings {
+  /** The hour each day's play is counted from: 18 for evenings, 6 for the whole day. It runs to 6 AM the next morning. */
+  opens: PlayFrom;
   /** Seven local days, oldest first, the last one today. */
   days: EveningDay[];
   /** Hours of played and hot sessions. Background tasks are left out. */
   hours: number;
 }
 
-const EVENING_FROM = 18;
-const EVENING_TO = 24 + 6;
+/** Where a day's play starts: the evening, from 6 PM, or the whole day, from 6 AM. */
+export type PlayFrom = 18 | 6;
+/** Every day's play ends at 6 AM the next morning, so a late night stays with the day it started in. */
+const DAY_CLOSES = 24 + 6;
 
 /** The windows `keep` picks, oldest first, grouped into stretches: each window joins the last when at most one other window lies between them. */
 export function windowRuns(points: readonly HistoryPoint[], keep: (p: HistoryPoint) => boolean): HistoryPoint[][] {
@@ -210,11 +215,11 @@ function sittings(sessions: readonly EveningSession[]): EveningSession[] {
   return out;
 }
 
-export function weekEvenings(points: readonly HistoryPoint[], ctx: InsightContext): WeekEvenings {
+export function weekEvenings(points: readonly HistoryPoint[], ctx: InsightContext, opens: PlayFrom = 18): WeekEvenings {
   const runs = windowRuns(points.map(asPlayed), (p) => p.busy && p.t <= ctx.now);
   const days = week(ctx).map((d): EveningDay => {
-    const open = fromWall(d * DAY + EVENING_FROM * HOUR, ctx.offset);
-    const close = fromWall(d * DAY + EVENING_TO * HOUR, ctx.offset);
+    const open = fromWall(d * DAY + opens * HOUR, ctx.offset);
+    const close = fromWall(d * DAY + DAY_CLOSES * HOUR, ctx.offset);
     const sessions = runs.flatMap((run): EveningSession[] => {
       const from = run[0].t;
       const to = Math.min(run[run.length - 1].t + HISTORY_WINDOW_MS, ctx.now);
@@ -227,7 +232,7 @@ export function weekEvenings(points: readonly HistoryPoint[], ctx: InsightContex
     return { day: fromWall(d * DAY, ctx.offset), sessions: sittings(sessions) };
   });
   const hours = days.flatMap((d) => d.sessions).filter((s) => s.kind !== "background").reduce((n, s) => n + s.hours, 0);
-  return { days, hours };
+  return { opens, days, hours };
 }
 
 // ----- Fans -----
