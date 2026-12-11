@@ -4,6 +4,7 @@ import { knownNative, nativeDoes, nativeOf, nativeOwnDoes, NativeWhat } from "./
 import { stale } from "./order";
 import { ClaudeSays, CommandList, Fact, GlanceFrame, NativeSays, Printed, RecipeSays, Scripts, TouchGlance, Untied } from "./parts";
 import { ResultView } from "./Result";
+import { showAboveDock } from "./Settle";
 import { DiffTable } from "../common";
 import { headline, redBack, redKind, redReasons, redWords, riskLine, runCommands, touchName, undoPlan, type RedKind } from "./words";
 
@@ -227,6 +228,8 @@ function AmberCard(p: TierProps) {
       return;
     }
     foot.current?.focus({ preventScroll: true });
+    // The scripts open above the foot: Back and Apply come up into view once the card has grown.
+    showAboveDock(foot.current);
     const t = setTimeout(() => setArmed(true), 500);
     return () => clearTimeout(t);
   }, [reviewing]);

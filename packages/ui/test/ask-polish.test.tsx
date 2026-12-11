@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import postcss from "postcss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActivityStep, Proposal } from "@rig/core";
@@ -178,5 +178,36 @@ describe("a change card changing size", () => {
     rerender(<ChangeCards proposal={p} previews={p.previews} pcName="Atlas" canApply onReviewFixes={vi.fn()} onDecline={vi.fn()} onCommandStep={vi.fn()} onSteps={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Show what runs" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Changes a registry value" }).closest(".settle")).toBe(place);
+  });
+});
+
+describe("reviewing a change in Ask", () => {
+  afterEach(() => { vi.restoreAllMocks(); document.querySelector(".chat-dock")?.remove(); });
+  const settled = () => act(() => new Promise<void>((r) => { setTimeout(r, 300); }));
+
+  it("brings Back and Apply up above the message box once the scripts have opened", async () => {
+    const dock = document.body.appendChild(Object.assign(document.createElement("div"), { className: "chat-dock" }));
+    vi.spyOn(dock, "getBoundingClientRect").mockReturnValue({ top: 760 } as DOMRect);
+    const scroll = vi.fn();
+    window.scrollBy = scroll as typeof window.scrollBy;
+    const p = demoProposal(card("registry"));
+    show(p);
+    fireEvent.click(screen.getByRole("button", { name: "Show what runs" }));
+    const foot = screen.getByRole("group", { name: "Apply this change?" });
+    // The card grew under the box: its foot ends 140px below the box's top.
+    vi.spyOn(foot, "getBoundingClientRect").mockReturnValue({ bottom: 900 } as DOMRect);
+    expect(scroll).not.toHaveBeenCalled();
+    await settled();
+    expect(scroll).toHaveBeenCalledWith({ top: 156, behavior: "smooth" });
+  });
+
+  it("leaves the page where it is when Apply is already in view", async () => {
+    const scroll = vi.fn();
+    window.scrollBy = scroll as typeof window.scrollBy;
+    show(demoProposal(card("registry")));
+    fireEvent.click(screen.getByRole("button", { name: "Show what runs" }));
+    vi.spyOn(screen.getByRole("group", { name: "Apply this change?" }), "getBoundingClientRect").mockReturnValue({ bottom: 300 } as DOMRect);
+    await settled();
+    expect(scroll).not.toHaveBeenCalled();
   });
 });

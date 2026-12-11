@@ -36,3 +36,19 @@ export function Settle({ children }: { children: ReactNode }) {
   }, []);
   return <div ref={box} className="settle"><div>{children}</div></div>;
 }
+
+/**
+ * Once a card has settled at its new size, scrolls just enough that `el`, like the foot with Apply, sits above Ask's
+ * message box rather than behind it. Nothing scrolls when it's already in view.
+ */
+export function showAboveDock(el: HTMLElement | null) {
+  if (!el) return;
+  const still = reducedMotion();
+  setTimeout(() => {
+    if (!el.isConnected) return;
+    const dock = document.querySelector<HTMLElement>(".chat-dock");
+    const floor = Math.min(window.innerHeight, dock?.getBoundingClientRect().top ?? Infinity) - 16;
+    const over = el.getBoundingClientRect().bottom - floor;
+    if (over > 0) window.scrollBy({ top: over, behavior: still ? "auto" : "smooth" });
+  }, still ? 0 : SETTLE_MS);
+}
