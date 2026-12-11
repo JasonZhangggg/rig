@@ -26,7 +26,7 @@ export function batteryLede(b: BatteryView): PartLedeData {
 }
 
 /** "66.8 Wh (89%)", the Capacity now row: what a full charge holds now, and that as a share of new. */
-function capacityOf(part: Part) {
+export function capacityOf(part: Part) {
   const m = /^([\d.]+) Wh \((\d+)%\)$/.exec(part.specs.find(([k]) => k === "Capacity now")?.[1] ?? "");
   return m ? { wh: parseFloat(m[1]), share: Number(m[2]) } : null;
 }

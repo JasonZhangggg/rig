@@ -29,7 +29,7 @@ import { gpuStage, useCard } from "./gpu/gpuStage";
 import { CardModel } from "./gpu/CardPick";
 import { DriveList, drivesLine } from "./drives/StorageMap";
 import { FreeSpace } from "./drives/FreeSpace";
-import { BatteryHealth, BatteryLife, ChargeBar, batteryLede } from "./battery/Battery";
+import { BatteryHealth, BatteryLife, ChargeBar, batteryLede, capacityOf } from "./battery/Battery";
 import { Lede, LedeBlock, N } from "../components/Lede";
 import { HeatLine, type HeatBand } from "../components/HeatLine";
 
@@ -511,7 +511,9 @@ function specRows(part: Part, id: string, inUnit: (v: string) => string, skip: s
 function Specs({ part, id, skip = [] }: { part: Part; id: string; skip?: string[] }) {
   const inUnit = useTempText();
   const card = useCard();
-  const rows = part.specs.filter(([k]) => !skip.includes(k) && !(id === "ssd" && k === "Other drives"));
+  // The battery's health line above the rows already says what a full charge holds, so its row goes.
+  const said = id === "battery" && capacityOf(part) ? ["Capacity now"] : [];
+  const rows = part.specs.filter(([k]) => !skip.includes(k) && !said.includes(k) && !(id === "ssd" && k === "Other drives"));
   const gpu = id === "gpu" && (!!card || !!part.driver);
   if (!rows.length && !gpu && !part.soldered) return null;
   return (

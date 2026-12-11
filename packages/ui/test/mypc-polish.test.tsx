@@ -168,6 +168,9 @@ describe("The battery's page", () => {
     const health = screen.getByRole("region", { name: "Battery health" });
     expect(health.textContent).toBe("Holds 66.8 Wh of 75 Wh, 89% of new.");
     expect(fill(health)).toBe(89);
+    // The sentence says the capacity, so the rows below don't say it again.
+    expect(screen.queryByText("Capacity now")).toBeNull();
+    expect(screen.getByText("Cycles")).toBeTruthy();
   });
 });
 
