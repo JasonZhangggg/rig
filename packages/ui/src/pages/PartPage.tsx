@@ -180,6 +180,7 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
       {tabs.map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} onClick={() => pickTabBy(t)}>{l}</button>)}
     </div>
   );
+  const body = useTabFade(tab);
   const big = (id === "gpu" && tab === "ports") || (id === "motherboard" && (tab === "slots" || tab === "cables")) || SOLO[id] === tab;
   const thumb = THUMB.has(id) && !big;
   return (
@@ -187,13 +188,33 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
       <PartHead part={part} id={id} thumb={thumb} canThumb={THUMB.has(id)} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
       <PartLede id={id} part={part} tab={tab} />
       {tabs.length > 1 && tabList}
-      <div className="part-body" role="tabpanel" aria-label={tabs.find(([t]) => t === tab)?.[1]}>
+      <div ref={body} className="part-body" role="tabpanel" aria-label={tabs.find(([t]) => t === tab)?.[1]}>
         {/* A tab whose body has no heading of its own gets one for moving by headings, named as its tab is. */}
         {UNTITLED.has(tab) && <h2 className="sr-only">{tabs.find(([t]) => t === tab)?.[1]}</h2>}
         <TabBody id={id} part={part} tab={tab} ideas={ideas} ups={ups} onTab={pickTabBy} />
       </div>
     </div>
   );
+}
+
+/**
+ * A new tab's body fades in quickly, so the swap reads as one change rather than a cut. A 3D view that stays from one
+ * tab to the next (the board's Slots and Cables) stays still; only what changed beside it fades.
+ */
+function useTabFade(tab: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  const was = useRef({ tab, stage: null as Element | null });
+  useEffect(() => {
+    const el = ref.current;
+    const stage = el?.querySelector(".part-stage") ?? null;
+    const before = was.current;
+    was.current = { tab, stage };
+    if (!el || before.tab === tab || reducedMotion() || typeof el.animate !== "function") return;
+    const kept = stage !== null && stage === before.stage;
+    const changed = kept ? el.querySelectorAll(":scope > :not(.part-split), :scope > .part-split > :not(.part-stage)") : el.children;
+    for (const c of changed) c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "ease-out" });
+  });
+  return ref;
 }
 
 /** The head: back to every part, what it is, its name, its one verdict, and for some a small picture of it. */

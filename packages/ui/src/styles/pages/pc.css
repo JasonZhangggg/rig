@@ -195,6 +195,17 @@
    Head: back to all parts, what it is, its name, its one verdict, and for some a small picture. Then three figures
    across, the tabs, and the tab's body. The big 3D view only on the board's Slots and Cables and the card's Ports. */
 .part-page { gap: 20px; }
+/* Opening a part: its head, sentence, tabs and body rise in one after another, as Home's tiles do. A part opened from
+   another part keeps the page, so this runs only when the page opens. */
+@media (prefers-reduced-motion: no-preference) {
+  .part-page > * { animation: part-in 220ms var(--ease-out) both; }
+  .part-page > :nth-child(2) { animation-delay: 40ms; }
+  .part-page > :nth-child(3) { animation-delay: 80ms; }
+  .part-page > :nth-child(n + 4) { animation-delay: 120ms; }
+  /* The sentence comes in with its block, not again on its own. */
+  .part-page .part-lede .lede { animation: none; }
+}
+@keyframes part-in { from { opacity: 0; translate: 0 6px; } }
 /* Its words start at the top on every part, so All parts and the name sit at one height whether or not the part has
    a picture beside them, and moving from part to part doesn't shift them. */
 .part-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px 32px; padding-bottom: 4px; }
