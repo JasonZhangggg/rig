@@ -19,6 +19,8 @@ export interface DemoAiOptions {
   /** How long a pretend check takes, and how long after MCP is chosen Claude connects. Tests make these short. */
   checkMs?: number;
   connectMs?: number;
+  /** When given, Claude connects once this settles instead of after connectMs, so a test can look before it does. */
+  connectWhen?: Promise<unknown>;
   /** How long after the sign-in or the installer opens Claude Code reads as signed in or installed. */
   signInMs?: number;
   /** "missing" starts the demo with Claude Code not installed. */
@@ -61,18 +63,20 @@ export function createDemoAi(opts: DemoAiOptions = {}): { host: AiHost; ai: RigA
   const listeners = new Set<() => void>();
   const changed = () => listeners.forEach((f) => f());
   let timers: ReturnType<typeof setTimeout>[] = [];
+  let waiting = false;
   let n = 0;
 
   const modeNow = (): AiMode | null => { const m = store.getItem(MODE); return isAiMode(m) ? m : null; };
 
   const disconnect = () => {
+    waiting = false;
     timers.forEach(clearTimeout);
     timers = [];
     if (peers.length) { peers = []; changed(); }
   };
   /** Claude Desktop connects, looks over the PC, then proposes a fix. Nothing changes until it's approved in Rig. */
   const connect = () => {
-    if (!desk || peers.length || timers.length) return;
+    if (!desk || peers.length || timers.length || waiting) return;
     const peer = "demo-peer";
     const at = (ms: number, f: () => void) => { timers.push(setTimeout(f, ms)); };
     const add = (a: Omit<McpActivity, "id" | "peer" | "app" | "at">) => {
@@ -80,15 +84,20 @@ export function createDemoAi(opts: DemoAiOptions = {}): { host: AiHost; ai: RigA
       changed();
     };
     const card = demoCards.find((c) => c.key === "registry")!;
-    at(connectMs, () => { peers = [{ id: peer, app: DEMO_MCP_APP, since: new Date().toISOString() }]; changed(); });
-    at(connectMs + 900, () => add({ tool: "read_pc", text: "Looked at your temperatures, fans and startup apps" }));
-    at(connectMs + 1800, () => add({ tool: "search_manuals", text: "Searched your motherboard's manual for the clock settings" }));
-    at(connectMs + 2800, () => add({
-      tool: "propose_change", text: `Proposed a change: ${card.title}`,
-      // Rig can't see what else Claude read, so every change from a Claude app is treated as after outside text.
-      proposal: { ...demoProposal(card, `demo-mcp-${++n}`), tainted: true, previews: [demoPreview(card, true)] },
-    }));
-    at(connectMs + 3400, () => { timers = []; });
+    const run = (after: number) => {
+      at(after, () => { peers = [{ id: peer, app: DEMO_MCP_APP, since: new Date().toISOString() }]; changed(); });
+      at(after + 900, () => add({ tool: "read_pc", text: "Looked at your temperatures, fans and startup apps" }));
+      at(after + 1800, () => add({ tool: "search_manuals", text: "Searched your motherboard's manual for the clock settings" }));
+      at(after + 2800, () => add({
+        tool: "propose_change", text: `Proposed a change: ${card.title}`,
+        // Rig can't see what else Claude read, so every change from a Claude app is treated as after outside text.
+        proposal: { ...demoProposal(card, `demo-mcp-${++n}`), tainted: true, previews: [demoPreview(card, true)] },
+      }));
+      at(after + 3400, () => { timers = []; });
+    };
+    if (!opts.connectWhen) return run(connectMs);
+    waiting = true;
+    void opts.connectWhen.then(() => { if (!waiting) return; waiting = false; run(0); });
   };
 
   const keyStatus = async (): Promise<AiStatus> => {
