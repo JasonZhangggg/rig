@@ -31,7 +31,9 @@ describe("no PCs yet", () => {
   });
 
   it("shows the PC once its app signs in, with no reload", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // Every timer, not only the date the setup fakes, so the PC list's polling can be run ahead.
+    const now = Date.now();
+    vi.useRealTimers(); vi.useFakeTimers({ shouldAdvanceTime: true, now });
     const client = new NewAccount();
     render(<RigApp client={client} requireAccount />);
     await screen.findByText("No PCs yet.");
