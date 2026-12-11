@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ChatMessage } from "@rig/core";
 import { useActions, useData, useStillPC, useTempText } from "../state";
 import { RecordingCard } from "./logs/RecordingCard";
@@ -110,6 +110,7 @@ function useArrivals(chat: ChatMessage[]): ReadonlySet<string> {
 function useStickToBottom(chat: ChatMessage[], answering: boolean) {
   const stick = useRef(true);
   const seen = useRef(0);
+  const room = useRef<[HTMLElement, number] | null>(null);
   useEffect(() => {
     const page = () => document.scrollingElement ?? document.documentElement;
     const on = () => { const el = page(); stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140; };
@@ -127,8 +128,10 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean) {
     const you = [...document.querySelectorAll<HTMLElement>(".thread .msg.you")].pop();
     if (you) {
       const below = el.scrollHeight - el.scrollTop - el.clientHeight;
-      const room = parseFloat(getComputedStyle(you).scrollMarginTop) || 0;
-      if (you.getBoundingClientRect().top - below < room) {
+      // The question's margin is read once a question, not on every word of the answer.
+      if (room.current?.[0] !== you) room.current = [you, parseFloat(getComputedStyle(you).scrollMarginTop) || 0];
+      const [, margin] = room.current;
+      if (you.getBoundingClientRect().top - below < margin) {
         you.scrollIntoView({ block: "start" });
         stick.current = false;
         return;
@@ -138,7 +141,11 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean) {
   }, [chat.length, last?.text, last?.activity?.length, last?.steps, last?.sources, last?.proposal, last?.script, last?.restart, answering]);
 }
 
-function Message({ m, last, fresh }: { m: ChatMessage; last: boolean; fresh: boolean }) {
+/**
+ * One message. While Rig writes, only the message being written is a new object, so the ones above it, change cards
+ * and all, aren't drawn again for every word.
+ */
+const Message = memo(function Message({ m, last, fresh }: { m: ChatMessage; last: boolean; fresh: boolean }) {
   const inUnit = useTempText();
   const isNew = fresh ? " is-new" : "";
   // Who said it, for a screen reader: the bubble's place and color say it on screen.
@@ -162,7 +169,7 @@ function Message({ m, last, fresh }: { m: ChatMessage; last: boolean; fresh: boo
       </div>
     </div>
   );
-}
+});
 
 /**
  * What a screen reader hears while Rig answers: once when it starts, once when it's done, not every word as it streams
