@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import type { EveningDay, EveningSession, WeekEvenings } from "@rig/core";
 import { useMarks, type TipContent } from "../../components/Tip";
 import { CardHead, EmptyNote, clockSpan, hours, longWeekday, useBox, useGrowOnce, useLeads, weekday } from "./parts";
@@ -13,7 +13,19 @@ export interface EveningsOptions {
 }
 
 const HOUR = 3_600_000;
-const sixPm = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(new Date(2000, 0, 1, 18));
+const hourFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric" });
+const sixPm = hourFmt.format(new Date(2000, 0, 1, 18));
+
+/** The clock runs at least six hours past 6 PM and stretches to the latest sitting, up to 6 AM. */
+const MIN_HOURS = 6;
+const MAX_HOURS = 12;
+/** The fewest pixels between two named hours, room for "6 PM" beside the next, and the steps between named hours. */
+const TICK_PX = 44;
+const TICK_STEPS = [1, 2, 3, 6];
+/** An hour of the evening on the clock: "6 PM" where it starts, then the bare hour. */
+const clock = (h: number) => (h === 18 ? sixPm : h === 24 ? hourFmt.format(new Date(2000, 0, 1, 0)) : hourFmt.formatToParts(new Date(2000, 0, 1, h % 24)).find((x) => x.type === "hour")?.value ?? "");
+/** Hours after 6 PM where midnight falls: past it, the lanes are shaded as late night. */
+const MIDNIGHT = 6;
 
 /** A game's initials ("BG" for Baldur's Gate 3), so the badge stays two letters at most. */
 export const initials = (game: string) => game.split(/[\s-]+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
@@ -25,23 +37,14 @@ const ranFor = (h: number) => (h < 1 ? `${Math.max(1, Math.round(h * 60))} min` 
 /** A background task shorter than this is left off the chart: a few minutes of an update isn't worth a mark. */
 const SLIVER = 1 / 3;
 
-/**
- * One stretch of an evening's bar: a game's hours that evening, every sitting added up, or the background tasks.
- * `top` is the week's most played game, the chart's one blue.
- */
-interface Part { name: string; game: string | null; hours: number; hot: boolean; background: boolean; top: boolean }
-
-/** One sitting in an evening, as the card gives it: the part it adds to, from when to when, and for how long. */
-interface Sitting { part: Part; from: number; to: number; hours: number }
+/** One sitting on an evening's clock. `top` is the week's most played game, the chart's one blue. */
+interface Sitting { name: string; game: string | null; start: number; hours: number; from: number; to: number; hot: boolean; background: boolean; top: boolean }
 
 interface Evening {
   day: number;
   /** The last evening shown is today's, named "Today" as Home's other charts name it. */
   today: boolean;
-  /** Games longest first, then the background tasks, the order they sit in the bar and are named in its words. */
-  parts: Part[];
-  played: number;
-  /** The evening's sittings in the order they ran, for the card: the bar adds them up and has no clock. */
+  /** In the order they ran. */
   sittings: Sitting[];
 }
 
@@ -53,52 +56,40 @@ function weekGames(days: readonly EveningDay[]): { name: string; hours: number }
 }
 
 function eveningOf(d: EveningDay, top: string | undefined, today: boolean): Evening {
-  const by = new Map<string, Part>();
-  for (const s of d.sessions) {
-    const background = s.kind === "background";
-    const name = whatRan(s);
-    const was = by.get(name) ?? { name, game: s.game, hours: 0, hot: false, background, top: !background && name === top };
-    by.set(name, { ...was, hours: was.hours + s.hours, hot: was.hot || s.kind === "hot" });
-  }
-  const parts = [...by.values()].sort((a, b) => Number(a.background) - Number(b.background) || b.hours - a.hours);
   // The hours past 6 PM as a moment, the same way weekEvenings counts them.
   const at = (h: number) => d.day + (18 + h) * HOUR;
-  return {
-    day: d.day,
-    today,
-    parts,
-    played: parts.filter((p) => !p.background).reduce((n, p) => n + p.hours, 0),
-    sittings: [...d.sessions].sort((a, b) => a.start - b.start).map((s) => ({ part: by.get(whatRan(s))!, from: at(s.start), to: at(s.start + s.hours), hours: s.hours })),
-  };
+  const sittings = [...d.sessions].sort((a, b) => a.start - b.start).map((s): Sitting => {
+    const background = s.kind === "background";
+    return { name: whatRan(s), game: s.game, start: s.start, hours: s.hours, from: at(s.start), to: at(s.start + s.hours), hot: s.kind === "hot", background, top: !background && whatRan(s) === top };
+  });
+  return { day: d.day, today, sittings };
 }
 
-/** The evening in words: its hours, the game that took most of it, and how many more there were. The card names them. */
+/** The evening in words: the hours played, the game that took most of them, and how many more there were. */
 function saidOf(e: Evening): { hours: string; what: string; hot: boolean; quiet: boolean } {
-  const games = e.parts.filter((p) => !p.background);
-  const shown = games.length ? games : e.parts;
-  const what = shown.length === 1 ? shown[0].name : `${shown[0].name} and ${shown.length - 1} more`;
-  return { hours: ranFor(games.length ? e.played : e.parts[0].hours), what, hot: games.some((p) => p.hot), quiet: !games.length };
+  const by = new Map<string, number>();
+  for (const s of e.sittings) if (!s.background) by.set(s.name, (by.get(s.name) ?? 0) + s.hours);
+  const games = [...by].sort((a, b) => b[1] - a[1]);
+  if (!games.length) return { hours: ranFor(e.sittings.reduce((n, s) => n + s.hours, 0)), what: "Background tasks", hot: false, quiet: true };
+  const what = games.length === 1 ? games[0][0] : `${games[0][0]} and ${games.length - 1} more`;
+  return { hours: ranFor(games.reduce((n, g) => n + g[1], 0)), what, hot: e.sittings.some((s) => s.hot), quiet: false };
 }
 
-/**
- * A part's card: the evening, then each sitting in the order it ran with its clock and hours, the pointed part's marked,
- * and the hours played in all when more than one game shared the evening.
- */
-function partTip(e: Evening, k: number): TipContent {
-  const p = e.parts[k];
-  const color = (q: Part) => (q.top ? "var(--hi)" : q.background ? "var(--data-faint)" : "var(--game-c)");
-  const games = e.parts.filter((q) => !q.background).length;
+/** A sitting's card: the evening, then each sitting in the order it ran with its clock and hours, the pointed one marked. */
+function sittingTip(e: Evening, k: number): TipContent {
+  const color = (s: Sitting) => (s.top ? "var(--hi)" : s.background ? "var(--data-faint)" : "var(--game-c)");
+  const played = e.sittings.filter((s) => !s.background);
   return {
     title: e.today ? "Today" : longWeekday(e.day),
     rows: [
-      ...e.sittings.map((s) => ({ name: `${s.part.name}, ${clockSpan(s.from, s.to)}`, value: ranFor(s.hours), color: color(s.part), on: e.parts.length > 1 && s.part === p })),
-      ...(games > 1 ? [{ name: "Played", value: ranFor(e.played) }] : []),
+      ...e.sittings.map((s, j) => ({ name: `${s.name}, ${clockSpan(s.from, s.to)}`, value: ranFor(s.hours), color: color(s), on: e.sittings.length > 1 && j === k })),
+      ...(new Set(played.map((s) => s.name)).size > 1 ? [{ name: "Played", value: ranFor(played.reduce((n, s) => n + s.hours, 0)) }] : []),
     ],
-    note: p.hot ? "Ran hot" : undefined,
+    note: e.sittings[k].hot ? "Ran hot" : undefined,
   };
 }
 
-const spoken = (p: Part) => `${p.name}${p.hot ? ", ran hot" : ""}, ${ranFor(p.hours)}`;
+const spoken = (s: Sitting) => `${s.name}${s.hot ? ", ran hot" : ""}, ${clockSpan(s.from, s.to)}, ${ranFor(s.hours)}`;
 
 /** "Ran hot" in words after the warm mark, the one way every Home chart says it. */
 const RanHot = () => <span className="ev-hot"><span className="warm-mark"><svg viewBox="0 0 10 10" width="8" height="8"><path d="M5 1.5 9 8.5H1z" fill="currentColor" /></svg></span>ran hot</span>;
@@ -106,113 +97,75 @@ const RanHot = () => <span className="ev-hot"><span className="warm-mark"><svg v
 /** The line under the rows names this many games with their week's hours, and counts the rest together. */
 const KEY_GAMES = 3;
 
-/** Room between a bar and its words, and between the bar and a background tail, in CSS pixels. */
-const GAP = 10, TAIL_GAP = 3;
-/** Where the longest evening's bar would take less of the lane than this, the words go over the bars instead. */
-const LEAST_BAR = 0.45;
-
 /**
- * How much of the lane every bar gives up so the longest evening's words still fit whole after it, or "above" when
- * that would leave the bars too short. Bars share one scale, so the room is the most any one row needs.
- */
-function fitOf(lane: number, rows: { f: number; tail: boolean; words: number }[]): number | "above" {
-  let room = 0;
-  for (const r of rows) {
-    if (!r.f) continue;
-    const need = lane - (lane - GAP - (r.tail ? TAIL_GAP : 0) - r.words) / r.f;
-    room = Math.max(room, need);
-  }
-  return room > lane * (1 - LEAST_BAR) ? "above" : Math.ceil(room);
-}
-
-/**
- * One row per evening, read as a sentence: the day, a bar as long as the hours played (every evening on one scale,
- * split by game, longest first), then the hours and what took them in words. No clock: the card says when.
+ * One row per evening: the day, the evening in words, then its clock from 6 PM with a pill for each sitting where it
+ * ran. Every evening shares the clock along the top, so the eye can run down a column and see which nights ran late.
  */
 function Evenings({ days, grow }: { days: EveningDay[]; grow: boolean }) {
   const games = weekGames(days);
   const top = games[0]?.name;
   const evenings = days.map((d, i) => eveningOf(d, top, i === days.length - 1));
   const lead = useLeads();
-  const all = evenings.flatMap((e) => e.parts.map((_, k) => ({ e, k })));
-  const firsts = evenings.map((_, i) => evenings.slice(0, i).reduce((n, e) => n + e.parts.length, 0));
+  const all = evenings.flatMap((e) => e.sittings.map((_, k) => ({ e, k })));
+  const firsts = evenings.map((_, i) => evenings.slice(0, i).reduce((n, e) => n + e.sittings.length, 0));
   const m = useMarks({
     n: all.length,
-    tip: (i) => partTip(all[i].e, all[i].k),
+    tip: (i) => sittingTip(all[i].e, all[i].k),
     // A game opens its page; a background task or a busy stretch opens that evening in Logs, on the part it kept busy.
     onPick: (i) => {
-      const { e, k } = all[i], p = e.parts[k];
-      if (p.game) lead.game(p.game); else lead.logs(p.background ? "cpu" : "gpu", e.day);
+      const { e, k } = all[i], s = e.sittings[k];
+      if (s.game) lead.game(s.game); else lead.logs(s.background ? "cpu" : "gpu", e.day);
     },
   });
-  const background = evenings.flatMap((e) => e.parts).filter((p) => p.background).reduce((n, p) => n + p.hours, 0);
+  const background = evenings.flatMap((e) => e.sittings).filter((s) => s.background).reduce((n, s) => n + s.hours, 0);
   const rest = games.slice(KEY_GAMES);
-  const longest = Math.max(...evenings.map((e) => e.parts.reduce((n, p) => n + p.hours, 0)));
-
-  // How much of the lane the bars give up, from the lane's width and every evening's words on one line: px, "above", or
-  // null before anything measures. It's measured after every render, before the paint, so the bars never jump and never
-  // keep a fit from other words. The list's size changing and the web font arriving each render it again.
-  const [list] = useBox<HTMLUListElement>();
-  const said = useRef<(HTMLElement | null)[]>([]);
-  const [fit, setFit] = useState<number | "above" | null>(null);
-  const [, fontsIn] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => { void document.fonts?.ready.then(fontsIn); }, []);
-  useLayoutEffect(() => {
-    const ev = list.current?.parentElement;
-    const lane = list.current?.querySelector<HTMLElement>(".ev-lane")?.clientWidth;
-    if (!ev || !lane) return;
-    // Words over the bars wrap to the lane, so each sentence is read after its bar on one line, then put back.
-    const was = ev.dataset.fit;
-    ev.dataset.fit = "end";
-    const words = evenings.map((_, i) => said.current[i]?.scrollWidth ?? 0);
-    if (was) ev.dataset.fit = was;
-    setFit(fitOf(lane, evenings.map((e, i) => ({ f: e.parts.reduce((n, p) => n + p.hours, 0) / longest, tail: e.parts.some((p) => p.background) && e.played > 0, words: words[i] }))));
-  });
+  const end = Math.max(0, ...evenings.flatMap((e) => e.sittings.map((s) => s.start + s.hours)));
+  const axis = Math.min(MAX_HOURS, Math.max(MIN_HOURS, Math.ceil(end)));
+  const [lane, box] = useBox<HTMLSpanElement>();
+  // A narrow clock names every second, third or sixth hour, so "6 PM" and the hours after it never run together.
+  const step = box ? (TICK_STEPS.find((n) => (box.w / axis) * n >= TICK_PX) ?? TICK_STEPS.at(-1)!) : 2;
+  const marks = Array.from({ length: Math.floor(axis / step) + 1 }, (_, i) => i * step);
+  const lines = [
+    ...(axis > MIDNIGHT ? [<i key="late" className="ev-late" style={{ "--h": MIDNIGHT } as CSSProperties} aria-hidden="true" />] : []),
+    ...marks.map((h) => <i key={h} className={h ? "ev-hr" : "ev-hr start"} style={{ "--h": h } as CSSProperties} aria-hidden="true" />),
+  ];
 
   return (
-    <div className={`ev${grow ? " grow" : ""}`} data-fit={fit === "above" ? "above" : "end"}
-      style={typeof fit === "number" ? ({ "--room": `${fit}px` } as CSSProperties) : undefined}>
-      <ul className="ev-rows" aria-label="What ran each evening" ref={list} {...m.groupProps}>
+    <div className={`ev${grow ? " grow" : ""}`} style={{ "--max": axis } as CSSProperties}>
+      <span className="ev-clock" aria-hidden="true" ref={lane}>
+        {marks.map((h) => <span key={h} className={h === axis ? "end" : undefined} style={{ "--h": h } as CSSProperties}>{clock(18 + h)}</span>)}
+      </span>
+      <ul className="ev-rows" aria-label="What ran each evening" {...m.groupProps}>
         {evenings.map((e, i) => {
-          const words = e.parts.length ? saidOf(e) : null;
-          const played = e.parts.filter((p) => !p.background), tail = e.parts.find((p) => p.background);
+          const words = e.sittings.length ? saidOf(e) : null;
           const first = m.mark(firsts[i]);
-          const leads = { onPointerEnter: first.onPointerEnter, onPointerDown: first.onPointerDown, onPointerLeave: first.onPointerLeave, onClick: first.onClick };
           return (
             <li key={e.day} className="ev-row" style={{ "--i": i } as CSSProperties}>
               <span className="ev-day">{e.today ? "Today" : weekday(e.day)}</span>
+              {words ? (
+                // The words answer the pointer as the evening's first sitting does, so they're a way in too.
+                <span className={`ev-said${words.quiet ? " quiet" : ""}`} aria-hidden="true"
+                  onPointerEnter={first.onPointerEnter} onPointerDown={first.onPointerDown} onPointerLeave={first.onPointerLeave} onClick={first.onClick}>
+                  <b>{words.hours}</b>
+                  <span className="ev-what">{words.what}</span>
+                  {words.hot && <RanHot />}
+                </span>
+              ) : <span className="ev-none">{e.today ? "Nothing yet" : "Nothing ran"}</span>}
               <span className="ev-lane">
-                {words ? (
-                  <>
-                    {played.length > 0 && (
-                      <span className="ev-bar" style={{ "--f": e.played / longest } as CSSProperties}>
-                        {played.map((p, k) => (
-                          <span key={p.name} className={`ev-part${p.top ? " top" : ""}${p.hot ? " hot" : ""}`} style={{ flexGrow: p.hours }} {...(k ? m.mark(firsts[i] + k) : first)}>
-                            <span className="sr-only">{spoken(p)}</span>
-                          </span>
-                        ))}
-                      </span>
-                    )}
-                    {tail && (
-                      <span className="ev-part background" style={{ "--f": tail.hours / longest } as CSSProperties} {...m.mark(firsts[i] + played.length)}>
-                        <span className="sr-only">{spoken(tail)}</span>
-                      </span>
-                    )}
-                    {/* The sentence answers the pointer as the evening's first part does, so the words are a way in too. */}
-                    <span className={`ev-said${words.quiet ? " quiet" : ""}`} aria-hidden="true" ref={(el) => { said.current[i] = el; }} {...leads}>
-                      <b>{words.hours}</b>
-                      <span className="ev-what">{words.what}</span>
-                      {words.hot && <RanHot />}
-                    </span>
-                  </>
-                ) : <span className="ev-none">{e.today ? "Nothing yet" : "Nothing ran"}</span>}
+                {lines}
+                {e.sittings.map((s, k) => (
+                  <span key={s.from} className={`ev-part${s.top ? " top" : ""}${s.hot ? " hot" : ""}${s.background ? " background" : ""}`}
+                    style={{ "--s": Math.min(s.start, axis), "--d": Math.max(0, Math.min(s.hours, axis - s.start)) } as CSSProperties} {...(k ? m.mark(firsts[i] + k) : first)}>
+                    <span className="sr-only">{spoken(s)}</span>
+                  </span>
+                ))}
               </span>
             </li>
           );
         })}
       </ul>
-      {/* The week by game in one quiet line, most played first. Only the blue game and the faint tail need a swatch: every
-          other game is the one grey and is named on its rows. A line of one thing would only repeat the total. */}
+      {/* The week by game in one quiet line, most played first. Only the blue game and the faint background tasks need a
+          swatch: every other game is the one grey. A line of one thing would only repeat the total. */}
       {games.length + Number(background > 0) > 1 && (
         <ul className="ev-key" aria-label="Games">
           {games.slice(0, KEY_GAMES).map((g) => <li key={g.name} className={g.name === top ? "top" : undefined}>{g.name === top && <i aria-hidden="true" />}<span>{g.name}</span> <b>{ranFor(g.hours)}</b></li>)}
