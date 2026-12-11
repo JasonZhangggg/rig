@@ -1,4 +1,5 @@
-// Customizing Home: hiding a widget keeps the page where it was and lets the tile fade out, and the Undo note fades too.
+// Customizing Home: hiding a widget keeps the page where it was and lets the tile fade out, the Undo note fades too,
+// and widgets added from the library light up once it closes.
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -67,5 +68,24 @@ describe("hiding a widget on Home", () => {
     expect(document.querySelector(".dash-toast")).toBe(note);
     expect(note.hasAttribute("data-leaving")).toBe(true);
     await waitFor(() => expect(document.querySelector(".dash-toast")).toBeNull());
+  });
+});
+
+describe("adding widgets with the library's Add button", () => {
+  beforeEach(() => { location.hash = ""; localStorage.clear(); });
+  afterEach(() => cleanup());
+
+  // Add puts the widget at the end of Home, behind the library, and closing the library left no sign of where it went.
+  it("lights up what was added once the library closes, and puts focus on the last of them", async () => {
+    const bar = await customize();
+    fireEvent.click(bar.getByRole("button", { name: /^Add widget/ }));
+    const lib = within(screen.getByRole("dialog", { name: "Add widget" }));
+    fireEvent.click(lib.getByRole("button", { name: "Add Right now" }));
+    fireEvent.click(lib.getByRole("button", { name: "Add Logs" }));
+    expect(tile("live")!.hasAttribute("data-fresh")).toBe(false);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(tile("logs")!.hasAttribute("data-fresh")).toBe(true));
+    expect(tile("live")!.hasAttribute("data-fresh")).toBe(true);
+    expect(document.activeElement).toBe(tile("logs")!.querySelector(".dw"));
   });
 });
