@@ -200,6 +200,78 @@ export function arrowKeys(role: "menuitem" | "tab" | "radio") {
 }
 
 /**
+ * Rows of words that pick one, with the picked one underlined: a part's tabs, a .seg set of choices, a page's views.
+ * The underline is one line under the whole row that slides to the word picked next, rather than one per word that
+ * blinks from word to word. Every such row gets it, wherever it's drawn: the page sets aria-selected, aria-pressed or
+ * aria-current on the picked word as it always has, and this measures that word and puts the row's line under it
+ * (`--ink-x`, `--ink-w` and `data-ink` on the row; the line itself is drawn in components.css). It slides for a click
+ * or a tap; a pick made with the keys, a row's first drawing and a resize put it in place at once. A page's views are
+ * drawn again as the page changes (Logs and its Games and Events), so the line slides on from where it was in the
+ * last row of the same name.
+ */
+const INK_ROWS = ".tabs, .seg, .lg-views";
+const PICKED = ':scope > :is([aria-selected="true"], [aria-pressed="true"], [aria-current="page"])';
+const inkWas = new Map<string, [number, number]>();
+let keyed = false;
+
+function placeInk(row: HTMLElement, slide: boolean) {
+  const on = row.querySelector<HTMLElement>(PICKED);
+  if (!on) { delete row.dataset.ink; return; }
+  // Not on screen (a closed panel): measured again when it shows, as its size changes then.
+  if (!on.offsetWidth) return;
+  // Already there: a resize that moved nothing leaves a slide that's under way alone.
+  if (row.dataset.ink !== undefined && row.style.getPropertyValue("--ink-x") === String(on.offsetLeft) && row.style.getPropertyValue("--ink-w") === String(on.offsetWidth)) return;
+  const at = (x: number, w: number) => { row.style.setProperty("--ink-x", String(x)); row.style.setProperty("--ink-w", String(w)); };
+  const name = row.tagName === "NAV" ? row.getAttribute("aria-label") : null;
+  const was = name ? inkWas.get(name) : undefined;
+  if (name) inkWas.set(name, [on.offsetLeft, on.offsetWidth]);
+  if (row.dataset.ink === undefined && was && !keyed) {
+    // A row drawn anew starts where the last one of its name left off, then slides.
+    at(...was);
+    row.dataset.ink = "";
+    void getComputedStyle(row, "::after").transform;
+    row.dataset.ink = "on";
+  } else if (!slide || keyed || row.dataset.ink !== "on") {
+    // In place at once, and from the next frame on, ready to slide.
+    row.dataset.ink = "";
+    at(on.offsetLeft, on.offsetWidth);
+    requestAnimationFrame(() => { if (row.dataset.ink === "") row.dataset.ink = "on"; });
+    return;
+  }
+  at(on.offsetLeft, on.offsetWidth);
+}
+
+if (typeof document !== "undefined" && typeof ResizeObserver !== "undefined" && typeof MutationObserver !== "undefined") {
+  document.addEventListener("keydown", () => { keyed = true; }, true);
+  document.addEventListener("pointerdown", () => { keyed = false; }, true);
+  const rowOf = (el: Element) => (el.closest(INK_ROWS) as HTMLElement | null);
+  // A row's size, or one of its words' (a font arriving, the window narrowing), puts the line in place again.
+  const sized = new ResizeObserver((entries) => {
+    const rows = new Set<HTMLElement>();
+    for (const e of entries) { const row = e.target.matches(INK_ROWS) ? e.target as HTMLElement : rowOf(e.target); if (row) rows.add(row); }
+    rows.forEach((row) => placeInk(row, false));
+  });
+  const watch = (row: HTMLElement) => { sized.observe(row); for (const c of Array.from(row.children)) sized.observe(c); };
+  const forget = (row: Element) => { sized.unobserve(row); for (const c of Array.from(row.children)) sized.unobserve(c); };
+  new MutationObserver((records) => {
+    const picked = new Set<HTMLElement>(), added = new Set<HTMLElement>();
+    for (const r of records) {
+      if (r.type === "attributes") {
+        const row = r.target.parentElement;
+        if (row?.matches(INK_ROWS)) picked.add(row);
+        continue;
+      }
+      const rows = (n: Node) => (n.nodeType === 1 ? [n as HTMLElement, ...Array.from((n as HTMLElement).querySelectorAll<HTMLElement>(INK_ROWS))].filter((e) => e.matches(INK_ROWS)) : []);
+      Array.from(r.removedNodes).flatMap(rows).forEach(forget);
+      Array.from(r.addedNodes).flatMap(rows).forEach((row) => added.add(row));
+      if ((r.target as HTMLElement).matches?.(INK_ROWS)) added.add(r.target as HTMLElement);
+    }
+    added.forEach((row) => { if (row.isConnected) { watch(row); placeInk(row, false); } });
+    picked.forEach((row) => { if (!added.has(row)) placeInk(row, true); });
+  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-selected", "aria-pressed", "aria-current"] });
+}
+
+/**
  * The class a menu takes for how it was opened: " instant" from the keyboard (Enter or Space make a click with no
  * pointer, so `detail` is 0), where it appears at once; nothing from a pointer, where it grows out of its button.
  */

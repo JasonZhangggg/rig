@@ -108,6 +108,26 @@
 /* The row scrolls sideways, so a ring outside a tab would be cut off; it sits just inside instead. */
 .tabs button:focus-visible { outline-offset: -2px; border-radius: var(--r-sm); }
 .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--text); font-weight: 600; }
+.tabs button { transition: color 120ms ease; }
+
+/* One underline for a whole row of tabs, choices or views, that slides to the word picked next (the ink in modal.ts
+   measures the picked word). Until it has, and with no script, each picked word keeps its own line. The line is 1px
+   wide and stretched to the word, so the slide moves nothing but a transform. Plain .seg words have 7px of room each
+   side that the line doesn't cover. */
+:is(.tabs, .seg, .lg-views) { position: relative; }
+.seg { --ink-pad: 7; }
+:is(.ai-apps, .set-control) .seg { --ink-pad: 0; }
+:is(.tabs, .seg, .lg-views)[data-ink]::after {
+  content: ""; position: absolute; left: 0; bottom: 0; width: 1px; height: 2px; background: var(--text); pointer-events: none; transform-origin: 0 0;
+  transform: translateX(calc((var(--ink-x) + var(--ink-pad, 0)) * 1px)) scaleX(calc(var(--ink-w) - 2 * var(--ink-pad, 0)));
+}
+:is(.tabs, .seg, .lg-views)[data-ink="on"]::after { transition: transform 220ms var(--ease-drawer); }
+.seg[data-ink]::after { bottom: 2px; }
+.seg[data-ink] button::after { content: none; }
+.tabs[data-ink] button[aria-selected="true"] { border-bottom-color: transparent; }
+.lg-views[data-ink] a[aria-current="page"] { box-shadow: none; }
+/* With less motion asked for, the line is simply under the new word (base.css's rule doesn't reach a ::after). */
+@media (prefers-reduced-motion: reduce) { :is(.tabs, .seg, .lg-views)[data-ink]::after { transition: none; } }
 
 .kv { width: 100%; border-collapse: collapse; }
 .kv th,

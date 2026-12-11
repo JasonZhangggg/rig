@@ -20,6 +20,8 @@ if (!("PointerEvent" in window)) {
   }
   Object.assign(window, { PointerEvent });
 }
+// The underline is measured as rows change size, so it runs only where the browser can say so; jsdom can't.
+vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 
 const { RigApp } = await import("../src/App");
 
@@ -219,6 +221,49 @@ describe("An icon's name", () => {
     expect(c.filter((r) => r.sel === ".tip").map((r) => r.decls.animation).find(Boolean)).toMatch(/^tip-in 100ms/);
     expect(c.find((r) => r.sel === ".tip[data-instant]")?.decls.animation).toBe("none");
     expect(keyframes("components.css", "tip-in")).not.toMatch(/scale|translate/);
+  });
+});
+
+describe("The picked word's underline", () => {
+  /** Lays a row's words out side by side, 60px apart, as a browser would; jsdom lays nothing out. */
+  function layOut() {
+    const at = (el: HTMLElement) => (el.parentElement ? Array.from(el.parentElement.children).indexOf(el) : 0);
+    vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) { return at(this) * 60; });
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => 48);
+  }
+  const frame = () => act(() => new Promise<void>((r) => { requestAnimationFrame(() => r()); }));
+
+  // The picked word's line blinked from word to word while its colour faded, so the two never moved together.
+  it("slides one line under a row of choices to the word clicked, and moves it at once for the keys", async () => {
+    layOut();
+    await show("settings");
+    const larger = await screen.findByRole("button", { name: "Larger" });
+    const row = larger.closest<HTMLElement>(".seg")!;
+    await frame();
+    // Drawn under the picked word from the start, with no slide.
+    const picked = row.querySelector<HTMLElement>('[aria-pressed="true"]')!;
+    expect(row.style.getPropertyValue("--ink-x")).toBe(String(Array.from(row.children).indexOf(picked) * 60));
+    expect(row.dataset.ink).toBe("on");
+    fireEvent.pointerDown(larger, { pointerType: "mouse" });
+    await act(async () => { fireEvent.click(larger); });
+    expect(row.style.getPropertyValue("--ink-x")).toBe(String(Array.from(row.children).indexOf(larger) * 60));
+    expect(row.dataset.ink).toBe("on");
+    // From the keyboard it's simply there.
+    const largest = screen.getByRole("button", { name: "Largest" });
+    fireEvent.keyDown(largest, { key: "Enter" });
+    await act(async () => { fireEvent.click(largest); });
+    expect(row.style.getPropertyValue("--ink-x")).toBe(String(Array.from(row.children).indexOf(largest) * 60));
+    expect(row.dataset.ink).toBe("");
+  });
+
+  it("draws the line only once it is measured, and hides each word's own line then", () => {
+    const c = rules("components.css");
+    expect(c.find((r) => r.sel === ":is(.tabs, .seg, .lg-views)[data-ink]::after")?.decls.transform).toMatch(/translateX\(.*var\(--ink-x\).*\) scaleX\(.*var\(--ink-w\)/);
+    expect(c.find((r) => r.sel === ':is(.tabs, .seg, .lg-views)[data-ink="on"]::after')?.decls.transition).toBe("transform 220ms var(--ease-drawer)");
+    expect(c.find((r) => r.sel === ".seg[data-ink] button::after")?.decls.content).toBe("none");
+    expect(c.find((r) => r.sel === '.tabs[data-ink] button[aria-selected="true"]')?.decls["border-bottom-color"]).toBe("transparent");
+    expect(c.find((r) => r.sel === '.lg-views[data-ink] a[aria-current="page"]')?.decls["box-shadow"]).toBe("none");
+    expect(c.find((r) => r.at === "(prefers-reduced-motion: reduce)" && r.sel === ":is(.tabs, .seg, .lg-views)[data-ink]::after")?.decls.transition).toBe("none");
   });
 });
 
