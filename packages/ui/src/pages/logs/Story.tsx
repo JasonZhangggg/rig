@@ -1,4 +1,4 @@
-import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useId, useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { graphicsWord, insightContext, type PC, weekStory, type StoryMark, type WeekStory as Story } from "@rig/core";
 import { ChartNote } from "../../chart";
 import { useScrub } from "../../components/Tip";
@@ -124,17 +124,31 @@ function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; k
   const y = (v: number) => top + ph - ((v - lo) / (hi - lo)) * ph;
   const base = top + ph;
 
-  const bars = useMemo(() => {
-    const d = { desktop: "", game: "", hot: "" };
-    for (const p of story.points) {
-      if (p.v == null) continue;
-      const a = x(p.t), bw = Math.max(0.6, x(p.t + WINDOW) - a + 0.3).toFixed(2), cap = Math.max(p.v, lo);
-      const kind = p.game ? "game" : "desktop";
-      d[kind] += `M${a.toFixed(2)} ${base}V${y(Math.min(cap, story.hotLine)).toFixed(1)}h${bw}V${base}Z`;
-      if (cap > story.hotLine) d.hot += `M${a.toFixed(2)} ${y(story.hotLine).toFixed(1)}V${y(cap).toFixed(1)}h${bw}V${y(story.hotLine).toFixed(1)}Z`;
+  // The temperature as one line, a point every few pixels holding the hottest reading under it, so a short spike still
+  // shows. It breaks where nothing was logged. Time spent in a game is a quiet band behind it with a mark along the foot.
+  const { line, play } = useMemo(() => {
+    const per = Math.max(1, Math.round(3 / Math.max(0.01, x(t0 + WINDOW) - x(t0))));
+    let d = "", gap = true;
+    const sorted = [...story.points].sort((a, b) => a.t - b.t);
+    for (let i = 0; i < sorted.length; i += per) {
+      const run = sorted.slice(i, i + per);
+      const vs = run.map((p) => p.v).filter((v): v is number => v != null);
+      const broken = i > 0 && run[0].t - sorted[i - 1].t > WINDOW * 1.5;
+      if (!vs.length) { gap = true; continue; }
+      const px = x((run[0].t + run[run.length - 1].t + WINDOW) / 2), py = y(Math.max(lo, Math.max(...vs)));
+      d += `${gap || broken ? "M" : "L"}${px.toFixed(1)} ${py.toFixed(1)}`;
+      gap = false;
     }
-    return d;
+    const spans: [number, number][] = [];
+    for (const p of sorted) {
+      if (!p.game) continue;
+      const last = spans[spans.length - 1];
+      if (last && p.t - last[1] <= WINDOW) last[1] = p.t + WINDOW;
+      else spans.push([p.t, p.t + WINDOW]);
+    }
+    return { line: d, play: spans.map(([a, b]) => ({ a: x(a), b: Math.max(x(b), x(a) + 1.5) })) };
   }, [story, w, lo, hi]); // eslint-disable-line react-hooks/exhaustive-deps
+  const clip = useId();
 
   // The resting temperature, one step a day.
   let rest = "";
@@ -157,14 +171,18 @@ function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; k
     return out;
   };
   const grid = [20, 25, 40, 50, 100].map(gridAt).find((g) => g.length <= 3) ?? [];
-  // The words on the line close to the limit sit at its right end, or as far right as no bar or flag runs through them.
-  const limitWords = "Close to its limit";
-  const limitAt = (() => {
-    const lw = limitWords.length * 6.5, ly = y(story.hotLine), right = w - pad.r - 4;
+  // The words on the line close to the limit sit at its right end, or as far right as the temperature line (its rise and
+  // fall a few pixels either side of a hot reading) and no flag runs through them. Where the whole words fit nowhere, as
+  // on a phone, the short ones go where they fit.
+  const { limitWords, limitAt } = (() => {
+    const ly = y(story.hotLine), right = w - pad.r - 4;
     const blocks = (l: number, r: number) =>
-      story.points.some((p) => p.v != null && y(p.v) < ly - 2 && x(p.t + WINDOW) >= l && x(p.t) <= r) || flags.some((f) => f.x >= l && f.x <= r);
-    for (let e = right; e - lw >= pad.l; e -= 4) if (!blocks(e - lw - 4, e + 2)) return e;
-    return right;
+      story.points.some((p) => p.v != null && y(p.v) < ly - 2 && x(p.t + WINDOW) >= l - 8 && x(p.t) <= r + 8) || flags.some((f) => f.x >= l && f.x <= r);
+    for (const words of ["Close to its limit", "Near limit"]) {
+      const lw = words.length * 6.5;
+      for (let e = right; e - lw >= pad.l; e -= 4) if (!blocks(e - lw - 4, e + 2)) return { limitWords: words, limitAt: e };
+    }
+    return { limitWords: "Close to its limit", limitAt: right };
   })();
   const dayLabel = (d: number, i: number) => {
     if (i === 6) return narrow ? "Now" : "Today";
@@ -183,7 +201,7 @@ function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; k
     return { top, games: gameWindows * (WINDOW / MIN) };
   }), [story]);
   const scrub = useScrub({
-    // The card sits beside the day, level with the middle of the plot, so the flags' words over the bars stay in view.
+    // The card sits beside the day, level with the middle of the plot, so the flags' words over the line stay in view.
     n: 7, w, h, x: (i) => (x(story.days[i]) + x(story.days[i] + DAY)) / 2, y: () => top + ph / 2,
     tip: (i) => {
       const { top, games } = perDay[i];
@@ -219,10 +237,10 @@ function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; k
 
   return (
     <div className="ws-chart">
-      {/* The line close to the limit and the resting line are named on the chart, so the key only has the bars. */}
+      {/* The line close to the limit and the resting line are named on the chart, so the key has the temperature line and the games. */}
       <ul className="ws-key" aria-label="Key">
-        <li><i className="ws-sw ws-desk" />Desktop</li>
-        <li><i className="ws-sw ws-game" />Games</li>
+        <li><i className="ws-sw ws-sw-line" />Temperature</li>
+        <li><i className="ws-sw ws-sw-play" />Games</li>
       </ul>
       <div ref={ref} className="ws-plot">
         <svg width={w} height={h} role="img" aria-label={`${story.subject === "gpu" ? graphicsWord(kind) : "Processor"} temperature, last 7 days`} {...scrub.svgProps} {...picking}>
@@ -233,13 +251,22 @@ function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; k
               <text x={pad.l - 6} y={y(v) + 4} className="chart-tick" textAnchor="end">{temp(v, { mark: "degree" })}</text>
             </g>
           ))}
-          <path d={bars.desktop} className="ws-bar ws-desk" />
-          <path d={bars.game} className="ws-bar ws-game" />
-          <path d={bars.hot} className="ws-bar ws-hot" />
+          {/* The resting line sits under the temperature, which runs along it on a quiet day. */}
+          <path d={rest} className="ws-rest-line" />
+          <defs>
+            {/* The plot draws itself in from the left once, and the part of the line past the line close to the limit is the heat orange. */}
+            <clipPath id={`${clip}-in`}><rect className="ws-reveal" x={pad.l} y={0} width={w - pad.l - pad.r} height={h} /></clipPath>
+            <clipPath id={`${clip}-hot`}><rect x={0} y={0} width={w} height={y(story.hotLine)} /></clipPath>
+          </defs>
+          <g clipPath={`url(#${clip}-in)`}>
+            {play.map((p, i) => <rect key={i} x={p.a} y={top} width={p.b - p.a} height={ph} className="ws-play" />)}
+            {play.map((p, i) => <rect key={i} x={p.a} y={base - 4} width={p.b - p.a} height={4} rx={1.5} className="ws-play-foot" />)}
+            <path d={line} className="ws-line" />
+            <path d={line} className="ws-line ws-line-hot" clipPath={`url(#${clip}-hot)`} />
+          </g>
           <line x1={pad.l} x2={w - pad.r} y1={y(story.hotLine)} y2={y(story.hotLine)} className="chart-limit" />
           <text x={pad.l - 6} y={y(story.hotLine) + 4} className="chart-tick ws-hottick" textAnchor="end">{hotDeg}</text>
           <text x={limitAt} y={y(story.hotLine) - 6} className="chart-tick chart-limit-label" textAnchor="end">{limitWords}</text>
-          <path d={rest} className="ws-rest-line" />
           {restLabels.map((i) => (
             <text key={i} x={x(story.days[i]) + 4} y={y(story.resting[i]!) - 7} className="ws-rest-label">Resting at {temp(story.resting[i], { mark: "degree" })}</text>
           ))}
