@@ -1,7 +1,7 @@
 /* Storage: the drives as one ruled list, a drive to a line, then Free up space. Each line is asymmetric: the drive's
    room as a sentence over its bar, wide, and its used, free and life as a quiet list in a narrow column at the right.
-   One bar per drive in graphite steps, darkest for the biggest share, free left empty; terracotta only once a drive is
-   past 90% full. */
+   One bar per drive: the biggest share in the chart's blue, the rest in graphite steps, free left empty; amber only
+   once a drive is past 90% full. */
 .sm-drives { display: grid; margin: 0; padding: 0; list-style: none; }
 .sm-drive { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); align-items: start; gap: 16px 56px; padding: 22px 0 18px; border-bottom: 1px solid var(--line); }
 .sm-main { display: grid; gap: 12px; min-width: 0; }
@@ -23,8 +23,8 @@
 .sm-room .n { font-size: 1.25em; line-height: 1; }
 
 .sm-bar { display: flex; gap: 2px; height: 14px; overflow: hidden; border-radius: var(--r-pill); }
-.sm-bar i { position: relative; flex-basis: 0; min-width: 3px; transition: opacity .15s var(--ease-out); }
-.sm-step.s0 { background: var(--data); }
+.sm-bar i { position: relative; flex-basis: 0; min-width: 3px; }
+.sm-step.s0 { background: var(--hi); }
 .sm-step.s1 { background: color-mix(in srgb, var(--data) 72%, var(--surface)); }
 .sm-step.s2 { background: color-mix(in srgb, var(--data) 50%, var(--surface)); }
 .sm-step.s3 { background: color-mix(in srgb, var(--data) 34%, var(--surface)); }
@@ -76,9 +76,6 @@
 .sm-when { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; font-size: 13px; line-height: 1.4; }
 .sm-when .f-link { min-height: 32px; }
 
-@media (hover: hover) and (pointer: fine) {
-  .sm-bar:has(i:hover) i:not(:hover) { opacity: .5; }
-}
 
 /* Free up space: the total and the one change Rig can make, then the top three things to clear and the rest on request. */
 .fp-main .fs { display: grid; gap: 6px; padding: 18px 20px 14px; scroll-margin-top: calc(var(--stick) + 16px); }

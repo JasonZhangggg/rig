@@ -27,11 +27,11 @@
 /* Home's head: the PC's name and its verdict on one line, and Customize, quiet, at the right. */
 /* The bar itself (greeting, verdict and the row of actions) is styled in home-hero.css. */
 .f-head { align-items: flex-start; padding: 36px 0 28px; }
-.page-head.f-head > .f-title { display: grid; justify-items: start; gap: 10px; min-width: 0; }
-.f-head h1 { font: var(--t-page); font-size: 48px; line-height: 1.05; letter-spacing: -.04em; }
+.page-head.f-head > .f-title { display: grid; justify-items: start; min-width: 0; }
+.f-head h1 { font-size: 48px; line-height: 1.05; }
 .f-verdict { margin-top: 4px; color: var(--text); font: 400 19px/1.35 var(--font); letter-spacing: -.012em; }
 .f-title.off .f-verdict { color: var(--text-2); }
-.f-head-tools { display: flex; align-items: center; gap: 4px; margin-right: calc(-1 * var(--hang)); }
+.f-head-tools { display: flex; align-items: center; }
 .f-head-tools .btn { color: var(--text-2); }
 .f-head-tools .btn svg { width: 16px; height: 16px; flex: none; }
 @media (hover: hover) and (pointer: fine) {
@@ -56,18 +56,18 @@
 .f-ring { position: relative; width: 116px; height: 116px; flex: none; }
 .f-ring svg { width: 100%; height: 100%; }
 .f-ring .tr { fill: none; stroke: var(--s-track); stroke-width: 8; }
-/* The ring is ink while the PC is running well, and only turns the look color when the score says it isn't. */
-.f-ring .vl { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; }
+/* The ring is blue while the PC is running well, and only turns the look color when the score says it isn't. */
+.f-ring .vl { fill: none; stroke: var(--hi); stroke-width: 8; stroke-linecap: round; }
 .f-health[data-level="look"] .f-ring .vl { stroke: var(--look); }
 .f-ring > div { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; }
 .f-ring b { color: var(--text); font: 600 30px/1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .f-health[data-level="look"] :is(.f-ring b, .f-hnum b) { color: var(--look-text); }
-.f-ring span { margin-top: 2px; color: var(--text-3); font-size: 11px; font-weight: 500; }
+.f-ring span { margin-top: 2px; color: var(--text-3); font-weight: 500; }
 .f-hnum { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 4px 8px; min-width: 140px; }
 .f-hnum b { color: var(--text); font: 500 4.5rem/.9 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .f-hnum span { color: var(--text-3); font-size: 13px; font-weight: 500; }
 .f-hnum i { position: relative; grid-column: 1 / -1; height: 6px; overflow: hidden; border-radius: var(--r-pill); background: var(--s-track); }
-.f-hnum i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--v); border-radius: inherit; background: var(--accent); }
+.f-hnum i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--v); border-radius: inherit; background: var(--hi); }
 .f-health[data-level="look"] .f-hnum i::before { background: var(--look); }
 .f-health[data-style="compact"] .f-ring { width: 72px; height: 72px; }
 .f-health[data-style="compact"] .f-ring .tr, .f-health[data-style="compact"] .f-ring .vl { stroke-width: 12; }
@@ -130,21 +130,19 @@
 .f-todo { min-height: 0; display: flex; flex-direction: column; }
 .f-todo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 28px; }
 .f-todo-head h2, .f-asks h2 { font: var(--t-title); }
-.f-count { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: 4px; color: var(--text-3); font: var(--t-label); font-variant-numeric: tabular-nums; }
+.f-count { display: inline-flex; flex-wrap: wrap; align-items: center; margin-left: 4px; color: var(--text-3); font: var(--t-label); font-variant-numeric: tabular-nums; }
 .f-count > * { white-space: nowrap; }
-/* What needs a look says so in its status color, as words: no chip around it. */
-.f-count b { color: var(--text); font-weight: 600; }
-.f-todo-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 4px -8px 0; padding: 0; list-style: none; }
+.f-todo-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 12px -8px 0; padding: 0; list-style: none; }
 /* The row that says how many more there are, when the tile shows only some. */
 .f-more { flex: none; display: flex; align-items: center; padding: 4px 8px 0; }
 .f-more .f-link { align-self: flex-start; }
 .f-todo-list > li { position: relative; display: flex; flex-direction: column; }
 /* Marking a finding done: a ring with a check at the row's right, its own target beside the row's way in. */
-.f-todo-list > li:has(.f-todo-done) > .f-todo-row { padding-right: 44px; }
-.f-todo-done { position: absolute; top: 8px; right: 4px; width: 32px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; transition: color 150ms ease, background-color 150ms ease, transform 160ms var(--ease-out); }
+.f-todo-list > li:has(.f-todo-done) > .f-todo-row { padding-right: 52px; }
+.f-todo-done { position: absolute; top: 6px; right: 4px; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; transition: color 150ms ease, background-color 150ms ease, transform 160ms var(--ease-out); }
 .f-todo-done svg { width: 18px; height: 18px; }
 .f-todo-done:active { transform: scale(.94); }
-.f-todo[data-style="compact"] .f-todo-done { top: 2px; }
+.f-todo[data-style="compact"] .f-todo-done { top: 0; }
 @media (hover: hover) and (pointer: fine) { .f-todo-done:hover { background: var(--hover); color: var(--good); transition-duration: 0s; } }
 @media (pointer: coarse) { .f-todo-done { top: 0; right: 0; width: 44px; height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .f-todo-done { transition: none; } .f-todo-done:active { transform: none; } }
@@ -153,36 +151,29 @@
   .f-todo-check { display: none; }
 }
 /* A row, as in any list: the mark in its own column, the title, the why in grey beside it, and the way in on the right. */
-.f-todo-row { flex: none; display: flex; align-items: flex-start; gap: 12px; min-height: 40px; margin: 0; padding: 12px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 150ms ease; }
+.f-todo-row { flex: none; display: flex; align-items: flex-start; gap: 12px; min-height: 40px; margin: 0; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background-color 150ms ease; }
 .f-todo-row:active { background: var(--sel); }
 .f-todo-ico { width: 18px; height: 20px; flex: none; display: grid; place-items: center; color: var(--text-3); }
 .f-todo-ico svg { width: 18px; height: 18px; }
 .f-todo-row.warn .f-todo-ico { color: var(--look); }
 /* A finding's mark is a small dot: red when it needs a look, Rig's blue when it's only worth knowing. */
 .f-todo-ico svg { display: none; }
-.f-todo-ico::before { content: ""; display: block; width: 6px; height: 6px; margin: 7px auto 0; border-radius: 50%; background: var(--accent); }
-.f-todo-row:is(.warn, .bad) .f-todo-ico::before { background: var(--look); }
-.f-todo-row.bad .f-todo-ico { color: var(--h-red); }
+.f-todo-ico::before { content: ""; display: block; width: 6px; height: 6px; margin: 7px auto 0; border-radius: 50%; }
+.f-todo-row.bad .f-todo-ico { color: var(--red); }
 .f-todo-row > span { flex: 1; min-width: 0; display: grid; gap: 1px; }
 /* A title wraps to a second line rather than lose its end (often the figure it's about), and stops there. */
-.f-todo-row b { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 14px; font-weight: 500; line-height: 20px; text-wrap: pretty; }
-.f-todo-row small { flex: 1; min-width: 0; overflow: hidden; color: var(--text-3); font-size: 13px; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
-.f-todo-row small.f-todo-fig { color: var(--text-2); font-variant-numeric: tabular-nums; }
-.f-todo-go { width: 16px; height: 20px; flex: none; display: grid; place-items: center; color: var(--text-3); opacity: .7; transition: color 150ms ease, opacity 150ms ease; }
-.f-todo-go svg { width: 12px; height: 12px; }
+.f-todo-row b { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 500; line-height: 20px; text-wrap: pretty; }
+.f-todo-row small { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.f-todo-row small.f-todo-fig { font-variant-numeric: tabular-nums; }
 @media (hover: hover) and (pointer: fine) {
   .f-todo-row:hover { background: var(--hover); transition-duration: 0s; }
-  .f-todo-row:hover .f-todo-go { color: var(--text); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .f-todo-row, .f-todo-go { transition: none; }
+  .f-todo-row { transition: none; }
 }
 /* Under the title, only what opening the row does; a short tile keeps the title alone. */
 @container wbox (max-height: 190px) {
   .f-todo-row small { display: none; }
-}
-@container wbox (max-width: 260px) {
-  .f-todo-list .f-todo-go { display: none; }
 }
 /* In the phone's list there is no box to measure, and the why always goes under the title. */
 .dash[data-cols="1"] .f-todo-row { align-items: flex-start; }
@@ -197,13 +188,12 @@
 .f-todo-empty p { max-width: 44ch; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 
 /* Questions to ask follow the list straight after, under a hairline: the step after reading it. */
-.f-todo-asks { flex: none; display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-.f-todo-asks h3 { color: var(--text-3); font: var(--t-label); }
-.f-todo-asks > div { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.f-todo-asks { flex: none; display: grid; gap: 8px; border-top: 1px solid var(--line); }
+.f-todo-asks > div { display: flex; flex-direction: column; align-items: flex-start; }
 /* Questions to ask are words, as Ask's follow-ups are: no grey pill behind each. */
 .f-todo-asks button {
   min-height: 30px; margin-left: -8px; padding: 4px 8px; border: 0; border-radius: var(--r-sm); background: transparent; box-shadow: none;
-  color: var(--text); font: 500 13px/1.35 var(--font); text-align: left; cursor: pointer; transition: background-color 150ms ease, transform 120ms var(--ease-out);
+  font: 500 13px/1.35 var(--font); text-align: left; cursor: pointer; transition: background-color 150ms ease, transform 120ms var(--ease-out);
 }
 .f-todo-asks button:active { background: var(--sel); transform: scale(.98); }
 @media (hover: hover) and (pointer: fine) {
@@ -226,12 +216,9 @@
 .f-askbox { flex: none; display: flex; align-items: center; gap: 8px; height: var(--ctl); padding: 0 10px; border: 0; border-radius: var(--r-sm); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-3); font: 13px var(--font); text-align: left; cursor: text; transition: box-shadow 120ms ease; }
 @media (hover: hover) and (pointer: fine) { .f-askbox:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent); } }
 .f-askbox svg { width: 15px; height: 15px; flex: none; color: var(--text-3); }
-/* A roomy tile spreads the questions over it and sets them larger, rather than leaving them in a corner. */
-/* On Home the questions sit at the foot of their box, as the lists there do; on the page they stay under the heading. */
+/* The questions start right under the heading, whatever the tile's size: room they don't use stays under them. */
 @container wbox (min-height: 1px) {
   .f-asks-list { flex: 1; }
-  .f-asks[data-style="rows"] .f-asks-list { justify-content: flex-end; }
-  .f-asks[data-style="chips"] .f-asks-list { align-content: flex-end; }
 }
 @container wbox (max-height: 150px) {
   .f-asks { gap: 8px; }
@@ -243,18 +230,16 @@
 }
 
 /* ----- Chart panes ----- */
-/* A part keeps its hue: in Temperatures the processor's idle is blue, and the graphics card's gaming and peak are indigo,
-   the gaming mark paler. Amber stays for a day that ran hot. Fans and evenings are grey, with amber only where a fan
-   neared its top speed or a game ran hot. */
+/* Every chart pane is greys, the lead in the data ink, and one blue mark on what to look at first: today, now, the most
+   played. Amber is only for a day, a fan or a game that ran hot. */
 
-.f-pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.f-pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .pl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .pl-head h2 { color: var(--text); font: var(--t-title); }
 .f-faint { display: block; margin-top: 2px; color: var(--text-3); font: var(--t-label); font-weight: 400; }
 .pl-figure { display: grid; justify-items: end; gap: 4px; text-align: right; }
-.pl-figure b { color: var(--text); font: var(--t-figure); letter-spacing: -.02em; white-space: nowrap; }
+.pl-figure b { color: var(--text); white-space: nowrap; }
 .pl-figure.look b { color: var(--warn); }
-.pl-figure span { color: var(--text-3); font-size: 13px; font-weight: 500; }
 /* A narrow tile puts the headline number under the title, on one line with its label. */
 @container wbox (max-width: 200px) {
   .pl-head { flex-wrap: wrap; gap: 6px 8px; }
@@ -269,31 +254,30 @@
 
 .pl-stats { display: flex; gap: 12px 32px; flex-wrap: wrap; }
 .pl-stat { display: grid; gap: 5px; justify-items: start; }
-.pl-stat b { color: var(--text); font: var(--t-figure); letter-spacing: -.02em; }
-.pl-stat b small { margin-left: 2px; color: var(--text-2); font-size: .55em; }
-.pl-stat > span { color: var(--text-2); font-size: 13px; font-weight: 500; }
+.pl-stat b { color: var(--text); }
+.pl-stat b small { margin-left: 2px; font-size: .55em; }
+.pl-stat > span { font-size: 13px; font-weight: 500; }
 
 /* Temperatures, capsules (the original): a column a day, peak over typical over idle, the cooler days lower. */
 .pl-caps { --lift-max: 90px; flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; }
 .pl-cap-col { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 0; }
 /* A cooler day sits lower, by as much as the column can spare: a short tile squeezes the drop, never the day's name off its foot. */
 .pl-cap-lift { flex: 0 1 calc(var(--lift, 0) * var(--lift-max)); min-height: 0; }
-.pl-cap-col::before { content: ""; position: absolute; top: 0; bottom: 30px; left: 50%; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--s-track); }
+.pl-cap-col::before { content: ""; position: absolute; bottom: 30px; left: 50%; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--s-track); }
 .pl-cap-stack { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; }
-.pl-cap { width: min(46px, 100%); min-width: 28px; height: var(--cap-h, 58px); display: grid; place-items: center; border-radius: var(--r-pill); color: var(--s-ink); font: 700 13px var(--font); font-variant-numeric: tabular-nums; }
+/* A pill is a little narrower than its day's column, so pills on neighbouring days never touch, however narrow the tile. */
+.pl-cap-col:not(.pl-cap-key) .pl-cap-stack { align-self: stretch; }
+.pl-cap { height: var(--cap-h, 58px); display: grid; place-items: center; border-radius: var(--r-pill); color: var(--s-ink); font: 700 13px var(--font); font-variant-numeric: tabular-nums; }
 .pl-cap.a { background: var(--s-a); box-shadow: inset 0 0 0 1px var(--s-edge); }
 .pl-cap.b { background: var(--s-b); }
-.pl-cap.b.top { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--s-b); }
 .pl-cap.c { background: var(--s-c); color: var(--s-c-ink); }
-.pl-cap-stack > i { width: 8px; height: 8px; border-radius: 50%; background: var(--s-c); }
-.pl-cap-stack > i:first-of-type { background: var(--s-b); }
-.pl-cap-col small { margin-top: auto; padding-top: 10px; color: var(--text-3); font-size: 12px; font-weight: 500; line-height: 20px; }
-.pl-cap-col.today small { color: var(--text); font-weight: 700; }
+/* Today's lead capsule is the chart's blue. */
+.pl-cap-col.today .pl-cap-stack > .pl-cap:first-child { background: var(--hi); box-shadow: none; }
+.pl-cap-stack > i { border-radius: 50%; }
+.pl-cap-col small { margin-top: auto; padding-top: 10px; font-size: 12px; font-weight: 500; line-height: 20px; }
 /* On Home the chart sizes its pills from its own height: the day's name, room for this week's coolest day to drop, a dot
    between rows, and the rest shared by the rows. The column under a day is then never longer than the drop. */
 .dash:not([data-cols="1"]) .dw .pl-caps { container: caps / size; --lift-max: min(14cqh, 72px); }
-.dash:not([data-cols="1"]) .dw .pl-caps :is(.pl-cap, .pl-cap-name) { --cap-h: clamp(26px, calc((100cqh - 30px - var(--lift-max) * var(--most, 1) - (var(--rows) - 1) * 22px) / var(--rows)), 84px); }
-.dw[data-frame="open"] .pl-cap.b.top { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--s-b); }
 
 /* Temperatures, range rows: a row a day, a line from idle to peak, and the figures in columns. */
 
@@ -302,36 +286,28 @@
 .pl-big-day { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 4px 0 0 12px; border-left: 1px solid var(--line); }
 .pl-big-bar { position: relative; flex: 1; min-height: 24px; width: 10px; margin: 4px 0; border-radius: var(--r-pill); background: var(--s-track); }
 .pl-big-bar > i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: inherit; background: var(--s-a); box-shadow: inset 0 0 0 1px var(--s-edge); }
-.pl-big-bar.top > i { background: var(--s-b); box-shadow: none; }
+.pl-big-day.today .pl-big-bar > i { background: var(--hi); }
 .pl-big-day:first-child { padding-left: 0; border-left: 0; }
-.pl-big-day small { color: var(--text-3); font-size: 12px; font-weight: 500; }
-.pl-big-day.today small { color: var(--text); font-weight: 700; }
+.pl-big-day small { font-size: 12px; font-weight: 500; }
 .pl-big-day b { color: var(--text); font: 500 clamp(1rem, min(4.2cqi, 100cqi / var(--n) * .4), 2.4rem)/1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.pl-big-day b.top { color: var(--warn); }
-.pl-big-day span { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.pl-big-day span i { width: 8px; height: 8px; flex: none; border-radius: 2px; background: var(--x, var(--s-c)); }
-.pl-big-day span i.a { --x: var(--s-a); }
-.pl-big-day span i.b { --x: var(--s-b); }
 /* A narrow tile: tighter columns, and the range keeps only its two ends on the scale. */
 @container wbox (max-width: 380px) {
   .pl-big-day { padding-left: 6px; }
-  .pl-big-day span { gap: 3px; font-size: 12px; }
-  .pl-big-day span i { width: 6px; height: 6px; }
 }
 @container wbox (max-width: 300px) {
   .pl-big-day { padding-left: 4px; gap: 6px; }
-  .pl-big-day span { gap: 2px; font-size: 11px; }
 }
 
 /* A small tile's strip of the days' peaks. */
 .pl-strip { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .pl-strip > span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; min-height: 0; }
-.pl-strip > span > b { color: var(--text-2); font: 600 11px/1 var(--font); font-variant-numeric: tabular-nums; }
+.pl-strip > span > b { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .pl-strip > span.top > b { color: var(--text); font-weight: 700; }
 .pl-strip-track { flex: 1; min-height: 0; width: 100%; max-width: 22px; display: flex; align-items: flex-end; }
 .pl-strip-track > i { width: 100%; border-radius: var(--r-pill); background: var(--s-a); box-shadow: inset 0 0 0 1px var(--s-edge); }
 .pl-strip > span.top .pl-strip-track > i { background: var(--s-b); box-shadow: none; }
-.pl-strip small { color: var(--text-3); font-size: 11px; font-weight: 500; }
+.pl-strip > span.today .pl-strip-track > i { background: var(--hi); box-shadow: none; }
+.pl-strip small { font-size: 11px; font-weight: 500; }
 @container wbox (max-width: 190px) { .pl-strip { gap: 3px; } .pl-strip small { font-size: 11px; } }
 
 /* Fans, dot grid (the original): a column of dots per six hours, lit up to the fastest fan. */
@@ -344,14 +320,16 @@
 /* Fans, bars: a pill per six hours, as tall as the fastest fan, on one baseline. */
 .pl-bars { flex: 1; min-height: 60px; margin-top: auto; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .pl-bars > span { display: flex; align-items: flex-end; justify-content: center; min-height: 0; }
-.pl-bars > span > i { width: 66%; min-width: 2px; max-width: 28px; height: 4px; border-radius: var(--r-pill); background: var(--s-dim); }
+.pl-bars > span > i { width: 66%; min-width: 2px; background: var(--s-dim); }
 .pl-bars > .a > i { background: var(--s-a); }
 .pl-bars > .b > i { background: var(--s-b); }
 .pl-bars > .c > i { background: var(--s-c); }
+/* Now, the last column, is the chart's blue. */
+.pl-bars > .now:not(.off) > i { background: var(--now); }
 /* The fans' days under their columns, and Now under the last. */
-.pl-axis { position: relative; flex: none; height: 14px; margin-top: 6px; color: var(--text-3); font-size: 11px; font-weight: 500; line-height: 14px; }
+.pl-axis { position: relative; flex: none; margin-top: 6px; font-size: 11px; font-weight: 500; line-height: 14px; }
 .pl-axis span { position: absolute; top: 0; white-space: nowrap; }
-.pl-axis .now { right: 0; color: var(--text-2); }
+.pl-axis .now { right: 0; }
 
 /* Fans, rings: each fan against its own top speed. */
 .pl-rings { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(96px, 100%), 1fr)); align-content: center; gap: 18px 12px; margin: 0; padding: 0; list-style: none; }
@@ -368,65 +346,57 @@
 .pl-tl { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .pl-tl-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .pl-tl-row { flex: 1; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: end; column-gap: 14px; min-height: 0; border-top: 1px solid var(--line); }
-.pl-tl-day { align-self: center; color: var(--text-2); font-size: 13px; font-weight: 500; }
-.pl-tl-lane { --hour: var(--line); position: relative; height: 100%; box-shadow: inset -1px 0 0 var(--hour); }
-.pl-tl-hour { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--hour); pointer-events: none; }
+.pl-tl-day { align-self: center; font-size: 13px; font-weight: 500; }
+.pl-tl-lane { position: relative; height: 100%; }
 .pl-tl-bar { position: absolute; bottom: 8px; height: 12px; }
-.pl-tl-bar::before { content: ""; position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--s-c); }
-.pl-tl-bar.played::before { background: var(--s-a); box-shadow: inset 0 0 0 1px var(--s-edge); }
-.pl-tl-bar.hot::before { background: var(--s-a); box-shadow: inset -4px 0 0 var(--look); }
-/* A bar's name sits over it and may run on to where the next session starts, then trails off; with too little room it hides. */
-.pl-tl-label { position: absolute; left: 0; bottom: calc(100% + 5px); width: calc(var(--reach, 1) * 100% - 8px); container: tl-label / inline-size; color: var(--text-2); font-size: 13px; font-weight: 500; line-height: 1.2; }
-.pl-tl-label > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-@container tl-label (max-width: 47.98px) { .pl-tl-label > span { visibility: hidden; } }
-.pl-tl-label b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.pl-tl-bar::before { content: ""; position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--hue); }
+.pl-tl-bar.played::before { box-shadow: inset 0 0 0 1px var(--s-edge); }
+/* Each game's grey from tokens.css, on its marks and in the key; a background task is a quiet track with no name. */
+.game-a { --hue: var(--game-a); --hue-ink: var(--game-a-ink); }
+.game-b { --hue: var(--game-b); --hue-ink: var(--game-b-ink); }
+.game-c { --hue: var(--game-c); --hue-ink: var(--game-c-ink); }
+.game-more { --hue: var(--game-more); --hue-ink: var(--game-more-ink); }
+.pl-tl-bar.background, .pl-tl-pill.background, .pl-tl-key .background { --hue: var(--s-track); }
+/* A bar's hours and name sit over it and may run on to where the next session starts. Each shows whole or not at all:
+   what doesn't fit on the one line wraps out of sight, so a name is never cut to a letter. */
+.pl-tl-label { position: absolute; left: 0; bottom: calc(100% + 5px); width: calc(var(--reach, 1) * 100% - 8px); color: var(--text-2); font-size: 13px; font-weight: 500; line-height: 1.2; }
+.pl-tl-label > span { display: flex; flex-wrap: wrap; column-gap: 4px; height: 1.2em; overflow: hidden; }
+.pl-tl-label > span::before { content: ""; height: 100%; margin-right: -4px; }
+.pl-tl-label b { flex: none; color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
 .pl-tl-pill {
-  position: absolute; top: 50%; height: min(30px, calc(100% - 10px)); min-width: 3px; container: tl-pill / inline-size;
-  border-radius: var(--r-pill); background: var(--ev); color: var(--ev-ink); font: 600 12px/1 var(--font); white-space: nowrap; transform: translateY(-50%);
+  position: absolute; top: 50%; min-width: 3px; container: tl-pill / inline-size;
+  border-radius: var(--r-pill); background: var(--hue); color: var(--hue-ink); font: 600 12px/1 var(--font); white-space: nowrap; transform: translateY(-50%);
 }
-.pl-tl-pill.played { --ev: var(--fill-ink); --ev-ink: var(--on-fill); }
-.pl-tl-pill.hot { --ev: var(--fill-ink); --ev-ink: var(--on-fill); }
-.pl-tl-pill.background { --ev: var(--fill-soft); --ev-ink: var(--text); }
-.pl-tl-in { height: 100%; display: flex; align-items: center; gap: 8px; padding: 0 min(12px, 10cqi); overflow: hidden; }
-/* An evening that ran hot is grey like the rest: a small red dot before its name, and its hours in red on a white tag. */
-.pl-tl-pill .pl-tl-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--look); box-shadow: 0 0 0 2px var(--surface); }
-.pl-tl-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pl-tl-pill.background { height: 6px; }
+/* The name and the hours inside a pill, the same way: whole on the pill's one line, or wrapped out of sight. */
+.pl-tl-in { height: 100%; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 0 min(12px, 10cqi); overflow: hidden; }
+.pl-tl-in::before { content: ""; height: 100%; margin-right: -8px; }
+.pl-tl-what { flex: none; white-space: nowrap; }
 .pl-tl-in > b { flex: none; margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
-.pl-tl-pill.hot .pl-tl-in > b { height: 20px; display: inline-flex; align-items: center; white-space: pre; margin-right: -7px; padding: 0 8px; border-radius: var(--r-pill); background: var(--surface); color: var(--look-text); font-weight: 600; }
-.pl-tl-abbr { display: none; }
-@container tl-pill (max-width: 199.98px) { .pl-tl-hot { display: none; } }
-/* A short pill keeps the game's name and gives up its hours, which its length and its card already say. */
-@container tl-pill (max-width: 129.98px) {
-  .pl-tl-in { gap: 6px; padding: 0 8px; }
-  .pl-tl-in > b, .pl-tl-pill.hot .pl-tl-in > b { display: none; }
-}
-/* Too short for a few letters of the name: its initials, then the bare pill, whose card still names it. */
-@container tl-pill (max-width: 47.98px) {
-  .pl-tl-in { justify-content: center; gap: 4px; padding: 0; }
-  .pl-tl-in .pl-tl-what { display: none; }
-  .pl-tl-in .pl-tl-abbr { display: block; }
-}
-@container tl-pill (max-width: 31.98px) { .pl-tl-pill .pl-tl-dot { display: none; } }
-@container tl-pill (max-width: 19.98px) { .pl-tl-in .pl-tl-abbr { display: none; } }
 .pl-tl-line { display: none; }
 /* In the phone's list: each evening's games and hours on a line of their own, the pills slim and unlabelled under it. */
 .dash[data-cols="1"] .pl-tl[data-style="pills"] .pl-tl-row { min-height: 48px; }
 .dash[data-cols="1"] .pl-tl-line { position: absolute; top: 6px; left: 0; right: 0; display: block; overflow: hidden; color: var(--text); font-size: 13px; font-weight: 500; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
 .dash[data-cols="1"] .pl-tl-pill { top: auto; bottom: 8px; height: 10px; min-width: 10px; padding: 0; transform: none; }
-.dash[data-cols="1"] .pl-tl-pill :is(.pl-tl-what, .pl-tl-abbr, .pl-tl-in > b) { display: none; }
-.dash[data-cols="1"] .pl-tl-pill .pl-tl-dot { position: absolute; right: -3px; top: 50%; translate: 0 -50%; }
+.dash[data-cols="1"] .pl-tl-pill.background { bottom: 10px; height: 6px; }
+.dash[data-cols="1"] .pl-tl-pill :is(.pl-tl-what, .pl-tl-in > b) { display: none; }
 .pl-tl[data-style="pills"] .pl-tl-row { align-items: stretch; }
-.pl-tl[data-style="pills"] .pl-tl-lane { --hour: var(--s-track); }
 .pl-tl-axis { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 14px; padding-top: 6px; border-top: 1px solid var(--line-strong); }
-.pl-tl-ticks { display: flex; justify-content: space-between; color: var(--text-3); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.pl-tl-ticks { display: flex; justify-content: space-between; font-size: 12px; font-weight: 500; }
 .pl-tl-ticks > span { width: 0; display: flex; justify-content: center; white-space: nowrap; }
 .pl-tl-ticks > span:first-child { justify-content: flex-start; }
 .pl-tl-ticks > span:last-child { justify-content: flex-end; }
+/* The key under the chart: each game's grey, its name in full and its hours, most played first. */
+.pl-tl-key { display: flex; flex-wrap: wrap; margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; font-weight: 500; line-height: 16px; }
+.pl-tl-key li { display: inline-flex; align-items: center; min-width: 0; }
+.pl-tl-key i { flex: none; width: 12px; height: 8px; border-radius: var(--r-pill); background: var(--hue); }
+.pl-tl-key b { font-variant-numeric: tabular-nums; }
+.pl-tl-key .background { color: var(--text-2); }
 .dw[data-frame="open"] .bl-week { --s-edge: var(--line-strong); }
 
 .pl-games { display: flex; flex-direction: column; gap: 10px; margin: auto 0 0; padding: 0; list-style: none; }
 .pl-games > li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
-.pl-games i { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--s-a); color: var(--s-ink); font: 700 11px var(--font); font-style: normal; }
+.pl-games i { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; font: 700 11px var(--font); font-style: normal; }
 .pl-games span { overflow: hidden; color: var(--text); font-size: 14px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
 .pl-games b { color: var(--text-2); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
@@ -449,10 +419,8 @@
 
 /* ----- Storage ----- */
 .f-store, .f-live, .f-parts { min-height: 0; display: flex; flex-direction: column; gap: 18px; }
-.f-store-bar { flex: none; display: flex; gap: 3px; height: 14px; }
+.f-store-bar { flex: none; display: flex; gap: 3px; }
 .f-store-free { display: none; }
-/* Storage is pink on every screen: the first drive solid, the next paler, and free space the empty track. */
-.f-store { --st-0: var(--p-ssd); --st-1: color-mix(in srgb, var(--p-ssd) 45%, var(--surface)); --st-2: color-mix(in srgb, var(--p-ssd) 22%, var(--surface)); }
 .f-store-bar i { min-width: 6px; border-radius: var(--r-pill); background: var(--st-0); }
 .f-store-bar i[data-n="1"], .f-store-list i[data-n="1"] { background: var(--st-1); }
 .f-store-bar i[data-n="2"], .f-store-list i[data-n="2"] { background: var(--st-2); }
@@ -469,7 +437,7 @@
 .f-store-ring > div { display: grid; justify-items: center; }
 .f-store-ring b { color: var(--text); font: 500 clamp(1rem, 5cqi, 1.35rem)/1.1 var(--font); white-space: nowrap; }
 .f-store-ring span { color: var(--text-3); font-size: 12px; font-weight: 500; }
-.f-store-num { display: grid; gap: 6px; margin-top: auto; }
+.f-store-num { display: grid; gap: 6px; }
 .f-store-num b { color: var(--text); font: 500 clamp(2rem, 10cqi, 2.75rem)/.95 var(--font); letter-spacing: -.02em; }
 .f-store-num span { color: var(--text-2); font-size: 14px; font-weight: 500; }
 .f-store-list { min-height: 0; display: grid; align-content: start; gap: 0; margin: 0; padding: 0; list-style: none; }
@@ -496,11 +464,13 @@
 .f-store-list > li > span { color: var(--text-2); }
 .f-store-list > li > b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
 .f-store-list > li.free > b { color: var(--text-3); }
-.f-store-list > li.drive { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 6px 10px; }
-.f-store-list > li.drive > span { grid-area: 1 / 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.f-store-list > li.drive > b { grid-area: 1 / 2; }
-.f-store-list > li.drive > .f-store-mini { grid-area: 2 / 1 / 3 / 3; display: block; width: auto; height: 4px; overflow: hidden; border-radius: var(--r-pill); background: var(--s-track); }
+/* A drive's name has the line to itself, so it isn't cut short; its free space sits at the end of the bar under it. */
+.f-store-list > li.drive { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 4px 12px; }
+.f-store-list > li.drive > span { grid-area: 1 / 1 / 2 / 3; }
+.f-store-list > li.drive > b { grid-area: 2 / 2; text-align: right; }
+.f-store-list > li.drive > .f-store-mini { grid-area: 2 / 1; display: block; width: auto; height: 4px; overflow: hidden; border-radius: var(--r-pill); background: var(--s-track); }
 .f-store-list .f-store-mini > i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--st-0); }
+.f-store-list > li.drive ~ li.drive .f-store-mini > i { background: var(--st-1); }
 .f-store-list > li.drive[data-full] .f-store-mini > i { background: var(--look); }
 .f-store-list > li.drive[data-full] > b { color: var(--look-text); }
 .f-store[data-style="bar"] .f-store-list { flex: 1; grid-auto-rows: minmax(min-content, 88px); }
@@ -516,7 +486,7 @@
 .dw[data-size="s"] .f-live-list > li > small, .dw[data-size="s"] .f-live .f-faint { display: none; }
 .f-live-list > li { min-width: 0; display: grid; gap: 4px; align-content: end; padding-left: 16px; border-left: 1px solid var(--line); }
 .f-live-list > li > span { color: var(--text-3); font-size: 13px; font-weight: 500; }
-.f-live-list > li > b { color: var(--text); font: var(--t-figure); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.f-live-list > li > b { color: var(--text); font-variant-numeric: tabular-nums; }
 .f-live-list > li.hot > b { color: var(--warn); }
 .f-live-list > li > small { overflow: hidden; color: var(--text-2); font-size: 12px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
 .f-meter { display: block; height: 6px; margin: 4px 0 2px; border-radius: var(--r-pill); background: var(--s-track); overflow: hidden; }
@@ -593,19 +563,23 @@
 /* ----- Last hour ----- */
 .f-trend-chart { position: relative; flex: 1; min-height: 60px; }
 .f-trend-chart svg { position: absolute; inset: 0 0 0 44px; width: calc(100% - 44px); height: 100%; overflow: visible; }
-.f-trend-chart .grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.f-trend-chart .ln { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+/* A click opens Logs on the last hour, so the pointer says it can be pressed. */
+.f-trend-chart svg[data-pick] { cursor: pointer; }
+.f-trend-chart .grid { stroke: color-mix(in srgb, var(--line) 50%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.f-trend-chart .ln { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .f-trend-chart .ln.cpu { stroke: var(--p-cpu); }
 .f-trend-chart .ln.gpu { stroke: var(--p-gpu); }
 .f-trend-dot { position: absolute; width: 9px; height: 9px; border: 2px solid var(--surface); border-radius: 50%; background: var(--p-cpu); translate: -50% -50%; pointer-events: none; }
 .f-trend-dot.gpu { background: var(--p-gpu); }
-.f-trend-hi, .f-trend-lo { position: absolute; left: 0; color: var(--text-3); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.f-trend-hi { top: -2px; }
-.f-trend-lo { bottom: -2px; }
+.f-trend-hi, .f-trend-lo { position: absolute; left: 0; color: var(--text-3); font: 400 12px/16px var(--font); font-variant-numeric: tabular-nums; }
+.f-trend-hi { top: -8px; }
+.f-trend-lo { bottom: -8px; }
 .f-trend-key { flex: none; display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; padding: 0; list-style: none; }
 .f-trend-key > li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 500; }
 .f-trend-key i { width: 8px; height: 8px; align-self: center; border-radius: 50%; background: var(--p-cpu); }
 .f-trend-key .gpu i { background: var(--p-gpu); }
+.f-trend-end { position: absolute; right: 0; margin-top: 4px; color: var(--text-2); font: var(--t-label); white-space: nowrap; pointer-events: none; }
+.f-trend-end.over { margin-top: 0; translate: 0 calc(-100% - 4px); }
 .f-trend-key span { color: var(--text-2); }
 .f-trend-key b { color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; }
 
@@ -647,31 +621,29 @@
 
 /* ----- Hover cards: the mark under the pointer keeps its strength while the others step back. ----- */
 .pl-hit { fill: transparent; }
-/* Thin marks get a taller invisible hit area, so the pointer needn't land on the pixels. */
-.pl-tl-bar::after, .f-rows-meter::after, .f-store-bar i::after { content: ""; position: absolute; inset: -6px 0; }
+/* Thin marks get a taller invisible hit area, so the pointer needn't land on the pixels. A storage segment's is 24px tall. */
+.f-rows-meter::after { content: ""; position: absolute; inset: -6px 0; }
+.f-store-bar i::after { content: ""; position: absolute; inset: -8px -1.5px; }
 .f-store-bar i { position: relative; }
-.pl-cap-col, .pl-big-day, .pl-strip > span, .pl-dots > g, .pl-bars > span, .pl-rings > li, .pl-tl-pill, .pl-tl-bar,
-.f-hparts > li, .f-store-bar i, .f-live-list > li { transition: opacity 150ms ease; }
+/* An evening's pill or bar answers anywhere in its row's height and across at least 24px, so even a 6px background
+   line is easy to point at. The lane clips that reach, so it never takes the pointer from the row above or below. */
+.pl-tl-lane { overflow: clip; }
+.pl-tl-pill::after, .pl-tl-bar::after { content: ""; position: absolute; inset: -200px min(0px, (100% - 24px) / 2); }
+/* Marks with a card of their own step back gently. Charts of marks (useMarks) do it for keys and taps too, in components.css. */
+.pl-rings > li, .f-hparts > li, .f-live-list > li { transition: opacity 120ms ease; }
 .f-ring[tabindex] { border-radius: 50%; }
 .f-hnum[tabindex] { border-radius: var(--r-sm); }
 .f-ring[tabindex]:focus-visible, .f-hnum[tabindex]:focus-visible { outline-offset: 4px; }
 @media (hover: hover) and (pointer: fine) {
-  .pl-caps:has(> .pl-cap-col:hover) > .pl-cap-col:not(:hover),
-  .pl-big:has(> .pl-big-day:hover) > .pl-big-day:not(:hover),
-  .pl-strip:has(> span:hover) > span:not(:hover),
-  .pl-dots:has(> g:hover) > g:not(:hover),
-  .pl-bars:has(> span:hover) > span:not(:hover),
   .pl-rings:has(> li:hover) > li:not(:hover),
-  .pl-tl-rows:has(:is(.pl-tl-pill, .pl-tl-bar):hover) :is(.pl-tl-pill, .pl-tl-bar):not(:hover),
   .f-hparts:has(> li:hover) > li:not(:hover),
-  .f-store-bar:has(> i:hover) > i:not(:hover),
-  .f-live[data-style="meters"] .f-live-list:has(> li:hover) > li:not(:hover) { opacity: .45; }
+  .f-live[data-style="meters"] .f-live-list:has(> li:hover) > li:not(:hover) { opacity: .45; transition-duration: 0s; }
   .f-ring:hover .tr, .f-store-ring:hover .tr { stroke: var(--line-strong); }
   .f-hnum[tabindex]:hover i { box-shadow: 0 0 0 1px var(--line-strong); }
   .f-rows-meter:hover { background: var(--line-strong); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pl-cap-col, .pl-big-day, .pl-strip > span, .pl-dots > g, .pl-bars > span, .pl-rings > li, .pl-tl-pill, .pl-tl-bar,
+  .pl-cap-col, .pl-big-day, .pl-strip > span, .pl-dots > g, .pl-bars > span, .pl-fc-row, .pl-rings > li, .pl-tl-pill, .pl-tl-bar,
   .f-hparts > li, .f-store-bar i, .f-live-list > li { transition: none; }
 }
 
@@ -687,8 +659,10 @@
    beside it, then the hottest the PC got. Every bar is one flat color: the needs-a-look color for an evening that ran
    hot, the calm data color otherwise, grey for a background task. It reads without a key. */
 .bl-days { height: 100%; }
+/* The rows reach 8px past the tile's text on each side, so the keyboard's ring sits just inside them, where the tile can't clip it. */
+.dd:focus-visible { outline-offset: -2px; }
 .dd { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 -8px; padding: 0; list-style: none; }
-.dd-day { flex: 1 1 0; min-height: 30px; max-height: 64px; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 8px; border-radius: var(--r-sm); transition: opacity 150ms ease; }
+.dd-day { flex: 1 1 0; min-height: 30px; max-height: 64px; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 8px; border-radius: var(--r-sm); }
 .dd-name { color: var(--text-3); font: var(--t-label); }
 .dd-day.today .dd-name { color: var(--text); font-weight: 600; }
 .dd-run { min-width: 0; display: flex; align-items: center; gap: 10px; }
@@ -696,9 +670,9 @@
 .dd-bar { flex: none; width: max(6px, calc(var(--w) * 56%)); height: 20px; border-radius: var(--r-pill); background: var(--s-a); }
 .dd-day.hot .dd-bar { box-shadow: inset -4px 0 0 var(--look); }
 .dd-day.bg .dd-bar { background: var(--s-c); opacity: .55; }
+.dd-day.today:not(.bg) .dd-bar { background: var(--hi); }
 .dd-run b { min-width: 0; overflow: hidden; color: var(--text); font: 500 13px/1.3 var(--font); letter-spacing: -.01em; white-space: nowrap; text-overflow: ellipsis; }
 .dd-day.bg .dd-run b { color: var(--text-3); font-weight: 400; }
-.dd-run small { flex: none; color: var(--text-3); font: 400 12px/1.3 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dd-none { color: var(--text-3); font: 400 13px/1.3 var(--font); }
 .dd-hi { min-width: 44px; display: inline-flex; justify-content: flex-end; align-items: center; color: var(--text); font: 600 14px/1 var(--font); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .dd-day.hot .dd-hi { color: var(--warn); }
@@ -711,25 +685,15 @@
 .dash[data-cols="1"] .dd-bar { width: max(6px, calc(var(--w) * 38%)); }
 /* The bars draw once, a day after a day, from the left, and their figures follow. */
 .dd.grow .dd-bar { transform-origin: 0 50%; animation: dd-rise 280ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 35ms); }
-.dd.grow .dd-run :is(b, small), .dd.grow .dd-hi { animation: dd-in 240ms ease-out backwards; animation-delay: calc(var(--i) * 35ms + 180ms); }
+.dd.grow .dd-run b, .dd.grow .dd-hi { animation: dd-in 240ms ease-out backwards; animation-delay: calc(var(--i) * 35ms + 180ms); }
 @keyframes dd-rise { from { transform: scaleX(.3); opacity: 0; } }
 @keyframes dd-in { from { opacity: 0; } }
-@media (hover: hover) and (pointer: fine) {
-  .dd:has(> .dd-day:hover) > .dd-day:not(:hover) { opacity: .5; }
-}
 @media (prefers-reduced-motion: reduce) {
   .dd-day { transition: none; }
-  .dd.grow .dd-bar, .dd.grow .dd-run :is(b, small), .dd.grow .dd-hi { animation: none; }
+  .dd.grow .dd-bar, .dd.grow .dd-run b, .dd.grow .dd-hi { animation: none; }
 }
 
-/* ----- Home's color and its figures -----
-   Each part keeps its hue: the processor blue, the graphics card violet, storage pink, the fans gold. Orange is only for
-   what ran hot or needs a look. */
-/* Temperatures as pills: the processor's idle in blue, the graphics card's gaming in pale violet and its peak in deep
-   violet. The hottest day of the week is the one orange pill. */
-.bl-temps { --s-c: color-mix(in srgb, var(--p-cpu) 22%, var(--surface)); --s-c-ink: var(--p-cpu-text); --s-a: color-mix(in srgb, var(--p-gpu) 24%, var(--surface)); --s-mark-a: var(--s-a); --s-ink: var(--p-gpu-text); --s-b: var(--p-gpu-text); }
-.pl-cap.b { color: var(--surface); }
-.pl-cap.b.top { background: var(--data); color: var(--surface); box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--look); }
+/* ----- Home's figures ----- */
 .pl-cap-stack > i, .pl-cap-stack > i:first-of-type { width: 6px; height: 6px; background: var(--s-track); }
 /* Each row is named once, before the first day, at that day's height. */
 .pl-caps.keyed { grid-template-columns: auto repeat(var(--n), minmax(0, 1fr)); }
@@ -738,22 +702,11 @@
 .pl-cap-key .pl-cap-stack { align-items: flex-end; }
 .pl-cap-key .pl-cap-stack > i { visibility: hidden; }
 .pl-cap-name { height: var(--cap-h, 58px); display: grid; align-items: center; color: var(--text-2); font: 500 12px/1 var(--font); white-space: nowrap; }
-.pl-cap-name.b { color: var(--p-gpu-text); font-weight: 600; }
-.pl-cap-name.a { color: var(--p-gpu-text); }
-.pl-cap-name.c { color: var(--p-cpu-text); }
-.bl-temps .pl-big-bar > i, .bl-temps .pl-strip-track > i { background: var(--p-gpu); }
+.pl-cap-name.b { font-weight: 600; }
 .pl-key { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--text-2); font-size: 12px; font-weight: 500; }
 .pl-key span { display: inline-flex; align-items: center; gap: 7px; }
-.pl-key i { width: 8px; height: 8px; border-radius: 50%; background: var(--p-cpu); }
-.pl-key i.a { background: var(--p-gpu); }
-.pl-key i.b { background: var(--look); }
-/* Fans are gold: paler while quiet, full when busier, and orange only near their top speed. */
-.bl-fans { --s-c: color-mix(in srgb, var(--p-fans) 45%, var(--surface)); --s-a: var(--p-fans); --s-mark-a: var(--p-fans); --s-b: var(--look); }
-.bl-fans .pl-stat b small:last-child { margin-left: 4px; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--text-3); }
-.pl-foot { display: flex; justify-content: space-between; gap: 12px; color: var(--text-3); font-size: 12px; line-height: 16px; }
-.pl-foot b { color: var(--text-2); font-weight: 500; font-variant-numeric: tabular-nums; }
-.bl-week { --s-a: color-mix(in srgb, var(--h-blue) 45%, var(--surface)); --s-b: var(--look); }
-.pl-games i { background: color-mix(in srgb, var(--h-blue) 22%, var(--surface)); color: var(--h-blue-text); }
+.pl-key i { width: 8px; height: 8px; border-radius: 50%; }
+.bl-fans .pl-stat b small:last-child { margin-left: 4px; font-size: 12px; font-weight: 500; }
 
 /* What the health score is made of, opened from its ring: why in a line, then each area lowest first, then the readings. */
 .f-hpop { display: grid; gap: 10px; }
@@ -767,12 +720,12 @@
 .f-hpop li:is(.warn, .bad) > i { color: var(--look-text); }
 .f-hpop > .f-link { justify-self: start; }
 
-.pl-tl-none { position: absolute; top: 50%; left: 8px; color: var(--text-3); font-size: 12px; transform: translateY(-50%); }
+.pl-tl-none { position: absolute; top: 50%; left: 8px; font-size: 12px; transform: translateY(-50%); }
 
 /* ---------- Home's cards ----------
    Each card opens with a small label and its icon, then a large thin figure, then one picture of the data. */
 /* A tile is a card. */
-.dw[data-frame="tile"] { --tile: var(--card); padding: 16px 18px 16px; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+.dw[data-frame="tile"] { --tile: var(--card); }
 .dw[data-frame="tile"]:not(.tone-dark) { --chip: var(--card-well); --surface: var(--tile); }
 .dw.tone-dark[data-frame="tile"] { padding: 16px 18px; border-radius: var(--r-card); }
 .dash.editing .dw::after { border-radius: calc(var(--r-card) + 7px); }
@@ -780,69 +733,49 @@
 /* Every widget opens the same way: its name, small and quiet, with its icon. The figure that matters most
    sits under it, large and light. */
 .dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 {
-  display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space);
+  display: flex; align-items: center; gap: 6px; min-width: 0;
 }
 .dw .pl-head h2::before, .dw .f-todo-head h2::before, .dw .f-asks h2::before {
   content: ""; width: 13px; height: 13px; flex: none; background: currentColor;
   -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat;
 }
-.dw .pl-head .f-faint { display: block; margin-top: 6px; color: var(--text-2); font-size: 13px; line-height: 18px; }
+.dw .pl-head .f-faint { display: block; margin-top: 6px; font-size: 13px; line-height: 18px; }
 .pl-figure b { font: var(--t-figure); letter-spacing: -.03em; }
 .pl-figure span { color: var(--text-2); font-size: 13px; font-weight: 600; }
 /* Under the label: the headline figure, large and light, with its one word beside it, then a line of plain words. */
-.dw .pl-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.dw .pl-head { grid-template-columns: minmax(0, 1fr); }
 .dw .pl-head > div:first-child { display: contents; }
 .dw .pl-head h2 { order: 0; }
-.dw .pl-figure { order: 1; display: flex; align-items: baseline; justify-content: flex-start; gap: 8px; margin-top: 10px; text-align: left; }
-.dw .pl-figure b { font: 600 40px/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.dw .pl-figure { display: flex; align-items: baseline; justify-content: flex-start; text-align: left; }
+.dw .pl-figure b { font-variant-numeric: tabular-nums; }
 .dw .pl-figure.look b { color: var(--text); }
-.dw .pl-figure.look span { color: var(--text-2); }
-.dw .pl-figure span { color: var(--text); font: 600 14px/1 var(--font); }
-.dw .pl-head .f-faint { order: 2; }
 .dw .pl-head:has(.pl-figure) .f-faint { margin-top: 8px; }
 .f-pane { gap: 16px; }
-@container wbox (max-height: 260px) { .dw .pl-head .f-faint { display: none; } .dw .pl-figure b { font-size: 34px; } }
+@container wbox (max-height: 260px) { .dw .pl-head .f-faint { display: none; } }
 
 /* One petrol for every chart on Home. Terracotta is only the day, the game or the fan that ran hot. */
 .bl-temps { --s-c: color-mix(in srgb, var(--data) 18%, var(--surface)); --s-c-ink: var(--data-mark); --s-a: color-mix(in srgb, var(--data) 38%, var(--surface)); --s-mark-a: var(--s-a); --s-ink: var(--data-mark); --s-b: var(--data); }
 .pl-cap-name:is(.a, .b, .c) { color: var(--text-2); }
 .pl-cap.b { color: var(--paper); }
-:root[data-theme="dark"] .pl-cap.b:not(.top), .tone-dark .pl-cap.b:not(.top) { color: var(--graphite); }
+:root[data-theme="dark"] .pl-cap.b, .tone-dark .pl-cap.b { color: var(--graphite); }
 .bl-temps :is(.pl-big-bar > i, .pl-strip-track > i) { background: var(--data); }
-.bl-temps :is(.pl-big-bar.top > i, .pl-strip > span.top .pl-strip-track > i) { background: var(--data); }
 .pl-key i, .pl-key i.a { background: color-mix(in srgb, var(--data) 45%, var(--surface)); }
 .pl-key i.b { background: var(--data); }
-.bl-fans { --s-c: color-mix(in srgb, var(--data) 16%, var(--surface)); --s-a: var(--data-mark); --s-mark-a: var(--data-mark); --s-b: var(--data-mark); }
-.bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--accent); }
 .bl-week { --s-a: var(--fill-ink); --s-b: var(--fill-look); }
-/* The week's one hot evening: its bar in solid red, the rest solid grey. */
-.bl-week .pl-tl-bar.hot { box-shadow: inset 0 0 0 1.5px var(--look); }
-.pl-games i { background: var(--fill-ink); color: var(--on-fill); }
-/* The system drive in blue, the others in grey ink. */
-.f-store { --st-0: var(--accent); --st-1: var(--data-mark); --st-2: color-mix(in srgb, var(--data) 18%, var(--surface)); }
+.pl-games i { background: var(--hue); color: var(--hue-ink); }
 
 /* Temperatures, day by day, as a forecast: the day, its coolest figure in grey, the day's range on a track every day
    shares, and its hottest figure. The dot is the middle figure. */
 .pl-fc { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.pl-fc-row { flex: 1; min-height: 30px; max-height: 64px; display: grid; grid-template-columns: 52px 40px minmax(0, 1fr) 40px; align-items: center; column-gap: 12px; border-top: 1px solid var(--line); }
-.pl-fc-head { flex: none; min-height: 22px; border-top: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
-.pl-fc-key { display: flex; align-items: center; justify-content: center; gap: 6px; }
-.pl-fc-key i { width: 8px; height: 8px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 2px var(--data); }
-.pl-fc-day { color: var(--text); font-size: 15px; font-weight: 500; }
+.pl-fc-row { flex: 1; min-height: 30px; max-height: 64px; display: grid; grid-template-columns: 52px 40px minmax(0, 1fr) 40px; align-items: center; column-gap: 12px; }
+.pl-fc-day { font-weight: 500; }
 .pl-fc-row.today .pl-fc-day { font-weight: 600; }
-.pl-fc-lo, .pl-fc-hi { font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+.pl-fc-lo, .pl-fc-hi { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
 .pl-fc-lo { color: var(--text-3); }
 .pl-fc-hi { color: var(--text); }
-.pl-fc-head :is(.pl-fc-lo, .pl-fc-hi) { color: inherit; font: inherit; letter-spacing: inherit; }
-.pl-fc-row.top .pl-fc-hi { color: var(--warn); font-weight: 600; }
-.pl-fc-track { position: relative; height: 8px; border-radius: var(--r-pill); background: var(--s-track); }
-.pl-fc-range { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: var(--r-pill); background: var(--data); transform-origin: left center; }
-/* The hottest day stays ink like the rest: only a small red dot at its peak, and its figure, say it ran hot. */
-.pl-fc-row.top .pl-fc-range::after { content: ""; position: absolute; top: 50%; right: -5px; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--look); box-shadow: 0 0 0 2px var(--surface); }
-.pl-fc-dot { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 2px var(--data); }
-/* Today is the one row in blue. */
-.pl-fc-row.today:not(.top) .pl-fc-range { background: var(--accent); }
-.pl-fc-row.today:not(.top) .pl-fc-dot { box-shadow: 0 0 0 2px var(--accent); }
+.pl-fc-track { position: relative; border-radius: var(--r-pill); }
+.pl-fc-range { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: var(--r-pill); transform-origin: left center; }
+.pl-fc-dot { position: absolute; top: 50%; border-radius: 50%; background: var(--paper); }
 .pl-fc.grow .pl-fc-range { animation: pl-fc-run 280ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 30ms); }
 .pl-fc.grow .pl-fc-dot { animation: pl-fade 200ms ease-out backwards; animation-delay: calc(var(--i) * 30ms + 260ms); }
 @keyframes pl-fc-run { from { transform: scaleX(.2); opacity: 0; } }
@@ -876,14 +809,15 @@
 /* Ask Rig in a card: a list that fills it, a hairline between questions. */
 .dw[data-frame="tile"] .f-asks { gap: 6px; }
 /* A question that wraps keeps the height its words need, and a short tile drops the last ones. */
-.dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(min-content, 48px); align-content: end; gap: 0; margin: 0; }
+.dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(min-content, 48px); align-content: start; gap: 0; margin: 0; }
 .dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list button { padding: 6px 0; border-radius: 0; font-size: 15px; font-weight: 500; }
 .dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list button + button { border-top: 1px solid var(--line); }
 @media (hover: hover) and (pointer: fine) {
   .dw[data-frame="tile"] .f-asks[data-style="rows"] .f-asks-list button:hover { background: transparent; color: var(--data-mark); }
 }
-/* The last hour's lines read at a glance. */
-.f-trend-chart .ln { stroke-width: 2; }
+/* The last hour's lines read at a glance: the graphics card leads at 2px, the processor sits under it at 1.5px. */
+.f-trend-chart .ln { stroke-width: 1.5; }
+.f-trend-chart .ln.gpu { stroke-width: 2; }
 
 /* ----- The PC -----
    The 3D PC stands on the page itself, large, with nothing boxing it: a block for each main part over its lower left,
@@ -898,29 +832,24 @@
 
 /* --fit-inset is the box inside the stage the PC fills (scene.ts reads it): room above for the views and on the left
    for the part blocks, which overlap the PC's lower left a little, as they always have. */
-.f-pc .stage-slot { --fit-y: .45; --fit-sway: .1; --fit-inset: 48px 48px 0 236px; --labels: picked; inset: 0 -12px -12px 0; }
-.f-pc.no-side .stage-slot { --fit-inset: 56px 8px 16px 8px; }
+.f-pc .stage-slot { --labels: picked; }
 /* On a graphite tile the dots and line halos turn dark, so they read on the dark ground. */
 .dw.tone-dark .callouts[data-mode="callouts"] { --co-ink: var(--on-graphite); --co-halo: color-mix(in srgb, var(--shade) 70%, transparent); }
 
 /* The part blocks: one under another with a hairline between, each its kind, then its model, its temperature at the
    right of its first line. */
-.f-blocks { grid-area: 1 / 1; align-self: center; justify-self: start; z-index: 2; width: min(212px, 32%); display: grid; margin-bottom: 8px; }
-.f-block { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px; row-gap: 3px; padding: 12px 0; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
-.f-block + .f-block { border-top: 1px solid var(--line); }
-.f-block-type { color: var(--text-3); font: var(--t-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 150ms ease; }
-.f-block-name { grid-column: 1 / -1; color: var(--text); font: 500 15px/1.3 var(--font); overflow-wrap: anywhere; text-wrap: balance; }
-.f-block-temp { grid-row: 1 / span 2; grid-column: 2; align-self: center; display: inline-flex; align-items: flex-start; gap: 2px; color: var(--text); font: 600 30px/1 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.f-blocks { grid-area: 1 / 1; justify-self: start; z-index: 2; display: grid; margin-bottom: 8px; }
+.f-block { min-width: 0; display: grid; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+.f-block-type { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 150ms ease; }
+.f-block-name { overflow-wrap: anywhere; }
+.f-block-temp { display: inline-flex; }
 .f-block-temp .warm-mark { margin-top: 3px; }
-.f-block.hot .f-block-temp { color: var(--warn); }
 .f-block:focus-visible { outline-offset: 2px; border-radius: var(--r-sm); }
 
 /* The views: one quiet group at the PC's top right. What's on is ink on a light fill. */
-.f-pc-tools { grid-area: 1 / 1; align-self: start; justify-self: start; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--r-menu); background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
-.f-pc-tools > :is(button, a) { height: 30px; display: inline-flex; align-items: center; gap: 6px; padding: 0 11px 0 9px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font: 500 13px/1 var(--font); white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
-.f-pc-tools svg { width: 16px; height: 16px; flex: none; }
-.f-pc-tools button[aria-pressed="true"] { background: var(--sel); color: var(--text); }
-.f-pc-tools > button + .f-open { margin-left: 3px; box-shadow: -4px 0 0 -3px var(--line); }
+.f-pc-tools { grid-area: 1 / 1; align-self: start; justify-self: start; z-index: 3; display: flex; align-items: center; border-radius: var(--r-menu); background: transparent; }
+.f-pc-tools > :is(button, a) { display: inline-flex; align-items: center; border: 0; background: transparent; white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+.f-pc-tools svg { flex: none; }
 @media (hover: hover) and (pointer: fine) {
   .f-pc-tools button[aria-pressed="false"]:hover, .f-open:hover { color: var(--text); background: var(--hover); }
   .f-block:hover .f-block-type { color: var(--text); transition-duration: 0s; }
@@ -931,25 +860,22 @@
 
 /* A narrow tile and the phone: the PC on top, the part blocks two across under it. */
 @container pcw (max-width: 680px) {
-  .f-pc-in { grid-template-rows: minmax(240px, 1fr) auto; row-gap: 8px; }  .f-pc .stage-slot, .f-pc.no-side .stage-slot { --fit-inset: 52px 12px 8px 12px; }
-  .f-blocks { grid-area: 2 / 1; justify-self: stretch; width: auto; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); column-gap: 20px; margin: 0; border-top: 1px solid var(--line); }
-  .f-block + .f-block { border-top: 0; }
+  .f-pc-in { grid-template-rows: minmax(240px, 1fr) auto; row-gap: 8px; }
+  .f-blocks { grid-area: 2 / 1; justify-self: stretch; }
   .f-pc-tools > :is(button, a) span { display: none; }
   .f-pc-tools .f-open { padding: 0 9px; }
 }
 /* Under about 1280px wide the part blocks go under the PC in a row, and the PC takes the whole width of its tile. */
 @media (max-width: 1279px) {
   .f-pc-in { grid-template-rows: minmax(240px, 1fr) auto; row-gap: 12px; }
-  .f-pc .stage-slot, .f-pc.no-side .stage-slot { --fit-inset: 52px 12px 8px 12px; }
-  .f-blocks { grid-area: 2 / 1; justify-self: stretch; width: auto; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); column-gap: 20px; margin: 0; border-top: 1px solid var(--line); }
-  .f-block + .f-block { border-top: 0; }
+  .f-blocks { grid-area: 2 / 1; justify-self: stretch; }
 }
 .dash[data-cols="1"] .dw[data-kind="model"] { height: auto; }
 .dash[data-cols="1"] .f-pc-in { grid-template-rows: 340px auto; }
 
-/* Status, as a pin or a dot: red needs a look or is a problem, grey ink is worth knowing. A pin on a part that isn't hot
-   is Rig's blue. */
-.f-pin { --st: var(--accent); --st-num: var(--accent-text); }
+/* Status, as a pin or a dot: amber needs a look, red is a problem, grey ink is worth knowing, and a pin with no status
+   of its own is worth knowing too. */
+.f-pin { --st: var(--know); --st-num: var(--on-know); }
 :is(.f-pin, .f-dot).look { --st: var(--look); --st-bg: var(--look-bg); --st-text: var(--look-text); --st-num: var(--on-look); }
 :is(.f-pin, .f-dot).bad { --st: var(--red); --st-bg: var(--red-bg); --st-text: var(--red-text); --st-num: var(--on-red); }
 :is(.f-pin, .f-dot).know { --st: var(--know); --st-bg: var(--know-bg); --st-text: var(--know-text); --st-num: var(--on-know); }
@@ -1048,7 +974,7 @@
    A block lifts a little under the pointer. None of it runs with reduced motion, from the system or from Settings. */
 @keyframes f-enter { from { opacity: 0; translate: 0 8px; } }
 @keyframes f-blip { 0%, 100% { opacity: 1; scale: 1; } 50% { opacity: .35; scale: .7; } }
-.f-blip { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--accent); vertical-align: .1em; }
+.f-blip { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--good); vertical-align: .1em; }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduce"]) .f-head { animation: f-enter 240ms var(--ease-out) both; }
   :root:not([data-motion="reduce"]) .f-home .dg > .dw { animation: f-enter 260ms var(--ease-out) both; animation-delay: calc(var(--n, 0) * 40ms + 40ms); }
@@ -1059,9 +985,6 @@
   :root:not([data-motion="reduce"]) .f-home .dg:nth-child(n + 6) > .dw { --n: 5; }
   :root:not([data-motion="reduce"]) .f-blip { animation: f-blip 2.4s ease-in-out infinite; }
   :root:not([data-motion="reduce"]) .f-block { transition: translate 200ms var(--ease-out); }
-  @media (hover: hover) and (pointer: fine) {
-    :root:not([data-motion="reduce"]) .f-block:hover { translate: 0 -2px; }
-  }
 }
 .f-home[data-editing] .dg > .dw { animation: none; }
 
@@ -1102,23 +1025,19 @@
 /* Questions in a tall box: rows share the height up to a comfortable size, with a hairline between and words that
    grow a little. */
 @container wbox (min-height: 240px) {
-  .dw .f-asks[data-style="rows"] .f-asks-list { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(min-content, clamp(48px, 16cqh, 72px)); align-content: end; gap: 0; }
+  .dw .f-asks[data-style="rows"] .f-asks-list { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(min-content, clamp(48px, 16cqh, 72px)); align-content: start; gap: 0; }
   .dw[data-frame] .f-asks[data-style="rows"] .f-asks-list button { font-size: clamp(14px, min(3.2cqi, 5cqh), 19px); font-weight: 500; letter-spacing: -.01em; }
   .dw .f-asks[data-style="rows"] .f-asks-list button + button { border-top: 1px solid var(--line); border-radius: 0; }
 }
 
-/* Lists: the headline figure grows at the top, rows share the height evenly up to a comfortable size and sit at the
-   bottom, as a phone's widgets do, their words grow with the width, and each row adds its line of detail. */
+/* Lists: the headline figure grows at the top, rows start right under it and share the height evenly up to a
+   comfortable size, their words grow with the width, and each row adds its line of detail. */
 .f-rows-more { display: none; }
 /* A figure only a tall list shows, in the room its rows would otherwise leave empty. */
 .dw .pl-figure.roomy { display: none; }
 @container wbox (min-height: 300px) { .dw .pl-figure.roomy { display: flex; } }
-@container wbox (min-height: 261px) {
-  .f-list .pl-figure b { font-size: clamp(40px, min(12cqi, 15cqh), 88px); }
-  .f-list .pl-figure span { font-size: clamp(14px, min(2.8cqi, 3.4cqh), 18px); }
-}
 @container wbox (min-height: 300px) {
-  .f-rows { grid-auto-rows: minmax(min-content, clamp(56px, 19cqh, 104px)); align-content: end; }
+  .f-rows { grid-auto-rows: minmax(min-content, clamp(56px, 19cqh, 104px)); }
   .f-rows > li:not(.f-more) { display: flex; }
   .f-rows > li > button:not(.f-link) { align-self: stretch; }
   .f-rows > li:not(.f-more):not(:has(~ li:not(.f-more))) { border-bottom: 1px solid var(--line); }
@@ -1130,19 +1049,17 @@
   .f-list > .f-link, .f-pick-links { font-size: clamp(14px, 2.6cqi, 16px); }
 }
 
-/* Next upgrade: Rig's pick grows, sits in the middle of the room, and a tall tile lists the other ideas under it. */
+/* Next upgrade: Rig's pick grows, and a tall tile lists the other ideas under it. */
 .f-pick-rest { display: none; }
 @container wbox (min-height: 300px) {
-  .f-pick .f-pick-main { margin-top: auto; }
   .f-pick-main b { font-size: clamp(1.35rem, min(7cqi, 8cqh), 2.5rem); }
   .f-pick-main span { font-size: clamp(14px, min(2.8cqi, 3.4cqh), 17px); }
   .f-pick-facts > div { padding-block: 10px; font-size: clamp(14px, 2.8cqi, 16px); }
 }
 @container wbox (min-height: 440px) {
-  .f-pick .f-pick-main { margin-top: 0; }
   .f-pick-rest { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
   .f-pick-rest h3 { color: var(--text-3); font: var(--t-label); }
-  .f-pick-rest .f-rows { align-content: start; grid-auto-rows: minmax(min-content, 72px); }
+  .f-pick-rest .f-rows { grid-auto-rows: minmax(min-content, 72px); }
 }
 
 /* Right now in a tall tile: a column per reading with a hairline between, its name at the top, and at the bottom its
@@ -1170,7 +1087,7 @@
   .f-parts[data-style="list"] .f-parts-list > li:not(.f-more) { border-top: 1px solid var(--line); }
 }
 @container wbox (min-height: 300px) {
-  .f-parts-list { grid-auto-rows: minmax(min-content, clamp(56px, 22cqh, 128px)); align-content: end; }
+  .f-parts-list { grid-auto-rows: minmax(min-content, clamp(56px, 22cqh, 128px)); }
   .f-parts-list > li:not(.f-more) { display: flex; }
   .f-parts-list > li > button { align-self: stretch; }
   .f-parts-list b, .f-parts-list em { font-size: clamp(14px, min(2.6cqi, 3.6cqh), 18px); }
@@ -1182,7 +1099,6 @@
 @container wbox (min-height: 300px) {
   .f-trend-key > li { font-size: clamp(13px, 2cqi, 16px); }
   .f-trend-key b { font-size: clamp(15px, min(3cqi, 4.4cqh), 26px); }
-  .f-trend-hi, .f-trend-lo { font-size: clamp(12px, 1.6cqi, 14px); }
 }
 
 /* Temperatures as rows: in a taller tile the days share all of its height, up to a comfortable row. */
@@ -1195,13 +1111,13 @@
   .dd-day { max-height: clamp(64px, 12cqh, 92px); }
   .dd-bar { height: clamp(20px, 4cqh, 28px); }
   .dd-run b, .dd-none { font-size: clamp(13px, min(1.4cqi, 3cqh), 16px); }
-  .dd-name, .dd-run small { font-size: clamp(12px, min(1.3cqi, 2.6cqh), 14px); }
+  .dd-name { font-size: clamp(12px, min(1.3cqi, 2.6cqh), 14px); }
   .dd-hi { font-size: clamp(14px, min(1.5cqi, 3.2cqh), 18px); }
 }
 
 /* Temperatures as pills in a big tile. */
 @container wbox (min-height: 400px) {
-  .pl-cap { width: min(clamp(46px, 6cqi, 64px), 100%); font-size: clamp(13px, 2.4cqh, 17px); }
+  .pl-cap-fig { font-size: clamp(13px, 2.4cqh, 17px); }
   .pl-cap-name, .pl-cap-col small { font-size: clamp(12px, 2cqh, 14px); }
 }
 
@@ -1215,7 +1131,7 @@
 /* Evenings in a big tile: the days and the names in the pills a little larger. */
 @container wbox (min-width: 900px) and (min-height: 480px) {
   .pl-tl-day, .pl-tl-ticks { font-size: 14px; }
-  .pl-tl-pill { height: min(34px, calc(100% - 10px)); font-size: 13px; }
+  .pl-tl-pill { font-size: 13px; }
 }
 
 /* ----- Open widgets -----
@@ -1225,17 +1141,12 @@
 .dw[data-frame="open"]:not([data-kind="model"], [data-kind="pc"]) { padding-top: 14px; box-shadow: inset 0 1px 0 var(--line-strong); border-radius: 0; }
 .dash[data-cols="1"] .dw[data-frame="open"]:not([data-kind="model"], [data-kind="pc"]) { padding-bottom: 8px; }
 .dw[data-frame="open"] .f-parts-list button > i { background: transparent; }
-.dw[data-frame="open"] .pl-fc-row.top .pl-fc-range::after { box-shadow: 0 0 0 2px var(--bg); }
 .dw[data-frame="open"] .f-trend-dot { border-color: var(--bg); }
-.dw[data-frame="open"] .pl-tl-pill .pl-tl-dot { box-shadow: 0 0 0 2px var(--bg); }
 
-/* Pills in a narrow tile: each as wide as its column, closer together, the hottest with a slimmer ring so it keeps clear of its neighbours. */
+/* Pills in a narrow tile: slimmer, with smaller figures, and the hottest with a slimmer ring so it keeps clear of its neighbours. */
 @container wbox (max-width: 459.98px) {
   .pl-caps { gap: 3px; }
-  .pl-cap-col:not(.pl-cap-key) .pl-cap-stack { align-self: stretch; }
-  .pl-cap { width: 100%; min-width: 0; }
-  .pl-cap.b.top { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--look); }
-  .dw[data-frame="open"] .pl-cap.b.top { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--look); }
+  .pl-cap { font-size: 12px; }
 }
 .pl-key-caps i.c { background: var(--s-c); }
 .pl-key-caps i.a { background: var(--s-a); box-shadow: inset 0 0 0 1px var(--s-edge); }
@@ -1256,5 +1167,4 @@
   .f-trend-key > li { min-width: 0; }
   .f-trend-key span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dw .f-link, .f-count > * { white-space: normal; }
-  .pl-foot { flex-direction: column; gap: 2px; }
 }

@@ -7,25 +7,20 @@
 /* The buttons drop under the greeting once the greeting would be narrower than its line, so it never squeezes into a column. */
 .page-head.f-head { flex-wrap: wrap; align-items: center; gap: 16px 24px; padding: 22px 0 6px; }
 .page-head.f-head > .f-title { flex: 1 1 260px; gap: 3px; }
-.f-head h1 { font: 600 28px/1.15 var(--font); letter-spacing: -.025em; }
-.f-head .f-verdict { margin: 0; color: var(--text-2); font: 400 15px/1.4 var(--font); letter-spacing: 0; }
+.f-head .f-verdict { margin: 0; letter-spacing: 0; }
 .f-head-tools { flex: none; gap: 6px; margin-right: 0; }
 .f-act {
-  height: 40px; display: inline-flex; align-items: center; gap: 7px; padding: 0 12px; border: 0; border-radius: 10px;
-  background: transparent; color: var(--text); font: 500 14px/1 var(--font); white-space: nowrap; cursor: pointer;
+  display: inline-flex; align-items: center; border: 0; background: transparent; white-space: nowrap; cursor: pointer;
   transition: background-color 150ms ease, transform 120ms var(--ease-out);
 }
-.f-act svg { width: 18px; height: 18px; flex: none; color: var(--text-2); }
-.f-act.primary { padding: 0 16px 0 14px; background: var(--accent); color: var(--accent-text); font-weight: 600; }
+.f-act svg { flex: none; }
 .f-act.primary svg { color: currentColor; }
 .f-act[aria-pressed="true"] { background: var(--sel); }
 .f-act:active { transform: scale(.97); }
 @media (hover: hover) and (pointer: fine) {
   .f-act:not(.primary):hover { background: var(--hover); }
   .f-act:not(.primary):hover svg { color: var(--text); }
-  .f-act.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
 }
-@media (pointer: coarse) { .f-act { height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .f-act { transition: none; } }
 /* A phone: the greeting, then one row of buttons, the quick check first. Every button keeps its word: a sliders icon
    alone reads as filters, not Customize. The row wraps on the narrowest phones. */
@@ -55,23 +50,27 @@
 }
 
 /* The views: one small group of icon and word buttons, no outline. What's on is in blue. */
-.f-pc-tools { gap: 0; margin: -4px 0 0 -8px; padding: 0; box-shadow: none; }
+.f-pc-tools { flex-wrap: wrap; gap: 0; margin: -4px 0 0 -8px; padding: 0; box-shadow: none; }
 .f-pc-tools > :is(button, a) { height: 28px; gap: 5px; padding: 0 8px; border-radius: 7px; color: var(--text-3); font: 500 12.5px/1 var(--font); }
 .f-pc-tools svg { width: 14px; height: 14px; }
-.f-pc-tools button[aria-pressed="true"] { background: transparent; color: var(--accent); }
+.f-pc-tools button[aria-pressed="true"] { background: transparent; }
 .f-pc-tools > button + .f-open { margin-left: 0; box-shadow: none; }
+/* Heat view's key: each part's color runs from settled green to red as it nears where it slows itself down. */
+.f-heat-key { flex-basis: 100%; display: flex; align-items: center; gap: 8px; margin: 2px 0 0 8px; color: var(--text-2); font: 500 12px/1.3 var(--font); transition: opacity 150ms var(--ease-out); }
+@starting-style { .f-heat-key { opacity: 0; } }
+.f-heat-key i { flex: none; width: 36px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--good), var(--look)); }
 @media (hover: hover) and (pointer: fine) {
-  .f-pc-tools button[aria-pressed="true"]:hover { color: var(--accent); background: var(--hover); }
+  .f-pc-tools button[aria-pressed="true"]:hover { background: var(--hover); }
 }
 
 /* The parts: a narrow, quiet list. Each row its kind, small, over its model on one line, and its temperature now at
    the right, at reading size, with a blue dot that says it's live, or red when that part is the hot one. */
 .f-blocks { align-self: end; width: 184px; margin: 0 0 4px; }
-.f-block { grid-template-columns: minmax(0, 1fr) auto; row-gap: 1px; column-gap: 10px; align-items: center; padding: 8px 0; border-radius: 0; }
-.f-block-type { grid-row: 1; grid-column: 1; color: var(--text-3); font: 400 11.5px/1.3 var(--font); }
-.f-block-name { grid-row: 2; grid-column: 1; min-width: 0; color: var(--text-2); font: 500 13px/1.3 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
-.f-block-temp { grid-row: 1 / span 2; grid-column: 2; align-self: center; align-items: center; gap: 6px; color: var(--text); font: 500 14px/1 var(--font); letter-spacing: 0; }
-.f-block-temp .f-blip { margin: 0; width: 6px; height: 6px; vertical-align: 0; }
+.f-block { grid-template-columns: minmax(0, 1fr) auto; row-gap: 1px; column-gap: 10px; align-items: center; border-radius: 0; }
+.f-block-type { grid-row: 1; grid-column: 1; }
+.f-block-name { grid-row: 2; grid-column: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
+.f-block-temp { grid-row: 1 / span 2; grid-column: 2; align-self: center; align-items: center; gap: 6px; letter-spacing: 0; }
+.f-block-temp .f-blip { margin: 0; vertical-align: 0; }
 .f-blip.hot { background: var(--look); }
 .f-block.hot .f-block-temp { color: var(--look-text); }
 .f-block + .f-block { border-top: 1px solid var(--line); }
@@ -81,7 +80,7 @@
   }
 }
 @media (hover: hover) and (pointer: fine) {
-  .f-block:hover .f-block-name { color: var(--accent); transition-duration: 0s; }
+  .f-block:hover .f-block-name { transition-duration: 0s; }
 }
 /* A narrower window or tile: the PC across the whole width, the parts in one quiet row under it. */
 @media (max-width: 1279px) {
@@ -103,8 +102,8 @@
 
 /* ---------- Quiet, monochrome Home ----------
    The same dashboard in a calmer hand: white cards ringed with a hairline and no lift, small type, medium titles,
-   figures at reading size rather than posters, and every chart in ink on a light grey track. Color is left to tiny
-   marks: red for what needs a look and the hot value, nothing else. */
+   figures at reading size rather than posters, and every chart in greys on a light grey track. Each chart has one blue
+   mark, on what to look at first; amber is for what needs a look and the hot value. */
 
 /* The bar: the greeting in the narrow title voice, a step under other pages' titles, and the verdict under it in ink at
    the size of every page's sub line, so the answer reads before the words round it. One small ink button among quiet words. */
@@ -112,9 +111,9 @@
 .f-head .f-verdict { color: var(--text); font: var(--t-sub); }
 .f-act { height: 32px; gap: 6px; padding: 0 10px; border-radius: 8px; color: var(--text-2); font: 500 13px/1 var(--font); }
 .f-act svg { width: 16px; height: 16px; color: var(--text-3); }
-.f-act.primary { margin-left: 4px; padding: 0 12px 0 10px; border-radius: 8px; background: var(--primary); color: var(--primary-text); font-weight: 500; }
+.f-act.primary { margin-left: 4px; padding: 0 12px 0 10px; border-radius: 8px; background: var(--accent); color: var(--accent-text); font-weight: 500; }
 @media (hover: hover) and (pointer: fine) {
-  .f-act.primary:hover { background: color-mix(in srgb, var(--primary) 84%, var(--surface)); }
+  .f-act.primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
   .f-act:not(.primary):hover { color: var(--text); }
 }
 @media (pointer: coarse) { .f-act { height: 40px; } }
@@ -129,7 +128,8 @@
 .f-block-type { color: var(--text-3); font: 400 12px/1.35 var(--font); }
 .f-block-name { color: var(--text); font: 500 13px/1.35 var(--font); }
 .f-block-temp { color: var(--text-2); font: 500 13px/1 var(--font); font-variant-numeric: tabular-nums; }
-.f-block-temp .f-blip { width: 5px; height: 5px; background: var(--text-3); }
+/* The live dot says how the part is doing: settled green, or red when it needs a look. */
+.f-block-temp .f-blip { width: 5px; height: 5px; background: var(--good); }
 .f-block-temp .f-blip.hot { background: var(--look); }
 .f-block + .f-block { border-top-color: var(--hair); }
 @media (hover: hover) and (pointer: fine) {
@@ -139,11 +139,21 @@
 /* Cards: white tiles on the grey page, set apart by tone alone as Apple does; their labels quiet, their figures at reading
    size, narrow and semibold as My PC's temperatures are. */
 .dw[data-frame="tile"] { padding: 16px 18px; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
-.dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 { color: var(--text-3); font: 500 12px/16px var(--font); letter-spacing: 0; }
-.dw .pl-figure { margin-top: 8px; gap: 6px; }
+/* A tile 600px wide or more gets a wider margin, so a big chart doesn't run up to the tile's edge. Each grid cell
+   is a container for its tile to measure; Things to look at's cell already is one. */
+.dash-grid > .dg { container-type: inline-size; }
+@container (min-width: 600px) {
+  .dw[data-frame="tile"]:not(.tone-dark) { padding: 22px 24px 20px; }
+}
+.dw .pl-head h2, .dw .f-todo-head h2, .dw .f-asks h2 { color: var(--text-2); font: 500 12px/16px var(--font); letter-spacing: 0; }
+.dw .pl-figure { gap: 6px; }
 .dw .pl-figure b { font: 600 semi-condensed 26px/1.1 var(--font); letter-spacing: -.02em; }
-.dw .pl-figure span, .dw .pl-figure.look span { color: var(--text-3); font: 400 13px/1 var(--font); }
-.dw .pl-head .f-faint { color: var(--text-3); font-size: 13px; }
+.dw .pl-figure span, .dw .pl-figure.look span { color: var(--text-3); font: 400 12px/1 var(--font); }
+/* A card's head: its label and its note share one line, and the figure sits under them. The chart starts 20px lower. */
+.dw .pl-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0 8px; }
+.dw .pl-head .f-faint, .dw .pl-head:has(.pl-figure) .f-faint { order: 1; margin: 0; color: var(--text-3); font: 400 12px/16px var(--font); }
+.dw .pl-figure { order: 2; flex: 1 0 100%; margin-top: 12px; }
+.dw .f-pane > .pl-head + * { margin-top: 4px; }
 @container wbox (max-height: 260px) { .dw .pl-figure b { font-size: 24px; } }
 @container wbox (min-height: 261px) {
   .f-list .pl-figure b { font-size: clamp(24px, min(6cqi, 8cqh), 28px); }
@@ -151,10 +161,10 @@
 }
 .pl-stat b, .f-live-list > li > b { font: 600 semi-condensed 24px/1.1 var(--font); letter-spacing: -.02em; }
 
-/* Health: a thin ink ring and the score in medium. Red only when the score is poor. */
+/* Health: a thin blue ring and the score in medium. Amber only when the score is poor. */
 
 /* Things to look at as task rows: the title, its why in grey, a small mark, and a hairline between. */
-.f-todo-row { padding: 10px 8px; border-radius: 8px; }
+.f-todo-row { padding: 12px 8px; border-radius: 8px; }
 .f-todo-list > li + li { position: relative; }
 .f-todo-list > li + li::before { content: ""; position: absolute; top: 0; left: 8px; right: 8px; height: 1px; background: var(--hair); }
 .f-todo-row b { font-size: 14px; }
@@ -170,51 +180,95 @@
 .f-todo-asks button { color: var(--text-2); font-weight: 400; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .f-todo-asks button:hover { color: var(--text); text-decoration-color: currentColor; } }
 
-/* Temperatures: grey ranges on a light track. Today and the hottest day are ink; the hottest keeps its red dot. */
-.pl-fc-row { border-top-color: var(--hair); }
+/* Temperatures: every day the same data ink on the same light track, with no rule between days, and today in the
+   chart's blue, named in bold. A day that came near the limit ends in the needs-a-look color, its figure in the
+   needs-a-look ink with the warm mark. */
+.pl-fc-row { border-top: 0; }
 .pl-fc-day, .pl-fc-lo, .pl-fc-hi { font-size: 13px; }
 .pl-fc-track { height: 6px; background: var(--s-dim); }
-.pl-fc-range { background: var(--ink-mid); }
+.pl-fc-range { background: var(--data); }
+.pl-fc-row.today .pl-fc-range { background: var(--hi); }
 .pl-fc-dot { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; box-shadow: 0 0 0 1.5px var(--text-2); }
-.pl-fc-row.today:not(.top) .pl-fc-range, .pl-fc-row.top .pl-fc-range { background: var(--text); }
-.pl-fc-row.today:not(.top) .pl-fc-dot, .pl-fc-row.top .pl-fc-dot { box-shadow: 0 0 0 1.5px var(--text); }
-.pl-fc-row.top .pl-fc-range::after { right: -4px; width: 8px; height: 8px; margin-top: -4px; }
-.pl-fc-key i { width: 7px; height: 7px; box-shadow: 0 0 0 1.5px var(--text-2); }
+.pl-fc-row.hot .pl-fc-range { box-shadow: inset -4px 0 0 var(--look); }
+.pl-fc-row.hot .pl-fc-hi { color: var(--look-text); }
+.pl-fc-hi .warm-mark { margin-left: 2px; }
+/* The part's limit: a short tick across each row's track, so down the rows they read as one dashed line, named once
+   over the first row with its right edge on the tick. */
+.pl-fc-limit { position: absolute; top: -5px; bottom: -5px; width: 1px; margin-left: -.5px; background: var(--look); }
+.pl-fc-limit > span { position: absolute; right: -2px; bottom: calc(100% + 4px); color: var(--look-text); font: 400 12px/16px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Pills: at most 24px wide, the day's lead figure written once over them. */
+.pl-cap { width: clamp(12px, 78%, 24px); }
+.pl-cap.hot { box-shadow: inset 0 4px 0 var(--look); }
+.pl-cap-fig { flex: none; height: 18px; margin-bottom: 6px; color: var(--text); font: 500 13px/18px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pl-cap-col.hot .pl-cap-fig, .pl-big-day.hot b { color: var(--look-text); }
+.pl-cap-col::before { top: 24px; }
+.dash:not([data-cols="1"]) .dw .pl-caps :is(.pl-cap, .pl-cap-name) { --cap-h: clamp(26px, calc((100cqh - 54px - var(--lift-max) * var(--most, 1) - (var(--rows) - 1) * 22px) / var(--rows)), 84px); }
+.pl-big-day.hot .pl-big-bar > i { box-shadow: inset 0 4px 0 var(--look); }
 
-/* Storage: the system drive in ink, the next in grey, free space the track. */
-.f-store { --st-0: var(--text); --st-1: var(--ink-mid); --st-2: var(--s-dim); }
+/* Storage: the system drive in the chart's blue, the next a quiet grey, the third fainter, free space the track. */
+.f-store { --st-0: var(--hi); --st-1: var(--data-quiet); --st-2: var(--data-faint); }
 .f-store-bar { height: 8px; }
 .f-store-list i { width: 6px; height: 6px; }
 
-/* Fans: quiet grey dots, the fastest column in ink. */
-.bl-fans { --s-c: var(--s-dim); --s-a: var(--ink-mid); --s-mark-a: var(--ink-mid); --s-b: var(--ink-mid); }
-.bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--text); }
+/* Home's charts set text in three steps. The label is 12px medium in the second ink (the head, a key). What the data
+   says is 13px medium in ink: names in a pill, a row's day, a row's figures. An axis or a note is 12px regular in the
+   third ink, with figures that line up. Nothing is smaller. */
+.pl-tl-pill { font-size: 13px; }
+.pl-tl-day, .pl-fc-day { color: var(--text); font: 500 13px/1.2 var(--font); }
+.pl-tl-ticks, .pl-axis, .pl-axis .now, .pl-cap-col small, .pl-big-day small, .pl-strip small, .pl-tl-none {
+  color: var(--text-3); font: 400 12px/16px var(--font); font-variant-numeric: tabular-nums;
+}
+.pl-axis { height: 16px; }
+.pl-cap-col.today small, .pl-big-day.today small { color: var(--text); font-weight: 600; }
+.pl-strip > span > b { font: 500 12px/1 var(--font); }
+.pl-stat > span, .bl-fans .pl-stat > span, .pl-stat b small, .bl-fans .pl-stat b small:last-child { color: var(--text-3); font: 400 12px/1.3 var(--font); letter-spacing: 0; }
+.f-ring span { font-size: 12px; }
+.pl-games i { font-size: 12px; }
 
-/* Evenings: light grey sessions with ink words, the background task a hairline outline, the hot one a red dot. */
+/* Fans: slow slices on the light track, busier ones quiet grey, near the top speed and the fastest column in the data
+   ink, and now, the last column, in the chart's blue. */
+.bl-fans { --s-c: var(--s-dim); --s-a: var(--data-quiet); --s-mark-a: var(--data-quiet); --s-b: var(--data); }
+.bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--data); }
+.bl-fans .pl-dots g.now .pl-dot:not(.off) { fill: var(--now); }
+/* Bars at most 24px wide; a slice with no reading is a 2px tick on the baseline. The top speed is written over its column. */
+.pl-bars > span > i { max-width: 24px; height: 2px; border-radius: 1px; }
+.pl-bars > span:not(.off) > i { border-radius: 4px 4px 1px 1px; }
+.pl-top { position: relative; flex: none; height: 16px; }
+.pl-top b { position: absolute; bottom: 0; color: var(--text-2); font: var(--t-label); line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.f-pane > .pl-top + * { margin-top: -10px; }
+
+/* Evenings: the most played game's sessions in the chart's blue, the others in their greys, each with its words in
+   white, and the background task a quiet line. A rule between days and no line across them: the hours are ticked on
+   the axis. */
 .pl-tl-row { border-top-color: var(--hair); }
-.pl-tl-lane, .pl-tl[data-style="pills"] .pl-tl-lane { --hour: var(--hair); }
-.pl-tl-pill { height: min(26px, calc(100% - 10px)); font-weight: 500; }
-.pl-tl-pill.played, .pl-tl-pill.hot { --ev: var(--quiet-fill); --ev-ink: var(--text); }
-.pl-tl-pill.background { --ev: var(--surface); --ev-ink: var(--text-3); box-shadow: inset 0 0 0 1px var(--line); }
-.pl-tl-in > b { color: var(--text-2); }
-.pl-tl-pill.hot .pl-tl-in > b { height: 18px; color: var(--look-text); }
-.pl-tl-pill .pl-tl-dot, .dw[data-frame="open"] .pl-tl-pill .pl-tl-dot { width: 6px; height: 6px; box-shadow: none; }
-
-/* The blue take: Rig's blue as the selective highlight, on the quiet monochrome look. */
-.f-act.primary { background: var(--accent); color: var(--accent-text); }
-.pl-fc-row.today:not(.top) .pl-fc-range { background: var(--accent); }
-.pl-fc-row.today:not(.top) .pl-fc-dot { box-shadow: 0 0 0 1.5px var(--accent); }
-.f-store { --st-0: var(--accent); }
-.bl-fans .pl-dots g.peak .pl-dot:not(.off) { fill: var(--accent); }
+.pl-tl-pill { height: min(24px, calc(100% - 10px)); font-weight: 500; }
+/* What ran hot ends in the needs-a-look color, then says "ran hot" after the warm mark, in the needs-a-look ink. */
+.pl-tl-pill.hot, .pl-tl-bar.hot::before { box-shadow: inset -4px 0 0 var(--look); }
+.pl-tl-ran { flex: none; color: var(--look-text); font: 500 13px/1.2 var(--font); white-space: nowrap; }
+.pl-tl-ran > span { display: inline-flex; align-items: center; gap: 4px; }
+.pl-tl-ran .warm-mark { margin: 0; vertical-align: 0; }
+/* After a pill, in the free evening up to the next session: whole where it fits, wrapped out of sight where it doesn't. */
+.pl-tl-after { position: absolute; top: 0; bottom: 0; left: calc(100% + 8px); width: calc(var(--after, 0) * 100% - 8px); display: flex; flex-wrap: wrap; align-items: center; overflow: hidden; pointer-events: none; }
+.pl-tl-after::before { content: ""; height: 100%; }
+.dash[data-cols="1"] .pl-tl-after { display: none; }
+.pl-tl-ticks > span { position: relative; }
+.pl-tl-ticks > span::before { content: ""; position: absolute; top: -6px; left: 0; width: 1px; height: 4px; background: var(--line-strong); }
+.pl-tl-ticks > span:last-child::before { left: auto; right: 0; }
+/* The key: 16px under the axis, 24px between games, 8px from each swatch to its name. */
+.pl-tl-key { gap: 6px 24px; margin-top: 8px; color: var(--text-2); font: var(--t-label); }
+.pl-tl-key li { gap: 8px; }
+.pl-tl-key b { color: var(--text-2); font-weight: 500; }
 
 /* Health: its name small with its icon like every other widget, and the ring with the score inside it as large as the
-   tile allows. The ring is the accent, red only when the score is poor, and draws itself in once when Home opens. */
+   tile allows. The ring is the chart's blue, the look colour only when the score is poor, and draws itself in once when
+   Home opens. */
 .dw .f-hcard {
   height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas: "head link" "dial dial" "parts parts"; column-gap: 12px; row-gap: 10px;
+  grid-template-areas: "head link" "dial dial" "parts parts"; column-gap: 12px; row-gap: 12px;
 }
 .f-hcard > .pl-head { grid-area: head; }
-.f-hcard > .f-link { grid-area: link; align-self: center; font-size: 13px; }
+/* The link keeps its 24px target but takes only the name's 16px line, so the ring sits as close under both. */
+.f-hcard > .f-link { grid-area: link; align-self: center; margin-block: -4px; font-size: 13px; }
 .f-hcard-why { grid-area: why; display: none; }
 .f-hcard .f-hparts { grid-area: parts; display: grid; gap: 0; margin: 0; padding: 0; border-top: 0; }
 .f-hcard .f-hparts[data-auto] { display: none; }
@@ -223,7 +277,8 @@
 .f-hcard .f-hparts > li > b { color: var(--text); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .f-hcard .f-hparts > li:is(.warn, .bad) > b { color: var(--look); }
 .f-hcard .f-hparts > li > :is(i, small) { display: none; }
-.f-hcard-dial { --d: min(100cqi, calc(100cqh - 36px)); grid-area: dial; position: relative; place-self: center; width: var(--d); height: var(--d); min-height: 0; }
+/* The ring sits 12px under the name and keeps at least 16px clear under it: the name's line, the gap and that room. */
+.f-hcard-dial { --d: min(100cqi, calc(100cqh - 44px)); grid-area: dial; position: relative; place-self: start center; width: var(--d); height: var(--d); min-height: 0; }
 /* The ring is the button that opens what the score is made of. */
 button.f-hcard-dial { padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; font: inherit; cursor: pointer; transition: transform 160ms var(--ease-out); }
 button.f-hcard-dial:active { transform: scale(.97); }
@@ -233,7 +288,7 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
 .f-hcard-dial svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .f-hcard-dial circle { fill: none; stroke-width: 5; }
 .f-hcard-dial .tr { stroke: var(--s-dim); }
-.f-hcard-dial .vl { stroke: var(--accent); stroke-linecap: round; animation: f-dial-in 600ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.f-hcard-dial .vl { stroke: var(--hi); stroke-linecap: round; animation: f-dial-in 600ms cubic-bezier(0.23, 1, 0.32, 1) both; }
 .f-hcard[data-level="look"] .f-hcard-dial .vl { stroke: var(--look); }
 @keyframes f-dial-in { from { stroke-dasharray: 0 100; } }
 @media (prefers-reduced-motion: reduce) { .f-hcard-dial .vl { animation: none; } }
@@ -248,13 +303,21 @@ button.f-hcard-dial:focus-visible { outline-offset: 4px; }
   .f-hcard-dial { --d: min(100cqh, 48cqi); }
   .f-hcard-dial circle { stroke-width: 4; }
   .f-hcard-why { display: block; max-width: 34ch; color: var(--text); font: 500 clamp(15px, 3.2cqi, 18px)/1.4 var(--font); letter-spacing: -.01em; text-wrap: pretty; }
-  .f-hcard > .f-link { align-self: start; justify-self: start; margin-top: 4px; }
+  .f-hcard > .f-link { align-self: start; justify-self: start; margin-block: 4px 0; }
+}
+/* A short wide tile: what the score is missing keeps to three smaller lines, so the way to the readings still shows
+   under it. Where even those have no room beside the ring, the ring opens them instead. */
+@container wbox (min-aspect-ratio: 3 / 2) and (max-height: 170px) {
+  .dw .f-hcard { grid-template-rows: minmax(0, 1fr) auto auto auto auto minmax(0, 1fr); row-gap: 6px; }
+  .f-hcard-why { max-height: 4.2em; overflow: hidden; font-size: clamp(14px, 3.2cqi, 16px); }
+}
+@container wbox (min-aspect-ratio: 3 / 2) and (max-height: 170px) and (max-width: 280px) {
+  .f-hcard-why { display: none; }
 }
 /* Health as a small square: the name and the ring keep the room. The way to the readings is in what the ring opens,
    not an arrow with no words. */
 @container wbox (max-width: 200px) {
   .f-hcard > .f-link { display: none; }
-  .dw .f-hcard { row-gap: 6px; }
 }
 /* In the phone's list nothing sets the card's height: the ring keeps a size of its own, with why beside it. */
 .dash[data-cols="1"] .dw .f-hcard { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head link" "dial why" "parts parts"; column-gap: 20px; }

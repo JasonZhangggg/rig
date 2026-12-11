@@ -17,7 +17,8 @@ if (typeof window.PointerEvent === "undefined") {
   (window as unknown as { PointerEvent: unknown }).PointerEvent = PointerEvent;
 }
 
-const card = () => document.querySelector(".tip");
+// The card the pointer opened. A game's chart also holds a quiet card on its hottest moment.
+const card = () => document.querySelector(".tip[role=status]");
 const text = () => card()?.textContent ?? "";
 const mouse = (el: Element) => fireEvent.pointerEnter(el, { pointerType: "mouse" });
 const leave = (el: Element) => fireEvent.pointerLeave(el, { pointerType: "mouse" });
@@ -64,7 +65,7 @@ describe("hover cards in Logs", () => {
       let found = false;
       for (let i = 0; i < 7 && !found; i++) {
         fireEvent.keyDown(chart, { key: i === 0 ? "Home" : "ArrowRight" });
-        found = /\d+° (under|over) its limit$|At its limit$/.test(text());
+        found = /\d+° (under|over) its limit(\.|$)|At its limit(\.|$)/.test(text());
       }
       expect(found).toBe(true);
       fireEvent.keyDown(chart, { key: "Escape" });
@@ -129,20 +130,18 @@ describe("hover cards in Games", () => {
     expect(text()).toMatch(/^.+Of all play\d+%Longest session[\d.]+ h$/);
   });
 
-  it("reads a session's square: how far in, its hottest and how near the limit", async () => {
+  it("reads a session's square: its ten minutes, its hottest, how far in and how near the limit", async () => {
     const heat = await openCyberpunk();
     mouse(heat.querySelector(".hq-hot")!);
-    expect(text()).toMatch(/^(First 10 min|.+ in)Hottest\d+°C(\d+°C under its limit|At its limit|\d+°C over its limit)$/);
+    expect(text()).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+, .+[AP]MHottest\d+°C(First 10 min|.+ in)(, \d+°C under its limit|, at its limit|, \d+°C over its limit)$/);
     mouse(heat.querySelector(".hq-cool, .hq-normal")!);
-    expect(text()).toMatch(/^(First 10 min|.+ in)Hottest\d+°C$/);
+    expect(text()).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+, .+[AP]MHottest\d+°C(First 10 min|.+ in)$/);
   });
 
   it("gives what tuning changes, since both frame rates are printed beside the bars", async () => {
     await openCyberpunk();
-    const rows = document.querySelectorAll(".game .bar-row");
-    mouse(rows[0]);
+    // Both bars are one target, so the pointer anywhere on them gives the card.
+    mouse(document.querySelector(".game .bars-pair")!);
     expect(text()).toMatch(/^What tuning changesAverage\+\d+ fpsWorst moments\+\d+ fps$/);
-    mouse(rows[1]);
-    expect(text()).toMatch(/^What tuning changesAverage\+\d+ fps/);
   });
 });

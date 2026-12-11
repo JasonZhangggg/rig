@@ -833,7 +833,32 @@ describe("Logs", () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it("shows the time and each line's reading beside the pointer, and names what each row's bar means", () => {
+  it("shows the time and each line's reading beside the pointer", () => {
+    const t0 = Date.now() - 60_000;
+    const points = Array.from({ length: 30 }, (_, k) => ({ t: t0 + k * 2000, v: [50 + (k % 4), 60] }));
+    const lanes = [{ title: "Temperatures", type: "temperature" as const, series: [{ i: 0, cls: "c-ink", name: "Processor" }, { i: 1, cls: "c-brass", name: "Graphics card" }] }];
+    function Chart() {
+      const [cursor, setCursor] = React.useState<number | null>(null);
+      return <Lanes points={points} lanes={lanes} t0={t0} t1={t0 + 58_000} cursor={cursor} onCursor={setCursor} />;
+    }
+    render(<Chart />);
+    expect(screen.queryByRole("status")).toBeNull();
+    const chart = screen.getByRole("img", { name: "Temperatures" });
+    // The pointer near the top of the chart, by the graphics card's line.
+    fireEvent.pointerMove(chart, { clientX: 42 + 425, clientY: 8 });
+    const tip = document.querySelector(".tip")!;
+    expect(tip.getAttribute("role")).toBe("status");
+    expect(tip.textContent).toMatch(/^\d+:\d\d:\d\d [AP]MProcessor5\d°CGraphics card60°C$/);
+    // One dot, on the line nearest the pointer, which the readout picks out, and a line down through it.
+    expect([...chart.querySelectorAll(".ln-dot")].map((d) => d.getAttribute("class"))).toEqual(["ln-dot c-brass"]);
+    expect(tip.querySelector(".tip-row.on")!.textContent).toBe("Graphics card60°C");
+    expect(tip.querySelectorAll(".tip-key")).toHaveLength(2);
+    expect(chart.querySelector(".ln-cross")).not.toBeNull();
+    fireEvent.pointerLeave(chart.closest(".ln")!);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("reads the pointer's moment in the sensor rows, with no card over the chart, and names what each row's bar means", () => {
     const t0 = Date.now() - 60_000;
     const points = Array.from({ length: 30 }, (_, k) => ({ t: t0 + k * 2000, v: [50 + (k % 4), 60] }));
     const lanes = [{ title: "Temperatures", type: "temperature" as const, series: [{ i: 0, cls: "c-ink", name: "Processor" }, { i: 1, cls: "c-brass", name: "Graphics card" }] }];
@@ -843,16 +868,16 @@ describe("Logs", () => {
       return <Lanes points={points} lanes={lanes} t0={t0} t1={t0 + 58_000} cursor={cursor} onCursor={setCursor} rows={rows} />;
     }
     render(<Chart />);
-    expect(screen.queryByRole("status")).toBeNull();
     const chart = screen.getByRole("img", { name: "Temperatures" });
-    // The pointer near the top of the chart, by the graphics card's line.
+    const table = within(chart.closest(".ln-lane")!.querySelector("table")!);
     fireEvent.pointerMove(chart, { clientX: 42 + 425, clientY: 8 });
-    const tip = screen.getByRole("status");
-    expect(tip.textContent).toMatch(/^\d+:\d\d:\d\d [AP]MProcessor5\d°CGraphics card60°C$/);
-    // One dot, on the line nearest the pointer, which the readout picks out, and a line down through it.
-    expect([...chart.querySelectorAll(".ln-dot")].map((d) => d.getAttribute("class"))).toEqual(["ln-dot c-brass"]);
-    expect(tip.querySelector(".ln-tip-row.on")!.textContent).toBe("Graphics card60°C");
-    expect(chart.querySelector(".ln-cross")).not.toBeNull();
+    // The rows beside the chart already say every reading at that moment, so no card covers the lines.
+    expect(document.querySelector(".tip")).toBeNull();
+    expect(table.getAllByRole("columnheader")[1].textContent).toMatch(/^\d+:\d\d:\d\d [AP]M$/);
+    // The row for the line the dot is on stands out, and a screen reader hears the moment.
+    expect(table.getByRole("rowheader", { name: "Graphics card" }).closest("tr")!.classList.contains("near")).toBe(true);
+    expect(table.getByRole("rowheader", { name: "Processor" }).closest("tr")!.classList.contains("near")).toBe(false);
+    expect(screen.getByRole("status").textContent).toMatch(/^\d+:\d\d:\d\d [AP]M: Processor 5\d°C, Graphics card 60°C$/);
     fireEvent.pointerLeave(chart.closest(".ln")!);
     expect(screen.queryByRole("status")).toBeNull();
     // The bars by each row are lowest to highest on the chart's own scale, with its two ends named, and a dot for now.
@@ -871,9 +896,9 @@ describe("Logs", () => {
     render(<Chart />);
     const chart = screen.getByRole("img", { name: "Temperatures" });
     fireEvent.pointerDown(chart, { clientX: 42 + 425, clientY: 8, pointerType: "touch" });
-    expect(screen.getByRole("status").textContent).toMatch(/Processor5\d°C$/);
+    expect(screen.getByRole("status").textContent).toMatch(/Processor 5\d°C$/);
     fireEvent.pointerLeave(chart.closest(".ln")!, { pointerType: "touch" });
-    expect(screen.getByRole("status").textContent).toMatch(/Processor5\d°C$/);
+    expect(screen.getByRole("status").textContent).toMatch(/Processor 5\d°C$/);
     fireEvent.pointerDown(document.body, { pointerType: "touch" });
     expect(screen.queryByRole("status")).toBeNull();
   });
@@ -933,7 +958,10 @@ describe("Logs", () => {
     // The cores' row has one marker on its bar, at the highest of them, as its reading says.
     const cores = within(laneOf(temps).querySelector("table")!).getByRole("rowheader", { name: /Cores/ }).closest("tr")!;
     expect(cores.querySelectorAll(".ln-now")).toHaveLength(1);
+    // Moving onto the rows puts the chart's card away, and the bar's own card shows.
+    fireEvent.pointerMove(cores.querySelector(".ln-track span")!, { clientX: 42 + 425, clientY: 300 });
     fireEvent.pointerEnter(cores.querySelector(".ln-track span")!, { pointerType: "mouse" });
+    expect(document.querySelectorAll(".tip")).toHaveLength(1);
     expect(document.querySelector(".tip")!.textContent).toMatch(/^Cores(Slows down at\d+°C|Range48°C to 56°C)/);
   });
 
@@ -985,7 +1013,7 @@ describe("Logs", () => {
     // The word for how it's doing agrees: it came close, it isn't "as usual".
     within(row).getByText("Came close to its limit");
     expect(document.querySelector(".chart-limit-label")!.textContent).toBe("88°C limit");
-    // The red dotted line has a key.
+    // The closer look's grey line has a key.
     screen.getByText("Rig took a closer look");
 
     // The chart reads from the keyboard: the arrows step through the readings, each with its day and time.
@@ -1015,13 +1043,18 @@ describe("Logs", () => {
     const parts = screen.getByRole("region", { name: "Parts" });
     const rows = within(parts).getAllByRole("button");
     expect(rows.map((b) => b.querySelector("b")?.textContent)).toEqual(["Processor", "Graphics card"]);
-    // Under the track, its stretch and where it slows down, so the limit isn't only in a hover card.
-    within(rows[0]).getByText(/^55°C to 81°C, slows down at 95°C$/);
     within(rows[0]).getByText(/^Highest 81°C at \d+:\d+:\d+ [AP]M$/);
     // A part that's fine says so, quietly, with no week to compare it with.
     within(rows[0]).getByText("Fine");
-    // The marks on the tracks are named once, under the column names.
-    expect(parts.querySelector(".lp-key")!.textContent).toBe("NowUsual this weekLowest to highestPast its limit");
+    // The track's figures are in its card, not in a key and a sentence on every row. Tab reaches them.
+    expect(within(parts).queryByText("Past its limit")).toBeNull();
+    expect(rows[0].querySelector(".pbp-week")!.textContent).toBe("");
+    fireEvent.focus(rows[0]);
+    expect(document.querySelector(".tip")!.textContent).toMatch(/^ProcessorNow5\d°CLowest to highest55°C to 81°CSlows down at95°C$/);
+    fireEvent.blur(rows[0]);
+    expect(document.querySelector(".tip")).toBeNull();
+    // A screen reader still hears the stretch and the limit with the row.
+    expect(rows[0].textContent).toMatch(/55°C to 81°C, slows down at 95°C/);
 
     // One button opens a menu with two sides: Parts, with each part's reading now, and Readings across every part.
     const button = screen.getByRole("button", { name: "Show Whole PC" });

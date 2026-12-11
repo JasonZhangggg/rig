@@ -190,10 +190,10 @@ describe("customizing Home", () => {
     fireEvent.click(panel.getByRole("switch", { name: "Name each row" }));
     expect(within(temps() as HTMLElement).queryByText("Graphics card, peak")).toBeNull();
     for (const name of ["Reset this widget", "Hide widget"]) expect(panel.queryByRole("button", { name })).toBeNull();
-    const size = within(panel.getByRole("group", { name: "Size" }));
-    const other = size.getAllByRole("button").find((b) => b.getAttribute("aria-pressed") !== "true")!;
-    fireEvent.click(other);
-    await waitFor(() => expect(within(options("Temperatures").getByRole("group", { name: "Size" })).getByRole("button", { name: other.textContent! }).getAttribute("aria-pressed")).toBe("true"));
+    const size = panel.getByRole("combobox", { name: "Size" }) as HTMLSelectElement;
+    const other = [...size.options].find((o) => !o.selected)!;
+    fireEvent.change(size, { target: { value: other.value } });
+    await waitFor(() => expect((options("Temperatures").getByRole("combobox", { name: "Size" }) as HTMLSelectElement).selectedOptions[0].textContent).toBe(other.textContent));
     for (const name of ["Move left", "Move up", "Move down", "Move right"]) expect(panel.getByRole("button", { name })).toBeTruthy();
   });
 

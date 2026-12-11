@@ -58,7 +58,6 @@ describe("Home charts", () => {
     ];
     render(<TempsCard temps={weekTemps(points, insightContext({ kind: "tower" }, now))} name="Atlas" style="rows" />);
     const chart = screen.getByRole("img");
-    expect(chart.textContent).toMatch(/IdleGamingPeak/);
     // From the graphics card's own idle to its peak: not the processor's idle at one end and the card's peak at the other.
     expect(chart.lastElementChild!.textContent).toMatch(/40°72°$/);
   });
@@ -81,7 +80,7 @@ describe("Home charts", () => {
     await waitFor(() => expect(fans.querySelectorAll("circle.pl-dot").length).toBeGreaterThan(0));
     expect(within(fans).getByText(/^Fastest fan every six hours, last 4 days$/)).toBeTruthy();
     expect(within(fans).getByText(/, fastest now$/)).toBeTruthy();
-    expect(within(fans).getByText("More dots, faster.")).toBeTruthy();
+    expect(within(fans).getByText(/^[\d,]+ rpm$/)).toBeTruthy();
     // The columns say when they are, so nobody counts six-hour steps: day names where each day starts, and Now at the end.
     const axis = fans.querySelector(".pl-axis")!;
     expect(axis.lastElementChild!.textContent).toBe("Now");
@@ -94,7 +93,8 @@ describe("Home charts", () => {
     expect(heard.some((t) => /^Cyberpunk 2077, ran hot, [\d.,]+ h$/.test(t))).toBe(true);
     const pills = [...evenings.querySelectorAll(".pl-tl-pill > .pl-tl-in")].map((p) => `${p.querySelector(".pl-tl-what")!.textContent}${p.querySelector("b")!.textContent}`);
     expect(pills.some((t) => /^Baldur's Gate 3[\d.,]+ h$/.test(t))).toBe(true);
-    expect(pills.some((t) => /^Cyberpunk 2077[\d.,]+ h ran hot$/.test(t))).toBe(true);
+    expect(pills.some((t) => /^Cyberpunk 2077[\d.,]+ h$/.test(t))).toBe(true);
+    expect(within(evenings).getByText("ran hot")).toBeTruthy();
     // Names in full where they fit, no unexplained marks, no key under any of the three.
     for (const t of pills) expect(t).not.toMatch(/^(BG|CS|C)\b/);
     for (const el of [temps, fans, evenings]) expect(within(el).queryByText(/^(Quiet|Busier|Near the top)$/)).toBeNull();

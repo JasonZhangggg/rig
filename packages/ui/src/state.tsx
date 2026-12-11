@@ -96,8 +96,11 @@ export interface UI {
   /** The startup apps dialog is open. */
   startupApps: boolean;
   sideMini: boolean;
-  /** Where Logs opens next: a part over a stretch, from a part's "See history". Taken once Logs opens. */
-  logsAt: { part: string; span: "day" | "week" } | null;
+  /**
+   * Where Logs opens next: a part over a stretch, from a part's "See history" or a mark on a Home chart. `day` is the
+   * local midnight of the day the mark was on. Taken once Logs opens.
+   */
+  logsAt: { part: string; span: "1h" | "day" | "week"; day?: number } | null;
   /** The recording open on the Logs page. */
   recordingId: string | null;
   /** Temperatures on screen, saved on this device. */

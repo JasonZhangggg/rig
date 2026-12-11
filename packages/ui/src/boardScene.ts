@@ -68,8 +68,8 @@ export interface PinGroup {
  * Power is clay or ochre, signals sage or slate, ground graphite, spare pins grey.
  */
 export const soft = { slate: "#7E95B0", sage: "#8FA88A", ochre: "#C9A45C", clay: "#C27B5C", plum: "#9C849F", grey: "#A7A39B" };
-/** Slots in use on the board, its key and the Slots tab. */
-export const IN_USE = soft.sage;
+/** Slots and ports in use, as a filled frame on the dark board or card: a light grey, since in use is a fact, not a status. */
+export const IN_USE = "#C7C7CC";
 const wireColor: Record<string, string> = {
   Ground: "#3a3b3f", "+12V": soft.ochre, "+5V": soft.clay, Speed: soft.sage, PWM: soft.slate, Data: soft.sage,
   Red: soft.clay, Green: soft.sage, Blue: soft.slate,
@@ -301,7 +301,7 @@ export function createBoardScene(
   // ---------- in use / free ----------
   // A filled frame around each slot in use and a thin outline around each free one, so the board reads like the Slots tab.
   let usageMarks: THREE.Mesh[] = [], usageKey = "";
-  const USED = new THREE.Color(IN_USE); // the same color as .board-key and the Slots tab (--in-use)
+  const USED = new THREE.Color(IN_USE); // filled, as .board-key and the Slots tab fill a cell in use
   const rounded = (w: number, h: number, r: number, path: THREE.Path = new THREE.Shape()) => {
     const x = -w / 2, y = -h / 2;
     r = Math.max(0, Math.min(r, w / 2, h / 2));

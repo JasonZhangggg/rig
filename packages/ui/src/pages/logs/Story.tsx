@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { graphicsWord, insightContext, type PC, weekStory, type StoryMark, type WeekStory as Story } from "@rig/core";
 import { ChartNote } from "../../chart";
 import { useScrub } from "../../components/Tip";
@@ -21,8 +21,11 @@ const flagText = (m: StoryMark, temp: Temp) => m.label.replace("{temp}", m.temp 
 /** A link to a log says what it opens: a closer look Rig took by itself, or a recording. */
 const lookWord = (id: string) => (id.startsWith("bg-a-") ? "Closer look" : "Recording");
 
-/** The week on one screen: a sentence on what stood out, a quiet list of figures against the week before, the week's chart and what happened. */
-export function WeekStory() {
+/**
+ * The week on one screen: a sentence on what stood out, a quiet list of figures against the week before, the week's chart
+ * and what happened. `openDay` is the way to a day's sensors, given the day's start, or null where that day has no log.
+ */
+export function WeekStory({ openDay }: { openDay?: (day: number) => (() => void) | null }) {
   const pc = useStillPC();
   const read = useHistoryRead("30d");
   const eventRead = useEventsRead();
@@ -55,7 +58,7 @@ export function WeekStory() {
           ]} />
         )}
       </div>
-      {story.points.length > 0 ? <WeekChart story={story} temp={temp} kind={pc.kind} /> : <ChartNote>{`Nothing logged on ${pc.name} in the last 7 days.`}</ChartNote>}
+      {story.points.length > 0 ? <WeekChart story={story} temp={temp} kind={pc.kind} openDay={openDay} /> : <ChartNote>{`Nothing logged on ${pc.name} in the last 7 days.`}</ChartNote>}
       {story.marks.length > 0 && (
         <Rows label="What happened this week">
           {[...story.marks].reverse().map((m) => (
@@ -102,7 +105,7 @@ function placeFlags(marks: StoryMark[], x: (t: number) => number, value: (t: num
   return out;
 }
 
-function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["kind"] }) {
+function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; kind: PC["kind"]; openDay?: (day: number) => (() => void) | null }) {
   const [ref, w] = useWidth<HTMLDivElement>(900);
   const narrow = w < 560;
   const rowH = 18;
@@ -147,8 +150,22 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
   const lastRest = story.resting.length - 1 - [...story.resting].reverse().findIndex((r) => r != null);
   const restLabels = firstRest < 0 ? [] : [firstRest, ...(!narrow && lastRest > firstRest && story.resting[lastRest] !== story.resting[firstRest] ? [lastRest] : [])];
 
-  const grid: number[] = [];
-  for (let v = Math.ceil(lo / 20) * 20; v <= hi; v += 20) if (Math.abs(v - story.hotLine) >= 6) grid.push(v);
+  // Three gridlines at most, at round steps far enough apart, and none on top of the line close to the limit.
+  const gridAt = (step: number) => {
+    const out: number[] = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) if (Math.abs(v - story.hotLine) >= 6) out.push(v);
+    return out;
+  };
+  const grid = [20, 25, 40, 50, 100].map(gridAt).find((g) => g.length <= 3) ?? [];
+  // The words on the line close to the limit sit at its right end, or as far right as no bar or flag runs through them.
+  const limitWords = "Close to its limit";
+  const limitAt = (() => {
+    const lw = limitWords.length * 6.5, ly = y(story.hotLine), right = w - pad.r - 4;
+    const blocks = (l: number, r: number) =>
+      story.points.some((p) => p.v != null && y(p.v) < ly - 2 && x(p.t + WINDOW) >= l && x(p.t) <= r) || flags.some((f) => f.x >= l && f.x <= r);
+    for (let e = right; e - lw >= pad.l; e -= 4) if (!blocks(e - lw - 4, e + 2)) return e;
+    return right;
+  })();
   const dayLabel = (d: number, i: number) => {
     if (i === 6) return narrow ? "Now" : "Today";
     const day = new Date(d), name = dateText(day, { weekday: narrow ? "narrow" : "short" });
@@ -166,11 +183,14 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
     return { top, games: gameWindows * (WINDOW / MIN) };
   }), [story]);
   const scrub = useScrub({
-    n: 7, w, h, x: (i) => (x(story.days[i]) + x(story.days[i] + DAY)) / 2, y: (i) => (perDay[i].top == null ? null : y(perDay[i].top!)),
+    // The card sits beside the day, level with the middle of the plot, so the flags' words over the bars stay in view.
+    n: 7, w, h, x: (i) => (x(story.days[i]) + x(story.days[i] + DAY)) / 2, y: () => top + ph / 2,
     tip: (i) => {
       const { top, games } = perDay[i];
       const title = i === 6 ? "Today" : dateText(new Date(story.days[i]), { weekday: "short", month: "short", day: "numeric" });
-      if (top == null) return { title, note: "Nothing logged" };
+      // What the flags over that day say, so the keys reach them too.
+      const happened = story.marks.filter((m) => m.t >= story.days[i] && m.t < story.days[i] + DAY).map((m) => flagText(m, temp));
+      if (top == null) return { title, note: happened.length ? happened.join(". ") : "Nothing logged" };
       const under = Math.round(story.limit - top);
       return {
         title,
@@ -179,22 +199,33 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
           ...(story.resting[i] != null ? [{ name: "Resting", value: temp(story.resting[i], { mark: "degree" }) }] : []),
           ...(games > 0 ? [{ name: "Played", value: played(games) }] : []),
         ],
-        note: top < story.hotLine ? undefined : under > 0 ? `${temp(under, { delta: true, mark: "degree" })} under its limit` : under === 0 ? "At its limit" : `${temp(-under, { delta: true, mark: "degree" })} over its limit`,
+        note: [
+          top < story.hotLine ? null : under > 0 ? `${temp(under, { delta: true, mark: "degree" })} under its limit` : under === 0 ? "At its limit" : `${temp(-under, { delta: true, mark: "degree" })} over its limit`,
+          ...happened,
+        ].filter(Boolean).join(". ") || undefined,
       };
     },
   });
   const on = scrub.i;
+  // A day opens its sensors on Enter or a click. A finger's first tap on a day only shows its card; a second one goes.
+  const pick = on != null && openDay ? openDay(story.days[on]) : null;
+  const tapped = useRef<{ was: number | null; mouse: boolean }>({ was: null, mouse: true });
+  const picking = {
+    "data-pick": pick ? "" : undefined,
+    onKeyDown: (e: KeyboardEvent<SVGSVGElement>) => { if (e.key === "Enter" && pick) { e.preventDefault(); pick(); } else scrub.svgProps.onKeyDown(e); },
+    onPointerDown: (e: PointerEvent<SVGSVGElement>) => { tapped.current = { was: on, mouse: e.pointerType === "mouse" }; scrub.svgProps.onPointerDown(e); },
+    onClick: () => { if (pick && (tapped.current.mouse || tapped.current.was === on)) pick(); },
+  };
 
   return (
     <div className="ws-chart">
+      {/* The line close to the limit and the resting line are named on the chart, so the key only has the bars. */}
       <ul className="ws-key" aria-label="Key">
         <li><i className="ws-sw ws-desk" />Desktop</li>
         <li><i className="ws-sw ws-game" />Games</li>
-        <li><i className="ws-sw ws-hot" />Close to its limit, {hotDeg}</li>
-        <li><i className="ws-sw ws-resting" />Resting temperature</li>
       </ul>
       <div ref={ref} className="ws-plot">
-        <svg width={w} height={h} role="img" aria-label={`${story.subject === "gpu" ? graphicsWord(kind) : "Processor"} temperature, last 7 days`} {...scrub.svgProps}>
+        <svg width={w} height={h} role="img" aria-label={`${story.subject === "gpu" ? graphicsWord(kind) : "Processor"} temperature, last 7 days`} {...scrub.svgProps} {...picking}>
           {on != null && <rect x={x(story.days[on])} y={top - 4} width={x(story.days[on] + DAY) - x(story.days[on])} height={base - top + 4} className="ws-day-on" />}
           {grid.map((v) => (
             <g key={v}>
@@ -202,12 +233,12 @@ function WeekChart({ story, temp, kind }: { story: Story; temp: Temp; kind: PC["
               <text x={pad.l - 6} y={y(v) + 4} className="chart-tick" textAnchor="end">{temp(v, { mark: "degree" })}</text>
             </g>
           ))}
-          {story.days.slice(1).map((d) => <line key={d} x1={x(d)} x2={x(d)} y1={top - 4} y2={base} className="ws-day" />)}
           <path d={bars.desktop} className="ws-bar ws-desk" />
           <path d={bars.game} className="ws-bar ws-game" />
           <path d={bars.hot} className="ws-bar ws-hot" />
-          <line x1={pad.l} x2={w - pad.r} y1={y(story.hotLine)} y2={y(story.hotLine)} className="ws-hotline" />
+          <line x1={pad.l} x2={w - pad.r} y1={y(story.hotLine)} y2={y(story.hotLine)} className="chart-limit" />
           <text x={pad.l - 6} y={y(story.hotLine) + 4} className="chart-tick ws-hottick" textAnchor="end">{hotDeg}</text>
+          <text x={limitAt} y={y(story.hotLine) - 6} className="chart-tick chart-limit-label" textAnchor="end">{limitWords}</text>
           <path d={rest} className="ws-rest-line" />
           {restLabels.map((i) => (
             <text key={i} x={x(story.days[i]) + 4} y={y(story.resting[i]!) - 7} className="ws-rest-label">Resting at {temp(story.resting[i], { mark: "degree" })}</text>

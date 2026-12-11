@@ -1,9 +1,9 @@
 import type { CSSProperties } from "react";
 import { graphicsWord, type DayTemps, type EveningDay, type PC, type WeekEvenings, type WeekTemps } from "@rig/core";
 import { useTemp } from "../../state";
-import { useTip, type TipContent } from "../../components/Tip";
+import { useMarks, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
-import { CardHead, EmptyNote, hours, longWeekday, useGrowOnce, weekday } from "./parts";
+import { CardHead, EmptyNote, hours, longWeekday, useGrowOnce, useLeads, weekday } from "./parts";
 
 export interface DayByDayOptions {
   /** Days to show, the newest last. */
@@ -61,7 +61,7 @@ function join(temps: WeekTemps, evenings: WeekEvenings | null, count: number): D
 export function DayByDay({ temps, evenings, name, kind, days: count = 7, games = true, figure = true, summary = true, compact = false }: { temps: WeekTemps | null; evenings: WeekEvenings | null; name: string; kind?: PC["kind"] } & DayByDayOptions) {
   const grow = useGrowOnce("home-daybyday");
   const temp = useTemp();
-  const t = useTip();
+  const lead = useLeads();
   const days = temps ? join(temps, evenings, count) : [];
   const read = days.filter((d) => d.hi != null);
   const max = Math.max(...read.map((d) => d.hi!));
@@ -90,6 +90,8 @@ export function DayByDay({ temps, evenings, name, kind, days: count = 7, games =
     d.hi == null ? "no readings." : d.lo === d.hi ? `${temp(d.hi)}.` : `from ${temp(d.lo)} at rest to ${temp(d.hi)} at its hottest.`,
     d.ran ? `${d.ran.what}, ${hours(d.ran.hours)} hours${d.hot ? ", ran hot" : ""}.` : "Nothing ran in the evening.",
   ].join(" ");
+  // Each day is a row, so its card sits beside the pointer rather than over the day above. A day opens Logs on that day.
+  const m = useMarks({ n: days.length, tip: (i) => tip(days[i], i), side: "beside", onPick: (i) => lead.logs(temps?.subject ?? "gpu", days[i].day) });
   return (
     <section className={`f-pane bl-days${compact ? " compact" : ""}`} aria-busy={!temps || undefined}>
       <CardHead
@@ -100,9 +102,9 @@ export function DayByDay({ temps, evenings, name, kind, days: count = 7, games =
       {!temps && <div className="pl-wait" aria-hidden="true" />}
       {temps && (read.length ? (
         <>
-          <ol className={`dd${grow ? " grow" : ""}`}>
+          <ol className={`dd${grow ? " grow" : ""}`} aria-label="Each day" {...m.groupProps}>
             {days.map((d, i) => (
-              <li key={d.day} className={`dd-day${i === last ? " today" : ""}${d.hot ? " hot" : ""}${d.ran?.background ? " bg" : ""}`} style={{ "--i": i } as CSSProperties} {...t.on(tip(d, i))}>
+              <li key={d.day} className={`dd-day${i === last ? " today" : ""}${d.hot ? " hot" : ""}${d.ran?.background ? " bg" : ""}`} style={{ "--i": i } as CSSProperties} {...m.mark(i)}>
                 <span className="sr-only">{said(d, i)}</span>
                 <span className="dd-name" aria-hidden="true">{i === last ? "Today" : weekday(d.day)}</span>
                 <span className="dd-run" aria-hidden="true">
@@ -110,7 +112,6 @@ export function DayByDay({ temps, evenings, name, kind, days: count = 7, games =
                     <>
                       <i className="dd-bar" style={{ "--w": (d.ran.hours / longest).toFixed(4) } as CSSProperties} />
                       {games && !compact && <b>{d.ran.what}</b>}
-                      <small>{hours(d.ran.hours)} h</small>
                     </>
                   ) : <i className="dd-none">{i === last ? "Nothing yet" : "Nothing ran"}</i>}
                 </span>
@@ -119,7 +120,7 @@ export function DayByDay({ temps, evenings, name, kind, days: count = 7, games =
             ))}
           </ol>
           {summary && !compact && sum > 0 && <p className="dd-sum"><b>{hours(sum)} h</b> played this week{most && by.size > 1 ? <>, most of it in {most}</> : most ? <>, all of it in {most}</> : null}.</p>}
-          {t.node}
+          {m.node}
         </>
       ) : (
         <EmptyNote>Rig is still learning this week. Each day's temperatures, and what ran on {name}, show up here soon.</EmptyNote>

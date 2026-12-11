@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit } from "@rig/core";
 import { StageSlot, getStage, hoverPart, useStageHover, useWheelScrollsPage } from "../components/Stage";
 import { useApp, useTemp, useTempText, useTempUnit } from "../state";
 import { ManualsTab } from "../manuals/ManualsTab";
 import { pcAccents } from "../themes";
-import { issueAction, partHue } from "./shared";
+import { issueAction } from "./shared";
 import { isPlaceholderName } from "./partNames";
 import { useUpgrades } from "./upgrades/PCUpgrades";
 import { SafetyTab } from "./safety/SafetyTab";
@@ -189,7 +189,7 @@ function PartRow({ id, part, lit, issue }: { id: string; part: Part; lit: boolea
   // Storage is the drive Windows runs from; with more drives the row says so, so they aren't missed.
   const more = id === "ssd" ? (pc.drives ?? []).filter((d) => d.model !== "Other drives").length - 1 : 0;
   return (
-    <li style={{ "--hue": partHue(id) } as CSSProperties}>
+    <li>
       <button type="button" data-part={id} className={lit ? "is-lit" : undefined} onClick={() => getStage().scene.select(id)}
         onPointerEnter={() => hoverPart(id)} onPointerLeave={() => hoverPart(null)} onFocus={() => hoverPart(id)} onBlur={() => hoverPart(null)}>
         <span className="part-txt">

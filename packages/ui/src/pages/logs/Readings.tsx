@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { historyRecorded, joinRecordings, limitsOf, liveRecorded, machineWord, partByPart, recorded, type Range as HistoryRange, type Recorded, type Recording, type RecordingInfo } from "@rig/core";
 import { ChartNote } from "../../chart";
 import { Icon } from "../../components/common";
@@ -98,6 +98,14 @@ function ReadingsView() {
   const limits = limitsOf(full);
   const days = useMemo(() => data.recordings.filter((r) => r.id.startsWith("bg-d-")).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0)), [data.recordings]);
   const logged = !isLive(span) && span !== "month" && days.length > 0;
+  // A day picked on Home opens on that day's log once the logs are in, rather than the newest.
+  const wanted = useRef(at?.day);
+  useEffect(() => {
+    if (wanted.current == null || !days.length) return;
+    const k = days.findIndex((d) => d.startedAt != null && startOfDay(d.startedAt) === startOfDay(wanted.current!));
+    if (k >= 0) setPick(k);
+    wanted.current = undefined;
+  }, [days]);
   const now = Date.now();
 
   // The day the arrows picked, or the last stretch of time.
@@ -160,6 +168,11 @@ function ReadingsView() {
 
   if (opened) return opened;
   const pickSpan = (k: Span) => { setSpan(k); setPick(0); };
+  // A day on the week's chart opens that day's log, where there is one.
+  const openDay = (day: number) => {
+    const k = days.findIndex((d) => d.startedAt != null && startOfDay(d.startedAt) === day);
+    return k < 0 ? null : () => { setSpan("day"); setPick(k); };
+  };
   const looks = isLive(span) ? [] : looksIn(data.recordings, from, to);
   const bands: Band[] = looks.map((l) => ({ from: l.startedAt!, to: l.finishedAt ?? l.startedAt!, kind: "look" }));
   const marks: ChartMark[] = looks.map((l) => ({ t: Date.parse(l.createdAt), look: true }));
@@ -191,7 +204,7 @@ function ReadingsView() {
             {shown.source && <span className="faint" aria-live="off">{shown.source}</span>}
           </span>
         </div>}
-        {story ? <WeekStory /> : shown.failed ? <LoadFailed what="the readings" onRetry={shown.failed} /> : !shown.r ? <ChartNote>{shown.empty ?? "Nothing to show."}</ChartNote>
+        {story ? <WeekStory openDay={openDay} /> : shown.failed ? <LoadFailed what="the readings" onRetry={shown.failed} /> : !shown.r ? <ChartNote>{shown.empty ?? "Nothing to show."}</ChartNote>
           : <AllSensors startPart={at?.part} onAskFans={isLive(span) ? undefined : () => ask(`Why were my fans loud ${shown.title.replace(/^Last/, "last").replace(/^(?!last)/, "on ")}?`, { fresh: true })} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} marks={marks} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
         {!story && shown.r && shown.note && <p className="faint lv-since">{shown.note}</p>}
       </section>

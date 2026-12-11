@@ -58,39 +58,29 @@ export const DISTINCT = 20;
 // ----- Rig's colors -----
 
 /**
- * One family of colors for every screen: three for status and one for each part. Each has a solid (a dot, a chart mark,
- * a ring), a text shade that reads on the page and on its own wash, and the wash is mixed from the solid in the
- * stylesheet. `slate` is the quiet one, for what's normal and for parts with nothing to color.
+ * The status hues, named for what they are: green for fine, amber for worth a look, red for a problem, blue for fine in
+ * the set made for color blindness, and gray for worth knowing. Each has a solid (a dot, a chart mark, a ring) and a
+ * text shade that reads on the page and on its own wash. Parts and games are greys, in styles/tokens.css alone.
  */
-export const hueNames = ["green", "orange", "red", "blue", "indigo", "teal", "pink", "yellow", "gray"] as const;
+export const hueNames = ["green", "amber", "red", "blue", "gray"] as const;
 export type Hue = (typeof hueNames)[number];
 export type HueSet = Record<Hue, { solid: string; text: string }>;
 
-// Readings are in graphite ink (styles/tokens.css, --data), and only status is in color: green for fine, red for needs
-// a look and a deeper red for a problem. The parts take one cool family that sits with Rig's blue and has no orange in
-// it: a blue processor, a violet graphics card, a teal memory, a steel storage and a navy for fans. Each is a step apart
-// in lightness as well as hue, so they stay apart from each other and from red with color blindness too
-// (test/appearance.test.tsx). The hue names are only keys: "pink" is the steel and "yellow" the navy.
+// Readings are in graphite ink (styles/tokens.css, --data), and status is in color: green for fine, amber for worth a
+// look (and for running hot) and red for a problem. Blue here is only the color-blind set's fine; Rig's own accent blue
+// is for controls and the one highlight in each chart (--hi in styles/tokens.css).
 const light: HueSet = {
   green: { solid: "#1B9670", text: "#0F6E52" },
-  orange: { solid: "#DC3426", text: "#B0211A" },
-  red: { solid: "#B8423A", text: "#9C2F28" },
+  amber: { solid: "#B8730F", text: "#8A5300" },
+  red: { solid: "#B3190F", text: "#9C1A12" },
   blue: { solid: "#2457D6", text: "#2A52C4" },
-  indigo: { solid: "#A26BDB", text: "#7140B0" },
-  teal: { solid: "#0F8A6E", text: "#0B6B56" },
-  pink: { solid: "#6C88A8", text: "#3F5C78" },
-  yellow: { solid: "#2A3F7A", text: "#2A3F7A" },
   gray: { solid: "#5A5A5F", text: "#48484C" },
 };
 const dark: HueSet = {
-  green: { solid: "#4FD1A5", text: "#6FDDB6" },
-  orange: { solid: "#FF6B60", text: "#FF6B60" },
-  red: { solid: "#EC7B6F", text: "#F5A096" },
+  green: { solid: "#38B58B", text: "#6FDDB6" },
+  amber: { solid: "#D68A2C", text: "#F0B060" },
+  red: { solid: "#CD4739", text: "#F5A096" },
   blue: { solid: "#7397FF", text: "#9DB6FF" },
-  indigo: { solid: "#DCA6F7", text: "#E3C2F8" },
-  teal: { solid: "#4CC7A6", text: "#74D6BC" },
-  pink: { solid: "#9DB2CC", text: "#BACAD9" },
-  yellow: { solid: "#6670C8", text: "#AEBAF0" },
   gray: { solid: "#C7C7CC", text: "#D1D1D6" },
 };
 
@@ -98,22 +88,19 @@ const dark: HueSet = {
 export interface StatusHues { good: Hue; look: Hue; problem: Hue }
 
 /**
- * The two ways Rig colors status. Standard is green, red and a deeper red. Easier to tell apart is for color blindness:
+ * The two ways Rig colors status. Standard is green, amber and red. Easier to tell apart is for color blindness:
  * blue for settled, yellow for needs a look and a dark red for a problem, with no orange, so the three differ in lightness as
  * well as hue. Every status also has its own words and icon, so color is never the only sign.
  */
 export const colorSets = [
-  { id: "standard", name: "Standard", status: { good: "green", look: "orange", problem: "red" } as StatusHues, light, dark },
+  { id: "standard", name: "Standard", status: { good: "green", look: "amber", problem: "red" } as StatusHues, light, dark },
   {
-    id: "apart", name: "Easier to tell apart", status: { good: "blue", look: "orange", problem: "red" } as StatusHues,
-    light: { ...light, orange: { solid: "#9C8200", text: "#6B5900" }, red: { solid: "#A3261E", text: "#8E1C15" } },
-    dark: { ...dark, orange: { solid: "#E8CC3A", text: "#F0D86A" }, red: { solid: "#E2564C", text: "#F5A096" } },
+    id: "apart", name: "Easier to tell apart", status: { good: "blue", look: "amber", problem: "red" } as StatusHues,
+    light: { ...light, amber: { solid: "#9C8200", text: "#6B5900" }, red: { solid: "#A3261E", text: "#8E1C15" } },
+    dark: { ...dark, amber: { solid: "#E8CC3A", text: "#F0D86A" }, red: { solid: "#E2564C", text: "#F5A096" } },
   },
 ] as const;
 export type ColorSetId = (typeof colorSets)[number]["id"];
-
-/** The hue each part keeps in every chart, on every screen. The motherboard and the case take the quiet gray. */
-export const partHues = { cpu: "blue", gpu: "indigo", ram: "teal", ssd: "pink", fans: "yellow", psu: "gray" } as const satisfies Record<string, Hue>;
 
 export interface Chrome { id: string; name: string; graphite: string; raised: string }
 export const chromes: Chrome[] = [
@@ -241,10 +228,13 @@ export function statusOf(a: Appearance, theme: Theme = themeOf(a)) {
   return { good: h[set.status.good], look: h[set.status.look], problem: h[set.status.problem] };
 }
 
-/** Colors the 3D PC draws heat with: quiet while cool, then needs a look, then a problem. */
+/**
+ * Colors the 3D PC draws heat with: settled while cool, running evenly to the worth-a-look amber near the part's limit,
+ * the same run as the Heat key's gradient. Red stays off the heat scale: it only means Rig found a problem.
+ */
 export function sceneColorsOf(a: Appearance) {
-  const s = statusOf(a), h = huesOf(a);
-  return { heatCool: h.gray.solid, heatWarm: s.look.solid, heatHot: s.problem.solid };
+  const s = statusOf(a);
+  return { heatCool: s.good.solid, heatWarm: mix(s.good.solid, s.look.solid, 0.5), heatHot: s.look.solid };
 }
 
 /** Every CSS custom property the appearance sets on the page. The rest of the dark theme is in styles/tokens.css. */

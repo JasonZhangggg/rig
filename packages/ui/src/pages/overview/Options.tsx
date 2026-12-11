@@ -17,6 +17,19 @@ function Seg<T extends string>({ label, value, options, onPick, disabled }: { la
   );
 }
 
+/** A choice from a list too long for a row of buttons, like a widget's sizes. */
+function Pick({ label, value, options, onPick }: { label: string; value: string; options: [string, string][]; onPick: (v: string) => void }) {
+  const id = `dopt-${label.toLowerCase().replace(/\W+/g, "-")}`;
+  return (
+    <div className="dopt">
+      <label className="dopt-label" htmlFor={id}>{label}</label>
+      <select className="input dpick" id={id} value={value} onChange={(e) => onPick(e.target.value)}>
+        {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+      </select>
+    </div>
+  );
+}
+
 function Toggle({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <label className="dtog">
@@ -65,7 +78,7 @@ export function WidgetOptions({ w, onChange, place }: { w: Widget; onChange: (pa
     <>
       {place && (
         <Section title="Place">
-          <Seg label="Size" value={place.size} options={place.sizes} onPick={place.onSize} />
+          <Pick label="Size" value={place.size} options={place.sizes} onPick={place.onSize} />
           <div className="dopt">
             <span className="dopt-label" id="dopt-move">Move</span>
             <div className="dseg dmove" role="group" aria-labelledby="dopt-move" ref={move}>

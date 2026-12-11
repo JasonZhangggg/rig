@@ -11,7 +11,7 @@
 .trange-ribbon { position: relative; display: grid; gap: 6px; padding-top: 22px; }
 .trange-pin { position: absolute; top: 0; transform: translateX(-50%); transition: left .6s var(--ease-out); }
 .trange-pin span { display: block; color: var(--text); font: var(--t-label); white-space: nowrap; }
-.trange-pin::after { content: ""; display: block; width: 2px; height: 6px; margin: 0 auto; background: var(--text); }
+.trange-pin::after { content: ""; display: block; width: 2px; height: 6px; margin: 0 auto; background: var(--now); }
 .trange.is-hot .trange-pin span { color: var(--look-text); }
 .trange.is-hot .trange-pin::after { background: var(--look-text); }
 .trange-track { position: relative; height: 14px; border-radius: var(--r-pill); background: var(--surface-2); }
@@ -22,13 +22,16 @@
 .trange-past { border-radius: 0 var(--r-pill) var(--r-pill) 0; background: transparent; box-shadow: inset 2px 0 0 var(--look); }
 .trange-track > .trange-peak { top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--data-mark); }
 .trange-track > .trange-peak.is-hot { background: var(--look-text); }
-/* Now: a dark line through the track with a dot on top, gliding as readings land about every second. */
+/* Now: a blue line through the track, gliding as readings land about every second. */
 .trange-track > .trange-mark { top: -6px; bottom: -6px; }
-.trange-mark { width: 2px; margin-left: -1px; background: var(--text); transition: left .6s var(--ease-out); }
+.trange-mark { width: 2px; margin-left: -1px; background: var(--now); transition: left .6s var(--ease-out); }
 .trange.is-hot .trange-mark { background: var(--look-text); }
 .trange-ticks, .trange-zones { position: relative; height: 16px; }
 .trange-ticks span { position: absolute; top: 0; transform: translateX(-50%); color: var(--text-3); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .trange-ticks .is-limit { color: var(--look-text); font-weight: 500; }
+/* The scale's two ends sit inside it, not centered on its edges. */
+.trange-ticks .is-lo { left: 0; transform: none; }
+.trange-ticks .is-hi { right: 0; transform: none; }
 .trange-zones { height: 32px; }
 .trange-zone { position: absolute; top: 0; box-sizing: border-box; padding: 7px 0 0; color: var(--text-2); font-size: 12px; font-weight: 500; line-height: 1.2; text-align: center; white-space: nowrap; }
 /* Each zone's span line stops short of the next, so the words read as stretches rather than one rule. */
@@ -52,16 +55,18 @@
 .trange-key i.peak { width: 2px; height: 14px; margin: 0 6px; border-radius: 1px; background: var(--data-mark); }
 .trange-key i.peak.is-hot { background: var(--look-text); }
 
-/* Hover: the thin marks get a wider target, and the rest of the track fades back while one is pointed at. */
-.trange-track > i { transition: opacity .15s var(--ease-out); }
-.trange-track > .trange-mark { transition: left .6s var(--ease-out), opacity .15s var(--ease-out); }
-.trange-track > .trange-mark::before, .trange-track > .trange-peak::before { content: ""; position: absolute; inset: 0 -6px; }
-.trange-track > .trange-peak::before { inset: -7px -6px; }
+/* The thin marks get a wider target; the rest of the track steps back while one is read (the shared [data-mark] rules). */
+.trange-track > .trange-mark { transition: left .6s var(--ease-out), opacity 120ms ease; }
+.trange-track > .trange-mark::before, .trange-track > .trange-peak::before { content: ""; position: absolute; inset: 0 -12px; }
+.trange-track > .trange-peak::before { inset: -7px -12px; }
 @media (hover: hover) and (pointer: fine) {
-  .trange-track:has(> i:hover) > i:not(:hover) { opacity: .5; }
   .trange-zone:not(.near):hover { color: var(--text); }
   .trange-zone:not(.near):hover::before { border-top-color: var(--text-2); }
   .trange-zone:hover::before { border-top-width: 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) { .trange-pin, .trange-track > i, .trange-track > .trange-mark { transition: none; } }
+
+/* The heat line (components/HeatLine.tsx), the ribbon in one line: a Tab stop with the charts' focus ring. */
+.hl:focus { outline: none; }
+.hl:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }

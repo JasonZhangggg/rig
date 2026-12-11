@@ -50,9 +50,13 @@ describe("Your PC, part by part", () => {
     expect(within(rows[1]).getByText(/^\d+° at most this week$/).className).toBe("");
     expect(widget.getByText("Rig can't read the power supply or case: they have no sensor.")).toBeTruthy();
     expect(widget.queryByText("Rig can't read it")).toBeNull();
-    expect(widget.getByText("Its usual while you play")).toBeTruthy();
-    // The key is two marks, now and the usual: the week's highest and the limit are said in words, not drawn and keyed.
-    expect(widget.getByText("Now")).toBeTruthy();
+    // The first row names its own dot and band, once, in place of a key at the foot: the week's highest and the limit
+    // are said in words, not drawn and keyed.
+    expect(card.getByText("Its usual while you play")).toBeTruthy();
+    expect(card.getByText("Now")).toBeTruthy();
+    expect(widget.getAllByText("Its usual while you play")).toHaveLength(1);
+    expect(widget.getAllByText("Now")).toHaveLength(1);
+    expect(widget.queryByText("Each line runs to where that part slows itself down")).toBeNull();
     expect(widget.queryByText("Highest this week")).toBeNull();
     expect(widget.queryByText("Where it slows itself down")).toBeNull();
     expect(document.body.textContent).not.toMatch(/NaN|undefined/);

@@ -49,16 +49,17 @@ describe("hover cards on Home", () => {
       said.push(card()!);
       fireEvent.pointerLeave(day);
     }
-    expect(said.filter((t) => /The hottest of the 7 days$/.test(t))).toHaveLength(1);
+    // The hottest day came near the limit, so its card says it ran hot.
+    expect(said.filter((t) => /Ran hot$/.test(t))).toHaveLength(1);
   });
 
   it("gives a fan slice's fastest speed", async () => {
         expect(await hover([{ kind: "fans", style: "bars" }], ".pl-bars > span")).toMatch(/Fastest fan[\d,]+ rpmSo far$/);
   });
 
-  it("says when an evening's session started and how long it ran, without a native tooltip", async () => {
+  it("says when an evening's session ran, what it was and how long, without a native tooltip", async () => {
     const text = await hover([{ kind: "evenings", style: "thin" }], ".pl-tl-bar", (els) => els.find((e) => e.textContent?.includes("Baldur"))!);
-    expect(text).toMatch(/^Baldur's Gate 3[A-Z][a-z]+day\d{1,2}:\d{2}\s?[AP]MRan for[\d.]+ h/);
+    expect(text).toMatch(/^[A-Z][a-z]+day, \d{1,2}(:\d{2})?(\s[AP]M)? to (\d{1,2}(:\d{2})?\s[AP]M|midnight)Baldur's Gate 3[\d.]+ h$/);
     expect(document.querySelector(".pl-tl [title]")).toBeNull();
   });
 
@@ -90,12 +91,12 @@ describe("hover cards on Home", () => {
     expect(text).toMatch(/^CPUNow\d+°Slows down at\d+°\d+% busy$/);
   });
 
-  it("reads a part's track: its highest this week, when that was, and where it slows down", async () => {
+  it("reads a part's track: its reading now and its usual first, then its highest this week, when that was, and where it slows down", async () => {
     showOnly([{ kind: "pc", style: "parts" }]);
     render(<RigApp client={new DemoClient()} />);
     await screen.findAllByText(/ran hot this week/);
     fireEvent.pointerEnter(document.querySelector(".pbp-track:not(.none)")!);
-    await waitFor(() => expect(card()).toMatch(/^Graphics cardHighest this week\d+°(Slows down at\d+°)?(Today|[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+), in Cyberpunk 2077$/));
+    await waitFor(() => expect(card()).toMatch(/^Graphics cardNow\d+°Usual\d+–\d+°Highest this week\d+°(Slows down at\d+°)?(Today|[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+), in Cyberpunk 2077$/));
   });
 
   it("says what wore a drive from its life left bar", async () => {

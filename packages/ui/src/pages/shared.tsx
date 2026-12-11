@@ -119,6 +119,3 @@ const severityOrder: Record<Severity, number> = { bad: 0, warn: 1, info: 2, ok: 
 /** Most severe first. Items of the same severity keep their order. */
 export const bySeverity = (items: Issue[]) => [...items].sort((a, b) => severityOrder[a.severity] - severityOrder[b.severity]);
 
-/** The hue a part keeps in every chart and list: the processor blue, the graphics card indigo, and so on (styles/tokens.css). */
-const PART_HUE: Record<string, string> = { cpu: "cpu", gpu: "gpu", ram: "ram", ssd: "ssd", hdd: "ssd", fans: "fans", psu: "psu", battery: "psu", motherboard: "board", board: "board", case: "case", chassis: "case" };
-export const partHue = (id: string) => `var(--p-${PART_HUE[id] ?? "case"})`;

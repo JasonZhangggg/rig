@@ -1,6 +1,7 @@
 /* My PC with the motherboard open: the board close up in the 3D view's place, and its slots beside it.
-   In use is the same soft sage on the board (boardScene's IN_USE), its key and the Slots tab. */
-.part-page { --in-use: var(--fill-good); --in-use-ink: var(--on-fill); }
+   In use is a fact, not a status: a filled ink cell with white words in the Slots tab, and a filled light grey frame
+   on the dark board in 3D (boardScene's IN_USE, --pin-used) and the key over it. Free is an outline. */
+.part-page { --in-use: var(--fill-ink); --in-use-ink: var(--on-fill); }
 .board-stage { position: absolute; inset: 0; touch-action: none; }
 .board-stage > canvas { display: block; }
 .board-top { position: absolute; z-index: 1; top: 14px; left: 16px; right: 16px; display: grid; gap: 8px; justify-items: start; pointer-events: none; }
@@ -17,7 +18,7 @@
 /* Each swatch keeps its words beside it when the key wraps. */
 .board-key > span { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
 .board-key i { position: relative; display: inline-block; width: 18px; height: 14px; margin-right: -6px; border-radius: 4px; background: var(--pin-ground); }
-.board-key i::after { content: ""; position: absolute; inset: 3px; border-radius: 2px; background: var(--in-use); }
+.board-key i::after { content: ""; position: absolute; inset: 3px; border-radius: 2px; background: var(--pin-used); }
 .board-key i.is-free::after { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--paper) 50%, transparent); background: none; }
 @media (hover: none) { .board-hint { display: none; } }
 
@@ -88,7 +89,7 @@
 
 /* The graphics card close-up shares the board view's stage, tip, key and pin map. */
 /* One of these: a sage outline with a light sage wash, between in use and free. */
-.board-key i.is-some::after { box-shadow: inset 0 0 0 1.5px var(--in-use); background: none; }
+.board-key i.is-some::after { box-shadow: inset 0 0 0 1.5px var(--pin-used); background: none; }
 .bu-cell.is-some { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--in-use); background: transparent; }
 .bu-legend i.is-some { box-shadow: inset 0 0 0 1.5px var(--in-use); background: transparent; }
 .gp-screens { grid-template-columns: none; }

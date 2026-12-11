@@ -1,7 +1,8 @@
 /* Rig's design tokens. The grounds are Apple's: a light grey page with white cards and grouped insets a touch cooler, or
    black with dark grey cards. The sidebar sits on the page color. Depth is a hairline and a step in tone, never a gradient or a glow; shadows are for menus and
-   dialogs only. Color means something: a status (settled, needs a look, problem) or a part's own hue, the same on every
-   screen. The hues and grounds are also set from appearance.ts (the page tone, and the set for color blindness), which
+   dialogs only. Readings are grey, and status keeps its own hues (fine, worth a look, a problem). Each chart or meter
+   gets one blue mark, Rig's accent, on what to look at first: the Health ring, today, now, the lead line, the most
+   played game. Everything else in it stays grey. The hues and grounds are also set from appearance.ts (the page tone, and the set for color blindness), which
    holds the same values, so these are what shows before the app starts. */
 :root {
   /* IBM Plex Sans, drawn for engineering: Rig reads like a parts sheet. Its width axis is the one flourish. Titles and
@@ -24,8 +25,6 @@
   --line: #E3E3E3;
   /* A hairline: the quiet rule between rows and round cards. In this quiet, monochrome look it does the work a shadow would. */
   --hair: #EBEBEB;
-  /* A quiet fill for a chart's mark that holds ink words (an evening's session), and the mid grey a chart sets beside its ink. */
-  --quiet-fill: #EFEFEF; --ink-mid: #8E8E8E;
   --line-strong: #CFCFCF;
   --text: #0D0D0D;
   --text-2: #303030;
@@ -33,8 +32,8 @@
   --text-3: #5D5D5D;
   --graphite: #0D0D0D;
   --graphite-2: #2C2C2E;
-  /* The accent is Rig's blue, used sparingly: links, the focus ring, what's picked, the primary button, a live dot. Text
-     stays ink; red is for hot and warnings only. */
+  /* The accent is Rig's blue: the primary button, a switch, links, the focus ring, and the one highlight in each chart
+     (--hi). Never a status. Text stays ink. */
   --accent: #0071E3; --accent-text: #FFFFFF;
   --accent-on-dark: #2997FF; --accent-on-paper: #0071E3;
   /* A faint wash of the accent, for an icon's ground. Never text. */
@@ -47,64 +46,67 @@
   /* Under the pointer: lighter than a pick, so the two never read the same. */
   --hover: color-mix(in srgb, var(--text) 4%, transparent);
 
-  /* Hues. Each has a solid (a dot, an icon, a chart mark), a text shade that reads on the page and on its own tint, and
-     a tint (a chip's ground). A hue never fills a panel. */
+  /* Status hues, set from appearance.ts. Each has a solid (a dot, an icon, a chart mark) and a text shade that reads on
+     the page and on its own wash. Blue is fine in the "Easier to tell apart" set and nowhere else; grey is worth
+     knowing. A hue never fills a panel. */
   --h-green: #1B9670; --h-green-text: #0F6E52;
-  --h-orange: #DC3426; --h-orange-text: #B0211A;
-  --h-red: #B8423A; --h-red-text: #9C2F28;
+  --h-amber: #B8730F; --h-amber-text: #8A5300;
+  --h-red: #B3190F; --h-red-text: #9C1A12;
   --h-blue: #2457D6; --h-blue-text: #2A52C4;
-  --h-indigo: #A26BDB; --h-indigo-text: #7140B0;
-  --h-teal: #0F8A6E; --h-teal-text: #0B6B56;
-  --h-pink: #6C88A8; --h-pink-text: #3F5C78;
-  --h-yellow: #2A3F7A; --h-yellow-text: #2A3F7A;
   --h-gray: #5A5A5F; --h-gray-text: #48484C;
-  --h-blue-tint: color-mix(in srgb, var(--h-blue) 14%, transparent);
-  --h-indigo-tint: color-mix(in srgb, var(--h-indigo) 14%, transparent);
-  --h-teal-tint: color-mix(in srgb, var(--h-teal) 14%, transparent);
-  --h-green-tint: color-mix(in srgb, var(--h-green) 14%, transparent);
-  --h-yellow-tint: color-mix(in srgb, var(--h-yellow) 14%, transparent);
-  --h-orange-tint: color-mix(in srgb, var(--h-orange) 14%, transparent);
-  --h-red-tint: color-mix(in srgb, var(--h-red) 14%, transparent);
-  --h-pink-tint: color-mix(in srgb, var(--h-pink) 14%, transparent);
-  --h-gray-tint: color-mix(in srgb, var(--h-gray) 14%, transparent);
-  /* Each part keeps one hue on every screen: one cool family with no orange: blue processor, violet graphics card, teal memory, steel
-     storage, navy fans, gray power. The motherboard and the case are gray. The -text shade is for words and figures in that hue. */
-  --p-cpu: var(--h-blue); --p-gpu: var(--h-indigo); --p-ram: var(--h-teal); --p-ssd: var(--h-pink);
-  --p-fans: var(--h-yellow); --p-psu: var(--h-gray); --p-board: var(--h-gray); --p-case: var(--h-gray);
-  --p-cpu-text: var(--h-blue-text); --p-gpu-text: var(--h-indigo-text); --p-ram-text: var(--h-teal-text); --p-ssd-text: var(--h-pink-text);
-  --p-fans-text: var(--h-yellow-text); --p-psu-text: var(--h-gray-text);
+  /* The graphics card is the lead line, in the chart's one blue; the processor is the quiet grey beside it, each named in
+     a key or at its line's end. Every other part is drawn alone in the ink. Words stay in ink beside a part's mark. */
+  --p-cpu: var(--data-quiet); --p-gpu: var(--hi);
+  --p-ram: var(--data); --p-ssd: var(--data); --p-fans: var(--data); --p-psu: var(--data); --p-board: var(--data); --p-case: var(--data);
 
-  /* Status: teal green is settled, red needs a look, grey ink is only worth knowing, a deeper red is a problem. */
+  /* Status, and nothing else: green is fine, amber is worth a look, grey ink is only worth knowing, red is a problem.
+     Running hot and a part's limit are worth a look, so they are amber too (--hot): red only ever means Rig found a
+     problem. */
   --good: #1B9670; --good-mark: var(--good); --good-text: #0F6E52; --good-bg: color-mix(in srgb, var(--good) 13%, var(--surface));
-  --look: #DC3426; --look-text: #B0211A; --look-bg: color-mix(in srgb, var(--look) 13%, var(--surface));
+  --look: #B8730F; --look-text: #8A5300; --look-bg: color-mix(in srgb, var(--look) 13%, var(--surface));
+  --hot: var(--look); --hot-text: var(--look-text);
   --know: var(--h-gray); --know-text: var(--text); --know-bg: color-mix(in srgb, var(--know) 14%, var(--surface));
-  --good-on-dark: #4FD1A5; --look-on-dark: #FF6B60; --know-on-dark: #C7C7CC;
+  --good-on-dark: #38B58B; --look-on-dark: #D68A2C; --know-on-dark: #C7C7CC;
   /* Status words on the feature block in dark, which is white: the light theme's text shades. */
-  --good-on-paper: #0F6E52; --look-on-paper: #B0211A; --know-on-paper: #48484C;
+  --good-on-paper: #0F6E52; --look-on-paper: #8A5300; --know-on-paper: #48484C;
   --expected: var(--h-gray);
   --ok: var(--good-text); --ok-bg: var(--good-bg);
   --warn: var(--look-text); --warn-bg: var(--look-bg);
-  --info: var(--h-blue-text); --info-bg: var(--h-blue-tint);
   /* A problem, and a change that can't be undone, or not for sure. */
-  --red: #B8423A; --red-text: #9C2F28; --red-bg: color-mix(in srgb, var(--red) 12%, var(--surface));
+  --red: #B3190F; --red-text: #9C1A12; --red-bg: color-mix(in srgb, var(--red) 12%, var(--surface));
   /* A figure on a status solid, like a pin's number: black on the mid-tones, white on red. */
-  --on-good: #000000; --on-look: #FFFFFF; --on-know: #FFFFFF; --on-red: var(--paper);
+  --on-good: #000000; --on-look: #000000; --on-know: #FFFFFF; --on-red: var(--paper);
   /* A recording someone started, and nothing else. */
   --rec: var(--red);
 
   /* Readings: graphite ink for every chart, meter, share and usual range, as a drawing's bars are inked. --data-mark is
      its shade for words and figures, --data-soft its light wash for what's secondary. Status hues are for the
-     exceptions only, so terracotta is the one color that stands out. */
+     exceptions only. */
   --data: #3A3A3C; --data-mark: #1D1D1F; --data-soft: color-mix(in srgb, var(--data) 14%, transparent);
-  /* The second grey for data: what sits beside the ink as the quieter series. A chart uses ink, this, and the track. */
-  --data-2: #C7C7CC;
+  /* Data has three greys, each a step lighter: the lead ink above (gaming, typical, the one series), the quiet series
+     (idle, resting, desktop, the second series) and the faint one (background tasks, "other", the third series). */
+  --data-quiet: #8E8E93; --data-faint: #AEAEB2;
   /* Solid fills under white words (a port in use, an evening's bar): each at AA with white, in both themes. */
-  --fill-ink: #1D1D1F; --fill-good: #13795A; --fill-look: #C9281C; --fill-soft: #E5E5EA; --on-fill: #FFFFFF;
+  /* The one highlight in a chart: Rig's blue on the mark to look at first, and on nothing else in that chart. */
+  --hi: var(--accent);
+  /* Now: a blue dot ringed in the surface, the same on every chart. Today's mark is the blue one in a week's chart, and
+     its label bold ink. */
+  --now: var(--hi);
+  --fill-ink: #1D1D1F; --fill-look: #96590A; --fill-soft: #E5E5EA; --on-fill: #FFFFFF;
   /* Chart series: a is the plain reading, b needs a look, c is what's expected. */
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look); --s-c: var(--expected);
   /* Words on a hue's solid: black, as the light solids are mid-tones that #111 and white both miss AA on. */
   --s-ink: #000000; --s-c-ink: var(--graphite);
   --s-track: rgba(0, 0, 0, .10); --s-dim: rgba(0, 0, 0, .07); --s-edge: transparent;
+  /* Games in a chart of what was played (Home's evenings): the week's most played is the chart's blue, with white words
+     (4.7 to 1, the light accent in both themes, as the dark one is too light for white). The next two are greys, darker
+     first, and the rest one pale grey; the names on the bars and the key tell them apart. Words on the greys are white
+     (9.1 and 5.1 to 1), black on the pale one. Dark keeps the greys below the blue, lighter first so each clears the
+     card, all with white words (4.5, 6.0 and 8.0 to 1). */
+  --game-a: #0071E3; --game-a-ink: #FFFFFF;
+  --game-b: #48484A; --game-b-ink: #FFFFFF;
+  --game-c: #6E6E73; --game-c-ink: #FFFFFF;
+  --game-more: #C7C7CC; --game-more-ink: #000000;
 
   /* Glass: a panel that floats over the 3D PC or beside it, frosted white. Its fill alone meets contrast for every
      text color, so it reads the same where blur isn't drawn. The blur is small and on few layers. */
@@ -201,6 +203,8 @@
   --pin-ground: #1C1C1E;
   --pin-off: #48484A;
   --pin-off-text: #C7C7CC;
+  /* A slot or port in use, framed on the dark board in 3D (boardScene's IN_USE) and in the key over it. */
+  --pin-used: #C7C7CC;
   --pin-tag: #F5F5F7;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -218,10 +222,19 @@
   --hover: color-mix(in srgb, var(--text) 6%, transparent);
   --ok: var(--good-on-dark); --warn: var(--look-on-dark); --focus: #2997FF; --data: #D1D1D6; --data-mark: #F5F5F7;
   --data-soft: color-mix(in srgb, var(--data) 22%, transparent);
-  --data-2: #7C7C80; --fill-ink: #48484A;
+  --data-quiet: #8E8E93; --data-faint: #636366; --fill-ink: #48484A;
+  --hi: var(--accent-on-dark); --now: var(--hi);
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
+  --game-a: #0071E3; --game-b: #767679; --game-c: #636366; --game-more: #505052;
+  --game-a-ink: #FFFFFF; --game-b-ink: #FFFFFF; --game-c-ink: #FFFFFF; --game-more-ink: #FFFFFF;
+  /* Set again here, not inherited: a var() set on the page is worked out there, in the page's white, ink and blue. */
+  --card: var(--surface); --card-well: var(--surface-2); --well: var(--surface-2);
+  --good-bg: color-mix(in srgb, var(--good) 13%, var(--surface)); --look-bg: color-mix(in srgb, var(--look) 13%, var(--surface));
+  --know-text: var(--text); --know-bg: color-mix(in srgb, var(--know) 14%, var(--surface)); --red-bg: color-mix(in srgb, var(--red) 12%, var(--surface));
+  --p-cpu: var(--data-quiet); --p-gpu: var(--hi);
+  --p-ram: var(--data); --p-ssd: var(--data); --p-fans: var(--data); --p-psu: var(--data); --p-board: var(--data); --p-case: var(--data);
   background: var(--graphite);
   color: var(--text);
 }
@@ -256,7 +269,6 @@
   --text-3: #A8A8AD;
   --accent: #2997FF; --accent-text: #000000;
   --hair: #2E2E30;
-  --quiet-fill: #2C2C2E; --ink-mid: #6E6E73;
   --primary: #F5F5F7;
   --primary-hover: #FFFFFF;
   --primary-text: #1D1D1F;
@@ -271,24 +283,24 @@
   --sel: color-mix(in srgb, var(--text) 9%, transparent);
   --hover: color-mix(in srgb, var(--text) 5%, transparent);
 
-  --h-green: #4FD1A5; --h-green-text: #6FDDB6;
-  --h-orange: #FF6B60; --h-orange-text: #FF6B60;
-  --h-red: #EC7B6F; --h-red-text: #F5A096;
+  --h-green: #38B58B; --h-green-text: #6FDDB6;
+  --h-amber: #D68A2C; --h-amber-text: #F0B060;
+  --h-red: #CD4739; --h-red-text: #F5A096;
   --h-blue: #7397FF; --h-blue-text: #9DB6FF;
-  --h-indigo: #DCA6F7; --h-indigo-text: #E3C2F8;
-  --h-teal: #4CC7A6; --h-teal-text: #74D6BC;
-  --h-pink: #9DB2CC; --h-pink-text: #BACAD9;
-  --h-yellow: #6670C8; --h-yellow-text: #AEBAF0;
   --h-gray: #C7C7CC; --h-gray-text: #D1D1D6;
 
-  --good: #4FD1A5; --good-text: #6FDDB6;
-  --look: #FF6B60; --look-text: #FF6B60;
-  --red: #EC7B6F; --red-text: #F5A096;
-  --on-good: var(--ink-fixed); --on-look: var(--ink-fixed); --on-know: var(--ink-fixed); --on-red: var(--ink-fixed);
-  --data: #D1D1D6; --data-mark: #F5F5F7; --data-2: #7C7C80;
+  --good: #38B58B; --good-text: #6FDDB6;
+  --look: #D68A2C; --look-text: #F0B060;
+  --red: #CD4739; --red-text: #F5A096;
+  /* Red is just light enough to hold 3:1 on the inset fill (#2C2C2E). Black words on it miss AA (4.1:1), so its figures
+     are white (4.6:1). */
+  --on-good: var(--ink-fixed); --on-look: var(--ink-fixed); --on-know: var(--ink-fixed); --on-red: var(--paper);
+  --data: #D1D1D6; --data-mark: #F5F5F7; --data-quiet: #8E8E93; --data-faint: #636366;
   --fill-soft: #3A3A3C; --fill-ink: #48484A;
 
   --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);
+  --game-b: #767679; --game-c: #636366; --game-more: #505052;
+  --game-b-ink: #FFFFFF; --game-c-ink: #FFFFFF; --game-more-ink: #FFFFFF;
   --scrim: rgba(0, 0, 0, .55);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
   --shadow-panel: 0 1px 2px rgba(0, 0, 0, .5), 0 12px 32px rgba(0, 0, 0, .35);

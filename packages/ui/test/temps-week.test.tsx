@@ -43,6 +43,6 @@ describe("Temperatures this week", () => {
     const { container } = render(<TempsCard temps={temps} name="Atlas" style="big" />);
     const today = container.querySelector(".pl-big-day.today")!;
     expect(today.querySelector("b")!.textContent).toBe("–");
-    expect([...today.querySelectorAll("span")].map((s) => s.textContent)).toEqual(["–", "–"]);
+    expect(today.textContent).toBe(today.querySelector("small")!.textContent + "–");
   });
 });

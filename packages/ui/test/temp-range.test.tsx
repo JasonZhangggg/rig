@@ -31,7 +31,7 @@ describe("Temperature range", { timeout: 40000 }, () => {
     // Atlas's card hit 90°C in Cyberpunk this week, past the 88°C where it slows itself down. The page's figures say
     // so once, apart from the reading now; the ribbon under them doesn't repeat them.
     const lede = document.querySelector(".part-lede")!;
-    expect(lede.textContent).toMatch(/^\d+°C now, .+ load\. Its hottest this week was 90°C, yesterday in Cyberpunk 2077, past the 88°C where it slows itself down\.Slows down at88°C/);
+    expect(lede.textContent).toMatch(/^\d+°C now, .+ load\. Its hottest this week was 90°C, yesterday in Cyberpunk 2077, past the 88°C where it slows itself down\.$/);
     expect(within(box).getAllByText("Now").length).toBeGreaterThan(0);
     expect(within(box).queryByText("Yesterday in Cyberpunk 2077.")).toBeNull();
     const ribbon = within(box).getByRole("img");
@@ -42,6 +42,25 @@ describe("Temperature range", { timeout: 40000 }, () => {
     expect(key.textContent).toMatch(/Hottest this week90°C, yesterday, 2° past its limit/);
     expect(key.textContent).toMatch(/Usual in games\d+ to \d+°C, \d+° to spare/);
     expect(key.textContent).toMatch(/Usual at rest\d+ to \d+°C/);
+  });
+
+  it("names three degrees under the ribbon, and Tab and the arrow keys read each mark on it", async () => {
+    const box = await openPart(/^Graphics card/);
+    // The zone words say what each stretch means, so the scale only needs its two ends and the limit.
+    const ticks = [...box.querySelectorAll(".trange-ticks span")].map((t) => t.textContent);
+    expect(ticks).toHaveLength(3);
+    expect(ticks[1]).toBe("88°");
+    const ribbon = within(box).getByRole("img");
+    expect(ribbon.getAttribute("tabindex")).toBe("0");
+    const card = () => document.querySelector(".tip")?.textContent;
+    fireEvent.keyDown(ribbon, { key: "ArrowRight" });
+    expect(card()).toMatch(/^Usual at rest\d+ to \d+°C$/);
+    fireEvent.keyDown(ribbon, { key: "ArrowRight" });
+    expect(card()).toMatch(/^Usual in games\d+ to \d+°C$/);
+    fireEvent.keyDown(ribbon, { key: "End" });
+    expect(card()).toMatch(/^Now\d+°C$/);
+    fireEvent.keyDown(ribbon, { key: "Escape" });
+    expect(card()).toBeUndefined();
   });
 
   it("opens the part's day on Logs from See history", async () => {

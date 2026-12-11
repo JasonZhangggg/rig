@@ -42,22 +42,27 @@ export function Library({ library, when, range, sort, onSort, tuned, onOpen, chi
         </div>
       </div>
       <ul className="gm-list" aria-label="Games">
-        {sortGames(library.games, sort).map((g) => (
+        {sortGames(library.games, sort).map((g) => {
+          const hoursTip = {
+            title: g.name,
+            rows: [
+              { name: "Of all play", value: `${Math.round((g.hours / (library.hours || 1)) * 100)}%` },
+              { name: "Longest session", value: hours(Math.max(...g.sessions.map((x) => x.hours))) },
+            ],
+          };
+          // Tab reaches the row, which shows the bar's card; the bar itself is no second stop.
+          const { onFocus: _f, onBlur: _b, ...hover } = t.on(hoursTip);
+          return (
           <li key={g.name}>
-            <button type="button" className="gm-row" onClick={() => onOpen(g.name)}>
+            <button type="button" className="gm-row" onClick={() => onOpen(g.name)}
+              onFocus={(e) => { const bar = e.currentTarget.querySelector(".gm-hours"); if (bar) t.show(bar, hoursTip); }} onBlur={t.hide}>
               <span className="gm-badge" aria-hidden="true">{initials(g.name) || g.name[0]}</span>
               <span className="gm-name">
                 <span className="gm-title"><b>{g.name}</b><LimitChip game={g} /></span>
                 <span className="faint">{sessionCount(g.sessions.length)}, last played {ago(g.lastPlayed)}{tuned(g.name) && <>, <span className="gm-tuned">settings to try</span></>}</span>
               </span>
-              <span className="gm-hours" {...t.on({
-                title: g.name,
-                rows: [
-                  { name: "Of all play", value: `${Math.round((g.hours / (library.hours || 1)) * 100)}%` },
-                  { name: "Longest session", value: hours(Math.max(...g.sessions.map((x) => x.hours))) },
-                ],
-              })}>
-                <span className="bar"><i style={{ width: `${(g.hours / top) * 100}%` }} /></span>
+              <span className="gm-hours" {...hover}>
+                <span className={`bar${g.hours === top ? " top" : ""}`}><i style={{ width: `${(g.hours / top) * 100}%` }} /></span>
                 <span className="num">{hours(g.hours)}</span>
               </span>
               <span className="gm-temp">
@@ -67,7 +72,8 @@ export function Library({ library, when, range, sort, onSort, tuned, onOpen, chi
               <span className="gm-go"><Icon d="m8 4 6 6-6 6" /></span>
             </button>
           </li>
-        ))}
+          );
+        })}
       </ul>
       {t.node}
       {children}

@@ -1,6 +1,6 @@
 // One hover card for every chart, bar and meter: a short title, then a value per row, the value strong.
 // It renders on the page's top layer, so a card or widget that clips its contents never cuts it off.
-import { useCallback, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useReducer, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 export interface TipRow {
@@ -19,8 +19,11 @@ export interface TipContent {
   note?: string;
 }
 
-/** Where the card points: a mark's box ("above" it), or a crosshair's line ("beside" it, like a readout). */
-interface Anchor { left: number; top: number; width: number; height: number; side: "above" | "below" | "beside" }
+/** Where a card sits: above its mark, below it (when the mark's label is above), or beside a point, like a readout. */
+type Side = "above" | "below" | "beside";
+
+/** Where the card points: a mark's box, or a point (no width or height) that a card beside it centers on. */
+interface Anchor { left: number; top: number; width: number; height: number; side: Side }
 
 const GAP = 8, EDGE = 8;
 
@@ -40,15 +43,18 @@ function place(a: Anchor, w: number, h: number) {
   return { left, top: (a.side === "below" ? !fitsBelow && fitsAbove : fitsAbove) ? above : Math.min(below, vh - h - EDGE) };
 }
 
-function TipCard({ at, tip }: { at: Anchor; tip: TipContent }) {
+function TipCard({ at, tip, quiet }: { at: Anchor; tip: TipContent; quiet?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (el) setPos(place(at, el.offsetWidth, el.offsetHeight));
   }, [at, tip]);
+  // A card held on a chart that has scrolled out of view would otherwise cling to the window's edge.
+  const away = at.top + at.height < 0 || at.top > window.innerHeight;
   return createPortal(
-    <div ref={ref} className="tip" role="status" style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }}>
+    <div ref={ref} className="tip" role={quiet ? undefined : "status"} aria-hidden={quiet || undefined}
+      style={pos && !away ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }}>
       {tip.title && <span className="tip-title">{tip.title}</span>}
       {tip.rows?.map((r) => (
         <span key={r.name} className={`tip-row${r.on ? " on" : ""}`}>
@@ -71,21 +77,105 @@ function boxOf(el: Element, side: Anchor["side"]): Anchor {
 /**
  * A hover card for separate marks: a bar, a segment, a cell, a meter. Spread `on(content)` onto each mark;
  * render `node` once. Mouse hover and keyboard focus show it; a tap shows it too and the next tap elsewhere hides it.
+ * For a chart of several marks, `useMarks` makes them one Tab stop instead.
  */
 export function useTip() {
-  const [state, setState] = useState<{ at: Anchor; tip: TipContent } | null>(null);
+  const [state, setState] = useState<{ el: Element; at: Anchor; tip: TipContent } | null>(null);
+  const firstTap = useRef(false);
   const hide = useCallback(() => setState(null), []);
-  const show = useCallback((el: Element, tip: TipContent, side: "above" | "below" = "above") => setState({ at: boxOf(el, side), tip }), []);
+  const show = useCallback((el: Element, tip: TipContent, side: "above" | "below" = "above") => setState({ el, at: boxOf(el, side), tip }), []);
   useHideOnScroll(state != null, hide);
-  /** `side` "below" suits a mark whose label or neighbours sit above it. */
-  const on = (tip: TipContent, side: "above" | "below" = "above") => ({
-    onPointerEnter: (e: PointerEvent<Element>) => show(e.currentTarget, tip, side),
-    onPointerDown: (e: PointerEvent<Element>) => { if (e.pointerType !== "mouse") show(e.currentTarget, tip, side); },
+  /**
+   * `side` "below" suits a mark whose label or neighbours sit above it. `onPick` is where the mark leads, on Enter or
+   * a click; a finger's first tap only shows the card, and a second tap goes.
+   */
+  const on = (tip: TipContent, side: "above" | "below" = "above", onPick?: () => void) => ({
+    // A finger enters a mark just before it presses, so it shows the card on the press instead.
+    onPointerEnter: (e: PointerEvent<Element>) => { if (e.pointerType !== "touch") show(e.currentTarget, tip, side); },
+    onPointerDown: (e: PointerEvent<Element>) => {
+      firstTap.current = e.pointerType !== "mouse" && state?.el !== e.currentTarget;
+      if (e.pointerType !== "mouse") show(e.currentTarget, tip, side);
+    },
     onPointerLeave: (e: PointerEvent<Element>) => { if (e.pointerType === "mouse") hide(); },
     onFocus: (e: FocusEvent<Element>) => show(e.currentTarget, tip, side),
     onBlur: hide,
+    ...(onPick && {
+      onKeyDown: (e: KeyboardEvent<Element>) => { if (e.key === "Enter") { e.preventDefault(); onPick(); } },
+      onClick: () => {
+        if (firstTap.current) firstTap.current = false;
+        else onPick();
+      },
+    }),
   });
   return { on, show, hide, open: state != null, node: state && <TipCard at={state.at} tip={state.tip} /> };
+}
+
+/**
+ * Where a chart's key moves its pick among n marks or readings: an index, null to clear it, or undefined when the key
+ * isn't one a chart takes. Escape with nothing picked is left alone, so it can still close the dialog around the chart.
+ */
+function stepKey(key: string, i: number | null, n: number, far = false, rows = false): number | null | undefined {
+  const last = n - 1, by = far ? 10 : 1;
+  if (key === "Escape") return i == null ? undefined : null;
+  if (key === "ArrowRight" || (rows && key === "ArrowDown")) return i == null ? 0 : Math.min(last, i + by);
+  if (key === "ArrowLeft" || (rows && key === "ArrowUp")) return i == null ? last : Math.max(0, i - by);
+  if (key === "Home") return 0;
+  if (key === "End") return last;
+  return undefined;
+}
+
+/**
+ * A chart of separate marks (bars, pills, rows, cells) as one Tab stop. Spread `groupProps` on the chart and `mark(i)`
+ * on each mark, and render `node` once. The arrow keys step through the marks, the card reads the one they're on, and
+ * that mark gets `data-on` so the others can step back. `onPick` is where a mark leads, on Enter or a click.
+ * `side` "beside" puts the card beside the pointer, level with the mark, for rows that sit one above another.
+ */
+export function useMarks({ n, tip, side = "above", onPick }: { n: number; tip: (i: number) => TipContent; side?: Side; onPick?: (i: number) => void }) {
+  // The mark the card reads, and for a card beside the pointer, the pointer's x (null when the keys moved it).
+  const [at, setAt] = useState<{ i: number; x: number | null } | null>(null);
+  const els = useRef<(Element | null)[]>([]);
+  // A finger can't hover, so its first tap on a mark only shows the card, and a second tap on that mark goes.
+  const firstTap = useRef(false);
+  const hide = useCallback(() => setAt(null), []);
+  useHideOnScroll(at != null, hide);
+  const on = at != null && at.i < n ? at.i : null;
+  const onKeyDown = (e: KeyboardEvent<Element>) => {
+    if (e.key === "Enter" && onPick && on != null) { e.preventDefault(); onPick(on); return; }
+    const next = stepKey(e.key, on, n, e.shiftKey, true);
+    if (next === undefined) return;
+    e.preventDefault();
+    setAt(next == null ? null : { i: next, x: null });
+  };
+  const point = (k: number, e: PointerEvent<Element>) => setAt({ i: k, x: side === "beside" ? e.clientX : null });
+  let node: ReactNode = null;
+  const el = on != null ? els.current[on] : null;
+  if (el && on != null) {
+    const box = boxOf(el, side);
+    // Moved by the keys, a row's card sits past the row's end rather than over its middle.
+    const x = at!.x ?? (side === "beside" ? box.left + box.width : box.left + box.width / 2);
+    node = <TipCard at={side === "beside" ? { left: x, top: box.top + box.height / 2, width: 0, height: 0, side } : box} tip={tip(on)} />;
+  }
+  return {
+    /** The mark the card reads, or null. */
+    i: on,
+    groupProps: { tabIndex: 0, "data-marks": "", "data-active": on != null ? "" : undefined, "data-pick": onPick ? "" : undefined, onKeyDown, onBlur: hide },
+    mark: (k: number) => ({
+      ref: (e: Element | null) => { els.current[k] = e; },
+      "data-mark": "", "data-on": k === on ? "" : undefined,
+      onPointerEnter: (e: PointerEvent<Element>) => { if (e.pointerType !== "touch") point(k, e); },
+      onPointerMove: side === "beside" ? (e: PointerEvent<Element>) => { if (e.pointerType === "mouse") point(k, e); } : undefined,
+      onPointerDown: (e: PointerEvent<Element>) => {
+        firstTap.current = e.pointerType !== "mouse" && k !== on;
+        point(k, e);
+      },
+      onPointerLeave: (e: PointerEvent<Element>) => { if (e.pointerType === "mouse") hide(); },
+      onClick: onPick && (() => {
+        if (firstTap.current) firstTap.current = false;
+        else onPick(k);
+      }),
+    }),
+    node,
+  };
 }
 
 /** An open card closes when the page scrolls or resizes under it, or on a tap anywhere (a tap on a mark opens that mark's). */
@@ -107,12 +197,32 @@ function useHideOnScroll(open: boolean, hide: () => void) {
  * A crosshair for a small line chart: the pointer (or the arrow keys) picks the nearest point across the plot,
  * and the card sits beside that point's line. `x(i)` is point i's x in the svg's own viewBox units, `w` that viewBox's width.
  * Give `y(i)` and the viewBox height `h` to center the card on the point's height, so it doesn't cover labels along the top.
+ *
+ * `rest` is a point to hold the crosshair on while the pointer and keys are elsewhere; its card stays with the chart
+ * as the page scrolls. Escape clears even that, and calls `onClear` so whatever chose it can let go. `quiet` keeps the
+ * card out of screen readers, for a chart that says the reading in its own words.
  */
-export function useScrub({ n, x, w, y, h, tip }: { n: number; x: (i: number) => number; w: number; y?: (i: number) => number | null; h?: number; tip: (i: number) => TipContent }) {
-  const [i, setI] = useState<number | null>(null);
+export function useScrub({ n, x, w, y, h, tip, rest = null, onClear, quiet }: {
+  n: number; x: (i: number) => number; w: number; y?: (i: number) => number | null; h?: number; tip: (i: number) => TipContent;
+  rest?: number | null; onClear?: () => void; quiet?: boolean;
+}) {
+  const [i, setI] = useState<number | null>(rest);
+  // A new resting point takes over in the same render, so the card never draws a frame at the old one.
+  const [lastRest, setLastRest] = useState(rest);
+  if (rest !== lastRest) { setLastRest(rest); setI(rest); }
   const svg = useRef<SVGSVGElement | null>(null);
-  const hide = useCallback(() => setI(null), []);
-  useHideOnScroll(i != null, hide);
+  const settle = useCallback(() => setI(rest), [rest]);
+  const resting = i != null && i === rest;
+  useHideOnScroll(i != null && !resting, settle);
+  // A resting card is placed from the chart's box, so it's placed again whenever that box moves on screen.
+  const [, redraw] = useReducer((k: number) => k + 1, 0);
+  useLayoutEffect(() => {
+    if (!resting) return;
+    redraw();
+    window.addEventListener("scroll", redraw, true);
+    window.addEventListener("resize", redraw);
+    return () => { window.removeEventListener("scroll", redraw, true); window.removeEventListener("resize", redraw); };
+  }, [resting]);
   const nearest = (vx: number) => {
     let best = 0;
     for (let k = 1; k < n; k++) if (Math.abs(x(k) - vx) < Math.abs(x(best) - vx)) best = k;
@@ -123,35 +233,33 @@ export function useScrub({ n, x, w, y, h, tip }: { n: number; x: (i: number) => 
     if (!r.width || !n) return;
     setI(nearest(((e.clientX - r.left) / r.width) * w));
   };
+  const on = i != null && i < n ? i : null;
   const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
-    const last = n - 1;
-    let next: number;
-    if (e.key === "ArrowRight") next = i == null ? 0 : Math.min(last, i + 1);
-    else if (e.key === "ArrowLeft") next = i == null ? last : Math.max(0, i - 1);
-    else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = last;
-    else if (e.key === "Escape" && i != null) { e.preventDefault(); setI(null); return; }
-    else return;
+    const next = stepKey(e.key, on, n, e.shiftKey);
+    if (next === undefined) return;
     e.preventDefault();
     setI(next);
+    if (next == null) onClear?.();
   };
   let node: ReactNode = null;
-  if (i != null && i < n && svg.current) {
+  if (on != null && svg.current) {
     const r = svg.current.getBoundingClientRect();
-    const py = y && h ? y(i) : null;
+    const py = y && h ? y(on) : null;
     const at: Anchor = py == null
-      ? { left: r.left + (x(i) / w) * r.width, top: r.top, width: 0, height: r.height, side: "beside" }
-      : { left: r.left + (x(i) / w) * r.width, top: r.top + (py / h!) * r.height, width: 0, height: 0, side: "beside" };
-    node = <TipCard at={at} tip={tip(i)} />;
+      ? { left: r.left + (x(on) / w) * r.width, top: r.top, width: 0, height: r.height, side: "beside" }
+      : { left: r.left + (x(on) / w) * r.width, top: r.top + (py / h!) * r.height, width: 0, height: 0, side: "beside" };
+    node = <TipCard at={at} tip={tip(on)} quiet={quiet} />;
   }
   return {
     /** The index the crosshair is on, or null. */
-    i: i != null && i < n ? i : null,
+    i: on,
+    /** Whether the crosshair is on the resting point, not one the pointer or keys picked. */
+    resting: on != null && resting,
     svgProps: {
       ref: svg, tabIndex: 0, "data-scrub": "",
       onPointerMove: onPointer, onPointerDown: onPointer,
-      onPointerLeave: (e: PointerEvent<SVGSVGElement>) => { if (e.pointerType === "mouse") hide(); },
-      onKeyDown: onKey, onBlur: hide,
+      onPointerLeave: (e: PointerEvent<SVGSVGElement>) => { if (e.pointerType === "mouse") settle(); },
+      onKeyDown: onKey, onBlur: settle,
     },
     node,
   };

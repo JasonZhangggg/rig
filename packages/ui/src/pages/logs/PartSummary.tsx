@@ -100,8 +100,10 @@ const share = (l: PartLine, v: number) => Math.max(0, Math.min(100, ((v - l.scal
 
 function Track({ l, tip }: { l: PartLine; tip: ReturnType<ReturnType<typeof useTip>["on"]> }) {
   const pos = (v: number) => `${share(l, v)}%`;
+  // Tab reaches the row's button, which shows this card, so the track itself is no second stop.
+  const { onFocus: _f, onBlur: _b, ...hover } = tip;
   return (
-    <span className="pbp-track" aria-hidden="true" {...tip}>
+    <span className="pbp-track" aria-hidden="true" {...hover}>
       {l.limit != null && l.limit < l.scale.max && <i className="pbp-zone" style={{ left: pos(l.limit) }} />}
       {l.usual && <i className="pbp-band" style={bandAt(share(l, l.usual.lo), share(l, l.usual.hi))} />}
       <i className="pbp-span" style={{ left: pos(l.lo), width: `max(2px, ${share(l, l.hi) - share(l, l.lo)}%)` } as CSSProperties} />
@@ -158,13 +160,6 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
   return (
     <section className="lp-parts" aria-label="Parts">
       <div className="pbp-cols" aria-hidden="true"><span>Part</span><span>{live ? "Now" : "Last"}</span><span>Lowest to highest</span><span>How it's doing</span></div>
-      {/* What the marks on each track are, once for every row, as the sensor table under the chart has it. */}
-      <p className="lp-key" aria-hidden="true">
-        <span><i className="lp-sw now" />{live ? "Now" : "Last"}</span>
-        <span><i className="lp-sw usual" />Usual this week</span>
-        <span><i className="lp-sw span" />Lowest to highest</span>
-        <span><i className="lp-sw zone" />Past its limit</span>
-      </p>
       <ul className="pbp-list">
         {lines.map((line0) => {
           // Asleep now, a part has no reading now: its last one is from before it slept, so it keeps only its stretch.
@@ -175,13 +170,13 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
           const [num, unit] = l.now == null ? ["–", ""] : l.type === "fan" ? [Math.round(l.now).toLocaleString("en-US"), " rpm"] : [said(l, l.now), ""];
           return (
             <li key={l.id}>
-              <button type="button" className="pbp-row" onClick={() => onPick(l.id)}>
+              <button type="button" className="pbp-row" onClick={() => onPick(l.id)}
+                onFocus={(e) => { const track = e.currentTarget.querySelector(".pbp-track"); if (track) t.show(track, trackTip(l)); }} onBlur={t.hide}>
                 <span className="pbp-name"><b>{l.name}</b></span>
                 <span className="pbp-now"><b className="num">{num}{unit && <small>{unit}</small>}</b></span>
-                <span className="pbp-week">
-                  <Track l={l} tip={t.on(trackTip(l))} />
-                  <span>{range(l, l.lo, l.hi)}{l.usual ? `, usual ${range(l, l.usual.lo, l.usual.hi)}` : ""}{l.limit != null && l.type === "temperature" ? `, slows down at ${said(l, l.limit)}` : ""}</span>
-                </span>
+                {/* The track's figures are in its card, under the pointer or on Tab; a screen reader hears them with the row. */}
+                <span className="pbp-week"><Track l={l} tip={t.on(trackTip(l))} /></span>
+                <span className="sr-only">{range(l, l.lo, l.hi)}{l.usual ? `, usual ${range(l, l.usual.lo, l.usual.hi)}` : ""}{l.limit != null && l.type === "temperature" ? `, slows down at ${said(l, l.limit)}` : ""}</span>
                 <span className="pbp-state">
                   {s.text && (("quiet" in s && s.quiet) ? <span className="pbp-calm">{s.text}</span> : <b className={s.look ? "look" : undefined}>{s.text}</b>)}
                   <span className={look ? "look" : undefined}>{line}</span>

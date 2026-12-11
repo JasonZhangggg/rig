@@ -14,11 +14,12 @@
 .gm-tuned { color: var(--text-2); font-weight: 500; }
 .gm-hours { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 10px; font-size: 13px; }
 .gm-hours .bar { height: 6px; }
-.gm-hours .bar i { background: var(--data); }
+.gm-hours .bar i { background: var(--data-quiet); }
+.gm-hours .bar.top i { background: var(--hi); }
 .gm-hours .num { text-align: right; }
 @media (hover: hover) and (pointer: fine) {
   .gm-hours:hover .bar { background: var(--line); }
-  .game .bar-row:hover .bar { background: var(--line); }
+  .game .bars-pair:hover .bar { background: var(--line); }
 }
 .gm-temp { display: flex; flex-direction: column; gap: 1px; font-size: 13px; color: var(--text-2); }
 .gm-temp .faint { font-size: 12px; }
@@ -79,9 +80,9 @@
 }
 
 /* When it got hot: every session as a row of ten-minute squares, oldest at the top, with what changed beside them.
-   Denim for the readings (mist, pale, deep), rust only for hot. No boxes: rows and hairlines, like the other lists. */
+   Greys for the readings (pale, quiet, ink), amber only for hot. No boxes: rows and hairlines, like the other lists. */
 .gm-heat {
-  --hq-cool: color-mix(in srgb, var(--h-gray) 22%, var(--surface)); --hq-normal: color-mix(in srgb, var(--h-gray) 55%, var(--surface)); --hq-warm: var(--h-gray-text); --hq-hot: var(--data-mark);
+  --hq-cool: color-mix(in srgb, var(--data) 22%, var(--surface)); --hq-normal: var(--data-quiet); --hq-warm: var(--data); --hq-hot: var(--look);
   display: flex; flex-direction: column; gap: 16px;
 }
 .gm-heat-main { grid-area: main; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -102,10 +103,11 @@
 .hq { display: block; aspect-ratio: 1; border-radius: 4px; background: var(--hq-cool); }
 .hq-normal { background: var(--hq-normal); }
 .hq-warm { background: var(--hq-warm); }
-/* A hot square is the darkest ink with a thin red ring: the red marks it, the fill stays grey like the rest. */
-.hq-hot { background: var(--hq-hot); box-shadow: inset 0 0 0 2px var(--look); }
+/* A hot square takes the one ran-hot red, past the darkest grey, so a run of them reads at a glance. */
+.hq-hot { background: var(--hq-hot); }
 .hq-none { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
-@media (hover: hover) and (pointer: fine) { .gm-heat-sq .hq:hover { outline: 1.5px solid var(--text); outline-offset: 1px; } }
+/* The square the pointer or the arrow keys are on is outlined, as well as its row stepping back around it. */
+.gm-heat-sq .hq[data-on] { outline: 1.5px solid var(--text); outline-offset: 1px; }
 .gm-heat-peak { justify-self: end; font-size: 13px; font-weight: 500; color: var(--text-2); }
 .gm-heat-peak.look { color: var(--look-text); }
 
@@ -128,3 +130,8 @@
   .gm-heat-ticks { gap: 2px; }
   .hq { border-radius: 2px; }
 }
+
+/* A game's two frame rate bars, one Tab stop for their one card. */
+.bars-pair { display: flex; flex-direction: column; gap: 10px; border-radius: 4px; }
+.bars-pair:focus { outline: none; }
+.bars-pair:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }

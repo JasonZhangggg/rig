@@ -1,19 +1,18 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { coveredIssues, shownAlerts, shownSummary, type HealthPart, type HistoryPoint, type Issue, type PC, type Stat } from "@rig/core";
 import { StageSlot } from "../../components/Stage";
-import { useTip, type TipContent } from "../../components/Tip";
+import { useMarks, useTip, type TipContent } from "../../components/Tip";
 import { Warm } from "../../components/common";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
-import { alertIssue, bySeverity, dustIssue, issueAction, issueGo, partHue, partIcon, shortModel, shortType } from "../shared";
+import { alertIssue, bySeverity, dustIssue, issueAction, issueGo, partIcon, shortModel, shortType } from "../shared";
 import type { OptValue, SizeName } from "./layout";
-import { EmptyNote, useEased, useFit } from "./parts";
+import { EmptyNote, useEased, useFit, useLeads } from "./parts";
 import { PartByPart } from "./PartByPart";
 import { Popover } from "./Popover";
 import { doneUndoKey, markDone, settleDone, useDone } from "./done";
 import { StageMarks, figureLine, pickOf, pickedIssue, useFigureText, useLitPart, usePick } from "./PCStage";
 
 export const Go = () => <svg className="f-go" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11.5M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-export const Arrow = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M7 5h8v8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 /** A row's status, small: a filled mark for what needs a look or is a problem, a quiet ring with a check for what's only worth knowing. */
 const Status = ({ sev }: { sev: string }) => (sev === "warn" || sev === "bad" ? (
   <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="M8 4.4v4.2" stroke="var(--surface)" strokeWidth="1.7" strokeLinecap="round" /><circle cx="8" cy="11.3" r="1" fill="var(--surface)" /></svg>
@@ -66,11 +65,18 @@ export function useMarkDone() {
   };
 }
 
-/** Opens an issue the way its row does, in the viewer's temperature unit. */
+/**
+ * Opens an issue the way its row does, in the viewer's temperature unit. One that opens as a question to Rig is then
+ * done: the answer is in the chat, so it leaves Things to look at, with Undo in the note that says so.
+ */
 export function useOpenIssue() {
   const ctx = useApp();
   const inUnit = useTempText();
-  return (i: Issue) => issueGo(i.ask ? { ...i, ask: inUnit(i.ask) } : i, ctx.pc, ctx);
+  const done = useMarkDone();
+  return (i: Issue) => {
+    issueGo(i.ask ? { ...i, ask: inUnit(i.ask) } : i, ctx.pc, ctx);
+    if (!i.fix && !i.open && i.go === "chat" && i.ask) done(i);
+  };
 }
 
 export const checkupQuestion = (name: string) => `Give ${name} a checkup. Is anything running hotter or slower than it should?`;
@@ -127,6 +133,7 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
             </>
           )}
           <a className="f-open" href="#pc" aria-label="Open 3D view"><Expand /><span aria-hidden="true">Open 3D view</span></a>
+          {views.heat && <p className="f-heat-key"><i aria-hidden="true" />Green is cool for that part, amber is near where it slows down</p>}
         </div>
         <div className="f-stage">
           <StageSlot id="hero-stage" zoom={false} spin={on(opts, "spin")} interactive={!editing} />
@@ -138,7 +145,7 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
               const p = parts[id];
               const shows = reads && p.temp != null;
               return (
-                <button key={id} type="button" className={`f-block${p.warn ? " hot" : ""}`} style={{ "--hue": partHue(id) } as CSSProperties} onClick={() => open(id)}>
+                <button key={id} type="button" className={`f-block${p.warn ? " hot" : ""}`} onClick={() => open(id)}>
                   <span className="f-block-type">{shortType(p.type)}</span>
                   {shows && <b className="f-block-temp">{p.warn ? <i className="f-blip hot" aria-hidden="true" /> : <i className="f-blip" aria-hidden="true" />}<Eased value={p.temp!} />{p.warn && <Warm />}</b>}
                   {names && <span className="f-block-name" title={p.name}>{shortModel(p.name)}</span>}
@@ -338,7 +345,6 @@ export function TodoWidget({ style, opts, box, asks = true }: WidgetProps & { as
               >
                 <i className="f-todo-ico"><Status sev={i.severity} /></i>
                 <span><b>{inUnit(i.title)}</b>{style !== "compact" && i.figure && <small className="f-todo-fig">{figureLine(i.figure, fig)}</small>}{style !== "compact" && <small className="f-todo-act">{issueAction(i)}</small>}</span>
-                <i className="f-todo-go"><Arrow /></i>
               </button>
               <button type="button" className="f-todo-done" aria-label={`Mark done: ${inUnit(i.title)}`} title="Mark done" onClick={() => markDone(i)}><Check /></button>
             </li>
@@ -405,6 +411,16 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
     ? perDrive.map((d) => ({ key: `${d.model}-${d.volumes[0] ?? ""}`, label: [d.volumes.map((v) => v.split(" ")[0]).join(" "), d.model].filter(Boolean).join(" "), value: `${size(d.freeGb ?? 0)} free`, free: false, pct: d.sizeGb ? Math.min(100, Math.round(((d.usedGb ?? 0) / d.sizeGb) * 100)) : undefined }))
     : (st?.slices ?? []).map((s) => ({ key: s.label, label: s.label, value: size(s.gb), free: s.label === "Free", pct: undefined as number | undefined }));
   const [drives, fits] = useFit<HTMLUListElement>(rows.length, { on: fixed(box), min: 0, watch: style });
+  // The bar's segments: what fills the drives, then the free space. One Tab stop; a segment opens the drives' map.
+  const free = (st?.slices ?? []).filter((s) => s.label === "Free").reduce((n, s) => n + s.gb, 0);
+  const segs = [...(st?.slices ?? []).filter((s) => s.label !== "Free"), ...(free > 0 ? [{ label: "Free", gb: free }] : [])];
+  const lead = useLeads();
+  const shareOf = (gb: number) => `${Math.round((gb / (st?.totalGb || 1)) * 100)}%`;
+  const m = useMarks({
+    n: segs.length,
+    tip: (i) => ({ title: segs[i].label, rows: [{ name: segs[i].label === "Free" ? "Free" : "Used", value: size(segs[i].gb) }, { name: "Of all space", value: shareOf(segs[i].gb) }] }),
+    onPick: lead.drives,
+  });
   if (!st || !st.totalGb) {
     return (
       <section className="f-store" data-style={style}>
@@ -413,14 +429,10 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
       </section>
     );
   }
-  const free = st.slices.filter((s) => s.label === "Free").reduce((n, s) => n + s.gb, 0);
   const used = st.totalGb - free;
   const pct = Math.round((used / st.totalGb) * 100);
-  const slices = st.slices.filter((s) => s.label !== "Free");
   const c = 2 * Math.PI * 44;
   const list = on(opts, "list");
-  const shareOf = (gb: number) => `${Math.round((gb / st.totalGb) * 100)}%`;
-  const sliceTip = (label: string, gb: number): TipContent => ({ title: label, rows: [{ name: label === "Free" ? "Free" : "Used", value: size(gb) }, { name: "Of all space", value: shareOf(gb) }] });
   return (
     <section className="f-store" data-style={style}>
       <div className="pl-head">
@@ -438,11 +450,11 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
       ) : style === "number" ? (
         <div className="f-store-num"><b>{size(free)}</b><span>free of {size(st.totalGb)}</span></div>
       ) : (
-        <div className="f-store-bar" role="img" aria-label={`${pct}% used, ${size(free)} free`}>
-          {slices.map((s, i) => <i key={s.label} data-n={i % 3} style={{ flexGrow: s.gb }} {...t.on(sliceTip(s.label, s.gb))} />)}
-          {free > 0 && <i className="free" style={{ flexGrow: free }} {...t.on(sliceTip("Free", free))} />}
+        <div className="f-store-bar" role="img" aria-label={`${pct}% used, ${size(free)} free`} {...m.groupProps}>
+          {segs.map((s, i) => <i key={s.label} className={s.label === "Free" ? "free" : undefined} data-n={s.label === "Free" ? undefined : i % 3} style={{ flexGrow: s.gb }} {...m.mark(i)} />)}
         </div>
       )}
+      {m.node}
       {style === "bar" && <div className="f-store-free" aria-hidden="true"><b>{size(free)}</b><span>free of {size(st.totalGb)}</span></div>}
       {list && (
         <ul className="f-store-list" ref={drives}>

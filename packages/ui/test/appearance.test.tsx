@@ -1,27 +1,61 @@
 // Appearance: light, dark or the system's theme, one family of colors that keeps
 // text readable, a set for color blindness, the chrome, page, corners, density,
 // text size and motion, applied at once on every screen and remembered on this device.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import postcss, { type Rule } from "postcss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { HistoryPoint } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 import {
-  chromes, colorSets, contrast, defaultAppearance, DISTINCT, hueNames, huesOf, leastDifference, luminance, pageTones, parseAppearance, partHues, statusOf, themes, tokensOf,
+  chromes, colorSets, contrast, defaultAppearance, DISTINCT, hueNames, huesOf, leastDifference, luminance, pageTones, parseAppearance, statusOf, themes, tokensOf,
 } from "../src/appearance";
+import { IN_USE } from "../src/boardScene";
 import { sceneThemeFor } from "../src/themes";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
+const { LineChart } = await import("../src/chart");
 
-const tokensCss = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/styles/tokens.css"), "utf8");
+const styles = join(dirname(fileURLToPath(import.meta.url)), "../src/styles/");
+const tokensCss = readFileSync(join(styles, "tokens.css"), "utf8");
 const darkCss = tokensCss.slice(tokensCss.indexOf(':root[data-theme="dark"]'));
 const shipped = (name: string, css = tokensCss) => css.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`))?.[1];
 const shippedDark = (name: string) => shipped(name, darkCss);
 const applied = (name: string) => document.documentElement.style.getPropertyValue(name);
+
+/** The custom properties one rule of tokens.css sets. */
+function declared(selector: string) {
+  const out: Record<string, string> = {};
+  postcss.parse(tokensCss).walkRules((r) => { if (r.selector === selector && r.parent?.type === "root") r.walkDecls((d) => { out[d.prop] = d.value; }); });
+  return out;
+}
+const lightTokens = declared(":root");
+const themeTokens = { light: lightTokens, dark: { ...lightTokens, ...declared(':root[data-theme="dark"]') } };
+/** A token as it reaches the screen before the app starts: its var() chain followed to a hex value, or the var() it
+ *  ends on when that chain leaves the tokens. */
+function resolved(name: string, theme: "light" | "dark") {
+  const t = themeTokens[theme];
+  let v = t[name];
+  for (let m = v?.match(/^var\((--[\w-]+)\)$/); m && t[m[1]]; m = v.match(/^var\((--[\w-]+)\)$/)) v = t[m[1]];
+  return v;
+}
+/** What a stylesheet's last plain rule for a selector sets a property to, as the page would apply it. */
+function ruled(file: string, selector: string, prop: string) {
+  let v: string | undefined;
+  postcss.parse(readFileSync(join(styles, file), "utf8")).walkDecls(prop, (d) => {
+    const rule = d.parent as Rule;
+    if (rule.type === "rule" && rule.parent?.type === "root" && rule.selectors.includes(selector)) v = d.value;
+  });
+  return v;
+}
+
+/** A grey: no channel more than a few steps from the others. */
+const isGrey = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return Math.max(r, g, b) - Math.min(r, g, b) <= 8; };
 
 describe("contrast helper", () => {
   it("measures WCAG contrast", () => {
@@ -60,27 +94,10 @@ describe("Rig's colors", () => {
     }
   });
 
-  it("gives running well, needs a look and a problem a color each, and each part a hue of its own that is none of those", () => {
-    const s = statusOf(defaultAppearance);
-    expect(new Set([s.good.solid, s.look.solid, s.problem.solid]).size).toBe(3);
-    const parts = Object.values(partHues);
-    expect(new Set(parts).size).toBe(parts.length);
-    for (const h of parts) for (const status of Object.values(colorSets[0].status)) expect(h).not.toBe(status);
-  });
-
-  // The processor, graphics card and memory lines on Logs were a slate, a plum and a moss of one lightness: hard to tell
-  // apart for anyone, and the same line with color blindness.
-  it("draws the parts that share a chart on Logs in hues that are plainly apart, with color blindness too", () => {
-    const together: [string, string][] = [["cpu", "gpu"], ["cpu", "ram"], ["gpu", "ram"], ["cpu", "board"], ["gpu", "board"]];
-    for (const colors of ["standard", "apart"] as const) {
-      for (const theme of ["light", "dark"] as const) {
-        const hues = huesOf({ ...defaultAppearance, colors, theme });
-        const mark = (p: string) => (p === "board" ? hues.gray.solid : hues[partHues[p as keyof typeof partHues]].solid);
-        for (const [a, b] of together) {
-          const where = `${a}/${b}, ${colors}, ${theme}`;
-          expect(leastDifference(mark(a), mark(b)), where).toBeGreaterThanOrEqual(15);
-        }
-      }
+  it("gives running well, needs a look and a problem a color each", () => {
+    for (const set of colorSets) {
+      const s = statusOf({ ...defaultAppearance, colors: set.id });
+      expect(new Set([s.good.solid, s.look.solid, s.problem.solid]).size, set.id).toBe(3);
     }
   });
 
@@ -120,11 +137,213 @@ describe("the 3D PC", () => {
     }
   });
 
+  // Heat ran to the problem red, so a part near its limit read as a fault. It now runs from fine to worth a look.
   it("takes heat from the status colors and keeps its own light brass", () => {
-    const t = sceneThemeFor(defaultAppearance);
-    expect(t.heatWarm).toBe(statusOf(defaultAppearance).look.solid);
-    expect(t.heatHot).toBe(statusOf(defaultAppearance).problem.solid);
+    const t = sceneThemeFor(defaultAppearance), s = statusOf(defaultAppearance);
+    expect(t.heatCool).toBe(s.good.solid);
+    expect([t.heatWarm, t.heatHot]).not.toContain(s.problem.solid);
     expect(luminance(t.accent!)).toBeGreaterThan(0.4);
+  });
+});
+
+// Each colour meant two or three things: one red was "needs a look", "ran hot" and a limit, a second red a problem, and
+// the two read as one; a game took the processor's blue, and the game that ran hot took memory's teal, so it read as
+// fine. Now status has its own colours, readings are greys, and Rig's blue is the one highlight in each chart.
+describe("one colour, one meaning", () => {
+  const both = ["light", "dark"] as const;
+
+  it("draws worth a look and a problem in two colours anyone can tell apart, in light and dark", () => {
+    for (const theme of both) {
+      const s = statusOf({ ...defaultAppearance, theme });
+      expect(leastDifference(s.look.solid, s.problem.solid), theme).toBeGreaterThanOrEqual(15);
+      expect(resolved("--look", theme), theme).toBe(s.look.solid);
+      expect(resolved("--red", theme), theme).toBe(s.problem.solid);
+    }
+  });
+
+  it("draws running hot, a limit and the 3D view's hottest heat in the worth-a-look colour, so red only means a problem", () => {
+    for (const theme of both) {
+      expect(resolved("--hot", theme), theme).toBe(resolved("--look", theme));
+      // Past its limit, on Logs' part rows and Home's part by part: the same amber, not the problem red.
+      expect(ruled("pages/partbypart.css", ".pbp-zone", "background"), theme).toBe("var(--hot)");
+      const s = statusOf({ ...defaultAppearance, theme }), heat = sceneThemeFor({ ...defaultAppearance, theme });
+      expect([heat.heatCool, heat.heatHot], theme).toEqual([s.good.solid, s.look.solid]);
+    }
+  });
+
+  // The processor and the graphics card were indigo and violet, so Last hour and a game's chart were louder than every
+  // other chart. Then both were greys, and nothing in those charts said where to look. The graphics card, the lead
+  // line, is the chart's one blue now, and the processor the quiet grey beside it.
+  it("draws the graphics card in the chart's blue and the processor in a quiet grey, every other part in ink", () => {
+    for (const theme of both) {
+      const cpu = resolved("--p-cpu", theme), gpu = resolved("--p-gpu", theme);
+      expect(gpu, theme).toBe(resolved("--accent", theme));
+      expect(cpu, theme).toBe(resolved("--data-quiet", theme));
+      expect(isGrey(cpu), theme).toBe(true);
+      expect(leastDifference(cpu, gpu), theme).toBeGreaterThanOrEqual(15);
+      for (const part of ["ram", "ssd", "fans", "psu", "board", "case"]) expect(resolved(`--p-${part}`, theme), `${part} ${theme}`).toBe(resolved("--data", theme));
+    }
+  });
+
+  // Home's widgets can be set to a dark tile on a light page. A part set from the page's ink took its dark ink there,
+  // near black on graphite.
+  it("draws parts in a dark tile's own light greys and light blue", () => {
+    // A var() set on the page is worked out there, so the tile has to set its own for them to take its greys.
+    const own = declared(".tone-dark"), tile = { ...lightTokens, ...own };
+    expect(own["--hi"]).toBe("var(--accent-on-dark)");
+    expect(own["--now"]).toBe("var(--hi)");
+    expect(own["--p-gpu"]).toBe("var(--hi)");
+    expect(own["--p-cpu"]).toBe("var(--data-quiet)");
+    for (const part of ["ram", "ssd", "fans", "psu", "board", "case"]) expect(own[`--p-${part}`], part).toBe("var(--data)");
+    for (const t of ["--data", "--text"]) expect(contrast(tile[t], lightTokens["--graphite"]), t).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("names both parts on a chart they share, and keys each line in its own grey, the one part alone as the lead", () => {
+    for (const [sel, prop] of [[".chart-line.cpu", "stroke"], [".chart-dot.cpu", "fill"], [".legend .lg-cpu", "background"]]) {
+      expect(ruled("components.css", sel, prop), sel).toBe("var(--p-cpu)");
+      expect(ruled("components.css", sel.replace("cpu", "gpu"), prop), sel).toBe("var(--p-gpu)");
+    }
+    const t0 = new Date(2026, 10, 18, 20, 0).getTime();
+    const points: HistoryPoint[] = Array.from({ length: 5 }, (_, i) => ({ t: t0 + i * 6e4, cpu: 50 + i, gpu: 60 + i, busy: false }));
+    render(<LineChart points={points} series={[{ key: "cpu", cls: "cpu" }, { key: "gpu", cls: "gpu" }]} label="Temperatures" />);
+    fireEvent.keyDown(screen.getByRole("img", { name: "Temperatures" }), { key: "ArrowRight" });
+    const keys = () => [...document.querySelectorAll<HTMLElement>(".tip .tip-key")].map((k) => k.style.background);
+    expect(keys()).toEqual(["var(--p-cpu)", "var(--p-gpu)"]);
+    cleanup();
+    // A chart of the processor alone draws it as the lead line, and its key in the card matches the line.
+    render(<LineChart points={points} series={[{ key: "cpu", cls: "gpu" }]} label="Processor" />);
+    fireEvent.keyDown(screen.getByRole("img", { name: "Processor" }), { key: "ArrowRight" });
+    expect(keys()).toEqual(["var(--p-gpu)"]);
+    cleanup();
+  });
+
+  it("names a game's two lines in the key over its chart", async () => {
+    location.hash = "games/cyberpunk-2077";
+    render(<RigApp client={new DemoClient()} />);
+    const chart = await screen.findByRole("region", { name: "Sessions chart" });
+    const key = chart.querySelector(".legend")!;
+    expect([...key.querySelectorAll("span")].map((s) => [s.querySelector("i")?.className, s.textContent])).toEqual([
+      ["lg-cpu", "Processor"], ["lg-gpu", "Graphics card"], ["lg-limit", "Slows down"],
+    ]);
+    cleanup();
+    location.hash = "";
+  });
+
+  it("names Last hour's two lines at their ends when its key is off", async () => {
+    localStorage.setItem("rig.dashboard.v1:demo", JSON.stringify({
+      v: 1, widgets: [{ id: "trend", kind: "trend", size: "l", hidden: false, opts: { legend: false } }],
+    }));
+    render(<RigApp client={new DemoClient()} />);
+    await waitFor(() => expect(document.querySelectorAll(".f-trend-end")).toHaveLength(2));
+    expect([...document.querySelectorAll(".f-trend-end")].map((e) => e.textContent).sort()).toEqual(["Graphics card", "Processor"]);
+    expect(document.querySelector(".f-trend-key")).toBeNull();
+    cleanup();
+    localStorage.clear();
+  });
+
+  // The week's games were all greys, so Evenings had nothing to look at first. The most played is Rig's blue now, with
+  // white words, and the rest stay greys under it.
+  it("draws a week's most played game in blue with white words, and the rest in greys a step apart", () => {
+    expect(ruled("pages/home.css", ".pl-tl-pill", "color")).toBe("var(--hue-ink)");
+    for (const theme of both) {
+      const surface = resolved("--surface", theme), games = ["b", "c", "more"].map((g) => resolved(`--game-${g}`, theme));
+      expect(resolved("--game-a", theme), theme).toBe(resolved("--accent", "light"));
+      expect(resolved("--game-a-ink", theme), theme).toBe("#FFFFFF");
+      for (const g of games) expect(isGrey(g), `${g} ${theme}`).toBe(true);
+      const depth = games.map((g) => contrast(g, surface));
+      expect(depth[0], theme).toBeGreaterThan(depth[1]);
+      expect(depth[1], theme).toBeGreaterThan(depth[2]);
+      for (const g of ["a", "b", "c", "more"]) {
+        expect(contrast(resolved(`--game-${g}`, theme), resolved(`--game-${g}-ink`, theme)), `${g} words ${theme}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  // Blue no longer means only "press this": it is also each chart's one highlight (test/chart-blue.test.tsx). Every
+  // other mark on Home is a grey or a status colour, and no other hue creeps in.
+  it("draws every mark on Home in a grey, a status colour or Rig's blue", () => {
+    const sheets = ["pages/home.css", "pages/home-hero.css", "pages/partbypart.css"];
+    const colourProp = /^(color|fill|stroke|background(-color)?|box-shadow|border(-[a-z]+)?-color|outline-color|--(s|st|hue)\b.*)$/;
+    for (const theme of both) {
+      const status = ["--good", "--good-text", "--look", "--look-text", "--red", "--red-text", "--fill-look"].map((t) => resolved(t, theme));
+      const blue = [resolved("--accent", theme), resolved("--accent", "light"), resolved("--accent-on-dark", theme)];
+      for (const file of sheets) {
+        postcss.parse(readFileSync(join(styles, file), "utf8")).walkDecls((d) => {
+          if (!colourProp.test(d.prop)) return;
+          const selector = (d.parent as Rule).selector ?? "";
+          for (const [, name] of d.value.matchAll(/var\((--[\w-]+)\)/g)) {
+            const v = resolved(name, theme);
+            if (!v || !/^#[0-9A-F]{6}$/i.test(v)) continue;
+            const where = `${file} ${selector} { ${d.prop}: ${d.value} } ${theme}`;
+            expect(isGrey(v) || status.includes(v) || blue.includes(v), where).toBe(true);
+          }
+        });
+      }
+    }
+  });
+
+  // The 3D PC's heat runs from green to amber, but its key ran on to red and said "red is near where it slows down".
+  it("keys Home's Heat view from green to amber, as the PC is drawn, with no red", async () => {
+    expect(ruled("pages/home-hero.css", ".f-heat-key i", "background")).toBe("linear-gradient(90deg, var(--good), var(--look))");
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Heat" }));
+    expect(await screen.findByText("Green is cool for that part, amber is near where it slows down")).toBeTruthy();
+    cleanup();
+  });
+
+  it("draws the quiet and faint series in two greys, each a step lighter than the lead ink", () => {
+    for (const theme of both) {
+      const surface = resolved("--surface", theme);
+      const [lead, quiet, faint] = ["--data", "--data-quiet", "--data-faint"].map((t) => contrast(resolved(t, theme), surface));
+      expect(lead, theme).toBeGreaterThan(quiet);
+      expect(quiet, theme).toBeGreaterThan(faint);
+    }
+  });
+
+  // The first pass left old names behind as aliases, so a page could still ask for "the processor's text colour" or a
+  // middle ink, and the next change would bring them back. Every page now reads the final names.
+  // A port or slot in use was a dark green, the colour of "fine", though in use is only a fact.
+  it("fills a port in use in ink with white words, and frames it in grey on the 3D board", () => {
+    expect(ruled("pages/board.css", ".part-page", "--in-use")).toBe("var(--fill-ink)");
+    expect(ruled("pages/board.css", ".part-page", "--in-use-ink")).toBe("var(--on-fill)");
+    expect(ruled("pages/board.css", ".bu-cell.is-used", "background")).toBe("var(--in-use)");
+    for (const theme of both) {
+      const fill = resolved("--fill-ink", theme);
+      expect(isGrey(fill), theme).toBe(true);
+      expect(resolved("--on-fill", theme), theme).toBe("#FFFFFF");
+      expect(contrast(fill, "#FFFFFF"), theme).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(IN_USE).toBe(shipped("--pin-used"));
+    expect(isGrey(IN_USE)).toBe(true);
+  });
+
+  it("leaves no old colour names for a page to ask for", () => {
+    const old = /--(ink-mid|data-2|p-[a-z]+-text)\b/;
+    const files = readdirSync(styles, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".css"));
+    for (const f of files) expect(readFileSync(join(styles, f), "utf8"), f).not.toMatch(old);
+    expect(tokensCss).not.toMatch(/:has\(\.(chart-line|lg)-cpu\)/);
+    expect(readFileSync(join(styles, "components.css"), "utf8")).not.toMatch(/:has\(\.(chart-line|lg)-cpu\)/);
+  });
+
+  it("marks now in blue on a part's heat line, its temperature range and part by part", () => {
+    expect(ruled("lede.css", ".hl-dot i", "background")).toBe("var(--now)");
+    expect(ruled("pages/temp-range.css", ".trange-mark", "background")).toBe("var(--now)");
+    expect(ruled("pages/partbypart.css", ".pbp-dot", "background")).toBe("var(--now)");
+    for (const theme of both) expect(resolved("--now", theme), theme).toBe(resolved("--accent", theme));
+  });
+
+  it("draws the lead line on Logs, a week's games and a drive's biggest share in the chart's blue", () => {
+    expect(ruled("pages/logs.css", ".c-ink", "--c")).toBe("var(--hi)");
+    expect(ruled("pages/story.css", ".ws-bar.ws-game", "fill")).toBe("var(--hi)");
+    expect(ruled("pages/story.css", ".ws-bar.ws-desk", "fill")).toBe("var(--data-quiet)");
+    expect(ruled("pages/drives.css", ".sm-step.s0", "background")).toBe("var(--hi)");
+    for (const theme of both) expect(resolved("--hi", theme), theme).toBe(resolved("--accent", theme));
+  });
+
+  it("keeps the accent off info chips, and washes a manual's search hit in it as a selection", () => {
+    expect(ruled("components.css", ".chip.info", "color")).toBe("var(--text-2)");
+    expect(ruled("components.css", ".pal-badge.info", "color")).toBe("var(--text-2)");
+    expect(ruled("pages/manuals.css", ".mn-snippet mark", "background")).toMatch(/var\(--accent\)/);
   });
 });
 

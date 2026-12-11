@@ -22,6 +22,8 @@
 
 .fp-side { position: sticky; z-index: 10; top: 0; align-self: start; height: 100vh; display: flex; flex-direction: column; }
 .fp-nav { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding: 12px 12px 8px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+/* A menu open in the sidebar, like the PC switcher, shows whole past its edge, even with the sidebar collapsed to icons. */
+.fp-nav:has(.sh-menu) { overflow: visible; }
 
 /* The head is the brand and the PC it's showing, in one row: pressing it switches PCs. */
 .fp-brand { position: relative; display: flex; align-items: center; gap: 2px; margin-bottom: 10px; }
@@ -110,7 +112,7 @@
   .shell-fpanel.mini .fp-rec { display: none; }
   .shell-fpanel.mini .fp-rec-mini { display: grid; }
   .shell-fpanel.mini .fp-me { width: auto; padding: 0 5px; }
-  .shell-fpanel.mini .sh-menu { width: 232px; right: auto; }
+  .shell-fpanel.mini .sh-menu { width: 232px; right: auto; transform-origin: top left; }
 }
 
 @media (hover: hover) and (pointer: fine) {

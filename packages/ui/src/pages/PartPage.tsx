@@ -14,7 +14,7 @@ import { OpensOutside } from "../manuals/ManualOutline";
 import { useManuals } from "../manuals/useManuals";
 import { manualRows, modelName } from "../manuals/words";
 import { useApp, useStillPC, useTemp, useTempText, useTempUnit } from "../state";
-import { CLEAN_EVERY, daysSince, issueAction, partHue, shopCatOf } from "./shared";
+import { CLEAN_EVERY, daysSince, issueAction, shopCatOf } from "./shared";
 import { PartUpgrade, partOf, type PCUpgrades } from "./upgrades/PCUpgrades";
 import { PsuWatts } from "./upgrades/Shop";
 import { useHomeIssues, useOpenIssue } from "./overview/widgets";
@@ -77,7 +77,7 @@ function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean
   return (
     <div className="part-hl">
       <HeatLine
-        now={part.temp} limit={part.limit} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} hue={partHue(id)} look={part.warn}
+        now={part.temp} limit={part.limit} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn}
         text={`${t(part.temp)} now, on a line up to its ${t(part.limit)} limit.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}${peak ? ` Its hottest this week was ${t(peak.temp)}.` : ""}`}
       />
       <div className="part-hl-ends" aria-hidden="true">
@@ -101,7 +101,6 @@ export function limitWords(temp: number | undefined, limit: number | undefined, 
 }
 
 /** The temperature a part slows itself down at, named the same way on every part page. */
-const LIMIT_WORD = "Slows down at";
 
 /** A spec row's value by its name. */
 const spec = (p: Part, k: string) => p.specs.find(([n]) => n === k)?.[1];
@@ -312,9 +311,14 @@ function usePartLede(id: string, part: Part): PartLedeData {
     const hot = !!peak && !!part.limit && peak.temp >= part.limit - HOT_MARGIN;
     // Past or close to the limit is said in words, not only by the number's color.
     const near = peak && part.limit && hot ? `, ${peak.temp >= part.limit ? "past" : "close to"} the ${formatTemp(part.limit, unit)} where it slows itself down` : "";
+    // Its speed and fan ride in the sentence, so no block of facts sits beside it. The limit is the bar's to mark,
+    // and the sentence says it once the part runs near it.
+    const runs = clock.length || fan.length
+      ? <>, {clock.length > 0 && <>running at <N>{part.clock}</N></>}{fan.length > 0 && <>{clock.length ? " with its" : "its"} fan at <N tick={part.fan}>{`${part.fan!.toLocaleString("en-US")} rpm`}</N></>}</>
+      : null;
     return {
-      say: <>{now} now{loadBit}.{peak && <> Its hottest this week was <N tone={hot && "look"}>{temp(peak.temp)}</N>{at && `, ${lowerFirst(at)}`}{near}.</>}</>,
-      facts: [...(part.limit ? [{ key: "limit", label: LIMIT_WORD, value: formatTemp(part.limit, unit) }] : []), ...fan, ...clock],
+      say: <>{now} now{loadBit}{runs}.{peak && <> Its hottest this week was <N tone={hot && "look"}>{temp(peak.temp)}</N>{at && `, ${lowerFirst(at)}`}{near}.</>}</>,
+      facts: [],
     };
   }
   // A part with no week of history: the reading against its limit, where it has one.

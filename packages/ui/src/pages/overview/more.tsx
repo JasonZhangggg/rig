@@ -1,6 +1,6 @@
 // Home widgets for the rest of Rig: the live chart, drive health, Changes, Windows events, games, upgrades, drivers,
 // logs and manuals. Each is a list of hairline rows under a heading, opening its page when a row is pressed.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity } from "@rig/core";
 import { useActions, useApp, useData, useHistory, useMachineWord, useTemp } from "../../state";
 import { useEvents } from "../Logs";
@@ -11,7 +11,7 @@ import { stateWord, whenRan } from "../logs/words";
 import { shortType } from "../shared";
 import { useUpgrades } from "../upgrades/PCUpgrades";
 import type { OptValue } from "./layout";
-import { EmptyNote, useFit } from "./parts";
+import { EmptyNote, useFit, useLeads } from "./parts";
 import { Go, type WidgetProps } from "./widgets";
 import { useScrub, useTip, type TipContent } from "../../components/Tip";
 import { dateText } from "../../dateText";
@@ -103,12 +103,28 @@ function pathOf(points: Point[], pick: Series["pick"], from: number, span: numbe
   return d;
 }
 
+/** With the key off, each line is named at its right end: the higher line's name over it, the lower's under it. */
+function EndNames({ series, at, y }: { series: Series[]; at: Point; y: (v: number) => number }) {
+  const ends = series.flatMap((s) => { const v = s.pick(at); return v == null ? [] : [{ s, v }]; });
+  const top = Math.max(...ends.map((e) => e.v));
+  return (
+    <>
+      {ends.map(({ s, v }) => (
+        <span key={s.key} className={`f-trend-end${v === top ? " over" : ""}`} style={{ top: `${y(v)}%` }}>{s.label}</span>
+      ))}
+    </>
+  );
+}
+
 export function TrendWidget(props: WidgetProps) {
   const { style, opts } = props;
   const { pc } = useApp();
   const { live } = useData("live");
   const past = useHistory("24h");
   const temp = useTemp();
+  const lead = useLeads();
+  // Whether the last press was a mouse's, so its click opens Logs and a finger's tap doesn't.
+  const mouse = useRef(true);
   const minutes = Number(opts.span) || 60;
   const load = style === "load";
   const series = seriesOf(graphicsWord(pc.kind))[load ? "load" : "temps"].filter((s) => on(opts, s.key));
@@ -136,14 +152,24 @@ export function TrendWidget(props: WidgetProps) {
     }),
   });
   const at = scrub.i == null ? null : shown[scrub.i];
+  // Enter, or a mouse's click, opens Logs on the last hour, on the lead line's part. A finger's tap only reads a moment.
+  const part = series.find((s) => s.key === "gpu")?.key ?? series[0]?.key ?? "gpu";
+  const svgProps = {
+    ...scrub.svgProps,
+    onPointerDown: (e: PointerEvent<SVGSVGElement>) => { mouse.current = e.pointerType === "mouse"; scrub.svgProps.onPointerDown(e); },
+    onKeyDown: (e: KeyboardEvent<SVGSVGElement>) => { if (e.key === "Enter") { e.preventDefault(); lead.hour(part); } else scrub.svgProps.onKeyDown(e); },
+    onClick: () => { if (mouse.current) lead.hour(part); },
+    "data-pick": "",
+  };
   return (
     <section className="f-trend" data-style={style}>
       <Head title="Last hour" sub={sub} />
       {enough ? (
         <>
           <div className="f-trend-chart">
-            <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={series.map((s) => `${s.label} ${fmt(s.pick(now))}`).join(", ")} {...scrub.svgProps}>
-              <line x1="0" x2="100" y1="20" y2="20" className="grid" />
+            <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={series.map((s) => `${s.label} ${fmt(s.pick(now))}`).join(", ")} {...svgProps}>
+              {/* Three gridlines at most: the top and foot, whose readings sit beside them, and halfway. */}
+              {[0, 20, 40].map((y) => <line key={y} x1="0" x2="100" y1={y} y2={y} className="grid" />)}
               {series.map((s) => <path key={s.key} d={pathOf(shown, s.pick, from, to - from, lo, hi)} className={`ln ${s.key}`} />)}
               {at && <line x1={xOf(at.t)} x2={xOf(at.t)} y1="0" y2="40" className="scrub-line" />}
             </svg>
@@ -155,6 +181,7 @@ export function TrendWidget(props: WidgetProps) {
             <span className="f-trend-hi" aria-hidden="true">{fmt(hi)}</span>
             <span className="f-trend-lo" aria-hidden="true">{fmt(lo)}</span>
           </div>
+          {!on(opts, "legend") && series.length > 1 && now && <EndNames series={series} at={now} y={(v) => (yOf(v) / 40) * 100} />}
           {on(opts, "legend") && (
             <ul className="f-trend-key">
               {series.map((s) => <li key={s.key} className={s.key}><i aria-hidden="true" /><span>{s.label}</span><b>{fmt(s.pick(now))}</b></li>)}

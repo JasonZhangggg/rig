@@ -69,6 +69,78 @@ describe("The week as a story", () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it("keys only the bars, names the line close to the limit where it runs, and keeps to three gridlines", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 19, 9, 0));
+    try {
+      render(<RigApp client={new DemoClient()} />);
+      await screen.findByText(/Things to look at/i);
+      await open("logs");
+      const story = await screen.findByRole("region", { name: /^A normal week, except/ });
+      // The resting line says its own name on the chart, so the key only has what the chart doesn't name.
+      expect(within(story).getByRole("list", { name: "Key" }).textContent).toBe("DesktopGames");
+      const chart = within(story).getByRole("img", { name: "Graphics card temperature, last 7 days" });
+      expect(chart.querySelector(".chart-limit-label")!.textContent).toBe("Close to its limit");
+      expect(chart.querySelectorAll(".chart-grid").length).toBeLessThanOrEqual(3);
+      // The days are told apart by their names under the chart, not by a rule between each.
+      expect(chart.querySelectorAll(".ws-day")).toHaveLength(0);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("keeps the words on the line close to the limit clear of the bars and flags on a phone", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 19, 9, 0));
+    const width = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth")!;
+    Object.defineProperty(Element.prototype, "clientWidth", { configurable: true, get: () => 320 });
+    try {
+      render(<RigApp client={new DemoClient()} />);
+      await screen.findByText(/Things to look at/i);
+      await open("logs");
+      const story = await screen.findByRole("region", { name: /^A normal week, except/ });
+      const chart = within(story).getByRole("img", { name: "Graphics card temperature, last 7 days" });
+      const label = chart.querySelector<SVGTextElement>(".chart-limit-label")!;
+      const right = Number(label.getAttribute("x")), base = Number(label.getAttribute("y"));
+      // The label's box: about 6.5px a character at 12px, from its baseline up to its cap height.
+      const box = { l: right - label.textContent!.length * 6.5, r: right, t: base - 11, b: base + 2 };
+      // Each bar is drawn from the bottom up: M x bottom V top h width V bottom.
+      for (const bar of chart.querySelectorAll(".ws-bar")) {
+        for (const [, x, b, t, bw] of bar.getAttribute("d")!.matchAll(/M([\d.]+) ([\d.]+)V([\d.]+)h([\d.]+)/g)) {
+          const l = Number(x), r = l + Number(bw), top = Math.min(Number(b), Number(t));
+          expect(r < box.l || l > box.r || top > box.b, `a bar at ${l.toFixed(1)} runs through the label`).toBe(true);
+        }
+      }
+      for (const line of chart.querySelectorAll(".ws-flag line")) {
+        const x = Number(line.getAttribute("x1"));
+        expect(x < box.l || x > box.r, `a flag at ${x.toFixed(1)} runs through the label`).toBe(true);
+      }
+    } finally {
+      Object.defineProperty(Element.prototype, "clientWidth", width);
+      vi.useRealTimers();
+    }
+  });
+
+  it("steps through the days with the arrow keys, and Enter opens that day's sensors", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 19, 9, 0));
+    try {
+      render(<RigApp client={new DemoClient()} />);
+      await screen.findByText(/Things to look at/i);
+      await open("logs");
+      const readings = await screen.findByRole("region", { name: "Readings" });
+      const story = await within(readings).findByRole("region", { name: /^A normal week, except/ });
+      const chart = within(story).getByRole("img", { name: "Graphics card temperature, last 7 days" });
+      expect(chart.getAttribute("tabindex")).toBe("0");
+      fireEvent.keyDown(chart, { key: "ArrowLeft" });
+      expect(document.querySelector(".tip")!.textContent).toMatch(/^Today/);
+      fireEvent.keyDown(chart, { key: "ArrowLeft" });
+      // Yesterday's card says what happened that day too, as the flags over the chart do.
+      expect(document.querySelector(".tip")!.textContent).toMatch(/^Wed, Nov 18Hottest9\d°.*driver reset/);
+      fireEvent.keyDown(chart, { key: "Enter" });
+      expect(await within(readings).findByRole("heading", { name: "Yesterday" })).toBeTruthy();
+      expect(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Day" }).getAttribute("aria-pressed")).toBe("true");
+    } finally { vi.useRealTimers(); }
+  });
+
   it("follows the temperature unit picked in Settings", async () => {
     // The demo week depends on today's date, so pin it like the test above.
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -82,7 +154,8 @@ describe("The week as a story", () => {
       const story = await within(readings).findByRole("region", { name: /^A normal week/ });
       const list = within(story).getByRole("list", { name: "What happened this week" });
       expect(list.textContent).toMatch(/°F/);
-      expect(story.textContent).not.toMatch(/°C/);
+      // Figures only: the chart's own words sit beside its figures in the text, as in "180°" then "Close to its limit".
+      expect(story.textContent).not.toMatch(/\d°C\b/);
     } finally { vi.useRealTimers(); }
   });
 });

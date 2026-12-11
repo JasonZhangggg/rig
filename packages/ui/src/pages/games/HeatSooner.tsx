@@ -1,7 +1,7 @@
-import type { CSSProperties } from "react";
+import { useRef, type CSSProperties, type PointerEvent } from "react";
 import { SQUARE_MIN, type HeatBands, type HeatLevel, type HeatSquare, type HeatTrend, type SessionHeat, type TempSubject } from "@rig/core";
 import { Row, Rows } from "../../components/Rows";
-import { useTip, type TipContent } from "../../components/Tip";
+import { useMarks, type TipContent } from "../../components/Tip";
 import { useActions, useStillPC, useTempUnit } from "../../state";
 import { day, gap, partName, temp, timeRange } from "./words";
 
@@ -45,25 +45,12 @@ export function heatHeadline(game: string, trend: HeatTrend, subject: TempSubjec
  * rust moving left down the rows. Beside them, what changed in a sentence, and what to do only when the readings back it.
  */
 export function HeatSooner({ game, trend, subject, limit, shown, onPick }: Props) {
-  const unit = useTempUnit();
   const { bands, sessions } = trend;
   const cols = Math.max(...sessions.map((s) => s.squares.length), 1);
   const hour = 60 / SQUARE_MIN;
   const every = cols > 5 * hour ? 2 * hour : hour;
   const ticks = Array.from({ length: Math.ceil(cols / every) }, (_, i) => i * every);
   const latest = sessions[sessions.length - 1];
-  const t = useTip();
-  /** A square's ten minutes: how far into the session, its hottest, and how near the limit when it was hot. */
-  const squareTip = (q: HeatSquare, i: number): TipContent => {
-    const title = i === 0 ? `First ${SQUARE_MIN} min` : `${minutes(i * SQUARE_MIN)} in`;
-    if (q.peak == null) return { title, note: "No reading" };
-    const under = limit - q.peak;
-    return {
-      title,
-      rows: [{ name: "Hottest", value: temp(q.peak, unit) }],
-      note: q.level !== "hot" ? undefined : under > 0 ? `${gap(under, unit)} under its limit` : under === 0 ? "At its limit" : `${gap(-under, unit)} over its limit`,
-    };
-  };
 
   return (
     <div className="gm-heat">
@@ -74,21 +61,7 @@ export function HeatSooner({ game, trend, subject, limit, shown, onPick }: Props
           <p className="muted">Each square is {SQUARE_MIN} minutes.</p>
         </div>
         <ul className="gm-heat-list" aria-label="Sessions" style={{ "--n": cols } as CSSProperties}>
-          {sessions.map((s) => (
-            <li key={s.from}>
-              <button type="button" className="gm-heat-row" aria-pressed={s.from === shown} onClick={() => onPick(s.from)}>
-                <span className="gm-heat-when">
-                  <b>{day(s.from)}</b>
-                  <span>{s.hotAfter == null ? "Never hot" : s.hotAfter === 0 ? `Hot within ${SQUARE_MIN} min` : `Hot after ${minutes(s.hotAfter)}`}</span>
-                </span>
-                <span className="gm-heat-sq" aria-hidden="true">
-                  {s.squares.map((q, i) => <i key={q.at} className={q.level ? square[q.level] : "hq hq-none"} {...t.on(squareTip(q, i))} />)}
-                </span>
-                <span className={`gm-heat-peak num${s.peak != null && s.peak >= bands.hot ? " look" : ""}`}><span className="sr-only">peak </span>{temp(s.peak, unit)}</span>
-                <span className="sr-only">, {timeRange(s.from, s.to)}{s === latest ? ", the latest" : ""}</span>
-              </button>
-            </li>
-          ))}
+          {sessions.map((s) => <SessionRow key={s.from} s={s} hot={bands.hot} limit={limit} latest={s === latest} shown={s.from === shown} onPick={() => onPick(s.from)} />)}
         </ul>
         <div className="gm-heat-axis" aria-hidden="true" style={{ "--n": cols } as CSSProperties}>
           <span />
@@ -97,12 +70,52 @@ export function HeatSooner({ game, trend, subject, limit, shown, onPick }: Props
           </span>
         </div>
         <Legend bands={bands} />
-        {t.node}
       </div>
     </div>
   );
 }
 
+/**
+ * One session's row: a button that puts the session on the chart, and its squares. Tab reaches the row; the arrow keys
+ * then step through its squares, each with a card of its ten minutes and its hottest, while the others step back.
+ */
+function SessionRow({ s, hot, limit, latest, shown, onPick }: { s: SessionHeat; hot: number; limit: number; latest: boolean; shown: boolean; onPick: () => void }) {
+  const unit = useTempUnit();
+  /** A square's ten minutes: the times, its hottest, how far into the session, and how near the limit when it was hot. */
+  const squareTip = (i: number): TipContent => {
+    const q: HeatSquare = s.squares[i];
+    const title = `${day(s.from)}, ${timeRange(q.at, Math.min(s.to, q.at + SQUARE_MIN * 60_000))}`;
+    const into = i === 0 ? `First ${SQUARE_MIN} min` : `${minutes(i * SQUARE_MIN)} in`;
+    if (q.peak == null) return { title, note: `${into}, no reading` };
+    const under = limit - q.peak;
+    const near = q.level !== "hot" ? "" : under > 0 ? `, ${gap(under, unit)} under its limit` : under === 0 ? ", at its limit" : `, ${gap(-under, unit)} over its limit`;
+    return { title, rows: [{ name: "Hottest", value: temp(q.peak, unit) }], note: `${into}${near}` };
+  };
+  const m = useMarks({ n: s.squares.length, tip: squareTip });
+  // A finger can't hover, so its first tap on a square only reads it; a tap on the row, or on that square again, shows the session.
+  const firstTap = useRef(false);
+  const tapped = (e: PointerEvent<HTMLButtonElement>) => {
+    const k = [...e.currentTarget.querySelectorAll("[data-mark]")].indexOf(e.target as Element);
+    firstTap.current = e.pointerType !== "mouse" && k >= 0 && k !== m.i;
+  };
+  return (
+    <li>
+      <button type="button" className="gm-heat-row" aria-pressed={shown} {...m.groupProps} onPointerDown={tapped}
+        onClick={() => { if (firstTap.current) firstTap.current = false; else onPick(); }}>
+        <span className="gm-heat-when">
+          <b>{day(s.from)}</b>
+          <span>{s.hotAfter == null ? "Never hot" : s.hotAfter === 0 ? `Hot within ${SQUARE_MIN} min` : `Hot after ${minutes(s.hotAfter)}`}</span>
+        </span>
+        <span className="gm-heat-sq" aria-hidden="true">
+          {s.squares.map((q, i) => <i key={q.at} className={q.level ? square[q.level] : "hq hq-none"} {...m.mark(i)} />)}
+        </span>
+        <span className={`gm-heat-peak num${s.peak != null && s.peak >= hot ? " look" : ""}`}><span className="sr-only">peak </span>{temp(s.peak, unit)}</span>
+        <span className="sr-only">, {timeRange(s.from, s.to)}{latest ? ", the latest" : ""}</span>
+      </button>
+      {m.node}
+    </li>
+  );
+}
 
 function Legend({ bands }: { bands: HeatBands }) {
   const unit = useTempUnit();
