@@ -106,3 +106,17 @@ describe("the phone's menu", () => {
     expect(ms(anim)).toBeLessThanOrEqual(250);
   });
 });
+
+describe("switching PCs", () => {
+  // Every figure on the page and the PC's name swapped in one frame, so the switch read as a glitch.
+  it("dims the page a moment and brings the new name in, briefly and never under reduced motion", () => {
+    const m = [...moving()];
+    const page = m.find(([s]) => s.includes("[data-swap] .fp-main > .page"));
+    const name = m.find(([s]) => s.includes("[data-swap] .fp-brand-txt small"));
+    for (const [sel, d] of [page, name]) {
+      expect(sel).toMatch(/:root:not\(\[data-motion="reduce"\]\)/);
+      expect(ms(d.animation)).toBeLessThanOrEqual(200);
+    }
+    expect(keyframes(page[1].animation.split(" ")[0])).toEqual(["opacity"]);
+  });
+});

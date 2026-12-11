@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent as ClickEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ClickEvent, type ReactNode, type RefObject } from "react";
 import { coveredIssues, machineWord, shownAlerts, type Route } from "@rig/core";
 import { useActions, useAlertKindsOff, useApp, useAppSelector, useMachineWord, useUI } from "../state";
 import { Icon } from "./common";
@@ -140,7 +140,7 @@ function AccountBlock({ pick }: { pick: (e: ClickEvent, r: Route) => void }) {
   );
 }
 
-/** The longest Rig's first fade-in is marked, when it never runs: reduced motion. */
+/** The longest Rig's first fade-in, or a switch to another PC, is marked, when its motion never runs: reduced motion. */
 const REVEAL_MS = 1000;
 
 const phoneQuery = "(max-width: 760px)";
@@ -253,8 +253,8 @@ export function Sidebar({ children }: { children: ReactNode }) {
   const { set } = useActions();
   const ui = useUI();
   // Only what the sidebar shows, so a new reading doesn't draw it (or the page inside it) again.
-  const { name, nickname, changes } = useAppSelector((c) => ({
-    name: c.pc.name, nickname: c.pc.nickname, changes: c.data.unseenChanges,
+  const { id, name, nickname, changes } = useAppSelector((c) => ({
+    id: c.pc.id, name: c.pc.name, nickname: c.pc.nickname, changes: c.data.unseenChanges,
   }));
   const [open, setOpen] = useState(false);
   const [how, setHow] = useState("");
@@ -289,10 +289,22 @@ export function Sidebar({ children }: { children: ReactNode }) {
   // The first time Rig opens, its sidebar and page fade in over the window (styles/shell.css), once.
   const [reveal, setReveal] = useState(true);
   useEffect(() => { const t = window.setTimeout(() => setReveal(false), REVEAL_MS); return () => clearTimeout(t); }, []);
+  // Switching to another PC dims the page for a moment and brings the new name in, so the swap reads as one. Marked
+  // before the new PC is painted, so its page never shows a frame undimmed first.
+  const [swap, setSwap] = useState(false);
+  const shownId = useRef(id);
+  useLayoutEffect(() => {
+    if (shownId.current === id) return;
+    shownId.current = id;
+    setSwap(true);
+    const t = window.setTimeout(() => setSwap(false), REVEAL_MS);
+    return () => clearTimeout(t);
+  }, [id]);
   const count = (r: Route) => r === "overview" && warn > 0 ? <em className="fp-count">{warn}</em>
     : r === "changes" && changes > 0 ? <em className="fp-count" {...(mini ? {} : hint.on(unseen))}>{changes}</em> : null;
   return (
-    <div ref={slide.shell} className={`shell-fpanel${mini ? " mini" : ""}`} data-reveal={reveal ? "" : undefined} onAnimationEnd={(e) => { if (e.animationName === "shell-in") setReveal(false); }}>
+    <div ref={slide.shell} className={`shell-fpanel${mini ? " mini" : ""}`} data-reveal={reveal ? "" : undefined} data-swap={swap ? "" : undefined}
+      onAnimationEnd={(e) => { if (e.animationName === "shell-in") setReveal(false); if (e.animationName === "pc-swap") setSwap(false); }}>
       {/* The page is a route in the hash, so the link moves focus itself rather than change the hash. */}
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to the page</a>
       <div className="fp-frame">

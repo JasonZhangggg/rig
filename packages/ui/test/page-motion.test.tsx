@@ -81,8 +81,8 @@ describe("arriving on a page", () => {
     expect(arriving()).toBe(false);
     await point(/^Ask/);
     act(() => { main().dispatchEvent(Object.assign(new Event("animationend", { bubbles: true }), { animationName: "route-in" })); });
-    await act(async () => { history.back(); await new Promise((r) => setTimeout(r, 30)); });
-    expect(location.hash).toBe("#changes");
+    await act(async () => { history.back(); });
+    await waitFor(() => expect(side().getByRole("link", { name: /^Changes/ }).getAttribute("aria-current")).toBe("page"));
     expect(arriving()).toBe(false);
   });
 
@@ -132,5 +132,26 @@ describe("collapsing the sidebar", () => {
     act(() => resized.forEach((f) => f()));
     expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeTruthy();
     expect(slides).toHaveLength(1);
+  });
+});
+
+describe("switching PCs", () => {
+  it("marks the swap so the page dims a moment and the new name comes in, and not for the PC already open", async () => {
+    location.hash = "changes";
+    render(<RigApp client={new DemoClient()} />);
+    const shell = () => document.querySelector(".shell-fpanel")!;
+    const pickPC = async (name: RegExp) => {
+      fireEvent.click(await screen.findByRole("button", { name: /switch (PC|laptop)/ }));
+      fireEvent.click(screen.getByRole("menuitem", { name }));
+    };
+    await screen.findByRole("button", { name: /switch (PC|laptop)/ });
+    await pickPC(/^Atlas/);
+    expect(shell().hasAttribute("data-swap")).toBe(false);
+    await pickPC(/^Pebble/);
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Rig Pebble/ })).toBeTruthy());
+    expect(shell().hasAttribute("data-swap")).toBe(true);
+    // The dim ends and the mark comes off.
+    act(() => { shell().querySelector(".fp-main > .page")!.dispatchEvent(Object.assign(new Event("animationend", { bubbles: true }), { animationName: "pc-swap" })); });
+    expect(shell().hasAttribute("data-swap")).toBe(false);
   });
 });

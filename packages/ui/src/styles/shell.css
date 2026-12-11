@@ -207,6 +207,15 @@
   :root:not([data-motion="reduce"]) .shell-fpanel[data-reveal] :is(.fp-top, .fp-side, .fp-main > .page:not(.f-home, :has(.lede, .facts, .ws-reveal))) { animation: shell-in 200ms var(--ease-out); }
 }
 
+/* Switching to another PC dims the page for a moment, and the new PC's name comes in under the brand, so the swap
+   reads as one change rather than every figure jumping at once (Sidebar.tsx). */
+@keyframes pc-swap { from { opacity: .35; } }
+@keyframes name-in { from { opacity: 0; transform: translateY(2px); } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .shell-fpanel[data-swap] .fp-main > .page { animation: pc-swap 180ms var(--ease-out); }
+  :root:not([data-motion="reduce"]) .shell-fpanel[data-swap] .fp-brand-txt small { animation: name-in 160ms var(--ease-out); }
+}
+
 .splash { min-height: 100vh; display: grid; place-items: center; align-content: center; gap: 14px; background: var(--ground); color: var(--text-2); font-size: 13px; text-align: center; padding: 24px; }
 .splash p { max-width: 44ch; }
 .splash .splash-detail { margin-top: -6px; color: var(--text-3); font-size: 12px; }
