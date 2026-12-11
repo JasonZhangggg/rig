@@ -91,3 +91,18 @@ describe("collapsing the sidebar", () => {
     expect(keyframes(d.animation.split(" ")[0])).toEqual(["opacity"]);
   });
 });
+
+describe("the phone's menu", () => {
+  // The full-screen menu appeared in one frame.
+  it("comes down into place as it opens, within a drawer's time", () => {
+    let found = null;
+    shell.walkAtRules("media", (a) => {
+      if (!/prefers-reduced-motion:\s*no-preference/.test(a.params) || !/max-width:\s*760px/.test(a.parent?.params ?? "")) return;
+      a.walkRules((r) => { if (r.selector.endsWith(".fp-side.open")) found = r; });
+    });
+    expect(found?.selector).toMatch(/:root:not\(\[data-motion="reduce"\]\)/);
+    const anim = found.nodes.find((d) => d.prop === "animation").value;
+    expect(keyframes(anim.split(" ")[0]).sort()).toEqual(["opacity", "transform"]);
+    expect(ms(anim)).toBeLessThanOrEqual(250);
+  });
+});

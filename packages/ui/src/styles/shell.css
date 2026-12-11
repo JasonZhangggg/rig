@@ -121,6 +121,8 @@
   .shell-fpanel.mini .sh-menu { width: 232px; right: auto; transform-origin: top left; }
 }
 
+@keyframes side-in { from { opacity: 0; transform: translateY(-8px); } }
+
 /* As the sidebar widens, its words come in just behind the page making room for them. */
 @keyframes label-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
@@ -152,6 +154,10 @@
   .fp-side { display: none; background: var(--ground); }
   .fp-side.open { display: flex; position: fixed; inset: 0; z-index: 100; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
   .fp-side.open .fp-nav { flex: 1 0 auto; padding: 6px 12px 8px; overflow: visible; }
+  /* The menu comes down into place from its button at the top; it closes at once. */
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion="reduce"]) .fp-side.open { animation: side-in 220ms var(--ease-drawer); }
+  }
   .fp-top { border-bottom: 0; }
   .fp-brand { margin-bottom: 4px; }
   .fp-brand-btn { padding-left: 8px; }
