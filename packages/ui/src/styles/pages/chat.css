@@ -220,7 +220,8 @@
   .page.chat-page { min-height: calc(100dvh - 56px); }
   /* The bar scrolls away with the thread, and the dock keeps only what's needed to ask, so the conversation has the
      screen: every card already says nothing changes until you apply, and the empty page keeps the line. */
-  .chat-bar { position: relative; gap: 8px 12px; padding: 12px var(--page-pad); }
+  /* Its buttons are already a full finger tall, so the bar adds little around them: the first message sits higher. */
+  .chat-bar { position: relative; gap: 8px 12px; padding: 4px var(--page-pad); }
   .thread .msg.you { scroll-margin-top: 72px; }
   .chat-page:not(.is-empty) .chat-rules { display: none; }
   /* Only while typing: a follow-up takes focus as it's pressed, so hiding on any focus in the dock swallowed the press. */
