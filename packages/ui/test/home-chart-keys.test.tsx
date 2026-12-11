@@ -151,13 +151,13 @@ describe("Enter and a click on Home's charts", () => {
     await waitFor(() => expect(location.hash).toBe("#games/cyberpunk-2077"));
   });
 
-  it("opens a game's page from the words that name an evening", async () => {
+  it("opens a game's page from a click on a sitting's block", async () => {
     home({ kind: "evenings" });
     const chart = await screen.findByRole("list", { name: "What ran each evening" });
-    const said = [...chart.querySelectorAll(".ev-said")].find((s) => s.textContent!.includes("Cyberpunk 2077"))!;
-    fireEvent.pointerEnter(said, { pointerType: "mouse" });
+    const block = [...chart.querySelectorAll(".ev-s")].find((s) => s.querySelector(".ev-line.name")?.textContent === "Cyberpunk 2077")!;
+    fireEvent.pointerEnter(block, { pointerType: "mouse" });
     expect(card()).toMatch(/Cyberpunk 2077/);
-    fireEvent.click(said);
+    fireEvent.click(block);
     await waitFor(() => expect(location.hash).toBe("#games/cyberpunk-2077"));
   });
 

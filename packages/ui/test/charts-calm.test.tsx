@@ -21,26 +21,29 @@ const evenings = [
   ...windows("2026-12-09T19:00", "2026-12-09T23:00", { game: "Cyberpunk 2077", gpu: 86 }),
 ];
 const week = () => render(<WeekCard week={weekEvenings(evenings, ctx)} recorded name="Atlas" />).container;
-const rowOf = (c: HTMLElement, game: string) => [...c.querySelectorAll<HTMLElement>(".ev-row")].find((r) => r.textContent!.includes(game))!;
+const dayOf = (c: HTMLElement, game: string) => [...c.querySelectorAll<HTMLElement>(".ev-day")].find((r) => r.textContent!.includes(game))!;
 
 describe("Evenings this week", () => {
   afterEach(cleanup);
 
-  it("says an evening ran hot in words after the warm mark, at the end of the evening's sentence", () => {
-    const wed = rowOf(week(), "Cyberpunk 2077");
-    const said = wed.querySelector<HTMLElement>(".ev-said")!;
-    expect(said.textContent).toBe("4 h" + "Cyberpunk 2077" + "ran hot");
-    expect(within(said).getByText("ran hot").querySelector(".warm-mark")).not.toBeNull();
+  it("says a sitting ran hot in words after the warm mark, under its block", () => {
+    const wed = dayOf(week(), "Cyberpunk 2077");
+    const said = wed.querySelector<HTMLElement>(".ev-hot")!;
+    expect(said.previousElementSibling!.classList).toContain("hot");
+    expect(said.textContent).toBe("ran hot");
+    expect(said.querySelector(".warm-mark")).not.toBeNull();
   });
 
-  // The clock axis sat under the last row, far from the first; the card says when an evening ran instead.
-  it("draws no clock: no axis and no hour lines, only the evenings' lengths", () => {
+  // The bars added an evening up and dropped its clock, so "I played late on Wednesday" took a hover to see.
+  it("draws the evening's clock: hours down the side from 6 PM, each sitting placed when it ran", () => {
     const c = week();
-    expect(c.querySelector(".ev")!.textContent).not.toMatch(/\b(AM|PM)\b/);
-    expect(c.querySelectorAll(".ev-bar")).toHaveLength(2);
+    const hours = [...c.querySelectorAll(".ev-hours > li")].map((l) => l.textContent!.replace(/\s/g, " "));
+    expect(hours).toEqual(["6 PM", "7", "8", "9", "10", "11", "12 AM"]);
+    expect(c.querySelectorAll(".ev-s")).toHaveLength(2);
+    expect(dayOf(c, "Cyberpunk 2077").querySelector<HTMLElement>(".ev-s")!.style.getPropertyValue("--y")).toBe(String(1 / 6));
   });
 
-  it("keeps a line of the week's hours by game under the rows", () => {
+  it("keeps a line of the week's hours by game under the grid", () => {
     const key = within(week()).getByRole("list", { name: "Games" });
     expect(within(key).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Cyberpunk 2077 4 h", "Counter-Strike 2 2.5 h"]);
   });
