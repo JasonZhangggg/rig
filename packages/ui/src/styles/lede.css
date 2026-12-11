@@ -9,7 +9,7 @@ b.n { color: var(--text); font-weight: var(--w-n); font-variant-numeric: tabular
 .n.n-look { color: var(--look-text); }
 .n.n-know { color: var(--know-text); }
 .n.n-good { color: var(--good-text); }
-/* A live reading that changes comes in faint and settles to its own color, so a moving number is seen to move. */
+/* A live reading that moved enough to notice comes in faint and settles to its own color (N in Lede.tsx decides when). */
 @keyframes n-tick { from { color: var(--text-3); } }
 
 /* The sentence and its facts: an asymmetric pair, the sentence wide, the facts a narrow ruled column at its right. */

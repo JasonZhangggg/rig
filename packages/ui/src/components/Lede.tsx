@@ -1,21 +1,34 @@
 // A page's lede: one sentence that carries its numbers, each set semibold and, where it means something, in its status
 // color; beside it a short quiet list of the facts that support it. Pages lead with this instead of a row of equal
 // cards. Lede.css holds the type; the entrance runs once, on mount, and not at all with reduced motion.
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 
 /** What a number's color says: terracotta needs a look, ochre is worth knowing, sage is fine. Plain ink otherwise. */
 export type Tone = "look" | "know" | "good";
 const TONE: Record<Tone, string> = { look: " n-look", know: " n-know", good: " n-good" };
 const SIZE = { page: "lede-page", section: "lede-section" } as const;
+/** The least time between two flashes of one number, so a reading that wavers doesn't shimmer. */
+const SETTLE_MS = 5000;
 
 /**
- * A number inside a sentence. With `tick`, a live reading: when the value changes its digits remount, come in faint
- * and settle, so a reading that moves is seen to move.
+ * A number inside a sentence. With `tick`, a live reading: when it moves by `step` or more, or its color changes, its
+ * digits come in faint and settle, at most once in a few seconds, so a change worth seeing is seen. A reading that
+ * only wavers by a degree or a few rpm stays still.
  */
-export function N({ children, tone, tick }: { children: ReactNode; tone?: Tone | false | null; tick?: string | number }) {
+export function N({ children, tone, tick, step = 1 }: { children: ReactNode; tone?: Tone | false | null; tick?: number; step?: number }) {
+  const [seen, setSeen] = useState(() => ({ base: tick, tone: tone || null, n: 0, at: 0 }));
+  if (tick !== undefined) {
+    const toned = (tone || null) !== seen.tone;
+    const moved = seen.base === undefined || Math.abs(tick - seen.base) >= step;
+    if (moved || toned) {
+      const now = Date.now();
+      const flash = seen.base !== undefined && (toned || now - seen.at >= SETTLE_MS);
+      setSeen({ base: tick, tone: tone || null, n: seen.n + (flash ? 1 : 0), at: flash ? now : seen.at });
+    }
+  }
   return (
     <b className={`n${tone ? TONE[tone] : ""}`}>
-      {tick === undefined ? children : <span key={tick} className="live-tick">{children}</span>}
+      {seen.n === 0 ? children : <span key={seen.n} className="live-tick">{children}</span>}
     </b>
   );
 }
@@ -32,7 +45,8 @@ export interface Fact {
   /** A short line after the value, quieter still. */
   note?: ReactNode;
   tone?: Tone | false | null;
-  tick?: string | number;
+  tick?: number;
+  step?: number;
 }
 
 /** The supporting facts, as a quiet list of names and values, never as cards. */
@@ -44,7 +58,7 @@ export function Facts({ facts, label, className }: { facts: Fact[]; label?: stri
         <div key={f.key ?? i} className="fact">
           <dt>{f.label}</dt>
           <dd>
-            <N tone={f.tone} tick={f.tick}>{f.value}</N>
+            <N tone={f.tone} tick={f.tick} step={f.step}>{f.value}</N>
             {f.note && <span className="fact-note">{f.note}</span>}
           </dd>
         </div>

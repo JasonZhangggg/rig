@@ -61,17 +61,14 @@
 .part-txt .pn { display: flex; min-width: 0; color: var(--text-3); font-size: 13px; line-height: 1.4; white-space: nowrap; }
 .pn-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pn-more { flex: none; white-space: pre; }
-.part-temp { flex: none; min-width: 3.2em; color: var(--text); font-size: 22px; line-height: 1; letter-spacing: -.03em; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; animation: part-tick .8s var(--ease-out); }
+.part-temp { flex: none; min-width: 3.2em; color: var(--text); font-size: 22px; line-height: 1; letter-spacing: -.03em; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 .part-temp.look { color: var(--look-text); }
 .part-temp.faint { font-size: 14px; letter-spacing: 0; font-weight: 500; }
-/* A new reading darkens the number for a moment, then it settles back. */
-@keyframes part-tick { from { color: var(--text); } }
 .part-list button.is-lit { background: var(--sel); }
 
 .part-kind { color: var(--text-3); font: var(--t-label); margin-bottom: 4px; }
 .detail-note { font-size: 13px; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.live-tick { animation: part-tick .8s var(--ease-out); }
 /* A thin meter's hover area: taller than the 6px bar, so the pointer needn't land on it, with no change to the layout. */
 .live-hit, .live-hit > .bar { display: block; }
 .live-hit { margin: -8px 0; padding: 8px 0; }
@@ -107,8 +104,6 @@
 .switch:not(:disabled, [aria-disabled="true"]):active i::after { width: 22px; }
 .switch[aria-checked="true"]:not(:disabled, [aria-disabled="true"]):active i::after { transform: translateX(12px); }
 @media (prefers-reduced-motion: reduce) { .switch i::after { transition: none; } }
-
-@media (prefers-reduced-motion: reduce) { .part-temp, .live-tick { animation: none; } }
 
 @media (hover: hover) and (pointer: fine) {
   .part-list button:hover { background: var(--hover); color: var(--text); }

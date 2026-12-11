@@ -308,24 +308,24 @@ function usePartLede(id: string, part: Part): PartLedeData {
   // A graphics card's clock at rest means little and reads like a fault, so only the processor's shows, as its speed now.
   const clock = id !== "gpu" ? part.clock : undefined;
   const load = part.load;
-  const loadBit = load !== undefined ? <>, {loadWords(load).toLowerCase()} at <N tick={load}>{load}%</N> load</> : null;
+  const loadBit = load !== undefined ? <>, {loadWords(load).toLowerCase()} at <N tick={load} step={10}>{load}%</N> load</> : null;
   // Its speed and fan ride in the sentence, so no block of facts sits beside it: ", running at 4.6 GHz with its fan at
   // 900 rpm", or the sentence itself when there's nothing before it.
   // A fan at 0 rpm is resting, as a graphics card's does when it's cool, and isn't said.
-  const fanAt = fan ? <N tick={fan}>{`${fan.toLocaleString("en-US")} rpm`}</N> : null;
+  const fanAt = fan ? <N tick={fan} step={250}>{`${fan.toLocaleString("en-US")} rpm`}</N> : null;
   const runs = clock ? <>, running at <N>{clock}</N>{fanAt && <> with its fan at {fanAt}</>}</> : fanAt ? <>, its fan at {fanAt}</> : null;
   const runsAlone = clock ? <>Running at <N>{clock}</N>{fanAt && <> with its fan at {fanAt}</>}.</> : fanAt ? <>Its fan is at {fanAt}.</> : null;
   if (id === "ram") {
     // Its speed is in the table beside the 3D view, with the slots and sticks.
     const use = spec(part, "In use"), total = spec(part, "Total");
     if (!use || !total) return none;
-    return { say: <><N tick={use}>{use}</N> of <N>{total}</N> in use{load !== undefined && <>, about <N tick={Math.round(load)}>{Math.round(load)}%</N></>}.</> };
+    return { say: <><N tick={parseFloat(use)} step={1}>{use}</N> of <N>{total}</N> in use{load !== undefined && <>, about <N tick={load} step={3}>{Math.round(load)}%</N></>}.</> };
   }
   if (part.temp === undefined) {
     if (part.asleep) return none;
-    return { say: load !== undefined ? <>{cap(loadWords(load).toLowerCase())} at <N tick={load}>{load}%</N> load{runs}.</> : runsAlone };
+    return { say: load !== undefined ? <>{cap(loadWords(load).toLowerCase())} at <N tick={load} step={10}>{load}%</N> load{runs}.</> : runsAlone };
   }
-  const now = <N tick={Math.round(part.temp)} tone={part.warn && "look"}>{temp(part.temp)}</N>;
+  const now = <N tick={part.temp} step={3} tone={part.warn && "look"}>{temp(part.temp)}</N>;
   if (id === "cpu" || id === "gpu") {
     const peak = read?.range?.peak;
     const at = peak && (read!.room.from === "week" && read!.room.at ? whenText(read!.room.at, read!.room.game ?? undefined) : peak.at ? whenText(peak.at) : undefined);

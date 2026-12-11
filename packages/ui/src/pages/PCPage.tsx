@@ -201,7 +201,7 @@ function PartRow({ id, part, lit, issue }: { id: string; part: Part; lit: boolea
         </span>
         {part.temp !== undefined ? (
           <span className="part-fig">
-            <span key={Math.round(part.temp)} className={`num part-temp${part.warn ? " look" : ""}`}>{temp(part.temp)}{part.warn && <Warm />}</span>
+            <span className={`num part-temp${part.warn ? " look" : ""}`}>{temp(part.temp)}{part.warn && <Warm />}</span>
             {also && <span className="part-also num">{also}</span>}
           </span>
         ) : part.asleep ? <span className="part-temp faint">Asleep</span> : also && <span className="part-fig"><span className="part-also num">{also}</span></span>}
