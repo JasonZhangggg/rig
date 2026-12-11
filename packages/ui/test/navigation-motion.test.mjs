@@ -64,3 +64,20 @@ describe("arriving on a page", () => {
     expect(ms(d.animation)).toBeLessThanOrEqual(200);
   });
 });
+
+describe("starting up", () => {
+  // "Reading your PC…" flashed for a frame on a quick start, and then the app cut in all at once.
+  it("holds Loading back until it's needed, then fades the app in, leaving Home's own entrance alone", () => {
+    const m = moving();
+    const [wsel, wait] = [...m].find(([s]) => s.endsWith(".splash-wait")) ?? [];
+    expect(wsel).toMatch(/:root:not\(\[data-motion="reduce"\]\)/);
+    expect(wait.animation).toMatch(/var\(--splash-wait\)/);
+    expect(wait.animation).toMatch(/\bbackwards\b/);
+    expect(keyframes(wait.animation.split(" ")[0])).toEqual(["opacity"]);
+    const [sel, d] = [...m].find(([s]) => s.includes(".shell-fpanel[data-reveal]")) ?? [];
+    expect(sel).toMatch(/:root:not\(\[data-motion="reduce"\]\)/);
+    for (const part of [".fp-side", ".fp-top", ".f-home", ".lede"]) expect(sel).toContain(part);
+    expect(keyframes(d.animation.split(" ")[0])).toEqual(["opacity"]);
+    expect(ms(d.animation)).toBeLessThanOrEqual(200);
+  });
+});

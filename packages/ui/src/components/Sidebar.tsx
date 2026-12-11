@@ -138,6 +138,9 @@ function AccountBlock({ pick }: { pick: (e: ClickEvent, r: Route) => void }) {
   );
 }
 
+/** The longest Rig's first fade-in is marked, when it never runs: reduced motion. */
+const REVEAL_MS = 1000;
+
 const phoneQuery = "(max-width: 760px)";
 function usePhone() {
   const [phone, setPhone] = useState(() => typeof matchMedia === "function" && matchMedia(phoneQuery).matches);
@@ -241,10 +244,13 @@ export function Sidebar({ children }: { children: ReactNode }) {
     const alerts = shownAlerts(c.pc.alerts, off), covered = coveredIssues(alerts);
     return [...alerts.map((a) => alertIssue(a)), ...(c.pc.issues ?? []).filter((i) => !covered.has(i.id))].filter((i) => (i.severity === "warn" || i.severity === "bad") && !(i.id in done)).length;
   }, Object.is);
+  // The first time Rig opens, its sidebar and page fade in over the window (styles/shell.css), once.
+  const [reveal, setReveal] = useState(true);
+  useEffect(() => { const t = window.setTimeout(() => setReveal(false), REVEAL_MS); return () => clearTimeout(t); }, []);
   const count = (r: Route) => r === "overview" && warn > 0 ? <em className="fp-count">{warn}</em>
     : r === "changes" && changes > 0 ? <em className="fp-count" {...(mini ? {} : hint.on(unseen))}>{changes}</em> : null;
   return (
-    <div className={`shell-fpanel${mini ? " mini" : ""}`}>
+    <div className={`shell-fpanel${mini ? " mini" : ""}`} data-reveal={reveal ? "" : undefined} onAnimationEnd={(e) => { if (e.animationName === "shell-in") setReveal(false); }}>
       {/* The page is a route in the hash, so the link moves focus itself rather than change the hash. */}
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to the page</a>
       <div className="fp-frame">

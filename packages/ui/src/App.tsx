@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Account, RigClient } from "@rig/core";
 import { AppProvider, useApp, useAppearance, useMachineWord, useUI, type AppHost } from "./state";
 import { applyAppearance } from "./appearance";
@@ -121,12 +121,22 @@ function NoPCsYet({ client, account, found }: { client: RigClient; account: Acco
 /** How often the "No PCs yet" screen looks for a PC that has just signed in. */
 const LOOK_AGAIN_MS = 10_000;
 
+/** How long after Rig starts a "Loading…" message waits before it shows, so a quick start never flashes one. */
+const SPLASH_WAIT_MS = 250;
+let startedAt = 0;
+
 /** A whole-window message while Rig starts, or when it can't. With `logs`, a problem also offers Rig's log folder, which is what to send along when asking for help. */
 export function Splash({ text, detail, retry, logs }: { text: string; detail?: string; retry?: () => void; logs?: () => Promise<void> }) {
   const problem = !!(retry || logs);
   const [noLogs, setNoLogs] = useState(false);
+  // Counted from the first message, so one that follows another already on screen shows at once. A problem shows at once.
+  const [wait] = useState(() => {
+    const now = performance.now();
+    if (!startedAt) startedAt = now;
+    return problem ? 0 : Math.round(Math.max(0, SPLASH_WAIT_MS - (now - startedAt)));
+  });
   return (
-    <div className="splash" role={problem ? "alert" : "status"}>
+    <div className={`splash${wait ? " splash-wait" : ""}`} role={problem ? "alert" : "status"} style={wait ? ({ "--splash-wait": `${wait}ms` } as CSSProperties) : undefined}>
       <span className="fp-logo">R<i /></span>
       <p>{text}</p>
       {detail && <p className="splash-detail">{detail}</p>}

@@ -186,6 +186,13 @@
   :root:not([data-motion="reduce"]) .fp-main[data-enter] > .page:not(.f-home, :has(.lede, .facts, .ws-reveal)) { animation: route-in 140ms var(--ease-out); }
 }
 
+/* The first time Rig opens, the sidebar and the page fade in over the window, once; a page with its own entrance, Home's
+   most of all, keeps it alone. */
+@keyframes shell-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .shell-fpanel[data-reveal] :is(.fp-top, .fp-side, .fp-main > .page:not(.f-home, :has(.lede, .facts, .ws-reveal))) { animation: shell-in 200ms var(--ease-out); }
+}
+
 .splash { min-height: 100vh; display: grid; place-items: center; align-content: center; gap: 14px; background: var(--ground); color: var(--text-2); font-size: 13px; text-align: center; padding: 24px; }
 .splash p { max-width: 44ch; }
 .splash .splash-detail { margin-top: -6px; color: var(--text-3); font-size: 12px; }
@@ -195,6 +202,11 @@
 .splash[role="status"] .fp-logo { animation: rig-pulse 1.6s ease-in-out infinite; }
 @keyframes rig-pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .splash[role="status"] .fp-logo { animation: none; } }
+/* "Loading…" waits a moment before it shows, so a quick start never flashes it (App.tsx); a problem shows at once. */
+@keyframes splash-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .splash-wait { animation: splash-in 200ms var(--ease-out) var(--splash-wait) backwards; }
+}
 
 /* ---------- Recorder line at the foot of the sidebar ----------
    Nothing while nothing happens. Otherwise one quiet line with no box: a recording's minutes left and Stop, one waiting

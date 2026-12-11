@@ -10,7 +10,7 @@ vi.mock("../src/scene", () => ({
 }));
 vi.mock("../src/styles/index.css", () => ({}));
 
-const { RigApp } = await import("../src/App");
+const { RigApp, Splash } = await import("../src/App");
 
 const side = () => within(screen.getByRole("navigation", { name: "Main" }));
 const main = () => document.getElementById("main")!;
@@ -21,7 +21,7 @@ async function point(name: RegExp) {
   const link = side().getByRole("link", { name });
   fireEvent.pointerDown(link);
   fireEvent.click(link);
-  await waitFor(() => expect(location.hash).toBe(link.getAttribute("href")));
+  await waitFor(() => expect(link.getAttribute("aria-current")).toBe("page"));
 }
 /** Picks a page in the sidebar with the keyboard: Enter on its link. */
 async function key(name: RegExp) {
@@ -29,11 +29,38 @@ async function key(name: RegExp) {
   link.focus();
   fireEvent.keyDown(link, { key: "Enter" });
   fireEvent.click(link);
-  await waitFor(() => expect(location.hash).toBe(link.getAttribute("href")));
+  await waitFor(() => expect(link.getAttribute("aria-current")).toBe("page"));
 }
 
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
 afterEach(() => cleanup());
+
+// First in the file: the wait counts from the first message Rig shows.
+describe("starting up", () => {
+  it("holds back Loading for a moment, so a quick start never flashes it, but never a problem", async () => {
+    const { container, unmount } = render(<Splash text="Reading your PC…" />);
+    const first = container.querySelector(".splash") as HTMLElement;
+    expect(first.classList.contains("splash-wait")).toBe(true);
+    expect(parseInt(first.style.getPropertyValue("--splash-wait"))).toBeGreaterThan(200);
+    unmount();
+    render(<Splash text="Rig couldn't read this PC." retry={() => {}} />);
+    expect(screen.getByRole("alert").classList.contains("splash-wait")).toBe(false);
+    cleanup();
+    // One that follows a message already on screen shows at once.
+    await new Promise((r) => setTimeout(r, 300));
+    render(<Splash text="Reading your PCs…" />);
+    expect(screen.getByRole("status").classList.contains("splash-wait")).toBe(false);
+  });
+
+  it("fades the sidebar and page in once, the first time", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    const shell = document.querySelector(".shell-fpanel")!;
+    expect(shell.hasAttribute("data-reveal")).toBe(true);
+    act(() => { shell.querySelector(".fp-side")!.dispatchEvent(Object.assign(new Event("animationend", { bubbles: true }), { animationName: "shell-in" })); });
+    expect(shell.hasAttribute("data-reveal")).toBe(false);
+  });
+});
 
 describe("arriving on a page", () => {
   it("fades in a page picked with the pointer, and only that once", async () => {
@@ -67,7 +94,7 @@ describe("arriving on a page", () => {
     const tab = within(await screen.findByRole("navigation", { name: "My PC" })).getByRole("link", { name: "Upgrades" });
     fireEvent.pointerDown(tab);
     fireEvent.click(tab);
-    await waitFor(() => expect(location.hash).toBe("#upgrades"));
+    await waitFor(() => expect(tab.getAttribute("aria-current")).toBe("page"));
     expect(arriving()).toBe(false);
   });
 });
