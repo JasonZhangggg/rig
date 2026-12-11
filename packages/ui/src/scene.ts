@@ -29,6 +29,16 @@ export interface SceneTheme {
   /** Light strips, fan rings and the turntable rim. Without it they take the PC's own accent. */
   accent?: string;
   hemi: number; key: number; rim: number; rimColor?: string; exposure?: number;
+  /**
+   * A light along the silhouettes of dark parts, the way a studio lights a black product, so they stand off a dark page
+   * (0 to 1; in rimColor). Light parts don't take it.
+   */
+  edgeLight?: number;
+  /**
+   * How light black is drawn, as a share of white (linear): near-black parts (memory, fans, chips) are drawn this much
+   * lighter, lighter parts less and white not at all, so the light has something to catch and their shading shows.
+   */
+  blackLevel?: number;
   /** Let the page show through behind the model; only a soft shadow stays on the floor. */
   transparent?: boolean;
   /** Strength of the soft shadow under the PC (0 to 1). */
@@ -312,6 +322,27 @@ export function createScene(
     t.needsUpdate = true;
     return t;
   })();
+  // The edge light (SceneTheme.edgeLight): one pair of values every ink material reads, so a new theme needs no rebuild of
+  // the shaders. It lights only where a surface turns nearly edge-on to the camera (a rounded edge, a silhouette), not a
+  // face seen at a slant, and fades out on parts lighter than mid grey. The black level (SceneTheme.blackLevel) rides
+  // along in the same values.
+  const edgeU = { edgeColor: { value: new THREE.Color("#ffffff") }, edgeStrength: { value: 0 }, blackLevel: { value: 0 } };
+  function edgeLit(m: THREE.MeshToonMaterial) {
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, edgeU);
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform vec3 edgeColor;\nuniform float edgeStrength;\nuniform float blackLevel;")
+        // A printed picture (a label, the laptop's screen) keeps its own blacks.
+        .replace("#include <color_fragment>", "#include <color_fragment>\n#ifndef USE_MAP\ndiffuseColor.rgb = mix(vec3(blackLevel), vec3(1.0), diffuseColor.rgb);\n#endif")
+        .replace("#include <opaque_fragment>", `{
+          float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+          float facing = saturate(dot(normal, normalize(vViewPosition)));
+          outgoingLight += edgeColor * edgeStrength * smoothstep(0.8, 1.0, 1.0 - facing) * (1.0 - smoothstep(0.04, 0.3, lum));
+        }
+        #include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => "rig-edge";
+  }
   function M(color: THREE.ColorRepresentation, o: MatOpts = {}): THREE.Material {
     const op = o.op ?? 1;
     let m: THREE.MeshStandardMaterial | THREE.MeshToonMaterial;
@@ -320,6 +351,7 @@ export function createScene(
       m.userData.outlineParameters = { visible: false };
     } else {
       m = new THREE.MeshToonMaterial({ color, gradientMap: toonRamp, transparent: op < 1 || !!o.cutout, opacity: op, depthWrite: op >= 0.5 && !o.cutout, side: o.side ?? THREE.FrontSide });
+      edgeLit(m);
       if (o.map) m.map = o.map;
       if (o.alphaMap) { m.alphaMap = o.alphaMap; m.alphaTest = 0.5; m.transparent = false; m.depthWrite = true; }
       if (o.cutout) { m.alphaTest = 0.04; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; m.userData.cutout = true; }
@@ -792,6 +824,9 @@ export function createScene(
     toonRamp.image.data.set([shadeLo, shadeMid, 255]);
     toonRamp.needsUpdate = true;
     rim.color.set(th.rimColor ?? "#ffffff");
+    edgeU.edgeColor.value.set(th.rimColor ?? "#ffffff");
+    edgeU.edgeStrength.value = th.edgeLight ?? 0;
+    edgeU.blackLevel.value = th.blackLevel ?? 0;
     renderer.toneMappingExposure = (th.exposure ?? 1) * (th.finish === "real" ? 1.15 : 1);
     (shadowFloor.material as THREE.ShadowMaterial).opacity = (th.shadow ?? 0.3) * 0.55;
     framing = state.pc!.kind === "laptop" ? buildLaptop(state.pc!, th) : buildTower(state.pc!, th);
