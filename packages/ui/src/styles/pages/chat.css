@@ -269,8 +269,17 @@
 .activity.record[open] summary { margin-bottom: 6px; }
 .activity.record .activity-list { margin: 4px 0 2px; padding-left: 2px; border-left: 0; }
 @media (hover: hover) and (pointer: fine) { .activity.record summary:hover { background: var(--surface-2); color: var(--text); } }
+/* When the answer starts, the steps Rig showed fold up under "What Rig did" (Activity.tsx), taking the body's gap with
+   them, so the answer slides up into their place rather than jumping. */
+.activity-fold { display: grid; grid-template-rows: 0fr; margin-bottom: -12px; opacity: 0; color: var(--text-3); font-size: 13px; line-height: 1.45; animation: activity-fold 200ms var(--ease-out); }
+.activity-fold > div { min-height: 0; overflow: hidden; }
+@keyframes activity-fold { from { grid-template-rows: 1fr; margin-bottom: 0; opacity: 1; } }
+/* The record opens and closes to its height where the browser can, and at once where it can't. */
+.activity.record { interpolate-size: allow-keywords; }
+.activity.record::details-content { block-size: 0; overflow: clip; transition: block-size 200ms var(--ease-out), content-visibility 200ms allow-discrete; }
+.activity.record[open]::details-content { block-size: auto; }
 @media (prefers-reduced-motion: reduce) {
-  .activity-spin, .activity.working li, .activity.working .activity-mark { animation: none; }
+  .activity-spin, .activity.working li, .activity.working .activity-mark, .activity-fold { animation: none; }
   .activity-chev { transition: none; }
 }
 

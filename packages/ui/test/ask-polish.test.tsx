@@ -73,8 +73,32 @@ describe("a card's buttons on a phone", () => {
   });
 });
 
+const steps = (n: number): ActivityStep[] => Array.from({ length: n }, (_, i) => ({ text: `Step ${i + 1}`, at: 0 }));
 describe("what Rig is doing, step by step", () => {
-  const steps = (n: number): ActivityStep[] => Array.from({ length: n }, (_, i) => ({ text: `Step ${i + 1}`, at: 0 }));
+  afterEach(() => { delete document.documentElement.dataset.motion; });
+  const wait = (ms: number) => act(() => new Promise<void>((r) => { setTimeout(r, ms); }));
+
+  it("folds the steps up under What Rig did when the answer starts, instead of dropping them in one frame", async () => {
+    const all = steps(3);
+    const { rerender, container } = render(<Activity steps={all} live written={0} />);
+    rerender(<Activity steps={all} live written={12} />);
+    expect(screen.getByText("What Rig did (3)")).toBeTruthy();
+    const fold = container.querySelector(".activity-fold")!;
+    expect(fold.getAttribute("aria-hidden")).toBe("true");
+    expect([...fold.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Step 1", "Step 2", "Step 3"]);
+    expect(at("pages/chat.css", ".activity-fold").animation).toMatch(/^activity-fold 200ms/);
+    await wait(260);
+    expect(container.querySelector(".activity-fold")).toBeNull();
+  });
+
+  it("drops them at once with motion turned off", () => {
+    document.documentElement.dataset.motion = "reduce";
+    const all = steps(3);
+    const { rerender, container } = render(<Activity steps={all} live written={0} />);
+    rerender(<Activity steps={all} live written={12} />);
+    expect(container.querySelector(".activity-fold")).toBeNull();
+  });
+
   it("fades a step in once as it arrives, not again as it turns done", () => {
     const all = steps(7);
     const { rerender, container } = render(<Activity steps={all.slice(0, 6)} live written={0} />);
