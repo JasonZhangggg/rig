@@ -6,7 +6,7 @@ import { diagnose, STABILITY, WEAR_CRITICAL, WEAR_LOW, type Finding, type Health
 import { boostsToLimit, cardChip, cpuLimit, cpuTemp, gpuLimit, gpuTemp, mobileChip, throttlingHard } from "./limits";
 import { safetyFindings } from "./safety";
 import { machineWord } from "./machineWord";
-import { findSensor, type Inventory, type PCKind } from "./telemetry";
+import { findSensor, ramSensor, type Inventory, type PCKind } from "./telemetry";
 import { suggestedOff } from "./startup";
 import { clearlyHeavy, perHourText, sleepCause, sleepsOf, sleepWhenSaid } from "./sleeps";
 
@@ -105,7 +105,7 @@ export function findings(input: HealthInput): Finding[] {
   }
 
   // Memory pressure
-  const mem = findSensor(snap, "memory", "load", /memory$|^memory/i);
+  const mem = ramSensor(snap, "load", /^memory$/i);
   if (mem?.value != null && mem.value >= 90) add({ id: "mem-full", category: "Startup and speed", weight: 15, severity: "warn", title: `Memory is ${Math.round(mem.value)}% full`, figure: { value: Math.round(mem.value), unit: "%", at: "in use" }, body: "Apps will start to slow down as Windows moves things to disk.", action: "Ask what's using it", part: "ram", go: "chat", ask: "My memory is almost full. What's using it?" });
 
   // Startup apps

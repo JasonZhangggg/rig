@@ -138,7 +138,7 @@ describe("each part's readings", () => {
     const pc = buildPC(atlas(), snap, facts(), {}, { [snap.sensors.find((s) => s.name === "GPU Core")!.id]: 88 });
     const by = (part: string) => pc.readings!.filter((r) => r.part === part).map((r) => r.name);
     expect(by("gpu")).toEqual(expect.arrayContaining(["GPU Core", "GPU Hot Spot", "GPU Fan 1"]));
-    expect(by("ram")).toEqual(["Memory", "Memory Used", "Memory Available", "Virtual Memory"]);
+    expect(by("ram")).toEqual(["Virtual Memory", "Virtual Memory Used", "Virtual Memory Available", "Memory", "Memory Used", "Memory Available"]);
     expect(by("fans")).toEqual(["Fan #1", "Fan #2", "Fan #3", "Fan #4"]);
     expect(by("motherboard")).toEqual(expect.arrayContaining(["System", "VRM MOS", "+12V", "Vcore"]));
     const core = pc.readings!.find((r) => r.part === "gpu" && r.name === "GPU Core" && r.type === "temperature")!;
@@ -168,6 +168,24 @@ describe("each part's readings", () => {
     expect(pc.parts!.case.specs).toEqual([["Model", "Not set yet"]]);
   });
 
+  // The Memory page read "52.4 GB of 32 GB in use, about 90%": Windows' virtual memory (memory and page file together)
+  // is listed ahead of the PC's own memory under the same names, and both figures were read from it.
+  it("says how much of the PC's own memory is in use, never more than it has", () => {
+    const snap = simulate(atlas(), at3am);
+    const set = (hwName: string, name: string, value: number) => { snap.sensors.find((s) => s.hwName === hwName && s.name === name)!.value = value; };
+    set("Virtual Memory", "Memory", 90); set("Virtual Memory", "Memory Used", 52.4);
+    set("Total Memory", "Memory", 89); set("Total Memory", "Memory Used", 28.3);
+    const pc = buildPC(atlas(), snap, facts());
+    const spec = (k: string) => pc.parts!.ram.specs.find(([n]) => n === k)?.[1];
+    expect([spec("In use"), spec("Total"), pc.parts!.ram.load]).toEqual(["28.3 GB", "32 GB", 89]);
+    expect(pc.stats!.find((s) => s.label === "Memory")).toMatchObject({ value: 89, note: "28.3 of 32 GB in use" });
+    // A reading of more than the PC has is left out rather than shown wrong.
+    set("Total Memory", "Memory Used", 52.4);
+    const odd = buildPC(atlas(), snap, facts());
+    expect(odd.parts!.ram.specs.find(([n]) => n === "In use")).toBeUndefined();
+    expect(odd.stats!.find((s) => s.label === "Memory")!.note).toBe("");
+  });
+
   it("leaves out a memory stick's limit settings, and names virtual memory as such", () => {
     const snap = simulate(atlas(), at3am);
     const mem = (id: string, hwName: string, type: Snapshot["sensors"][number]["type"], name: string, value: number) => ({ id, hw: "memory" as const, hwName, type, name, value });
@@ -194,7 +212,10 @@ describe("each part's readings", () => {
     const p = w.point();
     const read = (s: typeof quiet, hw: string, type: string, name: RegExp) => s.sensors.find((x) => x.hw === hw && x.type === type && name.test(x.name))!.value!;
     expect(p.cpuLoad).toBe(Math.round((read(quiet, "cpu", "load", /total/i) + read(flat, "cpu", "load", /total/i)) / 2));
-    expect(p.mem).toBe(Math.round((read(quiet, "memory", "load", /^memory$/i) + read(flat, "memory", "load", /^memory$/i)) / 2));
+    // The PC's own memory, not Windows' virtual memory listed ahead of it under the same name.
+    const ram = (s: typeof quiet) => s.sensors.find((x) => x.hwName === "Total Memory" && x.type === "load" && x.name === "Memory")!.value!;
+    expect(p.mem).toBe(Math.round((ram(quiet) + ram(flat)) / 2));
+    expect(p.mem).not.toBe(Math.round((read(quiet, "memory", "load", /^memory$/i) + read(flat, "memory", "load", /^memory$/i)) / 2));
     // The drive's own temperature, as its page shows it, not the hottest of its sensors.
     expect(p.drive).toBe(Math.round(Math.max(read(quiet, "storage", "temperature", /^temperature$/i), read(flat, "storage", "temperature", /^temperature$/i))));
     expect(p.drive).toBeLessThan(Math.round(Math.max(...flat.sensors.filter((x) => x.hw === "storage" && x.type === "temperature").map((x) => x.value!))));

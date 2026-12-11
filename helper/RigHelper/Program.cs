@@ -280,6 +280,8 @@ public static class Program
 
         var r = Reading.From(now, [S("cpu", "temperature", "Core Max", 70), S("cpu", "temperature", "CPU Core #1 Distance to TjMax", 30), S("gpu", "temperature", "GPU Hot Spot", 99), S("gpu", "temperature", "GPU Core", 60)]);
         if (r.Cpu != 70 || r.Gpu != 60) yield return $"recorder picks the wrong temperatures: {r.Cpu} {r.Gpu}";
+        var mem = Reading.From(now, [new SensorDto("/vram/load/0", "memory", "Virtual Memory", "load", "Memory", 91, null, null), new SensorDto("/ram/load/0", "memory", "Total Memory", "load", "Memory", 40, null, null)]);
+        if (mem.Mem != 40) yield return $"recorder reads virtual memory as the PC's memory: {mem.Mem}";
         r = r with { Gpu = 70 };
         if (w.Check(r with { T = now }) != null) yield return "recorder fired on a calm reading";
         if (w.Check(r with { T = now + 5000, Gpu = 90 }) != null) yield return "recorder fired on one hot reading";
