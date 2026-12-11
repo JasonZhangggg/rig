@@ -210,7 +210,7 @@ function ReadingsView() {
           </span>
         </div>}
         {story ? <WeekStory openDay={openDay} /> : shown.failed ? <LoadFailed what="the readings" onRetry={shown.failed} /> : !shown.r ? <ChartNote>{shown.empty ?? "Nothing to show."}</ChartNote>
-          : <AllSensors startPart={at?.part} onAskFans={isLive(span) ? undefined : () => ask(`Why were my fans loud ${shown.title.replace(/^Last/, "last").replace(/^(?!last)/, "on ")}?`, { fresh: true })} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
+          : <AllSensors startPart={at?.part} onAskFans={isLive(span) ? undefined : () => ask(`Why were my fans loud ${shown.title.replace(/^Last/, "last").replace(/^(?!last)/, "on ")}?`, { fresh: true })} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} stretch={`${span}|${dayInfo?.id ?? ""}`} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
         {!story && shown.r && shown.note && <p className="faint lv-since">{shown.note}</p>}
       </section>
     </div>

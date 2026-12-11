@@ -377,6 +377,13 @@
 /* Back to the whole PC from one part or kind, its arrow on the card's inner edge. */
 .ln-back { flex: none; gap: 4px; margin-left: calc(-1 * var(--hang)); color: var(--text-2); }
 .ln-back svg { width: 16px; height: 16px; }
+/* A new part, kind, chart or search crossfades in, and a new stretch draws its lines in from the left. Only on a
+   change you made: live readings and the crosshair never animate. */
+.ln { animation: ln-in 160ms var(--ease-out); }
+@keyframes ln-in { from { opacity: 0; } }
+.ln-reveal { transform-box: fill-box; transform-origin: left center; animation: ln-reveal 420ms var(--ease-out) both; }
+@keyframes ln-reveal { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .ln, .ln-reveal { animation: none; } }
 /* The charts' card: a switch for which chart on the left, Show and Find on the right, then the one chart. Its lane is
    part of the card, not a card of its own, and the switch names it. */
 .fp-main .ln-card { --bg: var(--surface); --surface-2: var(--card-well); display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 14px 18px 12px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }

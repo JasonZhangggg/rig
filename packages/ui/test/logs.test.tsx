@@ -391,8 +391,10 @@ describe("Logs", () => {
     fireEvent.click(liveSwitch);
     expect(liveSwitch.getAttribute("aria-pressed")).toBe("true");
     within(readings).getByRole("heading", { name: "Last 5 minutes" });
-    // The line moves with each new reading.
-    const line = () => [...temps.querySelectorAll("path")].map((p) => p.getAttribute("d")).join("|");
+    // The line moves with each new reading. A new stretch draws a new chart, so it's the one on screen now.
+    expect(temps.isConnected).toBe(false);
+    const now = within(readings).getByRole("img", { name: "Temperatures" });
+    const line = () => [...now.querySelectorAll("path")].map((p) => p.getAttribute("d")).join("|");
     const before = line();
     await waitFor(() => expect(line()).not.toBe(before), { timeout: 4000 });
 

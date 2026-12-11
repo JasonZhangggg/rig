@@ -124,4 +124,16 @@ describe("Logs, Readings", () => {
     within(readings).getByText("0 of", { exact: false });
   });
 
+  // Charts swapped in a single frame. A new stretch draws its lines in once; a new chart only crossfades.
+  it("draws a new stretch's lines in, but not a new chart's", async () => {
+    await start();
+    const readings = await readingsOver("Day");
+    fireEvent.click(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Month" }));
+    await waitFor(() => expect(within(readings).getByRole("heading", { name: "Last 30 days" })).toBeTruthy());
+    await waitFor(() => expect(within(readings).getByRole("img", { name: "Temperatures" }).querySelector(".ln-reveal")).not.toBeNull());
+    fireEvent.click(within(within(readings).getByRole("group", { name: "Chart" })).getByRole("button", { name: "Usage" }));
+    const usage = within(readings).getByRole("img", { name: "Usage" });
+    expect(usage.querySelector(".ln-reveal")).toBeNull();
+    expect(usage.closest(".ln")).not.toBeNull();
+  });
 });
