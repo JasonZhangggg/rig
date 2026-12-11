@@ -176,7 +176,11 @@
   --bar: 44px;
   --inset: 10px;
   --page-pad: 32px;
-  --scrim: rgba(0, 0, 0, .32);
+  /* The dim behind a dialog. The page's own background takes the same dim while a dialog is open (base.css), so the
+     scrollbar's gutter at the window's edge dims with the rest. */
+  --scrim-a: 32%;
+  --scrim: rgb(0 0 0 / var(--scrim-a));
+  --scrim-ground: color-mix(in srgb, var(--ground) calc(100% - var(--scrim-a)), #000);
   --gap: 12px;
   /* How far a small text button's words sit in from its edge (padding and border). A text button at a column's edge
      hangs out by this much, so its words line up with the text above it. */
@@ -315,7 +319,7 @@
   --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);
   --game-b: #767679; --game-c: #636366; --game-more: #505052;
   --game-b-ink: #FFFFFF; --game-c-ink: #FFFFFF; --game-more-ink: #FFFFFF;
-  --scrim: rgba(0, 0, 0, .55);
+  --scrim-a: 55%;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
   --shadow-panel: 0 1px 2px rgba(0, 0, 0, .5), 0 12px 32px rgba(0, 0, 0, .35);
   --shadow-md: 0 0 0 1px rgba(255, 255, 255, .08), 0 4px 16px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .3);

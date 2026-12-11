@@ -4,16 +4,17 @@ import { useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
 let locks = 0;
 /**
  * Holds the page still under a layer: the wheel, a swipe or PageDown over the scrim no longer scroll the page behind,
- * which stays where it was. The page's scrollbar gutter is kept (base.css), so nothing shifts sideways.
+ * which stays where it was. The page's scrollbar gutter is kept (base.css), so nothing shifts sideways; `data-locked`
+ * dims that gutter with the scrim, which stops short of it.
  */
 export function lockPage(): () => void {
   const root = document.documentElement;
-  if (locks++ === 0) { root.style.overflow = "hidden"; root.style.overscrollBehavior = "none"; }
+  if (locks++ === 0) { root.style.overflow = "hidden"; root.style.overscrollBehavior = "none"; root.dataset.locked = ""; }
   let done = false;
   return () => {
     if (done) return;
     done = true;
-    if (--locks === 0) { root.style.overflow = ""; root.style.overscrollBehavior = ""; }
+    if (--locks === 0) { root.style.overflow = ""; root.style.overscrollBehavior = ""; delete root.dataset.locked; }
   };
 }
 
