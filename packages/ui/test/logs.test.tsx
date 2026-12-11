@@ -131,18 +131,23 @@ describe("Logs", () => {
     await screen.findByRole("heading", { level: 1, name: "The graphics driver stopped and recovered" });
   });
 
-  it("gives the views the whole row on a phone, with Record under them beside the view's own controls", async () => {
+  // Record moved with each view: into the views row, Readings' bar, beside Events' heading or Games' tools, filled on
+  // Recordings. It now keeps one place and one look, at the end of the views row, on a phone too.
+  it("keeps Record in one place in every view, at the end of the views row", async () => {
     const was = window.matchMedia;
     window.matchMedia = ((q: string) => ({ matches: /max-width: 760px/.test(q), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
     try {
       render(<RigApp client={new DemoClient()} />);
       await screen.findByText(/Things to look at/i);
-      await open("games");
-      const tabs = screen.getByRole("navigation", { name: "Logs" });
-      expect(within(tabs.parentElement!).queryByRole("button", { name: "Record" })).toBeNull();
-      const record = screen.getByRole("button", { name: "Record" });
-      // Record shares a row with Games' own control, under the views.
-      expect(within(record.closest(".page-head")!).getByRole("button", { name: "Can it run a game?" })).toBeTruthy();
+      for (const view of ["logs", "events", "recorded", "games"]) {
+        await open(view);
+        const row = screen.getByRole("navigation", { name: "Logs" }).parentElement!;
+        const record = within(row).getByRole("button", { name: "Record" });
+        expect(screen.getAllByRole("button", { name: "Record" })).toEqual([record]);
+        expect(record.className).not.toContain("primary");
+      }
+      // Games' own tools stay in the head under the views.
+      expect(within(screen.getByRole("button", { name: "Can it run a game?" }).closest(".page-head")!).queryByRole("button", { name: "Record" })).toBeNull();
     } finally { window.matchMedia = was; }
   });
 
@@ -292,10 +297,11 @@ describe("Logs", () => {
 
     await open("recorded");
     await record();
-    // While it runs, the sidebar says how long is left with Stop beside it, and Record steps aside.
+    // While it runs, the sidebar says how long is left with Stop beside it, and Record's place says it's recording.
     await (await findLine()).findByText(/^\d+ min left$/);
     line().getByRole("img", { name: "Recording" });
     expect(screen.queryByRole("button", { name: "Record" })).toBeNull();
+    within(screen.getByRole("navigation", { name: "Logs" }).parentElement!).getByRole("button", { name: /^Recording, \d+ min left$/ });
     fireEvent.click(line().getByRole("button", { name: "Stop" }));
     // Stopped by hand, so the line goes and Record is back.
     await waitFor(() => expect(screen.queryByLabelText("Recorder")).toBeNull());

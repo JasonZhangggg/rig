@@ -6,7 +6,7 @@ import { useActions, useAppSelector, useData, useStillPC } from "../../state";
 import { useEventsRead, useOpenLog } from "../Logs";
 import { useKept } from "../../nav";
 import { Counters, EventRow, MINOR, type EventPick } from "./Events";
-import { LogsHead, ViewRecord } from "./Head";
+import { LogsHead } from "./Head";
 import { LoadFailed } from "./LoadFailed";
 import { highlights, serious } from "./summary";
 import { clock, dayName } from "./words";
@@ -122,7 +122,6 @@ export function EventLog() {
           {pickLabel && <button type="button" className="chip no-dot lg-chip" aria-label={`Remove filter: ${pickLabel}`} onClick={() => { setPick(null); setDays(PAGE_DAYS); }}>{pickLabel}<span aria-hidden="true"><Close size={14} /></span></button>}
           {/* What keeps the list current, beside the list it's about. */}
           {online ? <span className="lv-badge on">Updates as Windows logs</span> : <span className="lv-badge">Offline, showing what Rig last read</span>}
-          <ViewRecord />
         </div>
         {/* Everything arrives at once, so rows never push each other down as the log is read. */}
         {events == null ? <p className="muted lv-wait">Reading the logs…</p>

@@ -128,10 +128,10 @@
   /* The views come first and take the whole row; the head, with the view's own controls and Record, sits under them. */
   .lg-views-row { order: -2; }
   .lg-head > .page-head { order: -1; align-items: center; min-height: 0; padding: 0; margin: calc(12px - var(--lg-gap, 24px)) 0 0; }
-  .lg-head > .page-head .rc-rec-menu { margin-left: auto; }
-  /* Record in Readings' bar and beside Events' Log heading: at the row's right end, after All sensors or the badge. */
-  .rd-bar > .rd-spans + .rc-rec-menu, .lg-ev-head > .rc-rec-menu { margin-left: auto; }
-  .lg-ev-head .lv-badge + .rc-rec-menu { margin-left: 0; }
+  /* With no tools of its own (the title is in the top bar), the head takes no room, so the view starts one gap under the row. */
+  .lg-head > .page-head:not(:has(> :nth-child(2))) { margin-top: calc(-1 * var(--lg-gap, 24px)); }
+  /* A view's quiet tools under the row, like Games' "Can it run a game?", line their words up with the content's edge. */
+  .lg-head > .page-head > :nth-child(2) > .btn.ghost:first-child { margin-left: calc(-1 * var(--hang)); }
   /* Six stretches don't fit across a small phone: the last ones wrap under the first rather than being cut off. */
   .rd-spans { flex-wrap: wrap; row-gap: 0; }
 }
@@ -465,6 +465,17 @@
 .rc-rec-btn { display: inline-flex; align-items: center; gap: 4px; height: var(--ctl-sm); padding: 0 6px 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font: 500 13px var(--font); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .rc-rec-btn:hover { background: var(--hover); color: var(--text); } }
 .rc-rec-btn[aria-expanded="true"] { color: var(--text); }
+.rc-rec-btn .rc-rec-dot { display: none; }
+/* While a recording waits or runs, Record's place says how long is left, and opens it. */
+.rc-rec-now { display: inline-flex; flex: none; align-items: center; gap: 6px; height: var(--ctl-sm); padding: 0 10px 0 6px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font: 500 13px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .rc-rec-now:hover { background: var(--hover); color: var(--text); } }
+/* On a phone Record is a dot and a chevron after the four views, a 36px target; the top bar has the recording's minutes. */
+@media (max-width: 760px) {
+  .rc-rec-btn { height: 36px; min-width: 44px; justify-content: center; gap: 2px; padding: 0 4px 0 6px; }
+  .rc-rec-btn .rc-rec-dot { display: block; }
+  .rc-rec-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .rc-rec-now { display: none; }
+}
 .rc-menu { min-width: 200px; left: auto; right: 0; top: calc(100% + 6px); transform-origin: top right; }
 .rc-mark { flex: none; stroke: var(--text-3); fill: var(--text-3); }
 .rc-mark :is(circle, path)[fill="none"] { fill: none; }

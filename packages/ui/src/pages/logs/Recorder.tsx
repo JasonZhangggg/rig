@@ -67,9 +67,9 @@ type MarkKind = "rec" | "wait" | "done" | "stop";
 const markWords: Record<MarkKind, string> = { rec: "Recording", wait: "Waiting to start", done: "Recording done", stop: "Background log stopped" };
 
 /** The symbols: a small red dot only for a recording that's running. */
-function Mark({ kind }: { kind: MarkKind }) {
+function Mark({ kind, quiet }: { kind: MarkKind; /** Beside words that already say it. */ quiet?: boolean }) {
   return (
-    <svg className={`rc-mark ${kind}`} viewBox="0 0 16 16" width="16" height="16" role="img" aria-label={markWords[kind]}>
+    <svg className={`rc-mark ${kind}`} viewBox="0 0 16 16" width="16" height="16" {...(quiet ? { "aria-hidden": true } : { role: "img", "aria-label": markWords[kind] })}>
       {kind === "rec" && <circle cx="8" cy="8" r="4" />}
       {kind === "wait" && <circle cx="8" cy="8" r="4" fill="none" strokeWidth="1.6" />}
       {kind === "done" && <circle cx="8" cy="8" r="4" />}
@@ -80,9 +80,12 @@ function Mark({ kind }: { kind: MarkKind }) {
 
 const lengths = [15, 30, 60];
 
-/** Record, with a menu of how long, at the end of the Logs views row. Recordings only: the background log has its own switch. */
-export function RecordMenu({ reason, primary }: { reason: string; /** Drawn as the view's one filled button. */ primary?: boolean }) {
-  const { startRecording, toast } = useActions();
+/**
+ * Record, with a menu of how long, at the end of the Logs views row. Recordings only: the background log has its own
+ * switch. While one waits or runs, the same place says so and opens it, so the row never changes shape.
+ */
+export function RecordMenu({ reason }: { reason: string }) {
+  const { startRecording, toast, openRecording } = useActions();
   const { active } = useMyRecording();
   const rec = useRecorder();
   // On this PC, where the background log can run but is off: recordings are kept by it, so Record asks to turn it on first.
@@ -104,12 +107,14 @@ export function RecordMenu({ reason, primary }: { reason: string; /** Drawn as t
     startRecording(m, reason).catch((e: unknown) => toast(`Couldn't start recording. ${e instanceof Error ? e.message : ""}`.trim())).finally(() => setStarting(false));
   };
   const turnOn = () => void rec?.turnOn().catch((e: unknown) => toast(`Couldn't turn on the background log. ${e instanceof Error ? e.message : String(e)} Try again, and choose Yes if Windows asks for permission.`.replace(/\s+/g, " ").trim()));
-  // One at a time: while one waits or runs, the sidebar line has it, with Stop.
-  if (active && !starting) return null;
+  // One at a time: while one waits or runs, its place says how long is left and opens it; the sidebar line has Stop.
+  if (active && !starting) return <RecordingNow r={active} onOpen={() => openRecording(active.id)} />;
   return (
     <div className="rc-rec-menu" ref={box}>
-      <button type="button" className={`rc-rec-btn${primary ? " btn primary sm" : ""}`} aria-haspopup="menu" aria-expanded={open} disabled={starting} onClick={() => setOpen(!open)}>
-        {starting ? "Starting…" : "Record"}
+      <button type="button" className="rc-rec-btn" aria-haspopup="menu" aria-expanded={open} disabled={starting} onClick={() => setOpen(!open)}>
+        {/* On a phone the word steps aside for a dot, so Record fits after the four views. */}
+        <svg className="rc-rec-dot" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" strokeWidth="1.6" /><circle cx="8" cy="8" r="2.5" fill="currentColor" /></svg>
+        <span className="rc-rec-word">{starting ? "Starting…" : "Record"}</span>
         <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="m6 8 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
       {open && (
@@ -129,6 +134,13 @@ export function RecordMenu({ reason, primary }: { reason: string; /** Drawn as t
       )}
     </div>
   );
+}
+
+/** Where Record was, while a recording waits or runs: how long is left, and a way to it. */
+function RecordingNow({ r, onOpen }: { r: RecordingInfo; onOpen: () => void }) {
+  const now = useNow(r.state === "recording");
+  const text = r.state === "recording" ? `Recording, ${leftOf(r, now)} min left` : "Waiting to start";
+  return <button type="button" className="rc-rec-now" onClick={onOpen}><Mark kind={r.state === "recording" ? "rec" : "wait"} quiet />{text}</button>;
 }
 
 /** Minutes left on a recording, at least one while it runs. */

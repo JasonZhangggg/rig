@@ -4,7 +4,7 @@ import { ChartNote } from "../../chart";
 import { Icon } from "../../components/common";
 import { useActions, useAppSelector, useData, useHistory, useHistoryRead, useStillPC, useUI } from "../../state";
 import { useOpenLog } from "../Logs";
-import { LogsHead, ViewRecord } from "./Head";
+import { LogsHead } from "./Head";
 import { AllSensors, type Band } from "./Lanes";
 import { LoadFailed } from "./LoadFailed";
 import { WeekStory } from "./Story";
@@ -193,7 +193,6 @@ function ReadingsView() {
               <span><b>All sensors</b></span><i />
             </button>
           )}
-          <ViewRecord />
         </div>
         {!story && <div className="rc-day rd-head">
           {dayInfo && <button type="button" className="btn ghost sm icon" aria-label="Day before" disabled={pick >= days.length - 1} onClick={() => setPick(pick + 1)}><Icon d="M12 4 6 10l6 6" /></button>}
