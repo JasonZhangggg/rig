@@ -24,6 +24,7 @@ export const ManualsTab = memo(function ManualsTab() {
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const { hits, error } = useManualSearch(q);
+  const none = `No page mentions "${q.trim()}". Try other words, or ask Rig.`;
   const rows = state.manuals ? manualRows(pc, state) : [];
   const ready = state.manuals?.filter((m) => m.indexed).length ?? 0;
   const laptop = pc.kind === "laptop";
@@ -38,11 +39,13 @@ export const ManualsTab = memo(function ManualsTab() {
             placeholder={ready ? (laptop ? 'Search manuals, like "battery"' : 'Search manuals, like "front panel"') : "Search the manuals"} aria-label="Search the manuals" />
         </div>
         {q.trim().length >= 2 && (
-          <div className="mt-results" role="region" aria-live="polite" aria-label="Pages that match">
+          // A screen reader hears how many pages match, in one line that stays put, not every snippet each time the list changes.
+          <div className="mt-results" role="region" aria-label="Pages that match">
+            <p className="sr-only" role="status">{error ?? (hits == null ? "Searching…" : !hits.length ? none : hits.length === 1 ? "1 page matches" : `${hits.length} pages match`)}</p>
             {error ? <p className="callout warn">{error}</p>
-              : hits == null ? <p className="muted" role="status">Searching…</p>
+              : hits == null ? <p className="muted">Searching…</p>
               : hits.length ? <HitList hits={hits} onOpen={(h) => openManual(h.manualId, h.page)} />
-              : <p className="muted">No page mentions "{q.trim()}". Try other words, or ask Rig.</p>}
+              : <p className="muted">{none}</p>}
           </div>
         )}
         {state.manuals == null ? <p className="muted" role="status">Loading manuals…</p> : (

@@ -337,3 +337,15 @@ describe("Manuals", () => {
     expect((v.getByLabelText("Page number") as HTMLInputElement).value).toBe("9");
   }, 15_000); // waits up to 6s for the streamed answer, longer than the default 5s test limit
 });
+
+describe("Manuals search", () => {
+  // The results were a live region, so a screen reader read every snippet out each time the list changed.
+  it("says how many pages match in one line, not the whole list", async () => {
+    await show("manuals");
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Search the manuals" }), { target: { value: "front panel" } });
+    const results = await screen.findByRole("region", { name: "Pages that match" });
+    await within(results).findAllByRole("button", { name: /Page \d+/ });
+    expect(results.closest("[aria-live]")).toBeNull();
+    expect(within(results).getByRole("status").textContent).toMatch(/^\d+ pages? match(es)?$/);
+  });
+});
