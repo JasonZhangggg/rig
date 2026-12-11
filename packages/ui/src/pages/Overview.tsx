@@ -339,7 +339,7 @@ export function Overview() {
       {/* While customizing, the bar takes the greeting's place at the top and stays there as the page scrolls. */}
       {editing && (
         <div className="dash-top">
-          <div className="dash-bar tone-dark" role="toolbar" aria-label="Customize Home">
+          <div className="dash-bar" role="toolbar" aria-label="Customize Home">
             <p><b>Customizing Home</b><span>{list ? "Use the arrows on a widget to move it up or down." : "Drag widgets to move them and pull an edge to resize, or use a widget's options."}</span></p>
             <div className="dash-bar-tools">
               <button type="button" ref={barAdd} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "add"} onClick={(e) => toggle("add", e.currentTarget)}>Add widget{hidden.length > 0 && <em>{hidden.length}</em>}</button>
@@ -387,7 +387,7 @@ export function Overview() {
         <div className="dash-dock-in">
           {undoNote && (
             <div
-              className="dash-toast tone-dark" key={undoNote.n}
+              className="dash-toast" key={undoNote.n}
               onPointerEnter={() => setHolding(true)} onPointerLeave={() => setHolding(false)}
               onFocus={() => setHolding(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHolding(false); }}
             >

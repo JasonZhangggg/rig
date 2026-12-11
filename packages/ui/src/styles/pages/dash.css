@@ -192,10 +192,10 @@
 .dash-dock-in > * { pointer-events: auto; }
 .dash-toast {
   display: flex; align-items: center; gap: 12px; max-width: min(560px, 100%); padding: 6px 6px 6px 14px; border-radius: calc(var(--r-sm) + 2px);
-  box-shadow: var(--shadow-lg); color: var(--text); font-size: 13px; font-weight: 500; animation: dash-rise .2s var(--ease-out) both;
+  background: var(--raised, var(--surface)); box-shadow: 0 0 0 1px var(--line), var(--shadow-lg); color: var(--text); font-size: 13px; font-weight: 500; animation: dash-rise .2s var(--ease-out) both;
 }
 .dash-toast span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dash-toast button { flex: none; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text); font: 500 13px var(--font); cursor: pointer; }
+.dash-toast button { flex: none; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--accent); font: 600 13px var(--font); cursor: pointer; }
 @keyframes dash-rise { from { opacity: 0; transform: translateY(14px) scale(.97); } }
 
 /* The customize bar: at the top, over the greeting it stands in for, and stuck there as the page scrolls. It comes before
@@ -204,7 +204,7 @@
 .f-home > :not(.f-head, .dash-top) { order: 2; }
 .dash-bar {
   position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 8px 6px;
-  padding: 8px 8px 8px 16px; border-radius: var(--r); box-shadow: var(--shadow-lg), 0 0 0 1px color-mix(in srgb, var(--on-graphite) 6%, transparent);
+  padding: 8px 8px 8px 16px; border-radius: var(--r); background: var(--raised, var(--surface)); box-shadow: 0 0 0 1px var(--line), var(--shadow-lg);
   animation: dash-drop .26s var(--ease-out) both;
 }
 .dash-bar p { flex: 1; min-width: 0; display: grid; gap: 1px; margin-right: 16px; color: var(--text-2); font-size: 12px; font-weight: 400; line-height: 1.35; }
@@ -238,13 +238,10 @@
 .dbtn:disabled { opacity: .45; cursor: default; }
 .dbtn.primary { padding: 0 16px; border-radius: var(--r-btn); background: var(--accent); color: var(--accent-text); font-weight: 600; }
 .dbtn.quiet { color: var(--text-2); }
-/* On the dark Customize bar the one filled button turns light. */
-.tone-dark .dbtn.primary { background: var(--text); color: var(--graphite); }
 .dbtn em { min-width: 14px; height: 18px; padding: 0; display: grid; place-items: center; background: none; color: var(--text-3); font-size: 12px; font-style: normal; font-variant-numeric: tabular-nums; }
 @media (hover: hover) and (pointer: fine) {
   .dbtn:not(:disabled):not(.primary):hover { background: var(--hover); color: var(--text); }
   .dbtn.primary:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
-  .tone-dark .dbtn.primary:not(:disabled):hover { background: var(--paper); }
 }
 
 .dash-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 32px; border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--line); }
