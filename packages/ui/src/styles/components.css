@@ -322,21 +322,21 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 /* On a phone the two closing buttons stay together, and Ask goes under them. */
 @media (max-width: 560px) { .su-ask { order: 3; } }
 .toast {
-  position: fixed; z-index: 60; bottom: max(24px, env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
+  /* Centred on the page beside the sidebar, not on the whole window. */
+  position: fixed; z-index: 60; bottom: max(24px, env(safe-area-inset-bottom, 0px)); left: calc(50% + var(--page-mid, 0px)); transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 6px 6px 18px; border-radius: var(--r-menu);
-  background: var(--graphite); color: var(--on-graphite); box-shadow: var(--shadow-lg); font-size: 13px;
+  /* Raised like the menus and panels: a card over the page, not a slab laid on it. */
+  background: var(--raised, var(--surface)); color: var(--text); box-shadow: 0 0 0 1px var(--line), var(--shadow-lg); font-size: 13px;
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
-:root[data-theme="dark"] .toast { background: var(--primary); color: var(--primary-text); }
 .toast { width: max-content; max-width: min(560px, calc(100vw - 32px)); }
 .toast > span { line-height: 1.45; }
 /* With no button its words get the same room on both sides. */
 .toast:not(:has(.btn)) { padding-right: 18px; }
 /* Something that went wrong keeps a terracotta dot before its words, and stays until Dismiss. */
-.toast.is-error > span::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--look-on-dark); vertical-align: .08em; }
-:root[data-theme="dark"] .toast.is-error > span::before { background: var(--look); }
+.toast.is-error > span::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--look); vertical-align: .08em; }
 @starting-style { .toast { opacity: 0; transform: translate(-50%, 8px); } }
-.toast .btn { height: 32px; padding: 0 12px; border: 0; background: transparent; color: inherit; font-weight: 600; }
+.toast .btn { height: 32px; padding: 0 12px; border: 0; background: transparent; color: var(--accent); font-weight: 600; }
 .toast .btn:not(:disabled):active { background: color-mix(in srgb, currentColor 20%, transparent); }
 @media (hover: hover) and (pointer: fine) { .toast .btn:not(:disabled):hover { background: color-mix(in srgb, currentColor 14%, transparent); } }
 /* While a dialog is open the toast sits at the top, so it never covers the dialog's buttons. */
