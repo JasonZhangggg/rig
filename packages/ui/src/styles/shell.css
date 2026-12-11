@@ -4,6 +4,8 @@
 .shell-fpanel { min-height: 100vh; background: var(--ground); }
 .fp-frame {
   display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh;
+  /* The page slides sideways as the sidebar collapses or widens (Sidebar.tsx), and never widens the window as it goes. */
+  overflow-x: clip;
 }
 .shell-fpanel.mini .fp-frame { grid-template-columns: 56px minmax(0, 1fr); }
 /* Half the sidebar: what a note fixed to the window moves by to sit in the middle of the page. */
@@ -119,6 +121,12 @@
   .shell-fpanel.mini .sh-menu { width: 232px; right: auto; transform-origin: top left; }
 }
 
+/* As the sidebar widens, its words come in just behind the page making room for them. */
+@keyframes label-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .shell-fpanel[data-slide="wide"] :is(.fp-brand-txt, .fp-item span, .fp-item kbd, .fp-label, .fp-setup, .fp-me b, .fp-me small, .fp-me-caret, .fp-rec) { animation: label-in 140ms 80ms var(--ease-out) backwards; }
+}
+
 @media (hover: hover) and (pointer: fine) {
   :is(.fp-brand-btn, .fp-me, .fp-close, .fp-menu-btn):hover { background: var(--hover); }
   .fp-collapse:hover { background: var(--hover); color: var(--text); }
@@ -231,7 +239,12 @@ button.fp-rec-txt { cursor: pointer; }
    you're on takes a soft grey fill with no lift, its icon in ink. Labels are faint. */
 @media (min-width: 761px) {
   /* The frame takes the sidebar's tone, so it runs the full height of a long page; the page lies white over it. */
-  .fp-frame { background: color-mix(in srgb, var(--text) 2.5%, var(--ground)); }
+  .fp-frame { --side-bg: color-mix(in srgb, var(--text) 2.5%, var(--ground)); background: var(--side-bg); }
+  /* While the page slides, the sidebar keeps its tone and edge over it and the page's white fills the rest, so the
+     page reads as one sheet moving under a sidebar that has already changed. */
+  .shell-fpanel[data-slide] .fp-frame { background: var(--ground); }
+  .shell-fpanel[data-slide] .fp-side { background: var(--side-bg); box-shadow: inset -1px 0 0 var(--hair); }
+  .shell-fpanel[data-slide] .fp-main { box-shadow: none; }
   .fp-main { background: var(--ground); box-shadow: -1px 0 0 var(--hair); }
   .fp-main { padding-left: 28px; }
 }

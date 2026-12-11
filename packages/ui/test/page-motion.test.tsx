@@ -98,3 +98,39 @@ describe("arriving on a page", () => {
     expect(arriving()).toBe(false);
   });
 });
+
+describe("collapsing the sidebar", () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); delete (HTMLElement.prototype as Partial<HTMLElement>).animate; });
+
+  it("slides the page to its new place on a click, and moves it at once by keyboard", async () => {
+    // The browser reports the sidebar's new width once it's laid out; here, its width in each layout.
+    const resized: (() => void)[] = [];
+    vi.stubGlobal("ResizeObserver", class { constructor(f: () => void) { resized.push(f); } observe() {} unobserve() {} disconnect() {} });
+    const rect = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (!this.classList.contains("fp-side")) return rect.call(this);
+      const width = document.querySelector(".shell-fpanel.mini") ? 56 : 240;
+      return { width, height: 0, top: 0, left: 0, right: width, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    const slides: Keyframe[][] = [];
+    HTMLElement.prototype.animate = function (this: HTMLElement, k: Keyframe[] | PropertyIndexedKeyframes | null) {
+      if (this.id === "main") slides.push(k as Keyframe[]);
+      return { cancel() {}, playState: "finished" } as unknown as Animation;
+    };
+    location.hash = "changes";
+    render(<RigApp client={new DemoClient()} />);
+    const collapse = await screen.findByRole("button", { name: "Collapse sidebar" });
+    fireEvent.pointerDown(collapse);
+    fireEvent.click(collapse);
+    act(() => resized.forEach((f) => f()));
+    // The page starts where it was, 184px to the right, and slides to its new place.
+    expect(slides).toEqual([[{ transform: "translateX(184px)" }, { transform: "none" }]]);
+    const expand = screen.getByRole("button", { name: "Expand sidebar" });
+    expand.focus();
+    fireEvent.keyDown(expand, { key: "Enter" });
+    fireEvent.click(expand);
+    act(() => resized.forEach((f) => f()));
+    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeTruthy();
+    expect(slides).toHaveLength(1);
+  });
+});

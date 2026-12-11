@@ -81,3 +81,13 @@ describe("starting up", () => {
     expect(ms(d.animation)).toBeLessThanOrEqual(200);
   });
 });
+
+describe("collapsing the sidebar", () => {
+  // The page jumped 184px in one frame as the sidebar collapsed or widened.
+  it("lets the page slide without widening the window, and brings the words in behind it", () => {
+    expect(rule(".fp-frame")["overflow-x"]).toBe("clip");
+    const [sel, d] = [...moving()].find(([s]) => s.includes('[data-slide="wide"]')) ?? [];
+    expect(sel).toMatch(/:root:not\(\[data-motion="reduce"\]\)/);
+    expect(keyframes(d.animation.split(" ")[0])).toEqual(["opacity"]);
+  });
+});

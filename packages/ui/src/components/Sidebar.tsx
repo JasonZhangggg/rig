@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent as ClickEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ClickEvent, type ReactNode, type RefObject } from "react";
 import { coveredIssues, machineWord, shownAlerts, type Route } from "@rig/core";
 import { useActions, useAlertKindsOff, useApp, useAppSelector, useMachineWord, useUI } from "../state";
 import { Icon } from "./common";
@@ -9,6 +9,8 @@ import { RecorderLine, RecordingChip } from "../pages/logs/Recorder";
 import { SettingsNav } from "../pages/settings/SettingsNav";
 import { alertIssue } from "../pages/shared";
 import { useDone } from "../pages/overview/done";
+import { pointerLed } from "../nav";
+import { reducedMotion } from "../appearance";
 
 // Settings isn't here: it opens from the account menu at the bottom.
 /** What kind of PC it is, to follow its name after a comma: "Atlas, desktop", "Pebble, ASUS laptop". */
@@ -208,6 +210,45 @@ function usePhoneMenu() {
   return { shown, side, button, show, close, pick, closeThen };
 }
 
+/** How long the page takes to slide to its new place when the sidebar collapses or widens. */
+const SLIDE_MS = 220;
+
+/**
+ * Collapsing or widening the sidebar slides the page from where it was to its new place, instead of jumping 184px in
+ * one frame. The new width is read once it's laid out and before it's painted, so the page never shows at its new
+ * place first. Only the page moves, never its width, so nothing on it (the 3D view) lays out again as it goes. Not
+ * for the keyboard, and not with reduced motion.
+ */
+function useSlide(mini: boolean, side: RefObject<HTMLElement>) {
+  const shell = useRef<HTMLDivElement>(null);
+  const main = useRef<HTMLElement>(null);
+  const miniNow = useRef(mini);
+  miniNow.current = mini;
+  useEffect(() => {
+    const s = side.current, m = main.current, box = shell.current;
+    if (!s || !m || !box || typeof ResizeObserver !== "function") return;
+    let width = s.getBoundingClientRect().width, was = miniNow.current;
+    let run: Animation | null = null;
+    const watch = new ResizeObserver(() => {
+      const now = s.getBoundingClientRect().width, moved = was !== miniNow.current;
+      // A slide still going starts the next one from where the page is.
+      const at = run?.playState === "running" ? new DOMMatrix(getComputedStyle(m).transform).m41 : 0;
+      const dx = width - now + at;
+      width = now;
+      was = miniNow.current;
+      if (!moved || !dx || !m.animate || !pointerLed() || reducedMotion()) return;
+      run?.cancel();
+      box.dataset.slide = miniNow.current ? "narrow" : "wide";
+      const a = m.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: SLIDE_MS, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
+      a.onfinish = a.oncancel = () => { if (run === a) { run = null; delete box.dataset.slide; } };
+      run = a;
+    });
+    watch.observe(s);
+    return () => { watch.disconnect(); run?.cancel(); };
+  }, [side]);
+  return { shell, main };
+}
+
 export function Sidebar({ children }: { children: ReactNode }) {
   const { set } = useActions();
   const ui = useUI();
@@ -228,6 +269,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
   const hint = useHint("right");
   const named = (name: string, spoken = name) => (mini ? { "aria-label": spoken, ...hint.on(name) } : {});
   const unseen = changes === 1 ? "1 change you haven't seen" : `${changes} changes you haven't seen`;
+  const slide = useSlide(mini, phone.side);
   // Back to app goes to the page that was open before Settings.
   const lastPage = useRef<Route>("overview");
   if (!onSettings && ui.route !== "signin") lastPage.current = ui.route;
@@ -250,7 +292,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
   const count = (r: Route) => r === "overview" && warn > 0 ? <em className="fp-count">{warn}</em>
     : r === "changes" && changes > 0 ? <em className="fp-count" {...(mini ? {} : hint.on(unseen))}>{changes}</em> : null;
   return (
-    <div className={`shell-fpanel${mini ? " mini" : ""}`} data-reveal={reveal ? "" : undefined} onAnimationEnd={(e) => { if (e.animationName === "shell-in") setReveal(false); }}>
+    <div ref={slide.shell} className={`shell-fpanel${mini ? " mini" : ""}`} data-reveal={reveal ? "" : undefined} onAnimationEnd={(e) => { if (e.animationName === "shell-in") setReveal(false); }}>
       {/* The page is a route in the hash, so the link moves focus itself rather than change the hash. */}
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to the page</a>
       <div className="fp-frame">
@@ -310,7 +352,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
         </nav>
         {hint.node}
         {/* Every page is the one white panel: Home's tiles sit on it like any other page's sections. */}
-        <main className="fp-main" id="main" tabIndex={-1}>{children}</main>
+        <main ref={slide.main} className="fp-main" id="main" tabIndex={-1}>{children}</main>
       </div>
     </div>
   );
