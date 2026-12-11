@@ -38,7 +38,11 @@
 .gm-recent-name { overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .gm-hot { color: var(--look-text); font-weight: 500; white-space: nowrap; }
 
-.gm-empty { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; padding: 28px 0 0; }
+.gm-empty { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; }
+/* Past the page's card padding (components.css), which opens a card on a label rather than a heading. */
+.fp-main .card.gm-empty { padding: 28px 20px 24px; }
+/* Its ghost button's words line up with the sentence over it. */
+.gm-empty .gm-actions > .btn.ghost:first-child { margin-left: calc(-1 * var(--hang)); }
 .gm-empty-list { display: flex; flex-direction: column; gap: 12px; padding-left: 28px; border-left: 1px solid var(--line); }
 .gm-empty-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .gm-empty-list li { display: flex; flex-direction: column; gap: 2px; }
@@ -70,7 +74,8 @@
 .gm-sessions .chart { height: 240px; }
 
 @media (max-width: 860px) {
-  .gm-empty { grid-template-columns: minmax(0, 1fr); padding: 22px 0 0; }
+  .gm-empty { grid-template-columns: minmax(0, 1fr); }
+  .fp-main .card.gm-empty { padding: 22px 20px 20px; }
   .gm-empty-list { padding: 22px 0 0; border-left: 0; border-top: 1px solid var(--line); }
   .gm-row { grid-template-columns: 28px minmax(0, 1fr) 16px; gap: 6px 12px; }
   .gm-hours, .gm-temp { grid-column: 2; }
