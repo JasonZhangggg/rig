@@ -230,8 +230,11 @@
 .activity-mark { flex: none; width: 14px; height: 14px; margin-top: 2px; }
 .activity-spin { box-sizing: border-box; border: 1.6px solid var(--line-strong); border-top-color: var(--text); border-radius: 50%; animation: rig-spin .8s linear infinite; }
 .activity.working { padding: 5px 0; }
-.activity.working li:not(.now) { animation: activity-in .25s var(--ease-out); }
-@keyframes activity-in { from { opacity: 0; transform: translateY(3px); } }
+/* A step fades up once, as it arrives. It doesn't fade again when it turns done: only its spinner gives way to a tick. */
+.activity.working li { animation: activity-in .22s var(--ease-out) backwards; }
+@keyframes activity-in { from { opacity: 0; transform: translateY(4px); } }
+.activity.working .activity-mark:not(.activity-spin) { animation: tick-in .16s var(--ease-out); }
+@keyframes tick-in { from { opacity: 0; transform: scale(.6); } }
 .activity.record { margin-bottom: -4px; }
 .activity.record summary {
   display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: -4px -8px; padding: 4px 8px; border-radius: var(--r-sm);
@@ -245,7 +248,7 @@
 .activity.record .activity-list { margin: 4px 0 2px; padding-left: 2px; border-left: 0; }
 @media (hover: hover) and (pointer: fine) { .activity.record summary:hover { background: var(--surface-2); color: var(--text); } }
 @media (prefers-reduced-motion: reduce) {
-  .activity-spin, .activity.working li { animation: none; }
+  .activity-spin, .activity.working li, .activity.working .activity-mark { animation: none; }
   .activity-chev { transition: none; }
 }
 

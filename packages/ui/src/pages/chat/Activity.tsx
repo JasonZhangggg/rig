@@ -20,11 +20,13 @@ export function Activity({ steps, live, written }: { steps?: ActivityStep[]; liv
   const newest = steps[steps.length - 1];
   // The newest step is going on until words come after it.
   const busy = live && newest.at >= written;
+  // Keyed by each step's place in the whole answer, so only a step that just came mounts (and fades in), even once
+  // the oldest have scrolled out of the newest few.
   const list = (shown: ActivityStep[], label?: string) => (
     <ol className="activity-list" aria-label={label}>
-      {shown.map((s, i) => {
+      {shown.map((s) => {
         const now = busy && s === newest;
-        return <li key={i} className={now ? "now" : undefined} aria-current={now ? "step" : undefined}>{now ? <Spin /> : <Tick />}<span>{s.text}</span></li>;
+        return <li key={steps.indexOf(s)} className={now ? "now" : undefined} aria-current={now ? "step" : undefined}>{now ? <Spin /> : <Tick />}<span>{s.text}</span></li>;
       })}
     </ol>
   );
