@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSP
 import { findReadings, machineWord, sensorGroups, type PartsView, type Recorded, type RecordedPoint, type SensorType } from "@rig/core";
 import { useScrub, useTip, type TipContent } from "../../components/Tip";
 import { useTemp } from "../../state";
-import { clock, clockSec } from "./words";
+import { clock, clockSec, momentText } from "./words";
 import { dateText } from "../../dateText";
 import { PartSummary, partLines, type Device } from "./PartSummary";
 
@@ -386,8 +386,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
   useGlide(ref, { on: !!live, t0, t1, drawnAt: end, win, l: pad.l, iw }, view);
   const shown = marks.filter((m) => m.t >= t0 && m.t <= t1);
   // A moment on the chart, as precise as its span needs: seconds over a few minutes, the day too over more than a day.
-  const whenAt = (t: number) => (t1 - t0 < 30 * 60_000 ? clockSec(t) : t1 - t0 <= 864e5 ? clock(t) : dateText(new Date(t), { weekday: "short", hour: "numeric", minute: "2-digit" }));
-  const long = t1 - t0 > 864e5;
+  const whenAt = (t: number) => momentText(t, t1 - t0);
   // The arrow keys step the crosshair a reading at a time (ten at a time with Shift), as the pointer moves it; Escape
   // or leaving the chart lets go.
   const onKey = (li: number) => (e: KeyEvent<SVGSVGElement>) => {
@@ -476,7 +475,11 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
         <g clipPath={live ? `url(#${clip}-${key})` : undefined}>
           {ticksFor(live ? t0 - (t1 - t0) / 10 : t0, t1, iw, live).map((t) => <text key={t} x={x(t)} y={14} data-t={live ? t : undefined} className="chart-tick" textAnchor="middle">{live ? (t1 - t0 > 5 * 60_000 ? clock(t) : clockSec(t)).replace(/\s?[AP]M$/i, "") : tickLabel(t, t1 - t0)}</text>)}
         </g>
-        {at && mine && <g className="ln-when" transform={`translate(${atX},0)`} data-t={glide}><rect x={long ? -52 : -42} y={0} width={long ? 104 : 84} height={20} rx={10} /><text x={0} y={14} textAnchor="middle">{whenAt(at.t)}</text></g>}
+        {at && mine && (() => {
+          // The pill fits its words, at least as wide as a clock time, so it doesn't change size as it moves along a day.
+          const said = whenAt(at.t), pw = Math.max(84, Math.ceil(said.length * 6.4 + 20));
+          return <g className="ln-when" transform={`translate(${atX},0)`} data-t={glide}><rect x={-pw / 2} y={0} width={pw} height={20} rx={10} /><text x={0} y={14} textAnchor="middle">{said}</text></g>;
+        })()}
       </svg>
   );
   // Pointing at a row, or picking rows out, draws their lines over the others.

@@ -4,8 +4,7 @@ import { useTip, type TipContent } from "../../components/Tip";
 import { useTemp } from "../../state";
 import { ASLEEP, bandAt, batteryWord } from "../overview/PartByPart";
 import { value } from "./Lanes";
-import { clock, clockSec } from "./words";
-import { dateText } from "../../dateText";
+import { momentText } from "./words";
 
 /** The unit Home's part-by-part list keeps for each kind of reading, so a usual band is only borrowed when it matches. */
 const UNIT: Partial<Record<SensorType, string>> = { temperature: "temp", load: "percent", fan: "rpm" };
@@ -131,7 +130,7 @@ function stateWord(l: PartLine): { text: string; look?: boolean; quiet?: boolean
 export function PartSummary({ lines, span, live, device, onPick }: { lines: PartLine[]; span: number; live?: boolean; device?: Device; onPick: (id: string) => void }) {
   const temp = useTemp();
   const said = (l: PartLine, v: number) => value(temp, l.type, v);
-  const when = (t: number) => (span <= 30 * 60_000 ? clockSec(t) : span <= 864e5 ? clock(t) : dateText(new Date(t), { weekday: "short", hour: "numeric", minute: "2-digit" }));
+  const when = (t: number) => momentText(t, span);
   const range = (l: PartLine, a: number, b: number) => (Math.round(a) === Math.round(b) ? said(l, b) : `${said(l, a)} to ${said(l, b)}`);
   const t = useTip();
   const limitWords = (d: number) => {
