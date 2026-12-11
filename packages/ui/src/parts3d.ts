@@ -251,9 +251,10 @@ function pipes(paths: THREE.Vector3[][], r: number, mat: THREE.Material) {
   const geos: THREE.BufferGeometry[] = [];
   for (const p of paths) {
     const curve = new THREE.CatmullRomCurve3(p, false, "centripetal");
-    geos.push(new THREE.TubeGeometry(curve, Math.max(16, p.length * 10), r, 12, false).toNonIndexed());
+    // A pipe is thin on screen even close up: ten sides and six steps between bends look as round as more.
+    geos.push(new THREE.TubeGeometry(curve, Math.max(12, p.length * 6), r, 10, false).toNonIndexed());
     for (const end of [p[0], p[p.length - 1]]) {
-      const cap = new THREE.SphereGeometry(r, 12, 6).toNonIndexed();
+      const cap = new THREE.SphereGeometry(r, 10, 5).toNonIndexed();
       cap.translate(end.x, end.y, end.z);
       geos.push(cap);
     }
@@ -287,7 +288,7 @@ export interface FanLook {
 /** Blades as one mesh: each a pitched, swept, slightly cupped surface. */
 function bladesGeometry(n: number, r0: number, r1: number, depth: number, sweep: number, fill: number, roundTip: boolean) {
   // Rows from root to tip, closer together toward the tip, where the edge curves most and the tip rounds off.
-  const NR = 16, NC = 6;
+  const NR = 12, NC = 4;
   const pos: number[] = [], idx: number[] = [];
   for (let b = 0; b < n; b++) {
     const base = (b / n) * Math.PI * 2, start = pos.length / 3;
@@ -341,7 +342,7 @@ export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
     const frameMat = kit.M(look.frame, { rough: 0.55, metal: 0.05 });
     const flange = () => {
       const s = roundRect(fw, fh, size * 0.07);
-      s.holes.push(circle(R));
+      s.holes.push(circle(R, 0, 0, 48));
       const c = size * 0.058;
       for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) s.holes.push(circle(size * 0.022, sx * (fw / 2 - c), sy * (fh / 2 - c), 12));
       return new THREE.ExtrudeGeometry(s, { depth: ft, bevelEnabled: false, curveSegments: 8 });
@@ -380,14 +381,18 @@ export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
       g.add(s);
     }
     if (look.rgb) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(R + size * 0.012, size * 0.01, 8, 96), kit.M(look.rgb, { emissive: look.rgb, ei: 1.6 }));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(R + size * 0.012, size * 0.01, 6, 64), kit.M(look.rgb, { emissive: look.rgb, ei: 1.6 }));
       ring.position.z = thick / 2 + 0.001;
       g.add(ring);
     }
   }
   const rotor = new THREE.Group();
-  const hubMat = kit.M(look.hub ?? look.blade, { rough: 0.5 });
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(hubR, hubR * 1.02, thick * 0.62, 32), hubMat);
+  // Both faces, like the blades, so a hub in the blades' color is one shape with them.
+  const hubMat = kit.M(look.hub ?? look.blade, { rough: 0.5, side: THREE.DoubleSide });
+  const hubGeo = new THREE.CylinderGeometry(hubR, hubR * 1.02, thick * 0.62, 32);
+  // Without a picture on it, it needs no texture coordinates; the blades have none, and shapes join only alike.
+  hubGeo.deleteAttribute("uv");
+  const hub = new THREE.Mesh(hubGeo, hubMat);
   hub.rotation.x = Math.PI / 2;
   hub.position.z = thick * 0.08;
   rotor.add(hub);

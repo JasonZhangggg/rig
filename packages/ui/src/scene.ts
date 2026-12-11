@@ -81,6 +81,8 @@ export interface PCScene {
 type Vec3 = [number, number, number];
 interface Entry { obj: THREE.Object3D; partId: string; fadeWhenExploded?: boolean }
 interface Label { anchor: THREE.Object3D; hidden: boolean }
+/** Shapes with no depth, which need no outline. */
+const FLAT = new Set(["PlaneGeometry", "CircleGeometry", "RingGeometry", "ShapeGeometry"]);
 /** The camera's vertical field of view on a landscape stage, in degrees. */
 const BASE_FOV = 32;
 
@@ -825,10 +827,19 @@ export function createScene(
     contact.position.set(mid.x, sy + 0.001, mid.z);
     (contact.material as THREE.MeshBasicMaterial).opacity = Math.min(0.9, (th.shadow ?? 0.3) * 1.5);
     contact.visible = !!th.transparent;
-    // Only the PC's own parts get outlines; the stage, shadows and halos stay clean.
+    // Only the PC's own parts get outlines; the stage, shadows and halos stay clean. A flat sheet (a printed label, a
+    // vent, the board's print) gets none either: its outline is the same sheet turned away from the camera, a draw call
+    // that shows nothing from the front and a dark patch from behind.
+    const flatOnly = new Map<THREE.Material, boolean>();
     scene.traverse((o) => {
-      if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (!m.userData?.outlineParameters) m.userData.outlineParameters = { visible: false };
+      if (!(o instanceof THREE.Mesh)) return;
+      const flat = FLAT.has(o.geometry.type);
+      for (const m of [o.material].flat()) {
+        if (!m.userData?.outlineParameters) m.userData.outlineParameters = { visible: false };
+        flatOnly.set(m, (flatOnly.get(m) ?? true) && flat);
+      }
     });
+    for (const [m, flat] of flatOnly) if (flat && m.userData.outlineParameters.visible !== false) m.userData.outlineParameters = { ...m.userData.outlineParameters, visible: false };
     keepPart(fade.kept);
     applyHighlights();
     applyExplode(true);
@@ -1186,16 +1197,22 @@ export function createScene(
   }
 
   // ---------- labels ----------
-  let labelFrame = 0;
-  const _a = new THREE.Vector3(), _l = new THREE.Vector3(), _s = new THREE.Vector3();
+  let labelFrame = 0, lookedAt = -Infinity;
+  const _a = new THREE.Vector3(), _l = new THREE.Vector3(), _s = new THREE.Vector3(), lookedFrom = new THREE.Vector3(Infinity, 0, 0);
   const occluder = new THREE.Raycaster();
+  /** The cards over the view, measured when the anchors are looked at again or a card changes size, not every frame. */
+  let clear: ReturnType<typeof clearBoxes>, clearStale = true;
 
   function layoutLabels() {
     const all = state.solo ? [] : Object.entries(state.labels);
     if (!stageW) return;
     const w = stageW, h = stageH;
-    // Every few frames, anchors behind something solid get a hollow dot.
-    const look = labelFrame++ % 6 === 0;
+    // Anchors behind something solid get a hollow dot. Finding them casts a ray through the PC for each, so it's done
+    // every few frames while the view moves a fair way, and otherwise about twice a second.
+    const since = labelFrame++ - lookedAt;
+    const look = since >= 12 || (since >= 3 && camera.position.distanceToSquared(lookedFrom) > 0.09);
+    if (look) { lookedAt = labelFrame - 1; lookedFrom.copy(camera.position); }
+    if (look || clearStale) { clear = clearBoxes(); clearStale = false; }
     const points: LabelPoint[] = [];
     for (const [id, l] of all) {
       l.anchor.getWorldPosition(_a);
@@ -1213,7 +1230,7 @@ export function createScene(
       const x = (_s.x + 1) / 2 * w, y = (1 - _s.y) / 2 * h;
       points.push({ id, x, y, behind: l.hidden, off: _s.z > 1 || x < -0.05 * w || x > 1.05 * w || y < -0.05 * h || y > 1.05 * h });
     }
-    labels.layout(points, { width: w, height: h, box: modelBox(w, h), hovered: state.hovered, selected: state.selected, foot, clear: clearBoxes() });
+    labels.layout(points, { width: w, height: h, box: modelBox(w, h), hovered: state.hovered, selected: state.selected, foot, clear });
     for (const f of watchers) f(points);
   }
   const watchers = new Set<(points: LabelPoint[]) => void>();
@@ -1225,7 +1242,7 @@ export function createScene(
   // Cards the page lays over the view (marked data-stage-clear), such as the picked issue, in the view's px. A card that
   // changes size, as when it pages to a longer one, lays the labels out again.
   let clearCards: HTMLElement[] = [];
-  const clearRO = new ResizeObserver(() => labelsChanged());
+  const clearRO = new ResizeObserver(() => { clearStale = true; labelsChanged(); });
   function clearBoxes() {
     const cards = [...container.closest(".stage-slot")?.parentElement?.querySelectorAll<HTMLElement>("[data-stage-clear]") ?? []];
     if (cards.length !== clearCards.length || cards.some((c, i) => c !== clearCards[i])) {
@@ -1259,6 +1276,11 @@ export function createScene(
     const w = container.clientWidth, h = container.clientHeight;
     // Parked off screen between pages it isn't drawn, so it keeps its size: resizing reallocates every buffer, twice per page change.
     if (!w || !h || container.closest(".stage-park")) return;
+    clearStale = true;
+    // A stage that can't zoom (Home's) is never looked at closely: one and a half pixels per CSS pixel are as sharp
+    // there, and a 4K screen draws a little over half the pixels it would at two.
+    const ratio = Math.min(window.devicePixelRatio, controls.enableZoom ? 2 : 1.5);
+    if (ratio !== renderer.getPixelRatio()) { renderer.setPixelRatio(ratio); stageW = 0; }
     if (w !== stageW || h !== stageH) {
       stageW = w; stageH = h;
       renderer.setSize(w, h, false);
@@ -1480,7 +1502,11 @@ export function createScene(
     },
     resetView() { if (state.solo) focusOn(state.solo); else frame(state.exploded, false); invalidate(); },
     // A stage that can't zoom (Home's) can't be moved either: it only turns.
-    setZoomable(v) { controls.enableZoom = v; controls.enablePan = v; },
+    setZoomable(v) {
+      if (v === controls.enableZoom) return;
+      controls.enableZoom = v; controls.enablePan = v;
+      resize();
+    },
     setSpin(v) {
       if (v === spin) return;
       spin = v;

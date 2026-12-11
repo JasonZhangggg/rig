@@ -5,8 +5,9 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
  * Joins a part's pieces that never move on their own into one shape per look, so the 3D PC draws a part in a few draw
  * calls instead of one for every screw, label and fin. A part still moves, fades and lights up as a whole.
  *
- * A piece that moves aside when the part opens up is joined up the same way inside itself, so it still moves as one.
- * Left as they are: a fan's rotor, which turns on its own, see-through pieces (drawn back to front), pieces many times over (already one draw call), pieces with children or
+ * A piece that moves aside when the part opens up is joined up the same way inside itself, so it still moves as one, and
+ * so is a fan's rotor, which turns on its own: its hub and blades become one shape that turns.
+ * Left as they are: see-through pieces (drawn back to front), pieces many times over (already one draw call), pieces with children or
  * anything noted on them, and mirrored pieces (baking a mirror in would turn them inside out).
  *
  * pickable holds the meshes the pointer can pick; joined pieces leave it, and the shape they make joins it. notes are the
@@ -65,8 +66,8 @@ export function mergeStatic(part: THREE.Object3D, moving: Set<THREE.Object3D>, p
   return joined;
 }
 
-/** What a piece that never moves on its own moves with: the part, or the piece that moves aside when the part opens up.
- *  Null for a piece that can't be joined. */
+/** What a piece that never moves on its own moves with: the part, or the nearest piece above it that moves by itself (a
+ *  rotor, or a piece that moves aside when the part opens up). Null for a piece that can't be joined. */
 function rootOf(o: THREE.Mesh, part: THREE.Object3D, moving: Set<THREE.Object3D>, ok: Set<string>): THREE.Object3D | null {
   if (o instanceof THREE.InstancedMesh || (o as THREE.SkinnedMesh).isSkinnedMesh || o.children.length) return null;
   if (Object.keys(o.userData).some((k) => !ok.has(k))) return null;
@@ -76,8 +77,8 @@ function rootOf(o: THREE.Mesh, part: THREE.Object3D, moving: Set<THREE.Object3D>
   if (o.matrixWorld.determinant() <= 0) return null;
   let root: THREE.Object3D | null = null;
   for (let p: THREE.Object3D | null = o; p && p !== part; p = p.parent) {
-    if (!p.visible || moving.has(p)) return null;
-    if (!root && p !== o && p.userData.open) root = p;
+    if (!p.visible || (p === o && moving.has(p))) return null;
+    if (!root && p !== o && (p.userData.open || moving.has(p))) root = p;
   }
   return root ?? part;
 }
