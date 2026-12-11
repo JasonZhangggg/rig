@@ -195,7 +195,9 @@
    Head: back to all parts, what it is, its name, its one verdict, and for some a small picture. Then three figures
    across, the tabs, and the tab's body. The big 3D view only on the board's Slots and Cables and the card's Ports. */
 .part-page { gap: 20px; }
-.part-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px 32px; padding-bottom: 4px; }
+/* Its words start at the top on every part, so All parts and the name sit at one height whether or not the part has
+   a picture beside them, and moving from part to part doesn't shift them. */
+.part-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px 32px; padding-bottom: 4px; }
 /* A part that shows its picture on some tabs keeps its row as tall as the picture on all of them. */
 .part-head.can-thumb { grid-template-rows: minmax(160px, auto); }
 .part-head-text { display: grid; gap: 6px; min-width: 0; }

@@ -1,7 +1,21 @@
 // A pass over My PC and its part pages: what someone sees there stays calm, in place, and says each thing once.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import postcss, { type Rule } from "postcss";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { N } from "../src/components/Lede";
+
+const styles = join(__dirname, "../src/styles");
+/** What a stylesheet's last plain rule for a selector sets a property to, as the page would apply it. */
+function ruled(file: string, selector: string, prop: string) {
+  let v: string | undefined;
+  postcss.parse(readFileSync(join(styles, file), "utf8")).walkDecls(prop, (d) => {
+    const rule = d.parent as Rule;
+    if (rule.type === "rule" && rule.parent?.type === "root" && rule.selectors.includes(selector)) v = d.value;
+  });
+  return v;
+}
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -38,5 +52,12 @@ describe("A live number in a sentence", () => {
     rerender(<p><N tick={87} step={3} tone="look">87°C</N></p>);
     expect(container.querySelectorAll(".live-tick")).toHaveLength(1);
     expect(container.querySelector("b.n")!.className).toContain("n-look");
+  });
+});
+
+describe("A part's head", () => {
+  it("starts its words at the top, so All parts and the name don't jump between parts with and without a picture", () => {
+    // Bottom-aligned, the words of a part with a picture sat 9 to 13 px lower than those of a part without one.
+    expect(ruled("pages/pc.css", ".part-head", "align-items")).toBe("start");
   });
 });
