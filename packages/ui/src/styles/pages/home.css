@@ -409,7 +409,8 @@
 .ev-sum { align-self: stretch; overflow: hidden; border-top: 1px solid var(--hair); color: var(--text-2); font: 600 12px/var(--foot) var(--font); font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
 .ev-day.today .ev-sum { color: var(--text); }
 .ev-sum.none { color: var(--text-3); font-weight: 400; }
-/* A narrow grid keeps its seven columns: the weekdays go to their first letter and the gutter narrows. */
+/* A narrow grid keeps its seven columns: the weekdays go to two letters, so Saturday and Sunday or Tuesday and Thursday
+   never read alike, today included (its filled date marks it), and the gutter narrows. */
 @container ev (max-width: 380px) {
   .ev { --gut: 46px; }
   .ev-wd > span { display: none; }
