@@ -33,7 +33,7 @@ const week = evenings({ 2: [session("TFT", 1, 1.5)], 6: busy });
 const days = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>(".ev-day")];
 const blocks = (day: HTMLElement) => [...day.querySelectorAll<HTMLElement>(".ev-s")];
 /** What a block shows inside it, as it reads, leaving out the words that are hidden because they don't fit. */
-const shown = (b: HTMLElement) => [...b.querySelectorAll(".ev-line:not([data-cut])")].map((l) => l.textContent);
+const shown = (b: HTMLElement) => [...b.querySelectorAll(".ev-line:not([data-cut])")].map((l) => l.textContent!.replace(/\s/g, " "));
 const heard = (day: HTMLElement) => blocks(day).map((b) => b.querySelector(".sr-only")!.textContent);
 const place = (b: HTMLElement) => ({ y: Number(b.style.getPropertyValue("--y")), h: Number(b.style.getPropertyValue("--h")) });
 /** A card's rows as they read, with the narrow space some locales put before PM as a plain one. */
@@ -68,10 +68,10 @@ describe("Evenings, a calendar week", () => {
     expect(place(blocks(days(c)[2])[0])).toEqual({ y: 1 / 7, h: 1.5 / 7 });
   });
 
-  it("names each sitting inside its block with its hours, in minutes under an hour", () => {
+  it("names each sitting inside its block with its clock and its hours, in minutes under an hour", () => {
     const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
-    expect(shown(blocks(days(c)[2])[0])).toEqual(["TFT", "1.5 h"]);
-    expect(shown(blocks(days(c)[6])[0])).toEqual(["Slay the Spire 2", "18 min"]);
+    expect(shown(blocks(days(c)[2])[0])).toEqual(["TFT", "7 PM to 8:30 PM", "1.5 h"]);
+    expect(shown(blocks(days(c)[6])[0])).toEqual(["Slay the Spire 2", "6:12 PM to 6:30 PM", "18 min"]);
     expect(c.textContent).not.toMatch(/\b0 h\b/);
   });
 
@@ -105,7 +105,7 @@ describe("Evenings, a calendar week", () => {
   // Temperatures and Day by day name today's row "Today"; Evenings does too, on its column and on its card.
   it("names the last evening Today, on its column and on its card", () => {
     const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
-    const names = days(c).map((d) => d.querySelector(".ev-name")!.textContent);
+    const names = days(c).map((d) => d.querySelector(".ev-wd")!.textContent);
     expect(names.at(-1)).toBe("Today");
     expect(names.slice(0, -1)).not.toContain("Today");
     expect(days(c)[6].classList).toContain("today");
@@ -154,9 +154,10 @@ describe("Evenings, a calendar week", () => {
 
   /**
    * Lays the blocks out where jsdom lays out nothing: every column `colH` tall, a block `w` wide and as tall as its
-   * share of the column, and a name `name(text, down)` pixels long, across or written down the block.
+   * share of the column, and a name `name(text)` pixels long, across or written down the block; every other line is
+   * `line(text)` pixels long.
    */
-  function layout(w: number, colH: number, name: (text: string) => number) {
+  function layout(w: number, colH: number, name: (text: string) => number, line: (text: string) => number = () => 30) {
     const rect = (x: number, y: number, width: number, height: number) => ({ x, y, left: x, top: y, width, height, right: x + width, bottom: y + height, toJSON() {} }) as DOMRect;
     const blockOf = (el: Element) => el.closest<HTMLElement>(".ev-s");
     const down = (el: Element) => el.closest(".ev")!.hasAttribute("data-down");
@@ -169,7 +170,7 @@ describe("Evenings, a calendar week", () => {
       // A line sits inside its block, one line of type deep.
       return down(this) ? rect(box.right - 19, box.top + 6, 15, box.height - 12) : rect(box.left + 7, box.top + 4, w - 14, 15);
     });
-    const along = (el: Element) => (el.classList.contains("name") ? name(el.textContent!) : 30);
+    const along = (el: Element) => (el.classList.contains("name") ? name(el.textContent!) : line(el.textContent!));
     vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(function (this: Element) {
       return this.classList.contains("ev-line") && !down(this) ? along(this) : 0;
     });
@@ -191,7 +192,7 @@ describe("Evenings, a calendar week", () => {
     const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
     const today = blocks(days(c)[6]);
     // "TFT" fits across its two-hour block; "Microsoft Flight Simulator 2024" is too wide, and so is its block too short.
-    expect(shown(today[3])).toEqual(["TFT", "2 h"]);
+    expect(shown(today[3])).toEqual(["TFT", "10 PM to 12 AM", "2 h"]);
     expect(shown(today[1])).toEqual([]);
     expect(c.querySelector(".ev")!.hasAttribute("data-down")).toBe(false);
   });
@@ -200,7 +201,7 @@ describe("Evenings, a calendar week", () => {
     layout(36, 700, (text) => text.length * 7);
     const c = render(<WeekCard week={evenings({ 1: [session("Baldur's Gate 3", 1, 3)], 4: [session("Cyberpunk 2077", 0.5, 4, "hot")] })} recorded name="Atlas" />).container;
     expect(c.querySelector(".ev")!.hasAttribute("data-down")).toBe(true);
-    expect(shown(blocks(days(c)[1])[0])).toEqual(["Baldur's Gate 3", "3 h"]);
+    expect(shown(blocks(days(c)[1])[0])).toEqual(["Baldur's Gate 3", "7 PM to 10 PM", "3 h"]);
   });
 
   // The names were measured before the web font arrived, in the fallback font, and never again.
@@ -214,9 +215,51 @@ describe("Evenings, a calendar week", () => {
       expect(shown(blocks(days(c)[6])[3])).toEqual([]);
       px = 7;
       await act(async () => loaded());
-      expect(shown(blocks(days(c)[6])[3])).toEqual(["TFT", "2 h"]);
+      expect(shown(blocks(days(c)[6])[3])).toEqual(["TFT", "10 PM to 12 AM", "2 h"]);
     } finally {
       delete (document as { fonts?: unknown }).fonts;
+    }
+  });
+
+  // A narrow block had room for the hours but not the clock, and the clock took the hours down with it.
+  it("drops a clock too wide for its block and shows the hours in its place", () => {
+    layout(60, 420, (text) => text.length * 7, (text) => text.length * 7);
+    const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
+    expect(shown(blocks(days(c)[6])[3])).toEqual(["TFT", "2 h"]);
+  });
+
+  it("says ran hot inside a block with room for it, and not again under it", () => {
+    layout(120, 420, (text) => text.length * 7);
+    const c = render(<WeekCard week={evenings({ 4: [session("Cyberpunk 2077", 0.5, 4, "hot")] })} recorded name="Atlas" />).container;
+    const hot = blocks(days(c)[4])[0];
+    expect(shown(hot)).toEqual(["Cyberpunk 2077", "6:30 PM to 10:30 PM", "4 h", "ran hot"]);
+    expect(hot.nextElementSibling!.hasAttribute("data-cut")).toBe(true);
+  });
+
+  it("heads each column with its weekday over its date, today's named Today", () => {
+    const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
+    const head = (d: HTMLElement) => [d.querySelector(".ev-wd")!.textContent, d.querySelector(".ev-date")!.textContent];
+    // December 1 to 7, 2026: Tuesday to Monday, and Monday is today.
+    expect(days(c).map(head)).toEqual([["Tue", "1"], ["Wed", "2"], ["Thu", "3"], ["Fri", "4"], ["Sat", "5"], ["Sun", "6"], ["Today", "7"]]);
+    expect(c.querySelectorAll(".today .ev-date")).toHaveLength(1);
+  });
+
+  it("marks now in today's column at the time it is, and nowhere outside the clock", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      // 9:30 PM today, three and a half hours into a clock that runs from 6 PM to 1 AM.
+      vi.setSystemTime(new Date(2026, 11, 7, 21, 30));
+      const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
+      const now = c.querySelectorAll<HTMLElement>(".ev-now");
+      expect(now).toHaveLength(1);
+      expect(days(c)[6].contains(now[0])).toBe(true);
+      expect(Number(now[0].style.getPropertyValue("--y"))).toBeCloseTo(3.5 / 7);
+      cleanup();
+      // At noon the evening hasn't started, so there is no line.
+      vi.setSystemTime(new Date(2026, 11, 7, 12, 0));
+      expect(render(<WeekCard week={week} recorded name="Atlas" />).container.querySelector(".ev-now")).toBeNull();
+    } finally {
+      vi.useRealTimers();
     }
   });
 

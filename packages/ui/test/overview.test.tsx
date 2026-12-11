@@ -88,13 +88,14 @@ describe("Home charts", () => {
     const evenings = screen.getByRole("heading", { name: "When you played" }).closest("section")!;
     await waitFor(() => expect(evenings.querySelectorAll(".ev-s").length).toBeGreaterThan(0));
     // A screen reader hears each sitting in words: what ran, whether it ran hot, when, and for how long. Each block
-    // names its game in full and its hours.
+    // names its game in full, its clock and its hours.
     const heard = [...evenings.querySelectorAll(".ev-s > .sr-only")].map((p) => p.textContent!.replace(/\s/g, " "));
     expect(heard.some((t) => /^Baldur's Gate 3, [\d:]+ (PM )?to [\d:]+ [AP]M, [\d.,]+ h$/.test(t))).toBe(true);
     expect(heard.some((t) => /^Cyberpunk 2077, ran hot, [\d:]+ (PM )?to [\d:]+ [AP]M, [\d.,]+ h$/.test(t))).toBe(true);
     const said = [...evenings.querySelectorAll(".ev-in")].map((p) => p.textContent!);
-    expect(said.some((t) => /^Baldur's Gate 3[\d.,]+ h$/.test(t))).toBe(true);
-    expect(said.some((t) => /^Cyberpunk 2077[\d.,]+ hran hot$/.test(t))).toBe(true);
+    const clock = "[\\d:]+(\\s[AP]M)? to [\\d:]+\\s[AP]M";
+    expect(said.some((t) => new RegExp(`^Baldur's Gate 3${clock}[\\d.,]+ h$`).test(t))).toBe(true);
+    expect(said.some((t) => new RegExp(`^Cyberpunk 2077${clock}[\\d.,]+ hran hot$`).test(t))).toBe(true);
     // Names in full, and no unexplained marks.
     for (const t of said) expect(t).not.toMatch(/\b(BG|CS)\b/);
     for (const el of [temps, fans, evenings]) expect(within(el).queryByText(/^(Quiet|Busier|Near the top)$/)).toBeNull();

@@ -93,6 +93,12 @@
   /* Now: a blue dot ringed in the surface, the same on every chart. Today's mark is the blue one in a week's chart, and
      its label bold ink. */
   --now: var(--hi);
+  /* Washes for a mark that carries words, like a sitting on the week's calendar: a soft tint of the chart's blue with
+     words in a deep blue, and the same tint in grey with words in ink. Each holds AA for its words, with room to deepen
+     a step under the pointer. */
+  --hi-wash: color-mix(in srgb, var(--hi) 12%, var(--surface));
+  --hi-wash-ink: color-mix(in srgb, var(--hi) 62%, var(--text));
+  --data-wash: color-mix(in srgb, var(--text) 6%, var(--surface));
   --fill-ink: #1D1D1F; --fill-look: #96590A; --fill-soft: #E5E5EA; --on-fill: #FFFFFF;
   /* Chart series: a is the plain reading, b needs a look, c is what's expected. */
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--hot); --s-c: var(--expected);
@@ -226,6 +232,8 @@
   --data-quiet: #8E8E93; --data-faint: #636366; --fill-ink: #48484A;
   --hi: var(--accent-on-dark); --now: var(--hi);
   --hot: var(--hot-on-dark); --hot-text: var(--hot-text-on-dark);
+  --hi-wash: color-mix(in srgb, var(--hi) 22%, var(--surface)); --hi-wash-ink: color-mix(in srgb, var(--hi) 55%, var(--text));
+  --data-wash: color-mix(in srgb, var(--text) 8%, var(--surface));
   --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--hot); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
@@ -301,6 +309,8 @@
   --on-good: var(--ink-fixed); --on-look: var(--ink-fixed); --on-know: var(--ink-fixed); --on-red: var(--paper);
   --data: #D1D1D6; --data-mark: #F5F5F7; --data-quiet: #8E8E93; --data-faint: #636366;
   --fill-soft: #3A3A3C; --fill-ink: #48484A;
+  --hi-wash: color-mix(in srgb, var(--hi) 22%, var(--surface)); --hi-wash-ink: color-mix(in srgb, var(--hi) 55%, var(--text));
+  --data-wash: color-mix(in srgb, var(--text) 8%, var(--surface));
 
   --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);
   --game-b: #767679; --game-c: #636366; --game-more: #505052;

@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties } from "react";
 import type { EveningDay, PlayFrom, WeekEvenings } from "@rig/core";
-import { CardHead, EmptyNote, hours, useBox, useGrowOnce, weekday } from "./parts";
+import { CardHead, EmptyNote, clockSpan, hours, useBox, useGrowOnce, weekday } from "./parts";
 import { Key, WarmMark, hourLabel, ranFor, spoken, useWeek, weekGames } from "./sittings";
 import { Dials } from "./WeekDials";
 
@@ -42,9 +42,10 @@ function clockRange(days: readonly EveningDay[], opens: PlayFrom): { from: numbe
 }
 
 /**
- * Words that don't fit whole are hidden rather than cut: a block's name, then its hours, then "ran hot", each only where
- * it and everything before it fit inside the block; "ran hot" under a block only where the evening has room before the
- * next sitting; "Nothing ran" only where the column is wide enough. Returns how many names show.
+ * Words that don't fit whole are hidden rather than cut. A block's name comes first, and without it nothing else shows;
+ * after it each line (the clock, the hours, "ran hot") shows where it fits whole, and one that doesn't makes way for the
+ * next. "ran hot" goes under its block where it found no room inside and the day has room before the next sitting;
+ * "Nothing ran" only where the column is wide enough. Returns how many names show.
  */
 function fitIn(root: HTMLElement): number {
   const cut = (el: Element, on: boolean) => el.toggleAttribute("data-cut", on);
@@ -56,28 +57,27 @@ function fitIn(root: HTMLElement): number {
     if (!colBox.height) continue;
     const blocks = [...col.querySelectorAll<HTMLElement>(".ev-s")];
     for (const [k, b] of blocks.entries()) {
-      const after = b.nextElementSibling?.classList.contains("ev-hot") ? b.nextElementSibling as HTMLElement : null;
-      let below = false;
-      if (after) {
-        const r = after.getBoundingClientRect();
-        const next = blocks[k + 1]?.getBoundingClientRect().top ?? colBox.bottom;
-        below = r.bottom <= next - 1 && r.bottom <= colBox.bottom + 0.5;
-        cut(after, !below);
-        if (below) cut(after.lastElementChild!, after.scrollWidth > after.clientWidth + 0.5);
-      }
       // Words written down the block may run out of room on any side, so every side is checked.
       const box = b.getBoundingClientRect();
-      let gone = false;
+      let name = false, hotInside = false;
       for (const line of b.querySelectorAll<HTMLElement>(".ev-line")) {
-        if (line.classList.contains("hot") && below) { cut(line, true); continue; }
-        if (!gone) {
-          const r = line.getBoundingClientRect();
-          gone = r.bottom > box.bottom - 2 || r.left < box.left + 2 || r.right > box.right + 0.5
-            || line.scrollWidth > line.clientWidth + 0.5 || line.scrollHeight > line.clientHeight + 0.5;
-          if (!gone && line.classList.contains("name")) named++;
-        }
-        cut(line, gone);
+        const first = line.classList.contains("name");
+        if (!first && !name) { cut(line, true); continue; }
+        const r = line.getBoundingClientRect();
+        const fits = r.bottom <= box.bottom - 2 && r.left >= box.left + 2 && r.right <= box.right + 0.5
+          && line.scrollWidth <= line.clientWidth + 0.5 && line.scrollHeight <= line.clientHeight + 0.5;
+        cut(line, !fits);
+        if (first && fits) { name = true; named++; }
+        if (line.classList.contains("hot")) hotInside = fits;
       }
+      const after = b.nextElementSibling?.classList.contains("ev-hot") ? b.nextElementSibling as HTMLElement : null;
+      if (!after) continue;
+      if (hotInside) { cut(after, true); continue; }
+      const r = after.getBoundingClientRect();
+      const next = blocks[k + 1]?.getBoundingClientRect().top ?? colBox.bottom;
+      const below = r.bottom <= next - 1 && r.bottom <= colBox.bottom + 0.5;
+      cut(after, !below);
+      if (below) cut(after.lastElementChild!, after.scrollWidth > after.clientWidth + 0.5);
     }
     const none = col.querySelector<HTMLElement>(".ev-none");
     if (none) cut(none, none.scrollWidth > none.clientWidth + 0.5);
@@ -99,13 +99,27 @@ function fitWords(root: HTMLElement) {
   fitIn(root);
 }
 
+const HOUR = 3_600_000;
+
+/** The time now, again each minute, for the calendar's now line. */
+function useNow() {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  return now;
+}
+
 /**
- * The week as a calendar: a column a day, the clock running down from the day's first hour, and each sitting a block
- * placed when it started and as tall as it ran, named inside where its name fits. Under each column, that day's hours played.
+ * The week as a calendar: a column a day under its weekday and date, the clock running down from the day's first hour,
+ * and each sitting a block placed when it started and as tall as it ran, named inside with its clock and hours where
+ * they fit. A line marks now in today's column. Under each column, that day's hours played.
  */
 function Calendar({ days, opens, grow }: { days: EveningDay[]; opens: PlayFrom; grow: boolean }) {
-  const { games, top, evenings, background, mark, marks, label } = useWeek(days, opens, "var(--ev-top)");
+  const { games, top, evenings, background, mark, marks, label } = useWeek(days, opens, "var(--hi)");
   const { from, span } = clockRange(days, opens);
+  const now = useNow();
 
   // The clock's labels thin out where an hour is short, keeping round hours, and the words are fitted again whenever the
   // grid's size changes or the web font arrives.
@@ -120,37 +134,46 @@ function Calendar({ days, opens, grow }: { days: EveningDay[]; opens: PlayFrom; 
     <div className={`ev${grow ? " grow" : ""}`} ref={root} style={{ "--span": span, "--days": evenings.length } as CSSProperties}>
       <div className="ev-grid">
         <ol className="ev-hours" aria-hidden="true">
-          {Array.from({ length: span + 1 }, (_, h) => (
-            <li key={h} style={{ "--y": h / span } as CSSProperties}>{(opens + from + h) % step ? null : <span>{hourLabel(opens + from + h)}</span>}</li>
-          ))}
+          {Array.from({ length: span + 1 }, (_, h) => (opens + from + h) % step
+            ? <li key={h} style={{ "--y": h / span } as CSSProperties} />
+            : <li key={h} className="tick" style={{ "--y": h / span } as CSSProperties}><span>{hourLabel(opens + from + h)}</span></li>)}
         </ol>
         <ul className="ev-days" aria-label={label} {...marks.groupProps}>
-          {evenings.map((e, i) => (
-            <li key={e.day} className={`ev-day${e.today ? " today" : ""}`} style={{ "--i": i } as CSSProperties}>
-              <span className="ev-name" data-short={(e.today ? "Today" : weekday(e.day)).slice(0, 1)}><span>{e.today ? "Today" : weekday(e.day)}</span></span>
-              <span className="ev-col" ref={i ? undefined : col}>
-                {e.sittings.map((x, k) => {
-                  const start = x.s.start - from;
-                  const y = start / span, h = (Math.min(span, start + x.s.hours) - start) / span;
-                  return [
-                    <span key={x.from} className={`ev-s ${x.tone}${x.hot ? " hot" : ""}`} style={{ "--y": y, "--h": h } as CSSProperties} {...mark(i, k)}>
-                      <span className="sr-only">{spoken(x)}</span>
-                      {x.tone !== "background" && (
-                        <span className="ev-in" aria-hidden="true">
-                          <span className="ev-line name">{x.name}</span>
-                          <span className="ev-line">{ranFor(x.s.hours)}</span>
-                          {x.hot && <span className="ev-line hot"><WarmMark />ran hot</span>}
-                        </span>
-                      )}
-                    </span>,
-                    x.hot && <span key={`${x.from}-hot`} className="ev-hot" aria-hidden="true" style={{ "--y": y + h } as CSSProperties}><WarmMark /><span>ran hot</span></span>,
-                  ];
-                })}
-                {!e.sittings.length && <span className="ev-none">{e.today ? "Nothing yet" : "Nothing ran"}</span>}
-              </span>
-              <span className={`ev-sum${e.played ? "" : " none"}`}>{e.played ? ranFor(e.played) : <span aria-hidden="true">–</span>}</span>
-            </li>
-          ))}
+          {evenings.map((e, i) => {
+            const day = e.today ? "Today" : weekday(e.day);
+            const nowAt = e.today ? ((now - e.day) / HOUR - opens - from) / span : -1;
+            return (
+              <li key={e.day} className={`ev-day${e.today ? " today" : ""}`} style={{ "--i": i } as CSSProperties}>
+                <span className="ev-name">
+                  <span className="ev-wd" data-short={day.slice(0, 1)}><span>{day}</span></span>{" "}
+                  <span className="ev-date">{new Date(e.day).getDate()}</span>
+                </span>
+                <span className="ev-col" ref={i ? undefined : col}>
+                  {e.sittings.map((x, k) => {
+                    const start = x.s.start - from;
+                    const y = start / span, h = (Math.min(span, start + x.s.hours) - start) / span;
+                    return [
+                      <span key={x.from} className={`ev-s ${x.tone}${x.hot ? " hot" : ""}`} style={{ "--y": y, "--h": h } as CSSProperties} {...mark(i, k)}>
+                        <span className="sr-only">{spoken(x)}</span>
+                        {x.tone !== "background" && (
+                          <span className="ev-in" aria-hidden="true">
+                            <span className="ev-line name">{x.name}</span>
+                            <span className="ev-line">{clockSpan(x.from, x.to)}</span>
+                            <span className="ev-line">{ranFor(x.s.hours)}</span>
+                            {x.hot && <span className="ev-line hot"><WarmMark />ran hot</span>}
+                          </span>
+                        )}
+                      </span>,
+                      x.hot && <span key={`${x.from}-hot`} className="ev-hot" aria-hidden="true" style={{ "--y": y + h } as CSSProperties}><WarmMark /><span>ran hot</span></span>,
+                    ];
+                  })}
+                  {!e.sittings.length && <span className="ev-none">{e.today ? "Nothing yet" : "Nothing ran"}</span>}
+                  {nowAt >= 0 && nowAt <= 1 && <span className="ev-now" aria-hidden="true" style={{ "--y": nowAt } as CSSProperties} />}
+                </span>
+                <span className={`ev-sum${e.played ? "" : " none"}`}>{e.played ? ranFor(e.played) : <span aria-hidden="true">–</span>}</span>
+              </li>
+            );
+          })}
         </ul>
       </div>
       <Key games={games} top={top} background={background} />
