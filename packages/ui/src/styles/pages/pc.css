@@ -83,7 +83,9 @@
 .pc-up-idea + .pc-up-idea { padding-top: 18px; border-top: 1px solid var(--line); }
 .pc-up-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
 .pc-up-idea h3 { font-size: 16px; }
-.pc-up-go { margin-top: 4px; }
+/* What to do next on one line: Ask what to buy, then the parts that fit. A text button's words line up with the idea's. */
+.pc-up-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.pc-up-go > .btn:not(.primary):first-child { margin-left: calc(-1 * var(--hang)); }
 .pc-up-idea .up-slots i { position: relative; transition: opacity .15s var(--ease-out); }
 .pc-up-idea .up-slots i::before { content: ""; position: absolute; inset: -7px -3px; }
 .switch { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; border: 0; border-radius: var(--r); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
@@ -317,7 +319,6 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
 .fp-main .part-card { display: grid; gap: 10px; padding: 16px 20px 16px; }
 .fp-main .part-card .part-card-h { margin: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
-.part-shop { justify-self: start; }
 /* Beside a part in 3D: its table, then a quiet label over each thing to do with it, as the board's notes sit. */
 .part-side-sec { display: grid; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 .part-side-h { margin: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }

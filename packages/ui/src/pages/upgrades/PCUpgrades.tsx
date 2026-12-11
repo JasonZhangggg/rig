@@ -1,7 +1,7 @@
 // Upgrade ideas on My PC: Rig's pick for the Upgrades tab, and an Upgrade tab
 // on each part that has an idea.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { PC, Upgrade } from "@rig/core";
 import { ManualRef } from "../../manuals/ManualRef";
 import { useTip } from "../../components/Tip";
@@ -78,12 +78,14 @@ function Meter({ r }: { r: Room }) {
   return null;
 }
 
-/** The Upgrade tab of a part: each idea for it, the room it has, and what to do next. */
-export function PartUpgrade({ ideas, ups }: { ideas: Upgrade[]; ups: PCUpgrades }) {
+/** The Upgrade tab of a part: each idea for it, the room it has, and what to do next. `shop` (the way to the parts
+ * that fit) sits beside the first idea's button, on one line with it. */
+export function PartUpgrade({ ideas, ups, shop }: { ideas: Upgrade[]; ups: PCUpgrades; shop?: ReactNode }) {
   const roomFor = (u: Upgrade) => ups.room.find((r) => roomPart[r.key] === u.part);
+  if (!ideas.length) return shop ? <div className="pc-up-go">{shop}</div> : null;
   return (
     <ul className="pc-up-ideas">
-      {ideas.map((u) => {
+      {ideas.map((u, i) => {
         const r = roomFor(u);
         const isPick = ups.pick?.idea === u;
         return (
@@ -95,7 +97,7 @@ export function PartUpgrade({ ideas, ups }: { ideas: Upgrade[]; ups: PCUpgrades 
             {/* Not needed yet is the chip's to say, so the room line keeps to its figure. */}
             {r && <p className="faint up-row-room"><Meter r={r} /><span>{r.figure} {r.unit}.{u.fit === "later" || !r.note ? "" : ` ${r.note}`}</span></p>}
             <ManualRef part={u.part} />
-            <div className="pc-up-go"><AskBuy u={u} primary={isPick} /></div>
+            <div className="pc-up-go"><AskBuy u={u} primary={isPick} />{i === 0 && shop}</div>
           </li>
         );
       })}
