@@ -242,8 +242,20 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-hl-ends { position: relative; height: 16px; margin-top: 4px; color: var(--text-3); font-size: 12px; line-height: 16px; }
 .part-hl-ends > span { position: absolute; top: 0; white-space: nowrap; }
 .part-hl-limit { padding-right: 2px; }
-/* Its room while the Heat tab has it: the line (20px) and its ends (4px and 16px). */
-.part-hl.is-off { height: 40px; }
+/* A mark's name sits centred under it: the week's hottest under its tick, where it usually sits under its band. */
+.part-hl-mark { transform: translateX(-50%); }
+/* On the Heat tab, which draws the same line big, it folds away and the tabs come up under the sentence. Its inner box
+   keeps a little room at the sides for the focus ring while it clips what folds. */
+.part-hl { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 200ms var(--ease-out), opacity 150ms ease; }
+.part-hl-in { min-height: 0; overflow: hidden; margin: 0 -8px; padding: 0 8px; }
+.part-hl.is-off { grid-template-rows: 0fr; opacity: 0; }
+/* The room above the line folds with it: the sentence's block spaces its rows by margin, and the line carries its own
+   inside what folds. */
+.part-lede .lede-main { gap: 0; }
+.part-lede .lede-main > * + * { margin-top: 22px; }
+.part-lede .lede-main > .part-hl { margin-top: 0; }
+.part-lede .part-hl-in::before { content: ""; display: block; height: 22px; }
+@media (prefers-reduced-motion: reduce) { .part-hl { transition: none; } }
 /* Memory: what's in use as a pill along all of it, as Home's evenings are drawn, the figure after it; on a phone the
    figure sits over the bar so the bar keeps the width. The track's length doesn't follow the figure's, so 9.9 to
    10.0 GB doesn't move it. */

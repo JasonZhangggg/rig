@@ -48,8 +48,7 @@ function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
     <LedeBlock className="part-lede">
       <div className="lede-main">
         <Lede>{say}</Lede>
-        {/* The Heat tab draws the same line with its scale and key, so the small one steps aside while it's open,
-            keeping its room so the tabs under it stay where they are. */}
+        {/* The Heat tab draws the same line with its scale and key, so the small one folds away while it's open. */}
         <PartHeatLine id={id} part={part} off={tab === "heat"} />
         {id === "ram" && <MemoryBar part={part} />}
         {id === "battery" && battery && <ChargeBar battery={battery} part={part} />}
@@ -60,14 +59,15 @@ function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
 
 /**
  * Under the sentence, the part's temperature on one thin line from cool to past its limit: where it usually sits at
- * rest and when busy, the week's hottest as a tick, and the reading now riding along it. Its cool end and its limit
- * are named under it, so the line reads without the Heat tab.
+ * rest and when busy, the week's hottest as a tick, and the reading now riding along it. Its cool end, its limit and
+ * each mark are named under it, so the line reads without the Heat tab. On the Heat tab, which draws the same line big,
+ * it folds away.
  */
 function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean }) {
   const unit = useTempUnit();
   const read = useTempRange(rangePart(id), part.temp, part.limit);
+  const width = useWidth<HTMLDivElement>();
   if (part.temp === undefined || !part.limit) return null;
-  if (off) return <div className="part-hl is-off" aria-hidden="true" />;
   const range = read?.range ?? null, peak = range?.peak;
   // From a little under the coolest thing on it to a little past the limit, as the Heat tab's ribbon runs.
   const coolest = Math.min(35, range?.resting?.low ?? 99, part.temp);
@@ -77,19 +77,67 @@ function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean
   if (range?.resting) bands.push({ from: range.resting.low, to: range.resting.high, quiet: true });
   if (range?.busy) bands.push({ from: range.busy.low, to: range.busy.high });
   const t = (c: number) => formatTemp(c, unit);
-  const at = ((part.limit - lo) / (hi - lo)) * 100;
+  const pct = (c: number) => ((Math.min(hi, Math.max(lo, c)) - lo) / (hi - lo)) * 100;
+  const at = pct(part.limit);
+  // The marks' names, each centred under its mark, the first ones first where two would touch.
+  const marks = markNames(width.px, [
+    { at: 0, text: t(lo), align: "start" },
+    { at, text: `${t(part.limit)} limit`, align: "end" },
+    ...(peak ? [{ at: pct(peak.temp), text: "week's hottest" }] : []),
+    ...(range?.busy ? [{ at: (pct(range.busy.low) + pct(range.busy.high)) / 2, text: range.gaming ? "in games" : "when busy" }] : []),
+    ...(range?.resting ? [{ at: (pct(range.resting.low) + pct(range.resting.high)) / 2, text: "at rest" }] : []),
+  ]);
   return (
-    <div className="part-hl">
-      <HeatLine
-        now={part.temp} limit={part.limit} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn}
-        text={`${t(part.temp)} now, on a line up to its ${t(part.limit)} limit.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}${peak ? ` Its hottest this week was ${t(peak.temp)}.` : ""}`}
-      />
-      <div className="part-hl-ends" aria-hidden="true">
-        <span>{t(lo)}</span>
-        <span className="part-hl-limit" style={{ right: `${100 - at}%` }}>{t(part.limit)} limit</span>
+    <div ref={width.ref} className={`part-hl${off ? " is-off" : ""}`} aria-hidden={off || undefined}>
+      <div className="part-hl-in">
+        <HeatLine
+          now={part.temp} limit={part.limit} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn} hidden={off}
+          text={`${t(part.temp)} now, on a line up to its ${t(part.limit)} limit.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}${peak ? ` Its hottest this week was ${t(peak.temp)}.` : ""}`}
+        />
+        <div className="part-hl-ends" aria-hidden="true">
+          {marks.map((m) => (
+            <span key={m.text} className={m.align === "end" ? "part-hl-limit" : m.align === "start" ? undefined : "part-hl-mark"}
+              style={m.align === "end" ? { right: `${100 - m.at}%` } : m.align === "start" ? undefined : { left: `${m.at}%` }}>{m.text}</span>
+          ))}
+        </div>
       </div>
     </div>
   );
+}
+
+interface MarkName { at: number; text: string; align?: "start" | "end" }
+
+/**
+ * Which marks' names fit under a line `px` wide: each, in order, unless it would come within 8 px of one already placed
+ * or run off either end. Widths are reckoned from the 12 px type, close enough to keep names apart.
+ */
+function markNames(px: number, marks: MarkName[]) {
+  const box = (m: MarkName) => {
+    const w = m.text.length * 6.4, x = (m.at / 100) * px;
+    return m.align === "start" ? [x, x + w] : m.align === "end" ? [x - w, x] : [x - w / 2, x + w / 2];
+  };
+  const placed: [MarkName, number[]][] = [];
+  for (const m of marks) {
+    const [a, b] = box(m);
+    if (m.align === undefined && (a < 0 || b > px)) continue;
+    if (placed.some(([, [c, d]]) => a < d + 8 && b > c - 8)) continue;
+    placed.push([m, [a, b]]);
+  }
+  return placed.map(([m]) => m);
+}
+
+/** An element's width, kept as it changes. Before it's measured, a line's usual width. */
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [px, setPx] = useState(560);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => { if (el.clientWidth) setPx(el.clientWidth); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return { ref, px };
 }
 
 /**

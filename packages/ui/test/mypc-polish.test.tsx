@@ -170,3 +170,29 @@ describe("The battery's page", () => {
     expect(fill(health)).toBe(89);
   });
 });
+
+describe("The heat line under a part's sentence", () => {
+  async function openCpu() {
+    location.hash = "pc";
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Processor/ }, { timeout: 10000 }));
+    await screen.findByRole("heading", { level: 1, name: /Ryzen/ });
+  }
+
+  it("names each of its marks under it, not only its two ends", async () => {
+    await openCpu();
+    const names = [...document.querySelectorAll(".part-hl-ends > span")].map((n) => n.textContent);
+    expect(names).toEqual(expect.arrayContaining(["week's hottest", "in games", "at rest", "89°C limit"]));
+  });
+
+  it("folds away on the Heat tab, which draws it big, leaving no empty room and no Tab stop", async () => {
+    await openCpu();
+    fireEvent.click(screen.getByRole("tab", { name: "Heat" }));
+    const line = document.querySelector(".part-lede .part-hl")!;
+    expect(line.classList.contains("is-off")).toBe(true);
+    expect(line.querySelector(".hl")!.getAttribute("tabindex")).toBe("-1");
+    // Folded to nothing, where it used to keep a 40 px hole above the tabs.
+    expect(ruled("pages/pc.css", ".part-hl.is-off", "grid-template-rows")).toBe("0fr");
+    expect(ruled("pages/pc.css", ".part-hl.is-off", "height")).toBeUndefined();
+  });
+});
