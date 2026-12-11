@@ -39,13 +39,20 @@ export function getStage() {
 
 export function StageSlot({ id, interactive = true, zoom = true, spin = false }: { id: string; interactive?: boolean; zoom?: boolean; spin?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  // The stage moves in once and stays while the slot is on the page. Changing how it can be handled doesn't park it and
+  // bring it back, which would size and frame it again and start the sway over from wherever it had got to.
   useLayoutEffect(() => {
     const s = getStage();
     ref.current!.appendChild(s.el);
+    return () => { s.scene.setZoomable(true); s.scene.setSpin(false); s.el.style.pointerEvents = ""; s.park.appendChild(s.el); };
+  }, []);
+  useLayoutEffect(() => {
+    const s = getStage();
     s.el.style.pointerEvents = interactive ? "" : "none";
     s.scene.setZoomable(zoom);
-    s.scene.setSpin(spin);
-    return () => { s.scene.setZoomable(true); s.scene.setSpin(false); s.park.appendChild(s.el); };
+    // A stage that can't be handled for now, as while Customize moves Home's tiles around, holds its sway still and
+    // picks it up again from where it stopped.
+    s.scene.setSpin(spin && interactive);
   }, [interactive, zoom, spin]);
   return <div className="stage-slot" id={id} ref={ref} />;
 }

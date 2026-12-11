@@ -427,7 +427,7 @@ export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
 }
 
 /** Frames a second the view draws while fans turn (scene.ts). */
-export const FAN_FPS = 30;
+export const FAN_FPS = 20;
 /**
  * How fast a fan turns on screen, in radians a second: with its reading, but never more than a third of the way from one
  * blade to the next between two frames. Any faster and the eye can't follow a blade from frame to frame, so the fan seems
@@ -439,7 +439,7 @@ export function fanSpeed(rpm: number, blades: number) {
 
 /**
  * A still, see-through disc just behind the blades, in their color: what the eye sees of a spinning fan. The view draws
- * at 30 frames a second, and between two frames the blades turn further than the gaps between them are wide, so without
+ * at 20 frames a second, and between two frames the blades turn further than the gaps between them are wide, so without
  * it whatever is behind the fan (a cooler's fins, a case wall) shows through in a new place every frame and flashes. It
  * also casts the blades' shadow, which stays put, as the turning blades cast none: the view keeps its shadows while fans
  * turn and casts them again only when something moves, so a blade's shadow would sit still and jump.

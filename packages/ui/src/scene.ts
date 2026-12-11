@@ -145,6 +145,8 @@ export function createScene(
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // Shadows change only when parts move, so they're drawn again only then, not on every frame of a spinning fan.
   renderer.shadowMap.autoUpdate = false;
+  // stats() counts a whole frame, not only the outline pass drawn last.
+  renderer.info.autoReset = false;
   container.appendChild(renderer.domElement);
   const outlined = new OutlineEffect(renderer, { defaultThickness: 0.004, defaultKeepAlive: false });
 
@@ -1274,7 +1276,12 @@ export function createScene(
   ro.observe(container);
 
   let spin = false, spinT = 0, spinOff = 0, dragging = false;
-  controls.addEventListener("start", () => { dragging = true; spin = false; invalidate(); });
+  /** Which way the camera looked when the sway was held, so it can carry on if nothing has moved the view since. */
+  let heldAt: number | null = null;
+  /** The controls are catching up with the sway's own turn, not someone moving the view. */
+  let swayMove = false;
+  const azimuth = () => Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+  controls.addEventListener("start", () => { dragging = true; spin = false; heldAt = null; invalidate(); });
   const _shift = new THREE.Vector3();
   controls.addEventListener("change", () => {
     const t = controls.target;
@@ -1282,18 +1289,24 @@ export function createScene(
       _shift.copy(t).clamp(panBox.min, panBox.max).sub(t);
       t.add(_shift); camera.position.add(_shift);
     }
-    invalidate();
+    if (!swayMove) invalidate();
   });
   controls.addEventListener("end", () => { dragging = false; });
   const clock = new THREE.Clock();
   // Draws only while the stage is on screen and the tab is showing, and then only when something on it changes:
-  // the camera, a part's look, the explode. A quarter second more after each change lets the labels settle. Spinning fans,
-  // pulses and Home's slow sway keep it drawing at 30 frames a second, but only while the window is in front and someone
-  // has moved the pointer or typed in the last little while: a window left open, behind a game or minimised draws nothing.
-  // With reduced motion, a still stage draws nothing.
+  // the camera, a part's look, the explode. A quarter second more after each change lets the labels settle. Fans turning
+  // in view, pulses and Home's slow sway keep it drawing at 20 frames a second, but only while the window is in front and
+  // someone has moved the pointer or typed in the last few seconds: a window left open, behind a game or minimised draws
+  // nothing. A part shown alone with no fan of its own, such as memory, stops once it has settled, though the PC's
+  // other fans are still turning out of sight. With reduced motion, a still stage draws nothing.
   let raf = 0, onScreen = true, tabShown = !document.hidden, built = false, gone = false;
   let settleUntil = 0, lastDraw = 0, relabel = false;
-  const SETTLE_MS = 250, AMBIENT_MS = 1000 / FAN_FPS - 1, IDLE_MS = 20_000;
+  // Shadows are cast again only when a part moves or comes and goes: turning the view, or the sway, keeps them, since
+  // the light doesn't move with the camera.
+  let shadowsStale = true;
+  // New readings that came while the stage was parked or hidden, put on its labels once it shows again.
+  let readingsStale = false;
+  const SETTLE_MS = 250, AMBIENT_MS = 1000 / FAN_FPS - 1, IDLE_MS = 8_000;
   const live = () => built && onScreen && tabShown && !gone;
   let focused = typeof document.hasFocus === "function" ? document.hasFocus() : true, lastInput = performance.now();
   const awake = () => focused && performance.now() - lastInput < IDLE_MS;
@@ -1308,6 +1321,7 @@ export function createScene(
   /** Draws on the next frame, never inside the caller: several changes at once make one frame, and the page paints first. */
   function wake() {
     if (raf || !live()) return;
+    if (readingsStale) { readingsStale = false; refreshLabels(); applyHighlights(); }
     clock.getDelta();
     raf = requestAnimationFrame(tick);
   }
@@ -1330,6 +1344,11 @@ export function createScene(
   const onVisibility = () => { tabShown = !document.hidden; invalidate(); };
   document.addEventListener("visibilitychange", onVisibility);
   const unRestore = redrawOnRestore(renderer, scene, invalidate);
+  /** A fan that turns where it can be seen: on a part that's shown, not one put away while another is shown alone. */
+  function fansInView() {
+    for (const { rotor, partId } of state.rotors) if ((parts()[partId]?.fan ?? 1200) > 0 && shown(rotor)) return true;
+    return false;
+  }
   function tick() {
     raf = 0;
     if (!live()) return;
@@ -1356,8 +1375,10 @@ export function createScene(
       applyExplode(false);
       applyHighlights();
     }
-    if (spin && !camAnim && !dragging && !reducedMotion() && awake()) {
-      spinT += dt;
+    const swaying = spin && !camAnim && !dragging && !still && awake();
+    if (swaying) spinT += dt;
+    // The sway turns the camera only on the frames that are drawn, so what's drawn is where the camera is.
+    if (swaying && performance.now() - lastDraw >= AMBIENT_MS) {
       const off = Math.sin(spinT * 0.35) * (fit?.sway ?? SWAY);
       const d = off - spinOff;
       spinOff = off;
@@ -1393,19 +1414,24 @@ export function createScene(
       const k = reducedMotion() ? 0.8 : 0.65 + Math.sin(clock.elapsedTime * 2.2) * 0.35;
       for (const sp of state.pulses) (sp.material as THREE.SpriteMaterial).opacity = sp.userData.baseOpacity * k;
     }
-    const moved = controls.update();
+    // While the view sways nobody else moves the camera (a drag stops the sway), so a move is the sway's own: it draws at
+    // the ambient rate, not every frame.
+    swayMove = swaying;
+    const moved = controls.update() && !swaying;
+    swayMove = false;
     const wasMoving = inMotion;
     inMotion = !!camAnim || dragging || exploding || fading || opening || moved;
     if (wasMoving && !inMotion) settleHover();
+    if (exploding || fading || opening) shadowsStale = true;
     const now = performance.now();
     if (moved || dragging || exploding || fading || opening || turning) settleUntil = now + SETTLE_MS;
     const settling = now < settleUntil;
-    const ambient = !still && awake() && (state.rotors.length > 0 || pulsing || (spin && !dragging));
+    const ambient = !still && awake() && (swaying || pulsing || fansInView());
     if (settling || (ambient && now - lastDraw >= AMBIENT_MS)) {
       lastDraw = now;
       relabel = false;
-      // Something moved: cast the shadows again. A frame that only turns the fans keeps the last ones.
-      if (settling) renderer.shadowMap.needsUpdate = true;
+      if (shadowsStale) { renderer.shadowMap.needsUpdate = true; shadowsStale = false; }
+      renderer.info.reset();
       outlined.render(scene, camera);
       layoutLabels();
     } else if (relabel) {
@@ -1418,24 +1444,29 @@ export function createScene(
   }
 
   return {
+    // Both passes of a frame, the parts and their outlines, and the shadows when they were cast.
     stats: () => ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     setPC(pc, t) {
       state.pc = pc; state.theme = t; state.selected = null; state.solo = null; controls.minDistance = 4;
       fade.t = 0; fade.kept = null; openT = 0; openId = null;
+      readingsStale = false; shadowsStale = true;
       rebuild(); resize(); frame(state.exploded, true);
       built = true;
       invalidate();
     },
     update(pc) {
       state.pc = pc;
-      refreshLabels();
-      applyHighlights();
       const hot = !!pc.parts?.gpu?.warn;
       let glow = false;
       for (const sp of state.pulses) if (sp.visible !== hot) { sp.visible = hot; glow = true; }
+      // Parked between pages, behind another window or scrolled away, nobody sees the labels: they take the readings
+      // when the stage shows again, not on every one.
+      if (!live()) { readingsStale = true; return; }
+      refreshLabels();
+      applyHighlights();
       if (state.heat || glow) invalidate(); else labelsChanged();
     },
-    setTheme(t) { state.theme = t; if (state.pc) rebuild(); invalidate(); },
+    setTheme(t) { state.theme = t; if (state.pc) { shadowsStale = true; rebuild(); } invalidate(); },
     // The page may ask for different room while exploded (Home does), so the fit is read again; the glide goes to it.
     setExploded(v) { state.exploded = v; applyHighlights(); frame(v, false); readFit(); applyFit(); invalidate(); },
     setHeat(v) { state.heat = v; applyHighlights(); invalidate(); },
@@ -1450,7 +1481,18 @@ export function createScene(
     resetView() { if (state.solo) focusOn(state.solo); else frame(state.exploded, false); invalidate(); },
     // A stage that can't zoom (Home's) can't be moved either: it only turns.
     setZoomable(v) { controls.enableZoom = v; controls.enablePan = v; },
-    setSpin(v) { spin = v; spinT = 0; spinOff = 0; invalidate(); },
+    setSpin(v) {
+      if (v === spin) return;
+      spin = v;
+      // Held and let go again with the view where it stopped, the sway carries on from there, so it stays in the range the
+      // stage is fitted for; a view that's been moved or framed since starts a new sway from where it is.
+      if (!v) heldAt = azimuth();
+      else {
+        if (heldAt === null || Math.abs(azimuth() - heldAt) > 1e-6) { spinT = 0; spinOff = 0; }
+        heldAt = null;
+      }
+      invalidate();
+    },
     setTempUnit(unit) { state.tempUnit = unit; refreshLabels(); invalidate(); },
     mark(id) {
       const next = id && parts()[id] ? id : null;
