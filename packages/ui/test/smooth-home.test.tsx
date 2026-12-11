@@ -103,7 +103,7 @@ describe("customizing Home smoothly", () => {
 
   it("keeps focus in the widget library after adding one, on the one that takes its place", async () => {
     const bar = await customize();
-    for (const name of ["Fans", "Evenings"]) fireEvent.keyDown(screen.getByRole("group", { name: new RegExp(`^${name}, `) }), { key: "Delete" });
+    for (const name of ["Fans", "When you played"]) fireEvent.keyDown(screen.getByRole("group", { name: new RegExp(`^${name}, `) }), { key: "Delete" });
     fireEvent.click(bar.getByRole("button", { name: /^Add widget/ }));
     const panel = within(screen.getByRole("dialog", { name: "Add widget" }));
     const before = panel.getAllByRole("button", { name: /^Add / });

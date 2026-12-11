@@ -36,7 +36,7 @@ describe("Home charts", () => {
     render(<RigApp client={new DemoClient()} />);
     const temps = within((await screen.findByRole("heading", { name: "Temperatures this week" })).closest("section")!);
     expect((await temps.findByText("Hottest")).parentElement!.textContent).toMatch(/^\d+°Hottest$/);
-    const evenings = within(screen.getByRole("heading", { name: "Evenings this week" }).closest("section")!);
+    const evenings = within(screen.getByRole("heading", { name: "When you played" }).closest("section")!);
     expect((await evenings.findByText("Played")).parentElement!.textContent).toMatch(/^[\d.,]+ hPlayed$/);
   });
 
@@ -62,13 +62,13 @@ describe("Home charts", () => {
     expect(chart.lastElementChild!.textContent).toMatch(/40°72°$/);
   });
 
-  it("names the game on each evening it was played", async () => {
+  it("names the game on each day it was played", async () => {
     render(<RigApp client={new DemoClient()} />);
-    const evenings = within((await screen.findByRole("heading", { name: "Evenings this week" })).closest("section")!);
+    const evenings = within((await screen.findByRole("heading", { name: "When you played" })).closest("section")!);
     expect((await evenings.findAllByText(/Baldur's Gate 3/)).length).toBeGreaterThan(0);
   });
 
-  it("draws the week with character and in words: temperature pills with each row named, a dot grid under day names for the fans, and each evening's sittings on its clock with the game's name written out", async () => {
+  it("draws the week with character and in words: temperature pills with each row named, a dot grid under day names for the fans, and each day's sittings on its clock with the game's name written out", async () => {
     render(<RigApp client={new DemoClient()} />);
     const temps = (await screen.findByRole("heading", { name: "Temperatures this week" })).closest("section")!;
     await waitFor(() => expect(temps.querySelectorAll(".pl-cap").length).toBeGreaterThan(6));
@@ -85,7 +85,7 @@ describe("Home charts", () => {
     const axis = fans.querySelector(".pl-axis")!;
     expect(axis.lastElementChild!.textContent).toBe("Now");
     expect(axis.children.length).toBeGreaterThanOrEqual(3);
-    const evenings = screen.getByRole("heading", { name: "Evenings this week" }).closest("section")!;
+    const evenings = screen.getByRole("heading", { name: "When you played" }).closest("section")!;
     await waitFor(() => expect(evenings.querySelectorAll(".ev-s").length).toBeGreaterThan(0));
     // A screen reader hears each sitting in words: what ran, whether it ran hot, when, and for how long. Each block
     // names its game in full and its hours.

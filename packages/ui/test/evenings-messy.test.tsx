@@ -33,7 +33,8 @@ const points = [
   ...windows("2026-12-07T19:10", "2026-12-07T19:50", slay),
   ...windows("2026-12-07T20:20", "2026-12-07T21:40", slay),
   ...windows("2026-12-07T22:00", "2026-12-07T22:10", slay),
-  // Tuesday: ten minutes of an update.
+  // Tuesday: an afternoon of Hades II, then ten minutes of an update.
+  ...windows("2026-12-08T14:00", "2026-12-08T15:30", play("Hades II")),
   ...windows("2026-12-08T20:00", "2026-12-08T20:10", { game: null, cpuLoad: 90 }),
   // Wednesday: Cyberpunk, hot.
   ...windows("2026-12-09T19:00", "2026-12-09T23:00", play("Cyberpunk 2077", 86)),
@@ -106,5 +107,33 @@ describe("Evenings with a real week's data", () => {
     expect(wed.querySelector(".ev-s.hot")).not.toBeNull();
     expect(wed.querySelector(".ev-hot")!.textContent).toBe("ran hot");
     expect(wed.querySelector(".ev-hot .warm-mark")).not.toBeNull();
+  });
+});
+
+// The same week counted from 6 AM: the afternoon's play shows, in either style.
+describe("When you played, the whole day of a real week", () => {
+  afterEach(cleanup);
+  const whole = (style?: "calendar" | "clock") => render(<WeekCard week={weekEvenings(points, ctx, 6)} recorded name="Atlas" style={style} />).container;
+
+  it("leaves an afternoon's play out of the evenings", () => {
+    const c = card();
+    expect(c.textContent).not.toMatch(/Hades II/);
+    expect(heard(days(c)[4])).toEqual([]);
+  });
+
+  it("shows an afternoon's play on the calendar, with the clock starting at its hour", () => {
+    const c = whole();
+    expect(heard(days(c)[4])).toEqual(["Hades II, 2 PM to 3:30 PM, 1.5 h"]);
+    expect(within(c).getByText("Played").parentElement!.textContent).toBe("13.2 hPlayed");
+    const hours = [...c.querySelectorAll(".ev-hours > li")].map((l) => l.textContent!.replace(/\s/g, " "));
+    expect(hours[0]).toBe("2 PM");
+    // Every hour says its AM or PM, never a bare number.
+    for (const h of hours) expect(h).toMatch(/^\d{1,2} [AP]M$/);
+  });
+
+  it("shows an afternoon's play on the clock, on Tuesday's dial", () => {
+    const tue = [...whole("clock").querySelectorAll<HTMLElement>(".evd-dial")][4];
+    expect([...tue.querySelectorAll(".evd-face > .sr-only")].map((s) => s.textContent!.replace(/\s/g, " "))).toEqual(["Hades II, 2 PM to 3:30 PM, 1.5 h"]);
+    expect(tue.querySelector(".evd-mid")!.textContent).toBe("1.5 h");
   });
 });

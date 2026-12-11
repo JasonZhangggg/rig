@@ -57,10 +57,16 @@ describe("hover cards on Home", () => {
         expect(await hover([{ kind: "fans", style: "bars" }], ".pl-bars > span")).toMatch(/Fastest fan[\d,]+ rpmSo far$/);
   });
 
-  it("says when an evening's session ran, what it was and how long, without a native tooltip", async () => {
+  it("says when a sitting ran, what it was and how long, without a native tooltip", async () => {
     const text = await hover([{ kind: "evenings" }], ".ev-s", (els) => els.find((e) => e.textContent?.includes("Baldur"))!);
     expect(text).toMatch(/^([A-Z][a-z]+day|Today)Baldur's Gate 3, \d{1,2}(:\d{2})?\s[AP]M to \d{1,2}(:\d{2})?\s[AP]M[\d.]+ h(Played[\d.]+ h)?$/);
     expect(document.querySelector(".ev [title]")).toBeNull();
+  });
+
+  it("says the same of a sitting's arc on the clock", async () => {
+    const text = await hover([{ kind: "evenings", style: "clock" }], ".evd-dial", (els) => els.find((e) => e.querySelector(".evd-face > .sr-only")?.textContent?.startsWith("Baldur"))!.querySelector(".evd-sit")!);
+    expect(text).toMatch(/^([A-Z][a-z]+day|Today)Baldur's Gate 3, \d{1,2}(:\d{2})?\s[AP]M to \d{1,2}(:\d{2})?\s[AP]M[\d.]+ h(Played[\d.]+ h)?$/);
+    expect(document.querySelector(".evd [title]")).toBeNull();
   });
 
   it("lists what holds the health score down, from the ring or the big number", async () => {

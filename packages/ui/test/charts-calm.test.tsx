@@ -38,9 +38,17 @@ describe("Evenings this week", () => {
   it("draws the evening's clock: hours down the side from 6 PM, each sitting placed when it ran", () => {
     const c = week();
     const hours = [...c.querySelectorAll(".ev-hours > li")].map((l) => l.textContent!.replace(/\s/g, " "));
-    expect(hours).toEqual(["6 PM", "7", "8", "9", "10", "11", "12 AM"]);
+    expect(hours).toEqual(["6 PM", "7 PM", "8 PM", "9 PM", "10 PM", "11 PM", "12 AM"]);
     expect(c.querySelectorAll(".ev-s")).toHaveLength(2);
     expect(dayOf(c, "Cyberpunk 2077").querySelector<HTMLElement>(".ev-s")!.style.getPropertyValue("--y")).toBe(String(1 / 6));
+  });
+
+  it("says a sitting ran hot in words after the warm mark under its dial, on the clock", () => {
+    const c = render(<WeekCard week={weekEvenings(evenings, ctx)} recorded name="Atlas" style="clock" />).container;
+    const wed = [...c.querySelectorAll<HTMLElement>(".evd-dial")].find((d) => d.textContent!.includes("Cyberpunk 2077"))!;
+    const said = wed.querySelector<HTMLElement>(".evd-note")!;
+    expect(said.textContent).toBe("ran hot");
+    expect(within(said).getByText("ran hot").querySelector(".warm-mark")).not.toBeNull();
   });
 
   it("keeps a line of the week's hours by game under the grid", () => {

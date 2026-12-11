@@ -37,10 +37,13 @@ const key = (el: Element, k: string) => fireEvent.keyDown(el, { key: k });
 
 /** Each Home chart, and how a person would find it: its tile, and the one element in it the keyboard stops on. */
 const charts: { name: string; shown: Shown; find: () => Promise<HTMLElement> }[] = [
-  { name: "Evenings", shown: { kind: "evenings" }, find: () => screen.findByRole("list", { name: "What ran each evening" }) },
-  // Dashboards saved before Evenings had one style hold "pills" or "thin": both still draw the evenings.
-  { name: "Evenings saved as pills", shown: { kind: "evenings", style: "pills" }, find: () => screen.findByRole("list", { name: "What ran each evening" }) },
-  { name: "Evenings saved as thin bars", shown: { kind: "evenings", style: "thin" }, find: () => screen.findByRole("list", { name: "What ran each evening" }) },
+  { name: "When you played", shown: { kind: "evenings" }, find: () => screen.findByRole("list", { name: "What ran each day" }) },
+  { name: "When you played as clocks", shown: { kind: "evenings", style: "clock" }, find: () => screen.findByRole("list", { name: "What ran each day" }) },
+  { name: "Evenings", shown: { kind: "evenings", opts: { hours: "evening" } }, find: () => screen.findByRole("list", { name: "What ran each evening" }) },
+  { name: "Evenings as clocks", shown: { kind: "evenings", style: "clock", opts: { hours: "evening" } }, find: () => screen.findByRole("list", { name: "What ran each evening" }) },
+  // Dashboards saved before the widget had its two styles hold "rows", "pills" or "thin": each draws the calendar.
+  { name: "Evenings saved as pills", shown: { kind: "evenings", style: "pills" }, find: () => screen.findByRole("list", { name: "What ran each day" }) },
+  { name: "Evenings saved as thin bars", shown: { kind: "evenings", style: "thin" }, find: () => screen.findByRole("list", { name: "What ran each day" }) },
   { name: "Temperatures, range rows", shown: { kind: "temps", style: "rows" }, find: async () => within(await findTile("temps")).findByRole("img") },
   { name: "Temperatures, pills", shown: { kind: "temps", style: "caps" }, find: async () => within(await findTile("temps")).findByRole("img") },
   { name: "Temperatures, big numbers", shown: { kind: "temps", style: "big" }, find: async () => within(await findTile("temps")).findByRole("img") },
@@ -72,9 +75,16 @@ describe("Home's charts and the keyboard", () => {
     expect(card()).toBeNull();
   });
 
-  it("titles an evening's card with its day, and gives each sitting's hours in words", async () => {
-    home({ kind: "evenings" });
-    const chart = await screen.findByRole("list", { name: "What ran each evening" });
+  it.each(["rows", "pills", "thin", undefined])("draws a dashboard saved with the play widget as %s as the calendar", async (style) => {
+    home({ kind: "evenings", ...(style ? { style } : {}) });
+    const chart = await screen.findByRole("list", { name: "What ran each day" });
+    expect(chart.querySelectorAll(".ev-day")).toHaveLength(7);
+    expect(chart.querySelector(".evd-dial")).toBeNull();
+  });
+
+  it.each(["calendar", "clock"])("titles a sitting's card with its day, and gives its hours in words, %s", async (style) => {
+    home({ kind: "evenings", style });
+    const chart = await screen.findByRole("list", { name: "What ran each day" });
     key(chart, "ArrowRight");
     expect(card()).toMatch(/^(Today|[A-Z][a-z]+day)[^,]+, \d{1,2}(:\d{2})?\s[AP]M to \d{1,2}(:\d{2})?\s[AP]M/);
   });
@@ -142,9 +152,9 @@ describe("Enter and a click on Home's charts", () => {
     await onLogsDay("Today");
   });
 
-  it("opens a game's page from an evening it was played", async () => {
-    home({ kind: "evenings" });
-    const chart = await screen.findByRole("list", { name: "What ran each evening" });
+  it.each(["calendar", "clock"])("opens a game's page from a day it was played, %s", async (style) => {
+    home({ kind: "evenings", style });
+    const chart = await screen.findByRole("list", { name: "What ran each day" });
     key(chart, "ArrowRight");
     for (let k = 0; k < 40 && !card()!.includes("Cyberpunk 2077"); k++) key(chart, "ArrowRight");
     key(chart, "Enter");
@@ -153,11 +163,22 @@ describe("Enter and a click on Home's charts", () => {
 
   it("opens a game's page from a click on a sitting's block", async () => {
     home({ kind: "evenings" });
-    const chart = await screen.findByRole("list", { name: "What ran each evening" });
+    const chart = await screen.findByRole("list", { name: "What ran each day" });
     const block = [...chart.querySelectorAll(".ev-s")].find((s) => s.querySelector(".ev-line.name")?.textContent === "Cyberpunk 2077")!;
     fireEvent.pointerEnter(block, { pointerType: "mouse" });
     expect(card()).toMatch(/Cyberpunk 2077/);
     fireEvent.click(block);
+    await waitFor(() => expect(location.hash).toBe("#games/cyberpunk-2077"));
+  });
+
+  it("opens a game's page from a click on a sitting's arc", async () => {
+    home({ kind: "evenings", style: "clock" });
+    const chart = await screen.findByRole("list", { name: "What ran each day" });
+    const dial = [...chart.querySelectorAll(".evd-dial")].find((d) => d.querySelector(".evd-face > .sr-only")?.textContent!.startsWith("Cyberpunk 2077"))!;
+    const arc = dial.querySelector(".evd-sit")!;
+    fireEvent.pointerEnter(arc, { pointerType: "mouse" });
+    expect(card()).toMatch(/Cyberpunk 2077/);
+    fireEvent.click(arc);
     await waitFor(() => expect(location.hash).toBe("#games/cyberpunk-2077"));
   });
 

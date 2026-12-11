@@ -213,8 +213,8 @@
 /* Home's charts set text in three steps. The label is 12px medium in the second ink (the head, a key). What the data
    says is 13px medium in ink: an evening's day, a row's day, a row's figures. An axis or a note is 12px regular in the
    third ink, with figures that line up. Nothing is smaller. */
-.ev-name, .pl-fc-day { color: var(--text); font: 500 13px/1.2 var(--font); }
-.pl-axis, .pl-axis .now, .pl-cap-col small, .pl-big-day small, .pl-strip small, .ev-hours span, .ev-none {
+.ev-name, .evd-day, .pl-fc-day { color: var(--text); font: 500 13px/1.2 var(--font); }
+.pl-axis, .pl-axis .now, .pl-cap-col small, .pl-big-day small, .pl-strip small, .ev-hours span, .ev-none, .evd-note {
   color: var(--text-3); font: 400 12px/16px var(--font); font-variant-numeric: tabular-nums;
 }
 .pl-axis { height: 16px; }
