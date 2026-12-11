@@ -159,4 +159,19 @@ describe("Logs, the week", () => {
     const days = [...chart.querySelectorAll(".ws-dayname")].map((d) => d.textContent);
     expect(days).toEqual(["Fr", "Sa", "Su", "Mo", "Tu", "We", "Today"]);
   });
+
+  // Beside the day, the card sat over the next day's line and the resting line's words.
+  it("puts a day's card above that day", async () => {
+    wide(900);
+    const chart = await week();
+    const box = { left: 100, top: 300, width: 900, height: 280 };
+    chart.getBoundingClientRect = () => ({ ...box, x: box.left, y: box.top, right: box.left + box.width, bottom: box.top + box.height, toJSON: () => ({}) });
+    fireEvent.keyDown(chart, { key: "End" });
+    const card = await waitFor(() => { const c = document.querySelector<HTMLElement>(".tip"); expect(c).not.toBeNull(); return c!; });
+    await waitFor(() => expect(card.style.left).not.toBe("-9999px"));
+    // Above the plot, not level with its middle.
+    expect(parseFloat(card.style.top)).toBeLessThan(box.top + box.height * 0.3);
+    // Centred on Today, the last of seven columns.
+    expect(Math.abs(parseFloat(card.style.left) - (box.left + box.width * 13 / 14))).toBeLessThan(6);
+  });
 });

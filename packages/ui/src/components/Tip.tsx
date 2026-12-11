@@ -251,10 +251,13 @@ function useHideOnScroll(open: boolean, hide: () => void) {
  * `rest` is a point to hold the crosshair on while the pointer and keys are elsewhere; its card stays with the chart
  * as the page scrolls. Escape clears even that, and calls `onClear` so whatever chose it can let go. `quiet` keeps the
  * card out of screen readers, for a chart that says the reading in its own words.
+ *
+ * `column`, for a chart of columns like days, puts the card above point i's column instead, `width` wide and from `top`
+ * down `height` (viewBox units), so it never covers the column it reads; with no room above, it goes below.
  */
-export function useScrub({ n, x, w, y, h, tip, rest = null, onClear, quiet }: {
+export function useScrub({ n, x, w, y, h, tip, rest = null, onClear, quiet, column }: {
   n: number; x: (i: number) => number; w: number; y?: (i: number) => number | null; h?: number; tip: (i: number) => TipContent;
-  rest?: number | null; onClear?: () => void; quiet?: boolean;
+  rest?: number | null; onClear?: () => void; quiet?: boolean; column?: { width: number; top: number; height: number };
 }) {
   const [i, setI] = useState<number | null>(rest);
   // A new resting point takes over in the same render, so the card never draws a frame at the old one.
@@ -295,7 +298,10 @@ export function useScrub({ n, x, w, y, h, tip, rest = null, onClear, quiet }: {
   if (on != null && svg.current) {
     const r = svg.current.getBoundingClientRect();
     const py = y && h ? y(on) : null;
-    const at: Anchor = py == null
+    const sx = r.width / w, sy = h ? r.height / h : 1;
+    const at: Anchor = column
+      ? { left: r.left + (x(on) - column.width / 2) * sx, top: r.top + column.top * sy, width: column.width * sx, height: column.height * sy, side: "above" }
+      : py == null
       ? { left: r.left + (x(on) / w) * r.width, top: r.top, width: 0, height: r.height, side: "beside" }
       : { left: r.left + (x(on) / w) * r.width, top: r.top + (py / h!) * r.height, width: 0, height: 0, side: "beside" };
     node = <TipCard at={at} tip={tip(on)} quiet={quiet} />;

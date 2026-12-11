@@ -202,8 +202,9 @@ function WeekChart({ story, temp, kind, openDay }: { story: Story; temp: Temp; k
     return { top, games: gameWindows * (WINDOW / MIN) };
   }), [story]);
   const scrub = useScrub({
-    // The card sits beside the day, level with the middle of the plot, so the flags' words over the line stay in view.
-    n: 7, w, h, x: (i) => (x(story.days[i]) + x(story.days[i] + DAY)) / 2, y: () => top + ph / 2,
+    // The card sits above the day's column, so it never covers the day it reads or the resting line's words; it says
+    // what that day's flags say, so covering them loses nothing.
+    n: 7, w, h, x: (i) => (x(story.days[i]) + x(story.days[i] + DAY)) / 2, column: { width: (w - pad.l - pad.r) / 7, top: top - 4, height: ph + 4 },
     tip: (i) => {
       const { top, games } = perDay[i];
       const title = i === 6 ? "Today" : dateText(new Date(story.days[i]), { weekday: "short", month: "short", day: "numeric" });
