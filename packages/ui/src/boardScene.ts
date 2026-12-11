@@ -159,6 +159,8 @@ export function createBoardScene(
 ): BoardScene {
   const accent = new THREE.Color(opts.accent ?? "#8A8F98");
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  // Asking the driver for each shader's error log makes the page wait for the shader to finish compiling; only worth it while developing.
+  renderer.debug.checkShaderErrors = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
