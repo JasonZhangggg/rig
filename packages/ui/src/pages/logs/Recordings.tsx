@@ -1,4 +1,5 @@
-import type { RecordingInfo } from "@rig/core";
+import { useRef } from "react";
+import { isActive, type RecordingInfo } from "@rig/core";
 import { ListSection, Row, RowFigure } from "../../components/Rows";
 import { useActions, useData, useTempText } from "../../state";
 import { useOpenLog } from "../Logs";
@@ -55,6 +56,9 @@ export function Recordings() {
   const inUnit = useTempText();
   // The background recorder's logs are in Readings and Events; custom logs have their own list.
   const recordings = data.recordings.filter((r) => !r.background && !r.custom);
+  // A recording started while the list is open slides in at its top; those already there when it opened stay still.
+  const known = useRef<Set<string> | null>(null);
+  known.current ??= new Set(recordings.map((r) => r.id));
   return (
     <ListSection title="Recordings" className="lg-recs"
       empty={<p className="muted">No recordings yet. When the log can't explain a black screen or a stutter, pick Record to catch it next time.</p>}>
@@ -63,7 +67,7 @@ export function Recordings() {
         // A recording under way or waiting says so in its title, so its line under is only what it's for.
         const meta = r.state === "recording" ? <Running r={r} /> : r.state === "done" || r.state === "pending" ? r.reason : `${stateWord[r.state]}. ${r.reason}`;
         return (
-          <Row key={r.id} name={title} title={title} meta={meta}
+          <Row key={r.id} name={title} title={title} meta={meta} fresh={isActive(r) && !known.current!.has(r.id)}
             tag={r.state === "recording" ? <i className="rl-dot" aria-hidden="true" /> : undefined}
             figure={<RowFigure value={r.startedAt != null ? shortDay(r.startedAt) : "Not yet"} word={minutes(r.minutes)} />}
             action={<Open id={r.id} name={r.reason} />} />

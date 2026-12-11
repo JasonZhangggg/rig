@@ -128,20 +128,23 @@ export function EventLog() {
           : <>
             {/* Windows' log couldn't be read: says so, so it isn't taken for a quiet month. What Rig keeps itself still lists. */}
             {read.failed && <LoadFailed what="the event log" onRetry={read.retry} />}
-            {list.length === 0 ? !read.failed && (
-              // A quiet month is good news, so it reads as one: a tick, then the words.
-              <p className="lv-none"><span className="lv-none-mark"><Icon d="M5 10.5 8.5 14 15 6.5" /></span>{`Nothing logged on ${pc.name} in the last 30 days.`}</p>
-            )
-              : shown.map((g) => (
-                <section key={g.day} className="ev-group" aria-label={g.day}>
-                  <DayLabel day={g.day} count={g.list.length} one="entry" many="entries" />
-                  <Rows timeline>
-                    {g.list.map((en) => en.event
-                      ? <EventRow key={en.key} e={en.event} times={timesOf(en.event)} fresh={fresh(en.key)} caught={en.look && <CaughtLink look={en.look} title={eventTitle(en.event)} onOpen={openRecording} />} />
-                      : <FreshRow key={en.key} fresh={fresh(en.key)}>{en.row}</FreshRow>)}
-                  </Rows>
-                </section>
-              ))}
+            {/* A new filter fades its list in, so the swap reads as one list changing, not the page jumping. */}
+            <div key={pick ?? ""} className="lv-list">
+              {list.length === 0 ? !read.failed && (
+                // A quiet month is good news, so it reads as one: a tick, then the words.
+                <p className="lv-none"><span className="lv-none-mark"><Icon d="M5 10.5 8.5 14 15 6.5" /></span>{`Nothing logged on ${pc.name} in the last 30 days.`}</p>
+              )
+                : shown.map((g) => (
+                  <section key={g.day} className="ev-group" aria-label={g.day}>
+                    <DayLabel day={g.day} count={g.list.length} one="entry" many="entries" />
+                    <Rows timeline>
+                      {g.list.map((en) => en.event
+                        ? <EventRow key={en.key} e={en.event} times={timesOf(en.event)} fresh={fresh(en.key)} caught={en.look && <CaughtLink look={en.look} title={eventTitle(en.event)} onOpen={openRecording} />} />
+                        : <FreshRow key={en.key} fresh={fresh(en.key)}>{en.row}</FreshRow>)}
+                    </Rows>
+                  </section>
+                ))}
+            </div>
           </>}
         {older > 0 && <button type="button" className="f-link lv-more" onClick={() => setDays(days + PAGE_DAYS)}>Show older ({older})</button>}
       </section>

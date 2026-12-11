@@ -189,6 +189,9 @@ describe("Logs, a recording under way", () => {
     const row = (await within(list).findByText("Recording now.")).closest("li")!;
     expect(row.querySelector(".row-meta")!.textContent).toBe("Started from Logs. 15 min left.");
     within(row).getByRole("progressbar", { name: "Recording progress" });
+    // Started with the list open, it arrives as new; the ones already there stay as they were.
+    expect(row.classList.contains("row-new")).toBe(true);
+    expect(within(list).getAllByRole("listitem").filter((li) => li !== row && li.classList.contains("row-new"))).toEqual([]);
 
     fireEvent.click(within(row).getByRole("button", { name: /^Open: / }));
     await screen.findByRole("heading", { level: 1, name: "Recording now" });
