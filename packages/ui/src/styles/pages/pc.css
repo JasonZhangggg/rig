@@ -222,6 +222,20 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-hl-limit { padding-right: 2px; }
 /* Its room while the Heat tab has it: the line (20px) and its ends (4px and 16px). */
 .part-hl.is-off { height: 40px; }
+/* Memory: what's in use as a pill along all of it, as Home's evenings are drawn, the figure after it; on a phone the
+   figure sits over the bar so the bar keeps the width. The track's length doesn't follow the figure's, so 9.9 to
+   10.0 GB doesn't move it. */
+.mem-bar { display: grid; grid-template-columns: minmax(0, 480px) auto; justify-content: start; align-items: center; gap: 8px 16px; }
+.mem-bar-track { position: relative; height: 10px; overflow: hidden; border-radius: var(--r-pill); background: var(--data-faint); }
+.mem-bar-track > i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: var(--r-pill); background: var(--hi); transition: width .8s var(--ease-out); }
+.mem-bar.is-look .mem-bar-track > i { background: var(--look); }
+.mem-bar-said { color: var(--text-2); font: 500 15px/1.2 var(--font); white-space: nowrap; }
+.mem-bar-said > b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .mem-bar-track > i { transition: none; } }
+@media (max-width: 760px) {
+  .mem-bar { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
+  .mem-bar-said { order: -1; }
+}
 
 .part-tabs { gap: 24px; margin: 4px 0 0; box-shadow: inset 0 -1px 0 var(--line); }
 .part-tabs button { height: 44px; padding: 0; font-size: 14px; }

@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
+import type { PC } from "@rig/core";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -172,6 +173,43 @@ describe("Memory", () => {
     // Its speed stays in its table, beside the slots it fills.
     const table = within(screen.getByRole("list", { name: "Memory" }));
     expect(table.getByRole("heading", { level: 3, name: "Speed" }).closest("li")!.textContent).toMatch(/MT\/s$/);
+  });
+
+  /** Memory with these rows in its table and, when `full`, Rig's memory-nearly-full finding up. */
+  class Mem extends DemoClient {
+    constructor(private rows: [string, string][], private full = false) { super(); }
+    override watch(id: string, cb: (pc: PC) => void) {
+      return super.watch(id, (pc) => {
+        const ram = pc.parts!.ram;
+        const issues = this.full ? [...(pc.issues ?? []), { id: "mem-full", severity: "warn" as const, part: "ram", title: "Memory has been nearly full for half an hour", body: "", action: "Ask what's using it", go: "chat" as const }] : pc.issues;
+        cb({ ...pc, issues, parts: { ...pc.parts, ram: { ...ram, specs: [...ram.specs.filter(([k]) => k !== "In use" && k !== "Total"), ...this.rows] } } });
+      });
+    }
+  }
+  const bar = () => document.querySelector<HTMLElement>(".part-lede .mem-bar");
+
+  it("draws what's in use as a bar along all of it, read as used over total", async () => {
+    await openPart(/^Memory/, new Mem([["Total", "32 GB"], ["In use", "10.3 GB"]]));
+    await waitFor(() => expect(bar()).toBeTruthy());
+    expect(bar()!.textContent).toBe("10.3 / 32 GB");
+    expect(bar()!.querySelector("b")!.textContent).toBe("10.3");
+    expect(parseFloat(bar()!.querySelector<HTMLElement>(".mem-bar-track > i")!.style.width)).toBeCloseTo(32.2, 0);
+    // The sentence above says the same numbers, so a screen reader hears them there, once.
+    expect(bar()!.getAttribute("aria-hidden")).toBe("true");
+    expect(bar()!.classList.contains("is-look")).toBe(false);
+  });
+
+  it("turns the bar amber only while memory has been nearly full", async () => {
+    await openPart(/^Memory/, new Mem([["Total", "32 GB"], ["In use", "30.1 GB"]], true));
+    await waitFor(() => expect(bar()).toBeTruthy());
+    expect(bar()!.textContent).toBe("30.1 / 32 GB");
+    expect(bar()!.classList.contains("is-look")).toBe(true);
+  });
+
+  it("draws no bar when Rig can't read how much is in use", async () => {
+    await openPart(/^Memory/, new Mem([["Total", "32 GB"]]));
+    await screen.findByRole("heading", { level: 1, name: /GB/ });
+    expect(bar()).toBeNull();
   });
 });
 

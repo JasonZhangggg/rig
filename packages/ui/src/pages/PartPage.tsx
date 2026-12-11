@@ -13,7 +13,7 @@ import { PartManual } from "../manuals/PartManual";
 import { OpensOutside } from "../manuals/ManualOutline";
 import { useManuals } from "../manuals/useManuals";
 import { manualRows, modelName } from "../manuals/words";
-import { useApp, useStillPC, useTemp, useTempText, useTempUnit } from "../state";
+import { useApp, useAppSelector, useStillPC, useTemp, useTempText, useTempUnit } from "../state";
 import { CLEAN_EVERY, daysSince, issueAction, shopCatOf } from "./shared";
 import { PartUpgrade, partOf, type PCUpgrades } from "./upgrades/PCUpgrades";
 import { PsuWatts } from "./upgrades/Shop";
@@ -50,6 +50,7 @@ function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
         {/* The Heat tab draws the same line with its scale and key, so the small one steps aside while it's open,
             keeping its room so the tabs under it stay where they are. */}
         <PartHeatLine id={id} part={part} off={tab === "heat"} />
+        {id === "ram" && <MemoryBar part={part} />}
       </div>
     </LedeBlock>
   );
@@ -85,6 +86,23 @@ function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean
         <span>{t(lo)}</span>
         <span className="part-hl-limit" style={{ right: `${100 - at}%` }}>{t(part.limit)} limit</span>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Under the memory sentence, what's in use as a bar along all of it, "10.3 / 32 GB" beside it, amber while Rig's
+ * memory-nearly-full finding is up. The sentence says the same numbers, so a screen reader hears them there, once.
+ */
+function MemoryBar({ part }: { part: Part }) {
+  const full = useAppSelector((c) => !!c.pc.issues?.some((i) => i.id === "mem-full"));
+  const use = spec(part, "In use"), total = spec(part, "Total");
+  const used = parseFloat(use ?? ""), all = parseFloat(total ?? "");
+  if (!use || !total || !(used >= 0) || !(all > 0)) return null;
+  return (
+    <div className={`mem-bar${full ? " is-look" : ""}`} aria-hidden="true">
+      <span className="mem-bar-track"><i style={{ width: `${Math.min(100, (used / all) * 100)}%` }} /></span>
+      <span className="mem-bar-said"><b>{use.replace(/\s*GB$/, "")}</b> / {total}</span>
     </div>
   );
 }
