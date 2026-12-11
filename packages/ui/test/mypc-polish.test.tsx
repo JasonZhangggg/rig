@@ -2,9 +2,20 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postcss, { type Rule } from "postcss";
-import { cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { N } from "../src/components/Lede";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DemoClient } from "@rig/core/demo";
+
+// Picking a part selects it, as the 3D view would; the view reports what it picked, as the real one does.
+const picks: (string | null)[] = [];
+vi.mock("../src/scene", () => ({
+  createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
+    new Proxy({}, { get: (_t, key) => (key === "select" ? (id: string | null) => { picks.push(id); onSelect(id); } : () => {}) }),
+}));
+vi.mock("../src/styles/index.css", () => ({}));
+
+const { N } = await import("../src/components/Lede");
+const { RigApp } = await import("../src/App");
 
 const styles = join(__dirname, "../src/styles");
 /** What a stylesheet's last plain rule for a selector sets a property to, as the page would apply it. */
@@ -17,6 +28,7 @@ function ruled(file: string, selector: string, prop: string) {
   return v;
 }
 
+beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; picks.length = 0; });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("A live number in a sentence", () => {
@@ -59,5 +71,21 @@ describe("A part's head", () => {
   it("starts its words at the top, so All parts and the name don't jump between parts with and without a picture", () => {
     // Bottom-aligned, the words of a part with a picture sat 9 to 13 px lower than those of a part without one.
     expect(ruled("pages/pc.css", ".part-head", "align-items")).toBe("start");
+  });
+});
+
+describe("A part's address this PC doesn't have", () => {
+  it("opens the parts list in its place, with the whole PC in 3D, and Back doesn't return to it", async () => {
+    // A desktop has no battery: a link from a laptop's battery page lands here.
+    location.hash = "pc/battery";
+    const steps = history.length;
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByRole("list", { name: "Parts" }, { timeout: 10000 });
+    await act(async () => {});
+    expect(location.hash).toBe("#pc");
+    expect(history.length).toBe(steps);
+    // The 3D view is told to show the whole PC, not whatever part it showed alone before.
+    expect(picks.at(-1)).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Atlas");
   });
 });

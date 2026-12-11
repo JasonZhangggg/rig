@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit } from "@rig/core";
 import { StageSlot, getStage, hoverPart, useStageHover, useWheelScrollsPage } from "../components/Stage";
 import { useApp, useTemp, useTempText, useTempUnit } from "../state";
+import { replaceHash } from "../nav";
 import { ManualsTab } from "../manuals/ManualsTab";
 import { pcAccents } from "../themes";
 import { issueAction } from "./shared";
@@ -39,6 +40,7 @@ export function PCPage() {
   const ups = useUpgrades();
   const unit = useTempUnit();
   const parts = pc.parts ?? {};
+  const list = Object.entries(parts);
   const view = pcViews.some(([r]) => r === ui.route) ? ui.route : "pc";
   const viewRef = useRef<HTMLDivElement>(null);
   useFitStage(viewRef, `${view}:${ui.selected ?? ""}`);
@@ -47,7 +49,14 @@ export function PCPage() {
   useWheelScrollsPage(stageRef, `${view}:${ui.selected ?? ""}`);
   // A picked part takes over the page: its name is the title and its readings get the room the list had.
   const picked = view === "pc" && ui.selected && parts[ui.selected] ? ui.selected : null;
-  const list = Object.entries(parts);
+  // A part's address this PC doesn't have (a link or bookmark from another PC) opens the list in its place, so Back
+  // doesn't return to it, and the 3D view shows the whole PC again rather than the part it last showed alone.
+  const missing = ui.route === "pc" && !!ui.selected && list.length > 0 && !parts[ui.selected];
+  useEffect(() => {
+    if (!missing || !/^#pc\/./.test(location.hash)) return;
+    replaceHash("pc");
+    getStage().scene.select(null);
+  }, [missing]);
   // The same pins and card as Home's 3D PC, on the whole PC; a part's own page has its readings instead.
   const [pick, setPick] = useState<HomePick>({ issue: null, part: null, lit: false });
   const shared = useMemo(() => ({ pick, setPick }), [pick]);
