@@ -39,7 +39,7 @@ const points = [
   ...windows("2026-12-09T19:00", "2026-12-09T23:00", play("Cyberpunk 2077", 86)),
 ];
 
-const card = (style?: "pills" | "thin") => render(<WeekCard week={weekEvenings(points, ctx)} recorded name="Atlas" style={style} />).container;
+const card = () => render(<WeekCard week={weekEvenings(points, ctx)} recorded name="Atlas" />).container;
 const rows = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>(".ev-row")];
 const heard = (row: HTMLElement) => [...row.querySelectorAll(".ev-part .sr-only")].map((s) => s.textContent);
 /** An evening's words at the end of its bar, as they read, or null where it has none. */
@@ -66,11 +66,8 @@ describe("Evenings with a real week's data", () => {
     expect(heard(rows(c)[0])).toEqual(["TFT, 2.5 h", "Background tasks, 40 min"]);
   });
 
-  it("names every evening in words at its bar's end, whole, in either style", () => {
-    for (const style of ["pills", "thin"] as const) {
-      expect(rows(card(style)).map(words)).toEqual(["2.5 h TFT", "1 h Slay the Spire 2", "1.2 h Slay the Spire 2", "3 h Slay the Spire 2", null, "4 h Cyberpunk 2077 ran hot", null]);
-      cleanup();
-    }
+  it("names every evening in words at its bar's end, whole", () => {
+    expect(rows(card()).map(words)).toEqual(["2.5 h TFT", "1 h Slay the Spire 2", "1.2 h Slay the Spire 2", "3 h Slay the Spire 2", null, "4 h Cyberpunk 2077 ran hot", null]);
   });
 
   it("names each game in full in a key under the chart, with its week's hours, most played first", () => {

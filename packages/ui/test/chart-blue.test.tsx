@@ -166,7 +166,7 @@ describe.each(["light", "dark"] as const)("one blue mark in each chart, %s", (th
   });
 
   it("draws the most played game in blue, and every other game in one grey that stands off the page", async () => {
-    home({ kind: "evenings", style: "pills" });
+    home({ kind: "evenings" });
     const chart = await screen.findByRole("list", { name: "What ran each evening" });
     const parts = [...chart.querySelectorAll<HTMLElement>(".ev-part")].filter((p) => !p.classList.contains("background"));
     const named = (p: Element) => p.textContent!.replace(/, .*$/, "");

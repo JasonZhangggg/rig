@@ -20,7 +20,7 @@ const evenings = [
   ...windows("2026-12-06T19:00", "2026-12-06T21:30", { game: "Counter-Strike 2", gpu: 70 }),
   ...windows("2026-12-09T19:00", "2026-12-09T23:00", { game: "Cyberpunk 2077", gpu: 86 }),
 ];
-const week = (style?: "pills" | "thin") => render(<WeekCard week={weekEvenings(evenings, ctx)} recorded name="Atlas" style={style} />).container;
+const week = () => render(<WeekCard week={weekEvenings(evenings, ctx)} recorded name="Atlas" />).container;
 const rowOf = (c: HTMLElement, game: string) => [...c.querySelectorAll<HTMLElement>(".ev-row")].find((r) => r.textContent!.includes(game))!;
 
 describe("Evenings this week", () => {
@@ -31,11 +31,6 @@ describe("Evenings this week", () => {
     const said = wed.querySelector<HTMLElement>(".ev-said")!;
     expect(said.textContent).toBe("4 h" + "Cyberpunk 2077" + "ran hot");
     expect(within(said).getByText("ran hot").querySelector(".warm-mark")).not.toBeNull();
-  });
-
-  it("says it the same way on thin bars", () => {
-    const wed = rowOf(week("thin"), "Cyberpunk 2077");
-    expect(within(wed).getByText("ran hot").querySelector(".warm-mark")).not.toBeNull();
   });
 
   // The clock axis sat under the last row, far from the first; the card says when an evening ran instead.

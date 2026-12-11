@@ -3,11 +3,8 @@ import type { EveningDay, EveningSession, WeekEvenings } from "@rig/core";
 import { useMarks, type TipContent } from "../../components/Tip";
 import { CardHead, EmptyNote, clockSpan, hours, longWeekday, useBox, useGrowOnce, useLeads, weekday } from "./parts";
 
-/** Saved dashboards hold either; both draw the same rows, "thin" with slimmer bars. */
-export type EveningsStyle = "pills" | "thin";
-
+/** The evenings draw one way; dashboards saved with the old "pills" or "thin" style load as it (layout.ts). */
 export interface EveningsOptions {
-  style?: EveningsStyle;
   days?: number;
   background?: boolean;
   total?: boolean;
@@ -121,7 +118,7 @@ function fitOf(lane: number, rows: { f: number; tail: boolean; words: number }[]
  * One row per evening, read as a sentence: the day, a bar as long as the hours played (every evening on one scale,
  * split by game, longest first), then the hours and what took them in words. No clock: the card says when.
  */
-function Evenings({ days, style, grow }: { days: EveningDay[]; style: EveningsStyle; grow: boolean }) {
+function Evenings({ days, grow }: { days: EveningDay[]; grow: boolean }) {
   const games = weekGames(days);
   const top = games[0]?.name;
   const evenings = days.map((d) => eveningOf(d, top));
@@ -161,7 +158,7 @@ function Evenings({ days, style, grow }: { days: EveningDay[]; style: EveningsSt
   }, [box, key, longest, fit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className={`ev${grow ? " grow" : ""}`} data-style={style} data-fit={fit === "above" ? "above" : "end"}
+    <div className={`ev${grow ? " grow" : ""}`} data-fit={fit === "above" ? "above" : "end"}
       style={typeof fit === "number" ? ({ "--room": `${fit}px` } as CSSProperties) : undefined}>
       <ul className="ev-rows" aria-label="What ran each evening" ref={list} {...m.groupProps}>
         {evenings.map((e, i) => {
@@ -222,7 +219,7 @@ function Games({ days }: { days: EveningDay[] }) {
 }
 
 /** The week's evenings. `week` is null while history loads; `recorded` says whether the PC has any history this week. */
-export function WeekCard({ week, recorded, name, style = "pills", days: count = 7, background = true, total = true, compact = false }: { week: WeekEvenings | null; recorded: boolean; name: string } & EveningsOptions) {
+export function WeekCard({ week, recorded, name, days: count = 7, background = true, total = true, compact = false }: { week: WeekEvenings | null; recorded: boolean; name: string } & EveningsOptions) {
   const grow = useGrowOnce("home-evenings");
   const days = (week?.days ?? []).slice(-Math.max(1, count)).map((d) => ({ ...d, sessions: d.sessions.filter((s) => s.kind !== "background" || (background && s.hours >= SLIVER)) }));
   const any = days.some((d) => d.sessions.length);
@@ -232,7 +229,7 @@ export function WeekCard({ week, recorded, name, style = "pills", days: count = 
       <CardHead title={count === 7 ? "Evenings this week" : "Evenings"} note={count === 7 ? `After ${sixPm}` : `After ${sixPm}, last ${count} days`} figure={(total || compact) && any ? { value: `${hours(sum)} h`, label: "Played" } : undefined} />
       {!week && <div className="pl-wait" aria-hidden="true" />}
       {week && (any ? (
-        compact ? <Games days={days} /> : <Evenings days={days} style={style === "thin" ? "thin" : "pills"} grow={grow} />
+        compact ? <Games days={days} /> : <Evenings days={days} grow={grow} />
       ) : (
         <EmptyNote>{recorded
           ? `Nothing ran on ${name} after ${sixPm} ${count === 7 ? "this week" : "these days"}.`

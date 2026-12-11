@@ -350,7 +350,6 @@
 /* --room is what every bar gives up for the longest evening's words, set once they're measured; --cap keeps a wide
    tile's longest bar short enough that the eye carries from the day to the words. */
 .ev { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; --room: 45%; --cap: 560px; --bar-h: 14px; }
-.ev[data-style="thin"] { --bar-h: 8px; }
 .ev[data-fit="above"] { --room: 0px; --bar-h: 8px; }
 .ev-rows { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .ev-row { flex: 1 1 auto; height: 48px; min-height: 26px; display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; }

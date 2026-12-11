@@ -114,14 +114,4 @@ describe("Evenings, a sentence an evening", () => {
   it("puts the words over the bars where after them would leave the bars too short", () => {
     expect(measured(300, 200).dataset.fit).toBe("above");
   });
-
-  // Saved dashboards hold "pills" or "thin" from the old chart; both, and anything else, draw the rows.
-  it("draws the rows for any saved style", () => {
-    for (const style of ["pills", "thin", "lanes"]) {
-      const c = render(<WeekCard week={week} recorded name="Atlas" style={style as "pills"} />).container;
-      expect(rows(c)).toHaveLength(7);
-      expect(c.querySelector(".ev")!.getAttribute("data-style")).toBe(style === "thin" ? "thin" : "pills");
-      cleanup();
-    }
-  });
 });

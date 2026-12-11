@@ -162,7 +162,7 @@ export const KINDS: Record<Kind, KindMeta> = {
   evenings: {
     title: "Evenings", blurb: "How long you played after 6 PM each day, and what.",
     sizes: { s: [4, 3], m: [6, 6], l: [8, 6], wide: [12, 5], full: [12, 6] }, size: "l", min: [4, 3], max: [12, 8],
-    styles: [["pills", "Bars"], ["thin", "Thin bars"]], tone: "light", frame: "open",
+    styles: [["rows", "Rows"]], tone: "light", frame: "open",
     options: [
       { key: "days", label: "Days", type: "choice", value: "7", choices: days },
       { key: "background", label: "Show background tasks", type: "toggle", value: true },

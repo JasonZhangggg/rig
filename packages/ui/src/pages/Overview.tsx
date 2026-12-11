@@ -11,7 +11,7 @@ import { DayByDay } from "./overview/DayByDay";
 import { Popover } from "./overview/Popover";
 import { TempsCard, type TempsStyle } from "./overview/TempsCard";
 import { dashboardKey, useDashboard } from "./overview/useDashboard";
-import { WeekCard, type EveningsStyle } from "./overview/WeekCard";
+import { WeekCard } from "./overview/WeekCard";
 import { ChangesWidget, DriversWidget, DrivesWidget, EventsWidget, GamesWidget, LogsWidget, ManualsWidget, SafetyWidget, TrendWidget, UpgradeWidget } from "./overview/more";
 import { AsksWidget, HealthWidget, LiveWidget, ModelWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, sourceItems, type TileBox } from "./overview/widgets";
 import { focusSection } from "./settings/sections";
@@ -186,7 +186,7 @@ export function Overview() {
       );
       case "evenings": return (
         <WeekCard
-          week={week?.evenings ?? null} recorded={week?.recorded ?? false} name={pc.name} style={w.style as EveningsStyle} days={Number(o.days)} compact={compact}
+          week={week?.evenings ?? null} recorded={week?.recorded ?? false} name={pc.name} days={Number(o.days)} compact={compact}
           background={o.background !== false} total={o.total !== false}
         />
       );
