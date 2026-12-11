@@ -117,6 +117,25 @@ describe("Leaving", () => {
     expect(document.querySelector(".scrim")).toBeNull();
   });
 
+  // A second toast took over the first one's card, so its words changed in place with no sign anything new came.
+  it("brings a new toast in as a new card while the last one fades out", async () => {
+    const motion = animating();
+    await show("changes");
+    fireEvent.click(await screen.findByRole("button", { name: /^Review: / }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Apply/ }));
+    const first = (await screen.findByText("Done: Set LG 27GP850 to 165 Hz.", {}, { timeout: 3000 })).closest(".toast")!;
+    await motion.end();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    const second = (await screen.findByText(/^Undid “.+”\./, {}, { timeout: 3000 })).closest(".toast")!;
+    expect(second).not.toBe(first);
+    expect(second.hasAttribute("data-closing")).toBe(false);
+    const leaving = document.querySelector(".toast[data-closing]");
+    expect(leaving?.textContent).toContain("Done: Set LG 27GP850 to 165 Hz.");
+    expect(leaving?.getAttribute("aria-hidden")).toBe("true");
+    await motion.end();
+    expect(document.querySelectorAll(".toast")).toHaveLength(1);
+  });
+
   it("animates out only what it brings in, faster than it came, and only fades with less motion", () => {
     const c = rules("components.css");
     const anim = (sel: string, at = "") => c.find((r) => r.sel === sel && r.at === at)?.decls.animation ?? c.find((r) => r.sel === sel && r.at === at)?.decls["animation-name"];
