@@ -340,10 +340,12 @@ describe("one colour, one meaning", () => {
     for (const theme of both) expect(resolved("--now", theme), theme).toBe(resolved("--accent", theme));
   });
 
-  it("draws the lead line on Logs, a week's games and a drive's biggest share in the chart's blue", () => {
+  it("draws the lead line on Logs, the week's temperature and a drive's biggest share in the chart's blue", () => {
     expect(ruled("pages/logs.css", ".c-ink", "--c")).toBe("var(--hi)");
-    expect(ruled("pages/story.css", ".ws-bar.ws-game", "fill")).toBe("var(--hi)");
-    expect(ruled("pages/story.css", ".ws-bar.ws-desk", "fill")).toBe("var(--data-quiet)");
+    expect(ruled("pages/story.css", ".ws-line", "stroke")).toBe("var(--hi)");
+    // The week's games are when, not what to look at: a grey mark, and the heat past the limit is orange.
+    expect(ruled("pages/story.css", ".ws-play-foot", "fill")).toBe("var(--data-quiet)");
+    expect(ruled("pages/story.css", ".ws-line-hot", "stroke")).toBe("var(--hot)");
     expect(ruled("pages/drives.css", ".sm-step.s0", "background")).toBe("var(--hi)");
     for (const theme of both) expect(resolved("--hi", theme), theme).toBe(resolved("--accent", theme));
   });
