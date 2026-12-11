@@ -120,3 +120,16 @@ describe("switching PCs", () => {
     expect(keyframes(page[1].animation.split(" ")[0])).toEqual(["opacity"]);
   });
 });
+
+describe("the sidebar's counts", () => {
+  // A new count and the setup ring's fill both snapped into place.
+  it("grow a new count in from a little smaller, and fill the setup ring on to its next step", () => {
+    const start = {};
+    shell.walkAtRules("starting-style", (a) => a.walkRules((r) => { if (r.selector === ".fp-count") for (const d of r.nodes) start[d.prop] = d.value; }));
+    expect(start.opacity).toBe("0");
+    expect(+start.scale).toBeGreaterThanOrEqual(0.8);
+    const m = moving();
+    expect(m.get(".fp-count").transition).toMatch(/opacity 160ms.*scale 160ms/);
+    expect(ms(m.get(".fp-ring circle + circle").transition)).toBeLessThanOrEqual(300);
+  });
+});

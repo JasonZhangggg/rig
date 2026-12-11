@@ -69,6 +69,9 @@
 .fp-item:is([aria-current="page"], [aria-current="location"]) svg { color: var(--accent); }
 /* A count is the number alone in its colour, no badge around it. */
 .fp-count { min-width: 18px; height: 18px; padding: 0 2px; font: 600 12px/18px var(--font); font-style: normal; text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
+/* A count that appears grows in from a little smaller; one that changes just changes. */
+@media (prefers-reduced-motion: no-preference) { .fp-count { transition: opacity 160ms var(--ease-out), scale 160ms var(--ease-out); } }
+@starting-style { .fp-count { opacity: 0; scale: .8; } }
 /* Search is a pill on the ground, its shortcut a small key at the end. */
 .fp-search { height: 34px; margin-bottom: 4px; border: 0; border-radius: var(--r-btn); background: var(--well); color: var(--text-3); font-weight: 400; }
 .fp-search svg { color: var(--text-3); }
@@ -88,6 +91,8 @@
 .fp-ring { width: 14px; height: 14px; flex: none; fill: none; stroke-width: 3.5; }
 .fp-ring circle:first-child { stroke: var(--band); }
 .fp-ring circle + circle { stroke: var(--text); }
+/* A step done or skipped fills the ring on to the next count rather than jumping. */
+@media (prefers-reduced-motion: no-preference) { .fp-ring circle + circle { transition: stroke-dasharray 300ms var(--ease-out); } }
 .fp-skip,
 .fp-next { height: 26px; padding: 0 10px; border-radius: var(--r-sm); border: 0; font: 500 12px var(--font); cursor: pointer; }
 .fp-skip { margin-left: auto; background: transparent; color: var(--text-2); }
