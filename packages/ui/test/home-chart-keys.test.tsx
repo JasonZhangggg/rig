@@ -76,14 +76,14 @@ describe("Home's charts and the keyboard", () => {
     home({ kind: "evenings" });
     const chart = await screen.findByRole("list", { name: "What ran each evening" });
     key(chart, "ArrowRight");
-    expect(card()).toMatch(/^(Today|[A-Z][a-z]+day)[^,]+, \d{1,2}(:\d{2})?(\s[AP]M)? to (\d{1,2}(:\d{2})?\s[AP]M|midnight)/);
+    expect(card()).toMatch(/^(Today|[A-Z][a-z]+day)[^,]+, \d{1,2}(:\d{2})?\s[AP]M to \d{1,2}(:\d{2})?\s[AP]M/);
   });
 
   it("titles a fan slice's card with its day and its six hours", async () => {
     home({ kind: "fans", style: "bars" });
     const chart = await screen.findByRole("img", { name: /^Fastest fan every six hours/ });
     key(chart, "ArrowRight");
-    expect(card()).toMatch(/^[A-Z][a-z]+day, (midnight|6\sAM|noon|6\sPM) to (6\sAM|noon|6\sPM|midnight)Fastest fan/);
+    expect(card()).toMatch(/^[A-Z][a-z]+day, (12\sAM|6\sAM|12\sPM|6\sPM) to (6\sAM|12\sPM|6\sPM|12\sAM)Fastest fan/);
   });
 
   it("marks the part's limit on the range rows, which the note names", async () => {

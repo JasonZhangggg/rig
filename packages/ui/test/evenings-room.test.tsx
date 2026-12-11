@@ -77,11 +77,11 @@ describe("Evenings, a calendar week", () => {
   it("tells a screen reader each sitting: what ran, whether it ran hot, when, and how long", () => {
     const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
     expect(heard(days(c)[6]).map((t) => t!.replace(/\s/g, " "))).toEqual([
-      "Slay the Spire 2, 6:12 to 6:30 PM, 18 min",
-      "Microsoft Flight Simulator 2024, ran hot, 6:42 to 6:54 PM, 12 min",
-      "Counter-Strike 2, 7:06 to 7:21 PM, 15 min",
-      "TFT, 10 PM to midnight, 2 h",
-      "Slay the Spire 2, 12:30 to 1 AM, 30 min",
+      "Slay the Spire 2, 6:12 PM to 6:30 PM, 18 min",
+      "Microsoft Flight Simulator 2024, ran hot, 6:42 PM to 6:54 PM, 12 min",
+      "Counter-Strike 2, 7:06 PM to 7:21 PM, 15 min",
+      "TFT, 10 PM to 12 AM, 2 h",
+      "Slay the Spire 2, 12:30 AM to 1 AM, 30 min",
     ]);
   });
 
@@ -116,7 +116,7 @@ describe("Evenings, a calendar week", () => {
     const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
     const tft = blocks(days(c)[6])[3];
     fireEvent.pointerEnter(tft, { pointerType: "mouse" });
-    expect(cardRows()).toEqual(["TFT, 10 PM to midnight2 h", "Played3.3 h"]);
+    expect(cardRows()).toEqual(["TFT, 10 PM to 12 AM2 h", "Played3.3 h"]);
     fireEvent.pointerLeave(tft, { pointerType: "mouse" });
     expect(document.querySelector(".tip")).toBeNull();
   });
@@ -125,7 +125,7 @@ describe("Evenings, a calendar week", () => {
     const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
     fireEvent.pointerEnter(blocks(days(c)[2])[0], { pointerType: "mouse" });
     expect(document.querySelector(".tip-title")!.textContent).toBe("Thursday");
-    expect(cardRows()).toEqual(["TFT, 7 to 8:30 PM1.5 h"]);
+    expect(cardRows()).toEqual(["TFT, 7 PM to 8:30 PM1.5 h"]);
   });
 
   it("marks a sitting that ran hot in amber, says so under it, and on its card", () => {
@@ -144,11 +144,11 @@ describe("Evenings, a calendar week", () => {
     render(<WeekCard week={week} recorded name="Atlas" />);
     const list = screen.getByRole("list", { name: "What ran each evening" });
     fireEvent.keyDown(list, { key: "Home" });
-    expect(cardRows()[0]).toBe("TFT, 7 to 8:30 PM1.5 h");
+    expect(cardRows()[0]).toBe("TFT, 7 PM to 8:30 PM1.5 h");
     fireEvent.keyDown(list, { key: "ArrowRight" });
-    expect(cardRows()[0]).toBe("Slay the Spire 2, 6:12 to 6:30 PM18 min");
+    expect(cardRows()[0]).toBe("Slay the Spire 2, 6:12 PM to 6:30 PM18 min");
     fireEvent.keyDown(list, { key: "End" });
-    expect(cardRows()[0]).toBe("Slay the Spire 2, 12:30 to 1 AM30 min");
+    expect(cardRows()[0]).toBe("Slay the Spire 2, 12:30 AM to 1 AM30 min");
   });
 
   /**

@@ -55,15 +55,15 @@ describe("Evenings with a real week's data", () => {
     expect(c.textContent).not.toMatch(/LockApp/);
     // 2.5 h of TFT, 1 + 1.2 + 3 h of Slay the Spire 2, 4 h of Cyberpunk.
     expect(within(c).getByText("Played").parentElement!.textContent).toBe("11.7 hPlayed");
-    expect(heard(days(c)[2])).toEqual(["Slay the Spire 2, 7:10 to 8:20 PM, 1.2 h"]);
+    expect(heard(days(c)[2])).toEqual(["Slay the Spire 2, 7:10 PM to 8:20 PM, 1.2 h"]);
   });
 
   it("draws each sitting as its own block, when it ran, and adds them up under the evening", () => {
     const c = card();
-    expect(heard(days(c)[1])).toEqual(["Slay the Spire 2, 6 to 6:30 PM, 30 min", "Slay the Spire 2, 7:10 to 7:40 PM, 30 min"]);
+    expect(heard(days(c)[1])).toEqual(["Slay the Spire 2, 6 PM to 6:30 PM, 30 min", "Slay the Spire 2, 7:10 PM to 7:40 PM, 30 min"]);
     expect(sum(days(c)[1])).toBe("1 h");
-    expect(heard(days(c)[3])).toEqual(["Slay the Spire 2, 7:10 to 10:10 PM, 3 h"]);
-    expect(heard(days(c)[0])).toEqual(["TFT, 6:30 to 7:40 PM, 1.2 h", "Background tasks, 8 to 8:40 PM, 40 min", "TFT, 9 to 10:20 PM, 1.3 h"]);
+    expect(heard(days(c)[3])).toEqual(["Slay the Spire 2, 7:10 PM to 10:10 PM, 3 h"]);
+    expect(heard(days(c)[0])).toEqual(["TFT, 6:30 PM to 7:40 PM, 1.2 h", "Background tasks, 8 PM to 8:40 PM, 40 min", "TFT, 9 PM to 10:20 PM, 1.3 h"]);
     expect(sum(days(c)[0])).toBe("2.5 h");
   });
 
@@ -102,7 +102,7 @@ describe("Evenings with a real week's data", () => {
 
   it("keeps the ran hot mark on the evening that ran hot", () => {
     const wed = days(card())[5];
-    expect(heard(wed)).toEqual(["Cyberpunk 2077, ran hot, 7 to 11 PM, 4 h"]);
+    expect(heard(wed)).toEqual(["Cyberpunk 2077, ran hot, 7 PM to 11 PM, 4 h"]);
     expect(wed.querySelector(".ev-s.hot")).not.toBeNull();
     expect(wed.querySelector(".ev-hot")!.textContent).toBe("ran hot");
     expect(wed.querySelector(".ev-hot .warm-mark")).not.toBeNull();
