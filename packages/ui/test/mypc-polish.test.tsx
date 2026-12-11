@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postcss, { type Rule } from "postcss";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 
@@ -101,5 +101,19 @@ describe("A toast on My PC", () => {
   it("sits above the 3D view's Exploded view and Reset view buttons, not on them", () => {
     // The buttons sit 16 px up from the view's foot and are 44 px tall, so the toast clears them from 84 px up.
     expect(ruled("pages/pc.css", "body:has(.pc-view .stage-tools) .toast", "bottom")).toMatch(/^max\(84px/);
+  });
+});
+
+describe("Customize", () => {
+  it("opens its panel from under its own button, not out over the 3D view", async () => {
+    location.hash = "pc";
+    render(<RigApp client={new DemoClient()} />);
+    const button = await screen.findByRole("button", { name: "Customize" }, { timeout: 10000 });
+    fireEvent.click(button);
+    const panel = screen.getByRole("dialog", { name: "Customize" });
+    expect(screen.getByRole("region", { name: "3D view" }).contains(panel)).toBe(false);
+    // It hangs from the button's corner: the two share a box, which the CSS places at the tab row's right end.
+    expect(panel.parentElement).toBe(button.parentElement);
+    expect(ruled("pages/pc.css", ".pc-customize > .customize", "right")).toBe("0");
   });
 });

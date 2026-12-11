@@ -17,8 +17,8 @@
 .stage-tools .btn[aria-pressed="true"] { background: var(--sel); border-color: transparent; color: var(--text); }
 .stage-tools { position: absolute; z-index: 2; bottom: 16px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 28px); overflow-x: auto; scrollbar-width: none; display: flex; gap: 2px; padding: 4px; border-radius: var(--r-sm); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow-md); }
 
-/* Customize sits over the 3D view, so it's frosted like the view's other panels, and opens from the Customize button's corner. */
-.customize { position: absolute; z-index: 5; top: 16px; right: 16px; width: 260px; display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 0; border-radius: var(--r-card);
+/* Customize hangs from its button's corner, frosted like the 3D view's panels, and grows out of that corner. */
+.pc-customize > .customize { position: absolute; z-index: 5; top: calc(100% + 8px); right: 0; width: 260px; display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 0; border-radius: var(--r-card);
   background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
   transform-origin: top right; animation: customize-in .2s var(--ease-out); }
 @keyframes customize-in { from { opacity: 0; transform: scale(.97); } }
@@ -31,7 +31,6 @@
 @media (pointer: coarse) { .swatch { width: 32px; height: 32px; } }
 .customize-note { font-size: 13px; }
 /* The numbered list along the view's foot steps aside while Customize is open, as the pins do. */
-.stage-card:has(> .customize) .callouts .co-legend { display: none; }
 .customize-foot { display: flex; justify-content: flex-end; }
 
 .pc-side { min-width: 0; display: flex; flex-direction: column; }
@@ -125,9 +124,13 @@
 /* My PC's head: its name with how it's doing under it, Customize at the right, then the tabs on the head's line. */
 .pc-head .pc-views { order: 1; flex: 1 1 100%; margin: 2px 0 0; padding: 0; box-shadow: inset 0 -1px 0 var(--line); }
 /* Customize sits at the right end of the tab row, centred on its 40px, as Record does on Logs. It is taken out of the
-   flow, so the head keeps its height and the 3D view under it doesn't move. On a phone it stays under the verdict. */
-@media (min-width: 761px) {
-  .pc-head > .pc-customize { position: absolute; right: 0; bottom: 6px; }
+   flow, so the head keeps its height and the 3D view under it doesn't move. Its pressed fill ends at the content's
+   edge, where its panel's does. */
+.pc-head > .pc-customize { position: absolute; right: 0; bottom: 6px; }
+/* On a phone it sits at the end of the name's line, so it doesn't take a row of its own above the 3D view. */
+@media (max-width: 760px) {
+  .pc-head > .pc-customize { top: 16px; bottom: auto; display: flex; align-items: center; height: 35px; }
+  .pc-head h1 { padding-right: 104px; }
 }
 
 /* A laptop's battery: the charge and the time left as figures, then today's story and ways to stretch it (pages/battery). */
@@ -193,8 +196,8 @@ body:has(.pc-view .stage-tools) .toast { bottom: max(84px, env(safe-area-inset-b
 @media (max-width: 760px) {
   .stage-card .f-marks, .stage-card .f-issue { display: none; }
   .parts-lead { display: flex; }
-  /* Customize spans the view, solid, so it reads as its own panel over the PC. */
-  .customize { left: 12px; right: 12px; width: auto; background: var(--glass-solid); }
+  /* Over the page's words, Customize is solid so it reads as its own panel. */
+  .pc-customize > .customize { width: min(300px, calc(100vw - 32px)); background: var(--glass-solid); }
 }
 
 /* ---------- A part's page (PartPage.tsx) ----------

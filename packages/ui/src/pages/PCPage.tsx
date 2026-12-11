@@ -86,14 +86,19 @@ export function PCPage() {
         <nav className="lg-views pc-views" aria-label={`My ${machineWord(pc.kind)}`}>
           {pcViews.map(([r, label]) => <a key={r} href={`#${r}`} aria-current={view === r ? "page" : undefined}>{label}</a>)}
         </nav>
-        {view === "pc" && <button ref={customizeBtn} className="btn ghost sm pc-customize" type="button" onClick={() => setCustomize(!customize)} aria-expanded={customize}>Customize</button>}
+        {/* Customize opens its panel from under its own button, over the parts list, not out in the 3D view. */}
+        {view === "pc" && (
+          <div className="pc-customize">
+            <button ref={customizeBtn} className="btn ghost sm" type="button" onClick={() => setCustomize(!customize)} aria-expanded={customize}>Customize</button>
+            {customize && <Customize onDone={closeCustomize} />}
+          </div>
+        )}
       </div>
       {view === "upgrades" ? <UpgradesTab ups={ups} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : (
       <div className="pc-view" ref={viewRef}>
         <section className={`stage-card${ui.exploded ? " is-exploded" : ""}`} aria-label="3D view" ref={stageRef}>
           <StageSlot id="pc-stage" />
-          {!customize && <StageMarks issues={issues} heat={false} onOpen={openIssue} onDone={markDone} />}
-          {customize && <Customize onDone={closeCustomize} />}
+          <StageMarks issues={issues} heat={false} onOpen={openIssue} onDone={markDone} />
           <div className="stage-tools" role="toolbar" aria-label="View">
             <button className="btn ghost sm" type="button" aria-pressed={ui.exploded} onClick={() => set({ exploded: !ui.exploded })}><ExplodeIcon />Exploded view</button>
             <button className="btn ghost sm" type="button" onClick={() => getStage().scene.resetView()}>Reset view</button>
