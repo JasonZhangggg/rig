@@ -152,6 +152,9 @@
 .msg.is-new .body > :is(.proposal, .step-cards, .settle) { animation: msg-in 260ms var(--ease-out) 60ms backwards; }
 .msg.is-new .step-card { animation: card-swap 140ms var(--ease-out); }
 .msg.is-new :is(.step-card, .proposal) .chip.ok::before { animation: chip-pop 320ms var(--ease-out); }
+/* The tick beside "Rig read it back" draws itself once, as the card turns Applied. */
+.msg.is-new .cc-check path { stroke-dasharray: 16; animation: tick-draw 260ms var(--ease-out) 80ms backwards; }
+@keyframes tick-draw { from { stroke-dashoffset: 16; } to { stroke-dashoffset: 0; } }
 @keyframes msg-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes msg-in-you { from { opacity: 0; transform: translateY(6px) scale(.98); } }
 @keyframes card-swap { from { opacity: 0; } }
@@ -166,7 +169,7 @@
 .chat-send svg { animation: card-swap 120ms var(--ease-out); }
 @media (prefers-reduced-motion: reduce) {
   .thread > .msg.is-new, .msg.is-new .body > :is(.proposal, .step-cards, .settle), .followups button { animation-name: card-swap; }
-  .msg.is-new :is(.step-card, .proposal) .chip.ok::before { animation: none; }
+  .msg.is-new :is(.step-card, .proposal) .chip.ok::before, .msg.is-new .cc-check path { animation: none; }
 }
 
 /* ---------- Composer, pinned to the bottom once there's a conversation ---------- */

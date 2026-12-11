@@ -3,7 +3,7 @@ import { checkStep, helperStep, recipeDoes, recipeOf, recipeSetting, rulesVersio
 import { knownNative, nativeDoes, nativeOf, nativeOwnDoes, NativeWhat } from "./native";
 import { stale } from "./order";
 import { ClaudeSays, CommandList, Fact, GlanceFrame, NativeSays, Printed, RecipeSays, Scripts, TouchGlance, Untied } from "./parts";
-import { ResultView } from "./Result";
+import { ReadBack, ResultView } from "./Result";
 import { showAboveDock } from "./Settle";
 import { DiffTable } from "../common";
 import { headline, redBack, redKind, redReasons, redWords, riskLine, runCommands, touchName, undoPlan, type RedKind } from "./words";
@@ -373,6 +373,7 @@ function DoneCard(p: HelperCardProps & { look: Look; outcome: StepOutcome; focus
   const a = p.outcome.apply.outcome;
   return (
     <Frame tone="plain" title={p.look.title} place={p.place} chips={resultChip(p.outcome)} focus={p.focus}>
+      <ReadBack step={p.step} outcome={p.outcome} looks={p.looks} />
       <div className="cc-facts">
         {p.look.says}
         <ResultView step={p.step} outcome={p.outcome} runs={p.look.runs} pcName={p.pcName} word={p.word} canApply={p.canApply} looks={p.looks} busy={busy} onUndo={(force) => run(() => p.onUndo(force))} />

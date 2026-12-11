@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import postcss from "postcss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ActivityStep, Proposal } from "@rig/core";
-import { DemoClient, demoCards, demoNativeCards, demoProposal, type AnyDemoCard } from "@rig/core/demo";
+import type { ActivityStep, Proposal, StepOutcome } from "@rig/core";
+import { DemoClient, demoApply, demoCards, demoNativeCards, demoProposal, demoUndo, type AnyDemoCard } from "@rig/core/demo";
 import { ChangeCards, type ChangeCardsProps } from "../src/components/change";
 import { Activity } from "../src/pages/chat/Activity";
 import { Settle } from "../src/components/change/Settle";
@@ -334,5 +334,29 @@ describe("Changes as a change comes in", { timeout: 20000 }, () => {
     expect(at("rows.css", ".row-more")["interpolate-size"]).toBe("allow-keywords");
     expect(at("rows.css", ".row-more[hidden]").height).toBe("0");
     expect(at("rows.css", ".rows.timeline > .row::before").transition).toMatch(/^background-color 160ms/);
+  });
+});
+
+describe("an applied change card", () => {
+  const done = (key: string, undo = false): StepOutcome => ({ apply: demoApply(card(key)), undo: undo ? demoUndo(card(key)) : undefined });
+  const readBack = () => document.querySelector(".cc-readback");
+
+  it("leads with what Rig read back: the value that changed, before and after", () => {
+    show(demoProposal(card("registry")), { outcomes: [done("registry")] });
+    expect(readBack()!.textContent).toBe("Rig read it backShowSecondsInSystemClock0→ changed to 1");
+    // It comes before Claude's sentence, right under the title.
+    expect(readBack()!.previousElementSibling!.className).toBe("proposal-head");
+    expect(at("pages/chat.css", ".msg.is-new .cc-check path").animation).toMatch(/^tick-draw 260ms/);
+  });
+
+  it("names a settings file's value by its own name, and says how many changed", () => {
+    show(demoProposal(card("fileEdit")), { outcomes: [done("fileEdit")] });
+    expect(readBack()!.textContent).toBe("Rig read it back (1 of 2)bUseVSyncTrue→ changed to False");
+  });
+
+  it("says nothing of it once the change is undone", () => {
+    show(demoProposal(card("registry")), { outcomes: [done("registry", true)] });
+    expect(screen.getByText("Undone")).toBeTruthy();
+    expect(readBack()).toBeNull();
   });
 });

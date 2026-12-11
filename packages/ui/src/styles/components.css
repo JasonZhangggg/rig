@@ -585,6 +585,17 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 .cc-confirm .input { flex: 1; min-width: 140px; max-width: 220px; height: 36px; }
 .cc-undo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
 .cc-undo p { flex: 1; min-width: 200px; margin: 0; font-size: 13px; }
+/* An applied card's result, first: a tick, "Rig read it back", then the first value that changed, before and after. */
+.cc-readback { display: grid; gap: 2px; margin: 0 0 14px; }
+.cc-readback-head { display: flex; align-items: center; gap: 6px; margin: 0; font: var(--t-label); color: var(--ok); }
+.cc-check { flex: none; }
+.cc-readback-pair { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0; }
+.cc-readback-name { min-width: 0; font: 500 13px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--text-2); overflow-wrap: break-word; }
+.cc-readback-values { display: inline-flex; align-items: baseline; gap: 10px; font: var(--t-figure); font-variant-numeric: tabular-nums; }
+.cc-readback-values b { font-weight: inherit; }
+/* At this size a struck word is heavy: the old value steps back in grey, and the arrow says which way it went. */
+.cc-readback-values .cc-before { color: var(--text-3); text-decoration: none; }
+.cc-readback-values .cc-arrow { font-size: 20px; }
 .cc-undone { display: grid; gap: 10px; }
 .cc-undone p { margin: 0; }
 @media (hover: hover) and (pointer: fine) { .cc-fold summary:hover { color: var(--text); } }
