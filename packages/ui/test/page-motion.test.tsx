@@ -175,3 +175,30 @@ describe("Settings' sections", () => {
     expect(jumps).toEqual([{ block: "start", behavior: "smooth" }, { block: "start" }, { block: "start" }]);
   });
 });
+
+describe("the sidebar's mark for the page you're on", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("glides to a page picked with the pointer, and moves at once by keyboard", async () => {
+    // Each row sits 40px under the one before, as the browser lays them out.
+    const rect = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (!this.matches(".fp-group .fp-item")) return rect.call(this);
+      const top = [...document.querySelectorAll(".fp-group .fp-item")].indexOf(this) * 40;
+      return { width: 216, height: 32, top, left: 12, right: 228, bottom: top + 32, x: 12, y: top, toJSON: () => ({}) } as DOMRect;
+    });
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    const ink = document.querySelector<HTMLElement>(".fp-ink")!;
+    expect(ink.parentElement!.hasAttribute("data-ink")).toBe(true);
+    // Home, the first row, is under it from the start, placed without a glide.
+    expect(ink.style.transform).toBe("translate(12px, 0px)");
+    expect(ink.style.transition).toBe("none");
+    await point(/^Changes/);
+    expect(ink.style.transform).toBe("translate(12px, 160px)");
+    expect(ink.style.transition).toBe("");
+    await key(/^Logs/);
+    expect(ink.style.transform).toBe("translate(12px, 80px)");
+    expect(ink.style.transition).toBe("none");
+  });
+});

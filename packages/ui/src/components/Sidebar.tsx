@@ -249,6 +249,46 @@ function useSlide(mini: boolean, side: RefObject<HTMLElement>) {
   return { shell, main };
 }
 
+/** Puts the sidebar's grey fill under the page you're on, gliding there or at once. */
+function placeInk(list: HTMLElement, ink: HTMLElement, glide: boolean) {
+  const row = list.querySelector<HTMLElement>('.fp-group .fp-item[aria-current="page"]');
+  if (!row) { delete list.dataset.ink; return; }
+  // Read to the fraction of a pixel, so the fill sits exactly under the row at any text size.
+  const r = row.getBoundingClientRect(), box = list.getBoundingClientRect();
+  list.dataset.ink = "";
+  ink.style.transition = glide ? "" : "none";
+  ink.style.transform = `translate(${r.left - box.left + list.scrollLeft}px, ${r.top - box.top + list.scrollTop}px)`;
+  ink.style.width = `${r.width}px`;
+  ink.style.height = `${r.height}px`;
+}
+
+/**
+ * The grey fill under the page you're on, one mark for the whole list: picking another page with the pointer slides it
+ * there, so the eye follows it from the old row to the new. It's placed again at once when the rows change size under
+ * it (the text size, the font arriving) or the sidebar collapses, and the keyboard and reduced motion move it at once.
+ * Settings has its own list, marked by the section in view as the page scrolls, so it keeps each row's own fill.
+ */
+function useInk(at: Route, mini: boolean, on: boolean) {
+  const nav = useRef<HTMLDivElement>(null);
+  const mark = useRef<HTMLElement>(null);
+  const last = useRef<{ at: Route; mini: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const list = nav.current, ink = mark.current;
+    if (!on || !list || !ink) { last.current = null; return; }
+    const was = last.current;
+    placeInk(list, ink, !!was && was.at !== at && was.mini === mini && pointerLed() && !reducedMotion());
+    last.current = { at, mini };
+  }, [at, mini, on]);
+  useEffect(() => {
+    const list = nav.current, ink = mark.current;
+    if (!on || !list || !ink || typeof ResizeObserver !== "function") return;
+    const resized = new ResizeObserver(() => placeInk(list, ink, false));
+    list.querySelectorAll(".fp-group").forEach((g) => resized.observe(g));
+    return () => resized.disconnect();
+  }, [on]);
+  return { nav, mark };
+}
+
 export function Sidebar({ children }: { children: ReactNode }) {
   const { set } = useActions();
   const ui = useUI();
@@ -270,6 +310,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
   const named = (name: string, spoken = name) => (mini ? { "aria-label": spoken, ...hint.on(name) } : {});
   const unseen = changes === 1 ? "1 change you haven't seen" : `${changes} changes you haven't seen`;
   const slide = useSlide(mini, phone.side);
+  const ink = useInk(homeOf(ui.route), mini, !onSettings);
   // Back to app goes to the page that was open before Settings.
   const lastPage = useRef<Route>("overview");
   if (!onSettings && ui.route !== "signin") lastPage.current = ui.route;
@@ -318,7 +359,8 @@ export function Sidebar({ children }: { children: ReactNode }) {
           </button>
         </header>
         <nav className={`fp-side${phone.shown ? " open" : ""}`} aria-label="Main" ref={phone.side} {...(phone.shown ? { role: "dialog", "aria-modal": true } : {})}>
-          <div className="fp-nav">
+          <div className="fp-nav" ref={ink.nav}>
+            {!onSettings && <i className="fp-ink" ref={ink.mark} aria-hidden="true" />}
             {onSettings ? (
               <div className="fp-brand fp-set-top">
                 <a href={`#${back}`} className="fp-item fp-back" onClick={(e) => phone.pick(e, back)}>

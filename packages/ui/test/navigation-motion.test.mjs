@@ -133,3 +133,14 @@ describe("the sidebar's counts", () => {
     expect(ms(m.get(".fp-ring circle + circle").transition)).toBeLessThanOrEqual(300);
   });
 });
+
+describe("the sidebar's mark for the page you're on", () => {
+  // The grey fill jumped from row to row as pages were picked.
+  it("is one fill under the rows that glides, briefly, and the picked row drops its own fill under it", () => {
+    expect(rule(".fp-ink")["z-index"]).toBe("-1");
+    expect(rule('.fp-nav[data-ink] .fp-group .fp-item[aria-current="page"]').background).toBe("transparent");
+    const t = moving().get(".fp-ink").transition;
+    expect(t).toMatch(/^transform /);
+    expect(ms(t)).toBeLessThanOrEqual(200);
+  });
+});

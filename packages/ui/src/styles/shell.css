@@ -49,6 +49,13 @@
 .fp-menu-btn { position: relative; width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); cursor: pointer; }
 .fp-menu-dot { position: absolute; top: 9px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--look-text); box-shadow: 0 0 0 2px var(--ground); }
 
+/* The page you're on is marked by one grey fill under the list, which slides to the row picked (Sidebar.tsx). It sits
+   under the rows' words; until it's placed, the row's own fill marks the page. */
+.fp-nav { position: relative; }
+.fp-ink { display: none; position: absolute; z-index: -1; top: 0; left: 0; border-radius: 8px; background: var(--sel); pointer-events: none; }
+.fp-nav[data-ink] > .fp-ink { display: block; }
+.fp-nav[data-ink] .fp-group .fp-item[aria-current="page"] { background: transparent; }
+@media (prefers-reduced-motion: no-preference) { .fp-ink { transition: transform 180ms var(--ease-drawer); } }
 .fp-group { display: flex; flex-direction: column; gap: 2px; margin-top: 18px; }
 .fp-label { font: var(--t-label); color: var(--text-3); padding: 0 10px 6px; white-space: nowrap; }
 .fp-item {
