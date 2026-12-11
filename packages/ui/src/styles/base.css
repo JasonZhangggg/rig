@@ -7,6 +7,7 @@ body { height: 100%; }
    gutter stays as it is. */
 :root { background: var(--ground); }
 :root[data-locked] { background: var(--scrim-ground); transition: background-color 200ms var(--ease-out); }
+:root:has(:is(.scrim, .mv-scrim)[data-closing]) { transition: background-color 140ms var(--ease-out); }
 :root[data-locked]:has(.ai-scrim:not([data-closing])) { background: var(--ground); }
 /* Picked text in Rig's blue, faint enough that the words stay ink. */
 ::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }

@@ -81,7 +81,7 @@ function OpenPalette() {
   const [said, setSaid] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  useModal(box, ui.palette);
+  useModal(box, ui.palette, { instant: true });
   const close = () => { set({ palette: false }); setQ(""); setTab("all"); setActive(0); };
   const open = (route: Route, patch: Parameters<typeof set>[0] = {}) => { set(patch); go(route); close(); };
 

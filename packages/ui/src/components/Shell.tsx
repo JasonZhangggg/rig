@@ -4,7 +4,7 @@ import { useActions, useUI, useUpdates } from "../state";
 import { updateWhat } from "../pages/settings/UpdatesSection";
 import { undoDoneKey } from "../pages/overview/done";
 import { DiffTable } from "./common";
-import { useModal } from "./modal";
+import { useLeave, useModal } from "./modal";
 
 /** Every page, for the sidebar and Ctrl K. Upgrades, Manuals, Safety, Games and Temperatures are tabs of other pages now (see homeOf), so only Ctrl K lists them. */
 export const navItems: [Route, string, string][] = [
@@ -75,10 +75,12 @@ export function Toast() {
   const { set, toggleChange } = useActions();
   const ui = useUI();
   const t = ui.toast;
+  const card = useRef<HTMLDivElement>(null);
+  useLeave(card);
   return (
     <div className="toast-region" role="status">
       {t && (
-        <div className={`toast${t.error ? " is-error" : ""}`} role={t.error ? "alert" : undefined}>
+        <div ref={card} className={`toast${t.error ? " is-error" : ""}`} role={t.error ? "alert" : undefined}>
           <span>{t.msg}</span>
           {t.error && <button className="btn sm" type="button" onClick={() => set({ toast: null })}>Dismiss</button>}
           {t.undo && <button className="btn sm" type="button" onClick={() => { const id = t.undo!; set({ toast: null }); if (!undoDoneKey(id)) void toggleChange(id); }}>Undo</button>}
@@ -96,11 +98,13 @@ export function UpdateNotice() {
   const { host } = useActions();
   const s = useUpdates(host);
   const [hidden, setHidden] = useState<string | null>(null);
+  const card = useRef<HTMLElement>(null);
+  useLeave(card);
   const version = s.kind === "ready" || s.kind === "installing" ? s.version : s.kind === "failed" && s.step === "install" ? s.version ?? null : null;
   if (!host.updates || !version || (hidden === version && s.kind !== "installing")) return null;
   const u = host.updates;
   return (
-    <section className="update-notice" aria-labelledby="update-notice-h">
+    <section ref={card} className="update-notice" aria-labelledby="update-notice-h">
       <div className="update-notice-text">
         <b id="update-notice-h">{s.kind === "installing" ? `Updating to Rig ${version}…` : s.kind === "failed" ? `Rig ${version} didn't install` : `Rig ${version} is ready`}</b>
         <p>{s.kind === "installing" ? "Rig closes and opens again on its own when it's done." : s.kind === "failed" ? "Rig stays on this version for now. Try again in a moment." : updateWhat}</p>

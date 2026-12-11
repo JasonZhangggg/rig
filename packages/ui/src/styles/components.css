@@ -257,6 +257,12 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 }
 /* A dialog isn't tied to one control, so it grows from the middle of the page. */
 @starting-style { .sheet { opacity: 0; transform: scale(.97); } }
+/* Closing, a still copy of the dialog fades out over the page as it comes back (leave in modal.ts), a little faster
+   than it came in, and the card settles back a touch as it goes. The page behind takes clicks and keys at once. */
+:is(.scrim, .mv-scrim)[data-closing] { pointer-events: none; transition: none; animation: fade-out 150ms ease-out forwards; }
+:is(.scrim, .mv-scrim)[data-closing] > * { transition: none; animation: sheet-out 150ms ease-out forwards; }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes sheet-out { to { scale: .98; } }
 .sheet-head { display: flex; flex-direction: column; gap: 4px; padding: var(--sheet-pad) var(--sheet-pad) 10px; }
 .sheet-head > .label,
 .sheet-head > .faint:first-child { color: var(--text-3); font: var(--t-cap); }
@@ -336,6 +342,9 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 /* Something that went wrong keeps a terracotta dot before its words, and stays until Dismiss. */
 .toast.is-error > span::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--look); vertical-align: .08em; }
 @starting-style { .toast { opacity: 0; transform: translate(-50%, 8px); } }
+/* A toast that goes, or that a newer one replaces, fades out where it was as the new one comes in. */
+.toast[data-closing] { pointer-events: none; transition: none; animation: drop-out 150ms ease-out forwards; }
+@keyframes drop-out { to { opacity: 0; translate: 0 4px; } }
 .toast .btn { height: 32px; padding: 0 12px; border: 0; background: transparent; color: var(--accent); font-weight: 600; }
 .toast .btn:not(:disabled):active { background: color-mix(in srgb, currentColor 20%, transparent); }
 @media (hover: hover) and (pointer: fine) { .toast .btn:not(:disabled):hover { background: color-mix(in srgb, currentColor 14%, transparent); } }
@@ -359,6 +368,7 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
 @starting-style { .update-notice { opacity: 0; transform: translateY(8px); } }
+.update-notice[data-closing] { pointer-events: none; transition: none; animation: drop-out 150ms ease-out forwards; }
 .update-notice-text { display: flex; flex-direction: column; gap: 4px; }
 .update-notice-text b { font: var(--t-title); }
 .update-notice-text p { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.45; }
@@ -374,6 +384,9 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
     .toast { opacity: 0; transform: translateX(-50%); }
     .update-notice { opacity: 0; transform: none; }
   }
+  /* Leaving, they only fade. */
+  :is(.scrim, .mv-scrim)[data-closing] > * { animation: none; }
+  :is(.toast, .update-notice)[data-closing] { animation-name: fade-out; }
 }
 
 /* ---------- 3D stage. One WebGL view moves between slots, so the card behind it paints the light. ---------- */

@@ -19,6 +19,65 @@ export function lockPage(): () => void {
 }
 
 /**
+ * A layer leaving: once React has taken `el` out, a still copy of it stays where it was, marked `data-closing`, for
+ * as long as the stylesheet animates it out, then goes. The copy is inert and hidden from screen readers, so focus,
+ * Escape and the page behind are back at once; only the picture lingers. Where nothing animates it (motion turned
+ * off, or no stylesheet) no copy is made. `parent` is where `el` was, as React may already have taken it out.
+ */
+function leave(el: HTMLElement, parent: Node | null, scrolled: Map<Element, number>) {
+  if (typeof el.getAnimations !== "function" || !parent) return;
+  // After React's commit and before the next frame is drawn: by then it's known whether `el` went.
+  queueMicrotask(() => {
+    // Still there: the layer only stopped being modal (the phone's menu), or React kept it.
+    if (el.isConnected || !parent.isConnected) return;
+    const ghost = el.cloneNode(true) as HTMLElement;
+    // Scroll positions, by where each scrolled box sits under `el`, so the copy shows what was on screen.
+    const paths = [...scrolled].filter(([box]) => el.contains(box)).map(([box, top]) => {
+      const path: number[] = [];
+      for (let at: Element = box; at !== el; at = at.parentElement!) path.unshift([...at.parentElement!.children].indexOf(at));
+      return [path, top] as const;
+    });
+    // A copied canvas comes out blank: the manual's page is drawn onto it again.
+    const canvases = el.querySelectorAll("canvas"), copies = ghost.querySelectorAll("canvas");
+    ghost.inert = true;
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.dataset.closing = "";
+    for (const n of [ghost, ...ghost.querySelectorAll("[id]")]) n.removeAttribute("id");
+    parent.appendChild(ghost);
+    copies.forEach((c, i) => { try { c.getContext("2d")?.drawImage(canvases[i], 0, 0); } catch { /* a 3D canvas stays blank */ } });
+    for (const [path, top] of paths) {
+      let at: Element | undefined = ghost;
+      for (const i of path) at = at?.children[i];
+      if (at) at.scrollTop = top;
+    }
+    // What runs forever inside it, like the dots of a check still going, isn't what it waits for.
+    const going = ghost.getAnimations({ subtree: true }).filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
+    if (!going.length) { ghost.remove(); return; }
+    void Promise.allSettled(going.map((a) => a.finished)).then(() => ghost.remove());
+  });
+}
+
+/** Remembers how far each box inside `el` is scrolled, for its leaving copy. Returns what stops it. */
+function watchScroll(el: HTMLElement, scrolled: Map<Element, number>) {
+  const note = (e: Event) => { if (e.target instanceof Element) scrolled.set(e.target, e.target.scrollTop); };
+  el.addEventListener("scroll", note, true);
+  return () => el.removeEventListener("scroll", note, true);
+}
+
+/**
+ * A toast or a notice that animates out when React takes it away: its stylesheet's `[data-closing]` rule says how.
+ * Give it the element's ref; it follows the element as it changes.
+ */
+export function useLeave(ref: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const parent = el.parentNode;
+    return () => leave(el, parent, new Map());
+  });
+}
+
+/**
  * The control a person last clicked or pressed a key on, outside anything inert: what opened a dialog, whether from the
  * page or from the dialog in front (Startup apps opens its review over itself). Its autofocused
  * button takes focus while it renders, before useModal runs, and a click doesn't focus a button everywhere, so the
@@ -62,11 +121,14 @@ function inertAllButFront() {
  * While a dialog is open, everything outside it is inert, so Tab and a screen reader stay inside it, the page behind
  * holds still, and focus goes back to where it was when it closes.
  */
-export function useModal(ref: RefObject<HTMLElement | null>, open: boolean) {
+export function useModal(ref: RefObject<HTMLElement | null>, open: boolean, { instant = false } = {}) {
   useLayoutEffect(() => {
     const box = ref.current;
     if (!open || !box) return;
     const unlock = lockPage();
+    // As it closes it fades out (leave, above), unless it's one that comes and goes at once, like Ctrl K.
+    const parent = box.parentNode, scrolled = new Map<Element, number>();
+    const unwatch = instant ? () => {} : watchScroll(box, scrolled);
     // Where focus goes back to. Not the page body, and not a control inside the dialog itself, which an autofocused button
     // already took before this runs (a dialog opened from Ctrl K, whose box is gone by then): with neither, the section
     // or the page's main area below takes it.
@@ -91,6 +153,8 @@ export function useModal(ref: RefObject<HTMLElement | null>, open: boolean) {
     const area = back?.closest<HTMLElement>("section, [role=region], [role=dialog]") ?? null;
     return () => {
       box.removeEventListener("keydown", wrap);
+      unwatch();
+      if (!instant) leave(box, parent, scrolled);
       unlock();
       dialogs.splice(dialogs.indexOf(box), 1);
       inertAllButFront();
@@ -111,7 +175,7 @@ export function useModal(ref: RefObject<HTMLElement | null>, open: boolean) {
         }
       });
     };
-  }, [ref, open]);
+  }, [ref, open, instant]);
 }
 
 /**

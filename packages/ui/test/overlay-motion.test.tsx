@@ -26,12 +26,36 @@ function rules(file: string) {
   });
   return out;
 }
+const keyframes = (file: string, name: string) => {
+  let found = "";
+  css(file).walkAtRules(/keyframes$/, (a) => { if (a.params === name) found = a.toString(); });
+  return found;
+};
 
 async function show(route: string, client = new DemoClient()) {
   location.hash = route;
   render(<RigApp client={client} />);
   await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
   return client;
+}
+
+/**
+ * A browser that animates: whatever a `[data-closing]` rule would animate runs until the test lets it end. jsdom
+ * doesn't run animations, and with none a closing layer goes at once, as it does with motion turned off.
+ */
+function animating() {
+  const ends: (() => void)[] = [];
+  Object.defineProperty(Element.prototype, "getAnimations", {
+    configurable: true,
+    value(this: Element) {
+      if (!this.hasAttribute("data-closing")) return [];
+      let end!: () => void;
+      const finished = new Promise<void>((r) => { end = r; });
+      ends.push(end);
+      return [{ effect: { getComputedTiming: () => ({ endTime: 140 }) }, finished }];
+    },
+  });
+  return { end: () => act(async () => { ends.splice(0).forEach((e) => e()); await Promise.resolve(); }) };
 }
 
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; Element.prototype.scrollIntoView = () => {}; });
@@ -53,5 +77,58 @@ describe("A dialog's scrim", () => {
     expect(tokens).toMatch(/--scrim: rgb\(0 0 0 \/ var\(--scrim-a\)\)/);
     expect(tokens).toMatch(/--scrim-ground: color-mix\(in srgb, var\(--ground\) calc\(100% - var\(--scrim-a\)\), #000\)/);
   });
+});
+
+describe("Leaving", () => {
+  // A dialog, the toast and the update card came in with motion and went in one frame.
+  it("fades a dialog out as it closes, with the page usable at once", async () => {
+    const motion = animating();
+    await show("changes");
+    const review = await screen.findByRole("button", { name: /^Review: / });
+    fireEvent.click(review);
+    await screen.findByRole("dialog");
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Cancel" })); await Promise.resolve(); });
+    // The dialog itself is gone for the keyboard and screen readers: only its picture stays, fading.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const ghost = document.querySelector<HTMLElement>(".scrim[data-closing]");
+    expect(ghost).toBeTruthy();
+    expect(ghost!.getAttribute("aria-hidden")).toBe("true");
+    expect(ghost!.inert).toBe(true);
+    expect(ghost!.querySelector("[id]")).toBeNull();
+    expect(document.activeElement).toBe(review);
+    await motion.end();
+    expect(document.querySelector(".scrim")).toBeNull();
+  });
+
+  it("closes Ctrl K at once, as it opens", async () => {
+    animating();
+    await show("overview");
+    await act(async () => { fireEvent.keyDown(document, { key: "k", ctrlKey: true }); });
+    expect(document.querySelector(".palette")).toBeTruthy();
+    await act(async () => { fireEvent.keyDown(document.activeElement!, { key: "Escape" }); await Promise.resolve(); });
+    expect(document.querySelector(".palette, .palette-scrim, [data-closing]")).toBeNull();
+  });
+
+  it("goes at once when nothing animates it, as with motion turned off", async () => {
+    await show("changes");
+    fireEvent.click(await screen.findByRole("button", { name: /^Review: / }));
+    await screen.findByRole("dialog");
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Cancel" })); await Promise.resolve(); });
+    expect(document.querySelector(".scrim")).toBeNull();
+  });
+
+  it("animates out only what it brings in, faster than it came, and only fades with less motion", () => {
+    const c = rules("components.css");
+    const anim = (sel: string, at = "") => c.find((r) => r.sel === sel && r.at === at)?.decls.animation ?? c.find((r) => r.sel === sel && r.at === at)?.decls["animation-name"];
+    // In 200ms, out in 150ms.
+    expect(anim(":is(.scrim, .mv-scrim)[data-closing]")).toMatch(/^fade-out 150ms/);
+    expect(anim(":is(.scrim, .mv-scrim)[data-closing] > *")).toMatch(/^sheet-out 150ms/);
+    expect(anim(".toast[data-closing]")).toMatch(/^drop-out 150ms/);
+    expect(anim(".update-notice[data-closing]")).toMatch(/^drop-out 150ms/);
+    expect(keyframes("components.css", "fade-out")).not.toMatch(/scale|translate/);
+    const calm = c.filter((r) => r.at === "(prefers-reduced-motion: reduce)" && r.sel.includes("[data-closing]"));
+    expect(calm.map((r) => r.decls.animation ?? r.decls["animation-name"])).toEqual(["none", "fade-out"]);
+  });
+
 });
 
