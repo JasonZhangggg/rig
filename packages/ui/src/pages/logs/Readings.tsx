@@ -188,16 +188,22 @@ function ReadingsView() {
             <button type="button" className={`rd-live${span === "5m" ? " on" : ""}`} aria-pressed={span === "5m"} onClick={() => pickSpan("5m")}>Now</button>
             {spanWords.map(([k, word]) => <button key={k} type="button" aria-pressed={span === k} onClick={() => pickSpan(k)}>{word}</button>)}
           </div>
-          {span === "week" && (
-            <button type="button" className="switch rd-all" role="switch" aria-checked={allSensors} onClick={() => setAllSensors(!allSensors)}>
-              <span><b>All sensors</b></span><i />
-            </button>
-          )}
+          {/* The week's switch keeps its place on every stretch, hidden where it doesn't apply, so on a phone, where it
+              takes a row of its own, nothing under it moves as you change how far back. */}
+          <button type="button" className={`switch rd-all${span === "week" ? "" : " rd-all-off"}`} role="switch" aria-checked={allSensors} aria-hidden={span === "week" ? undefined : true} tabIndex={span === "week" ? undefined : -1} onClick={() => setAllSensors(!allSensors)}>
+            <span><b>All sensors</b></span><i />
+          </button>
         </div>
-        {!story && <div className="rc-day rd-head">
-          {dayInfo && <button type="button" className="btn ghost sm icon" aria-label="Day before" disabled={pick >= days.length - 1} onClick={() => setPick(pick + 1)}><Icon d="M12 4 6 10l6 6" /></button>}
-          <h2 id="rd-h" className={`rc-day-name${dayInfo ? "" : " alone"}`}>{shown.title}</h2>
-          {dayInfo && <button type="button" className="btn ghost sm icon" aria-label="Day after" disabled={pick <= 0} onClick={() => setPick(pick - 1)}><Icon d="M8 4l6 6-6 6" /></button>}
+        {/* The stretch's name, with a day's arrows before it so neither moves as the name changes length, and where the
+            readings came from. One height on every stretch, so the chart under it stays put. */}
+        {!story && <div className="rd-head">
+          {dayInfo && (
+            <span className="rd-days">
+              <button type="button" className="btn ghost sm icon" aria-label="Day before" disabled={pick >= days.length - 1} onClick={() => setPick(pick + 1)}><Icon d="M12 4 6 10l6 6" /></button>
+              <button type="button" className="btn ghost sm icon" aria-label="Day after" disabled={pick <= 0} onClick={() => setPick(pick - 1)}><Icon d="M8 4l6 6-6 6" /></button>
+            </span>
+          )}
+          <h2 id="rd-h" className="rd-name">{shown.title}</h2>
           <span className="rd-source">
             {isLive(span) && !live && <span className="lv-badge">Offline</span>}
             {shown.source && <span className="faint" aria-live="off">{shown.source}</span>}

@@ -68,4 +68,27 @@ describe("Logs, Readings", () => {
     const drawn = [...chart.querySelectorAll(".ln-line, .ln-band, .ln-cross")];
     for (const el of drawn) expect(el.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  // Changing how far back moved the chart: the week's switch came and went (a row of its own on a phone), where the
+  // readings came from took a line only sometimes, and a day's arrows sat either side of a name that changed length.
+  it("keeps the head over the chart in place as you change how far back", async () => {
+    await start();
+    const readings = await readingsOver("Day");
+    const bar = within(readings).getByRole("group", { name: "How far back" }).parentElement!;
+    // The switch keeps its place, out of sight and out of reach.
+    const hidden = bar.querySelector<HTMLElement>("[role=switch]")!;
+    expect(hidden.getAttribute("aria-hidden")).toBe("true");
+    expect(hidden.tabIndex).toBe(-1);
+    expect(within(readings).queryByRole("switch", { name: "All sensors" })).toBeNull();
+    // Both arrows come before the day's name, so neither moves as it changes from "Today" to "Wednesday, Nov 18".
+    const title = await within(readings).findByRole("heading", { name: "Today" });
+    for (const arrow of ["Day before", "Day after"]) {
+      expect(within(title.parentElement!).getByRole("button", { name: arrow }).compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    // Where the readings came from has its place on a stretch that has nothing to say about it, too.
+    fireEvent.click(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Last night" }));
+    expect(within(readings).getByRole("heading", { name: "Last night" }).parentElement!.querySelector(".rd-source")).not.toBeNull();
+    fireEvent.click(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Week" }));
+    within(readings).getByRole("switch", { name: "All sensors" });
+  });
 });

@@ -144,11 +144,6 @@
 
 .lg-bg { display: grid; gap: 10px; }
 
-/* Recorded: a day of the background log, what happened first, then every sensor. */
-.rc-day { display: flex; align-items: center; gap: 6px; margin-top: -4px; }
-.rc-day .icon { width: 32px; padding: 0; }
-.rc-day-name { margin: 0; min-width: 9em; font: var(--t-title); text-align: center; font-variant-numeric: tabular-nums; }
-.rc-day-name.alone { min-width: 0; text-align: left; }
 .rc-found, .rc-lead { display: flex; flex-direction: column; gap: 10px; }
 
 /* One log's own page: what happened, the key readings, then charts. */
@@ -302,14 +297,21 @@
 .rd-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .rd-spans button { font-size: 13px; }
 .st { display: flex; flex-direction: column; gap: 12px; }
-.rd-head { margin-top: 0; flex-wrap: wrap; }
-.rd-source { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-left: auto; }
-.rd-source .faint { font-size: 13px; }
+/* The stretch's head, one height on every stretch: a day's two arrows first, their icons on the content's edge, then
+   its name, then where the readings came from on one line. */
+.rd-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 28px; }
+.rd-days { display: inline-flex; gap: 2px; margin-left: -7px; }
+.rd-days .icon { width: 28px; height: 28px; padding: 0; }
+.rd-name { margin: 0; font: var(--t-title); line-height: 28px; font-variant-numeric: tabular-nums; }
+.rd-source { display: inline-flex; align-items: center; gap: 12px; min-width: 0; margin-left: auto; overflow: hidden; white-space: nowrap; }
+.rd-source .faint { overflow: hidden; font-size: 13px; text-overflow: ellipsis; }
+.switch.rd-all-off { visibility: hidden; }
 
 @media (max-width: 760px) {
   .rd-spans { flex: 1 1 100%; display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .rd-spans button { flex: 0 0 auto; height: 44px; }
-  .rd-source { margin-left: 0; flex-basis: 100%; }
+  /* Where the readings came from takes its own line, kept even when there's nothing to say, so the chart doesn't move. */
+  .rd-source { flex-basis: 100%; min-height: 18px; margin-left: 0; line-height: 18px; }
   .rc-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rc-fig.text { font-size: 20px !important; }
   .ln-rows th, .ln-rows td { padding: 4px 5px; }
