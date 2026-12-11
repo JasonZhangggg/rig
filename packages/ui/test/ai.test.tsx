@@ -389,19 +389,20 @@ describe("Ask in Claude", () => {
 
   it("says how to add Rig while Claude hasn't connected, and puts that away once it has", async () => {
     localStorage.setItem("rig-ai-mode", "mcp");
-    open({ connectMs: 400 });
+    let connect!: () => void;
+    open({ connectWhen: new Promise<void>((r) => { connect = r; }) });
     await screen.findByText(/Things to look at/i);
     await go("chat");
     expect(await screen.findByText("Waiting for Claude to connect…")).toBeTruthy();
     const add = within(screen.getByRole("region", { name: "Add Rig to your Claude app" }));
     expect(add.getByRole("button", { name: "Add to Claude Desktop" })).toBeTruthy();
-    expect(await screen.findByText("Connected to Claude Desktop", {}, { timeout: 4000 })).toBeTruthy();
+    connect();
+    expect(await screen.findByText("Connected to Claude Desktop")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Add Rig to your Claude app" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "AI settings" }));
     expect(await screen.findByRole("region", { name: "AI" })).toBeTruthy();
-    // It waits in real time for Claude to connect (up to 4 s above), so it gets the room the other waiting tests have.
-  }, 15_000);
+  });
 
   it("turns a question asked elsewhere into one to copy into Claude", async () => {
     localStorage.setItem("rig-ai-mode", "mcp");
