@@ -55,7 +55,8 @@
   cursor: pointer; white-space: nowrap; text-align: left;
 }
 .fp-item:not([aria-current]):active { background: var(--sel); }
-:is(.fp-brand-btn, .fp-me, .fp-close, .fp-menu-btn, .fp-collapse, .fp-skip, .fp-next) { transition: background-color 120ms ease, color 120ms ease, transform 120ms var(--ease-out); }
+/* A row's fill and words ease as the pointer passes and as the page you're on moves to it; the weight just changes. */
+:is(.fp-item, .fp-brand-btn, .fp-me, .fp-close, .fp-menu-btn, .fp-collapse, .fp-skip, .fp-next) { transition: background-color 120ms ease, color 120ms ease, transform 120ms var(--ease-out); }
 :is(.fp-close, .fp-menu-btn, .fp-collapse, .fp-skip, .fp-next):active { transform: scale(.96); }
 :is(.fp-brand-btn, .fp-me):active { background: var(--sel); }
 .fp-item svg { width: 16px; height: 16px; flex: none; color: var(--text-3); stroke-width: 1.75; }
