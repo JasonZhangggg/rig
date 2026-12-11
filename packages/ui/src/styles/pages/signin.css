@@ -9,9 +9,11 @@
 /* The board covers its column whatever its shape (--tall is the drawing's height over its width: rows x 1.09 / cols x 0.602). */
 .signin-ink { --tall: 1.195; position: absolute; left: 50%; top: 50%; width: max(100%, 100dvh / var(--tall)); translate: -50% -50%; }
 
-.signin-form { display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: center; gap: 24px; padding: 48px max(24px, env(safe-area-inset-right, 0px)) 28px max(24px, env(safe-area-inset-left, 0px)); }
+/* The form starts at a fixed height rather than in the middle, so a row that comes or goes (Name when creating an
+   account, an error, Approving…) grows the box downward and never moves the title or the field under the pointer. */
+.signin-form { display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: start; gap: 24px; padding: 48px max(24px, env(safe-area-inset-right, 0px)) 28px max(24px, env(safe-area-inset-left, 0px)); }
 /* One narrow column: the lead line, the fields, one primary button, then the quiet ways around it. */
-.signin-box { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 12px; }
+.signin-box { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 12px; margin-top: clamp(0px, calc(24dvh - 8px), 220px); }
 .signin-box h1 { margin-bottom: 4px; font: var(--t-lead); letter-spacing: -.01em; }
 .signin-box > .muted { margin: -8px 0 6px; font-size: 13px; line-height: 1.5; }
 .signin-box .input { width: 100%; height: 40px; }
@@ -47,5 +49,6 @@
   .signin-art .brand { top: 18px; left: 20px; }
   .signin-ink { width: 100%; translate: -50% -44%; }
   .signin-form { padding-top: 32px; }
+  .signin-box { margin-top: 0; }
 }
 :root:has(.signin) { scrollbar-gutter: auto; }

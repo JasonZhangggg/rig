@@ -29,3 +29,14 @@ describe("Startup apps", () => {
     expect(rule("components.css", ".su-list", inMedia(/./)).overflow).toBeUndefined();
   });
 });
+
+describe("sign-in", () => {
+  // The box sat in the middle of its column, so every row that came or went moved everything above it: "Create one"
+  // lifted the title 50px under the pointer, and an error pushed it 35px the other way. Approving a PC did the same.
+  it("starts the form at a fixed height, so a row that comes or goes never moves the title", () => {
+    expect(rule("pages/signin.css", ".signin-form")["align-items"]).toBe("start");
+    expect(rule("pages/signin.css", ".signin-box")["margin-top"]).toMatch(/clamp\(/);
+    // On a phone it already starts right under the board's band.
+    expect(rule("pages/signin.css", ".signin-box", inMedia(/max-width: 860px/))["margin-top"]).toBe("0");
+  });
+});
