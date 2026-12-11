@@ -28,6 +28,7 @@ function AskRig() {
   const box = useRef<HTMLTextAreaElement>(null);
   const empty = data.chat.length === 0;
   useStickToBottom(data.chat, data.answering);
+  const arrived = useArrivals(data.chat);
   // While Rig's AI can't answer, a question asked waits in the box: a follow-up pressed then would take its place.
   const { store, state } = useAi();
   const blocked = !!store?.askBlock(state);
@@ -47,7 +48,7 @@ function AskRig() {
             <h1 className="sr-only">Ask Rig about {pc.name}</h1>
             <h2 className="sr-only">Conversation</h2>
             <div className="thread">
-              {data.chat.map((m, i) => <Message key={m.id} m={m} last={i === data.chat.length - 1} />)}
+              {data.chat.map((m, i) => <Message key={m.id} m={m} last={i === data.chat.length - 1} fresh={arrived.has(m.id)} />)}
             </div>
           </>
         )}
@@ -66,6 +67,21 @@ function AskRig() {
       </div>
     </div>
   );
+}
+
+/**
+ * The messages that came in while the page was open: a question just sent and Rig's answer to it. Those settle in as
+ * they arrive; what was there when the page opened, or a past chat just opened, is read, not watched arriving.
+ */
+function useArrivals(chat: ChatMessage[]): ReadonlySet<string> {
+  const known = useRef<Set<string> | null>(null);
+  const fresh = useRef(new Set<string>());
+  if (!known.current) known.current = new Set(chat.map((m) => m.id));
+  const added = chat.filter((m) => !known.current!.has(m.id));
+  // Asking adds the question with Rig's answer still to come; opening a past chat adds only finished messages.
+  const live = added.some((m) => m.pending);
+  for (const m of added) { known.current.add(m.id); if (live) fresh.current.add(m.id); }
+  return fresh.current;
 }
 
 /** Keeps the newest message in view while Rig answers, unless the person has scrolled up to read. */
@@ -100,13 +116,14 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean) {
   }, [chat.length, last?.text, last?.activity?.length, last?.steps, last?.sources, last?.proposal, last?.script, last?.restart, answering]);
 }
 
-function Message({ m, last }: { m: ChatMessage; last: boolean }) {
+function Message({ m, last, fresh }: { m: ChatMessage; last: boolean; fresh: boolean }) {
   const inUnit = useTempText();
+  const isNew = fresh ? " is-new" : "";
   // Who said it, for a screen reader: the bubble's place and color say it on screen.
-  if (m.from === "you") return <><span className="sr-only">You asked:</span><div className="msg you"><div className="bubble">{m.text}</div></div></>;
+  if (m.from === "you") return <><span className="sr-only">You asked:</span><div className={`msg you${isNew}`}><div className="bubble">{m.text}</div></div></>;
   const text = inUnit(m.text);
   return (
-    <div className={`msg claude${m.error ? " error" : ""}`}>
+    <div className={`msg claude${m.error ? " error" : ""}${isNew}`}>
       <span className="who-mark" aria-hidden="true">R</span>
       <span className="sr-only">Rig said:</span>
       <div className="body">

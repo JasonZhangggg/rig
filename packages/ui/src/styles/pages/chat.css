@@ -137,6 +137,28 @@
   .proposal-foot { gap: 8px; }
 }
 
+/* ---------- Arrivals ----------
+   A question just sent rises into place from its corner and Rig's answer follows a beat later; a card Rig offers
+   settles in as it comes, a card that changes (Applied, Undone, a fresh read) fades in over the old one, and Applied's
+   dot gives one small pop. A card that changes size eases there (components/change/Settle.tsx). Messages already
+   there when Ask opens, or in a past chat, don't move. */
+.thread > .msg.is-new { animation: msg-in 220ms var(--ease-out) backwards; }
+.thread > .msg.claude.is-new { animation-delay: 60ms; }
+.thread > .msg.you.is-new { transform-origin: bottom right; animation-name: msg-in-you; }
+.msg.is-new .body > :is(.proposal, .step-cards, .settle) { animation: msg-in 260ms var(--ease-out) 60ms backwards; }
+.msg.is-new .step-card { animation: card-swap 140ms var(--ease-out); }
+.msg.is-new :is(.step-card, .proposal) .chip.ok::before { animation: chip-pop 320ms var(--ease-out); }
+@keyframes msg-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes msg-in-you { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@keyframes card-swap { from { opacity: 0; } }
+@keyframes chip-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+/* While a card eases to its new height, what's past that height is hidden, but not its shadow. */
+.settle.is-settling { overflow: clip; overflow-clip-margin: 24px; }
+@media (prefers-reduced-motion: reduce) {
+  .thread > .msg.is-new, .msg.is-new .body > :is(.proposal, .step-cards, .settle) { animation-name: card-swap; }
+  .msg.is-new :is(.step-card, .proposal) .chip.ok::before { animation: none; }
+}
+
 /* ---------- Composer, pinned to the bottom once there's a conversation ---------- */
 .chat-dock { display: flex; flex-direction: column; gap: 10px; }
 .chat-page:not(.is-empty) .chat-dock { position: sticky; z-index: 4; bottom: 0; padding: 4px 0 18px; background: var(--bg); }

@@ -3,13 +3,16 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import postcss from "postcss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActivityStep, Proposal } from "@rig/core";
-import { demoCards, demoNativeCards, demoProposal, type AnyDemoCard } from "@rig/core/demo";
+import { DemoClient, demoCards, demoNativeCards, demoProposal, type AnyDemoCard } from "@rig/core/demo";
 import { ChangeCards, type ChangeCardsProps } from "../src/components/change";
 import { Activity } from "../src/pages/chat/Activity";
+import { Settle } from "../src/components/change/Settle";
+
+const { RigApp } = await import("../src/App");
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
@@ -88,5 +91,92 @@ describe("what Rig is doing, step by step", () => {
     // The fade belongs to a row arriving, whatever its state, not to a row turning done.
     expect(at("pages/chat.css", ".activity.working li").animation).toMatch(/^activity-in .*backwards$/);
     expect(rules("pages/chat.css").some((r) => r.sel.includes(":not(.now)") && r.decls.animation)).toBe(false);
+  });
+});
+
+/** Opens Ask on the demo PC, with its example conversation on screen. */
+async function openAsk(c = new DemoClient()) {
+  location.hash = "";
+  render(<RigApp client={c} />);
+  await screen.findByText(/Things to look at/i);
+  await act(async () => { location.hash = "chat"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+  await screen.findByRole("textbox", { name: "Message" });
+  return c;
+}
+async function send(text: string) {
+  const box = screen.getByRole("textbox", { name: "Message" });
+  fireEvent.change(box, { target: { value: text } });
+  fireEvent.keyDown(box, { key: "Enter" });
+}
+const go = (route: string) => act(async () => { location.hash = route; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+
+describe("messages arriving in Ask", () => {
+  it("settles in a question just sent and Rig's answer, and leaves what was already there still", async () => {
+    const c = new DemoClient();
+    c.chat = async (_pc, history, on) => { on({ type: "text", text: `Answer to: ${history[history.length - 1].text}` }); on({ type: "done" }); };
+    await openAsk(c);
+    // The example conversation was there when Ask opened: nothing in it moves.
+    expect(document.querySelectorAll(".thread .msg").length).toBeGreaterThan(0);
+    expect(document.querySelectorAll(".msg.is-new")).toHaveLength(0);
+    await send("Why is it loud?");
+    await screen.findByText("Answer to: Why is it loud?");
+    const fresh = [...document.querySelectorAll(".msg.is-new")];
+    expect(fresh.map((m) => m.classList.contains("you") ? "you" : "rig")).toEqual(["you", "rig"]);
+    expect(fresh[0].textContent).toBe("Why is it loud?");
+    // Back on Ask later, the same messages are read, not watched arriving.
+    await go("overview");
+    await go("chat");
+    await screen.findByText("Answer to: Why is it loud?");
+    expect(document.querySelectorAll(".msg.is-new")).toHaveLength(0);
+  });
+
+  it("rises from below, the question from its corner, and only fades with less motion asked for", () => {
+    expect(at("pages/chat.css", ".thread > .msg.is-new").animation).toMatch(/^msg-in \d+ms var\(--ease-out\) backwards$/);
+    expect(at("pages/chat.css", ".thread > .msg.you.is-new")["transform-origin"]).toBe("bottom right");
+    expect(at("pages/chat.css", ".msg.is-new .body > :is(.proposal, .step-cards, .settle)").animation).toMatch(/^msg-in/);
+    const reduce = at("pages/chat.css", ".thread > .msg.is-new, .msg.is-new .body > :is(.proposal, .step-cards, .settle)", "(prefers-reduced-motion: reduce)");
+    expect(reduce["animation-name"]).toBe("card-swap");
+  });
+});
+
+describe("a change card changing size", () => {
+  let watched: (() => void) | null = null;
+  let animate: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    vi.stubGlobal("ResizeObserver", class { constructor(f: () => void) { watched = f; } observe() {} disconnect() {} });
+    animate = vi.fn(() => ({ cancel() {}, onfinish: null }));
+    (HTMLElement.prototype as unknown as { animate: unknown }).animate = animate;
+  });
+  afterEach(() => { vi.unstubAllGlobals(); delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate; delete document.documentElement.dataset.motion; });
+
+  const grow = (inner: HTMLElement, h: number) => { Object.defineProperty(inner, "offsetHeight", { configurable: true, value: h }); act(() => watched!()); };
+
+  it("eases from its old height to its new one, as Review becomes Applied or the scripts open", () => {
+    const { container } = render(<Settle><section>Card</section></Settle>);
+    const outer = container.querySelector<HTMLElement>(".settle")!;
+    const inner = outer.firstElementChild as HTMLElement;
+    grow(inner, 0);
+    animate.mockClear();
+    grow(inner, 525);
+    expect(animate).toHaveBeenCalledWith([{ height: "0px" }, { height: "525px" }], expect.objectContaining({ duration: 260 }));
+    expect(outer.classList.contains("is-settling")).toBe(true);
+  });
+
+  it("jumps straight there with motion turned off", () => {
+    document.documentElement.dataset.motion = "reduce";
+    const { container } = render(<Settle><section>Card</section></Settle>);
+    grow(container.querySelector<HTMLElement>(".settle > div")!, 400);
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  it("keeps each card's place across a fresh read, so it can ease between the two", () => {
+    const p = demoProposal(card("registry"));
+    const { rerender } = render(<ChangeCards proposal={p} previews={[]} pcName="Atlas" canApply onReviewFixes={vi.fn()} onDecline={vi.fn()} onCommandStep={vi.fn()} onSteps={vi.fn()} />);
+    const place = screen.getByRole("region", { name: "Changes a registry value" }).closest(".settle");
+    expect(place).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Read current settings" })).toBeTruthy();
+    rerender(<ChangeCards proposal={p} previews={p.previews} pcName="Atlas" canApply onReviewFixes={vi.fn()} onDecline={vi.fn()} onCommandStep={vi.fn()} onSteps={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Show what runs" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Changes a registry value" }).closest(".settle")).toBe(place);
   });
 });
