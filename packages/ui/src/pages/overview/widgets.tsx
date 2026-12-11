@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { coveredIssues, shownAlerts, shownSummary, type HealthPart, type HistoryPoint, type Issue, type PC, type Stat } from "@rig/core";
 import { StageSlot } from "../../components/Stage";
 import { useMarks, useTip, type TipContent } from "../../components/Tip";
-import { Warm } from "../../components/common";
+import { Warm, useTween } from "../../components/common";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
 import { alertIssue, bySeverity, dustIssue, issueAction, issueGo, partIcon, shortModel, shortType } from "../shared";
 import type { OptValue, SizeName } from "./layout";
@@ -194,6 +194,8 @@ export function HealthWidget({ style, opts, box, editing }: WidgetProps) {
   const [list, fits] = useFit<HTMLUListElement>(all.length, { on: fixed(box), min: 0, watch: style });
   const parts = all.slice(0, fits);
   const value = known ? pc.health : null;
+  // The score counts up beside its ring as the ring draws in, the first time it shows.
+  const counted = useTween(value);
   const label = known ? `Health ${pc.health} of 100` : "Health not scored yet";
   const t = useTip();
   const inUnit = useTempText();
@@ -229,7 +231,7 @@ export function HealthWidget({ style, opts, box, editing }: WidgetProps) {
           <circle cx="60" cy="60" r="55" className="tr" />
           {value != null && <circle cx="60" cy="60" r="55" className="vl" pathLength={100} strokeDasharray={`${value} 100`} transform="rotate(-90 60 60)" />}
         </svg>
-        <div aria-hidden="true"><b>{value ?? "Soon"}</b>{known && <span>of 100</span>}</div>
+        <div aria-hidden="true"><b>{counted ?? "Soon"}</b>{known && <span>of 100</span>}</div>
       </>
     );
     return (
@@ -415,6 +417,9 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
   const free = (st?.slices ?? []).filter((s) => s.label === "Free").reduce((n, s) => n + s.gb, 0);
   const segs = [...(st?.slices ?? []).filter((s) => s.label !== "Free"), ...(free > 0 ? [{ label: "Free", gb: free }] : [])];
   const lead = useLeads();
+  const usedShare = st?.totalGb ? Math.round(((st.totalGb - free) / st.totalGb) * 100) : null;
+  // The share used counts up the first time it shows; it changes too rarely to need more.
+  const counted = useTween(usedShare);
   const shareOf = (gb: number) => `${Math.round((gb / (st?.totalGb || 1)) * 100)}%`;
   const m = useMarks({
     n: segs.length,
@@ -430,14 +435,14 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
     );
   }
   const used = st.totalGb - free;
-  const pct = Math.round((used / st.totalGb) * 100);
+  const pct = usedShare ?? 0;
   const c = 2 * Math.PI * 44;
   const list = on(opts, "list");
   return (
     <section className="f-store" data-style={style}>
       <div className="pl-head">
         <div><h2>Storage</h2>{style !== "number" && <span className="f-faint">{size(free)} free of {size(st.totalGb)}</span>}</div>
-        {style !== "number" && <div className="pl-figure"><b>{pct}%</b><span>Used</span></div>}
+        {style !== "number" && <div className="pl-figure"><b>{counted ?? pct}%</b><span>Used</span></div>}
       </div>
       {style === "ring" ? (
         <div className="f-store-ring" role="img" aria-label={`${pct}% used, ${size(free)} free`} {...t.on({ title: "All drives", rows: [{ name: "Used", value: size(used) }, { name: "Free", value: size(free) }] })}>
