@@ -229,7 +229,10 @@
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
   --game-a: #0071E3; --game-b: #767679; --game-c: #636366; --game-more: #505052;
   --game-a-ink: #FFFFFF; --game-b-ink: #FFFFFF; --game-c-ink: #FFFFFF; --game-more-ink: #FFFFFF;
-  /* --now and the parts are set again here: a var() set on the page is worked out there, in the page's ink and blue. */
+  /* Set again here, not inherited: a var() set on the page is worked out there, in the page's white, ink and blue. */
+  --card: var(--surface); --card-well: var(--surface-2); --well: var(--surface-2);
+  --good-bg: color-mix(in srgb, var(--good) 13%, var(--surface)); --look-bg: color-mix(in srgb, var(--look) 13%, var(--surface));
+  --know-text: var(--text); --know-bg: color-mix(in srgb, var(--know) 14%, var(--surface)); --red-bg: color-mix(in srgb, var(--red) 12%, var(--surface));
   --p-cpu: var(--data-quiet); --p-gpu: var(--hi);
   --p-ram: var(--data); --p-ssd: var(--data); --p-fans: var(--data); --p-psu: var(--data); --p-board: var(--data); --p-case: var(--data);
   background: var(--graphite);
