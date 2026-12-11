@@ -1,5 +1,5 @@
 // Logs, looked at closely: what each view says and where things sit as you move through it.
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 
@@ -49,5 +49,23 @@ describe("Logs, Readings", () => {
     fireEvent.keyDown(chart, { key: "ArrowLeft" });
     const pill = chart.closest(".ln-lane")!.querySelector(".ln-when text")!;
     expect(pill.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\s?[AP]M$/);
+  });
+
+  // Each look drew twice, its stretch and a line at the moment it was asked for, two grey lines a few pixels apart that
+  // ran through the limit's words.
+  it("draws each closer look once, under the limit's words", async () => {
+    // The demo's closer looks follow its events, which run up to today.
+    vi.useRealTimers();
+    await start();
+    const readings = await readingsOver("Month");
+    // The background log, which holds the looks, is read after the chart first draws.
+    await waitFor(() => expect(readings.querySelectorAll(".ln-band.look").length).toBeGreaterThan(0), { timeout: 4000 });
+    const chart = within(readings).getByRole("img", { name: "Temperatures" });
+    expect(chart.querySelectorAll("line.ln-mark")).toHaveLength(0);
+    // The limit's words come after every line and band, so they're drawn over them.
+    const label = chart.querySelector("text.chart-limit-label")!;
+    expect(label.textContent).toMatch(/limit$/);
+    const drawn = [...chart.querySelectorAll(".ln-line, .ln-band, .ln-cross")];
+    for (const el of drawn) expect(el.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

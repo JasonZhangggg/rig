@@ -5,7 +5,7 @@ import { Icon } from "../../components/common";
 import { useActions, useAppSelector, useData, useHistory, useHistoryRead, useStillPC, useUI } from "../../state";
 import { useOpenLog } from "../Logs";
 import { LogsHead, ViewRecord } from "./Head";
-import { AllSensors, type Band, type ChartMark } from "./Lanes";
+import { AllSensors, type Band } from "./Lanes";
 import { LoadFailed } from "./LoadFailed";
 import { WeekStory } from "./Story";
 import { clock, dayName, isPhone } from "./words";
@@ -174,8 +174,8 @@ function ReadingsView() {
     return k < 0 ? null : () => { setSpan("day"); setPick(k); };
   };
   const looks = isLive(span) ? [] : looksIn(data.recordings, from, to);
+  // Each closer look is drawn once, as its stretch: a line at the moment it was asked for would sit a few pixels away.
   const bands: Band[] = looks.map((l) => ({ from: l.startedAt!, to: l.finishedAt ?? l.startedAt!, kind: "look" }));
-  const marks: ChartMark[] = looks.map((l) => ({ t: Date.parse(l.createdAt), look: true }));
   const live = isLive(span) && !!shown.live;
 
   return (
@@ -205,7 +205,7 @@ function ReadingsView() {
           </span>
         </div>}
         {story ? <WeekStory openDay={openDay} /> : shown.failed ? <LoadFailed what="the readings" onRetry={shown.failed} /> : !shown.r ? <ChartNote>{shown.empty ?? "Nothing to show."}</ChartNote>
-          : <AllSensors startPart={at?.part} onAskFans={isLive(span) ? undefined : () => ask(`Why were my fans loud ${shown.title.replace(/^Last/, "last").replace(/^(?!last)/, "on ")}?`, { fresh: true })} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} marks={marks} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
+          : <AllSensors startPart={at?.part} onAskFans={isLive(span) ? undefined : () => ask(`Why were my fans loud ${shown.title.replace(/^Last/, "last").replace(/^(?!last)/, "on ")}?`, { fresh: true })} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
         {!story && shown.r && shown.note && <p className="faint lv-since">{shown.note}</p>}
       </section>
     </div>

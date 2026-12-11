@@ -270,8 +270,13 @@
 .ln-line.c-grey, .ln-line.c-brass, .ln-line.c-faint { stroke-width: 1.5; }
 .ln-over-line { fill: none; stroke: var(--look); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .ln-band.game { fill: color-mix(in srgb, var(--text-3) 7%, transparent); }
-/* Rig's closer looks are grey: red on these charts is only for a line past its limit. */
-.ln-band.look { fill: color-mix(in srgb, var(--text-3) 10%, transparent); }
+/* Rig's closer looks are grey: red on these charts is only for a line past its limit. A look is its stretch, a dashed
+   edge where it starts and a small flag on top, so it reads apart from the crosshair's solid line. */
+.ln-band.look { fill: color-mix(in srgb, var(--text-3) 14%, transparent); }
+.ln-look-edge { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 3 2; }
+.ln-look-flag { fill: var(--text-3); }
+/* The limit's words sit over everything drawn on the chart, edged in the card's colour. */
+.ln-limit-label { paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
 .ln-mark { stroke: color-mix(in srgb, var(--text-3) 60%, transparent); }
 .ln-mark.look { stroke: var(--text-3); }
 .ln-cross { stroke: var(--text); stroke-width: 1; }
@@ -498,4 +503,4 @@
 .lp-parts .pbp-state > .pbp-calm { color: var(--text-2); font-size: 13px; line-height: 18px; }
 /* The key under the sensor charts for the closer looks drawn on them. */
 .ln-legend { margin: 6px 0 0; }
-.legend .ln-key-look { width: 0; height: 12px; border-left: 1px solid var(--text-3); border-radius: 0; background: color-mix(in srgb, var(--text-3) 10%, transparent); padding-left: 8px; }
+.legend .ln-key-look { width: 10px; height: 12px; border-left: 1px dashed var(--text-3); border-radius: 0; background: color-mix(in srgb, var(--text-3) 14%, transparent); }

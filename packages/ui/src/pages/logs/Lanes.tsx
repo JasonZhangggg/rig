@@ -526,20 +526,24 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
           </div>
           <LaneSvg card={card} cx={still ? atX : at ? x(at.t) : 0} cy={near ? y(valOf(near)) : 0} width={w} height={h} className="ln-svg" role="img" aria-label={lane.title} tabIndex={0} data-scrub="" onKeyDown={onKey(li)} onBlur={letGo}>
             {live && <defs><clipPath id={`${clip}-${li}`}><rect x={pad.l} y={-2} width={iw} height={h + 4} /></clipPath></defs>}
-            {bands.filter((b) => b.to > t0 && b.from < t1).map((b) => (
-              <rect key={`${b.kind}${b.from}`} x={x(Math.max(b.from, t0))} width={Math.max(2, x(Math.min(b.to, t1)) - x(Math.max(b.from, t0)))} y={0} height={h} className={`ln-band ${b.kind}`} />
-            ))}
+            {bands.filter((b) => b.to > t0 && b.from < t1).map((b) => {
+              const a = x(Math.max(b.from, t0)), bw = Math.max(2, x(Math.min(b.to, t1)) - a);
+              // A closer look is one thing: its stretch, a dashed edge where it starts and a small flag on top, so it never
+              // reads as the crosshair or as two marks a few pixels apart.
+              return b.kind === "look" ? (
+                <g key={`${b.kind}${b.from}`} className="ln-look" aria-hidden="true">
+                  <rect x={a} width={bw} y={0} height={h} className="ln-band look" />
+                  {b.from >= t0 && <><line x1={a} x2={a} y1={0} y2={h} className="ln-look-edge" /><path d={`M${a.toFixed(1)} 0h6l-2 3 2 3h-6z`} className="ln-look-flag" /></>}
+                </g>
+              ) : <rect key={`${b.kind}${b.from}`} x={a} width={bw} y={0} height={h} className={`ln-band ${b.kind}`} />;
+            })}
             {grid.map((v) => (
               <g key={v}>
                 <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} className="chart-grid" />
                 <text x={pad.l - 6} y={y(v) + 4} className="chart-tick" textAnchor="end">{gridLabel(temp, lane.type, v)}</text>
               </g>
             ))}
-            {lane.limit != null && lane.limit >= sc.lo && lane.limit <= sc.hi && <>
-              <line x1={pad.l} x2={w - pad.r} y1={y(lane.limit)} y2={y(lane.limit)} className="chart-limit" />
-              {/* Named at its right end, as the game and recording charts name theirs; under the line when it's at the top. */}
-              <text x={w - pad.r - 4} y={y(lane.limit) < 16 ? y(lane.limit) + 13 : y(lane.limit) - 5} className="chart-tick chart-limit-label" textAnchor="end">{value(temp, lane.type, lane.limit)} limit</text>
-            </>}
+            {lane.limit != null && lane.limit >= sc.lo && lane.limit <= sc.hi && <line x1={pad.l} x2={w - pad.r} y1={y(lane.limit)} y2={y(lane.limit)} className="chart-limit" />}
             {shown.map((m) => <line key={m.t} x1={x(m.t)} x2={x(m.t)} y1={0} y2={h} className={`ln-mark${m.look ? " look" : ""}`} />)}
             <g clipPath={live ? `url(#${clip}-${li})` : undefined}>
               <g className="ln-move" data-was={sc.was}>
@@ -559,6 +563,11 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
             </g>
             {at && mine && still && <line x1={atX} x2={atX} y1={0} y2={h} className="ln-cross" />}
             {at && still && near && <circle cx={atX} cy={y(valOf(near))} r={3.5} className={`ln-dot ${near.cls}`} />}
+            {/* Named at its right end, as the game and recording charts name theirs; under the line when it's at the top.
+                Drawn last, edged in the card's colour, so no line, band or crosshair runs through its words. */}
+            {lane.limit != null && lane.limit >= sc.lo && lane.limit <= sc.hi && (
+              <text x={w - pad.r - 4} y={y(lane.limit) < 16 ? y(lane.limit) + 13 : y(lane.limit) - 5} className="chart-tick chart-limit-label ln-limit-label" textAnchor="end">{value(temp, lane.type, lane.limit)} limit</text>
+            )}
             {li === 0 && shown.filter((m) => m.n != null).map((m) => (
               <g key={`n${m.t}`} className={`ln-flag${m.look ? " look" : ""}`}>
                 <circle cx={x(m.t)} cy={9} r={8} /><text x={x(m.t)} y={13} textAnchor="middle">{m.n}</text>
