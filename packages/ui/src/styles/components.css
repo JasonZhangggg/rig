@@ -527,14 +527,18 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 .cc-list, .cc-plain { display: grid; margin: 0; padding: 0; list-style: none; }
 .cc-list li { display: grid; align-items: baseline; gap: 2px 10px; padding: 8px 0; border-top: 1px solid var(--line); }
 .cc-list li:first-child { border-top: 0; padding-top: 2px; }
-.cc-list code { font: 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
+.cc-list code { font: 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: break-word; }
 .cc-cmd { grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
 .cc-cmd.t3 span { color: var(--red-text); font-weight: 500; }
 .cc-tag { font-size: 12px; font-weight: 500; color: var(--text-3); white-space: nowrap; }
 .cc-touch { grid-template-columns: auto minmax(0, 1fr); }
-.cc-values { grid-column: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; overflow-wrap: anywhere; }
+.cc-values { grid-column: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; overflow-wrap: break-word; }
 .cc-values b { font-weight: 500; }
-.cc-edit { grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
+/* The values keep room for a short word each side of the arrow; the place wraps between its folders instead. */
+.cc-edit { grid-template-columns: minmax(0, auto) minmax(min(100%, 10em), 1fr); }
+/* In the glance's narrow first column the place sits over its values, as on a phone. */
+.cc-glance .cc-edit { grid-template-columns: minmax(0, 1fr); }
+.cc-glance .cc-values { grid-column: 1; }
 .cc-where-line { margin: 0 0 6px; overflow-wrap: anywhere; }
 .cc-reasons { margin-top: 6px; font-size: 13px; color: var(--text-2); }
 .cc-before { color: var(--text-2); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--text-3) 60%, transparent); }
@@ -553,7 +557,8 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 .cc-glance dt { margin-bottom: 3px; font: var(--t-label); color: var(--text-3); }
 .cc-glance dd { margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
 .cc-glance .cc-plain { gap: 6px; }
-.cc-claim { font: 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
+/* Paths break where Claim puts a <wbr>, after a \ / or ›; a name too long for the line still breaks inside. */
+.cc-claim { font: 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: break-word; }
 .cc-glance .cc-claim:not(.cc-where) { font-weight: 500; }
 .cc-where { display: block; color: var(--text-3); font-size: 12px; line-height: 1.4; }
 .cc-untied { color: var(--text); font-weight: 500; }
