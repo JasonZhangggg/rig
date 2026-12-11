@@ -267,3 +267,12 @@ describe("The picked word's underline", () => {
   });
 });
 
+describe("Scrollbars", () => {
+  // Windows' own grey scrollbars, arrows and all, sat beside Rig's ink greys, wide even inside a small dialog.
+  it("are drawn in the ink's grey on a clear track, and thin inside dialogs, menus and lists", () => {
+    const base = rules("base.css");
+    expect(base.find((r) => r.decls["scrollbar-color"])?.decls["scrollbar-color"]).toBe("color-mix(in srgb, var(--text) 30%, transparent) transparent");
+    expect(base.find((r) => r.decls["scrollbar-width"])?.sel).toBe(":is(.sheet, .pal-body, .sh-menu, .su-list)");
+  });
+});
+

@@ -2,6 +2,9 @@
 html,
 body { height: 100%; }
 :root { scrollbar-gutter: stable; caret-color: var(--accent); }
+/* Scrollbars in the ink's own grey on a clear track, thin inside dialogs, menus and lists that scroll on their own. */
+:root { scrollbar-color: color-mix(in srgb, var(--text) 30%, transparent) transparent; }
+:is(.sheet, .pal-body, .sh-menu, .su-list) { scrollbar-width: thin; }
 /* While a dialog is open the page's gutter, which its scrim stops short of, takes the same dim (lockPage in modal.ts),
    and fades with it as the dialog comes and goes. The AI picker's frosted scrim is the page's own colour, so there the
    gutter stays as it is. */
