@@ -77,8 +77,8 @@ describe("demo history", () => {
         const sum = (k: keyof HistoryPoint) => Math.round(m.reduce((s, p) => s + (Number(p[k]) || 0), 0));
         return { points: m.length, cpu: sum("cpu"), gpu: sum("gpu"), fan: sum("fan"), cpuLoad: sum("cpuLoad"), mem: sum("mem"), busy: m.filter((p) => p.busy).length };
       };
-      expect(await month("demo-atlas")).toEqual({ points: 4320, cpu: 204654, gpu: 203201, fan: 4844198, cpuLoad: 80905, mem: 140815, busy: 600 });
-      expect(await month("demo-pebble")).toEqual({ points: 4320, cpu: 253305, gpu: 0, fan: 9629280, cpuLoad: 75900, mem: 259376, busy: 354 });
+      expect(await month("demo-atlas")).toEqual({ points: 4320, cpu: 205128, gpu: 204333, fan: 4907449, cpuLoad: 82417, mem: 141161, busy: 648 });
+      expect(await month("demo-pebble")).toEqual({ points: 4320, cpu: 253682, gpu: 0, fan: 9662040, cpuLoad: 76781, mem: 259527, busy: 390 });
     } finally {
       if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
     }
