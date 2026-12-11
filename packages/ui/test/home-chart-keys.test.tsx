@@ -149,6 +149,16 @@ describe("Enter and a click on Home's charts", () => {
     await waitFor(() => expect(location.hash).toBe("#games/cyberpunk-2077"));
   });
 
+  it("opens a game's page from the words that name an evening", async () => {
+    home({ kind: "evenings", style: "pills" });
+    const chart = await screen.findByRole("list", { name: "What ran each evening" });
+    const said = [...chart.querySelectorAll(".ev-said")].find((s) => s.textContent!.includes("Cyberpunk 2077"))!;
+    fireEvent.pointerEnter(said, { pointerType: "mouse" });
+    expect(card()).toMatch(/Cyberpunk 2077/);
+    fireEvent.click(said);
+    await waitFor(() => expect(location.hash).toBe("#games/cyberpunk-2077"));
+  });
+
   it("opens Logs on the last hour from Last hour", async () => {
     home({ kind: "trend" });
     const chart = within(await findTile("trend")).getByRole("img");

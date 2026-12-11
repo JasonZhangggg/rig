@@ -21,33 +21,31 @@ const evenings = [
   ...windows("2026-12-09T19:00", "2026-12-09T23:00", { game: "Cyberpunk 2077", gpu: 86 }),
 ];
 const week = (style?: "pills" | "thin") => render(<WeekCard week={weekEvenings(evenings, ctx)} recorded name="Atlas" style={style} />).container;
-const rowOf = (c: HTMLElement, game: string) => [...c.querySelectorAll<HTMLElement>(".pl-tl-row")].find((r) => r.textContent!.includes(game))!;
+const rowOf = (c: HTMLElement, game: string) => [...c.querySelectorAll<HTMLElement>(".ev-row")].find((r) => r.textContent!.includes(game))!;
 
 describe("Evenings this week", () => {
   afterEach(cleanup);
 
-  it("says an evening ran hot in words beside its pill, and keeps the pill to the game and its hours", () => {
+  it("says an evening ran hot in words after the warm mark, at the end of the evening's sentence", () => {
     const wed = rowOf(week(), "Cyberpunk 2077");
-    const pill = wed.querySelector<HTMLElement>(".pl-tl-pill.hot .pl-tl-in")!;
-    expect(pill.textContent).toBe("Cyberpunk 2077" + "4 h");
-    const words = within(wed).getByText("ran hot");
-    expect(pill.contains(words)).toBe(false);
-    expect(words.parentElement!.querySelector(".warm-mark")).not.toBeNull();
+    const said = wed.querySelector<HTMLElement>(".ev-said")!;
+    expect(said.textContent).toBe("4 h" + "Cyberpunk 2077" + "ran hot");
+    expect(within(said).getByText("ran hot").querySelector(".warm-mark")).not.toBeNull();
   });
 
-  it("says it the same way on a thin bar", () => {
+  it("says it the same way on thin bars", () => {
     const wed = rowOf(week("thin"), "Cyberpunk 2077");
-    const words = within(wed).getByText("ran hot");
-    expect(words.parentElement!.querySelector(".warm-mark")).not.toBeNull();
+    expect(within(wed).getByText("ran hot").querySelector(".warm-mark")).not.toBeNull();
   });
 
-  it("draws no hour lines across the rows, and names the hours on the axis under them", () => {
+  // The clock axis sat under the last row, far from the first; the card says when an evening ran instead.
+  it("draws no clock: no axis and no hour lines, only the evenings' lengths", () => {
     const c = week();
-    expect(c.querySelectorAll(".pl-tl-lane .pl-tl-hour")).toHaveLength(0);
-    expect(within(c.querySelector<HTMLElement>(".pl-tl-axis")!).getByText("6 PM")).toBeTruthy();
+    expect(c.querySelector(".ev")!.textContent).not.toMatch(/\b(AM|PM)\b/);
+    expect(c.querySelectorAll(".ev-bar")).toHaveLength(2);
   });
 
-  it("keeps the key, so a session too short for its name is still named", () => {
+  it("keeps a key of the week's hours by game under the rows", () => {
     const key = within(week()).getByRole("list", { name: "Games" });
     expect(within(key).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Cyberpunk 2077 4 h", "Counter-Strike 2 2.5 h"]);
   });

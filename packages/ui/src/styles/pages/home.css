@@ -342,57 +342,61 @@
 .pl-ring b { color: var(--text); font: 500 clamp(1.1rem, 7cqh, 2rem)/1 var(--font); font-variant-numeric: tabular-nums; }
 .pl-ring b small { margin-left: 1px; color: var(--text-2); font-size: .6em; }
 
-/* Evenings: a lane a day, a mark per session where it started and as long as it ran. */
-.pl-tl { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
-.pl-tl-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.pl-tl-row { flex: 1; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: end; column-gap: 14px; min-height: 0; border-top: 1px solid var(--line); }
-.pl-tl-day { align-self: center; font-size: 13px; font-weight: 500; }
-.pl-tl-lane { position: relative; height: 100%; }
-.pl-tl-bar { position: absolute; bottom: 8px; height: 12px; }
-.pl-tl-bar::before { content: ""; position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--hue); }
-.pl-tl-bar.played::before { box-shadow: inset 0 0 0 1px var(--s-edge); }
-/* Each game's grey from tokens.css, on its marks and in the key; a background task is a quiet track with no name. */
-.game-a { --hue: var(--game-a); --hue-ink: var(--game-a-ink); }
-.game-b { --hue: var(--game-b); --hue-ink: var(--game-b-ink); }
-.game-c { --hue: var(--game-c); --hue-ink: var(--game-c-ink); }
-.game-more { --hue: var(--game-more); --hue-ink: var(--game-more-ink); }
-.pl-tl-bar.background, .pl-tl-pill.background, .pl-tl-key .background { --hue: var(--s-track); }
-/* A bar's hours and name sit over it and may run on to where the next session starts. Each shows whole or not at all:
-   what doesn't fit on the one line wraps out of sight, so a name is never cut to a letter. */
-.pl-tl-label { position: absolute; left: 0; bottom: calc(100% + 5px); width: calc(var(--reach, 1) * 100% - 8px); color: var(--text-2); font-size: 13px; font-weight: 500; line-height: 1.2; }
-.pl-tl-label > span { display: flex; flex-wrap: wrap; column-gap: 4px; height: 1.2em; overflow: hidden; }
-.pl-tl-label > span::before { content: ""; height: 100%; margin-right: -4px; }
-.pl-tl-label b { flex: none; color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
-.pl-tl-pill {
-  position: absolute; top: 50%; min-width: 3px; container: tl-pill / inline-size;
-  border-radius: var(--r-pill); background: var(--hue); color: var(--hue-ink); font: 600 12px/1 var(--font); white-space: nowrap; transform: translateY(-50%);
+/* Evenings: a row an evening, read as a sentence. The day, a bar as long as the hours played on one scale for every
+   evening, split by game with a hairline of ground between, then the hours and what took them in words. The week's
+   most played game is the chart's blue, every other game the one grey, background tasks a thin faint tail. */
+.bl-week { --ev-other: var(--game-c); }
+:root[data-theme="dark"] .bl-week, .tone-dark .bl-week { --ev-other: var(--game-b); }
+/* --room is what every bar gives up for the longest evening's words, set once they're measured; --cap keeps a wide
+   tile's longest bar short enough that the eye carries from the day to the words. */
+.ev { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; --room: 45%; --cap: 560px; --bar-h: 14px; }
+.ev[data-style="thin"] { --bar-h: 8px; }
+.ev[data-fit="above"] { --room: 0px; --bar-h: 8px; }
+.ev-rows { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.ev-row { flex: 1 1 auto; height: 48px; min-height: 26px; display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; }
+.ev-day { align-self: center; }
+.ev-lane { min-width: 0; display: flex; align-items: center; overflow: clip; }
+.ev-bar { flex: none; width: max(3px, min((100% - var(--room)) * var(--f), var(--cap) * var(--f))); height: var(--bar-h); display: flex; gap: 2px; }
+.ev-part { position: relative; flex: 1 1 0; min-width: 3px; height: 100%; background: var(--ev-other); }
+.ev-part:first-child { border-radius: 4px 0 0 4px; }
+.ev-part:last-child { border-radius: 0 4px 4px 0; }
+.ev-part:only-child { border-radius: 4px; }
+.ev-part.top { background: var(--hi); }
+/* What ran hot ends in the needs-a-look color, and its words say so after the warm mark. */
+.ev-part.hot { box-shadow: inset -3px 0 0 var(--look); }
+.ev-lane > .ev-part.background { flex: none; width: max(3px, min((100% - var(--room)) * var(--f), var(--cap) * var(--f))); height: 4px; margin-left: 3px; border-radius: 2px; background: var(--data-faint); }
+.ev-lane > .ev-part.background:first-child { margin-left: 0; }
+/* A part answers the pointer anywhere in its row's height; the lane clips that reach to the row. */
+.ev-part::after { content: ""; position: absolute; inset: -200px 0; }
+.ev-said { flex: none; margin-left: 10px; overflow: hidden; color: var(--text-2); font: 500 13px/1.2 var(--font); white-space: nowrap; text-overflow: ellipsis; }
+.ev-said > b { margin-right: .4em; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ev-said.quiet, .ev-said.quiet > b { color: var(--text-3); font-weight: 500; }
+.ev-hot { margin-left: .5em; color: var(--look-text); }
+.ev-hot .warm-mark { margin: 0 4px 0 0; vertical-align: 0; }
+/* When the longest evening's words won't fit after its bar, every evening's words go on a line over its bar. */
+/* Each row is then as tall as its words and bar need, and the words wrap rather than lose the end of a name. */
+.ev[data-fit="above"] .ev-row { height: 56px; min-height: auto; align-content: center; align-items: start; }
+.ev[data-fit="above"] .ev-day { align-self: start; }
+.ev[data-fit="above"] .ev-lane { flex-wrap: wrap; row-gap: 5px; }
+.ev[data-fit="above"] .ev-said { order: -1; flex: 1 0 100%; margin: 0; white-space: normal; }
+.ev-none { color: var(--text-3); }
+.dash[data-cols="1"] .ev-row { flex: none; height: auto; min-height: 40px; }
+.dash[data-cols="1"] .ev[data-fit="above"] .ev-row { padding: 7px 0; }
+/* Under the rows, the week by game: each game's hours, the blue one first. */
+.ev-key { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; color: var(--text-2); font: var(--t-label); }
+.ev-key li { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.ev-key i { flex: none; width: 12px; height: 8px; border-radius: 2px; background: var(--ev-other); }
+.ev-key i.top { background: var(--hi); }
+.ev-key .background i { height: 4px; background: var(--data-faint); }
+.ev-key b { font-weight: 500; font-variant-numeric: tabular-nums; }
+/* A wide tile puts the week's key in a column beside the evenings, where the bars leave room. */
+@container wbox (min-width: 980px) {
+  .ev { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 26%); align-content: start; column-gap: 40px; }
+  .ev-key { flex-direction: column; flex-wrap: nowrap; gap: 10px; padding-top: 14px; }
 }
-.pl-tl-pill.background { height: 6px; }
-/* The name and the hours inside a pill, the same way: whole on the pill's one line, or wrapped out of sight. */
-.pl-tl-in { height: 100%; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 0 min(12px, 10cqi); overflow: hidden; }
-.pl-tl-in::before { content: ""; height: 100%; margin-right: -8px; }
-.pl-tl-what { flex: none; white-space: nowrap; }
-.pl-tl-in > b { flex: none; margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
-.pl-tl-line { display: none; }
-/* In the phone's list: each evening's games and hours on a line of their own, the pills slim and unlabelled under it. */
-.dash[data-cols="1"] .pl-tl[data-style="pills"] .pl-tl-row { min-height: 48px; }
-.dash[data-cols="1"] .pl-tl-line { position: absolute; top: 6px; left: 0; right: 0; display: block; overflow: hidden; color: var(--text); font-size: 13px; font-weight: 500; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
-.dash[data-cols="1"] .pl-tl-pill { top: auto; bottom: 8px; height: 10px; min-width: 10px; padding: 0; transform: none; }
-.dash[data-cols="1"] .pl-tl-pill.background { bottom: 10px; height: 6px; }
-.dash[data-cols="1"] .pl-tl-pill :is(.pl-tl-what, .pl-tl-in > b) { display: none; }
-.pl-tl[data-style="pills"] .pl-tl-row { align-items: stretch; }
-.pl-tl-axis { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 14px; padding-top: 6px; border-top: 1px solid var(--line-strong); }
-.pl-tl-ticks { display: flex; justify-content: space-between; font-size: 12px; font-weight: 500; }
-.pl-tl-ticks > span { width: 0; display: flex; justify-content: center; white-space: nowrap; }
-.pl-tl-ticks > span:first-child { justify-content: flex-start; }
-.pl-tl-ticks > span:last-child { justify-content: flex-end; }
-/* The key under the chart: each game's grey, its name in full and its hours, most played first. */
-.pl-tl-key { display: flex; flex-wrap: wrap; margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; font-weight: 500; line-height: 16px; }
-.pl-tl-key li { display: inline-flex; align-items: center; min-width: 0; }
-.pl-tl-key i { flex: none; width: 12px; height: 8px; border-radius: var(--r-pill); background: var(--hue); }
-.pl-tl-key b { font-variant-numeric: tabular-nums; }
-.pl-tl-key .background { color: var(--text-2); }
-.dw[data-frame="open"] .bl-week { --s-edge: var(--line-strong); }
+/* A short tile keeps the evenings and lets the week's key go. */
+@container wbox (max-height: 300px) { .ev-key { display: none; } }
+@container wbox (max-height: 460px) { .ev[data-fit="above"] .ev-key { display: none; } }
 
 .pl-games { display: flex; flex-direction: column; gap: 10px; margin: auto 0 0; padding: 0; list-style: none; }
 .pl-games > li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
@@ -405,15 +409,13 @@
 @keyframes pl-run { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes pl-fade { from { opacity: 0; } to { opacity: 1; } }
 .pl-caps.grow .pl-cap-stack { animation: pl-rise 280ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 22ms); }
-.pl-tl.grow .pl-tl-bar::before,
-.pl-tl.grow .pl-tl-pill { animation: pl-run 280ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 24ms); }
-.pl-tl.grow .pl-tl-label,
+.ev.grow :is(.ev-bar, .ev-lane > .ev-part.background) { animation: pl-run 320ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 30ms); }
+.ev.grow .ev-said,
 .pl-big.grow .pl-big-day { animation: pl-fade 300ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 24ms + 120ms); }
 @media (prefers-reduced-motion: reduce) {
   .pl-caps.grow .pl-cap-stack,
-  .pl-tl.grow .pl-tl-bar::before,
-  .pl-tl.grow .pl-tl-pill,
-  .pl-tl.grow .pl-tl-label,
+  .ev.grow :is(.ev-bar, .ev-lane > .ev-part.background),
+  .ev.grow .ev-said,
   .pl-big.grow .pl-big-day { animation: pl-fade 200ms var(--ease-out) backwards; animation-delay: 0ms; }
 }
 
@@ -613,7 +615,7 @@
 @container home (max-width: 640px) {
   .f-home { --home-gap: 16px; }
   .f-head-tools { flex-wrap: wrap; }
-  .pl-tl-row, .pl-tl-axis { grid-template-columns: 34px minmax(0, 1fr); column-gap: 8px; }
+  .ev-row { grid-template-columns: 34px minmax(0, 1fr); column-gap: 8px; }
   .pl-caps { gap: 3px; }
   .pl-cap { --cap-h: 50px; font-size: 12px; }
   .pl-figure b { font-size: 1.85rem; }
@@ -625,10 +627,6 @@
 .f-rows-meter::after { content: ""; position: absolute; inset: -6px 0; }
 .f-store-bar i::after { content: ""; position: absolute; inset: -8px -1.5px; }
 .f-store-bar i { position: relative; }
-/* An evening's pill or bar answers anywhere in its row's height and across at least 24px, so even a 6px background
-   line is easy to point at. The lane clips that reach, so it never takes the pointer from the row above or below. */
-.pl-tl-lane { overflow: clip; }
-.pl-tl-pill::after, .pl-tl-bar::after { content: ""; position: absolute; inset: -200px min(0px, (100% - 24px) / 2); }
 /* Marks with a card of their own step back gently. Charts of marks (useMarks) do it for keys and taps too, in components.css. */
 .pl-rings > li, .f-hparts > li, .f-live-list > li { transition: opacity 120ms ease; }
 .f-ring[tabindex] { border-radius: 50%; }
@@ -643,7 +641,7 @@
   .f-rows-meter:hover { background: var(--line-strong); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pl-cap-col, .pl-big-day, .pl-strip > span, .pl-dots > g, .pl-bars > span, .pl-fc-row, .pl-rings > li, .pl-tl-pill, .pl-tl-bar,
+  .pl-cap-col, .pl-big-day, .pl-strip > span, .pl-dots > g, .pl-bars > span, .pl-fc-row, .pl-rings > li, .ev-part,
   .f-hparts > li, .f-store-bar i, .f-live-list > li { transition: none; }
 }
 
@@ -720,7 +718,6 @@
 .f-hpop li:is(.warn, .bad) > i { color: var(--look-text); }
 .f-hpop > .f-link { justify-self: start; }
 
-.pl-tl-none { position: absolute; top: 50%; left: 8px; font-size: 12px; transform: translateY(-50%); }
 
 /* ---------- Home's cards ----------
    Each card opens with a small label and its icon, then a large thin figure, then one picture of the data. */
@@ -761,8 +758,8 @@
 .bl-temps :is(.pl-big-bar > i, .pl-strip-track > i) { background: var(--data); }
 .pl-key i, .pl-key i.a { background: color-mix(in srgb, var(--data) 45%, var(--surface)); }
 .pl-key i.b { background: var(--data); }
-.bl-week { --s-a: var(--fill-ink); --s-b: var(--fill-look); }
-.pl-games i { background: var(--hue); color: var(--hue-ink); }
+.pl-games i { background: var(--ev-other); color: var(--game-b-ink); }
+.pl-games i.top { background: var(--game-a); color: var(--game-a-ink); }
 
 /* Temperatures, day by day, as a forecast: the day, its coolest figure in grey, the day's range on a track every day
    shares, and its hottest figure. The dot is the middle figure. */
@@ -1128,10 +1125,9 @@
   .f-todo-asks button { font-size: 14px; }
 }
 
-/* Evenings in a big tile: the days and the names in the pills a little larger. */
+/* Evenings in a big tile: the days and the words a little larger. */
 @container wbox (min-width: 900px) and (min-height: 480px) {
-  .pl-tl-day, .pl-tl-ticks { font-size: 14px; }
-  .pl-tl-pill { font-size: 13px; }
+  .ev-day, .ev-said { font-size: 14px; }
 }
 
 /* ----- Open widgets -----

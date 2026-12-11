@@ -165,15 +165,20 @@ describe.each(["light", "dark"] as const)("one blue mark in each chart, %s", (th
     expect(blueMarks(bar)).toEqual([bar.firstElementChild]);
   });
 
-  it("draws the most played game in blue with white words, and every other game in grey", async () => {
+  it("draws the most played game in blue, and every other game in one grey that stands off the page", async () => {
     home({ kind: "evenings", style: "pills" });
     const chart = await screen.findByRole("list", { name: "What ran each evening" });
-    const pills = [...chart.querySelectorAll<HTMLElement>(".pl-tl-pill")].filter((p) => !p.classList.contains("background"));
-    const blue = pills.filter((p) => isBlue(fillOf(p)));
+    const parts = [...chart.querySelectorAll<HTMLElement>(".ev-part")].filter((p) => !p.classList.contains("background"));
+    const named = (p: Element) => p.textContent!.replace(/, .*$/, "");
+    const blue = parts.filter((p) => isBlue(fillOf(p)));
     expect(blue.length).toBeGreaterThan(0);
-    expect(new Set(blue.map((p) => p.querySelector(".pl-tl-what")?.textContent))).toEqual(new Set(["Baldur's Gate 3"]));
-    for (const p of pills) expect(contrast(hex(fillOf(p))!, hex(paint(p, "color"))!), p.textContent!).toBeGreaterThanOrEqual(4.5);
-    for (const p of blue) expect(hex(paint(p, "color"))).toBe("#FFFFFF");
+    expect(new Set(blue.map(named))).toEqual(new Set(["Baldur's Gate 3"]));
+    // Every other game shares one grey, at least 3 to 1 against the page, so the words name it and not a shade.
+    const greys = parts.filter((p) => !blue.includes(p));
+    expect(new Set(greys.map(named)).size).toBeGreaterThan(1);
+    expect(new Set(greys.map((p) => hex(fillOf(p)))).size).toBe(1);
+    const ground = hex(paint(document.querySelector(".f-home") ?? document.body, "--surface"))!;
+    for (const p of greys) expect(contrast(hex(fillOf(p))!, ground)).toBeGreaterThanOrEqual(3);
   });
 
   it("draws today in Day by day in blue", async () => {

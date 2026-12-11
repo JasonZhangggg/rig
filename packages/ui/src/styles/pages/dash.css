@@ -60,7 +60,6 @@
 .dash[data-cols="1"] .dw-body { overflow: visible; }
 
 .dash[data-cols="1"] .f-pc .stage-slot { inset: 0; }
-.dash[data-cols="1"] .dw[data-kind="evenings"] .pl-tl-row { flex: none; height: 50px; }
 .dash[data-cols="1"] .dw[data-kind="temps"] .pl-caps { min-height: 300px; }
 .dash[data-cols="1"] .dw[data-kind="fans"] :is(.pl-dots-box, .pl-bars) { flex: none; height: 150px; }
 .dash[data-cols="1"] .f-todo-list { overflow: visible; }

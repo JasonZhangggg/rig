@@ -1,67 +1,127 @@
-// Evenings with short sessions close together: every pill says what ran, and each bar's name stays in its own free lane.
-import { cleanup, render } from "@testing-library/react";
+// Evenings read as sentences: a row an evening, a bar as long as the hours played on one scale for every evening, and
+// the evening in words at the bar's end. A busy evening of short sessions used to be pills too short for their names.
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EveningSession, WeekEvenings } from "@rig/core";
 import { WeekCard } from "../src/pages/overview/WeekCard";
 
+// jsdom has no PointerEvent, so a pointer would carry no type; a mouse event with a pointer type stands in.
+if (!("PointerEvent" in window)) {
+  class PointerEvent extends MouseEvent {
+    pointerType: string;
+    constructor(type: string, init: PointerEventInit = {}) { super(type, init); this.pointerType = init.pointerType ?? "mouse"; }
+  }
+  Object.assign(window, { PointerEvent });
+}
+
 const DAY = 86_400_000;
-const session = (game: string, start: number, hours: number, kind: EveningSession["kind"] = "played"): EveningSession =>
+const session = (game: string | null, start: number, hours: number, kind: EveningSession["kind"] = "played"): EveningSession =>
   ({ from: 0, to: 0, start, hours, game, kind });
-// Three short evenings packed into the first two hours, then a long one: the case that used to write names over each other.
-const busy = [session("Slay the Spire 2", 0.2, 0.3), session("Microsoft Flight Simulator 2024", 0.7, 0.2, "hot"), session("Counter-Strike 2", 1.1, 0.25), session("TFT", 4, 2)];
-const week: WeekEvenings = {
-  days: Array.from({ length: 7 }, (_, i) => ({ day: Date.UTC(2026, 11, 1) + i * DAY, sessions: i === 6 ? busy : [] })),
-  hours: 3,
+// Short sessions packed into the first two hours, then a long one: the evening that used to write names over each other.
+const busy = [session("Slay the Spire 2", 0.2, 0.3), session("Microsoft Flight Simulator 2024", 0.7, 0.2, "hot"), session("Counter-Strike 2", 1.1, 0.25), session("TFT", 4, 2), session("Slay the Spire 2", 6.5, 0.5)];
+const evenings = (byDay: Record<number, EveningSession[]>): WeekEvenings => ({
+  days: Array.from({ length: 7 }, (_, i) => ({ day: Date.UTC(2026, 11, 1) + i * DAY, sessions: byDay[i] ?? [] })),
+  hours: 0,
+});
+const week = evenings({ 2: [session("TFT", 1, 1.5)], 6: busy });
+
+const rows = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>(".ev-row")];
+/** An evening's words at the end of its bar, as they read. */
+const words = (row: HTMLElement) => {
+  const said = row.querySelector(".ev-said");
+  return said ? [...said.children].map((c) => c.textContent).join(" ") : null;
 };
+const heard = (row: HTMLElement) => [...row.querySelectorAll(".ev-part .sr-only")].map((s) => s.textContent);
+const share = (el: Element | null) => Number((el as HTMLElement).style.getPropertyValue("--f"));
 
-const pct = (el: HTMLElement, prop: "left" | "width") => parseFloat(el.style[prop]);
+describe("Evenings, a sentence an evening", () => {
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-describe("Evenings names", () => {
-  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-
-  // Short pills showed only their hours, then initials like "ST" and "S" that nobody could read.
-  it("names every pill's game in full, never by its initials", () => {
-    const { container } = render(<WeekCard week={week} recorded name="Atlas" />);
-    const pills = [...container.querySelectorAll<HTMLElement>(".pl-tl-pill > .pl-tl-in")];
-    expect(pills.map((p) => p.querySelector(".pl-tl-what")!.textContent)).toEqual(busy.map((s) => s.game));
-    expect(container.querySelector(".pl-tl-abbr")).toBeNull();
+  it("names each evening at its bar's end: its hours, the game that took most of it, and how many more", () => {
+    const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
+    expect(words(rows(c)[2])).toBe("1.5 h TFT");
+    // 3.25 h in all; TFT's two hours took most of it; one session ran hot, so the evening says so.
+    expect(words(rows(c)[6])).toBe("3.3 h TFT and 3 more ran hot");
+    expect(rows(c)[6].querySelector(".ev-hot .warm-mark")).not.toBeNull();
   });
 
-  it("stops each thin bar's name before the next evening starts", () => {
-    const { container } = render(<WeekCard week={week} recorded name="Atlas" style="thin" />);
-    const bars = [...container.querySelectorAll<HTMLElement>(".pl-tl-bar")];
-    expect(bars).toHaveLength(busy.length);
-    bars.forEach((b, i) => {
-      const end = pct(b, "left") + Number(b.style.getPropertyValue("--reach")) * pct(b, "width");
-      const next = bars[i + 1] ? pct(bars[i + 1], "left") : 100;
-      expect(end).toBeLessThanOrEqual(next + 0.01);
-    });
+  it("splits an evening's bar by game, longest first, each game's sittings added together", () => {
+    const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
+    expect(heard(rows(c)[6])).toEqual(["TFT, 2 h", "Slay the Spire 2, 48 min", "Counter-Strike 2, 15 min", "Microsoft Flight Simulator 2024, ran hot, 12 min"]);
   });
 
-  // In a narrow tile "6 PM" and the hours after it ran together into "6 PM8 9 101112".
-  it("names fewer hours under a narrow lane, never two closer than a label's width", () => {
-    const lane = 200;
+  it("draws every evening on one scale, the longest the full length", () => {
+    const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
+    expect(share(rows(c)[6].querySelector(".ev-bar"))).toBe(1);
+    expect(share(rows(c)[2].querySelector(".ev-bar"))).toBeCloseTo(1.5 / 3.25);
+  });
+
+  it("writes an evening under an hour in minutes, never 0 h", () => {
+    const c = render(<WeekCard week={evenings({ 6: [session("TFT", 1, 0.04)], 5: [session("Counter-Strike 2", 2, 0.75)] })} recorded name="Atlas" />).container;
+    expect(rows(c).map(words).filter(Boolean)).toEqual(["45 min Counter-Strike 2", "2 min TFT"]);
+    expect(c.textContent).not.toMatch(/\b0 h\b/);
+  });
+
+  it("says nothing ran, or nothing yet today, where an evening has no bar", () => {
+    const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
+    expect(rows(c)[0].textContent).toBe(`${rows(c)[0].querySelector(".ev-day")!.textContent}Nothing ran`);
+    expect(within(rows(c)[5]).getByText("Nothing ran")).toBeTruthy();
+    const today = evenings({ 2: [session("TFT", 1, 1.5)] });
+    expect(within(rows(render(<WeekCard week={today} recorded name="Atlas" />).container).at(-1)!).getByText("Nothing yet today")).toBeTruthy();
+  });
+
+  it("shows the evening's card from its words too, not only from its bar", () => {
+    const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
+    const said = rows(c)[6].querySelector(".ev-said")!;
+    fireEvent.pointerEnter(said, { pointerType: "mouse" });
+    const card = document.querySelector(".tip")!;
+    // The card says when the evening ran and lists each game in it, the one pointed at marked.
+    expect(card.querySelector(".tip-title")!.textContent).toMatch(/^[A-Z][a-z]+day, /);
+    expect([...card.querySelectorAll(".tip-row")].map((r) => r.textContent)).toEqual(["TFT2 h", "Slay the Spire 248 min", "Counter-Strike 215 min", "Microsoft Flight Simulator 202412 min"]);
+    expect(card.querySelector(".tip-row.on")!.textContent).toBe("TFT2 h");
+    fireEvent.pointerLeave(said, { pointerType: "mouse" });
+    expect(document.querySelector(".tip")).toBeNull();
+  });
+
+  it("says a part ran hot on its card", () => {
+    render(<WeekCard week={week} recorded name="Atlas" />);
+    fireEvent.keyDown(screen.getByRole("list", { name: "What ran each evening" }), { key: "End" });
+    expect(document.querySelector(".tip-row.on")!.textContent).toBe("Microsoft Flight Simulator 202412 min");
+    expect(document.querySelector(".tip-note")!.textContent).toBe("Ran hot");
+  });
+
+  /** A lane and words of these widths, where jsdom measures nothing. */
+  function measured(lane: number, said: number) {
     vi.stubGlobal("ResizeObserver", class {
       constructor(private cb: ResizeObserverCallback) {}
-      observe() { this.cb([{ contentRect: { width: lane, height: 20 } } as ResizeObserverEntry], this as unknown as ResizeObserver); }
+      observe() { this.cb([{ contentRect: { width: lane + 52, height: 300 } } as ResizeObserverEntry], this as unknown as ResizeObserver); }
       disconnect() {}
       unobserve() {}
     });
-    const { container } = render(<WeekCard week={week} recorded name="Atlas" />);
-    const ticks = [...container.querySelectorAll(".pl-tl-ticks > span")];
-    const axis = ticks.length - 1;
-    const named = ticks.map((t, h) => ({ h, text: t.textContent })).filter((t) => t.text);
-    expect(named[0].text).toBe("6 PM");
-    expect(named.length).toBeGreaterThan(1);
-    named.slice(1).forEach((t, i) => expect(((t.h - named[i].h) / axis) * lane).toBeGreaterThanOrEqual(44));
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(function (this: Element) { return this.classList.contains("ev-lane") ? lane : 0; });
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(function (this: Element) { return this.classList.contains("ev-said") ? said : 0; });
+    return render(<WeekCard week={week} recorded name="Atlas" />).container.querySelector<HTMLElement>(".ev")!;
+  }
+
+  // The longest evening's words used to be cut at the tile's edge: every bar now gives up the room they need.
+  it("shortens every bar alike so the longest evening's words fit whole after it", () => {
+    const ev = measured(800, 200);
+    expect(ev.dataset.fit).toBe("end");
+    // 800 px of lane, 10 between bar and words, 200 of words: the longest bar takes 590.
+    expect(ev.style.getPropertyValue("--room")).toBe("210px");
   });
 
-  // A session of a few minutes showed "0 h" on its pill.
-  it("writes a session under an hour in minutes, never 0 h", () => {
-    const short: WeekEvenings = { days: week.days.map((d, i) => (i === 6 ? { ...d, sessions: [session("TFT", 1, 0.04), session("Counter-Strike 2", 2, 0.75)] } : d)), hours: 0.8 };
-    const { container } = render(<WeekCard week={short} recorded name="Atlas" />);
-    const shown = [...container.querySelectorAll(".pl-tl-pill .pl-tl-in > b")].map((b) => b.textContent);
-    expect(shown).toEqual(["2 min", "0.8 h"]);
-    expect(container.textContent).not.toMatch(/\b0 h\b/);
+  it("puts the words over the bars where after them would leave the bars too short", () => {
+    expect(measured(300, 200).dataset.fit).toBe("above");
+  });
+
+  // Saved dashboards hold "pills" or "thin" from the old chart; both, and anything else, draw the rows.
+  it("draws the rows for any saved style", () => {
+    for (const style of ["pills", "thin", "lanes"]) {
+      const c = render(<WeekCard week={week} recorded name="Atlas" style={style as "pills"} />).container;
+      expect(rows(c)).toHaveLength(7);
+      expect(c.querySelector(".ev")!.getAttribute("data-style")).toBe(style === "thin" ? "thin" : "pills");
+      cleanup();
+    }
   });
 });

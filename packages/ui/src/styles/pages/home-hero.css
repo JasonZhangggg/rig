@@ -211,11 +211,10 @@
 .f-store-list i { width: 6px; height: 6px; }
 
 /* Home's charts set text in three steps. The label is 12px medium in the second ink (the head, a key). What the data
-   says is 13px medium in ink: names in a pill, a row's day, a row's figures. An axis or a note is 12px regular in the
+   says is 13px medium in ink: an evening's words, a row's day, a row's figures. An axis or a note is 12px regular in the
    third ink, with figures that line up. Nothing is smaller. */
-.pl-tl-pill { font-size: 13px; }
-.pl-tl-day, .pl-fc-day { color: var(--text); font: 500 13px/1.2 var(--font); }
-.pl-tl-ticks, .pl-axis, .pl-axis .now, .pl-cap-col small, .pl-big-day small, .pl-strip small, .pl-tl-none {
+.ev-day, .pl-fc-day { color: var(--text); font: 500 13px/1.2 var(--font); }
+.pl-axis, .pl-axis .now, .pl-cap-col small, .pl-big-day small, .pl-strip small, .ev-none {
   color: var(--text-3); font: 400 12px/16px var(--font); font-variant-numeric: tabular-nums;
 }
 .pl-axis { height: 16px; }
@@ -236,28 +235,6 @@
 .pl-top { position: relative; flex: none; height: 16px; }
 .pl-top b { position: absolute; bottom: 0; color: var(--text-2); font: var(--t-label); line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .f-pane > .pl-top + * { margin-top: -10px; }
-
-/* Evenings: the most played game's sessions in the chart's blue, the others in their greys, each with its words in
-   white, and the background task a quiet line. A rule between days and no line across them: the hours are ticked on
-   the axis. */
-.pl-tl-row { border-top-color: var(--hair); }
-.pl-tl-pill { height: min(24px, calc(100% - 10px)); font-weight: 500; }
-/* What ran hot ends in the needs-a-look color, then says "ran hot" after the warm mark, in the needs-a-look ink. */
-.pl-tl-pill.hot, .pl-tl-bar.hot::before { box-shadow: inset -4px 0 0 var(--look); }
-.pl-tl-ran { flex: none; color: var(--look-text); font: 500 13px/1.2 var(--font); white-space: nowrap; }
-.pl-tl-ran > span { display: inline-flex; align-items: center; gap: 4px; }
-.pl-tl-ran .warm-mark { margin: 0; vertical-align: 0; }
-/* After a pill, in the free evening up to the next session: whole where it fits, wrapped out of sight where it doesn't. */
-.pl-tl-after { position: absolute; top: 0; bottom: 0; left: calc(100% + 8px); width: calc(var(--after, 0) * 100% - 8px); display: flex; flex-wrap: wrap; align-items: center; overflow: hidden; pointer-events: none; }
-.pl-tl-after::before { content: ""; height: 100%; }
-.dash[data-cols="1"] .pl-tl-after { display: none; }
-.pl-tl-ticks > span { position: relative; }
-.pl-tl-ticks > span::before { content: ""; position: absolute; top: -6px; left: 0; width: 1px; height: 4px; background: var(--line-strong); }
-.pl-tl-ticks > span:last-child::before { left: auto; right: 0; }
-/* The key: 16px under the axis, 24px between games, 8px from each swatch to its name. */
-.pl-tl-key { gap: 6px 24px; margin-top: 8px; color: var(--text-2); font: var(--t-label); }
-.pl-tl-key li { gap: 8px; }
-.pl-tl-key b { color: var(--text-2); font-weight: 500; }
 
 /* Health: its name small with its icon like every other widget, and the ring with the score inside it as large as the
    tile allows. The ring is the chart's blue, the look colour only when the score is poor, and draws itself in once when

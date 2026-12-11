@@ -86,19 +86,18 @@ describe("Home charts", () => {
     expect(axis.lastElementChild!.textContent).toBe("Now");
     expect(axis.children.length).toBeGreaterThanOrEqual(3);
     const evenings = screen.getByRole("heading", { name: "Evenings this week" }).closest("section")!;
-    await waitFor(() => expect(evenings.querySelectorAll(".pl-tl-pill").length).toBeGreaterThan(0));
-    // A screen reader hears each evening once, in words; the pill shows the name and the hours.
-    const heard = [...evenings.querySelectorAll(".pl-tl-pill > .sr-only")].map((p) => p.textContent!);
+    await waitFor(() => expect(evenings.querySelectorAll(".ev-part").length).toBeGreaterThan(0));
+    // A screen reader hears each game of an evening once, in words; the evening's words at its bar's end say its
+    // hours and the game that took them.
+    const heard = [...evenings.querySelectorAll(".ev-part > .sr-only")].map((p) => p.textContent!);
     expect(heard.some((t) => /^Baldur's Gate 3, [\d.,]+ h$/.test(t))).toBe(true);
     expect(heard.some((t) => /^Cyberpunk 2077, ran hot, [\d.,]+ h$/.test(t))).toBe(true);
-    const pills = [...evenings.querySelectorAll(".pl-tl-pill > .pl-tl-in")].map((p) => `${p.querySelector(".pl-tl-what")!.textContent}${p.querySelector("b")!.textContent}`);
-    expect(pills.some((t) => /^Baldur's Gate 3[\d.,]+ h$/.test(t))).toBe(true);
-    expect(pills.some((t) => /^Cyberpunk 2077[\d.,]+ h$/.test(t))).toBe(true);
-    expect(within(evenings).getByText("ran hot")).toBeTruthy();
-    // Names in full where they fit, no unexplained marks, no key under any of the three.
-    for (const t of pills) expect(t).not.toMatch(/^(BG|CS|C)\b/);
+    const said = [...evenings.querySelectorAll(".ev-said")].map((p) => p.textContent!);
+    expect(said.some((t) => /^[\d.,]+ hBaldur's Gate 3$/.test(t))).toBe(true);
+    expect(said.some((t) => /^[\d.,]+ hCyberpunk 2077ran hot$/.test(t))).toBe(true);
+    // Names in full, and no unexplained marks.
+    for (const t of said) expect(t).not.toMatch(/\b(BG|CS)\b/);
     for (const el of [temps, fans, evenings]) expect(within(el).queryByText(/^(Quiet|Busier|Near the top)$/)).toBeNull();
-    expect(within(evenings).getByText("6 PM")).toBeTruthy();
   });
 
   it("hides the fan speeds on a PC that reports none", () => {

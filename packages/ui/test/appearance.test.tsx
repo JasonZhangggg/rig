@@ -244,7 +244,7 @@ describe("one colour, one meaning", () => {
   // The week's games were all greys, so Evenings had nothing to look at first. The most played is Rig's blue now, with
   // white words, and the rest stay greys under it.
   it("draws a week's most played game in blue with white words, and the rest in greys a step apart", () => {
-    expect(ruled("pages/home.css", ".pl-tl-pill", "color")).toBe("var(--hue-ink)");
+    expect(ruled("pages/home.css", ".pl-games i.top", "color")).toBe("var(--game-a-ink)");
     for (const theme of both) {
       const surface = resolved("--surface", theme), games = ["b", "c", "more"].map((g) => resolved(`--game-${g}`, theme));
       expect(resolved("--game-a", theme), theme).toBe(resolved("--accent", "light"));
