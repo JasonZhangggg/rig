@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties } from "react";
 import type { EveningDay, EveningSession, WeekEvenings } from "@rig/core";
 import { useMarks, type TipContent } from "../../components/Tip";
 import { CardHead, EmptyNote, clockSpan, hours, longWeekday, useBox, useGrowOnce, useLeads, weekday } from "./parts";
@@ -149,24 +149,25 @@ function Evenings({ days, grow }: { days: EveningDay[]; grow: boolean }) {
   const rest = games.slice(KEY_GAMES);
   const longest = Math.max(...evenings.map((e) => e.parts.reduce((n, p) => n + p.hours, 0)));
 
-  // The words' widths and the lane's, measured, set how much of the lane the bars give up: px, "above", or null
-  // before anything measures. Words over the bars may wrap, so their widths are read while they sit after the bars, on
-  // one line, and kept for when they don't.
-  const [list, box] = useBox<HTMLUListElement>();
+  // How much of the lane the bars give up, from the lane's width and every evening's words on one line: px, "above", or
+  // null before anything measures. It's measured after every render, before the paint, so the bars never jump and never
+  // keep a fit from other words. The list's size changing and the web font arriving each render it again.
+  const [list] = useBox<HTMLUListElement>();
   const said = useRef<(HTMLElement | null)[]>([]);
   const [fit, setFit] = useState<number | "above" | null>(null);
-  const widths = useRef<{ key: string; w: number[] } | null>(null);
-  const key = evenings.map((e) => (e.parts.length ? saidOf(e).what : "")).join("|");
+  const [, fontsIn] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => { void document.fonts?.ready.then(fontsIn); }, []);
   useLayoutEffect(() => {
-    // Measured before the first paint, so the bars never jump to their length; the list's box measures it again.
+    const ev = list.current?.parentElement;
     const lane = list.current?.querySelector<HTMLElement>(".ev-lane")?.clientWidth;
-    if (!lane) return;
-    if (fit !== "above") widths.current = { key, w: evenings.map((_, i) => said.current[i]?.scrollWidth ?? 0) };
-    else if (widths.current?.key !== key) { setFit(null); return; }
-    const w = widths.current.w;
-    setFit(fitOf(lane, evenings.map((e, i) => ({ f: e.parts.reduce((n, p) => n + p.hours, 0) / longest, tail: e.parts.some((p) => p.background) && e.played > 0, words: w[i] }))));
-  // The list's size and the words in it are all that move the fit.
-  }, [box, key, longest, fit]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!ev || !lane) return;
+    // Words over the bars wrap to the lane, so each sentence is read after its bar on one line, then put back.
+    const was = ev.dataset.fit;
+    ev.dataset.fit = "end";
+    const words = evenings.map((_, i) => said.current[i]?.scrollWidth ?? 0);
+    if (was) ev.dataset.fit = was;
+    setFit(fitOf(lane, evenings.map((e, i) => ({ f: e.parts.reduce((n, p) => n + p.hours, 0) / longest, tail: e.parts.some((p) => p.background) && e.played > 0, words: words[i] }))));
+  });
 
   return (
     <div className={`ev${grow ? " grow" : ""}`} data-fit={fit === "above" ? "above" : "end"}

@@ -1,6 +1,6 @@
 // Evenings read as sentences: a row an evening, a bar as long as the hours played on one scale for every evening, and
 // the evening in words at the bar's end. A busy evening of short sessions used to be pills too short for their names.
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postcss from "postcss";
@@ -126,18 +126,34 @@ describe("Evenings, a sentence an evening", () => {
     expect(document.querySelector(".tip-note")!.textContent).toBe("Ran hot");
   });
 
-  /** A lane and words of these widths, where jsdom measures nothing. */
-  function measured(lane: number, said: number) {
+  /** A lane and words of these widths, where jsdom measures nothing: a number for every sentence, or one per sentence. */
+  function measure(width: number, said: number | ((words: string) => number)) {
+    let lane = width;
+    let seen: (() => void) | undefined;
     vi.stubGlobal("ResizeObserver", class {
       constructor(private cb: ResizeObserverCallback) {}
-      observe() { this.cb([{ contentRect: { width: lane + 52, height: 300 } } as ResizeObserverEntry], this as unknown as ResizeObserver); }
+      observe() {
+        seen = () => this.cb([{ contentRect: { width: lane + 52, height: 300 } } as ResizeObserverEntry], this as unknown as ResizeObserver);
+        seen();
+      }
       disconnect() {}
       unobserve() {}
     });
     vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(function (this: Element) { return this.classList.contains("ev-lane") ? lane : 0; });
-    vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(function (this: Element) { return this.classList.contains("ev-said") ? said : 0; });
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(function (this: Element) {
+      // A sentence moved over its bar wraps to the lane, so only one read after its bar gives its own width.
+      if (!this.classList.contains("ev-said")) return 0;
+      if (this.closest<HTMLElement>(".ev")!.dataset.fit === "above") return lane;
+      return typeof said === "number" ? said : said(this.textContent!);
+    });
+    /** The tile takes a new width, and the list hears of it. */
+    return (w: number) => { lane = w; act(() => seen?.()); };
+  }
+  function measured(lane: number, said: number) {
+    measure(lane, said);
     return render(<WeekCard week={week} recorded name="Atlas" />).container.querySelector<HTMLElement>(".ev")!;
   }
+  const room = (c: HTMLElement) => c.querySelector<HTMLElement>(".ev")!.style.getPropertyValue("--room");
 
   // The longest evening's words used to be cut at the tile's edge: every bar now gives up the room they need.
   it("shortens every bar alike so the longest evening's words fit whole after it", () => {
@@ -149,6 +165,45 @@ describe("Evenings, a sentence an evening", () => {
 
   it("puts the words over the bars where after them would leave the bars too short", () => {
     expect(measured(300, 200).dataset.fit).toBe("above");
+  });
+
+  // The fit was measured again only when the names in the words or the longest evening changed, so a shorter evening
+  // that grew kept a fit made for its old length and its words ran off the tile.
+  it("fits the words again when an evening's hours change and its words don't", () => {
+    measure(800, (words) => words.length * 10);
+    const flight = (h: number) => evenings({ 2: [session("Microsoft Flight Simulator 2024", 1, h)], 6: busy });
+    const { container, rerender } = render(<WeekCard week={flight(1.5)} recorded name="Atlas" />);
+    // "3.3 hTFT and 3 moreran hot" is the longest need: 10 + 260 px.
+    expect(room(container)).toBe("270px");
+    rerender(<WeekCard week={flight(3)} recorded name="Atlas" />);
+    // "3 hMicrosoft Flight Simulator 2024", 340 px after a bar of 3 h in 3.25: 800 - (800 - 10 - 340) / (3 / 3.25).
+    expect(room(container)).toBe("313px");
+  });
+
+  // The words were measured before the web font arrived, in the fallback font, and never again.
+  it("fits the words again once the web font has loaded", async () => {
+    let loaded!: () => void;
+    Object.defineProperty(document, "fonts", { configurable: true, value: { ready: new Promise<void>((done) => { loaded = done; }) } });
+    try {
+      let wide = 200;
+      measure(800, () => wide);
+      const { container } = render(<WeekCard week={week} recorded name="Atlas" />);
+      expect(room(container)).toBe("210px");
+      wide = 260;
+      await act(async () => loaded());
+      expect(room(container)).toBe("270px");
+    } finally {
+      delete (document as { fonts?: unknown }).fonts;
+    }
+  });
+
+  it("puts the words back after the bars when the tile widens enough for them", () => {
+    const resize = measure(300, 200);
+    const c = render(<WeekCard week={week} recorded name="Atlas" />).container;
+    expect(c.querySelector<HTMLElement>(".ev")!.dataset.fit).toBe("above");
+    resize(800);
+    expect(c.querySelector<HTMLElement>(".ev")!.dataset.fit).toBe("end");
+    expect(room(c)).toBe("210px");
   });
 
   // At size l the rows bunched at the top in 48 px each, leaving blank tile under the key. jsdom lays nothing out, so
