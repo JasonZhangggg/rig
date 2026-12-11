@@ -139,6 +139,10 @@ describe("Startup apps", () => {
 
   it("asks Rig about them from the list", async () => {
     const { dialog } = await openFromHome();
+    // Asking is a quiet link under the list; the foot keeps to the two buttons that close the list, so on a phone they
+    // sit on one line instead of three rows covering the list.
+    const foot = dialog.getByRole("button", { name: "Review 5 changes" }).parentElement!;
+    expect(within(foot).getAllByRole("button").map((b) => b.textContent)).toEqual(["Cancel", "Review 5 changes"]);
     fireEvent.click(dialog.getByRole("button", { name: "Ask Rig about these" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Startup apps" })).toBeNull());
     expect(location.hash).toBe("#chat");

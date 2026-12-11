@@ -123,11 +123,12 @@ function OpenStartupApps() {
             )}
           </div>
         )}
+        {/* Asking Rig is a quiet link under the list, so the foot keeps to Cancel and Review on one line, even on a phone. */}
         <p className="note faint su-note">
           {canChange ? "Nothing changes until you approve the review. You can undo it from Changes." : `Startup apps are changed from the Rig app on ${pc.name}.`}
+          {" "}<button className="linkish su-ask" type="button" onClick={askRig}>Ask Rig about these</button>
         </p>
         <div className="sheet-foot">
-          <button className="btn ghost su-ask" type="button" onClick={askRig}>Ask Rig about these</button>
           <button className="btn ghost" type="button" onClick={close}>{canChange && n ? "Cancel" : "Close"}</button>
           {canChange && (
             <button className="btn primary" type="button" disabled={!n || busy} onClick={() => void go()}>

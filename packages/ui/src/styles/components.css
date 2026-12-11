@@ -331,9 +331,10 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
   .cr-sheet .cr-lv { display: inline; }
 }
 .gm-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-/* Startup apps: the list scrolls between the heading and the buttons, a switch on the right of each row on any width. */
-.sheet.su-sheet { display: flex; flex-direction: column; overflow: hidden; outline: none; }
-.su-list { flex: 1 1 auto; min-height: 0; overflow: auto; margin-top: 4px; padding: 0 var(--sheet-pad); }
+/* Startup apps: a switch on the right of each row on any width. A long list scrolls the whole dialog, as every other
+   dialog does, so no row hides in a box of its own, and the foot with Review stays in reach at the bottom. */
+.sheet.su-sheet { outline: none; }
+.su-list { margin-top: 4px; padding: 0 var(--sheet-pad); }
 .su-list .row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .su-list .row-acts { margin-left: 16px; }
 /* Each group: a small label with its count beside it, then its rows. Best left on folds to its label. */
@@ -345,10 +346,8 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .su-fold[aria-expanded="true"] svg { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .su-fold svg { transition: none; } }
 .sheet .su-note { margin-top: 12px; }
-.su-ask { margin-right: auto; margin-left: calc(-1 * var(--hang-lg)); }
+.su-ask { color: var(--text-2); font-weight: 500; white-space: nowrap; }
 .scrim.su-behind { visibility: hidden; }
-/* On a phone the two closing buttons stay together, and Ask goes under them. */
-@media (max-width: 560px) { .su-ask { order: 3; } }
 .toast {
   /* Centred on the page beside the sidebar, not on the whole window. */
   position: fixed; z-index: 60; bottom: max(24px, env(safe-area-inset-bottom, 0px)); left: calc(50% + var(--page-mid, 0px)); transform: translateX(-50%);
