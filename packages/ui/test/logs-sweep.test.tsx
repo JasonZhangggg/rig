@@ -91,4 +91,18 @@ describe("Logs, Readings", () => {
     fireEvent.click(within(within(readings).getByRole("group", { name: "How far back" })).getByRole("button", { name: "Week" }));
     within(readings).getByRole("switch", { name: "All sensors" });
   });
+
+  // With nothing found the list said "Nothing matches" over the card that already said so.
+  it("opens no list of sensors when a search finds none", async () => {
+    await start();
+    const readings = await readingsOver("Day");
+    const box = within(readings).getByRole("combobox", { name: "Find a sensor" });
+    fireEvent.change(box, { target: { value: "core 3" } });
+    within(readings).getByRole("dialog", { name: "Sensors" });
+    fireEvent.change(box, { target: { value: "zzzz" } });
+    expect(within(readings).queryByRole("dialog", { name: "Sensors" })).toBeNull();
+    within(readings).getByText(/^No sensor matches/);
+    within(readings).getByText("0 of", { exact: false });
+  });
+
 });

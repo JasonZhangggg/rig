@@ -885,9 +885,9 @@ function SensorFind({ r, query, onQuery, chosen, onChosen, nowOf }: {
       {chosen.size > 0
         ? <span className="ln-find-picked"><span className="num">{chosen.size}</span> picked<button type="button" className="btn ghost sm" onClick={() => { onChosen(new Set()); input.current?.focus(); }}>Clear</button></span>
         : finding && <span className="faint num" aria-live="polite">{matches.length} of {r.sensors.length}</span>}
-      {open && (
+      {/* With nothing found there's nothing to tick: the count beside the box and the card under it say so. */}
+      {open && matches.length > 0 && (
         <div className="sh-menu ln-find-menu" role="dialog" aria-label="Sensors" onKeyDown={arrows}>
-          {matches.length > 0 ? <>
             <label className="ln-find-all">
               <input ref={all} type="checkbox" checked={ticked === matches.length} onChange={flipAll} />
               <span>{finding ? `Select all ${matches.length} found` : `Select all ${matches.length}`}</span>
@@ -906,7 +906,6 @@ function SensorFind({ r, query, onQuery, chosen, onChosen, nowOf }: {
                 </fieldset>
               ))}
             </div>
-          </> : <p className="muted ln-find-none" id={`${id}-list`}>Nothing matches “{finding}”.</p>}
         </div>
       )}
     </div>
@@ -1069,6 +1068,10 @@ export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, b
   })];
   // Something new to show starts on its first chart.
   const choose = (p: Pick) => { setPick(p); setQuery(""); setChosen(new Set()); setLaneOn(null); };
+  const card = useRef<HTMLElement>(null);
+  // While a search is typed, the card keeps the height it had, so the page doesn't fold up under the box.
+  const [hold, setHold] = useState<number | null>(null);
+  useLayoutEffect(() => { setHold(finding && card.current ? card.current.offsetHeight || null : null); }, [!!finding]); // eslint-disable-line react-hooks/exhaustive-deps
   const nowOf = (i: number) => reading(temp, r.sensors[i].type, stats[i]?.last);
   // One chart at a time, picked by a switch over the card: Temperatures, Usage, Power, Fans for the whole PC, or a
   // part's kinds of reading. A search or ticked sensors chart everything they found.
@@ -1077,7 +1080,7 @@ export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, b
   return (
     <div className="ln-all">
       {overview && lines.length > 0 && <PartSummary lines={lines} span={to - from} live={live} device={device} onPick={(id) => choose({ part: id })} />}
-      <section className={`ln-card${switched ? " switched" : ""}`} aria-label="Charts">
+      <section ref={card} className={`ln-card${switched ? " switched" : ""}`} aria-label="Charts" style={hold ? { minHeight: hold } : undefined}>
         <div className="ln-bar">
           {switched && (
             <div className="seg ln-switch" role="group" aria-label="Chart">
