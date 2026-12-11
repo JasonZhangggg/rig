@@ -27,6 +27,11 @@
 .row-more { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 10px; }
 .row.has-time .row-more { padding-left: 92px; }
 .row-more[hidden] { display: none; }
+/* Details opens to its height and closes back where the browser can size to auto, and at once where it can't. The
+   closed rows leave the page and the accessibility tree at once (hidden); only the picture eases shut. */
+.row-more { interpolate-size: allow-keywords; overflow: clip; overflow-clip-margin: 8px; transition: height 220ms var(--ease-out), padding-top 220ms var(--ease-out), opacity 160ms var(--ease-out), display 220ms allow-discrete; }
+.row-more[hidden] { height: 0; padding-top: 0; opacity: 0; transition-duration: 160ms, 160ms, 120ms, 160ms; }
+@starting-style { .row-more:not([hidden]) { height: 0; padding-top: 0; opacity: 0; } }
 .row-more > p { max-width: 72ch; overflow-wrap: anywhere; }
 
 /* A row that picks its item, like a session on a chart: the whole line is the button. */
@@ -45,6 +50,9 @@
 .rows.timeline > .row.mark-look::before { background: var(--look-text); }
 .rows.timeline > .row.mark-hollow::before { border: 1.5px solid var(--text-3); background: var(--bg); }
 .rows.timeline > .row.mark-hollow .row-title { color: var(--text-2); }
+/* Undo and Redo empty and fill a row's dot, and its title steps back or forward, rather than swapping in one frame. */
+.rows.timeline > .row::before { transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out); }
+.rows.timeline > .row .row-title { transition: color 160ms var(--ease-out); }
 
 @media (max-width: 860px) {
   .row { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }

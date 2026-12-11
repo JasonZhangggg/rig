@@ -314,3 +314,25 @@ describe("Past chats from the keyboard", () => {
     expect(document.activeElement).toBe(list.getByRole("button", { name: "Keep" }));
   });
 });
+
+describe("Changes as a change comes in", { timeout: 20000 }, () => {
+  it("lights up a change just approved, and none of the ones already there", async () => {
+    location.hash = "changes";
+    render(<RigApp client={new DemoClient()} />);
+    const name = "Review: LG 27GP850 runs at 60 Hz but can do 165 Hz";
+    await screen.findByRole("button", { name });
+    expect(document.querySelectorAll(".ch-log .row").length).toBeGreaterThan(0);
+    expect(document.querySelectorAll(".ch-log .row-new")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
+    const undo = await screen.findByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
+    expect([...document.querySelectorAll(".ch-log .row-new")]).toEqual([undo.closest(".row")]);
+  });
+
+  it("eases Details open and shut, and fills or empties a row's dot on Undo and Redo", () => {
+    expect(at("rows.css", ".row-more").transition).toMatch(/^height 220ms/);
+    expect(at("rows.css", ".row-more")["interpolate-size"]).toBe("allow-keywords");
+    expect(at("rows.css", ".row-more[hidden]").height).toBe("0");
+    expect(at("rows.css", ".rows.timeline > .row::before").transition).toMatch(/^background-color 160ms/);
+  });
+});
