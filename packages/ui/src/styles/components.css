@@ -322,21 +322,21 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 /* On a phone the two closing buttons stay together, and Ask goes under them. */
 @media (max-width: 560px) { .su-ask { order: 3; } }
 .toast {
-  position: fixed; z-index: 60; bottom: max(24px, env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
+  /* Centred on the page beside the sidebar, not on the whole window. */
+  position: fixed; z-index: 60; bottom: max(24px, env(safe-area-inset-bottom, 0px)); left: calc(50% + var(--page-mid, 0px)); transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 6px 6px 18px; border-radius: var(--r-menu);
-  background: var(--graphite); color: var(--on-graphite); box-shadow: var(--shadow-lg); font-size: 13px;
+  /* Raised like the menus and panels: a card over the page, not a slab laid on it. */
+  background: var(--raised, var(--surface)); color: var(--text); box-shadow: 0 0 0 1px var(--line), var(--shadow-lg); font-size: 13px;
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
-:root[data-theme="dark"] .toast { background: var(--primary); color: var(--primary-text); }
 .toast { width: max-content; max-width: min(560px, calc(100vw - 32px)); }
 .toast > span { line-height: 1.45; }
 /* With no button its words get the same room on both sides. */
 .toast:not(:has(.btn)) { padding-right: 18px; }
 /* Something that went wrong keeps a terracotta dot before its words, and stays until Dismiss. */
-.toast.is-error > span::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--look-on-dark); vertical-align: .08em; }
-:root[data-theme="dark"] .toast.is-error > span::before { background: var(--look); }
+.toast.is-error > span::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--look); vertical-align: .08em; }
 @starting-style { .toast { opacity: 0; transform: translate(-50%, 8px); } }
-.toast .btn { height: 32px; padding: 0 12px; border: 0; background: transparent; color: inherit; font-weight: 600; }
+.toast .btn { height: 32px; padding: 0 12px; border: 0; background: transparent; color: var(--accent); font-weight: 600; }
 .toast .btn:not(:disabled):active { background: color-mix(in srgb, currentColor 20%, transparent); }
 @media (hover: hover) and (pointer: fine) { .toast .btn:not(:disabled):hover { background: color-mix(in srgb, currentColor 14%, transparent); } }
 /* While a dialog is open the toast sits at the top, so it never covers the dialog's buttons. */
@@ -466,7 +466,7 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 
 .notify-note { max-width: 58ch; margin: 0; padding: 6px 0 4px; font-size: 13px; }
 
-.warm-mark { display: inline-flex; margin-left: 3px; color: var(--warn); vertical-align: .12em; }
+.warm-mark { display: inline-flex; margin-left: 3px; color: var(--hot); vertical-align: .12em; }
 
 /* ---------- Change cards: what a command reads, runs and touches ---------- */
 .chip.tier-red { color: var(--red-text); }
@@ -599,14 +599,14 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 .set-group-label { padding: 0 16px; }
 
 /* ---------- The figure card ----------
-   On a part's or a game's page the facts beside the sentence sit on an ordinary card, white (#1C1C1E in dark) with
-   ink words: the first figure large, the rest a quiet list. */
-.part-lede .facts, .gm-lede .facts { background: var(--surface); box-shadow: var(--shadow-card); }
-.part-lede .facts, .gm-lede .facts { align-self: start; padding: 20px 20px 8px; border: 0; border-radius: var(--r-card); }
-:is(.part-lede, .gm-lede) .fact:first-child { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0 0 18px; }
-:is(.part-lede, .gm-lede) .fact:first-child dd { align-items: flex-start; text-align: left; }
-:is(.part-lede, .gm-lede) .fact:first-child .n { font: 600 semi-condensed 44px/1 var(--font); letter-spacing: -.03em; white-space: nowrap; }
-:is(.part-lede, .gm-lede) .fact:last-child { border-bottom: 0; }
+   On a game's page the facts beside the sentence sit on an ordinary card, white (#1C1C1E in dark) with ink words: the
+   first figure large, the rest a quiet list. A part's page says its readings in the sentence, with no card. */
+.gm-lede .facts { background: var(--surface); box-shadow: var(--shadow-card); }
+.gm-lede .facts { align-self: start; padding: 20px 20px 8px; border: 0; border-radius: var(--r-card); }
+.gm-lede .fact:first-child { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0 0 18px; }
+.gm-lede .fact:first-child dd { align-items: flex-start; text-align: left; }
+.gm-lede .fact:first-child .n { font: 600 semi-condensed 44px/1 var(--font); letter-spacing: -.03em; white-space: nowrap; }
+.gm-lede .fact:last-child { border-bottom: 0; }
 
 /* A part's 3D view is a card, as Home's is, beside its table in another. */
 /* Its controls sit at the top right, off the tabletop. */
@@ -616,6 +616,6 @@ body:has(.scrim) .toast { top: max(16px, env(safe-area-inset-top, 0px)); bottom:
 /* The sentence and its block side by side: the sentence from the left edge under the title, the block at the right
    edge, both from the top, and the heat line runs the sentence's width. */
 @media (min-width: 901px) {
-  .lede-block:is(.part-lede, .gm-lede).has-facts { grid-template-columns: minmax(0, 560px) minmax(260px, 320px); justify-content: space-between; column-gap: 56px; align-items: start; }
+  .lede-block.gm-lede.has-facts { grid-template-columns: minmax(0, 560px) minmax(260px, 320px); justify-content: space-between; column-gap: 56px; align-items: start; }
 }
 :is(.part-lede, .gm-lede) .hl { max-width: none; }

@@ -11,7 +11,7 @@ import { DayByDay } from "./overview/DayByDay";
 import { Popover } from "./overview/Popover";
 import { TempsCard, type TempsStyle } from "./overview/TempsCard";
 import { dashboardKey, useDashboard } from "./overview/useDashboard";
-import { WeekCard, type EveningsStyle } from "./overview/WeekCard";
+import { WeekCard, type PlayStyle } from "./overview/WeekCard";
 import { ChangesWidget, DriversWidget, DrivesWidget, EventsWidget, GamesWidget, LogsWidget, ManualsWidget, SafetyWidget, TrendWidget, UpgradeWidget } from "./overview/more";
 import { AsksWidget, HealthWidget, LiveWidget, ModelWidget, PCWidget, PartsWidget, StorageWidget, TodoWidget, sourceItems, type TileBox } from "./overview/widgets";
 import { focusSection } from "./settings/sections";
@@ -47,7 +47,8 @@ function useWeekInsights(pc: PC, points: HistoryPoint[] | null) {
   return useMemo(() => {
     if (!points) return null;
     const ctx = insightContext({ kind, parts: { cpu: { limit: cpu }, gpu: { limit: gpu } } });
-    return { recorded: points.length > 0, temps: weekTemps(points, ctx), evenings: weekEvenings(points, ctx), fans: fanTrend(points, ctx, 28) };
+    // The play widget counts the whole day from 6 AM, or only the evenings from 6 PM, as the person picks.
+    return { recorded: points.length > 0, temps: weekTemps(points, ctx), evenings: weekEvenings(points, ctx), days: weekEvenings(points, ctx, 6), fans: fanTrend(points, ctx, 28) };
   }, [points, kind, cpu, gpu]);
 }
 
@@ -186,7 +187,8 @@ export function Overview() {
       );
       case "evenings": return (
         <WeekCard
-          week={week?.evenings ?? null} recorded={week?.recorded ?? false} name={pc.name} style={w.style as EveningsStyle} days={Number(o.days)} compact={compact}
+          week={(o.hours === "evening" ? week?.evenings : week?.days) ?? null} recorded={week?.recorded ?? false} name={pc.name}
+          style={w.style as PlayStyle} days={Number(o.days)} compact={compact}
           background={o.background !== false} total={o.total !== false}
         />
       );
@@ -339,7 +341,7 @@ export function Overview() {
       {/* While customizing, the bar takes the greeting's place at the top and stays there as the page scrolls. */}
       {editing && (
         <div className="dash-top">
-          <div className="dash-bar tone-dark" role="toolbar" aria-label="Customize Home">
+          <div className="dash-bar" role="toolbar" aria-label="Customize Home">
             <p><b>Customizing Home</b><span>{list ? "Use the arrows on a widget to move it up or down." : "Drag widgets to move them and pull an edge to resize, or use a widget's options."}</span></p>
             <div className="dash-bar-tools">
               <button type="button" ref={barAdd} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "add"} onClick={(e) => toggle("add", e.currentTarget)}>Add widget{hidden.length > 0 && <em>{hidden.length}</em>}</button>
@@ -387,7 +389,7 @@ export function Overview() {
         <div className="dash-dock-in">
           {undoNote && (
             <div
-              className="dash-toast tone-dark" key={undoNote.n}
+              className="dash-toast" key={undoNote.n}
               onPointerEnter={() => setHolding(true)} onPointerLeave={() => setHolding(false)}
               onFocus={() => setHolding(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHolding(false); }}
             >

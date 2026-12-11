@@ -573,7 +573,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   const toast = useCallback((msg: string, undo?: string) => {
     set({ toast: { msg, undo } });
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => set({ toast: null }), undo ? 12000 : 6000);
+    timer.current = window.setTimeout(() => set({ toast: null }), undo ? 6000 : 5000);
   }, [set]);
   /** Something failed: said until the person dismisses it. */
   const fail = useCallback((msg: string) => {

@@ -149,3 +149,12 @@ export interface SystemFacts {
 export function findSensor(s: Snapshot | null | undefined, hw: HardwareKind, type: SensorType, name?: RegExp): Sensor | undefined {
   return s?.sensors.find((x) => x.hw === hw && x.type === type && x.value !== null && (!name || name.test(x.name)));
 }
+
+/**
+ * A reading of the PC's own memory. LibreHardwareMonitor reports Windows' virtual memory (the memory and the page file
+ * together) as memory too, with the same sensor names and listed first, so findSensor would read that instead: more in
+ * use than the PC has.
+ */
+export function ramSensor(s: Snapshot | null | undefined, type: SensorType, name: RegExp): Sensor | undefined {
+  return s?.sensors.find((x) => x.hw === "memory" && x.type === type && x.value !== null && name.test(x.name) && !/virtual/i.test(x.hwName) && !/virtual/i.test(x.name));
+}

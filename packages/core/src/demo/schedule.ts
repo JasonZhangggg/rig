@@ -1,6 +1,7 @@
 // A week in the life of each demo PC, so its readings, history and charts
-// look like a real person's: weekday work, evening games, one hot evening,
-// an update running in the background, a late Saturday past midnight.
+// look like a real person's: weekday work, evening games, a weekend
+// afternoon of play, one hot evening, an update running in the
+// background, a late Saturday past midnight.
 
 import type { Inventory, PCKind } from "../telemetry";
 
@@ -37,7 +38,7 @@ const weeks: Record<DemoWeek, Stretch[][]> = {
     [office, play(18.5, 22.5, "Cyberpunk 2077", 0.7, 1)],
     [office, play(20, 23, "Baldur's Gate 3", 0.5, 0.75)],
     [office, play(19, 23.5, "Baldur's Gate 3", 0.5, 0.75)],
-    [play(21, 25.5, "Baldur's Gate 3", 0.5, 0.75)],
+    [play(13, 15, "Counter-Strike 2", 0.5, 0.65), play(21, 25.5, "Baldur's Gate 3", 0.5, 0.75)],
   ],
   laptop: [
     [play(19, 21, "Stardew Valley", 0.4, 0)],
@@ -46,7 +47,7 @@ const weeks: Record<DemoWeek, Stretch[][]> = {
     [office, task(21, 22, 1)],
     [office, play(18, 20.5, "Stardew Valley", 0.4, 0)],
     [office, task(20, 22, 1.5)],
-    [play(19.5, 23, "Minecraft", 0.7, 0)],
+    [play(14, 15.5, "Stardew Valley", 0.4, 0), play(19.5, 23, "Minecraft", 0.7, 0)],
   ],
   // Lectures and coursework by day on the built-in graphics, games plugged in at night on the RTX.
   gaming: [

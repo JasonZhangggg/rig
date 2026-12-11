@@ -13,7 +13,7 @@ import { PartManual } from "../manuals/PartManual";
 import { OpensOutside } from "../manuals/ManualOutline";
 import { useManuals } from "../manuals/useManuals";
 import { manualRows, modelName } from "../manuals/words";
-import { useApp, useStillPC, useTemp, useTempText, useTempUnit } from "../state";
+import { useApp, useAppSelector, useStillPC, useTemp, useTempText, useTempUnit } from "../state";
 import { CLEAN_EVERY, daysSince, issueAction, shopCatOf } from "./shared";
 import { PartUpgrade, partOf, type PCUpgrades } from "./upgrades/PCUpgrades";
 import { PsuWatts } from "./upgrades/Shop";
@@ -30,26 +30,28 @@ import { CardModel } from "./gpu/CardPick";
 import { DriveList, drivesLine } from "./drives/StorageMap";
 import { FreeSpace } from "./drives/FreeSpace";
 import { BatteryLife, batteryLede } from "./battery/Battery";
-import { Lede, LedeBlock, N, type Fact } from "../components/Lede";
+import { Lede, LedeBlock, N } from "../components/Lede";
 import { HeatLine, type HeatBand } from "../components/HeatLine";
 
-/** What a part's page leads with: one sentence carrying its readings, and the quieter facts beside it. */
-export interface PartLedeData { say: ReactNode | null; facts: Fact[] }
+/**
+ * What a part's page leads with: one sentence carrying its readings. Every part says them in the sentence, with no
+ * block of facts beside it; what doesn't fit is in the part's table.
+ */
+export interface PartLedeData { say: ReactNode | null }
 
-/** The lede under a part's head: the sentence wide, the facts a narrow ruled column at its right. */
+/** The lede under a part's head: the sentence, and the heat line under it. */
 function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
-  const { say, facts } = usePartLede(id, part);
-  if (!say && !facts.length) return null;
+  const { say } = usePartLede(id, part);
+  if (!say) return null;
   return (
-    <LedeBlock className={`part-lede${say ? "" : " no-say"}`} facts={facts} factsLabel={`${part.type}: more readings`}>
-      {say && (
-        <div className="lede-main">
-          <Lede>{say}</Lede>
-          {/* The Heat tab draws the same line with its scale and key, so the small one steps aside while it's open,
-              keeping its room so the tabs under it stay where they are. */}
-          <PartHeatLine id={id} part={part} off={tab === "heat"} />
-        </div>
-      )}
+    <LedeBlock className="part-lede">
+      <div className="lede-main">
+        <Lede>{say}</Lede>
+        {/* The Heat tab draws the same line with its scale and key, so the small one steps aside while it's open,
+            keeping its room so the tabs under it stay where they are. */}
+        <PartHeatLine id={id} part={part} off={tab === "heat"} />
+        {id === "ram" && <MemoryBar part={part} />}
+      </div>
     </LedeBlock>
   );
 }
@@ -88,6 +90,23 @@ function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean
   );
 }
 
+/**
+ * Under the memory sentence, what's in use as a bar along all of it, "10.3 / 32 GB" beside it, amber while Rig's
+ * memory-nearly-full finding is up. The sentence says the same numbers, so a screen reader hears them there, once.
+ */
+function MemoryBar({ part }: { part: Part }) {
+  const full = useAppSelector((c) => !!c.pc.issues?.some((i) => i.id === "mem-full"));
+  const use = spec(part, "In use"), total = spec(part, "Total");
+  const used = parseFloat(use ?? ""), all = parseFloat(total ?? "");
+  if (!use || !total || !(used >= 0) || !(all > 0)) return null;
+  return (
+    <div className={`mem-bar${full ? " is-look" : ""}`} aria-hidden="true">
+      <span className="mem-bar-track"><i style={{ width: `${Math.min(100, (used / all) * 100)}%` }} /></span>
+      <span className="mem-bar-said"><b>{use.replace(/\s*GB$/, "")}</b> / {total}</span>
+    </div>
+  );
+}
+
 /** What a load figure means, in a few words. */
 const loadWords = (load: number) => (load < 15 ? "Mostly resting" : load < 50 ? "Light work" : load < 85 ? "Busy" : "Working flat out");
 
@@ -99,8 +118,6 @@ export function limitWords(temp: number | undefined, limit: number | undefined, 
   const lim = formatTemp(limit, unit);
   return d > 0 ? `${gap} under its ${lim} limit` : d < 0 ? `${gap} over its ${lim} limit` : `right at its ${lim} limit`;
 }
-
-/** The temperature a part slows itself down at, named the same way on every part page. */
 
 /** A spec row's value by its name. */
 const spec = (p: Part, k: string) => p.specs.find(([n]) => n === k)?.[1];
@@ -275,34 +292,38 @@ function fanFigures(part: Part) {
 
 const lowerFirst = (t: string) => (/^(Yesterday|Today|Earlier|Last)\b/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 
-/** The sentence a part's page leads with, from the readings it has, and the facts that don't fit in it. */
+/** The sentence a part's page leads with, from the readings it has. */
 function usePartLede(id: string, part: Part): PartLedeData {
   const { pc } = useApp();
   const temp = useTemp();
   const unit = useTempUnit();
   const read = useTempRange(rangePart(id), part.temp, part.limit);
-  const none: PartLedeData = { say: null, facts: [] };
+  const none: PartLedeData = { say: null };
   if (id === "battery" && pc.battery) return batteryLede(pc.battery);
   // A board's temperature says little on its own: it sits under the name with the BIOS, so the Slots view comes up sooner.
   if (id === "motherboard" || id === "board") return none;
   // Storage says each drive's readings in its own lede; fans one figure per fan in their body.
   if ((id === "ssd" && pc.drives?.length) || (id === "fans" && fanFigures(part).length)) return none;
-  const fan: Fact[] = part.fan ? [{ key: "f", label: "Fan", value: `${part.fan.toLocaleString("en-US")} rpm`, tick: part.fan }] : [];
+  const fan = part.fan;
   // A graphics card's clock at rest means little and reads like a fault, so only the processor's shows, as its speed now.
-  const clock: Fact[] = part.clock && id !== "gpu" ? [{ key: "c", label: "Speed now", value: part.clock }] : [];
+  const clock = id !== "gpu" ? part.clock : undefined;
   const load = part.load;
   const loadBit = load !== undefined ? <>, {loadWords(load).toLowerCase()} at <N tick={load}>{load}%</N> load</> : null;
+  // Its speed and fan ride in the sentence, so no block of facts sits beside it: ", running at 4.6 GHz with its fan at
+  // 900 rpm", or the sentence itself when there's nothing before it.
+  // A fan at 0 rpm is resting, as a graphics card's does when it's cool, and isn't said.
+  const fanAt = fan ? <N tick={fan}>{`${fan.toLocaleString("en-US")} rpm`}</N> : null;
+  const runs = clock ? <>, running at <N>{clock}</N>{fanAt && <> with its fan at {fanAt}</>}</> : fanAt ? <>, its fan at {fanAt}</> : null;
+  const runsAlone = clock ? <>Running at <N>{clock}</N>{fanAt && <> with its fan at {fanAt}</>}.</> : fanAt ? <>Its fan is at {fanAt}.</> : null;
   if (id === "ram") {
-    const use = spec(part, "In use"), total = spec(part, "Total"), speed = spec(part, "Speed");
+    // Its speed is in the table beside the 3D view, with the slots and sticks.
+    const use = spec(part, "In use"), total = spec(part, "Total");
     if (!use || !total) return none;
-    return {
-      say: <><N tick={use}>{use}</N> of <N>{total}</N> in use{load !== undefined && <>, about <N tick={Math.round(load)}>{Math.round(load)}%</N></>}.</>,
-      facts: speed ? [{ key: "speed", label: "Speed", value: speed }] : [],
-    };
+    return { say: <><N tick={use}>{use}</N> of <N>{total}</N> in use{load !== undefined && <>, about <N tick={Math.round(load)}>{Math.round(load)}%</N></>}.</> };
   }
   if (part.temp === undefined) {
     if (part.asleep) return none;
-    return { say: load !== undefined ? <>{cap(loadWords(load).toLowerCase())} at <N tick={load}>{load}%</N> load.</> : null, facts: [...fan, ...clock] };
+    return { say: load !== undefined ? <>{cap(loadWords(load).toLowerCase())} at <N tick={load}>{load}%</N> load{runs}.</> : runsAlone };
   }
   const now = <N tick={Math.round(part.temp)} tone={part.warn && "look"}>{temp(part.temp)}</N>;
   if (id === "cpu" || id === "gpu") {
@@ -311,25 +332,12 @@ function usePartLede(id: string, part: Part): PartLedeData {
     const hot = !!peak && !!part.limit && peak.temp >= part.limit - HOT_MARGIN;
     // Past or close to the limit is said in words, not only by the number's color.
     const near = peak && part.limit && hot ? `, ${peak.temp >= part.limit ? "past" : "close to"} the ${formatTemp(part.limit, unit)} where it slows itself down` : "";
-    // Its speed and fan ride in the sentence, so no block of facts sits beside it. The limit is the bar's to mark,
-    // and the sentence says it once the part runs near it.
-    const runs = clock.length || fan.length
-      ? <>, {clock.length > 0 && <>running at <N>{part.clock}</N></>}{fan.length > 0 && <>{clock.length ? " with its" : "its"} fan at <N tick={part.fan}>{`${part.fan!.toLocaleString("en-US")} rpm`}</N></>}</>
-      : null;
-    return {
-      say: <>{now} now{loadBit}{runs}.{peak && <> Its hottest this week was <N tone={hot && "look"}>{temp(peak.temp)}</N>{at && `, ${lowerFirst(at)}`}{near}.</>}</>,
-      facts: [],
-    };
+    // The limit is the bar's to mark, and the sentence says it once the part runs near it.
+    return { say: <>{now} now{loadBit}{runs}.{peak && <> Its hottest this week was <N tone={hot && "look"}>{temp(peak.temp)}</N>{at && `, ${lowerFirst(at)}`}{near}.</>}</> };
   }
-  // A part with no week of history: the reading against its limit, where it has one.
+  // A part with no week of history: the reading against its limit, where it has one, and its hottest today.
   return {
-    say: <>{now} now{part.limit ? `, ${limitWords(part.temp, part.limit, unit)}` : ""}.</>,
-    facts: [
-      ...(load !== undefined ? [{ key: "l", label: "Load", value: `${load}%`, note: loadWords(load), tick: load }] : []),
-      ...fan,
-      ...(part.tempMax !== undefined ? [{ key: "m", label: "Highest today", value: temp(part.tempMax) }] : []),
-      ...clock,
-    ],
+    say: <>{now} now{loadBit}{runs}{part.limit ? `, ${limitWords(part.temp, part.limit, unit)}` : ""}.{part.tempMax !== undefined && part.tempMax > part.temp && <> Its hottest today was <N>{temp(part.tempMax)}</N>.</>}</>,
   };
 }
 

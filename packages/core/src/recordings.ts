@@ -9,7 +9,7 @@ import type { CustomInfo } from "./probes";
 import { describeChange, memoryTest } from "./changes";
 import { cpuTemp, gpuTemp } from "./health";
 import { gpuLoad, sameChip } from "./limits";
-import { findSensor, type Sensor, type Snapshot } from "./telemetry";
+import { findSensor, ramSensor, type Sensor, type Snapshot } from "./telemetry";
 
 // ----- Windows events -----
 
@@ -179,7 +179,7 @@ export const captures = {
     label: "How hard parts work",
     sample: (s: Snapshot, chip?: string): Partial<RecordingSample> => ({
       cpuLoad: round(findSensor(s, "cpu", "load", /total/i)?.value), gpuLoad: round(gpuLoad(s, chip)?.value),
-      mem: round(findSensor(s, "memory", "load", /^memory$/i)?.value),
+      mem: round(ramSensor(s, "load", /^memory$/i)?.value),
     }),
   },
   fans: { label: "Fan speeds", sample: (s: Snapshot): Partial<RecordingSample> => ({ fan: round(s.sensors.reduce<number | null>((m, x) => (x.type === "fan" && x.value != null && x.value > (m ?? 0) ? x.value : m), null)) }) },

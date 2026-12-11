@@ -1,241 +1,235 @@
-import type { CSSProperties } from "react";
-import type { EveningDay, EveningSession, SessionKind, WeekEvenings } from "@rig/core";
-import { useMarks, type TipContent } from "../../components/Tip";
-import { CardHead, EmptyNote, clockSpan, hours, longWeekday, useBox, useGrowOnce, useLeads, weekday } from "./parts";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties } from "react";
+import type { EveningDay, PlayFrom, WeekEvenings } from "@rig/core";
+import { CardHead, EmptyNote, clockSpan, hours, useBox, useGrowOnce, weekday } from "./parts";
+import { Key, WarmMark, hourLabel, ranFor, spoken, useWeek, weekGames } from "./sittings";
+import { Dials } from "./WeekDials";
 
-export type EveningsStyle = "pills" | "thin";
+/** How the week draws: a calendar of blocks, or a clock dial a day. Dashboards saved in an older style load as the calendar (layout.ts). */
+export type PlayStyle = "calendar" | "clock";
 
 export interface EveningsOptions {
-  style?: EveningsStyle;
   days?: number;
   background?: boolean;
   total?: boolean;
   /** A small tile: the hours in all and the games that took them. */
   compact?: boolean;
+  style?: PlayStyle;
 }
-
-/** The axis shows at least six hours after 6 PM and stretches to the latest session, up to 6 AM. */
-const MIN_HOURS = 6;
-const MAX_HOURS = 12;
-
-const kindText: Record<SessionKind, string> = { played: "", hot: ", ran hot", background: ", background task" };
-
-const hourFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric" });
-const sixPm = hourFmt.format(new Date(2000, 0, 1, 18));
-/** The fewest pixels between two named hours on the axis, room for "6 PM" beside the next, and the steps between named hours. */
-const TICK_PX = 44;
-const TICK_STEPS = [1, 2, 3, 6];
-
-/** An hour of the evening for the axis: "6 PM" where it starts, then the bare hour. */
-const clock = (h: number) => (h === 18 ? sixPm : hourFmt.formatToParts(new Date(2000, 0, 1, h % 24)).find((x) => x.type === "hour")?.value ?? "");
 
 /** A game's initials ("BG" for Baldur's Gate 3), so the badge stays two letters at most. */
 export const initials = (game: string) => game.split(/[\s-]+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 
-const whatRan = (s: EveningSession) => s.game ?? (s.kind === "background" ? "Background task" : "Busy");
-const said = (s: EveningSession) => (s.kind === "background" && !s.game ? "" : kindText[s.kind]);
-/** How long a session ran, in minutes under an hour so a short one never reads "0 h". */
-const ranFor = (h: number) => (h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${hours(h)} h`);
-/** The same, short enough for a pill: tenths of an hour, and minutes only where a tenth would round to "0 h". */
-const shortFor = (h: number) => (h < 0.1 ? `${Math.max(1, Math.round(h * 60))} min` : `${hours(h)} h`);
-
-/** A session's card: the evening and its hours in words, then what ran in its hue and for how long. */
-const sessionTip = (s: EveningSession, day: number, hue: string): TipContent => ({
-  title: `${longWeekday(day)}, ${clockSpan(s.from, s.from + s.hours * 3_600_000)}`,
-  rows: [{ name: whatRan(s), value: ranFor(s.hours), color: hue ? `var(--${hue})` : "var(--text-3)" }],
-  note: s.kind === "hot" ? "Ran hot" : undefined,
-});
-
-/** The week's three most played games each keep a grey, darkest first; the rest share a pale one. */
-const HUES = ["game-a", "game-b", "game-c"] as const;
-const MORE = "game-more";
 /** A background task shorter than this is left off the chart: a few minutes of an update isn't worth a mark. */
 const SLIVER = 1 / 3;
 
-interface Played { name: string; hours: number; hue: string }
-
-/** What was played over the days shown, games most played first with their hues, then any busy stretch with no game. */
-function playedOf(days: readonly EveningDay[]): Played[] {
-  const games = new Map<string, number>(), busy = new Map<string, number>();
-  for (const s of days.flatMap((d) => d.sessions)) {
-    if (s.kind === "background") continue;
-    const by = s.game ? games : busy;
-    by.set(whatRan(s), (by.get(whatRan(s)) ?? 0) + s.hours);
-  }
-  const ranked = [...games].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  return [...ranked.map(([name, h], i) => ({ name, hours: h, hue: HUES[i] ?? MORE })), ...[...busy].map(([name, h]) => ({ name, hours: h, hue: MORE }))];
-}
-
-/** A session's hue class: its game's, or none for a background task, which is drawn quiet. */
-const hueOf = (s: EveningSession, played: readonly Played[]) => (s.kind === "background" ? "" : (played.find((p) => p.name === whatRan(s))?.hue ?? MORE));
-
-/** How much free evening lies on each side of a session, in hours, that a thin bar's name may run into. */
-type Room = { side: "before" | "after"; hours: number };
-/** `after`: the free hours between a session's end and the next one, or the end of the evening. */
-type MarkProps = { s: EveningSession; axis: number; mark: ReturnType<ReturnType<typeof useMarks>["mark"]>; room: Room; hue: string; after: number };
+/** The calendar's clock covers at least six hours. */
+const MIN_HOURS = 6;
+/** The fewest pixels between two named hours in the gutter, and the steps between named hours. */
+const LABEL_PX = 22;
+const LABEL_STEPS = [1, 2, 3, 6];
 
 /**
- * The free stretch each session's name may take beyond its bar: the gap on its roomier side, up to the next session or
- * the edge of the evening, halved where the neighbour wants the same gap.
+ * The hours the calendar's clock runs, after the day opened: from the hour the earliest sitting started to the hour the
+ * latest ended, at least six hours long. The evening always starts at 6 PM, and so does a whole day with nothing before it.
  */
-function roomsOf(sessions: readonly EveningSession[], axis: number): Room[] {
-  const ends = sessions.map((s) => s.start + s.hours);
-  const gapBefore = sessions.map((s, i) => Math.max(0, s.start - (i ? ends[i - 1] : 0)));
-  const gapAfter = sessions.map((_, i) => Math.max(0, (i < sessions.length - 1 ? sessions[i + 1].start : axis) - ends[i]));
-  const sides = sessions.map((_, i): Room["side"] => (gapAfter[i] >= gapBefore[i] ? "after" : "before"));
-  return sessions.map((_, i) => {
-    const side = sides[i];
-    const shared = side === "after" ? sides[i + 1] === "before" : sides[i - 1] === "after";
-    const gap = side === "after" ? gapAfter[i] : gapBefore[i];
-    return { side, hours: shared ? gap / 2 : gap };
-  });
+function clockRange(days: readonly EveningDay[], opens: PlayFrom): { from: number; span: number } {
+  const all = days.flatMap((d) => d.sessions);
+  const length = 30 - opens;
+  let from = Math.min(18 - opens, ...all.map((s) => Math.floor(s.start + 1e-9)));
+  let to = Math.max(from + MIN_HOURS, ...all.map((s) => Math.ceil(s.start + s.hours - 1e-9)));
+  if (to > length) { to = length; from = Math.min(from, length - MIN_HOURS); }
+  return { from, span: to - from };
 }
-
-/** What ran, how long, and whether it ran hot, read out once for the whole pill or bar. */
-const spoken = (s: EveningSession) => `${whatRan(s)}${said(s)}, ${ranFor(s.hours)}`;
-
-/** "Ran hot" in words after the warm mark, the one way every Home chart says it. The mark's spoken words are the pill's. */
-const RanHot = () => <span className="pl-tl-ran"><span><span className="warm-mark"><svg viewBox="0 0 10 10" width="8" height="8"><path d="M5 1.5 9 8.5H1z" fill="currentColor" /></svg></span>ran hot</span></span>;
 
 /**
- * A pill as long as the session, in its game's hue, named inside where the whole name fits, with its hours where they
- * fit too. A name that doesn't fit is left out rather than cut short: the key under the chart and the pill's card name it.
- * A session that ran hot ends in the needs-a-look color and says so past its end, where the evening has room.
- * A background task is a quiet line with no name.
+ * Words that don't fit whole are hidden rather than cut. A block's name comes first, and without it nothing else shows;
+ * after it each line (the clock, the hours, "ran hot") shows where it fits whole, and one that doesn't makes way for the
+ * next. "ran hot" goes under its block where it found no room inside and the day has room before the next sitting;
+ * "Nothing ran" only where the column is wide enough. Returns how many names show.
  */
-function Pill({ s, axis, mark, hue, after }: MarkProps) {
-  return (
-    <span className={`pl-tl-pill ${s.kind} ${hue}`.trim()} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%`, "--after": (after / s.hours).toFixed(3) } as CSSProperties} {...mark}>
-      <span className="sr-only">{spoken(s)}</span>
-      {s.kind !== "background" && (
-        <span className="pl-tl-in" aria-hidden="true">
-          <span className="pl-tl-what">{whatRan(s)}</span>
-          <b>{shortFor(s.hours)}</b>
-        </span>
-      )}
-      {s.kind === "hot" && <span className="pl-tl-after" aria-hidden="true"><RanHot /></span>}
-    </span>
-  );
-}
-
-/** A thin bar per session in its game's hue, its hours and name above it as far as the next session starts, each only where it fits whole. */
-function Bar({ s, axis, mark, room, hue }: MarkProps) {
-  const reach = (room.side === "after" ? s.hours + room.hours : s.hours) / s.hours;
-  return (
-    <span className={`pl-tl-bar ${s.kind} ${hue}`.trim()} style={{ left: `${(s.start / axis) * 100}%`, width: `${(s.hours / axis) * 100}%`, "--reach": reach.toFixed(3) } as CSSProperties} {...mark}>
-      <span className="sr-only">{spoken(s)}</span>
-      {s.kind !== "background" && (
-        <span className="pl-tl-label" aria-hidden="true">
-          <span>
-            <b>{shortFor(s.hours)}</b>
-            <span className="pl-tl-what">{whatRan(s)}</span>
-            {s.kind === "hot" && <RanHot />}
-          </span>
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** The key under the chart: each game in its hue with its hours, so a mark too short for its name is still named. */
-function Key({ played, background }: { played: readonly Played[]; background: number }) {
-  return (
-    <ul className="pl-tl-key" aria-label="Games">
-      {played.map((p) => <li key={p.name}><i className={p.hue} aria-hidden="true" /><span>{p.name}</span> <b>{shortFor(p.hours)}</b></li>)}
-      {background > 0 && <li className="background"><i aria-hidden="true" /><span>Background tasks</span> <b>{shortFor(background)}</b></li>}
-    </ul>
-  );
-}
-
-/** A phone's line over an evening: each game once with its hours that evening, or the background tasks when nothing was played. */
-function dayLine(sessions: readonly EveningSession[]): string {
-  const played = sessions.filter((s) => s.kind !== "background");
-  const by = new Map<string, { hours: number; hot: boolean }>();
-  for (const s of played.length ? played : sessions) {
-    const was = by.get(whatRan(s)) ?? { hours: 0, hot: false };
-    by.set(whatRan(s), { hours: was.hours + s.hours, hot: was.hot || s.kind === "hot" });
+function fitIn(root: HTMLElement): number {
+  const cut = (el: Element, on: boolean) => el.toggleAttribute("data-cut", on);
+  for (const el of root.querySelectorAll("[data-cut]")) cut(el, false);
+  let named = 0;
+  for (const col of root.querySelectorAll<HTMLElement>(".ev-col")) {
+    const colBox = col.getBoundingClientRect();
+    // Nothing is laid out (a test's page, a tile not shown yet): leave the words as they are.
+    if (!colBox.height) continue;
+    const blocks = [...col.querySelectorAll<HTMLElement>(".ev-s")];
+    for (const [k, b] of blocks.entries()) {
+      // Words written down the block may run out of room on any side, so every side is checked.
+      const box = b.getBoundingClientRect();
+      let name = false, hotInside = false;
+      for (const line of b.querySelectorAll<HTMLElement>(".ev-line")) {
+        const first = line.classList.contains("name");
+        if (!first && !name) { cut(line, true); continue; }
+        const r = line.getBoundingClientRect();
+        const fits = r.bottom <= box.bottom - 2 && r.left >= box.left + 2 && r.right <= box.right + 0.5
+          && line.scrollWidth <= line.clientWidth + 0.5 && line.scrollHeight <= line.clientHeight + 0.5;
+        cut(line, !fits);
+        if (first && fits) { name = true; named++; }
+        if (line.classList.contains("hot")) hotInside = fits;
+      }
+      const after = b.nextElementSibling?.classList.contains("ev-hot") ? b.nextElementSibling as HTMLElement : null;
+      if (!after) continue;
+      if (hotInside) { cut(after, true); continue; }
+      const r = after.getBoundingClientRect();
+      const next = blocks[k + 1]?.getBoundingClientRect().top ?? colBox.bottom;
+      const below = r.bottom <= next - 1 && r.bottom <= colBox.bottom + 0.5;
+      cut(after, !below);
+      if (below) cut(after.lastElementChild!, after.scrollWidth > after.clientWidth + 0.5);
+    }
+    const none = col.querySelector<HTMLElement>(".ev-none");
+    if (none) cut(none, none.scrollWidth > none.clientWidth + 0.5);
   }
-  return [...by].map(([what, { hours: h, hot }]) => `${what} for ${shortFor(h)}${hot ? ", ran hot" : ""}`).join(", ");
+  return named;
 }
 
-/** One row per day with a mark for each session after 6 PM: where it started on the evening and how long it ran. */
-function Timeline({ days, style, grow }: { days: EveningDay[]; style: EveningsStyle; grow: boolean }) {
-  const played = playedOf(days);
-  const lead = useLeads();
-  // Every session in the week, in order, so the arrow keys step from one evening's last into the next one's first.
-  const all = days.flatMap((d) => d.sessions.map((s) => ({ s, day: d.day })));
-  const firsts = days.map((_, i) => days.slice(0, i).reduce((n, d) => n + d.sessions.length, 0));
-  const m = useMarks({
-    n: all.length,
-    tip: (i) => sessionTip(all[i].s, all[i].day, hueOf(all[i].s, played)),
-    // A game opens its page; anything else opens that evening in Logs, on the part it kept busy.
-    onPick: (i) => { const { s, day } = all[i]; if (s.game) lead.game(s.game); else lead.logs(s.kind === "background" ? "cpu" : "gpu", day); },
-  });
-  const background = days.flatMap((d) => d.sessions).filter((s) => s.kind === "background").reduce((n, s) => n + s.hours, 0);
-  const end = Math.max(0, ...days.flatMap((d) => d.sessions.map((s) => s.start + s.hours)));
-  const axis = Math.min(MAX_HOURS, Math.max(MIN_HOURS, Math.ceil(end)));
-  const Mark = style === "pills" ? Pill : Bar;
-  const [ticks, box] = useBox<HTMLSpanElement>();
-  // A narrow lane names every second, third or sixth hour, so "6 PM" and the hours after it never run together.
-  const step = box ? (TICK_STEPS.find((n) => (box.w / axis) * n >= TICK_PX) ?? TICK_STEPS.at(-1)!) : 1;
+/**
+ * Names go across their blocks, or down them all where that names more sittings: narrow columns of tall blocks, as on
+ * a phone. Measured after every render, before the paint.
+ */
+function fitWords(root: HTMLElement) {
+  root.removeAttribute("data-down");
+  const across = fitIn(root);
+  if (across === root.querySelectorAll(".ev-line.name").length) return;
+  root.setAttribute("data-down", "");
+  if (fitIn(root) > across) return;
+  root.removeAttribute("data-down");
+  fitIn(root);
+}
+
+const HOUR = 3_600_000;
+
+/** The time now, again each minute, for the calendar's now line. */
+function useNow() {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  return now;
+}
+
+/**
+ * The week as a calendar: a column a day under its weekday and date, the clock running down from the day's first hour,
+ * and each sitting a block placed when it started and as tall as it ran, named inside with its clock and hours where
+ * they fit. A line marks now in today's column. Under each column, that day's hours played.
+ */
+function Calendar({ days, opens, grow }: { days: EveningDay[]; opens: PlayFrom; grow: boolean }) {
+  const { games, top, evenings, background, mark, marks, label } = useWeek(days, opens, "var(--hi)");
+  const { from, span } = clockRange(days, opens);
+  const now = useNow();
+
+  // The clock's labels thin out where an hour is short, keeping round hours, and the words are fitted again whenever the
+  // grid's size changes or the web font arrives.
+  const [col, box] = useBox<HTMLSpanElement>();
+  const step = box ? (LABEL_STEPS.find((n) => (box.h / span) * n >= LABEL_PX) ?? LABEL_STEPS.at(-1)!) : 1;
+  const root = useRef<HTMLDivElement>(null);
+  const [, fontsIn] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => { void document.fonts?.ready.then(fontsIn); }, []);
+  useLayoutEffect(() => { if (root.current) fitWords(root.current); });
+
   return (
-    <div className={`pl-tl${grow ? " grow" : ""}`} data-style={style} style={{ "--max": axis } as CSSProperties}>
-      <ul className="pl-tl-rows" aria-label="What ran each evening" {...m.groupProps}>
-        {days.map((d, i) => {
-          const rooms = roomsOf(d.sessions, axis);
-          return (
-            <li key={d.day} className="pl-tl-row" style={{ "--i": i } as CSSProperties}>
-              <span className="pl-tl-day">{weekday(d.day)}</span>
-              <span className="pl-tl-lane">
-                {d.sessions.map((s, k) => <Mark key={s.from} s={s} axis={axis} mark={m.mark(firsts[i] + k)} room={rooms[k]} hue={hueOf(s, played)} after={(d.sessions[k + 1]?.start ?? axis) - s.start - s.hours} />)}
-                {/* A phone's lane is too narrow to write a name in its pill, so there the evening is a line of its own over them. */}
-                {style === "pills" && d.sessions.length > 0 && (
-                  <span className="pl-tl-line" aria-hidden="true">{dayLine(d.sessions)}</span>
-                )}
-                {!d.sessions.length && <span className="pl-tl-none">{i === days.length - 1 ? "Nothing yet today" : "Nothing ran"}</span>}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="pl-tl-axis" aria-hidden="true">
-        <span />
-        <span className="pl-tl-ticks" ref={ticks}>{Array.from({ length: axis + 1 }, (_, h) => <span key={h}>{h % step ? "" : clock(18 + h)}</span>)}</span>
+    <div className={`ev${grow ? " grow" : ""}`} ref={root} style={{ "--span": span, "--days": evenings.length } as CSSProperties}>
+      <div className="ev-grid">
+        <ol className="ev-hours" aria-hidden="true">
+          {Array.from({ length: span + 1 }, (_, h) => (opens + from + h) % step
+            ? <li key={h} style={{ "--y": h / span } as CSSProperties} />
+            : <li key={h} className="tick" style={{ "--y": h / span } as CSSProperties}><span>{hourLabel(opens + from + h)}</span></li>)}
+        </ol>
+        <ul className="ev-days" aria-label={label} {...marks.groupProps}>
+          {evenings.map((e, i) => {
+            const day = e.today ? "Today" : weekday(e.day);
+            const nowAt = e.today ? ((now - e.day) / HOUR - opens - from) / span : -1;
+            return (
+              <li key={e.day} className={`ev-day${e.today ? " today" : ""}`} style={{ "--i": i } as CSSProperties}>
+                <span className="ev-name">
+                  <span className="ev-wd" data-short={day.slice(0, 1)}><span>{day}</span></span>{" "}
+                  <span className="ev-date">{new Date(e.day).getDate()}</span>
+                </span>
+                <span className="ev-col" ref={i ? undefined : col}>
+                  {e.sittings.map((x, k) => {
+                    const start = x.s.start - from;
+                    const y = start / span, h = (Math.min(span, start + x.s.hours) - start) / span;
+                    return [
+                      <span key={x.from} className={`ev-s ${x.tone}${x.hot ? " hot" : ""}`} style={{ "--y": y, "--h": h } as CSSProperties} {...mark(i, k)}>
+                        <span className="sr-only">{spoken(x)}</span>
+                        {x.tone !== "background" && (
+                          <span className="ev-in" aria-hidden="true">
+                            <span className="ev-line name">{x.name}</span>
+                            <span className="ev-line">{clockSpan(x.from, x.to)}</span>
+                            <span className="ev-line">{ranFor(x.s.hours)}</span>
+                            {x.hot && <span className="ev-line hot"><WarmMark />ran hot</span>}
+                          </span>
+                        )}
+                      </span>,
+                      x.hot && <span key={`${x.from}-hot`} className="ev-hot" aria-hidden="true" style={{ "--y": y + h } as CSSProperties}><WarmMark /><span>ran hot</span></span>,
+                    ];
+                  })}
+                  {!e.sittings.length && <span className="ev-none">{e.today ? "Nothing yet" : "Nothing ran"}</span>}
+                  {nowAt >= 0 && nowAt <= 1 && <span className="ev-now" aria-hidden="true" style={{ "--y": nowAt } as CSSProperties} />}
+                </span>
+                <span className={`ev-sum${e.played ? "" : " none"}`}>{e.played ? ranFor(e.played) : <span aria-hidden="true">–</span>}</span>
+              </li>
+            );
+          })}
+        </ul>
       </div>
-      <Key played={played} background={background} />
-      {m.node}
+      <Key games={games} top={top} background={background} />
+      {marks.node}
     </div>
   );
 }
 
-/** The games that took the evenings, longest first, each badge in its game's hue. */
+/** The games that took the week, longest first: the most played in the chart's blue, the rest in its grey. */
 function Games({ days }: { days: EveningDay[] }) {
   return (
     <ul className="pl-games">
-      {playedOf(days).slice(0, 3).map((p) => <li key={p.name}><i className={p.hue} aria-hidden="true">{initials(p.name) || p.name[0]}</i><span>{p.name}</span><b>{hours(p.hours)} h</b></li>)}
+      {weekGames(days).slice(0, 3).map((p, i) => <li key={p.name}><i className={i ? undefined : "top"} aria-hidden="true">{initials(p.name) || p.name[0]}</i><span>{p.name}</span><b>{hours(p.hours)} h</b></li>)}
     </ul>
   );
 }
 
-/** The week's evenings. `week` is null while history loads; `recorded` says whether the PC has any history this week. */
-export function WeekCard({ week, recorded, name, style = "pills", days: count = 7, background = true, total = true, compact = false }: { week: WeekEvenings | null; recorded: boolean; name: string } & EveningsOptions) {
-  const grow = useGrowOnce(`home-week-${style}`);
+const sixPm = hourLabel(18);
+
+/** What the card says over the chart, and when nothing ran. Evenings count from 6 PM; the whole day from 6 AM. */
+function words(opens: PlayFrom, count: number, name: string, recorded: boolean) {
+  const week = count === 7;
+  if (opens === 18) {
+    return {
+      title: week ? "Evenings this week" : "Evenings",
+      note: week ? `After ${sixPm}` : `After ${sixPm}, last ${count} days`,
+      empty: recorded
+        ? `Nothing ran on ${name} after ${sixPm} ${week ? "this week" : "these days"}.`
+        : `Rig is still learning this week. Evenings you play or leave ${name} working show up here.`,
+    };
+  }
+  return {
+    title: "When you played",
+    note: week ? "This week" : `Last ${count} days`,
+    empty: recorded
+      ? `Nothing ran on ${name} ${week ? "this week" : "these days"}.`
+      : `Rig is still learning this week. When you play or leave ${name} working, it shows up here.`,
+  };
+}
+
+/** When the week was played. `week` is null while history loads; `recorded` says whether the PC has any history this week. */
+export function WeekCard({ week, recorded, name, days: count = 7, background = true, total = true, compact = false, style = "calendar" }: { week: WeekEvenings | null; recorded: boolean; name: string } & EveningsOptions) {
+  const grow = useGrowOnce("home-evenings");
+  const opens = week?.opens ?? 18;
   const days = (week?.days ?? []).slice(-Math.max(1, count)).map((d) => ({ ...d, sessions: d.sessions.filter((s) => s.kind !== "background" || (background && s.hours >= SLIVER)) }));
   const any = days.some((d) => d.sessions.length);
   const sum = days.flatMap((d) => d.sessions).filter((s) => s.kind !== "background").reduce((n, s) => n + s.hours, 0);
+  const said = words(opens, count, name, recorded);
+  const Chart = style === "clock" ? Dials : Calendar;
   return (
     <section className={`f-pane bl-week${compact ? " compact" : ""}`} aria-busy={!week || undefined}>
-      <CardHead title={count === 7 ? "Evenings this week" : "Evenings"} note={count === 7 ? `After ${sixPm}` : `After ${sixPm}, last ${count} days`} figure={(total || compact) && any ? { value: `${hours(sum)} h`, label: "Played" } : undefined} />
+      <CardHead title={said.title} note={said.note} figure={(total || compact) && any ? { value: `${hours(sum)} h`, label: "Played" } : undefined} />
       {!week && <div className="pl-wait" aria-hidden="true" />}
       {week && (any ? (
-        compact ? <Games days={days} /> : (
-          <Timeline days={days} style={style} grow={grow} />
-        )
-      ) : (
-        <EmptyNote>{recorded
-          ? `Nothing ran on ${name} after ${sixPm} ${count === 7 ? "this week" : "these days"}.`
-          : `Rig is still learning this week. Evenings you play or leave ${name} working show up here.`}</EmptyNote>
-      ))}
+        compact ? <Games days={days} /> : <Chart days={days} opens={opens} grow={grow} />
+      ) : <EmptyNote>{said.empty}</EmptyNote>)}
     </section>
   );
 }

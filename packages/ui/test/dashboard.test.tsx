@@ -98,7 +98,7 @@ describe("customizing Home", () => {
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Fans" })).toBeNull());
     expect(said()).toBe("Fans hidden. Add it back from Add widget.");
     expect(gaps(stored().layouts.lg)).toBe(0);
-    expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Evenings, .*place 8 of 8$/);
+    expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^When you played, .*place 8 of 8$/);
     fireEvent.click(screen.getByRole("button", { name: /^Add widget/ }));
     const library = within(screen.getByRole("dialog", { name: "Add widget" }));
     fireEvent.click(library.getByRole("button", { name: "Add Fans" }));
@@ -111,7 +111,7 @@ describe("customizing Home", () => {
     tile("Fans").focus();
     fireEvent.keyDown(tile("Fans"), { key: "Delete" });
     await waitFor(() => expect(screen.queryByRole("group", { name: /^Fans, / })).toBeNull());
-    expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Evenings, .*place 8 of 8$/);
+    expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^When you played, .*place 8 of 8$/);
     const last = screen.getAllByRole("group").find((g) => /place 8 of 8$/.test(g.getAttribute("aria-label")!))!;
     last.focus();
     fireEvent.keyDown(last, { key: "Backspace" });
@@ -226,6 +226,24 @@ describe("customizing Home", () => {
     await customize();
     expect(tile("Fans").getAttribute("aria-label")).toBe("Fans, Medium, place 7 of 9");
     expect(screen.getByRole("img", { name: /^Health \d+ of 100$/ }).closest('[data-style="ring"]')).toBeTruthy();
+  });
+
+  // The play widget only showed the evenings, one way. Its options now pick the hours and the style.
+  it("switches When you played between the whole day and the evenings, and between the calendar and clocks", async () => {
+    await customize();
+    const section = () => screen.getByRole("heading", { name: /^(When you played|Evenings this week)$/ }).closest("section")!;
+    await waitFor(() => expect(section().querySelectorAll(".ev-day")).toHaveLength(7));
+    let panel = options("When you played");
+    expect(panel.getByRole("button", { name: "Calendar" }).getAttribute("aria-pressed")).toBe("true");
+    expect(panel.getByRole("button", { name: "Whole day" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(panel.getByRole("button", { name: "Clock" }));
+    await waitFor(() => expect(section().querySelectorAll(".evd-dial")).toHaveLength(7));
+    expect(section().querySelector(".ev-day")).toBeNull();
+    panel = within(screen.getByRole("dialog", { name: "When you played options" }));
+    fireEvent.click(panel.getByRole("button", { name: "Evenings" }));
+    expect(await screen.findByRole("heading", { name: "Evenings this week" })).toBeTruthy();
+    expect(within(section()).getByRole("list", { name: "What ran each evening" }).querySelectorAll(".evd-dial")).toHaveLength(7);
+    expect(stored().widgets.find((w: { kind: string }) => w.kind === "evenings")).toMatchObject({ style: "clock", opts: { hours: "evening" } });
   });
 
   it("carries a first version layout over to the grid", async () => {

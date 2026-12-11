@@ -4,7 +4,7 @@
 
 import type { FanReading, HistoryPoint, Issue, Part, PC, Reading, Stat, StorageSlice } from "./model";
 import { cpuLimit, cpuTemp, findings, gpuLimit, gpuTemp, score, summaryLine, type Finding, type HealthInput } from "./health";
-import { findSensor, type Disk, type Inventory, type Sensor, type Snapshot, type StorageScan, type SystemFacts } from "./telemetry";
+import { findSensor, ramSensor, type Disk, type Inventory, type Sensor, type Snapshot, type StorageScan, type SystemFacts } from "./telemetry";
 import { cardChip, chipSensorName, gpuAsleep, gpuLoad, gpuSensor, graphicsCard, mainDrive, mainDriveTemp } from "./limits";
 import { driveMaps } from "./drives";
 import { batteryView, type PowerNow } from "./battery";
@@ -152,8 +152,10 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
 
   // Memory
   const m = inv.memory;
-  const memLoad = findSensor(snap, "memory", "load", /memory$|^memory/i);
-  const memUsed = findSensor(snap, "memory", "data", /used/i);
+  const memLoad = ramSensor(snap, "load", /^memory$/i);
+  // More in use than the PC has is a misread, so it isn't shown at all rather than shown wrong.
+  const memUsed = ramSensor(snap, "data", /^memory used$/i);
+  const inUse = memUsed?.value != null && memUsed.value <= m.totalMb / 1024 ? memUsed.value : undefined;
   const memTemp = findSensor(snap, "memory", "temperature");
   const speed = m.modules.find((x) => x.speedMhz)?.speedMhz;
   // Soldered memory is one amount: Windows can list it as several modules, but none of them is a stick.
@@ -170,7 +172,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       ["Total", `${gb(m.totalMb)} GB`],
       ...(speed ? [["Speed", `${speed} MT/s`] as [string, string]] : []),
       ...(m.slotsTotal && !soldered ? [["Slots used", `${m.modules.length} of ${m.slotsTotal}`] as [string, string]] : []),
-      ...(memUsed?.value != null ? [["In use", `${memUsed.value.toFixed(1)} GB`] as [string, string]] : []),
+      ...(inUse != null ? [["In use", `${inUse.toFixed(1)} GB`] as [string, string]] : []),
     ],
     manual: [],
   };
@@ -241,7 +243,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const totalGb = inv.volumes.reduce((n, v) => n + v.sizeGb, 0);
   const freeGb = inv.volumes.reduce((n, v) => n + v.freeGb, 0);
   if (totalGb > 0) stats.push({ label: "Storage", value: Math.round(((totalGb - freeGb) / totalGb) * 100), unit: "%", note: `${Math.round(totalGb - freeGb)} of ${Math.round(totalGb)} GB used` });
-  if (memLoad?.value != null) stats.push({ label: "Memory", value: Math.round(memLoad.value), unit: "%", note: memUsed?.value != null ? `${memUsed.value.toFixed(1)} of ${gb(m.totalMb)} GB in use` : "" });
+  if (memLoad?.value != null) stats.push({ label: "Memory", value: Math.round(memLoad.value), unit: "%", note: inUse != null ? `${inUse.toFixed(1)} of ${gb(m.totalMb)} GB in use` : "" });
 
   const slices: StorageSlice[] = inv.volumes.map((v) => ({ label: v.label ? `${v.letter} ${v.label}` : v.letter, gb: Math.round(v.sizeGb - v.freeGb) }));
   slices.push({ label: "Free", gb: Math.round(freeGb) });

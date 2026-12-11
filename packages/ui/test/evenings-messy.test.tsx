@@ -1,5 +1,6 @@
 // A real week's evenings, as one PC recorded them: a game in short stretches, the lock screen left up overnight, a few
 // minutes of an update. The card used to show "ST" and "S" pills, an unnamed sliver, and LockApp as 7.2 h of play.
+// Now each sitting is a block on the evening's clock, named in full where the name fits.
 import { cleanup, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { fixedOffset, weekEvenings, type HistoryPoint, type InsightContext } from "@rig/core";
@@ -32,15 +33,20 @@ const points = [
   ...windows("2026-12-07T19:10", "2026-12-07T19:50", slay),
   ...windows("2026-12-07T20:20", "2026-12-07T21:40", slay),
   ...windows("2026-12-07T22:00", "2026-12-07T22:10", slay),
-  // Tuesday: ten minutes of an update.
+  // Tuesday: an afternoon of Hades II, then ten minutes of an update.
+  ...windows("2026-12-08T14:00", "2026-12-08T15:30", play("Hades II")),
   ...windows("2026-12-08T20:00", "2026-12-08T20:10", { game: null, cpuLoad: 90 }),
   // Wednesday: Cyberpunk, hot.
   ...windows("2026-12-09T19:00", "2026-12-09T23:00", play("Cyberpunk 2077", 86)),
 ];
 
-const card = (style?: "pills" | "thin") => render(<WeekCard week={weekEvenings(points, ctx)} recorded name="Atlas" style={style} />).container;
-const rows = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>(".pl-tl-row")];
-const heard = (row: HTMLElement) => [...row.querySelectorAll(".sr-only")].map((s) => s.textContent);
+const card = () => render(<WeekCard week={weekEvenings(points, ctx)} recorded name="Atlas" />).container;
+const days = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>(".ev-day")];
+/** What ran each sitting of an evening, read out: the start of each block's sentence, before its clock. */
+const heard = (day: HTMLElement) => [...day.querySelectorAll(".ev-s .sr-only")].map((s) => s.textContent!.replace(/\s/g, " "));
+/** The names written inside an evening's blocks. */
+const named = (day: HTMLElement) => [...day.querySelectorAll(".ev-line.name")].map((l) => l.textContent);
+const sum = (day: HTMLElement) => day.querySelector(".ev-sum")!.textContent;
 
 describe("Evenings with a real week's data", () => {
   afterEach(cleanup);
@@ -50,66 +56,84 @@ describe("Evenings with a real week's data", () => {
     expect(c.textContent).not.toMatch(/LockApp/);
     // 2.5 h of TFT, 1 + 1.2 + 3 h of Slay the Spire 2, 4 h of Cyberpunk.
     expect(within(c).getByText("Played").parentElement!.textContent).toBe("11.7 hPlayed");
-    expect(heard(rows(c)[2])).toEqual(["Slay the Spire 2, 1.2 h"]);
+    expect(heard(days(c)[2])).toEqual(["Slay the Spire 2, 7:10 PM to 8:20 PM, 1.2 h"]);
   });
 
-  it("shows a game's sessions with short breaks as one bar, and a longer break as two", () => {
+  it("draws each sitting as its own block, when it ran, and adds them up under the evening", () => {
     const c = card();
-    expect(heard(rows(c)[3])).toEqual(["Slay the Spire 2, 3 h"]);
-    expect(heard(rows(c)[1])).toEqual(["Slay the Spire 2, 30 min", "Slay the Spire 2, 30 min"]);
+    expect(heard(days(c)[1])).toEqual(["Slay the Spire 2, 6 PM to 6:30 PM, 30 min", "Slay the Spire 2, 7:10 PM to 7:40 PM, 30 min"]);
+    expect(sum(days(c)[1])).toBe("1 h");
+    expect(heard(days(c)[3])).toEqual(["Slay the Spire 2, 7:10 PM to 10:10 PM, 3 h"]);
+    expect(heard(days(c)[0])).toEqual(["TFT, 6:30 PM to 7:40 PM, 1.2 h", "Background tasks, 8 PM to 8:40 PM, 40 min", "TFT, 9 PM to 10:20 PM, 1.3 h"]);
+    expect(sum(days(c)[0])).toBe("2.5 h");
   });
 
-  it("names each game in full in a key under the chart, with its hours, most played first", () => {
+  it("names every game whole inside its blocks, never by initials", () => {
+    const c = card();
+    expect(days(c).map(named)).toEqual([["TFT", "TFT"], ["Slay the Spire 2", "Slay the Spire 2"], ["Slay the Spire 2"], ["Slay the Spire 2"], [], ["Cyberpunk 2077"], []]);
+  });
+
+  it("names each game in full in a line under the chart, with its week's hours, most played first", () => {
     const key = within(card()).getByRole("list", { name: "Games" });
-    expect(within(key).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Slay the Spire 2 5.2 h", "Cyberpunk 2077 4 h", "TFT 2.5 h", "Background tasks 0.7 h"]);
+    expect(within(key).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Slay the Spire 2 5.2 h", "Cyberpunk 2077 4 h", "TFT 2.5 h", "Background tasks 40 min"]);
   });
 
-  it("writes no name cut short: a pill or bar shows a game's whole name or none", () => {
-    for (const style of ["pills", "thin"] as const) {
-      const c = card(style);
-      const names = [...c.querySelectorAll(".pl-tl-what")].map((n) => n.textContent);
-      expect(names.length).toBeGreaterThan(0);
-      for (const n of names) expect(["Slay the Spire 2", "Cyberpunk 2077", "TFT"]).toContain(n);
-      expect(c.querySelector(".pl-tl-abbr")).toBeNull();
-      cleanup();
-    }
+  // Every grey game had the same grey swatch in the key, which told them apart from nothing.
+  it("gives a swatch in that line only to the blue game and the faint background tasks", () => {
+    const key = within(card()).getByRole("list", { name: "Games" });
+    const swatched = within(key).getAllByRole("listitem").filter((li) => li.querySelector("i")).map((li) => li.querySelector("span")!.textContent);
+    expect(swatched).toEqual(["Slay the Spire 2", "Background tasks"]);
   });
 
-  it("gives each game one hue on its sessions and in the key, and a different one from every other game", () => {
+  it("draws the week's most played game as the chart's highlight on its blocks and in the key, and no other game", () => {
     const c = card();
-    const hue = (el: Element) => [...el.classList].find((k) => k.startsWith("game-"));
-    const byGame = new Map<string, Set<string | undefined>>();
-    for (const p of c.querySelectorAll(".pl-tl-pill:not(.background)")) {
-      const game = p.querySelector(".pl-tl-what")!.textContent!;
-      byGame.set(game, (byGame.get(game) ?? new Set()).add(hue(p)));
-    }
-    expect([...byGame.values()].map((s) => s.size)).toEqual([1, 1, 1]);
-    const hues = [...byGame.values()].map((s) => [...s][0]);
-    expect(new Set(hues).size).toBe(3);
-    for (const li of within(c).getByRole("list", { name: "Games" }).querySelectorAll("li:not(.background)")) {
-      const game = li.querySelector("span")!.textContent!;
-      expect(hue(li.querySelector("i")!)).toBe([...byGame.get(game)!][0]);
-    }
+    const top = [...c.querySelectorAll(".ev-s.top .ev-line.name")].map((p) => p.textContent);
+    expect(top).toEqual(["Slay the Spire 2", "Slay the Spire 2", "Slay the Spire 2", "Slay the Spire 2"]);
+    expect(c.querySelectorAll(".ev-s.other")).toHaveLength(3);
+    const key = within(c).getByRole("list", { name: "Games" });
+    expect([...key.querySelectorAll("li.top")].map((li) => li.querySelector("span")!.textContent)).toEqual(["Slay the Spire 2"]);
   });
 
-  it("draws a long background task as a quiet unnamed line, and leaves off a few minutes of one", () => {
-    const c = card();
-    const update = rows(c)[0].querySelector(".pl-tl-pill.background")!;
-    expect(update.querySelector(".pl-tl-what")).toBeNull();
-    expect(update.textContent).toBe("Background task, 40 min");
-    expect(within(rows(c)[4]).getByText("Nothing ran")).toBeTruthy();
-  });
-
-  // On a phone the line over Saturday read "Slay the Spire 2 for 0.5 h, Slay the Spire 2 for…".
-  it("writes each game once on a phone's line over an evening, with its hours that evening", () => {
-    const lines = rows(card()).map((r) => r.querySelector(".pl-tl-line")?.textContent ?? null);
-    expect(lines).toEqual(["TFT for 2.5 h", "Slay the Spire 2 for 1 h", "Slay the Spire 2 for 1.2 h", "Slay the Spire 2 for 3 h", null, "Cyberpunk 2077 for 4 h, ran hot", null]);
+  it("draws a long background task as a quiet strip, unnamed, and leaves off a few minutes of one", () => {
+    const fri = days(card())[0];
+    const task = fri.querySelector(".ev-s.background")!;
+    expect(task.querySelector(".ev-line")).toBeNull();
+    expect(within(days(card())[4]).getByText("Nothing ran")).toBeTruthy();
   });
 
   it("keeps the ran hot mark on the evening that ran hot", () => {
-    const wed = rows(card())[5];
-    expect(heard(wed)).toEqual(["Cyberpunk 2077, ran hot, 4 h"]);
-    expect(wed.querySelector(".pl-tl-pill.hot b")!.textContent).toBe("4 h");
-    expect(within(wed).getByText("ran hot")).toBeTruthy();
+    const wed = days(card())[5];
+    expect(heard(wed)).toEqual(["Cyberpunk 2077, ran hot, 7 PM to 11 PM, 4 h"]);
+    expect(wed.querySelector(".ev-s.hot")).not.toBeNull();
+    expect(wed.querySelector(".ev-hot")!.textContent).toBe("ran hot");
+    expect(wed.querySelector(".ev-hot .warm-mark")).not.toBeNull();
+  });
+});
+
+// The same week counted from 6 AM: the afternoon's play shows, in either style.
+describe("When you played, the whole day of a real week", () => {
+  afterEach(cleanup);
+  const whole = (style?: "calendar" | "clock") => render(<WeekCard week={weekEvenings(points, ctx, 6)} recorded name="Atlas" style={style} />).container;
+
+  it("leaves an afternoon's play out of the evenings", () => {
+    const c = card();
+    expect(c.textContent).not.toMatch(/Hades II/);
+    expect(heard(days(c)[4])).toEqual([]);
+  });
+
+  it("shows an afternoon's play on the calendar, with the clock starting at its hour", () => {
+    const c = whole();
+    expect(heard(days(c)[4])).toEqual(["Hades II, 2 PM to 3:30 PM, 1.5 h"]);
+    expect(within(c).getByText("Played").parentElement!.textContent).toBe("13.2 hPlayed");
+    const hours = [...c.querySelectorAll(".ev-hours > li")].map((l) => l.textContent!.replace(/\s/g, " "));
+    expect(hours[0]).toBe("2 PM");
+    // Every hour says its AM or PM, never a bare number.
+    for (const h of hours) expect(h).toMatch(/^\d{1,2} [AP]M$/);
+  });
+
+  it("shows an afternoon's play on the clock, on Tuesday's dial", () => {
+    const tue = [...whole("clock").querySelectorAll<HTMLElement>(".evd-dial")][4];
+    expect([...tue.querySelectorAll(".evd-face > .sr-only")].map((s) => s.textContent!.replace(/\s/g, " "))).toEqual(["Hades II, 2 PM to 3:30 PM, 1.5 h"]);
+    expect(tue.querySelector(".evd-mid")!.textContent).toBe("1.5 h");
   });
 });

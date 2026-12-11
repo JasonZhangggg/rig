@@ -102,7 +102,7 @@ const blueMarks = (chart: Element) => [...chart.querySelectorAll("*")].filter((e
 
 // ----- Home -----
 
-type Shown = { kind: string; style?: string };
+type Shown = { kind: string; style?: string; opts?: Record<string, unknown> };
 function home(...shown: Shown[]) {
   const kinds = shown.map((s) => s.kind);
   localStorage.setItem("rig.dashboard.v1:demo", JSON.stringify({
@@ -165,15 +165,35 @@ describe.each(["light", "dark"] as const)("one blue mark in each chart, %s", (th
     expect(blueMarks(bar)).toEqual([bar.firstElementChild]);
   });
 
-  it("draws the most played game in blue with white words, and every other game in grey", async () => {
-    home({ kind: "evenings", style: "pills" });
+  // Each sitting's mark, named by its sentence: a calendar block holds its own, a dial's are in the order of its arcs.
+  // A calendar block is a wash of its game's colour with a solid edge: the wash says which game, the edge stands off the
+  // page (in the heat orange where it ran hot). An arc is one stroke that does both.
+  type Sit = { said: string; tone: string; mark: string };
+  const sittings: Record<"calendar" | "clock", (chart: Element) => Sit[]> = {
+    calendar: (chart) => [...chart.querySelectorAll<HTMLElement>(".ev-s")].filter((p) => !p.classList.contains("background"))
+      .map((p) => ({ said: p.querySelector(".sr-only")!.textContent!, tone: paint(p, "--ev-wash")!, mark: paint(p, "--ev-edge")! })),
+    clock: (chart) => [...chart.querySelectorAll(".evd-dial")].flatMap((d) => {
+      const said = [...d.querySelectorAll(".evd-face > .sr-only")].map((x) => x.textContent!);
+      return [...d.querySelectorAll(".evd-sit")].map((g, k) => ({ g, said: said[k] })).filter(({ g }) => !g.classList.contains("background"))
+        .map(({ g, said }) => { const fill = fillOf(g.querySelector(".evd-arc")!)!; return { said, tone: fill, mark: fill }; });
+    }),
+  };
+
+  it.each(["calendar", "clock"] as const)("draws the most played game in blue, and every other game in one grey that stands off the page, %s", async (style) => {
+    home({ kind: "evenings", style, opts: { hours: "evening" } });
     const chart = await screen.findByRole("list", { name: "What ran each evening" });
-    const pills = [...chart.querySelectorAll<HTMLElement>(".pl-tl-pill")].filter((p) => !p.classList.contains("background"));
-    const blue = pills.filter((p) => isBlue(fillOf(p)));
+    const parts = sittings[style](chart);
+    const named = (p: { said: string }) => p.said.replace(/, .*$/, "");
+    const blue = parts.filter((p) => isBlue(p.tone));
     expect(blue.length).toBeGreaterThan(0);
-    expect(new Set(blue.map((p) => p.querySelector(".pl-tl-what")?.textContent))).toEqual(new Set(["Baldur's Gate 3"]));
-    for (const p of pills) expect(contrast(hex(fillOf(p))!, hex(paint(p, "color"))!), p.textContent!).toBeGreaterThanOrEqual(4.5);
-    for (const p of blue) expect(hex(paint(p, "color"))).toBe("#FFFFFF");
+    expect(new Set(blue.map(named))).toEqual(new Set(["Baldur's Gate 3"]));
+    for (const p of blue) expect(isBlue(p.mark)).toBe(true);
+    // Every other game shares one grey, its mark at least 3 to 1 against the page, so the words name it and not a shade.
+    const greys = parts.filter((p) => !blue.includes(p));
+    expect(new Set(greys.map(named)).size).toBeGreaterThan(1);
+    expect(new Set(greys.map((p) => p.tone)).size).toBe(1);
+    const ground = hex(paint(document.querySelector(".f-home") ?? document.body, "--surface"))!;
+    for (const p of greys) expect(contrast(hex(p.mark)!, ground)).toBeGreaterThanOrEqual(3);
   });
 
   it("draws today in Day by day in blue", async () => {

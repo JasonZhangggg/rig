@@ -151,10 +151,16 @@ export function simulate(inv: Inventory, t: number, opts: { game?: string | null
 
   const totalGb = inv.memory.totalMb / 1024;
   const memPct = (laptop ? 58 : 30) + load * 12 + wobble(t, 12000, 3);
-  add("memory", "Generic Memory", "load", "Memory", memPct);
-  add("memory", "Generic Memory", "data", "Memory Used", (totalGb * memPct) / 100);
-  add("memory", "Generic Memory", "data", "Memory Available", totalGb - (totalGb * memPct) / 100);
-  add("memory", "Generic Memory", "load", "Virtual Memory", memPct * 0.8);
+  const usedGb = (totalGb * memPct) / 100;
+  // As LibreHardwareMonitor lists them: Windows' virtual memory first, under the same names, counting what apps have
+  // asked for against the memory and the page file together, so it reads more in use than the PC has.
+  const pageGb = totalGb * 0.75, committedGb = usedGb * 1.5;
+  add("memory", "Virtual Memory", "load", "Memory", (committedGb / (totalGb + pageGb)) * 100, undefined, "vram");
+  add("memory", "Virtual Memory", "data", "Memory Used", committedGb, undefined, "vram");
+  add("memory", "Virtual Memory", "data", "Memory Available", totalGb + pageGb - committedGb, undefined, "vram");
+  add("memory", "Total Memory", "load", "Memory", memPct);
+  add("memory", "Total Memory", "data", "Memory Used", usedGb);
+  add("memory", "Total Memory", "data", "Memory Available", totalGb - usedGb);
 
   const disk = inv.disks[0];
   if (disk) {

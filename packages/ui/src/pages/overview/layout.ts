@@ -159,11 +159,13 @@ export const KINDS: Record<Kind, KindMeta> = {
       { key: "summary", label: "Show the hours played", type: "toggle", value: true },
     ],
   },
+  // Saved in an older style ("rows", "pills", "thin" or none), it loads as the calendar, the first style (parseWidget).
   evenings: {
-    title: "Evenings", blurb: "What ran after 6 PM each day, game by game.",
+    title: "When you played", blurb: "When you played each day, and what.",
     sizes: { s: [4, 3], m: [6, 6], l: [8, 6], wide: [12, 5], full: [12, 6] }, size: "l", min: [4, 3], max: [12, 8],
-    styles: [["pills", "Pills"], ["thin", "Bars"]], tone: "light", frame: "open",
+    styles: [["calendar", "Calendar"], ["clock", "Clock"]], tone: "light", frame: "open",
     options: [
+      { key: "hours", label: "Hours", type: "choice", value: "day", choices: [["day", "Whole day"], ["evening", "Evenings"]] },
       { key: "days", label: "Days", type: "choice", value: "7", choices: days },
       { key: "background", label: "Show background tasks", type: "toggle", value: true },
       { key: "total", label: "Show the total", type: "toggle", value: true },

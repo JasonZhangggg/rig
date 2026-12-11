@@ -1,12 +1,12 @@
 // Turns readings and settings into the issues and health score people see.
 // Pure functions, so they run the same on the desktop, the server and in tests.
 
-import type { HealthPart, Issue, Severity } from "./model";
+import { HISTORY_WINDOW_MS, type HealthPart, type Issue, type Severity } from "./model";
 import { diagnose, STABILITY, WEAR_CRITICAL, WEAR_LOW, type Finding, type HealthInput } from "./diagnose";
 import { boostsToLimit, cardChip, cpuLimit, cpuTemp, gpuLimit, gpuTemp, mobileChip, throttlingHard } from "./limits";
 import { safetyFindings } from "./safety";
 import { machineWord } from "./machineWord";
-import { findSensor, type Inventory, type PCKind } from "./telemetry";
+import { findSensor, ramSensor, type Inventory, type PCKind } from "./telemetry";
 import { suggestedOff } from "./startup";
 import { clearlyHeavy, perHourText, sleepCause, sleepsOf, sleepWhenSaid } from "./sleeps";
 
@@ -36,6 +36,25 @@ export function cpuLimitByDesign(cpu: string, kind: PCKind | undefined, load: nu
 }
 
 const ghz = (mhz: number) => `${(mhz / 1000).toFixed(1)} GHz`;
+
+/** Memory in use, in percent, at or over this counts as full. */
+export const MEM_FULL = 90;
+/** History windows in a row memory has to average MEM_FULL in, half an hour, before it's a thing to look at. */
+export const MEM_FULL_WINDOWS = 3;
+
+/**
+ * Memory full now and through the last half hour of history: the latest MEM_FULL_WINDOWS ten-minute windows each
+ * averaged MEM_FULL or more. Null when it isn't, including when use has just fallen, so the finding goes by itself.
+ */
+export function memoryFull({ snap, history, now: at }: HealthInput): { now: number; windows: number[] } | null {
+  const now = ramSensor(snap, "load", /^memory$/i)?.value;
+  if (now == null || now < MEM_FULL || !history?.length) return null;
+  const t = at ?? snap?.at ?? Date.now();
+  // A window is logged when it ends, so the newest is at most two windows old.
+  const recent = history.filter((p) => p.mem != null && p.t <= t && t - p.t <= (MEM_FULL_WINDOWS + 1) * HISTORY_WINDOW_MS).sort((a, b) => a.t - b.t).slice(-MEM_FULL_WINDOWS);
+  if (recent.length < MEM_FULL_WINDOWS || recent.some((p) => p.mem! < MEM_FULL)) return null;
+  return { now: Math.round(now), windows: recent.map((p) => Math.round(p.mem!)) };
+}
 
 export function findings(input: HealthInput): Finding[] {
   const { inv, snap, facts } = input;
@@ -104,9 +123,15 @@ export function findings(input: HealthInput): Finding[] {
     if (d.healthPercent != null && d.healthPercent < WEAR_LOW) add({ id: `disk-${d.model}`, category: "Storage", weight: d.healthPercent < WEAR_CRITICAL ? 35 : 25, severity: d.healthPercent < WEAR_CRITICAL ? "bad" : "warn", confidence: "sure", evidence: [`Life left ${d.healthPercent}%${d.writtenTb != null ? `, ${d.writtenTb} TB written` : ""}`], title: `${d.model} is wearing out`, figure: { value: d.healthPercent, unit: "%", at: "life left" }, body: `It reports ${d.healthPercent}% of its life left. Keep a backup of anything important and plan a replacement.`, action: "See upgrades", part: "ssd", go: "upgrades" });
   }
 
-  // Memory pressure
-  const mem = findSensor(snap, "memory", "load", /memory$|^memory/i);
-  if (mem?.value != null && mem.value >= 90) add({ id: "mem-full", category: "Startup and speed", weight: 15, severity: "warn", title: `Memory is ${Math.round(mem.value)}% full`, figure: { value: Math.round(mem.value), unit: "%", at: "in use" }, body: "Apps will start to slow down as Windows moves things to disk.", action: "Ask what's using it", part: "ram", go: "chat", ask: "My memory is almost full. What's using it?" });
+  // Memory that stays full. Use rises and falls in seconds, so one reading isn't worth a look, and it goes once use falls.
+  const full = memoryFull(input);
+  if (full) add({
+    id: "mem-full", category: "Startup and speed", weight: 15, severity: "warn", confidence: "sure",
+    evidence: [`${full.windows.map((m) => `${m}%`).join(", ")} in use over the last ${full.windows.length} ten-minute windows`, `${full.now}% now`],
+    title: "Memory has been nearly full for half an hour", figure: { value: full.now, unit: "%", at: "in use now" },
+    body: "When memory runs out, Windows moves things to the drive and apps slow down. Closing apps or browser tabs you aren't using frees it.",
+    action: "Ask what's using it", part: "ram", go: "chat", ask: "My memory has been almost full for a while. What's using it?",
+  });
 
   // Startup apps
   // Eight or more, or a few Rig knows open fine when started by hand.

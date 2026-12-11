@@ -51,6 +51,7 @@
      knowing. A hue never fills a panel. */
   --h-green: #1B9670; --h-green-text: #0F6E52;
   --h-amber: #B8730F; --h-amber-text: #8A5300;
+  --h-orange: #D85C08; --h-orange-text: #A3360A;
   --h-red: #B3190F; --h-red-text: #9C1A12;
   --h-blue: #2457D6; --h-blue-text: #2A52C4;
   --h-gray: #5A5A5F; --h-gray-text: #48484C;
@@ -60,11 +61,11 @@
   --p-ram: var(--data); --p-ssd: var(--data); --p-fans: var(--data); --p-psu: var(--data); --p-board: var(--data); --p-case: var(--data);
 
   /* Status, and nothing else: green is fine, amber is worth a look, grey ink is only worth knowing, red is a problem.
-     Running hot and a part's limit are worth a look, so they are amber too (--hot): red only ever means Rig found a
-     problem. */
+     Heat has its own orange (--hot): what ran hot, a hot reading, the warm end of a chart. Red only ever means Rig
+     found a problem. --hot holds 3:1 on white for a mark; --hot-text holds 4.5:1 for words. */
   --good: #1B9670; --good-mark: var(--good); --good-text: #0F6E52; --good-bg: color-mix(in srgb, var(--good) 13%, var(--surface));
   --look: #B8730F; --look-text: #8A5300; --look-bg: color-mix(in srgb, var(--look) 13%, var(--surface));
-  --hot: var(--look); --hot-text: var(--look-text);
+  --hot: #D85C08; --hot-text: #A3360A; --hot-on-dark: #FF8A2B; --hot-text-on-dark: #FFA552;
   --know: var(--h-gray); --know-text: var(--text); --know-bg: color-mix(in srgb, var(--know) 14%, var(--surface));
   --good-on-dark: #38B58B; --look-on-dark: #D68A2C; --know-on-dark: #C7C7CC;
   /* Status words on the feature block in dark, which is white: the light theme's text shades. */
@@ -92,9 +93,15 @@
   /* Now: a blue dot ringed in the surface, the same on every chart. Today's mark is the blue one in a week's chart, and
      its label bold ink. */
   --now: var(--hi);
+  /* Washes for a mark that carries words, like a sitting on the week's calendar: a soft tint of the chart's blue with
+     words in a deep blue, and the same tint in grey with words in ink. Each holds AA for its words, with room to deepen
+     a step under the pointer. */
+  --hi-wash: color-mix(in srgb, var(--hi) 12%, var(--surface));
+  --hi-wash-ink: color-mix(in srgb, var(--hi) 62%, var(--text));
+  --data-wash: color-mix(in srgb, var(--text) 6%, var(--surface));
   --fill-ink: #1D1D1F; --fill-look: #96590A; --fill-soft: #E5E5EA; --on-fill: #FFFFFF;
   /* Chart series: a is the plain reading, b needs a look, c is what's expected. */
-  --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look); --s-c: var(--expected);
+  --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--hot); --s-c: var(--expected);
   /* Words on a hue's solid: black, as the light solids are mid-tones that #111 and white both miss AA on. */
   --s-ink: #000000; --s-c-ink: var(--graphite);
   --s-track: rgba(0, 0, 0, .10); --s-dim: rgba(0, 0, 0, .07); --s-edge: transparent;
@@ -224,7 +231,10 @@
   --data-soft: color-mix(in srgb, var(--data) 22%, transparent);
   --data-quiet: #8E8E93; --data-faint: #636366; --fill-ink: #48484A;
   --hi: var(--accent-on-dark); --now: var(--hi);
-  --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--look-on-dark); --s-c: var(--expected);
+  --hot: var(--hot-on-dark); --hot-text: var(--hot-text-on-dark);
+  --hi-wash: color-mix(in srgb, var(--hi) 22%, var(--surface)); --hi-wash-ink: color-mix(in srgb, var(--hi) 55%, var(--text));
+  --data-wash: color-mix(in srgb, var(--text) 8%, var(--surface));
+  --s-a: var(--data); --s-mark-a: var(--data-mark); --s-b: var(--hot); --s-c: var(--expected);
   --s-ink: #111111; --s-c-ink: var(--graphite);
   --s-track: rgba(255, 255, 255, .12); --s-dim: rgba(255, 255, 255, .08); --s-edge: transparent;
   --game-a: #0071E3; --game-b: #767679; --game-c: #636366; --game-more: #505052;
@@ -285,18 +295,22 @@
 
   --h-green: #38B58B; --h-green-text: #6FDDB6;
   --h-amber: #D68A2C; --h-amber-text: #F0B060;
+  --h-orange: #FF8A2B; --h-orange-text: #FFA552;
   --h-red: #CD4739; --h-red-text: #F5A096;
   --h-blue: #7397FF; --h-blue-text: #9DB6FF;
   --h-gray: #C7C7CC; --h-gray-text: #D1D1D6;
 
   --good: #38B58B; --good-text: #6FDDB6;
   --look: #D68A2C; --look-text: #F0B060;
+  --hot: #FF8A2B; --hot-text: #FFA552;
   --red: #CD4739; --red-text: #F5A096;
   /* Red is just light enough to hold 3:1 on the inset fill (#2C2C2E). Black words on it miss AA (4.1:1), so its figures
      are white (4.6:1). */
   --on-good: var(--ink-fixed); --on-look: var(--ink-fixed); --on-know: var(--ink-fixed); --on-red: var(--paper);
   --data: #D1D1D6; --data-mark: #F5F5F7; --data-quiet: #8E8E93; --data-faint: #636366;
   --fill-soft: #3A3A3C; --fill-ink: #48484A;
+  --hi-wash: color-mix(in srgb, var(--hi) 22%, var(--surface)); --hi-wash-ink: color-mix(in srgb, var(--hi) 55%, var(--text));
+  --data-wash: color-mix(in srgb, var(--text) 8%, var(--surface));
 
   --s-track: rgba(255, 255, 255, .10); --s-dim: rgba(255, 255, 255, .07);
   --game-b: #767679; --game-c: #636366; --game-more: #505052;

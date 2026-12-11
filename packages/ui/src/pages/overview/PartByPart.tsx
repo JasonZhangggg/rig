@@ -134,7 +134,7 @@ function trackTip(r: PartRow, label: string, { said, range }: ReturnType<typeof 
     // The reading now and its usual lead, as the row's dot and band do; the week's extreme and the limit follow.
     ...(r.now != null ? [{ name: "Now", value: said(r, r.now) }] : []),
     ...(r.usual ? [{ name: "Usual", value: range(r, r.usual.lo, r.usual.hi) }] : []),
-    ...(mark ? [{ name: mark.name, value: said(r, mark.value), color: r.id === "battery" ? undefined : r.ranHot ? "var(--look-text)" : "var(--s-mark-a)" }] : []),
+    ...(mark ? [{ name: mark.name, value: said(r, mark.value), color: r.id === "battery" ? undefined : r.ranHot ? "var(--hot-text)" : "var(--s-mark-a)" }] : []),
     ...(r.limit != null && r.limit < r.scale.max ? [{ name: "Slows down at", value: said(r, r.limit) }] : []),
   ];
   if (!rows.length) return null;

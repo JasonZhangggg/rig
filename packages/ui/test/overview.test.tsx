@@ -36,7 +36,7 @@ describe("Home charts", () => {
     render(<RigApp client={new DemoClient()} />);
     const temps = within((await screen.findByRole("heading", { name: "Temperatures this week" })).closest("section")!);
     expect((await temps.findByText("Hottest")).parentElement!.textContent).toMatch(/^\d+°Hottest$/);
-    const evenings = within(screen.getByRole("heading", { name: "Evenings this week" }).closest("section")!);
+    const evenings = within(screen.getByRole("heading", { name: "When you played" }).closest("section")!);
     expect((await evenings.findByText("Played")).parentElement!.textContent).toMatch(/^[\d.,]+ hPlayed$/);
   });
 
@@ -62,13 +62,13 @@ describe("Home charts", () => {
     expect(chart.lastElementChild!.textContent).toMatch(/40°72°$/);
   });
 
-  it("names the game on each evening it was played", async () => {
+  it("names the game on each day it was played", async () => {
     render(<RigApp client={new DemoClient()} />);
-    const evenings = within((await screen.findByRole("heading", { name: "Evenings this week" })).closest("section")!);
+    const evenings = within((await screen.findByRole("heading", { name: "When you played" })).closest("section")!);
     expect((await evenings.findAllByText(/Baldur's Gate 3/)).length).toBeGreaterThan(0);
   });
 
-  it("draws the week with character and in words: temperature pills with each row named, a dot grid under day names for the fans, and a pill an evening with the game's name written out", async () => {
+  it("draws the week with character and in words: temperature pills with each row named, a dot grid under day names for the fans, and each day's sittings on its clock with the game's name written out", async () => {
     render(<RigApp client={new DemoClient()} />);
     const temps = (await screen.findByRole("heading", { name: "Temperatures this week" })).closest("section")!;
     await waitFor(() => expect(temps.querySelectorAll(".pl-cap").length).toBeGreaterThan(6));
@@ -85,20 +85,20 @@ describe("Home charts", () => {
     const axis = fans.querySelector(".pl-axis")!;
     expect(axis.lastElementChild!.textContent).toBe("Now");
     expect(axis.children.length).toBeGreaterThanOrEqual(3);
-    const evenings = screen.getByRole("heading", { name: "Evenings this week" }).closest("section")!;
-    await waitFor(() => expect(evenings.querySelectorAll(".pl-tl-pill").length).toBeGreaterThan(0));
-    // A screen reader hears each evening once, in words; the pill shows the name and the hours.
-    const heard = [...evenings.querySelectorAll(".pl-tl-pill > .sr-only")].map((p) => p.textContent!);
-    expect(heard.some((t) => /^Baldur's Gate 3, [\d.,]+ h$/.test(t))).toBe(true);
-    expect(heard.some((t) => /^Cyberpunk 2077, ran hot, [\d.,]+ h$/.test(t))).toBe(true);
-    const pills = [...evenings.querySelectorAll(".pl-tl-pill > .pl-tl-in")].map((p) => `${p.querySelector(".pl-tl-what")!.textContent}${p.querySelector("b")!.textContent}`);
-    expect(pills.some((t) => /^Baldur's Gate 3[\d.,]+ h$/.test(t))).toBe(true);
-    expect(pills.some((t) => /^Cyberpunk 2077[\d.,]+ h$/.test(t))).toBe(true);
-    expect(within(evenings).getByText("ran hot")).toBeTruthy();
-    // Names in full where they fit, no unexplained marks, no key under any of the three.
-    for (const t of pills) expect(t).not.toMatch(/^(BG|CS|C)\b/);
+    const evenings = screen.getByRole("heading", { name: "When you played" }).closest("section")!;
+    await waitFor(() => expect(evenings.querySelectorAll(".ev-s").length).toBeGreaterThan(0));
+    // A screen reader hears each sitting in words: what ran, whether it ran hot, when, and for how long. Each block
+    // names its game in full, its clock and its hours.
+    const heard = [...evenings.querySelectorAll(".ev-s > .sr-only")].map((p) => p.textContent!.replace(/\s/g, " "));
+    expect(heard.some((t) => /^Baldur's Gate 3, [\d:]+ (PM )?to [\d:]+ [AP]M, [\d.,]+ h$/.test(t))).toBe(true);
+    expect(heard.some((t) => /^Cyberpunk 2077, ran hot, [\d:]+ (PM )?to [\d:]+ [AP]M, [\d.,]+ h$/.test(t))).toBe(true);
+    const said = [...evenings.querySelectorAll(".ev-in")].map((p) => p.textContent!);
+    const clock = "[\\d:]+(\\s[AP]M)? to [\\d:]+\\s[AP]M";
+    expect(said.some((t) => new RegExp(`^Baldur's Gate 3${clock}[\\d.,]+ h$`).test(t))).toBe(true);
+    expect(said.some((t) => new RegExp(`^Cyberpunk 2077${clock}[\\d.,]+ hran hot$`).test(t))).toBe(true);
+    // Names in full, and no unexplained marks.
+    for (const t of said) expect(t).not.toMatch(/\b(BG|CS)\b/);
     for (const el of [temps, fans, evenings]) expect(within(el).queryByText(/^(Quiet|Busier|Near the top)$/)).toBeNull();
-    expect(within(evenings).getByText("6 PM")).toBeTruthy();
   });
 
   it("hides the fan speeds on a PC that reports none", () => {

@@ -6,7 +6,7 @@ import { cpuTemp, gpuTemp } from "./health";
 import type { HistoryPoint } from "./model";
 import type { ProcessUse } from "./recordings";
 import { gpuLoad, mainDriveTemp } from "./limits";
-import { findSensor, type Snapshot } from "./telemetry";
+import { findSensor, ramSensor, type Snapshot } from "./telemetry";
 
 const max = (a: number | null, b: number | null) => (a == null ? b : b == null ? a : Math.max(a, b));
 const round = (v: number | null) => (v == null ? null : Math.round(v));
@@ -76,7 +76,7 @@ export class HistoryWindow {
     this.board = max(this.board, (findSensor(s, "board", "temperature", /system|motherboard|board/i) ?? findSensor(s, "board", "temperature"))?.value ?? null);
     this.loads.cpuLoad.add(findSensor(s, "cpu", "load", /total/i)?.value);
     this.loads.gpuLoad.add(gpuLoad(s, this.chip)?.value);
-    this.loads.mem.add(findSensor(s, "memory", "load", /^memory$/i)?.value);
+    this.loads.mem.add(ramSensor(s, "load", /^memory$/i)?.value);
     this.busy ||= isBusy(s, this.chip);
     const game = gameOf(s);
     if (game) this.games.push(game);

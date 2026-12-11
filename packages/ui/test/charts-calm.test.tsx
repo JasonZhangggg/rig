@@ -20,36 +20,45 @@ const evenings = [
   ...windows("2026-12-06T19:00", "2026-12-06T21:30", { game: "Counter-Strike 2", gpu: 70 }),
   ...windows("2026-12-09T19:00", "2026-12-09T23:00", { game: "Cyberpunk 2077", gpu: 86 }),
 ];
-const week = (style?: "pills" | "thin") => render(<WeekCard week={weekEvenings(evenings, ctx)} recorded name="Atlas" style={style} />).container;
-const rowOf = (c: HTMLElement, game: string) => [...c.querySelectorAll<HTMLElement>(".pl-tl-row")].find((r) => r.textContent!.includes(game))!;
+const week = () => render(<WeekCard week={weekEvenings(evenings, ctx)} recorded name="Atlas" />).container;
+const dayOf = (c: HTMLElement, game: string) => [...c.querySelectorAll<HTMLElement>(".ev-day")].find((r) => r.textContent!.includes(game))!;
 
 describe("Evenings this week", () => {
   afterEach(cleanup);
 
-  it("says an evening ran hot in words beside its pill, and keeps the pill to the game and its hours", () => {
-    const wed = rowOf(week(), "Cyberpunk 2077");
-    const pill = wed.querySelector<HTMLElement>(".pl-tl-pill.hot .pl-tl-in")!;
-    expect(pill.textContent).toBe("Cyberpunk 2077" + "4 h");
-    const words = within(wed).getByText("ran hot");
-    expect(pill.contains(words)).toBe(false);
-    expect(words.parentElement!.querySelector(".warm-mark")).not.toBeNull();
+  it("says a sitting ran hot in words after the warm mark, under its block", () => {
+    const wed = dayOf(week(), "Cyberpunk 2077");
+    const said = wed.querySelector<HTMLElement>(".ev-hot")!;
+    expect(said.previousElementSibling!.classList).toContain("hot");
+    expect(said.textContent).toBe("ran hot");
+    expect(said.querySelector(".warm-mark")).not.toBeNull();
   });
 
-  it("says it the same way on a thin bar", () => {
-    const wed = rowOf(week("thin"), "Cyberpunk 2077");
-    const words = within(wed).getByText("ran hot");
-    expect(words.parentElement!.querySelector(".warm-mark")).not.toBeNull();
-  });
-
-  it("draws no hour lines across the rows, and names the hours on the axis under them", () => {
+  // The bars added an evening up and dropped its clock, so "I played late on Wednesday" took a hover to see.
+  it("draws the evening's clock: hours down the side from 6 PM, each sitting placed when it ran", () => {
     const c = week();
-    expect(c.querySelectorAll(".pl-tl-lane .pl-tl-hour")).toHaveLength(0);
-    expect(within(c.querySelector<HTMLElement>(".pl-tl-axis")!).getByText("6 PM")).toBeTruthy();
+    const hours = [...c.querySelectorAll(".ev-hours > li")].map((l) => l.textContent!.replace(/\s/g, " "));
+    expect(hours).toEqual(["6 PM", "7 PM", "8 PM", "9 PM", "10 PM", "11 PM", "12 AM"]);
+    expect(c.querySelectorAll(".ev-s")).toHaveLength(2);
+    expect(dayOf(c, "Cyberpunk 2077").querySelector<HTMLElement>(".ev-s")!.style.getPropertyValue("--y")).toBe(String(1 / 6));
   });
 
-  it("keeps the key, so a session too short for its name is still named", () => {
+  it("says a sitting ran hot in words after the warm mark under its dial, on the clock", () => {
+    const c = render(<WeekCard week={weekEvenings(evenings, ctx)} recorded name="Atlas" style="clock" />).container;
+    const wed = [...c.querySelectorAll<HTMLElement>(".evd-dial")].find((d) => d.textContent!.includes("Cyberpunk 2077"))!;
+    const said = wed.querySelector<HTMLElement>(".evd-note")!;
+    expect(said.textContent).toBe("ran hot");
+    expect(within(said).getByText("ran hot").querySelector(".warm-mark")).not.toBeNull();
+  });
+
+  it("keeps a line of the week's hours by game under the grid", () => {
     const key = within(week()).getByRole("list", { name: "Games" });
     expect(within(key).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Cyberpunk 2077 4 h", "Counter-Strike 2 2.5 h"]);
+  });
+
+  it("leaves the line out when the week had one game, as it would only repeat the total", () => {
+    const one = render(<WeekCard week={weekEvenings(evenings.filter((p) => p.game === "Cyberpunk 2077"), ctx)} recorded name="Atlas" />).container;
+    expect(within(one).queryByRole("list", { name: "Games" })).toBeNull();
   });
 });
 

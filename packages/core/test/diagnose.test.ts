@@ -167,6 +167,26 @@ describe("memory", () => {
     expect(ids(kit(6000, "CMK32GX5M2B6000C30", 1), null)).toContain("mem-single");
     expect(ids(kit(6000), null)).not.toContain("mem-single");
   });
+
+  // "Memory is 91% full" was a thing to look at from one reading, and marking it done said "Marked done: Memory is
+  // 90% full" a moment later. Memory use rises and falls in seconds, so only memory that stays full is worth a look.
+  it("says memory is full only when it has stayed full for half an hour, and drops it once use falls", () => {
+    const ram = (pct: number) => snap(sensor("memory", "load", "Memory", 40, "Virtual Memory"), sensor("memory", "load", "Memory", pct, "Total Memory"));
+    // The last three ten-minute windows of history, newest last.
+    const half = (...mem: number[]) => mem.map((m, i) => point((mem.length - i) * 10 * MIN, { mem: m }));
+    // A spike with nothing behind it: not a thing to look at.
+    expect(ids(atlas(), ram(93))).not.toContain("mem-full");
+    expect(ids(atlas(), ram(93), { history: half(55, 60, 93) })).not.toContain("mem-full");
+    // Full for the last half hour, and still full now.
+    const full = find(atlas(), ram(93), "mem-full", { history: half(91, 94, 92) })!;
+    expect(full.title).toBe("Memory has been nearly full for half an hour");
+    expect(full.figure).toEqual({ value: 93, unit: "%", at: "in use now" });
+    expect(full.body).toBe("When memory runs out, Windows moves things to the drive and apps slow down. Closing apps or browser tabs you aren't using frees it.");
+    // Once use falls, it goes by itself: nothing to mark done.
+    expect(ids(atlas(), ram(70), { history: half(91, 94, 92) })).not.toContain("mem-full");
+    // Half an hour that ended long ago doesn't count for now.
+    expect(ids(atlas(), ram(93), { history: half(91, 94, 92).map((p) => ({ ...p, t: p.t - 3 * HOUR })) })).not.toContain("mem-full");
+  });
 });
 
 describe("firmware and drivers", () => {

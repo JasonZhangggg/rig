@@ -6,6 +6,9 @@
   display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh;
 }
 .shell-fpanel.mini .fp-frame { grid-template-columns: 56px minmax(0, 1fr); }
+/* Half the sidebar: what a note fixed to the window moves by to sit in the middle of the page. */
+:root:has(.shell-fpanel) { --page-mid: 120px; }
+:root:has(.shell-fpanel.mini) { --page-mid: 28px; }
 #main:focus { outline: none; }
 /* The first Tab stop on every page: out of sight until it has focus, then a small card in the corner. */
 .skip-link {

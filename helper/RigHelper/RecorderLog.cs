@@ -156,7 +156,9 @@ public record Reading(long T, double? Cpu, double? Gpu, double? CpuLoad, double?
         var gpuCore = gpuTemps.Where(x => !NotGpuCore.IsMatch(x.Name)).ToList();
         return new Reading(t, Max(cpuTemps), Max(gpuCore.Count > 0 ? gpuCore : gpuTemps),
             s.FirstOrDefault(x => x.Hw == "cpu" && x.Type == "load" && x.Name.Equals("CPU Total", StringComparison.OrdinalIgnoreCase))?.Value,
-            s.FirstOrDefault(x => x.Hw == "memory" && x.Type == "load" && x.Name.Equals("Memory", StringComparison.OrdinalIgnoreCase))?.Value);
+            // LibreHardwareMonitor lists Windows' virtual memory (memory and page file together) first, with the same names.
+            s.FirstOrDefault(x => x.Hw == "memory" && x.Type == "load" && x.Name.Equals("Memory", StringComparison.OrdinalIgnoreCase)
+                && !x.HwName.Contains("Virtual", StringComparison.OrdinalIgnoreCase))?.Value);
     }
 }
 

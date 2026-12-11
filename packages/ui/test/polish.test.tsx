@@ -58,7 +58,7 @@ describe("Greeting", () => {
     expect(h1.closest("header")!.textContent).toMatch(/Atlas is running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)\./);
     const tiles = (await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent);
     // Health and what needs a look first, beside the PC in 3D; then what's now, then history, each chart saying so.
-    expect(tiles).toEqual(["Health", "Storage", "Things to look at", "Temperatures this week", "Fans", "Evenings this week"]);
+    expect(tiles).toEqual(["Health", "Storage", "Things to look at", "Temperatures this week", "Fans", "When you played"]);
     // Health is one compact card: the score in its ring, with the title and the way to the readings beside it, and no sentence.
     const health = screen.getByRole("img", { name: /^Health \d+ of 100$/ }).closest("section")!;
     expect(within(health as HTMLElement).getByRole("link", { name: "See readings" }).getAttribute("href")).toBe("#logs");
@@ -70,8 +70,8 @@ describe("Greeting", () => {
     const storage = within(screen.getByRole("heading", { name: "Storage" }).closest("section")!);
     expect(storage.getByText(/^\d+%$/).parentElement!.textContent).toMatch(/^\d+%Used$/);
     expect(storage.getByText(/^C: Samsung SSD 990 PRO 2TB$/)).toBeTruthy();
-    // The week's evenings name what ran, written out.
-    const week = within((await screen.findByRole("heading", { name: "Evenings this week" })).closest("section")!);
+    // The week's play names what ran, written out.
+    const week = within((await screen.findByRole("heading", { name: "When you played" })).closest("section")!);
     expect((await week.findAllByText(/^(Baldur's Gate 3|Cyberpunk 2077|Counter-Strike 2)/)).length).toBeGreaterThan(2);
     // A row a day, then a key that names each game.
     const [daysList, key] = week.getAllByRole("list");
