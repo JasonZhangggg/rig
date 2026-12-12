@@ -74,6 +74,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
   const marksRef = useRef(marks);
   marksRef.current = marks;
   useEffect(() => { sceneRef.current?.setUsage(marks); }, [marks]);
+  useEffect(() => boardStage.opened(), []);
 
   useEffect(() => {
     const place = (h: BoardHover) => {

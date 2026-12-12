@@ -1,6 +1,6 @@
 // The motherboard on My PC: a close-up board you can move around and point at, and a Slots tab that says
 // what's plugged in where, from what Windows reports.
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import type { BoardHover } from "../src/boardScene";
@@ -10,6 +10,14 @@ vi.mock("../src/scene", () => ({
     new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
 }));
 vi.mock("../src/styles/index.css", () => ({}));
+// pdf.js needs a real browser: the manual viewer draws nothing here.
+vi.mock("../src/manuals/pdf", () => ({
+  loadPdfjs: async () => { throw new Error("No pdf.js in tests"); },
+  closePdf: async () => {},
+  readPdf: async () => ({ pages: [], pageCount: 0 }),
+  renderPage: async () => ({ pageCount: 12, height: 900 }),
+  isCancelled: () => false,
+}));
 
 // The board view's calls, and its pointer, without WebGL.
 const board = vi.hoisted(() => ({ calls: [] as [string, unknown][], point: null as ((h: BoardHover | null) => void) | null, shape: null as null | { form: string; source: string; layoutFrom?: string }, intro: undefined as boolean | undefined }));
@@ -37,6 +45,7 @@ if (!("PointerEvent" in window)) {
   Object.assign(window, { PointerEvent });
 }
 const { pinGroups } = await import("../src/boardScene");
+const { closeManual, openManual } = await import("../src/manuals/viewerState");
 const { resolveBuild } = await import("@rig/core");
 
 beforeEach(() => {
@@ -46,7 +55,7 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("min-width: 1101px"), media: q, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { act(() => closeManual()); cleanup(); vi.unstubAllGlobals(); });
 
 type DemoPCs = { pcs: Record<string, { inv: { board: { manufacturer: string; product: string } } }> };
 
@@ -54,10 +63,12 @@ type DemoPCs = { pcs: Record<string, { inv: { board: { manufacturer: string; pro
 async function openBoard(named?: { manufacturer: string; product: string }) {
   location.hash = "pc";
   const client = new DemoClient();
+  client.shelf.delay = 0;
   if (named) Object.assign((client as unknown as DemoPCs).pcs["demo-atlas"].inv.board, named);
   render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }));
   await screen.findByRole("tab", { name: "Slots" });
+  return client;
 }
 const group = (title: string) => screen.getByRole("heading", { name: title }).closest("li")!;
 
@@ -210,5 +221,101 @@ describe("The motherboard on My PC", () => {
     expect(board.calls.at(-1)).toEqual(["focusCable", "gpu"]);
     fireEvent.click(screen.getByRole("tab", { name: "Slots" }));
     expect(board.calls.filter(([n]) => n === "setCables").at(-1)).toEqual(["setCables", null]);
+  });
+});
+
+/** Asks Rig a question on the Ask page and waits for its answer to finish. */
+async function askRig(q: string) {
+  location.hash = "chat";
+  const client = new DemoClient();
+  client.shelf.delay = 0;
+  render(<RigApp client={client} />);
+  const box = await screen.findByRole("textbox", { name: "Message" });
+  fireEvent.change(box, { target: { value: q } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  await screen.findByText(/This is the demo's sample manual/, undefined, { timeout: 6000 });
+}
+const lastHighlight = () => board.calls.filter(([n]) => n === "highlight").at(-1)?.[1];
+
+describe("Header names that show on the board", () => {
+  it("a header name in an answer lights it on the board", async () => {
+    await askRig("Where does the front panel plug in?");
+    fireEvent.click(screen.getByRole("button", { name: "F_PANEL: show on board" }));
+    expect(await screen.findByRole("tab", { name: "Slots" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Slots" }).getAttribute("aria-selected")).toBe("true");
+    expect(location.hash).toBe("#pc/motherboard");
+    // The board's own name for it, JFP1, with its pin map: the scene draws the map for a header it zooms to.
+    await waitFor(() => expect(lastHighlight()).toEqual({ id: "fp" }));
+    const fp = resolveBuild({ board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" } }).board.items.find((i) => i.id === "fp")!;
+    expect(pinGroups(fp).map((g) => g.name)).toEqual(expect.arrayContaining(["Power switch", "Reset"]));
+    const slot = screen.getByRole("region", { name: "Front panel header (JFP1)" });
+    expect(within(slot).getByRole("textbox", { name: "Ask about JFP1" })).toBeTruthy();
+  }, 15_000);
+
+  it("a name the board lacks stays plain text", async () => {
+    await askRig("Where do I plug in my fans?");
+    expect(screen.getByRole("button", { name: "CPU_FAN: show on board" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "PUMP_FAN: show on board" })).toBeTruthy();
+    // Atlas's board calls its case fan headers SYS_FAN1-4, so the manual's CHA_FAN1 could be any of them.
+    expect(screen.getByText(/CHA_FAN1 \(beside the memory\)/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /CHA_FAN/ })).toBeNull();
+  }, 15_000);
+
+  it("a slot opens its manual page", async () => {
+    await openBoard();
+    fireEvent.click(within(group("Fan headers")).getByRole("button", { name: /\(CPU_FAN1\)/ }));
+    expect(lastHighlight()).toEqual({ id: "cpu-fan" });
+    const slot = within(screen.getByRole("region", { name: "Processor fan (CPU_FAN1)" }));
+    fireEvent.click(await slot.findByRole("button", { name: "Manual page 10: Fan headers" }));
+    const v = within(await screen.findByRole("dialog", { name: /MAG B650/ }));
+    expect((v.getByLabelText("Page number") as HTMLInputElement).value).toBe("10");
+  });
+
+  it("a slot's card asks Rig about it, named in the question", async () => {
+    await openBoard();
+    act(() => board.point!({ id: "cpu-fan", x: 100, y: 100 }));
+    const stage = screen.getByRole("region", { name: "3D view" });
+    fireEvent.pointerDown(stage, { clientX: 10, clientY: 10, button: 0 });
+    fireEvent.pointerUp(stage, { clientX: 10, clientY: 10, button: 0 });
+    const slot = within(screen.getByRole("region", { name: "Processor fan (CPU_FAN1)" }));
+    fireEvent.change(slot.getByRole("textbox", { name: "Ask about CPU_FAN1" }), { target: { value: "Can a pump go here?" } });
+    fireEvent.click(slot.getByRole("button", { name: "Ask" }));
+    expect(await screen.findByText("About the Processor fan (CPU_FAN1) on my motherboard: Can a pump go here?")).toBeTruthy();
+    expect(location.hash).toBe("#chat");
+  });
+
+  it("a header name on a manual page shows it on the board", async () => {
+    const client = await openBoard();
+    const [manual] = await client.manuals("demo-atlas");
+    act(() => openManual(manual.id, 9));
+    const v = within(await screen.findByRole("dialog", { name: /MAG B650/ }));
+    fireEvent.click(await v.findByRole("button", { name: "F_PANEL: show on board" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(lastHighlight()).toEqual({ id: "fp" }));
+    expect(screen.getByRole("region", { name: "Front panel header (JFP1)" })).toBeTruthy();
+  });
+
+  it("a header name on a manual page opened over the Cables tab lights it on the Slots tab", async () => {
+    const client = await openBoard();
+    fireEvent.click(screen.getByRole("tab", { name: "Cables" }));
+    const [manual] = await client.manuals("demo-atlas");
+    act(() => openManual(manual.id, 10));
+    fireEvent.click(await within(await screen.findByRole("dialog", { name: /MAG B650/ })).findByRole("button", { name: "CPU_FAN: show on board" }));
+    expect(screen.getByRole("tab", { name: "Slots" }).getAttribute("aria-selected")).toBe("true");
+    await waitFor(() => expect(lastHighlight()).toEqual({ id: "cpu-fan" }));
+    expect(screen.getByRole("region", { name: "Processor fan (CPU_FAN1)" })).toBeTruthy();
+  });
+
+  it("opens on the whole board again after leaving My PC", async () => {
+    await openBoard();
+    fireEvent.click(within(group("Fan headers")).getByRole("button", { name: /\(CPU_FAN1\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: "All parts" }));
+    await screen.findByRole("list", { name: "Parts" });
+    board.calls = [];
+    fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }));
+    await screen.findByRole("tab", { name: "Slots" });
+    await waitFor(() => expect(board.calls.some(([n]) => n === "setUsage")).toBe(true));
+    expect(lastHighlight()).toBeUndefined();
+    expect(document.querySelector(".bu-slot")).toBeNull();
   });
 });

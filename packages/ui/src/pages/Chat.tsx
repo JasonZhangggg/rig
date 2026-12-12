@@ -9,6 +9,7 @@ import { Composer } from "./chat/Composer";
 import { FollowUps, notAsked, StarterGrid, useStarters } from "./chat/starters";
 import { Sources } from "./chat/Sources";
 import { Answer } from "./chat/Answer";
+import { useBoardLinks, type BoardLinks } from "./board/boardStage";
 import { Activity } from "./chat/Activity";
 import { ProposalCard } from "./chat/ProposalCard";
 import { AskInClaude } from "./chat/AskInClaude";
@@ -29,6 +30,7 @@ function AskRig() {
   const empty = data.chat.length === 0;
   useStickToBottom(data.chat, data.answering);
   const arrived = useArrivals(data.chat);
+  const board = useBoardLinks();
   // While Rig's AI can't answer, a question asked waits in the box: a follow-up pressed then would take its place.
   const { store, state } = useAi();
   const blocked = !!store?.askBlock(state);
@@ -49,7 +51,7 @@ function AskRig() {
             <h1 className="sr-only">Ask Rig about {pc.name}</h1>
             <h2 className="sr-only">Conversation</h2>
             <div className="thread">
-              {data.chat.map((m, i) => <Message key={m.id} m={m} last={i === data.chat.length - 1} fresh={arrived.has(m.id)} />)}
+              {data.chat.map((m, i) => <Message key={m.id} m={m} last={i === data.chat.length - 1} fresh={arrived.has(m.id)} board={board} />)}
             </div>
           </>
         )}
@@ -145,7 +147,7 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean) {
  * One message. While Rig writes, only the message being written is a new object, so the ones above it, change cards
  * and all, aren't drawn again for every word.
  */
-const Message = memo(function Message({ m, last, fresh }: { m: ChatMessage; last: boolean; fresh: boolean }) {
+const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessage; last: boolean; fresh: boolean; board: BoardLinks | null }) {
   const inUnit = useTempText();
   const isNew = fresh ? " is-new" : "";
   // Who said it, for a screen reader: the bubble's place and color say it on screen.
@@ -157,7 +159,7 @@ const Message = memo(function Message({ m, last, fresh }: { m: ChatMessage; last
       <span className="sr-only">Rig said:</span>
       <div className="body">
         <Activity steps={m.activity} live={!!m.pending} written={m.text.length} />
-        {text.trim() ? <Answer text={text} /> : m.pending && !m.activity?.length ? <p className="typing" aria-label="Rig is thinking"><i /><i /><i /></p> : null}
+        {text.trim() ? <Answer text={text} board={board} /> : m.pending && !m.activity?.length ? <p className="typing" aria-label="Rig is thinking"><i /><i /><i /></p> : null}
         {m.steps && <ol className="steps">{m.steps.map((s) => <li key={s}>{inUnit(s)}</li>)}</ol>}
         {m.steps && m.firmwareSetup && <FirmwareRestart m={m} />}
         {m.sources && <Sources sources={m.sources} />}

@@ -310,3 +310,6 @@
 /* The note after a change sits above the follow-ups, the message box and its line, not over them. A dialog still puts
    it at the top. */
 body:has(.chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom: 196px; }
+
+/* A header or slot name on the PC's board ("F_PANEL") is a link-styled button in its sentence: it shows that spot on the board. */
+.linkish.board-name { font: inherit; font-weight: 500; }

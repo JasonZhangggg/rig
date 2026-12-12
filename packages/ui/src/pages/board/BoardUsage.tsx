@@ -1,8 +1,12 @@
-import { useEffect, useState, type ReactNode } from "react";
-import type { SlotUse, UsageGroup } from "@rig/core";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { manualPageFor, type BoardItem, type SlotUse, type UsageGroup } from "@rig/core";
 import { reducedMotion } from "../../appearance";
-import { boardStage, useBoardPointed, useBoardShape } from "./boardStage";
-import { useUsage } from "./BoardView";
+import { Close } from "../../components/common";
+import { useManuals } from "../../manuals/useManuals";
+import { openManual } from "../../manuals/viewerState";
+import { useActions, useData, useStillPC } from "../../state";
+import { askAboutSlot, boardStage, useBoardFocused, useBoardPointed, useBoardShape } from "./boardStage";
+import { describe, useUsage } from "./BoardView";
 import { useTip, type TipContent } from "../../components/Tip";
 
 const stateName: Record<SlotUse["state"], string> = { used: "in use", free: "free", unknown: "Rig can't see it" };
@@ -83,7 +87,7 @@ export function BoardUsage() {
   return (
     <div className="bu">
       <ul className="bu-groups" aria-label="Slots and headers">
-        {groups.map((g, i) => <Group key={g.key} g={g} pointed={pointed} open={toggled[g.key] ?? i < 2} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? i < 2) }))} />)}
+        {groups.map((g, i) => <Group key={g.key} g={g} items={board.items} pointed={pointed} open={toggled[g.key] ?? i < 2} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? i < 2) }))} />)}
       </ul>
       <p className="bu-legend faint" aria-hidden="true"><i className="is-used" />In use<i className="is-free" />Free<i className="is-unknown" />Rig can't see</p>
       <p className="faint bu-from">Windows doesn't always say which slot a part is in. {whereFrom(board.layoutFrom)}</p>
@@ -91,9 +95,12 @@ export function BoardUsage() {
   );
 }
 
-function Group({ g, pointed, open, onToggle }: { g: UsageGroup; pointed: string | null; open: boolean; onToggle: () => void }) {
+function Group({ g, items: all, pointed, open, onToggle }: { g: UsageGroup; items: readonly BoardItem[]; pointed: string | null; open: boolean; onToggle: () => void }) {
   const ids = g.slots.map((s) => s.id);
   const t = useTip();
+  const focused = useBoardFocused();
+  const picked = g.slots.find((s) => s.id === focused);
+  const pickedItem = picked && all.find((i) => i.id === picked.id);
   const lit = pointed != null && ids.includes(pointed);
   const items = g.bySlot ? g.slots.filter((s) => s.state === "used" && s.what && g.key !== "power") : [];
   const count = g.used !== undefined && g.total !== undefined
@@ -119,11 +126,47 @@ function Group({ g, pointed, open, onToggle }: { g: UsageGroup; pointed: string 
             );
           })}
           {t.node}
+          {pickedItem && <SlotCard key={pickedItem.id} item={pickedItem} use={picked} />}
         </div>
       )}>
       {items.length > 0 && <ul className="bu-items">{items.map((s) => <li key={s.id}><b>{s.name}</b><span>{s.what}</span></li>)}</ul>}
       {g.drives?.length ? <ul className="bu-items is-plain">{g.drives.map((d, i) => <li key={i}><span>{d}</span></li>)}</ul> : null}
       <p className="bu-note">{g.note}</p>
     </Fold>
+  );
+}
+
+/** The slot or header picked on the board or in the list: what's in it, its manual page, and a box to ask about it. */
+function SlotCard({ item, use }: { item: BoardItem; use: SlotUse }) {
+  const { ask, set } = useActions();
+  const { answering } = useData("answering");
+  const pc = useStillPC();
+  const { manuals } = useManuals();
+  const [q, setQ] = useState("");
+  const manual = manuals?.find((m) => m.kind === "motherboard");
+  const page = manual?.indexed ? manualPageFor(item, manual.diagrams) : undefined;
+  const d = describe(item, use, pc);
+  const name = item.name || item.label;
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    askAboutSlot(ask, item, q.trim() || "What plugs in here, and how?");
+  };
+  return (
+    <section className="bu-slot" aria-label={d.code ? `${d.title} (${d.code})` : d.title}>
+      <div className="bu-slot-head">
+        <b>{d.title}{d.code && <small>{d.code}</small>}</b>
+        <button type="button" className="bu-slot-close" onClick={() => boardStage.reset()} aria-label="Close"><Close size={16} /></button>
+      </div>
+      {d.lines.map((l) => <p key={l} className="bu-note">{l}</p>)}
+      {manual && page && <button type="button" className="f-link bu-slot-page" onClick={() => openManual(manual.id, page.page)}>Manual page {page.page}: {page.label}</button>}
+      {manuals && !manual && <button type="button" className="f-link bu-slot-page" onClick={() => set({ tab: "manual" })}>Add the board's manual</button>}
+      <form className="bu-ask" onSubmit={send}>
+        <label className="bu-ask-box">
+          <span className="bu-chip">{name}</span>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="What plugs in here?" aria-label={`Ask about ${name}`} />
+        </label>
+        <button type="submit" className="btn sm" disabled={answering}>Ask</button>
+      </form>
+    </section>
   );
 }
