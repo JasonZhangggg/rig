@@ -45,6 +45,7 @@ export interface Proposal {
 /** One command step after the person pressed Apply, and after Undo if they pressed that too. */
 export interface StepOutcome { apply: ApplyReply; undo?: UndoReply }
 
+/** Where an answer came from. `url` is a web page, or a place in Rig that Rig linked itself (manualLink, appLink). */
 export interface Source { label: string; kind: "Manual" | "Maker" | "Your PC" | "Web"; url?: string }
 
 export interface ChatMessage {

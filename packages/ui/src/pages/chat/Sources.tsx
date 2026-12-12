@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
-import { parseManualLink, type Source } from "@rig/core";
+import { parseAppLink, parseManualLink, type Source } from "@rig/core";
 import { openManualLink } from "../../manuals/viewerState";
+import { useActions, type Actions } from "../../state";
 
 interface Page { n: number; url: string; label: string }
 type Item =
@@ -45,13 +46,20 @@ function ManualItem({ item }: { item: Extract<Item, { kind: "manual" }> }) {
   );
 }
 
+/** A place in Rig opens in place; a web page opens in the browser. Any other address isn't followed. */
 function OtherItem({ source: s }: { source: Source }): ReactNode {
-  return s.url
+  const app = useActions() as Actions | null;
+  const link = parseAppLink(s.url);
+  if (link) return app ? <button type="button" className="source-link" onClick={() => app.openLink(link)}>{s.label}</button> : s.label;
+  return s.url && /^https?:\/\//i.test(s.url)
     ? <a className="source-link" href={s.url} target="_blank" rel="noreferrer">{s.label}</a>
     : s.label;
 }
 
-/** Where an answer came from, as one line of small print: each manual named once with its pages, which open the viewer there. */
+/**
+ * Where an answer came from, as one line of small print: each manual named once with its pages, which open the viewer
+ * there, and the readings, recordings, events and changes it rests on, which open their place in Rig.
+ */
 export function Sources({ sources }: { sources: Source[] }) {
   const items = groupSources(sources);
   if (!items.length) return null;

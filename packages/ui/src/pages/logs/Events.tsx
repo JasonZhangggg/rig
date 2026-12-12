@@ -36,14 +36,14 @@ export function Counters({ groups, events, pick, onPick, all = true }: { groups:
 const lastWhen = (t: number) => { const d = dayName(t); return d === "Today" || d === "Yesterday" ? d.toLowerCase() : shortDay(t); };
 
 /** One Windows event: when and what, with what Windows wrote behind Details and a button that asks about it. */
-export function EventRow({ e, seconds, fresh, caught, times }: { e: PCEvent; seconds?: boolean; fresh?: boolean; /** A link to the recording that caught it. */ caught?: ReactNode; /** How often the same thing was logged in the list's stretch, as "3 times in 30 days". */ times?: string }) {
+export function EventRow({ e, seconds, fresh, cited, caught, times }: { e: PCEvent; seconds?: boolean; fresh?: boolean; /** A source in Ask pointed at it. */ cited?: boolean; /** A link to the recording that caught it. */ caught?: ReactNode; /** How often the same thing was logged in the list's stretch, as "3 times in 30 days". */ times?: string }) {
   const { ask } = useActions();
   const pc = useStillPC();
   const data = useData("answering");
   const title = eventTitle(e);
   const question = `Windows logged "${title}" on ${pc.name} on ${shortDay(e.t)} at ${clock(e.t)} (${e.source}, event ${e.id}). What does it mean, and should I do anything?`;
   return (
-    <Row fresh={fresh} name={title} title={title} time={seconds ? clockSec(e.t) : clock(e.t)} at={new Date(e.t).toISOString()}
+    <Row fresh={fresh} cited={cited} name={title} title={title} time={seconds ? clockSec(e.t) : clock(e.t)} at={new Date(e.t).toISOString()}
       mark={needsLook(e) ? "look" : "dot"} markLabel={kindWord(e.kind)}
       meta={times ? `${kindWord(e.kind)}, ${times}` : kindWord(e.kind)}
       details={<>

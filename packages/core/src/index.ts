@@ -44,6 +44,7 @@ export * from "./units";
 export * from "./machineWord";
 export * from "./export";
 export * from "./manuals";
+export * from "./appLink";
 export * from "./makers";
 export * from "./manualParts";
 export * from "./diagrams";

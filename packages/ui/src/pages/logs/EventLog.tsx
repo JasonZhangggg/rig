@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { eventTitle, logTitle, type Alert, type PCEvent, type RecordingInfo } from "@rig/core";
 import { Close, Icon } from "../../components/common";
 import { DayLabel, FreshCtx, Row, Rows } from "../../components/Rows";
-import { useActions, useAppSelector, useData, useStillPC } from "../../state";
+import { useActions, useAppSelector, useData, useStillPC, useUI } from "../../state";
 import { useEventsRead, useOpenLog } from "../Logs";
 import { useKept } from "../../nav";
 import { Counters, EventRow, MINOR, type EventPick } from "./Events";
@@ -20,6 +20,8 @@ const EVENTS_EVERY_MS = 30_000;
 const PAGE_DAYS = 5;
 /** How near a closer look's start has to be to an event to be the look Rig took at it. */
 const NEAR_MS = 10 * 60_000;
+
+const eventKey = (e: { t: number; source: string; id: number }) => `e${e.t}${e.source}${e.id}`;
 
 /** One line of the log. */
 interface Entry { key: string; t: number; problem: boolean; title: string; row: ReactNode; event?: PCEvent; look?: RecordingInfo }
@@ -50,7 +52,7 @@ function caughtBy(events: PCEvent[], recordings: RecordingInfo[]): { by: Map<PCE
 /** Everything that went wrong on the PC in the last 30 days, newest first, with new entries added as they're written. */
 export function EventLog() {
   const opened = useOpenLog();
-  const { openRecording, ask } = useActions();
+  const { openRecording, ask, set } = useActions();
   const pc = useStillPC();
   const online = useAppSelector((c) => c.pc.online);
   const data = useData("recordings", "answering");
@@ -62,6 +64,10 @@ export function EventLog() {
   const [days, setDays] = useKept("events.days", PAGE_DAYS);
   // What was there when the log first loaded; anything after it is new, and says so for a moment.
   const known = useRef<Set<string> | null>(null);
+  // The event a source in Ask pointed at, taken once: its day shows however far the log is open, and its row comes into view.
+  const ui = useUI();
+  const [cited] = useState(() => (ui.eventAt ? eventKey(ui.eventAt) : null));
+  useEffect(() => { if (cited) set({ eventAt: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const since = Date.now() - DAYS * DAY;
   const windows = useMemo(() => (events ?? []).filter((e) => e.t >= since), [events]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -69,7 +75,7 @@ export function EventLog() {
     const open = (r: RecordingInfo) => <button type="button" className="btn sm" onClick={() => openRecording(r.id)}>Open</button>;
     const { by, used } = caughtBy(windows, data.recordings);
     const out: Entry[] = [];
-    for (const e of windows) out.push({ key: `e${e.t}${e.source}${e.id}`, t: e.t, problem: serious(e), title: eventTitle(e), row: null, event: e, look: by.get(e) });
+    for (const e of windows) out.push({ key: eventKey(e), t: e.t, problem: serious(e), title: eventTitle(e), row: null, event: e, look: by.get(e) });
     for (const a of alerts) {
       const t = Date.parse(a.since);
       if (t < since) continue;
@@ -109,8 +115,9 @@ export function EventLog() {
   const list = group ? entries.filter((e) => e.event && inGroup!.has(e.event)) : pick === MINOR ? entries.filter((e) => e.event && !e.problem) : entries;
   const pickLabel = group ? group.short : pick === MINOR ? "Minor" : null;
   const byDays = byDay(list);
-  const shown = byDays.slice(0, days);
-  const older = byDays.slice(days).reduce((n, g) => n + g.list.length, 0);
+  const citedDay = cited ? byDays.findIndex((g) => g.list.some((en) => en.key === cited)) : -1;
+  const shown = byDays.slice(0, Math.max(days, citedDay + 1));
+  const older = byDays.slice(shown.length).reduce((n, g) => n + g.list.length, 0);
 
   return (
     <div className="page lg-page lv-page">
@@ -139,7 +146,7 @@ export function EventLog() {
                     <DayLabel day={g.day} count={g.list.length} one="entry" many="entries" />
                     <Rows timeline>
                       {g.list.map((en) => en.event
-                        ? <EventRow key={en.key} e={en.event} times={timesOf(en.event)} fresh={fresh(en.key)} caught={en.look && <CaughtLink look={en.look} title={eventTitle(en.event)} onOpen={openRecording} />} />
+                        ? <EventRow key={en.key} e={en.event} times={timesOf(en.event)} fresh={fresh(en.key)} cited={en.key === cited} caught={en.look && <CaughtLink look={en.look} title={eventTitle(en.event)} onOpen={openRecording} />} />
                         : <FreshRow key={en.key} fresh={fresh(en.key)}>{en.row}</FreshRow>)}
                     </Rows>
                   </section>
