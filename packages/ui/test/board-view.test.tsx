@@ -48,13 +48,18 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-type DemoPCs = { pcs: Record<string, { inv: { board: { manufacturer: string; product: string } } }> };
+type Inv = { board: { manufacturer: string; product: string }; memory: { modules: { speedMhz?: number; slot?: string }[] } };
+type DemoPCs = { pcs: Record<string, { inv: Inv }> };
 
-/** Opens the board on My PC. With `named`, the board as Windows names it on another PC: maker and product. */
-async function openBoard(named?: { manufacturer: string; product: string }) {
+/**
+ * Opens the board on My PC. With `named`, the board as Windows names it on another PC: maker and product. With `tweak`,
+ * a change to what this PC's Windows reports first.
+ */
+async function openBoard(named?: { manufacturer: string; product: string }, tweak?: (inv: Inv) => void) {
   location.hash = "pc";
   const client = new DemoClient();
   if (named) Object.assign((client as unknown as DemoPCs).pcs["demo-atlas"].inv.board, named);
+  tweak?.((client as unknown as DemoPCs).pcs["demo-atlas"].inv);
   render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }));
   await screen.findByRole("tab", { name: "Slots" });
@@ -166,6 +171,22 @@ describe("The motherboard on My PC", () => {
     expect(Number(/(\d+)°/.exec(cells[1].textContent!)![1])).toBeGreaterThan(100);
     act(() => board.point!({ id: "vrm-left", x: 100, y: 100 }));
     expect(document.querySelector(".board-tip")!.textContent).toMatch(/^Power heatsink\d+°F now$/);
+  });
+
+  it("says when memory runs below its kit's speed, and marks its slots on the board and in the list", async () => {
+    await openBoard(undefined, (inv) => { inv.memory = { ...inv.memory, modules: inv.memory.modules.map((m) => ({ ...m, speedMhz: 4800 })) }; });
+    const memory = group("Memory");
+    const said = within(memory).getByText(/^Runs at 4800 MT\/s\./).closest("li")!;
+    expect(said.textContent).toBe("Runs at 4800 MT/s. This kit is made for 6000 MT/s. Turning on EXPO in the BIOS lets it run at full speed.");
+    fireEvent.pointerEnter(said);
+    expect(board.calls.at(-1)).toEqual(["hover", ["dimm-1", "dimm-3"]]);
+    expect(within(memory).getByRole("button", { name: /^Memory slot A2 \(A2\)/ }).classList.contains("is-slow")).toBe(true);
+    expect(within(memory).getByRole("button", { name: /^Memory slot A1 \(A1\)/ }).classList.contains("is-slow")).toBe(false);
+    const marks = board.calls.filter(([n]) => n === "setUsage").at(-1)?.[1] as Record<string, string>;
+    expect(marks).toMatchObject({ "dimm-0": "free", "dimm-1": "slow", "dimm-2": "free", "dimm-3": "slow" });
+    expect(document.querySelector(".bu-legend")?.textContent).toBe("In useFreeRig can't seeBelow full speed");
+    act(() => board.point!({ id: "dimm-1", x: 100, y: 100 }));
+    expect(document.querySelector(".board-tip")!.textContent).toContain("Runs at 4800 MT/s");
   });
 
   it("names the pin under the pointer on a header", async () => {

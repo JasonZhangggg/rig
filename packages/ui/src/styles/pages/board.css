@@ -73,6 +73,16 @@
 .bu-cell.is-heat.is-warm { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--hot); }
 .bu-cell.is-heat.is-warm .num { color: var(--hot-text); }
 .bu-count.is-warm { color: var(--hot-text); }
+/* A slot in use below full speed keeps its green and takes heat's orange dot, as the dot beside what the list says about it. */
+.bu-cell.is-slow { position: relative; }
+.bu-cell.is-slow::after { content: ""; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--hot); box-shadow: 0 0 0 2px var(--surface, var(--bg)); }
+.bu-legend i.is-slow { width: 8px; height: 8px; margin-right: -10px; border-radius: 50%; background: var(--hot); box-shadow: none; }
+.board-tip.is-slow span:nth-of-type(2) { color: var(--hot-text); }
+/* What's worth knowing about a group: one plain sentence each, its few words first. */
+.bu-checks { display: grid; gap: 6px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.4; color: var(--text-2); }
+.bu-checks li { position: relative; padding-left: 14px; }
+.bu-checks li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 6px; height: 6px; border-radius: 50%; background: var(--hot); }
+.bu-checks b { color: var(--text); font-weight: 500; }
 .bu-items { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .bu-items li { display: grid; grid-template-columns: 52px 1fr; gap: 8px; }
 .bu-items.is-plain li { grid-template-columns: 1fr; }
