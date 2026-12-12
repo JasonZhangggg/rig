@@ -152,6 +152,17 @@
   :root:not([data-motion="reduce"]) .shop-add[data-pop] { animation: shop-pop 220ms var(--ease-out); }
   :root:not([data-motion="reduce"]) .shop-rail-have[data-new] { animation: shop-swap 160ms var(--ease-out); }
 }
+/* While the parts load: the pick card, the kinds and the first rows at their own sizes, in grey, breathing slowly. */
+.shop-wait-pick { height: 102px; border-radius: var(--r-card); background: var(--surface-2); }
+.shop-wait-rail, .shop-wait-rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.shop-wait-rail { gap: 14px; padding-top: 4px; }
+.shop-wait-rail li { width: 70%; height: 34px; border-radius: var(--r-sm); background: var(--surface-2); }
+.shop-wait-rows { gap: 4px; padding-top: 94px; }
+.shop-wait-rows li { height: 52px; border-radius: var(--r-sm); background: var(--surface-2); }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .shop-wait > * { animation: shop-wait 1.2s ease-in-out infinite alternate; }
+}
+@keyframes shop-wait { from { opacity: .6; } }
 @keyframes shop-pop { from { transform: scale(.96); } }
 @keyframes shop-swap { from { opacity: 0; } }
 @media (max-width: 900px) {
@@ -181,6 +192,7 @@
   .shop-add { min-width: 0; }
   .shop-pick .btn { flex: 1 1 100%; }
   .shop-free { padding: 0; }
+  .shop-wait-rail { display: none; }
 }
 
 /* Under a finger the free change's Review link, on a line of its own, is a full 44px tap. */

@@ -345,6 +345,26 @@ describe("Upgrades", () => {
     expect(line.textContent).toMatch(/Tell Rig your power supply's wattage/);
   });
 
+  // While the parts loaded the tab was one grey line, and then a page a thousand pixels tall dropped in under it.
+  it("holds the pick, the kinds and the first parts' places while the parts load, breathing only with motion on", async () => {
+    const client = new DemoClient();
+    client.shop = () => new Promise(() => {});
+    await show("upgrades", client);
+    const wait = (await screen.findByText(/Looking at what fits/)).closest("[role=status]")!;
+    expect(wait.textContent).toMatch(/^Looking at what fits Atlas/);
+    const pick = wait.querySelector(".shop-wait-pick")!;
+    expect(computed(pick, "height")).toBe("102px");
+    expect(computed(pick, "background")).toBe("var(--surface-2)");
+    expect(wait.querySelectorAll(".shop-wait-rail li")).toHaveLength(7);
+    expect(computed(wait.querySelector(".shop-grid")!, "grid-template-columns")).toBe("220px minmax(0, 1fr)");
+    const rows = wait.querySelectorAll(".shop-wait-rows li");
+    expect(rows).toHaveLength(4);
+    expect(computed(rows[0], "height")).toBe("52px");
+    expect(computed(pick, "animation")).toBe("shop-wait 1.2s ease-in-out infinite alternate");
+    expect(computed(pick, "animation", { width: 1440, reduce: true })).toBeUndefined();
+    expect(computed(wait.querySelector(".shop-wait-rail")!, "display", { width: 390 })).toBe("none");
+  });
+
   // On a phone the grey line was cut off at "yours h…", hiding what the part adds.
   it("wraps a part's grey line on a phone rather than cutting it off", async () => {
     await show("upgrades");

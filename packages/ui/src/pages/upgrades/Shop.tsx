@@ -65,6 +65,21 @@ function PartPhoto({ cat, image, big }: { cat: ShopCategory; image?: string; big
   );
 }
 
+/** While the parts and Rig's pick load: grey shapes where the pick, the kinds and the first parts will be, so nothing
+ * jumps once they come. */
+function ShopWait({ name }: { name: string }) {
+  return (
+    <div className="shop shop-wait" role="status">
+      <span className="sr-only">Looking at what fits {name}…</span>
+      <div className="shop-wait-pick" aria-hidden="true" />
+      <div className="shop-grid" aria-hidden="true">
+        <ul className="shop-wait-rail">{Array.from({ length: 7 }, (_, n) => <li key={n} />)}</ul>
+        <ul className="shop-wait-rows">{Array.from({ length: 4 }, (_, n) => <li key={n} />)}</ul>
+      </div>
+    </div>
+  );
+}
+
 /** The person's list and power supply wattage, kept on this device per PC. */
 function usePrefs(pcId: string) {
   const key = `rig.shop.${pcId}`;
@@ -135,7 +150,7 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
   // A kind picked with the pointer fades its parts in; the first kind shown, or one picked with the keys, is just there.
   const [still, setStill] = useState(true);
   // Wait for Rig's pick too, so the kind of part it starts on doesn't change under the person once it arrives.
-  if (!got || (!ups.list && !ups.failed)) return <p className="muted" role="status">Looking at what fits {pc.name}…</p>;
+  if (!got || (!ups.list && !ups.failed)) return <ShopWait name={pc.name} />;
   if (!got.shop) return <p className="muted">{got.failed ? "Couldn't load parts just now. Check your internet connection, then open Upgrades again." : `Rig hasn't read ${pc.name}'s parts yet. Parts that fit show up once it has.`}</p>;
   const { facts, items, demo, retailFrom } = got.shop;
   const states = shopCategories.map((c) => categoryState(c.key, facts, prefs.psuW));
