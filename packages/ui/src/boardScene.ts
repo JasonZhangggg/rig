@@ -256,7 +256,8 @@ export function createBoardScene(
     const w = n.item.w / 100, h = n.item.h / 100, pad = Math.max(0.035, Math.min(w, h) * 0.25);
     const m = new THREE.MeshBasicMaterial({ map: glowTex(), color: accent, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
     const halo = new THREE.Mesh(new THREE.PlaneGeometry((w + pad * 2) * 1.4, (h + pad * 2) * 1.4), m);
-    halo.position.z = 0.0015;
+    // On the board's face, under a slot; on top of a tall part (a heatsink, the chipset's cover), where its body would hide it.
+    halo.position.z = n.item.kind === "heatsink" || n.item.kind === "chipset" ? n.top + 0.002 : 0.0015;
     halo.renderOrder = 1;
     n.group.add(halo);
     return halo;
