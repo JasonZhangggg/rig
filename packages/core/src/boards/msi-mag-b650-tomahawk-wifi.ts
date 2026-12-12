@@ -15,6 +15,12 @@ export const msiMagB650TomahawkWifi: Omit<BoardShape, "source"> = {
   model: "MSI MAG B650 TOMAHAWK WIFI",
   form: "atx", w: 244, h: 305, color: "#1f2124",
   layoutFrom: "Placed by hand from the board's header names, so they can be about 10 mm out. Not yet traced from the manual's board drawing.",
+  // From the board's manual: the back panel list (Flash BIOS button and its port) and the JBAT1 page. JBAT1 has no
+  // item, since this drawing isn't traced from the manual and a jumper is too small to place by guess.
+  bios: {
+    flash: { name: "Flash BIOS button", where: "On the back panel, next to the USB port marked Flash BIOS.", says: "It updates the BIOS from a USB stick, even with no processor fitted.", item: "io" },
+    clear: { name: "JBAT1", kind: "jumper", how: "With the PC off and unplugged, short its two pins with a jumper cap for 5 to 10 seconds, then take the cap off." },
+  },
   items: [
     {
       id: "io", name: "Rear I/O", label: "Rear ports", kind: "io", u: 0, v: 6, w: 24, h: 150,

@@ -1,6 +1,6 @@
 // The motherboard on My PC: a close-up board you can move around and point at, and a Slots tab that says
 // what's plugged in where, from what Windows reports.
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import type { BoardHover } from "../src/boardScene";
@@ -48,7 +48,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-type Inv = { board: { manufacturer: string; product: string }; memory: { modules: { speedMhz?: number; slot?: string }[] }; displays: { gpu?: string }[] };
+type Inv = { board: { manufacturer: string; product: string; biosDate?: string }; memory: { modules: { speedMhz?: number; slot?: string }[] }; displays: { gpu?: string }[] };
 type DemoPCs = { pcs: Record<string, { inv: Inv }> };
 
 /**
@@ -322,5 +322,25 @@ describe("The motherboard on My PC", () => {
     expect(board.calls.at(-1)).toEqual(["focusCable", "gpu"]);
     fireEvent.click(screen.getByRole("tab", { name: "Slots" }));
     expect(board.calls.filter(([n]) => n === "setCables").at(-1)).toEqual(["setCables", null]);
+  });
+  it("says where the BIOS's own controls are on its tab, turns the board to the Flash BIOS button, and says when the BIOS is old", async () => {
+    await openBoard(undefined, (inv) => { inv.board.biosDate = "Nov 2024"; });
+    fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
+    const spot = (await screen.findByRole("heading", { name: "On the board" })).closest("section")!;
+    expect(spot.querySelector(".bios-age")!.textContent).toMatch(/^It's from November 2024, over 2 years ago\. .*a newer one is likely out\.$/);
+    const rows = [...spot.querySelectorAll("li")].map((li) => li.querySelector("b")!.textContent);
+    expect(rows).toEqual(["Flash BIOS button", "Reset BIOS settings (JBAT1 jumper)"]);
+    // Rig doesn't know where JBAT1 sits on its drawing, so it points to the manual rather than guess.
+    expect(within(spot).getByRole("button", { name: "Find it in the manual" })).toBeTruthy();
+    fireEvent.click(within(spot).getByRole("button", { name: "Show on the board" }));
+    expect((await screen.findByRole("tab", { name: "Slots" })).getAttribute("aria-selected")).toBe("true");
+    await waitFor(() => expect(board.calls.filter(([n]) => n === "highlight").at(-1)).toEqual(["highlight", { id: "io" }]));
+  });
+
+  it("keeps the BIOS tab quiet about age while the BIOS is recent", async () => {
+    await openBoard();
+    fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
+    await screen.findByRole("heading", { name: "On the board" });
+    expect(document.querySelector(".bios-age")).toBeNull();
   });
 });

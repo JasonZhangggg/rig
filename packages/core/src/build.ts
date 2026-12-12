@@ -137,6 +137,16 @@ export interface BoardShape {
   items: BoardItem[];
   /** Where the item positions came from, shown to the person. */
   layoutFrom: string;
+  /** Where the BIOS's own controls are, from the board's manual. Missing: Rig has no record of them. */
+  bios?: BiosSpots;
+}
+
+/** The BIOS's own controls on a board: the button that updates it from a USB stick, and the way to reset its settings. */
+export interface BiosSpots {
+  /** item: the board item it's on, to show it there. */
+  flash?: { name: string; where: string; says: string; item?: string };
+  /** A jumper or button, by the name printed beside it. item only where its place on the drawing is known. */
+  clear?: { name: string; kind: "jumper" | "button"; how: string; item?: string };
 }
 
 export interface BuildShape {
