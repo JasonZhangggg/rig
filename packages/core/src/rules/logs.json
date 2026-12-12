@@ -218,6 +218,7 @@
     { "provider": "Microsoft-Windows-Ntfs", "ids": [55, 98, 140], "says": "the file system found a problem on a drive", "fields": { "drive": { "from": ["DriveName", "VolumeName"], "type": "name" }, "device": { "from": ["DeviceName"], "type": "id" } } },
     { "provider": "Microsoft-Windows-Kernel-Boot", "ids": [27], "says": "Windows started", "fields": { "bootType": { "from": ["BootType"], "type": "int" } } },
     { "provider": "Microsoft-Windows-Kernel-General", "ids": [12], "says": "Windows started", "fields": {} },
+    { "provider": "Microsoft-Windows-Diagnostics-Performance", "ids": [100], "says": "Windows timed a start (bootMs: the whole start, desktopMs: until the desktop showed, afterMs: after that until the PC settled, all in milliseconds)", "fields": { "bootMs": { "from": ["BootTime"], "type": "int" }, "desktopMs": { "from": ["MainPathBootTime"], "type": "int" }, "afterMs": { "from": ["BootPostBootTime"], "type": "int" } } },
     { "provider": "Microsoft-Windows-Kernel-General", "ids": [13], "says": "Windows shut down", "fields": {} },
     { "provider": "Microsoft-Windows-Kernel-Power", "ids": [42], "says": "went to sleep", "fields": { "reason": { "from": ["Reason"], "type": "int" }, "state": { "from": ["TargetState"], "type": "int" } } },
     { "provider": "Microsoft-Windows-Kernel-Power", "ids": [107], "says": "woke from sleep", "fields": {} },

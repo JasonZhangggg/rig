@@ -54,6 +54,8 @@ public static class Program
             problems.AddRange(Reads.SelfChecks());
             problems.AddRange(PcKind.SelfChecks());
             problems.AddRange(DiskList.SelfChecks());
+            problems.AddRange(Boots.SelfChecks());
+            try { all["boots"] = Json.From(Boots.ReadNow()); } catch (Exception e) { all["boots"] = new JsonObject { ["error"] = e.ToString() }; }
             // Updates, virus protection, the firewall and backup, read in full (a facts request may answer before the first read is done).
             try
             {
