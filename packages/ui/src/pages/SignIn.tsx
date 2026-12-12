@@ -37,6 +37,7 @@ export function SignIn({ client, onDone, onSkip, note }: { client: RigClient; on
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [code, setCode] = useState<{ code: string; url: string } | null>(null);
@@ -127,7 +128,11 @@ export function SignIn({ client, onDone, onSkip, note }: { client: RigClient; on
             <div className="field"><label className="label" htmlFor="email">Email</label><input className="input" id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" /></div>
             <div className="field">
               <label className="label" htmlFor="password">Password</label>
-              <input className="input" id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === "in" ? "current-password" : "new-password"} aria-describedby={mode === "up" ? "password-hint" : undefined} />
+              {/* Show puts the password in plain text to check for a typo, in place of typing it twice. */}
+              <div className="signin-pass">
+                <input className="input" id="password" type={show ? "text" : "password"} required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === "in" ? "current-password" : "new-password"} aria-describedby={mode === "up" ? "password-hint" : undefined} />
+                <button type="button" className="signin-show" aria-controls="password" aria-label={show ? "Hide password" : "Show password"} onClick={() => setShow(!show)}>{show ? "Hide" : "Show"}</button>
+              </div>
               {mode === "up" && <span id="password-hint" className="faint signin-small">At least 8 characters.</span>}
             </div>
             {error && <div className="callout warn" role="alert">{error}</div>}

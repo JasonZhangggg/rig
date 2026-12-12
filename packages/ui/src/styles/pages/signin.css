@@ -18,8 +18,18 @@
 .signin-box > .muted { margin: -8px 0 6px; font-size: 13px; line-height: 1.5; }
 .signin-box .input { width: 100%; height: 40px; }
 .signin-small { font-size: 13px; }
+/* Show or Hide sits inside the password field's right edge, a quiet word the full height of the field. */
+.signin-pass { position: relative; }
+.signin-box .signin-pass .input { padding-right: 64px; }
+.signin-show { position: absolute; top: 4px; right: 4px; bottom: 4px; min-width: 52px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
+.signin-show:active { background: var(--sel); }
+@media (hover: hover) and (pointer: fine) { .signin-show:hover { background: var(--hover); color: var(--text); } }
 .signin-form .btn { width: 100%; height: 40px; }
-@media (max-width: 760px), (pointer: coarse) { .signin-box .input, .signin-form .btn { height: 44px; } }
+@media (max-width: 760px), (pointer: coarse) {
+  .signin-box .input, .signin-form .btn { height: 44px; }
+  /* Under a finger Show is a full 44px tap: the field's own height, at its edge. */
+  .signin-show { top: 0; right: 0; bottom: 0; min-width: 60px; }
+}
 .signin-code { padding: 14px 12px; border: 0; border-radius: var(--r); background: var(--surface-2); font-size: 24px; font-weight: 500; letter-spacing: .18em; text-align: center; user-select: all; }
 /* While the browser approves: a calm pulse, the same as the AI setup's while it waits for Claude. */
 .signin-wait { display: flex; align-items: center; gap: 9px; color: var(--text-2); font-size: 13px; font-weight: 500; }
