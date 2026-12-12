@@ -48,7 +48,7 @@ export function GpuPorts() {
                 {model}
         {elsewhere}
         <ul className="bu-groups" aria-label="Screens on the card">
-          <Live live={live} />
+          <Live live={live} fold={fold} />
           <Screens screens={c.use.screens ?? []} />
           {c.options && c.options.layouts.length > 0 && <PowerOptions o={c.options} fold={fold} />}
         </ul>
@@ -63,7 +63,7 @@ export function GpuPorts() {
                 {model}
         {elsewhere}
         <ul className="bu-groups" aria-label="Screens and power">
-          <Live live={live} />
+          <Live live={live} fold={fold} />
           <Screens screens={c.use.screens ?? []} />
           {p.power.length > 0 && <Power p={p} pointed={pointed} fold={fold} />}
         </ul>
@@ -76,7 +76,7 @@ export function GpuPorts() {
             {model}
       {elsewhere}
       <ul className="bu-groups" aria-label="Outputs and power">
-        <Live live={live} />
+        <Live live={live} fold={fold} />
         {c.use.groups.map((g) => <Outputs key={g.kind} g={g} pointed={pointed} fold={fold} />)}
         {p.power.length > 0 && <Power p={p} pointed={pointed} fold={fold} />}
       </ul>
@@ -190,7 +190,7 @@ const rpm = (n: number) => n.toLocaleString("en-US");
  * The card's live row, first in the tab: its three temperatures, its fans and what it draws, one cell each, quiet
  * until something runs warm. Under it, a sentence each on power against what the plugs can give, and the slot's speed.
  */
-function Live({ live }: { live: CardLive }) {
+function Live({ live, fold }: { live: CardLive; fold: FoldState }) {
   const t = useTip();
   const { temps, fans, power, link } = live;
   if (!temps.length && !fans.length && !power && !link) return null;
@@ -202,7 +202,7 @@ function Live({ live }: { live: CardLive }) {
   const turning = fans.filter((f) => f > 0);
   const share = power?.limit ? power.watts / power.limit : undefined;
   return (
-    <Fold id="gp-live" title="Now" count={count}
+    <Fold id="gp-live" title="Now" count={count} open={fold.isOpen("live")} onToggle={() => fold.toggle("live")}
       cells={
         <div className="bu-cells">
           {temps.map((x, i) => {

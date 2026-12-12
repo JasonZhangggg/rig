@@ -195,7 +195,12 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     const cells = [...now.querySelectorAll(".bu-cell")].map((c) => c.textContent!.replace(/[\d,]+/g, "N"));
     expect(cells.slice(0, 3)).toEqual(["Core N°", "Hot spot N°", "Memory N°"]);
     expect(cells.slice(3)).toEqual([expect.stringMatching(/^Fans (N rpm|off)$/), "Power N W"]);
-    expect(within(now).getByText(/^Drawing \d+ W\. Its power plugs and the slot can give \d+ W together\.$/)).toBeTruthy();
+    // The power meter and the slot's speed fold under the row, and open with it.
+    const toggle = within(now).getByRole("button", { name: "Now" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(within(now).getByText(/^Drawing \d+ W\. Its power plugs and the slot can give \d+ W together\.$/).closest("[hidden]")).toBeNull();
     expect(within(now).getByText("Slot speed PCIe 4.0 x16.").closest("p")!.textContent).toBe("Slot speed PCIe 4.0 x16. On all 16 lanes, its full speed.");
     // Pointing at the power cell lights the card's power plugs.
     fireEvent.pointerEnter(within(now).getByRole("button", { name: /^Drawing \d+ W of \d+ W\. Show the power plugs$/ }));
