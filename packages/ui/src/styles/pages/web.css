@@ -3,7 +3,7 @@
 .pcl { display: grid; margin: 0; padding: 6px; list-style: none; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .pcl-row + .pcl-row::before { content: ""; position: absolute; top: 0; left: 14px; right: 14px; border-top: 1px solid var(--line); }
 .pcl-row {
-  position: relative; display: grid; grid-template-columns: 32px minmax(160px, 1fr) minmax(0, 1.4fr) 152px 64px auto; align-items: center; gap: 16px;
+  position: relative; display: grid; grid-template-columns: 32px minmax(160px, 1fr) minmax(0, 1.4fr) 152px 48px auto; align-items: center; gap: 16px;
   min-height: 60px; padding: 8px 14px; border-radius: calc(var(--r-card) - 6px); cursor: pointer; transition: background-color 120ms ease;
 }
 /* Open is a plain word; the row under the pointer lights it a little. */
@@ -30,9 +30,20 @@
 .pcl-os { display: inline-block; }
 .pcl-sum { min-width: 0; color: var(--text-2); font-size: 13px; }
 .pcl-row > .chip { justify-self: start; }
-.pcl-health { display: grid; justify-items: end; gap: 1px; }
-.pcl-health b { font-weight: 500; }
-.pcl-health span { color: var(--text-3); font-size: 12px; }
+/* Health: Home's ring in miniature with the score inside, so the rows can be compared at a glance. */
+.pcl-health { position: relative; justify-self: end; display: grid; place-items: center; width: 32px; height: 32px; }
+.pcl-health svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pcl-health circle { fill: none; stroke-width: 2.5; }
+.pcl-health .tr { stroke: var(--s-dim); }
+.pcl-health .vl { stroke: var(--hi); stroke-linecap: round; }
+.pcl-health[data-level="look"] .vl { stroke: var(--look); }
+.pcl-health[data-level="off"] .vl { stroke: var(--data-quiet); }
+.pcl-health b { font-size: 12px; font-weight: 600; letter-spacing: -.02em; }
+/* The rings fill once as the list opens, one row after another; a new reading only moves the line. */
+@keyframes pcl-ring-in { from { stroke-dasharray: 0 100; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .pcl-health .vl { animation: pcl-ring-in 400ms var(--ease-out) calc(var(--i, 0) * 40ms) backwards; }
+}
 @media (max-width: 1000px) {
   .pcl-row { grid-template-columns: 32px minmax(0, 1fr) auto auto; row-gap: 4px; }
   .pcl-sum { grid-column: 2 / -1; grid-row: 2; }

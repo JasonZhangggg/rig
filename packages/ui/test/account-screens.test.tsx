@@ -29,4 +29,18 @@ describe("Your PCs", () => {
     await open("overview");
     expect(switcher.getAttribute("aria-current")).toBeNull();
   });
+
+  // Health was a bare figure with "health" under it; the rows carried no state you could scan.
+  it("shows each PC's health as a ring with its score, grey for a PC that's off", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByRole("navigation", { name: "Main" });
+    await open("web");
+    const list = within(await screen.findByRole("list", { name: "Your PCs" }));
+    const atlas = list.getByRole("img", { name: "Health 96 of 100" });
+    expect(atlas.textContent).toBe("96");
+    expect(atlas.dataset.level).toBeUndefined();
+    const den = list.getByRole("img", { name: "Health 64 of 100" });
+    expect(den.closest("li")!.textContent).toMatch(/Last seen 3 days ago/);
+    expect(den.dataset.level).toBe("off");
+  });
 });

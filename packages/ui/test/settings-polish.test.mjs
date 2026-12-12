@@ -127,3 +127,12 @@ describe("Your PCs", () => {
     expect(rule("shell.css", '.fp-brand-btn[aria-current="page"]').background).toBe("var(--sel)");
   });
 });
+
+describe("Your PCs' health rings", () => {
+  it("fill once as the list opens, a row after another, and not under reduced motion", () => {
+    const d = moving("pages/web.css").get(':root:not([data-motion="reduce"]) .pcl-health .vl');
+    expect(d?.animation).toMatch(/^pcl-ring-in 400ms var\(--ease-out\) calc\(var\(--i, 0\) \* 40ms\)/);
+    expect(rule("pages/web.css", '.pcl-health[data-level="off"] .vl').stroke).toBe("var(--data-quiet)");
+    expect(rule("pages/web.css", '.pcl-health[data-level="look"] .vl').stroke).toBe("var(--look)");
+  });
+});
