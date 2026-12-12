@@ -174,6 +174,17 @@ describe("Settings", () => {
     expect(line.closest(".set-top")).toBe(within(notes).getByRole("heading", { level: 2, name: "Notifications" }).parentElement);
   });
 
+  // The live reading in the Units line ticks (79°C, 77°C, 76°C) and rewrapped the words around it at narrow widths.
+  it("gives the live temperature in Units figures of one width, so the line holds still as it changes", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    await open("settings");
+    const units = within(await section("Units"));
+    const reading = units.getByText(/^\d+°C$/);
+    expect(reading.classList.contains("num")).toBe(true);
+    expect(reading.parentElement!.textContent).toMatch(/is at \d+°C right now\. Saved on this device\.$/);
+  });
+
   it("has a Notifications section with a switch for each kind of alert, found by searching for alerts", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
