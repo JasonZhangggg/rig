@@ -208,4 +208,13 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect((card.calls.at(-1)?.[1] as string[])[0]).toMatch(/^power-/);
     expect(card.calls.some(([n]) => n === "setFans")).toBe(true);
   });
+
+  it("gives the card's heat in the unit picked", async () => {
+    localStorage.setItem("rig.tempUnit", "f");
+    await openCard();
+    const core = group("Now").querySelector(".bu-cell")!;
+    expect(core.getAttribute("aria-label")).toMatch(/^Core: \d+°F, /);
+    // A graphics card's core in °F runs past 100; the Celsius number would stay under it.
+    expect(Number(/(\d+)°/.exec(core.textContent!)![1])).toBeGreaterThan(100);
+  });
 });

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { cardLive, outputKindName, type CardLive, type CardUse, type GpuPorts as Ports, type OutputState, type gpuPowerOptions } from "@rig/core";
 import { gpuStage, useCard, useGpuPointed } from "./gpuStage";
 import { CardModel, layoutName } from "./CardPick";
-import { useApp, useMachineWord } from "../../state";
+import { useApp, useMachineWord, useTemp } from "../../state";
 import { heatLevel } from "../../heat";
 import { useTip } from "../../components/Tip";
 import { Fold, revealRow } from "../board/BoardUsage";
@@ -192,6 +192,7 @@ const rpm = (n: number) => n.toLocaleString("en-US");
  */
 function Live({ live, fold }: { live: CardLive; fold: FoldState }) {
   const t = useTip();
+  const temp = useTemp();
   const { temps, fans, power, link } = live;
   if (!temps.length && !fans.length && !power && !link) return null;
   const levels = temps.map((x) => heatLevel(x.temp, x.limit));
@@ -209,9 +210,9 @@ function Live({ live, fold }: { live: CardLive; fold: FoldState }) {
             const tip = t.on({ title: x.label, note: warmWords(levels[i]) });
             return (
               <span key={x.key} tabIndex={0} className={`bu-cell is-heat is-static${levels[i] >= 0.5 ? " is-warm" : ""}`}
-                aria-label={`${x.label}: ${x.temp}°C, ${warmWords(levels[i]).toLowerCase()}`}
+                aria-label={`${x.label}: ${temp(x.temp)}, ${warmWords(levels[i]).toLowerCase()}`}
                 onPointerEnter={tip.onPointerEnter} onPointerLeave={tip.onPointerLeave} onPointerDown={tip.onPointerDown} onFocus={tip.onFocus} onBlur={tip.onBlur}>
-                {x.short} <span className="num">{x.temp}°</span>
+                {x.short} <span className="num">{temp(x.temp, { mark: "degree" })}</span>
               </span>
             );
           })}
