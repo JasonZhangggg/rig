@@ -683,7 +683,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         var made = Make(person, verdict.Admin, dir, id, step, check.Held, RunRules.TimeoutMs(verdict.Commands, "run", RunTimeoutMs), winget);
 
         var guardedAfter = watch.Read();
-        var hits = Sentinels.Differences(guarded, guardedAfter, touches, moving);
+        var watched = Sentinels.Allowed(touches, step is CommandStep { Cmd: var stepCmd } ? $"{stepCmd.Run}\n{stepCmd.Undo}" : null);
+        var hits = Sentinels.Differences(guarded, guardedAfter, watched, moving);
         // What an installer is expected to add (the rules' `expects`) is listed on the result, not put back; any other hit rolls it back.
         var expects = TestOnlyExpects ?? RunRules.Expects(verdict.Commands, "run");
         bool installs = TestOnlyExpects != null || RunRules.Installs(verdict.Commands);
@@ -737,7 +738,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                 else if (stopped) left.Add("what Rig set in the app: you pressed Stop, so Rig left its window alone. Check it there");
                 else if (Ask(person, "undo", undoing, check.Held, made.Back) is { Ok: false } stuck) left.Add($"Rig's own way back didn't finish ({stuck.Error.TrimEnd('.')})");
                 guardedAfter = watch.Read();
-                hits = Sentinels.Differences(guarded, guardedAfter, touches, moving);
+                hits = Sentinels.Differences(guarded, guardedAfter, watched, moving);
             }
             else
             {
@@ -751,7 +752,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                     if (!ran.Ok) left.Add($"the app may still be installed: its undo {(ran.TimedOut ? "didn't finish" : $"stopped with an error: {ran.Printed.Split('\n')[0].Trim()}")}");
                     guardedAfter = watch.Read();
                 }
-                hits = Sentinels.Differences(guarded, guardedAfter, touches, moving);
+                hits = Sentinels.Differences(guarded, guardedAfter, watched, moving);
                 // With the app still changed, or with no way to tell (a read or the installer that didn't finish), what its installer
                 // was expected to change stays and is listed.
                 if (installs && (changed || unsure || made.TimedOut) && !undone)
@@ -763,7 +764,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                 }
             }
             for (int i = 0; i < touches.Count; i++) PutBack(states, touches[i], before[i], Path.Combine(dir, $"{i}.bin"), left);
-            if (hits.Count > 0) left.AddRange(GuardBack(watch, guarded, guardedAfter, hits, touches, moving, verdict.Admin));
+            if (hits.Count > 0) left.AddRange(GuardBack(watch, guarded, guardedAfter, hits, watched, moving, verdict.Admin));
             left.AddRange(NotBack(states, touches, before));
             store.DropRecord(id);
             var rolled = new JsonObject
@@ -963,12 +964,13 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             var guardedAfter = watch.Read();
             // What an uninstall is expected to take away with the app (the rules' `expects`) stays as it left it, and is listed.
             var expects = RunRules.Expects(check?.Verdict.Commands ?? [], "undo");
-            var all = Sentinels.Differences(guarded, guardedAfter, touches, moving);
+            var watched = Sentinels.Allowed(touches, step is CommandStep { Cmd: var stepCmd } ? $"{stepCmd.Run}\n{stepCmd.Undo}" : null);
+            var all = Sentinels.Differences(guarded, guardedAfter, watched, moving);
             var hits = all.Where(h => !expects.Contains(h.Sentinel)).ToList();
             left.AddRange(Sentinels.Hits(guarded, guardedAfter, all.Except(hits).ToList()).Select(h => $"the uninstall also changed {Sentinels.Words(h.Sentinel)}: {h.After}"));
             if (hits.Count > 0)
             {
-                var notBack = GuardBack(watch, guarded, guardedAfter, hits, touches, moving, admin).ToList();
+                var notBack = GuardBack(watch, guarded, guardedAfter, hits, watched, moving, admin).ToList();
                 foreach (var h in Sentinels.Hits(guarded, guardedAfter, hits)) left.Add($"the undo changed a protected place ({Sentinels.Words(h.Sentinel)}), so Rig put it back");
                 failed.AddRange(notBack);
             }

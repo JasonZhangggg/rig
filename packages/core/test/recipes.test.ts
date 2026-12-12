@@ -103,7 +103,7 @@ describe("Rig's recipes", () => {
     const by = (id: string) => RECIPES.find((r) => r.id === id)!;
     expect(takesEffectWords(by("storageSense"))).toBe("Takes effect now.");
     expect(takesEffectWords(by("darkMode"))).toBe("Takes effect after you sign out and back in.");
-    expect(takesEffectWords(by("sysMain"))).toBe("Takes effect after you restart the PC.");
+    expect(takesEffectWords(by("sysMain"))).toBe("Takes effect after a restart.");
     expect(takesEffectWords(by("explorerOpensTo"))).toBe("Takes effect once you close File Explorer and open it again.");
     expect(takesEffectWords(by("fileExtensions"))).toBe("Takes effect after you sign out and back in.");
     expect(stepsTitle([recipe("fileExtensions", { state: "show" })])).toBe("Shows file extensions, like .txt, on file names in File Explorer");

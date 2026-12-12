@@ -26,7 +26,8 @@ export const KEPT_TASK_FOLDERS = [
 export function taskParts(path: unknown): { folder: string; name: string } | null {
   if (typeof path !== "string" || path.length > 260 || !plain(path) || path !== path.trim() || /[*?[\]"`$<>|/]/.test(path) || path.includes("\\\\")) return null;
   const m = /^(\\(?:[^\\]+\\)*)([^\\]+)$/.exec(path);
-  if (!m || m[2] !== m[2].trim() || m[2].endsWith(".")) return null;
+  // A . or .. folder could reach a task in a folder Rig keeps on.
+  if (!m || m[2] !== m[2].trim() || m[2].endsWith(".") || m[1].split("\\").some((p) => p === "." || p === "..")) return null;
   return { folder: m[1], name: m[2] };
 }
 
