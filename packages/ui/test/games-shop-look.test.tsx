@@ -52,6 +52,17 @@ describe("a game's heat", () => {
   });
 });
 
+describe("a game's head", () => {
+  // Beside Week and Month, a plain "Ask about this game" read as a third choice of range.
+  it("sets Ask about this game apart from the range, with a speech mark and room before it", async () => {
+    await show("games/cyberpunk-2077");
+    const ask = await screen.findByRole("button", { name: "Ask about this game" }, { timeout: 3000 });
+    expect(ask.querySelector("svg")).toBeTruthy();
+    expect(computed(ask.parentElement!, "gap")).toBe("10px 16px");
+    expect(computed(document.querySelector(".gm-status")!, "text-wrap")).toBe("pretty");
+  });
+});
+
 describe("a game's settings to try", () => {
   // In dark both frame rate bars were the same grey, and "Worst moments" broke onto two lines.
   it("draws now and tuned in two colours, the tuned one in the highlight, with each name on one line", async () => {

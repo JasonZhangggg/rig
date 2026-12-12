@@ -56,8 +56,9 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
         </div>
         <div className="gm-actions">
           {range}
-          {/* Filled only when there are no settings to try, whose How to set these is then the next step. */}
-          <button type="button" className={`btn${tuning?.settings.length ? "" : " primary"}`} onClick={() => ask(question)}>Ask about this game</button>
+          {/* Filled only when there are no settings to try, whose How to set these is then the next step. Its speech
+              mark and the space before it keep it from reading as a third choice beside Week and Month. */}
+          <button type="button" className={`btn gm-ask${tuning?.settings.length ? "" : " primary"}`} onClick={() => ask(question)}><Icon d="M4 5h12v8H9l-4 3v-3H4z" />Ask about this game</button>
         </div>
       </div>
 
