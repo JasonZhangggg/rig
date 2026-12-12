@@ -5,7 +5,7 @@ import { focusSection, groupLabel, type SettingsSectionDef } from "./sections";
 
 /**
  * The sidebar while Settings is open: its sections under small labels, the one in view marked with the grey fill a
- * picked page has. Picking one jumps Settings straight to it.
+ * picked page has. Clicking one scrolls Settings to it; Enter or Space jumps straight there.
  */
 export function SettingsNav({ pick = (go) => go() }: { pick?: (go: () => void) => void }) {
   const word = useMachineWord();
@@ -23,7 +23,7 @@ export function SettingsNav({ pick = (go) => go() }: { pick?: (go: () => void) =
         <div key={list[0].id} className={`fp-group${label ? "" : " bare"}`}>
           {label && <div className="fp-label">{label}</div>}
           {list.map((s) => (
-            <button key={s.id} type="button" className="fp-item" aria-current={here === s.id ? "location" : undefined} onClick={() => pick(() => focusSection(s.id))}>
+            <button key={s.id} type="button" className="fp-item" aria-current={here === s.id ? "location" : undefined} onClick={(e) => { const glide = e.detail > 0; pick(() => focusSection(s.id, glide)); }}>
               <Icon d={s.icon} /><span>{s.title}</span>
             </button>
           ))}

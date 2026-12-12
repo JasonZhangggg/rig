@@ -9,15 +9,27 @@
 /* The board covers its column whatever its shape (--tall is the drawing's height over its width: rows x 1.09 / cols x 0.602). */
 .signin-ink { --tall: 1.195; position: absolute; left: 50%; top: 50%; width: max(100%, 100dvh / var(--tall)); translate: -50% -50%; }
 
-.signin-form { display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: center; gap: 24px; padding: 48px max(24px, env(safe-area-inset-right, 0px)) 28px max(24px, env(safe-area-inset-left, 0px)); }
+/* The form starts at a fixed height rather than in the middle, so a row that comes or goes (Name when creating an
+   account, an error, Approving…) grows the box downward and never moves the title or the field under the pointer. */
+.signin-form { display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: start; gap: 24px; padding: 48px max(24px, env(safe-area-inset-right, 0px)) 28px max(24px, env(safe-area-inset-left, 0px)); }
 /* One narrow column: the lead line, the fields, one primary button, then the quiet ways around it. */
-.signin-box { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 12px; }
+.signin-box { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 12px; margin-top: clamp(0px, calc(24dvh - 8px), 220px); }
 .signin-box h1 { margin-bottom: 4px; font: var(--t-lead); letter-spacing: -.01em; }
 .signin-box > .muted { margin: -8px 0 6px; font-size: 13px; line-height: 1.5; }
 .signin-box .input { width: 100%; height: 40px; }
 .signin-small { font-size: 13px; }
+/* Show or Hide sits inside the password field's right edge, a quiet word the full height of the field. */
+.signin-pass { position: relative; }
+.signin-box .signin-pass .input { padding-right: 64px; }
+.signin-show { position: absolute; top: 4px; right: 4px; bottom: 4px; min-width: 52px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
+.signin-show:active { background: var(--sel); }
+@media (hover: hover) and (pointer: fine) { .signin-show:hover { background: var(--hover); color: var(--text); } }
 .signin-form .btn { width: 100%; height: 40px; }
-@media (max-width: 760px), (pointer: coarse) { .signin-box .input, .signin-form .btn { height: 44px; } }
+@media (max-width: 760px), (pointer: coarse) {
+  .signin-box .input, .signin-form .btn { height: 44px; }
+  /* Under a finger Show is a full 44px tap: the field's own height, at its edge. */
+  .signin-show { top: 0; right: 0; bottom: 0; min-width: 60px; }
+}
 .signin-code { padding: 14px 12px; border: 0; border-radius: var(--r); background: var(--surface-2); font-size: 24px; font-weight: 500; letter-spacing: .18em; text-align: center; user-select: all; }
 /* While the browser approves: a calm pulse, the same as the AI setup's while it waits for Claude. */
 .signin-wait { display: flex; align-items: center; gap: 9px; color: var(--text-2); font-size: 13px; font-weight: 500; }
@@ -25,6 +37,14 @@
 .signin-wait i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: signin-pulse 2.4s var(--ease-out) infinite; }
 @keyframes signin-pulse { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
 @media (prefers-reduced-motion: reduce) { .signin-wait i::after { animation: none; } }
+/* What happened arrives with a little motion: an error eases down into its place, and a PC's sign-in, once answered,
+   settles in as a new box. Busy words on a button just change. */
+@keyframes signin-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes signin-land { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .signin-box .callout { animation: signin-in 180ms var(--ease-out) backwards; }
+  :root:not([data-motion="reduce"]) .signin-box.signin-done { animation: signin-land 220ms var(--ease-out) backwards; }
+}
 .signin-url { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .signin-url a { color: var(--text-2); font-weight: 500; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .signin-form .signin-url .btn { width: auto; height: 32px; flex: none; }
@@ -47,5 +67,6 @@
   .signin-art .brand { top: 18px; left: 20px; }
   .signin-ink { width: 100%; translate: -50% -44%; }
   .signin-form { padding-top: 32px; }
+  .signin-box { margin-top: 0; }
 }
 :root:has(.signin) { scrollbar-gutter: auto; }

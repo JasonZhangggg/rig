@@ -1,0 +1,105 @@
+// A part shown alone on its page fills the 3D card and sits in its middle. It used to be framed by the sphere around it,
+// which left a cooler, a pair of fans or a drive small and off to one side of a big card: the camera stopped well short,
+// and the picture kept the shift that puts the whole PC in its box.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as ThreeModule from "three";
+
+// A renderer without WebGL that keeps the last scene and camera it drew, so the test can see where the part lands.
+const gl = vi.hoisted(() => ({ last: null as null | { scene: unknown; camera: unknown } }));
+vi.mock("three", async (real) => {
+  const THREE = await real<typeof ThreeModule>();
+  class FakeRenderer {
+    domElement = document.createElement("canvas");
+    shadowMap = { enabled: false, autoUpdate: true, needsUpdate: false, type: 0 };
+    info = { render: { triangles: 0, calls: 0 }, autoReset: true, reset() {} };
+    debug = { checkShaderErrors: false };
+    constructor() { return new Proxy(this, { get: (t, k) => (k in t ? t[k as keyof FakeRenderer] : () => {}) }); }
+    render(scene: ThreeModule.Scene, camera: ThreeModule.Camera) {
+      if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
+      if (camera.parent === null && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();
+      gl.last = { scene, camera };
+    }
+  }
+  class FakePMREM { fromScene() { return { texture: new THREE.Texture() }; } dispose() {} }
+  return { ...THREE, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePMREM };
+});
+vi.mock("../src/styles/index.css", () => ({}));
+
+const THREE = await import("three");
+const { createScene } = await import("../src/scene");
+const { DemoClient } = await import("@rig/core/demo");
+const { sceneTheme } = await import("../src/themes");
+const [atlas] = await new DemoClient().machines();
+
+const clock = { now: 1000, id: 0, queue: new Map<number, FrameRequestCallback>() };
+function advance(ms: number) {
+  for (const end = clock.now + ms; clock.now < end;) {
+    clock.now = Math.min(end, clock.now + 16);
+    window.dispatchEvent(new Event("pointermove"));
+    const due = [...clock.queue.values()];
+    clock.queue.clear();
+    for (const f of due) f(clock.now);
+  }
+}
+// The 3D card on a part's page at 1440 by 900: 645 by 420.
+const W = 645, H = 420;
+let host: HTMLElement;
+beforeEach(() => {
+  vi.spyOn(performance, "now").mockImplementation(() => clock.now);
+  vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => { clock.queue.set(++clock.id, f); return clock.id; });
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => { clock.queue.delete(id); });
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  Object.defineProperty(document, "hidden", { value: false, configurable: true });
+  host = document.createElement("div");
+  Object.defineProperties(host, { clientWidth: { value: W }, clientHeight: { value: H } });
+  document.body.appendChild(host);
+});
+afterEach(() => { host.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+/** Where the part shown alone is drawn on the card once the camera has arrived, in px. */
+function drawnAt(part: string) {
+  const view = createScene(host);
+  view.setPC(atlas, sceneTheme);
+  advance(200);
+  view.select(part);
+  advance(3000);
+  const { scene, camera } = gl.last as { scene: ThreeModule.Scene; camera: ThreeModule.PerspectiveCamera };
+  const shown = (o: ThreeModule.Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const box = new THREE.Box3(), p = new THREE.Vector3();
+  scene.traverse((o) => {
+    const m = o as ThreeModule.Mesh;
+    if (!m.isMesh || (m as ThreeModule.InstancedMesh).isInstancedMesh || !shown(m)) return;
+    const mat = m.material as ThreeModule.Material;
+    if (mat.transparent && mat.opacity < 0.05) return;
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    box.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);
+    for (let i = 0; i < 8; i++) {
+      p.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
+      const x = (p.x + 1) / 2 * W, y = (1 - p.y) / 2 * H;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+  });
+  view.dispose();
+  return { x0, y0, x1, y1 };
+}
+
+describe("a part shown alone", () => {
+  for (const part of ["cpu", "fans", "ssd", "ram", "psu", "gpu"]) {
+    it(`fills the card and sits in its middle: ${part}`, () => {
+      const o = drawnAt(part);
+      // Across its longer way on the card, the part takes most of it, with a margin all round.
+      const fill = Math.max((o.x1 - o.x0) / W, (o.y1 - o.y0) / H);
+      expect(fill).toBeGreaterThan(0.6);
+      expect(o.x0).toBeGreaterThanOrEqual(0);
+      expect(o.y0).toBeGreaterThanOrEqual(0);
+      expect(o.x1).toBeLessThanOrEqual(W);
+      expect(o.y1).toBeLessThanOrEqual(H);
+      // Its middle is the card's middle, give or take a few percent.
+      expect(Math.abs((o.x0 + o.x1) / 2 - W / 2)).toBeLessThan(W * 0.05);
+      expect(Math.abs((o.y0 + o.y1) / 2 - H / 2)).toBeLessThan(H * 0.05);
+    });
+  }
+});

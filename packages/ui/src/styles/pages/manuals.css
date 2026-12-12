@@ -1,7 +1,9 @@
 /* ---------- Manuals: on each part in My PC, and the viewer ---------- */
-.mn-hits { list-style: none; margin: 0 -8px; padding: 0; }
-.mn-hit { width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 10px 8px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.mn-hits li:first-child .mn-hit { border-top-color: transparent; }
+/* The rows reach past the column only for their hover background; the lines between them keep to the column. */
+.mn-hits { --bleed: 8px; list-style: none; margin: 0 calc(-1 * var(--bleed)); padding: 0; }
+.mn-hits li { position: relative; }
+.mn-hits li + li::before { content: ""; position: absolute; top: 0; left: var(--bleed); right: var(--bleed); border-top: 1px solid var(--line); }
+.mn-hit { width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 10px var(--bleed); border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .mn-hit:hover { border-radius: var(--r-sm); background: var(--hover); } }
 .mn-hit-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .mn-hit-top b { font-weight: 500; }
@@ -73,8 +75,8 @@
 .mv-find input { width: 100%; height: 36px; padding: 0 10px; border: 0; border-radius: var(--r-sm); outline: none; background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; }
 .mv-find input:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .mv-find { display: flex; flex-direction: column; gap: 8px; }
-.mv-find .mn-hits { margin: 0 -6px; }
-.mv-find .mn-hit { padding: 8px 6px; font-size: 12px; }
+.mv-find .mn-hits { --bleed: 6px; }
+.mv-find .mn-hit { padding-block: 8px; font-size: 12px; }
 .mv-none { font-size: 13px; }
 .mv-rail-h { padding: 6px 4px 0; }
 .mv-diagrams { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -205,7 +207,15 @@
 .safety-verdict.is-look::before { background: var(--look); }
 .safety-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
 .safety-foot p { margin: 0; font-size: 13px; }
+/* The quiet Ask, in ink with the chat's mark, its words lined up with the rows above. */
 .safety-ask { margin-left: calc(-1 * var(--hang)); }
+.safety-ask svg { width: 16px; height: 16px; }
+/* Each row's state as a dot beside its title: green when fine, terracotta when it needs a look, an empty ring when Rig
+   couldn't read it. Unlike a timeline, nothing joins them: they are four separate things. */
+.safety .rows > .row { padding-left: 20px; }
+.safety .rows > .row::before { content: ""; position: absolute; top: 20px; left: 0; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; background: var(--good-mark); }
+.safety .rows > .row.mark-look::before { background: var(--look); }
+.safety .rows > .row.mark-hollow::before { border: 1.5px solid var(--text-3); background: transparent; }
 
 /* ---------- Manuals tab ----------
    The Manuals title and the search on one line; the pages that match open under them, above the list. */

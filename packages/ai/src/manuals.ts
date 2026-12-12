@@ -1,6 +1,7 @@
 // Manuals: finding a part's official manual on its maker's site, and the pages of read manuals that the chat quotes.
 
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
+import { loadSdk, sdkError } from "./sdk";
 import { addressProblem, makerDomains, manualKinds, type ManualTarget } from "@rig/core";
 import { MODEL, type Streamer } from "./chat";
 
@@ -79,6 +80,7 @@ export function manualQuestion(t: ManualTarget): string {
 export async function findManualAddress(
   client: Streamer, t: ManualTarget, opts: { signal?: AbortSignal; check?: (c: ManualCandidate) => Promise<string | null> } = {},
 ): Promise<ManualCandidate | null> {
+  await loadSdk();
   const check = opts.check ?? (async (c: ManualCandidate) => addressProblem(t.maker, c.url));
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: manualQuestion(t) }];
 
@@ -97,7 +99,7 @@ export async function findManualAddress(
     for await (const _ of stream) { /* nothing streams to the person; wait for the whole message */ }
     let msg: Anthropic.Beta.BetaMessage;
     try { msg = await stream.finalMessage(); } catch (e) {
-      if (e instanceof Anthropic.APIError) throw e;
+      if (sdkError(e, "APIError")) throw e;
       continue; // a tool input that couldn't be parsed, or a dropped connection: ask again
     }
 

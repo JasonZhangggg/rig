@@ -4,8 +4,8 @@ import { ChartNote } from "../../chart";
 import { Icon } from "../../components/common";
 import { useActions, useAppSelector, useData, useHistory, useHistoryRead, useStillPC, useUI } from "../../state";
 import { useOpenLog } from "../Logs";
-import { LogsHead, ViewRecord } from "./Head";
-import { AllSensors, type Band, type ChartMark } from "./Lanes";
+import { LogsHead } from "./Head";
+import { AllSensors, type Band } from "./Lanes";
 import { LoadFailed } from "./LoadFailed";
 import { WeekStory } from "./Story";
 import { clock, dayName, isPhone } from "./words";
@@ -174,8 +174,8 @@ function ReadingsView() {
     return k < 0 ? null : () => { setSpan("day"); setPick(k); };
   };
   const looks = isLive(span) ? [] : looksIn(data.recordings, from, to);
+  // Each closer look is drawn once, as its stretch: a line at the moment it was asked for would sit a few pixels away.
   const bands: Band[] = looks.map((l) => ({ from: l.startedAt!, to: l.finishedAt ?? l.startedAt!, kind: "look" }));
-  const marks: ChartMark[] = looks.map((l) => ({ t: Date.parse(l.createdAt), look: true }));
   const live = isLive(span) && !!shown.live;
 
   return (
@@ -188,24 +188,29 @@ function ReadingsView() {
             <button type="button" className={`rd-live${span === "5m" ? " on" : ""}`} aria-pressed={span === "5m"} onClick={() => pickSpan("5m")}>Now</button>
             {spanWords.map(([k, word]) => <button key={k} type="button" aria-pressed={span === k} onClick={() => pickSpan(k)}>{word}</button>)}
           </div>
-          {span === "week" && (
-            <button type="button" className="switch rd-all" role="switch" aria-checked={allSensors} onClick={() => setAllSensors(!allSensors)}>
-              <span><b>All sensors</b></span><i />
-            </button>
-          )}
-          <ViewRecord />
+          {/* The week's switch keeps its place on every stretch, hidden where it doesn't apply, so on a phone, where it
+              takes a row of its own, nothing under it moves as you change how far back. */}
+          <button type="button" className={`switch rd-all${span === "week" ? "" : " rd-all-off"}`} role="switch" aria-checked={allSensors} aria-hidden={span === "week" ? undefined : true} tabIndex={span === "week" ? undefined : -1} onClick={() => setAllSensors(!allSensors)}>
+            <span><b>All sensors</b></span><i />
+          </button>
         </div>
-        {!story && <div className="rc-day rd-head">
-          {dayInfo && <button type="button" className="btn ghost sm icon" aria-label="Day before" disabled={pick >= days.length - 1} onClick={() => setPick(pick + 1)}><Icon d="M12 4 6 10l6 6" /></button>}
-          <h2 id="rd-h" className={`rc-day-name${dayInfo ? "" : " alone"}`}>{shown.title}</h2>
-          {dayInfo && <button type="button" className="btn ghost sm icon" aria-label="Day after" disabled={pick <= 0} onClick={() => setPick(pick - 1)}><Icon d="M8 4l6 6-6 6" /></button>}
+        {/* The stretch's name, with a day's arrows before it so neither moves as the name changes length, and where the
+            readings came from. One height on every stretch, so the chart under it stays put. */}
+        {!story && <div className="rd-head">
+          {dayInfo && (
+            <span className="rd-days">
+              <button type="button" className="btn ghost sm icon" aria-label="Day before" disabled={pick >= days.length - 1} onClick={() => setPick(pick + 1)}><Icon d="M12 4 6 10l6 6" /></button>
+              <button type="button" className="btn ghost sm icon" aria-label="Day after" disabled={pick <= 0} onClick={() => setPick(pick - 1)}><Icon d="M8 4l6 6-6 6" /></button>
+            </span>
+          )}
+          <h2 id="rd-h" className="rd-name">{shown.title}</h2>
           <span className="rd-source">
             {isLive(span) && !live && <span className="lv-badge">Offline</span>}
             {shown.source && <span className="faint" aria-live="off">{shown.source}</span>}
           </span>
         </div>}
         {story ? <WeekStory openDay={openDay} /> : shown.failed ? <LoadFailed what="the readings" onRetry={shown.failed} /> : !shown.r ? <ChartNote>{shown.empty ?? "Nothing to show."}</ChartNote>
-          : <AllSensors startPart={at?.part} onAskFans={isLive(span) ? undefined : () => ask(`Why were my fans loud ${shown.title.replace(/^Last/, "last").replace(/^(?!last)/, "on ")}?`, { fresh: true })} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} marks={marks} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
+          : <AllSensors startPart={at?.part} onAskFans={isLive(span) ? undefined : () => ask(`Why were my fans loud ${shown.title.replace(/^Last/, "last").replace(/^(?!last)/, "on ")}?`, { fresh: true })} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} stretch={`${span}|${dayInfo?.id ?? ""}`} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
         {!story && shown.r && shown.note && <p className="faint lv-since">{shown.note}</p>}
       </section>
     </div>

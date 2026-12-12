@@ -67,10 +67,15 @@ export function ReadCompare({ before, after, pcName }: { before: string; after: 
   );
 }
 
+/** A path or key split after each separator, so a narrow column wraps it between folders, not inside a name. */
+function breakable(text: string): ReactNode[] {
+  return text.split(/(?<=[\\/›])/).flatMap((part, i) => (i ? [<wbr key={i} />, part] : [part]));
+}
+
 /** Text that came from Claude, shown as code and cut short, with the whole of it on hover. */
 export function Claim({ text, max = 48, className = "" }: { text: string; max?: number; className?: string }) {
   const short = clip(text, max);
-  return <code className={`cc-claim ${className}`.trim()} title={short !== text ? text : undefined}>{short}</code>;
+  return <code className={`cc-claim ${className}`.trim()} title={short !== text ? text : undefined}>{breakable(short)}</code>;
 }
 
 /** Commands Rig's checker found, in its words. */

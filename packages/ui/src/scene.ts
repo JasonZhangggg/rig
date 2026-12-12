@@ -29,6 +29,16 @@ export interface SceneTheme {
   /** Light strips, fan rings and the turntable rim. Without it they take the PC's own accent. */
   accent?: string;
   hemi: number; key: number; rim: number; rimColor?: string; exposure?: number;
+  /**
+   * A light along the silhouettes of dark parts, the way a studio lights a black product, so they stand off a dark page
+   * (0 to 1; in rimColor). Light parts don't take it.
+   */
+  edgeLight?: number;
+  /**
+   * How light black is drawn, as a share of white (linear): near-black parts (memory, fans, chips) are drawn this much
+   * lighter, lighter parts less and white not at all, so the light has something to catch and their shading shows.
+   */
+  blackLevel?: number;
   /** Let the page show through behind the model; only a soft shadow stays on the floor. */
   transparent?: boolean;
   /** Strength of the soft shadow under the PC (0 to 1). */
@@ -81,6 +91,8 @@ export interface PCScene {
 type Vec3 = [number, number, number];
 interface Entry { obj: THREE.Object3D; partId: string; fadeWhenExploded?: boolean }
 interface Label { anchor: THREE.Object3D; hidden: boolean }
+/** Shapes with no depth, which need no outline. */
+const FLAT = new Set(["PlaneGeometry", "CircleGeometry", "RingGeometry", "ShapeGeometry"]);
 /** The camera's vertical field of view on a landscape stage, in degrees. */
 const BASE_FOV = 32;
 
@@ -145,6 +157,8 @@ export function createScene(
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // Shadows change only when parts move, so they're drawn again only then, not on every frame of a spinning fan.
   renderer.shadowMap.autoUpdate = false;
+  // stats() counts a whole frame, not only the outline pass drawn last.
+  renderer.info.autoReset = false;
   container.appendChild(renderer.domElement);
   const outlined = new OutlineEffect(renderer, { defaultThickness: 0.004, defaultKeepAlive: false });
 
@@ -308,6 +322,27 @@ export function createScene(
     t.needsUpdate = true;
     return t;
   })();
+  // The edge light (SceneTheme.edgeLight): one pair of values every ink material reads, so a new theme needs no rebuild of
+  // the shaders. It lights only where a surface turns nearly edge-on to the camera (a rounded edge, a silhouette), not a
+  // face seen at a slant, and fades out on parts lighter than mid grey. The black level (SceneTheme.blackLevel) rides
+  // along in the same values.
+  const edgeU = { edgeColor: { value: new THREE.Color("#ffffff") }, edgeStrength: { value: 0 }, blackLevel: { value: 0 } };
+  function edgeLit(m: THREE.MeshToonMaterial) {
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, edgeU);
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform vec3 edgeColor;\nuniform float edgeStrength;\nuniform float blackLevel;")
+        // A printed picture (a label, the laptop's screen) keeps its own blacks.
+        .replace("#include <color_fragment>", "#include <color_fragment>\n#ifndef USE_MAP\ndiffuseColor.rgb = mix(vec3(blackLevel), vec3(1.0), diffuseColor.rgb);\n#endif")
+        .replace("#include <opaque_fragment>", `{
+          float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+          float facing = saturate(dot(normal, normalize(vViewPosition)));
+          outgoingLight += edgeColor * edgeStrength * smoothstep(0.8, 1.0, 1.0 - facing) * (1.0 - smoothstep(0.04, 0.3, lum));
+        }
+        #include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => "rig-edge";
+  }
   function M(color: THREE.ColorRepresentation, o: MatOpts = {}): THREE.Material {
     const op = o.op ?? 1;
     let m: THREE.MeshStandardMaterial | THREE.MeshToonMaterial;
@@ -316,6 +351,7 @@ export function createScene(
       m.userData.outlineParameters = { visible: false };
     } else {
       m = new THREE.MeshToonMaterial({ color, gradientMap: toonRamp, transparent: op < 1 || !!o.cutout, opacity: op, depthWrite: op >= 0.5 && !o.cutout, side: o.side ?? THREE.FrontSide });
+      edgeLit(m);
       if (o.map) m.map = o.map;
       if (o.alphaMap) { m.alphaMap = o.alphaMap; m.alphaTest = 0.5; m.transparent = false; m.depthWrite = true; }
       if (o.cutout) { m.alphaTest = 0.04; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; m.userData.cutout = true; }
@@ -788,6 +824,9 @@ export function createScene(
     toonRamp.image.data.set([shadeLo, shadeMid, 255]);
     toonRamp.needsUpdate = true;
     rim.color.set(th.rimColor ?? "#ffffff");
+    edgeU.edgeColor.value.set(th.rimColor ?? "#ffffff");
+    edgeU.edgeStrength.value = th.edgeLight ?? 0;
+    edgeU.blackLevel.value = th.blackLevel ?? 0;
     renderer.toneMappingExposure = (th.exposure ?? 1) * (th.finish === "real" ? 1.15 : 1);
     (shadowFloor.material as THREE.ShadowMaterial).opacity = (th.shadow ?? 0.3) * 0.55;
     framing = state.pc!.kind === "laptop" ? buildLaptop(state.pc!, th) : buildTower(state.pc!, th);
@@ -823,10 +862,19 @@ export function createScene(
     contact.position.set(mid.x, sy + 0.001, mid.z);
     (contact.material as THREE.MeshBasicMaterial).opacity = Math.min(0.9, (th.shadow ?? 0.3) * 1.5);
     contact.visible = !!th.transparent;
-    // Only the PC's own parts get outlines; the stage, shadows and halos stay clean.
+    // Only the PC's own parts get outlines; the stage, shadows and halos stay clean. A flat sheet (a printed label, a
+    // vent, the board's print) gets none either: its outline is the same sheet turned away from the camera, a draw call
+    // that shows nothing from the front and a dark patch from behind.
+    const flatOnly = new Map<THREE.Material, boolean>();
     scene.traverse((o) => {
-      if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (!m.userData?.outlineParameters) m.userData.outlineParameters = { visible: false };
+      if (!(o instanceof THREE.Mesh)) return;
+      const flat = FLAT.has(o.geometry.type);
+      for (const m of [o.material].flat()) {
+        if (!m.userData?.outlineParameters) m.userData.outlineParameters = { visible: false };
+        flatOnly.set(m, (flatOnly.get(m) ?? true) && flat);
+      }
     });
+    for (const [m, flat] of flatOnly) if (flat && m.userData.outlineParameters.visible !== false) m.userData.outlineParameters = { ...m.userData.outlineParameters, visible: false };
     keepPart(fade.kept);
     applyHighlights();
     applyExplode(true);
@@ -909,12 +957,12 @@ export function createScene(
 
   // The PC's outline on screen from a camera dist away along dir, over the whole of the slow sway.
   const _p = new THREE.Vector3(), _d = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  function footprint(dir: THREE.Vector3, dist: number, w: number, h: number, pts = fitPts) {
+  function footprint(dir: THREE.Vector3, dist: number, w: number, h: number, pts = fitPts, at = framing!.target) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     const sway = fit?.sway ?? SWAY;
     for (const a of [-sway, 0, sway]) {
-      fitCam.position.copy(framing!.target).addScaledVector(_d.copy(dir).applyAxisAngle(UP, a), dist);
-      fitCam.lookAt(framing!.target);
+      fitCam.position.copy(at).addScaledVector(_d.copy(dir).applyAxisAngle(UP, a), dist);
+      fitCam.lookAt(at);
       fitCam.updateMatrixWorld();
       for (const f of pts) {
         _p.copy(f.v).project(fitCam);
@@ -930,8 +978,11 @@ export function createScene(
     const wasFit = fitD > 0;
     if (!fit || !framing || !fitPts.length || !stageW) {
       fitD = fitDApart = 0;
-      camera.clearViewOffset();
-      if (wasFit && framing && !state.solo) { camAnim = null; camera.position.copy(wantPos(state.exploded)); }
+      pcOffset = [0, 0];
+      // A part shown alone keeps its own framing and shift (focusOn).
+      if (state.solo) return;
+      if (wasFit && framing) { camAnim = null; camera.position.copy(wantPos(state.exploded)); }
+      aimOffset(0, 0);
       return;
     }
     const w = stageW, h = stageH;
@@ -946,10 +997,11 @@ export function createScene(
     }
     fitD = dist;
     const ox = fit.l + (bw - (o.x1 - o.x0)) * fit.x - o.x0, oy = fit.t + (bh - (o.y1 - o.y0)) * fit.y - o.y0;
-    camera.setViewOffset(w, h, -ox, -oy, w, h);
+    pcOffset = [ox, oy];
     fitDApart = apartDistance(fitD * explodedRatio(), ox, oy, w, h);
     // A part shown alone keeps its own framing (focusOn).
     if (state.solo) return;
+    aimOffset(ox, oy);
     if (camAnim) camAnim.to = wantPos(state.exploded);
     else camera.position.sub(framing.target).setLength(state.exploded ? fitDApart : fitD).add(framing.target);
   }
@@ -982,11 +1034,27 @@ export function createScene(
   function frame(exploded: boolean, instant: boolean) {
     if (!framing) return;
     const want = wantPos(exploded);
-    if (instant) { controls.target.copy(framing.target); camera.position.copy(want); camAnim = null; }
-    else camAnim = { from: camera.position.clone(), to: want, t: 0, look: { from: controls.target.clone(), to: framing.target.clone() } };
+    if (instant) { controls.target.copy(framing.target); camera.position.copy(want); camAnim = null; setOffset(pcOffset); }
+    else camAnim = { from: camera.position.clone(), to: want, t: 0, look: { from: controls.target.clone(), to: framing.target.clone() }, view: { from: offset(), to: pcOffset } };
   }
-  /** A camera glide; speed is how much of it a second covers (1.4 unless given). */
-  let camAnim: { from: THREE.Vector3; to: THREE.Vector3; t: number; speed?: number; look?: { from: THREE.Vector3; to: THREE.Vector3 } } | null = null;
+  /** A camera glide; speed is how much of it a second covers (1.4 unless given). It carries the picture's shift too. */
+  let camAnim: { from: THREE.Vector3; to: THREE.Vector3; t: number; speed?: number; look?: { from: THREE.Vector3; to: THREE.Vector3 }; view?: { from: Offset; to: Offset } } | null = null;
+
+  // The picture's shift on the stage, in px (the camera's view offset): the PC's puts it in the page's box, a part shown
+  // alone has its own to sit in the middle of that box. A change of shift glides with the camera, never jumps.
+  type Offset = readonly [number, number];
+  /** The whole PC's shift, from the last fit. */
+  let pcOffset: Offset = [0, 0];
+  const offset = (): Offset => (camera.view?.enabled ? [-camera.view.offsetX, -camera.view.offsetY] : [0, 0]);
+  function setOffset([x, y]: Offset) {
+    if ((!x && !y) || !stageW || !stageH) camera.clearViewOffset();
+    else camera.setViewOffset(stageW, stageH, -x, -y, stageW, stageH);
+  }
+  /** Shifts the picture: along with the glide under way, or at once. */
+  function aimOffset(x: number, y: number) {
+    if (camAnim) camAnim.view = { from: offset(), to: [x, y] };
+    else setOffset([x, y]);
+  }
 
   // A picked part pulls the camera in until it fills most of the view, from the side you were already looking at.
   const _sphere = new THREE.Sphere();
@@ -999,7 +1067,7 @@ export function createScene(
     const alone = state.solo === id;
     if (alone) for (const e of mine) openUp(e.obj, 1);
     for (const e of mine) _box.union(_part.setFromObject(e.obj));
-    if (alone) applyOpen();
+    if (alone) { soloOutline(mine.map((e) => e.obj)); applyOpen(); }
     _box.getBoundingSphere(_sphere);
     let dir = camera.position.clone().sub(controls.target).normalize();
     // Alone, the part fills the stage by its own size, so a small drive shows as large as a graphics card;
@@ -1008,12 +1076,53 @@ export function createScene(
     // fly to that same view, so the close-up fades in over a picture that already matches it.
     const board = alone && id === "motherboard" && state.pc?.kind === "tower";
     if (board) dir = faceOn(_box, dir);
-    const dist = alone ? soloDistance(_sphere.radius, camera.fov, camera.aspect, board ? 0.88 : 1.3)
+    const solo = alone && !board ? soloFrame(_sphere, dir) : null;
+    const dist = solo ? solo.dist : alone ? soloDistance(_sphere.radius, camera.fov, camera.aspect, 0.88)
       : Math.min(Math.max(_sphere.radius, 0.45) / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2) * 1.6, camera.position.distanceTo(controls.target));
     controls.minDistance = alone ? Math.min(1, dist * 0.5) : 4;
     // Flying in to a part shown alone is quicker than other glides: it's the way into the part's page.
-    camAnim = { from: camera.position.clone(), to: _sphere.center.clone().addScaledVector(dir, dist), t: 0, speed: alone ? 2.2 : undefined, look: { from: controls.target.clone(), to: _sphere.center.clone() } };
+    camAnim = {
+      from: camera.position.clone(), to: _sphere.center.clone().addScaledVector(dir, dist), t: 0, speed: alone ? 2.2 : undefined,
+      look: { from: controls.target.clone(), to: _sphere.center.clone() }, view: solo ? { from: offset(), to: solo.offset } : undefined,
+    };
     wake();
+  }
+
+  /** How much of the page's box a part shown alone fills, across its longer way on screen: a margin of 12% each side. */
+  const SOLO_FILL = 0.76;
+  const soloPts: { v: THREE.Vector3; x: boolean; y: boolean }[] = [];
+  /** The part's outline to frame, opened up: the corners of each solid piece that shows, as the stage's own fit counts them. */
+  function soloOutline(objs: THREE.Object3D[]) {
+    soloPts.length = 0;
+    for (const obj of objs) {
+      obj.updateWorldMatrix(true, true);
+      obj.traverse((o) => {
+        if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh || !shown(o)) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        const b = _part.copy(o.geometry.boundingBox!).applyMatrix4(o.matrixWorld);
+        for (let i = 0; i < 8; i++) soloPts.push({ v: new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z), x: true, y: true });
+      });
+    }
+  }
+  /**
+   * A part shown alone, framed by its outline on screen rather than the sphere around it, which left a flat or long part
+   * small: the camera comes in until the part fills the page's box (--fit-inset) but for a margin, and the picture is
+   * shifted so the part sits in the box's middle. The camera still turns about the part's own centre.
+   */
+  function soloFrame(sphere: THREE.Sphere, dir: THREE.Vector3): { dist: number; offset: Offset } {
+    const w = stageW, h = stageH;
+    let dist = soloDistance(sphere.radius, camera.fov, camera.aspect, 1.3);
+    if (!w || !h || !soloPts.length) return { dist, offset: [0, 0] };
+    fitCam.fov = camera.fov; fitCam.aspect = w / h; fitCam.near = camera.near; fitCam.far = camera.far;
+    fitCam.updateProjectionMatrix();
+    const t = fit?.t ?? 0, r = fit?.r ?? 0, b = fit?.b ?? 0, l = fit?.l ?? 0;
+    const bw = Math.max(40, w - l - r), bh = Math.max(40, h - t - b);
+    let o = footprint(dir, dist, w, h, soloPts, sphere.center);
+    for (let i = 0; i < 4; i++) {
+      dist *= Math.max((o.x1 - o.x0) / (bw * SOLO_FILL), (o.y1 - o.y0) / (bh * SOLO_FILL));
+      o = footprint(dir, dist, w, h, soloPts, sphere.center);
+    }
+    return { dist, offset: [l + (bw - (o.x1 - o.x0)) / 2 - o.x0, t + (bh - (o.y1 - o.y0)) / 2 - o.y0] };
   }
 
   /** Straight at a flat part's face, from the side the camera is already on, a little from above. */
@@ -1184,16 +1293,22 @@ export function createScene(
   }
 
   // ---------- labels ----------
-  let labelFrame = 0;
-  const _a = new THREE.Vector3(), _l = new THREE.Vector3(), _s = new THREE.Vector3();
+  let labelFrame = 0, lookedAt = -Infinity;
+  const _a = new THREE.Vector3(), _l = new THREE.Vector3(), _s = new THREE.Vector3(), lookedFrom = new THREE.Vector3(Infinity, 0, 0);
   const occluder = new THREE.Raycaster();
+  /** The cards over the view, measured when the anchors are looked at again or a card changes size, not every frame. */
+  let clear: ReturnType<typeof clearBoxes>, clearStale = true;
 
   function layoutLabels() {
     const all = state.solo ? [] : Object.entries(state.labels);
     if (!stageW) return;
     const w = stageW, h = stageH;
-    // Every few frames, anchors behind something solid get a hollow dot.
-    const look = labelFrame++ % 6 === 0;
+    // Anchors behind something solid get a hollow dot. Finding them casts a ray through the PC for each, so it's done
+    // every few frames while the view moves a fair way, and otherwise about twice a second.
+    const since = labelFrame++ - lookedAt;
+    const look = since >= 12 || (since >= 3 && camera.position.distanceToSquared(lookedFrom) > 0.09);
+    if (look) { lookedAt = labelFrame - 1; lookedFrom.copy(camera.position); }
+    if (look || clearStale) { clear = clearBoxes(); clearStale = false; }
     const points: LabelPoint[] = [];
     for (const [id, l] of all) {
       l.anchor.getWorldPosition(_a);
@@ -1211,7 +1326,7 @@ export function createScene(
       const x = (_s.x + 1) / 2 * w, y = (1 - _s.y) / 2 * h;
       points.push({ id, x, y, behind: l.hidden, off: _s.z > 1 || x < -0.05 * w || x > 1.05 * w || y < -0.05 * h || y > 1.05 * h });
     }
-    labels.layout(points, { width: w, height: h, box: modelBox(w, h), hovered: state.hovered, selected: state.selected, foot, clear: clearBoxes() });
+    labels.layout(points, { width: w, height: h, box: modelBox(w, h), hovered: state.hovered, selected: state.selected, foot, clear });
     for (const f of watchers) f(points);
   }
   const watchers = new Set<(points: LabelPoint[]) => void>();
@@ -1223,7 +1338,7 @@ export function createScene(
   // Cards the page lays over the view (marked data-stage-clear), such as the picked issue, in the view's px. A card that
   // changes size, as when it pages to a longer one, lays the labels out again.
   let clearCards: HTMLElement[] = [];
-  const clearRO = new ResizeObserver(() => labelsChanged());
+  const clearRO = new ResizeObserver(() => { clearStale = true; labelsChanged(); });
   function clearBoxes() {
     const cards = [...container.closest(".stage-slot")?.parentElement?.querySelectorAll<HTMLElement>("[data-stage-clear]") ?? []];
     if (cards.length !== clearCards.length || cards.some((c, i) => c !== clearCards[i])) {
@@ -1257,6 +1372,11 @@ export function createScene(
     const w = container.clientWidth, h = container.clientHeight;
     // Parked off screen between pages it isn't drawn, so it keeps its size: resizing reallocates every buffer, twice per page change.
     if (!w || !h || container.closest(".stage-park")) return;
+    clearStale = true;
+    // A stage that can't zoom (Home's) is never looked at closely: one and a half pixels per CSS pixel are as sharp
+    // there, and a 4K screen draws a little over half the pixels it would at two.
+    const ratio = Math.min(window.devicePixelRatio, controls.enableZoom ? 2 : 1.5);
+    if (ratio !== renderer.getPixelRatio()) { renderer.setPixelRatio(ratio); stageW = 0; }
     if (w !== stageW || h !== stageH) {
       stageW = w; stageH = h;
       renderer.setSize(w, h, false);
@@ -1274,7 +1394,12 @@ export function createScene(
   ro.observe(container);
 
   let spin = false, spinT = 0, spinOff = 0, dragging = false;
-  controls.addEventListener("start", () => { dragging = true; spin = false; invalidate(); });
+  /** Which way the camera looked when the sway was held, so it can carry on if nothing has moved the view since. */
+  let heldAt: number | null = null;
+  /** The controls are catching up with the sway's own turn, not someone moving the view. */
+  let swayMove = false;
+  const azimuth = () => Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+  controls.addEventListener("start", () => { dragging = true; spin = false; heldAt = null; invalidate(); });
   const _shift = new THREE.Vector3();
   controls.addEventListener("change", () => {
     const t = controls.target;
@@ -1282,18 +1407,24 @@ export function createScene(
       _shift.copy(t).clamp(panBox.min, panBox.max).sub(t);
       t.add(_shift); camera.position.add(_shift);
     }
-    invalidate();
+    if (!swayMove) invalidate();
   });
   controls.addEventListener("end", () => { dragging = false; });
   const clock = new THREE.Clock();
   // Draws only while the stage is on screen and the tab is showing, and then only when something on it changes:
-  // the camera, a part's look, the explode. A quarter second more after each change lets the labels settle. Spinning fans,
-  // pulses and Home's slow sway keep it drawing at 30 frames a second, but only while the window is in front and someone
-  // has moved the pointer or typed in the last little while: a window left open, behind a game or minimised draws nothing.
-  // With reduced motion, a still stage draws nothing.
+  // the camera, a part's look, the explode. A quarter second more after each change lets the labels settle. Fans turning
+  // in view, pulses and Home's slow sway keep it drawing at 20 frames a second, but only while the window is in front and
+  // someone has moved the pointer or typed in the last few seconds: a window left open, behind a game or minimised draws
+  // nothing. A part shown alone with no fan of its own, such as memory, stops once it has settled, though the PC's
+  // other fans are still turning out of sight. With reduced motion, a still stage draws nothing.
   let raf = 0, onScreen = true, tabShown = !document.hidden, built = false, gone = false;
   let settleUntil = 0, lastDraw = 0, relabel = false;
-  const SETTLE_MS = 250, AMBIENT_MS = 1000 / FAN_FPS - 1, IDLE_MS = 20_000;
+  // Shadows are cast again only when a part moves or comes and goes: turning the view, or the sway, keeps them, since
+  // the light doesn't move with the camera.
+  let shadowsStale = true;
+  // New readings that came while the stage was parked or hidden, put on its labels once it shows again.
+  let readingsStale = false;
+  const SETTLE_MS = 250, AMBIENT_MS = 1000 / FAN_FPS - 1, IDLE_MS = 8_000;
   const live = () => built && onScreen && tabShown && !gone;
   let focused = typeof document.hasFocus === "function" ? document.hasFocus() : true, lastInput = performance.now();
   const awake = () => focused && performance.now() - lastInput < IDLE_MS;
@@ -1308,6 +1439,7 @@ export function createScene(
   /** Draws on the next frame, never inside the caller: several changes at once make one frame, and the page paints first. */
   function wake() {
     if (raf || !live()) return;
+    if (readingsStale) { readingsStale = false; refreshLabels(); applyHighlights(); }
     clock.getDelta();
     raf = requestAnimationFrame(tick);
   }
@@ -1330,6 +1462,11 @@ export function createScene(
   const onVisibility = () => { tabShown = !document.hidden; invalidate(); };
   document.addEventListener("visibilitychange", onVisibility);
   const unRestore = redrawOnRestore(renderer, scene, invalidate);
+  /** A fan that turns where it can be seen: on a part that's shown, not one put away while another is shown alone. */
+  function fansInView() {
+    for (const { rotor, partId } of state.rotors) if ((parts()[partId]?.fan ?? 1200) > 0 && shown(rotor)) return true;
+    return false;
+  }
   function tick() {
     raf = 0;
     if (!live()) return;
@@ -1356,8 +1493,10 @@ export function createScene(
       applyExplode(false);
       applyHighlights();
     }
-    if (spin && !camAnim && !dragging && !reducedMotion() && awake()) {
-      spinT += dt;
+    const swaying = spin && !camAnim && !dragging && !still && awake();
+    if (swaying) spinT += dt;
+    // The sway turns the camera only on the frames that are drawn, so what's drawn is where the camera is.
+    if (swaying && performance.now() - lastDraw >= AMBIENT_MS) {
       const off = Math.sin(spinT * 0.35) * (fit?.sway ?? SWAY);
       const d = off - spinOff;
       spinOff = off;
@@ -1378,8 +1517,11 @@ export function createScene(
     }
     if (camAnim) {
       camAnim.t = Math.min(1, camAnim.t + (reducedMotion() ? 1 : dt * (camAnim.speed ?? 1.4)));
-      camera.position.lerpVectors(camAnim.from, camAnim.to, easeInOut(camAnim.t));
-      if (camAnim.look) controls.target.lerpVectors(camAnim.look.from, camAnim.look.to, easeInOut(camAnim.t));
+      const k = easeInOut(camAnim.t);
+      camera.position.lerpVectors(camAnim.from, camAnim.to, k);
+      if (camAnim.look) controls.target.lerpVectors(camAnim.look.from, camAnim.look.to, k);
+      const v = camAnim.view;
+      if (v) setOffset([v.from[0] + (v.to[0] - v.from[0]) * k, v.from[1] + (v.to[1] - v.from[1]) * k]);
       if (camAnim.t >= 1) camAnim = null;
     }
     if (!reducedMotion()) {
@@ -1393,19 +1535,24 @@ export function createScene(
       const k = reducedMotion() ? 0.8 : 0.65 + Math.sin(clock.elapsedTime * 2.2) * 0.35;
       for (const sp of state.pulses) (sp.material as THREE.SpriteMaterial).opacity = sp.userData.baseOpacity * k;
     }
-    const moved = controls.update();
+    // While the view sways nobody else moves the camera (a drag stops the sway), so a move is the sway's own: it draws at
+    // the ambient rate, not every frame.
+    swayMove = swaying;
+    const moved = controls.update() && !swaying;
+    swayMove = false;
     const wasMoving = inMotion;
     inMotion = !!camAnim || dragging || exploding || fading || opening || moved;
     if (wasMoving && !inMotion) settleHover();
+    if (exploding || fading || opening) shadowsStale = true;
     const now = performance.now();
     if (moved || dragging || exploding || fading || opening || turning) settleUntil = now + SETTLE_MS;
     const settling = now < settleUntil;
-    const ambient = !still && awake() && (state.rotors.length > 0 || pulsing || (spin && !dragging));
+    const ambient = !still && awake() && (swaying || pulsing || fansInView());
     if (settling || (ambient && now - lastDraw >= AMBIENT_MS)) {
       lastDraw = now;
       relabel = false;
-      // Something moved: cast the shadows again. A frame that only turns the fans keeps the last ones.
-      if (settling) renderer.shadowMap.needsUpdate = true;
+      if (shadowsStale) { renderer.shadowMap.needsUpdate = true; shadowsStale = false; }
+      renderer.info.reset();
       outlined.render(scene, camera);
       layoutLabels();
     } else if (relabel) {
@@ -1418,24 +1565,29 @@ export function createScene(
   }
 
   return {
+    // Both passes of a frame, the parts and their outlines, and the shadows when they were cast.
     stats: () => ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     setPC(pc, t) {
       state.pc = pc; state.theme = t; state.selected = null; state.solo = null; controls.minDistance = 4;
       fade.t = 0; fade.kept = null; openT = 0; openId = null;
+      readingsStale = false; shadowsStale = true;
       rebuild(); resize(); frame(state.exploded, true);
       built = true;
       invalidate();
     },
     update(pc) {
       state.pc = pc;
-      refreshLabels();
-      applyHighlights();
       const hot = !!pc.parts?.gpu?.warn;
       let glow = false;
       for (const sp of state.pulses) if (sp.visible !== hot) { sp.visible = hot; glow = true; }
+      // Parked between pages, behind another window or scrolled away, nobody sees the labels: they take the readings
+      // when the stage shows again, not on every one.
+      if (!live()) { readingsStale = true; return; }
+      refreshLabels();
+      applyHighlights();
       if (state.heat || glow) invalidate(); else labelsChanged();
     },
-    setTheme(t) { state.theme = t; if (state.pc) rebuild(); invalidate(); },
+    setTheme(t) { state.theme = t; if (state.pc) { shadowsStale = true; rebuild(); } invalidate(); },
     // The page may ask for different room while exploded (Home does), so the fit is read again; the glide goes to it.
     setExploded(v) { state.exploded = v; applyHighlights(); frame(v, false); readFit(); applyFit(); invalidate(); },
     setHeat(v) { state.heat = v; applyHighlights(); invalidate(); },
@@ -1449,8 +1601,23 @@ export function createScene(
     },
     resetView() { if (state.solo) focusOn(state.solo); else frame(state.exploded, false); invalidate(); },
     // A stage that can't zoom (Home's) can't be moved either: it only turns.
-    setZoomable(v) { controls.enableZoom = v; controls.enablePan = v; },
-    setSpin(v) { spin = v; spinT = 0; spinOff = 0; invalidate(); },
+    setZoomable(v) {
+      if (v === controls.enableZoom) return;
+      controls.enableZoom = v; controls.enablePan = v;
+      resize();
+    },
+    setSpin(v) {
+      if (v === spin) return;
+      spin = v;
+      // Held and let go again with the view where it stopped, the sway carries on from there, so it stays in the range the
+      // stage is fitted for; a view that's been moved or framed since starts a new sway from where it is.
+      if (!v) heldAt = azimuth();
+      else {
+        if (heldAt === null || Math.abs(azimuth() - heldAt) > 1e-6) { spinT = 0; spinOff = 0; }
+        heldAt = null;
+      }
+      invalidate();
+    },
     setTempUnit(unit) { state.tempUnit = unit; refreshLabels(); invalidate(); },
     mark(id) {
       const next = id && parts()[id] ? id : null;

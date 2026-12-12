@@ -479,3 +479,25 @@ describe("When you played as clock dials", () => {
     expect(rule(".evd-face").width).toBe("min(100%, var(--face))");
   });
 });
+
+describe("the When you played calendar in a narrow tile", () => {
+  afterEach(cleanup);
+
+  const sitting = (game: string, start: number, hours: number): EveningSession => ({ from: 0, to: 0, start, hours, game, kind: "played" });
+  // Saturday to Friday, the last one today.
+  const satToFri: WeekEvenings = {
+    opens: 18, hours: 0,
+    days: Array.from({ length: 7 }, (_, i) => ({ day: new Date(2026, 11, 5 + i).getTime(), sessions: i === 6 ? [sitting("TFT", 1, 1)] : [] })),
+  };
+
+  // The short names read "S S M T W T T": Saturday and Sunday alike, and Thursday and today (a Friday, as "Today") alike.
+  it("gives every weekday a short name of its own, today's by its weekday", () => {
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 11, 11, 23));
+    const c = render(<WeekCard week={satToFri} recorded name="Atlas" />).container;
+    const short = [...c.querySelectorAll<HTMLElement>(".ev-wd")].map((d) => d.dataset.short);
+    expect(new Set(short).size).toBe(7);
+    const fri = new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(new Date(2026, 11, 11));
+    expect(short.at(-1)).toBe(fri.slice(0, 2));
+  });
+});

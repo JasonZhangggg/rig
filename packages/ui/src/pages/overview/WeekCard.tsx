@@ -145,7 +145,7 @@ function Calendar({ days, opens, grow }: { days: EveningDay[]; opens: PlayFrom; 
             return (
               <li key={e.day} className={`ev-day${e.today ? " today" : ""}`} style={{ "--i": i } as CSSProperties}>
                 <span className="ev-name">
-                  <span className="ev-wd" data-short={day.slice(0, 1)}><span>{day}</span></span>{" "}
+                  <span className="ev-wd" data-short={weekday(e.day).slice(0, 2)}><span>{day}</span></span>{" "}
                   <span className="ev-date">{new Date(e.day).getDate()}</span>
                 </span>
                 <span className="ev-col" ref={i ? undefined : col}>

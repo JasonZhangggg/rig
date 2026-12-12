@@ -69,7 +69,7 @@ describe("The week as a story", () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it("keys only the bars, names the line close to the limit where it runs, and keeps to three gridlines", async () => {
+  it("keys the temperature line and the games, names the line close to the limit where it runs, and keeps to three gridlines", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 19, 9, 0));
     try {
@@ -78,7 +78,12 @@ describe("The week as a story", () => {
       await open("logs");
       const story = await screen.findByRole("region", { name: /^A normal week, except/ });
       // The resting line says its own name on the chart, so the key only has what the chart doesn't name.
-      expect(within(story).getByRole("list", { name: "Key" }).textContent).toBe("DesktopGames");
+      expect(within(story).getByRole("list", { name: "Key" }).textContent).toBe("TemperatureGames");
+      // The temperature is one line, not a wall of bars, and the time in games is marked under it.
+      const plot = within(story).getByRole("img", { name: "Graphics card temperature, last 7 days" });
+      expect(plot.querySelectorAll(".ws-line:not(.ws-line-hot)")).toHaveLength(1);
+      expect(plot.querySelector(".ws-line")!.getAttribute("d")).toMatch(/^M[\d.]+ [\d.]+(L[\d.]+ [\d.]+)+/);
+      expect(plot.querySelectorAll(".ws-play-foot").length).toBeGreaterThan(0);
       const chart = within(story).getByRole("img", { name: "Graphics card temperature, last 7 days" });
       expect(chart.querySelector(".chart-limit-label")!.textContent).toBe("Close to its limit");
       expect(chart.querySelectorAll(".chart-grid").length).toBeLessThanOrEqual(3);
@@ -87,7 +92,7 @@ describe("The week as a story", () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it("keeps the words on the line close to the limit clear of the bars and flags on a phone", async () => {
+  it("keeps the words on the line close to the limit clear of the temperature line and flags on a phone", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 19, 9, 0));
     const width = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth")!;
@@ -102,12 +107,10 @@ describe("The week as a story", () => {
       const right = Number(label.getAttribute("x")), base = Number(label.getAttribute("y"));
       // The label's box: about 6.5px a character at 12px, from its baseline up to its cap height.
       const box = { l: right - label.textContent!.length * 6.5, r: right, t: base - 11, b: base + 2 };
-      // Each bar is drawn from the bottom up: M x bottom V top h width V bottom.
-      for (const bar of chart.querySelectorAll(".ws-bar")) {
-        for (const [, x, b, t, bw] of bar.getAttribute("d")!.matchAll(/M([\d.]+) ([\d.]+)V([\d.]+)h([\d.]+)/g)) {
-          const l = Number(x), r = l + Number(bw), top = Math.min(Number(b), Number(t));
-          expect(r < box.l || l > box.r || top > box.b, `a bar at ${l.toFixed(1)} runs through the label`).toBe(true);
-        }
+      // No point of the temperature line sits inside the label.
+      for (const [, x, y] of chart.querySelector(".ws-line")!.getAttribute("d")!.matchAll(/[ML]([\d.]+) ([\d.]+)/g)) {
+        const px = Number(x), py = Number(y);
+        expect(px < box.l || px > box.r || py > box.b || py < box.t, `the line at ${px.toFixed(1)} runs through the label`).toBe(true);
       }
       for (const line of chart.querySelectorAll(".ws-flag line")) {
         const x = Number(line.getAttribute("x1"));

@@ -25,7 +25,8 @@ describe("no PCs yet", () => {
 
   it("links to the download and names the account to sign in with", async () => {
     render(<RigApp client={new NewAccount()} requireAccount />);
-    expect(await screen.findByText("No PCs yet.")).toBeTruthy();
+    // The screen's one message leads as its heading, not as a caption the size of the words under it.
+    expect(await screen.findByRole("heading", { level: 1, name: "No PCs yet." })).toBeTruthy();
     expect(screen.getByText(/sign in there as jo@example\.com\. It shows up here on its own\./)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Download Rig for Windows" }).getAttribute("href")).toBe("/");
   });

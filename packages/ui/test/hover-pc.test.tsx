@@ -104,6 +104,8 @@ describe("hover cards on My PC", { timeout: 40000 }, () => {
     const kit = screen.getAllByRole("button", { name: /Corsair Vengeance 32 GB/ })[0].closest("li")!;
     fireEvent.click(within(kit).getByRole("button", { expanded: false }));
     const line = within(kit).getByRole("img", { name: /Lowest price over 12 weeks/ });
+    // The keys reach the line once it's focused, as from Tab. Escape then folds the part and takes the card with it.
+    act(() => line.focus());
     fireEvent.keyDown(line, { key: "End" });
     await waitFor(() => expect(card()).toMatch(/^This weekBest price\$\d+(\.\d\d)?/));
     fireEvent.keyDown(line, { key: "Home" });

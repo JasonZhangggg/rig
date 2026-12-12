@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState, type MouseEvent as ClickEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ClickEvent, type ReactNode, type RefObject } from "react";
 import { coveredIssues, machineWord, shownAlerts, type Route } from "@rig/core";
 import { useActions, useAlertKindsOff, useApp, useAppSelector, useMachineWord, useUI } from "../state";
 import { Icon } from "./common";
+import { useHint } from "./Tip";
 import { homeOf, navIcon, navLabel } from "./Shell";
 import { arrowKeys, focusFirstItem, lockPage, openedBy, useModal } from "./modal";
 import { RecorderLine, RecordingChip } from "../pages/logs/Recorder";
 import { SettingsNav } from "../pages/settings/SettingsNav";
 import { alertIssue } from "../pages/shared";
 import { useDone } from "../pages/overview/done";
+import { pointerLed } from "../nav";
+import { reducedMotion } from "../appearance";
 
 // Settings isn't here: it opens from the account menu at the bottom.
 /** What kind of PC it is, to follow its name after a comma: "Atlas, desktop", "Pebble, ASUS laptop". */
@@ -111,14 +114,16 @@ function AccountBlock({ pick }: { pick: (e: ClickEvent, r: Route) => void }) {
   const [open, setOpen] = useState(false);
   const [how, setHow] = useState("");
   const box = useOutside(open, () => setOpen(false));
+  const hint = useHint("right");
   return (
     <div className="fp-foot" ref={box}>
-      <button type="button" className="fp-me" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-expanded={open} aria-current={onSettings ? "page" : undefined} aria-haspopup="menu" aria-label={`${a ? a.name : "Not signed in"} ${!a ? "Sign in" : client.kind === "demo" ? "Demo" : "Synced"}, account menu`} title={ui.sideMini ? a?.name ?? "Not signed in" : undefined}>
+      <button type="button" className="fp-me" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-expanded={open} aria-current={onSettings ? "page" : undefined} aria-haspopup="menu" aria-label={`${a ? a.name : "Not signed in"} ${!a ? "Sign in" : client.kind === "demo" ? "Demo" : "Synced"}, account menu`} {...(ui.sideMini ? hint.on(a?.name ?? "Not signed in") : {})}>
         <span data-letter={a ? a.name[0]?.toUpperCase() : "?"} aria-hidden="true" />
         <b>{a ? a.name : "Not signed in"}</b>{" "}
         <small>{!a ? "Sign in" : client.kind === "demo" ? "Demo" : "Synced"}</small>
         <Caret />
       </button>
+      {hint.node}
       {open && (
         <div className={`sh-menu up${how}`} role="menu" ref={focusFirstItem} onKeyDown={arrowKeys("menuitem")}>
           {a && <><div className="sh-menu-head" role="presentation"><b>{a.name}</b><span>{a.email}</span></div><hr /></>}
@@ -134,6 +139,9 @@ function AccountBlock({ pick }: { pick: (e: ClickEvent, r: Route) => void }) {
     </div>
   );
 }
+
+/** The longest Rig's first fade-in, or a switch to another PC, is marked, when its motion never runs: reduced motion. */
+const REVEAL_MS = 1000;
 
 const phoneQuery = "(max-width: 760px)";
 function usePhone() {
@@ -202,12 +210,91 @@ function usePhoneMenu() {
   return { shown, side, button, show, close, pick, closeThen };
 }
 
+/** How long the page takes to slide to its new place when the sidebar collapses or widens. */
+const SLIDE_MS = 220;
+
+/**
+ * Collapsing or widening the sidebar slides the page from where it was to its new place, instead of jumping 184px in
+ * one frame. The new width is read once it's laid out and before it's painted, so the page never shows at its new
+ * place first. Only the page moves, never its width, so nothing on it (the 3D view) lays out again as it goes. Not
+ * for the keyboard, and not with reduced motion.
+ */
+function useSlide(mini: boolean, side: RefObject<HTMLElement>) {
+  const shell = useRef<HTMLDivElement>(null);
+  const main = useRef<HTMLElement>(null);
+  const miniNow = useRef(mini);
+  miniNow.current = mini;
+  useEffect(() => {
+    const s = side.current, m = main.current, box = shell.current;
+    if (!s || !m || !box || typeof ResizeObserver !== "function") return;
+    let width = s.getBoundingClientRect().width, was = miniNow.current;
+    let run: Animation | null = null;
+    const watch = new ResizeObserver(() => {
+      const now = s.getBoundingClientRect().width, moved = was !== miniNow.current;
+      // A slide still going starts the next one from where the page is.
+      const at = run?.playState === "running" ? new DOMMatrix(getComputedStyle(m).transform).m41 : 0;
+      const dx = width - now + at;
+      width = now;
+      was = miniNow.current;
+      if (!moved || !dx || !m.animate || !pointerLed() || reducedMotion()) return;
+      run?.cancel();
+      box.dataset.slide = miniNow.current ? "narrow" : "wide";
+      const a = m.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: SLIDE_MS, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
+      a.onfinish = a.oncancel = () => { if (run === a) { run = null; delete box.dataset.slide; } };
+      run = a;
+    });
+    watch.observe(s);
+    return () => { watch.disconnect(); run?.cancel(); };
+  }, [side]);
+  return { shell, main };
+}
+
+/** Puts the sidebar's grey fill under the page you're on, gliding there or at once. */
+function placeInk(list: HTMLElement, ink: HTMLElement, glide: boolean) {
+  const row = list.querySelector<HTMLElement>('.fp-group .fp-item[aria-current="page"]');
+  if (!row) { delete list.dataset.ink; return; }
+  // Read to the fraction of a pixel, so the fill sits exactly under the row at any text size.
+  const r = row.getBoundingClientRect(), box = list.getBoundingClientRect();
+  list.dataset.ink = "";
+  ink.style.transition = glide ? "" : "none";
+  ink.style.transform = `translate(${r.left - box.left + list.scrollLeft}px, ${r.top - box.top + list.scrollTop}px)`;
+  ink.style.width = `${r.width}px`;
+  ink.style.height = `${r.height}px`;
+}
+
+/**
+ * The grey fill under the page you're on, one mark for the whole list: picking another page with the pointer slides it
+ * there, so the eye follows it from the old row to the new. It's placed again at once when the rows change size under
+ * it (the text size, the font arriving) or the sidebar collapses, and the keyboard and reduced motion move it at once.
+ * Settings has its own list, marked by the section in view as the page scrolls, so it keeps each row's own fill.
+ */
+function useInk(at: Route, mini: boolean, on: boolean) {
+  const nav = useRef<HTMLDivElement>(null);
+  const mark = useRef<HTMLElement>(null);
+  const last = useRef<{ at: Route; mini: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const list = nav.current, ink = mark.current;
+    if (!on || !list || !ink) { last.current = null; return; }
+    const was = last.current;
+    placeInk(list, ink, !!was && was.at !== at && was.mini === mini && pointerLed() && !reducedMotion());
+    last.current = { at, mini };
+  }, [at, mini, on]);
+  useEffect(() => {
+    const list = nav.current, ink = mark.current;
+    if (!on || !list || !ink || typeof ResizeObserver !== "function") return;
+    const resized = new ResizeObserver(() => placeInk(list, ink, false));
+    list.querySelectorAll(".fp-group").forEach((g) => resized.observe(g));
+    return () => resized.disconnect();
+  }, [on]);
+  return { nav, mark };
+}
+
 export function Sidebar({ children }: { children: ReactNode }) {
   const { set } = useActions();
   const ui = useUI();
   // Only what the sidebar shows, so a new reading doesn't draw it (or the page inside it) again.
-  const { name, nickname, changes } = useAppSelector((c) => ({
-    name: c.pc.name, nickname: c.pc.nickname, changes: c.data.unseenChanges,
+  const { id, name, nickname, changes } = useAppSelector((c) => ({
+    id: c.pc.id, name: c.pc.name, nickname: c.pc.nickname, changes: c.data.unseenChanges,
   }));
   const [open, setOpen] = useState(false);
   const [how, setHow] = useState("");
@@ -218,6 +305,12 @@ export function Sidebar({ children }: { children: ReactNode }) {
   // Settings swaps the sidebar for its own list of sections (the way Linear does), always at full width.
   const onSettings = ui.route === "settings";
   const mini = ui.sideMini && !onSettings;
+  // Collapsed to icons, each row's name shows on the hover card beside it, and is its name for a screen reader.
+  const hint = useHint("right");
+  const named = (name: string, spoken = name) => (mini ? { "aria-label": spoken, ...hint.on(name) } : {});
+  const unseen = changes === 1 ? "1 change you haven't seen" : `${changes} changes you haven't seen`;
+  const slide = useSlide(mini, phone.side);
+  const ink = useInk(homeOf(ui.route), mini, !onSettings);
   // Back to app goes to the page that was open before Settings.
   const lastPage = useRef<Route>("overview");
   if (!onSettings && ui.route !== "signin") lastPage.current = ui.route;
@@ -234,10 +327,25 @@ export function Sidebar({ children }: { children: ReactNode }) {
     const alerts = shownAlerts(c.pc.alerts, off), covered = coveredIssues(alerts);
     return [...alerts.map((a) => alertIssue(a)), ...(c.pc.issues ?? []).filter((i) => !covered.has(i.id))].filter((i) => (i.severity === "warn" || i.severity === "bad") && !(i.id in done)).length;
   }, Object.is);
+  // The first time Rig opens, its sidebar and page fade in over the window (styles/shell.css), once.
+  const [reveal, setReveal] = useState(true);
+  useEffect(() => { const t = window.setTimeout(() => setReveal(false), REVEAL_MS); return () => clearTimeout(t); }, []);
+  // Switching to another PC dims the page for a moment and brings the new name in, so the swap reads as one. Marked
+  // before the new PC is painted, so its page never shows a frame undimmed first.
+  const [swap, setSwap] = useState(false);
+  const shownId = useRef(id);
+  useLayoutEffect(() => {
+    if (shownId.current === id) return;
+    shownId.current = id;
+    setSwap(true);
+    const t = window.setTimeout(() => setSwap(false), REVEAL_MS);
+    return () => clearTimeout(t);
+  }, [id]);
   const count = (r: Route) => r === "overview" && warn > 0 ? <em className="fp-count">{warn}</em>
-    : r === "changes" && changes > 0 ? <em className="fp-count" title={changes === 1 ? "1 change you haven't seen" : `${changes} changes you haven't seen`}>{changes}</em> : null;
+    : r === "changes" && changes > 0 ? <em className="fp-count" {...(mini ? {} : hint.on(unseen))}>{changes}</em> : null;
   return (
-    <div className={`shell-fpanel${mini ? " mini" : ""}`}>
+    <div ref={slide.shell} className={`shell-fpanel${mini ? " mini" : ""}`} data-reveal={reveal ? "" : undefined} data-swap={swap ? "" : undefined}
+      onAnimationEnd={(e) => { if (e.animationName === "shell-in") setReveal(false); if (e.animationName === "pc-swap") setSwap(false); }}>
       {/* The page is a route in the hash, so the link moves focus itself rather than change the hash. */}
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to the page</a>
       <div className="fp-frame">
@@ -251,7 +359,8 @@ export function Sidebar({ children }: { children: ReactNode }) {
           </button>
         </header>
         <nav className={`fp-side${phone.shown ? " open" : ""}`} aria-label="Main" ref={phone.side} {...(phone.shown ? { role: "dialog", "aria-modal": true } : {})}>
-          <div className="fp-nav">
+          <div className="fp-nav" ref={ink.nav}>
+            {!onSettings && <i className="fp-ink" ref={ink.mark} aria-hidden="true" />}
             {onSettings ? (
               <div className="fp-brand fp-set-top">
                 <a href={`#${back}`} className="fp-item fp-back" onClick={(e) => phone.pick(e, back)}>
@@ -261,11 +370,11 @@ export function Sidebar({ children }: { children: ReactNode }) {
               </div>
             ) : (
               <div className="fp-brand" ref={box}>
-                <button type="button" className="fp-brand-btn" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-haspopup="menu" aria-expanded={open} aria-label={`Rig ${name}, ${kindWords(nickname)}, switch ${word}`}>
+                <button type="button" className="fp-brand-btn" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-haspopup="menu" aria-expanded={open} aria-current={ui.route === "web" ? "page" : undefined} aria-label={`Rig ${name}, ${kindWords(nickname)}, switch ${word}`}>
                   <span className="fp-logo" data-letter="R" aria-hidden="true"><i /></span>
                   <span className="fp-brand-txt"><b>Rig</b>{" "}<small>{name}, {kindWords(nickname)}</small></span>
                 </button>
-                <button type="button" className="fp-collapse" onClick={() => set({ sideMini: !mini })} aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}>
+                <button type="button" className="fp-collapse" onClick={() => set({ sideMini: !mini })} aria-label={mini ? "Expand sidebar" : "Collapse sidebar"} {...hint.on(mini ? "Expand sidebar" : "Collapse sidebar")}>
                   <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="3.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 4v12" stroke="currentColor" strokeWidth="1.5" /><path d={mini ? "M11.5 8.5 13 10l-1.5 1.5" : "M13 8.5 11.5 10l1.5 1.5"} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 </button>
                 {closeButton}
@@ -273,7 +382,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
               </div>
             )}
             {/* Search sits right under the PC's name, where the hand goes first, as one more row of the list. */}
-            <button type="button" className="fp-item fp-search" onClick={() => { if (phone.shown) phone.close(); set({ palette: true }); }} title={mini ? "Search or ask" : undefined}>
+            <button type="button" className="fp-item fp-search" onClick={() => { if (phone.shown) phone.close(); set({ palette: true }); }} {...named("Search or ask")}>
               <Search /><span>Search or ask</span><kbd>Ctrl K</kbd>
             </button>
             {onSettings ? <SettingsNav pick={phone.closeThen} /> : (
@@ -282,7 +391,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
                   <div key={g || ids[0]} className="fp-group">
                     {g && <div className="fp-label">{g}</div>}
                     {ids.map((r) => (
-                      <a key={r} href={`#${r}`} className="fp-item" title={mini ? label(r) : undefined} aria-current={homeOf(ui.route) === r ? "page" : undefined} onClick={(e) => phone.pick(e, r)}>
+                      <a key={r} href={`#${r}`} className="fp-item" {...named(label(r), r === "changes" && changes > 0 ? `${label(r)}, ${unseen}` : label(r))} aria-current={homeOf(ui.route) === r ? "page" : undefined} onClick={(e) => phone.pick(e, r)}>
                         <Icon d={navIcon(r, word)} /><span>{label(r)}</span>{count(r)}
                       </a>
                     ))}
@@ -295,8 +404,9 @@ export function Sidebar({ children }: { children: ReactNode }) {
           </div>
           <AccountBlock pick={phone.pick} />
         </nav>
+        {hint.node}
         {/* Every page is the one white panel: Home's tiles sit on it like any other page's sections. */}
-        <main className="fp-main" id="main" tabIndex={-1}>{children}</main>
+        <main ref={slide.main} className="fp-main" id="main" tabIndex={-1}>{children}</main>
       </div>
     </div>
   );

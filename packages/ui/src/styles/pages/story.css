@@ -14,20 +14,25 @@
 .ws-chart { display: flex; flex-direction: column; gap: 6px; }
 .ws-key { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; padding: 0; list-style: none; color: var(--text-2); font: var(--t-label); }
 .ws-key li { display: inline-flex; align-items: center; gap: 8px; }
-.ws-sw { width: 10px; height: 10px; border-radius: 2px; }
-.ws-sw.ws-desk { background: var(--data-quiet); }
-.ws-sw.ws-game { background: var(--hi); }
+.ws-sw { width: 12px; height: 10px; border-radius: 2px; }
+.ws-sw.ws-sw-line { height: 2px; border-radius: 1px; background: var(--hi); }
+.ws-sw.ws-sw-play { height: 4px; border-radius: 1.5px; background: var(--data-quiet); }
 .ws-plot { width: 100%; min-width: 0; }
 .ws-plot svg { display: block; overflow: visible; }
 /* A day with a log to open is a way in; elsewhere the pointer stays as it is. */
 .ws-plot svg[data-pick] { cursor: pointer; }
-/* Desktop in the quiet grey, games, the lead, in the chart's blue. A bar's end past the line close to the limit is the
-   one "ran hot" amber. */
-.ws-bar.ws-desk { fill: var(--data-quiet); }
-.ws-bar.ws-game { fill: var(--hi); }
-.ws-bar.ws-hot { fill: var(--look); }
+/* The temperature is the chart's one line, in its blue; past the line close to the limit it turns the heat orange.
+   Time in a game is a faint band behind it, with a grey mark along the foot, so it reads as when, not as a highlight. */
+.ws-line { fill: none; stroke: var(--hi); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.ws-line-hot { stroke: var(--hot); stroke-width: 2; }
+.ws-play { fill: var(--text); opacity: .045; }
+.ws-play-foot { fill: var(--data-quiet); }
+/* On first show the plot draws in from the left. */
+.ws-reveal { transform-box: fill-box; transform-origin: left center; animation: ws-reveal 900ms var(--ease-out) both; }
+@keyframes ws-reveal { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .ws-reveal { animation: none; } }
 .ws-hottick { fill: var(--look-text); font-weight: 500; }
-.ws-rest-line { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; }
+.ws-rest-line { fill: none; stroke: var(--text-2); stroke-width: 1.25; stroke-linejoin: round; }
 .ws-rest-label { fill: var(--text); font: 500 12px var(--font); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 .ws-dayname.today { fill: var(--text); font-weight: 500; }
 /* The day a hover, a tap or the arrow keys picked: a faint column, and its name in full ink. */

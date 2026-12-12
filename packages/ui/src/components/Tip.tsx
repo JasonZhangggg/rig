@@ -1,6 +1,6 @@
 // One hover card for every chart, bar and meter: a short title, then a value per row, the value strong.
 // It renders on the page's top layer, so a card or widget that clips its contents never cuts it off.
-import { useCallback, useLayoutEffect, useReducer, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 export interface TipRow {
@@ -19,8 +19,11 @@ export interface TipContent {
   note?: string;
 }
 
-/** Where a card sits: above its mark, below it (when the mark's label is above), or beside a point, like a readout. */
-type Side = "above" | "below" | "beside";
+/**
+ * Where a card sits: above its mark, below it (when the mark's label is above), beside a point, like a readout, or to
+ * the right of a control, level with it, as a name beside an icon.
+ */
+type Side = "above" | "below" | "beside" | "right";
 
 /** Where the card points: a mark's box, or a point (no width or height) that a card beside it centers on. */
 interface Anchor { left: number; top: number; width: number; height: number; side: Side }
@@ -29,6 +32,10 @@ const GAP = 8, EDGE = 8;
 
 function place(a: Anchor, w: number, h: number) {
   const vw = window.innerWidth, vh = window.innerHeight;
+  if (a.side === "right") {
+    const right = a.left + a.width + GAP;
+    return { left: right + w > vw - EDGE ? Math.max(EDGE, a.left - GAP - w) : right, top: Math.min(Math.max(EDGE, a.top + (a.height - h) / 2), vh - h - EDGE) };
+  }
   if (a.side === "beside") {
     const right = a.left + 12;
     const left = right + w > vw - EDGE ? a.left - 12 - w : right;
@@ -43,7 +50,11 @@ function place(a: Anchor, w: number, h: number) {
   return { left, top: (a.side === "below" ? !fitsBelow && fitsAbove : fitsAbove) ? above : Math.min(below, vh - h - EDGE) };
 }
 
-function TipCard({ at, tip, quiet }: { at: Anchor; tip: TipContent; quiet?: boolean }) {
+/**
+ * The card. It fades in over 100ms as it first shows, and moving from one mark to the next keeps the same card, so
+ * that stays instant. `hint` makes it a control's name, small and plain; `instant` skips even the fade.
+ */
+function TipCard({ at, tip, quiet, hint, instant }: { at: Anchor; tip: TipContent; quiet?: boolean; hint?: boolean; instant?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
@@ -53,7 +64,7 @@ function TipCard({ at, tip, quiet }: { at: Anchor; tip: TipContent; quiet?: bool
   // A card held on a chart that has scrolled out of view would otherwise cling to the window's edge.
   const away = at.top + at.height < 0 || at.top > window.innerHeight;
   return createPortal(
-    <div ref={ref} className="tip" role={quiet ? undefined : "status"} aria-hidden={quiet || undefined}
+    <div ref={ref} className={hint ? "tip hint" : "tip"} role={quiet ? undefined : "status"} aria-hidden={quiet || undefined} data-instant={instant || undefined}
       style={pos && !away ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }}>
       {tip.title && <span className="tip-title">{tip.title}</span>}
       {tip.rows?.map((r) => (
@@ -108,6 +119,45 @@ export function useTip() {
     }),
   });
   return { on, show, hide, open: state != null, node: state && <TipCard at={state.at} tip={state.tip} /> };
+}
+
+/** When a control's name last showed or went, so the next one shown soon after comes at once. */
+let hintSeen = -Infinity;
+const HINT_WAIT = 400, HINT_WARM = 300;
+
+/**
+ * A control's name, for one that shows only an icon (the sidebar collapsed to icons, a three-dots button), drawn on
+ * the hover card instead of the browser's own tooltip. The pointer resting on it shows it after 400ms; moving on to
+ * another such control within 300ms shows that one's at once; the keyboard shows it as soon as it lands. A press
+ * hides it. The control keeps its aria-label, so the card stays out of screen readers. Spread `on(name)` on each
+ * control and render `node` once.
+ */
+export function useHint(side: "right" | "above" = "above") {
+  const [state, setState] = useState<{ el: Element; name: string; instant: boolean } | null>(null);
+  const wait = useRef(0);
+  const shown = useRef(false);
+  shown.current = state != null;
+  const show = useCallback((el: Element, name: string, now: boolean) => {
+    clearTimeout(wait.current);
+    const warm = performance.now() - hintSeen < HINT_WARM;
+    if (now || warm) { setState({ el, name, instant: warm }); return; }
+    wait.current = window.setTimeout(() => setState({ el, name, instant: false }), HINT_WAIT);
+  }, []);
+  const hide = useCallback(() => {
+    clearTimeout(wait.current);
+    if (shown.current) hintSeen = performance.now();
+    setState(null);
+  }, []);
+  useEffect(() => () => clearTimeout(wait.current), []);
+  useHideOnScroll(state != null, hide);
+  const on = (name: string) => ({
+    onPointerEnter: (e: PointerEvent<Element>) => { if (e.pointerType === "mouse") show(e.currentTarget, name, false); },
+    onPointerLeave: hide,
+    onPointerDown: hide,
+    onFocus: (e: FocusEvent<Element>) => { if (e.currentTarget.matches(":focus-visible")) show(e.currentTarget, name, true); },
+    onBlur: hide,
+  });
+  return { on, node: state && <TipCard at={boxOf(state.el, side)} tip={{ title: state.name }} quiet hint instant={state.instant} /> };
 }
 
 /**
@@ -201,10 +251,13 @@ function useHideOnScroll(open: boolean, hide: () => void) {
  * `rest` is a point to hold the crosshair on while the pointer and keys are elsewhere; its card stays with the chart
  * as the page scrolls. Escape clears even that, and calls `onClear` so whatever chose it can let go. `quiet` keeps the
  * card out of screen readers, for a chart that says the reading in its own words.
+ *
+ * `column`, for a chart of columns like days, puts the card above point i's column instead, `width` wide and from `top`
+ * down `height` (viewBox units), so it never covers the column it reads; with no room above, it goes below.
  */
-export function useScrub({ n, x, w, y, h, tip, rest = null, onClear, quiet }: {
+export function useScrub({ n, x, w, y, h, tip, rest = null, onClear, quiet, column }: {
   n: number; x: (i: number) => number; w: number; y?: (i: number) => number | null; h?: number; tip: (i: number) => TipContent;
-  rest?: number | null; onClear?: () => void; quiet?: boolean;
+  rest?: number | null; onClear?: () => void; quiet?: boolean; column?: { width: number; top: number; height: number };
 }) {
   const [i, setI] = useState<number | null>(rest);
   // A new resting point takes over in the same render, so the card never draws a frame at the old one.
@@ -245,7 +298,10 @@ export function useScrub({ n, x, w, y, h, tip, rest = null, onClear, quiet }: {
   if (on != null && svg.current) {
     const r = svg.current.getBoundingClientRect();
     const py = y && h ? y(on) : null;
-    const at: Anchor = py == null
+    const sx = r.width / w, sy = h ? r.height / h : 1;
+    const at: Anchor = column
+      ? { left: r.left + (x(on) - column.width / 2) * sx, top: r.top + column.top * sy, width: column.width * sx, height: column.height * sy, side: "above" }
+      : py == null
       ? { left: r.left + (x(on) / w) * r.width, top: r.top, width: 0, height: r.height, side: "beside" }
       : { left: r.left + (x(on) / w) * r.width, top: r.top + (py / h!) * r.height, width: 0, height: 0, side: "beside" };
     node = <TipCard at={at} tip={tip(on)} quiet={quiet} />;

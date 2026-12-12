@@ -10,7 +10,7 @@ vi.mock("three", async (real) => {
   class FakeRenderer {
     domElement = document.createElement("canvas");
     shadowMap = { enabled: false, autoUpdate: true, needsUpdate: false, type: 0 };
-    info = { render: { triangles: 0, calls: 0 } };
+    info = { render: { triangles: 0, calls: 0 }, autoReset: true, reset() {} };
     debug = { checkShaderErrors: false };
     frames: { env: unknown; shadows: boolean }[] = [];
     givenBack = false;

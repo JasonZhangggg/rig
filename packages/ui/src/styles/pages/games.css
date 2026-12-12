@@ -6,7 +6,11 @@
   width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1.5fr) minmax(90px, 1fr) 190px 16px; align-items: center; gap: 16px;
   min-height: 52px; padding: 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer;
 }
-@media (hover: hover) and (pointer: fine) { .gm-row:hover { background: var(--hover); } }
+/* Under a mouse the rows' fill eases in and out, as the other lists' rows do (the session rows' picked fill too). */
+@media (hover: hover) and (pointer: fine) {
+  :is(.gm-row, .gm-recent-row, .gm-heat-row) { transition: background-color 120ms ease; }
+  .gm-row:hover { background: var(--hover); }
+}
 .gm-badge { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-sm); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
 .gm-name { min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 12px; }
 .gm-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; }
@@ -14,7 +18,9 @@
 .gm-tuned { color: var(--text-2); font-weight: 500; }
 .gm-hours { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 10px; font-size: 13px; }
 .gm-hours .bar { height: 6px; }
-.gm-hours .bar i { background: var(--data-quiet); }
+/* A game's hours grow in from nothing when the list first shows, and to their new length for the other range. */
+.gm-hours .bar i { width: var(--w); background: var(--data-quiet); transition: width 320ms var(--ease-out); }
+@starting-style { .gm-hours .bar i { width: 0; } }
 .gm-hours .bar.top i { background: var(--hi); }
 .gm-hours .num { text-align: right; }
 @media (hover: hover) and (pointer: fine) {
@@ -36,9 +42,13 @@
 .gm-recent-row > :last-child { justify-self: end; }
 .gm-recent-what { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .gm-recent-name { overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.gm-hot { color: var(--look-text); font-weight: 500; white-space: nowrap; }
+.gm-hot { color: var(--hot-text); font-weight: 500; white-space: nowrap; }
 
-.gm-empty { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; padding: 28px 0 0; }
+.gm-empty { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; }
+/* Past the page's card padding (components.css), which opens a card on a label rather than a heading. */
+.fp-main .card.gm-empty { padding: 28px 20px 24px; }
+/* Its ghost button's words line up with the sentence over it. */
+.gm-empty .gm-actions > .btn.ghost:first-child { margin-left: calc(-1 * var(--hang)); }
 .gm-empty-list { display: flex; flex-direction: column; gap: 12px; padding-left: 28px; border-left: 1px solid var(--line); }
 .gm-empty-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .gm-empty-list li { display: flex; flex-direction: column; gap: 2px; }
@@ -48,6 +58,8 @@
 .gm-back { justify-self: start; margin: 0 0 2px calc(-1 * var(--hang)); }
 .gm-back svg { width: 16px; height: 16px; }
 .gm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.page-head .gm-actions { gap: 10px 16px; }
+.gm-ask svg { width: 16px; height: 16px; }
 
 /* A game's lede: how hot it ran in a sentence, the moments and the limit as a quiet list beside it. */
 .gm-lede { margin: 4px 0 8px; }
@@ -62,15 +74,16 @@
 @media (hover: hover) and (pointer: fine) { .gm-note-btn:hover { color: var(--text); text-decoration-color: currentColor; } }
 
 .gm-sessions { display: flex; flex-direction: column; gap: 20px; }
-.gm-status { margin: 6px 0 0; font-size: 15px; color: var(--text-2); }
-.gm-status.look { color: var(--look-text); }
+.gm-status { margin: 6px 0 0; font-size: 15px; color: var(--text-2); text-wrap: pretty; }
+.gm-status.hot { color: var(--hot-text); }
 .gm-played { margin: 0; font-size: 13px; }
 .gm-chart { display: flex; flex-direction: column; gap: 12px; padding-top: 20px; border-top: 1px solid var(--line); }
 .gm-sess-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .gm-sessions .chart { height: 240px; }
 
 @media (max-width: 860px) {
-  .gm-empty { grid-template-columns: minmax(0, 1fr); padding: 22px 0 0; }
+  .gm-empty { grid-template-columns: minmax(0, 1fr); }
+  .fp-main .card.gm-empty { padding: 22px 20px 20px; }
   .gm-empty-list { padding: 22px 0 0; border-left: 0; border-top: 1px solid var(--line); }
   .gm-row { grid-template-columns: 28px minmax(0, 1fr) 16px; gap: 6px 12px; }
   .gm-hours, .gm-temp { grid-column: 2; }
@@ -80,9 +93,9 @@
 }
 
 /* When it got hot: every session as a row of ten-minute squares, oldest at the top, with what changed beside them.
-   Greys for the readings (pale, quiet, ink), amber only for hot. No boxes: rows and hairlines, like the other lists. */
+   Greys for the readings (pale, quiet, ink), heat's orange only for hot. No boxes: rows and hairlines, like the other lists. */
 .gm-heat {
-  --hq-cool: color-mix(in srgb, var(--data) 22%, var(--surface)); --hq-normal: var(--data-quiet); --hq-warm: var(--data); --hq-hot: var(--look);
+  --hq-cool: color-mix(in srgb, var(--data) 22%, var(--surface)); --hq-normal: var(--data-quiet); --hq-warm: var(--data); --hq-hot: var(--hot);
   display: flex; flex-direction: column; gap: 16px;
 }
 .gm-heat-main { grid-area: main; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -103,13 +116,13 @@
 .hq { display: block; aspect-ratio: 1; border-radius: 4px; background: var(--hq-cool); }
 .hq-normal { background: var(--hq-normal); }
 .hq-warm { background: var(--hq-warm); }
-/* A hot square takes the one ran-hot red, past the darkest grey, so a run of them reads at a glance. */
+/* A hot square takes heat's orange, past the darkest grey, so a run of them reads at a glance. */
 .hq-hot { background: var(--hq-hot); }
 .hq-none { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
 /* The square the pointer or the arrow keys are on is outlined, as well as its row stepping back around it. */
 .gm-heat-sq .hq[data-on] { outline: 1.5px solid var(--text); outline-offset: 1px; }
 .gm-heat-peak { justify-self: end; font-size: 13px; font-weight: 500; color: var(--text-2); }
-.gm-heat-peak.look { color: var(--look-text); }
+.gm-heat-peak.hot { color: var(--hot-text); }
 
 .gm-heat-axis { display: grid; grid-template-columns: 112px minmax(0, 1fr) 52px; gap: 16px; color: var(--text-3); font-size: 12px; }
 .gm-heat-ticks span { white-space: nowrap; border-left: 1px solid var(--line-strong); padding-left: 5px; }
@@ -130,6 +143,13 @@
   .gm-heat-ticks { gap: 2px; }
   .hq { border-radius: 2px; }
 }
+
+/* Settings to try: the frame rate now in quiet grey and tuned in the highlight, so the two read apart in light and
+   dark; the names keep to one line, "Worst moments" included. */
+.game .bar i { background: var(--data-quiet); }
+.game .bar.tuned i { background: var(--hi); }
+.game .bar-row { grid-template-columns: 96px minmax(0, 1fr) 56px; }
+.game .bar-row > :first-child { white-space: nowrap; }
 
 /* A game's two frame rate bars, one Tab stop for their one card. */
 .bars-pair { display: flex; flex-direction: column; gap: 10px; border-radius: 4px; }

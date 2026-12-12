@@ -104,8 +104,10 @@ describe("The graphics card", () => {
     expect(lede.textContent).toMatch(/, past the 88°C where it slows itself down\.$/);
     // No block of facts beside it repeating the limit, and no idle clock.
     expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
-    // The small heat line names its cool end and the limit.
-    expect(document.querySelector(".part-hl-ends")?.textContent).toMatch(/°C88°C limit$/);
+    // The small heat line names its cool end and the limit, and where it usually sits; the week's hottest is past the
+    // limit, too close to its name to get one of its own.
+    const names = [...document.querySelectorAll(".part-hl-ends > span")].map((n) => n.textContent);
+    expect(names).toEqual([expect.stringMatching(/^\d+°C$/), "88°C limit", "in games", "at rest"]);
     // The tabs come before the 3D view in the page, so they're in reach without scrolling past it.
     const tablist = screen.getByRole("tablist");
     const view = screen.getByRole("region", { name: "3D view" });
@@ -193,7 +195,8 @@ describe("Memory", () => {
     await waitFor(() => expect(bar()).toBeTruthy());
     expect(bar()!.textContent).toBe("10.3 / 32 GB");
     expect(bar()!.querySelector("b")!.textContent).toBe("10.3");
-    expect(parseFloat(bar()!.querySelector<HTMLElement>(".mem-bar-track > i")!.style.width)).toBeCloseTo(32.2, 0);
+    // The fill shows 32% of the track: the whole track, slid left by the 68% that's free.
+    expect(100 + parseFloat(/translateX\((-?[\d.]+)%\)/.exec(bar()!.querySelector<HTMLElement>(".mem-bar-track > i")!.style.transform)![1])).toBeCloseTo(32.2, 0);
     // The sentence above says the same numbers, so a screen reader hears them there, once.
     expect(bar()!.getAttribute("aria-hidden")).toBe("true");
     expect(bar()!.classList.contains("is-look")).toBe(false);

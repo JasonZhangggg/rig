@@ -29,8 +29,9 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
   const inUnit = useTempText();
   const word = useMachineWord();
   const [rec, setRec] = useState<Recording | null | undefined>(undefined);
-  // Fetch again as it grows and when it finishes.
-  const version = `${info.id}|${info.state}|${Math.floor(info.sampleCount / 6)}`;
+  // Fetch again as it grows and when it finishes: each of the first few readings, so its chart draws from the second
+  // one, then every sixth.
+  const version = `${info.id}|${info.state}|${info.sampleCount < 6 ? info.sampleCount : 5 + Math.floor(info.sampleCount / 6)}`;
   useEffect(() => {
     let live = true;
     // A failed refetch keeps what's already on screen; the error shows only if nothing loaded yet.
@@ -66,7 +67,9 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
   const all = useMemo(() => (rec?.sensors?.length ? recorded(rec, chip, pc.kind) : null), [rec, chip, pc.kind]);
   const start = info.startedAt, end = info.finishedAt ?? info.endsAt ?? info.startedAt;
   const kind = info.id.startsWith("bg-a-") ? "Closer look" : info.background ? "Background log" : info.by === "rig" ? "Recording Rig started" : "Recording you started";
-  const title = caught ? caught.title : info.state === "done" || info.state === "cancelled" ? logTitle(info) : info.reason;
+  // Under way, the page is named for what it's doing; what it's for goes under, when Rig wrote it.
+  const title = caught ? caught.title : info.state === "recording" ? "Recording now" : info.state === "pending" ? "Waiting to start"
+    : info.state === "done" || info.state === "cancelled" ? logTitle(info) : info.reason;
   const game = sum?.games[0];
   const meta = `${kind}${game ? ` in ${game}` : ""}${start != null ? `, ${dayName(start)}, ${clock(start)} to ${clock(end!)}` : ""}`;
   const figs: { label: string; v: string; note?: string; look?: boolean; text?: boolean; /** How near its limit it got, to pick the hotter part. */ near?: number }[] = [];
@@ -88,6 +91,20 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
   const verdict = look && sum ? heatVerdict(sum, limits, pc.kind, temp) : null;
   // It sends words only, not the readings, so the background log still stays on this PC.
   const lookQuestion = start != null ? `"${title}" happened on ${pc.name} on ${shortDay(start)} at ${clock(start)}, and Rig took a closer look.${verdict ? ` ${verdict}` : ""} What does it mean, and should I do anything?` : null;
+  // While it records, the readings so far come first: there's nothing found to lead with yet.
+  const chart = temps.length > 1 && (
+    <section className="card card-pad rec-chart">
+      <div className="gm-sess-head">
+        <h2>Temperatures</h2>
+        <div className="legend">
+          {hasGpu && <span><i className="lg-cpu" />Processor</span>}
+          <span><i className="lg-gpu" />{hasGpu ? graphicsWord(pc.kind) : "Processor"}</span>
+          {mainLimit != null && <span><i className="lg-limit" />Slows down</span>}
+        </div>
+      </div>
+      <LineChart points={temps} series={series} limit={mainLimit != null ? { v: mainLimit, label: `${temp(mainLimit)} limit` } : undefined} h={240} marks={marks} label="Temperatures during the recording" />
+    </section>
+  );
   // The one moment Rig found is often the thing the page is named for; then the list would only repeat the title.
   const onlyTitle = sum?.moments.length === 1 && sum.moments[0].title === title;
 
@@ -98,6 +115,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
           <button type="button" className="btn ghost sm gm-back" onClick={onBack}><Icon d="M12 4 6 10l6 6" />{backTo(route)}</button>
           <h1>{inUnit(title)}</h1>
           <p className="rc-when">{meta}</p>
+          {active && info.by === "rig" && <p className="rc-why">{info.reason}</p>}
           {verdict && <p className="rc-verdict">{verdict}</p>}
           {info.question && <p className="faint rc-asked">You asked: "{info.question}"</p>}
         </div>
@@ -133,6 +151,8 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
             </dl>
           )}
 
+          {active && chart}
+
           {!onlyTitle && <section className="rc-found" aria-labelledby="rc-found-h">
             <h2 id="rc-found-h" className="lg-h">What Rig found</h2>
             {sum.moments.length === 0 ? <p className="muted">{active ? "Anything unusual shows here as it happens." : "Every reading stayed in its usual range."}</p> : (
@@ -148,19 +168,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
             )}
           </section>}
 
-          {temps.length > 1 && (
-            <section className="card card-pad rec-chart">
-              <div className="gm-sess-head">
-                <h2>Temperatures</h2>
-                <div className="legend">
-                  {hasGpu && <span><i className="lg-cpu" />Processor</span>}
-                  <span><i className="lg-gpu" />{hasGpu ? graphicsWord(pc.kind) : "Processor"}</span>
-                  {mainLimit != null && <span><i className="lg-limit" />Slows down</span>}
-                </div>
-              </div>
-              <LineChart points={temps} series={series} limit={mainLimit != null ? { v: mainLimit, label: `${temp(mainLimit)} limit` } : undefined} h={240} marks={marks} label="Temperatures during the recording" />
-            </section>
-          )}
+          {!active && chart}
 
           {all && start != null && (
             <section className="lg-all" aria-labelledby="rc-all-h">

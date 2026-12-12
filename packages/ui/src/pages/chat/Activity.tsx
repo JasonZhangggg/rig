@@ -1,4 +1,6 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ActivityStep } from "@rig/core";
+import { reducedMotion } from "../../appearance";
 
 /** A tick beside a step Rig has done. */
 const Tick = () => (
@@ -10,30 +12,48 @@ const Spin = () => <span className="activity-mark activity-spin" aria-hidden="tr
 
 /** Steps kept in view while Rig works before it has written anything: the newest few. */
 const SHOWN = 5;
+/** How long those steps take to fold away once the answer starts (activity-fold in chat.css). */
+const FOLD_MS = 220;
 
 /**
  * What Rig is doing while it answers, one plain line per step, and afterwards a short record of what it did, folded
  * away at the answer's top. `written` is how much of the answer there is so far.
  */
 export function Activity({ steps, live, written }: { steps?: ActivityStep[]; live: boolean; written: number }) {
+  const working = live && !written && !!steps?.length;
+  // When the first words come, the steps fold up under "What Rig did" instead of vanishing in one frame.
+  const [folding, setFolding] = useState<ActivityStep[] | null>(null);
+  const was = useRef(working);
+  useLayoutEffect(() => {
+    const ended = was.current && !working;
+    was.current = working;
+    if (!ended || !steps?.length || reducedMotion()) return;
+    setFolding(steps.slice(-SHOWN));
+    const t = setTimeout(() => setFolding(null), FOLD_MS);
+    return () => clearTimeout(t);
+  }, [working]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!steps?.length) return null;
   const newest = steps[steps.length - 1];
   // The newest step is going on until words come after it.
   const busy = live && newest.at >= written;
+  // Keyed by each step's place in the whole answer, so only a step that just came mounts (and fades in), even once
+  // the oldest have scrolled out of the newest few.
   const list = (shown: ActivityStep[], label?: string) => (
     <ol className="activity-list" aria-label={label}>
-      {shown.map((s, i) => {
+      {shown.map((s) => {
         const now = busy && s === newest;
-        return <li key={i} className={now ? "now" : undefined} aria-current={now ? "step" : undefined}>{now ? <Spin /> : <Tick />}<span>{s.text}</span></li>;
+        return <li key={steps.indexOf(s)} className={now ? "now" : undefined} aria-current={now ? "step" : undefined}>{now ? <Spin /> : <Tick />}<span>{s.text}</span></li>;
       })}
     </ol>
   );
   // Nothing written yet: the steps are the answer so far.
-  if (live && !written) return <div className="activity working">{list(steps.slice(-SHOWN), "What Rig is doing")}</div>;
+  if (working) return <div className="activity working">{list(steps.slice(-SHOWN), "What Rig is doing")}</div>;
   // Afterwards, only what Rig actually went and did. Looking over the readings it already had isn't worth keeping.
   const kept = steps.filter((s) => !s.brief);
-  if (!busy && !kept.length) return null;
+  const fold = folding && <div className="activity-fold" aria-hidden="true"><div>{list(folding)}</div></div>;
+  if (!busy && !kept.length) return fold || null;
   return (
+    <>
     <details className="activity record">
       <summary>
         {busy ? <><Spin /><span>{newest.text}</span></> : <span>What Rig did ({kept.length})</span>}
@@ -41,5 +61,7 @@ export function Activity({ steps, live, written }: { steps?: ActivityStep[]; liv
       </summary>
       {list(busy ? steps : kept)}
     </details>
+    {fold}
+    </>
   );
 }

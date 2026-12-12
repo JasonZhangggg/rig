@@ -4,6 +4,8 @@
 .shell-fpanel { min-height: 100vh; background: var(--ground); }
 .fp-frame {
   display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh;
+  /* The page slides sideways as the sidebar collapses or widens (Sidebar.tsx), and never widens the window as it goes. */
+  overflow-x: clip;
 }
 .shell-fpanel.mini .fp-frame { grid-template-columns: 56px minmax(0, 1fr); }
 /* Half the sidebar: what a note fixed to the window moves by to sit in the middle of the page. */
@@ -32,6 +34,8 @@
 .fp-brand { position: relative; display: flex; align-items: center; gap: 2px; margin-bottom: 10px; }
 .fp-brand .sh-menu { left: 0; right: 0; top: calc(100% + 4px); transform-origin: top left; }
 .fp-brand-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 6px; border: 0; background: transparent; border-radius: 12px; cursor: pointer; color: var(--text); text-align: left; }
+/* On Your PCs, the switcher that holds it is marked as the place you are, the way a page's row is. */
+.fp-brand-btn[aria-current="page"] { background: var(--sel); }
 .fp-logo { position: relative; width: 28px; height: 28px; flex: none; border-radius: 9px; background: var(--primary); color: var(--primary-text); display: grid; place-items: center; font: 600 13px var(--font); }
 /* A badge's letter is drawn, not written, so the button's visible words are exactly its name for voice control. */
 [data-letter]::before { content: attr(data-letter); }
@@ -47,6 +51,13 @@
 .fp-menu-btn { position: relative; width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); cursor: pointer; }
 .fp-menu-dot { position: absolute; top: 9px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--look-text); box-shadow: 0 0 0 2px var(--ground); }
 
+/* The page you're on is marked by one grey fill under the list, which slides to the row picked (Sidebar.tsx). It sits
+   under the rows' words; until it's placed, the row's own fill marks the page. */
+.fp-nav { position: relative; }
+.fp-ink { display: none; position: absolute; z-index: -1; top: 0; left: 0; border-radius: 8px; background: var(--sel); pointer-events: none; }
+.fp-nav[data-ink] > .fp-ink { display: block; }
+.fp-nav[data-ink] .fp-group .fp-item[aria-current="page"] { background: transparent; }
+@media (prefers-reduced-motion: no-preference) { .fp-ink { transition: transform 180ms var(--ease-drawer); } }
 .fp-group { display: flex; flex-direction: column; gap: 2px; margin-top: 18px; }
 .fp-label { font: var(--t-label); color: var(--text-3); padding: 0 10px 6px; white-space: nowrap; }
 .fp-item {
@@ -55,7 +66,8 @@
   cursor: pointer; white-space: nowrap; text-align: left;
 }
 .fp-item:not([aria-current]):active { background: var(--sel); }
-:is(.fp-brand-btn, .fp-me, .fp-close, .fp-menu-btn, .fp-collapse, .fp-skip, .fp-next) { transition: background-color 120ms ease, color 120ms ease, transform 120ms var(--ease-out); }
+/* A row's fill and words ease as the pointer passes and as the page you're on moves to it; the weight just changes. */
+:is(.fp-item, .fp-brand-btn, .fp-me, .fp-close, .fp-menu-btn, .fp-collapse, .fp-skip, .fp-next) { transition: background-color 120ms ease, color 120ms ease, transform 120ms var(--ease-out); }
 :is(.fp-close, .fp-menu-btn, .fp-collapse, .fp-skip, .fp-next):active { transform: scale(.96); }
 :is(.fp-brand-btn, .fp-me):active { background: var(--sel); }
 .fp-item svg { width: 16px; height: 16px; flex: none; color: var(--text-3); stroke-width: 1.75; }
@@ -66,13 +78,16 @@
 .fp-item:is([aria-current="page"], [aria-current="location"]) svg { color: var(--accent); }
 /* A count is the number alone in its colour, no badge around it. */
 .fp-count { min-width: 18px; height: 18px; padding: 0 2px; font: 600 12px/18px var(--font); font-style: normal; text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
+/* A count that appears grows in from a little smaller; one that changes just changes. */
+@media (prefers-reduced-motion: no-preference) { .fp-count { transition: opacity 160ms var(--ease-out), scale 160ms var(--ease-out); } }
+@starting-style { .fp-count { opacity: 0; scale: .8; } }
 /* Search is a pill on the ground, its shortcut a small key at the end. */
 .fp-search { height: 34px; margin-bottom: 4px; border: 0; border-radius: var(--r-btn); background: var(--well); color: var(--text-3); font-weight: 400; }
 .fp-search svg { color: var(--text-3); }
 .fp-search kbd { height: 20px; padding: 0 6px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text-3); font: 500 11px/1 var(--font); }
 /* Settings' own sidebar: Back to app where the PC's name was, then its sections. The section in view takes the
    picked fill, the way the page you're on does. */
-.fp-set-top { height: 40px; }
+.fp-set-top { height: 44px; }
 .fp-back { flex: 1; min-width: 0; color: var(--text-2); }
 .fp-back svg { color: var(--text-3); }
 .fp-setnav { display: flex; flex-direction: column; }
@@ -85,6 +100,8 @@
 .fp-ring { width: 14px; height: 14px; flex: none; fill: none; stroke-width: 3.5; }
 .fp-ring circle:first-child { stroke: var(--band); }
 .fp-ring circle + circle { stroke: var(--text); }
+/* A step done or skipped fills the ring on to the next count rather than jumping. */
+@media (prefers-reduced-motion: no-preference) { .fp-ring circle + circle { transition: stroke-dasharray 300ms var(--ease-out); } }
 .fp-skip,
 .fp-next { height: 26px; padding: 0 10px; border-radius: var(--r-sm); border: 0; font: 500 12px var(--font); cursor: pointer; }
 .fp-skip { margin-left: auto; background: transparent; color: var(--text-2); }
@@ -118,6 +135,14 @@
   .shell-fpanel.mini .sh-menu { width: 232px; right: auto; transform-origin: top left; }
 }
 
+@keyframes side-in { from { opacity: 0; transform: translateY(-8px); } }
+
+/* As the sidebar widens, its words come in just behind the page making room for them. */
+@keyframes label-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .shell-fpanel[data-slide="wide"] :is(.fp-brand-txt, .fp-item span, .fp-item kbd, .fp-label, .fp-setup, .fp-me b, .fp-me small, .fp-me-caret, .fp-rec) { animation: label-in 140ms 80ms var(--ease-out) backwards; }
+}
+
 @media (hover: hover) and (pointer: fine) {
   :is(.fp-brand-btn, .fp-me, .fp-close, .fp-menu-btn):hover { background: var(--hover); }
   .fp-collapse:hover { background: var(--hover); color: var(--text); }
@@ -143,6 +168,10 @@
   .fp-side { display: none; background: var(--ground); }
   .fp-side.open { display: flex; position: fixed; inset: 0; z-index: 100; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
   .fp-side.open .fp-nav { flex: 1 0 auto; padding: 6px 12px 8px; overflow: visible; }
+  /* The menu comes down into place from its button at the top; it closes at once. */
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion="reduce"]) .fp-side.open { animation: side-in 220ms var(--ease-drawer); }
+  }
   .fp-top { border-bottom: 0; }
   .fp-brand { margin-bottom: 4px; }
   .fp-brand-btn { padding-left: 8px; }
@@ -176,15 +205,51 @@
   :is(.set-page, .ch-page) { padding-top: 16px; }
 }
 
-.splash { min-height: 100vh; display: grid; place-items: center; align-content: center; gap: 14px; background: var(--ground); color: var(--text-2); font-size: 13px; text-align: center; padding: 24px; }
+/* ---------- Arriving on a page ----------
+   A page picked with the pointer fades in, quickly. Opacity only: a transform would carry the page's fixed parts with
+   it. A page with an entrance of its own keeps it alone: Home's widgets, a part's or a game's sentence, Logs' week
+   drawing in. Back, Forward and the keyboard land at once (App.tsx). */
+@keyframes route-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .fp-main[data-enter] > .page:not(.f-home, :has(.lede, .facts, .ws-reveal)) { animation: route-in 140ms var(--ease-out); }
+}
+
+/* The first time Rig opens, the sidebar and the page fade in over the window, once; a page with its own entrance, Home's
+   most of all, keeps it alone. */
+@keyframes shell-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .shell-fpanel[data-reveal] :is(.fp-top, .fp-side, .fp-main > .page:not(.f-home, :has(.lede, .facts, .ws-reveal))) { animation: shell-in 200ms var(--ease-out); }
+}
+
+/* Switching to another PC dims the page for a moment, and the new PC's name comes in under the brand, so the swap
+   reads as one change rather than every figure jumping at once (Sidebar.tsx). */
+@keyframes pc-swap { from { opacity: .35; } }
+@keyframes name-in { from { opacity: 0; transform: translateY(2px); } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .shell-fpanel[data-swap] .fp-main > .page { animation: pc-swap 180ms var(--ease-out); }
+  :root:not([data-motion="reduce"]) .shell-fpanel[data-swap] .fp-brand-txt small { animation: name-in 160ms var(--ease-out); }
+}
+
+.splash { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; align-content: center; gap: 14px; background: var(--ground); color: var(--text-2); font-size: 13px; text-align: center; padding: 24px; }
 .splash p { max-width: 44ch; }
-.splash .splash-detail { margin-top: -6px; color: var(--text-3); font-size: 12px; }
+.splash .splash-title { max-width: 44ch; color: var(--text); font: var(--t-title); }
+.splash .splash-title:has(+ .splash-detail) { font: var(--t-section); letter-spacing: -.012em; }
+.splash .splash-detail { margin-top: -6px; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 .splash-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .splash .fp-logo { width: 40px; height: 40px; border-radius: 10px; font-size: 19px; }
 .splash .fp-logo i { right: 8px; bottom: 10px; width: 6px; height: 6px; }
 .splash[role="status"] .fp-logo { animation: rig-pulse 1.6s ease-in-out infinite; }
 @keyframes rig-pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .splash[role="status"] .fp-logo { animation: none; } }
+/* "Loading…" waits a moment before it shows, so a quick start never flashes it (App.tsx); a problem shows at once. */
+@keyframes splash-in { from { opacity: 0; } }
+/* A message that shows at once (a problem, or what came of Try again) brings its words in under the logo, which holds
+   still, so one message never snaps into another. */
+@keyframes splash-up { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .splash-wait { animation: splash-in 200ms var(--ease-out) var(--splash-wait) backwards; }
+  :root:not([data-motion="reduce"]) .splash:not(.splash-wait) > :not(.fp-logo) { animation: splash-up 200ms var(--ease-out) backwards; }
+}
 
 /* ---------- Recorder line at the foot of the sidebar ----------
    Nothing while nothing happens. Otherwise one quiet line with no box: a recording's minutes left and Stop, one waiting
@@ -209,7 +274,12 @@ button.fp-rec-txt { cursor: pointer; }
    you're on takes a soft grey fill with no lift, its icon in ink. Labels are faint. */
 @media (min-width: 761px) {
   /* The frame takes the sidebar's tone, so it runs the full height of a long page; the page lies white over it. */
-  .fp-frame { background: color-mix(in srgb, var(--text) 2.5%, var(--ground)); }
+  .fp-frame { --side-bg: color-mix(in srgb, var(--text) 2.5%, var(--ground)); background: var(--side-bg); }
+  /* While the page slides, the sidebar keeps its tone and edge over it and the page's white fills the rest, so the
+     page reads as one sheet moving under a sidebar that has already changed. */
+  .shell-fpanel[data-slide] .fp-frame { background: var(--ground); }
+  .shell-fpanel[data-slide] .fp-side { background: var(--side-bg); box-shadow: inset -1px 0 0 var(--hair); }
+  .shell-fpanel[data-slide] .fp-main { box-shadow: none; }
   .fp-main { background: var(--ground); box-shadow: -1px 0 0 var(--hair); }
   .fp-main { padding-left: 28px; }
 }

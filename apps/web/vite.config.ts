@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { manualChunks } from "../../packages/ui/chunks";
 
 const { version } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
 
@@ -13,6 +14,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: { main: new URL("index.html", import.meta.url).pathname, app: new URL("app/index.html", import.meta.url).pathname, proto: new URL("proto/index.html", import.meta.url).pathname },
+      output: { manualChunks },
     },
   },
 });

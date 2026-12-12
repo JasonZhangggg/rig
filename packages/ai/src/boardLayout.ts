@@ -10,7 +10,8 @@
 // grid drawn over the picture didn't help Opus. Writing each part as a short
 // array, not an object, halves what the reader writes without losing accuracy.
 
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
+import { loadSdk, sdkError } from "./sdk";
 import { readingProblem, readerKinds, type LayoutReading, type ReadItem } from "@rig/core";
 import { MODEL, type Streamer } from "./chat";
 
@@ -67,6 +68,7 @@ export function layoutQuestion(page: { width: number; height: number; text?: str
  * outage isn't saved as a failed read for a week.
  */
 export async function readBoardLayout(client: Streamer, page: { image: string; mediaType: "image/png" | "image/jpeg"; width: number; height: number; text?: string }, board: { maker: string; model: string }, signal?: AbortSignal): Promise<LayoutRead> {
+  await loadSdk();
   const t0 = Date.now();
   const stream = client.beta.messages.stream({
     model: LAYOUT_MODEL,
@@ -86,7 +88,7 @@ export async function readBoardLayout(client: Streamer, page: { image: string; m
   for await (const _ of stream) { /* wait for the whole answer */ }
   let msg: Anthropic.Beta.BetaMessage;
   try { msg = await stream.finalMessage(); } catch (e) {
-    if (e instanceof Anthropic.APIError) throw e;
+    if (sdkError(e, "APIError")) throw e;
     return { reading: null, problem: "the answer was cut off", inputTokens: 0, outputTokens: 0, ms: Date.now() - t0 };
   }
   const usage = (msg as { usage?: { input_tokens?: number; output_tokens?: number } }).usage;

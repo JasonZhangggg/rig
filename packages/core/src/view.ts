@@ -242,7 +242,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   else if (parts.gpu?.temp != null) stats.push({ label: "GPU", value: parts.gpu.temp, unit: "°C", note: snap?.game ? `in ${snap.game}` : parts.gpu.load != null ? `${parts.gpu.load}% busy` : "", warn: parts.gpu.warn });
   const totalGb = inv.volumes.reduce((n, v) => n + v.sizeGb, 0);
   const freeGb = inv.volumes.reduce((n, v) => n + v.freeGb, 0);
-  if (totalGb > 0) stats.push({ label: "Storage", value: Math.round(((totalGb - freeGb) / totalGb) * 100), unit: "%", note: `${Math.round(totalGb - freeGb)} of ${Math.round(totalGb)} GB used` });
+  if (totalGb > 0) stats.push({ label: "Storage", value: Math.round(((totalGb - freeGb) / totalGb) * 100), unit: "%", note: `${sizeText(totalGb - freeGb)} of ${sizeText(totalGb)} used` });
   if (memLoad?.value != null) stats.push({ label: "Memory", value: Math.round(memLoad.value), unit: "%", note: inUse != null ? `${inUse.toFixed(1)} of ${gb(m.totalMb)} GB in use` : "" });
 
   const slices: StorageSlice[] = inv.volumes.map((v) => ({ label: v.label ? `${v.letter} ${v.label}` : v.letter, gb: Math.round(v.sizeGb - v.freeGb) }));

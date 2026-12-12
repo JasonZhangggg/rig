@@ -38,15 +38,11 @@ export function AccountSection() {
           </div>
           {!demo && <div className="set-control"><button className="btn ghost sm" type="button" onClick={signOut} disabled={leaving}>{leaving ? "Signing out…" : "Sign out"}</button></div>}
         </div>
+        {/* The demo has nothing to delete, so it says so in a quiet line rather than a red button that can't be pressed. */}
+        {demo && <p className="faint set-note">This is the demo account, so it can't be deleted.</p>}
       </SettingsGroup>
       {/* What can't be undone sits apart, last, in its own box. */}
-      {demo ? (
-        <SettingsGroup danger>
-          <SettingRow title="Delete account" body="This is the demo account, so it can't be deleted.">
-            <button className="btn ghost sm is-danger" type="button" aria-label="Delete account" disabled>Delete</button>
-          </SettingRow>
-        </SettingsGroup>
-      ) : client.deleteAccount ? <SettingsGroup danger><DeleteAccount /></SettingsGroup> : null}
+      {!demo && client.deleteAccount && <SettingsGroup danger><DeleteAccount /></SettingsGroup>}
     </>
   );
 }

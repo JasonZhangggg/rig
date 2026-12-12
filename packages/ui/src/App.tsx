@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Account, RigClient } from "@rig/core";
 import { AppProvider, useApp, useAppearance, useMachineWord, useUI, type AppHost } from "./state";
 import { applyAppearance } from "./appearance";
 import { getStage } from "./components/Stage";
-import { ReviewSheet, Toast, UpdateNotice, navItems, navLabel } from "./components/Shell";
+import { ReviewSheet, Toast, UpdateNotice, homeOf, navItems, navLabel } from "./components/Shell";
 import { CardAsk } from "./pages/gpu/CardPick";
 import { Sidebar } from "./components/Sidebar";
 import { Palette } from "./components/Palette";
@@ -22,7 +22,7 @@ import { Games } from "./pages/Games";
 import { EventLog } from "./pages/logs/EventLog";
 import { Readings } from "./pages/logs/Readings";
 import { RecordingsView } from "./pages/logs/Recordings";
-import { goBack, pageTop, restore, takeBack } from "./nav";
+import { goBack, pageTop, pointerLed, restore, takeBack } from "./nav";
 import { Web } from "./pages/Web";
 import { SignIn } from "./pages/SignIn";
 import { DeviceApprove } from "./pages/DeviceApprove";
@@ -108,7 +108,7 @@ function NoPCsYet({ client, account, found }: { client: RigClient; account: Acco
   return (
     <div className="splash" role="status">
       <span className="fp-logo">R<i /></span>
-      <p>No PCs yet.</p>
+      <h1 className="splash-title">No PCs yet.</h1>
       <p className="splash-detail">Install Rig on your Windows PC and sign in there{account ? ` as ${account.email}` : " with this account"}. It shows up here on its own.</p>
       <div className="splash-actions">
         <a className="btn primary" href="/">Download Rig for Windows</a>
@@ -121,14 +121,25 @@ function NoPCsYet({ client, account, found }: { client: RigClient; account: Acco
 /** How often the "No PCs yet" screen looks for a PC that has just signed in. */
 const LOOK_AGAIN_MS = 10_000;
 
+/** How long after Rig starts a "Loading…" message waits before it shows, so a quick start never flashes one. */
+const SPLASH_WAIT_MS = 250;
+let startedAt = 0;
+
 /** A whole-window message while Rig starts, or when it can't. With `logs`, a problem also offers Rig's log folder, which is what to send along when asking for help. */
 export function Splash({ text, detail, retry, logs }: { text: string; detail?: string; retry?: () => void; logs?: () => Promise<void> }) {
   const problem = !!(retry || logs);
   const [noLogs, setNoLogs] = useState(false);
+  // Counted from the first message, so one that follows another already on screen shows at once. A problem shows at once.
+  const [wait] = useState(() => {
+    const now = performance.now();
+    if (!startedAt) startedAt = now;
+    return problem ? 0 : Math.round(Math.max(0, SPLASH_WAIT_MS - (now - startedAt)));
+  });
   return (
-    <div className="splash" role={problem ? "alert" : "status"}>
+    <div className={`splash${wait ? " splash-wait" : ""}`} role={problem ? "alert" : "status"} style={wait ? ({ "--splash-wait": `${wait}ms` } as CSSProperties) : undefined}>
       <span className="fp-logo">R<i /></span>
-      <p>{text}</p>
+      {/* A message with something to do or read under it is the window's heading, in the ink; a bare "Loading…" stays quiet. */}
+      {problem || detail ? <h1 className="splash-title">{text}</h1> : <p>{text}</p>}
       {detail && <p className="splash-detail">{detail}</p>}
       {noLogs && <p className="splash-detail">{LOGS_FAILED}</p>}
       {problem && (
@@ -176,14 +187,41 @@ function SceneFeed() {
     const onPC = ui.route === "pc";
     scene.setExploded(onPC && ui.exploded);
   }, [ui.route, ui.exploded, scene]);
+  // A part this PC doesn't have (a link from another PC) isn't picked: the view would let go of it as if it were closed,
+  // a step back that Back would return to. My PC opens the parts list in its place.
   useEffect(() => {
-    if (ui.route === "pc" && ui.selected) scene.select(ui.selected);
+    if (ui.route === "pc" && ui.selected && pc.parts?.[ui.selected]) scene.select(ui.selected);
     else if (ui.route !== "pc") scene.select(null);
   }, [ui.route, pc.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 
 const main = () => document.getElementById("main");
+
+/** The longest a page stays marked as arriving when its fade never runs: reduced motion, or a page that has its own. */
+const ENTER_MS = 1000;
+let entered = () => {};
+/**
+ * Fades in the page just picked (styles/shell.css), once: the mark comes off when the fade ends, so nothing that
+ * changes on the page afterwards can start it again.
+ */
+function enter() {
+  const m = main();
+  if (!m) return;
+  entered();
+  const end = (e: AnimationEvent) => { if (e.animationName === "route-in") entered(); };
+  const timer = window.setTimeout(() => entered(), ENTER_MS);
+  entered = () => {
+    clearTimeout(timer);
+    m.removeEventListener("animationend", end);
+    m.removeEventListener("animationcancel", end);
+    delete m.dataset.enter;
+    entered = () => {};
+  };
+  m.dataset.enter = "";
+  m.addEventListener("animationend", end);
+  m.addEventListener("animationcancel", end);
+}
 
 function Root() {
   const ui = useUI();
@@ -197,14 +235,21 @@ function Root() {
   // what they pressed to leave. Chat keeps its place.
   const where = `${ui.route}|${ui.sub ?? ""}|${ui.route === "pc" ? ui.selected ?? "" : ""}|${ui.recordingId ?? ""}`;
   const lastWhere = useRef(where);
+  // A page picked from the sidebar or a link with the pointer fades in; a view or tab of the same page doesn't, and Back,
+  // Forward and the keyboard land at once.
+  const home = homeOf(ui.route);
+  const lastHome = useRef(home);
   useLayoutEffect(() => {
     if (lastWhere.current === where) return;
     lastWhere.current = where;
+    const moved = lastHome.current !== home;
+    lastHome.current = home;
     const back = takeBack();
     if (back) {
       restore(back.y, back.from, () => { if (document.activeElement === document.body || !document.activeElement) document.getElementById("main")?.focus({ preventScroll: true }); });
       return;
     }
+    if (moved && pointerLed()) enter();
     if (ui.route !== "chat") pageTop();
   }, [where]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

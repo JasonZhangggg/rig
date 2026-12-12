@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { formatTemp, HOT_MARGIN, type GameLibrary, type GameStats, type TempUnit } from "@rig/core";
 import { useTempUnit } from "../../state";
 import { Icon } from "../../components/common";
 import { useTip } from "../../components/Tip";
+import { reducedMotion } from "../../appearance";
 import { initials } from "../overview/WeekCard";
 import { ago, hours, temp } from "./words";
 
@@ -33,15 +34,31 @@ export function Library({ library, when, range, sort, onSort, tuned, onOpen, chi
   const unit = useTempUnit();
   const top = Math.max(...library.games.map((g) => g.hours)) || 1;
   const t = useTip();
+  // A new order picked with the pointer slides each game from where it was to where it goes (FLIP), so the eye can
+  // follow it; picked with the keys, or with less motion, the rows are just in their new places.
+  const list = useRef<HTMLUListElement>(null);
+  const tops = useRef(new Map<string, number>());
+  const slide = useRef(false);
+  useLayoutEffect(() => {
+    const rows = [...(list.current?.children ?? [])] as HTMLElement[];
+    const was = tops.current;
+    tops.current = new Map(rows.map((r) => [r.dataset.game!, r.offsetTop]));
+    if (!slide.current) return;
+    slide.current = false;
+    for (const r of rows) {
+      const dy = (was.get(r.dataset.game!) ?? 0) - tops.current.get(r.dataset.game!)!;
+      if (dy) r.animate?.([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 240, easing: "cubic-bezier(0.77, 0, 0.175, 1)" });
+    }
+  }, [sort, library]);
   return (
     <section className="card" aria-labelledby="gm-list-h">
       <div className="card-head gm-list-head">
         <div className="gm-list-title"><h2 id="gm-list-h">Games {when}</h2><span className="faint">{hours(library.hours)} in all</span>{range}</div>
         <div className="seg gm-sort" role="group" aria-label="Sort games">
-          {sorts.map(([k, label]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => onSort(k)}>{label}</button>)}
+          {sorts.map(([k, label]) => <button key={k} type="button" aria-pressed={sort === k} onClick={(e) => { slide.current = e.detail > 0 && !reducedMotion(); onSort(k); }}>{label}</button>)}
         </div>
       </div>
-      <ul className="gm-list" aria-label="Games">
+      <ul ref={list} className="gm-list" aria-label="Games">
         {sortGames(library.games, sort).map((g) => {
           const hoursTip = {
             title: g.name,
@@ -53,7 +70,7 @@ export function Library({ library, when, range, sort, onSort, tuned, onOpen, chi
           // Tab reaches the row, which shows the bar's card; the bar itself is no second stop.
           const { onFocus: _f, onBlur: _b, ...hover } = t.on(hoursTip);
           return (
-          <li key={g.name}>
+          <li key={g.name} data-game={g.name}>
             <button type="button" className="gm-row" onClick={() => onOpen(g.name)}
               onFocus={(e) => { const bar = e.currentTarget.querySelector(".gm-hours"); if (bar) t.show(bar, hoursTip); }} onBlur={t.hide}>
               <span className="gm-badge" aria-hidden="true">{initials(g.name) || g.name[0]}</span>
@@ -62,7 +79,7 @@ export function Library({ library, when, range, sort, onSort, tuned, onOpen, chi
                 <span className="faint">{sessionCount(g.sessions.length)}, last played {ago(g.lastPlayed)}{tuned(g.name) && <>, <span className="gm-tuned">settings to try</span></>}</span>
               </span>
               <span className="gm-hours" {...hover}>
-                <span className={`bar${g.hours === top ? " top" : ""}`}><i style={{ width: `${(g.hours / top) * 100}%` }} /></span>
+                <span className={`bar${g.hours === top ? " top" : ""}`}><i style={{ "--w": `${(g.hours / top) * 100}%` } as CSSProperties} /></span>
                 <span className="num">{hours(g.hours)}</span>
               </span>
               <span className="gm-temp">

@@ -1,3 +1,5 @@
+import { useRef, type CSSProperties, type MouseEvent } from "react";
+import { reducedMotion } from "../../appearance";
 import { machineWord, type ChatMessage, type Issue, type StillPC } from "@rig/core";
 import { Icon } from "../../components/common";
 import { useActions, useData, useStillPC, useTempText } from "../../state";
@@ -9,7 +11,7 @@ import { toComposer } from "./ProposalCard";
 /** check: opens that check's dialog instead of asking. */
 export interface Starter { q: string; why: string; part?: string; topic?: string; check?: "network" }
 
-const askPath = "M4 5h12v8H9l-4 3v-3H4z";
+export const askPath = "M4 5h12v8H9l-4 3v-3H4z";
 
 const partOf = (i: Issue) => i.part ?? (i.id.startsWith("vol-") ? "ssd" : undefined);
 
@@ -50,14 +52,30 @@ export function StarterIcon({ part }: { part?: string }) {
   return <span className="starter-ico" aria-hidden="true">{(part && partIcon[part]) || <Icon d={askPath} />}</span>;
 }
 
-export function StarterGrid({ starters }: { starters: Starter[] }) {
+/** How long the greeting and starters take to fade before a pressed starter's question goes out (chat.css). */
+export const LEAVE_MS = 120;
+
+/**
+ * The questions to start with. A starter pressed with a pointer lets the greeting fade first (`onLeave`), then asks;
+ * from the keyboard, or with motion turned off, it asks at once.
+ */
+export function StarterGrid({ starters, onLeave }: { starters: Starter[]; onLeave?: (leaving: boolean) => void }) {
   const { ask, set } = useActions();
   const data = useData("answering");
+  const going = useRef(false);
+  const press = (s: Starter, e: MouseEvent) => {
+    if (s.check) { set({ netCheck: true }); return; }
+    if (!onLeave || e.detail === 0 || reducedMotion()) { ask(s.q); return; }
+    if (going.current) return;
+    going.current = true;
+    onLeave(true);
+    setTimeout(() => { going.current = false; ask(s.q); onLeave(false); }, LEAVE_MS);
+  };
   return (
     <ul className="starters" aria-label="Questions to start with">
       {starters.slice(0, 4).map((s) => (
         <li key={s.q}>
-          <button type="button" className="starter" disabled={data.answering} onClick={() => (s.check ? set({ netCheck: true }) : ask(s.q))}>
+          <button type="button" className="starter" disabled={data.answering} onClick={(e) => press(s, e)}>
             <StarterIcon part={s.part} />
             <span className="starter-txt"><b>{s.q}</b><span>{s.why}</span></span>
           </button>
@@ -72,9 +90,9 @@ export function FollowUps({ starters }: { starters: Starter[] }) {
   if (!starters.length) return null;
   return (
     <div className="followups" aria-label="Ask next">
-      {starters.filter((s) => !s.check).slice(0, 3).map((s) => (
+      {starters.filter((s) => !s.check).slice(0, 3).map((s, i) => (
         // The question goes out and its button with it: the box takes the keyboard, ready for the next one.
-        <button key={s.q} type="button" onClick={() => { ask(s.q); toComposer(); }}>{s.q}</button>
+        <button key={s.q} type="button" style={{ "--i": i } as CSSProperties} onClick={() => { ask(s.q); toComposer(); }}>{s.q}</button>
       ))}
     </div>
   );

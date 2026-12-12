@@ -131,18 +131,23 @@ describe("Logs", () => {
     await screen.findByRole("heading", { level: 1, name: "The graphics driver stopped and recovered" });
   });
 
-  it("gives the views the whole row on a phone, with Record under them beside the view's own controls", async () => {
+  // Record moved with each view: into the views row, Readings' bar, beside Events' heading or Games' tools, filled on
+  // Recordings. It now keeps one place and one look, at the end of the views row, on a phone too.
+  it("keeps Record in one place in every view, at the end of the views row", async () => {
     const was = window.matchMedia;
     window.matchMedia = ((q: string) => ({ matches: /max-width: 760px/.test(q), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
     try {
       render(<RigApp client={new DemoClient()} />);
       await screen.findByText(/Things to look at/i);
-      await open("games");
-      const tabs = screen.getByRole("navigation", { name: "Logs" });
-      expect(within(tabs.parentElement!).queryByRole("button", { name: "Record" })).toBeNull();
-      const record = screen.getByRole("button", { name: "Record" });
-      // Record shares a row with Games' own control, under the views.
-      expect(within(record.closest(".page-head")!).getByRole("button", { name: "Can it run a game?" })).toBeTruthy();
+      for (const view of ["logs", "events", "recorded", "games"]) {
+        await open(view);
+        const row = screen.getByRole("navigation", { name: "Logs" }).parentElement!;
+        const record = within(row).getByRole("button", { name: "Record" });
+        expect(screen.getAllByRole("button", { name: "Record" })).toEqual([record]);
+        expect(record.className).not.toContain("primary");
+      }
+      // Games' own tools stay in the head under the views.
+      expect(within(screen.getByRole("button", { name: "Can it run a game?" }).closest(".page-head")!).queryByRole("button", { name: "Record" })).toBeNull();
     } finally { window.matchMedia = was; }
   });
 
@@ -292,10 +297,11 @@ describe("Logs", () => {
 
     await open("recorded");
     await record();
-    // While it runs, the sidebar says how long is left with Stop beside it, and Record steps aside.
+    // While it runs, the sidebar says how long is left with Stop beside it, and Record's place says it's recording.
     await (await findLine()).findByText(/^\d+ min left$/);
     line().getByRole("img", { name: "Recording" });
     expect(screen.queryByRole("button", { name: "Record" })).toBeNull();
+    within(screen.getByRole("navigation", { name: "Logs" }).parentElement!).getByRole("button", { name: /^Recording, \d+ min left$/ });
     fireEvent.click(line().getByRole("button", { name: "Stop" }));
     // Stopped by hand, so the line goes and Record is back.
     await waitFor(() => expect(screen.queryByLabelText("Recorder")).toBeNull());
@@ -385,8 +391,10 @@ describe("Logs", () => {
     fireEvent.click(liveSwitch);
     expect(liveSwitch.getAttribute("aria-pressed")).toBe("true");
     within(readings).getByRole("heading", { name: "Last 5 minutes" });
-    // The line moves with each new reading.
-    const line = () => [...temps.querySelectorAll("path")].map((p) => p.getAttribute("d")).join("|");
+    // The line moves with each new reading. A new stretch draws a new chart, so it's the one on screen now.
+    expect(temps.isConnected).toBe(false);
+    const now = within(readings).getByRole("img", { name: "Temperatures" });
+    const line = () => [...now.querySelectorAll("path")].map((p) => p.getAttribute("d")).join("|");
     const before = line();
     await waitFor(() => expect(line()).not.toBe(before), { timeout: 4000 });
 
@@ -576,16 +584,22 @@ describe("Logs", () => {
     await screen.findByRole("heading", { level: 1, name: /Discord's memory and processor use/ });
     const key = screen.getByLabelText("Key readings");
     within(key).getByText("Memory, highest");
+    // Logging is the good state, so it has the green dot "Finished" has, not the grey of a log that's waiting.
+    expect(screen.getByText("Logging").className).toContain("ok");
     screen.getByRole("img", { name: "Memory" });
     // The newest ten entries, then more a hundred at a time in the page, with no box that scrolls on its own.
     const rows = screen.getByText("Latest entries").closest("section")!;
-    expect(rows.querySelectorAll("tbody tr")).toHaveLength(10);
+    const entries = () => [...rows.querySelectorAll("tbody tr")].filter((tr) => tr.querySelector("td"));
+    expect(entries()).toHaveLength(10);
     fireEvent.click(within(rows).getByRole("button", { name: "Show 100 more" }));
-    expect(rows.querySelectorAll("tbody tr")).toHaveLength(110);
+    expect(entries()).toHaveLength(110);
     expect(rows.querySelector(".custom-scroll")).toBeNull();
     // Its table says what each column is in the chart's own words and units, not the names the log wrote.
     expect([...rows.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["Time", "Running", "Processes", "Processor", "Memory"]);
-    const first = [...rows.querySelector("tbody tr")!.querySelectorAll("td")].map((td) => td.textContent);
+    // Each day is named once over its entries, so an entry's time is only a time and fits a phone on one line.
+    expect(rows.querySelector("tbody tr")!.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
+    const first = [...entries()[0].querySelectorAll("td")].map((td) => td.textContent);
+    expect(first[0]).toMatch(/^\d{1,2}:\d{2}:\d{2} [AP]M$/);
     expect(first[1]).toMatch(/^(Yes|No)$/);
     expect(first[2]).toMatch(/^\d+$/);
     expect(first[3]).toMatch(/^\d+%$/);

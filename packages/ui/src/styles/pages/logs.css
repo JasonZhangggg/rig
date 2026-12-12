@@ -54,12 +54,17 @@
 .rec-progress .bar { background: var(--s-track); }
 .rec-progress .bar i { background: var(--s-a); transition: transform 1s linear; }
 .rec-live::before { animation: rec-pulse 1.6s infinite ease-in-out; }
+/* A recording under way in the list: a dot after its title and a thin bar of how far along it is under its words. */
+.rl-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--rec); animation: rec-pulse 1.6s infinite ease-in-out; }
+.bar.rl-bar { display: block; width: min(240px, 100%); height: 3px; margin-top: 8px; background: var(--s-track); }
+.rl-bar i { background: var(--s-a); transition: transform 1s linear; }
 @keyframes rec-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
 @media (hover: hover) and (pointer: fine) { .lg-tile:not([aria-pressed="true"]):hover { box-shadow: inset 0 -2px 0 var(--line-strong); } }
 /* All and Problems: underlined text tabs, as in the page's head. */
 
 @media (prefers-reduced-motion: reduce) {
-  .rec-live::before, .lg-chip { animation: none; }
+  .rec-live::before, .lg-chip.chip, .rl-dot { animation: none; }
+  .rl-bar i { transition: none; }
   .lg-all-toggle svg, .lg-tile { transition: none; }
 }
 
@@ -128,10 +133,10 @@
   /* The views come first and take the whole row; the head, with the view's own controls and Record, sits under them. */
   .lg-views-row { order: -2; }
   .lg-head > .page-head { order: -1; align-items: center; min-height: 0; padding: 0; margin: calc(12px - var(--lg-gap, 24px)) 0 0; }
-  .lg-head > .page-head .rc-rec-menu { margin-left: auto; }
-  /* Record in Readings' bar and beside Events' Log heading: at the row's right end, after All sensors or the badge. */
-  .rd-bar > .rd-spans + .rc-rec-menu, .lg-ev-head > .rc-rec-menu { margin-left: auto; }
-  .lg-ev-head .lv-badge + .rc-rec-menu { margin-left: 0; }
+  /* With no tools of its own (the title is in the top bar), the head takes no room, so the view starts one gap under the row. */
+  .lg-head > .page-head:not(:has(> :nth-child(2))) { margin-top: calc(-1 * var(--lg-gap, 24px)); }
+  /* A view's quiet tools under the row, like Games' "Can it run a game?", line their words up with the content's edge. */
+  .lg-head > .page-head > :nth-child(2) > .btn.ghost:first-child { margin-left: calc(-1 * var(--hang)); }
   /* Six stretches don't fit across a small phone: the last ones wrap under the first rather than being cut off. */
   .rd-spans { flex-wrap: wrap; row-gap: 0; }
 }
@@ -141,14 +146,14 @@
 .custom-more .faint { font-size: 13px; }
 .custom-rows td.pre { white-space: pre-wrap; font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .custom-rows .faint { margin: 0 0 8px; font-size: 13px; }
+/* A day over its entries, as the event log names its days. */
+.custom-rows .custom-day th { padding: 16px 0 6px; border-top: 0; color: var(--text); font-size: 13px; font-weight: 500; text-align: left; }
+.custom-rows tbody .custom-day:first-child th { padding-top: 10px; }
+.custom-rows td:first-child { white-space: nowrap; }
+@media (max-width: 760px) { .custom-rows .rec-table :is(th, td):not(:first-child) { padding-left: 6px; } }
 
 .lg-bg { display: grid; gap: 10px; }
 
-/* Recorded: a day of the background log, what happened first, then every sensor. */
-.rc-day { display: flex; align-items: center; gap: 6px; margin-top: -4px; }
-.rc-day .icon { width: 32px; padding: 0; }
-.rc-day-name { margin: 0; min-width: 9em; font: var(--t-title); text-align: center; font-variant-numeric: tabular-nums; }
-.rc-day-name.alone { min-width: 0; text-align: left; }
 .rc-found, .rc-lead { display: flex; flex-direction: column; gap: 10px; }
 
 /* One log's own page: what happened, the key readings, then charts. */
@@ -233,7 +238,7 @@
 .ln-rows th[scope="row"] button { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .ln-rows tr.on th[scope="row"] button { font-weight: 500; }
 /* The row for the line the crosshair's dot is on reads as the card would: its name and reading in full ink. */
-.ln-rows tr.near :is(th[scope="row"] button, td:nth-child(2)) { color: var(--text); font-weight: 600; }
+.ln-rows tr.near :is(th[scope="row"] button, td:nth-child(2)) { color: var(--text); }
 .ln-rows td.look { color: var(--look-text); font-weight: 500; }
 .ln-rows tr.sub th[scope="row"] { padding-left: 22px; }
 .ln-group th[scope="row"] button { gap: 6px; font-weight: 500; }
@@ -270,8 +275,13 @@
 .ln-line.c-grey, .ln-line.c-brass, .ln-line.c-faint { stroke-width: 1.5; }
 .ln-over-line { fill: none; stroke: var(--look); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .ln-band.game { fill: color-mix(in srgb, var(--text-3) 7%, transparent); }
-/* Rig's closer looks are grey: red on these charts is only for a line past its limit. */
-.ln-band.look { fill: color-mix(in srgb, var(--text-3) 10%, transparent); }
+/* Rig's closer looks are grey: red on these charts is only for a line past its limit. A look is its stretch, a dashed
+   edge where it starts and a small flag on top, so it reads apart from the crosshair's solid line. */
+.ln-band.look { fill: color-mix(in srgb, var(--text-3) 14%, transparent); }
+.ln-look-edge { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 3 2; }
+.ln-look-flag { fill: var(--text-3); }
+/* The limit's words sit over everything drawn on the chart, edged in the card's colour. */
+.ln-limit-label { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
 .ln-mark { stroke: color-mix(in srgb, var(--text-3) 60%, transparent); }
 .ln-mark.look { stroke: var(--text-3); }
 .ln-cross { stroke: var(--text); stroke-width: 1; }
@@ -292,19 +302,35 @@
 .lv-feed { padding-top: 18px; border-top: 1px solid var(--line); }
 .lv-more { align-self: flex-start; }
 .lv-since { margin: 8px 0 0; font-size: 13px; }
-.lv-none { margin: 0; }
+.lv-list { display: flex; flex-direction: column; gap: 10px; animation: ln-in 120ms var(--ease-out); }
+/* An event's Details, and a recording's Windows events, unfold with a short fade rather than appearing in one frame. */
+:is(.lv-feed, .rec-events) .row-more:not([hidden]) { animation: lg-in 180ms var(--ease-out); }
+/* A recording started with the list open slides in at its top, then is lit for a moment like any new row. */
+.lg-recs .row.row-new { animation: rl-in 200ms var(--ease-out), row-new 2.4s var(--ease-out) both; }
+@keyframes rl-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .lv-list, :is(.lv-feed, .rec-events) .row-more:not([hidden]), .lg-recs .row.row-new { animation: none; } }
+.lv-none { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--text-2); }
+.lv-none-mark { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--good-bg); color: var(--good-text); }
+.lv-none-mark svg { width: 16px; height: 16px; stroke-width: 2; }
 .rd-readings { display: flex; flex-direction: column; gap: 12px; }
 .rd-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .rd-spans button { font-size: 13px; }
 .st { display: flex; flex-direction: column; gap: 12px; }
-.rd-head { margin-top: 0; flex-wrap: wrap; }
-.rd-source { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-left: auto; }
-.rd-source .faint { font-size: 13px; }
+/* The stretch's head, one height on every stretch: a day's two arrows first, their icons on the content's edge, then
+   its name, then where the readings came from on one line. */
+.rd-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 28px; }
+.rd-days { display: inline-flex; gap: 2px; margin-left: -7px; }
+.rd-days .icon { width: 28px; height: 28px; padding: 0; }
+.rd-name { margin: 0; font: var(--t-title); line-height: 28px; font-variant-numeric: tabular-nums; }
+.rd-source { display: inline-flex; align-items: center; gap: 12px; min-width: 0; margin-left: auto; overflow: hidden; white-space: nowrap; }
+.rd-source .faint { overflow: hidden; font-size: 13px; text-overflow: ellipsis; }
+.switch.rd-all-off { visibility: hidden; }
 
 @media (max-width: 760px) {
   .rd-spans { flex: 1 1 100%; display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .rd-spans button { flex: 0 0 auto; height: 44px; }
-  .rd-source { margin-left: 0; flex-basis: 100%; }
+  /* Where the readings came from takes its own line, kept even when there's nothing to say, so the chart doesn't move. */
+  .rd-source { flex-basis: 100%; min-height: 18px; margin-left: 0; line-height: 18px; }
   .rc-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rc-fig.text { font-size: 20px !important; }
   .ln-rows th, .ln-rows td { padding: 4px 5px; }
@@ -367,6 +393,16 @@
 
 /* What to show: one button opens a menu with two sides, Parts and Readings. */
 .ln-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+/* Back to the whole PC from one part or kind, its arrow on the card's inner edge. */
+.ln-back { flex: none; gap: 4px; margin-left: calc(-1 * var(--hang)); color: var(--text-2); }
+.ln-back svg { width: 16px; height: 16px; }
+/* A new part, kind, chart or search crossfades in, and a new stretch draws its lines in from the left. Only on a
+   change you made: live readings and the crosshair never animate. */
+.ln { animation: ln-in 160ms var(--ease-out); }
+@keyframes ln-in { from { opacity: 0; } }
+.ln-reveal { transform-box: fill-box; transform-origin: left center; animation: ln-reveal 420ms var(--ease-out) both; }
+@keyframes ln-reveal { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .ln, .ln-reveal { animation: none; } }
 /* The charts' card: a switch for which chart on the left, Show and Find on the right, then the one chart. Its lane is
    part of the card, not a card of its own, and the switch names it. */
 .fp-main .ln-card { --bg: var(--surface); --surface-2: var(--card-well); display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 14px 18px 12px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
@@ -385,19 +421,18 @@
 .ln-search { position: relative; }
 .ln-find-picked { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
 .ln-find-picked .btn { margin-left: 4px; }
-/* It grows leftward from the box's right edge, which sits at the card's right, so the readings at its right stay on screen. */
-.ln-find-menu { left: auto; right: 0; min-width: 300px; gap: 4px; transition: none; }
-@media (max-width: 760px) { .ln-find-menu { left: 0; } }
+/* As wide as the box and the count beside it, under them, so the sensor names in the table's first column stay in view
+   while you pick. */
+.ln-find-menu { left: 0; right: 0; min-width: 0; gap: 4px; transition: none; }
 .ln-find-all, .ln-find-item { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 5px 8px; font-size: 13px; border-radius: var(--r-sm); cursor: pointer; }
 .ln-find-all { font-weight: 500; border-bottom: 1px solid var(--line); border-radius: var(--r-sm) var(--r-sm) 0 0; }
 .ln-find-all input, .ln-find-item input { width: 14px; height: 14px; margin: 0; flex: none; accent-color: var(--text); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { :is(.ln-find-all, .ln-find-item):hover { background: var(--hover); } }
-.ln-find-list { display: flex; flex-direction: column; max-height: min(360px, 55vh); overflow-y: auto; }
+.ln-find-list { display: flex; flex-direction: column; max-height: min(280px, 45vh); overflow-y: auto; }
 .ln-find-list fieldset { margin: 0; padding: 0; border: 0; }
 .ln-find-list legend { padding: 8px 8px 2px; color: var(--text-3); font-size: 12px; font-weight: 500; }
 .ln-find-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ln-find-now { color: var(--text-3); font-size: 13px; }
-.ln-find-none { margin: 0; padding: 10px; font-size: 13px; }
 .ln-show { position: relative; }
 .ln-show-btn {
   display: inline-flex; align-items: center; gap: 6px; height: var(--ctl); padding: 0 8px 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm);
@@ -460,6 +495,17 @@
 .rc-rec-btn { display: inline-flex; align-items: center; gap: 4px; height: var(--ctl-sm); padding: 0 6px 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font: 500 13px var(--font); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .rc-rec-btn:hover { background: var(--hover); color: var(--text); } }
 .rc-rec-btn[aria-expanded="true"] { color: var(--text); }
+.rc-rec-btn .rc-rec-dot { display: none; }
+/* While a recording waits or runs, Record's place says how long is left, and opens it. */
+.rc-rec-now { display: inline-flex; flex: none; align-items: center; gap: 6px; height: var(--ctl-sm); padding: 0 10px 0 6px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font: 500 13px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .rc-rec-now:hover { background: var(--hover); color: var(--text); } }
+/* On a phone Record is a dot and a chevron after the four views, a 36px target; the top bar has the recording's minutes. */
+@media (max-width: 760px) {
+  .rc-rec-btn { height: 36px; min-width: 44px; justify-content: center; gap: 2px; padding: 0 4px 0 6px; }
+  .rc-rec-btn .rc-rec-dot { display: block; }
+  .rc-rec-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .rc-rec-now { display: none; }
+}
 .rc-menu { min-width: 200px; left: auto; right: 0; top: calc(100% + 6px); transform-origin: top right; }
 .rc-mark { flex: none; stroke: var(--text-3); fill: var(--text-3); }
 .rc-mark :is(circle, path)[fill="none"] { fill: none; }
@@ -488,14 +534,16 @@
 /* A custom log's charts share one time axis, so they sit together in one card. */
 .fp-main .rc-lead { padding: 14px 18px 10px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
 .fp-main .rc-lead .ln-lane { padding: 6px 0; border-radius: 0; background: transparent; box-shadow: none; }
+/* Room between one chart's lowest label and the next chart's name, so the name reads as the next chart's. */
+.fp-main .rc-lead .ln-lane + .ln-lane { margin-top: 14px; }
 
 /* A read that failed: the words and Try again where the chart or list would be. */
 .lg-failed-body { display: grid; justify-items: center; gap: 12px; max-width: 46ch; }
-/* A closer look's answer, under its title: whether heat had a part in it. */
-.rc-verdict { margin: 6px 0 0; max-width: 64ch; color: var(--text); font-size: 15px; line-height: 22px; text-wrap: pretty; }
+/* A closer look's answer, under its title: whether heat had a part in it; a recording under way, what it's for. */
+.rc-verdict, .rc-why { margin: 6px 0 0; max-width: 64ch; color: var(--text); font-size: 15px; line-height: 22px; text-wrap: pretty; }
 
 /* A part that's fine says so in the quiet line's colour, not in bold. */
 .lp-parts .pbp-state > .pbp-calm { color: var(--text-2); font-size: 13px; line-height: 18px; }
 /* The key under the sensor charts for the closer looks drawn on them. */
 .ln-legend { margin: 6px 0 0; }
-.legend .ln-key-look { width: 0; height: 12px; border-left: 1px solid var(--text-3); border-radius: 0; background: color-mix(in srgb, var(--text-3) 10%, transparent); padding-left: 8px; }
+.legend .ln-key-look { width: 10px; height: 12px; border-left: 1px dashed var(--text-3); border-radius: 0; background: color-mix(in srgb, var(--text-3) 14%, transparent); }

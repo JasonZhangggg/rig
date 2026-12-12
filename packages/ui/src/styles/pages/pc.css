@@ -17,8 +17,8 @@
 .stage-tools .btn[aria-pressed="true"] { background: var(--sel); border-color: transparent; color: var(--text); }
 .stage-tools { position: absolute; z-index: 2; bottom: 16px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 28px); overflow-x: auto; scrollbar-width: none; display: flex; gap: 2px; padding: 4px; border-radius: var(--r-sm); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow-md); }
 
-/* Customize sits over the 3D view, so it's frosted like the view's other panels, and opens from the Customize button's corner. */
-.customize { position: absolute; z-index: 5; top: 16px; right: 16px; width: 260px; display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 0; border-radius: var(--r-card);
+/* Customize hangs from its button's corner, frosted like the 3D view's panels, and grows out of that corner. */
+.pc-customize > .customize { position: absolute; z-index: 5; top: calc(100% + 8px); right: 0; width: 260px; display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 0; border-radius: var(--r-card);
   background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge); -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
   transform-origin: top right; animation: customize-in .2s var(--ease-out); }
 @keyframes customize-in { from { opacity: 0; transform: scale(.97); } }
@@ -31,7 +31,6 @@
 @media (pointer: coarse) { .swatch { width: 32px; height: 32px; } }
 .customize-note { font-size: 13px; }
 /* The numbered list along the view's foot steps aside while Customize is open, as the pins do. */
-.stage-card:has(> .customize) .callouts .co-legend { display: none; }
 .customize-foot { display: flex; justify-content: flex-end; }
 
 .pc-side { min-width: 0; display: flex; flex-direction: column; }
@@ -61,17 +60,14 @@
 .part-txt .pn { display: flex; min-width: 0; color: var(--text-3); font-size: 13px; line-height: 1.4; white-space: nowrap; }
 .pn-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pn-more { flex: none; white-space: pre; }
-.part-temp { flex: none; min-width: 3.2em; color: var(--text); font-size: 22px; line-height: 1; letter-spacing: -.03em; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; animation: part-tick .8s var(--ease-out); }
+.part-temp { flex: none; min-width: 3.2em; color: var(--text); font-size: 22px; line-height: 1; letter-spacing: -.03em; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 .part-temp.look { color: var(--look-text); }
 .part-temp.faint { font-size: 14px; letter-spacing: 0; font-weight: 500; }
-/* A new reading darkens the number for a moment, then it settles back. */
-@keyframes part-tick { from { color: var(--text); } }
 .part-list button.is-lit { background: var(--sel); }
 
 .part-kind { color: var(--text-3); font: var(--t-label); margin-bottom: 4px; }
 .detail-note { font-size: 13px; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.live-tick { animation: part-tick .8s var(--ease-out); }
 /* A thin meter's hover area: taller than the 6px bar, so the pointer needn't land on it, with no change to the layout. */
 .live-hit, .live-hit > .bar { display: block; }
 .live-hit { margin: -8px 0; padding: 8px 0; }
@@ -87,7 +83,9 @@
 .pc-up-idea + .pc-up-idea { padding-top: 18px; border-top: 1px solid var(--line); }
 .pc-up-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
 .pc-up-idea h3 { font-size: 16px; }
-.pc-up-go { margin-top: 4px; }
+/* What to do next on one line: Ask what to buy, then the parts that fit. A text button's words line up with the idea's. */
+.pc-up-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.pc-up-go > .btn:not(.primary):first-child { margin-left: calc(-1 * var(--hang)); }
 .pc-up-idea .up-slots i { position: relative; transition: opacity .15s var(--ease-out); }
 .pc-up-idea .up-slots i::before { content: ""; position: absolute; inset: -7px -3px; }
 .switch { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; border: 0; border-radius: var(--r); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
@@ -102,8 +100,11 @@
 .switch[aria-checked="true"] i { background: var(--accent); box-shadow: none; }
 .switch[aria-checked="true"] i::after { background: var(--paper); }
 .switch[aria-checked="true"] i::after { transform: translateX(16px); }
-
-@media (prefers-reduced-motion: reduce) { .part-temp, .live-tick { animation: none; } }
+/* Held down, the knob stretches toward where it will go, so the press shows before the switch flips. */
+.switch i::after { transition: transform .18s var(--ease-out), width .12s var(--ease-out); }
+.switch:not(:disabled, [aria-disabled="true"]):active i::after { width: 22px; }
+.switch[aria-checked="true"]:not(:disabled, [aria-disabled="true"]):active i::after { transform: translateX(12px); }
+@media (prefers-reduced-motion: reduce) { .switch i::after { transition: none; } }
 
 @media (hover: hover) and (pointer: fine) {
   .part-list button:hover { background: var(--hover); color: var(--text); }
@@ -125,9 +126,13 @@
 /* My PC's head: its name with how it's doing under it, Customize at the right, then the tabs on the head's line. */
 .pc-head .pc-views { order: 1; flex: 1 1 100%; margin: 2px 0 0; padding: 0; box-shadow: inset 0 -1px 0 var(--line); }
 /* Customize sits at the right end of the tab row, centred on its 40px, as Record does on Logs. It is taken out of the
-   flow, so the head keeps its height and the 3D view under it doesn't move. On a phone it stays under the verdict. */
-@media (min-width: 761px) {
-  .pc-head > .pc-customize { position: absolute; right: 0; bottom: 6px; }
+   flow, so the head keeps its height and the 3D view under it doesn't move. Its pressed fill ends at the content's
+   edge, where its panel's does. */
+.pc-head > .pc-customize { position: absolute; right: 0; bottom: 6px; }
+/* On a phone it sits at the end of the name's line, so it doesn't take a row of its own above the 3D view. */
+@media (max-width: 760px) {
+  .pc-head > .pc-customize { top: 16px; bottom: auto; display: flex; align-items: center; height: 35px; }
+  .pc-head h1 { padding-right: 104px; }
 }
 
 /* A laptop's battery: the charge and the time left as figures, then today's story and ways to stretch it (pages/battery). */
@@ -161,7 +166,13 @@
    and its views in one frosted pill. A part's page and the close-ups keep their tinted frame. */
 .fp-main .stage-card { --bg: var(--ground); background: transparent; box-shadow: none; }
 .stage-card .f-marks { position: absolute; inset: 0; z-index: 2; }
-.stage-card .f-issue { position: absolute; z-index: 3; left: 4px; bottom: 76px; margin: 0; }
+.stage-card .f-issue { position: absolute; z-index: 3; left: 4px; bottom: 76px; margin: 0; transition: opacity 150ms ease, visibility 0s; }
+/* Taken apart, the power supply drops to where the card sits, so the card steps aside and its finding, with its next
+   step, sits over the parts list instead. */
+.stage-card.is-exploded .f-issue { opacity: 0; visibility: hidden; transition: opacity 120ms ease, visibility 0s 120ms; }
+.pc-view:has(.stage-card.is-exploded) .parts-lead { display: flex; }
+/* A toast on My PC sits above the 3D view's buttons along its foot, not on them. */
+body:has(.pc-view .stage-tools) .toast { bottom: max(84px, env(safe-area-inset-bottom, 0px)); }
 .fp-main .stage-tools {
   border-radius: var(--r-glass); background: var(--glass); box-shadow: var(--shadow-glass), inset 0 0 0 1px var(--glass-edge);
   -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur));
@@ -187,15 +198,28 @@
 @media (max-width: 760px) {
   .stage-card .f-marks, .stage-card .f-issue { display: none; }
   .parts-lead { display: flex; }
-  /* Customize spans the view, solid, so it reads as its own panel over the PC. */
-  .customize { left: 12px; right: 12px; width: auto; background: var(--glass-solid); }
+  /* Over the page's words, Customize is solid so it reads as its own panel. */
+  .pc-customize > .customize { width: min(300px, calc(100vw - 32px)); background: var(--glass-solid); }
 }
 
 /* ---------- A part's page (PartPage.tsx) ----------
    Head: back to all parts, what it is, its name, its one verdict, and for some a small picture. Then three figures
    across, the tabs, and the tab's body. The big 3D view only on the board's Slots and Cables and the card's Ports. */
 .part-page { gap: 20px; }
-.part-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px 32px; padding-bottom: 4px; }
+/* Opening a part: its head, sentence, tabs and body rise in one after another, as Home's tiles do. A part opened from
+   another part keeps the page, so this runs only when the page opens. */
+@media (prefers-reduced-motion: no-preference) {
+  .part-page > * { animation: part-in 220ms var(--ease-out) both; }
+  .part-page > :nth-child(2) { animation-delay: 40ms; }
+  .part-page > :nth-child(3) { animation-delay: 80ms; }
+  .part-page > :nth-child(n + 4) { animation-delay: 120ms; }
+  /* The sentence comes in with its block, not again on its own. */
+  .part-page .part-lede .lede { animation: none; }
+}
+@keyframes part-in { from { opacity: 0; translate: 0 6px; } }
+/* Its words start at the top on every part, so All parts and the name sit at one height whether or not the part has
+   a picture beside them, and moving from part to part doesn't shift them. */
+.part-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px 32px; padding-bottom: 4px; }
 /* A part that shows its picture on some tabs keeps its row as tall as the picture on all of them. */
 .part-head.can-thumb { grid-template-rows: minmax(160px, auto); }
 .part-head-text { display: grid; gap: 6px; min-width: 0; }
@@ -220,17 +244,39 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-hl-ends { position: relative; height: 16px; margin-top: 4px; color: var(--text-3); font-size: 12px; line-height: 16px; }
 .part-hl-ends > span { position: absolute; top: 0; white-space: nowrap; }
 .part-hl-limit { padding-right: 2px; }
-/* Its room while the Heat tab has it: the line (20px) and its ends (4px and 16px). */
-.part-hl.is-off { height: 40px; }
+/* A mark's name sits centred under it: the week's hottest under its tick, where it usually sits under its band. */
+.part-hl-mark { transform: translateX(-50%); }
+/* On the Heat tab, which draws the same line big, it folds away and the tabs come up under the sentence. Its inner box
+   keeps a little room at the sides for the focus ring while it clips what folds. */
+.part-hl { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 200ms var(--ease-out), opacity 150ms ease; }
+.part-hl-in { min-height: 0; overflow: hidden; margin: 0 -8px; padding: 0 8px; }
+.part-hl.is-off { grid-template-rows: 0fr; opacity: 0; }
+/* The room above the line folds with it: the sentence's block spaces its rows by margin, and the line carries its own
+   inside what folds. */
+.part-lede .lede-main { gap: 0; }
+.part-lede .lede-main > * + * { margin-top: 22px; }
+.part-lede .lede-main > .part-hl { margin-top: 0; }
+.part-lede .part-hl-in::before { content: ""; display: block; height: 22px; }
+@media (prefers-reduced-motion: reduce) { .part-hl { transition: none; } }
 /* Memory: what's in use as a pill along all of it, as Home's evenings are drawn, the figure after it; on a phone the
    figure sits over the bar so the bar keeps the width. The track's length doesn't follow the figure's, so 9.9 to
    10.0 GB doesn't move it. */
 .mem-bar { display: grid; grid-template-columns: minmax(0, 480px) auto; justify-content: start; align-items: center; gap: 8px 16px; }
 .mem-bar-track { position: relative; height: 10px; overflow: hidden; border-radius: var(--r-pill); background: var(--s-track); }
-.mem-bar-track > i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: var(--r-pill); background: var(--hi); transition: width .8s var(--ease-out); }
+/* The fill is the whole track slid left by what's free, so it moves by transform and keeps its round end. */
+.mem-bar-track > i { position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--hi); transition: transform .8s var(--ease-out); }
 .mem-bar.is-look .mem-bar-track > i { background: var(--look); }
 .mem-bar-said { color: var(--text-2); font: 500 15px/1.2 var(--font); white-space: nowrap; }
 .mem-bar-said > b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* The battery's charge on the same bar, a tick where charging stops when it stops short of full. */
+.batt-track { position: relative; display: block; }
+.batt-track > .mem-bar-track { display: block; }
+.batt-stop { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text-2); }
+/* Its health on the Specs tab: what a full charge holds against new, in words over the bar. */
+.batt-health { display: grid; gap: 10px; padding: 14px 0 8px; }
+.batt-health > .mem-bar-track { max-width: 480px; }
+.batt-health-said { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.4; }
+.batt-health-said > b { color: var(--text); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .mem-bar-track > i { transition: none; } }
 @media (max-width: 760px) {
   .mem-bar { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
@@ -252,9 +298,18 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-split > .part-side { grid-column: span 5; min-width: 0; }
 .fp-main .stage-card.part-stage { background: var(--surface); box-shadow: var(--shadow-card); }
 
-/* Specs: names and values in two columns. */
-.part-specs, .part-driver { display: grid; gap: 16px; max-width: 880px; }
-.spec-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; margin: 0; }
+/* Specs: names and values in a card across the page, in two columns, or one when there's a single row. */
+.part-specs, .part-driver { display: grid; gap: 16px; }
+.part-driver { max-width: 880px; }
+.part-specs .part-driver { max-width: none; }
+.fp-main .card.part-specs { padding: 4px 20px; }
+/* In the card a rule runs between rows, not under the last, as in the tables beside the 3D view. */
+.card.part-specs { container: specs / inline-size; }
+.card.part-specs .spec-grid > div { border-bottom: 0; border-top: 1px solid var(--line); }
+.card.part-specs .spec-grid > div:first-child { border-top: 0; }
+@container specs (min-width: 592px) { .card.part-specs .spec-grid > div:nth-child(2) { border-top: 0; } }
+.part-specs > :last-child:not(.spec-grid) { margin-bottom: 12px; }
+.spec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(280px, calc(50% - 16px)), 1fr)); gap: 0 32px; margin: 0; }
 .spec-grid > div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .spec-grid dt { color: var(--text-2); }
 .spec-grid dd { margin: 0; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
@@ -264,7 +319,6 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .part-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
 .fp-main .part-card { display: grid; gap: 10px; padding: 16px 20px 16px; }
 .fp-main .part-card .part-card-h { margin: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }
-.part-shop { justify-self: start; }
 /* Beside a part in 3D: its table, then a quiet label over each thing to do with it, as the board's notes sit. */
 .part-side-sec { display: grid; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 .part-side-h { margin: 0; color: var(--text-3); font: var(--t-cap); letter-spacing: var(--cap-space); }

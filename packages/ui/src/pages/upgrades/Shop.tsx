@@ -3,7 +3,7 @@
 // Filter, the first five parts with Show all, and a list to build. The catalog and prices are demo data until Rig has a shop feed, and
 // every price on screen says so. Photos come only from that feed.
 
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent } from "react";
 import { categoryState, drawWith, fixSteps, fitOf, gainOf, makersIn, matchesQuery, photoOf, priceOf, psuFor, shopCategories, type Fit, type HardwareFacts, type Shop, type ShopCategory, type ShopItem } from "@rig/core";
 import { useActions, useStillPC, useUI } from "../../state";
 import { partIcon } from "../shared";
@@ -12,6 +12,8 @@ import { dateText } from "../../dateText";
 import { useScrub } from "../../components/Tip";
 import { arrowKeys, fitMenu, openedBy } from "../../components/modal";
 import { checkWhat } from "./fitReason";
+import { Reveal } from "../../components/Reveal";
+import { ideaText } from "./pick";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {})}`;
 
@@ -35,6 +37,17 @@ type Sort = "rig" | "low" | "high";
 const sorts: [Sort, string][] = [["rig", "Best fit"], ["low", "Lowest price"], ["high", "Highest price"]];
 const verdictRank = { fits: 0, check: 1, no: 2 };
 
+/**
+ * A part that would leave the PC with no more than it has: memory or a laptop's drive of the same size, a graphics card
+ * with no more video memory. Best fit puts these after the parts that add something, however cheap they are.
+ */
+function addsNothing(i: ShopItem, f: HardwareFacts) {
+  const is = i.is;
+  if (i.category === "gpu") return !!(f.gpu?.vramGb && is.vramGb && is.vramGb <= f.gpu.vramGb);
+  if (i.category === "memory" || i.category === "storage") return /same as now|down from/.test(gainOf(i, f) ?? "");
+  return false;
+}
+
 /** A part the person added that isn't in Rig's catalog, so Rig hasn't checked it. */
 interface OwnPart { id: string; category: ShopCategory; name: string; price?: number }
 interface Prefs { list: string[]; psuW?: number; own?: OwnPart[] }
@@ -49,6 +62,21 @@ function PartPhoto({ cat, image, big }: { cat: ShopCategory; image?: string; big
     <span className={`shop-photo${big ? " is-big" : ""}${src ? " has-img" : ""}`} aria-hidden="true">
       {src ? <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" /> : partIcon[glyphOf[cat]]}
     </span>
+  );
+}
+
+/** While the parts and Rig's pick load: grey shapes where the pick, the kinds and the first parts will be, so nothing
+ * jumps once they come. */
+function ShopWait({ name }: { name: string }) {
+  return (
+    <div className="shop shop-wait" role="status">
+      <span className="sr-only">Looking at what fits {name}…</span>
+      <div className="shop-wait-pick" aria-hidden="true" />
+      <div className="shop-grid" aria-hidden="true">
+        <ul className="shop-wait-rail">{Array.from({ length: 7 }, (_, n) => <li key={n} />)}</ul>
+        <ul className="shop-wait-rows">{Array.from({ length: 4 }, (_, n) => <li key={n} />)}</ul>
+      </div>
+    </div>
   );
 }
 
@@ -67,6 +95,22 @@ function usePrefs(pcId: string) {
     removeOwn: (id: string) => save({ ...prefs, own: (prefs.own ?? []).filter((o) => o.id !== id) }),
     setPsu: (w?: number) => save({ ...prefs, psuW: w }),
   };
+}
+
+/**
+ * The kinds of part are one Tab stop, on the kind open. The arrow keys move between them and open each, either way round
+ * as the rail is a column on a desktop and a row on a phone; Home and End go to the ends.
+ */
+function railKeys(e: KeyEvent<HTMLElement>) {
+  const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
+  const at = items.indexOf(document.activeElement as HTMLButtonElement);
+  const k = e.key;
+  const to = k === "ArrowDown" || k === "ArrowRight" ? at + 1 : k === "ArrowUp" || k === "ArrowLeft" ? at - 1 : k === "Home" ? 0 : k === "End" ? items.length - 1 : null;
+  if (to == null || at < 0) return;
+  e.preventDefault();
+  const next = items[(to + items.length) % items.length];
+  next.focus();
+  next.click();
 }
 
 type Got = { id: string; shop: Shop | null; failed: boolean };
@@ -93,8 +137,9 @@ function useShop() {
 }
 
 /** My PC's upgrade ideas come in from the page, which keeps them while you move between its tabs. */
-/** Drawn again only when the ideas or the PC's parts change, not on every reading of the page around it. */
-export const UpgradesTab = memo(function UpgradesTab({ ups }: { ups: PCUpgrades }) {
+/** Drawn again only when the ideas or the PC's parts change, not on every reading of the page around it. `said` is the
+ * line under the page's title, so Rig's pick doesn't say it again. */
+export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpgrades; said?: string }) {
   const { set } = useActions();
   const ui = useUI();
   const pc = useStillPC();
@@ -102,8 +147,10 @@ export const UpgradesTab = memo(function UpgradesTab({ ups }: { ups: PCUpgrades 
   const store = usePrefs(pc.id);
   const { prefs } = store;
   const [q, setQ] = useState("");
+  // A kind picked with the pointer fades its parts in; the first kind shown, or one picked with the keys, is just there.
+  const [still, setStill] = useState(true);
   // Wait for Rig's pick too, so the kind of part it starts on doesn't change under the person once it arrives.
-  if (!got || (!ups.list && !ups.failed)) return <p className="muted" role="status">Looking at what fits {pc.name}…</p>;
+  if (!got || (!ups.list && !ups.failed)) return <ShopWait name={pc.name} />;
   if (!got.shop) return <p className="muted">{got.failed ? "Couldn't load parts just now. Check your internet connection, then open Upgrades again." : `Rig hasn't read ${pc.name}'s parts yet. Parts that fit show up once it has.`}</p>;
   const { facts, items, demo, retailFrom } = got.shop;
   const states = shopCategories.map((c) => categoryState(c.key, facts, prefs.psuW));
@@ -118,34 +165,35 @@ export const UpgradesTab = memo(function UpgradesTab({ ups }: { ups: PCUpgrades 
   const total = listed.reduce((n, i) => n + priceOf(i), 0) + own.reduce((n, o) => n + (o.price ?? 0), 0);
   // How many parts of each kind that can change match the search, for "also in" hints.
   const matches = q.trim() ? open.map((s) => ({ key: s.key, label: s.label, n: items.filter((i) => i.category === s.key && matchesQuery(i, q)).length })) : [];
-  const pick = (k: string) => set({ shopCat: k });
+  const pick = (k: string, keyed = false) => { setStill(keyed); set({ shopCat: k }); };
   return (
     <div className="shop">
-      <Lead facts={facts} showing={!!pickCat && cat === pickCat} pickText={ups.pick}
+      <Lead facts={facts} showing={!!pickCat && cat === pickCat} pickText={ups.pick} said={said}
         onShow={pickCat ? () => {
           pick(pickCat);
           // The list is a screen further down on a phone: bring its heading into view and give it the keyboard.
           requestAnimationFrame(() => { const h = document.getElementById("shop-cat-h"); h?.focus({ preventScroll: true }); h?.scrollIntoView?.({ block: "nearest" }); });
         } : undefined} />
       <div className="shop-grid">
-        <nav className="shop-rail" aria-label="Kinds of part">
+        <nav className="shop-rail" aria-label="Kinds of part" onKeyDown={railKeys}>
           <ul>
             {open.map((s) => (
               <li key={s.key}>
-                <button type="button" aria-current={cat === s.key ? "true" : undefined} onClick={() => pick(s.key)}>
+                <button type="button" aria-current={cat === s.key ? "true" : undefined} tabIndex={cat === s.key ? 0 : -1} onClick={(e) => pick(s.key, e.detail === 0)}>
                   <span className="shop-rail-l">{s.label}</span>
-                  <span className="shop-rail-have">{s.have}</span>
+                  <RailNote text={s.have} />
                 </button>
               </li>
             ))}
           </ul>
           {closed.length > 0 && <p className="faint shop-closed">Built into {pc.name}'s board, so not upgradable: {andList(closed.map((s) => (s.key === "memory" && facts.memory.soldered === "likely" ? "memory (most likely)" : closedWord[s.key]!)))}.</p>}
-          <button type="button" className="shop-rail-list" aria-current={cat === "list" ? "true" : undefined} onClick={() => pick("list")}>
-            <span className="shop-rail-l">Your list</span>
-            <span className="shop-rail-have">{count ? `${count} ${count === 1 ? "part" : "parts"}, ${money(total)}` : "Nothing yet"}</span>
+          <button type="button" className="shop-rail-list" aria-current={cat === "list" ? "true" : undefined} tabIndex={cat === "list" || !cat ? 0 : -1} onClick={(e) => pick("list", e.detail === 0)}>
+            {/* On a phone the grey line under it is hidden, so the count rides on the name. */}
+            <span className="shop-rail-l">Your list{count > 0 && <span className="shop-rail-n num"> ({count})</span>}</span>
+            <RailNote text={count ? `${count} ${count === 1 ? "part" : "parts"}, ${money(total)}` : "Nothing yet"} />
           </button>
         </nav>
-        <div className="shop-main">
+        <div className="shop-main" data-still={still || undefined}>
           {cat === "list"
             ? <ListView items={listed} own={own} facts={facts} store={store} demo={demo} from={retailFrom} />
             : cat && <CategoryView key={cat} cat={cat} items={items.filter((i) => i.category === cat)} facts={facts} store={store} demo={demo} from={retailFrom}
@@ -156,8 +204,14 @@ export const UpgradesTab = memo(function UpgradesTab({ ups }: { ups: PCUpgrades 
   );
 });
 
+/** A kind's grey line in the rail. When it changes, as a part goes on the list, the new words fade in over the old. */
+function RailNote({ text }: { text: string }) {
+  const first = useRef(text);
+  return <span key={text} className="shop-rail-have" data-new={text !== first.current || undefined}>{text}</span>;
+}
+
 /** The top of the tab: the one upgrade Rig would start with, and under it, a free change worth making first. */
-function Lead({ facts, onShow, showing, pickText }: { facts: HardwareFacts; onShow?: () => void; showing: boolean; pickText: PCUpgrades["pick"] }) {
+function Lead({ facts, onShow, showing, pickText, said }: { facts: HardwareFacts; onShow?: () => void; showing: boolean; pickText: PCUpgrades["pick"]; said?: string }) {
   const { ask, review } = useActions();
   const pc = useStillPC();
   const free = pc.issues?.find((i) => i.id.startsWith("hz-") && i.fix);
@@ -169,6 +223,9 @@ function Lead({ facts, onShow, showing, pickText }: { facts: HardwareFacts; onSh
     try { await review(fixSteps(free.fix), { by: "you", why: free.title }); } finally { setChecking(false); }
   };
   if (!pickText && !free) return null;
+  // The reason for the pick is often what the page's title line already says; then the idea's own first sentence.
+  const plain = (t: string) => t.trim().replace(/\.$/, "");
+  const why = pickText && said && plain(pickText.why) === plain(said) ? ideaText(pickText.idea, null).split(/(?<=\.)\s/)[0] : pickText?.why;
   return (
     <div className="shop-lead">
       {pickText && (
@@ -176,7 +233,7 @@ function Lead({ facts, onShow, showing, pickText }: { facts: HardwareFacts; onSh
           <div>
             <span className="label">Rig's pick for {facts.name}</span>
             <h2 id="shop-pick-h">{pickText.idea.title}</h2>
-            <p className="muted">{pickText.why}</p>
+            <p className="muted">{why}</p>
           </div>
           {/* When the list below already shows the pick's kind, a button that does nothing would mislead: say so instead. */}
           {onShow ? (showing ? <span className="faint shop-pick-here">Showing below</span> : <button type="button" className="btn primary" onClick={onShow}>See parts that fit</button>)
@@ -279,7 +336,7 @@ function CategoryView({ cat, items, facts, store, demo, from, q, setQ, elsewhere
     const shown = onlyFits ? r.filter((x) => x.fit.verdict !== "no") : r;
     return shown.sort((a, b) => sort === "low" ? priceOf(a.i) - priceOf(b.i)
       : sort === "high" ? priceOf(b.i) - priceOf(a.i)
-      : verdictRank[a.fit.verdict] - verdictRank[b.fit.verdict] || priceOf(a.i) - priceOf(b.i));
+      : verdictRank[a.fit.verdict] - verdictRank[b.fit.verdict] || +addsNothing(a.i, facts) - +addsNothing(b.i, facts) || priceOf(a.i) - priceOf(b.i));
   }, [found, makers, facts, psuW, onlyFits, sort]);
   const filtered = found.filter((i) => !makers.length || makers.includes(i.maker));
   const hidden = filtered.length - rows.length;
@@ -303,19 +360,17 @@ function CategoryView({ cat, items, facts, store, demo, from, q, setQ, elsewhere
           Filter{filters ? <span className="num"> ({filters})</span> : null}
         </button>
       </div>
-      {filtering && (
-        <div className="shop-filters" id="shop-filters">
-          {makerList.length > 1 && (
-            <div className="shop-makers" role="group" aria-label="Maker">
-              {makerList.map((m) => {
-                const on = makers.includes(m.maker);
-                return <button key={m.maker} type="button" className="shop-maker" aria-pressed={on} onClick={() => setMakers(on ? makers.filter((x) => x !== m.maker) : [...makers, m.maker])}>{m.maker}<span className="num">{m.count}</span></button>;
-              })}
-            </div>
-          )}
-          <label className="shop-check"><input type="checkbox" checked={onlyFits} onChange={(e) => setOnlyFits(e.target.checked)} />Only parts that could fit</label>
-        </div>
-      )}
+      <Reveal open={filtering} id="shop-filters" className="shop-filters">
+        {makerList.length > 1 && (
+          <div className="shop-makers" role="group" aria-label="Maker">
+            {makerList.map((m) => {
+              const on = makers.includes(m.maker);
+              return <button key={m.maker} type="button" className="shop-maker" aria-pressed={on} onClick={() => setMakers(on ? makers.filter((x) => x !== m.maker) : [...makers, m.maker])}>{m.maker}<span className="num">{m.count}</span></button>;
+            })}
+          </div>
+        )}
+        <label className="shop-check"><input type="checkbox" checked={onlyFits} onChange={(e) => setOnlyFits(e.target.checked)} />Only parts that could fit</label>
+      </Reveal>
       <ul className="shop-list" aria-label={`${st.label} that could go in ${facts.name}`}>
         {shownRows.map(({ i, fit }) => (
           <ItemRow key={i.id} item={i} fit={fit} facts={facts} open={openId === i.id} onToggle={() => setOpenId(openId === i.id ? null : i.id)}
@@ -431,6 +486,8 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
   const live = item.retail;
   const photo = photoOf(item);
   const id = `shop-${item.id}`;
+  // Going on the list, the button gives a little and springs back. Not for Enter or Space: keys don't wait on motion.
+  const [pop, setPop] = useState(false);
   return (
     <li className={`shop-item${open ? " is-open" : ""}`}>
       <div className="shop-row">
@@ -440,50 +497,48 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
           <span className="shop-price"><b className="num">{money(priceOf(item))}</b><span className="faint">{live ? live.shop : demo ? "demo price" : low.shop}</span></span>
           <svg className="shop-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
-        <button type="button" className="btn ghost sm shop-add" aria-pressed={inList} onClick={onList} disabled={fit.verdict === "no" && !inList} aria-label={inList ? `Remove ${item.name} from your list` : `Add ${item.name} to your list`}>{inList ? "On your list" : "Add"}</button>
+        <button type="button" className="btn ghost sm shop-add" aria-pressed={inList} data-pop={pop || undefined}
+          onClick={(e) => { if (!inList && e.detail > 0) setPop(true); onList(); }} onAnimationEnd={() => setPop(false)} disabled={fit.verdict === "no" && !inList} aria-label={inList ? `Remove ${item.name} from your list` : `Add ${item.name} to your list`}>{inList ? "On your list" : "Add"}</button>
       </div>
-      {open && (
-        <div className="shop-detail" id={id}>
-          <div className="shop-top">
-            <figure className="shop-fig">
-              <PartPhoto cat={item.category} image={photo} big />
-              {!photo ? <figcaption className="faint">No photo yet. Photos come with a real shop feed.</figcaption>
-                : live && !item.image ? <figcaption className="faint">Photo: {live.shop}</figcaption> : null}
-            </figure>
-            <div className="shop-fit">
-              <p>{fit.why}</p>
-              {fit.also.map((a) => <p key={a} className="muted">{a}</p>)}
-              {item.category === "cpu" && <p className="faint">With it, {facts.name} would draw about {drawWith(item, facts)} W at full load.</p>}
-            </div>
-          </div>
-          <div className="shop-cols">
-            <div>
-              {live ? (
-                <>
-                  <span className="label">Price</span>
-                  <p className="shop-live"><b className="num">{money(live.price)}</b> at {live.shop}, {live.inStock ? "in stock online" : "sold out online"}. <span className="faint">Checked {dateText(new Date(live.checkedAt), { weekday: "short", hour: "numeric", minute: "2-digit" })}.</span></p>
-                  <a className="btn sm ghost" href={live.url} target="_blank" rel="noreferrer">See it at {live.shop}</a>
-                </>
-              ) : (
-                <>
-                  <span className="label">Prices{demo ? " (demo)" : ""}</span>
-                  <table className="kv shop-offers"><tbody>
-                    {item.offers.map((o) => <tr key={o.shop}><th>{o.shop}</th><td className="num">{money(o.price)}</td><td className={o.inStock ? "faint" : "faint shop-out"}>{o.inStock ? "In stock" : "Out of stock"}</td></tr>)}
-                  </tbody></table>
-                  <PriceHistory points={item.history} demo={demo} />
-                </>
-              )}
-            </div>
-            <div>
-              <span className="label">Specs</span>
-              <table className="kv"><tbody>{item.specs.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table>
-            </div>
-          </div>
-          <div className="shop-actions">
-            <button type="button" className="btn sm ghost" onClick={() => ask(`Would the ${item.name} be a good upgrade for ${facts.name}? Rig says: ${fit.why}`, { fresh: true })}>Ask Rig about it</button>
+      <Reveal open={open} id={id} className="shop-detail">
+        <div className="shop-top">
+          <figure className="shop-fig">
+            <PartPhoto cat={item.category} image={photo} big />
+            {photo && live && !item.image && <figcaption className="faint">Photo: {live.shop}</figcaption>}
+          </figure>
+          <div className="shop-fit">
+            <p>{fit.why}</p>
+            {fit.also.map((a) => <p key={a} className="muted">{a}</p>)}
+            {item.category === "cpu" && <p className="faint">With it, {facts.name} would draw about {drawWith(item, facts)} W at full load.</p>}
           </div>
         </div>
-      )}
+        <div className="shop-cols">
+          <div>
+            {live ? (
+              <>
+                <span className="label">Price</span>
+                <p className="shop-live"><b className="num">{money(live.price)}</b> at {live.shop}, {live.inStock ? "in stock online" : "sold out online"}. <span className="faint">Checked {dateText(new Date(live.checkedAt), { weekday: "short", hour: "numeric", minute: "2-digit" })}.</span></p>
+                <a className="btn sm ghost" href={live.url} target="_blank" rel="noreferrer">See it at {live.shop}</a>
+              </>
+            ) : (
+              <>
+                <span className="label">Prices{demo ? " (demo)" : ""}</span>
+                <table className="kv shop-offers"><tbody>
+                  {item.offers.map((o) => <tr key={o.shop}><th>{o.shop}</th><td className="num">{money(o.price)}</td><td className={o.inStock ? "faint" : "faint shop-out"}>{o.inStock ? "In stock" : "Out of stock"}</td></tr>)}
+                </tbody></table>
+                <PriceHistory points={item.history} demo={demo} />
+              </>
+            )}
+          </div>
+          <div>
+            <span className="label">Specs</span>
+            <table className="kv"><tbody>{item.specs.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table>
+          </div>
+        </div>
+        <div className="shop-actions">
+          <button type="button" className="btn sm ghost" onClick={() => ask(`Would the ${item.name} be a good upgrade for ${facts.name}? Rig says: ${fit.why}`, { fresh: true })}>Ask Rig about it</button>
+        </div>
+      </Reveal>
     </li>
   );
 }
@@ -491,13 +546,14 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
 /** Twelve weeks of the lowest price as a line, with the low and high named. */
 function PriceHistory({ points, demo }: { points: number[]; demo: boolean }) {
   const lo = Math.min(...points), hi = Math.max(...points);
-  const w = 160, h = 36, pad = 3;
+  const w = 240, h = 40, pad = 4;
   const x = (i: number) => pad + (i / (points.length - 1)) * (w - pad * 2);
   const y = (v: number) => (hi === lo ? h / 2 : pad + (1 - (v - lo) / (hi - lo)) * (h - pad * 2));
   const d = points.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
   const now = points[points.length - 1];
   const words = `Lowest price over 12 weeks${demo ? " (demo)" : ""}: low ${money(lo)}, high ${money(hi)}, ${money(now)} now.`;
   const last = points.length - 1;
+  const low = points.lastIndexOf(lo);
   const scrub = useScrub({
     n: points.length, x, w,
     tip: (i) => ({
@@ -509,15 +565,34 @@ function PriceHistory({ points, demo }: { points: number[]; demo: boolean }) {
   const s = scrub.i;
   return (
     <figure className="shop-hist">
-      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={words} {...scrub.svgProps}>
-        {s != null && <line className="scrub-line" x1={x(s)} x2={x(s)} y1={0} y2={h} />}
-        <path d={d} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
-        <circle cx={x(last)} cy={y(now)} r="2.6" fill="currentColor" />
-        {s != null && <circle className="shop-hist-dot" cx={x(s)} cy={y(points[s])} r="3.2" />}
-      </svg>
+      <div className="shop-hist-plot">
+        <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={words} {...scrub.svgProps}>
+          {s != null && <line className="scrub-line" x1={x(s)} x2={x(s)} y1={0} y2={h} />}
+          <path d={d} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+          {low !== last && hi > lo && <circle className="shop-hist-low" cx={x(low)} cy={y(lo)} r="3" />}
+          <circle cx={x(last)} cy={y(now)} r="2.6" fill="currentColor" />
+          {s != null && <circle className="shop-hist-dot" cx={x(s)} cy={y(points[s])} r="3.2" />}
+        </svg>
+        <b className="shop-hist-now num" aria-hidden="true">{money(now)}</b>
+      </div>
       {scrub.node}
       <figcaption className="faint">12 weeks: low {money(lo)}, high {money(hi)}{now === lo ? ". Lowest it's been." : ""}</figcaption>
     </figure>
+  );
+}
+
+/**
+ * The list's power drawn above its sentence, which says the same in words: the fill is the draw at full load, the tick
+ * what Rig would want, the track's end the supply. A draw past the supply runs on past the track's end, in amber.
+ */
+function PowerBar({ draw, want, supply }: { draw: number; want: number; supply: number }) {
+  const scale = Math.max(supply, want, draw);
+  const at = (n: number) => `${(n / scale) * 100}%`;
+  return (
+    <div className={`shop-power${draw > supply ? " over" : ""}`} aria-hidden="true" style={{ "--supply": at(supply), "--draw": at(draw), "--want": at(want) } as CSSProperties}>
+      <i className="shop-power-draw" />
+      <i className="shop-power-want" />
+    </div>
   );
 }
 
@@ -543,9 +618,9 @@ function ListView({ items, own, facts, store, demo, from }: { items: ShopItem[];
   const supply = newPsu ?? psuW;
   const want = psuFor(draw);
   const power = supply == null ? `About ${draw} W at full load. Tell Rig your power supply's wattage under Power supply to check it.`
-    : supply >= want ? `About ${draw} W at full load, well within ${newPsu ? "the new" : "your"} ${supply} W supply.`
+    : supply >= want ? `About ${draw} W at full load, well within ${newPsu ? "the new" : "your"} ${supply} W supply. Rig would want ${want} W.`
     : supply >= draw ? `About ${draw} W at full load. ${newPsu ? "The new" : "Your"} ${supply} W supply is tight; Rig would want ${want} W.`
-    : `About ${draw} W at full load, more than ${newPsu ? "the new" : "your"} ${supply} W supply gives.`;
+    : `About ${draw} W at full load, more than ${newPsu ? "the new" : "your"} ${supply} W supply gives. Rig would want ${want} W.`;
   const text = [...items.map((i) => `${i.name} (${money(priceOf(i))})`), ...own.map((o) => o.price ? `${o.name} (${money(o.price)})` : o.name)].join(", ");
   return (
     <section aria-labelledby="shop-list-h">
@@ -557,12 +632,14 @@ function ListView({ items, own, facts, store, demo, from }: { items: ShopItem[];
       <ul className="shop-list shop-mylist" aria-label="Your list">
         {items.map((i) => {
           const fit = fitOf(i, facts, psuW);
+          // The grey line reads as the parts' rows do: how it fits, then what it adds. Why it fits is in its row there.
+          const gain = fit.verdict === "no" ? null : gainOf(i, facts);
           return (
             <li key={i.id} className="shop-item">
               <div className="shop-row">
                 <span className="shop-row-main is-static">
                   <PartPhoto cat={i.category} image={photoOf(i)} />
-                  <span className="shop-name"><b>{i.name}</b><span className="shop-meta"><FitWord fit={fit} /><span className="muted">{fit.why}</span></span></span>
+                  <span className="shop-name"><b>{i.name}</b><span className="shop-meta"><FitWord fit={fit} /><span className="muted">{gain ?? i.spec}</span></span></span>
                   <span className="shop-price"><b className="num">{money(priceOf(i))}</b>{i.retail && <span className="faint">{i.retail.shop}</span>}</span>
                 </span>
                 <button type="button" className="btn ghost sm" onClick={() => store.toggle(i.id)} aria-label={`Remove ${i.name}`}>Remove</button>
@@ -586,7 +663,8 @@ function ListView({ items, own, facts, store, demo, from }: { items: ShopItem[];
       {from && items.some((i) => i.retail) && <SourceNote from={from} />}
       <div className="shop-sum">
         <div className="shop-total"><span className="label">Total{items.some((i) => !i.retail) ? " (with demo prices)" : ""}{unpriced ? `, without ${unpriced} ${unpriced === 1 ? "part" : "parts"} you didn't price` : ""}</span><b className="num">{money(total)}</b></div>
-        <p className="muted">{power}</p>
+        {supply != null && <PowerBar draw={draw} want={want} supply={supply} />}
+        <p className={supply != null && supply < want ? "shop-power-short" : "muted"}>{power}</p>
         <div className="shop-actions">
           <button type="button" className="btn primary sm" onClick={() => ask(`Check this upgrade list for ${facts.name}: ${text}. Will it all work together, and what order should I install it in?`, { fresh: true })}>Ask Rig to check this list</button>
           {clearing

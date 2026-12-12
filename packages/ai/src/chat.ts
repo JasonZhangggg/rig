@@ -17,7 +17,8 @@
 // Rig's tools (`toolDefinitions`, run by `runTool`) are the same for every
 // host: this loop, and Claude Code or Claude Desktop over MCP.
 
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
+import { loadSdk, sdkError } from "./sdk";
 import {
   PROBE_LIMITS, RECORD_DEFAULT_MINUTES, RECORD_MAX_MINUTES, RECORD_MIN_MINUTES, captureKinds, captures, catalog, checkProbe, checkRequest, describeCall,
   describeProbes, describeRecording, isActive, limitsOf, manualLink, probeKinds, probeMetrics, probeWhat, probeWhen, summarise, toRequest, validateCall,
@@ -1050,6 +1051,8 @@ async function searchManuals(input: Record<string, unknown>, ctx: ChatContext, s
 
 /** Runs one answer, or the rest of one after the PC's reads, streaming events to the app. Never throws: problems become an error event. */
 export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emit: (e: ChatEvent) => void | Promise<void>, signal?: AbortSignal): Promise<void> {
+  // Anthropic's errors are told apart by the SDK's own classes.
+  await loadSdk();
   const { history, resume } = turn;
   const p: Progress = resume?.progress ?? {
     round: 0, tainted: !!turn.tainted, messages: toMessages(history), results: [], reads: [],
@@ -1122,7 +1125,7 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
       }
       let msg: Anthropic.Beta.BetaMessage;
       try { msg = await stream.finalMessage(); } catch (e) {
-        if (e instanceof Anthropic.APIError) throw e;
+        if (sdkError(e, "APIError")) throw e;
         continue; // a tool input that couldn't be parsed, or a dropped connection: ask again
       }
       const dropped = msg.input_transformations?.filter((t) => t.type === "thinking_dropped") ?? [];
@@ -1189,7 +1192,7 @@ export async function answer(client: Streamer, ctx: ChatContext, turn: Turn, emi
   } catch (e) {
     if (signal?.aborted) return;
     // The person sees plain words; the log keeps what actually went wrong.
-    console.error("chat: answer failed", e instanceof Anthropic.APIError ? `${e.status ?? ""} ${e.message}` : e);
+    console.error("chat: answer failed", sdkError(e, "APIError") ? `${e.status ?? ""} ${e.message}` : e);
     const message = errorMessage(e);
     await emit({ type: "error", message });
     // An answer that stopped part way still gets a seal, over the text it stopped with.
@@ -1242,12 +1245,12 @@ export async function customLog(
 
 /** What went wrong calling Claude with the person's own API key, in plain words with where to fix it. */
 export function errorMessage(e: unknown): string {
-  if (e instanceof Anthropic.AuthenticationError) return "Anthropic says your API key isn't valid. Check it in Settings, or make a new one at console.anthropic.com.";
-  if (e instanceof Anthropic.PermissionDeniedError) return "Anthropic says your API key isn't allowed to do this. Check the key's workspace at console.anthropic.com.";
-  if (e instanceof Anthropic.APIError && /credit balance/i.test(e.message)) return "Your Anthropic account is out of credit. Add some at console.anthropic.com, then ask again.";
-  if (e instanceof Anthropic.RateLimitError) return "Anthropic is limiting how often your key can ask right now. Try again in a minute.";
-  if (e instanceof Anthropic.APIConnectionError) return "Rig lost its connection to Anthropic part way. Check your internet connection and try again.";
-  if (e instanceof Anthropic.APIError && (e.status ?? 0) >= 500) return "Anthropic isn't answering right now. Try again in a minute.";
-  if (e instanceof Anthropic.BadRequestError && /prompt is too long|too many tokens|context/i.test(e.message)) return "This chat got too long for Rig to answer in. Start a new chat and ask again.";
+  if (sdkError(e, "AuthenticationError")) return "Anthropic says your API key isn't valid. Check it in Settings, or make a new one at console.anthropic.com.";
+  if (sdkError(e, "PermissionDeniedError")) return "Anthropic says your API key isn't allowed to do this. Check the key's workspace at console.anthropic.com.";
+  if (sdkError(e, "APIError") && /credit balance/i.test(e.message)) return "Your Anthropic account is out of credit. Add some at console.anthropic.com, then ask again.";
+  if (sdkError(e, "RateLimitError")) return "Anthropic is limiting how often your key can ask right now. Try again in a minute.";
+  if (sdkError(e, "APIConnectionError")) return "Rig lost its connection to Anthropic part way. Check your internet connection and try again.";
+  if (sdkError(e, "APIError") && (e.status ?? 0) >= 500) return "Anthropic isn't answering right now. Try again in a minute.";
+  if (sdkError(e, "BadRequestError") && /prompt is too long|too many tokens|context/i.test(e.message)) return "This chat got too long for Rig to answer in. Start a new chat and ask again.";
   return "Something went wrong while answering. Try again, and if it happens again, start a new chat.";
 }

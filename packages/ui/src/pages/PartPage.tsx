@@ -29,7 +29,7 @@ import { gpuStage, useCard } from "./gpu/gpuStage";
 import { CardModel } from "./gpu/CardPick";
 import { DriveList, drivesLine } from "./drives/StorageMap";
 import { FreeSpace } from "./drives/FreeSpace";
-import { BatteryLife, batteryLede } from "./battery/Battery";
+import { BatteryHealth, BatteryLife, ChargeBar, batteryLede, capacityOf } from "./battery/Battery";
 import { Lede, LedeBlock, N } from "../components/Lede";
 import { HeatLine, type HeatBand } from "../components/HeatLine";
 
@@ -42,15 +42,16 @@ export interface PartLedeData { say: ReactNode | null }
 /** The lede under a part's head: the sentence, and the heat line under it. */
 function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
   const { say } = usePartLede(id, part);
+  const battery = useAppSelector((c) => c.pc.battery);
   if (!say) return null;
   return (
     <LedeBlock className="part-lede">
       <div className="lede-main">
         <Lede>{say}</Lede>
-        {/* The Heat tab draws the same line with its scale and key, so the small one steps aside while it's open,
-            keeping its room so the tabs under it stay where they are. */}
+        {/* The Heat tab draws the same line with its scale and key, so the small one folds away while it's open. */}
         <PartHeatLine id={id} part={part} off={tab === "heat"} />
         {id === "ram" && <MemoryBar part={part} />}
+        {id === "battery" && battery && <ChargeBar battery={battery} part={part} />}
       </div>
     </LedeBlock>
   );
@@ -58,14 +59,15 @@ function PartLede({ id, part, tab }: { id: string; part: Part; tab: string }) {
 
 /**
  * Under the sentence, the part's temperature on one thin line from cool to past its limit: where it usually sits at
- * rest and when busy, the week's hottest as a tick, and the reading now riding along it. Its cool end and its limit
- * are named under it, so the line reads without the Heat tab.
+ * rest and when busy, the week's hottest as a tick, and the reading now riding along it. Its cool end, its limit and
+ * each mark are named under it, so the line reads without the Heat tab. On the Heat tab, which draws the same line big,
+ * it folds away.
  */
 function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean }) {
   const unit = useTempUnit();
   const read = useTempRange(rangePart(id), part.temp, part.limit);
+  const width = useWidth<HTMLDivElement>();
   if (part.temp === undefined || !part.limit) return null;
-  if (off) return <div className="part-hl is-off" aria-hidden="true" />;
   const range = read?.range ?? null, peak = range?.peak;
   // From a little under the coolest thing on it to a little past the limit, as the Heat tab's ribbon runs.
   const coolest = Math.min(35, range?.resting?.low ?? 99, part.temp);
@@ -75,19 +77,67 @@ function PartHeatLine({ id, part, off }: { id: string; part: Part; off?: boolean
   if (range?.resting) bands.push({ from: range.resting.low, to: range.resting.high, quiet: true });
   if (range?.busy) bands.push({ from: range.busy.low, to: range.busy.high });
   const t = (c: number) => formatTemp(c, unit);
-  const at = ((part.limit - lo) / (hi - lo)) * 100;
+  const pct = (c: number) => ((Math.min(hi, Math.max(lo, c)) - lo) / (hi - lo)) * 100;
+  const at = pct(part.limit);
+  // The marks' names, each centred under its mark, the first ones first where two would touch.
+  const marks = markNames(width.px, [
+    { at: 0, text: t(lo), align: "start" },
+    { at, text: `${t(part.limit)} limit`, align: "end" },
+    ...(peak ? [{ at: pct(peak.temp), text: "week's hottest" }] : []),
+    ...(range?.busy ? [{ at: (pct(range.busy.low) + pct(range.busy.high)) / 2, text: range.gaming ? "in games" : "when busy" }] : []),
+    ...(range?.resting ? [{ at: (pct(range.resting.low) + pct(range.resting.high)) / 2, text: "at rest" }] : []),
+  ]);
   return (
-    <div className="part-hl">
-      <HeatLine
-        now={part.temp} limit={part.limit} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn}
-        text={`${t(part.temp)} now, on a line up to its ${t(part.limit)} limit.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}${peak ? ` Its hottest this week was ${t(peak.temp)}.` : ""}`}
-      />
-      <div className="part-hl-ends" aria-hidden="true">
-        <span>{t(lo)}</span>
-        <span className="part-hl-limit" style={{ right: `${100 - at}%` }}>{t(part.limit)} limit</span>
+    <div ref={width.ref} className={`part-hl${off ? " is-off" : ""}`} aria-hidden={off || undefined}>
+      <div className="part-hl-in">
+        <HeatLine
+          now={part.temp} limit={part.limit} lo={lo} hi={hi} bands={bands} ticks={peak ? [peak.temp] : []} look={part.warn} hidden={off}
+          text={`${t(part.temp)} now, on a line up to its ${t(part.limit)} limit.${range?.busy ? ` It usually sits at ${t(range.busy.low)} to ${t(range.busy.high)} when busy.` : ""}${peak ? ` Its hottest this week was ${t(peak.temp)}.` : ""}`}
+        />
+        <div className="part-hl-ends" aria-hidden="true">
+          {marks.map((m) => (
+            <span key={m.text} className={m.align === "end" ? "part-hl-limit" : m.align === "start" ? undefined : "part-hl-mark"}
+              style={m.align === "end" ? { right: `${100 - m.at}%` } : m.align === "start" ? undefined : { left: `${m.at}%` }}>{m.text}</span>
+          ))}
+        </div>
       </div>
     </div>
   );
+}
+
+interface MarkName { at: number; text: string; align?: "start" | "end" }
+
+/**
+ * Which marks' names fit under a line `px` wide: each, in order, unless it would come within 8 px of one already placed
+ * or run off either end. Widths are reckoned from the 12 px type, close enough to keep names apart.
+ */
+function markNames(px: number, marks: MarkName[]) {
+  const box = (m: MarkName) => {
+    const w = m.text.length * 6.4, x = (m.at / 100) * px;
+    return m.align === "start" ? [x, x + w] : m.align === "end" ? [x - w, x] : [x - w / 2, x + w / 2];
+  };
+  const placed: [MarkName, number[]][] = [];
+  for (const m of marks) {
+    const [a, b] = box(m);
+    if (m.align === undefined && (a < 0 || b > px)) continue;
+    if (placed.some(([, [c, d]]) => a < d + 8 && b > c - 8)) continue;
+    placed.push([m, [a, b]]);
+  }
+  return placed.map(([m]) => m);
+}
+
+/** An element's width, kept as it changes. Before it's measured, a line's usual width. */
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [px, setPx] = useState(560);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => { if (el.clientWidth) setPx(el.clientWidth); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return { ref, px };
 }
 
 /**
@@ -101,7 +151,7 @@ function MemoryBar({ part }: { part: Part }) {
   if (!use || !total || !(used >= 0) || !(all > 0)) return null;
   return (
     <div className={`mem-bar${full ? " is-look" : ""}`} aria-hidden="true">
-      <span className="mem-bar-track"><i style={{ width: `${Math.min(100, (used / all) * 100)}%` }} /></span>
+      <span className="mem-bar-track"><i style={{ transform: `translateX(${Math.min(100, (used / all) * 100) - 100}%)` }} /></span>
       <span className="mem-bar-said"><b>{use.replace(/\s*GB$/, "")}</b> / {total}</span>
     </div>
   );
@@ -180,6 +230,7 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
       {tabs.map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} onClick={() => pickTabBy(t)}>{l}</button>)}
     </div>
   );
+  const body = useTabFade(tab);
   const big = (id === "gpu" && tab === "ports") || (id === "motherboard" && (tab === "slots" || tab === "cables")) || SOLO[id] === tab;
   const thumb = THUMB.has(id) && !big;
   return (
@@ -187,13 +238,33 @@ export function PartPage({ id, ups }: { id: string; ups: PCUpgrades }) {
       <PartHead part={part} id={id} thumb={thumb} canThumb={THUMB.has(id)} saysHere={(i) => i.go === "pc" && i.part === id && pickTab(i.tab ?? "", id, tabs) === tab} />
       <PartLede id={id} part={part} tab={tab} />
       {tabs.length > 1 && tabList}
-      <div className="part-body" role="tabpanel" aria-label={tabs.find(([t]) => t === tab)?.[1]}>
+      <div ref={body} className="part-body" role="tabpanel" aria-label={tabs.find(([t]) => t === tab)?.[1]}>
         {/* A tab whose body has no heading of its own gets one for moving by headings, named as its tab is. */}
         {UNTITLED.has(tab) && <h2 className="sr-only">{tabs.find(([t]) => t === tab)?.[1]}</h2>}
         <TabBody id={id} part={part} tab={tab} ideas={ideas} ups={ups} onTab={pickTabBy} />
       </div>
     </div>
   );
+}
+
+/**
+ * A new tab's body fades in quickly, so the swap reads as one change rather than a cut. A 3D view that stays from one
+ * tab to the next (the board's Slots and Cables) stays still; only what changed beside it fades.
+ */
+function useTabFade(tab: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  const was = useRef({ tab, stage: null as Element | null });
+  useEffect(() => {
+    const el = ref.current;
+    const stage = el?.querySelector(".part-stage") ?? null;
+    const before = was.current;
+    was.current = { tab, stage };
+    if (!el || before.tab === tab || reducedMotion() || typeof el.animate !== "function") return;
+    const kept = stage !== null && stage === before.stage;
+    const changed = kept ? el.querySelectorAll(":scope > :not(.part-split), :scope > .part-split > :not(.part-stage)") : el.children;
+    for (const c of changed) c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "ease-out" });
+  });
+  return ref;
 }
 
 /** The head: back to every part, what it is, its name, its one verdict, and for some a small picture of it. */
@@ -308,24 +379,24 @@ function usePartLede(id: string, part: Part): PartLedeData {
   // A graphics card's clock at rest means little and reads like a fault, so only the processor's shows, as its speed now.
   const clock = id !== "gpu" ? part.clock : undefined;
   const load = part.load;
-  const loadBit = load !== undefined ? <>, {loadWords(load).toLowerCase()} at <N tick={load}>{load}%</N> load</> : null;
+  const loadBit = load !== undefined ? <>, {loadWords(load).toLowerCase()} at <N tick={load} step={10}>{load}%</N> load</> : null;
   // Its speed and fan ride in the sentence, so no block of facts sits beside it: ", running at 4.6 GHz with its fan at
   // 900 rpm", or the sentence itself when there's nothing before it.
   // A fan at 0 rpm is resting, as a graphics card's does when it's cool, and isn't said.
-  const fanAt = fan ? <N tick={fan}>{`${fan.toLocaleString("en-US")} rpm`}</N> : null;
+  const fanAt = fan ? <N tick={fan} step={250}>{`${fan.toLocaleString("en-US")} rpm`}</N> : null;
   const runs = clock ? <>, running at <N>{clock}</N>{fanAt && <> with its fan at {fanAt}</>}</> : fanAt ? <>, its fan at {fanAt}</> : null;
   const runsAlone = clock ? <>Running at <N>{clock}</N>{fanAt && <> with its fan at {fanAt}</>}.</> : fanAt ? <>Its fan is at {fanAt}.</> : null;
   if (id === "ram") {
     // Its speed is in the table beside the 3D view, with the slots and sticks.
     const use = spec(part, "In use"), total = spec(part, "Total");
     if (!use || !total) return none;
-    return { say: <><N tick={use}>{use}</N> of <N>{total}</N> in use{load !== undefined && <>, about <N tick={Math.round(load)}>{Math.round(load)}%</N></>}.</> };
+    return { say: <><N tick={parseFloat(use)} step={1}>{use}</N> of <N>{total}</N> in use{load !== undefined && <>, about <N tick={load} step={3}>{Math.round(load)}%</N></>}.</> };
   }
   if (part.temp === undefined) {
     if (part.asleep) return none;
-    return { say: load !== undefined ? <>{cap(loadWords(load).toLowerCase())} at <N tick={load}>{load}%</N> load{runs}.</> : runsAlone };
+    return { say: load !== undefined ? <>{cap(loadWords(load).toLowerCase())} at <N tick={load} step={10}>{load}%</N> load{runs}.</> : runsAlone };
   }
-  const now = <N tick={Math.round(part.temp)} tone={part.warn && "look"}>{temp(part.temp)}</N>;
+  const now = <N tick={part.temp} step={3} tone={part.warn && "look"}>{temp(part.temp)}</N>;
   if (id === "cpu" || id === "gpu") {
     const peak = read?.range?.peak;
     const at = peak && (read!.room.from === "week" && read!.room.at ? whenText(read!.room.at, read!.room.game ?? undefined) : peak.at ? whenText(peak.at) : undefined);
@@ -354,7 +425,7 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
     case "drives": return <><Split stage="part" label="Drives"><DriveList /></Split><FreeSpace /></>;
     case "life": return pc.battery ? <BatteryLife battery={pc.battery} /> : null;
     case "bios": case "drivers": return <><Driver part={part} />{tab === "bios" && <Specs part={part} id={id} skip={["BIOS"]} />}</>;
-    case "upgrade": return <><PartUpgrade ideas={ideas} ups={ups} />{shopCatOf[id] && <a className="btn sm part-shop" href="#upgrades" onClick={() => set({ shopCat: shopCatOf[id] })}>See parts that fit</a>}</>;
+    case "upgrade": return <PartUpgrade ideas={ideas} ups={ups} shop={shopCatOf[id] && <a className="btn sm" href="#upgrades" onClick={() => set({ shopCat: shopCatOf[id] })}>See parts that fit</a>} />;
     case "overview":
       if (id === "ram") return <Split stage="part" label="Slots and specs"><MemoryBody part={part} ideas={ideas} /></Split>;
       if (id === "fans") return <Split stage="part" label="Fans"><FansBody part={part} ideas={ideas} /></Split>;
@@ -440,9 +511,14 @@ function specRows(part: Part, id: string, inUnit: (v: string) => string, skip: s
 function Specs({ part, id, skip = [] }: { part: Part; id: string; skip?: string[] }) {
   const inUnit = useTempText();
   const card = useCard();
-  const rows = part.specs.filter(([k]) => !skip.includes(k) && !(id === "ssd" && k === "Other drives"));
+  // The battery's health line above the rows already says what a full charge holds, so its row goes.
+  const said = id === "battery" && capacityOf(part) ? ["Capacity now"] : [];
+  const rows = part.specs.filter(([k]) => !skip.includes(k) && !said.includes(k) && !(id === "ssd" && k === "Other drives"));
+  const gpu = id === "gpu" && (!!card || !!part.driver);
+  if (!rows.length && !gpu && !part.soldered) return null;
   return (
-    <div className="part-specs">
+    <div className="card part-specs">
+      {id === "battery" && <BatteryHealth part={part} />}
       {rows.length > 0 && <dl className="spec-grid">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{inUnit(v)}</dd></div>)}</dl>}
       {id === "gpu" && card && <CardModel model={card.shape.model} source={card.shape.source} />}
       {id === "gpu" && part.driver && <Driver part={part} />}
@@ -492,7 +568,9 @@ function MemoryBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades
     : { key: "slots", name: "Slots", under: <p className="bu-note">{part.soldered ? "Soldered to the board, so it can't be upgraded." : "Rig shows which slots hold a stick once the Rig app sends the board's details."}</p> };
   return (
     <div className="bu">
-      <PartTable label="Memory" rows={[slots, ...specRows(part, "ram", inUnit)]} />
+      {/* How much is in use leads the page as its sentence and bar, and the slots filled sit under the name and in the
+          Slots row, so the table doesn't say either again. */}
+      <PartTable label="Memory" rows={[slots, ...specRows(part, "ram", inUnit, ["In use", "Slots used"])]} />
       <SideUpgrade ideas={ideas} cat="memory" none={part.soldered ? "Nothing to add: it's built in." : "Nothing worth adding for what you run now."} />
     </div>
   );

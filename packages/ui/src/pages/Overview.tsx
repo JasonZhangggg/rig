@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fanTrend, insightContext, weekEvenings, weekTemps, type HistoryPoint, type PC } from "@rig/core";
+import { reducedMotion } from "../appearance";
 import { getStage } from "../components/Stage";
 import { useApp, useAppearance, useHistory, useMachineWord } from "../state";
 import { FansCard, type FansStyle } from "./overview/FansCard";
@@ -28,6 +29,8 @@ const Sliders = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const GAPS = { tight: 8, normal: 16, roomy: 24 } as const;
 /** How long the Undo note stays after a change. */
 const UNDO_FOR = 6000;
+/** How long the Undo note takes to fade out. */
+const NOTE_OUT = 160;
 
 /** Heat and exploded views for the 3D PC. They belong to this page, so leaving it puts the shared scene back. */
 function useHeroViews() {
@@ -115,8 +118,9 @@ export function Overview() {
   const [holding, setHolding] = useState(false);
   /** A widget dragged in from the library, and the cell it would land in. */
   const [incoming, setIncoming] = useState<{ id: string; x: number; y: number } | null>(null);
-  /** The widget just added, which the page shows and lights up for a moment. */
-  const [fresh, setFresh] = useState<{ id: string; n: number } | null>(null);
+  /** The widgets just added, which the page shows and lights up for a moment once the library closes. */
+  const [fresh, setFresh] = useState<{ ids: string[]; n: number } | null>(null);
+  const addedNow = useRef<string[]>([]);
   const shown = useMemo(() => dash.widgets.filter((w) => !w.hidden), [dash.widgets]);
   const hidden = dash.widgets.filter((w) => w.hidden);
   const cells = useMemo(() => ({ lg: cellsFor(dash, "lg"), md: cellsFor(dash, "md") }), [dash]);
@@ -132,6 +136,15 @@ export function Overview() {
     return () => clearTimeout(t);
   }, [undoNote, holding]);
   useEffect(() => { if (!undoNote) setHolding(false); }, [undoNote]);
+  // The note on screen, which stays a moment after its time is up, or after Undo, to fade out rather than vanish.
+  const [note, setNote] = useState(undoNote);
+  if (undoNote && undoNote !== note) setNote(undoNote);
+  const leaving = !undoNote && !!note;
+  useEffect(() => {
+    if (!leaving) return;
+    const t = setTimeout(() => setNote(null), reducedMotion() ? 0 : NOTE_OUT);
+    return () => clearTimeout(t);
+  }, [leaving]);
   const undo = useCallback(() => {
     setUndoNote(null);
     setSaid(board.undo() ? "Undone." : "Nothing to undo.");
@@ -206,7 +219,7 @@ export function Overview() {
     const c = at && cellAt(id, at);
     setIncoming((prev) => (!c ? null : prev && prev.id === id && prev.x === c.x && prev.y === c.y ? prev : { id, ...c }));
   }, []);
-  const added = (id: string) => { setPanel(null); changed(`${kindTitle(kindOf(id), word)} added.`); setFresh({ id, n: Date.now() }); };
+  const added = (id: string) => { addedNow.current.push(id); setPanel(null); changed(`${kindTitle(kindOf(id), word)} added.`); };
   const addAt = (id: string, at: Point | null) => {
     const c = at && cellAt(id, at);
     setIncoming(null);
@@ -216,18 +229,25 @@ export function Overview() {
     added(id);
     return true;
   };
-  // A widget just added comes into view and lights up, and takes focus so the keyboard carries on from it.
+  // Adding with the button keeps the library open for the next one, and puts the widget at the end of Home, behind it.
+  // Once the library closes, what was added comes into view and lights up.
+  useEffect(() => {
+    if (panel?.type === "add" || !addedNow.current.length) return;
+    setFresh({ ids: addedNow.current, n: Date.now() });
+    addedNow.current = [];
+  }, [panel?.type]);
+  // The widgets just added light up, and the last of them comes into view and takes focus, so the keyboard carries on from it.
   useEffect(() => {
     if (!fresh) return;
     let t2 = 0;
     const t = window.setTimeout(() => {
-      const item = document.querySelector<HTMLElement>(`.f-home .dg[data-id="${fresh.id}"]`);
-      if (!item) return;
-      const calm = matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduce";
-      item.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
-      item.querySelector<HTMLElement>(".dw")?.focus({ preventScroll: true });
-      item.dataset.fresh = "";
-      t2 = window.setTimeout(() => delete item.dataset.fresh, 1600);
+      const items = fresh.ids.flatMap((id) => document.querySelector<HTMLElement>(`.f-home .dg[data-id="${id}"]`) ?? []);
+      const last = items[items.length - 1];
+      if (!last) return;
+      last.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+      last.querySelector<HTMLElement>(".dw")?.focus({ preventScroll: true });
+      for (const item of items) item.dataset.fresh = "";
+      t2 = window.setTimeout(() => { for (const item of items) delete item.dataset.fresh; }, 1600);
     }, 80);
     return () => { clearTimeout(t); clearTimeout(t2); };
   }, [fresh]);
@@ -342,7 +362,7 @@ export function Overview() {
       {editing && (
         <div className="dash-top">
           <div className="dash-bar" role="toolbar" aria-label="Customize Home">
-            <p><b>Customizing Home</b><span>{list ? "Use the arrows on a widget to move it up or down." : "Drag widgets to move them and pull an edge to resize, or use a widget's options."}</span></p>
+            <p><b>Customizing Home</b><span>{list ? "Use the arrows on a widget to move it up or down." : "Drag to move, pull an edge to resize."}</span></p>
             <div className="dash-bar-tools">
               <button type="button" ref={barAdd} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "add"} onClick={(e) => toggle("add", e.currentTarget)}>Add widget{hidden.length > 0 && <em>{hidden.length}</em>}</button>
               <button type="button" ref={barLayout} className="dbtn" aria-haspopup="dialog" aria-expanded={panel?.type === "dash"} onClick={(e) => toggle("dash", e.currentTarget)}>Layout</button>
@@ -387,13 +407,13 @@ export function Overview() {
       {/* Floats over the bottom of the window and takes no room, so customizing never moves the page. */}
       <div className="dash-dock">
         <div className="dash-dock-in">
-          {undoNote && (
+          {note && (
             <div
-              className="dash-toast" key={undoNote.n}
+              className="dash-toast" key={note.n} data-leaving={leaving ? "" : undefined}
               onPointerEnter={() => setHolding(true)} onPointerLeave={() => setHolding(false)}
               onFocus={() => setHolding(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHolding(false); }}
             >
-              <span>{undoNote.text}</span>
+              <span>{note.text}</span>
               <button type="button" onClick={undo}>Undo</button>
             </div>
           )}
@@ -417,7 +437,7 @@ export function Overview() {
         <Gallery
           hidden={hidden} render={render} canDrag={!list && shown.length > 0 && fine()} from={panel.at}
           onClose={close} onHover={hover} onDrop={addAt}
-          onAdd={(id) => { board.add(id); changed(`${kindTitle(kindOf(id), word)} added.`); }}
+          onAdd={(id) => { board.add(id); addedNow.current.push(id); changed(`${kindTitle(kindOf(id), word)} added.`); }}
         />
       )}
       {panel?.type === "dash" && (

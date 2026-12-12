@@ -244,14 +244,16 @@ describe("Upgrades", () => {
     expect(listBtn.textContent).toMatch(/Nothing yet/);
   });
 
-  it("shows where a photo goes and says the demo has none", async () => {
+  it("shows the kind of part's glyph where a photo goes, with no note about it", async () => {
     await show("upgrades");
     fireEvent.click(await rail().findByRole("button", { name: /Memory/ }));
     const kit = row(/Corsair Vengeance 32 GB/);
     expect(kit.querySelector(".shop-photo svg")).toBeTruthy();
     expect(kit.querySelector("img")).toBeNull();
     fireEvent.click(within(kit).getByRole("button", { expanded: false }));
-    expect(within(kit).getByText("No photo yet. Photos come with a real shop feed.")).toBeTruthy();
+    // The note that photos come with a real shop feed wrapped over four lines beside a picture of nothing.
+    expect(within(kit).queryByText(/No photo yet/)).toBeNull();
+    expect(kit.querySelector(".shop-detail .shop-photo svg")).toBeTruthy();
   });
 
   it("shows a real listing's photo and price, names where it's from, and keeps the rest marked demo", async () => {

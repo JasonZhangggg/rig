@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { FAN_FPS, fanSpeed, makeFan, plainFan, type Kit } from "../src/parts3d";
 
-// The 3D view draws turning fans at 30 frames a second. Between two frames a fan's blades move further than the gaps
+// The 3D view draws turning fans at 20 frames a second. Between two frames a fan's blades move further than the gaps
 // between them are wide, so whatever sits behind a fan (a cooler's fins, the case wall) showed through in a new place
 // every frame, and the area behind the fan flashed.
 describe("a turning fan", () => {

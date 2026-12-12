@@ -1,7 +1,7 @@
 /* Focused pages: the list first, then quiet notes. Games and Changes. The upgrade meters are used on My PC. */
 .page.pg-focus { --lg-gap: 26px; max-width: 1240px; gap: var(--lg-gap); }
 .pg-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 0 12px; border-top: 1px solid var(--line); }
-.pg-foot > ul { align-self: stretch; }
+.pg-foot > :is(ul, .reveal) { align-self: stretch; }
 .pg-foot > .btn.ghost:first-child { margin-left: calc(-1 * var(--hang)); }
 .pg-note { max-width: 72ch; font-size: 13px; }
 
@@ -72,7 +72,6 @@
 .bar-row { display: grid; grid-template-columns: 70px minmax(0, 1fr) 56px; align-items: center; gap: 10px; font-size: 13px; }
 .bar { height: 10px; overflow: hidden; border-radius: var(--r-pill); background: var(--surface-2); }
 .bar i { display: block; height: 100%; border-radius: inherit; background: var(--expected); }
-.bar.tuned i { background: var(--data); }
 
 @media (max-width: 860px) {
   .page.ch-is-empty { min-height: 0; margin-bottom: 0; }

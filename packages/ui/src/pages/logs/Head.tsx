@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Route } from "@rig/core";
 import { useUI } from "../../state";
 import { RecordMenu } from "./Recorder";
@@ -8,46 +8,28 @@ export const logViews: [Route, string][] = [["logs", "Readings"], ["events", "Ev
 const viewOf = (r: Route): Route => (r === "history" ? "logs" : r);
 export const isLogView = (r: Route) => logViews.some(([v]) => v === viewOf(r));
 
-const PHONE = "(max-width: 760px)";
-const onWidth = (changed: () => void) => {
-  const m = typeof window === "undefined" ? undefined : window.matchMedia?.(PHONE);
-  m?.addEventListener?.("change", changed);
-  return () => m?.removeEventListener?.("change", changed);
-};
-/** A phone-width screen, kept current as the window is resized. */
-const usePhone = () => useSyncExternalStore(onWidth, () => typeof window !== "undefined" && !!window.matchMedia?.(PHONE).matches, () => false);
-
-const REASON = "A recording you started from Logs.";
+/** Recordings started from Logs say so; the state before it says whether it's running. */
+const REASON = "Started from Logs.";
 
 /**
  * The Logs page head, shared by its views, so it stays put as you switch: the title and a row to switch views, with
- * Record at its end. On a phone the views take the whole row, first, so all four fit, and Record sits with the view's own
- * controls: in the head with Games' tools or as Recordings' filled button, else in the view's bar (ViewRecord).
+ * Record at its end in every view. On a phone the views take the row first, with Record a small dot and chevron after
+ * them, and the head under them holds only a view's own tools, like Games'.
  */
 export function LogsHead({ right }: { right?: ReactNode }) {
   const ui = useUI();
-  const phone = usePhone();
-  const recorded = viewOf(ui.route) === "recorded";
-  // Filled on Recordings, where starting one is the view's next step.
-  const record = <RecordMenu reason={REASON} primary={recorded} />;
   return (
     <div className="lg-head">
       <div className="page-head">
         <div><h1>Logs</h1></div>
         {right}
-        {phone && (recorded || right != null) && record}
       </div>
       <div className="lg-views-row">
         <nav className="lg-views" aria-label="Logs">
           {logViews.map(([r, label]) => <a key={r} href={`#${r}`} aria-current={viewOf(ui.route) === r ? "page" : undefined}>{label}</a>)}
         </nav>
-        {!phone && record}
+        <RecordMenu reason={REASON} />
       </div>
     </div>
   );
-}
-
-/** Record in a view's own bar, on a phone. */
-export function ViewRecord() {
-  return usePhone() ? <RecordMenu reason={REASON} /> : null;
 }

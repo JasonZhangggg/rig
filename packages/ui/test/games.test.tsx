@@ -173,13 +173,14 @@ describe("Games", () => {
     expect(row.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("says the card stayed cool, with no advice, for a game that never got near the limit", async () => {
+  // Baldur's Gate 3 peaks just under hot, drawn in the darkest grey: "stayed cool" said otherwise.
+  it("says the card stayed under hot, with no advice, for a game that ran warm but never hot", async () => {
     await openGames();
     fireEvent.click(await screen.findByRole("button", { name: "Month" }));
     await screen.findByText("Games this month");
     fireEvent.click(within(await screen.findByRole("list", { name: "Games" })).getAllByRole("button").find((r) => r.textContent!.includes("Baldur's Gate 3"))!);
     const heat = await screen.findByRole("region", { name: "When it got hot" });
-    expect(screen.getByRole("heading", { level: 1, name: "Baldur's Gate 3" }).parentElement!.textContent).toContain("The graphics card stayed cool");
+    expect(screen.getByRole("heading", { level: 1, name: "Baldur's Gate 3" }).parentElement!.textContent).toContain("The graphics card stayed under 82°C");
     expect(within(heat).queryByText("Getting worse")).toBeNull();
     expect(within(heat).queryByRole("list", { name: "What to do" })).toBeNull();
     expect(within(heat).getByRole("list", { name: "Sessions" }).querySelector(".hq-hot")).toBeNull();
@@ -204,6 +205,8 @@ describe("Games", () => {
     expect(within(first).getByText("settings to try")).toBeTruthy();
     fireEvent.click(first);
     expect(await screen.findByRole("heading", { level: 1, name: "Cyberpunk 2077" })).toBeTruthy();
+    // Never warm, so it says cool.
+    expect(screen.getByText("The graphics card stayed cool")).toBeTruthy();
   });
 
   it("flags the game that went over the limit in the list, with its figures when opened", async () => {

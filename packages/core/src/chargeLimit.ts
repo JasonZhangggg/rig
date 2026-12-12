@@ -144,6 +144,8 @@ export interface ChargeOffer {
 export interface ChargeLimitView {
   /** One line on the Battery life tab: "Charging stops at 80% to slow wear", "Charges to 100%". */
   line: string;
+  /** Where charging stops, in percent, when it stops short of full at a level Rig knows. */
+  stopsAt?: number;
   /** The saver row, when it sits on the charger at full most of the time and no limit is on. */
   offer?: ChargeOffer;
 }
@@ -160,7 +162,7 @@ export function chargeLimitView(inv: Inventory, live: BatteryNow | null, history
   const off = !on && (read?.now === "off" || sitsFull(history) || (live?.state === "plugged" && (live.level ?? 0) >= 99));
   if (on) {
     const at = held ?? row?.stopsAt;
-    return { line: at ? `Charging stops at ${at}% to slow wear` : "Charging stops short of full to slow wear" };
+    return at ? { line: `Charging stops at ${at}% to slow wear`, stopsAt: at } : { line: "Charging stops short of full to slow wear" };
   }
   if (!off) return undefined;
   const { hours, share } = fullOnCharger(history, now);

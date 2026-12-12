@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fixSteps, startupGuide, suggestedOff, type ActionCall, type StartupAppView } from "@rig/core";
 import { useActions, useAppSelector, useMachineWord, useUI } from "../state";
+import { Fold } from "./Fold";
 import { Row, Rows } from "./Rows";
 import { useModal } from "./modal";
 
@@ -118,16 +119,17 @@ function OpenStartupApps() {
                     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   </button>
                 </h3>
-                {showKeep && <Rows label="Best left on">{keep.map(appRow)}</Rows>}
+                <Fold open={showKeep}><Rows label="Best left on">{keep.map(appRow)}</Rows></Fold>
               </section>
             )}
           </div>
         )}
+        {/* Asking Rig is a quiet link under the list, so the foot keeps to Cancel and Review on one line, even on a phone. */}
         <p className="note faint su-note">
           {canChange ? "Nothing changes until you approve the review. You can undo it from Changes." : `Startup apps are changed from the Rig app on ${pc.name}.`}
+          {" "}<button className="linkish su-ask" type="button" onClick={askRig}>Ask Rig about these</button>
         </p>
         <div className="sheet-foot">
-          <button className="btn ghost su-ask" type="button" onClick={askRig}>Ask Rig about these</button>
           <button className="btn ghost" type="button" onClick={close}>{canChange && n ? "Cancel" : "Close"}</button>
           {canChange && (
             <button className="btn primary" type="button" disabled={!n || busy} onClick={() => void go()}>

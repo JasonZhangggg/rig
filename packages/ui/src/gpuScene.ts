@@ -79,11 +79,15 @@ interface Node {
 export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPorts, opts: { accent?: string; onHover?: (h: GpuHover | null) => void; /** Opens zooming in, as the close-up takes over from the 3D PC. */ intro?: boolean } = {}): GpuScene {
   const accent = new THREE.Color(opts.accent ?? "#8A8F98");
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  // Asking the driver for each shader's error log makes the page wait for the shader to finish compiling; only worth it while developing.
+  renderer.debug.checkShaderErrors = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
   if (getComputedStyle(container).position === "static") container.style.position = "relative";
+  // The card shows once its shaders are ready (see the frame loop), fading in, so the page never stops while they compile.
+  renderer.domElement.style.opacity = "0";
   container.appendChild(renderer.domElement);
   const card = document.createElement("div");
   card.className = "pinout";
@@ -441,7 +445,10 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
 
   // ---------- frame loop ----------
   let w = 0, h = 0, raf = 0, lastMs = 0, frames = 0, ticking = false, disposed = false, roomKey = "";
-  function invalidate() { if (!raf && !disposed) raf = requestAnimationFrame(tick); }
+  // Until the shaders have compiled, off the page's thread where the browser can, nothing is drawn: drawing would make the
+  // page wait for them, about a second on a slow PC, just as the close-up opens.
+  let ready = false;
+  function invalidate() { if (!raf && !disposed && ready) raf = requestAnimationFrame(tick); }
   function resize() {
     w = container.clientWidth; h = container.clientHeight;
     renderer.setSize(w, h);
@@ -467,14 +474,13 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
   resize();
   camera.position.copy(camGoal);
   controls.target.copy(target);
-  // Taking over from the 3D PC: start further out and glide in to the whole card (INTRO_* in boardScene.ts).
-  if (opts.intro && !reduced()) {
+  // Taking over from the 3D PC: start further out and glide in to the whole card (INTRO_* in boardScene.ts), from the
+  // moment it shows.
+  const intro = !!opts.intro && !reduced();
+  if (intro) {
     fromTarget.copy(target);
     fromPos.copy(camGoal).sub(target).multiplyScalar(INTRO_FROM).add(target);
     camera.position.copy(fromPos);
-    tweenStart = performance.now() + INTRO_DELAY;
-    tweenMs = INTRO_MS;
-    invalidate();
   }
 
   // Move the picture aside for the pin map: left of it on a wide stage, above it on a narrow one.
@@ -515,7 +521,16 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
     lastMs = performance.now() - t0;
     if (moving) invalidate();
   }
-  invalidate();
+  const show = () => {
+    if (disposed || ready) return;
+    ready = true;
+    const c = renderer.domElement;
+    if (!reduced()) c.style.transition = "opacity .24s var(--ease-out)";
+    c.style.opacity = "1";
+    if (intro) { tweenStart = performance.now() + INTRO_DELAY; tweenMs = INTRO_MS; }
+    invalidate();
+  };
+  Promise.resolve(renderer.compileAsync?.(scene, camera)).then(show, show);
   const unRestore = redrawOnRestore(renderer, scene, invalidate);
 
   return {

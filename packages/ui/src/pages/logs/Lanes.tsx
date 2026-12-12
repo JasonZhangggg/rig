@@ -2,9 +2,10 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSP
 import { findReadings, machineWord, sensorGroups, type PartsView, type Recorded, type RecordedPoint, type SensorType } from "@rig/core";
 import { useScrub, useTip, type TipContent } from "../../components/Tip";
 import { useTemp } from "../../state";
-import { clock, clockSec } from "./words";
+import { clock, clockSec, momentText } from "./words";
 import { dateText } from "../../dateText";
 import { PartSummary, partLines, type Device } from "./PartSummary";
+import { Icon } from "../../components/common";
 
 type Temp = ReturnType<typeof useTemp>;
 
@@ -314,7 +315,9 @@ const NAMED = 4;
  * all, with each named line's value at that moment in its lane's head. With rows, each lane is a chart of its own, and
  * only the one under the pointer shows a crosshair.
  */
-export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, bands = [], marks = [], compact, gapMs = 90_000, live, liveSpan, rows, onAskFans }: {
+export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, bands = [], marks = [], compact, gapMs = 90_000, live, liveSpan, rows, onAskFans, reveal }: {
+  /** Draws the lines in from the left once, as a new stretch arrives. Never while live: those lines are already moving. */
+  reveal?: boolean;
   /** Asks Rig why the fans ran as they did over this stretch, from a link on the fans chart. */
   onAskFans?: () => void;
   points: readonly RecordedPoint[]; lanes: Lane[]; t0: number; t1: number; cursor: number | null; onCursor: (t: number | null) => void;
@@ -361,6 +364,8 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
   };
   const { t0, t1 } = win(end);
   const [ref, full] = useWidth<HTMLDivElement>(900);
+  // Taken once, when the chart first draws, so a redraw while the lines come in doesn't cut them short.
+  const [drawIn] = useState(!!reveal && !live);
   // With rows, a wide screen sets the charts two to a row, so each keeps a shape you can read rather than a long thin strip.
   // With room, each chart runs most of the page's width and its sensors sit beside it, so a chart is never squeezed
   // into half the page and the page stays short.
@@ -386,8 +391,7 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
   useGlide(ref, { on: !!live, t0, t1, drawnAt: end, win, l: pad.l, iw }, view);
   const shown = marks.filter((m) => m.t >= t0 && m.t <= t1);
   // A moment on the chart, as precise as its span needs: seconds over a few minutes, the day too over more than a day.
-  const whenAt = (t: number) => (t1 - t0 < 30 * 60_000 ? clockSec(t) : t1 - t0 <= 864e5 ? clock(t) : dateText(new Date(t), { weekday: "short", hour: "numeric", minute: "2-digit" }));
-  const long = t1 - t0 > 864e5;
+  const whenAt = (t: number) => momentText(t, t1 - t0);
   // The arrow keys step the crosshair a reading at a time (ten at a time with Shift), as the pointer moves it; Escape
   // or leaving the chart lets go.
   const onKey = (li: number) => (e: KeyEvent<SVGSVGElement>) => {
@@ -470,13 +474,20 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
   // Where the crosshair is drawn: under the pointer while live, else at the reading it picked.
   const atX = at ? (still ? pad.l + pt!.x : x(at.t)) : 0;
   const glide = live && !still ? at?.t : undefined;
+  // Live, before the first reading the plot is empty, so it has no times under it either: just after Rig opens, a lone
+  // time far left of the first reading read as if something had been charted there.
+  const firstAt = live ? points.find((p) => p.t >= t0 - (t1 - t0) / 10)?.t : undefined;
   const axisAt = (key: string, mine = true) => (
     <svg width={w} height={22} className="ln-axis" aria-hidden="true">
         {live && <defs><clipPath id={`${clip}-${key}`}><rect x={pad.l - 30} y={0} width={iw + 38} height={22} /></clipPath></defs>}
         <g clipPath={live ? `url(#${clip}-${key})` : undefined}>
-          {ticksFor(live ? t0 - (t1 - t0) / 10 : t0, t1, iw, live).map((t) => <text key={t} x={x(t)} y={14} data-t={live ? t : undefined} className="chart-tick" textAnchor="middle">{live ? (t1 - t0 > 5 * 60_000 ? clock(t) : clockSec(t)).replace(/\s?[AP]M$/i, "") : tickLabel(t, t1 - t0)}</text>)}
+          {ticksFor(live ? t0 - (t1 - t0) / 10 : t0, t1, iw, live).filter((t) => firstAt == null || t >= firstAt).map((t) => <text key={t} x={x(t)} y={14} data-t={live ? t : undefined} className="chart-tick" textAnchor="middle">{live ? (t1 - t0 > 5 * 60_000 ? clock(t) : clockSec(t)).replace(/\s?[AP]M$/i, "") : tickLabel(t, t1 - t0)}</text>)}
         </g>
-        {at && mine && <g className="ln-when" transform={`translate(${atX},0)`} data-t={glide}><rect x={long ? -52 : -42} y={0} width={long ? 104 : 84} height={20} rx={10} /><text x={0} y={14} textAnchor="middle">{whenAt(at.t)}</text></g>}
+        {at && mine && (() => {
+          // The pill fits its words, at least as wide as a clock time, so it doesn't change size as it moves along a day.
+          const said = whenAt(at.t), pw = Math.max(84, Math.ceil(said.length * 6.4 + 20));
+          return <g className="ln-when" transform={`translate(${atX},0)`} data-t={glide}><rect x={-pw / 2} y={0} width={pw} height={20} rx={10} /><text x={0} y={14} textAnchor="middle">{said}</text></g>;
+        })()}
       </svg>
   );
   // Pointing at a row, or picking rows out, draws their lines over the others.
@@ -523,22 +534,27 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
           </div>
           <LaneSvg card={card} cx={still ? atX : at ? x(at.t) : 0} cy={near ? y(valOf(near)) : 0} width={w} height={h} className="ln-svg" role="img" aria-label={lane.title} tabIndex={0} data-scrub="" onKeyDown={onKey(li)} onBlur={letGo}>
             {live && <defs><clipPath id={`${clip}-${li}`}><rect x={pad.l} y={-2} width={iw} height={h + 4} /></clipPath></defs>}
-            {bands.filter((b) => b.to > t0 && b.from < t1).map((b) => (
-              <rect key={`${b.kind}${b.from}`} x={x(Math.max(b.from, t0))} width={Math.max(2, x(Math.min(b.to, t1)) - x(Math.max(b.from, t0)))} y={0} height={h} className={`ln-band ${b.kind}`} />
-            ))}
+            {drawIn && <defs><clipPath id={`${clip}-in-${li}`}><rect className="ln-reveal" x={pad.l - 6} y={-6} width={iw + 6 + pad.r + 6} height={h + 12} /></clipPath></defs>}
+            {bands.filter((b) => b.to > t0 && b.from < t1).map((b) => {
+              const a = x(Math.max(b.from, t0)), bw = Math.max(2, x(Math.min(b.to, t1)) - a);
+              // A closer look is one thing: its stretch, a dashed edge where it starts and a small flag on top, so it never
+              // reads as the crosshair or as two marks a few pixels apart.
+              return b.kind === "look" ? (
+                <g key={`${b.kind}${b.from}`} className="ln-look" aria-hidden="true">
+                  <rect x={a} width={bw} y={0} height={h} className="ln-band look" />
+                  {b.from >= t0 && <><line x1={a} x2={a} y1={0} y2={h} className="ln-look-edge" /><path d={`M${a.toFixed(1)} 0h6l-2 3 2 3h-6z`} className="ln-look-flag" /></>}
+                </g>
+              ) : <rect key={`${b.kind}${b.from}`} x={a} width={bw} y={0} height={h} className={`ln-band ${b.kind}`} />;
+            })}
             {grid.map((v) => (
               <g key={v}>
                 <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} className="chart-grid" />
                 <text x={pad.l - 6} y={y(v) + 4} className="chart-tick" textAnchor="end">{gridLabel(temp, lane.type, v)}</text>
               </g>
             ))}
-            {lane.limit != null && lane.limit >= sc.lo && lane.limit <= sc.hi && <>
-              <line x1={pad.l} x2={w - pad.r} y1={y(lane.limit)} y2={y(lane.limit)} className="chart-limit" />
-              {/* Named at its right end, as the game and recording charts name theirs; under the line when it's at the top. */}
-              <text x={w - pad.r - 4} y={y(lane.limit) < 16 ? y(lane.limit) + 13 : y(lane.limit) - 5} className="chart-tick chart-limit-label" textAnchor="end">{value(temp, lane.type, lane.limit)} limit</text>
-            </>}
+            {lane.limit != null && lane.limit >= sc.lo && lane.limit <= sc.hi && <line x1={pad.l} x2={w - pad.r} y1={y(lane.limit)} y2={y(lane.limit)} className="chart-limit" />}
             {shown.map((m) => <line key={m.t} x1={x(m.t)} x2={x(m.t)} y1={0} y2={h} className={`ln-mark${m.look ? " look" : ""}`} />)}
-            <g clipPath={live ? `url(#${clip}-${li})` : undefined}>
+            <g clipPath={live ? `url(#${clip}-${li})` : drawIn ? `url(#${clip}-in-${li})` : undefined}>
               <g className="ln-move" data-was={sc.was}>
                 {[...paths].reverse().map((p) => <path key={p.i} d={p.d} className={`ln-line ${p.cls}${focus(paths) ? (picked(p.i) ? " on" : " dim") : ""}`} />)}
                 {/* The one hue for trouble: the stretch of any line over the part's limit, in terracotta. */}
@@ -556,6 +572,11 @@ export function Lanes({ points, lanes, t0: start, t1: end, cursor, onCursor, ban
             </g>
             {at && mine && still && <line x1={atX} x2={atX} y1={0} y2={h} className="ln-cross" />}
             {at && still && near && <circle cx={atX} cy={y(valOf(near))} r={3.5} className={`ln-dot ${near.cls}`} />}
+            {/* Named at its right end, as the game and recording charts name theirs; under the line when it's at the top.
+                Drawn last, edged in the card's colour, so no line, band or crosshair runs through its words. */}
+            {lane.limit != null && lane.limit >= sc.lo && lane.limit <= sc.hi && (
+              <text x={w - pad.r - 4} y={y(lane.limit) < 16 ? y(lane.limit) + 13 : y(lane.limit) - 5} className="chart-tick chart-limit-label ln-limit-label" textAnchor="end">{value(temp, lane.type, lane.limit)} limit</text>
+            )}
             {li === 0 && shown.filter((m) => m.n != null).map((m) => (
               <g key={`n${m.t}`} className={`ln-flag${m.look ? " look" : ""}`}>
                 <circle cx={x(m.t)} cy={9} r={8} /><text x={x(m.t)} y={13} textAnchor="middle">{m.n}</text>
@@ -873,9 +894,9 @@ function SensorFind({ r, query, onQuery, chosen, onChosen, nowOf }: {
       {chosen.size > 0
         ? <span className="ln-find-picked"><span className="num">{chosen.size}</span> picked<button type="button" className="btn ghost sm" onClick={() => { onChosen(new Set()); input.current?.focus(); }}>Clear</button></span>
         : finding && <span className="faint num" aria-live="polite">{matches.length} of {r.sensors.length}</span>}
-      {open && (
+      {/* With nothing found there's nothing to tick: the count beside the box and the card under it say so. */}
+      {open && matches.length > 0 && (
         <div className="sh-menu ln-find-menu" role="dialog" aria-label="Sensors" onKeyDown={arrows}>
-          {matches.length > 0 ? <>
             <label className="ln-find-all">
               <input ref={all} type="checkbox" checked={ticked === matches.length} onChange={flipAll} />
               <span>{finding ? `Select all ${matches.length} found` : `Select all ${matches.length}`}</span>
@@ -894,7 +915,6 @@ function SensorFind({ r, query, onQuery, chosen, onChosen, nowOf }: {
                 </fieldset>
               ))}
             </div>
-          </> : <p className="muted ln-find-none" id={`${id}-list`}>Nothing matches “{finding}”.</p>}
         </div>
       )}
     </div>
@@ -1014,7 +1034,9 @@ function ShowPicker({ pick, onPick, parts, kinds }: {
  * on each part's row as on Home over its main charts; one part, with all of its sensors; or one kind of reading across
  * every part. A search finds any sensor on the PC.
  */
-export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, bands, marks, compact, live, liveSpan, week, device }: {
+export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, bands, marks, compact, live, liveSpan, week, device, stretch }: {
+  /** Names the stretch on screen, like the span and day picked: a new one draws its lines in. */
+  stretch?: string;
   /** The part to open on, from a part's "See history". */
   startPart?: string;
   /** Asks Rig why the fans ran as they did over this stretch. */
@@ -1057,6 +1079,29 @@ export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, b
   })];
   // Something new to show starts on its first chart.
   const choose = (p: Pick) => { setPick(p); setQuery(""); setChosen(new Set()); setLaneOn(null); };
+  // One part or one kind of reading has a way back to the whole PC beside its charts, and Escape takes it too. The
+  // keyboard lands on the part's row it came from.
+  const away = !overview && !finding && !ticked;
+  const card = useRef<HTMLElement>(null);
+  const backTo = useRef<string | null>(null);
+  const back = () => { backTo.current = part; choose({ part: "all" }); };
+  // A part picked from its row lands the keyboard on the way back, since the row it pressed is gone.
+  const backBtn = useRef<HTMLButtonElement>(null);
+  const fromRow = useRef(false);
+  useEffect(() => { if (away && fromRow.current) backBtn.current?.focus({ preventScroll: true }); fromRow.current = false; }, [away]);
+  useEffect(() => {
+    if (!overview || backTo.current == null) return;
+    const k = r.parts.findIndex((p) => p.id === backTo.current);
+    backTo.current = null;
+    card.current?.parentElement?.querySelectorAll<HTMLElement>(".lp-parts .pbp-row")[k]?.focus({ preventScroll: true });
+  }, [overview]); // eslint-disable-line react-hooks/exhaustive-deps
+  // While a search is typed, the card keeps the height it had, so the page doesn't fold up under the box.
+  const [hold, setHold] = useState<number | null>(null);
+  useLayoutEffect(() => { setHold(finding && card.current ? card.current.offsetHeight || null : null); }, [!!finding]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A new stretch draws its lines in; a new part, kind or chart crossfades in.
+  const drawnFor = useRef<string | undefined>(undefined);
+  const reveal = stretch !== drawnFor.current;
+  useEffect(() => { drawnFor.current = stretch; }, [stretch]);
   const nowOf = (i: number) => reading(temp, r.sensors[i].type, stats[i]?.last);
   // One chart at a time, picked by a switch over the card: Temperatures, Usage, Power, Fans for the whole PC, or a
   // part's kinds of reading. A search or ticked sensors chart everything they found.
@@ -1064,9 +1109,11 @@ export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, b
   const active = switched ? lanes.find((l) => l.title === laneOn) ?? lanes[0] : null;
   return (
     <div className="ln-all">
-      {overview && lines.length > 0 && <PartSummary lines={lines} span={to - from} live={live} device={device} onPick={(id) => choose({ part: id })} />}
-      <section className={`ln-card${switched ? " switched" : ""}`} aria-label="Charts">
+      {overview && lines.length > 0 && <PartSummary lines={lines} span={to - from} live={live} device={device} onPick={(id) => { fromRow.current = true; choose({ part: id }); }} />}
+      <section ref={card} className={`ln-card${switched ? " switched" : ""}`} aria-label="Charts" style={hold ? { minHeight: hold } : undefined}
+        onKeyDown={(e) => { if (e.key === "Escape" && away && !e.defaultPrevented) { e.preventDefault(); back(); } }}>
         <div className="ln-bar">
+          {away && <button ref={backBtn} type="button" className="btn ghost sm ln-back" onClick={back}><Icon d="M12 4 6 10l6 6" />{parts[0].name}</button>}
           {switched && (
             <div className="seg ln-switch" role="group" aria-label="Chart">
               {lanes.map((l) => <button key={l.title} type="button" aria-pressed={l === active} onClick={() => setLaneOn(l.title)}>{l.title}</button>)}
@@ -1078,7 +1125,7 @@ export function AllSensors({ startPart, onAskFans, r, whole, from, to, limits, b
           </div>
         </div>
         {finding && !ticked && !lanes.length ? <p className="muted ln-none">No sensor matches “{finding}”. Try a part, like processor, a kind, like voltage, or a sensor, like core 3.</p>
-          : <Lanes key={finding || ticked ? "find" : kind ?? part} points={shown.points} lanes={active ? [active] : lanes} t0={from} t1={to} cursor={cursor} onCursor={setCursor} bands={bands} marks={marks} compact={compact} live={live} liveSpan={liveSpan} gapMs={live ? 20_000 : undefined} rows={stats} onAskFans={onAskFans} />}
+          : <Lanes key={`${stretch ?? ""}|${finding || ticked ? "find" : kind ?? part}|${active?.title ?? ""}`} reveal={reveal} points={shown.points} lanes={active ? [active] : lanes} t0={from} t1={to} cursor={cursor} onCursor={setCursor} bands={bands} marks={marks} compact={compact} live={live} liveSpan={liveSpan} gapMs={live ? 20_000 : undefined} rows={stats} onAskFans={onAskFans} />}
       </section>
     </div>
   );

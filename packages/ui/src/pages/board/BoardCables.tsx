@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { cableGuide, resolveBuild } from "@rig/core";
-import { cableColor, type CableDraw } from "../../boardScene";
+import type { CableDraw } from "../../boardScene";
+import { cableColor } from "../../boardPins";
 import { useApp } from "../../state";
 import { boardStage, useBoardShape } from "./boardStage";
 

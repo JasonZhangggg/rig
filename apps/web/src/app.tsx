@@ -1,12 +1,12 @@
 import { createRoot } from "react-dom/client";
-import { createDemoAi, DemoClient, resetDemoAi } from "@rig/core/demo";
 import { applyStoredAppearance, RigApp } from "@rig/ui";
 import { CloudClient, paths, type AiData, type ServerConfig } from "@rig/core";
 import { webAi } from "./ai";
 
 // /app/?demo runs on two made-up PCs with no account, and a pretend AI for every state of the AI picker: ?demo&ai=reset
 // forgets the demo's pick so the picker shows again, and ?demo&ai=web shows it as the website, with only the API key.
-// Otherwise the app talks to the Rig server and shows the PCs signed in with this account.
+// Otherwise the app talks to the Rig server and shows the PCs signed in with this account. The demo's PCs and replies
+// are fetched only for the demo.
 const params = new URLSearchParams(location.search);
 const demo = params.has("demo");
 const root = createRoot(document.getElementById("root")!);
@@ -14,14 +14,16 @@ const root = createRoot(document.getElementById("root")!);
 applyStoredAppearance();
 
 if (demo) {
-  if (params.get("ai") === "reset") {
-    resetDemoAi();
-    params.delete("ai");
-    history.replaceState(null, "", `${location.pathname}?${params.toString().replace(/=(&|$)/g, "$1")}${location.hash}`);
-  }
-  // The demo answers Ask with its own replies, so a question goes out even before a way is picked.
-  const ai = { ...createDemoAi({ where: params.get("ai") === "web" ? "web" : "demo" }), answersItself: true };
-  root.render(<RigApp client={new DemoClient()} host={{ ai }} />);
+  void import("@rig/core/demo").then(({ createDemoAi, DemoClient, resetDemoAi }) => {
+    if (params.get("ai") === "reset") {
+      resetDemoAi();
+      params.delete("ai");
+      history.replaceState(null, "", `${location.pathname}?${params.toString().replace(/=(&|$)/g, "$1")}${location.hash}`);
+    }
+    // The demo answers Ask with its own replies, so a question goes out even before a way is picked.
+    const ai = { ...createDemoAi({ where: params.get("ai") === "web" ? "web" : "demo" }), answersItself: true };
+    root.render(<RigApp client={new DemoClient()} host={{ ai }} />);
+  });
 } else {
   void fetch(`/api${paths.config}`).then((r) => (r.ok ? r.json() as Promise<ServerConfig> : null)).catch(() => null).then((config) => {
     const ai = webAi((): AiData => client.aiData);

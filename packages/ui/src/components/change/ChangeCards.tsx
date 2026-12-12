@@ -1,6 +1,7 @@
 import type { PreviewReply, Proposal, StepOutcome } from "@rig/core";
 import { FixCard } from "./FixCard";
 import { waitingOn } from "./order";
+import { Settle } from "./Settle";
 import { StepCard } from "./StepCard";
 
 /** `read` has the helper read the current settings and check the step; the card shows its preview. `forceUndo` puts it back even though something else changed it since. */
@@ -37,7 +38,7 @@ export function ChangeCards({ proposal: p, previews = [], outcomes = [], pcName,
   // A change applied and then undone goes back to waiting, keeping the id of the change it made.
   const fixCard = fixes > 0 && <FixCard title={p.title} rows={p.rows} count={fixes} status={p.status} undone={p.status === "waiting" && !!p.changeId} reviewing={reviewing}
     onReview={onReviewFixes} onDecline={onDecline} onUndo={canApply && p.changeId ? onUndoFixes : undefined} />;
-  if (fixes === p.steps.length) return fixCard || null;
+  if (fixes === p.steps.length) return fixCard ? <Settle>{fixCard}</Settle> : null;
   const helped = p.steps.length - fixes;
   const places = p.steps.map((_, i) => (helped > 1 ? `${p.steps.slice(0, i + 1).filter((s) => s.kind !== "fix").length} of ${helped}` : undefined));
   const waits = (i: number) => {
@@ -47,11 +48,12 @@ export function ChangeCards({ proposal: p, previews = [], outcomes = [], pcName,
   const nonce = (i: number) => { const v = previews[i]; return v?.outcome === "ready" ? v.nonce : v ? "refused" : "none"; };
   return (
     <div className="step-cards">
-      {fixCard}
+      {fixCard && <Settle>{fixCard}</Settle>}
+      {/* The card's place stays put across a fresh read, so it eases to the new card's height. */}
       {p.steps.map((s, i) => s.kind !== "fix" && (
-        <StepCard key={`${i}|${nonce(i)}`} step={s} preview={previews[i]} outcome={outcomes[i]} pcName={pcName} word={word} canApply={canApply} tainted={tainted} looks={p.looks}
+        <Settle key={i}><StepCard key={nonce(i)} step={s} preview={previews[i]} outcome={outcomes[i]} pcName={pcName} word={word} canApply={canApply} tainted={tainted} looks={p.looks}
           declined={p.status === "declined"} place={places[i]} waitsFor={waits(i) ?? undefined}
-          onRead={() => onCommandStep(i, "read")} onApply={() => onCommandStep(i, "apply")} onUndo={(force) => onCommandStep(i, force ? "forceUndo" : "undo")} onDecline={onDecline} onSteps={() => onSteps(i)} />
+          onRead={() => onCommandStep(i, "read")} onApply={() => onCommandStep(i, "apply")} onUndo={(force) => onCommandStep(i, force ? "forceUndo" : "undo")} onDecline={onDecline} onSteps={() => onSteps(i)} /></Settle>
       ))}
     </div>
   );

@@ -1,7 +1,7 @@
 import { checkStep, type AppliedStep, type ApplyReply, type Command, type CommandStep, type FoundCommand, type HelperStep, type NativeStep, type ScreenLook, type StepOutcome, type UndoReply } from "@rig/core";
 import { ChangeList, nativeOf } from "./native";
 import { Claim, ClaudeSays, Fact, Printed, ReadCompare, Scripts, TouchList, Untied } from "./parts";
-import { declinedLine, limitLine, nativeReach, runCommands, sentinelWords, snapshotted, touchName, undoneLine, undoReach } from "./words";
+import { clip, declinedLine, limitLine, nativeReach, runCommands, sentinelWords, snapshotted, touchName, touchShort, undoneLine, undoReach, value } from "./words";
 
 type Applied = Extract<ApplyReply, { outcome: "applied" }>;
 type RolledBack = Extract<ApplyReply, { outcome: "rolledBack" }>;
@@ -75,6 +75,34 @@ function Undone({ undo, readLabel }: { undo: UndoReply; readLabel: string }) {
   );
 }
 
+/**
+ * The result first, once a change is applied: what Rig read back, before and after, for the first value that changed,
+ * with a tick. The full list is further down the card. Nothing shows once it's undone, or if nothing read differently.
+ */
+export function ReadBack({ step, outcome, looks }: { step: HelperStep; outcome: StepOutcome; looks?: ScreenLook[] }) {
+  const a = outcome.apply;
+  if (a.outcome !== "applied" || a.result.stopped || outcome.undo?.outcome === "undone") return null;
+  const native = step.kind === "native" ? nativeOf(step.op, looks) : null;
+  const pairs = native
+    ? native.part.changes(native.op, a.result.before, a.result.after, native.look).map((c) => ({ name: c.place.split("›").pop()!.replace(/:$/, "").trim(), before: c.before, after: c.after }))
+    : a.result.touches.map((t) => ({ name: touchShort(t.touch), before: value(t.before), after: value(t.after) }));
+  const changed = pairs.filter((x) => x.before !== x.after);
+  if (!changed.length) return null;
+  const [first] = changed;
+  return (
+    <div className="cc-readback">
+      <p className="cc-readback-head">
+        <svg className="cc-check" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" pathLength="16" /></svg>
+        Rig read it back{changed.length > 1 && <span className="faint"> (1 of {changed.length})</span>}
+      </p>
+      <p className="cc-readback-pair">
+        <span className="cc-readback-name">{clip(first.name, 48)}</span>
+        <span className="cc-readback-values"><span className="cc-before">{clip(first.before, 16)}</span><span className="cc-arrow" aria-hidden="true">→</span><span className="sr-only"> changed to </span><b>{clip(first.after, 16)}</b></span>
+      </p>
+    </div>
+  );
+}
+
 export interface ResultViewProps {
   step: HelperStep;
   outcome: StepOutcome;
@@ -112,13 +140,13 @@ export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply,
       {drifted && canApply && (
         <div className="cc-undo">
           <p className="faint">Putting it back anyway sets these to what Rig saved, over whatever changed them since.</p>
-          <button className="btn sm ghost" type="button" disabled={busy} onClick={() => onUndo(true)}>{busy ? "Undoing…" : "Put back anyway"}</button>
+          <button className="btn sm" type="button" disabled={busy} onClick={() => onUndo(true)}>{busy ? "Undoing…" : "Put back anyway"}</button>
         </div>
       )}
       {(!outcome.undo || again) && button !== "none" && (
         <div className="cc-undo">
           {!again && <p className={reach.can ? "faint" : "cc-undo-line none"}>{reach.line}<Untied names={reach.untied} after />{reach.can && !canApply && <> Undo it in the Rig app on {pcName}.</>}</p>}
-          {reach.can && canApply && <button className="btn sm ghost" type="button" disabled={busy} onClick={() => onUndo()}>{busy ? (button ? "Turning it back on…" : "Undoing…") : again ? (button ? "Try again" : "Try undo again") : button ?? "Undo"}</button>}
+          {reach.can && canApply && <button className="btn sm" type="button" disabled={busy} onClick={() => onUndo()}>{busy ? (button ? "Turning it back on…" : "Undoing…") : again ? (button ? "Try again" : "Try undo again") : button ?? "Undo"}</button>}
         </div>
       )}
     </>

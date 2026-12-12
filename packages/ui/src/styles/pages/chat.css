@@ -56,8 +56,12 @@
 .starters li + li { border-top: 1px solid var(--line); }
 .starter {
   display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 10px; border: 0; border-radius: var(--r-sm);
-  background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background .15s;
+  background: transparent; color: var(--text); text-align: left; cursor: pointer; transition: background .15s, transform 120ms var(--ease-out);
 }
+/* A starter gives under the press, before its question goes out. */
+.starter:not(:disabled):active { transform: scale(.985); background: var(--sel); }
+/* A starter pressed: the greeting and the other questions fade before the conversation takes the page (Chat.tsx). */
+.chat-page.is-leaving :is(.chat-hello, .starters) { opacity: 0; transition: opacity 120ms var(--ease-out); }
 .starter:disabled { opacity: .55; cursor: default; }
 .starter-ico { flex: none; width: 20px; height: 20px; display: grid; place-items: center; color: var(--text-3); }
 .starter-ico svg { width: 18px; height: 18px; }
@@ -129,11 +133,43 @@
 /* What a command touches: Rig's reading of it on a line of its own, so it doesn't read as the new value. */
 .cc-now { display: block; }
 @media (max-width: 760px) {
-  .step-card .proposal-foot .faint { flex-basis: 100%; }
-  .step-card .proposal-foot .btn { flex: 1; }
+  /* Every card's foot on a phone: its line of words, then its buttons side by side, each an equal share. */
+  .proposal-foot .faint { flex-basis: 100%; }
+  .proposal-foot .btn { flex: 1; }
   /* A card's buttons, and the fold of what Rig did, are a full finger tall. */
   .proposal-foot :is(.btn, .f-link), .activity.record summary { min-height: 44px; }
   .proposal-foot { gap: 8px; }
+}
+
+/* ---------- Arrivals ----------
+   A question just sent rises into place from its corner and Rig's answer follows a beat later; a card Rig offers
+   settles in as it comes, a card that changes (Applied, Undone, a fresh read) fades in over the old one, and Applied's
+   dot gives one small pop. A card that changes size eases there (components/change/Settle.tsx). Messages already
+   there when Ask opens, or in a past chat, don't move. */
+.thread > .msg.is-new { animation: msg-in 220ms var(--ease-out) backwards; }
+.thread > .msg.claude.is-new { animation-delay: 60ms; }
+.thread > .msg.you.is-new { transform-origin: bottom right; animation-name: msg-in-you; }
+.msg.is-new .body > :is(.proposal, .step-cards, .settle) { animation: msg-in 260ms var(--ease-out) 60ms backwards; }
+.msg.is-new .step-card { animation: card-swap 140ms var(--ease-out); }
+.msg.is-new :is(.step-card, .proposal) .chip.ok::before { animation: chip-pop 320ms var(--ease-out); }
+/* The tick beside "Rig read it back" draws itself once, as the card turns Applied. */
+.msg.is-new .cc-check path { stroke-dasharray: 16; animation: tick-draw 260ms var(--ease-out) 80ms backwards; }
+@keyframes tick-draw { from { stroke-dashoffset: 16; } to { stroke-dashoffset: 0; } }
+@keyframes msg-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes msg-in-you { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@keyframes card-swap { from { opacity: 0; } }
+@keyframes chip-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+/* While a card eases to its new height, what's past that height is hidden, but not its shadow. */
+.settle.is-settling { overflow: clip; overflow-clip-margin: 24px; }
+/* As Rig writes, each new paragraph or list item fades in where it lands: no rise, since it's read as it comes, and
+   never word by word. When it's done, the questions to ask next rise in one after another. The send button's icon
+   fades between Send and Stop. */
+.msg.claude.is-new .body > p, .msg.claude.is-new :is(.answer-list, .steps) > li { animation: card-swap 160ms var(--ease-out); }
+.followups button { animation: msg-in 200ms var(--ease-out) calc(var(--i, 0) * 40ms) backwards; }
+.chat-send svg { animation: card-swap 120ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  .thread > .msg.is-new, .msg.is-new .body > :is(.proposal, .step-cards, .settle), .followups button { animation-name: card-swap; }
+  .msg.is-new :is(.step-card, .proposal) .chip.ok::before, .msg.is-new .cc-check path { animation: none; }
 }
 
 /* ---------- Composer, pinned to the bottom once there's a conversation ---------- */
@@ -184,7 +220,8 @@
   .page.chat-page { min-height: calc(100dvh - 56px); }
   /* The bar scrolls away with the thread, and the dock keeps only what's needed to ask, so the conversation has the
      screen: every card already says nothing changes until you apply, and the empty page keeps the line. */
-  .chat-bar { position: relative; gap: 8px 12px; padding: 12px var(--page-pad); }
+  /* Its buttons are already a full finger tall, so the bar adds little around them: the first message sits higher. */
+  .chat-bar { position: relative; gap: 8px 12px; padding: 4px var(--page-pad); }
   .thread .msg.you { scroll-margin-top: 72px; }
   .chat-page:not(.is-empty) .chat-rules { display: none; }
   /* Only while typing: a follow-up takes focus as it's pressed, so hiding on any focus in the dock swallowed the press. */
@@ -229,8 +266,11 @@
 .activity-mark { flex: none; width: 14px; height: 14px; margin-top: 2px; }
 .activity-spin { box-sizing: border-box; border: 1.6px solid var(--line-strong); border-top-color: var(--text); border-radius: 50%; animation: rig-spin .8s linear infinite; }
 .activity.working { padding: 5px 0; }
-.activity.working li:not(.now) { animation: activity-in .25s var(--ease-out); }
-@keyframes activity-in { from { opacity: 0; transform: translateY(3px); } }
+/* A step fades up once, as it arrives. It doesn't fade again when it turns done: only its spinner gives way to a tick. */
+.activity.working li { animation: activity-in .22s var(--ease-out) backwards; }
+@keyframes activity-in { from { opacity: 0; transform: translateY(4px); } }
+.activity.working .activity-mark:not(.activity-spin) { animation: tick-in .16s var(--ease-out); }
+@keyframes tick-in { from { opacity: 0; transform: scale(.6); } }
 .activity.record { margin-bottom: -4px; }
 .activity.record summary {
   display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: -4px -8px; padding: 4px 8px; border-radius: var(--r-sm);
@@ -243,8 +283,17 @@
 .activity.record[open] summary { margin-bottom: 6px; }
 .activity.record .activity-list { margin: 4px 0 2px; padding-left: 2px; border-left: 0; }
 @media (hover: hover) and (pointer: fine) { .activity.record summary:hover { background: var(--surface-2); color: var(--text); } }
+/* When the answer starts, the steps Rig showed fold up under "What Rig did" (Activity.tsx), taking the body's gap with
+   them, so the answer slides up into their place rather than jumping. */
+.activity-fold { display: grid; grid-template-rows: 0fr; margin-bottom: -12px; opacity: 0; color: var(--text-3); font-size: 13px; line-height: 1.45; animation: activity-fold 200ms var(--ease-out); }
+.activity-fold > div { min-height: 0; overflow: hidden; }
+@keyframes activity-fold { from { grid-template-rows: 1fr; margin-bottom: 0; opacity: 1; } }
+/* The record opens and closes to its height where the browser can, and at once where it can't. */
+.activity.record { interpolate-size: allow-keywords; }
+.activity.record::details-content { block-size: 0; overflow: clip; transition: block-size 200ms var(--ease-out), content-visibility 200ms allow-discrete; }
+.activity.record[open]::details-content { block-size: auto; }
 @media (prefers-reduced-motion: reduce) {
-  .activity-spin, .activity.working li { animation: none; }
+  .activity-spin, .activity.working li, .activity.working .activity-mark, .activity-fold { animation: none; }
   .activity-chev { transition: none; }
 }
 

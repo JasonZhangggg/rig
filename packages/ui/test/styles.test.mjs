@@ -105,7 +105,7 @@ describe("stylesheet", () => {
     const px = (v) => parseFloat(v ?? "0");
     expect(px(phone.get(".toast .btn")?.height)).toBeGreaterThanOrEqual(44);
     expect(px(phone.get(".switch.set-toggle")?.["min-height"])).toBeGreaterThanOrEqual(44);
-    expect(all.get("body:has(.scrim) .toast")?.bottom).toBe("auto");
+    expect(all.get("body:has(.scrim:not([data-closing])) .toast")?.bottom).toBe("auto");
   });
 });
 

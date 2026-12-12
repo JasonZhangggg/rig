@@ -16,6 +16,9 @@
 .set-group { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
 /* The line between rows: each part of a box draws one over itself, except the first. */
 :is(.set-group, .look-more) > :not(:first-child) { border-top: 1px solid var(--line); }
+/* A fold's line is drawn by what's inside it, so a folded one leaves no line of its own. */
+.set-group > .fold { border-top: 0; }
+.fold > div > .look-more { border-top: 1px solid var(--line); }
 
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 56px; padding: 11px 16px; }
 .set-text { min-width: 0; display: grid; gap: 2px; }
@@ -48,8 +51,6 @@
 @media (pointer: coarse) { .set-control .seg button { height: 44px; } }
 /* On a phone a bare switch is a full finger tall: the button grows around it, the switch itself stays the same. */
 @media (max-width: 760px) { .switch.set-toggle { min-width: 48px; min-height: 44px; justify-content: center; } }
-/* Notifications' line on where alerts show sits under the title, just above its box. */
-.set-body > .notify-note { max-width: 62ch; margin: -14px 0 0; padding: 0; color: var(--text-2); font-size: 15px; line-height: 22px; }
 
 /* A red word for what can't be undone, in a box of its own at the bottom of its section. */
 .btn.ghost.is-danger { color: var(--red-text); }

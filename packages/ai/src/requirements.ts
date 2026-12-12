@@ -3,7 +3,8 @@
 // every line, and every number, is on its page as written (checkRequirements); here, the page has to be one Claude
 // fetched in this lookup. Comparing them with a PC is Rig's own code (packages/core/src/canItRun.ts), never the model's.
 
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
+import { loadSdk, sdkError } from "./sdk";
 import type { GameRequirements, SpecLevel } from "@rig/core";
 import { MODEL, type Streamer } from "./chat";
 
@@ -122,6 +123,7 @@ export function checkRequirements(report: RequirementsReport, url: string, page:
  * so a miss isn't cached for an outage.
  */
 export async function findRequirements(client: Streamer, game: string, now: Date, signal?: AbortSignal): Promise<{ requirements: GameRequirements; url: string; read: string[] } | null> {
+  await loadSdk();
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: `Game: ${game}` }];
   // Every page fetched in this lookup, by address, as text to check lines against.
   const pages = new Map<string, string>();
@@ -140,7 +142,7 @@ export async function findRequirements(client: Streamer, game: string, now: Date
     for await (const _ of stream) { /* nothing streams to the person; wait for the whole message */ }
     let msg: Anthropic.Beta.BetaMessage;
     try { msg = await stream.finalMessage(); } catch (e) {
-      if (e instanceof Anthropic.APIError) throw e;
+      if (sdkError(e, "APIError")) throw e;
       continue;
     }
 

@@ -14,6 +14,8 @@ const EDGE = 84;
 const SPEED = 1.5;
 /** Grid widths below this get the phone's single column list. A 1024 window with the sidebar open still gets the grid. */
 const PHONE = 560;
+/** How long a hidden tile takes to fade out when its Hide button is pressed. */
+const LEAVE = 140;
 /** The resize handles, one per edge that resizes. */
 const HANDLE: Partial<Record<ResizeHandleAxis, string>> = { se: "dw-rh dw-rh-se", e: "dw-rh dw-rh-e", s: "dw-rh dw-rh-s" };
 // The grid library sets cssTransforms, react-draggable-dragging and resizing on tiles itself; dash.css styles them.
@@ -63,7 +65,8 @@ const Up = ({ down }: { down?: boolean }) => <svg viewBox="0 0 20 20" aria-hidde
 interface Api {
   key: (e: ReactKeyboardEvent, w: Widget) => void;
   edit: (id: string) => void;
-  hide: (id: string) => void;
+  /** `fade`: pressed with a pointer, so the tile fades out first. From the keyboard it goes at once. */
+  hide: (id: string, fade?: boolean) => void;
   options: (id: string, from: HTMLElement) => void;
   step: (id: string, by: -1 | 1) => void;
 }
@@ -119,7 +122,7 @@ const Tile = memo(function Tile({ w, box, title, label, editing, phone, first, l
       )}
       {editing && (
         <>
-          <button type="button" className="dw-del dw-ctl" aria-label={`Hide ${title}`} title="Hide" onClick={() => a().hide(w.id)}><Minus /></button>
+          <button type="button" className="dw-del dw-ctl" aria-label={`Hide ${title}`} title="Hide" onClick={(e) => a().hide(w.id, e.detail > 0)}><Minus /></button>
           <button type="button" className="dw-opt dw-ctl" aria-label={`${title} options`} title="Options" onClick={(e) => a().options(w.id, e.currentTarget)}><Dots /></button>
         </>
       )}
@@ -629,11 +632,25 @@ export function Grid(p: GridProps) {
   useEffect(() => () => press.current?.off(), []);
 
   // ----- Hiding: focus goes to the tile that takes the hidden one's place, or the last one, so it never drops to the page. -----
-  const refocus = useRef<{ gone: string; at: number } | null>(null);
-  const hide = (id: string) => {
-    const { mode: m, cells: now, p: props } = latest.current;
-    refocus.current = { gone: id, at: (m === "phone" ? props.phone : orderOf(now)).indexOf(id) };
-    props.onHide(id);
+  // Pressed with a pointer, the tile fades and shrinks a little first, so it leaves rather than vanishes, and the tiles
+  // around it glide into its place; from the keyboard, or with reduced motion, it goes at once.
+  const refocus = useRef<{ gone: string; at: number; keys: boolean } | null>(null);
+  const hide = (id: string, fade = false) => {
+    const item = wrap.current?.querySelector<HTMLElement>(`.dg[data-id="${id}"]`);
+    if (item?.dataset.leaving !== undefined) return;
+    const go = () => {
+      const { mode: m, cells: now, p: props } = latest.current;
+      refocus.current = { gone: id, at: (m === "phone" ? props.phone : orderOf(now)).indexOf(id), keys: !fade };
+      props.onHide(id);
+    };
+    if (!fade || !item || reducedMotion()) { go(); return; }
+    item.dataset.leaving = "";
+    // Played from script, as the drop spot's tick is: a tile's own entrance animation would otherwise hold its opacity.
+    for (const el of item.children) {
+      const frames = el.classList.contains("dw") ? [{ opacity: 1, scale: "1" }, { opacity: 0, scale: ".96" }] : [{ opacity: 1 }, { opacity: 0 }];
+      (el as HTMLElement).animate?.(frames, { duration: LEAVE, easing: "cubic-bezier(.23, 1, .32, 1)", fill: "forwards" });
+    }
+    window.setTimeout(go, LEAVE);
   };
   useLayoutEffect(() => {
     const r = refocus.current;
@@ -642,7 +659,9 @@ export function Grid(p: GridProps) {
     const order = mode === "phone" ? p.phone : orderOf(cells);
     const to = order[Math.min(r.at, order.length - 1)];
     const next = to ? wrap.current?.querySelector<HTMLElement>(`.dg[data-id="${to}"] > .dw`) : null;
-    (next ?? document.querySelector<HTMLElement>(".dash-bar button"))?.focus();
+    // Focus never scrolls the page: a pointer stays where it was. Only the keyboard brings a tile that's out of sight into view.
+    (next ?? document.querySelector<HTMLElement>(".dash-bar button"))?.focus({ preventScroll: true });
+    if (next && r.keys) next.scrollIntoView({ block: "nearest" });
   });
 
   const api = useRef<Api>(null as unknown as Api);

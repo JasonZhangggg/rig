@@ -186,6 +186,16 @@ describe("each part's readings", () => {
     expect(odd.stats!.find((s) => s.label === "Memory")!.note).toBe("");
   });
 
+  // Home's Right now read "2948 of 5588 GB used" beside a Storage widget that said "2.6 TB free of 5.6 TB".
+  it("says how much of the drives is used in the units the Storage widget uses", () => {
+    const inv = atlas();
+    inv.volumes = [{ ...inv.volumes[0], sizeGb: 2000, freeGb: 1400 }, { ...inv.volumes[0], letter: "D:", sizeGb: 3588, freeGb: 1240 }];
+    const pc = buildPC(inv, simulate(inv, at3am), facts());
+    expect(pc.stats!.find((s) => s.label === "Storage")).toMatchObject({ value: 53, note: "2.9 TB of 5.6 TB used" });
+    inv.volumes = [{ ...inv.volumes[0], sizeGb: 500, freeGb: 300 }];
+    expect(buildPC(inv, simulate(inv, at3am), facts()).stats!.find((s) => s.label === "Storage")!.note).toBe("200 GB of 500 GB used");
+  });
+
   it("leaves out a memory stick's limit settings, and names virtual memory as such", () => {
     const snap = simulate(atlas(), at3am);
     const mem = (id: string, hwName: string, type: Snapshot["sensors"][number]["type"], name: string, value: number) => ({ id, hw: "memory" as const, hwName, type, name, value });

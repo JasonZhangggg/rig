@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit } from "@rig/core";
 import { StageSlot, getStage, hoverPart, useStageHover, useWheelScrollsPage } from "../components/Stage";
 import { useApp, useTemp, useTempText, useTempUnit } from "../state";
+import { replaceHash } from "../nav";
 import { ManualsTab } from "../manuals/ManualsTab";
 import { pcAccents } from "../themes";
 import { issueAction } from "./shared";
@@ -39,6 +40,7 @@ export function PCPage() {
   const ups = useUpgrades();
   const unit = useTempUnit();
   const parts = pc.parts ?? {};
+  const list = Object.entries(parts);
   const view = pcViews.some(([r]) => r === ui.route) ? ui.route : "pc";
   const viewRef = useRef<HTMLDivElement>(null);
   useFitStage(viewRef, `${view}:${ui.selected ?? ""}`);
@@ -47,7 +49,14 @@ export function PCPage() {
   useWheelScrollsPage(stageRef, `${view}:${ui.selected ?? ""}`);
   // A picked part takes over the page: its name is the title and its readings get the room the list had.
   const picked = view === "pc" && ui.selected && parts[ui.selected] ? ui.selected : null;
-  const list = Object.entries(parts);
+  // A part's address this PC doesn't have (a link or bookmark from another PC) opens the list in its place, so Back
+  // doesn't return to it, and the 3D view shows the whole PC again rather than the part it last showed alone.
+  const missing = ui.route === "pc" && !!ui.selected && list.length > 0 && !parts[ui.selected];
+  useEffect(() => {
+    if (!missing || !/^#pc\/./.test(location.hash)) return;
+    replaceHash("pc");
+    getStage().scene.select(null);
+  }, [missing]);
   // The same pins and card as Home's 3D PC, on the whole PC; a part's own page has its readings instead.
   const [pick, setPick] = useState<HomePick>({ issue: null, part: null, lit: false });
   const shared = useMemo(() => ({ pick, setPick }), [pick]);
@@ -77,14 +86,19 @@ export function PCPage() {
         <nav className="lg-views pc-views" aria-label={`My ${machineWord(pc.kind)}`}>
           {pcViews.map(([r, label]) => <a key={r} href={`#${r}`} aria-current={view === r ? "page" : undefined}>{label}</a>)}
         </nav>
-        {view === "pc" && <button ref={customizeBtn} className="btn ghost sm pc-customize" type="button" onClick={() => setCustomize(!customize)} aria-expanded={customize}>Customize</button>}
+        {/* Customize opens its panel from under its own button, over the parts list, not out in the 3D view. */}
+        {view === "pc" && (
+          <div className="pc-customize">
+            <button ref={customizeBtn} className="btn ghost sm" type="button" onClick={() => setCustomize(!customize)} aria-expanded={customize}>Customize</button>
+            {customize && <Customize onDone={closeCustomize} />}
+          </div>
+        )}
       </div>
-      {view === "upgrades" ? <UpgradesTab ups={ups} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : (
+      {view === "upgrades" ? <UpgradesTab ups={ups} said={sub} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : (
       <div className="pc-view" ref={viewRef}>
         <section className={`stage-card${ui.exploded ? " is-exploded" : ""}`} aria-label="3D view" ref={stageRef}>
           <StageSlot id="pc-stage" />
-          {!customize && <StageMarks issues={issues} heat={false} onOpen={openIssue} onDone={markDone} />}
-          {customize && <Customize onDone={closeCustomize} />}
+          <StageMarks issues={issues} heat={false} onOpen={openIssue} onDone={markDone} />
           <div className="stage-tools" role="toolbar" aria-label="View">
             <button className="btn ghost sm" type="button" aria-pressed={ui.exploded} onClick={() => set({ exploded: !ui.exploded })}><ExplodeIcon />Exploded view</button>
             <button className="btn ghost sm" type="button" onClick={() => getStage().scene.resetView()}>Reset view</button>
@@ -201,7 +215,7 @@ function PartRow({ id, part, lit, issue }: { id: string; part: Part; lit: boolea
         </span>
         {part.temp !== undefined ? (
           <span className="part-fig">
-            <span key={Math.round(part.temp)} className={`num part-temp${part.warn ? " look" : ""}`}>{temp(part.temp)}{part.warn && <Warm />}</span>
+            <span className={`num part-temp${part.warn ? " look" : ""}`}>{temp(part.temp)}{part.warn && <Warm />}</span>
             {also && <span className="part-also num">{also}</span>}
           </span>
         ) : part.asleep ? <span className="part-temp faint">Asleep</span> : also && <span className="part-fig"><span className="part-also num">{also}</span></span>}

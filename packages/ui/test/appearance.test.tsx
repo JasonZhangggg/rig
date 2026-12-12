@@ -340,10 +340,12 @@ describe("one colour, one meaning", () => {
     for (const theme of both) expect(resolved("--now", theme), theme).toBe(resolved("--accent", theme));
   });
 
-  it("draws the lead line on Logs, a week's games and a drive's biggest share in the chart's blue", () => {
+  it("draws the lead line on Logs, the week's temperature and a drive's biggest share in the chart's blue", () => {
     expect(ruled("pages/logs.css", ".c-ink", "--c")).toBe("var(--hi)");
-    expect(ruled("pages/story.css", ".ws-bar.ws-game", "fill")).toBe("var(--hi)");
-    expect(ruled("pages/story.css", ".ws-bar.ws-desk", "fill")).toBe("var(--data-quiet)");
+    expect(ruled("pages/story.css", ".ws-line", "stroke")).toBe("var(--hi)");
+    // The week's games are when, not what to look at: a grey mark, and the heat past the limit is orange.
+    expect(ruled("pages/story.css", ".ws-play-foot", "fill")).toBe("var(--data-quiet)");
+    expect(ruled("pages/story.css", ".ws-line-hot", "stroke")).toBe("var(--hot)");
     expect(ruled("pages/drives.css", ".sm-step.s0", "background")).toBe("var(--hi)");
     for (const theme of both) expect(resolved("--hi", theme), theme).toBe(resolved("--accent", theme));
   });
@@ -436,6 +438,24 @@ describe("Appearance in Settings", () => {
     const options = document.getElementById("look-more")!;
     expect(within(options).queryByText("Settled")).toBeNull();
     expect(within(options).queryByText("Health")).toBeNull();
+  });
+
+  it("folds More options shut, gone from the keyboard and screen readers at once, and off the page once folded", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await openSettings();
+    const more = screen.getByRole("button", { name: /^More options/ });
+    expect(more.getAttribute("aria-controls")).toBe("look-more");
+    fireEvent.click(more);
+    // Still drawn while it folds, but nothing in it can be reached.
+    const folding = document.getElementById("look-more")!;
+    expect(folding.hasAttribute("inert")).toBe(true);
+    expect(screen.queryByRole("group", { name: "Corners" })).toBeNull();
+    expect(more.hasAttribute("aria-controls")).toBe(false);
+    await waitFor(() => expect(document.getElementById("look-more")).toBeNull());
+    // Opened again, it's all there at once to the keyboard.
+    fireEvent.click(more);
+    expect(document.getElementById("look-more")!.hasAttribute("inert")).toBe(false);
+    expect(screen.getByRole("group", { name: "Corners" })).toBeTruthy();
   });
 
   it("changes the page, corners, density, text size and motion, and resets them all", async () => {

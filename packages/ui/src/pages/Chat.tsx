@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ChatMessage } from "@rig/core";
 import { useActions, useData, useStillPC, useTempText } from "../state";
 import { RecordingCard } from "./logs/RecordingCard";
@@ -28,13 +28,15 @@ function AskRig() {
   const box = useRef<HTMLTextAreaElement>(null);
   const empty = data.chat.length === 0;
   useStickToBottom(data.chat, data.answering);
+  const arrived = useArrivals(data.chat);
   // While Rig's AI can't answer, a question asked waits in the box: a follow-up pressed then would take its place.
   const { store, state } = useAi();
   const blocked = !!store?.askBlock(state);
   const next = data.answering || blocked ? [] : notAsked(starters, data.chat);
   const startOver = () => { clearChat(); box.current?.focus(); };
+  const [leaving, setLeaving, glide] = useHandOff(empty);
   return (
-    <div className={`page chat-page${empty ? " is-empty" : ""}`}>
+    <div className={`page chat-page${empty ? " is-empty" : ""}${leaving ? " is-leaving" : ""}`}>
       <ChatBar onNew={startOver} />
       <div className="chat-main">
         {empty ? (
@@ -47,7 +49,7 @@ function AskRig() {
             <h1 className="sr-only">Ask Rig about {pc.name}</h1>
             <h2 className="sr-only">Conversation</h2>
             <div className="thread">
-              {data.chat.map((m, i) => <Message key={m.id} m={m} last={i === data.chat.length - 1} />)}
+              {data.chat.map((m, i) => <Message key={m.id} m={m} last={i === data.chat.length - 1} fresh={arrived.has(m.id)} />)}
             </div>
           </>
         )}
@@ -61,17 +63,54 @@ function AskRig() {
             {!client.caps.applyChanges && <> Fixes are made from the Rig app on {pc.name}.</>}
           </p>
         </div>
-        {empty && <StarterGrid starters={starters} />}
+        {empty && <StarterGrid starters={starters} onLeave={(on) => { if (on) glide(); setLeaving(on); }} />}
         <AnswerStatus chat={data.chat} answering={data.answering} />
       </div>
     </div>
   );
 }
 
+/**
+ * From the empty page to the conversation, when a starter is pressed: the greeting and starters fade, then the message
+ * box glides from the middle of the page down to its place at the foot. `glide` notes where the box was.
+ */
+function useHandOff(empty: boolean): [boolean, (on: boolean) => void, () => void] {
+  const [leaving, setLeaving] = useState(false);
+  const from = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const was = from.current;
+    from.current = null;
+    if (empty || was == null) return;
+    const el = document.querySelector<HTMLElement>(".chat-composer");
+    if (!el || typeof el.animate !== "function") return;
+    el.animate([{ transform: `translateY(${was - el.getBoundingClientRect().top}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
+  }, [empty]);
+  const glide = () => { from.current = document.querySelector(".chat-composer")?.getBoundingClientRect().top ?? null; };
+  // A question that didn't go out, like one held while Rig's AI isn't set up, leaves the box where it is.
+  const set = (on: boolean) => { setLeaving(on); if (!on) requestAnimationFrame(() => { from.current = null; }); };
+  return [leaving, set, glide];
+}
+
+/**
+ * The messages that came in while the page was open: a question just sent and Rig's answer to it. Those settle in as
+ * they arrive; what was there when the page opened, or a past chat just opened, is read, not watched arriving.
+ */
+function useArrivals(chat: ChatMessage[]): ReadonlySet<string> {
+  const known = useRef<Set<string> | null>(null);
+  const fresh = useRef(new Set<string>());
+  if (!known.current) known.current = new Set(chat.map((m) => m.id));
+  const added = chat.filter((m) => !known.current!.has(m.id));
+  // Asking adds the question with Rig's answer still to come; opening a past chat adds only finished messages.
+  const live = added.some((m) => m.pending);
+  for (const m of added) { known.current.add(m.id); if (live) fresh.current.add(m.id); }
+  return fresh.current;
+}
+
 /** Keeps the newest message in view while Rig answers, unless the person has scrolled up to read. */
 function useStickToBottom(chat: ChatMessage[], answering: boolean) {
   const stick = useRef(true);
   const seen = useRef(0);
+  const room = useRef<[HTMLElement, number] | null>(null);
   useEffect(() => {
     const page = () => document.scrollingElement ?? document.documentElement;
     const on = () => { const el = page(); stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140; };
@@ -89,8 +128,10 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean) {
     const you = [...document.querySelectorAll<HTMLElement>(".thread .msg.you")].pop();
     if (you) {
       const below = el.scrollHeight - el.scrollTop - el.clientHeight;
-      const room = parseFloat(getComputedStyle(you).scrollMarginTop) || 0;
-      if (you.getBoundingClientRect().top - below < room) {
+      // The question's margin is read once a question, not on every word of the answer.
+      if (room.current?.[0] !== you) room.current = [you, parseFloat(getComputedStyle(you).scrollMarginTop) || 0];
+      const [, margin] = room.current;
+      if (you.getBoundingClientRect().top - below < margin) {
         you.scrollIntoView({ block: "start" });
         stick.current = false;
         return;
@@ -100,13 +141,18 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean) {
   }, [chat.length, last?.text, last?.activity?.length, last?.steps, last?.sources, last?.proposal, last?.script, last?.restart, answering]);
 }
 
-function Message({ m, last }: { m: ChatMessage; last: boolean }) {
+/**
+ * One message. While Rig writes, only the message being written is a new object, so the ones above it, change cards
+ * and all, aren't drawn again for every word.
+ */
+const Message = memo(function Message({ m, last, fresh }: { m: ChatMessage; last: boolean; fresh: boolean }) {
   const inUnit = useTempText();
+  const isNew = fresh ? " is-new" : "";
   // Who said it, for a screen reader: the bubble's place and color say it on screen.
-  if (m.from === "you") return <><span className="sr-only">You asked:</span><div className="msg you"><div className="bubble">{m.text}</div></div></>;
+  if (m.from === "you") return <><span className="sr-only">You asked:</span><div className={`msg you${isNew}`}><div className="bubble">{m.text}</div></div></>;
   const text = inUnit(m.text);
   return (
-    <div className={`msg claude${m.error ? " error" : ""}`}>
+    <div className={`msg claude${m.error ? " error" : ""}${isNew}`}>
       <span className="who-mark" aria-hidden="true">R</span>
       <span className="sr-only">Rig said:</span>
       <div className="body">
@@ -123,7 +169,7 @@ function Message({ m, last }: { m: ChatMessage; last: boolean }) {
       </div>
     </div>
   );
-}
+});
 
 /**
  * What a screen reader hears while Rig answers: once when it starts, once when it's done, not every word as it streams

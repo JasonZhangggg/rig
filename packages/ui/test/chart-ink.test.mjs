@@ -33,9 +33,9 @@ describe("the sensor charts on Logs", () => {
 });
 
 describe("a game's session squares", () => {
-  it("fill a hot square with the one ran-hot red, with no ring round every square", () => {
+  it("fill a hot square with heat's orange, with no ring round every square", () => {
     expect(rulesSetting("games.css", "box-shadow").filter(([sel]) => /\.hq-hot/.test(sel))).toEqual([]);
     const hot = rulesSetting("games.css", "--hq-hot");
-    expect(hot.map(([, v]) => v)).toEqual(["var(--look)"]);
+    expect(hot.map(([, v]) => v)).toEqual(["var(--hot)"]);
   });
 });

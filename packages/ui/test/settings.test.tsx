@@ -12,7 +12,6 @@ vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => (
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
-const { NotificationSettings } = await import("../src/components/NotificationSettings");
 
 async function open(route: string) {
   await act(async () => { location.hash = route; window.dispatchEvent(new HashChangeEvent("hashchange")); });
@@ -42,10 +41,8 @@ describe("Settings", () => {
     await section("Account");
     expect(within(main).getByText("demo@rig.app")).toBeTruthy();
     expect(within(main).getByText(/demo account, so it can't be deleted/)).toBeTruthy();
-    // The button says the short word beside its row's title, and still names the whole thing to a screen reader.
-    const del = within(main).getByRole("button", { name: "Delete account" }) as HTMLButtonElement;
-    expect(del.disabled).toBe(true);
-    expect(del.textContent).toBe("Delete");
+    // A quiet line says so; there's no washed-out red Delete that can't be pressed, since red means a real problem.
+    expect(within(main).queryByRole("button", { name: /Delete/ })).toBeNull();
     expect(within(main).queryByRole("switch", { name: /Start Rig with Windows/ })).toBeNull();
   });
 
@@ -78,7 +75,7 @@ describe("Settings", () => {
     const notes = await section("Notifications");
     expect(jumps).toHaveLength(1);
     expect(jumps[0][0]).toBe(notes.id);
-    // A jump, not a glide: no smooth scrolling.
+    // Picked without a click (Enter or Space give no click count): a jump, not a glide.
     expect(jumps[0][1]).toEqual({ block: "start" });
     expect(document.activeElement).toBe(within(notes).getByRole("heading", { level: 2, name: "Notifications" }));
     expect(screen.getByRole("navigation", { name: "Settings sections" }).querySelector('[aria-current="location"]')?.textContent).toBe("Notifications");
@@ -166,9 +163,26 @@ describe("Settings", () => {
     expect(within(await screen.findByRole("group", { name: "Temperatures" })).getByRole("button", { name: "°F" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("says in the Rig app that these alerts also arrive as Windows notifications", () => {
-    render(<NotificationSettings desktop />);
-    expect(screen.getByText("Rig shows these on Home, and as Windows notifications while it's in the background.")).toBeTruthy();
+  // The line sat apart from the section's title, pulled up under it with a negative margin, and broke onto a second line
+  // for one word. It's the section's own line now, one short sentence, under its title like Appearance's.
+  it("says in the Rig app, under Notifications' title, that these alerts also arrive as Windows notifications", async () => {
+    render(<RigApp client={Object.assign(new DemoClient(), { kind: "desktop" as const })} />);
+    await screen.findByText(/Things to look at/i);
+    await open("settings");
+    const notes = await screen.findByRole("region", { name: "Notifications" });
+    const line = within(notes).getByText("Shown on Home, and as Windows notifications while Rig is in the background.");
+    expect(line.closest(".set-top")).toBe(within(notes).getByRole("heading", { level: 2, name: "Notifications" }).parentElement);
+  });
+
+  // The live reading in the Units line ticks (79°C, 77°C, 76°C) and rewrapped the words around it at narrow widths.
+  it("gives the live temperature in Units figures of one width, so the line holds still as it changes", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    await open("settings");
+    const units = within(await section("Units"));
+    const reading = units.getByText(/^\d+°C$/);
+    expect(reading.classList.contains("num")).toBe(true);
+    expect(reading.parentElement!.textContent).toMatch(/is at \d+°C right now\. Saved on this device\.$/);
   });
 
   it("has a Notifications section with a switch for each kind of alert, found by searching for alerts", async () => {
@@ -182,7 +196,7 @@ describe("Settings", () => {
     const section = within(await screen.findByRole("region", { name: "Notifications" }));
     expect(section.getAllByRole("switch")).toHaveLength(6);
     // The line over the switches says what they are and where they show, in a sentence.
-    expect(section.getByText("Rig shows these on Home. The Rig app on each PC also sends them as Windows notifications.")).toBeTruthy();
+    expect(section.getByText("Shown on Home, and sent by the Rig app on each PC as Windows notifications.")).toBeTruthy();
     // What sets each one off is a short line on screen under its name, not a tooltip that touch can't reach.
     expect(section.getByText("Less than a tenth of it is free.")).toBeTruthy();
     expect(section.getByText("Processor or graphics card at its limit for 2 minutes.")).toBeTruthy();

@@ -8,6 +8,12 @@ export const dayName = (t: number) => {
   const days = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 864e5);
   return days === 0 ? "Today" : days === 1 ? "Yesterday" : dateText(d, { weekday: "long", month: "short", day: "numeric" });
 };
+/**
+ * A moment on a chart, as precise as its span needs: seconds over a few minutes, the clock over a day, the weekday too
+ * over a week, and the date over longer, where a weekday alone could be any of four.
+ */
+export const momentText = (t: number, span: number) => (span < 30 * 60_000 ? clockSec(t) : span <= 864e5 ? clock(t)
+  : dateText(new Date(t), span > 8 * 864e5 ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" }));
 export const shortDay = (t: number) => dateText(new Date(t), { month: "short", day: "numeric" });
 export const minutes = (n: number) => (n === 1 ? "1 minute" : n < 60 || n % 60 ? `${n} minutes` : n === 60 ? "1 hour" : `${n / 60} hours`);
 export const kindWord = (k: EventKind) => eventKinds.find((x) => x.kind === k)!.one;
