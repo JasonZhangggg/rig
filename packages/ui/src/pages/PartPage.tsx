@@ -27,6 +27,7 @@ import { boardStage, useBoardShape } from "./board/boardStage";
 import { GpuView } from "./gpu/GpuView";
 import { GpuPorts } from "./gpu/GpuPorts";
 import { CpuNow } from "./cpu/CpuNow";
+import { MemorySticks } from "./memory/MemorySticks";
 import { gpuStage, useCard } from "./gpu/gpuStage";
 import { CardModel } from "./gpu/CardPick";
 import { DriveList, drivesLine } from "./drives/StorageMap";
@@ -564,6 +565,7 @@ function MemoryBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades
           <ul className="bu-cells mem-cells" aria-label="Memory slots">
             {mem.slots.map((s) => <li key={s.id} className={`bu-cell is-${s.state}`} title={s.state === "used" ? s.what ?? "In use" : s.state === "free" ? "Empty" : "Rig can't see it"}>{s.name || s.label}</li>)}
           </ul>
+          <MemorySticks board={board} />
           {mem.note && <p className="bu-note">{mem.note}</p>}
         </>
       ) }

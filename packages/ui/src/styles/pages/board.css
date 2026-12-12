@@ -218,3 +218,5 @@
 /* A processor core: its number, filling from the bottom as the core gets busier. */
 .cpu-core { position: relative; overflow: hidden; min-width: 40px; text-align: center; cursor: default; background: linear-gradient(to top, color-mix(in srgb, var(--in-use) 34%, transparent) var(--load, 0%), transparent var(--load, 0%)); color: var(--text); }
 .cpu-core.is-warm { box-shadow: inset 0 0 0 1.5px var(--hot); }
+/* A memory stick running below its kit's speed: the speed it runs at in heat's orange. */
+.mem-sticks li.is-slow span b { font-weight: 500; color: var(--hot-text); }
