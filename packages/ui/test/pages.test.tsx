@@ -48,6 +48,11 @@ describe("Changes", () => {
     fireEvent.click(details);
     expect(change.hidden).toBe(false);
     expect(within(change).getByText("Starts with Windows")).toBeTruthy();
+    // Turning a startup app off is meant to lighten the PC, so Rig compares the week before with the time since.
+    const measured = await within(change).findByRole("group", { name: "Before and after" });
+    expect(within(measured).getByText(/^(Since this change, |Rig sees no clear difference since this change\.)/)).toBeTruthy();
+    expect(within(measured).getByText("Memory in use when quiet")).toBeTruthy();
+    expect(within(measured).getAllByText(/^\d+% → \d+%$/).length).toBeGreaterThan(0);
 
     fireEvent.click(within(waiting).getAllByRole("button", { name: /^Review:/ })[0]);
     expect(await screen.findByRole("dialog")).toBeTruthy();
