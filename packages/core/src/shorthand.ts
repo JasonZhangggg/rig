@@ -143,6 +143,17 @@ export const RECIPES = recipesJson.recipes as unknown as Recipe[];
 
 export const recipeOf = (id: unknown): Recipe | undefined => (typeof id === "string" ? RECIPES.find((r) => r.id === id) : undefined);
 
+/** A few recipe steps that go on one card together, for a wish like fewer background apps. */
+export interface RecipeSet { id: string; title: string; when: string; steps: { id: string; params: RecipeParams }[] }
+export const RECIPE_SETS = recipesJson.sets as unknown as RecipeSet[];
+
+/** A set's steps, ready for a card. */
+export function setSteps(id: string): RecipeStep[] {
+  const set = RECIPE_SETS.find((x) => x.id === id);
+  if (!set) throw new Error(`No recipe set ${id}`);
+  return set.steps.map((s) => ({ kind: "recipe", id: s.id, params: { ...s.params } }));
+}
+
 export const paramWords = (name: string, p: RecipeParam) =>
   "values" in p ? `${name} must be ${p.values.slice(0, -1).join(", ")}${p.values.length > 1 ? " or " : ""}${p.values.at(-1)}` : `${name} must be a whole number from ${p.min} to ${p.max}`;
 
