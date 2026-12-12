@@ -975,23 +975,29 @@ export class LocalClient implements RigClient {
    * reads: each one found gets a note on its change and one notification, and is made again only from a new card.
    */
   private async afterUpdate() {
-    const helper = this.link.step?.bind(this.link);
-    const build = this.inv?.machine.os.build;
-    if (!helper || !build) return;
-    const was = await this.store.get<string>("windowsBuild");
-    if (was === build) return;
-    const ids = driftIds((await this.store.changes()).map(changeOf));
-    let found: DriftFound[];
-    try { found = ids.length ? (await helper("step.drift", { ids })).found ?? [] : []; } catch { return; }
-    // Kept only once the helper answered, so a helper too old for this asks again after it's updated.
-    await this.store.set("windowsBuild", build);
-    if (!was) return;
-    const drifted = driftChanges((await this.store.changes()).map(changeOf), found, build, this.o.now());
-    this.o.log("info", `change: Windows updated to ${build}, ${drifted.length} kept ${drifted.length === 1 ? "change" : "changes"} moved since`);
-    for (const c of drifted) await this.store.putChange(c);
-    const notice = driftNotice(drifted);
-    if (notice) this.o.notify(notice);
-    if (drifted.length) { this.emit(); void this.sync(); }
+    try {
+      const helper = this.link.step?.bind(this.link);
+      const build = this.inv?.machine.os.build;
+      if (!helper || !build) return;
+      const was = await this.store.get<string>("windowsBuild");
+      if (was === build) return;
+      const ids = driftIds((await this.store.changes()).map(changeOf));
+      let found: DriftFound[];
+      try { found = ids.length ? (await helper("step.drift", { ids })).found ?? [] : []; } catch { return; }
+      if (was) {
+        const { put, news } = driftChanges((await this.store.changes()).map(changeOf), ids, found, build, this.o.now());
+        this.o.log("info", `change: Windows updated to ${build}, ${news.length} kept ${news.length === 1 ? "change" : "changes"} newly moved since`);
+        for (const c of put) await this.store.putChange(c);
+        const notice = driftNotice(news);
+        if (notice) this.o.notify(notice);
+        if (put.length) { this.emit(); void this.sync(); }
+      }
+      // Kept only once the helper answered and the notes are saved, so a helper too old for this, or a note that couldn't
+      // be saved, asks again on the next start.
+      await this.store.set("windowsBuild", build);
+    } catch (e) {
+      this.o.log("warn", `change: couldn't check kept changes after a Windows update (${e instanceof Error ? e.message : String(e)})`);
+    }
   }
 
   private stepLink(): StepLink["step"] {

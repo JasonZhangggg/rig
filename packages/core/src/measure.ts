@@ -14,8 +14,12 @@ export const MEASURE_DAYS = 7;
 export const MEASURE_MIN_WINDOWS = 18;
 /** Starts Windows timed, needed on each side to compare start times. */
 export const MEASURE_MIN_BOOTS = 2;
-/** Differences smaller than these are noise: memory in percentage points, processor in points and as a share, start time in ms and as a share. */
-export const MEASURE_NOISE = { memPoints: 2, cpuPoints: 1.5, cpuShare: 0.15, bootMs: 3000, bootShare: 0.1 } as const;
+/**
+ * Differences smaller than these are noise: memory in percentage points, processor in points and as a share, start time
+ * in ms and as a share. Readings are compared as whole numbers, the way the website keeps them, so the app and the site
+ * agree; the points allow for that rounding (up to 1 point between two middle values) on top of the noise itself.
+ */
+export const MEASURE_NOISE = { memPoints: 3, cpuPoints: 2.5, cpuShare: 0.15, bootMs: 3000, bootShare: 0.1 } as const;
 
 export type MeasureKey = "memory" | "cpu" | "boot";
 
@@ -82,23 +86,29 @@ export function measureChange(c: Change, history: readonly HistoryPoint[], boots
   const at = Date.parse(c.at);
   const day = 864e5, span = MEASURE_DAYS * day;
   const before = quiet(history, at - span, at);
-  const afterBoots = bootsBetween(boots, at, now).sort((a, b) => a.t - b.t);
+  // Windows times a start once it settles, after the desktop shows, so a start counts as after the change only when it
+  // began after it. Time after a Windows update put the change back (its drift note) doesn't count as after.
+  const drifted = c.drift ? Date.parse(c.drift.at) : Infinity;
+  const until = Math.min(now, drifted);
+  const afterBoots = bootsBetween(boots, at, until).filter((b) => b.t - b.ms >= at).sort((a, b) => a.t - b.t);
   const timesStarts = (boots?.length ?? 0) > 0;
   const from = afterBoots[0]?.t ?? (timesStarts ? null : at + day);
   if (before.length < MEASURE_MIN_WINDOWS) return { status: "noBefore", text: "Rig wasn't on long enough in the week before this change to compare." };
   if (from == null) return { status: "waiting", text: "Rig compares once you've restarted and used the PC for a few hours." };
-  const after = quiet(history, from, Math.min(now, from + span));
+  const after = quiet(history, from, Math.min(until, from + span));
   if (after.length < MEASURE_MIN_WINDOWS) return { status: "waiting", text: "Rig compares once you've used the PC for a few hours since the change." };
 
   const lines: MeasureLine[] = [];
-  const mem = (h: HistoryPoint[]) => h.flatMap((p) => (p.mem != null ? [p.mem] : []));
-  const cpu = (h: HistoryPoint[]) => h.flatMap((p) => (p.cpuLoad != null ? [p.cpuLoad] : []));
+  const mem = (h: HistoryPoint[]) => h.flatMap((p) => (p.mem != null ? [Math.round(p.mem)] : []));
+  const cpu = (h: HistoryPoint[]) => h.flatMap((p) => (p.cpuLoad != null ? [Math.round(p.cpuLoad)] : []));
   const [mb, ma] = [mem(before), mem(after)];
   if (mb.length >= MEASURE_MIN_WINDOWS && ma.length >= MEASURE_MIN_WINDOWS) lines.push(line("memory", median(mb), median(ma)));
   const [cb, ca] = [cpu(before), cpu(after)];
   if (cb.length >= MEASURE_MIN_WINDOWS && ca.length >= MEASURE_MIN_WINDOWS) lines.push(line("cpu", median(cb), median(ca)));
   const bb = bootsBetween(boots, at - span, at), ba = afterBoots.slice(0, 10);
-  const desk = (b: BootTime[]) => b.map((x) => x.mainMs ?? x.ms);
+  // Time to the desktop when every start on both sides has it, else the whole start, so the two sides are alike.
+  const both = [...bb, ...ba].every((x) => x.mainMs != null);
+  const desk = (b: BootTime[]) => b.map((x) => (both ? x.mainMs! : x.ms));
   if (bb.length >= MEASURE_MIN_BOOTS && ba.length >= MEASURE_MIN_BOOTS) lines.push(line("boot", median(desk(bb)), median(desk(ba))));
   if (!lines.length) return { status: "noBefore", text: "Rig doesn't have the readings it needs to compare this change." };
 
