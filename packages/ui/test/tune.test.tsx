@@ -1,0 +1,157 @@
+// Tune: every tool that makes the PC faster or quieter, with what each kept change gained. Each row opens the tool's
+// own sheet or card, and nothing on the PC changes until the person approves it there.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import type { Change } from "@rig/core";
+import { DemoClient } from "@rig/core/demo";
+
+vi.mock("../src/scene", () => ({
+  createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
+    new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
+}));
+vi.mock("../src/styles/index.css", () => ({}));
+
+const { RigApp } = await import("../src/App");
+
+beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+afterEach(() => cleanup());
+function fast() { const pace = DemoClient.pace; DemoClient.pace = 0; onTestFinished(() => { DemoClient.pace = pace; }); }
+const changesOf = (c: DemoClient, pc = "demo-atlas") => (c as unknown as { pcs: Record<string, { changes: Change[] }> }).pcs[pc].changes;
+
+async function show(client = new DemoClient(), pc = "demo-atlas") {
+  localStorage.setItem("rig.pc", pc);
+  location.hash = "tune";
+  render(<RigApp client={client} />);
+  await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+  await screen.findByRole("heading", { level: 1, name: "Tune" });
+  return client;
+}
+
+const card = (name: RegExp | string) => within(screen.getByRole("region", { name }));
+const rowOf = (region: ReturnType<typeof card>, title: string) => region.getByText(title).closest("li")!;
+
+describe("Tune", () => {
+  it("sits under Fix problems in the sidebar and opens from it", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    const side = within(screen.getByRole("navigation", { name: "Main" }));
+    const group = side.getByText("Fix problems").closest(".fp-group")!;
+    expect(within(group as HTMLElement).getByRole("link", { name: /^Tune/ }).getAttribute("href")).toBe("#tune");
+    fireEvent.click(side.getByRole("link", { name: /^Tune/ }));
+    await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    expect(await screen.findByRole("heading", { level: 1, name: "Tune" })).toBeTruthy();
+  });
+
+  it("a kept change shows its measurement, with Undo", async () => {
+    await show();
+    const kept = card(/^Kept and what it gained/);
+    await waitFor(() => expect(kept.getByText(/^Saved about [\d.]+ GB of memory\.$/)).toBeTruthy(), { timeout: 10_000 });
+    const widgets = rowOf(kept, "Widgets off");
+    expect(within(widgets).getByRole("button", { name: "Undo: Widgets off" })).toBeTruthy();
+    fireEvent.click(within(widgets).getByRole("button", { name: "Details: Widgets off" }));
+    const measured = within(widgets).getByRole("group", { name: "Before and after" });
+    expect(within(measured).getByText("Memory in use when quiet")).toBeTruthy();
+    // A change that made no difference says so plainly.
+    expect(within(rowOf(kept, "Turned off NVIDIA Broadcast at startup")).getByText(/^(No clear difference yet\.|Saved about|The processor)/)).toBeTruthy();
+  });
+
+  it("lists what's worth trying, with the startup apps count and the background apps still on", async () => {
+    await show();
+    const trying = card("Worth trying");
+    expect(within(rowOf(trying, "Startup apps")).getByText(/^8 of 9 on\. Rig suggests turning \d off$/)).toBeTruthy();
+    expect(within(rowOf(trying, "Stop background apps")).getByText(/^Edge startup boost, Edge running after it's closed, Store apps in the background\./)).toBeTruthy();
+    expect(trying.getByText("Free up space")).toBeTruthy();
+    expect(trying.getByText("Why is Atlas slow or loud?")).toBeTruthy();
+    expect(trying.getByText("Is it my PC or my internet?")).toBeTruthy();
+  });
+
+  it("rows open the existing sheets", async () => {
+    fast();
+    await show();
+    const trying = card("Worth trying");
+    fireEvent.click(within(rowOf(trying, "Startup apps")).getByRole("button", { name: "Choose apps" }));
+    expect(await screen.findByRole("dialog", { name: "Startup apps" })).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Startup apps" })).toBeNull());
+
+    fireEvent.click(within(rowOf(trying, "Why is Atlas slow or loud?")).getByRole("button", { name: "Check now" }));
+    expect((await screen.findByRole("dialog")).className).toContain("sl-sheet");
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.click(within(rowOf(trying, "Is it my PC or my internet?")).getByRole("button", { name: "Check now" }));
+    expect((await screen.findByRole("dialog")).className).toContain("net-check");
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.click(within(rowOf(card("Worth trying"), "Free up space")).getByRole("button", { name: "See what to clear" }));
+    await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    await waitFor(() => expect(location.hash).toMatch(/^#pc/));
+    await waitFor(() => expect(document.getElementById("free-up-space")).toBeTruthy());
+  });
+
+  it("nothing applies without the review sheet", async () => {
+    fast();
+    const client = await show();
+    const before = changesOf(client).length;
+    const power = card("Power plan");
+    expect(within(rowOf(power, "Balanced")).getByText("In use")).toBeTruthy();
+    fireEvent.click(power.getByRole("button", { name: "Switch to High performance" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    expect(sheet.getByText("High performance")).toBeTruthy();
+    expect(changesOf(client)).toHaveLength(before);
+    // Closing the sheet changes nothing.
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(changesOf(client)).toHaveLength(before);
+    fireEvent.click(power.getByRole("button", { name: "Switch to High performance" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Apply/ }));
+    await waitFor(() => expect(within(rowOf(card("Power plan"), "High performance")).getByText("In use")).toBeTruthy());
+    expect(changesOf(client)).toHaveLength(before + 1);
+  });
+
+  it("starts the background apps set one card at a time, each read first and applied only once approved", async () => {
+    fast();
+    const client = await show();
+    const before = changesOf(client).length;
+    fireEvent.click(within(rowOf(card("Worth trying"), "Stop background apps")).getByRole("button", { name: "See what it changes" }));
+    const set = within(screen.getByRole("group", { name: "Stop background apps" }));
+    for (const name of ["Edge startup boost", "Edge running after it's closed", "Store apps in the background"]) expect(set.getByRole("region", { name })).toBeTruthy();
+    expect(set.queryByRole("region", { name: "Widgets" })).toBeNull();
+    const boost = within(set.getByRole("region", { name: "Edge startup boost" }));
+    expect(boost.getByText("1 of 3")).toBeTruthy();
+    // Each card reads the setting as it opens and waits: nothing has changed yet.
+    const apply = await boost.findByRole("button", { name: "Turn off" }) as HTMLButtonElement;
+    expect(within(await boost.findByRole("row", { name: /Edge startup boost/ })).getByText("Not set")).toBeTruthy();
+    expect(changesOf(client)).toHaveLength(before);
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    fireEvent.click(apply);
+    await waitFor(() => expect(changesOf(client)).toHaveLength(before + 1));
+    expect(changesOf(client)[0].title).toBe("Edge startup boost off");
+    // The set stays open to show what happened, and the kept list takes the new change.
+    expect(screen.getByRole("group", { name: "Stop background apps" })).toBeTruthy();
+    // Not now puts one card away and leaves the others.
+    fireEvent.click(within(set.getByRole("region", { name: "Store apps in the background" })).getByRole("button", { name: "Not now" }));
+    expect(set.queryByRole("region", { name: "Store apps in the background" })).toBeNull();
+    expect(set.getByRole("region", { name: "Edge running after it's closed" })).toBeTruthy();
+    await waitFor(() => expect(card(/^Kept and what it gained/).getByText("Edge startup boost off")).toBeTruthy());
+  });
+
+  it("undoing a kept change takes it off the list and offers it again", async () => {
+    fast();
+    const client = await show();
+    const kept = card(/^Kept and what it gained/);
+    fireEvent.click(await kept.findByRole("button", { name: "Undo: Widgets off" }));
+    await waitFor(() => expect(card(/^Kept and what it gained/).queryByText("Widgets off")).toBeNull());
+    expect(changesOf(client).find((c) => c.title === "Widgets off")!.status).toBe("undone");
+    expect(within(rowOf(card("Worth trying"), "Stop background apps")).getByText(/Widgets/)).toBeTruthy();
+  });
+
+  it("reads as a laptop's on the demo laptop, with its one power plan", async () => {
+    await show(new DemoClient(), "demo-comet");
+    expect(card(/^Kept and what it gained/).getByText(/^Nothing kept yet\..*for your laptop\.$/)).toBeTruthy();
+    expect(card("Power plan").getByText("It's the only plan on this laptop.")).toBeTruthy();
+    expect(card("Worth trying").getByText("Is it my laptop or my internet?")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\bPC\b/);
+  });
+});

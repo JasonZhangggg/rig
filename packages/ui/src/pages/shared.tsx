@@ -61,6 +61,13 @@ export function issueGo(i: Issue, pc: PC, ctx: Pick<Ctx, "set" | "go" | "ask" | 
 /** The storage map's Free up space list, which a full drive's finding opens at. */
 export const FREE_SPACE_ID = "free-up-space";
 
+/** Opens the drives tab of My PC at its Free up space list. */
+export function openFreeSpace(ctx: Pick<Ctx, "set" | "go">) {
+  ctx.set({ selected: "ssd", tab: "drives" });
+  ctx.go("pc");
+  revealWhenShown(FREE_SPACE_ID);
+}
+
 /** Scrolls to an element once the page that holds it has drawn it, giving up after about a second. */
 function revealWhenShown(id: string, tries = 60) {
   const el = document.getElementById(id);

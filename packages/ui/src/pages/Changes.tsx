@@ -140,7 +140,7 @@ const MEASURE_FROM_DAYS = 30;
  * A before-and-after for each applied change meant to lighten the PC, from the history Rig already keeps and the starts
  * Windows timed. The history is read once, and only when a change in the last few weeks needs it.
  */
-function useMeasures(changes: Change[]): ReadonlyMap<string, Measure> {
+export function useMeasures(changes: Change[]): ReadonlyMap<string, Measure> {
   const { client } = useActions();
   const { id, boots } = useAppSelector((c) => ({ id: c.pc.id, boots: c.pc.settings?.boots }));
   const word = useMachineWord();
@@ -165,7 +165,7 @@ const measureLabel: Record<MeasureLine["key"], string> = { memory: "Memory in us
 const measureValue = (l: MeasureLine, v: number) => (l.key === "boot" ? durationWords(v) : `${Math.round(v)}%`);
 
 /** What Rig saw before and since a change, in one sentence, with the figures under it once it has them. */
-function BeforeAfter({ m }: { m: Measure }) {
+export function BeforeAfter({ m }: { m: Measure }) {
   return (
     <div className="ch-measure" role="group" aria-label="Before and after">
       <p className={m.status === "done" ? undefined : "muted"}>{m.text}</p>
@@ -379,6 +379,13 @@ function AgainCard({ step, place, title, onOpen }: { step: CommandStep; place?: 
   );
 }
 
+/** Whether a change has Undo (or Redo, once undone): not a fix that can't be put back, a protection, or a command whose undo can't run. */
+export function canUndoOrRedo(c: Change): boolean {
+  const commands = c.applied.filter((a): a is CommandApplied => a.step.kind === "command");
+  if (c.applied.some((a) => a.step.kind === "native" && nativeNoUndo(a.step.op)) || protectionOf(c)) return false;
+  return commands.length ? c.status === "applied" && commands.some((a) => undoReach(a.step.cmd, a.undo, recordRuns(a.step.cmd)).can) : true;
+}
+
 const protectionOf = (c: Change) => c.applied.flatMap((a) => (a.step.kind === "native" && (a.step.op.name === "protection" || a.step.op.name === "protectionKeep") ? [a.step.op.name] : []))[0];
 
 function Entry({ c, fresh, measure }: { c: Change; fresh: boolean; measure?: Measure }) {
@@ -387,9 +394,8 @@ function Entry({ c, fresh, measure }: { c: Change; fresh: boolean; measure?: Mea
   const toggle = () => { setBusy(true); void toggleChange(c.id).finally(() => setBusy(false)); };
   const commands = c.applied.filter((a): a is CommandApplied => a.step.kind === "command");
   const word = c.status === "applied" ? (busy ? "Undoing…" : "Undo") : busy ? "Redoing…" : "Redo";
-  const fixed = c.applied.some((a) => a.step.kind === "native" && nativeNoUndo(a.step.op));
   const protection = protectionOf(c);
-  const canToggle = fixed || protection ? false : commands.length ? c.status === "applied" && commands.some((a) => undoReach(a.step.cmd, a.undo, recordRuns(a.step.cmd)).can) : true;
+  const canToggle = canUndoOrRedo(c);
   const drifted = c.status === "applied" && c.drift ? c.drift : undefined;
   const all = useAppSelector((s) => s.data.changes);
   const can = useCanAgain();

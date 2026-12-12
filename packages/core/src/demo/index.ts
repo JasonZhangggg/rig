@@ -2,7 +2,7 @@ import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from 
 import { describeCall } from "../actions";
 import { suggestedOff } from "../startup";
 import { appliedHelperStep, cardTier, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type Step, type UndoReply } from "../change";
-import { demoApply, demoCards, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoProposal, demoStep, demoUndo } from "./cards";
+import { demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoProposal, demoStep, demoUndo } from "./cards";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type RigClient, type Range } from "../client";
 import { HISTORY_WINDOW_MS, type DiffRow, type Game, type HistoryPoint, type PC } from "../model";
 import type { Inventory, Sensor, StorageScan, SystemFacts } from "../telemetry";
@@ -52,7 +52,7 @@ export { DEMO_RECORDING_ID, demoEvents, demoProcesses, demoRecording } from "./l
 export { DemoManuals } from "./manualShelf";
 export { demoScan } from "./storage";
 export { demoNetwork } from "./network";
-export { demoApply, demoCards, demoNativeCards, demoPreview, demoProposal, demoStep, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
+export { demoApply, demoCards, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
 export { sampleBoardManual, sampleLaptopGuide, render as renderSampleManual } from "./manuals";
 export { writePdf, PdfPage } from "./pdf";
 export { demoRequirements, demoRequirementsFor } from "./requirements";
@@ -94,7 +94,7 @@ function demoChargeRead(p: DemoPC): ChargeRead | null {
   return { maker, now: on ? "on" : "off", canSet: true };
 }
 
-interface DemoPC { inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]> }
+interface DemoPC { inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran a few points higher: Atlas before its kept Widgets change. */ heavierUntil?: number }
 
 /**
  * A busy moment the slow-or-loud check sets going, so it has something to find. `unplugged`: the laptop came off the
@@ -173,6 +173,15 @@ export class DemoClient implements RigClient {
       id: "seed1", machineId: "demo-atlas", at: new Date(Date.now() - 5 * day).toISOString(), title: "Turned off NVIDIA Broadcast at startup", by: "rig", status: "applied",
       why: "It started with Windows but you never use it.", result: "", diff: [["NVIDIA Broadcast", "Starts with Windows", "Off"]],
       tier: 1, applied: [{ step: { kind: "fix", call: { kind: "startup.app", name: "NVIDIA Broadcast", enabled: false } }, undo: { kind: "fix", call: { kind: "startup.app", name: "NVIDIA Broadcast", enabled: true } }, rows: [["NVIDIA Broadcast", "Starts with Windows", "Off"]] }],
+    });
+    // Turning Widgets off two weeks ago freed memory, so Tune and Changes have a kept change that measured lighter.
+    const widgets = demoTuneCards.find((c) => c.key === "widgets")!;
+    const widgetsAt = Date.now() - 14 * day;
+    this.pcs["demo-atlas"].heavierUntil = widgetsAt;
+    this.pcs["demo-atlas"].changes.push({
+      id: "seed2", machineId: "demo-atlas", at: new Date(widgetsAt).toISOString(), title: widgets.title, by: "you", status: "applied",
+      why: "You chose to stop apps running in the background.", result: "", diff: [["Widgets", "Not set", "Off"]], tier: 2,
+      applied: [{ step: { kind: "command", cmd: widgets.cmd }, undo: demoUndoRecord(widgets), rows: [["Widgets", "Not set", "Off"]] }],
     });
   }
 
@@ -324,7 +333,9 @@ export class DemoClient implements RigClient {
         const w = new HistoryWindow(from, cardChip(p.inv), mainDrive(p.inv)?.model);
         for (const at of sampled(from)) w.add(simulate(p.inv, at, { dust }));
         if (w.onBattery) for (const at of sampled(from)) w.addApps(demoProcesses(p.inv, at));
-        kept.set(from, point = w.point());
+        point = w.point();
+        if (p.heavierUntil && from < p.heavierUntil && point.mem != null) point = { ...point, mem: point.mem + 4 };
+        kept.set(from, point);
       }
       out.push(point);
     }

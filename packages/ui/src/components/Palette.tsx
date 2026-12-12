@@ -26,6 +26,7 @@ const pageWords = (word: string): Partial<Record<Route, [string, string]>> => ({
   logs: ["Every sensor, live or back to the last month", "logs readings live now real time realtime sensors temperature history temps heat chart graph day week month usage load cpu gpu memory ram fans performance task manager hwmonitor recordings recorded background log closer look custom log yesterday"],
   events: ["In Logs: everything that happened, newest first", "events log feed tail alerts windows event log crashes errors blue screen driver shutdown problems closer look"],
   changes: ["What Rig or you changed, with undo", "changes undo fixes applied review"],
+  tune: [`Make your ${word} faster or quieter, and see what each change gained`, "tune faster speed speed up slow quiet quieter noise noisy loud fan fans startup background apps widgets power plan free up space boost performance optimize lighter memory"],
   settings: ["Appearance, units, notifications and your account", "settings preferences appearance colors theme units notifications account"],
 });
 

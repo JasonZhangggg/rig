@@ -207,7 +207,7 @@ describe("A failure", () => {
     const client = new DemoClient();
     location.hash = "changes";
     render(<RigApp client={client} />);
-    const undo = await screen.findByRole("button", { name: /^Undo: / }, { timeout: 3000 });
+    const undo = await screen.findByRole("button", { name: "Undo: Turned off NVIDIA Broadcast at startup" }, { timeout: 3000 });
     vi.spyOn(client, "undo").mockRejectedValue(new Error("The helper stopped."));
     vi.useFakeTimers();
     try {

@@ -190,6 +190,14 @@ Which PC an id belongs to is only known once this PC's parts are read, so the de
 
 The desktop logs to `%LOCALAPPDATA%\app.rig.desktop\logs\Rig.log` with `tauri-plugin-log`: each startup step with its time, each helper call, each server call with status and time (ids and codes left out), sensor failures and the updater. Server calls give up after 30 seconds. [development.md](development.md#when-something-goes-wrong) says how to read it.
 
+## Tune
+
+Tune (`#tune`, `packages/ui/src/pages/Tune.tsx`, rows from `tuneRows` in `packages/core/src/tune.ts`) sits in the sidebar's Fix problems group, between Ask and Changes. It gathers every tool that makes the PC faster or quieter and shows what each change kept from them gained, so the person keeps what helps and undoes what doesn't. Tune changes nothing itself and rebuilds none of the tools it hosts:
+
+- **Kept and what it gained**: each applied change that `measurable` counts, newest first, with the before-and-after from `measureChange` (the same one the Changes page shows) said in a few words, a saving in memory said in MB or GB of the memory the PC has, and Undo.
+- **Worth trying**: Startup apps (how many start now and how many Rig suggests turning off; opens the startup apps sheet), Stop background apps (the steps of the `backgroundApps` recipe set not kept yet, each on the same card the chat shows, read as it opens and applied only once approved, only from the Rig app on that PC), Free up space (opens the drives tab at its list), and the two checks that change nothing, slow or loud and PC or internet.
+- **Power plan**: the plans Windows has, with a line on each of the usual ones; Switch opens the review sheet with the `power.plan` fix.
+
 ## My PC
 
 My PC has three tabs, each at its own address so a link or Ctrl K opens the right one. The sidebar keeps My PC highlighted on all three (`homeOf` in `packages/ui/src/components/Shell.tsx`).

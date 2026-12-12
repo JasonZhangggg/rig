@@ -15,7 +15,7 @@ import { reducedMotion } from "../appearance";
 // Settings isn't here: it opens from the account menu at the bottom.
 /** What kind of PC it is, to follow its name after a comma: "Atlas, desktop", "Pebble, ASUS laptop". */
 const kindWords = (nickname: string) => (/^[A-Z][a-z]/.test(nickname) ? nickname[0].toLowerCase() + nickname.slice(1) : nickname);
-const groups = (word: string): [string, Route[]][] => [[`Your ${word}`, ["overview", "pc", "logs"]], ["Fix problems", ["chat", "changes"]]];
+const groups = (word: string): [string, Route[]][] => [[`Your ${word}`, ["overview", "pc", "logs"]], ["Fix problems", ["chat", "tune", "changes"]]];
 
 function useOutside(open: boolean, close: () => void) {
   const box = useRef<HTMLDivElement>(null);
