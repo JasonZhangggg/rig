@@ -5,6 +5,7 @@
     "`params`: each one either `values` (a list of words) or `min` and `max` (a whole number in that range, inclusive). `does`: Rig's sentence for the card, by the value of the recipe's one param, or one sentence for a number. `takesEffect`: now, sign out, restart, or app restart (with `app`, the app to close and open again).",
     "`registry` and `policy` entries take `value` (a map from the param's words to the value written) or `from` (the param whose number is written). `service` takes `startType` the same way.",
     "`measure`: the recipe is meant to lighten the PC, so its change gets a before-and-after on the Changes page (measure.ts).",
+    "`repair`: a fixed script from shorthands/repair.ts (Windows Update, network, system files) in place of settings; such a recipe takes no params. None can be undone, so each is tier 3.",
     "`sets`: a few recipe steps that go on one card together, for a wish like fewer background apps; each step is a recipe and value from the list.",
     "`tasks`: Windows' own scheduled tasks Rig knows are fine to turn off, each with what stops; the chat checks one is on the PC before proposing a task step for it.",
     "Only settings that Windows reads from the registry as written. Settings that take effect only through a Windows call (mouse acceleration through SystemParametersInfo, HDR through the display API) are left out until Rig has a native step for them. Each recipe has a vector in vectors.json for each value."
@@ -209,6 +210,30 @@
         {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-353694Enabled", "type": "dword", "value": {"on": 1, "off": 0}},
         {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-353696Enabled", "type": "dword", "value": {"on": 1, "off": 0}}
       ]
+    },
+    {
+      "id": "resetWindowsUpdate", "repair": "windowsUpdate", "title": "Reset Windows Update", "when": "Windows Update is stuck: an update keeps failing with an error, sits at 0% or won't download. Updates already installed stay",
+      "params": {},
+      "does": "Stops Windows Update and the services it uses, moves its download folders aside so Windows makes them again, and starts the services again. Updates you have stay installed.",
+      "takesEffect": "now"
+    },
+    {
+      "id": "resetNetwork", "repair": "network", "title": "Reset network settings", "when": "the internet doesn't work or keeps dropping and restarting the router and PC didn't help. Clears addresses and name servers typed in by hand, and VPN or network add-ons may need setting up again",
+      "params": {},
+      "does": "Resets Windows' network settings to how they come: the list of network add-ons, the internet settings of every adapter and the saved name lookups.",
+      "takesEffect": "restart"
+    },
+    {
+      "id": "repairWindowsStore", "repair": "systemStore", "title": "Repair Windows' file store", "when": "Windows reports damaged files, updates fail with corruption errors, or the system file check said it couldn't fix something. Run it before the system file check",
+      "params": {},
+      "does": "Has Windows check its own store of system files and repair it from Windows Update. It can take 10 to 30 minutes, and the PC can be used meanwhile.",
+      "takesEffect": "now"
+    },
+    {
+      "id": "repairSystemFiles", "repair": "systemFiles", "title": "Repair system files", "when": "Windows itself misbehaves: crashes, settings or parts of Windows that won't open, errors about missing files. Best run after the file store repair",
+      "params": {},
+      "does": "Has Windows check every system file and replace any that are damaged with a good copy from its store. It can take 10 to 20 minutes.",
+      "takesEffect": "restart"
     }
   ],
   "sets": [
