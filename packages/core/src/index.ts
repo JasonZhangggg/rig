@@ -59,6 +59,7 @@ export * from "./boardHeat";
 export * from "./boardChecks";
 export * from "./slotSpec";
 export * from "./boardPlan";
+export * from "./rearPanel";
 export * from "./gpuPorts";
 export * from "./cables";
 export * from "./recorded";

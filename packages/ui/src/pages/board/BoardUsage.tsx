@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { planKinds, planUpgrade, specLine, sharesOf, type BoardCheck, type BoardShape, type HeatSpot, type PlanKind, type SlotUse, type UsageGroup } from "@rig/core";
+import { planKinds, planUpgrade, rearPanel, specLine, sharesOf, type BoardCheck, type BoardShape, type HeatSpot, type PlanKind, type RearPortUse, type SlotUse, type UsageGroup } from "@rig/core";
+import { useApp } from "../../state";
 import { reducedMotion } from "../../appearance";
 import { boardStage, useBoardPointed, useBoardShape } from "./boardStage";
 import { useBoardChecks, useBoardHeat, useUsage } from "./BoardView";
@@ -97,6 +98,7 @@ export function BoardUsage() {
       <ul className="bu-groups" aria-label="Slots and headers">
         {heat.length > 0 && <Heat heat={heat} pointed={pointed} />}
         {groups.map((g, i) => <Group key={g.key} g={g} board={board} checks={checks.filter((c) => c.group === g.key)} pointed={pointed} open={toggled[g.key] ?? i < 2} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? i < 2) }))} />)}
+        <RearGroup board={board} pointed={pointed} toggled={toggled.rear} onToggle={(open) => setToggled((t) => ({ ...t, rear: open }))} />
       </ul>
       <UpgradePlan board={board} groups={groups} />
       <p className="bu-legend faint" aria-hidden="true"><i className="is-used" />In use<i className="is-free" />Free<i className="is-unknown" />Rig can't see{checks.some((c) => c.items.length) && <><i className="is-slow" />Below full speed</>}</p>
@@ -227,5 +229,52 @@ function UpgradePlan({ board, groups }: { board: BoardShape; groups: UsageGroup[
         {on ? <><b>{on.title}.</b> {on.says}{on.check && <span className="bu-plan-check"> {on.check}</span>}</> : <span className="faint">Pick a part to see its slot on the board.</span>}
       </p>
     </section>
+  );
+}
+
+const portTitle = (p: RearPortUse) => (p.count ? `${p.name} ×${p.count}` : p.name);
+function portTip(p: RearPortUse): TipContent {
+  const rows = p.screens.map((name) => ({ name: "Screen", value: name }));
+  return { title: portTitle(p), rows, note: p.note };
+}
+
+/**
+ * The rear panel: its ports, with any screen on the board's own video out. It starts folded, unless a screen is on the
+ * board's video out while a graphics card is in, which it opens to say.
+ */
+function RearGroup({ board, pointed, toggled, onToggle }: { board: BoardShape; pointed: string | null; toggled?: boolean; onToggle: (open: boolean) => void }) {
+  const { pc } = useApp();
+  const t = useTip();
+  const panel = rearPanel(board, pc.displays, pc.board?.gpu);
+  if (!panel || (!panel.ports.length && !panel.check)) return null;
+  const open = toggled ?? !!panel.check;
+  const ids = [panel.id];
+  const count = panel.check
+    ? <span className="bu-count is-warm">{panel.screens.length === 1 ? "1 screen on it" : `${panel.screens.length} screens on it`}</span>
+    : panel.screens.length ? <span className="bu-count">{panel.screens.length === 1 ? "1 screen" : `${panel.screens.length} screens`}</span> : null;
+  return (
+    <Fold id="bu-rear" title="Back panel" count={count} open={open} onToggle={() => onToggle(!open)} lit={pointed === panel.id}
+      onEnter={() => boardStage.hover(ids)} onLeave={() => boardStage.hover([])}
+      cells={panel.ports.length > 0 && (
+        <div className="bu-cells">
+          {panel.ports.map((p) => {
+            const tip = t.on(portTip(p));
+            const used = p.screens.length > 0;
+            return (
+              <button key={p.name} type="button" className={`bu-cell is-${used ? "used" : p.plug ? "free" : "unknown"}${used && panel.check ? " is-slow" : ""}`}
+                aria-label={`${portTitle(p)}${used ? `: ${p.screens.join(", ")}` : ""}. Show on the board`}
+                onPointerEnter={tip.onPointerEnter} onPointerLeave={tip.onPointerLeave} onPointerDown={tip.onPointerDown}
+                onFocus={(e) => { boardStage.hover(ids); tip.onFocus(e); }} onBlur={() => { boardStage.hover([]); tip.onBlur(); }}
+                onClick={() => boardStage.focus(panel.id)}>
+                {portTitle(p)}
+              </button>
+            );
+          })}
+          {t.node}
+        </div>
+      )}>
+      {panel.check && <ul className="bu-checks"><li><b>{panel.check.title}.</b> {panel.check.says}</li></ul>}
+      <p className="bu-note">{panel.ports.length ? "Windows doesn't say what's in each USB port. The faster ones suit external drives and docks." : "Rig doesn't have a list of this board's rear ports yet."}</p>
+    </Fold>
   );
 }
