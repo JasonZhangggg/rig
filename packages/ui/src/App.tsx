@@ -108,7 +108,7 @@ function NoPCsYet({ client, account, found }: { client: RigClient; account: Acco
   return (
     <div className="splash" role="status">
       <span className="fp-logo">R<i /></span>
-      <p>No PCs yet.</p>
+      <h1 className="splash-title">No PCs yet.</h1>
       <p className="splash-detail">Install Rig on your Windows PC and sign in there{account ? ` as ${account.email}` : " with this account"}. It shows up here on its own.</p>
       <div className="splash-actions">
         <a className="btn primary" href="/">Download Rig for Windows</a>
@@ -138,7 +138,8 @@ export function Splash({ text, detail, retry, logs }: { text: string; detail?: s
   return (
     <div className={`splash${wait ? " splash-wait" : ""}`} role={problem ? "alert" : "status"} style={wait ? ({ "--splash-wait": `${wait}ms` } as CSSProperties) : undefined}>
       <span className="fp-logo">R<i /></span>
-      <p>{text}</p>
+      {/* A message with something to do or read under it is the window's heading, in the ink; a bare "Loading…" stays quiet. */}
+      {problem || detail ? <h1 className="splash-title">{text}</h1> : <p>{text}</p>}
       {detail && <p className="splash-detail">{detail}</p>}
       {noLogs && <p className="splash-detail">{LOGS_FAILED}</p>}
       {problem && (

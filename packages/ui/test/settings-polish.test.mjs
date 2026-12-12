@@ -95,3 +95,21 @@ describe("Is it my PC or my internet?", () => {
     expect(rule("components.css", ".net-check-facts > div:nth-child(4)")["--nc-at"]).toBe("90ms");
   });
 });
+
+describe("the whole-window messages (loading, can't reach the server, no PCs yet)", () => {
+  // The lead line was 13px grey, the size of the explanation under it, and the explanation the faintest text in Rig.
+  it("lead in the ink over a readable explanation, and fit the phone's window", () => {
+    expect(rule("shell.css", ".splash .splash-title").color).toBe("var(--text)");
+    expect(rule("shell.css", ".splash .splash-title:has(+ .splash-detail)").font).toBe("var(--t-section)");
+    const detail = rule("shell.css", ".splash .splash-detail");
+    expect(detail.color).toBe("var(--text-2)");
+    expect(detail["font-size"]).toBe("13px");
+    expect(rule("shell.css", ".splash")["min-height"]).toBe("100dvh");
+  });
+
+  it("bring a message's words in under a logo that holds still, and not under reduced motion", () => {
+    const d = moving("shell.css").get(':root:not([data-motion="reduce"]) .splash:not(.splash-wait) > :not(.fp-logo)');
+    expect(d?.animation).toMatch(/^splash-up 200ms/);
+    expect(keyframes("shell.css", "splash-up")).toEqual(["opacity", "transform"]);
+  });
+});

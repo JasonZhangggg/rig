@@ -228,9 +228,11 @@
   :root:not([data-motion="reduce"]) .shell-fpanel[data-swap] .fp-brand-txt small { animation: name-in 160ms var(--ease-out); }
 }
 
-.splash { min-height: 100vh; display: grid; place-items: center; align-content: center; gap: 14px; background: var(--ground); color: var(--text-2); font-size: 13px; text-align: center; padding: 24px; }
+.splash { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; align-content: center; gap: 14px; background: var(--ground); color: var(--text-2); font-size: 13px; text-align: center; padding: 24px; }
 .splash p { max-width: 44ch; }
-.splash .splash-detail { margin-top: -6px; color: var(--text-3); font-size: 12px; }
+.splash .splash-title { max-width: 44ch; color: var(--text); font: var(--t-title); }
+.splash .splash-title:has(+ .splash-detail) { font: var(--t-section); letter-spacing: -.012em; }
+.splash .splash-detail { margin-top: -6px; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 .splash-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .splash .fp-logo { width: 40px; height: 40px; border-radius: 10px; font-size: 19px; }
 .splash .fp-logo i { right: 8px; bottom: 10px; width: 6px; height: 6px; }
@@ -239,8 +241,12 @@
 @media (prefers-reduced-motion: reduce) { .splash[role="status"] .fp-logo { animation: none; } }
 /* "Loading…" waits a moment before it shows, so a quick start never flashes it (App.tsx); a problem shows at once. */
 @keyframes splash-in { from { opacity: 0; } }
+/* A message that shows at once (a problem, or what came of Try again) brings its words in under the logo, which holds
+   still, so one message never snaps into another. */
+@keyframes splash-up { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduce"]) .splash-wait { animation: splash-in 200ms var(--ease-out) var(--splash-wait) backwards; }
+  :root:not([data-motion="reduce"]) .splash:not(.splash-wait) > :not(.fp-logo) { animation: splash-up 200ms var(--ease-out) backwards; }
 }
 
 /* ---------- Recorder line at the foot of the sidebar ----------
