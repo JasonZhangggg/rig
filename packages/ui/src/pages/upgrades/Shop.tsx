@@ -35,6 +35,17 @@ type Sort = "rig" | "low" | "high";
 const sorts: [Sort, string][] = [["rig", "Best fit"], ["low", "Lowest price"], ["high", "Highest price"]];
 const verdictRank = { fits: 0, check: 1, no: 2 };
 
+/**
+ * A part that would leave the PC with no more than it has: memory or a laptop's drive of the same size, a graphics card
+ * with no more video memory. Best fit puts these after the parts that add something, however cheap they are.
+ */
+function addsNothing(i: ShopItem, f: HardwareFacts) {
+  const is = i.is;
+  if (i.category === "gpu") return !!(f.gpu?.vramGb && is.vramGb && is.vramGb <= f.gpu.vramGb);
+  if (i.category === "memory" || i.category === "storage") return /same as now|down from/.test(gainOf(i, f) ?? "");
+  return false;
+}
+
 /** A part the person added that isn't in Rig's catalog, so Rig hasn't checked it. */
 interface OwnPart { id: string; category: ShopCategory; name: string; price?: number }
 interface Prefs { list: string[]; psuW?: number; own?: OwnPart[] }
@@ -295,7 +306,7 @@ function CategoryView({ cat, items, facts, store, demo, from, q, setQ, elsewhere
     const shown = onlyFits ? r.filter((x) => x.fit.verdict !== "no") : r;
     return shown.sort((a, b) => sort === "low" ? priceOf(a.i) - priceOf(b.i)
       : sort === "high" ? priceOf(b.i) - priceOf(a.i)
-      : verdictRank[a.fit.verdict] - verdictRank[b.fit.verdict] || priceOf(a.i) - priceOf(b.i));
+      : verdictRank[a.fit.verdict] - verdictRank[b.fit.verdict] || +addsNothing(a.i, facts) - +addsNothing(b.i, facts) || priceOf(a.i) - priceOf(b.i));
   }, [found, makers, facts, psuW, onlyFits, sort]);
   const filtered = found.filter((i) => !makers.length || makers.includes(i.maker));
   const hidden = filtered.length - rows.length;

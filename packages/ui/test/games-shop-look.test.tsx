@@ -98,6 +98,19 @@ describe("Upgrades", () => {
     expect(mine.textContent).not.toMatch(/Needs about/);
   });
 
+  // Best fit put the RTX 5070 first, with the same 12 GB of video memory as Atlas's card, because it was cheapest.
+  it("puts parts that add something ahead of ones that leave the PC as it is, in Best fit", async () => {
+    await show("upgrades");
+    fireEvent.click(await rail().findByRole("button", { name: /Graphics card/ }));
+    const rows = within(screen.getByRole("list", { name: /Graphics card that could go in Atlas/ })).getAllByRole("listitem");
+    const lines = rows.map((r) => r.querySelector(".shop-meta .muted")!.textContent);
+    expect(lines[0]).toBe("16 GB of video memory, yours has 12 GB");
+    expect(lines.at(-1)).toBe("12 GB of video memory, yours has 12 GB");
+    // Cheapest first among the ones that add as much.
+    const prices = rows.slice(0, -1).map((r) => Number(r.querySelector(".shop-price b")!.textContent!.replace(/\D/g, "")));
+    expect([...prices].sort((a, b) => a - b)).toEqual(prices);
+  });
+
   // The kinds of part were eight Tab stops on the way to the parts, with no arrow keys.
   it("makes the kinds of part one Tab stop that the arrow keys move along", async () => {
     await show("upgrades");
