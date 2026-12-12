@@ -4,7 +4,7 @@ import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, sys
 import { aiStore, type AiLink } from "./ai/store";
 import { goBack, startNav } from "./nav";
 import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
-import { AiUnavailable, alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, type ChatMessage, type ChatStore, type ChatSummary, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal } from "@rig/core";
+import { AiUnavailable, alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal } from "@rig/core";
 
 export const routes: Route[] = ["overview", "pc", "chat", "changes", "upgrades", "games", "history", "logs", "recorded", "events", "manuals", "safety", "web", "signin", "settings"];
 
@@ -234,6 +234,8 @@ export interface Ctx {
   openChat: (id: string) => Promise<void>;
   /** Deletes a past chat from this device. Deleting the one on screen starts a fresh one. */
   deleteChat: (id: string) => Promise<void>;
+  /** Every past chat with what was said in it, newest first, for search. */
+  chatWords: () => Promise<ChatWords[]>;
   /** Opens the review sheet with the current values filled in. Nothing changes until the person confirms. */
   review: (steps: Step[], meta: { title?: string; body?: string; cta?: string; by: "you" | "rig"; why?: string; proposalId?: string }) => Promise<void>;
   confirmReview: () => Promise<void>;
@@ -780,6 +782,8 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         setData((d) => ({ ...d, chat: saved.messages, chatId: saved.id }));
         if (location.hash !== "#chat") location.hash = "chat";
       },
+
+      chatWords: () => chatStore.words(pcId),
 
       deleteChat: async (id) => {
         const d0 = dataNow.current;
