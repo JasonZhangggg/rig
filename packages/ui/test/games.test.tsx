@@ -1,6 +1,6 @@
 // The Games page reads what was played from recorded history, opens a game
 // for its sessions and notes, and says so plainly when nothing was played.
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 
@@ -58,8 +58,7 @@ describe("Games", () => {
     expect(screen.getByText("Sample numbers in the demo", { exact: false })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Ask about this game" }));
-    await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    expect(location.hash).toBe("#chat");
+    await screen.findByRole("complementary", { name: "Ask" });
     expect(await screen.findByText(/How can I make Cyberpunk 2077 run better and cooler/)).toBeTruthy();
   });
 
@@ -133,8 +132,7 @@ describe("Games", () => {
     const todo = within(heat).getByRole("list", { name: "What to do" });
     expect(within(todo).getByText("Clean the dust filters")).toBeTruthy();
     fireEvent.click(within(todo).getByRole("button", { name: "How" }));
-    await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    expect(location.hash).toBe("#chat");
+    await screen.findByRole("complementary", { name: "Ask" });
     expect(await screen.findByText(/Cyberpunk 2077 gets my graphics card hot sooner than it did/)).toBeTruthy();
   });
 

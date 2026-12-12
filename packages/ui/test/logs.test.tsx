@@ -208,7 +208,7 @@ describe("Logs", () => {
     within(body).getByText(/^Logged by Application Error at \d+:\d+:\d+ [AP]M as event 1000$/);
     within(body).getByText(/discord_voice\.node/);
     fireEvent.click(within(row).getByRole("button", { name: /^Ask/ }));
-    await waitFor(() => expect(location.hash).toBe("#chat"));
+    await screen.findByRole("complementary", { name: "Ask" });
     await screen.findByText(/Windows logged "Discord\.exe crashed" on Atlas/);
   });
 
@@ -279,7 +279,7 @@ describe("Logs", () => {
     screen.getByText("Cyberpunk2077.exe", { selector: "td" });
     screen.getByText("Windows events during the recording");
     fireEvent.click(screen.getByRole("button", { name: "Ask about this" }));
-    await waitFor(() => expect(location.hash).toBe("#chat"));
+    await screen.findByRole("complementary", { name: "Ask" });
     await screen.findByText(/Found it\. At/, undefined, { timeout: 8000 });
   }, 12000);
 
@@ -470,8 +470,7 @@ describe("Logs", () => {
       // A finished closer look doesn't say "Finished"; it ends on a question to ask, in words only.
       expect(screen.queryByText("Finished")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Ask about this" }));
-      await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
-      expect(location.hash).toBe("#chat");
+      await screen.findByRole("complementary", { name: "Ask" });
       await screen.findByText(/"The graphics driver stopped and recovered" happened on .+, and Rig took a closer look\. Heat .+ What does it mean, and should I do anything\?/);
     } finally { vi.useRealTimers(); }
   });
