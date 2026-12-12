@@ -52,14 +52,24 @@ describe("backups and recovery", () => {
     expect(row(none, "restore").steps).toMatch(/choose Create/);
   });
 
-  it("flags encryption with no recovery key saved to the account, and with none at all", () => {
-    const unsaved = sec({ ...recovery(), encryption: [{ drive: "C:", state: "on", protectors: ["tpm", "recovery-key"], microsoftAccount: false }] });
-    expect(row(unsaved, "encryption")).toMatchObject({ state: "look", chip: "Find the key", line: "On for C:. Rig didn't see the recovery key saved to your Microsoft account." });
-    expect(row(unsaved, "encryption").steps).toMatch(/account\.microsoft\.com\/devices\/recoverykey/);
-    const unread = sec({ ...recovery(), encryption: [{ drive: "C:", state: "on", protectors: ["tpm", "recovery-key"] }] });
-    expect(row(unread, "encryption")).toMatchObject({ state: "ok", line: "On for C:. Rig couldn't tell where the recovery key is kept." });
+  it("flags encryption with no recovery key, and never alarms over where a key is kept", () => {
+    // The log is read in Windows' own language, so not seeing the key saved is not knowing, never a reason to look.
+    for (const microsoftAccount of [false, undefined]) {
+      const unseen = sec({ ...recovery(), encryption: [{ drive: "C:", state: "on", protectors: ["tpm", "recovery-key"], microsoftAccount }] });
+      expect(row(unseen, "encryption")).toMatchObject({ state: "ok", line: "On for C:. Rig couldn't tell where the recovery key is kept." });
+      expect(row(unseen, "encryption").chip ?? row(unseen, "encryption").steps).toBeUndefined();
+    }
     const keyless = sec({ ...recovery(), encryption: [{ drive: "C:", state: "on", protectors: ["tpm"] }] });
     expect(row(keyless, "encryption")).toMatchObject({ state: "look", chip: "No recovery key", line: "On for C:, with no recovery key" });
+  });
+
+  it("says it couldn't tell when the key protectors weren't read, instead of saying there's no recovery key", () => {
+    const unread = sec({ ...recovery(), encryption: [{ drive: "C:", state: "on" }] });
+    expect(row(unread, "encryption")).toMatchObject({ state: "unknown", line: "On for C:. Rig couldn't tell whether it has a recovery key." });
+    expect(row(unread, "encryption").chip ?? row(unread, "encryption").steps).toBeUndefined();
+    // A drive whose protectors were read with no recovery key still needs a look beside one that wasn't read.
+    const both = sec({ ...recovery(), encryption: [{ drive: "C:", state: "on" }, { drive: "D:", state: "on", protectors: ["tpm"] }] });
+    expect(row(both, "encryption")).toMatchObject({ state: "look", chip: "No recovery key", line: "On for D:, with no recovery key" });
   });
 
   it("says when encryption is off or paused", () => {

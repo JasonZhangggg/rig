@@ -22,11 +22,11 @@ export function safetyHead(readAt: number | undefined, summary: string, now = Da
 }
 
 /**
- * The tab's title. My PC's line above it says how the whole PC is doing, so an all-clear here names what it covers;
+ * The tab's title. My PC's line above it says how the whole PC is doing, so an all-clear here says it covers the tab;
  * otherwise it's the same count as Home's Safety tile.
  */
 function safetyTitle(rows: readonly (SafetyRow | RecoveryRow)[]) {
-  return allFine(rows) ? "Updates, virus protection, firewall and backup are fine" : safetySummary(rows);
+  return allFine(rows) ? "Nothing on this tab needs a look" : safetySummary(rows);
 }
 
 /** Rows drawn again only when what they say changes: the drives under them change with every reading. */

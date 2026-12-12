@@ -138,7 +138,7 @@ public static class Recovery
                     drive,
                     state = State(Number(Prop(v, "ProtectionStatus")), Number(Prop(v, "ConversionStatus"))),
                     protectors,
-                    microsoftAccount = saved == null ? (bool?)null : saved.Contains(drive),
+                    microsoftAccount = saved != null && saved.Contains(drive) ? true : (bool?)null,
                 });
             }
         }
@@ -154,15 +154,17 @@ public static class Recovery
     };
 
     /// The kinds of key that unlock a volume, from GetKeyProtectorType. Only kinds: never a key or a password.
-    static List<string> Protectors(ManagementObject v)
+    /// Null when Windows didn't answer, so a failed read never shows as a drive with no recovery key.
+    static List<string>? Protectors(ManagementObject v)
     {
-        var kinds = new List<string>();
         try
         {
             using var args = v.GetMethodParameters("GetKeyProtectors");
             args["KeyProtectorType"] = 0u;
             using var got = v.InvokeMethod("GetKeyProtectors", args, null);
-            if (got?["VolumeKeyProtectorID"] is not string[] ids) return kinds;
+            if (got?["VolumeKeyProtectorID"] is not string[] ids) return null;
+            var kinds = new List<string>();
+            bool missed = false;
             foreach (var id in ids.Take(16))
             {
                 try
@@ -173,12 +175,15 @@ public static class Recovery
                     string kind = Kind(Number(t?["KeyProtectorType"]));
                     if (!kinds.Contains(kind)) kinds.Add(kind);
                 }
-                catch { }
+                catch { missed = true; }
             }
+            return Known(kinds, missed);
         }
-        catch { }
-        return kinds;
+        catch { return null; }
     }
+
+    /// With one protector unread, the list is only known if it already holds the recovery key.
+    public static List<string>? Known(List<string> kinds, bool missed) => missed && !kinds.Contains("recovery-key") ? null : kinds;
 
     /// Win32_EncryptableVolume's key protector types, as recovery.ts names them. 3 is the 48-digit recovery key.
     public static string Kind(long? type) => type switch
@@ -196,6 +201,7 @@ public static class Recovery
     };
 
     /// The drives whose recovery key BitLocker logged saving to a Microsoft account. Null when its log couldn't be read.
+    /// The message is in Windows' language, so a drive missing here is reported as not known, never as not saved.
     static HashSet<string>? SavedToAccount()
     {
         try
@@ -232,6 +238,7 @@ public static class Recovery
         if (!on.SetEquals(new[] { "C:", "D:" })) yield return "System Protection's drive list read wrong";
         if (State(1, 1) != "on" || State(0, 0) != "off" || State(0, 1) != "paused" || State(null, null) != "off") yield return "a drive's encryption state read wrong";
         if (Kind(3) != "recovery-key" || Kind(1) != "tpm" || Kind(4) != "tpm-pin" || Kind(null) != "other") yield return "a key protector's kind read wrong";
+        if (Known(new List<string> { "tpm" }, true) != null || Known(new List<string> { "tpm", "recovery-key" }, true) == null || Known(new List<string>(), false) == null) yield return "a protector that didn't read showed as no recovery key";
         if (!SavedDrives("BitLocker Drive Encryption recovery information for volume C: was backed up successfully to your Microsoft account.").SequenceEqual(new[] { "C:" })) yield return "a saved recovery key wasn't seen";
         if (SavedDrives("BitLocker Drive Encryption recovery information for volume C: was backed up successfully to your Azure AD.").Any()) yield return "a work account's backup read as a Microsoft account";
         var clock = Stopwatch.StartNew();

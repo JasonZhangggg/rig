@@ -47,10 +47,10 @@ describe("safe and up to date", () => {
     expect(within(rows[0]).getByText("Fine:")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Details:/ })).toBeNull();
     expect(rows.flatMap((r) => [...r.querySelectorAll(".chip")]).length).toBe(0);
-    // Under My PC's line about the whole PC (here, a hot graphics card), the all-clear says what it covers.
-    expect(screen.getByRole("heading", { level: 2, name: "Updates, virus protection, firewall and backup are fine" })).toBeTruthy();
+    // Under My PC's line about the whole PC (here, a hot graphics card), the all-clear covers every row on the tab, recovery too.
+    expect(screen.getByRole("heading", { level: 2, name: "Nothing on this tab needs a look" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Nothing needs a look" })).toBeNull();
-    // Nothing to look at: one quiet Ask for all four, not one per row.
+    // Nothing to look at: one quiet Ask for all of them, not one per row.
     expect(screen.getAllByRole("button", { name: /^Ask/ })).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Ask Rig about these" }).className).not.toContain("primary");
   });
@@ -110,6 +110,21 @@ describe("safe and up to date", () => {
     expect(screen.getByRole("button", { name: /^Firewall/ }).getAttribute("data-sev")).toBeNull();
     fireEvent.click(row);
     await waitFor(() => expect(location.hash).toBe("#safety"));
+  });
+
+  it("counts the same rows on the Home widget as on the tab, recovery included", async () => {
+    localStorage.setItem("rig.pc", "demo-comet");
+    localStorage.setItem(KEY, JSON.stringify({ v: 1, widgets: ["safety", ...KIND_ORDER.filter((k) => k !== "safety")].map((kind) => ({ id: kind, kind, hidden: kind !== "safety", size: "l" })) }));
+    render(<RigApp client={new DemoClient()} />);
+    const head = await screen.findByRole("heading", { name: "Safe and up to date" });
+    const widget = head.closest("section")!;
+    expect(within(widget).getByText(/^One thing needs a look/)).toBeTruthy();
+    const restore = await within(widget).findByRole("button", { name: /^Restore points/ });
+    expect(restore.textContent).toContain("System Protection is off for C:");
+    expect(restore.getAttribute("data-sev")).toBe("warn");
+    fireEvent.click(restore);
+    await waitFor(() => expect(location.hash).toBe("#safety"));
+    expect(await screen.findByRole("heading", { level: 2, name: "One thing needs a look" })).toBeTruthy();
   });
 
   it("isn't on a new Home, and the problem still shows in Things to look at", async () => {

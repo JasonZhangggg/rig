@@ -1,7 +1,7 @@
 // Home widgets for the rest of Rig: the live chart, drive health, Changes, Windows events, games, upgrades, drivers,
 // logs and manuals. Each is a list of hairline rows under a heading, opening its page when a row is pressed.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity } from "@rig/core";
+import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, recoveryRows, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity } from "@rig/core";
 import { useActions, useApp, useData, useHistory, useMachineWord, useTemp } from "../../state";
 import { useEvents } from "../Logs";
 import { ago, hours } from "../games/words";
@@ -481,8 +481,11 @@ export function SafetyWidget(props: WidgetProps) {
   const { style, opts } = props;
   const { pc, go } = useApp();
   const now = Date.now();
-  const rows = safetyRows(pc.security, now, pc.kind);
-  const summary = safetySummary(rows);
+  // The four rows, and any recovery row that needs a look, so the count is the Safety tab's.
+  const four = safetyRows(pc.security, now, pc.kind);
+  const recovery = recoveryRows(pc.security, pc.drives, now, pc.kind);
+  const rows = [...four, ...recovery.filter((r) => r.state === "look")];
+  const summary = safetySummary([...four, ...recovery]);
   const lines: Line[] = rows.map((r) => ({
     key: r.id, title: r.title, meta: r.line,
     sev: r.state === "look" ? "warn" : undefined,

@@ -15,8 +15,9 @@ export interface EncryptedVolume {
   drive: string;
   /** paused: encrypted, but its key sits in the clear until protection resumes. */
   state: "on" | "off" | "paused";
-  protectors: KeyProtector[];
-  /** Windows logged saving the recovery key to a Microsoft account. False: it read the log and saw none. Missing: it couldn't tell. */
+  /** Missing: Windows didn't say, so Rig can't tell whether there's a recovery key. */
+  protectors?: KeyProtector[];
+  /** True: Windows logged saving the recovery key to a Microsoft account. Anything else is not knowing, since the log is in Windows' own language. */
   microsoftAccount?: boolean;
 }
 
@@ -106,7 +107,7 @@ function encryption(vs: EncryptedVolume[] | undefined, w: string): Omit<Recovery
     };
   }
   const drives = list(enc.map((v) => v.drive));
-  const keyless = enc.find((v) => !v.protectors.includes("recovery-key"));
+  const keyless = enc.find((v) => v.protectors && !v.protectors.includes("recovery-key"));
   if (keyless) {
     return {
       state: "look", chip: "No recovery key", line: `On for ${keyless.drive}, with no recovery key`,
@@ -115,13 +116,12 @@ function encryption(vs: EncryptedVolume[] | undefined, w: string): Omit<Recovery
       action: "Ask what to do", ask: `Drive ${keyless.drive} on my ${w} is encrypted with no recovery key. How do I add one safely?`,
     };
   }
-  const unsaved = enc.find((v) => v.microsoftAccount === false);
-  if (unsaved) {
+  const unread = enc.filter((v) => !v.protectors).map((v) => v.drive);
+  if (unread.length) {
     return {
-      state: "look", chip: "Find the key", line: `On for ${drives}. Rig didn't see the recovery key saved to your Microsoft account.`,
-      why: `If Windows ever asks for the recovery key, after a firmware update or a new part, you'll need it to open ${unsaved.drive}. It may be printed or saved somewhere else.${offWords}`,
-      steps: "Sign in at account.microsoft.com/devices/recoverykey and look for it. If it isn't there, open Manage BitLocker in Control Panel and choose Back up your recovery key.",
-      action: "Ask what to do", ask: `Drive ${unsaved.drive} on my ${w} is encrypted, and Rig didn't see its recovery key saved to my Microsoft account. Where else could it be?`,
+      state: "unknown", line: `On for ${drives}. Rig couldn't tell whether ${unread.length === 1 ? "it has a recovery key" : `${list(unread)} have recovery keys`}.`,
+      why: `Windows didn't say how ${list(unread)} ${unread.length === 1 ? "unlocks" : "unlock"}. Make sure you know where the recovery key is before a firmware update.${offWords}`,
+      action, ask: `Drive encryption is on for ${drives} on my ${w}. How do I check that I have the recovery key?`,
     };
   }
   const saved = enc.every((v) => v.microsoftAccount === true);
