@@ -66,6 +66,39 @@ describe("safe and up to date", () => {
     await waitFor(() => expect(location.hash).toBe("#chat"));
   });
 
+  it("adds restore points, drive encryption and what a dead drive would cost under the four rows, on each demo PC", async () => {
+    const day = (daysAgo: number) => new Date(Date.now() - daysAgo * 864e5 - 5 * 60_000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const recoveryOf = async () => within(await screen.findByRole("list", { name: "Backups and recovery" })).getAllByRole("listitem");
+    const seen = (rows: HTMLElement[]) => rows.map((r) => [r.querySelector(".row-title > span")?.textContent, (r.querySelector(".safety-meta > span:first-child") ?? r.querySelector(".row-meta"))?.textContent]);
+    for (const [pc, expected] of [
+      ["demo-atlas", [["Restore points", `Newest ${day(3)}. System Protection on for C:`], ["Drive encryption", "On for C:. The recovery key is saved to your Microsoft account."], ["If a drive died", "512 GB of your files on C: and 64 GB on D:"]]],
+      ["demo-pebble", [["Restore points", `Newest ${day(1)}. System Protection on for C:`], ["Drive encryption", "On for C:. The recovery key is saved to your Microsoft account."], ["If a drive died", "208 GB of your files on C:"]]],
+    ] as const) {
+      localStorage.setItem("rig.pc", pc);
+      location.hash = "safety";
+      render(<RigApp client={new DemoClient()} />);
+      expect((await rowsOf()).map((r) => r.querySelector(".row-title > span")?.textContent)).toEqual(["Windows updates", "Virus protection", "Firewall", "Backup"]);
+      expect(seen(await recoveryOf())).toEqual(expected);
+      expect(screen.getByRole("heading", { level: 3, name: "If something goes wrong" })).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it("says what to do when System Protection is off, and asks the chat about it", async () => {
+    localStorage.setItem("rig.pc", "demo-comet");
+    location.hash = "safety";
+    render(<RigApp client={new DemoClient()} />);
+    const [restore] = within(await screen.findByRole("list", { name: "Backups and recovery" })).getAllByRole("listitem");
+    expect(within(restore).getByText("Off")).toBeTruthy();
+    expect(within(restore).getByText("System Protection is off for C:")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "One thing needs a look" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Details: Restore points" }));
+    expect(screen.getByText(/select drive C:, choose Configure, then Turn on system protection\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Ask about restore points" }));
+    await waitFor(() => expect(location.hash).toBe("#chat"));
+    expect((await screen.findAllByText(/System Protection is off for C: on my laptop/)).length).toBeGreaterThan(0);
+  });
+
   it("shows the Home widget when it's added, and opens the Safety tab from a row", async () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     localStorage.setItem(KEY, JSON.stringify({ v: 1, widgets: ["safety", ...KIND_ORDER.filter((k) => k !== "safety")].map((kind) => ({ id: kind, kind, hidden: kind !== "safety", size: "m" })) }));

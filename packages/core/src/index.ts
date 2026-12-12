@@ -20,6 +20,7 @@ export * from "./client";
 export * from "./chats";
 export * from "./health";
 export * from "./safety";
+export * from "./recovery";
 export * from "./limits";
 export * from "./diagnose";
 export * from "./history";

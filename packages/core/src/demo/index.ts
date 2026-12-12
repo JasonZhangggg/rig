@@ -69,6 +69,7 @@ export function freshSecurity(facts: SystemFacts, now: number): SystemFacts {
       ...s, readAt: s.readAt + by,
       updates: s.updates && { ...s.updates, lastInstalledAt: at(s.updates.lastInstalledAt), restartSince: at(s.updates.restartSince) },
       backup: s.backup && { ...s.backup, fileHistoryAt: at(s.backup.fileHistoryAt) },
+      recovery: s.recovery && { ...s.recovery, restorePoints: s.recovery.restorePoints && { ...s.recovery.restorePoints, newestAt: at(s.recovery.restorePoints.newestAt) } },
     },
   };
 }
