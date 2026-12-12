@@ -254,21 +254,6 @@ export function createBoardScene(
 
   function makeHalo(n: BoardNode, opacity: number) {
     const w = n.item.w / 100, h = n.item.h / 100;
-    // A tall part (a heatsink, the chipset's cover) hides a glow on the board's face, and a glow added over its pale
-    // metal washes out to white, so it takes a solid outline around its top edge instead.
-    if (n.item.kind === "heatsink" || n.item.kind === "chipset") {
-      const pad = 0.02, t = 0.028, r = 0.03;
-      const frame = rounded(w + pad * 2, h + pad * 2, r) as THREE.Shape;
-      frame.holes.push(rounded(w + pad * 2 - t * 2, h + pad * 2 - t * 2, r - t, new THREE.Path()));
-      const ring = new THREE.Mesh(new THREE.ShapeGeometry(frame, 6), new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: Math.min(1, opacity + 0.35), depthWrite: false, toneMapped: false }));
-      // A light tint over its top too, so the whole part reads as lit and not only its edge.
-      const tint = new THREE.Mesh(new THREE.ShapeGeometry(rounded(w + pad * 2 - t * 2, h + pad * 2 - t * 2, r - t) as THREE.Shape, 6), new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: opacity * 0.4, depthWrite: false, toneMapped: false }));
-      ring.add(tint);
-      ring.position.z = n.top + 0.008;
-      ring.renderOrder = 2;
-      n.group.add(ring);
-      return ring;
-    }
     const pad = Math.max(0.035, Math.min(w, h) * 0.25);
     const m = new THREE.MeshBasicMaterial({ map: glowTex(), color: accent, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
     const halo = new THREE.Mesh(new THREE.PlaneGeometry((w + pad * 2) * 1.4, (h + pad * 2) * 1.4), m);
@@ -324,23 +309,29 @@ export function createBoardScene(
   // in eighths, so readings that wobble a degree don't draw the board again.
   const hot = new THREE.Color(opts.hot ?? "#d9822b");
   let heatKey = "";
+  let heatLevels = new Map<string, number>();
+  let lit = new Set<BoardNode>();
   function setHeat(spots: { items: string[]; level: number }[]) {
     const level = new Map<string, number>();
     for (const s of spots) for (const id of s.items) level.set(id, Math.round(Math.min(1, Math.max(0, s.level)) * 8) / 8);
     const key = [...level].filter(([, k]) => k > 0).map(([id, k]) => `${id}=${k}`).sort().join("|");
     if (key === heatKey) return;
     heatKey = key;
-    for (const n of nodes) {
-      if (!warmable(n)) continue;
-      const k = level.get(n.item.id) ?? 0;
-      for (const mat of nodeMats.get(n) ?? []) {
-        if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
-        const was = (mat.userData.unheated ??= { color: mat.emissive.clone(), i: mat.emissiveIntensity }) as { color: THREE.Color; i: number };
-        if (k > 0) { mat.emissive.copy(hot); mat.emissiveIntensity = 0.06 + 0.42 * k; }
-        else { mat.emissive.copy(was.color); mat.emissiveIntensity = was.i; }
-      }
-    }
+    heatLevels = level;
+    for (const n of nodes) if (warmable(n)) paint(n);
     invalidate();
+  }
+  // A warmable part's own color: the accent while it's pointed at (a glow beside a tall part hides under its body, and
+  // one over its metal washes out), else its warmth, else as it was made.
+  function paint(n: BoardNode) {
+    const k = heatLevels.get(n.item.id) ?? 0;
+    for (const mat of nodeMats.get(n) ?? []) {
+      if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
+      const was = (mat.userData.unheated ??= { color: mat.emissive.clone(), i: mat.emissiveIntensity }) as { color: THREE.Color; i: number };
+      if (lit.has(n)) { mat.emissive.copy(accent); mat.emissiveIntensity = 0.55; }
+      else if (k > 0) { mat.emissive.copy(hot); mat.emissiveIntensity = 0.06 + 0.42 * k; }
+      else { mat.emissive.copy(was.color); mat.emissiveIntensity = was.i; }
+    }
   }
 
   // ---------- hover ----------
@@ -357,6 +348,9 @@ export function createBoardScene(
     hoverKey = key;
     hoverHalos.forEach(freeMesh);
     hoverHalos = nodes.filter((n) => ids.includes(n.item.id) && !focus.includes(n)).map((n) => makeHalo(n, 0.55));
+    const was = lit;
+    lit = new Set(nodes.filter((n) => warmable(n) && ids.includes(n.item.id)));
+    for (const n of new Set([...was, ...lit])) paint(n);
     invalidate();
   }
   function hoverPinAt(pin: PinAt | null) {
