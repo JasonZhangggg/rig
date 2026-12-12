@@ -37,6 +37,23 @@ describe("Games", () => {
   });
 });
 
+describe("Games' rows", () => {
+  // A game's row, a recent session and a session's squares lit at once under the mouse while every other list eased.
+  it("ease their fill under a mouse, and not under a finger", async () => {
+    await show("games/cyberpunk-2077");
+    const session = (await screen.findByRole("list", { name: "Sessions" }, { timeout: 3000 })).querySelector(".gm-heat-row")!;
+    expect(computed(session, "transition")).toBe("background-color 120ms ease");
+    expect(computed(session, "transition", { width: 390, coarse: true })).toBeUndefined();
+    cleanup();
+    await show("games");
+    const game = within(await screen.findByRole("list", { name: "Games" })).getAllByRole("button")[0];
+    expect(computed(game, "transition")).toBe("background-color 120ms ease");
+    fireEvent.click(screen.getByRole("button", { name: "Show recent sessions" }));
+    const recent = within(screen.getByRole("list", { name: "Recent sessions" })).getAllByRole("button")[0];
+    expect(computed(recent, "transition")).toBe("background-color 120ms ease");
+  });
+});
+
 describe("a game's heat", () => {
   // Hot squares and hot readings were the amber Rig keeps for "look at this"; heat has its own orange.
   it("draws what ran hot in heat's orange, and keeps amber for over the limit", async () => {
