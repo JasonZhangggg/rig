@@ -136,3 +136,14 @@ describe("Your PCs' health rings", () => {
     expect(rule("pages/web.css", '.pcl-health[data-level="look"] .vl').stroke).toBe("var(--look)");
   });
 });
+
+describe("sign-in's answers", () => {
+  // An error and a PC's approved sign-in popped in with no transition.
+  it("ease an error into place and settle an approval in, and not under reduced motion", () => {
+    const m = moving("pages/signin.css");
+    expect(m.get(':root:not([data-motion="reduce"]) .signin-box .callout')?.animation).toMatch(/^signin-in 180ms/);
+    expect(m.get(':root:not([data-motion="reduce"]) .signin-box.signin-done')?.animation).toMatch(/^signin-land 220ms/);
+    expect(keyframes("pages/signin.css", "signin-in")).toEqual(["opacity", "transform"]);
+    expect(keyframes("pages/signin.css", "signin-land")).toEqual(["opacity", "transform"]);
+  });
+});

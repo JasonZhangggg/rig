@@ -37,6 +37,14 @@
 .signin-wait i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: signin-pulse 2.4s var(--ease-out) infinite; }
 @keyframes signin-pulse { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
 @media (prefers-reduced-motion: reduce) { .signin-wait i::after { animation: none; } }
+/* What happened arrives with a little motion: an error eases down into its place, and a PC's sign-in, once answered,
+   settles in as a new box. Busy words on a button just change. */
+@keyframes signin-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes signin-land { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .signin-box .callout { animation: signin-in 180ms var(--ease-out) backwards; }
+  :root:not([data-motion="reduce"]) .signin-box.signin-done { animation: signin-land 220ms var(--ease-out) backwards; }
+}
 .signin-url { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .signin-url a { color: var(--text-2); font-weight: 500; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .signin-form .signin-url .btn { width: auto; height: 32px; flex: none; }

@@ -1,7 +1,7 @@
 // The account's screens: Your PCs, sign-in and approving a PC's sign-in from the website.
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RigClient } from "@rig/core";
+import type { Account, RigClient } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
@@ -9,6 +9,7 @@ vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
 const { SignIn } = await import("../src/pages/SignIn");
+const { DeviceApprove } = await import("../src/pages/DeviceApprove");
 
 async function open(route: string) {
   await act(async () => { location.hash = route; window.dispatchEvent(new HashChangeEvent("hashchange")); });
@@ -72,5 +73,29 @@ describe("sign-in on the website", () => {
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "hunter22" } });
     fireEvent.click(screen.getByRole("button", { name: "Show password" }));
     expect(client.signInEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("approving a PC's sign-in on the website", () => {
+  afterEach(() => cleanup());
+  const jo = { id: "u1", name: "Jo", email: "jo@example.com" } as Account;
+
+  // Approve vanished from under the keyboard when the answer came, leaving focus nowhere and nothing read out.
+  it("puts the keyboard on what happened once it's answered", async () => {
+    const client = { approveDevice: vi.fn(async () => {}) } as unknown as RigClient;
+    render(<DeviceApprove client={client} account={jo} code="ABCD-1234" onClose={() => {}} />);
+    const approve = screen.getByRole("button", { name: "Approve" });
+    approve.focus();
+    fireEvent.click(approve);
+    const done = await screen.findByRole("heading", { level: 1, name: "PC signed in" });
+    expect(document.activeElement).toBe(done);
+  });
+
+  it("does the same when it's declined", async () => {
+    const client = { approveDevice: vi.fn(async () => {}) } as unknown as RigClient;
+    render(<DeviceApprove client={client} account={jo} code="ABCD-1234" onClose={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "That wasn't me" }));
+    const done = await screen.findByRole("heading", { level: 1, name: "Sign-in denied" });
+    expect(document.activeElement).toBe(done);
   });
 });
