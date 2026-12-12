@@ -3,7 +3,7 @@
 // Filter, the first five parts with Show all, and a list to build. The catalog and prices are demo data until Rig has a shop feed, and
 // every price on screen says so. Photos come only from that feed.
 
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyEvent } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent } from "react";
 import { categoryState, drawWith, fixSteps, fitOf, gainOf, makersIn, matchesQuery, photoOf, priceOf, psuFor, shopCategories, type Fit, type HardwareFacts, type Shop, type ShopCategory, type ShopItem } from "@rig/core";
 import { useActions, useStillPC, useUI } from "../../state";
 import { partIcon } from "../shared";
@@ -561,6 +561,21 @@ function PriceHistory({ points, demo }: { points: number[]; demo: boolean }) {
   );
 }
 
+/**
+ * The list's power drawn above its sentence, which says the same in words: the fill is the draw at full load, the tick
+ * what Rig would want, the track's end the supply. A draw past the supply runs on past the track's end, in amber.
+ */
+function PowerBar({ draw, want, supply }: { draw: number; want: number; supply: number }) {
+  const scale = Math.max(supply, want, draw);
+  const at = (n: number) => `${(n / scale) * 100}%`;
+  return (
+    <div className={`shop-power${draw > supply ? " over" : ""}`} aria-hidden="true" style={{ "--supply": at(supply), "--draw": at(draw), "--want": at(want) } as CSSProperties}>
+      <i className="shop-power-draw" />
+      <i className="shop-power-want" />
+    </div>
+  );
+}
+
 function ListView({ items, own, facts, store, demo, from }: { items: ShopItem[]; own: OwnPart[]; facts: HardwareFacts; store: Store; demo: boolean; from?: string }) {
   const [clearing, setClearing] = useState(false);
   const { ask } = useActions();
@@ -583,9 +598,9 @@ function ListView({ items, own, facts, store, demo, from }: { items: ShopItem[];
   const supply = newPsu ?? psuW;
   const want = psuFor(draw);
   const power = supply == null ? `About ${draw} W at full load. Tell Rig your power supply's wattage under Power supply to check it.`
-    : supply >= want ? `About ${draw} W at full load, well within ${newPsu ? "the new" : "your"} ${supply} W supply.`
+    : supply >= want ? `About ${draw} W at full load, well within ${newPsu ? "the new" : "your"} ${supply} W supply. Rig would want ${want} W.`
     : supply >= draw ? `About ${draw} W at full load. ${newPsu ? "The new" : "Your"} ${supply} W supply is tight; Rig would want ${want} W.`
-    : `About ${draw} W at full load, more than ${newPsu ? "the new" : "your"} ${supply} W supply gives.`;
+    : `About ${draw} W at full load, more than ${newPsu ? "the new" : "your"} ${supply} W supply gives. Rig would want ${want} W.`;
   const text = [...items.map((i) => `${i.name} (${money(priceOf(i))})`), ...own.map((o) => o.price ? `${o.name} (${money(o.price)})` : o.name)].join(", ");
   return (
     <section aria-labelledby="shop-list-h">
@@ -628,7 +643,8 @@ function ListView({ items, own, facts, store, demo, from }: { items: ShopItem[];
       {from && items.some((i) => i.retail) && <SourceNote from={from} />}
       <div className="shop-sum">
         <div className="shop-total"><span className="label">Total{items.some((i) => !i.retail) ? " (with demo prices)" : ""}{unpriced ? `, without ${unpriced} ${unpriced === 1 ? "part" : "parts"} you didn't price` : ""}</span><b className="num">{money(total)}</b></div>
-        <p className="muted">{power}</p>
+        {supply != null && <PowerBar draw={draw} want={want} supply={supply} />}
+        <p className={supply != null && supply < want ? "shop-power-short" : "muted"}>{power}</p>
         <div className="shop-actions">
           <button type="button" className="btn primary sm" onClick={() => ask(`Check this upgrade list for ${facts.name}: ${text}. Will it all work together, and what order should I install it in?`, { fresh: true })}>Ask Rig to check this list</button>
           {clearing

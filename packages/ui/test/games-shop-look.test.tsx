@@ -313,6 +313,38 @@ describe("Upgrades", () => {
     expect(computed(add, "animation")).toBeUndefined();
   });
 
+  // Your list said "About 555 W at full load, more than your 400 W supply gives." in the same grey as every other line,
+  // with nothing to show how far over it was or what Rig would want.
+  it("draws your list's power against the supply, and says in amber when the supply is short", async () => {
+    const list = async (psuW?: number) => {
+      cleanup();
+      localStorage.setItem("rig.shop.demo-atlas", JSON.stringify({ ...JSON.parse(localStorage.getItem("rig.shop.demo-atlas") ?? "{}"), psuW }));
+      await show("upgrades");
+      fireEvent.click(await rail().findByRole("button", { name: /Your list/ }));
+      const sum = document.querySelector(".shop-sum")!;
+      return { bar: sum.querySelector<HTMLElement>(".shop-power"), line: sum.querySelector("p")! };
+    };
+    await show("upgrades");
+    fireEvent.click(await rail().findByRole("button", { name: /Graphics card/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add NVIDIA GeForce RTX 5070 to your list" }));
+    let { bar, line } = await list(850);
+    expect(line.textContent).toMatch(/well within your 850 W supply\. Rig would want \d+ W\.$/);
+    expect(bar!.classList.contains("over")).toBe(false);
+    expect(bar!.style.getPropertyValue("--supply")).toBe("100%");
+    expect(parseFloat(bar!.style.getPropertyValue("--draw"))).toBeLessThan(100);
+    expect(computed(line, "color")).toBe("var(--text-2)");
+    ({ bar, line } = await list(400));
+    expect(line.textContent).toMatch(/more than your 400 W supply gives\. Rig would want \d+ W\.$/);
+    expect(bar!.classList.contains("over")).toBe(true);
+    expect(parseFloat(bar!.style.getPropertyValue("--draw"))).toBeGreaterThan(parseFloat(bar!.style.getPropertyValue("--supply")));
+    expect(computed(bar!.querySelector(".shop-power-draw")!, "background")).toBe("var(--look)");
+    expect(computed(line, "color")).toBe("var(--look-text)");
+    // Without a wattage there's nothing to draw against.
+    ({ bar, line } = await list(undefined));
+    expect(bar).toBeNull();
+    expect(line.textContent).toMatch(/Tell Rig your power supply's wattage/);
+  });
+
   // On a phone the grey line was cut off at "yours h…", hiding what the part adds.
   it("wraps a part's grey line on a phone rather than cutting it off", async () => {
     await show("upgrades");

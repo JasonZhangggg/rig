@@ -129,6 +129,16 @@
 .shop-sum p { margin: 0; font-size: 13px; }
 .shop-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .shop-total b { font: var(--t-figure); font-variant-numeric: tabular-nums; }
+/* The list's power: the supply as a track, the draw at full load filling it, a tick at what Rig would want. Amber only
+   when the supply falls short of that, in the bar for a draw past the supply and in the words for both. */
+.shop-power { position: relative; height: 6px; margin: 6px 0 4px; }
+.shop-power::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: var(--supply); border-radius: var(--r-pill); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.shop-power-draw { position: absolute; top: 0; bottom: 0; left: 0; width: var(--draw); border-radius: var(--r-pill); background: var(--data-quiet); }
+.shop-power.over .shop-power-draw { background: var(--look); }
+/* Over the supply: a notch in the bar marks where the supply ends. */
+.shop-power.over::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--supply); width: 2px; background: var(--bg); }
+.shop-power-want { position: absolute; top: -3px; bottom: -3px; left: var(--want); width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
+.shop-sum .shop-power-short { color: var(--look-text); }
 
 @media (hover: hover) and (pointer: fine) {
   .shop-rail button:hover:not([aria-current="true"]) { background: var(--hover); }
