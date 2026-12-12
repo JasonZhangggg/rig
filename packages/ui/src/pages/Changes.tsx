@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { durationWords, fixSteps, measurable, measureChange, type AppliedStep, type HistoryPoint, type Measure, type MeasureLine, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type StepOutcome } from "@rig/core";
+import { driftLine, durationWords, fixSteps, measurable, measureChange, type AppliedStep, type HistoryPoint, type Measure, type MeasureLine, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type StepOutcome } from "@rig/core";
 import { DiffTable, StatusChip } from "../components/common";
 import { nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../components/change";
 import { TURN_BACK_ON } from "../components/change/native";
@@ -303,6 +303,54 @@ function KeepOff({ revert, onClose, onDone }: { revert: OpenRevert; onClose: () 
   );
 }
 
+/**
+ * A change Windows put back after an update, made again from a new card: Rig reads the settings now and the person
+ * approves again. Each step goes on its own card, since each was approved on its own.
+ */
+function MakeAgain({ c }: { c: Change }) {
+  const steps = c.applied.filter((a): a is CommandApplied => a.step.kind === "command").filter((a) => c.drift?.steps.some((d) => d.undoId === a.undo.id));
+  const since = Date.parse(c.drift!.at);
+  // Made again already: a newer change ran the same script.
+  const again = useAppSelector((s) => s.data.changes.some((x) => x.id !== c.id && x.status === "applied" && Date.parse(x.at) >= since
+    && x.applied.some((a) => a.step.kind === "command" && steps.some((d) => d.step.cmd.run === (a.step as CommandStep).cmd.run))));
+  if (again) return <p className="muted ch-drift">You made it again after the update.</p>;
+  return (
+    <div className="ch-drift">
+      <p>{driftLine(c.drift!)}</p>
+      {steps.map((a, i) => <AgainCard key={a.undo.id} step={a.step} place={steps.length > 1 ? `${i + 1} of ${steps.length}` : undefined} title={c.title} />)}
+    </div>
+  );
+}
+
+function AgainCard({ step, place, title }: { step: CommandStep; place?: string; title: string }) {
+  const { client, toast, refreshChanges } = useActions();
+  const pc = useAppSelector((s) => ({ id: s.pc.id, name: s.pc.name }));
+  const word = useMachineWord();
+  const [preview, setPreview] = useState<PreviewReply | null>(null);
+  const [outcome, setOutcome] = useState<StepOutcome | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!client.previewStep || !client.applyStep || !client.undoStep) return null;
+  const run = async (what: string, f: () => Promise<void>) => {
+    try { await f(); } catch (e) { toast(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim()); }
+  };
+  if (!open) return <button type="button" className="btn sm" onClick={() => setOpen(true)}>Make it again</button>;
+  return (
+    <StepCard step={step} preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges} place={place}
+      onRead={() => run("read the current settings", async () => { setOutcome(null); setPreview(await client.previewStep!(pc.id, step, false)); })}
+      onApply={() => run("make this change", async () => {
+        if (preview?.outcome !== "ready") return;
+        setOutcome({ apply: await client.applyStep!(pc.id, preview.nonce, { title, by: "you", why: "A Windows update put this back, so you made it again." }) });
+        await refreshChanges();
+      })}
+      onUndo={(force) => run("undo this", async () => {
+        if (outcome?.apply.outcome !== "applied") return;
+        setOutcome({ ...outcome, undo: await client.undoStep!(pc.id, outcome.apply.undo.id, force) });
+        await refreshChanges();
+      })}
+      onDecline={() => setOpen(false)} onSteps={() => setOpen(false)} />
+  );
+}
+
 const protectionOf = (c: Change) => c.applied.flatMap((a) => (a.step.kind === "native" && (a.step.op.name === "protection" || a.step.op.name === "protectionKeep") ? [a.step.op.name] : []))[0];
 
 function Entry({ c, fresh, cited, measure }: { c: Change; fresh: boolean; cited: boolean; measure?: Measure }) {
@@ -314,7 +362,8 @@ function Entry({ c, fresh, cited, measure }: { c: Change; fresh: boolean; cited:
   const fixed = c.applied.some((a) => a.step.kind === "native" && nativeNoUndo(a.step.op));
   const protection = protectionOf(c);
   const canToggle = fixed || protection ? false : commands.length ? c.status === "applied" && commands.some((a) => undoReach(a.step.cmd, a.undo, recordRuns(a.step.cmd)).can) : true;
-  const state = protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.") : commands.length ? (c.status === "applied" ? "Open it to see what Undo can put back." : "Undone.") : c.status === "applied" ? "Old values saved, so you can undo this any time." : "Old values put back.";
+  const drifted = c.status === "applied" && c.drift ? c.drift : undefined;
+  const state = drifted ? `${driftLine(drifted)} Open it to make it again.` : protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.") : commands.length ? (c.status === "applied" ? "Open it to see what Undo can put back." : "Undone.") : c.status === "applied" ? "Old values saved, so you can undo this any time." : "Old values put back.";
   const meta = `By ${c.by === "you" ? "you" : "Rig, after you said yes"}. ${state}`.trim();
   return (
     <Row name={c.title} title={c.title} meta={meta} time={clock(c.at)} at={c.at} fresh={fresh} cited={cited}
@@ -322,6 +371,7 @@ function Entry({ c, fresh, cited, measure }: { c: Change; fresh: boolean; cited:
       action={client.caps.applyChanges && canToggle && <button className="btn sm ghost" type="button" aria-label={busy ? undefined : `${word}: ${c.title}`} disabled={busy} onClick={toggle}>{word}</button>}
       details={<>
         {(c.why || c.result) && <p className="muted">{[c.why, c.result].filter(Boolean).join(" ")}</p>}
+        {drifted && <MakeAgain c={c} />}
         {measure && <BeforeAfter m={measure} />}
         {c.diff.length > 0 && <div className="diff-wrap"><DiffTable rows={c.diff} done={c.status} /></div>}
         {commands.map((a, i) => <StepRecord key={i} applied={a} />)}
