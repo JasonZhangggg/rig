@@ -31,6 +31,7 @@ import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, type PCEve
 import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
+import { cleanDevices, type DevicesReply } from "./devices";
 import { suggestUpgrades } from "./upgrades";
 import { machineWord } from "./machineWord";
 import type { GameRequirements } from "./canItRun";
@@ -66,6 +67,8 @@ export interface HelperLink {
    * Read-only; missing on helpers before the check.
    */
   network?(start: boolean): Promise<NetworkCheckState>;
+  /** The devices plugged in, by kind, with problem codes, USB link speed, Bluetooth battery and HDR (Devices.cs). Read-only; missing on older helpers. */
+  devices?(): Promise<unknown>;
   /** One read the chat asked for: a registry key, CIM instances, or a command or script that checks as a read. Returns what it found as text. Missing on helpers before live reads. */
   read?(req: PcReadSpec): Promise<string>;
   /** Command and native steps: check, preview, apply, undo and read (StepRpc). Missing on helpers before general commands. */
@@ -687,6 +690,15 @@ export class LocalClient implements RigClient {
     if (!s.reading) throw new Error("Rig couldn't check the connection. Try again.");
     this.o.log("info", `network: checked in ${Math.round(performance.now() - began)} ms (${s.reading.adapter?.kind ?? "not connected"})`);
     return { kind: "done", reading: s.reading };
+  }
+
+  async devices(id: string): Promise<DevicesReply> {
+    if (!(await this.isLocal(id))) return { kind: "unsupported", reason: "elsewhere" };
+    if (!this.link.devices) return { kind: "unsupported", reason: "update" };
+    const began = performance.now();
+    const read = cleanDevices(await this.link.devices(), this.o.now());
+    this.o.log("info", `devices: read ${read.devices.length} in ${Math.round(performance.now() - began)} ms`);
+    return { kind: "done", read };
   }
 
   async measureDrives(id: string) {

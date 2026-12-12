@@ -1,0 +1,228 @@
+// The devices plugged into a PC, as the helper reads them when My PC's Devices tab opens (helper/RigHelper/Devices.cs),
+// grouped by kind, and what Rig finds about them in plain words: a Device Manager problem code's meaning and fix, a
+// fast drive on a slow USB port, a screen below its best refresh rate or with HDR off, a low Bluetooth battery.
+// Only the refresh rate has a fix in Rig's catalog; everything else gives steps and a question for Ask.
+
+import type { ActionCall } from "./actions";
+
+export type DeviceKind = "monitor" | "mouse" | "keyboard" | "audio" | "controller" | "usb" | "bluetooth" | "other";
+
+export interface Device {
+  kind: DeviceKind;
+  name: string;
+  /** Windows' device instance id. A screen's is its name, the one the refresh rate fix takes. */
+  id: string;
+  /** Device Manager's problem code (ConfigManagerErrorCode). Missing when Windows reports none. */
+  problem?: number;
+  /** 0 to 100, for a Bluetooth device that tells Windows its battery. */
+  batteryPercent?: number;
+  /** A drive on a USB cable: the USB it runs at now, and the fastest it can do. */
+  usb?: { now: 2 | 3; best: 2 | 3 };
+  refreshHz?: number;
+  maxRefreshHz?: number;
+  /** A screen that can show HDR, and whether it's on. Missing when the screen can't. */
+  hdr?: "on" | "off";
+}
+
+export interface DevicesRead { at: number; devices: Device[] }
+
+export type DevicesReply =
+  | { kind: "done"; read: DevicesRead }
+  /** elsewhere: it reads from the Rig app on that PC. update: this PC's helper is too old to read devices. */
+  | { kind: "unsupported"; reason: "elsewhere" | "update" };
+
+export interface DeviceFinding {
+  id: string;
+  /** The device's id, to mark its row. */
+  device: string;
+  what: "problem" | "refresh" | "slowPort" | "battery" | "hdr";
+  title: string;
+  /** What to do, in a sentence. */
+  next: string;
+  /** The longer how, for Details. */
+  steps: string;
+  /** The question for Ask, naming the device. */
+  ask: string;
+  /** Rig's own catalog fix, when one does it: it goes through the review sheet like any other change. */
+  fix?: ActionCall[];
+  fixLabel?: string;
+}
+
+const KINDS: [DeviceKind, string][] = [
+  ["monitor", "Monitors"], ["mouse", "Mice"], ["keyboard", "Keyboards"], ["audio", "Audio"], ["controller", "Game controllers"],
+  ["usb", "USB"], ["bluetooth", "Bluetooth"], ["other", "Other devices"],
+];
+
+/** Code 45: Windows remembers the device but it isn't plugged in now. That's not a problem. */
+const UNPLUGGED = 45;
+/** A screen's best rate must reach this to count, as health.ts has it: 60 against 70 isn't worth a change. */
+const SMOOTH_HZ = 75;
+const LOW_BATTERY = 20;
+
+const RESTART = "Restart the PC.";
+const REPLUG = "Unplug it, wait a few seconds and plug it back in, or try another USB port.";
+const DRIVER = "Install the newest driver from the maker's website, then restart.";
+
+/** Device Manager's problem codes (Microsoft's list), each as what it means here and what to do. */
+const PROBLEMS: Record<number, [short: string, why: string, fix: string]> = {
+  1: ["isn't set up right", "Windows couldn't set the device up.", DRIVER],
+  3: ["has a damaged driver", "Its driver may be damaged, or Windows is short of memory.", `Close some apps and restart. If it stays, ${DRIVER.toLowerCase()}`],
+  10: ["couldn't start", "Windows tried to start the device and it didn't answer.", `${REPLUG} If it stays, ${DRIVER.toLowerCase()}`],
+  12: ["clashes with another device", "Two devices want the same resources.", "Turn off a device you don't use, or update the BIOS from the board maker's site."],
+  14: ["needs a restart", "The device works after Windows restarts.", RESTART],
+  18: ["needs its driver again", "Its driver has to be installed again.", DRIVER],
+  19: ["has damaged settings in Windows", "Windows' record of the device is incomplete or damaged.", `Uninstall the device in Device Manager, restart, and let Windows find it again. ${DRIVER}`],
+  21: ["is being removed", "Windows is removing the device.", RESTART],
+  22: ["is turned off", "Someone turned the device off in Windows.", "Turn it on in Device Manager (right-click it, Enable device), or ask Rig to."],
+  24: ["is missing or has no driver", "Windows can't find the device, or it's missing a driver.", `${REPLUG} ${DRIVER}`],
+  28: ["has no driver", "Windows has no driver for the device, so it can't use it.", DRIVER],
+  29: ["is turned off in the BIOS", "The PC's firmware turned the device off.", "Turn it on in the BIOS setup, or ask Rig how for this PC."],
+  31: ["has a driver that didn't load", "Windows couldn't load the device's driver.", DRIVER],
+  32: ["has its driver set not to start", "The device's driver is turned off.", DRIVER],
+  33: ["can't be set up", "Windows can't tell what the device needs. The device may be faulty.", "Try it in another port or PC. If it fails there too, contact its maker."],
+  34: ["needs setting up by hand", "Windows can't set the device up by itself.", "Follow the maker's instructions for setting it up."],
+  35: ["isn't known to the BIOS", "The PC's firmware doesn't list the device.", "Update the BIOS from the board maker's site."],
+  37: ["has a driver that failed to start", "The device's driver failed when it started.", DRIVER],
+  38: ["has an old copy of its driver loaded", "An earlier copy of the driver is still in memory.", RESTART],
+  39: ["has a missing or damaged driver", "The driver may be damaged or missing.", DRIVER],
+  40: ["is missing its driver's settings", "Windows' record of the driver is missing.", DRIVER],
+  41: ["can't be found", "Windows loaded the driver but can't find the device.", `${REPLUG} If you removed it, uninstall it in Device Manager.`],
+  42: ["is listed twice", "Windows found the same device twice.", RESTART],
+  43: ["stopped after it reported a problem", "The device told Windows something went wrong, so Windows stopped it. A cable or port can cause this, or the device may be failing.", `${REPLUG} If it stays, ${DRIVER.toLowerCase()}`],
+  44: ["was shut down by an app", "An app or service turned the device off.", RESTART],
+  46: ["is waiting for Windows to shut down", "Windows is shutting down.", RESTART],
+  47: ["is ready to be unplugged", "It was prepared for safe removal.", "Unplug it and plug it back in."],
+  48: ["is blocked for a known problem", "Windows blocked its driver because it causes problems.", "Get a newer driver from the maker's website."],
+  49: ["can't be added", "Windows' list of devices is too full.", "Restart. If it stays, ask Rig how to clear old devices out."],
+  50: ["couldn't take all its settings", "Windows couldn't apply all the device's settings.", RESTART],
+  51: ["is waiting for another device", "It starts after another device does.", "This usually clears by itself. Restart if it stays."],
+  52: ["has an unsigned driver", "Windows can't check who made the driver, so it won't load it.", "Get a signed driver from the maker's website."],
+  54: ["is failing and resetting", "The device failed and Windows is resetting it.", "Wait a minute. Restart if it stays."],
+  56: ["is still being set up", "Windows is still setting the device up.", "Wait a minute, then restart if it stays."],
+};
+
+/** A problem code in plain words. An unknown one still says what to try. */
+export function problemWords(code: number): { short: string; why: string; fix: string; known: boolean } {
+  const p = PROBLEMS[code];
+  return p
+    ? { short: p[0], why: p[1], fix: p[2], known: true }
+    : { short: `has a problem (code ${code})`, why: "Windows reports a problem with this device that Rig has no words for yet.", fix: `${RESTART} If it stays, unplug it and plug it back in, then ${DRIVER.toLowerCase()}`, known: false };
+}
+
+const hasProblem = (d: Device) => !!d.problem && d.problem !== UNPLUGGED;
+const slowPort = (d: Device) => d.usb?.best === 3 && d.usb.now === 2;
+const belowBest = (d: Device) => d.refreshHz != null && d.maxRefreshHz != null && d.maxRefreshHz > d.refreshHz && d.maxRefreshHz >= SMOOTH_HZ;
+const lowBattery = (d: Device) => d.batteryPercent != null && d.batteryPercent <= LOW_BATTERY;
+
+const ORDER: DeviceFinding["what"][] = ["problem", "refresh", "slowPort", "battery", "hdr"];
+
+/** Everything worth a look, problems first. */
+export function deviceFindings(devices: readonly Device[]): DeviceFinding[] {
+  const out: DeviceFinding[] = [];
+  for (const d of devices) {
+    const add = (what: DeviceFinding["what"], f: Omit<DeviceFinding, "id" | "device" | "what">) => out.push({ id: `${what}:${d.id}`, device: d.id, what, ...f });
+    if (hasProblem(d)) {
+      const p = problemWords(d.problem!);
+      add("problem", {
+        title: `${d.name} ${p.short}`,
+        next: p.fix,
+        steps: `${p.why} Windows reports it as problem code ${d.problem} in Device Manager.`,
+        ask: `My ${d.name} shows problem code ${d.problem} in Device Manager${p.known ? ` (it ${p.short})` : ""}. How do I fix it?`,
+      });
+    }
+    if (belowBest(d)) {
+      add("refresh", {
+        title: `${d.name}, ${d.refreshHz} of ${d.maxRefreshHz} Hz`,
+        next: `Games and scrolling look smoother at ${d.maxRefreshHz} Hz. Nothing else changes.`,
+        steps: "Rig shows the rate now and after before anything changes, and you can undo it from Changes. Check your cable can carry the higher rate: DisplayPort, or HDMI 2.0 or newer.",
+        ask: `My ${d.name} runs at ${d.refreshHz} Hz but can do ${d.maxRefreshHz} Hz. Should I change it, and does my cable allow it?`,
+        fix: [{ kind: "display.refreshRate", display: d.id, hz: d.maxRefreshHz! }],
+        fixLabel: `Use ${d.maxRefreshHz} Hz`,
+      });
+    }
+    if (slowPort(d)) {
+      add("slowPort", {
+        title: `${d.name} on a USB 2 port`,
+        next: "Plug it into a USB 3 port, often blue or marked SS, for much faster copies.",
+        steps: "The drive can do USB 3 but runs at USB 2 speed now. Use the cable that came with it: a USB 2 cable or hub holds it back too. On a desktop, the ports on the back of the board are usually the fastest.",
+        ask: `My ${d.name} runs at USB 2 speed but can do USB 3. Which port on this PC should I use?`,
+      });
+    }
+    if (lowBattery(d)) {
+      add("battery", {
+        title: `${d.name} battery at ${d.batteryPercent}%`,
+        next: "Charge it soon.",
+        steps: "Windows reads this from the device itself, so it can lag a little behind the device's own light or app.",
+        ask: `My ${d.name} battery is at ${d.batteryPercent}%. How long will it last, and how do I make it last longer?`,
+      });
+    }
+    if (d.hdr === "off") {
+      add("hdr", {
+        title: `HDR is off on ${d.name}`,
+        next: "Turn it on if you play or watch HDR. Leave it off if the desktop looks washed out with it.",
+        steps: `Open Settings, System, Display, pick ${d.name}, and turn on Use HDR. Windows key, Alt and B turns it on and off too.`,
+        ask: `HDR is off on my ${d.name}. Should I turn it on, and what settings make it look right?`,
+      });
+    }
+  }
+  return out.sort((a, b) => ORDER.indexOf(a.what) - ORDER.indexOf(b.what));
+}
+
+/** The tab's title: how many findings, in Safety's words. */
+export function devicesSummary(findings: readonly DeviceFinding[]): string {
+  const n = findings.length;
+  return n === 0 ? "Nothing needs a look" : n === 1 ? "One thing needs a look" : `${n} things need a look`;
+}
+
+export interface DeviceGroup { kind: DeviceKind; label: string; devices: Device[] }
+
+/** The devices by kind, in a fixed order, with no empty kinds. */
+export function deviceGroups(devices: readonly Device[]): DeviceGroup[] {
+  return KINDS.map(([kind, label]) => ({ kind, label, devices: devices.filter((d) => d.kind === kind) })).filter((g) => g.devices.length > 0);
+}
+
+/** One grey line under a device's name. */
+export function deviceLine(d: Device): string {
+  if (hasProblem(d)) {
+    const p = problemWords(d.problem!);
+    if (!p.known) return `Problem code ${d.problem}`;
+    const s = p.short.replace(/^(is|has) /, "");
+    return `${s[0].toUpperCase()}${s.slice(1)} (code ${d.problem})`;
+  }
+  const parts: string[] = [];
+  if (d.refreshHz != null) parts.push(d.maxRefreshHz != null && d.maxRefreshHz > d.refreshHz ? `${d.refreshHz} of ${d.maxRefreshHz} Hz` : `${d.refreshHz} Hz`);
+  if (d.hdr) parts.push(`HDR ${d.hdr}`);
+  if (d.usb) parts.push(d.usb.now < d.usb.best ? `On a USB ${d.usb.now} port, can do USB ${d.usb.best}` : `USB ${d.usb.now}`);
+  if (d.batteryPercent != null) parts.push(`Battery ${d.batteryPercent}%`);
+  return parts.length ? parts.join(", ") : "Working";
+}
+
+const isKind = (k: unknown): k is DeviceKind => KINDS.some(([kind]) => kind === k);
+const text = (v: unknown, max = 120) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+const whole = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : undefined);
+const gen = (v: unknown) => (v === 2 || v === 3 ? v : undefined);
+
+/** The helper's answer, read as outside data: unknown kinds, blank names and figures out of range are dropped. */
+export function cleanDevices(raw: unknown, now: number): DevicesRead {
+  const r = (raw ?? {}) as { at?: unknown; devices?: unknown };
+  const devices: Device[] = [];
+  for (const x of Array.isArray(r.devices) ? r.devices : []) {
+    const o = (x ?? {}) as Record<string, unknown>;
+    const name = text(o.name), id = text(o.id, 400);
+    if (!isKind(o.kind) || !name || !id) continue;
+    const d: Device = { kind: o.kind, name, id };
+    const problem = whole(o.problem, 1, 999);
+    if (problem) d.problem = problem;
+    const battery = whole(o.batteryPercent, 0, 100);
+    if (battery != null) d.batteryPercent = battery;
+    const usb = o.usb as { now?: unknown; best?: unknown } | undefined;
+    const usbNow = gen(usb?.now), usbBest = gen(usb?.best);
+    if (usbNow && usbBest) d.usb = { now: usbNow, best: usbBest };
+    const hz = whole(o.refreshHz, 1, 1000), maxHz = whole(o.maxRefreshHz, 1, 1000);
+    if (hz) d.refreshHz = hz;
+    if (hz && maxHz) d.maxRefreshHz = Math.max(hz, maxHz);
+    if (o.hdr === "on" || o.hdr === "off") d.hdr = o.hdr;
+    devices.push(d);
+  }
+  return { at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : now, devices };
+}
