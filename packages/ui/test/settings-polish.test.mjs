@@ -59,3 +59,39 @@ describe("More options, and Best left on in Startup apps", () => {
     expect(ms(closing["transition-duration"])).toBeLessThan(open);
   });
 });
+
+/** Rules inside `@media (prefers-reduced-motion: no-preference)` in `file`, selector to declarations. */
+function moving(file) {
+  const out = new Map();
+  sheet(file).walkAtRules("media", (a) => {
+    if (!/prefers-reduced-motion:\s*no-preference/.test(a.params)) return;
+    a.walkRules((r) => { out.set(r.selector, Object.fromEntries(r.nodes.filter((d) => d.type === "decl").map((d) => [d.prop, d.value]))); });
+  });
+  return out;
+}
+/** The properties a keyframes animates. */
+function keyframes(file, name) {
+  const props = new Set();
+  sheet(file).walkAtRules(/keyframes$/, (a) => { if (a.params === name) a.walkDecls((d) => props.add(d.prop)); });
+  return [...props].sort();
+}
+
+describe("Is it my PC or my internet?", () => {
+  // The dialog grew from 193px to 313px when the answer landed, up and down at once since it sits in the middle, and
+  // the answer's words and figures swapped in one frame.
+  it("holds the room an answer takes while it checks, on a desktop", () => {
+    const busy = rule("components.css", '.net-check[aria-busy="true"]', inMedia(/min-width/));
+    expect(parseInt(busy["min-height"])).toBeGreaterThanOrEqual(300);
+    expect(rule("components.css", '.net-check[aria-busy="true"] > .sheet-foot', inMedia(/min-width/))["margin-top"]).toBe("auto");
+  });
+
+  it("fades the answer in, figures one after another, and not under reduced motion", () => {
+    const [sel, d] = [...moving("components.css")].find(([s]) => s.includes(".nc-swap")) ?? [];
+    expect(sel).toMatch(/:root:not\(\[data-motion="reduce"\]\)/);
+    expect(sel).toMatch(/\.net-check-facts > div/);
+    expect(d.animation).toMatch(/^nc-in /);
+    expect(ms(d.animation)).toBeLessThanOrEqual(300);
+    expect(keyframes("components.css", "nc-in")).toEqual(["opacity", "transform"]);
+    expect(rule("components.css", ".net-check-facts > div:nth-child(4)")["--nc-at"]).toBe("90ms");
+  });
+});

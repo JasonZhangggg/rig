@@ -634,6 +634,22 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 /* rows.css hangs a phone row's buttons into the title's column, since there they drop under it; here they stay beside it, so they keep their gap and hang right. */
 .net-check .row > .row-acts { margin: 0 0 0 12px; }
 .net-check .sheet-foot { position: sticky; bottom: 0; background: var(--raised, var(--surface)); }
+/* While it checks, the dialog already has the room an answer takes, with Done where it will stay, so the box doesn't
+   grow 120px up and down when the answer lands. A phone's answer is longer than its screen's middle, so it grows. */
+@media (min-width: 561px) {
+  .net-check[aria-busy="true"] { display: flex; flex-direction: column; min-height: 312px; }
+  .net-check[aria-busy="true"] > .sheet-foot { margin-top: auto; }
+}
+/* The answer fades in over the words it replaces, its figures one after another; the checking words just show. */
+.nc-swap { display: block; }
+@keyframes nc-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .net-check:not([aria-busy="true"]) :is(.nc-swap, .net-check-rows, .net-check-facts > div, .note) { animation: nc-in 220ms var(--ease-out) var(--nc-at, 0ms) backwards; }
+}
+.net-check-facts > div:nth-child(2) { --nc-at: 30ms; }
+.net-check-facts > div:nth-child(3) { --nc-at: 60ms; }
+.net-check-facts > div:nth-child(4) { --nc-at: 90ms; }
+.net-check > .note { --nc-at: 120ms; }
 
 /* A card: what any page puts on the ground. Inside it the quiet fill is a step darker than the card. */
 .dw[data-frame="tile"]:not(.tone-dark) { --bg: var(--surface); --surface-2: var(--card-well); }
