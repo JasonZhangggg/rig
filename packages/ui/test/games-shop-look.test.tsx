@@ -242,6 +242,26 @@ describe("Upgrades", () => {
     expect(computed(section(), "animation")).toBeUndefined();
   });
 
+  // Adding a part changed the button's words and nothing else moved to say it had gone on the list.
+  it("springs the Add button back as a part goes on the list, and fades in the list's new count", async () => {
+    await show("upgrades");
+    fireEvent.click(await rail().findByRole("button", { name: /Memory/ }));
+    const add = screen.getByRole("button", { name: "Add Corsair Vengeance 32 GB (2 × 16 GB) to your list" });
+    const note = () => rail().getByRole("button", { name: /Your list/ }).querySelector(".shop-rail-have")!;
+    expect(computed(note(), "animation")).toBeUndefined();
+    fireEvent.click(add, { detail: 1 });
+    expect(add.getAttribute("aria-pressed")).toBe("true");
+    expect(computed(add, "animation")).toBe("shop-pop 220ms var(--ease-out)");
+    expect(computed(add, "animation", { width: 1440, reduce: true })).toBeUndefined();
+    expect(note().textContent).toBe("1 part, $104");
+    expect(computed(note(), "animation")).toBe("shop-swap 160ms var(--ease-out)");
+    fireEvent.animationEnd(add);
+    // From the keyboard, no spring.
+    fireEvent.click(add, { detail: 0 });
+    fireEvent.click(add, { detail: 0 });
+    expect(computed(add, "animation")).toBeUndefined();
+  });
+
   // On a phone the grey line was cut off at "yours h…", hiding what the part adds.
   it("wraps a part's grey line on a phone rather than cutting it off", async () => {
     await show("upgrades");

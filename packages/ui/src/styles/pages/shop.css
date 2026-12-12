@@ -138,7 +138,11 @@
 /* Another kind of part, or the list, picked with the pointer: its parts fade in where the last ones were. */
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduce"]) .shop-main:not([data-still]) > section { animation: shop-swap 160ms var(--ease-out); }
+  /* Added to the list, the button settles back from a little smaller; the rail's line under Your list fades to its new count. */
+  :root:not([data-motion="reduce"]) .shop-add[data-pop] { animation: shop-pop 220ms var(--ease-out); }
+  :root:not([data-motion="reduce"]) .shop-rail-have[data-new] { animation: shop-swap 160ms var(--ease-out); }
 }
+@keyframes shop-pop { from { transform: scale(.96); } }
 @keyframes shop-swap { from { opacity: 0; } }
 @media (max-width: 900px) {
   .shop-grid { grid-template-columns: 1fr; }

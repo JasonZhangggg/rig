@@ -166,7 +166,7 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
               <li key={s.key}>
                 <button type="button" aria-current={cat === s.key ? "true" : undefined} tabIndex={cat === s.key ? 0 : -1} onClick={(e) => pick(s.key, e.detail === 0)}>
                   <span className="shop-rail-l">{s.label}</span>
-                  <span className="shop-rail-have">{s.have}</span>
+                  <RailNote text={s.have} />
                 </button>
               </li>
             ))}
@@ -175,7 +175,7 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
           <button type="button" className="shop-rail-list" aria-current={cat === "list" ? "true" : undefined} tabIndex={cat === "list" || !cat ? 0 : -1} onClick={(e) => pick("list", e.detail === 0)}>
             {/* On a phone the grey line under it is hidden, so the count rides on the name. */}
             <span className="shop-rail-l">Your list{count > 0 && <span className="shop-rail-n num"> ({count})</span>}</span>
-            <span className="shop-rail-have">{count ? `${count} ${count === 1 ? "part" : "parts"}, ${money(total)}` : "Nothing yet"}</span>
+            <RailNote text={count ? `${count} ${count === 1 ? "part" : "parts"}, ${money(total)}` : "Nothing yet"} />
           </button>
         </nav>
         <div className="shop-main" data-still={still || undefined}>
@@ -188,6 +188,12 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
     </div>
   );
 });
+
+/** A kind's grey line in the rail. When it changes, as a part goes on the list, the new words fade in over the old. */
+function RailNote({ text }: { text: string }) {
+  const first = useRef(text);
+  return <span key={text} className="shop-rail-have" data-new={text !== first.current || undefined}>{text}</span>;
+}
 
 /** The top of the tab: the one upgrade Rig would start with, and under it, a free change worth making first. */
 function Lead({ facts, onShow, showing, pickText, said }: { facts: HardwareFacts; onShow?: () => void; showing: boolean; pickText: PCUpgrades["pick"]; said?: string }) {
@@ -465,6 +471,8 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
   const live = item.retail;
   const photo = photoOf(item);
   const id = `shop-${item.id}`;
+  // Going on the list, the button gives a little and springs back. Not for Enter or Space: keys don't wait on motion.
+  const [pop, setPop] = useState(false);
   return (
     <li className={`shop-item${open ? " is-open" : ""}`}>
       <div className="shop-row">
@@ -474,7 +482,8 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
           <span className="shop-price"><b className="num">{money(priceOf(item))}</b><span className="faint">{live ? live.shop : demo ? "demo price" : low.shop}</span></span>
           <svg className="shop-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
-        <button type="button" className="btn ghost sm shop-add" aria-pressed={inList} onClick={onList} disabled={fit.verdict === "no" && !inList} aria-label={inList ? `Remove ${item.name} from your list` : `Add ${item.name} to your list`}>{inList ? "On your list" : "Add"}</button>
+        <button type="button" className="btn ghost sm shop-add" aria-pressed={inList} data-pop={pop || undefined}
+          onClick={(e) => { if (!inList && e.detail > 0) setPop(true); onList(); }} onAnimationEnd={() => setPop(false)} disabled={fit.verdict === "no" && !inList} aria-label={inList ? `Remove ${item.name} from your list` : `Add ${item.name} to your list`}>{inList ? "On your list" : "Add"}</button>
       </div>
       <Reveal open={open} id={id} className="shop-detail">
         <div className="shop-top">
