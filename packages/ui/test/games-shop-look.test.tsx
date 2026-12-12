@@ -98,6 +98,26 @@ describe("Upgrades", () => {
     expect(mine.textContent).not.toMatch(/Needs about/);
   });
 
+  // The kinds of part were eight Tab stops on the way to the parts, with no arrow keys.
+  it("makes the kinds of part one Tab stop that the arrow keys move along", async () => {
+    await show("upgrades");
+    const kinds = await rail().findAllByRole("button");
+    const stops = () => kinds.filter((b) => b.tabIndex === 0);
+    expect(stops()).toHaveLength(1);
+    expect(stops()[0].getAttribute("aria-current")).toBe("true");
+    stops()[0].focus();
+    const was = kinds.indexOf(stops()[0]);
+    fireEvent.keyDown(stops()[0], { key: "ArrowDown" });
+    expect(document.activeElement).toBe(kinds[was + 1]);
+    expect(kinds[was + 1].getAttribute("aria-current")).toBe("true");
+    expect(stops()).toEqual([kinds[was + 1]]);
+    fireEvent.keyDown(document.activeElement!, { key: "End" });
+    expect(screen.getByRole("heading", { level: 2, name: "Your list" })).toBeTruthy();
+    fireEvent.keyDown(document.activeElement!, { key: "Home" });
+    expect(document.activeElement).toBe(kinds[0]);
+    expect(screen.getByRole("heading", { level: 2, name: "Memory" })).toBeTruthy();
+  });
+
   // On a phone the grey line was cut off at "yours h…", hiding what the part adds.
   it("wraps a part's grey line on a phone rather than cutting it off", async () => {
     await show("upgrades");

@@ -3,7 +3,7 @@
 // Filter, the first five parts with Show all, and a list to build. The catalog and prices are demo data until Rig has a shop feed, and
 // every price on screen says so. Photos come only from that feed.
 
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyEvent } from "react";
 import { categoryState, drawWith, fixSteps, fitOf, gainOf, makersIn, matchesQuery, photoOf, priceOf, psuFor, shopCategories, type Fit, type HardwareFacts, type Shop, type ShopCategory, type ShopItem } from "@rig/core";
 import { useActions, useStillPC, useUI } from "../../state";
 import { partIcon } from "../shared";
@@ -69,6 +69,22 @@ function usePrefs(pcId: string) {
   };
 }
 
+/**
+ * The kinds of part are one Tab stop, on the kind open. The arrow keys move between them and open each, either way round
+ * as the rail is a column on a desktop and a row on a phone; Home and End go to the ends.
+ */
+function railKeys(e: KeyEvent<HTMLElement>) {
+  const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
+  const at = items.indexOf(document.activeElement as HTMLButtonElement);
+  const k = e.key;
+  const to = k === "ArrowDown" || k === "ArrowRight" ? at + 1 : k === "ArrowUp" || k === "ArrowLeft" ? at - 1 : k === "Home" ? 0 : k === "End" ? items.length - 1 : null;
+  if (to == null || at < 0) return;
+  e.preventDefault();
+  const next = items[(to + items.length) % items.length];
+  next.focus();
+  next.click();
+}
+
 type Got = { id: string; shop: Shop | null; failed: boolean };
 /** The last parts list read for each PC, so coming back to the tab shows it at once while a fresh one loads. */
 const lastShop = new WeakMap<object, Map<string, Got>>();
@@ -128,11 +144,11 @@ export const UpgradesTab = memo(function UpgradesTab({ ups }: { ups: PCUpgrades 
           requestAnimationFrame(() => { const h = document.getElementById("shop-cat-h"); h?.focus({ preventScroll: true }); h?.scrollIntoView?.({ block: "nearest" }); });
         } : undefined} />
       <div className="shop-grid">
-        <nav className="shop-rail" aria-label="Kinds of part">
+        <nav className="shop-rail" aria-label="Kinds of part" onKeyDown={railKeys}>
           <ul>
             {open.map((s) => (
               <li key={s.key}>
-                <button type="button" aria-current={cat === s.key ? "true" : undefined} onClick={() => pick(s.key)}>
+                <button type="button" aria-current={cat === s.key ? "true" : undefined} tabIndex={cat === s.key ? 0 : -1} onClick={() => pick(s.key)}>
                   <span className="shop-rail-l">{s.label}</span>
                   <span className="shop-rail-have">{s.have}</span>
                 </button>
@@ -140,7 +156,7 @@ export const UpgradesTab = memo(function UpgradesTab({ ups }: { ups: PCUpgrades 
             ))}
           </ul>
           {closed.length > 0 && <p className="faint shop-closed">Built into {pc.name}'s board, so not upgradable: {andList(closed.map((s) => (s.key === "memory" && facts.memory.soldered === "likely" ? "memory (most likely)" : closedWord[s.key]!)))}.</p>}
-          <button type="button" className="shop-rail-list" aria-current={cat === "list" ? "true" : undefined} onClick={() => pick("list")}>
+          <button type="button" className="shop-rail-list" aria-current={cat === "list" ? "true" : undefined} tabIndex={cat === "list" || !cat ? 0 : -1} onClick={() => pick("list")}>
             <span className="shop-rail-l">Your list</span>
             <span className="shop-rail-have">{count ? `${count} ${count === 1 ? "part" : "parts"}, ${money(total)}` : "Nothing yet"}</span>
           </button>
