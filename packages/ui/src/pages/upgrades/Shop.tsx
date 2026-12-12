@@ -337,19 +337,17 @@ function CategoryView({ cat, items, facts, store, demo, from, q, setQ, elsewhere
           Filter{filters ? <span className="num"> ({filters})</span> : null}
         </button>
       </div>
-      {filtering && (
-        <div className="shop-filters" id="shop-filters">
-          {makerList.length > 1 && (
-            <div className="shop-makers" role="group" aria-label="Maker">
-              {makerList.map((m) => {
-                const on = makers.includes(m.maker);
-                return <button key={m.maker} type="button" className="shop-maker" aria-pressed={on} onClick={() => setMakers(on ? makers.filter((x) => x !== m.maker) : [...makers, m.maker])}>{m.maker}<span className="num">{m.count}</span></button>;
-              })}
-            </div>
-          )}
-          <label className="shop-check"><input type="checkbox" checked={onlyFits} onChange={(e) => setOnlyFits(e.target.checked)} />Only parts that could fit</label>
-        </div>
-      )}
+      <Reveal open={filtering} id="shop-filters" className="shop-filters">
+        {makerList.length > 1 && (
+          <div className="shop-makers" role="group" aria-label="Maker">
+            {makerList.map((m) => {
+              const on = makers.includes(m.maker);
+              return <button key={m.maker} type="button" className="shop-maker" aria-pressed={on} onClick={() => setMakers(on ? makers.filter((x) => x !== m.maker) : [...makers, m.maker])}>{m.maker}<span className="num">{m.count}</span></button>;
+            })}
+          </div>
+        )}
+        <label className="shop-check"><input type="checkbox" checked={onlyFits} onChange={(e) => setOnlyFits(e.target.checked)} />Only parts that could fit</label>
+      </Reveal>
       <ul className="shop-list" aria-label={`${st.label} that could go in ${facts.name}`}>
         {shownRows.map(({ i, fit }) => (
           <ItemRow key={i.id} item={i} fit={fit} facts={facts} open={openId === i.id} onToggle={() => setOpenId(openId === i.id ? null : i.id)}

@@ -54,6 +54,31 @@ describe("Games' rows", () => {
   });
 });
 
+describe("Opening and closing in place", () => {
+  // Recent sessions and Upgrades' filters appeared and vanished in one frame, moving everything under them.
+  it("grows recent sessions and the filters in, and shrinks them away again", async () => {
+    await show("games");
+    const more = await screen.findByRole("button", { name: "Show recent sessions" });
+    fireEvent.click(more);
+    const recent = screen.getByRole("list", { name: "Recent sessions" });
+    const reveal = recent.closest(".reveal") as HTMLElement;
+    expect(computed(reveal, "grid-template-rows")).toBe("1fr");
+    expect(computed(reveal, "align-self")).toBe("stretch");
+    fireEvent.click(screen.getByRole("button", { name: "Hide recent sessions" }));
+    expect(computed(reveal, "grid-template-rows")).toBe("0fr");
+    await waitFor(() => expect(screen.queryByRole("list", { name: "Recent sessions" })).toBeNull());
+    cleanup();
+
+    await show("upgrades");
+    fireEvent.click(await screen.findByRole("button", { name: "Filter" }));
+    const makers = screen.getByRole("group", { name: "Maker" });
+    expect(makers.closest(".reveal")!.hasAttribute("data-open")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(makers.closest(".reveal")!.hasAttribute("data-open")).toBe(false);
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Maker" })).toBeNull());
+  });
+});
+
 describe("a game's heat", () => {
   // Hot squares and hot readings were the amber Rig keeps for "look at this"; heat has its own orange.
   it("draws what ran hot in heat's orange, and keeps amber for over the limit", async () => {

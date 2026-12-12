@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { GameLibrary } from "@rig/core";
 import { useTempUnit } from "../../state";
+import { Reveal } from "../../components/Reveal";
 import { day, hours, temp, timeRange } from "./words";
 
 /** The latest sittings across every game, tucked behind a button. Each opens its game. */
@@ -14,7 +15,7 @@ export function RecentSessions({ library, onOpen }: { library: GameLibrary; onOp
       <button type="button" className="btn ghost sm" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "Hide recent sessions" : "Show recent sessions"}
       </button>
-      {open && (
+      <Reveal open={open}>
         <ul className="gm-recent" aria-label="Recent sessions">
           {recent.map(({ s, g }) => (
             <li key={`${g.name}-${s.from}`}>
@@ -26,7 +27,7 @@ export function RecentSessions({ library, onOpen }: { library: GameLibrary; onOp
             </li>
           ))}
         </ul>
-      )}
+      </Reveal>
     </div>
   );
 }
