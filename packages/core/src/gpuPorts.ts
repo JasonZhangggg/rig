@@ -5,6 +5,7 @@
 // which of a card's several plugs of that kind. So one screen on a card's one HDMI output is certain; one of
 // two screens on three DisplayPort outputs is "on one of these", never a guess at which.
 import type { DisplayLink } from "./model";
+import { refreshFix, type ActionCall } from "./actions";
 import type { DisplayConnection } from "./telemetry";
 
 export type OutputKind = "hdmi" | "dp" | "usb-c" | "dvi";
@@ -96,12 +97,25 @@ export interface OutputUse {
   screen?: string;
 }
 
+/** A screen on the card: its size and refresh rate now, its fastest, and the change that runs it there when that's worth it. */
+export interface ScreenOn {
+  name: string;
+  width: number; height: number;
+  hz: number;
+  /** Its fastest rate at this size, when Windows says. */
+  maxHz?: number;
+  /** Set when it runs below a rate people notice: the change to its fastest. */
+  fix?: ActionCall;
+  /** "an HDMI": the kind of output it's on, when Rig can't place it on the card's own outputs. */
+  plug?: string;
+}
+
 export interface OutputGroup {
   kind: OutputKind;
   title: string;
   outputs: OutputUse[];
   /** Screens Windows puts on this kind of output on the card. */
-  screens: string[];
+  screens: ScreenOn[];
   /** One plain line on what's known. */
   note: string;
 }
@@ -116,10 +130,13 @@ export interface CardUse {
    * Set when Rig doesn't know the card's own outputs (an unknown card, or one Rig knows only by name and plugs):
    * each screen on the card, with the kind of plug Windows names for it. groups is then empty.
    */
-  screens?: { name: string; /** "2560 × 1440 at 165 Hz" */ detail: string; /** "an HDMI": the kind of output it's on, where Windows names it. */ plug?: string }[];
+  screens?: ScreenOn[];
 }
 
-const screenText = (s: DisplayLink) => `${s.name}, ${s.width} × ${s.height} at ${s.refreshHz} Hz`;
+const screenOn = (d: DisplayLink, plug?: string): ScreenOn => {
+  const fix = refreshFix(d);
+  return { name: d.name, width: d.width, height: d.height, hz: d.refreshHz, ...(d.maxRefreshHz ? { maxHz: d.maxRefreshHz } : {}), ...(fix ? { fix } : {}), ...(plug ? { plug } : {}) };
+};
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
@@ -136,7 +153,7 @@ export function cardUse(p: GpuPorts | undefined, displays: DisplayLink[] | undef
     else onCard.push(d);
   }
   // Without the card's own outputs, only what Windows says about each screen.
-  if (!p?.outputs.length) return { groups: [], elsewhere, screens: onCard.map((d) => ({ name: d.name, detail: `${d.width} × ${d.height} at ${d.refreshHz} Hz`, plug: d.connection && connectionName[d.connection] })) };
+  if (!p?.outputs.length) return { groups: [], elsewhere, screens: onCard.map((d) => screenOn(d, d.connection && connectionName[d.connection])) };
   // With no screen on the card every output is free; with screens but no plug kinds, Rig can't say.
   const anyKnown = !onCard.length || onCard.some((d) => d.connection);
   const groups: OutputGroup[] = [];
@@ -149,7 +166,7 @@ export function cardUse(p: GpuPorts | undefined, displays: DisplayLink[] | undef
       continue;
     }
     const on = onCard.filter((d) => d.connection && kindOf[d.connection] === kind);
-    const screens = on.map(screenText);
+    const screens = on.map((d) => screenOn(d));
     let state: OutputState, note: string, screen: string | undefined;
     if (!on.length) { state = "free"; note = outs.length > 1 ? "All free." : "Free."; }
     else if (outs.length === 1 && on.length === 1) { state = "used"; screen = on[0].name; note = `${on[0].name} is on it.`; }

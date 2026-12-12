@@ -7,6 +7,14 @@ import type { DiffRow } from "./model";
 import fixRules from "./rules/fixes.json";
 import type { AppGpu, SystemFacts } from "./telemetry";
 
+/**
+ * The change that runs a screen at its fastest refresh rate, when it's below it and the faster rate is one people
+ * notice (75 Hz or more). The health check and the card's outputs both offer it from here.
+ */
+export function refreshFix(d: { name: string; refreshHz: number; maxRefreshHz?: number }): ActionCall | undefined {
+  return d.maxRefreshHz && d.maxRefreshHz > d.refreshHz && d.maxRefreshHz >= 75 ? { kind: "display.refreshRate", display: d.name, hz: d.maxRefreshHz } : undefined;
+}
+
 export type ActionCall =
   | { kind: "power.plan"; guid: string }
   | { kind: "startup.app"; name: string; enabled: boolean }

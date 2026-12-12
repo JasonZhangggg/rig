@@ -115,8 +115,6 @@
 .board-key i.is-some::after { box-shadow: inset 0 0 0 1.5px var(--pin-used); background: none; }
 .bu-cell.is-some { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--in-use); background: transparent; }
 .bu-legend i.is-some { box-shadow: inset 0 0 0 1.5px var(--in-use); background: transparent; }
-.gp-screens { grid-template-columns: none; }
-.gp-screens li { display: block; color: var(--text-2); }
 .gp-elsewhere { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 13px; line-height: 1.4; }
 .gp-elsewhere li { display: grid; gap: 2px; }
 .gp-elsewhere b { font-weight: 500; }
@@ -212,3 +210,7 @@
 .gp-meter span { display: block; height: 100%; border-radius: inherit; background: var(--accent, var(--text-2)); transition: width .4s var(--ease-out); }
 .gp-meter span.is-warm { background: var(--hot); }
 .bu-note.is-warm b { color: var(--hot-text); }
+/* A screen on the card: its name, size and rate, and when it can run faster, the rate marked and a way to change it. */
+.gp-screens li { display: grid; gap: 2px; justify-items: start; color: inherit; }
+.gp-screens li.is-slow span b { font-weight: 500; color: var(--hot-text); }
+.gp-screen-fix { min-height: 32px; margin-top: 2px; }
