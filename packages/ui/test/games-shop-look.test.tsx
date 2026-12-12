@@ -153,6 +153,18 @@ describe("Upgrades", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Memory" })).toBeTruthy();
   });
 
+  // On a phone the rail's grey lines are hidden, and with them how many parts were on the list.
+  it("counts the parts on your list beside its name on a phone", async () => {
+    await show("upgrades");
+    fireEvent.click(await rail().findByRole("button", { name: /Memory/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Corsair Vengeance 32 GB (2 × 16 GB) to your list" }));
+    const list = rail().getByRole("button", { name: /Your list/ });
+    const n = within(list).getByText("(1)");
+    expect(computed(n, "display", { width: 390 })).toBe("inline");
+    expect(computed(n, "display", { width: 1440 })).toBe("none");
+    expect(computed(list.querySelector(".shop-rail-have")!, "display", { width: 390 })).toBe("none");
+  });
+
   // On a phone the grey line was cut off at "yours h…", hiding what the part adds.
   it("wraps a part's grey line on a phone rather than cutting it off", async () => {
     await show("upgrades");

@@ -27,6 +27,7 @@
 .shop-rail-l { font-size: 13px; font-weight: 500; line-height: 18px; }
 .shop-rail-have { overflow: hidden; color: var(--text-3); font-size: 12px; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .shop-rail-list { position: relative; margin-top: 9px; }
+.shop-rail-n { display: none; color: var(--text-3); font-weight: 400; }
 .shop-rail-list::before { content: ""; position: absolute; top: -6px; left: 8px; right: 8px; border-top: 1px solid var(--line); }
 .shop-closed { margin: 0; padding: 0 8px; font-size: 12px; line-height: 1.45; }
 
@@ -145,6 +146,7 @@
   .shop-rail-list { margin: 0; }
   .shop-rail-list::before { content: none; }
   .shop-rail-have, .shop-closed { display: none; }
+  .shop-rail-n { display: inline; }
   .shop-q { max-width: none; }
   .shop-q { flex-basis: 100%; margin-right: 0; }
   .shop-sort { margin-left: calc(-1 * var(--hang)); }

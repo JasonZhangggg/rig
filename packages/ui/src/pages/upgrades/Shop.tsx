@@ -170,7 +170,8 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
           </ul>
           {closed.length > 0 && <p className="faint shop-closed">Built into {pc.name}'s board, so not upgradable: {andList(closed.map((s) => (s.key === "memory" && facts.memory.soldered === "likely" ? "memory (most likely)" : closedWord[s.key]!)))}.</p>}
           <button type="button" className="shop-rail-list" aria-current={cat === "list" ? "true" : undefined} tabIndex={cat === "list" || !cat ? 0 : -1} onClick={() => pick("list")}>
-            <span className="shop-rail-l">Your list</span>
+            {/* On a phone the grey line under it is hidden, so the count rides on the name. */}
+            <span className="shop-rail-l">Your list{count > 0 && <span className="shop-rail-n num"> ({count})</span>}</span>
             <span className="shop-rail-have">{count ? `${count} ${count === 1 ? "part" : "parts"}, ${money(total)}` : "Nothing yet"}</span>
           </button>
         </nav>
