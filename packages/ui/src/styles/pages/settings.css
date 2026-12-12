@@ -51,8 +51,6 @@
 @media (pointer: coarse) { .set-control .seg button { height: 44px; } }
 /* On a phone a bare switch is a full finger tall: the button grows around it, the switch itself stays the same. */
 @media (max-width: 760px) { .switch.set-toggle { min-width: 48px; min-height: 44px; justify-content: center; } }
-/* Notifications' line on where alerts show sits under the title, just above its box. */
-.set-body > .notify-note { max-width: 62ch; margin: -14px 0 0; padding: 0; color: var(--text-2); font-size: 15px; line-height: 22px; }
 
 /* A red word for what can't be undone, in a box of its own at the bottom of its section. */
 .btn.ghost.is-danger { color: var(--red-text); }

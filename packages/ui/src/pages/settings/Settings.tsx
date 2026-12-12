@@ -25,6 +25,7 @@ const READ_LINE = 140;
  */
 export function Settings() {
   const word = useMachineWord();
+  const ctx = useActions();
   const shown = useShownSections();
   const ui = useUI();
   const sub = ui.route === "settings" ? ui.sub : null;
@@ -88,11 +89,12 @@ export function Settings() {
       <div className="set-list">
         {shown.map((s) => {
           const a = sectionAnchor(s.id);
+          const line = s.lineOnPage === true ? introOf(s, word) : s.lineOnPage?.(ctx);
           return (
             <section key={s.id} className="set-section" id={a} aria-labelledby={`${a}-h`}>
               <div className="set-top">
                 <h2 id={`${a}-h`} tabIndex={-1}>{s.title}</h2>
-                {s.lineOnPage && <p className="set-intro">{introOf(s, word)}</p>}
+                {line && <p className="set-intro">{line}</p>}
               </div>
               <div className="set-body"><s.Body /></div>
             </section>

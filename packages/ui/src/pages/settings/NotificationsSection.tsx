@@ -7,7 +7,7 @@ export function NotificationsSection() {
   const { client } = useActions();
   const recordingOn = useRecordingNoticeOn();
   return (
-    <NotificationSettings desktop={client.kind === "desktop"}>
+    <NotificationSettings>
       {client.caps.local && (
         <SettingRow id="notify-recording" title="A recording finished" body={`When a recording on this ${word} is done.`}>
           <button type="button" className="switch set-toggle" role="switch" aria-checked={recordingOn} aria-labelledby="notify-recording" onClick={() => setRecordingNotice(!recordingOn)}><i /></button>

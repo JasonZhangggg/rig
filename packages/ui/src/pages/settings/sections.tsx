@@ -3,6 +3,7 @@
 
 import type { ComponentType } from "react";
 import type { Actions } from "../../state";
+import { notifyLine } from "../../components/NotificationSettings";
 import { AboutSection } from "./AboutSection";
 import { AiSection } from "./AiSection";
 import { AccountSection } from "./AccountSection";
@@ -22,8 +23,9 @@ export interface SettingsSectionDef {
   /** One line about the section, for Ctrl K search and a folded section's row. A function gets the machine's noun
    * ("PC" or "laptop"). */
   intro: string | ((word: string) => string);
-  /** Shows the line under the section's heading too: only where it says something the settings under it don't. */
-  lineOnPage?: true;
+  /** Shows the line under the section's heading too: only where it says something the settings under it don't. A
+   * function gives a line of its own for the page, in place of the intro. */
+  lineOnPage?: true | ((ctx: Actions) => string);
   /** Extra words that find this section in Ctrl K search. */
   keywords: string;
   /** Which small label it sits under in the Settings sidebar. */
@@ -46,7 +48,7 @@ export const settingsSections: SettingsSectionDef[] = [
   { id: "ai", title: "AI", group: "prefs", icon: "M10 3.5l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z", intro: "How Rig's AI runs on this device.", keywords: "ai claude mcp api key anthropic claude code claude desktop model assistant chat ask sign in subscription console token", show: ({ host }) => !!host.ai, Body: AiSection },
   { id: "appearance", title: "Appearance", group: "prefs", icon: "M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM10 3v14M10 6.5h5.5M10 10h7M10 13.5h5.5", intro: "Saved on this device.", lineOnPage: true, keywords: "appearance look theme color colour colors color blind colorblind color blindness tell apart chrome graphite walnut ink forest plum page background warm stone mist corners rounded square density compact spacing text size bigger larger font zoom motion animation reduce reset", Body: AppearanceSection },
   { id: "units", title: "Units", group: "prefs", icon: "M8.5 4.5a1.5 1.5 0 0 1 3 0v7.1a3 3 0 1 1-3 0zM10 9v5", intro: "How temperatures show on every screen.", keywords: "units temperature celsius fahrenheit degrees °c °f", Body: UnitsSection },
-  { id: "notifications", title: "Notifications", group: "prefs", icon: "M5.5 13.5V9a4.5 4.5 0 0 1 9 0v4.5l1.5 1.5h-12zM8.5 17.5h3", intro: "Which problems Rig alerts you about on this device.", keywords: "notifications alerts alert notify warnings windows hot temperature fan stopped drive full disk space wearing recording finished logs", Body: NotificationsSection },
+  { id: "notifications", title: "Notifications", group: "prefs", icon: "M5.5 13.5V9a4.5 4.5 0 0 1 9 0v4.5l1.5 1.5h-12zM8.5 17.5h3", intro: "Which problems Rig alerts you about on this device.", lineOnPage: ({ client }) => notifyLine(client.kind === "desktop"), keywords: "notifications alerts alert notify warnings windows hot temperature fan stopped drive full disk space wearing recording finished logs", Body: NotificationsSection },
   { id: "app", title: "App", group: "device", icon: "M3 4.5h14v11H3zM3 8h14M5.5 6.2h.01M7.5 6.2h.01", intro: (word) => `How the Rig app runs on this ${word}.`, keywords: "app startup start with windows launch login autostart", show: ({ host }) => !!host.autostart, Body: AppSection },
   { id: "updates", title: "Updates", group: "device", icon: "M10 3.5v9M6.5 9 10 12.5 13.5 9M4 16.5h12", intro: "Which version of Rig this is, and getting the newest one.", keywords: "update updates upgrade new version newest latest install check release download", show: ({ host }) => !!host.updates, Body: UpdatesSection },
   { id: "account", title: "Account", group: "account", icon: "M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4.5 17a5.5 5.5 0 0 1 11 0", intro: "Who's signed in.", keywords: "account sign in sign out email delete remove", Body: AccountSection },

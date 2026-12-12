@@ -517,7 +517,6 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 .fold[data-closing] { grid-template-rows: 0fr; transition-duration: 180ms; }
 .fold[data-closing] > div { opacity: 0; transition: opacity 100ms ease-out; }
 
-.notify-note { max-width: 58ch; margin: 0; padding: 6px 0 4px; font-size: 13px; }
 
 .warm-mark { display: inline-flex; margin-left: 3px; color: var(--hot); vertical-align: .12em; }
 
