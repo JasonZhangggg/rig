@@ -5,6 +5,7 @@ export * from "./roomForGames";
 export * from "./freeSpace";
 export * from "./actions";
 export * from "./startup";
+export * from "./boot";
 export * from "./change";
 export * from "./screen";
 export * from "./fileEdit";

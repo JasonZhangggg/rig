@@ -683,6 +683,7 @@ export function describePC(ctx: ChatContext): string {
     settings: facts && {
       powerPlans: facts.powerPlans, gameMode: facts.gameMode, visualEffects: facts.visualEffects,
       maxProcessorState: facts.maxProcessorState, startupApps: `${facts.startupApps.length}, named in the startup apps block`,
+      startTimes: facts.boots?.length ? { from: "Windows' own start-up records, newest first, in seconds", starts: facts.boots.slice(0, 5).map((b) => ({ at: at(b.t), total: Math.round(b.ms / 1000), desktop: b.mainMs != null ? Math.round(b.mainMs / 1000) : undefined })) } : undefined,
     },
     hardware: inventory && {
       machine: inventory.machine, cpu: inventory.cpu, gpus: inventory.gpus, memory: inventory.memory,

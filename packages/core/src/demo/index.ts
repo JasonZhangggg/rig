@@ -69,6 +69,7 @@ export function freshSecurity(facts: SystemFacts, now: number): SystemFacts {
   const at = (t: number | undefined) => (t == null ? t : t + by);
   return {
     ...facts,
+    ...(facts.boots ? { boots: facts.boots.map((b) => ({ ...b, t: b.t + by })) } : {}),
     security: {
       ...s, readAt: s.readAt + by,
       updates: s.updates && { ...s.updates, lastInstalledAt: at(s.updates.lastInstalledAt), restartSince: at(s.updates.restartSince) },
