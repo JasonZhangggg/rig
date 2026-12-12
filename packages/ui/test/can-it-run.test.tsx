@@ -126,6 +126,30 @@ describe("can it run a game", () => {
     expect(computed(rows[0], "animation", { width: 1440, reduce: true })).toBeUndefined();
   });
 
+  it("marks where the answer sits between the game's minimum and its recommended", async () => {
+    const rail = () => screen.getByRole("dialog", { name: /./ }).querySelector(".cr-rail")!;
+    const marked = () => rail().querySelector(".on")!;
+    const dialog = await openFromGames();
+    await check(dialog, "Forza Horizon 5");
+    await dialog.findByRole("heading", { name: "Atlas runs Forza Horizon 5 well" }, { timeout: 3000 });
+    expect([...rail().querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Below minimum", "Meets minimum", "Meets recommended"]);
+    expect(marked().textContent).toBe("Meets recommended");
+    expect(computed(marked(), "background", undefined, "::after")).toBe("var(--hi)");
+    // A page with only a minimum has no recommended to reach.
+    await check(dialog, "Counter-Strike 2");
+    await dialog.findByRole("heading", { name: "Atlas meets Counter-Strike 2's minimum" }, { timeout: 3000 });
+    expect(marked().textContent).toBe("Meets minimum");
+    expect(rail().lastElementChild!.textContent).toBe("No recommended listed");
+    cleanup();
+
+    localStorage.setItem("rig.pc", "demo-pebble");
+    const laptop = await openFromGames();
+    await check(laptop, "Microsoft Flight Simulator 2024");
+    await laptop.findByRole("heading", { name: /below Microsoft Flight Simulator 2024's minimum/ }, { timeout: 3000 });
+    expect(marked().textContent).toBe("Below minimum");
+    expect(computed(marked(), "background", undefined, "::after")).toBe("var(--look)");
+  });
+
   it("opens from Ctrl K with the game typed there", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByRole("button", { name: "Slow or loud? Check now" });

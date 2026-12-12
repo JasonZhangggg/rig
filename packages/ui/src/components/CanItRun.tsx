@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AiUnavailable, canItRun, machineWord, type GameRequirements, type HardwareFacts, type PartCheck, type RunAnswer } from "@rig/core";
+import { AiUnavailable, canItRun, machineWord, type GameRequirements, type HardwareFacts, type PartCheck, type RunAnswer, type RunVerdict } from "@rig/core";
 import { useApp, useUI } from "../state";
 import { dateText } from "../dateText";
 import { Row, RowFigure, Rows } from "./Rows";
@@ -117,6 +117,7 @@ function OpenCanItRun({ first }: { first: string }) {
           {look.step === "noai" && block && <AiNeeded block={block} what="look up a game's requirements" ask={`Use Rig to check whether ${pc.name} can run ${look.game}.`} onLeave={close} />}
           {answer && look.step === "done" && (
             <>
+              <VerdictRail verdict={answer.verdict} />
               <Rows label={`How ${pc.name} compares`}>
                 {answer.parts.map((p) => (
                   <Row
@@ -145,6 +146,28 @@ function OpenCanItRun({ first }: { first: string }) {
         </div>
       </div>
     </div>
+  );
+}
+
+const railStops = ["Below minimum", "Meets minimum", "Meets recommended"];
+const railAt: Partial<Record<RunVerdict, number>> = { below: 0, low: 1, meets: 1, well: 2 };
+
+/**
+ * Where the answer sits, from below the game's minimum to its recommended, as three steps on a line with the answer's
+ * marked. The heading says the same in words, so screen readers skip it.
+ */
+function VerdictRail({ verdict }: { verdict: RunVerdict }) {
+  const at = railAt[verdict];
+  if (at === undefined) return null;
+  return (
+    <ol className="cr-rail" aria-hidden="true">
+      {railStops.map((stop, i) => (
+        <li key={stop} className={i !== at ? undefined : i === 0 ? "on look" : "on"}>
+          {/* A page with only a minimum has no recommended to meet. */}
+          {i === 2 && verdict === "meets" ? "No recommended listed" : stop}
+        </li>
+      ))}
+    </ol>
   );
 }
 
