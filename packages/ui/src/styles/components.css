@@ -315,7 +315,10 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .sl-checked span { color: var(--text-2); }
 .sl-checked b { font-weight: 500; text-align: right; }
 .sl-note { font-size: 13px; }
-/* "Can it run a game?": the name field, then the parts in rows. */
+/* "Can it run a game?": the name field, then the parts in rows. The sheet hangs from near the top, as Ask Rig's does,
+   so the field stays put while the answer grows under it. */
+.scrim:has(.cr-sheet) { place-items: start center; padding-top: clamp(20px, 11vh, 120px); }
+.sheet.cr-sheet { max-height: calc(100dvh - clamp(20px, 11vh, 120px) - 20px); }
 .cr-form { display: flex; gap: 8px; align-items: center; }
 .cr-form .input { flex: 1; min-width: 0; }
 .cr-sheet .row-fig b { font-size: 14px; font-weight: 500; }
@@ -325,6 +328,7 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .cr-sheet .sl-note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .cr-lv { display: none; }
 .cr-lv.look { color: var(--look-text); }
+@media (max-width: 760px) { .scrim:has(.cr-sheet) { padding-top: 12px; } .sheet.cr-sheet { max-height: calc(100dvh - 32px); } }
 @media (max-width: 860px) {
   .cr-sheet .row { grid-template-columns: minmax(0, 1fr) auto; }
   .cr-sheet .row-acts { margin-left: 12px; }

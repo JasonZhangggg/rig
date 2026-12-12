@@ -25,7 +25,8 @@ type Look =
   | { step: "none"; game: string }
   /** Rig's AI isn't set up to look it up. */
   | { step: "noai"; game: string }
-  | { step: "error"; message: string };
+  /** `looked` when Rig tried the name and the look-up failed, so the field is marked; not when it can't look from here. */
+  | { step: "error"; message: string; looked: boolean };
 
 function OpenCanItRun({ first }: { first: string }) {
   const { pc, client, set, go, ask } = useApp();
@@ -52,7 +53,7 @@ function OpenCanItRun({ first }: { first: string }) {
     const f = factsNow.current;
     if (!g || !f) return;
     const n = ++run.current;
-    if (!client.gameRequirements) { setLook({ step: "error", message: "Rig can't look up games from here. Ask Rig instead." }); return; }
+    if (!client.gameRequirements) { setLook({ step: "error", message: "Rig can't look up games from here. Ask Rig instead.", looked: false }); return; }
     if (block) { setLook({ step: "noai", game: g }); return; }
     setLook({ step: "looking", game: g });
     try {
@@ -61,7 +62,7 @@ function OpenCanItRun({ first }: { first: string }) {
       setLook(req ? { step: "done", req, answer: canItRun(f, req) } : { step: "none", game: g });
     } catch (e) {
       if (n === run.current && e instanceof AiUnavailable) setLook({ step: "noai", game: g });
-      else if (n === run.current) setLook({ step: "error", message: e instanceof Error ? e.message : "Rig couldn't look the game up just now. Try again in a minute." });
+      else if (n === run.current) setLook({ step: "error", message: e instanceof Error ? e.message : "Rig couldn't look the game up just now. Try again in a minute.", looked: true });
     }
   };
   // A game named where the check was opened is looked up once Rig has the parts.
@@ -81,13 +82,17 @@ function OpenCanItRun({ first }: { first: string }) {
     : look.step === "looking" ? `Reading ${look.game}'s requirements…`
     : look.step === "none" ? `Rig couldn't find ${look.game}'s requirements`
     : look.step === "noai" ? `Rig's AI isn't ready to look up ${look.game}`
+    : look.step === "error" ? "Rig couldn't check that game"
     : answer ? answer.headline
     : `Which game should Rig check on ${pc.name}?`;
   const word = machineWord(pc.kind);
   const sub = facts === null ? `Open Rig on that ${word} once, and it can compare.`
     : look.step === "none" ? "Check the name, or ask Rig to look further."
     : look.step === "error" ? look.message
-    : answer?.sub ?? (look.step === "ask" ? `Rig reads the game's minimum and recommended specs and compares them with this ${word}.` : undefined);
+    // While it reads, the line stays as it was, so the field under it doesn't jump.
+    : answer?.sub ?? (look.step === "ask" || look.step === "looking" ? `Rig reads the game's minimum and recommended specs and compares them with this ${word}.` : undefined);
+  // A name Rig couldn't find or look up marks the field, with what to do next read with it.
+  const invalid = look.step === "none" || (look.step === "error" && look.looked);
   const gameName = look.step === "done" ? look.req.game : look.step === "looking" || look.step === "none" || look.step === "noai" ? look.game : name.trim();
 
   return (
@@ -95,13 +100,14 @@ function OpenCanItRun({ first }: { first: string }) {
       <div className="sheet cr-sheet" role="dialog" aria-modal="true" aria-labelledby="cr-title" aria-busy={look.step === "looking" || facts === undefined}>
         <div className="sheet-head">
           <span className="label">{pc.name}: {CAN_RUN_ASK}</span>
-          <h2 id="cr-title" className="plain-h">{headline}</h2>
-          {sub && <p className="muted">{sub}</p>}
+          <h2 id="cr-title" className="plain-h" aria-live="polite">{headline}</h2>
+          {sub && <p id="cr-sub" className="muted">{sub}</p>}
         </div>
         <div className="sl-body">
           {facts !== null && (
             <form className="cr-form" role="search" onSubmit={(e) => { e.preventDefault(); void check(name); }}>
-              <input ref={field} className="input" type="search" value={name} onChange={(e) => setName(e.target.value)} placeholder="The game's name" aria-label="Game" autoFocus={!first} maxLength={100} />
+              <input ref={field} className="input" type="search" value={name} onChange={(e) => setName(e.target.value)} placeholder="The game's name" aria-label="Game" autoFocus={!first} maxLength={100}
+                aria-invalid={invalid || undefined} aria-describedby={invalid && sub ? "cr-sub" : undefined} />
               <button type="submit" className={`btn sm ${look.step === "noai" ? "ghost" : "primary"}`} disabled={!name.trim() || !facts || look.step === "looking"}>Check</button>
             </form>
           )}

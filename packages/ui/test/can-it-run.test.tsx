@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
+import { computed } from "./cascade";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
@@ -75,6 +76,11 @@ describe("can it run a game", () => {
     const dialog = await openFromGames();
     await check(dialog, "Some Other Game");
     expect(await dialog.findByText(/The demo has requirements for Forza Horizon 5/, undefined, { timeout: 3000 })).toBeTruthy();
+    // A failed look-up says so in the heading, not under a heading still asking which game, and marks the name.
+    expect(dialog.getByRole("heading", { name: "Rig couldn't check that game" })).toBeTruthy();
+    const field = dialog.getByRole("searchbox", { name: "Game" });
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(field.getAttribute("aria-describedby")!)!.textContent).toMatch(/The demo has requirements/);
     cleanup();
 
     const none = new DemoClient();
@@ -82,6 +88,7 @@ describe("can it run a game", () => {
     const d2 = await openFromGames(none);
     await check(d2, "Nothing Game");
     expect(await d2.findByRole("heading", { name: "Rig couldn't find Nothing Game's requirements" })).toBeTruthy();
+    expect(d2.getByRole("searchbox", { name: "Game" }).getAttribute("aria-invalid")).toBe("true");
     fireEvent.click(d2.getByRole("button", { name: "Ask Rig" }));
     expect(await screen.findByText("Can Atlas run Nothing Game? What settings should I use?")).toBeTruthy();
     cleanup();
@@ -91,6 +98,16 @@ describe("can it run a game", () => {
     const d3 = await openFromGames(offline);
     await check(d3, "Forza Horizon 5");
     expect(await d3.findByText("Rig can't look up games from here. Ask Rig instead.")).toBeTruthy();
+    // Nothing wrong with the name there.
+    expect(d3.getByRole("searchbox", { name: "Game" }).getAttribute("aria-invalid")).toBeNull();
+  });
+
+  // The sheet sat in the middle of the window, so the field jumped about 220px each time the answer grew or shrank.
+  it("hangs from near the top of the window, so the field stays put as the answer changes", async () => {
+    await openFromGames();
+    const scrim = screen.getByRole("dialog", { name: /./ }).parentElement!;
+    expect(computed(scrim, "place-items")).toBe("start center");
+    expect(computed(scrim, "padding-top")).toBe("clamp(20px, 11vh, 120px)");
   });
 
   it("opens from Ctrl K with the game typed there", async () => {
