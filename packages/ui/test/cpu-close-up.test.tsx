@@ -42,4 +42,15 @@ describe("The processor's page", { timeout: 15000 }, () => {
     expect(tip.textContent).toMatch(/Busy\s*\d+%/);
     expect(tip.textContent).toMatch(/Clock\s*\d\.\d+ GHz/);
   });
+
+  it("gives each core's heat in the unit picked, on a chip that reads it per core", async () => {
+    localStorage.setItem("rig.pc", "demo-pebble");
+    localStorage.setItem("rig.tempUnit", "f");
+    location.hash = "pc";
+    render(<RigApp client={new DemoClient()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Processor/ }, { timeout: 10000 }));
+    const now = await screen.findByRole("list", { name: "Processor now" }, { timeout: 10000 });
+    const first = within(now).getAllByLabelText(/^(P-)?Core 1:/)[0];
+    expect(first.getAttribute("aria-label")).toMatch(/, \d+°F$/);
+  });
 });

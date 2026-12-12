@@ -1,6 +1,6 @@
 import { useMemo, type CSSProperties } from "react";
 import { cpuLive, type Part } from "@rig/core";
-import { useApp } from "../../state";
+import { useApp, useTemp } from "../../state";
 import { heatLevel } from "../../heat";
 import { useTip } from "../../components/Tip";
 import { Fold } from "../board/BoardUsage";
@@ -16,6 +16,7 @@ export function CpuNow({ part }: { part: Part }) {
   const { pc } = useApp();
   const live = useMemo(() => cpuLive(pc.readings ?? [], { topMhz: part.topMhz }), [pc.readings, part.topMhz]);
   const t = useTip();
+  const temp = useTemp();
   if (!live.cores.length) return null;
   const levels = live.cores.map((c) => (c.temp !== undefined ? heatLevel(c.temp, part.limit) : 0));
   const warm = live.cores.filter((_, i) => levels[i] >= 0.5);
@@ -28,11 +29,11 @@ export function CpuNow({ part }: { part: Part }) {
       <Fold id="cpu-now" title="Cores" count={count} cells={
         <div className="bu-cells cpu-cores">
           {live.cores.map((c, i) => {
-            const words = [c.load !== null ? `${c.load}% busy` : null, c.mhz ? ghz(c.mhz) : null, c.temp !== undefined ? `${c.temp}°C` : null].filter(Boolean).join(", ");
+            const words = [c.load !== null ? `${c.load}% busy` : null, c.mhz ? ghz(c.mhz) : null, c.temp !== undefined ? temp(c.temp) : null].filter(Boolean).join(", ");
             const tip = t.on({ title: c.label, rows: [
               ...(c.load !== null ? [{ name: "Busy", value: `${c.load}%` }] : []),
               ...(c.mhz ? [{ name: "Clock", value: ghz(c.mhz) }] : []),
-              ...(c.temp !== undefined ? [{ name: "Temperature", value: `${c.temp}°C` }] : []),
+              ...(c.temp !== undefined ? [{ name: "Temperature", value: temp(c.temp) }] : []),
             ] });
             return (
               <span key={c.label} tabIndex={0} className={`bu-cell is-static cpu-core${levels[i] >= 0.5 ? " is-warm" : ""}`} style={{ "--load": `${c.load ?? 0}%` } as CSSProperties}
