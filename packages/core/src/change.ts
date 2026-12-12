@@ -656,6 +656,8 @@ export interface StepRpc {
   "screen.look": { params: { app: string; goal: string[] }; reply: ScreenLookReply };
   /** What is due since this PC last restarted after a firmware change: the id of each change and what Windows reads now. Each is answered once. */
   "firmware.after": { params: Record<string, never>; reply: { found: { id: string; says: string }[] } };
+  /** Which of these kept changes moved since Rig made them, by their undo ids. It only reads. Missing on helpers from before it. */
+  "step.drift": { params: { ids: string[] }; reply: { found: { id: string; back: string[]; changed: string[] }[] } };
   /** A read on its own, for a live look: it must check as tier 0, and runs as the person. */
   "command.read": { params: { script: string }; reply: { verdict: Refused } | { printed: string } };
   /** The protections that are off for now and how the last ones ended. Missing on helpers from before them. */

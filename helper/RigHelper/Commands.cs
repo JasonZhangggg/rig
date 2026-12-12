@@ -1,5 +1,6 @@
 // The one approval path for every step the helper runs by nonce: "step.check",
-// "step.preview", "step.apply", "step.undo" and "command.read"
+// "step.preview", "step.apply", "step.undo" and "command.read", and "step.drift",
+// which only reads whether kept changes are still as Rig left them
 // (packages/core/src/change.ts has the shapes). A step is a command
 // (PowerShell) or a native op (NativeSteps.cs). The same four calls under
 // "command." with `{ cmd }` still answer a Rig app from before native ops.
@@ -357,6 +358,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             case "step.undo" or "command.undo": return Undo(Str(p?["id"]) ?? "", p?["force"]?.GetValueKind() == System.Text.Json.JsonValueKind.True);
             case "command.read": return ReadOnly(Str(p?["script"]) ?? "");
             case "firmware.after": return AfterRestart.Report(store);
+            case "step.drift": return Drift(p?["ids"]);
             case "screen.look":
                 return ScreenStep.LookFor(p, TestOnlyNativeOps, op =>
                 {
@@ -987,5 +989,39 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         store.SaveRecord(id, rec);
         AfterRestart.Drop(store, id);
         return new JsonObject { ["outcome"] = "undone", ["printed"] = printed, ["left"] = new JsonArray(left.Select(d => (JsonNode)d).ToArray()) };
+    }
+
+    // ----- Recheck -----
+
+    public const int MaxDriftIds = 200;
+
+    /// After a Windows update: which of these kept command changes have moved since Rig made them. It only reads: nothing
+    /// runs and nothing changes. `back` names each place that is as it was before the change, which is what an update
+    /// putting a setting back looks like; `changed` names each place that is neither as Rig left it nor as it was.
+    JsonObject Drift(JsonNode? ids)
+    {
+        using var person = Person.Find(appPid);
+        var found = new JsonArray();
+        foreach (var id in (ids as JsonArray ?? []).Select(n => n?.ToString() ?? "").Distinct().Take(MaxDriftIds))
+        {
+            if (store.Record(id) is not JsonObject rec || rec["undone"] != null || HelperStep.Stored(rec) is not CommandStep step) continue;
+            if (person.Sid != rec["person"]?.ToString()) continue;
+            var touches = step.Cmd.Touches.ToList();
+            if (rec["before"] is not JsonArray before || rec["after"] is not JsonArray after || before.Count != touches.Count || after.Count != touches.Count) continue;
+            var states = new TouchStates(person, rec["admin"]?.GetValue<bool>() == true);
+            var (back, changed) = (new List<string>(), new List<string>());
+            for (int i = 0; i < touches.Count; i++)
+            {
+                // A place the change didn't move, or one Rig didn't read, says nothing about it now.
+                if (before[i] == null || after[i] == null || TouchStates.SameCore(before[i], after[i])) continue;
+                JsonNode? now;
+                try { now = states.Read(touches[i]); } catch (RigException) { continue; }
+                if (TouchStates.SameCore(now, after[i])) continue;
+                (TouchStates.SameCore(now, before[i]) ? back : changed).Add(TouchStates.Name(touches[i]));
+            }
+            if (back.Count + changed.Count > 0)
+                found.Add(new JsonObject { ["id"] = id, ["back"] = new JsonArray(back.Select(b => (JsonNode)b).ToArray()), ["changed"] = new JsonArray(changed.Select(c => (JsonNode)c).ToArray()) });
+        }
+        return new JsonObject { ["found"] = found };
     }
 }
