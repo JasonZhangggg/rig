@@ -157,6 +157,17 @@ describe("The motherboard on My PC", () => {
     expect(document.querySelector(".board-tip")!.textContent).toMatch(/^Power heatsink\d+°C now$/);
   });
 
+  it("gives the board's heat in the unit picked", async () => {
+    localStorage.setItem("rig.tempUnit", "f");
+    await openBoard();
+    const cells = within(group("Heat")).getAllByRole("button");
+    expect(cells[1].getAttribute("aria-label")).toMatch(/^Power delivery: \d+°F, /);
+    // °F figures for board heat run past 100; the Celsius number would stay under it.
+    expect(Number(/(\d+)°/.exec(cells[1].textContent!)![1])).toBeGreaterThan(100);
+    act(() => board.point!({ id: "vrm-left", x: 100, y: 100 }));
+    expect(document.querySelector(".board-tip")!.textContent).toMatch(/^Power heatsink\d+°F now$/);
+  });
+
   it("names the pin under the pointer on a header", async () => {
     await openBoard();
     const fp = resolveBuild({ board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" } }).board.items.find((i) => i.id === "fp")!;

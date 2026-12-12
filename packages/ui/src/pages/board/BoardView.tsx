@@ -6,7 +6,7 @@ import { LATE_MS, sceneIn } from "../../components/sceneIn";
 import { statusOf } from "../../appearance";
 import { heatLevel } from "../../heat";
 import { tableOf } from "../../themes";
-import { useApp, useAppearance } from "../../state";
+import { useApp, useAppearance, useTemp } from "../../state";
 import { boardStage, useBoardShape } from "./boardStage";
 
 /** Every slot's usage by item id, from the PC's live readings. */
@@ -37,12 +37,12 @@ const unknownWords: Partial<Record<BoardItem["kind"], string>> = {
 };
 
 /** What the pointer is over, in a line or two: the item, what's in it, how warm it runs, and the pin when it's on one. */
-export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC, "parts">, pin?: number, heat: HeatSpot[] = []) {
+export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC, "parts">, pin?: number, heat: HeatSpot[] = [], fmt: (c: number) => string = (c) => `${c}°C`) {
   const lines: string[] = [];
   const warm = heat.find((h) => h.items.includes(item.id));
   if (item.kind === "socket" && pc.parts?.cpu) lines.push(pc.parts.cpu.name);
   else if (use) lines.push(use.what ? use.what : use.state === "unknown" ? unknownWords[item.kind] ?? stateWords.unknown : stateWords[use.state]);
-  if (warm) lines.push(`${warm.temp}°C now`);
+  if (warm) lines.push(`${fmt(warm.temp)} now`);
   let pinLine: string | undefined;
   if (pin !== undefined && item.pins) {
     const n = pinNumber(item, pin);
@@ -63,6 +63,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
   const { pc } = useApp();
   const usage = useUsage(board);
   const heat = useBoardHeat(board);
+  const temp = useTemp();
   const host = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const at = useRef({ x: 0, y: 0 });
@@ -151,7 +152,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
 
   const item = tip ? board.items.find((i) => i.id === tip.id) : undefined;
   const use = item ? usage.flatMap((g) => g.slots).find((s) => s.id === item.id) : undefined;
-  const d = item ? describe(item, use, pc, tip?.pin, heat) : null;
+  const d = item ? describe(item, use, pc, tip?.pin, heat, temp) : null;
   return (
     <div className="board-stage" ref={host} aria-label={`${board.model}, close up`} role="img">
       {d && (

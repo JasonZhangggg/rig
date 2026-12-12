@@ -5,6 +5,7 @@ import { boardStage, useBoardPointed, useBoardShape } from "./boardStage";
 import { useBoardHeat, useUsage } from "./BoardView";
 import { heatLevel } from "../../heat";
 import { useTip, type TipContent } from "../../components/Tip";
+import { useTemp } from "../../state";
 
 const stateName: Record<SlotUse["state"], string> = { used: "in use", free: "free", unknown: "Rig can't see it" };
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
@@ -142,6 +143,7 @@ function warmWords(level: number) {
  */
 function Heat({ heat, pointed }: { heat: HeatSpot[]; pointed: string | null }) {
   const t = useTip();
+  const temp = useTemp();
   const ids = heat.flatMap((h) => h.items);
   const levels = heat.map((h) => heatLevel(h.temp, h.limit));
   const warm = heat.filter((_, i) => levels[i] >= 0.5);
@@ -158,12 +160,12 @@ function Heat({ heat, pointed }: { heat: HeatSpot[]; pointed: string | null }) {
             const show = h.items.length > 0;
             return (
               <button key={h.key} type="button" className={`bu-cell is-heat${levels[i] >= 0.5 ? " is-warm" : ""}${show && h.items.includes(pointed ?? "") ? " is-lit" : ""}`}
-                aria-label={`${h.label}: ${h.temp}°C, ${warmWords(levels[i]).toLowerCase()}.${show ? " Show on the board" : ""}`}
+                aria-label={`${h.label}: ${temp(h.temp)}, ${warmWords(levels[i]).toLowerCase()}.${show ? " Show on the board" : ""}`}
                 onPointerEnter={(e) => { boardStage.hover(h.items); tip.onPointerEnter(e); }} onPointerLeave={(e) => { boardStage.hover(ids); tip.onPointerLeave(e); }}
                 onPointerDown={tip.onPointerDown}
                 onFocus={(e) => { boardStage.hover(h.items); tip.onFocus(e); }} onBlur={() => { boardStage.hover([]); tip.onBlur(); }}
                 onClick={() => { if (show) boardStage.focus(h.items[0]); }}>
-                {h.short} <span className="num">{h.temp}°</span>
+                {h.short} <span className="num">{temp(h.temp, { mark: "degree" })}</span>
               </button>
             );
           })}
