@@ -683,6 +683,18 @@ public sealed class Sentinels(Person person, string work)
         return list;
     }
 
+    static readonly System.Text.RegularExpressions.Regex Turns = new(@"^[ \t]*(?:Disable|Enable)-ScheduledTask -TaskPath '((?:[^']|'')*)' -TaskName '((?:[^']|'')*)'[ \t]*\r?$",
+        System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// The touches the watch lets change: a task only when `script` turns that very task on or off, written the way the task
+    /// shorthand writes it. A task a step only lists, or names some other way, is watched like any other.
+    public static List<Touch> Allowed(IEnumerable<Touch> touches, string? script)
+    {
+        var turned = script == null ? [] : Turns.Matches(script).Select(m => m.Groups[1].Value.Replace("''", "'") + m.Groups[2].Value.Replace("''", "'"))
+            .Where(t => !t.Split('\\').Any(p => p is "." or "..")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return touches.Where(t => t.Kind != "task" || turned.Contains(t.Text)).ToList();
+    }
+
     /// Whether two definitions of a task are the same but for whether it's turned on: the only change a task step may make.
     public static bool OnlyEnabledDiffers(byte[] before, byte[] after)
     {

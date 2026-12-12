@@ -241,3 +241,11 @@ describe("the shorthand vectors", () => {
     }
   });
 });
+
+describe("the task shorthand's paths", () => {
+  it("refuses a folder or name with . or .. in it, which could reach a task Rig keeps on", () => {
+    for (const path of ["\\Microsoft\\Windows\\..\\Windows\\WindowsUpdate\\Scheduled Start", "\\Microsoft\\Windows\\.\\Windows Defender\\Windows Defender Scheduled Scan", "\\Microsoft\\Windows\\Autochk\\.."]) {
+      expect(typeof taskCommand({ path, enabled: false }), path).toBe("string");
+    }
+  });
+});
