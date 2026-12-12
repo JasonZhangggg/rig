@@ -32,6 +32,8 @@ export interface Part {
   limit?: number;
   load?: number;
   clock?: string;
+  /** The processor's top speed, MHz, when Windows says. */
+  topMhz?: number;
   fan?: number;
   /** A laptop's dedicated graphics chip is switched off to save power, so it has no reading now. */
   asleep?: boolean;

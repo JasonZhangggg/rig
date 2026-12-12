@@ -26,6 +26,7 @@ import { BiosSpot } from "./board/BiosSpot";
 import { boardStage, useBoardShape } from "./board/boardStage";
 import { GpuView } from "./gpu/GpuView";
 import { GpuPorts } from "./gpu/GpuPorts";
+import { CpuNow } from "./cpu/CpuNow";
 import { gpuStage, useCard } from "./gpu/gpuStage";
 import { CardModel } from "./gpu/CardPick";
 import { DriveList, drivesLine } from "./drives/StorageMap";
@@ -430,7 +431,7 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
     case "overview":
       if (id === "ram") return <Split stage="part" label="Slots and specs"><MemoryBody part={part} ideas={ideas} /></Split>;
       if (id === "fans") return <Split stage="part" label="Fans"><FansBody part={part} ideas={ideas} /></Split>;
-      if (id === "cpu") return <Split stage="part" label="Specs"><div className="bu"><PartTable label="Specs" rows={specRows(part, id, inUnit)} />{part.soldered && <p className="bu-note">Soldered to the board, so it can't be upgraded.</p>}</div></Split>;
+      if (id === "cpu") return <Split stage="part" label="Cores and specs"><div className="bu"><CpuNow part={part} /><PartTable label="Specs" rows={specRows(part, id, inUnit)} />{part.soldered && <p className="bu-note">Soldered to the board, so it can't be upgraded.</p>}</div></Split>;
       // Until the model is known the card opens on "Rig can't see your power supply" (or case): a label over it would say it twice.
       return <Split stage="part" label={modelUnset(part) ? null : id === "psu" ? "Power supply" : "Case"}><ModelBody id={id} part={part} onTab={onTab} /></Split>;
     default: return <>{id === "ssd" && !pc.drives?.length && <Space />}<Specs part={part} id={id} /></>;

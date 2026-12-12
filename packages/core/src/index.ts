@@ -62,6 +62,7 @@ export * from "./boardPlan";
 export * from "./rearPanel";
 export * from "./biosSpot";
 export * from "./cardLive";
+export * from "./cpuLive";
 export * from "./gpuPorts";
 export * from "./cables";
 export * from "./recorded";
