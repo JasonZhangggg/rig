@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { plugPinout, type CardUse, type GpuPorts, type OutputUse } from "@rig/core";
-import { createGpuScene, type GpuHover, type GpuScene } from "../../gpuScene";
+import type { GpuHover, GpuScene } from "../../gpuScene";
 import { statusOf } from "../../appearance";
 import { useAppearance } from "../../state";
 import { gpuStage, useCard } from "./gpuStage";
@@ -62,29 +62,40 @@ export function GpuView({ intro = false }: { intro?: boolean }) {
   const shape = c?.shape;
   useEffect(() => {
     if (!shape) return;
-    let s: GpuScene;
-    try {
-      // A card Rig doesn't know is drawn without outputs or plugs, rather than with a guess at them.
-      s = createGpuScene(host.current!, shape, shape.ports ?? { outputs: [], power: [], from: "", exact: false }, {
-        accent,
-        intro: introRef.current,
-        onHover: (h: GpuHover | null) => {
-          gpuStage.pointed(h?.id ?? null);
-          if (!h) { setTip(null); return; }
-          at.current = { x: h.x, y: h.y };
-          placeTip();
-          setTip((t) => (t && t.id === h.id && t.pin === h.pin ? t : { id: h.id, pin: h.pin }));
-        },
-      });
-    } catch {
-      setNo3d(true);
-      return;
-    }
-    introRef.current = false;
-    s.setUsage(marksRef.current);
-    sceneRef.current = s;
-    gpuStage.attach(s);
-    return () => { sceneRef.current = null; gpuStage.attach(null); gpuStage.pointed(null); s.dispose(); };
+    let s: GpuScene | null = null, gone = false;
+    // The card's code comes on its own, after the page: the page's words don't wait for it. The card fades itself in
+    // once its shaders are ready (gpuScene.ts).
+    void import("../../gpuScene").then(({ createGpuScene }) => {
+      const el = host.current;
+      if (gone || !el) return;
+      let made: GpuScene;
+      try {
+        // A card Rig doesn't know is drawn without outputs or plugs, rather than with a guess at them.
+        made = createGpuScene(el, shape, shape.ports ?? { outputs: [], power: [], from: "", exact: false }, {
+          accent,
+          intro: introRef.current,
+          onHover: (h: GpuHover | null) => {
+            gpuStage.pointed(h?.id ?? null);
+            if (!h) { setTip(null); return; }
+            at.current = { x: h.x, y: h.y };
+            placeTip();
+            setTip((t) => (t && t.id === h.id && t.pin === h.pin ? t : { id: h.id, pin: h.pin }));
+          },
+        });
+      } catch {
+        setNo3d(true);
+        return;
+      }
+      introRef.current = false;
+      made.setUsage(marksRef.current);
+      s = sceneRef.current = made;
+      gpuStage.attach(made);
+    }, () => { if (!gone) setNo3d(true); });
+    return () => {
+      gone = true;
+      if (!s) return;
+      sceneRef.current = null; gpuStage.attach(null); gpuStage.pointed(null); s.dispose();
+    };
   }, [shape, accent]);
 
   function placeTip() {

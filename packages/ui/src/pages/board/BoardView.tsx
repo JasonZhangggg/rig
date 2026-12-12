@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { boardUsage, type BoardItem, type BoardShape, type PC, type SlotUse } from "@rig/core";
-import { createBoardScene, pinGroups, pinNumber, type BoardHover, type BoardScene } from "../../boardScene";
+import { boardUsage, pinNumber, type BoardItem, type BoardShape, type PC, type SlotUse } from "@rig/core";
+import type { BoardHover, BoardScene } from "../../boardScene";
+import { pinGroups } from "../../boardPins";
+import { LATE_MS, sceneIn } from "../../components/sceneIn";
 import { statusOf } from "../../appearance";
 import { tableOf } from "../../themes";
 import { useApp, useAppearance } from "../../state";
@@ -78,29 +80,41 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
       at.current = { x: h.x, y: h.y };
       placeTip();
     };
-    let s: ReturnType<typeof createBoardScene>;
-    try {
-      s = createBoardScene(host.current!, board, {
-        accent,
-        table: { top: table.split(" ")[0], edge: table.split(" ")[1] },
-        intro: introRef.current,
-        landmarks: false,
-        onHover: (h) => {
-          boardStage.pointed(h?.id ?? null);
-          if (!h) { setTip(null); return; }
-          place(h);
-          setTip((t) => (t && t.id === h.id && t.pin === h.pin ? t : { id: h.id, pin: h.pin }));
-        },
-      });
-    } catch {
-      setNo3d(true); // no WebGL: the Slots tab still reads fine
-      return;
-    }
-    introRef.current = false;
-    s.setUsage(marksRef.current);
-    sceneRef.current = s;
-    boardStage.attach(s);
-    return () => { sceneRef.current = null; boardStage.attach(null); boardStage.pointed(null); s.dispose(); };
+    let s: BoardScene | null = null, gone = false;
+    const asked = performance.now();
+    // The board's code comes on its own, after the page: the page's words don't wait for it.
+    void import("../../boardScene").then(({ createBoardScene }) => {
+      const el = host.current;
+      if (gone || !el) return;
+      let made: BoardScene;
+      try {
+        made = createBoardScene(el, board, {
+          accent,
+          table: { top: table.split(" ")[0], edge: table.split(" ")[1] },
+          intro: introRef.current,
+          landmarks: false,
+          onHover: (h) => {
+            boardStage.pointed(h?.id ?? null);
+            if (!h) { setTip(null); return; }
+            place(h);
+            setTip((t) => (t && t.id === h.id && t.pin === h.pin ? t : { id: h.id, pin: h.pin }));
+          },
+        });
+      } catch {
+        setNo3d(true); // no WebGL: the Slots tab still reads fine
+        return;
+      }
+      introRef.current = false;
+      made.setUsage(marksRef.current);
+      s = sceneRef.current = made;
+      boardStage.attach(made);
+      if (performance.now() - asked > LATE_MS) sceneIn(el);
+    }, () => { if (!gone) setNo3d(true); });
+    return () => {
+      gone = true;
+      if (!s) return;
+      sceneRef.current = null; boardStage.attach(null); boardStage.pointed(null); s.dispose();
+    };
   }, [board, accent, table]);
 
   // Beside the pointer, flipped to its left where it would run under the pin map or off the view.

@@ -1,6 +1,6 @@
 // The graphics card on My PC: a close-up card you can move around and point at, and a Ports tab that says
 // which screen is on which kind of output, and where Windows can't say which.
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import type { GpuHover } from "../src/gpuScene";
@@ -24,6 +24,8 @@ vi.mock("../src/gpuScene", async (real) => ({
 }));
 
 const { RigApp } = await import("../src/App");
+// The card's 3D code comes after its page; loaded here once, it isn't the slow part of the first test that waits for it.
+await import("../src/gpuScene");
 const { gpus } = await import("@rig/core");
 
 // A card Rig can name from Windows' subsystem ids: MSI's Ventus 2X, one HDMI and three DisplayPort outputs. The id is
@@ -118,7 +120,8 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(rename).toHaveBeenCalledWith("demo-atlas", { picks: { gpu: "unsure:RTX 4070 SUPER" } });
     await openPorts();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(card.ports).toEqual({ outputs: [], power: [], from: "", exact: false });
+    // The card's 3D code arrives after the page.
+    await waitFor(() => expect(card.ports).toEqual({ outputs: [], power: [], from: "", exact: false }));
     expect(screen.queryByRole("heading", { name: "HDMI" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Show on the card/ })).toBeNull();
     const screens = group("Screens");

@@ -16,6 +16,7 @@ vi.mock("../src/styles/index.css", () => ({}));
 
 const { N } = await import("../src/components/Lede");
 const { RigApp } = await import("../src/App");
+const { getStage } = await import("../src/components/Stage");
 
 const styles = join(__dirname, "../src/styles");
 /** What a stylesheet's last plain rule for a selector sets a property to, as the page would apply it. */
@@ -84,8 +85,10 @@ describe("A part's address this PC doesn't have", () => {
     await act(async () => {});
     expect(location.hash).toBe("#pc");
     expect(history.length).toBe(steps);
-    // The 3D view is told to show the whole PC, not whatever part it showed alone before.
-    expect(picks.at(-1)).toBeNull();
+    // The 3D view is told to show the whole PC, not whatever part it showed alone before. Its code arrives after the
+    // page, and it shows what it was last asked.
+    await act(() => getStage().ready);
+    expect(picks.at(-1) ?? null).toBeNull();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Atlas");
   });
 });

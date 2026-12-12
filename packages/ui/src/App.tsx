@@ -187,8 +187,10 @@ function SceneFeed() {
     const onPC = ui.route === "pc";
     scene.setExploded(onPC && ui.exploded);
   }, [ui.route, ui.exploded, scene]);
+  // A part this PC doesn't have (a link from another PC) isn't picked: the view would let go of it as if it were closed,
+  // a step back that Back would return to. My PC opens the parts list in its place.
   useEffect(() => {
-    if (ui.route === "pc" && ui.selected) scene.select(ui.selected);
+    if (ui.route === "pc" && ui.selected && pc.parts?.[ui.selected]) scene.select(ui.selected);
     else if (ui.route !== "pc") scene.select(null);
   }, [ui.route, pc.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
