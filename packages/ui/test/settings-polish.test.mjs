@@ -147,3 +147,13 @@ describe("sign-in's answers", () => {
     expect(keyframes("pages/signin.css", "signin-land")).toEqual(["opacity", "transform"]);
   });
 });
+
+describe("the account menu", () => {
+  // "Settings  Ctrl ," was grey words pushed against the menu's edge, while Search's Ctrl K beside it is a key chip.
+  it("shows Settings' shortcut in the same key chip as Search's", () => {
+    const keys = rule("components.css", ".sh-keys");
+    const search = rule("shell.css", ".fp-search kbd");
+    for (const p of ["height", "border-radius", "background", "font"]) expect(keys[p], p).toBe(search[p]);
+    expect(keys.border).toMatch(/1px solid var\(--line\)/);
+  });
+});
