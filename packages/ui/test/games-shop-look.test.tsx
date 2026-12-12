@@ -37,6 +37,34 @@ describe("Games", () => {
   });
 });
 
+describe("Games' list", () => {
+  // Picking Hottest reshuffled the games in one frame, and the hours bars snapped to their lengths.
+  it("slides each game to its new place for an order picked with the pointer, and grows the hours bars", async () => {
+    const animate = vi.fn();
+    const top = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetTop")!;
+    Object.defineProperty(HTMLElement.prototype, "offsetTop", { configurable: true, get(this: HTMLElement) { return [...(this.parentElement?.children ?? [])].indexOf(this) * 56; } });
+    Object.assign(HTMLElement.prototype, { animate });
+    try {
+      await show("games");
+      const list = await screen.findByRole("list", { name: "Games" });
+      const bar = list.querySelector(".gm-hours .bar i")!;
+      expect(computed(bar, "width")).toBe("var(--w)");
+      expect(computed(bar, "transition")).toBe("width 320ms var(--ease-out)");
+      fireEvent.click(screen.getByRole("button", { name: "Hottest" }), { detail: 1 });
+      const moved = animate.mock.calls.map(([frames]) => frames[0].transform);
+      expect(moved.length).toBeGreaterThan(0);
+      expect(moved.every((t: string) => /^translateY\(-?\d+px\)$/.test(t))).toBe(true);
+      // From the keyboard the rows are just in their new places.
+      animate.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: "Most played" }), { detail: 0 });
+      expect(animate).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, "offsetTop", top);
+      delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    }
+  });
+});
+
 describe("Games' rows", () => {
   // A game's row, a recent session and a session's squares lit at once under the mouse while every other list eased.
   it("ease their fill under a mouse, and not under a finger", async () => {

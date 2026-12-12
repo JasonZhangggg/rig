@@ -18,7 +18,9 @@
 .gm-tuned { color: var(--text-2); font-weight: 500; }
 .gm-hours { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 10px; font-size: 13px; }
 .gm-hours .bar { height: 6px; }
-.gm-hours .bar i { background: var(--data-quiet); }
+/* A game's hours grow in from nothing when the list first shows, and to their new length for the other range. */
+.gm-hours .bar i { width: var(--w); background: var(--data-quiet); transition: width 320ms var(--ease-out); }
+@starting-style { .gm-hours .bar i { width: 0; } }
 .gm-hours .bar.top i { background: var(--hi); }
 .gm-hours .num { text-align: right; }
 @media (hover: hover) and (pointer: fine) {
