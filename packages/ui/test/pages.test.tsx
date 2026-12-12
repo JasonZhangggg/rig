@@ -1,9 +1,9 @@
 // Changes, Upgrades, Games, History and My PC: what each leads with, what waits behind a button,
 // and what each says when there's little or nothing to show yet.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Inventory, PC, Upgrade } from "@rig/core";
-import { DemoClient } from "@rig/core/demo";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import type { Change, Inventory, PC, Upgrade } from "@rig/core";
+import { DemoClient, demoApply, demoCards } from "@rig/core/demo";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -56,6 +56,35 @@ describe("Changes", () => {
 
     fireEvent.click(within(waiting).getAllByRole("button", { name: /^Review:/ })[0]);
     expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
+  it("says when a Windows update put a change back, and makes it again only from a new card", async () => {
+    const pace = DemoClient.pace;
+    DemoClient.pace = 0;
+    onTestFinished(() => { DemoClient.pace = pace; });
+    const client = new DemoClient();
+    const card = demoCards.find((c) => c.key === "registry")!;
+    const reply = demoApply(card);
+    if (reply.outcome !== "applied") throw new Error("the demo card should apply");
+    const pcs = (client as unknown as { pcs: Record<string, { changes: Change[] }> }).pcs;
+    const at = new Date(Date.now() - 20 * 864e5).toISOString();
+    pcs["demo-atlas"].changes.push({
+      id: "kept", machineId: "demo-atlas", at, title: card.title, by: "you", status: "applied", why: "", result: "", diff: [], tier: 2,
+      applied: [{ step: { kind: "command", cmd: card.cmd }, undo: reply.undo, rows: [] }],
+      drift: { at: new Date(Date.now() - 864e5).toISOString(), build: "26100.2894", steps: [{ undoId: reply.undo.id, back: ["ShowSecondsInSystemClock"], changed: [] }] },
+    } as Change);
+    await show("changes", client);
+    const row = (await screen.findByText(card.title)).closest("li")!;
+    expect(within(row).getByText(/^By you\. After a Windows update, this is back to how it was before your change\. Open it to make it again\.$/)).toBeTruthy();
+    fireEvent.click(within(row).getByRole("button", { name: `Details: ${card.title}` }));
+    fireEvent.click(within(row).getByRole("button", { name: "Make it again" }));
+    // Nothing runs until Rig reads the settings now and the person applies.
+    fireEvent.click(await within(row).findByRole("button", { name: "Read current settings" }));
+    fireEvent.click(await within(row).findByRole("button", { name: "Show what runs" }));
+    const apply = within(row).getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    fireEvent.click(apply);
+    expect(await screen.findByText("You made it again after the update.")).toBeTruthy();
   });
 
   // A setting worth knowing about was marked as a problem on Changes, and as worth knowing on Home.
