@@ -34,7 +34,9 @@ const inAt = (m: number) => (m === 0 ? `in its first ${SQUARE_MIN} minutes` : `a
 export function heatHeadline(game: string, trend: HeatTrend, subject: TempSubject, hot: string): { text: string; hot: boolean } {
   const part = partName(subject);
   const { story } = trend;
-  if (story.kind === "cool") return { text: `The ${part} stayed cool`, hot: false };
+  // "Cool" only for a game that never got warm; one that ran warm says how far it stayed from hot.
+  const peak = Math.max(-Infinity, ...trend.sessions.map((s) => s.peak ?? -Infinity));
+  if (story.kind === "cool") return { text: peak < trend.bands.warm ? `The ${part} stayed cool` : `The ${part} stayed under ${hot}`, hot: false };
   if (story.kind === "same") return { text: `The ${part} gets hot ${inAt(story.hotAfter)}`, hot: false };
   if (story.kind === "latest") return { text: story.now.hotAfter == null ? `Last time the ${part} stayed under ${hot}` : `Last time the ${part} got hot ${inAt(story.now.hotAfter)}`, hot: false };
   return story.kind === "sooner" ? { text: `${game} gets hot sooner`, hot: true } : { text: `${game} takes longer to get hot`, hot: false };
