@@ -213,4 +213,4 @@
 /* A screen on the card: its name, size and rate, and when it can run faster, the rate marked and a way to change it. */
 .gp-screens li { display: grid; gap: 2px; justify-items: start; color: inherit; }
 .gp-screens li.is-slow span b { font-weight: 500; color: var(--hot-text); }
-.gp-screen-fix { min-height: 32px; margin-top: 2px; }
+.gp-screen-fix { margin-top: 6px; }
