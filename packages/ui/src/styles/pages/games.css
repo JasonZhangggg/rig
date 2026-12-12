@@ -136,6 +136,13 @@
   .hq { border-radius: 2px; }
 }
 
+/* Settings to try: the frame rate now in quiet grey and tuned in the highlight, so the two read apart in light and
+   dark; the names keep to one line, "Worst moments" included. */
+.game .bar i { background: var(--data-quiet); }
+.game .bar.tuned i { background: var(--hi); }
+.game .bar-row { grid-template-columns: 96px minmax(0, 1fr) 56px; }
+.game .bar-row > :first-child { white-space: nowrap; }
+
 /* A game's two frame rate bars, one Tab stop for their one card. */
 .bars-pair { display: flex; flex-direction: column; gap: 10px; border-radius: 4px; }
 .bars-pair:focus { outline: none; }

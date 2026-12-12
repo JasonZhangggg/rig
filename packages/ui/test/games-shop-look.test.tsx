@@ -37,6 +37,19 @@ describe("Games", () => {
   });
 });
 
+describe("a game's settings to try", () => {
+  // In dark both frame rate bars were the same grey, and "Worst moments" broke onto two lines.
+  it("draws now and tuned in two colours, the tuned one in the highlight, with each name on one line", async () => {
+    await show("games/cyberpunk-2077");
+    const card = (await screen.findByRole("heading", { name: "Settings to try" }, { timeout: 3000 })).closest(".card")!;
+    const [now, tuned] = [...card.querySelectorAll(".bar i")];
+    expect(computed(tuned, "background")).toBe("var(--hi)");
+    expect(computed(now, "background")).not.toBe(computed(tuned, "background"));
+    const worst = within(card as HTMLElement).getByText("Worst moments");
+    expect(computed(worst, "white-space")).toBe("nowrap");
+  });
+});
+
 describe("a part's Upgrade tab", () => {
   // "See parts that fit" stretched across the whole tab, its words floating in the middle of the page.
   it("puts See parts that fit on one line with Ask what to buy, both at the left edge", async () => {
