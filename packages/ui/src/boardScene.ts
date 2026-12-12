@@ -257,11 +257,14 @@ export function createBoardScene(
     // A tall part (a heatsink, the chipset's cover) hides a glow on the board's face, and a glow added over its pale
     // metal washes out to white, so it takes a solid outline around its top edge instead.
     if (n.item.kind === "heatsink" || n.item.kind === "chipset") {
-      const pad = 0.008, t = 0.012, r = 0.012;
+      const pad = 0.02, t = 0.028, r = 0.03;
       const frame = rounded(w + pad * 2, h + pad * 2, r) as THREE.Shape;
       frame.holes.push(rounded(w + pad * 2 - t * 2, h + pad * 2 - t * 2, r - t, new THREE.Path()));
       const ring = new THREE.Mesh(new THREE.ShapeGeometry(frame, 6), new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: Math.min(1, opacity + 0.35), depthWrite: false, toneMapped: false }));
-      ring.position.z = n.top + 0.002;
+      // A light tint over its top too, so the whole part reads as lit and not only its edge.
+      const tint = new THREE.Mesh(new THREE.ShapeGeometry(rounded(w + pad * 2 - t * 2, h + pad * 2 - t * 2, r - t) as THREE.Shape, 6), new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: opacity * 0.4, depthWrite: false, toneMapped: false }));
+      ring.add(tint);
+      ring.position.z = n.top + 0.008;
       ring.renderOrder = 2;
       n.group.add(ring);
       return ring;
@@ -344,7 +347,10 @@ export function createBoardScene(
   // A softer glow than a pick, and the pin under the pointer stands up a little.
   let hoverHalos: THREE.Mesh[] = [], hoverKey = "";
   let hoverPin: PinAt | null = null;
-  function freeMesh(h: THREE.Mesh) { h.removeFromParent(); h.geometry.dispose(); (h.material as THREE.Material).dispose(); }
+  function freeMesh(h: THREE.Mesh) {
+    h.removeFromParent();
+    h.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
+  }
   function hover(ids: string[]) {
     const key = ids.join("|");
     if (key === hoverKey) return;
