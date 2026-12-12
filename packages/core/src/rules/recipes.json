@@ -5,6 +5,7 @@
     "`params`: each one either `values` (a list of words) or `min` and `max` (a whole number in that range, inclusive). `does`: Rig's sentence for the card, by the value of the recipe's one param, or one sentence for a number. `takesEffect`: now, sign out, restart, or app restart (with `app`, the app to close and open again).",
     "`registry` and `policy` entries take `value` (a map from the param's words to the value written) or `from` (the param whose number is written). `service` takes `startType` the same way.",
     "`sets`: a few recipe steps that go on one card together, for a wish like fewer background apps; each step is a recipe and value from the list.",
+    "`tasks`: Windows' own scheduled tasks Rig knows are fine to turn off, each with what stops; the chat checks one is on the PC before proposing a task step for it.",
     "Only settings that Windows reads from the registry as written. Settings that take effect only through a Windows call (mouse acceleration through SystemParametersInfo, HDR through the display API) are left out until Rig has a native step for them. Each recipe has a vector in vectors.json for each value."
   ],
   "recipes": [
@@ -218,5 +219,14 @@
       "id": "privacy", "title": "Send Microsoft less", "when": "the person wants more privacy: Windows sending less data, fewer ads, tips and suggestions",
       "steps": [{"id": "diagnosticData", "params": {"level": "required"}}, {"id": "advertisingId", "params": {"state": "off"}}, {"id": "tailoredExperiences", "params": {"state": "off"}}, {"id": "activityHistory", "params": {"state": "off"}}, {"id": "feedbackPrompts", "params": {"state": "off"}}, {"id": "windowsSuggestions", "params": {"state": "off"}}]
     }
+  ],
+  "tasks": [
+    {"path": "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser", "what": "Checks your apps against Windows upgrades and sends the results to Microsoft. It can keep the disk and processor busy for minutes."},
+    {"path": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\Consolidator", "what": "Sends Microsoft data about how you use Windows, for its Customer Experience Improvement Program."},
+    {"path": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\UsbCeip", "what": "Sends Microsoft data about the USB devices you plug in."},
+    {"path": "\\Microsoft\\Windows\\Autochk\\Proxy", "what": "Sends Microsoft data from the disk check Windows runs at start-up."},
+    {"path": "\\Microsoft\\Windows\\DiskDiagnostic\\Microsoft-Windows-DiskDiagnosticDataCollector", "what": "Collects data about your disks for Microsoft's diagnostics."},
+    {"path": "\\Microsoft\\Windows\\Feedback\\Siuf\\DmClient", "what": "Sends Microsoft the feedback data Windows collects."},
+    {"path": "\\Microsoft\\Windows\\Feedback\\Siuf\\DmClientOnScenarioDownload", "what": "Downloads Microsoft's feedback surveys to show you."}
   ]
 }
