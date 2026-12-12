@@ -253,11 +253,23 @@ export function createBoardScene(
   }
 
   function makeHalo(n: BoardNode, opacity: number) {
-    const w = n.item.w / 100, h = n.item.h / 100, pad = Math.max(0.035, Math.min(w, h) * 0.25);
+    const w = n.item.w / 100, h = n.item.h / 100;
+    // A tall part (a heatsink, the chipset's cover) hides a glow on the board's face, and a glow added over its pale
+    // metal washes out to white, so it takes a solid outline around its top edge instead.
+    if (n.item.kind === "heatsink" || n.item.kind === "chipset") {
+      const pad = 0.008, t = 0.012, r = 0.012;
+      const frame = rounded(w + pad * 2, h + pad * 2, r) as THREE.Shape;
+      frame.holes.push(rounded(w + pad * 2 - t * 2, h + pad * 2 - t * 2, r - t, new THREE.Path()));
+      const ring = new THREE.Mesh(new THREE.ShapeGeometry(frame, 6), new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: Math.min(1, opacity + 0.35), depthWrite: false, toneMapped: false }));
+      ring.position.z = n.top + 0.002;
+      ring.renderOrder = 2;
+      n.group.add(ring);
+      return ring;
+    }
+    const pad = Math.max(0.035, Math.min(w, h) * 0.25);
     const m = new THREE.MeshBasicMaterial({ map: glowTex(), color: accent, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
     const halo = new THREE.Mesh(new THREE.PlaneGeometry((w + pad * 2) * 1.4, (h + pad * 2) * 1.4), m);
-    // On the board's face, under a slot; on top of a tall part (a heatsink, the chipset's cover), where its body would hide it.
-    halo.position.z = n.item.kind === "heatsink" || n.item.kind === "chipset" ? n.top + 0.002 : 0.0015;
+    halo.position.z = 0.0015;
     halo.renderOrder = 1;
     n.group.add(halo);
     return halo;
