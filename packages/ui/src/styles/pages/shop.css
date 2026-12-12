@@ -100,6 +100,11 @@
 .shop-hist { margin: 14px 0 0; color: var(--text-2); }
 .shop-hist figcaption { margin-top: 4px; font-size: 12px; }
 .shop-hist-dot { fill: var(--surface); stroke: currentColor; stroke-width: 1.6; }
+/* The line's lowest week ringed, and this week's price at its end, so the low and now read without the pointer. */
+.shop-hist-plot { display: flex; align-items: center; gap: 8px; }
+.shop-hist-plot svg { display: block; width: min(100%, 240px); height: auto; min-width: 0; }
+.shop-hist-low { fill: var(--surface); stroke: var(--hi); stroke-width: 1.6; }
+.shop-hist-now { color: var(--text); font-size: 12px; font-weight: 600; }
 .shop-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .shop-hidden, .shop-all { justify-self: start; font-size: 13px; }
 .shop-photo { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-sm); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-3); overflow: hidden; }

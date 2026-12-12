@@ -546,13 +546,14 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
 /** Twelve weeks of the lowest price as a line, with the low and high named. */
 function PriceHistory({ points, demo }: { points: number[]; demo: boolean }) {
   const lo = Math.min(...points), hi = Math.max(...points);
-  const w = 160, h = 36, pad = 3;
+  const w = 240, h = 40, pad = 4;
   const x = (i: number) => pad + (i / (points.length - 1)) * (w - pad * 2);
   const y = (v: number) => (hi === lo ? h / 2 : pad + (1 - (v - lo) / (hi - lo)) * (h - pad * 2));
   const d = points.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
   const now = points[points.length - 1];
   const words = `Lowest price over 12 weeks${demo ? " (demo)" : ""}: low ${money(lo)}, high ${money(hi)}, ${money(now)} now.`;
   const last = points.length - 1;
+  const low = points.lastIndexOf(lo);
   const scrub = useScrub({
     n: points.length, x, w,
     tip: (i) => ({
@@ -564,12 +565,16 @@ function PriceHistory({ points, demo }: { points: number[]; demo: boolean }) {
   const s = scrub.i;
   return (
     <figure className="shop-hist">
-      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={words} {...scrub.svgProps}>
-        {s != null && <line className="scrub-line" x1={x(s)} x2={x(s)} y1={0} y2={h} />}
-        <path d={d} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
-        <circle cx={x(last)} cy={y(now)} r="2.6" fill="currentColor" />
-        {s != null && <circle className="shop-hist-dot" cx={x(s)} cy={y(points[s])} r="3.2" />}
-      </svg>
+      <div className="shop-hist-plot">
+        <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={words} {...scrub.svgProps}>
+          {s != null && <line className="scrub-line" x1={x(s)} x2={x(s)} y1={0} y2={h} />}
+          <path d={d} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+          {low !== last && hi > lo && <circle className="shop-hist-low" cx={x(low)} cy={y(lo)} r="3" />}
+          <circle cx={x(last)} cy={y(now)} r="2.6" fill="currentColor" />
+          {s != null && <circle className="shop-hist-dot" cx={x(s)} cy={y(points[s])} r="3.2" />}
+        </svg>
+        <b className="shop-hist-now num" aria-hidden="true">{money(now)}</b>
+      </div>
       {scrub.node}
       <figcaption className="faint">12 weeks: low {money(lo)}, high {money(hi)}{now === lo ? ". Lowest it's been." : ""}</figcaption>
     </figure>

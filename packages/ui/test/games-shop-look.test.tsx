@@ -365,6 +365,25 @@ describe("Upgrades", () => {
     expect(computed(wait.querySelector(".shop-wait-rail")!, "display", { width: 390 })).toBe("none");
   });
 
+  // A part's price line was a 160px squiggle: the low and this week's price showed only under the pointer.
+  it("rings the lowest week on a part's price line and puts this week's price at its end", async () => {
+    await show("upgrades");
+    fireEvent.click(await rail().findByRole("button", { name: /Memory/ }));
+    const toggle = screen.getByRole("button", { name: "Add Corsair Vengeance 32 GB (2 × 16 GB) to your list" }).closest("li")!.querySelector<HTMLElement>(".shop-row-main")!;
+    fireEvent.click(toggle);
+    const chart = within(document.getElementById(toggle.getAttribute("aria-controls")!)!).getByRole("img", { name: /^Lowest price over 12 weeks/ });
+    const [, lo, now] = chart.getAttribute("aria-label")!.match(/low (\$\d+), high \$\d+, (\$\d+) now/)!;
+    const plot = chart.parentElement!;
+    expect(plot.querySelector(".shop-hist-now")!.textContent).toBe(now);
+    expect(lo).not.toBe(now);
+    const ring = chart.querySelector(".shop-hist-low")!;
+    expect(computed(ring, "stroke")).toBe("var(--hi)");
+    // The ring sits at the line's lowest point: nothing on the line is drawn below it.
+    const ys = chart.querySelector("path")!.getAttribute("d")!.match(/[ML][\d.]+ ([\d.]+)/g)!.map((p) => +p.split(" ")[1]);
+    expect(+ring.getAttribute("cy")!).toBeCloseTo(Math.max(...ys), 0);
+    expect(computed(chart, "width")).toBe("min(100%, 240px)");
+  });
+
   // On a phone the grey line was cut off at "yours h…", hiding what the part adds.
   it("wraps a part's grey line on a phone rather than cutting it off", async () => {
     await show("upgrades");
