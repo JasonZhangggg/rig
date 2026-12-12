@@ -12,6 +12,7 @@ import { dateText } from "../../dateText";
 import { useScrub } from "../../components/Tip";
 import { arrowKeys, fitMenu, openedBy } from "../../components/modal";
 import { checkWhat } from "./fitReason";
+import { ideaText } from "./pick";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {})}`;
 
@@ -120,8 +121,9 @@ function useShop() {
 }
 
 /** My PC's upgrade ideas come in from the page, which keeps them while you move between its tabs. */
-/** Drawn again only when the ideas or the PC's parts change, not on every reading of the page around it. */
-export const UpgradesTab = memo(function UpgradesTab({ ups }: { ups: PCUpgrades }) {
+/** Drawn again only when the ideas or the PC's parts change, not on every reading of the page around it. `said` is the
+ * line under the page's title, so Rig's pick doesn't say it again. */
+export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpgrades; said?: string }) {
   const { set } = useActions();
   const ui = useUI();
   const pc = useStillPC();
@@ -148,7 +150,7 @@ export const UpgradesTab = memo(function UpgradesTab({ ups }: { ups: PCUpgrades 
   const pick = (k: string) => set({ shopCat: k });
   return (
     <div className="shop">
-      <Lead facts={facts} showing={!!pickCat && cat === pickCat} pickText={ups.pick}
+      <Lead facts={facts} showing={!!pickCat && cat === pickCat} pickText={ups.pick} said={said}
         onShow={pickCat ? () => {
           pick(pickCat);
           // The list is a screen further down on a phone: bring its heading into view and give it the keyboard.
@@ -184,7 +186,7 @@ export const UpgradesTab = memo(function UpgradesTab({ ups }: { ups: PCUpgrades 
 });
 
 /** The top of the tab: the one upgrade Rig would start with, and under it, a free change worth making first. */
-function Lead({ facts, onShow, showing, pickText }: { facts: HardwareFacts; onShow?: () => void; showing: boolean; pickText: PCUpgrades["pick"] }) {
+function Lead({ facts, onShow, showing, pickText, said }: { facts: HardwareFacts; onShow?: () => void; showing: boolean; pickText: PCUpgrades["pick"]; said?: string }) {
   const { ask, review } = useActions();
   const pc = useStillPC();
   const free = pc.issues?.find((i) => i.id.startsWith("hz-") && i.fix);
@@ -196,6 +198,9 @@ function Lead({ facts, onShow, showing, pickText }: { facts: HardwareFacts; onSh
     try { await review(fixSteps(free.fix), { by: "you", why: free.title }); } finally { setChecking(false); }
   };
   if (!pickText && !free) return null;
+  // The reason for the pick is often what the page's title line already says; then the idea's own first sentence.
+  const plain = (t: string) => t.trim().replace(/\.$/, "");
+  const why = pickText && said && plain(pickText.why) === plain(said) ? ideaText(pickText.idea, null).split(/(?<=\.)\s/)[0] : pickText?.why;
   return (
     <div className="shop-lead">
       {pickText && (
@@ -203,7 +208,7 @@ function Lead({ facts, onShow, showing, pickText }: { facts: HardwareFacts; onSh
           <div>
             <span className="label">Rig's pick for {facts.name}</span>
             <h2 id="shop-pick-h">{pickText.idea.title}</h2>
-            <p className="muted">{pickText.why}</p>
+            <p className="muted">{why}</p>
           </div>
           {/* When the list below already shows the pick's kind, a button that does nothing would mislead: say so instead. */}
           {onShow ? (showing ? <span className="faint shop-pick-here">Showing below</span> : <button type="button" className="btn primary" onClick={onShow}>See parts that fit</button>)

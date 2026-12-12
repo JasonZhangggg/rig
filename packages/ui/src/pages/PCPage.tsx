@@ -94,7 +94,7 @@ export function PCPage() {
           </div>
         )}
       </div>
-      {view === "upgrades" ? <UpgradesTab ups={ups} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : (
+      {view === "upgrades" ? <UpgradesTab ups={ups} said={sub} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : (
       <div className="pc-view" ref={viewRef}>
         <section className={`stage-card${ui.exploded ? " is-exploded" : ""}`} aria-label="3D view" ref={stageRef}>
           <StageSlot id="pc-stage" />

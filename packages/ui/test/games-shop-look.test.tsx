@@ -98,6 +98,17 @@ describe("Upgrades", () => {
     expect(mine.textContent).not.toMatch(/Needs about/);
   });
 
+  // Under "Atlas / Graphics card runs hotter than it used to." the pick card said "Graphics card runs hotter than it
+  // used to." again.
+  it("doesn't repeat the page's title line in Rig's pick, and says what the idea does", async () => {
+    await show("upgrades");
+    const pick = (await screen.findByRole("region", { name: "Another case fan" })) as HTMLElement;
+    const said = document.querySelector(".pc-head .sub")!.textContent;
+    expect(said).toBe("Graphics card runs hotter than it used to.");
+    expect(within(pick).queryByText(said!)).toBeNull();
+    expect(within(pick).getByText("More intake usually cools the graphics card by a few degrees.")).toBeTruthy();
+  });
+
   // Best fit put the RTX 5070 first, with the same 12 GB of video memory as Atlas's card, because it was cheapest.
   it("puts parts that add something ahead of ones that leave the PC as it is, in Best fit", async () => {
     await show("upgrades");
