@@ -9,6 +9,7 @@ import { machineWord } from "./machineWord";
 import { findSensor, ramSensor, type Inventory, type PCKind } from "./telemetry";
 import { suggestedOff } from "./startup";
 import { refreshFix } from "./actions";
+import { BOOT_SLOW_DESKTOP_MS, bootLine, bootSummary, durationWords } from "./boot";
 import { clearlyHeavy, perHourText, sleepCause, sleepsOf, sleepWhenSaid } from "./sleeps";
 
 export type { Finding, HealthInput } from "./diagnose";
@@ -136,12 +137,17 @@ export function findings(input: HealthInput): Finding[] {
 
   // Startup apps
   // Eight or more, or a few Rig knows open fine when started by hand.
+  // Or Windows' own records show most starts are slow to reach the desktop.
   const on = facts?.startupApps.filter((a) => a.enabled) ?? [];
   const canGo = suggestedOff(on).length;
-  if (on.length >= 8 || canGo >= 3) add({
-    id: "startup", category: "Startup and speed", weight: 10, severity: "info", title: `${on.length} apps start with Windows`,
-    body: canGo ? `Each one slows startup a little and keeps running in the background. Rig suggests turning off ${canGo} of them.` : "Each one slows startup a little and keeps running in the background.",
-    action: "See startup apps", go: "chat", open: "startup", ask: "Which of my startup apps can I safely turn off?",
+  const boot = bootSummary(facts?.boots);
+  const slowStart = boot?.typicalDesktopMs != null && boot.typicalDesktopMs >= BOOT_SLOW_DESKTOP_MS;
+  if (on.length >= 8 || canGo >= 3 || slowStart) add({
+    id: "startup", category: "Startup and speed", weight: 10, severity: "info",
+    title: slowStart ? bootLine(boot!) : `${on.length} apps start with Windows`,
+    ...(boot ? { evidence: [`${bootLine(boot)}, from the last ${boot.count === 1 ? "start" : `${boot.count} starts`} Windows timed`, `${on.length} apps start with Windows`] } : {}),
+    body: canGo ? `Each app that starts with Windows slows startup a little and keeps running in the background. Rig suggests turning off ${canGo} of them.` : "Each app that starts with Windows slows startup a little and keeps running in the background.",
+    action: "See startup apps", go: "chat", open: "startup", ask: slowStart ? `Windows takes about ${durationWords(boot!.typicalDesktopMs!)} to start. What can I turn off to make it faster?` : "Which of my startup apps can I safely turn off?",
   });
 
   // Screens below their best refresh rate
