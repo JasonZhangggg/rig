@@ -135,6 +135,11 @@
   .shop-row:hover { background: var(--hover); }
 }
 @media (prefers-reduced-motion: reduce) { .shop-chev { transition: none; } }
+/* Another kind of part, or the list, picked with the pointer: its parts fade in where the last ones were. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .shop-main:not([data-still]) > section { animation: shop-swap 160ms var(--ease-out); }
+}
+@keyframes shop-swap { from { opacity: 0; } }
 @media (max-width: 900px) {
   .shop-grid { grid-template-columns: 1fr; }
   /* The kinds wrap onto as many lines as they need, so none is cut off at the screen's edge. */

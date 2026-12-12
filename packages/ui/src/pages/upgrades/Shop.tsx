@@ -132,6 +132,8 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
   const store = usePrefs(pc.id);
   const { prefs } = store;
   const [q, setQ] = useState("");
+  // A kind picked with the pointer fades its parts in; the first kind shown, or one picked with the keys, is just there.
+  const [still, setStill] = useState(true);
   // Wait for Rig's pick too, so the kind of part it starts on doesn't change under the person once it arrives.
   if (!got || (!ups.list && !ups.failed)) return <p className="muted" role="status">Looking at what fits {pc.name}…</p>;
   if (!got.shop) return <p className="muted">{got.failed ? "Couldn't load parts just now. Check your internet connection, then open Upgrades again." : `Rig hasn't read ${pc.name}'s parts yet. Parts that fit show up once it has.`}</p>;
@@ -148,7 +150,7 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
   const total = listed.reduce((n, i) => n + priceOf(i), 0) + own.reduce((n, o) => n + (o.price ?? 0), 0);
   // How many parts of each kind that can change match the search, for "also in" hints.
   const matches = q.trim() ? open.map((s) => ({ key: s.key, label: s.label, n: items.filter((i) => i.category === s.key && matchesQuery(i, q)).length })) : [];
-  const pick = (k: string) => set({ shopCat: k });
+  const pick = (k: string, keyed = false) => { setStill(keyed); set({ shopCat: k }); };
   return (
     <div className="shop">
       <Lead facts={facts} showing={!!pickCat && cat === pickCat} pickText={ups.pick} said={said}
@@ -162,7 +164,7 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
           <ul>
             {open.map((s) => (
               <li key={s.key}>
-                <button type="button" aria-current={cat === s.key ? "true" : undefined} tabIndex={cat === s.key ? 0 : -1} onClick={() => pick(s.key)}>
+                <button type="button" aria-current={cat === s.key ? "true" : undefined} tabIndex={cat === s.key ? 0 : -1} onClick={(e) => pick(s.key, e.detail === 0)}>
                   <span className="shop-rail-l">{s.label}</span>
                   <span className="shop-rail-have">{s.have}</span>
                 </button>
@@ -170,13 +172,13 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
             ))}
           </ul>
           {closed.length > 0 && <p className="faint shop-closed">Built into {pc.name}'s board, so not upgradable: {andList(closed.map((s) => (s.key === "memory" && facts.memory.soldered === "likely" ? "memory (most likely)" : closedWord[s.key]!)))}.</p>}
-          <button type="button" className="shop-rail-list" aria-current={cat === "list" ? "true" : undefined} tabIndex={cat === "list" || !cat ? 0 : -1} onClick={() => pick("list")}>
+          <button type="button" className="shop-rail-list" aria-current={cat === "list" ? "true" : undefined} tabIndex={cat === "list" || !cat ? 0 : -1} onClick={(e) => pick("list", e.detail === 0)}>
             {/* On a phone the grey line under it is hidden, so the count rides on the name. */}
             <span className="shop-rail-l">Your list{count > 0 && <span className="shop-rail-n num"> ({count})</span>}</span>
             <span className="shop-rail-have">{count ? `${count} ${count === 1 ? "part" : "parts"}, ${money(total)}` : "Nothing yet"}</span>
           </button>
         </nav>
-        <div className="shop-main">
+        <div className="shop-main" data-still={still || undefined}>
           {cat === "list"
             ? <ListView items={listed} own={own} facts={facts} store={store} demo={demo} from={retailFrom} />
             : cat && <CategoryView key={cat} cat={cat} items={items.filter((i) => i.category === cat)} facts={facts} store={store} demo={demo} from={retailFrom}

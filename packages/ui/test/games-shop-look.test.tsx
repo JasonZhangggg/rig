@@ -226,6 +226,22 @@ describe("Upgrades", () => {
     await waitFor(() => expect(document.getElementById(details.id)).toBeNull());
   });
 
+  // Picking another kind swapped every part under the pointer in one frame.
+  it("fades in the parts of a kind picked with the pointer, but not one picked with the keys or the first shown", async () => {
+    await show("upgrades");
+    await rail().findByRole("button", { name: /Memory/ });
+    const section = () => document.querySelector(".shop-main > section")!;
+    expect(computed(section(), "animation")).toBeUndefined();
+    fireEvent.click(rail().getByRole("button", { name: /Memory/ }), { detail: 1 });
+    expect(computed(section(), "animation")).toBe("shop-swap 160ms var(--ease-out)");
+    expect(computed(section(), "animation", { width: 1440, reduce: true })).toBeUndefined();
+    const memory = rail().getByRole("button", { name: /Memory/ });
+    memory.focus();
+    fireEvent.keyDown(memory, { key: "ArrowDown" });
+    expect(screen.getByRole("heading", { level: 2, name: "Storage" })).toBeTruthy();
+    expect(computed(section(), "animation")).toBeUndefined();
+  });
+
   // On a phone the grey line was cut off at "yours h…", hiding what the part adds.
   it("wraps a part's grey line on a phone rather than cutting it off", async () => {
     await show("upgrades");
