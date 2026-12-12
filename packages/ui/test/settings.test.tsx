@@ -41,10 +41,8 @@ describe("Settings", () => {
     await section("Account");
     expect(within(main).getByText("demo@rig.app")).toBeTruthy();
     expect(within(main).getByText(/demo account, so it can't be deleted/)).toBeTruthy();
-    // The button says the short word beside its row's title, and still names the whole thing to a screen reader.
-    const del = within(main).getByRole("button", { name: "Delete account" }) as HTMLButtonElement;
-    expect(del.disabled).toBe(true);
-    expect(del.textContent).toBe("Delete");
+    // A quiet line says so; there's no washed-out red Delete that can't be pressed, since red means a real problem.
+    expect(within(main).queryByRole("button", { name: /Delete/ })).toBeNull();
     expect(within(main).queryByRole("switch", { name: /Start Rig with Windows/ })).toBeNull();
   });
 
