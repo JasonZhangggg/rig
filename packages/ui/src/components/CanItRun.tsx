@@ -78,6 +78,7 @@ function OpenCanItRun({ first }: { first: string }) {
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   const answer = look.step === "done" ? look.answer : null;
+  const busy = look.step === "looking" || facts === undefined;
   const headline = facts === null ? `Rig hasn't read ${pc.name}'s parts yet`
     : look.step === "looking" ? `Reading ${look.game}'s requirements…`
     : look.step === "none" ? `Rig couldn't find ${look.game}'s requirements`
@@ -97,8 +98,10 @@ function OpenCanItRun({ first }: { first: string }) {
 
   return (
     <div className="scrim" ref={box} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="sheet cr-sheet" role="dialog" aria-modal="true" aria-labelledby="cr-title" aria-busy={look.step === "looking" || facts === undefined}>
+      <div className="sheet cr-sheet" role="dialog" aria-modal="true" aria-labelledby="cr-title" aria-busy={busy}>
         <div className="sheet-head">
+          {/* While Rig reads, a thin bar runs under the head: the sheet is working, not stuck. */}
+          {busy && <span className="cr-busy" aria-hidden="true" />}
           <span className="label">{pc.name}: {CAN_RUN_ASK}</span>
           <h2 id="cr-title" className="plain-h" aria-live="polite">{headline}</h2>
           {sub && <p id="cr-sub" className="muted">{sub}</p>}

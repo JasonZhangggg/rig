@@ -326,6 +326,22 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .cr-need dt { color: var(--text-2); }
 .cr-need dd { margin: 0; }
 .cr-sheet .sl-note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+/* Reading: a 2px bar under the head with a highlight running along it. Still, it's the bar alone, faint. */
+.cr-sheet .sheet-head { position: relative; }
+.cr-sheet .sheet-head > p { text-wrap: pretty; }
+.cr-busy { position: absolute; right: var(--sheet-pad); bottom: 0; left: var(--sheet-pad); height: 2px; overflow: hidden; border-radius: 1px; }
+.cr-busy::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--hi); opacity: .4; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .cr-busy::after { right: auto; width: 40%; opacity: 1; background: linear-gradient(90deg, transparent, var(--hi), transparent); animation: cr-read 1.1s linear infinite; }
+  /* The answer's rows come in one after another, the first five, then the rest together. */
+  :root:not([data-motion="reduce"]) .cr-sheet .rows > .row { animation: cr-row 220ms var(--ease-out) backwards; }
+  :root:not([data-motion="reduce"]) .cr-sheet .rows > .row:nth-child(2) { animation-delay: 40ms; }
+  :root:not([data-motion="reduce"]) .cr-sheet .rows > .row:nth-child(3) { animation-delay: 80ms; }
+  :root:not([data-motion="reduce"]) .cr-sheet .rows > .row:nth-child(4) { animation-delay: 120ms; }
+  :root:not([data-motion="reduce"]) .cr-sheet .rows > .row:nth-child(n + 5) { animation-delay: 160ms; }
+}
+@keyframes cr-read { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes cr-row { from { opacity: 0; transform: translateY(6px); } }
 .cr-lv { display: none; }
 .cr-lv.look { color: var(--look-text); }
 @media (max-width: 760px) { .scrim:has(.cr-sheet) { padding-top: 12px; } .sheet.cr-sheet { max-height: calc(100dvh - 32px); } }

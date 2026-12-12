@@ -73,16 +73,19 @@ const sides = (v: string) => {
   return { top: p[0], right: p[1] ?? p[0], bottom: p[2] ?? p[0], left: p[3] ?? p[1] ?? p[0] };
 };
 
-/** The value the cascade gives `prop` on `el`, or undefined when no rule sets it. Reads padding and margin shorthands. */
-export function computed(el: Element, prop: string, w: Window = { width: 1440 }): string | undefined {
+/**
+ * The value the cascade gives `prop` on `el` (or its `::before` or `::after`), or undefined when no rule sets it. Reads
+ * padding and margin shorthands.
+ */
+export function computed(el: Element, prop: string, w: Window = { width: 1440 }, pseudo?: "::before" | "::after"): string | undefined {
   const short = /^(padding|margin)-(top|right|bottom|left)$/.exec(prop);
   let best: { rank: number[]; value: string } | undefined;
   for (const e of entries) {
     if (!e.media.every((m) => holds(m, w))) continue;
     for (const sel of e.rule.selectors) {
-      if (sel.includes("::")) continue;
+      if (pseudo ? !sel.endsWith(pseudo) : sel.includes("::")) continue;
       let hit = false;
-      try { hit = el.matches(sel); } catch { hit = false; }
+      try { hit = el.matches(pseudo ? sel.slice(0, -pseudo.length) : sel); } catch { hit = false; }
       if (!hit) continue;
       const spec = specificity(sel);
       for (const d of e.decls) {

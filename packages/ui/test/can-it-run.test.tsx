@@ -110,6 +110,22 @@ describe("can it run a game", () => {
     expect(computed(scrim, "padding-top")).toBe("clamp(20px, 11vh, 120px)");
   });
 
+  it("runs a thin bar under the head while it reads, still and faint with less motion, then brings the rows in", async () => {
+    const dialog = await openFromGames();
+    const sheet = screen.getByRole("dialog", { name: /./ });
+    await check(dialog, "Forza Horizon 5");
+    const bar = sheet.querySelector(".cr-busy")!;
+    expect(sheet.getAttribute("aria-busy")).toBe("true");
+    expect(computed(bar, "animation", { width: 1440 }, "::after")).toMatch(/^cr-read 1\.1s linear infinite/);
+    expect(computed(bar, "animation", { width: 1440, reduce: true }, "::after")).toBeUndefined();
+    expect(computed(bar, "opacity", { width: 1440, reduce: true }, "::after")).toBe(".4");
+    await dialog.findByRole("heading", { name: "Atlas runs Forza Horizon 5 well" }, { timeout: 3000 });
+    expect(sheet.querySelector(".cr-busy")).toBeNull();
+    const rows = [...sheet.querySelectorAll(".rows > .row")];
+    expect(rows.map((r) => computed(r, "animation-delay") ?? "0ms")).toEqual(["0ms", "40ms", "80ms", "120ms", "160ms"]);
+    expect(computed(rows[0], "animation", { width: 1440, reduce: true })).toBeUndefined();
+  });
+
   it("opens from Ctrl K with the game typed there", async () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByRole("button", { name: "Slow or loud? Check now" });
