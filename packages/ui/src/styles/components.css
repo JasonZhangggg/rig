@@ -509,6 +509,14 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 :root .customize { padding: 16px; }
 :root .board-tip { padding: 10px 13px; }
 
+/* A fold (components/Fold.tsx): more settings that grow open under the row that shows them and push what's below down,
+   their rows fading in just behind; closing, they fold shut a little faster. Reduced motion turns both off. */
+.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 240ms var(--ease-out); }
+.fold > div { min-height: 0; overflow: clip; overflow-clip-margin: 4px; transition: opacity 160ms var(--ease-out) 40ms; }
+@starting-style { .fold { grid-template-rows: 0fr; } .fold > div { opacity: 0; } }
+.fold[data-closing] { grid-template-rows: 0fr; transition-duration: 180ms; }
+.fold[data-closing] > div { opacity: 0; transition: opacity 100ms ease-out; }
+
 .notify-note { max-width: 58ch; margin: 0; padding: 6px 0 4px; font-size: 13px; }
 
 .warm-mark { display: inline-flex; margin-left: 3px; color: var(--hot); vertical-align: .12em; }

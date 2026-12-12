@@ -440,6 +440,24 @@ describe("Appearance in Settings", () => {
     expect(within(options).queryByText("Health")).toBeNull();
   });
 
+  it("folds More options shut, gone from the keyboard and screen readers at once, and off the page once folded", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await openSettings();
+    const more = screen.getByRole("button", { name: /^More options/ });
+    expect(more.getAttribute("aria-controls")).toBe("look-more");
+    fireEvent.click(more);
+    // Still drawn while it folds, but nothing in it can be reached.
+    const folding = document.getElementById("look-more")!;
+    expect(folding.hasAttribute("inert")).toBe(true);
+    expect(screen.queryByRole("group", { name: "Corners" })).toBeNull();
+    expect(more.hasAttribute("aria-controls")).toBe(false);
+    await waitFor(() => expect(document.getElementById("look-more")).toBeNull());
+    // Opened again, it's all there at once to the keyboard.
+    fireEvent.click(more);
+    expect(document.getElementById("look-more")!.hasAttribute("inert")).toBe(false);
+    expect(screen.getByRole("group", { name: "Corners" })).toBeTruthy();
+  });
+
   it("changes the page, corners, density, text size and motion, and resets them all", async () => {
     render(<RigApp client={new DemoClient()} />);
     await openSettings();

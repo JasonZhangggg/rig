@@ -40,3 +40,22 @@ describe("sign-in", () => {
     expect(rule("pages/signin.css", ".signin-box", inMedia(/max-width: 860px/))["margin-top"]).toBe("0");
   });
 });
+
+const ms = (v) => { const t = /(\d*\.?\d+)(ms|s)\b/.exec(v ?? ""); return t ? (t[2] === "s" ? +t[1] * 1000 : +t[1]) : NaN; };
+
+describe("More options, and Best left on in Startup apps", () => {
+  // 370px of settings landed in one frame and shoved the rest of the page down, while only the chevron moved.
+  it("grow open and push what's below down, and fold shut a little faster", () => {
+    const fold = rule("components.css", ".fold");
+    expect(fold.transition).toMatch(/grid-template-rows/);
+    const open = ms(fold.transition);
+    expect(open).toBeGreaterThan(0);
+    expect(open).toBeLessThanOrEqual(300);
+    let from;
+    sheet("components.css").walkAtRules("starting-style", (a) => a.walkRules((r) => { if (r.selector === ".fold") from = r.nodes.find((d) => d.prop === "grid-template-rows")?.value; }));
+    expect(from).toBe("0fr");
+    const closing = rule("components.css", ".fold[data-closing]");
+    expect(closing["grid-template-rows"]).toBe("0fr");
+    expect(ms(closing["transition-duration"])).toBeLessThan(open);
+  });
+});

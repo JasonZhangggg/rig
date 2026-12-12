@@ -20,7 +20,7 @@ export function SettingsGroup({ label, danger, children }: { label?: string; dan
 /** A switch-like row that shows or hides more settings below it. */
 export function MoreToggle({ id, title, summary, open, onToggle }: { id: string; title: string; summary: string; open: boolean; onToggle: () => void }) {
   return (
-    <button type="button" className="set-more-btn" aria-expanded={open} aria-controls={id} onClick={onToggle}>
+    <button type="button" className="set-more-btn" aria-expanded={open} aria-controls={open ? id : undefined} onClick={onToggle}>
       <span className="set-text"><b>{title}</b><span className="muted">{summary}</span></span>
       {chevron}
     </button>

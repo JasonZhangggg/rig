@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fixSteps, startupGuide, suggestedOff, type ActionCall, type StartupAppView } from "@rig/core";
 import { useActions, useAppSelector, useMachineWord, useUI } from "../state";
+import { Fold } from "./Fold";
 import { Row, Rows } from "./Rows";
 import { useModal } from "./modal";
 
@@ -118,7 +119,7 @@ function OpenStartupApps() {
                     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   </button>
                 </h3>
-                {showKeep && <Rows label="Best left on">{keep.map(appRow)}</Rows>}
+                <Fold open={showKeep}><Rows label="Best left on">{keep.map(appRow)}</Rows></Fold>
               </section>
             )}
           </div>

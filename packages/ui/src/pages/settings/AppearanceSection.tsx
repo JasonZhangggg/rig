@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { cornerSets, densities, isDefaultAppearance, motions, pageTones, textSizes, themeOf, themes } from "../../appearance";
 import { resetAppearance, setAppearance, useActions, useAppearance, useMachineWord } from "../../state";
+import { Fold } from "../../components/Fold";
 import { MoreToggle, SettingRow, SettingsGroup } from "./parts";
 import { peekFocusSection } from "./focus";
 
@@ -20,8 +21,8 @@ export function AppearanceSection() {
       <Choice id="look-text" title="Text size" options={textSizes} value={look.text} onPick={(text) => setAppearance({ text })} />
       <Choice id="look-motion" title="Motion" body={`Reduce keeps the 3D ${word} and the sign-in art still and turns off animations.`} options={motions} value={look.motion} onPick={(motion) => setAppearance({ motion })} />
       <MoreToggle id="look-more" title="More options" summary={summary} open={more} onToggle={() => setMore(!more)} />
-      {more && (
-        <div className="look-more" id="look-more">
+      <Fold id="look-more" open={more}>
+        <div className="look-more">
           <SettingRow id="look-apart" title="Easier to tell apart" body="For color blindness: blue, yellow and a darker red.">
             <button type="button" className="switch set-toggle" role="switch" aria-checked={look.colors === "apart"} aria-labelledby="look-apart" onClick={() => setAppearance({ colors: look.colors === "apart" ? "standard" : "apart" })}><i /></button>
           </SettingRow>
@@ -38,7 +39,7 @@ export function AppearanceSection() {
             <button className="btn ghost sm" type="button" disabled={isDefaultAppearance(look)} aria-label="Reset appearance" onClick={() => { resetAppearance(); toast("Appearance is back to how Rig ships."); }}>Reset</button>
           </SettingRow>
         </div>
-      )}
+      </Fold>
     </SettingsGroup>
   );
 }
