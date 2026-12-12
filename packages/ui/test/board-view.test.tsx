@@ -21,7 +21,7 @@ vi.mock("../src/boardScene", async (real) => ({
     board.point = opts.onHover ?? null;
     const rec = (name: string) => (arg?: unknown) => { board.calls.push([name, arg]); };
     return {
-      highlight: rec("highlight"), hover: rec("hover"), reset: rec("reset"), setUsage: rec("setUsage"), dispose: rec("dispose"), stats: () => ({ frames: 0 }),
+      highlight: rec("highlight"), hover: rec("hover"), reset: rec("reset"), setUsage: rec("setUsage"), setHeat: rec("setHeat"), dispose: rec("dispose"), stats: () => ({ frames: 0 }),
       setCables: rec("setCables"), hoverCable: rec("hoverCable"), focusCable: rec("focusCable"),
     };
   },
@@ -136,6 +136,25 @@ describe("The motherboard on My PC", () => {
     expect(group("Memory").classList.contains("is-lit")).toBe(true);
     act(() => board.point!(null));
     expect(document.querySelector(".board-tip")).toBeNull();
+  });
+
+  it("shows where the board runs warm, each spot lighting its heatsink, which warms on the board as it nears its limit", async () => {
+    await openBoard();
+    const heat = group("Heat");
+    const cells = within(heat).getAllByRole("button");
+    expect(cells.map((c) => c.textContent!.replace(/\d+/, "N"))).toEqual(["Socket N°", "Power N°", "Chipset N°"]);
+    expect(cells[1].getAttribute("aria-label")).toMatch(/^Power delivery: \d+°C, (well within its limit|warm, within its limit|near its limit)\. Show on the board$/);
+    fireEvent.pointerEnter(cells[1], { pointerType: "mouse" });
+    expect(board.calls.at(-1)).toEqual(["hover", ["vrm-top", "vrm-left"]]);
+    expect(document.querySelector(".tip")!.textContent).toMatch(/^Power delivery(Well within its limit|Warm, within its limit|Near its limit)$/);
+    fireEvent.click(cells[1]);
+    expect(board.calls.at(-1)).toEqual(["highlight", { id: "vrm-top" }]);
+    const warm = board.calls.filter(([n]) => n === "setHeat").at(-1)?.[1] as { items: string[]; level: number }[];
+    expect(warm.map((w) => w.items)).toEqual([["socket"], ["vrm-top", "vrm-left"], ["chipset"]]);
+    for (const w of warm) expect(w.level).toBeGreaterThanOrEqual(0);
+    // The heatsink's card on the board says how warm it is now.
+    act(() => board.point!({ id: "vrm-left", x: 100, y: 100 }));
+    expect(document.querySelector(".board-tip")!.textContent).toMatch(/^Power heatsink\d+°C now$/);
   });
 
   it("names the pin under the pointer on a header", async () => {

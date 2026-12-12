@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { boardUsage, pinNumber, type BoardItem, type BoardShape, type PC, type SlotUse } from "@rig/core";
+import { boardHeat, boardUsage, pinNumber, type BoardItem, type BoardShape, type HeatSpot, type PC, type SlotUse } from "@rig/core";
 import type { BoardHover, BoardScene } from "../../boardScene";
 import { pinGroups } from "../../boardPins";
 import { LATE_MS, sceneIn } from "../../components/sceneIn";
 import { statusOf } from "../../appearance";
+import { heatLevel } from "../../heat";
 import { tableOf } from "../../themes";
 import { useApp, useAppearance } from "../../state";
 import { boardStage, useBoardShape } from "./boardStage";
@@ -19,6 +20,13 @@ export function useUsage(board: BoardShape) {
   }, [board, pc.board, pc.readings]);
 }
 
+/** Where the board runs warm now, from its own sensors: socket, power delivery, chipset. */
+export function useBoardHeat(board: BoardShape) {
+  const { pc } = useApp();
+  const cpuLimit = pc.parts?.cpu?.limit;
+  return useMemo(() => boardHeat(board, pc.readings ?? [], cpuLimit), [board, pc.readings, cpuLimit]);
+}
+
 const stateWords: Record<SlotUse["state"], string> = { used: "In use", free: "Free", unknown: "Windows can't see what's plugged in here" };
 /** Why Rig can't say, for the kinds where Windows sees part of the picture. */
 const unknownWords: Partial<Record<BoardItem["kind"], string>> = {
@@ -28,11 +36,13 @@ const unknownWords: Partial<Record<BoardItem["kind"], string>> = {
   power: "Optional. Windows can't tell if it's plugged in",
 };
 
-/** What the pointer is over, in a line or two: the item, what's in it, and the pin when it's on one. */
-export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC, "parts">, pin?: number) {
+/** What the pointer is over, in a line or two: the item, what's in it, how warm it runs, and the pin when it's on one. */
+export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC, "parts">, pin?: number, heat: HeatSpot[] = []) {
   const lines: string[] = [];
+  const warm = heat.find((h) => h.items.includes(item.id));
   if (item.kind === "socket" && pc.parts?.cpu) lines.push(pc.parts.cpu.name);
   else if (use) lines.push(use.what ? use.what : use.state === "unknown" ? unknownWords[item.kind] ?? stateWords.unknown : stateWords[use.state]);
+  if (warm) lines.push(`${warm.temp}°C now`);
   let pinLine: string | undefined;
   if (pin !== undefined && item.pins) {
     const n = pinNumber(item, pin);
@@ -52,6 +62,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
   const board = useBoardShape();
   const { pc } = useApp();
   const usage = useUsage(board);
+  const heat = useBoardHeat(board);
   const host = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const at = useRef({ x: 0, y: 0 });
@@ -60,6 +71,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
   // The glow on a picked or pointed-at slot is the app's own highlight, so it follows Settings, Appearance.
   const look = useAppearance();
   const accent = useMemo(() => statusOf(look).good.solid, [look]);
+  const hot = useMemo(() => statusOf(look).hot.solid, [look]);
   const tones = useMemo(() => tableOf(look), [look]);
   const table = `${tones.top} ${tones.edge}`;
   const sceneRef = useRef<BoardScene | null>(null);
@@ -74,6 +86,11 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
   const marksRef = useRef(marks);
   marksRef.current = marks;
   useEffect(() => { sceneRef.current?.setUsage(marks); }, [marks]);
+  // Heatsinks warm on the board as they near their limit; cool ones look as they are.
+  const warmth = useMemo(() => heat.map((h) => ({ items: h.items, level: heatLevel(h.temp, h.limit) })), [heat]);
+  const warmthRef = useRef(warmth);
+  warmthRef.current = warmth;
+  useEffect(() => { sceneRef.current?.setHeat(warmth); }, [warmth]);
 
   useEffect(() => {
     const place = (h: BoardHover) => {
@@ -90,6 +107,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
       try {
         made = createBoardScene(el, board, {
           accent,
+          hot,
           table: { top: table.split(" ")[0], edge: table.split(" ")[1] },
           intro: introRef.current,
           landmarks: false,
@@ -106,6 +124,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
       }
       introRef.current = false;
       made.setUsage(marksRef.current);
+      made.setHeat(warmthRef.current);
       s = sceneRef.current = made;
       boardStage.attach(made);
       if (performance.now() - asked > LATE_MS) sceneIn(el);
@@ -115,7 +134,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
       if (!s) return;
       sceneRef.current = null; boardStage.attach(null); boardStage.pointed(null); s.dispose();
     };
-  }, [board, accent, table]);
+  }, [board, accent, hot, table]);
 
   // Beside the pointer, flipped to its left where it would run under the pin map or off the view.
   function placeTip() {
@@ -132,7 +151,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
 
   const item = tip ? board.items.find((i) => i.id === tip.id) : undefined;
   const use = item ? usage.flatMap((g) => g.slots).find((s) => s.id === item.id) : undefined;
-  const d = item ? describe(item, use, pc, tip?.pin) : null;
+  const d = item ? describe(item, use, pc, tip?.pin, heat) : null;
   return (
     <div className="board-stage" ref={host} aria-label={`${board.model}, close up`} role="img">
       {d && (
