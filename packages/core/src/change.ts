@@ -275,7 +275,7 @@ export function canonicalCommand(raw: unknown): Command | string {
   return { does: cmd.does, read: cmd.read, run: cmd.run, ...(undo === undefined ? {} : { undo }), touches: touches as Touch[] };
 }
 
-const touchText = (t: Touch) => (t.kind === "registry" ? `${t.key}\\${t.value ?? ""}` : t.kind === "file" ? t.path : t.name);
+export const touchText = (t: Touch) => (t.kind === "registry" ? `${t.key}\\${t.value ?? ""}` : t.kind === "file" ? t.path : t.name);
 /** Where a snapshotted touch is, compared the way writes are. */
 const touchPlace = (t: Touch) => (t.kind === "registry" ? placeOf(t.key) : t.kind === "file" ? placeOf(t.path) : t.kind === "service" ? placeOf(t.name) : "");
 const touchKind = (t: Touch): Write["kind"] => (t.kind === "service" ? "service" : "path");
