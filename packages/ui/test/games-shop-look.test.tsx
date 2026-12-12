@@ -82,4 +82,15 @@ describe("Upgrades", () => {
     expect(mine.querySelector(".shop-meta")!.textContent).toBe(line);
     expect(mine.textContent).not.toMatch(/Needs about/);
   });
+
+  // On a phone the grey line was cut off at "yours h…", hiding what the part adds.
+  it("wraps a part's grey line on a phone rather than cutting it off", async () => {
+    await show("upgrades");
+    fireEvent.click(await rail().findByRole("button", { name: /Graphics card/ }));
+    const add = screen.getByRole("button", { name: "Add NVIDIA GeForce RTX 5070 to your list" });
+    const what = add.closest("li")!.querySelector(".shop-meta .muted")!;
+    expect(computed(what, "white-space", { width: 390 })).toBe("normal");
+    expect(computed(what, "overflow", { width: 390 })).toBe("visible");
+    expect(computed(what, "white-space", { width: 1440 })).toBe("nowrap");
+  });
 });

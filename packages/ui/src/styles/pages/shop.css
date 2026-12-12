@@ -147,6 +147,9 @@
   .shop-row-main, .shop-row-main.is-static { grid-template-columns: minmax(0, 1fr) auto 16px; }
   .shop-row-main .shop-photo { display: none; }
   .shop-name b { white-space: normal; }
+  /* A phone's row is too narrow for the grey line on one line, so it wraps rather than cutting off what it adds. */
+  .shop-meta { line-height: 1.4; }
+  .shop-meta .muted { overflow: visible; white-space: normal; }
   .shop-own-in { grid-template-columns: 1fr; }
   .shop-detail { padding: 4px 8px 14px; }
   .shop-photo.is-big, .shop-fig { width: 72px; } .shop-photo.is-big { height: 72px; }
