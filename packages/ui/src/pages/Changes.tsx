@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { fixSteps, type AppliedStep, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type StepOutcome } from "@rig/core";
+import { durationWords, fixSteps, measurable, measureChange, type AppliedStep, type HistoryPoint, type Measure, type MeasureLine, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type StepOutcome } from "@rig/core";
 import { DiffTable, StatusChip } from "../components/common";
 import { nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../components/change";
 import { TURN_BACK_ON } from "../components/change/native";
@@ -61,6 +61,7 @@ export function Changes() {
   const [all, setAll] = useState(false);
   const logRef = useRef<HTMLElement>(null);
   const arrived = useArrived(data.changes);
+  const measures = useMeasures(data.changes);
   const opened = useBackFromSheet();
   // The newest few, then the rest on request.
   const sorted = [...list].sort((a, b) => b.at.localeCompare(a.at));
@@ -86,7 +87,7 @@ export function Changes() {
               {data.changes.length >= FILTER_AT && <Counts changes={data.changes} filter={filter} onFilter={(f) => { setFilter(f); setAll(false); }} />}
             </div>
             {/* Keyed by the date, so an entry moving in or out of a day doesn't close what's open in it. */}
-            {byDay(shown).map(([date, day]) => <Day key={date} changes={day} arrived={arrived} cited={cited} />)}
+            {byDay(shown).map(([date, day]) => <Day key={date} changes={day} arrived={arrived} cited={cited} measures={measures} />)}
             {sorted.length > FIRST && (
               <button type="button" className="f-link list-all ch-all" aria-expanded={all}
                 onClick={() => { setAll(!all); if (all && logRef.current && logRef.current.getBoundingClientRect().top < 0) logRef.current.scrollIntoView({ block: "start" }); }}>
@@ -138,6 +139,48 @@ function usePreviews(fixes: Issue[]) {
   return rows;
 }
 
+/** How far back the history is read to measure changes: the week before the oldest change it covers, and since. */
+const MEASURE_FROM_DAYS = 30;
+
+/**
+ * A before-and-after for each applied change meant to lighten the PC, from the history Rig already keeps and the starts
+ * Windows timed. The history is read once, and only when a change in the last few weeks needs it.
+ */
+function useMeasures(changes: Change[]): ReadonlyMap<string, Measure> {
+  const { client } = useActions();
+  const { id, boots } = useAppSelector((c) => ({ id: c.pc.id, boots: c.pc.settings?.boots }));
+  const [history, setHistory] = useState<HistoryPoint[] | null>(null);
+  const since = Date.now() - (MEASURE_FROM_DAYS - 7) * 864e5;
+  const wanted = changes.filter((c) => c.status === "applied" && Date.parse(c.at) >= since && measurable(c));
+  const need = wanted.length > 0;
+  useEffect(() => {
+    if (!need) return;
+    let live = true;
+    client.history(id, "30d").then((h) => live && setHistory(h)).catch(() => {});
+    return () => { live = false; };
+  }, [client, id, need]);
+  if (!history) return new Map();
+  const now = Date.now();
+  return new Map(wanted.map((c) => [c.id, measureChange(c, history, boots, now)]));
+}
+
+const measureLabel: Record<MeasureLine["key"], string> = { memory: "Memory in use when quiet", cpu: "Processor in the background", boot: "Time to the desktop" };
+const measureValue = (l: MeasureLine, v: number) => (l.key === "boot" ? durationWords(v) : `${Math.round(v)}%`);
+
+/** What Rig saw before and since a change, in one sentence, with the figures under it once it has them. */
+function BeforeAfter({ m }: { m: Measure }) {
+  return (
+    <div className="ch-measure" role="group" aria-label="Before and after">
+      <p className={m.status === "done" ? undefined : "muted"}>{m.text}</p>
+      {m.status === "done" && (
+        <ul className="ch-measure-lines">
+          {m.lines.map((l) => <li key={l.key}><span>{measureLabel[l.key]}</span> <span className="num">{measureValue(l, l.before)} → {measureValue(l, l.after)}</span></li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Changes made while the page is open, like a fix just approved in the review sheet: each lights up as it comes in. */
 function useArrived(changes: Change[]): ReadonlySet<string> {
   const known = useRef<Set<string> | null>(null);
@@ -153,12 +196,12 @@ function useArrived(changes: Change[]): ReadonlySet<string> {
   return fresh.current;
 }
 
-function Day({ changes, arrived, cited }: { changes: Change[]; arrived: ReadonlySet<string>; cited: string | null }) {
+function Day({ changes, arrived, cited, measures }: { changes: Change[]; arrived: ReadonlySet<string>; cited: string | null; measures: ReadonlyMap<string, Measure> }) {
   const label = dayLabel(changes[0].at);
   return (
     <section className="ch-day" aria-label={label}>
       <DayLabel day={label} count={changes.length} one="change" many="changes" />
-      <Rows timeline>{changes.map((c) => <Entry key={c.id} c={c} fresh={arrived.has(c.id)} cited={c.id === cited} />)}</Rows>
+      <Rows timeline>{changes.map((c) => <Entry key={c.id} c={c} fresh={arrived.has(c.id)} cited={c.id === cited} measure={measures.get(c.id)} />)}</Rows>
     </section>
   );
 }
@@ -262,7 +305,7 @@ function KeepOff({ revert, onClose, onDone }: { revert: OpenRevert; onClose: () 
 
 const protectionOf = (c: Change) => c.applied.flatMap((a) => (a.step.kind === "native" && (a.step.op.name === "protection" || a.step.op.name === "protectionKeep") ? [a.step.op.name] : []))[0];
 
-function Entry({ c, fresh, cited }: { c: Change; fresh: boolean; cited: boolean }) {
+function Entry({ c, fresh, cited, measure }: { c: Change; fresh: boolean; cited: boolean; measure?: Measure }) {
   const { toggleChange, client } = useActions();
   const [busy, setBusy] = useState(false);
   const toggle = () => { setBusy(true); void toggleChange(c.id).finally(() => setBusy(false)); };
@@ -279,6 +322,7 @@ function Entry({ c, fresh, cited }: { c: Change; fresh: boolean; cited: boolean 
       action={client.caps.applyChanges && canToggle && <button className="btn sm ghost" type="button" aria-label={busy ? undefined : `${word}: ${c.title}`} disabled={busy} onClick={toggle}>{word}</button>}
       details={<>
         {(c.why || c.result) && <p className="muted">{[c.why, c.result].filter(Boolean).join(" ")}</p>}
+        {measure && <BeforeAfter m={measure} />}
         {c.diff.length > 0 && <div className="diff-wrap"><DiffTable rows={c.diff} done={c.status} /></div>}
         {commands.map((a, i) => <StepRecord key={i} applied={a} />)}
       </>} />
