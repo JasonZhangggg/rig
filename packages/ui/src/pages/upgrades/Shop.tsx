@@ -479,8 +479,7 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
           <div className="shop-top">
             <figure className="shop-fig">
               <PartPhoto cat={item.category} image={photo} big />
-              {!photo ? <figcaption className="faint">No photo yet. Photos come with a real shop feed.</figcaption>
-                : live && !item.image ? <figcaption className="faint">Photo: {live.shop}</figcaption> : null}
+              {photo && live && !item.image && <figcaption className="faint">Photo: {live.shop}</figcaption>}
             </figure>
             <div className="shop-fit">
               <p>{fit.why}</p>

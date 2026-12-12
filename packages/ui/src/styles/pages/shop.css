@@ -109,6 +109,10 @@
 .shop-top { display: flex; align-items: flex-start; gap: 20px; }
 .shop-fig { flex: none; display: grid; gap: 6px; width: 96px; margin: 0; }
 .shop-fig figcaption { font-size: 12px; line-height: 1.35; }
+/* No photo until a shop feed sends one: the kind of part's glyph in a smaller box, with nothing to say about it. */
+.shop-fig:not(:has(.has-img)) { width: 56px; }
+.shop-photo.is-big:not(.has-img) { width: 56px; height: 56px; border-radius: var(--r-sm); }
+.shop-photo.is-big:not(.has-img) svg { width: 26px; height: 26px; }
 .shop-none, .shop-elsewhere { margin: 0; font-size: 13px; }
 .shop-source { margin: 0; font-size: 12px; }
 .shop-source-mark { font-weight: 500; color: var(--text-2); }
@@ -152,7 +156,7 @@
   .shop-meta .muted { overflow: visible; white-space: normal; }
   .shop-own-in { grid-template-columns: 1fr; }
   .shop-detail { padding: 4px 8px 14px; }
-  .shop-photo.is-big, .shop-fig { width: 72px; } .shop-photo.is-big { height: 72px; }
+  .shop-photo.is-big.has-img, .shop-fig:has(.has-img) { width: 72px; } .shop-photo.is-big.has-img { height: 72px; }
   .shop-add { min-width: 0; }
   .shop-pick .btn { flex: 1 1 100%; }
   .shop-free { padding: 0; }
