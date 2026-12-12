@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { BoardCheck, HeatSpot, SlotUse, UsageGroup } from "@rig/core";
+import { specLine, sharesOf, type BoardCheck, type BoardShape, type HeatSpot, type SlotUse, type UsageGroup } from "@rig/core";
 import { reducedMotion } from "../../appearance";
 import { boardStage, useBoardPointed, useBoardShape } from "./boardStage";
 import { useBoardChecks, useBoardHeat, useUsage } from "./BoardView";
@@ -10,11 +10,15 @@ import { useTemp } from "../../state";
 const stateName: Record<SlotUse["state"], string> = { used: "in use", free: "free", unknown: "Rig can't see it" };
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 
-/** A slot's card: its name, then what's in it, or whether it's free. */
-function slotTip(s: SlotUse, bySlot: boolean): TipContent {
-  if (!bySlot) return { title: s.label, note: "Rig can't tell which of these is in use" };
-  if (s.state === "used" && s.what) return { title: s.label, rows: [{ name: "In use", value: s.what }] };
-  return { title: s.label, note: cap(stateName[s.state]) };
+/** A slot's card: its name, then what's in it, or whether it's free, then how fast it's wired and what it shares. */
+function slotTip(s: SlotUse, bySlot: boolean, board: BoardShape): TipContent {
+  const item = board.items.find((i) => i.id === s.id);
+  const speed = item && specLine(item);
+  const shared = item ? sharesOf(item, board).map((x) => x.says).join(" ") : "";
+  const rows = speed ? [{ name: "Speed", value: speed }] : [];
+  if (!bySlot) return { title: s.label, rows, note: shared ? `Rig can't tell which of these is in use. ${shared}` : "Rig can't tell which of these is in use" };
+  if (s.state === "used" && s.what) return { title: s.label, rows: [{ name: "In use", value: s.what }, ...rows], note: shared || undefined };
+  return { title: s.label, rows, note: shared ? `${cap(stateName[s.state])}. ${shared}` : cap(stateName[s.state]) };
 }
 
 /** What a header on the board is for, in a word, before the code printed beside it ("Front USB (JUSB3)"). */
@@ -92,7 +96,7 @@ export function BoardUsage() {
     <div className="bu">
       <ul className="bu-groups" aria-label="Slots and headers">
         {heat.length > 0 && <Heat heat={heat} pointed={pointed} />}
-        {groups.map((g, i) => <Group key={g.key} g={g} checks={checks.filter((c) => c.group === g.key)} pointed={pointed} open={toggled[g.key] ?? i < 2} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? i < 2) }))} />)}
+        {groups.map((g, i) => <Group key={g.key} g={g} board={board} checks={checks.filter((c) => c.group === g.key)} pointed={pointed} open={toggled[g.key] ?? i < 2} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? i < 2) }))} />)}
       </ul>
       <p className="bu-legend faint" aria-hidden="true"><i className="is-used" />In use<i className="is-free" />Free<i className="is-unknown" />Rig can't see{checks.some((c) => c.items.length) && <><i className="is-slow" />Below full speed</>}</p>
       <p className="faint bu-from">Windows doesn't always say which slot a part is in. {whereFrom(board.layoutFrom)}</p>
@@ -100,7 +104,7 @@ export function BoardUsage() {
   );
 }
 
-function Group({ g, checks, pointed, open, onToggle }: { g: UsageGroup; checks: BoardCheck[]; pointed: string | null; open: boolean; onToggle: () => void }) {
+function Group({ g, board, checks, pointed, open, onToggle }: { g: UsageGroup; board: BoardShape; checks: BoardCheck[]; pointed: string | null; open: boolean; onToggle: () => void }) {
   const ids = g.slots.map((s) => s.id);
   const t = useTip();
   const lit = pointed != null && ids.includes(pointed);
@@ -115,7 +119,7 @@ function Group({ g, checks, pointed, open, onToggle }: { g: UsageGroup; checks: 
       cells={g.slots.length > 0 && (
         <div className="bu-cells">
           {g.slots.map((s) => {
-            const tip = t.on(slotTip(s, !!g.bySlot));
+            const tip = t.on(slotTip(s, !!g.bySlot, board));
             return (
               <button key={s.id} type="button" className={`bu-cell is-${g.bySlot ? s.state : "unknown"}${s.state === "used" && checks.some((c) => c.items.includes(s.id)) ? " is-slow" : ""}${pointed === s.id ? " is-lit" : ""}`}
                 aria-label={`${s.label}${s.name && s.name !== s.label ? ` (${s.name})` : ""}: ${g.bySlot ? stateName[s.state] : "Rig can't tell which"}${s.what ? `, ${s.what}` : ""}. Show on the board`}

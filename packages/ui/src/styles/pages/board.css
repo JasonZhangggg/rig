@@ -31,6 +31,7 @@
 .board-tip b { color: var(--text); font-weight: 500; }
 .board-tip b small { margin-left: 6px; color: var(--text-3); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
 .board-tip.is-used span:first-of-type { color: var(--text); }
+.board-tip-spec { color: var(--text-3); font-size: 12px; }
 .board-tip-pin { color: var(--text); font-weight: 550; font-variant-numeric: tabular-nums; }
 
 /* Slots: one block per kind, a row of slot names that read as filled, empty or unseen, then one line on what's in them. */
