@@ -84,7 +84,9 @@ describe("Changes", () => {
     const apply = within(row).getByRole("button", { name: "Apply" }) as HTMLButtonElement;
     await waitFor(() => expect(apply.disabled).toBe(false));
     fireEvent.click(apply);
-    expect(await screen.findByText("You made it again after the update.")).toBeTruthy();
+    // The row says so, and the card stays to show what happened.
+    expect(await within(row).findByText("By you. You made it again after the update.")).toBeTruthy();
+    expect(within(row).getByRole("region", { name: "Changes a registry value" })).toBeTruthy();
   });
 
   // A setting worth knowing about was marked as a problem on Changes, and as worth knowing on Home.

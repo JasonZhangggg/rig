@@ -178,7 +178,10 @@ export function canonicalRecipe(raw: unknown): RecipeStep | string {
     params[name] = v as string | number;
   }
   const extra = Object.keys(given).find((k) => !Object.hasOwn(recipe.params, k));
-  if (extra !== undefined) return `${recipe.id} takes only ${Object.keys(recipe.params).join(" and ")}`;
+  if (extra !== undefined) {
+    const names = Object.keys(recipe.params);
+    return names.length ? `${recipe.id} takes only ${names.join(" and ")}` : `${recipe.id} takes no params: give it {}`;
+  }
   return { kind: "recipe", id: recipe.id, params };
 }
 

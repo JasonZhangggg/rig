@@ -61,6 +61,13 @@ describe("measuring a change", () => {
     expect(m.text).toBe("Since this change, the PC uses about 6% less of its memory when it's quiet and Windows takes about 11 seconds less to reach the desktop.");
   });
 
+  it("says laptop on a laptop", () => {
+    const boots = [boot(at - 3 * D, 40_000), boot(at - D, 42_000), boot(at + H, 30_000), boot(at + D, 31_000)];
+    const m = measureChange(c, [...before, ...windows(at + 2 * H, 10, 49, 8.5)], boots, at + 2 * D, "laptop");
+    expect(m.text).toBe("Since this change, the laptop uses about 6% less of its memory when it's quiet and Windows takes about 11 seconds less to reach the desktop.");
+    expect(measureChange(c, before, boots.slice(0, 2), at + 2 * H, "laptop").text).toBe("Rig compares once you've restarted and used the laptop for a few hours.");
+  });
+
   it("says plainly when nothing changed", () => {
     const m = measureChange(c, [...before, ...windows(at + D + H, 10, 54, 9)], undefined, at + 3 * D);
     expect(m).toMatchObject({ status: "done", verdict: "same", text: "Rig sees no clear difference since this change." });
@@ -73,7 +80,7 @@ describe("measuring a change", () => {
 
   it("offers Undo when the PC got heavier", () => {
     const m = measureChange(c, [...before, ...windows(at + D, 10, 55, 15)], undefined, at + 3 * D);
-    expect(m).toMatchObject({ status: "done", verdict: "heavier", text: "Since this change, its processor works about 6% more in the background. Undo puts it back." });
+    expect(m).toMatchObject({ status: "done", verdict: "heavier", text: "Since this change, the processor works about 6% more in the background. Undo puts it back." });
   });
 
   it("leaves out games and heavy loads on both sides", () => {
