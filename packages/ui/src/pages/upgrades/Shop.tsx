@@ -557,12 +557,14 @@ function ListView({ items, own, facts, store, demo, from }: { items: ShopItem[];
       <ul className="shop-list shop-mylist" aria-label="Your list">
         {items.map((i) => {
           const fit = fitOf(i, facts, psuW);
+          // The grey line reads as the parts' rows do: how it fits, then what it adds. Why it fits is in its row there.
+          const gain = fit.verdict === "no" ? null : gainOf(i, facts);
           return (
             <li key={i.id} className="shop-item">
               <div className="shop-row">
                 <span className="shop-row-main is-static">
                   <PartPhoto cat={i.category} image={photoOf(i)} />
-                  <span className="shop-name"><b>{i.name}</b><span className="shop-meta"><FitWord fit={fit} /><span className="muted">{fit.why}</span></span></span>
+                  <span className="shop-name"><b>{i.name}</b><span className="shop-meta"><FitWord fit={fit} /><span className="muted">{gain ?? i.spec}</span></span></span>
                   <span className="shop-price"><b className="num">{money(priceOf(i))}</b>{i.retail && <span className="faint">{i.retail.shop}</span>}</span>
                 </span>
                 <button type="button" className="btn ghost sm" onClick={() => store.toggle(i.id)} aria-label={`Remove ${i.name}`}>Remove</button>

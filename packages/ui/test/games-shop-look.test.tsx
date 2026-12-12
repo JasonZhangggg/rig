@@ -65,3 +65,21 @@ describe("a part's Upgrade tab", () => {
     expect(computed(ask, "margin-left")).toBe("calc(-1 * var(--hang))");
   });
 });
+
+describe("Upgrades", () => {
+  const rail = () => within(screen.getByRole("navigation", { name: "Kinds of part" }));
+
+  // A part on the list read "Check first: your power supply's wattage, Needs about 445 W in all. Tell Rig your power
+  // supply's wattage to check it.": the same check twice, joined by a comma, where the parts' rows say what it adds.
+  it("gives a part on your list the same grey line as its row in the parts", async () => {
+    await show("upgrades");
+    fireEvent.click(await rail().findByRole("button", { name: /Graphics card/ }));
+    const add = screen.getByRole("button", { name: "Add NVIDIA GeForce RTX 5070 to your list" });
+    const line = add.closest("li")!.querySelector(".shop-meta")!.textContent;
+    fireEvent.click(add);
+    fireEvent.click(rail().getByRole("button", { name: /Your list/ }));
+    const mine = within(screen.getByRole("list", { name: "Your list" })).getByText("NVIDIA GeForce RTX 5070").closest("li")!;
+    expect(mine.querySelector(".shop-meta")!.textContent).toBe(line);
+    expect(mine.textContent).not.toMatch(/Needs about/);
+  });
+});
