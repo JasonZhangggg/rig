@@ -218,7 +218,7 @@
       "takesEffect": "now"
     },
     {
-      "id": "resetNetwork", "repair": "network", "title": "Reset network settings", "when": "the internet doesn't work or keeps dropping and restarting the router and PC didn't help. Clears addresses and name servers typed in by hand, and VPN or network add-ons may need setting up again",
+      "id": "resetNetwork", "repair": "network", "title": "Reset network settings", "when": "the internet doesn't work or keeps dropping and restarting the router and computer didn't help. Clears addresses and name servers typed in by hand, and VPN or network add-ons may need setting up again",
       "params": {},
       "does": "Resets Windows' network settings to how they come: the list of network add-ons, the internet settings of every adapter and the saved name lookups.",
       "takesEffect": "restart"

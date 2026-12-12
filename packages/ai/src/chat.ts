@@ -22,7 +22,7 @@ import { loadSdk, sdkError } from "./sdk";
 import {
   PROBE_LIMITS, RECORD_DEFAULT_MINUTES, RECORD_MAX_MINUTES, RECORD_MIN_MINUTES, captureKinds, captures, catalog, checkProbe, checkRequest, describeCall,
   describeProbes, describeRecording, isActive, limitsOf, manualLink, probeKinds, probeMetrics, probeWhat, probeWhen, summarise, toRequest, validateCall,
-  appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, canonicalRecipe, RECIPE_SETS, checkRead, checkStep, commandShape, deviceCommand, taskCommand, TASKS_TO_TURN_OFF, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type PcRead, type PcReadResult, type PcReadSpec, type ReadNow, type Step, type Tier, type Touch,
+  appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, canonicalRecipe, recipeOf, RECIPE_SETS, checkRead, checkStep, commandShape, deviceCommand, taskCommand, TASKS_TO_TURN_OFF, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type PcRead, type PcReadResult, type PcReadSpec, type ReadNow, type Step, type Tier, type Touch,
   type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
   type ProbeStatus, type Reading, type RecordingRequest, type ScreenLook, type ScreenLookReply, type Source, type SystemFacts,
 } from "@rig/core";
@@ -755,6 +755,9 @@ export function checkProposal(input: ProposeInput, ctx: ChatContext, tainted = f
     : Array.isArray(input.calls) && input.calls.length ? input.calls.map((fix) => ({ fix })) : null;
   if (!raws) return `steps must be a non-empty list of ${stepList}`;
   if (raws.length > 8) return "At most 8 steps on one card";
+  // Windows' repair tools can't be undone, and each fixes one problem: one to a card, alone.
+  const repairs = raws.filter((raw) => recipeOf(((raw ?? {}) as { recipe?: { id?: unknown } }).recipe?.id as string)?.repair);
+  if (repairs.length && raws.length > 1) return "A repair recipe goes on a card of its own: propose one repair, for the problem it fixes, with no other steps";
   const steps: Step[] = [];
   for (const [i, raw] of raws.entries()) {
     const r = (raw ?? {}) as Record<string, unknown>;

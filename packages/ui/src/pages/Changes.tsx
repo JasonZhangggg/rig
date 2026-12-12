@@ -11,6 +11,7 @@ import { NoChanges } from "./changes/Empty";
 import { bySeverity, issueGo } from "./shared";
 import { dateText } from "../dateText";
 import { whileShown } from "../whileShown";
+import { useHere } from "./logs/Recorder";
 
 type CommandApplied = Extract<AppliedStep, { step: CommandStep }>;
 
@@ -142,19 +143,22 @@ const MEASURE_FROM_DAYS = 30;
 function useMeasures(changes: Change[]): ReadonlyMap<string, Measure> {
   const { client } = useActions();
   const { id, boots } = useAppSelector((c) => ({ id: c.pc.id, boots: c.pc.settings?.boots }));
-  const [history, setHistory] = useState<HistoryPoint[] | null>(null);
+  const word = useMachineWord();
+  const [history, setHistory] = useState<{ id: string; points: HistoryPoint[] } | null>(null);
+  const asked = useRef<string | null>(null);
   const since = Date.now() - (MEASURE_FROM_DAYS - 7) * 864e5;
   const wanted = changes.filter((c) => c.status === "applied" && Date.parse(c.at) >= since && measurable(c));
   const need = wanted.length > 0;
   useEffect(() => {
-    if (!need) return;
-    let live = true;
-    client.history(id, "30d").then((h) => live && setHistory(h)).catch(() => {});
-    return () => { live = false; };
+    // Once per visit to this PC's page: an undo and a redo don't read it again.
+    if (!need || asked.current === id) return;
+    asked.current = id;
+    // Kept with the PC it's for, so a reply that comes after switching PCs is never shown on another.
+    client.history(id, "30d").then((h) => setHistory({ id, points: h })).catch(() => { if (asked.current === id) asked.current = null; });
   }, [client, id, need]);
-  if (!history) return new Map();
+  if (!history || history.id !== id) return new Map();
   const now = Date.now();
-  return new Map(wanted.map((c) => [c.id, measureChange(c, history, boots, now)]));
+  return new Map(wanted.map((c) => [c.id, measureChange(c, history.points, boots, now, word)]));
 }
 
 const measureLabel: Record<MeasureLine["key"], string> = { memory: "Memory in use when quiet", cpu: "Processor in the background", boot: "Time to the desktop" };
@@ -296,51 +300,82 @@ function KeepOff({ revert, onClose, onDone }: { revert: OpenRevert; onClose: () 
   );
 }
 
+/** The drifted steps of `c` that a newer applied change already ran again, by undo id. */
+function madeAgain(c: Change, changes: readonly Change[]): Set<string> {
+  const since = c.drift ? Date.parse(c.drift.at) : Infinity;
+  const newer = changes.filter((x) => x.id !== c.id && x.status === "applied" && Date.parse(x.at) >= since);
+  const runs = new Set(newer.flatMap((x) => x.applied.flatMap((a) => (a.step.kind === "command" ? [a.step.cmd.run] : []))));
+  return new Set(c.applied.flatMap((a) => (a.step.kind === "command" && a.undo.kind === "command" && runs.has(a.step.cmd.run) ? [a.undo.id] : [])));
+}
+
+/** Whether this screen can make a change again: the Rig app on the PC itself, not the website or another PC. */
+function useCanAgain(): boolean {
+  const { client } = useActions();
+  const here = useHere();
+  return here && client.caps.applyChanges && !!client.previewStep && !!client.applyStep && !!client.undoStep;
+}
+
 /**
  * A change Windows put back after an update, made again from a new card: Rig reads the settings now and the person
- * approves again. Each step goes on its own card, since each was approved on its own.
+ * approves again. Each step goes on its own card, since each was approved on its own. A card opened here stays to show
+ * what happened, even once the change made again arrives.
  */
 function MakeAgain({ c }: { c: Change }) {
-  const steps = c.applied.filter((a): a is CommandApplied => a.step.kind === "command").filter((a) => c.drift?.steps.some((d) => d.undoId === a.undo.id));
-  const since = Date.parse(c.drift!.at);
-  // Made again already: a newer change ran the same script.
-  const again = useAppSelector((s) => s.data.changes.some((x) => x.id !== c.id && x.status === "applied" && Date.parse(x.at) >= since
-    && x.applied.some((a) => a.step.kind === "command" && steps.some((d) => d.step.cmd.run === (a.step as CommandStep).cmd.run))));
-  if (again) return <p className="muted ch-drift">You made it again after the update.</p>;
+  const changes = useAppSelector((s) => s.data.changes);
+  const can = useCanAgain();
+  const word = useMachineWord();
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const drifted = c.applied.filter((a): a is CommandApplied => a.step.kind === "command").filter((a) => c.drift?.steps.some((d) => d.undoId === a.undo.id));
+  const done = madeAgain(c, changes);
+  const shown = drifted.filter((a) => !done.has(a.undo.id) || opened.has(a.undo.id));
+  if (!shown.length) return <p className="muted ch-drift">You made it again after the update.</p>;
   return (
     <div className="ch-drift">
       <p>{driftLine(c.drift!)}</p>
-      {steps.map((a, i) => <AgainCard key={a.undo.id} step={a.step} place={steps.length > 1 ? `${i + 1} of ${steps.length}` : undefined} title={c.title} />)}
+      {can ? shown.map((a) => (
+        <AgainCard key={a.undo.id} step={a.step} title={c.title} place={drifted.length > 1 ? `${drifted.indexOf(a) + 1} of ${drifted.length}` : undefined}
+          onOpen={() => setOpened((o) => new Set(o).add(a.undo.id))} />
+      )) : <p className="muted">You can make it again from Rig on that {word}.</p>}
     </div>
   );
 }
 
-function AgainCard({ step, place, title }: { step: CommandStep; place?: string; title: string }) {
+function AgainCard({ step, place, title, onOpen }: { step: CommandStep; place?: string; title: string; onOpen: () => void }) {
   const { client, toast, refreshChanges } = useActions();
   const pc = useAppSelector((s) => ({ id: s.pc.id, name: s.pc.name }));
   const word = useMachineWord();
   const [preview, setPreview] = useState<PreviewReply | null>(null);
   const [outcome, setOutcome] = useState<StepOutcome | null>(null);
   const [open, setOpen] = useState(false);
-  if (!client.previewStep || !client.applyStep || !client.undoStep) return null;
+  const opener = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const was = useRef(false);
+  // Opening the card moves focus to it, and closing it puts focus back on the button that opened it.
+  useEffect(() => {
+    if (open) box.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    else if (was.current) opener.current?.focus({ preventScroll: true });
+    was.current = open;
+  }, [open]);
   const run = async (what: string, f: () => Promise<void>) => {
     try { await f(); } catch (e) { toast(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim()); }
   };
-  if (!open) return <button type="button" className="btn sm" onClick={() => setOpen(true)}>Make it again</button>;
+  if (!open) return <button ref={opener} type="button" className="btn sm" onClick={() => { setOpen(true); onOpen(); }}>Make it again</button>;
   return (
-    <StepCard step={step} preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges} place={place}
-      onRead={() => run("read the current settings", async () => { setOutcome(null); setPreview(await client.previewStep!(pc.id, step, false)); })}
-      onApply={() => run("make this change", async () => {
-        if (preview?.outcome !== "ready") return;
-        setOutcome({ apply: await client.applyStep!(pc.id, preview.nonce, { title, by: "you", why: "A Windows update put this back, so you made it again." }) });
-        await refreshChanges();
-      })}
-      onUndo={(force) => run("undo this", async () => {
-        if (outcome?.apply.outcome !== "applied") return;
-        setOutcome({ ...outcome, undo: await client.undoStep!(pc.id, outcome.apply.undo.id, force) });
-        await refreshChanges();
-      })}
-      onDecline={() => setOpen(false)} onSteps={() => setOpen(false)} />
+    <div ref={box}>
+      <StepCard step={step} preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges} place={place}
+        onRead={() => run("read the current settings", async () => { setOutcome(null); setPreview(await client.previewStep!(pc.id, step, false)); })}
+        onApply={() => run("make this change", async () => {
+          if (preview?.outcome !== "ready") return;
+          setOutcome({ apply: await client.applyStep!(pc.id, preview.nonce, { title, by: "you", why: "A Windows update put this back, so you made it again." }) });
+          await refreshChanges();
+        })}
+        onUndo={(force) => run("undo this", async () => {
+          if (outcome?.apply.outcome !== "applied") return;
+          setOutcome({ ...outcome, undo: await client.undoStep!(pc.id, outcome.apply.undo.id, force) });
+          await refreshChanges();
+        })}
+        onDecline={() => setOpen(false)} onSteps={() => setOpen(false)} />
+    </div>
   );
 }
 
@@ -356,7 +391,13 @@ function Entry({ c, fresh, measure }: { c: Change; fresh: boolean; measure?: Mea
   const protection = protectionOf(c);
   const canToggle = fixed || protection ? false : commands.length ? c.status === "applied" && commands.some((a) => undoReach(a.step.cmd, a.undo, recordRuns(a.step.cmd)).can) : true;
   const drifted = c.status === "applied" && c.drift ? c.drift : undefined;
-  const state = drifted ? `${driftLine(drifted)} Open it to make it again.` : protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.") : commands.length ? (c.status === "applied" ? "Open it to see what Undo can put back." : "Undone.") : c.status === "applied" ? "Old values saved, so you can undo this any time." : "Old values put back.";
+  const all = useAppSelector((s) => s.data.changes);
+  const can = useCanAgain();
+  const machine = useMachineWord();
+  const again = drifted ? madeAgain(c, all) : undefined;
+  const left = drifted ? drifted.steps.filter((d) => !again!.has(d.undoId)).length : 0;
+  const driftState = !drifted ? "" : !left ? "You made it again after the update." : `${driftLine(drifted)} ${can ? "Open it to make it again." : `You can make it again from Rig on that ${machine}.`}`;
+  const state = drifted ? driftState : protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.") : commands.length ? (c.status === "applied" ? "Open it to see what Undo can put back." : "Undone.") : c.status === "applied" ? "Old values saved, so you can undo this any time." : "Old values put back.";
   const meta = `By ${c.by === "you" ? "you" : "Rig, after you said yes"}. ${state}`.trim();
   return (
     <Row name={c.title} title={c.title} meta={meta} time={clock(c.at)} at={c.at} fresh={fresh}
