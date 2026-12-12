@@ -12,6 +12,15 @@
   .pcl-row:hover { background: var(--hover); }
   .pcl-row:hover > .btn.ghost:not(:hover) { background: var(--hover); }
 }
+/* A press on the row answers at once, under a finger as well as the pointer. */
+.pcl-row:active { background: var(--sel); }
+/* Add a PC: a plain text button like every action in a page's head, with its plus so it reads as one. */
+.pcl-add svg { width: 16px; height: 16px; margin-left: -2px; }
+/* On a phone it drops under the line about the page: its plus lines up with the words above, close over the list. */
+@media (max-width: 760px) {
+  .pcl-page > .page-head { padding-bottom: 0; }
+  .pcl-page > .page-head > .pcl-add { margin-inline: -9px 0; }
+}
 .pcl-art { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-field); background: var(--surface-2); color: var(--text-2); }
 .pcl-art svg { width: 18px; height: 18px; }
 .pcl-name { min-width: 0; display: grid; gap: 1px; }

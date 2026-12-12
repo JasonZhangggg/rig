@@ -113,3 +113,17 @@ describe("the whole-window messages (loading, can't reach the server, no PCs yet
     expect(keyframes("shell.css", "splash-up")).toEqual(["opacity", "transform"]);
   });
 });
+
+describe("Your PCs", () => {
+  // A row opens its PC, but a press on it showed nothing until the page changed.
+  it("answers a press on a row at once, after the pointer's hover so it wins", () => {
+    expect(rule("pages/web.css", ".pcl-row:active").background).toBe("var(--sel)");
+    const order = [];
+    sheet("pages/web.css").walkRules((r) => { if (r.selector === ".pcl-row:active" || r.selector === ".pcl-row:hover") order.push(r.selector); });
+    expect(order.at(-1)).toBe(".pcl-row:active");
+  });
+
+  it("marks the PC switcher as the place you are while it's open", () => {
+    expect(rule("shell.css", '.fp-brand-btn[aria-current="page"]').background).toBe("var(--sel)");
+  });
+});

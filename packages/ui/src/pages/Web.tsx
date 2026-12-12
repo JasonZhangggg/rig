@@ -1,5 +1,6 @@
 import { seenLabel, type PC } from "@rig/core";
 import { useApp } from "../state";
+import { Icon } from "../components/common";
 
 function PCArt({ pc }: { pc: PC }) {
   return pc.kind === "laptop" ? (
@@ -13,10 +14,10 @@ function PCArt({ pc }: { pc: PC }) {
 export function Web() {
   const { data, pickPC, go, toast, client } = useApp();
   return (
-    <div className="page">
+    <div className="page pcl-page">
       <div className="page-head">
         <div><h1>Your PCs</h1>{client.kind !== "desktop" && <p className="sub">Each PC sends its readings here from the Rig app.</p>}</div>
-        <button className="btn sm" type="button" onClick={() => toast("Install Rig on the other PC and sign in with the same account. It shows up here on its own.")}>Add a PC</button>
+        <button className="btn sm pcl-add" type="button" onClick={() => toast("Install Rig on the other PC and sign in with the same account. It shows up here on its own.")}><Icon d="M10 4.5v11M4.5 10h11" />Add a PC</button>
       </div>
       <ul className="pcl" aria-label="Your PCs">
         {data.pcs.map((x) => {

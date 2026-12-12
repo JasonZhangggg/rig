@@ -370,7 +370,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
               </div>
             ) : (
               <div className="fp-brand" ref={box}>
-                <button type="button" className="fp-brand-btn" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-haspopup="menu" aria-expanded={open} aria-label={`Rig ${name}, ${kindWords(nickname)}, switch ${word}`}>
+                <button type="button" className="fp-brand-btn" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-haspopup="menu" aria-expanded={open} aria-current={ui.route === "web" ? "page" : undefined} aria-label={`Rig ${name}, ${kindWords(nickname)}, switch ${word}`}>
                   <span className="fp-logo" data-letter="R" aria-hidden="true"><i /></span>
                   <span className="fp-brand-txt"><b>Rig</b>{" "}<small>{name}, {kindWords(nickname)}</small></span>
                 </button>
