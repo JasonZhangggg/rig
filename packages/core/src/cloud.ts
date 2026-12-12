@@ -11,6 +11,7 @@ import {
   type DeleteAccountRequest, type MachineSync, type SaveLayoutRequest, type SaveManualPagesRequest, type SyncReply,
 } from "./api";
 import type { RigAi } from "./ai";
+import { factsFromManual, type ManualFacts } from "./manualFacts";
 import { askAi, chatRequest, lookUp, type AiData } from "./aiData";
 import type { DataExport } from "./export";
 import type { Identity } from "./view";
@@ -308,6 +309,13 @@ export class CloudClient implements RigClient {
       return { status: "none" };
     }
     return save({ page: page.page, reading });
+  }
+
+  /** The person's AI reads a board manual's facts on this device, from the page text the account keeps. */
+  async manualFacts(id: string, mid: string): Promise<ManualFacts | null> {
+    const ai = this.opts.ai;
+    const m = ai && (await this.manuals(id)).find((x) => x.id === mid);
+    return ai && m?.indexed ? factsFromManual(ai, m, (n) => this.manualPage(id, mid, n)) : null;
   }
 
   /** Asks Rig, with the person's own AI on this device. */

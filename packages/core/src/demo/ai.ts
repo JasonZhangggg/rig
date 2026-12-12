@@ -197,6 +197,7 @@ export function createDemoAi(opts: DemoAiOptions = {}): { host: AiHost; ai: RigA
       return requirements ? { requirements, url: requirements.source.url } : null;
     },
     async readBoardLayout() { await ready(); return null; },
+    async readManualFacts() { await ready(); return null; },
     ...(desk ? {
       mcp: {
         activity: () => activity,

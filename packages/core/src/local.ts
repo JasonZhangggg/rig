@@ -6,6 +6,7 @@
 
 import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from "./manuals";
 import { searchPages } from "./manualSearch";
+import { factsFromManual, type ManualFacts } from "./manualFacts";
 import { describeCall, needsRead, NOT_READ, nowFromUndo, powerSettings, validateCall, type ActionCall, type FixApplied, type FixNow } from "./actions";
 import { SAVER_SETTINGS, type PowerNow } from "./battery";
 import { chargeReadable, chargeReadOf, type ChargeRead } from "./chargeLimit";
@@ -1188,6 +1189,12 @@ export class LocalClient implements RigClient {
   }
   async readBoardLayout(id: string, mid: string, page: ReadLayoutRequest): Promise<BoardLayoutReply> {
     return this.cloud && (await this.signedIn()) ? this.cloud.readBoardLayout(id, mid, page) : { status: "none" };
+  }
+  /** The person's AI reads a board manual's facts here, from its pages kept here or on the account. */
+  async manualFacts(id: string, mid: string): Promise<ManualFacts | null> {
+    const ai = this.o.ai;
+    const m = ai && (await this.manuals(id)).find((x) => x.id === mid);
+    return ai && m?.indexed ? factsFromManual(ai, m, (n) => this.manualPage(id, mid, n)) : null;
   }
 
   // ----- Chat -----

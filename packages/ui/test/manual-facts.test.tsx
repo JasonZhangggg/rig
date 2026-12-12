@@ -1,0 +1,117 @@
+// Facts from the board's manual, each with its page, on the part pages and in Upgrades' fit checks. The demo's board
+// manual gives them, as a read of its spec and slot pages would.
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DemoClient } from "@rig/core/demo";
+
+vi.mock("../src/scene", () => ({
+  createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
+    new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
+}));
+vi.mock("../src/styles/index.css", () => ({}));
+vi.mock("../src/manuals/pdf", () => ({
+  loadPdfjs: async () => { throw new Error("No pdf.js in tests"); },
+  closePdf: async () => {},
+  readPdf: async () => ({ pages: [], pageCount: 0 }),
+  renderPage: async () => ({ pageCount: 12, height: 900 }),
+  isCancelled: () => false,
+}));
+
+const { RigApp } = await import("../src/App");
+const { closeManual } = await import("../src/manuals/viewerState");
+const { forgetFactRuns } = await import("../src/manuals/manualFacts");
+const { checkWhat } = await import("../src/pages/upgrades/fitReason");
+
+async function show(route: string, client = new DemoClient()) {
+  location.hash = route;
+  render(<RigApp client={client} />);
+  await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+  return client;
+}
+
+async function part(name: RegExp) {
+  await show("pc");
+  fireEvent.click(await screen.findByRole("button", { name }));
+}
+
+const viewerPage = async () => (within(await screen.findByRole("dialog", { name: /Manual|MAG B650/ })).getByLabelText("Page number") as HTMLInputElement).value;
+const fromManual = async () => within(await screen.findByRole("region", { name: "From your manual" }));
+
+beforeEach(() => { location.hash = ""; localStorage.clear(); forgetFactRuns(); window.scrollTo = () => {}; });
+afterEach(() => { act(() => closeManual()); cleanup(); });
+
+describe("Facts from the board's manual", { timeout: 20000 }, () => {
+  it("the memory page quotes the slot order with its page", async () => {
+    await part(/^Memory/);
+    const said = await fromManual();
+    expect(said.getByText(/^Fill A2 first, then B2\./)).toBeTruthy();
+    expect(said.getByText(/^Takes up to 192 GB\./)).toBeTruthy();
+    fireEvent.click(said.getByRole("button", { name: "Your manual, page 7" }));
+    expect(await viewerPage()).toBe("7");
+  });
+
+  it("the storage, fans and motherboard pages quote their facts with their pages", async () => {
+    await part(/^Storage/);
+    expect((await fromManual()).getByText(/^3 M\.2 slots\. M2_3 shares lanes with PCI_E2/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Your manual, page 8" })).toBeTruthy();
+    cleanup();
+
+    await part(/^Cooling|^Case fans/);
+    expect((await fromManual()).getByText(/PUMP_FAN at 3 A/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Your manual, page 10" })).toBeTruthy();
+    cleanup();
+
+    await part(/^Motherboard/);
+    fireEvent.click(await screen.findByRole("tab", { name: "BIOS" }));
+    expect((await fromManual()).getByText(/BIOS Flashback/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Your manual, page 3" })).toBeTruthy();
+  });
+
+  it("Upgrades names the manual page a fit leans on, and opens it", async () => {
+    await show("upgrades");
+    const rail = () => within(screen.getByRole("navigation", { name: "Kinds of part" }));
+    const row = (name: RegExp) => screen.getAllByRole("button", { name })[0].closest("li")!;
+    fireEvent.click(await rail().findByRole("button", { name: /Memory/ }));
+    const kit = row(/Corsair Vengeance 32 GB/);
+    expect(within(kit).getByText("Fits")).toBeTruthy();
+    fireEvent.click(within(kit).getByRole("button", { expanded: false }));
+    expect(await within(kit).findByText(/^Your manual says up to 192 GB\./)).toBeTruthy();
+    fireEvent.click(within(kit).getByRole("button", { name: "Your manual, page 3" }));
+    expect(await viewerPage()).toBe("3");
+    act(() => closeManual());
+
+    fireEvent.click(rail().getByRole("button", { name: /Storage/ }));
+    const drive = row(/Samsung 990 PRO 2 TB/);
+    fireEvent.click(within(drive).getByRole("button", { expanded: false }));
+    expect(within(drive).getByText("Goes in one of the 2 free M.2 slots.")).toBeTruthy();
+    expect(within(drive).getByText(/^Your manual shows 3 M\.2 slots\./)).toBeTruthy();
+    expect(within(drive).getByRole("button", { name: "Your manual, page 8" })).toBeTruthy();
+    // The board's half of a fan check is settled; the case's half is still yours, and the row says so.
+    fireEvent.click(rail().getByRole("button", { name: /Case fans/ }));
+    const fans = row(/Arctic P14/);
+    expect(within(fans).getByText(/free fan mounts in your case/)).toBeTruthy();
+    fireEvent.click(within(fans).getByRole("button", { expanded: false }));
+    expect(within(fans).getByText(/^Your board has 3 case fan headers, at 1 A each\./)).toBeTruthy();
+  });
+
+  it("gives each new check its few words after Check first", () => {
+    const check = (why: string) => checkWhat({ verdict: "check", why, also: [] });
+    expect(check("Goes into the 2 free slots for 192 GB in all. Check your board's manual for the most memory it takes.")).toBe("the most memory your board takes");
+    expect(check("Goes in M2_2, but it shares lanes with SATA3 and SATA4, which turn off when it's used. Check Atlas's SATA drive isn't on one of them.")).toBe("SATA ports it turns off");
+    expect(check("Check your case for free 140 mm mounts.")).toBe("free fan mounts in your case");
+  });
+
+  it("keeps a board's facts on this device, so the next look reads nothing", async () => {
+    const client = new DemoClient();
+    const read = vi.spyOn(client, "manualFacts");
+    await show("pc", client);
+    fireEvent.click(await screen.findByRole("button", { name: /^Memory/ }));
+    await fromManual();
+    cleanup();
+    forgetFactRuns();
+    await show("pc", client);
+    fireEvent.click(await screen.findByRole("button", { name: /^Memory/ }));
+    await fromManual();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+});

@@ -11,6 +11,7 @@ import type { DiffRow, HistoryPoint, PC, Upgrade, Game } from "./model";
 import type { Shop } from "./shop";
 import type { GameRequirements } from "./canItRun";
 import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from "./manuals";
+import type { ManualFacts } from "./manualFacts";
 import type { BoardLayoutReply, ReadLayoutRequest } from "./api";
 import type { PCEvent, ProcessUse, Recording, RecordingInfo, RecordingRequest } from "./recordings";
 import type { ProbeSpec } from "./probes";
@@ -241,6 +242,12 @@ export interface RigClient {
   boardLayout?(machineId: string, maker: string, model: string): Promise<BoardLayoutReply>;
   /** Has the server read the layout drawing on a page of a found motherboard manual, unless it's read or being read. */
   readBoardLayout?(machineId: string, manualId: string, page: ReadLayoutRequest): Promise<BoardLayoutReply>;
+  /**
+   * Has the person's AI read a found motherboard manual's spec and slot pages for the facts Upgrades and the part pages
+   * quote, each with its page. Null when there's nothing to read or no fact held up. The screens keep the answer per
+   * board model, so a board is read once on a device.
+   */
+  manualFacts?(machineId: string, manualId: string): Promise<ManualFacts | null>;
 
   /** A conversation to open the chat with (the demo's example). */
   conversation?(machineId: string): ChatMessage[];

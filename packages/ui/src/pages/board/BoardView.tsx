@@ -7,16 +7,18 @@ import { statusOf } from "../../appearance";
 import { tableOf } from "../../themes";
 import { useApp, useAppearance } from "../../state";
 import { boardStage, useBoardShape } from "./boardStage";
+import { useManualFacts } from "../../manuals/manualFacts";
 
-/** Every slot's usage by item id, from the PC's live readings. */
+/** Every slot's usage by item id, from the PC's live readings, with the memory slot order from the board's manual. */
 export function useUsage(board: BoardShape) {
   const { pc } = useApp();
+  const order = useManualFacts()?.memoryOrder;
   return useMemo(() => {
     if (!pc.board) return [];
     const rpm: Record<string, number | null> = {};
     for (const r of pc.readings ?? []) if (r.type === "fan") rpm[r.id] = r.value;
-    return boardUsage(board, pc.board, rpm);
-  }, [board, pc.board, pc.readings]);
+    return boardUsage(board, pc.board, rpm, order);
+  }, [board, pc.board, pc.readings, order]);
 }
 
 const stateWords: Record<SlotUse["state"], string> = { used: "In use", free: "Free", unknown: "Windows can't see what's plugged in here" };

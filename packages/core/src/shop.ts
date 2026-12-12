@@ -4,6 +4,7 @@
 
 import type { Inventory } from "./telemetry";
 import { boardModel } from "./build";
+import { sharesWords, type ManualFacts, type ManualLine } from "./manualFacts";
 
 export type ShopCategory = "memory" | "storage" | "gpu" | "cpu" | "cooler" | "fans" | "psu";
 
@@ -71,7 +72,11 @@ export interface HardwareFacts {
   laptop: boolean;
   cpu: { name: string; short: string; socket?: string; cores: number; watts: number };
   gpu: { name: string; short: string; vramGb?: number; watts: number } | null;
-  board: { name: string; m2Slots?: number; maxRamGb?: number; bios?: string; biosLabel?: string };
+  board: {
+    name: string; m2Slots?: number; maxRamGb?: number; bios?: string; biosLabel?: string;
+    /** What the board's manual says, each fact with its page. Where it gives a count or a limit, that's the one used. */
+    manual?: ManualFacts;
+  };
   memory: { ddr?: 4 | 5; slotsTotal?: number; used: number; stickGb?: number; totalGb: number; speed?: number; partNumber?: string; soldered: "reported" | "likely" | false };
   storage: { nvme: number; sata: number; totalTb: number; drive?: string };
   /** Estimated draw at full load, from the parts' typical draw. */
@@ -93,7 +98,8 @@ export interface Shop {
   items: ShopItem[];
 }
 
-export interface Fit { verdict: "fits" | "check" | "no"; why: string; also: string[] }
+/** manual: the fact from the board's manual the verdict leans on, with its page. */
+export interface Fit { verdict: "fits" | "check" | "no"; why: string; also: string[]; manual?: ManualLine }
 
 // Typical draw in watts, matched against the model name.
 const cpuWatts: [RegExp, number][] = [[/9950X3D/i, 170], [/9950X/i, 170], [/7950X/i, 170], [/X3D/i, 120], [/9700X|9600X/i, 65], [/7700X|7600X/i, 105], [/1[34]\d00K/i, 125], [/Ultra [579] 2\d\dK/i, 125]];
@@ -157,7 +163,8 @@ export function solderedMemory(inv: Inventory): "reported" | "likely" | undefine
  */
 export const builtInWords = (how: "reported" | "likely") => (how === "reported" ? "built into the board" : "most likely built into the board");
 
-export function hardwareFacts(inv: Inventory): HardwareFacts {
+/** What Rig read about the PC, with what the board's manual says where Rig has read it. */
+export function hardwareFacts(inv: Inventory, manual?: ManualFacts | null): HardwareFacts {
   const laptop = inv.machine.kind === "laptop";
   const m = inv.memory;
   const first = m.modules[0];
@@ -169,7 +176,7 @@ export function hardwareFacts(inv: Inventory): HardwareFacts {
   const cpuW = wattsOf(inv.cpu.name, cpuWatts, laptop ? 45 : 105);
   const gpuW = gpu ? wattsOf(gpu.name, gpuWatts, 200) : 0;
   const rest = laptop ? 20 : 75;
-  return {
+  return withManual({
     name: inv.machine.hostname,
     laptop,
     cpu: { name: inv.cpu.name, short: shortCpu(inv.cpu.name), socket, cores: inv.cpu.cores, watts: cpuW },
@@ -194,6 +201,16 @@ export function hardwareFacts(inv: Inventory): HardwareFacts {
       const ssd = !disk || disk.media === "unknown" ? undefined : disk.media !== "hdd";
       return { letter: v.letter, freeGb: v.freeGb, ...(ssd === undefined ? {} : { ssd }) };
     }),
+  }, manual);
+}
+
+/** The facts with the board's manual laid over them: its M.2 count, memory limit and slot count win over Rig's own. */
+export function withManual(f: HardwareFacts, manual?: ManualFacts | null): HardwareFacts {
+  if (!manual) return f;
+  return {
+    ...f,
+    board: { ...f.board, manual, m2Slots: manual.m2Slots?.value.length ?? f.board.m2Slots, maxRamGb: manual.maxMemoryGb?.value ?? f.board.maxRamGb },
+    memory: { ...f.memory, slotsTotal: f.memory.slotsTotal ?? manual.memoryOrder?.value.length },
   };
 }
 
@@ -207,7 +224,10 @@ export function drawWith(item: ShopItem, f: HardwareFacts): number {
   return f.draw.total;
 }
 
-const fit = (verdict: Fit["verdict"], why: string, also: (string | false | 0 | undefined)[] = []): Fit => ({ verdict, why, also: also.filter((x): x is string => !!x) });
+const fit = (verdict: Fit["verdict"], why: string, also: (string | false | 0 | undefined)[] = [], manual?: ManualLine): Fit => ({ verdict, why, also: also.filter((x): x is string => !!x), ...(manual ? { manual } : {}) });
+
+/** Past this much memory in all, a board Rig has no limit for is worth checking: most four-slot boards take at least this. */
+const SAFE_GB = 128;
 
 /** Whether a part fits the PC, and why, in a sentence. psuW is the power supply's wattage when the person told Rig. */
 export function fitOf(item: ShopItem, f: HardwareFacts, psuW?: number): Fit {
@@ -224,15 +244,18 @@ export function fitOf(item: ShopItem, f: HardwareFacts, psuW?: number): Fit {
       const kitGb = sticks * (is.stickGb ?? 0);
       const free = m.slotsTotal != null ? m.slotsTotal - m.used : undefined;
       const slow = is.ddr === 5 && m.used + sticks > 2 && "Four sticks of DDR5 often run slower than two, around 5200 to 5600 MT/s.";
+      const max = f.board.manual?.maxMemoryGb;
+      const said = max && { text: `Your manual says up to ${max.value} GB.`, page: max.page };
       if (free != null && sticks <= free) {
         const total = m.totalGb + kitGb;
-        if (f.board.maxRamGb && total > f.board.maxRamGb) return fit("no", `${total} GB is more than the board takes (${f.board.maxRamGb} GB).`);
+        if (f.board.maxRamGb && total > f.board.maxRamGb) return said ? fit("no", `${total} GB is more than the board takes.`, [], said) : fit("no", `${total} GB is more than the board takes (${f.board.maxRamGb} GB).`);
         const into = `the ${free} free ${free === 1 ? "slot" : "slots"}`;
         const slower = is.speed && m.speed && is.speed < m.speed && `Your sticks would slow to ${is.speed} MT/s to match.`;
-        if (m.partNumber && is.partNumber === m.partNumber) return fit("fits", `Same kit as yours, into ${into}.`, [slow, slower]);
-        return fit("check", `Goes into ${into}, but it's a different kit from yours. Mixed kits sometimes won't run at full speed together.`, [slow, slower]);
+        if (!f.board.maxRamGb && total > SAFE_GB) return fit("check", `Goes into ${into} for ${total} GB in all. Check your board's manual for the most memory it takes.`, [slow, slower]);
+        if (m.partNumber && is.partNumber === m.partNumber) return fit("fits", `Same kit as yours, into ${into}.`, [slow, slower], said);
+        return fit("check", `Goes into ${into}, but it's a different kit from yours. Mixed kits sometimes won't run at full speed together.`, [slow, slower], said);
       }
-      if (m.slotsTotal != null && sticks <= m.slotsTotal) return fit("fits", `Replaces your ${m.used} ${m.used === 1 ? "stick" : "sticks"}.`, [slow]);
+      if (m.slotsTotal != null && sticks <= m.slotsTotal) return fit("fits", `Replaces your ${m.used} ${m.used === 1 ? "stick" : "sticks"}.`, [slow], said);
       return fit("check", `Check how many memory slots ${pc} has.`);
     }
     case "storage": {
@@ -240,8 +263,20 @@ export function fitOf(item: ShopItem, f: HardwareFacts, psuW?: number): Fit {
       if (f.laptop) return fit("check", `Replaces ${pc}'s drive, since it has one M.2 slot. Back up first, and check the slot length in its service guide.`);
       const free = f.board.m2Slots != null ? f.board.m2Slots - f.storage.nvme : undefined;
       if (free == null) return fit("check", "Check your board's manual for a free M.2 slot.");
-      if (free > 0) return fit("fits", `Goes in one of the ${free} free M.2 ${free === 1 ? "slot" : "slots"}.`);
-      return fit("check", "Every M.2 slot is in use, so this would replace a drive.");
+      const slots = f.board.manual?.m2Slots;
+      const said = slots && { text: `Your manual shows ${slots.value.length} M.2 ${slots.value.length === 1 ? "slot" : "slots"}.`, page: slots.page };
+      if (free <= 0) return fit("check", "Every M.2 slot is in use, so this would replace a drive.", [], said);
+      // Drives fill the slots in the manual's order, so the next one goes in the first free slot.
+      const next = slots?.value[f.storage.nvme];
+      if (next?.shares?.length) {
+        const sata = next.shares.filter((x) => /^SATA/.test(x));
+        if (sata.length && f.storage.sata > 0) {
+          const drives = f.storage.sata === 1 ? `${pc}'s SATA drive isn't` : `${pc}'s SATA drives aren't`;
+          return fit("check", `Goes in ${next.name}, but it shares lanes with ${sata.join(" and ")}, which turn off when it's used. Check ${drives} on one of them.`, [], said);
+        }
+        return fit("fits", `Goes in ${next.name}, the ${free === 1 ? "free" : "next free"} M.2 slot.`, [sharesWords(next)], said);
+      }
+      return fit("fits", `Goes in one of the ${free} free M.2 ${free === 1 ? "slot" : "slots"}.`, [], said);
     }
     case "gpu": {
       if (f.laptop) return fit("no", f.gpu ? `${pc}'s ${f.gpu.short} is soldered to the board.` : `${pc}'s graphics are built into its processor.`);
@@ -258,18 +293,27 @@ export function fitOf(item: ShopItem, f: HardwareFacts, psuW?: number): Fit {
       if (is.socket !== f.cpu.socket) return fit("no", `Needs an ${is.socket} board. ${pc} has ${f.cpu.socket}.`);
       const hotter = item.watts && item.watts > f.cpu.watts + 30 && `It draws ${item.watts} W against your ${f.cpu.short}'s ${f.cpu.watts} W, so check your cooler keeps up.`;
       if (is.minBios && f.board.bios && f.board.bios >= is.minBios) return fit("fits", `Same ${f.cpu.socket} socket, and your BIOS from ${f.board.biosLabel} already supports it.`, [hotter]);
-      if (is.minBios) return fit("check", `Same ${f.cpu.socket} socket, but it may need a BIOS update first.`, [hotter]);
+      const flash = f.board.manual?.flashback;
+      if (is.minBios) return fit("check", `Same ${f.cpu.socket} socket, but it may need a BIOS update first.`, [hotter], flash?.value ? { text: "Your board can update its BIOS from a USB stick with no processor fitted (BIOS Flashback).", page: flash.page } : undefined);
       return fit("fits", `Same ${f.cpu.socket} socket.`, [hotter]);
     }
     case "cooler": {
       if (f.laptop) return fit("no", `${pc} has no room for a different cooler.`);
       if (f.cpu.socket && !is.sockets?.includes(f.cpu.socket)) return fit("no", `Doesn't mount on ${f.cpu.socket}.`);
-      if (is.radiatorMm) return fit("check", `Mounts on ${f.cpu.socket ?? "your socket"}. Needs room for a ${is.radiatorMm} mm radiator in your case.`);
+      const headers = f.board.manual?.fanHeaders;
+      const pump = headers?.value.find((h) => /PUMP/.test(h.name));
+      if (is.radiatorMm) return fit("check", `Mounts on ${f.cpu.socket ?? "your socket"}. Needs room for a ${is.radiatorMm} mm radiator in your case.`, [], pump && headers ? { text: `Plug its pump into ${pump.name}, rated ${pump.amps} A.`, page: headers.page } : undefined);
       return fit("check", `Mounts on ${f.cpu.socket ?? "your socket"}. Check that its ${is.heightMm} mm height clears your case's side panel.`);
     }
-    case "fans":
+    case "fans": {
       if (f.laptop) return fit("no", `${pc} has no case fan mounts.`);
-      return fit("check", `Check your case for free ${is.fanMm} mm mounts and your board for fan headers.`);
+      const headers = f.board.manual?.fanHeaders;
+      const chassis = headers?.value.filter((h) => /CHA|SYS/.test(h.name)) ?? [];
+      if (!headers || !chassis.length) return fit("check", `Check your case for free ${is.fanMm} mm mounts and your board for fan headers.`);
+      const amps = new Set(chassis.map((h) => h.amps));
+      const each = amps.size === 1 ? `, at ${chassis[0].amps} A each` : "";
+      return fit("check", `Check your case for free ${is.fanMm} mm mounts.`, [], { text: `Your board has ${chassis.length} case fan ${chassis.length === 1 ? "header" : "headers"}${each}.`, page: headers.page });
+    }
     case "psu": {
       if (f.laptop) return fit("no", `${pc} runs from its charger.`);
       const want = psuFor(f.draw.total);
