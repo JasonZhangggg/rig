@@ -8,6 +8,7 @@ import type { Command, Touch } from "./change";
 import recipesJson from "./rules/recipes.json";
 import { policyCommand } from "./shorthands/policy";
 import { plain, quote } from "./shorthands/text";
+import { REPAIRS, type RepairId } from "./shorthands/repair";
 
 export * from "./shorthands/firewall";
 export * from "./shorthands/policy";
@@ -15,6 +16,7 @@ export * from "./shorthands/device";
 export * from "./shorthands/task";
 export * from "./shorthands/driver";
 export * from "./shorthands/app";
+export * from "./shorthands/repair";
 
 export type RegistryType = "dword" | "qword" | "string" | "expandString" | "multiString";
 /** How a service starts. `automaticDelayed` is automatic, a little after Windows has started. */
@@ -140,6 +142,8 @@ export interface Recipe {
   service?: { name: string; startType: Record<string, ServiceStart> };
   /** Meant to lighten the PC, so its change gets a before-and-after (measure.ts). */
   measure?: true;
+  /** A fixed repair script from shorthands/repair.ts, in place of settings. */
+  repair?: RepairId;
 }
 
 export const RECIPES = recipesJson.recipes as unknown as Recipe[];
@@ -226,6 +230,7 @@ export function recipeCommand(raw: unknown): Command | string {
   const step = canonicalRecipe(raw);
   if (typeof step === "string") return step;
   const recipe = recipeOf(step.id)!;
+  if (recipe.repair) return { ...REPAIRS[recipe.repair], does: recipeDoes(step) };
   const parts: (Command | string)[] = [
     ...(recipe.registry ?? []).map((v) => registryCommand({ key: v.key, name: v.name, type: v.type, value: written(v.type, pick(step.params, v.value, v.from)) })),
     ...(recipe.policy ?? []).map((v) => policyCommand({ scope: v.scope, key: v.key, name: v.name, type: v.type, value: written(v.type, pick(step.params, v.value, v.from)) })),

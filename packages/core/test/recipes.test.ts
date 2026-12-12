@@ -11,14 +11,15 @@ const built = (c: Command | string): Command => {
   if (typeof c === "string") throw new Error(c);
   return c;
 };
-const valuesOf = (r: (typeof RECIPES)[number]) => Object.entries(r.params).flatMap(([name, p]) => ("values" in p ? p.values : [p.min, p.max]).map((v) => ({ [name]: v })));
+const valuesOf = (r: (typeof RECIPES)[number]): Record<string, string | number>[] =>
+  r.repair ? [{}] : Object.entries(r.params).flatMap(([name, p]) => ("values" in p ? p.values : [p.min, p.max]).map((v) => ({ [name]: v })));
 
 describe("Rig's recipes", () => {
-  it("each take one typed param, say what each value does and when it takes effect", () => {
+  it("each take one typed param, or none for a repair, say what each value does and when it takes effect", () => {
     expect(RECIPES.length).toBeGreaterThanOrEqual(12);
     expect(new Set(RECIPES.map((r) => r.id)).size).toBe(RECIPES.length);
     for (const r of RECIPES) {
-      expect(Object.keys(r.params), r.id).toHaveLength(1);
+      expect(Object.keys(r.params), r.id).toHaveLength(r.repair ? 0 : 1);
       expect(["now", "sign out", "restart", "app restart"], r.id).toContain(r.takesEffect);
       expect(!!r.app, r.id).toBe(r.takesEffect === "app restart");
       for (const params of valuesOf(r)) {
