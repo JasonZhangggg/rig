@@ -107,6 +107,29 @@ describe("Opening and closing in place", () => {
   });
 });
 
+describe("a game's sessions", () => {
+  // Picking another session redrew the chart in place, with nothing to show it had changed.
+  it("dips the chart as another session goes on it from the pointer, not from the keys", async () => {
+    const animate = vi.fn();
+    Object.assign(HTMLElement.prototype, { animate });
+    try {
+      await show("games/baldur-s-gate-3");
+      const rows = within(await screen.findByRole("list", { name: "Sessions" }, { timeout: 3000 })).getAllByRole("button");
+      expect(rows.length).toBeGreaterThan(2);
+      fireEvent.click(rows[0], { detail: 1 });
+      expect(rows[0].getAttribute("aria-pressed")).toBe("true");
+      const dips = animate.mock.calls.filter((_, i) => animate.mock.contexts[i] === screen.getByRole("region", { name: "Sessions chart" }));
+      expect(dips.map(([frames]) => frames.map((f: Keyframe) => f.opacity))).toEqual([[0.6, 1]]);
+      animate.mockClear();
+      fireEvent.click(rows[1], { detail: 0 });
+      expect(rows[1].getAttribute("aria-pressed")).toBe("true");
+      expect(animate).not.toHaveBeenCalled();
+    } finally {
+      delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    }
+  });
+});
+
 describe("a game's heat", () => {
   // Hot squares and hot readings were the amber Rig keeps for "look at this"; heat has its own orange.
   it("draws what ran hot in heat's orange, and keeps amber for over the limit", async () => {

@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { heatTrend, type Game, type GameLibrary, type GameNote, type GameSession, type GameStats, type TempSubject } from "@rig/core";
 import { LineChart } from "../../chart";
 import { Icon } from "../../components/common";
 import { Lede, LedeBlock, N, numbered } from "../../components/Lede";
 import { HeatLine } from "../../components/HeatLine";
 import { useActions, useStillPC, useTempUnit } from "../../state";
+import { reducedMotion } from "../../appearance";
 import { HeatSooner, heatHeadline, minutes } from "./HeatSooner";
 import { headroomWords, sessionCount } from "./Library";
 import { Tuning } from "./Tuning";
@@ -34,6 +35,14 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
   const shown = sessions.find((s) => s.from === picked.from) ?? sessions[sessions.length - 1];
   const trend = useMemo(() => heatTrend(sessions, library.subject, library.limit), [sessions, library.subject, library.limit]);
   const chartRef = useRef<HTMLDivElement>(null);
+  // Another session picked with the pointer: the chart dips and comes back up, so it reads as changed rather than
+  // redrawn in place. Not for one picked with the keys.
+  const dip = useRef(false);
+  useLayoutEffect(() => {
+    if (!dip.current) return;
+    dip.current = false;
+    if (!reducedMotion()) chartRef.current?.animate?.([{ opacity: 0.6 }, { opacity: 1 }], { duration: 140, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+  }, [shown.from]);
   const latest = trend.sessions[trend.sessions.length - 1];
   const status = heatHeadline(game.name, trend, library.subject, temp(trend.bands.hot, unit));
   /** Opens the session holding a moment Rig noted, with the readout on it. */
@@ -90,7 +99,7 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
       {/* One card: every session as squares, then the one picked on the chart. */}
       <section className="card card-pad gm-sessions" aria-label="When it got hot">
       <HeatSooner game={game.name} trend={trend} subject={library.subject} limit={library.limit} shown={shown.from}
-        onPick={(from) => { setPicked({ from }); chartRef.current?.scrollIntoView({ block: "nearest" }); }} />
+        onPick={(from, keyed) => { dip.current = !keyed; setPicked({ from }); chartRef.current?.scrollIntoView({ block: "nearest" }); }} />
       <p className="faint gm-played">{hours(game.hours)} over {sessionCount(sessions.length)} {when}, last played {ago(game.lastPlayed)}.</p>
 
       <div ref={chartRef} className="gm-chart" role="region" aria-label="Sessions chart">

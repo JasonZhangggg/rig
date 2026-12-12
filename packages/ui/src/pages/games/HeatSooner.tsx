@@ -12,7 +12,8 @@ interface Props {
   limit: number;
   /** The session the chart below shows, by its start. */
   shown: number;
-  onPick: (from: number) => void;
+  /** `keyed` when picked with Enter or Space rather than the pointer. */
+  onPick: (from: number, keyed: boolean) => void;
 }
 
 const levels: HeatLevel[] = ["cool", "normal", "warm", "hot"];
@@ -63,7 +64,7 @@ export function HeatSooner({ game, trend, subject, limit, shown, onPick }: Props
           <p className="muted">Each square is {SQUARE_MIN} minutes.</p>
         </div>
         <ul className="gm-heat-list" aria-label="Sessions" style={{ "--n": cols } as CSSProperties}>
-          {sessions.map((s) => <SessionRow key={s.from} s={s} hot={bands.hot} limit={limit} latest={s === latest} shown={s.from === shown} onPick={() => onPick(s.from)} />)}
+          {sessions.map((s) => <SessionRow key={s.from} s={s} hot={bands.hot} limit={limit} latest={s === latest} shown={s.from === shown} onPick={(keyed) => onPick(s.from, keyed)} />)}
         </ul>
         <div className="gm-heat-axis" aria-hidden="true" style={{ "--n": cols } as CSSProperties}>
           <span />
@@ -81,7 +82,7 @@ export function HeatSooner({ game, trend, subject, limit, shown, onPick }: Props
  * One session's row: a button that puts the session on the chart, and its squares. Tab reaches the row; the arrow keys
  * then step through its squares, each with a card of its ten minutes and its hottest, while the others step back.
  */
-function SessionRow({ s, hot, limit, latest, shown, onPick }: { s: SessionHeat; hot: number; limit: number; latest: boolean; shown: boolean; onPick: () => void }) {
+function SessionRow({ s, hot, limit, latest, shown, onPick }: { s: SessionHeat; hot: number; limit: number; latest: boolean; shown: boolean; onPick: (keyed: boolean) => void }) {
   const unit = useTempUnit();
   /** A square's ten minutes: the times, its hottest, how far into the session, and how near the limit when it was hot. */
   const squareTip = (i: number): TipContent => {
@@ -103,7 +104,7 @@ function SessionRow({ s, hot, limit, latest, shown, onPick }: { s: SessionHeat; 
   return (
     <li>
       <button type="button" className="gm-heat-row" aria-pressed={shown} {...m.groupProps} onPointerDown={tapped}
-        onClick={() => { if (firstTap.current) firstTap.current = false; else onPick(); }}>
+        onClick={(e) => { if (firstTap.current) firstTap.current = false; else onPick(e.detail === 0); }}>
         <span className="gm-heat-when">
           <b>{day(s.from)}</b>
           <span>{s.hotAfter == null ? "Never hot" : s.hotAfter === 0 ? `Hot within ${SQUARE_MIN} min` : `Hot after ${minutes(s.hotAfter)}`}</span>
