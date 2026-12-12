@@ -543,6 +543,12 @@ public static partial class CommandSelfTest
         if (Sentinels.Differences(Of(on), Of(off), named).Count != 0) yield return "turning off the task a step names was a hit";
         if (Sentinels.Differences(Of(on), Of(off), []).Count != 1) yield return "turning off a task no step names wasn't a hit";
         if (Sentinels.Differences(Of(on), Of(swapped), named).Count != 1) yield return "changing what a named task runs wasn't a hit";
+        // Only a task the script turns on or off, as the task shorthand writes it, may change; a task a step merely lists is watched.
+        int folderEnd = task.LastIndexOf('\\') + 1;
+        string turns = $"Disable-ScheduledTask -TaskPath '{task[..folderEnd]}' -TaskName '{task[folderEnd..]}'";
+        if (Sentinels.Allowed(named, turns).Count != 1) yield return "the task a step turns off wasn't let change";
+        if (Sentinels.Allowed(named, "& 'C:\\Program Files\\Vendor\\tuneup.exe' --apply").Count != 0) yield return "a task a step only lists was let change";
+        if (Sentinels.Allowed(named, turns.Replace(task[..folderEnd], task[..folderEnd] + "..\\" + task[1..folderEnd])).Count != 0) yield return "a task named with .. was let change";
         if (TouchStates.TaskFile(@"\..\..\config\SAM") != null || TouchStates.TaskFile(@"Microsoft\Windows\Autochk\Proxy") != null) yield return "a task name reached outside the tasks folder";
         if (TouchStates.TaskFile(task) is not string f || !f.EndsWith(@"\Tasks\Microsoft\Windows\Autochk\Proxy", StringComparison.OrdinalIgnoreCase)) yield return "a task's definition file wasn't found by its name";
     }

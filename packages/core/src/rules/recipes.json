@@ -106,9 +106,9 @@
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy", "name": "01", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "gameRecording", "measure": true, "title": "Game Bar recording", "when": "let Xbox Game Bar record and broadcast games, or stop it for everyone on this PC",
+      "id": "gameRecording", "measure": true, "title": "Game Bar recording", "when": "let Xbox Game Bar record and broadcast games, or stop it for everyone who signs in here",
       "params": {"state": {"values": ["on", "off"]}},
-      "does": {"on": "Lets Xbox Game Bar record and broadcast games.", "off": "Stops Xbox Game Bar from recording or broadcasting games, for everyone on this PC."},
+      "does": {"on": "Lets Xbox Game Bar record and broadcast games.", "off": "Stops Xbox Game Bar from recording or broadcasting games, for everyone who signs in here."},
       "takesEffect": "restart",
       "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\GameDVR", "name": "AllowGameDVR", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
@@ -148,23 +148,23 @@
       "policy": [{"scope": "machine", "key": "Microsoft\\Edge", "name": "BackgroundModeEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "widgets", "measure": true, "title": "Widgets", "when": "Windows' Widgets board (news, weather and stocks on the taskbar), which runs in the background; off removes it for everyone on this PC",
+      "id": "widgets", "measure": true, "title": "Widgets", "when": "Windows' Widgets board (news, weather and stocks on the taskbar), which runs in the background; off removes it for everyone who signs in here",
       "params": {"state": {"values": ["on", "off"]}},
-      "does": {"on": "Allows Windows' Widgets board for everyone on this PC.", "off": "Turns off Windows' Widgets board and its taskbar button for everyone on this PC, so it stops running in the background."},
+      "does": {"on": "Allows Windows' Widgets board for everyone who signs in here.", "off": "Turns off Windows' Widgets board and its taskbar button for everyone who signs in here, so it stops running in the background."},
       "takesEffect": "restart",
       "policy": [{"scope": "machine", "key": "Microsoft\\Dsh", "name": "AllowNewsAndInterests", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
       "id": "backgroundStoreApps", "measure": true, "title": "Store apps in the background", "when": "whether apps from the Microsoft Store can run in the background when you aren't using them; on leaves it to each app's own setting",
       "params": {"state": {"values": ["on", "off"]}},
-      "does": {"on": "Lets each Store app run in the background as its own setting in Windows Settings says.", "off": "Stops apps from the Microsoft Store running in the background, for everyone on this PC. Some, like Mail or Phone Link, only update when you open them."},
+      "does": {"on": "Lets each Store app run in the background as its own setting in Windows Settings says.", "off": "Stops apps from the Microsoft Store running in the background, for everyone who signs in here. Some, like Mail or Phone Link, only update when you open them."},
       "takesEffect": "restart",
       "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\AppPrivacy", "name": "LetAppsRunInBackground", "type": "dword", "value": {"on": 0, "off": 2}}]
     },
     {
       "id": "diagnosticData", "title": "Diagnostic data sent to Microsoft", "when": "how much diagnostic data Windows sends Microsoft: only what's required, or optional data too (what apps and sites you use, how you use Windows). Windows can't send none on Home or Pro",
       "params": {"level": {"values": ["required", "optional"]}},
-      "does": {"required": "Makes Windows send Microsoft only the diagnostic data it requires, set as a policy for everyone on this PC.", "optional": "Lets Windows send Microsoft optional diagnostic data too, set as a policy for everyone on this PC."},
+      "does": {"required": "Makes Windows send Microsoft only the diagnostic data it requires, set as a policy for everyone who signs in here.", "optional": "Lets Windows send Microsoft optional diagnostic data too, set as a policy for everyone who signs in here."},
       "takesEffect": "restart",
       "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\DataCollection", "name": "AllowTelemetry", "type": "dword", "value": {"required": 1, "optional": 3}}]
     },
@@ -185,7 +185,7 @@
     {
       "id": "activityHistory", "title": "Activity history", "when": "whether Windows keeps a history of the apps, files and sites you open, and sends it to Microsoft",
       "params": {"state": {"values": ["on", "off"]}},
-      "does": {"on": "Lets Windows keep and send your activity history, set as a policy for everyone on this PC.", "off": "Stops Windows from keeping or sending a history of the apps, files and sites you open, set as a policy for everyone on this PC."},
+      "does": {"on": "Lets Windows keep and send your activity history, set as a policy for everyone who signs in here.", "off": "Stops Windows from keeping or sending a history of the apps, files and sites you open, set as a policy for everyone who signs in here."},
       "takesEffect": "restart",
       "policy": [
         {"scope": "machine", "key": "Microsoft\\Windows\\System", "name": "PublishUserActivities", "type": "dword", "value": {"on": 1, "off": 0}},
@@ -195,7 +195,7 @@
     {
       "id": "feedbackPrompts", "title": "Feedback requests", "when": "Windows asking you for feedback in pop-ups",
       "params": {"state": {"values": ["on", "off"]}},
-      "does": {"on": "Lets Windows ask you for feedback, set as a policy for everyone on this PC.", "off": "Stops Windows from asking you for feedback, set as a policy for everyone on this PC."},
+      "does": {"on": "Lets Windows ask you for feedback, set as a policy for everyone who signs in here.", "off": "Stops Windows from asking you for feedback, set as a policy for everyone who signs in here."},
       "takesEffect": "restart",
       "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\DataCollection", "name": "DoNotShowFeedbackNotifications", "type": "dword", "value": {"on": 0, "off": 1}}]
     },
@@ -226,7 +226,7 @@
     {
       "id": "repairWindowsStore", "repair": "systemStore", "title": "Repair Windows' file store", "when": "Windows reports damaged files, updates fail with corruption errors, or the system file check said it couldn't fix something. Run it before the system file check",
       "params": {},
-      "does": "Has Windows check its own store of system files and repair it from Windows Update. It can take 10 to 30 minutes, and the PC can be used meanwhile.",
+      "does": "Has Windows check its own store of system files and repair it from Windows Update. It can take 10 to 30 minutes, and you can keep working meanwhile.",
       "takesEffect": "now"
     },
     {

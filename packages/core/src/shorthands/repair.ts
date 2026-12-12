@@ -25,8 +25,10 @@ export const REPAIRS: Readonly<Record<RepairId, Omit<Command, "does">>> = {
     run: [
       notPending,
       `if ((Test-Path -LiteralPath '${SD}.rig-old') -or (Test-Path -LiteralPath '${CR}.rig-old')) { throw 'Rig reset Windows Update before and the old folders are still there. Free up space first, then try again.' }`,
+      // -Force would also stop services that need these and leave them stopped, so a running one stops the reset first.
+      `if (Get-Service -Name ${WU_SERVICES.join(", ")} -DependentServices | Where-Object -Property Status -EQ -Value 'Running') { throw 'Another service that needs Windows Update is running, so Rig left Windows Update as it was. Restart, then try again.' }`,
       "try {",
-      ...WU_SERVICES.map((s) => `Stop-Service -Name ${s} -Force -ErrorAction Stop`),
+      ...WU_SERVICES.map((s) => `Stop-Service -Name ${s} -ErrorAction Stop`),
       `Rename-Item -LiteralPath '${SD}' -NewName 'SoftwareDistribution.rig-old' -ErrorAction Stop`,
       `Rename-Item -LiteralPath '${CR}' -NewName 'catroot2.rig-old' -ErrorAction Stop`,
       "} finally {",

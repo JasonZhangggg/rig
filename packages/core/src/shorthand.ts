@@ -220,7 +220,7 @@ export function takesEffectWords(recipe: Recipe): string {
   switch (recipe.takesEffect) {
     case "now": return "Takes effect now.";
     case "sign out": return "Takes effect after you sign out and back in.";
-    case "restart": return "Takes effect after you restart the PC.";
+    case "restart": return "Takes effect after a restart.";
     case "app restart": return `Takes effect once you close ${recipe.app ?? "the app"} and open it again.`;
   }
 }
