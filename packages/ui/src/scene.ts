@@ -957,12 +957,12 @@ export function createScene(
 
   // The PC's outline on screen from a camera dist away along dir, over the whole of the slow sway.
   const _p = new THREE.Vector3(), _d = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  function footprint(dir: THREE.Vector3, dist: number, w: number, h: number, pts = fitPts) {
+  function footprint(dir: THREE.Vector3, dist: number, w: number, h: number, pts = fitPts, at = framing!.target) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     const sway = fit?.sway ?? SWAY;
     for (const a of [-sway, 0, sway]) {
-      fitCam.position.copy(framing!.target).addScaledVector(_d.copy(dir).applyAxisAngle(UP, a), dist);
-      fitCam.lookAt(framing!.target);
+      fitCam.position.copy(at).addScaledVector(_d.copy(dir).applyAxisAngle(UP, a), dist);
+      fitCam.lookAt(at);
       fitCam.updateMatrixWorld();
       for (const f of pts) {
         _p.copy(f.v).project(fitCam);
@@ -978,8 +978,11 @@ export function createScene(
     const wasFit = fitD > 0;
     if (!fit || !framing || !fitPts.length || !stageW) {
       fitD = fitDApart = 0;
-      camera.clearViewOffset();
-      if (wasFit && framing && !state.solo) { camAnim = null; camera.position.copy(wantPos(state.exploded)); }
+      pcOffset = [0, 0];
+      // A part shown alone keeps its own framing and shift (focusOn).
+      if (state.solo) return;
+      if (wasFit && framing) { camAnim = null; camera.position.copy(wantPos(state.exploded)); }
+      aimOffset(0, 0);
       return;
     }
     const w = stageW, h = stageH;
@@ -994,10 +997,11 @@ export function createScene(
     }
     fitD = dist;
     const ox = fit.l + (bw - (o.x1 - o.x0)) * fit.x - o.x0, oy = fit.t + (bh - (o.y1 - o.y0)) * fit.y - o.y0;
-    camera.setViewOffset(w, h, -ox, -oy, w, h);
+    pcOffset = [ox, oy];
     fitDApart = apartDistance(fitD * explodedRatio(), ox, oy, w, h);
     // A part shown alone keeps its own framing (focusOn).
     if (state.solo) return;
+    aimOffset(ox, oy);
     if (camAnim) camAnim.to = wantPos(state.exploded);
     else camera.position.sub(framing.target).setLength(state.exploded ? fitDApart : fitD).add(framing.target);
   }
@@ -1030,11 +1034,27 @@ export function createScene(
   function frame(exploded: boolean, instant: boolean) {
     if (!framing) return;
     const want = wantPos(exploded);
-    if (instant) { controls.target.copy(framing.target); camera.position.copy(want); camAnim = null; }
-    else camAnim = { from: camera.position.clone(), to: want, t: 0, look: { from: controls.target.clone(), to: framing.target.clone() } };
+    if (instant) { controls.target.copy(framing.target); camera.position.copy(want); camAnim = null; setOffset(pcOffset); }
+    else camAnim = { from: camera.position.clone(), to: want, t: 0, look: { from: controls.target.clone(), to: framing.target.clone() }, view: { from: offset(), to: pcOffset } };
   }
-  /** A camera glide; speed is how much of it a second covers (1.4 unless given). */
-  let camAnim: { from: THREE.Vector3; to: THREE.Vector3; t: number; speed?: number; look?: { from: THREE.Vector3; to: THREE.Vector3 } } | null = null;
+  /** A camera glide; speed is how much of it a second covers (1.4 unless given). It carries the picture's shift too. */
+  let camAnim: { from: THREE.Vector3; to: THREE.Vector3; t: number; speed?: number; look?: { from: THREE.Vector3; to: THREE.Vector3 }; view?: { from: Offset; to: Offset } } | null = null;
+
+  // The picture's shift on the stage, in px (the camera's view offset): the PC's puts it in the page's box, a part shown
+  // alone has its own to sit in the middle of that box. A change of shift glides with the camera, never jumps.
+  type Offset = readonly [number, number];
+  /** The whole PC's shift, from the last fit. */
+  let pcOffset: Offset = [0, 0];
+  const offset = (): Offset => (camera.view?.enabled ? [-camera.view.offsetX, -camera.view.offsetY] : [0, 0]);
+  function setOffset([x, y]: Offset) {
+    if ((!x && !y) || !stageW || !stageH) camera.clearViewOffset();
+    else camera.setViewOffset(stageW, stageH, -x, -y, stageW, stageH);
+  }
+  /** Shifts the picture: along with the glide under way, or at once. */
+  function aimOffset(x: number, y: number) {
+    if (camAnim) camAnim.view = { from: offset(), to: [x, y] };
+    else setOffset([x, y]);
+  }
 
   // A picked part pulls the camera in until it fills most of the view, from the side you were already looking at.
   const _sphere = new THREE.Sphere();
@@ -1047,7 +1067,7 @@ export function createScene(
     const alone = state.solo === id;
     if (alone) for (const e of mine) openUp(e.obj, 1);
     for (const e of mine) _box.union(_part.setFromObject(e.obj));
-    if (alone) applyOpen();
+    if (alone) { soloOutline(mine.map((e) => e.obj)); applyOpen(); }
     _box.getBoundingSphere(_sphere);
     let dir = camera.position.clone().sub(controls.target).normalize();
     // Alone, the part fills the stage by its own size, so a small drive shows as large as a graphics card;
@@ -1056,12 +1076,53 @@ export function createScene(
     // fly to that same view, so the close-up fades in over a picture that already matches it.
     const board = alone && id === "motherboard" && state.pc?.kind === "tower";
     if (board) dir = faceOn(_box, dir);
-    const dist = alone ? soloDistance(_sphere.radius, camera.fov, camera.aspect, board ? 0.88 : 1.3)
+    const solo = alone && !board ? soloFrame(_sphere, dir) : null;
+    const dist = solo ? solo.dist : alone ? soloDistance(_sphere.radius, camera.fov, camera.aspect, 0.88)
       : Math.min(Math.max(_sphere.radius, 0.45) / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2) * 1.6, camera.position.distanceTo(controls.target));
     controls.minDistance = alone ? Math.min(1, dist * 0.5) : 4;
     // Flying in to a part shown alone is quicker than other glides: it's the way into the part's page.
-    camAnim = { from: camera.position.clone(), to: _sphere.center.clone().addScaledVector(dir, dist), t: 0, speed: alone ? 2.2 : undefined, look: { from: controls.target.clone(), to: _sphere.center.clone() } };
+    camAnim = {
+      from: camera.position.clone(), to: _sphere.center.clone().addScaledVector(dir, dist), t: 0, speed: alone ? 2.2 : undefined,
+      look: { from: controls.target.clone(), to: _sphere.center.clone() }, view: solo ? { from: offset(), to: solo.offset } : undefined,
+    };
     wake();
+  }
+
+  /** How much of the page's box a part shown alone fills, across its longer way on screen: a margin of 12% each side. */
+  const SOLO_FILL = 0.76;
+  const soloPts: { v: THREE.Vector3; x: boolean; y: boolean }[] = [];
+  /** The part's outline to frame, opened up: the corners of each solid piece that shows, as the stage's own fit counts them. */
+  function soloOutline(objs: THREE.Object3D[]) {
+    soloPts.length = 0;
+    for (const obj of objs) {
+      obj.updateWorldMatrix(true, true);
+      obj.traverse((o) => {
+        if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh || !shown(o)) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        const b = _part.copy(o.geometry.boundingBox!).applyMatrix4(o.matrixWorld);
+        for (let i = 0; i < 8; i++) soloPts.push({ v: new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z), x: true, y: true });
+      });
+    }
+  }
+  /**
+   * A part shown alone, framed by its outline on screen rather than the sphere around it, which left a flat or long part
+   * small: the camera comes in until the part fills the page's box (--fit-inset) but for a margin, and the picture is
+   * shifted so the part sits in the box's middle. The camera still turns about the part's own centre.
+   */
+  function soloFrame(sphere: THREE.Sphere, dir: THREE.Vector3): { dist: number; offset: Offset } {
+    const w = stageW, h = stageH;
+    let dist = soloDistance(sphere.radius, camera.fov, camera.aspect, 1.3);
+    if (!w || !h || !soloPts.length) return { dist, offset: [0, 0] };
+    fitCam.fov = camera.fov; fitCam.aspect = w / h; fitCam.near = camera.near; fitCam.far = camera.far;
+    fitCam.updateProjectionMatrix();
+    const t = fit?.t ?? 0, r = fit?.r ?? 0, b = fit?.b ?? 0, l = fit?.l ?? 0;
+    const bw = Math.max(40, w - l - r), bh = Math.max(40, h - t - b);
+    let o = footprint(dir, dist, w, h, soloPts, sphere.center);
+    for (let i = 0; i < 4; i++) {
+      dist *= Math.max((o.x1 - o.x0) / (bw * SOLO_FILL), (o.y1 - o.y0) / (bh * SOLO_FILL));
+      o = footprint(dir, dist, w, h, soloPts, sphere.center);
+    }
+    return { dist, offset: [l + (bw - (o.x1 - o.x0)) / 2 - o.x0, t + (bh - (o.y1 - o.y0)) / 2 - o.y0] };
   }
 
   /** Straight at a flat part's face, from the side the camera is already on, a little from above. */
@@ -1456,8 +1517,11 @@ export function createScene(
     }
     if (camAnim) {
       camAnim.t = Math.min(1, camAnim.t + (reducedMotion() ? 1 : dt * (camAnim.speed ?? 1.4)));
-      camera.position.lerpVectors(camAnim.from, camAnim.to, easeInOut(camAnim.t));
-      if (camAnim.look) controls.target.lerpVectors(camAnim.look.from, camAnim.look.to, easeInOut(camAnim.t));
+      const k = easeInOut(camAnim.t);
+      camera.position.lerpVectors(camAnim.from, camAnim.to, k);
+      if (camAnim.look) controls.target.lerpVectors(camAnim.look.from, camAnim.look.to, k);
+      const v = camAnim.view;
+      if (v) setOffset([v.from[0] + (v.to[0] - v.from[0]) * k, v.from[1] + (v.to[1] - v.from[1]) * k]);
       if (camAnim.t >= 1) camAnim = null;
     }
     if (!reducedMotion()) {
