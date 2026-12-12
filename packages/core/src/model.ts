@@ -127,6 +127,8 @@ export interface DriveMap {
   unknown: string[];
   /** On a USB cable, outside the case, so the 3D view leaves it out. */
   external?: boolean;
+  /** An NVMe drive's PCI Express link, now and at most. Missing from older helpers and for SATA drives. */
+  link?: PciLink;
 }
 
 export interface PC {
