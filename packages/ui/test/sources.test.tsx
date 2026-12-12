@@ -58,7 +58,7 @@ describe("Sources open their place in Rig", { timeout: 25000 }, () => {
 
   it("a readings source opens Logs at its stretch", async () => {
     const sources = await ask(new DemoClient(), "Why were my fans loud last night?");
-    fireEvent.click(sources.getByRole("button", { name: "Atlas's readings, 9:40 to 9:55 PM" }));
+    fireEvent.click(sources.getByRole("button", { name: "Atlas's readings, 9:40 to 9:55 PM yesterday" }));
     expect(location.hash).toBe("#logs");
     await follow();
     const readings = await screen.findByRole("region", { name: "Readings" });

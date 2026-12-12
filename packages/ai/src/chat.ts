@@ -1106,6 +1106,8 @@ async function searchManuals(input: Record<string, unknown>, ctx: ChatContext, s
 }
 
 const MIN = 60_000, DAY = 864e5;
+/** A time is read only with its UTC offset: without one it would be read on whichever clock runs Rig, not the person's. */
+const WITH_OFFSET = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,9})?)?(Z|[+-]\d\d:\d\d)$/i;
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, MAX_CITED) : []);
 
 /**
@@ -1117,7 +1119,7 @@ function cite(input: Record<string, unknown>, ctx: ChatContext, s: ToolSession, 
   const t = now.getTime();
   const readings = Array.isArray(input.readings) ? input.readings.slice(0, MAX_CITED) : [];
   for (const raw of readings as Record<string, unknown>[]) {
-    const time = (v: unknown) => (typeof v === "string" ? Date.parse(v) : NaN);
+    const time = (v: unknown) => (typeof v === "string" && WITH_OFFSET.test(v.trim()) ? Date.parse(v.trim()) : NaN);
     const from = time(raw?.from), to = time(raw?.to), at = raw?.at == null ? undefined : time(raw.at);
     const part = typeof raw?.part === "string" && READING_PARTS.includes(raw.part) ? raw.part : undefined;
     if (!(from < to) || to - from > 7 * DAY || from < t - 31 * DAY || to > t + 5 * MIN || (at !== undefined && !(at >= from && at <= to))) {
@@ -1125,7 +1127,7 @@ function cite(input: Record<string, unknown>, ctx: ChatContext, s: ToolSession, 
       continue;
     }
     const url = appLink({ kind: "logs", from, to, ...(part ? { part } : {}), ...(at !== undefined ? { at } : {}) });
-    s.sources.set(url, { label: `${ctx.view.name}'s readings, ${stretchWords(from, to, ctx.timeZone)}`, kind: "Your PC", url });
+    s.sources.set(url, { label: `${ctx.view.name}'s readings, ${stretchWords(from, to, ctx.timeZone, t)}`, kind: "Your PC", url });
   }
   const events = ctx.events?.slice(0, MAX_EVENTS) ?? [];
   for (const ref of strings(input.events)) {

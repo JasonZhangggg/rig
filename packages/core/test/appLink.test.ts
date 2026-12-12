@@ -34,4 +34,16 @@ describe("app links", () => {
     expect(stretchWords(at(11, 50), at(12, 10))).toBe("11:50 AM to 12:10 PM");
     expect(stretchWords(Date.UTC(2026, 11, 12, 2, 40), Date.UTC(2026, 11, 12, 2, 55), "America/New_York")).toBe("9:40 to 9:55 PM");
   });
+
+  it("says the day of a stretch that isn't today, on the person's clock", () => {
+    const at = (d: number, h: number, m: number) => new Date(2026, 11, d, h, m).getTime();
+    const now = at(12, 10, 0);
+    expect(stretchWords(at(12, 9, 40), at(12, 9, 55), undefined, now)).toBe("9:40 to 9:55 AM");
+    expect(stretchWords(at(11, 21, 40), at(11, 21, 55), undefined, now)).toBe("9:40 to 9:55 PM yesterday");
+    expect(stretchWords(at(3, 21, 40), at(3, 21, 55), undefined, now)).toBe("9:40 to 9:55 PM on Dec 3");
+    expect(stretchWords(at(9, 23, 50), at(10, 0, 10), undefined, now)).toBe("11:50 PM on Dec 9 to 12:10 AM on Dec 10");
+    expect(stretchWords(at(11, 23, 50), at(12, 0, 10), undefined, now)).toBe("11:50 PM yesterday to 12:10 AM today");
+    // 2:40 UTC on Dec 12 is still Dec 11 in New York.
+    expect(stretchWords(Date.UTC(2026, 11, 12, 2, 40), Date.UTC(2026, 11, 12, 2, 55), "America/New_York", Date.UTC(2026, 11, 12, 15))).toBe("9:40 to 9:55 PM yesterday");
+  });
 });

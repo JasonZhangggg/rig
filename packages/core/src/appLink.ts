@@ -62,15 +62,30 @@ export function parseAppLink(url: string | undefined): AppLink | null {
   return null;
 }
 
-/** A stretch on the clock, like "9:40 to 9:55 PM", or "11:50 PM to 12:10 AM" across noon or midnight. */
-export function stretchWords(from: number, to: number, timeZone?: string): string {
-  const opts = { hour: "numeric", minute: "2-digit" } as const;
-  const clock = (t: number) => {
-    try { if (timeZone) return new Date(t).toLocaleTimeString("en-US", { ...opts, timeZone }); } catch { /* not a zone this runtime knows */ }
-    return new Date(t).toLocaleTimeString("en-US", opts);
+/**
+ * A stretch on the clock, like "9:40 to 9:55 PM", or "11:50 PM to 12:10 AM" across noon or midnight. Given `now`, a stretch
+ * that isn't today says its day, like "9:40 to 9:55 PM yesterday" or "11:50 PM on Dec 9 to 12:10 AM on Dec 10".
+ */
+export function stretchWords(from: number, to: number, timeZone?: string, now?: number): string {
+  const inZone = <T>(f: (zone?: string) => T): T => {
+    try { if (timeZone) return f(timeZone); } catch { /* not a zone this runtime knows */ }
+    return f();
   };
-  const fmt = (t: number) => clock(t).replace(/\s+/g, " ");
+  const fmt = (t: number) => inZone((zone) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone })).replace(/\s+/g, " ");
+  const dayNumber = (t: number) => {
+    const [y, m, d] = inZone((zone) => new Date(t).toLocaleDateString("en-CA", { timeZone: zone })).split("-").map(Number);
+    return Date.UTC(y, m - 1, d) / 864e5;
+  };
+  const dayWords = (t: number) => {
+    const ago = now == null ? 0 : dayNumber(now) - dayNumber(t);
+    if (ago === 0) return "today";
+    if (ago === 1) return "yesterday";
+    return `on ${inZone((zone) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: zone }))}`;
+  };
   const a = fmt(from), b = fmt(to);
+  if (now != null && dayNumber(from) !== dayNumber(to)) return `${a} ${dayWords(from)} to ${b} ${dayWords(to)}`;
   const half = (s: string) => / ([AP]M)$/.exec(s)?.[1];
-  return half(a) && half(a) === half(b) ? `${a.replace(/ [AP]M$/, "")} to ${b}` : `${a} to ${b}`;
+  const clock = half(a) && half(a) === half(b) ? `${a.replace(/ [AP]M$/, "")} to ${b}` : `${a} to ${b}`;
+  const day = now == null ? "today" : dayWords(from);
+  return day === "today" ? clock : `${clock} ${day}`;
 }

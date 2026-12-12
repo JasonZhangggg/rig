@@ -592,7 +592,7 @@ export class DemoClient implements RigClient {
       await doing("Writing out the steps");
       onEvent({ type: "steps", steps: ["Shut down and unplug the PC.", "Take off the front panel; most pull off from the bottom edge.", "Slide the mesh filter out and rinse or vacuum it.", "Let it dry fully, then put it back."] });
       onEvent({ type: "sources", sources: [
-        ...(loud ? [{ label: `${p.id.name ?? "Your PC"}'s readings, ${loud}`, kind: "Your PC" as const, url: appLink({ kind: "logs", part: "fans", from, to, at: from + 8 * 60_000 }) }] : []),
+        ...(loud ? [{ label: `${p.id.name ?? "Your PC"}'s readings, ${stretchWords(from, to, undefined, Date.now())}`, kind: "Your PC" as const, url: appLink({ kind: "logs", part: "fans", from, to, at: from + 8 * 60_000 }) }] : []),
         { label: "Your temperature history, 30 days", kind: "Your PC" },
       ] });
     } else {

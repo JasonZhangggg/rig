@@ -137,7 +137,7 @@ describe("sources that open their place in Rig", () => {
       { kind: "event", t: events[0].t, source: events[0].source, id: events[0].id },
       { kind: "change", id: "ch-1" },
     ]);
-    expect(sources[0].label).toMatch(new RegExp(`^${t.pc.view.name}'s readings, \\d+:\\d\\d( [AP]M)? to \\d+:\\d\\d [AP]M$`));
+    expect(sources[0].label).toMatch(new RegExp(`^${t.pc.view.name}'s readings, \\d+:\\d\\d( [AP]M)? to \\d+:\\d\\d [AP]M( yesterday)?$`));
     expect(sources[1].label).toContain(eventTitle(events[0]));
     expect(sources[2].label).toBe("Change: Turn on Game Mode");
   });
@@ -147,6 +147,39 @@ describe("sources that open their place in Rig", () => {
       { tool: { name: "cite", input: { readings: [{ from: iso(to), to: iso(from) }, { from: "last night", to: "https://example.com" }], events: ["e99", "https://example.com"], changes: ["nope"] } } },
       { text: "Hard to say." },
     ], { events, changes: [change] });
+    const got = await t.web(ask("Why were my fans loud last night?"));
+    expect(lastToolResults(t.seen[1])).toContain("Left out");
+    const [{ sources }] = of(got, "sources");
+    expect(sources).toEqual([{ label: `${t.pc.view.name}'s readings`, kind: "Your PC" }]);
+  });
+
+  it("says the day of a stretch that isn't today, and spans across midnight with both days", async () => {
+    // Noon in New York on Dec 12; 2:40 UTC that day is 9:40 PM on Dec 11 there.
+    const noon = new Date(Date.UTC(2026, 11, 12, 17));
+    const at = (d: number, h: number, m: number) => iso(Date.UTC(2026, 11, d, h, m));
+    const t = await chatSetup([
+      { tool: { name: "cite", input: { readings: [
+        { from: at(12, 2, 40), to: at(12, 2, 55) },
+        { from: "2026-12-05T21:40:00-05:00", to: "2026-12-05T21:55:00-05:00" },
+        { from: "2026-12-09T23:50:00-05:00", to: "2026-12-10T00:10:00-05:00" },
+      ] } } },
+      { text: "Loud then." },
+    ], { deps: { now: () => noon } });
+    const [{ sources }] = of(await t.web(ask("When were my fans loud?"), { tz: "America/New_York" }), "sources");
+    const name = t.pc.view.name;
+    expect(sources.map((x) => x.label)).toEqual([
+      `${name}'s readings, 9:40 to 9:55 PM yesterday`,
+      `${name}'s readings, 9:40 to 9:55 PM on Dec 5`,
+      `${name}'s readings, 11:50 PM on Dec 9 to 12:10 AM on Dec 10`,
+    ]);
+  });
+
+  it("refuses a time without its UTC offset, which would be read on the wrong clock", async () => {
+    const local = (t: number) => iso(t).slice(0, 19);
+    const t = await chatSetup([
+      { tool: { name: "cite", input: { readings: [{ from: local(from), to: local(to) }, { from: iso(from).slice(0, 10), to: iso(to) }] } } },
+      { text: "Hard to say." },
+    ]);
     const got = await t.web(ask("Why were my fans loud last night?"));
     expect(lastToolResults(t.seen[1])).toContain("Left out");
     const [{ sources }] = of(got, "sources");
