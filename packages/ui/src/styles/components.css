@@ -315,6 +315,17 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 .sl-checked span { color: var(--text-2); }
 .sl-checked b { font-weight: 500; text-align: right; }
 .sl-note { font-size: 13px; }
+/* Opened in place (components/Reveal.tsx): it grows to its height as it fades in, and shrinks back a little faster as
+   it fades out. The inner box clips what hasn't room yet, with a few pixels spare for focus rings. */
+.reveal { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 160ms var(--ease-out); }
+.reveal[data-open] { grid-template-rows: 1fr; transition-duration: 220ms; }
+.reveal-in { min-height: 0; overflow: clip; overflow-clip-margin: 4px; opacity: 0; transition: opacity 120ms var(--ease-out); }
+.reveal[data-open] > .reveal-in { opacity: 1; transition-duration: 160ms; }
+@starting-style {
+  .reveal[data-open] { grid-template-rows: 0fr; }
+  .reveal[data-open] > .reveal-in { opacity: 0; }
+}
+
 /* "Can it run a game?": the name field, then the parts in rows. The sheet hangs from near the top, as Ask Rig's does,
    so the field stays put while the answer grows under it. */
 .scrim:has(.cr-sheet) { place-items: start center; padding-top: clamp(20px, 11vh, 120px); }

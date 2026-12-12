@@ -12,6 +12,7 @@ import { dateText } from "../../dateText";
 import { useScrub } from "../../components/Tip";
 import { arrowKeys, fitMenu, openedBy } from "../../components/modal";
 import { checkWhat } from "./fitReason";
+import { Reveal } from "../../components/Reveal";
 import { ideaText } from "./pick";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {})}`;
@@ -475,47 +476,45 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
         </button>
         <button type="button" className="btn ghost sm shop-add" aria-pressed={inList} onClick={onList} disabled={fit.verdict === "no" && !inList} aria-label={inList ? `Remove ${item.name} from your list` : `Add ${item.name} to your list`}>{inList ? "On your list" : "Add"}</button>
       </div>
-      {open && (
-        <div className="shop-detail" id={id}>
-          <div className="shop-top">
-            <figure className="shop-fig">
-              <PartPhoto cat={item.category} image={photo} big />
-              {photo && live && !item.image && <figcaption className="faint">Photo: {live.shop}</figcaption>}
-            </figure>
-            <div className="shop-fit">
-              <p>{fit.why}</p>
-              {fit.also.map((a) => <p key={a} className="muted">{a}</p>)}
-              {item.category === "cpu" && <p className="faint">With it, {facts.name} would draw about {drawWith(item, facts)} W at full load.</p>}
-            </div>
-          </div>
-          <div className="shop-cols">
-            <div>
-              {live ? (
-                <>
-                  <span className="label">Price</span>
-                  <p className="shop-live"><b className="num">{money(live.price)}</b> at {live.shop}, {live.inStock ? "in stock online" : "sold out online"}. <span className="faint">Checked {dateText(new Date(live.checkedAt), { weekday: "short", hour: "numeric", minute: "2-digit" })}.</span></p>
-                  <a className="btn sm ghost" href={live.url} target="_blank" rel="noreferrer">See it at {live.shop}</a>
-                </>
-              ) : (
-                <>
-                  <span className="label">Prices{demo ? " (demo)" : ""}</span>
-                  <table className="kv shop-offers"><tbody>
-                    {item.offers.map((o) => <tr key={o.shop}><th>{o.shop}</th><td className="num">{money(o.price)}</td><td className={o.inStock ? "faint" : "faint shop-out"}>{o.inStock ? "In stock" : "Out of stock"}</td></tr>)}
-                  </tbody></table>
-                  <PriceHistory points={item.history} demo={demo} />
-                </>
-              )}
-            </div>
-            <div>
-              <span className="label">Specs</span>
-              <table className="kv"><tbody>{item.specs.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table>
-            </div>
-          </div>
-          <div className="shop-actions">
-            <button type="button" className="btn sm ghost" onClick={() => ask(`Would the ${item.name} be a good upgrade for ${facts.name}? Rig says: ${fit.why}`, { fresh: true })}>Ask Rig about it</button>
+      <Reveal open={open} id={id} className="shop-detail">
+        <div className="shop-top">
+          <figure className="shop-fig">
+            <PartPhoto cat={item.category} image={photo} big />
+            {photo && live && !item.image && <figcaption className="faint">Photo: {live.shop}</figcaption>}
+          </figure>
+          <div className="shop-fit">
+            <p>{fit.why}</p>
+            {fit.also.map((a) => <p key={a} className="muted">{a}</p>)}
+            {item.category === "cpu" && <p className="faint">With it, {facts.name} would draw about {drawWith(item, facts)} W at full load.</p>}
           </div>
         </div>
-      )}
+        <div className="shop-cols">
+          <div>
+            {live ? (
+              <>
+                <span className="label">Price</span>
+                <p className="shop-live"><b className="num">{money(live.price)}</b> at {live.shop}, {live.inStock ? "in stock online" : "sold out online"}. <span className="faint">Checked {dateText(new Date(live.checkedAt), { weekday: "short", hour: "numeric", minute: "2-digit" })}.</span></p>
+                <a className="btn sm ghost" href={live.url} target="_blank" rel="noreferrer">See it at {live.shop}</a>
+              </>
+            ) : (
+              <>
+                <span className="label">Prices{demo ? " (demo)" : ""}</span>
+                <table className="kv shop-offers"><tbody>
+                  {item.offers.map((o) => <tr key={o.shop}><th>{o.shop}</th><td className="num">{money(o.price)}</td><td className={o.inStock ? "faint" : "faint shop-out"}>{o.inStock ? "In stock" : "Out of stock"}</td></tr>)}
+                </tbody></table>
+                <PriceHistory points={item.history} demo={demo} />
+              </>
+            )}
+          </div>
+          <div>
+            <span className="label">Specs</span>
+            <table className="kv"><tbody>{item.specs.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table>
+          </div>
+        </div>
+        <div className="shop-actions">
+          <button type="button" className="btn sm ghost" onClick={() => ask(`Would the ${item.name} be a good upgrade for ${facts.name}? Rig says: ${fit.why}`, { fresh: true })}>Ask Rig about it</button>
+        </div>
+      </Reveal>
     </li>
   );
 }

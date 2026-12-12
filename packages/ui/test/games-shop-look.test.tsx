@@ -1,6 +1,6 @@
 // How Games and Upgrades look on the page they're drawn on: the stylesheet applied to the real markup at a window
 // width (test/cascade.ts), since jsdom draws nothing itself.
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import { computed } from "./cascade";
@@ -180,6 +180,25 @@ describe("Upgrades", () => {
     expect(computed(n, "display", { width: 390 })).toBe("inline");
     expect(computed(n, "display", { width: 1440 })).toBe("none");
     expect(computed(list.querySelector(".shop-rail-have")!, "display", { width: 390 })).toBe("none");
+  });
+
+  // A part's details opened with a fade but vanished at once on closing, and the rows under it jumped up.
+  it("shrinks a part's details away as they close, out of reach of the keyboard on the way", async () => {
+    await show("upgrades");
+    fireEvent.click(await rail().findByRole("button", { name: /Memory/ }));
+    const toggle = screen.getByRole("button", { name: "Add Corsair Vengeance 32 GB (2 × 16 GB) to your list" }).closest("li")!.querySelector<HTMLElement>(".shop-row-main")!;
+    fireEvent.click(toggle);
+    const details = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    const reveal = details.closest(".reveal") as HTMLElement;
+    expect(computed(reveal, "grid-template-rows")).toBe("1fr");
+    fireEvent.click(toggle);
+    // Still there as it closes, shrinking, and inert.
+    expect(document.getElementById(details.id)).toBe(details);
+    expect(computed(reveal, "grid-template-rows")).toBe("0fr");
+    expect(computed(reveal, "transition")).toBe("grid-template-rows 160ms var(--ease-out)");
+    expect(computed(details.parentElement!, "opacity")).toBe("0");
+    expect(reveal.inert).toBe(true);
+    await waitFor(() => expect(document.getElementById(details.id)).toBeNull());
   });
 
   // On a phone the grey line was cut off at "yours h…", hiding what the part adds.
