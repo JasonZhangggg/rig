@@ -19,7 +19,7 @@ vi.mock("../src/gpuScene", async (real) => ({
     card.point = opts.onHover ?? null;
     card.ports = ports;
     const rec = (name: string) => (arg?: unknown) => { card.calls.push([name, arg]); };
-    return { focus: rec("focus"), hover: rec("hover"), reset: rec("reset"), setUsage: rec("setUsage"), dispose: rec("dispose"), stats: () => ({ frames: 0 }) };
+    return { focus: rec("focus"), hover: rec("hover"), reset: rec("reset"), setUsage: rec("setUsage"), setFans: rec("setFans"), dispose: rec("dispose"), stats: () => ({ frames: 0 }) };
   },
 }));
 
@@ -188,5 +188,19 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     await openCard();
     fireEvent.click(screen.getByRole("button", { name: "Reset view" }));
     expect(card.calls.at(-1)?.[0]).toBe("reset");
+  });
+  it("shows the card as it runs now: its temperatures, fans and power, the slot's speed, and spins its fans to match", async () => {
+    await openCard();
+    const now = group("Now");
+    const cells = [...now.querySelectorAll(".bu-cell")].map((c) => c.textContent!.replace(/[\d,]+/g, "N"));
+    expect(cells.slice(0, 3)).toEqual(["Core N°", "Hot spot N°", "Memory N°"]);
+    expect(cells.slice(3)).toEqual([expect.stringMatching(/^Fans (N rpm|off)$/), "Power N W"]);
+    expect(within(now).getByText(/^Drawing \d+ W\. Its power plugs and the slot can give \d+ W together\.$/)).toBeTruthy();
+    expect(within(now).getByText("Slot speed PCIe 4.0 x16.").closest("p")!.textContent).toBe("Slot speed PCIe 4.0 x16. On all 16 lanes, its full speed.");
+    // Pointing at the power cell lights the card's power plugs.
+    fireEvent.pointerEnter(within(now).getByRole("button", { name: /^Drawing \d+ W of \d+ W\. Show the power plugs$/ }));
+    expect(card.calls.at(-1)?.[0]).toBe("hover");
+    expect((card.calls.at(-1)?.[1] as string[])[0]).toMatch(/^power-/);
+    expect(card.calls.some(([n]) => n === "setFans")).toBe(true);
   });
 });
