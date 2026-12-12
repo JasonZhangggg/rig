@@ -12,6 +12,7 @@ import { plain, quote } from "./shorthands/text";
 export * from "./shorthands/firewall";
 export * from "./shorthands/policy";
 export * from "./shorthands/device";
+export * from "./shorthands/task";
 export * from "./shorthands/driver";
 export * from "./shorthands/app";
 

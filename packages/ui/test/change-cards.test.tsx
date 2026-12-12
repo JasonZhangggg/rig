@@ -1,7 +1,7 @@
 // The cards that ask before a command runs, and what they show afterwards.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkStep, deviceCommand, driverCommand, fixSteps, type ApplyReply, type ChatMessage, type Command, type PreviewReply, type Proposal, type StepOutcome } from "@rig/core";
+import { checkStep, deviceCommand, driverCommand, taskCommand, fixSteps, type ApplyReply, type ChatMessage, type Command, type PreviewReply, type Proposal, type StepOutcome } from "@rig/core";
 import { DemoClient, demoApply, demoCards, demoProposal, demoUndo, demoUndoRecord } from "@rig/core/demo";
 import { ChangeCards, StepRecord, type ChangeCardsProps } from "../src/components/change";
 
@@ -362,6 +362,19 @@ describe("the shorthands' cards", () => {
     show(shorthand(deviceOff, ["On"]), { outcomes: [ran(deviceOff, [["On", "Off"]])] });
     expect(within(screen.getByRole("list", { name: "What changed" })).getByRole("listitem").textContent).toBe(`Device${id}On→ changed to Off`);
     expect(screen.getByText(/^Undo runs the undo script\./)).toBeTruthy();
+    expect(button("Undo")).toBeTruthy();
+  });
+
+  const taskOff = taskCommand({ path: "\\Microsoft\\Windows\\Autochk\\Proxy", enabled: false }) as Command;
+
+  it("shows a scheduled task by its name, as on or off, and offers Undo once it's off", () => {
+    show(shorthand(taskOff, ["On"]));
+    const row = within(screen.getByRole("list", { name: "What it changes" })).getByRole("listitem");
+    expect(within(row).getByText("Scheduled task", { selector: ".cc-tag" })).toBeTruthy();
+    expect(row.textContent).toBe("Scheduled task Proxy Right now: On\\Microsoft\\Windows\\Autochk\\");
+    cleanup();
+    show(shorthand(taskOff, ["On"]), { outcomes: [ran(taskOff, [["On", "Off"]])] });
+    expect(within(screen.getByRole("list", { name: "What changed" })).getByRole("listitem").textContent).toBe("Scheduled task\\Microsoft\\Windows\\Autochk\\ProxyOn→ changed to Off");
     expect(button("Undo")).toBeTruthy();
   });
 });
