@@ -15,7 +15,7 @@ export interface AiDeps {
   data(): AiData;
   now(): Date;
   /** Anthropic's client for a key. Tests give a pretend one. */
-  anthropic?: (apiKey: string) => AnthropicClient;
+  anthropic?: (apiKey: string) => AnthropicClient | Promise<AnthropicClient>;
 }
 
 /** MCP runs in the person's own Claude app; asking and looking things up happen there, not here. */

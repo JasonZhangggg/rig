@@ -1,7 +1,7 @@
 // The person's own Anthropic API key: Rig calls Claude straight from this device with it. The key comes from the host
 // (Windows Credential Manager in the app, this browser on the website) and goes nowhere but Anthropic.
 
-import Anthropic from "@anthropic-ai/sdk";
+import { loadSdk, sdkError } from "./sdk";
 import { AiUnavailable, type AiHost, type AiStatus } from "@rig/core";
 import { answer, errorMessage, type Streamer } from "./chat";
 import { chatContext } from "./context";
@@ -18,7 +18,7 @@ export interface AnthropicClient extends Streamer {
 /** Anthropic's own address, set here so no setting around the app can send the key anywhere else. */
 const ANTHROPIC = "https://api.anthropic.com";
 
-export const browserClient = (apiKey: string): AnthropicClient => new Anthropic({ apiKey, baseURL: ANTHROPIC, dangerouslyAllowBrowser: true });
+export const browserClient = async (apiKey: string): Promise<AnthropicClient> => new (await loadSdk())({ apiKey, baseURL: ANTHROPIC, dangerouslyAllowBrowser: true });
 
 /** A key that checked out stays good this long before Rig asks Anthropic again. */
 const GOOD_FOR_MS = 5 * 60_000;
@@ -32,12 +32,12 @@ export function apiKeyWay(host: AiHost, deps: AiDeps): Way {
   const client = async () => {
     const key = (await host.apiKey.get())?.trim();
     if (!key) throw noKey();
-    return connect(key);
+    return await connect(key);
   };
   /** The finders throw on Anthropic's errors; the person sees them in plain words. */
   const plain = async <T>(f: () => Promise<T>): Promise<T> => {
     try { return await f(); } catch (e) {
-      if (e instanceof AiUnavailable || !(e instanceof Anthropic.APIError) || e instanceof Anthropic.APIUserAbortError) throw e;
+      if (e instanceof AiUnavailable || !sdkError(e, "APIError") || sdkError(e, "APIUserAbortError")) throw e;
       throw new Error(errorMessage(e));
     }
   };
@@ -49,11 +49,11 @@ export function apiKeyWay(host: AiHost, deps: AiDeps): Way {
       const end = key.slice(-4);
       if (checked?.key === key && deps.now().getTime() - checked.at < GOOD_FOR_MS) return { mode: "api-key", state: "ready", end };
       try {
-        await connect(key).models.list({ limit: 1 });
+        await (await connect(key)).models.list({ limit: 1 });
       } catch (e) {
         checked = null;
-        if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return { mode: "api-key", state: "bad-key", end, message: errorMessage(e) };
-        if (e instanceof Anthropic.APIError && e.status !== undefined) return { mode: "api-key", state: "unreachable", end, message: errorMessage(e) };
+        if (sdkError(e, "AuthenticationError") || sdkError(e, "PermissionDeniedError")) return { mode: "api-key", state: "bad-key", end, message: errorMessage(e) };
+        if (sdkError(e, "APIError") && e.status !== undefined) return { mode: "api-key", state: "unreachable", end, message: errorMessage(e) };
         return { mode: "api-key", state: "unreachable", end, message: "Rig couldn't reach Anthropic to check your key. Check your internet connection. Your key is kept." };
       }
       checked = { key, at: deps.now().getTime() };
