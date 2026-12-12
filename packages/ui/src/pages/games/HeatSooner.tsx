@@ -31,18 +31,18 @@ const minutesLong = (m: number) => {
 const inAt = (m: number) => (m === 0 ? `in its first ${SQUARE_MIN} minutes` : `about ${minutesLong(m)} in`);
 
 /** The game's heat in one line, for the head of its page: whether it got hot, and when, or whether that's changing. */
-export function heatHeadline(game: string, trend: HeatTrend, subject: TempSubject, hot: string): { text: string; look: boolean } {
+export function heatHeadline(game: string, trend: HeatTrend, subject: TempSubject, hot: string): { text: string; hot: boolean } {
   const part = partName(subject);
   const { story } = trend;
-  if (story.kind === "cool") return { text: `The ${part} stayed cool`, look: false };
-  if (story.kind === "same") return { text: `The ${part} gets hot ${inAt(story.hotAfter)}`, look: false };
-  if (story.kind === "latest") return { text: story.now.hotAfter == null ? `Last time the ${part} stayed under ${hot}` : `Last time the ${part} got hot ${inAt(story.now.hotAfter)}`, look: false };
-  return story.kind === "sooner" ? { text: `${game} gets hot sooner`, look: true } : { text: `${game} takes longer to get hot`, look: false };
+  if (story.kind === "cool") return { text: `The ${part} stayed cool`, hot: false };
+  if (story.kind === "same") return { text: `The ${part} gets hot ${inAt(story.hotAfter)}`, hot: false };
+  if (story.kind === "latest") return { text: story.now.hotAfter == null ? `Last time the ${part} stayed under ${hot}` : `Last time the ${part} got hot ${inAt(story.now.hotAfter)}`, hot: false };
+  return story.kind === "sooner" ? { text: `${game} gets hot sooner`, hot: true } : { text: `${game} takes longer to get hot`, hot: false };
 }
 
 /**
  * Every session of a game as a row of ten-minute squares, oldest at the top, so heat arriving sooner shows as the
- * rust moving left down the rows. Beside them, what changed in a sentence, and what to do only when the readings back it.
+ * orange moving left down the rows. Beside them, what changed in a sentence, and what to do only when the readings back it.
  */
 export function HeatSooner({ game, trend, subject, limit, shown, onPick }: Props) {
   const { bands, sessions } = trend;
@@ -109,7 +109,7 @@ function SessionRow({ s, hot, limit, latest, shown, onPick }: { s: SessionHeat; 
         <span className="gm-heat-sq" aria-hidden="true">
           {s.squares.map((q, i) => <i key={q.at} className={q.level ? square[q.level] : "hq hq-none"} {...m.mark(i)} />)}
         </span>
-        <span className={`gm-heat-peak num${s.peak != null && s.peak >= hot ? " look" : ""}`}><span className="sr-only">peak </span>{temp(s.peak, unit)}</span>
+        <span className={`gm-heat-peak num${s.peak != null && s.peak >= hot ? " hot" : ""}`}><span className="sr-only">peak </span>{temp(s.peak, unit)}</span>
         <span className="sr-only">, {timeRange(s.from, s.to)}{latest ? ", the latest" : ""}</span>
       </button>
       {m.node}

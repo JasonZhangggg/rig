@@ -37,6 +37,21 @@ describe("Games", () => {
   });
 });
 
+describe("a game's heat", () => {
+  // Hot squares and hot readings were the amber Rig keeps for "look at this"; heat has its own orange.
+  it("draws what ran hot in heat's orange, and keeps amber for over the limit", async () => {
+    await show("games/cyberpunk-2077");
+    const sessions = await screen.findByRole("list", { name: "Sessions" }, { timeout: 3000 });
+    const heat = sessions.closest(".gm-heat")!;
+    expect(computed(heat, "--hq-hot")).toBe("var(--hot)");
+    expect(computed(sessions.querySelector(".hq-hot")!, "background")).toBe("var(--hq-hot)");
+    expect(computed(sessions.querySelector(".gm-heat-peak")!, "color")).toBe("var(--hot-text)");
+    // Over its limit is still a thing to look at.
+    const over = screen.getByText("2°", { selector: ".lede b.n" });
+    expect(computed(over, "color")).toBe("var(--look-text)");
+  });
+});
+
 describe("a game's settings to try", () => {
   // In dark both frame rate bars were the same grey, and "Worst moments" broke onto two lines.
   it("draws now and tuned in two colours, the tuned one in the highlight, with each name on one line", async () => {

@@ -52,7 +52,7 @@ export function Detail({ game, library, tuning, when, range, onBack }: Props) {
           <button type="button" className="btn ghost sm gm-back" onClick={onBack}><Icon d="M12 4 6 10l6 6" />All games</button>
           <h1>{game.name}</h1>
           {/* One line: how its heat went, Rig's note on it. */}
-          <p className={`gm-status${status.look ? " look" : ""}`}>{status.text}</p>
+          <p className={`gm-status${status.hot ? " hot" : ""}`}>{status.text}</p>
         </div>
         <div className="gm-actions">
           {range}

@@ -36,7 +36,7 @@
 .gm-recent-row > :last-child { justify-self: end; }
 .gm-recent-what { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .gm-recent-name { overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.gm-hot { color: var(--look-text); font-weight: 500; white-space: nowrap; }
+.gm-hot { color: var(--hot-text); font-weight: 500; white-space: nowrap; }
 
 .gm-empty { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; }
 /* Past the page's card padding (components.css), which opens a card on a label rather than a heading. */
@@ -67,7 +67,7 @@
 
 .gm-sessions { display: flex; flex-direction: column; gap: 20px; }
 .gm-status { margin: 6px 0 0; font-size: 15px; color: var(--text-2); }
-.gm-status.look { color: var(--look-text); }
+.gm-status.hot { color: var(--hot-text); }
 .gm-played { margin: 0; font-size: 13px; }
 .gm-chart { display: flex; flex-direction: column; gap: 12px; padding-top: 20px; border-top: 1px solid var(--line); }
 .gm-sess-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
@@ -85,9 +85,9 @@
 }
 
 /* When it got hot: every session as a row of ten-minute squares, oldest at the top, with what changed beside them.
-   Greys for the readings (pale, quiet, ink), amber only for hot. No boxes: rows and hairlines, like the other lists. */
+   Greys for the readings (pale, quiet, ink), heat's orange only for hot. No boxes: rows and hairlines, like the other lists. */
 .gm-heat {
-  --hq-cool: color-mix(in srgb, var(--data) 22%, var(--surface)); --hq-normal: var(--data-quiet); --hq-warm: var(--data); --hq-hot: var(--look);
+  --hq-cool: color-mix(in srgb, var(--data) 22%, var(--surface)); --hq-normal: var(--data-quiet); --hq-warm: var(--data); --hq-hot: var(--hot);
   display: flex; flex-direction: column; gap: 16px;
 }
 .gm-heat-main { grid-area: main; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -108,13 +108,13 @@
 .hq { display: block; aspect-ratio: 1; border-radius: 4px; background: var(--hq-cool); }
 .hq-normal { background: var(--hq-normal); }
 .hq-warm { background: var(--hq-warm); }
-/* A hot square takes the one ran-hot red, past the darkest grey, so a run of them reads at a glance. */
+/* A hot square takes heat's orange, past the darkest grey, so a run of them reads at a glance. */
 .hq-hot { background: var(--hq-hot); }
 .hq-none { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
 /* The square the pointer or the arrow keys are on is outlined, as well as its row stepping back around it. */
 .gm-heat-sq .hq[data-on] { outline: 1.5px solid var(--text); outline-offset: 1px; }
 .gm-heat-peak { justify-self: end; font-size: 13px; font-weight: 500; color: var(--text-2); }
-.gm-heat-peak.look { color: var(--look-text); }
+.gm-heat-peak.hot { color: var(--hot-text); }
 
 .gm-heat-axis { display: grid; grid-template-columns: 112px minmax(0, 1fr) 52px; gap: 16px; color: var(--text-3); font-size: 12px; }
 .gm-heat-ticks span { white-space: nowrap; border-left: 1px solid var(--line-strong); padding-left: 5px; }
