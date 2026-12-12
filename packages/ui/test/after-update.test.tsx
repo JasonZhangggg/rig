@@ -1,0 +1,154 @@
+// What the person sees after a Windows update put a change back, the repairs on Safety, and the before-and-after:
+// a change made again reads as made again, each step keeps its own button, the website points to the app, focus
+// follows the cards, repairs show only for this PC, and the history is read once per visit.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import type { Change } from "@rig/core";
+import { DemoClient, demoApply, demoCards } from "@rig/core/demo";
+
+vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
+vi.mock("../src/styles/index.css", () => ({}));
+const { RigApp } = await import("../src/App");
+
+async function show(route: string, client: DemoClient, pc = "demo-atlas", host?: { thisPC: () => string }) {
+  localStorage.setItem("rig.pc", pc);
+  location.hash = route;
+  render(<RigApp client={client} host={host} />);
+  await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+}
+beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+afterEach(() => cleanup());
+const pcsOf = (c: DemoClient) => (c as unknown as { pcs: Record<string, { changes: Change[] }> }).pcs;
+function fast() { const pace = DemoClient.pace; DemoClient.pace = 0; onTestFinished(() => { DemoClient.pace = pace; }); }
+
+/** A kept change of the demo's example cards that an update put back, every step of it. */
+function putBack(client: DemoClient, keys: string[]) {
+  const applied = keys.map((k) => {
+    const card = demoCards.find((c) => c.key === k)!;
+    const reply = demoApply(card);
+    if (reply.outcome !== "applied") throw new Error(k);
+    return { step: { kind: "command", cmd: card.cmd }, undo: reply.undo, rows: [] };
+  });
+  pcsOf(client)["demo-atlas"].changes.push({
+    id: "kept", machineId: "demo-atlas", at: new Date(Date.now() - 20 * 864e5).toISOString(), title: "Kept change", by: "you", status: "applied", why: "", result: "", diff: [], tier: 2,
+    applied, drift: { at: new Date(Date.now() - 864e5).toISOString(), build: "26100.2894", steps: applied.map((a) => ({ undoId: a.undo.id, back: ["x"], changed: [] })) },
+  } as unknown as Change);
+}
+
+const keptRow = async () => (await screen.findAllByText("Kept change")).map((e) => e.closest("li")!).find((li) => within(li).queryByRole("button", { name: "Details: Kept change" }) && li.textContent!.includes("Windows update") || li.textContent!.includes("made it again"))!;
+const meta = (row: HTMLElement) => within(row).getByText(/^By you\./).textContent;
+
+async function makeAgain(row: HTMLElement, idx = 0) {
+  fireEvent.click(within(row).getAllByRole("button", { name: "Make it again" })[idx]);
+  fireEvent.click(await within(row).findByRole("button", { name: "Read current settings" }));
+  fireEvent.click(await within(row).findByRole("button", { name: "Show what runs" }));
+  const apply = within(row).getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+  await waitFor(() => expect(apply.disabled).toBe(false));
+  fireEvent.click(apply);
+}
+
+describe("a change an update put back", () => {
+  it("reads as made again once it is, and keeps showing what happened", async () => {
+    fast();
+    const client = new DemoClient();
+    putBack(client, ["registry"]);
+    await show("changes", client);
+    const row = await keptRow();
+    expect(meta(row)).toBe("By you. After a Windows update, this is back to how it was before your change. Open it to make it again.");
+    fireEvent.click(within(row).getByRole("button", { name: "Details: Kept change" }));
+    await makeAgain(row);
+    await waitFor(() => expect(meta(row)).toBe("By you. You made it again after the update."));
+    expect(within(row).queryByRole("button", { name: "Apply" })).toBeNull();
+    expect(within(row).getByRole("region", { name: "Changes a registry value" })).toBeTruthy();
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("keeps the button for a step not made again yet", async () => {
+    fast();
+    const client = new DemoClient();
+    putBack(client, ["registry", "recipe"]);
+    await show("changes", client);
+    const row = await keptRow();
+    fireEvent.click(within(row).getByRole("button", { name: "Details: Kept change" }));
+    await makeAgain(row, 0);
+    await within(row).findByRole("region", { name: "Changes a registry value" });
+    await waitFor(() => expect(pcsOf(client)["demo-atlas"].changes.filter((c) => c.title === "Kept change")).toHaveLength(2));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(row).getAllByRole("button", { name: "Make it again" })).toHaveLength(1);
+    expect(meta(row)).toMatch(/Open it to make it again\.$/);
+  });
+
+  it("points to the Rig app where it can't be made again", async () => {
+    const client = new DemoClient();
+    putBack(client, ["registry"]);
+    Object.assign(client, { previewStep: undefined, applyStep: undefined, undoStep: undefined, caps: { ...client.caps, applyChanges: false } });
+    await show("changes", client);
+    const row = await keptRow();
+    expect(meta(row)).toBe("By you. After a Windows update, this is back to how it was before your change. You can make it again from Rig on that PC.");
+    fireEvent.click(within(row).getByRole("button", { name: "Details: Kept change" }));
+    expect(within(row).queryAllByRole("button", { name: "Make it again" })).toHaveLength(0);
+  });
+
+  it("moves focus into the card and back to its button on Not now", async () => {
+    const client = new DemoClient();
+    putBack(client, ["registry"]);
+    await show("changes", client);
+    const row = await keptRow();
+    fireEvent.click(within(row).getByRole("button", { name: "Details: Kept change" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Make it again" }));
+    await within(row).findByRole("button", { name: "Read current settings" });
+    expect(row.contains(document.activeElement) && document.activeElement?.tagName).toBe("BUTTON");
+    fireEvent.click(within(row).getByRole("button", { name: "Not now" }));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Make it again"));
+  });
+});
+
+describe("repairs on Safety", () => {
+  const section = async () => (await screen.findByRole("heading", { level: 2, name: "Fix a Windows problem" })).closest("section")!;
+
+  it("reads in the demo, and hands focus to the card and back", async () => {
+    fast();
+    await show("safety", new DemoClient());
+    const s = await section();
+    fireEvent.click(within(s).getByRole("button", { name: "Reset Windows Update: see what it does" }));
+    const read = await within(s).findByRole("button", { name: "Read current settings" });
+    expect(s.contains(document.activeElement) && document.activeElement !== document.body).toBe(true);
+    fireEvent.click(read);
+    expect(await within(s).findByRole("textbox", { name: /type/i })).toBeTruthy();
+    fireEvent.click(within(s).getByRole("button", { name: "Not now" }));
+    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Reset Windows Update: see what it does"));
+  });
+
+  it("shows only for the PC this Rig app runs on", async () => {
+    await show("safety", new DemoClient(), "demo-pebble", { thisPC: () => "demo-atlas" });
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("heading", { level: 2, name: "Fix a Windows problem" })).toBeNull();
+  });
+});
+
+describe("before and after", () => {
+  it("says laptop on a laptop", async () => {
+    const client = new DemoClient();
+    pcsOf(client)["demo-pebble"].changes.push({
+      id: "lap1", machineId: "demo-pebble", at: new Date(Date.now() - 36e5).toISOString(), title: "Turned off Spotify at startup", by: "you", status: "applied", why: "", result: "", diff: [], tier: 1,
+      applied: [{ step: { kind: "fix", call: { kind: "startup.app", name: "Spotify", enabled: false } }, undo: { kind: "fix", call: { kind: "startup.app", name: "Spotify", enabled: true } }, rows: [] }],
+    } as unknown as Change);
+    await show("changes", client, "demo-pebble");
+    const row = (await screen.findByText("Turned off Spotify at startup")).closest("li")!;
+    fireEvent.click(within(row).getByRole("button", { name: /^Details:/ }));
+    const g = await within(row).findByRole("group", { name: "Before and after" });
+    expect(g.textContent).toContain("laptop");
+    expect(g.textContent).not.toMatch(/\bPC\b/);
+  });
+
+  it("reads the history once, not again on undo and redo", async () => {
+    const client = new DemoClient();
+    const spy = vi.spyOn(client, "history");
+    await show("changes", client);
+    const row = (await screen.findByText("Turned off NVIDIA Broadcast at startup")).closest("li")!;
+    await waitFor(() => expect(spy.mock.calls.filter((c) => c[1] === "30d")).toHaveLength(1));
+    const toggle = () => within(row).getAllByRole("button").find((b) => /^(Undo|Redo)$/.test(b.textContent ?? "")) as HTMLButtonElement;
+    for (let i = 0; i < 4; i++) { fireEvent.click(toggle()); await waitFor(() => expect(toggle().disabled).toBe(false)); }
+    expect(spy.mock.calls.filter((c) => c[1] === "30d")).toHaveLength(1);
+  });
+});

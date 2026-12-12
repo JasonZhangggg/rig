@@ -69,10 +69,10 @@ function line(key: MeasureKey, before: number, after: number): MeasureLine {
 
 const pts = (n: number) => `${Math.round(Math.abs(n))}%`;
 
-function phrase(l: MeasureLine): string {
+function phrase(l: MeasureLine, word: string): string {
   const d = l.after - l.before;
-  if (l.key === "memory") return `the PC uses about ${pts(d)} ${d < 0 ? "less" : "more"} of its memory when it's quiet`;
-  if (l.key === "cpu") return `its processor works about ${pts(d)} ${d < 0 ? "less" : "more"} in the background`;
+  if (l.key === "memory") return `the ${word} uses about ${pts(d)} ${d < 0 ? "less" : "more"} of its memory when it's quiet`;
+  if (l.key === "cpu") return `the processor works about ${pts(d)} ${d < 0 ? "less" : "more"} in the background`;
   return `Windows takes about ${durationWords(Math.abs(d))} ${d < 0 ? "less" : "more"} to reach the desktop`;
 }
 
@@ -80,9 +80,10 @@ const join = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1)
 
 /**
  * What changed since `c`, from the PC's history and timed starts. The time after starts at the first start Windows
- * timed after the change, since most of these take effect then; without timed starts, a day after the change.
+ * timed after the change, since most of these take effect then; without timed starts, a day after the change. `word` is
+ * PC or laptop, for the words.
  */
-export function measureChange(c: Change, history: readonly HistoryPoint[], boots: readonly BootTime[] | undefined, now: number): Measure {
+export function measureChange(c: Change, history: readonly HistoryPoint[], boots: readonly BootTime[] | undefined, now: number, word = "PC"): Measure {
   const at = Date.parse(c.at);
   const day = 864e5, span = MEASURE_DAYS * day;
   const before = quiet(history, at - span, at);
@@ -94,9 +95,9 @@ export function measureChange(c: Change, history: readonly HistoryPoint[], boots
   const timesStarts = (boots?.length ?? 0) > 0;
   const from = afterBoots[0]?.t ?? (timesStarts ? null : at + day);
   if (before.length < MEASURE_MIN_WINDOWS) return { status: "noBefore", text: "Rig wasn't on long enough in the week before this change to compare." };
-  if (from == null) return { status: "waiting", text: "Rig compares once you've restarted and used the PC for a few hours." };
+  if (from == null) return { status: "waiting", text: `Rig compares once you've restarted and used the ${word} for a few hours.` };
   const after = quiet(history, from, Math.min(until, from + span));
-  if (after.length < MEASURE_MIN_WINDOWS) return { status: "waiting", text: "Rig compares once you've used the PC for a few hours since the change." };
+  if (after.length < MEASURE_MIN_WINDOWS) return { status: "waiting", text: `Rig compares once you've used the ${word} for a few hours since the change.` };
 
   const lines: MeasureLine[] = [];
   const mem = (h: HistoryPoint[]) => h.flatMap((p) => (p.mem != null ? [Math.round(p.mem)] : []));
@@ -115,8 +116,8 @@ export function measureChange(c: Change, history: readonly HistoryPoint[], boots
   const less = lines.filter((l) => l.change === "less"), more = lines.filter((l) => l.change === "more");
   const verdict = less.length && more.length ? "mixed" : less.length ? "lighter" : more.length ? "heavier" : "same";
   const text = verdict === "same" ? "Rig sees no clear difference since this change."
-    : verdict === "lighter" ? `Since this change, ${join(less.map(phrase))}.`
-    : verdict === "heavier" ? `Since this change, ${join(more.map(phrase))}. Undo puts it back.`
-    : `Since this change, ${join(less.map(phrase))}, but ${join(more.map(phrase))}.`;
+    : verdict === "lighter" ? `Since this change, ${join(less.map((l) => phrase(l, word)))}.`
+    : verdict === "heavier" ? `Since this change, ${join(more.map((l) => phrase(l, word)))}. Undo puts it back.`
+    : `Since this change, ${join(less.map((l) => phrase(l, word)))}, but ${join(more.map((l) => phrase(l, word)))}.`;
   return { status: "done", verdict, lines, text };
 }
