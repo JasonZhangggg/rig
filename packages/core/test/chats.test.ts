@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CHATS_KEEP, chatTitle, kvChats, memoryKV, type SavedChat } from "../src/chats";
+import { chatRequest } from "../src/aiData";
 
 const chat = (id: string, minute: number, over: Partial<SavedChat> = {}): SavedChat => {
   const at = new Date(Date.UTC(2026, 10, 29, 12, minute)).toISOString();
@@ -52,5 +53,21 @@ describe("saved chats", () => {
     expect(chatTitle([{ id: "1", from: "you", text: "  Why is it\nloud?  " }])).toBe("Why is it loud?");
     expect(chatTitle([{ id: "1", from: "you", text: "x".repeat(200) }])).toHaveLength(80);
     expect(chatTitle([{ id: "1", from: "you", text: "x".repeat(200) }]).endsWith("…")).toBe(true);
+  });
+});
+
+describe("what an ask sends", () => {
+  it("keeps the context of the person's questions, checked, and none on Rig's answers", () => {
+    const part = { kind: "part" as const, label: "Graphics card, 86°C", part: "gpu", temp: 86 };
+    const req = chatRequest("pc1", [
+      { id: "q1", from: "you", text: "What should I do?", context: [part, { kind: "part", label: "x", part: "not an id!" } as never, { kind: "nope" } as never] },
+      { id: "a1", from: "rig", text: "Clean the filters.", seal: "s", context: [part] },
+      { id: "q2", from: "you", text: "And then?" },
+    ]);
+    expect(req.messages).toEqual([
+      { from: "you", text: "What should I do?", context: [part] },
+      { from: "rig", text: "Clean the filters.", seal: "s" },
+      { from: "you", text: "And then?" },
+    ]);
   });
 });

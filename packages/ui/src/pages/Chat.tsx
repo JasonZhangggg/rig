@@ -149,7 +149,18 @@ const Message = memo(function Message({ m, last, fresh }: { m: ChatMessage; last
   const inUnit = useTempText();
   const isNew = fresh ? " is-new" : "";
   // Who said it, for a screen reader: the bubble's place and color say it on screen.
-  if (m.from === "you") return <><span className="sr-only">You asked:</span><div className={`msg you${isNew}`}><div className="bubble">{m.text}</div></div></>;
+  if (m.from === "you") {
+    const about = m.context?.filter((c) => c.label) ?? [];
+    return (
+      <>
+        <span className="sr-only">You asked:</span>
+        <div className={`msg you${isNew}`}>
+          {about.length > 0 && <ul className="msg-about" aria-label="About">{about.map((c, i) => <li key={i} className="about-chip">{inUnit(c.label)}</li>)}</ul>}
+          <div className="bubble">{m.text}</div>
+        </div>
+      </>
+    );
+  }
   const text = inUnit(m.text);
   return (
     <div className={`msg claude${m.error ? " error" : ""}${isNew}`}>
