@@ -12,7 +12,7 @@ import type { ChargeRead } from "./chargeLimit";
 import { isSetting, sensorName } from "./sensors";
 import { solderedMemory } from "./shop";
 import type { Picks } from "./build";
-import { bootSummary } from "./boot";
+import { bootSummary, cleanBoots } from "./boot";
 import { graphicsWord, machineWord } from "./machineWord";
 import { makerName } from "./manualParts";
 
@@ -282,7 +282,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     drives: driveMaps(inv, scan, snap),
     model: { source: "generic", label: laptop ? "Built from your laptop's size" : "Built from your parts' sizes" },
     parts,
-    settings: facts ? { gameMode: facts.gameMode, visualEffects: facts.visualEffects, powerPlans: facts.powerPlans, startupOn: facts.startupApps.filter((a) => a.enabled).length, startup: facts.startupApps.map(({ name, enabled, scope }) => ({ name, enabled, scope })), maxProcessorState: facts.maxProcessorState, ...(facts.powerMode ? { powerMode: facts.powerMode } : {}), ...(facts.gpuPreferences ? { gpuPreferences: facts.gpuPreferences } : {}), ...(bootSummary(facts.boots) ? { boot: bootSummary(facts.boots) } : {}) } : undefined,
+    settings: facts ? { gameMode: facts.gameMode, visualEffects: facts.visualEffects, powerPlans: facts.powerPlans, startupOn: facts.startupApps.filter((a) => a.enabled).length, startup: facts.startupApps.map(({ name, enabled, scope }) => ({ name, enabled, scope })), maxProcessorState: facts.maxProcessorState, ...(facts.powerMode ? { powerMode: facts.powerMode } : {}), ...(facts.gpuPreferences ? { gpuPreferences: facts.gpuPreferences } : {}), ...(bootSummary(facts.boots) ? { boot: bootSummary(facts.boots), boots: cleanBoots(facts.boots) } : {}) } : undefined,
     security: facts?.security,
     cleanedAt: id.cleanedAt,
     picks: id.picks,

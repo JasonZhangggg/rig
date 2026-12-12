@@ -4,6 +4,7 @@
     "Rig's own recipes for common requests, read by shorthand.ts. Curated by hand, never learned from chats. A recipe step is { kind: \"recipe\", id, params }; Rig compiles it to the registry, policy or service shorthand below and checks the command it makes like any other, with the same tier and daily limit. No text from the model reaches a script.",
     "`params`: each one either `values` (a list of words) or `min` and `max` (a whole number in that range, inclusive). `does`: Rig's sentence for the card, by the value of the recipe's one param, or one sentence for a number. `takesEffect`: now, sign out, restart, or app restart (with `app`, the app to close and open again).",
     "`registry` and `policy` entries take `value` (a map from the param's words to the value written) or `from` (the param whose number is written). `service` takes `startType` the same way.",
+    "`measure`: the recipe is meant to lighten the PC, so its change gets a before-and-after on the Changes page (measure.ts).",
     "`sets`: a few recipe steps that go on one card together, for a wish like fewer background apps; each step is a recipe and value from the list.",
     "`tasks`: Windows' own scheduled tasks Rig knows are fine to turn off, each with what stops; the chat checks one is on the PC before proposing a task step for it.",
     "Only settings that Windows reads from the registry as written. Settings that take effect only through a Windows call (mouse acceleration through SystemParametersInfo, HDR through the display API) are left out until Rig has a native step for them. Each recipe has a vector in vectors.json for each value."
@@ -104,7 +105,7 @@
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy", "name": "01", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "gameRecording", "title": "Game Bar recording", "when": "let Xbox Game Bar record and broadcast games, or stop it for everyone on this PC",
+      "id": "gameRecording", "measure": true, "title": "Game Bar recording", "when": "let Xbox Game Bar record and broadcast games, or stop it for everyone on this PC",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Lets Xbox Game Bar record and broadcast games.", "off": "Stops Xbox Game Bar from recording or broadcasting games, for everyone on this PC."},
       "takesEffect": "restart",
@@ -132,28 +133,28 @@
       "service": {"name": "WSearch", "startType": {"on": "automaticDelayed", "off": "disabled"}}
     },
     {
-      "id": "edgeStartupBoost", "title": "Edge startup boost", "when": "Edge's startup boost, which keeps parts of Edge running after you sign in so it opens faster",
+      "id": "edgeStartupBoost", "measure": true, "title": "Edge startup boost", "when": "Edge's startup boost, which keeps parts of Edge running after you sign in so it opens faster",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Sets Edge's startup boost on as a policy, so Edge keeps parts of itself running to open faster. Edge will say it's managed by your organization.", "off": "Stops Edge from keeping parts of itself running after you sign in, set as a policy. Edge opens a little slower, and will say it's managed by your organization."},
       "takesEffect": "restart",
       "policy": [{"scope": "machine", "key": "Microsoft\\Edge", "name": "StartupBoostEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "edgeBackground", "title": "Edge running after it's closed", "when": "whether Edge keeps running in the background, for its extensions and apps, after you close it",
+      "id": "edgeBackground", "measure": true, "title": "Edge running after it's closed", "when": "whether Edge keeps running in the background, for its extensions and apps, after you close it",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Lets Edge keep running in the background after you close it, set as a policy. Edge will say it's managed by your organization.", "off": "Stops Edge from running in the background after you close it, set as a policy. Edge will say it's managed by your organization."},
       "takesEffect": "app restart", "app": "Edge",
       "policy": [{"scope": "machine", "key": "Microsoft\\Edge", "name": "BackgroundModeEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "widgets", "title": "Widgets", "when": "Windows' Widgets board (news, weather and stocks on the taskbar), which runs in the background; off removes it for everyone on this PC",
+      "id": "widgets", "measure": true, "title": "Widgets", "when": "Windows' Widgets board (news, weather and stocks on the taskbar), which runs in the background; off removes it for everyone on this PC",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Allows Windows' Widgets board for everyone on this PC.", "off": "Turns off Windows' Widgets board and its taskbar button for everyone on this PC, so it stops running in the background."},
       "takesEffect": "restart",
       "policy": [{"scope": "machine", "key": "Microsoft\\Dsh", "name": "AllowNewsAndInterests", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "backgroundStoreApps", "title": "Store apps in the background", "when": "whether apps from the Microsoft Store can run in the background when you aren't using them; on leaves it to each app's own setting",
+      "id": "backgroundStoreApps", "measure": true, "title": "Store apps in the background", "when": "whether apps from the Microsoft Store can run in the background when you aren't using them; on leaves it to each app's own setting",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Lets each Store app run in the background as its own setting in Windows Settings says.", "off": "Stops apps from the Microsoft Store running in the background, for everyone on this PC. Some, like Mail or Phone Link, only update when you open them."},
       "takesEffect": "restart",

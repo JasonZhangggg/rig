@@ -138,6 +138,8 @@ export interface Recipe {
   registry?: RecipeValue[];
   policy?: (Omit<RecipeValue, "key"> & { scope: "machine" | "user"; key: string })[];
   service?: { name: string; startType: Record<string, ServiceStart> };
+  /** Meant to lighten the PC, so its change gets a before-and-after (measure.ts). */
+  measure?: true;
 }
 
 export const RECIPES = recipesJson.recipes as unknown as Recipe[];

@@ -1,0 +1,112 @@
+// Did a change make the PC lighter? Rig compares the week before a change with the time since the first start after it,
+// from what it already keeps: the history's 10-minute windows (memory in use, how hard the processor worked) and the
+// starts Windows timed (boot.ts). Only changes meant to lighten the PC are measured: background apps, services,
+// scheduled tasks and startup apps. Nothing is run to measure; it's read from what's already recorded.
+
+import { bootsBetween, durationWords, type BootTime } from "./boot";
+import type { Change } from "./client";
+import type { HistoryPoint } from "./model";
+import { recipeCommand, RECIPES } from "./shorthand";
+
+/** How far back from the change, and forward from the first start after it, Rig looks. */
+export const MEASURE_DAYS = 7;
+/** Quiet 10-minute windows needed on each side: three hours of the PC on, with no game or heavy load. */
+export const MEASURE_MIN_WINDOWS = 18;
+/** Starts Windows timed, needed on each side to compare start times. */
+export const MEASURE_MIN_BOOTS = 2;
+/** Differences smaller than these are noise: memory in percentage points, processor in points and as a share, start time in ms and as a share. */
+export const MEASURE_NOISE = { memPoints: 2, cpuPoints: 1.5, cpuShare: 0.15, bootMs: 3000, bootShare: 0.1 } as const;
+
+export type MeasureKey = "memory" | "cpu" | "boot";
+
+/** One thing compared. `change` is "less" when the PC got lighter (less memory, less processor, a faster start). */
+export interface MeasureLine { key: MeasureKey; before: number; after: number; change: "less" | "more" | "same" }
+
+export type Measure =
+  /** Not enough recorded since the change yet. */
+  | { status: "waiting"; text: string }
+  /** Rig wasn't recording enough before the change, so there's nothing to compare with. */
+  | { status: "noBefore"; text: string }
+  | { status: "done"; verdict: "lighter" | "same" | "heavier" | "mixed"; lines: MeasureLine[]; text: string };
+
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+/** Registry keys that recipes marked `measure` write, so a command that wrote one is measured too. */
+const MEASURED_KEYS: ReadonlySet<string> = new Set(RECIPES.filter((r) => r.measure).flatMap((r) => {
+  const p = Object.values(r.params)[0] as { values?: string[] } | undefined;
+  const value = p?.values?.[0];
+  if (!value) return [];
+  const cmd = recipeCommand({ kind: "recipe", id: r.id, params: { [Object.keys(r.params)[0]]: value } });
+  return typeof cmd === "string" ? [] : cmd.touches.flatMap((t) => (t.kind === "registry" ? [t.key.toLowerCase()] : []));
+}));
+
+/** A change meant to lighten the PC: a startup app, a service, a scheduled task, or a background recipe. */
+export function measurable(c: Change): boolean {
+  return c.applied.some((a) => {
+    if (a.step.kind === "fix") return a.step.call.kind === "startup.app";
+    if (a.step.kind !== "command") return false;
+    return a.step.cmd.touches.some((t) => t.kind === "service" || t.kind === "task" || (t.kind === "registry" && MEASURED_KEYS.has(t.key.toLowerCase())));
+  });
+}
+
+const quiet = (h: readonly HistoryPoint[], from: number, to: number) => h.filter((p) => p.t >= from && p.t < to && !p.busy);
+
+function line(key: MeasureKey, before: number, after: number): MeasureLine {
+  const d = after - before;
+  const big = key === "memory" ? Math.abs(d) >= MEASURE_NOISE.memPoints
+    : key === "cpu" ? Math.abs(d) >= MEASURE_NOISE.cpuPoints && Math.abs(d) >= before * MEASURE_NOISE.cpuShare
+    : Math.abs(d) >= Math.max(MEASURE_NOISE.bootMs, before * MEASURE_NOISE.bootShare);
+  return { key, before, after, change: !big ? "same" : d < 0 ? "less" : "more" };
+}
+
+const pts = (n: number) => `${Math.round(Math.abs(n))}%`;
+
+function phrase(l: MeasureLine): string {
+  const d = l.after - l.before;
+  if (l.key === "memory") return `the PC uses about ${pts(d)} ${d < 0 ? "less" : "more"} of its memory when it's quiet`;
+  if (l.key === "cpu") return `its processor works about ${pts(d)} ${d < 0 ? "less" : "more"} in the background`;
+  return `Windows takes about ${durationWords(Math.abs(d))} ${d < 0 ? "less" : "more"} to reach the desktop`;
+}
+
+const join = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/**
+ * What changed since `c`, from the PC's history and timed starts. The time after starts at the first start Windows
+ * timed after the change, since most of these take effect then; without timed starts, a day after the change.
+ */
+export function measureChange(c: Change, history: readonly HistoryPoint[], boots: readonly BootTime[] | undefined, now: number): Measure {
+  const at = Date.parse(c.at);
+  const day = 864e5, span = MEASURE_DAYS * day;
+  const before = quiet(history, at - span, at);
+  const afterBoots = bootsBetween(boots, at, now).sort((a, b) => a.t - b.t);
+  const timesStarts = (boots?.length ?? 0) > 0;
+  const from = afterBoots[0]?.t ?? (timesStarts ? null : at + day);
+  if (before.length < MEASURE_MIN_WINDOWS) return { status: "noBefore", text: "Rig wasn't on long enough in the week before this change to compare." };
+  if (from == null) return { status: "waiting", text: "Rig compares once you've restarted and used the PC for a few hours." };
+  const after = quiet(history, from, Math.min(now, from + span));
+  if (after.length < MEASURE_MIN_WINDOWS) return { status: "waiting", text: "Rig compares once you've used the PC for a few hours since the change." };
+
+  const lines: MeasureLine[] = [];
+  const mem = (h: HistoryPoint[]) => h.flatMap((p) => (p.mem != null ? [p.mem] : []));
+  const cpu = (h: HistoryPoint[]) => h.flatMap((p) => (p.cpuLoad != null ? [p.cpuLoad] : []));
+  const [mb, ma] = [mem(before), mem(after)];
+  if (mb.length >= MEASURE_MIN_WINDOWS && ma.length >= MEASURE_MIN_WINDOWS) lines.push(line("memory", median(mb), median(ma)));
+  const [cb, ca] = [cpu(before), cpu(after)];
+  if (cb.length >= MEASURE_MIN_WINDOWS && ca.length >= MEASURE_MIN_WINDOWS) lines.push(line("cpu", median(cb), median(ca)));
+  const bb = bootsBetween(boots, at - span, at), ba = afterBoots.slice(0, 10);
+  const desk = (b: BootTime[]) => b.map((x) => x.mainMs ?? x.ms);
+  if (bb.length >= MEASURE_MIN_BOOTS && ba.length >= MEASURE_MIN_BOOTS) lines.push(line("boot", median(desk(bb)), median(desk(ba))));
+  if (!lines.length) return { status: "noBefore", text: "Rig doesn't have the readings it needs to compare this change." };
+
+  const less = lines.filter((l) => l.change === "less"), more = lines.filter((l) => l.change === "more");
+  const verdict = less.length && more.length ? "mixed" : less.length ? "lighter" : more.length ? "heavier" : "same";
+  const text = verdict === "same" ? "Rig sees no clear difference since this change."
+    : verdict === "lighter" ? `Since this change, ${join(less.map(phrase))}.`
+    : verdict === "heavier" ? `Since this change, ${join(more.map(phrase))}. Undo puts it back.`
+    : `Since this change, ${join(less.map(phrase))}, but ${join(more.map(phrase))}.`;
+  return { status: "done", verdict, lines, text };
+}
