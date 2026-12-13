@@ -6,13 +6,17 @@ import type { GpuScene } from "../../gpuScene";
 import { useApp } from "../../state";
 
 let view: GpuScene | null = null;
+// The fans' speeds now, kept here so a card drawn again (a new size of window, a new look) spins them too.
+let fanRpm: number[] = [];
 let pointedId: string | null = null;
 const subs = new Set<() => void>();
 // Told when a click (not a drag) in the view picks what's under the pointer, so its row can come into view.
 const picks = new Set<(id: string) => void>();
 
 export const gpuStage = {
-  attach(s: GpuScene | null) { view = s; },
+  attach(s: GpuScene | null) { view = s; s?.setFans(fanRpm); },
+  /** Spins the card's fans at their readings now. */
+  fans(rpm: number[]) { fanRpm = rpm; view?.setFans(rpm); },
   hover(ids: string[]) { view?.hover(ids); },
   focus(id: string) { view?.focus(id); },
   reset() { view?.reset(); },
