@@ -7,6 +7,7 @@ export * from "./actions";
 export * from "./startup";
 export * from "./boot";
 export * from "./measure";
+export * from "./changeCheck";
 export * from "./tune";
 export * from "./drift";
 export * from "./change";

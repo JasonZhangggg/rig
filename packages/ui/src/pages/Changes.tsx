@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { driftLine, durationWords, fixSteps, measurable, measureChange, type AppliedStep, type HistoryPoint, type Measure, type MeasureLine, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type StepOutcome } from "@rig/core";
+import { checkChange, driftLine, durationWords, fixSteps, measurable, measureChange, type AppliedStep, type ChangeCheck, type HistoryPoint, type Measure, type PCEvent, type MeasureLine, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type StepOutcome } from "@rig/core";
 import { DiffTable, StatusChip } from "../components/common";
 import { nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../components/change";
 import { TURN_BACK_ON } from "../components/change/native";
@@ -63,6 +63,7 @@ export function Changes() {
   const logRef = useRef<HTMLElement>(null);
   const arrived = useArrived(data.changes);
   const measures = useMeasures(data.changes);
+  const checks = useChecks(data.changes);
   const opened = useBackFromSheet();
   // The newest few, then the rest on request.
   const sorted = [...list].sort((a, b) => b.at.localeCompare(a.at));
@@ -88,7 +89,7 @@ export function Changes() {
               {data.changes.length >= FILTER_AT && <Counts changes={data.changes} filter={filter} onFilter={(f) => { setFilter(f); setAll(false); }} />}
             </div>
             {/* Keyed by the date, so an entry moving in or out of a day doesn't close what's open in it. */}
-            {byDay(shown).map(([date, day]) => <Day key={date} changes={day} arrived={arrived} cited={cited} measures={measures} />)}
+            {byDay(shown).map(([date, day]) => <Day key={date} changes={day} arrived={arrived} cited={cited} measures={measures} checks={checks} />)}
             {sorted.length > FIRST && (
               <button type="button" className="f-link list-all ch-all" aria-expanded={all}
                 onClick={() => { setAll(!all); if (all && logRef.current && logRef.current.getBoundingClientRect().top < 0) logRef.current.scrollIntoView({ block: "start" }); }}>
@@ -168,6 +169,38 @@ export function useMeasures(changes: Change[]): ReadonlyMap<string, Measure> {
   return new Map(wanted.map((c) => [c.id, measureChange(c, history.points, boots, now, word)]));
 }
 
+/** How far back changes are checked against Windows' logs: as far as the events Rig keeps go. */
+const CHECK_FROM_DAYS = 30;
+
+/** Whether Windows logged trouble after each applied change, from the events Rig already keeps, read once per visit to this PC. */
+function useChecks(changes: Change[]): ReadonlyMap<string, ChangeCheck> {
+  const { client } = useActions();
+  const id = useAppSelector((c) => c.pc.id);
+  const [events, setEvents] = useState<{ id: string; list: PCEvent[] } | null>(null);
+  const asked = useRef<string | null>(null);
+  const since = Date.now() - CHECK_FROM_DAYS * 864e5;
+  const wanted = changes.filter((c) => c.status === "applied" && Date.parse(c.at) >= since);
+  const need = wanted.length > 0;
+  useEffect(() => {
+    if (!need || asked.current === id) return;
+    asked.current = id;
+    client.events(id).then((list) => setEvents({ id, list })).catch(() => { if (asked.current === id) asked.current = null; });
+  }, [client, id, need]);
+  if (!events || events.id !== id) return new Map();
+  const now = Date.now();
+  return new Map(wanted.map((c) => [c.id, checkChange(c, events.list, now)]));
+}
+
+/** What Windows logged after a change, in one sentence, with what Rig found under it when there was trouble. */
+function LogCheck({ check }: { check: ChangeCheck }) {
+  return (
+    <div className="ch-measure" role="group" aria-label="Windows' logs">
+      <p className={check.status === "trouble" ? undefined : "muted"}>{check.text}</p>
+      {check.lines.length > 0 && <ul className="ch-measure-lines">{check.lines.slice(0, 3).map((l) => <li key={l}>{l}</li>)}</ul>}
+    </div>
+  );
+}
+
 const measureLabel: Record<MeasureLine["key"], string> = { memory: "Memory in use when quiet", cpu: "Processor in the background", boot: "Time to the desktop" };
 const measureValue = (l: MeasureLine, v: number) => (l.key === "boot" ? durationWords(v) : `${Math.round(v)}%`);
 
@@ -200,12 +233,12 @@ function useArrived(changes: Change[]): ReadonlySet<string> {
   return fresh.current;
 }
 
-function Day({ changes, arrived, cited, measures }: { changes: Change[]; arrived: ReadonlySet<string>; cited: string | null; measures: ReadonlyMap<string, Measure> }) {
+function Day({ changes, arrived, cited, measures, checks }: { changes: Change[]; arrived: ReadonlySet<string>; cited: string | null; measures: ReadonlyMap<string, Measure>; checks: ReadonlyMap<string, ChangeCheck> }) {
   const label = dayLabel(changes[0].at);
   return (
     <section className="ch-day" aria-label={label}>
       <DayLabel day={label} count={changes.length} one="change" many="changes" />
-      <Rows timeline>{changes.map((c) => <Entry key={c.id} c={c} fresh={arrived.has(c.id)} cited={c.id === cited} measure={measures.get(c.id)} />)}</Rows>
+      <Rows timeline>{changes.map((c) => <Entry key={c.id} c={c} fresh={arrived.has(c.id)} cited={c.id === cited} measure={measures.get(c.id)} check={checks.get(c.id)} />)}</Rows>
     </section>
   );
 }
@@ -395,7 +428,7 @@ export function canUndoOrRedo(c: Change): boolean {
 
 const protectionOf = (c: Change) => c.applied.flatMap((a) => (a.step.kind === "native" && (a.step.op.name === "protection" || a.step.op.name === "protectionKeep") ? [a.step.op.name] : []))[0];
 
-function Entry({ c, fresh, cited, measure }: { c: Change; fresh: boolean; cited: boolean; measure?: Measure }) {
+function Entry({ c, fresh, cited, measure, check }: { c: Change; fresh: boolean; cited: boolean; measure?: Measure; check?: ChangeCheck }) {
   const { toggleChange, client } = useActions();
   const [busy, setBusy] = useState(false);
   const toggle = () => { setBusy(true); void toggleChange(c.id).finally(() => setBusy(false)); };
@@ -420,6 +453,7 @@ function Entry({ c, fresh, cited, measure }: { c: Change; fresh: boolean; cited:
         {(c.why || c.result) && <p className="muted">{[c.why, c.result].filter(Boolean).join(" ")}</p>}
         {drifted && <MakeAgain c={c} />}
         {measure && <BeforeAfter m={measure} />}
+        {check && <LogCheck check={check} />}
         {c.diff.length > 0 && <div className="diff-wrap"><DiffTable rows={c.diff} done={c.status} /></div>}
         {commands.map((a, i) => <StepRecord key={i} applied={a} />)}
       </>} />
