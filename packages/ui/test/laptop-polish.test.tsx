@@ -58,7 +58,7 @@ describe("Laptop polish", { timeout: 25000 }, () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Cooling/ }, { timeout: 10000 }));
     // The page's figures are one per fan; the fastest of them is Home's.
     const list = await screen.findByRole("list", { name: "Fans" }, { timeout: 10000 });
-    const fans = within(list).getAllByText(/ rpm$/).map((e) => Number(e.textContent!.replace(/\D/g, "")));
+    const fans = within(list).getAllByRole("listitem").map((li) => /, ([\d,]+) rpm/.exec(li.textContent!)?.[1] ?? "0").map((n) => Number(n.replace(/\D/g, "")));
     expect(Math.max(...fans)).toBe(Number(home));
   });
 });

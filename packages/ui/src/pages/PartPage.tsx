@@ -32,6 +32,7 @@ import { gpuStage, useCard } from "./gpu/gpuStage";
 import { CardModel } from "./gpu/CardPick";
 import { DriveList, drivesLine } from "./drives/StorageMap";
 import { DrivesNow } from "./drives/DrivesNow";
+import { FansNow } from "./fans/FansNow";
 import { FreeSpace } from "./drives/FreeSpace";
 import { BatteryHealth, BatteryLife, ChargeBar, batteryLede, capacityOf } from "./battery/Battery";
 import { Lede, LedeBlock, N } from "../components/Lede";
@@ -603,10 +604,12 @@ function SideUpgrade({ ideas, cat, none }: { ideas: NonNullable<PCUpgrades["list
 /** Fans: each fan's speed a line of the table, then when the dust was last cleaned out and the upgrade worth making. */
 function FansBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades["list"]> }) {
   const inUnit = useTempText();
-  const fans: TableRow[] = fanFigures(part).map((f) => ({ key: f.name, name: f.name, value: f.rpm === 0 ? "Not spinning" : f.text }));
+  const fanNames = fanFigures(part).map((f) => f.name);
+  const rest: TableRow[] = specRows(part, "fans", inUnit, fanNames);
   return (
     <div className="bu">
-      <PartTable label="Fans" rows={[...fans, ...specRows(part, "fans", inUnit, fans.map((f) => f.name))]} />
+      <FansNow />
+      {rest.length > 0 && <PartTable label="Fans" rows={rest} />}
       <section className="part-side-sec" aria-labelledby="dust-h"><h2 id="dust-h" className="part-side-h">Dust</h2><DustClean /></section>
       <SideUpgrade ideas={ideas} cat="fans" />
     </div>

@@ -65,6 +65,7 @@ export * from "./cardLive";
 export * from "./cpuLive";
 export * from "./memorySticks";
 export * from "./drivesNow";
+export * from "./fansNow";
 export * from "./gpuPorts";
 export * from "./cables";
 export * from "./recorded";

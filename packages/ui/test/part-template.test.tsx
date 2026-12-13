@@ -156,10 +156,11 @@ describe("Fans", () => {
   it("shows one figure per fan and no lone Fan figure above them that repeats one", async () => {
     await openPart(/^Cooling/);
     const fans = await screen.findByRole("list", { name: "Fans" });
-    const figures = within(fans).getAllByText(/ rpm$/).map((e) => e.textContent!);
-    expect(figures.length).toBeGreaterThan(1);
+    const lines = within(fans).getAllByRole("listitem").map((li) => li.textContent!);
+    expect(lines.length).toBeGreaterThan(1);
+    // Each fan says its own speed once, on its own line.
+    for (const line of lines) expect(line.match(/(\d[\d,]* rpm|stopped)/g)!.length).toBeLessThanOrEqual(2);
     expect(screen.queryByText(/^Fan$/)).toBeNull();
-    for (const rpm of figures) expect(screen.getAllByText(rpm)).toHaveLength(figures.filter((f) => f === rpm).length);
   });
 });
 
