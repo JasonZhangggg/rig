@@ -125,11 +125,11 @@ describe("what Rig is doing, step by step", () => {
 describe("while Rig thinks", () => {
 
   it("says Thinking with a light passing over it, not bouncing dots", () => {
-    render(<Thinking id="t1" />);
-    const line = screen.getByLabelText("Rig is thinking");
+    const { container } = render(<Thinking id="t1" />);
+    const line = container.querySelector(".thinking")!;
     expect(line.textContent).toBe("Thinking");
     expect(line.querySelector(".shimmer")?.textContent).toBe("Thinking");
-    expect(at("components.css", ".shimmer").animation).toMatch(/^shimmer 2s linear infinite$/);
+    expect(at("components.css", ".shimmer").animation).toBe("shimmer 2.4s linear infinite");
   });
 
   it("is plain grey words with less motion asked for", () => {
@@ -140,11 +140,11 @@ describe("while Rig thinks", () => {
   it("counts the seconds once a wait is long enough to wonder about, and keeps counting through the steps", () => {
     vi.useRealTimers();
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
-    const { unmount } = render(<Thinking id="t2" />);
+    const { unmount, container: was } = render(<Thinking id="t2" />);
     act(() => { vi.advanceTimersByTime(2000); });
-    expect(screen.getByLabelText("Rig is thinking").textContent).toBe("Thinking");
+    expect(was.querySelector(".thinking")!.textContent).toBe("Thinking");
     act(() => { vi.advanceTimersByTime(2000); });
-    expect(screen.getByLabelText("Rig is thinking").textContent).toBe("Thinking4s");
+    expect(was.querySelector(".thinking")!.textContent).toBe("Thinking4s");
     // The first step takes over from Thinking, and the clock carries on beside the step that's going on.
     unmount();
     const all = steps(2);

@@ -160,7 +160,7 @@ describe("What Rig is doing", () => {
     expect(texts(working)).toEqual(["Looking over the readings from Atlas", "Reading Intel's support page", "Looking at your drivers"]);
     // The newest step is the one going on now.
     expect(within(working).getByRole("listitem", { current: "step" }).textContent).toBe("Looking at your drivers");
-    expect(screen.queryByLabelText("Rig is thinking")).toBeNull();
+    expect(document.querySelector(".thinking")).toBeNull();
 
     await act(async () => go());
     await screen.findByText("Your driver is the newest one.");

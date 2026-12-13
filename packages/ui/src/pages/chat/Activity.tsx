@@ -35,7 +35,7 @@ const Seconds = ({ s }: { s: number | null }) => s === null ? null : <span class
 /** Before Rig has a step to name or a word to show: "Thinking", with a light passing over it. */
 export function Thinking({ id }: { id: string }) {
   const s = useElapsed(id, true);
-  return <p className="thinking" aria-label="Rig is thinking"><span className="shimmer">Thinking</span><Seconds s={s} /></p>;
+  return <p className="thinking"><span className="shimmer">Thinking</span><Seconds s={s} /></p>;
 }
 
 /** Steps kept in view while Rig works before it has written anything: the newest few. */
