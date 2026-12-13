@@ -28,6 +28,8 @@ async function openSearch(c: DemoClient = new Demo()) {
 type Search = Awaited<ReturnType<typeof openSearch>>;
 const type = (p: Search, text: string) => fireEvent.change(p.getByRole("textbox", { name: "Search" }), { target: { value: text } });
 const group = (p: Search, label: string) => p.getAllByText(label, { selector: ".pal-label" })[0].parentElement!;
+/** Ask is showing: the Ask page, or Ask open beside the page where it opens beside any page. */
+const askShown = () => location.hash === "#chat" || !!screen.queryByRole("complementary", { name: "Ask" });
 
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
 afterEach(() => cleanup());
@@ -97,7 +99,7 @@ describe("Ctrl K finds everything", () => {
     expect(p.getByText(/to ask Rig about it/)).toBeTruthy();
     fireEvent.keyDown(p.getByRole("textbox", { name: "Search" }), { key: "Enter", ctrlKey: true });
     await screen.findByText(/^Answer to: Windows logged "A hardware error was corrected"/);
-    expect(location.hash).toBe("#chat");
+    expect(askShown()).toBe(true);
     const chip = [...document.querySelectorAll(".thread .msg.you")].pop()!.querySelector(".about-chip")!;
     expect(chip.textContent).toMatch(/Microsoft-Windows-WHEA/);
     expect(c.sent.at(-1)!.at(-1)!.context).toEqual([expect.objectContaining({ kind: "event", source: "Microsoft-Windows-WHEA-Logger", eventId: 19 })]);
@@ -109,6 +111,32 @@ describe("Ctrl K finds everything", () => {
     type(p, "broadcast");
     fireEvent.mouseEnter(await p.findByRole("button", { name: /^Turned off NVIDIA Broadcast at startup/ }));
     fireEvent.click(p.getByRole("button", { name: "Ask Rig about Turned off NVIDIA Broadcast at startup" }));
+    await screen.findByText(/^Answer to: .*Turned off NVIDIA Broadcast at startup/);
+    expect(c.sent.at(-1)!.at(-1)!.context).toEqual([{ kind: "change", id: "seed1", label: "Turned off NVIDIA Broadcast at startup" }]);
+  });
+
+  it("asks about what's typed until the person moves to a line", async () => {
+    const c = new Demo();
+    const p = await openSearch(c);
+    type(p, "rtx");
+    await p.findByRole("button", { name: /^NVIDIA GeForce RTX/ });
+    expect(p.getByText(/to ask Rig$/)).toBeTruthy();
+    fireEvent.keyDown(p.getByRole("textbox", { name: "Search" }), { key: "Enter", ctrlKey: true });
+    await screen.findByText("Answer to: rtx");
+    expect(c.sent.at(-1)!.at(-1)!.context).toBeUndefined();
+    expect(askShown()).toBe(true);
+  });
+
+  it("asks about the line the arrow keys moved to", async () => {
+    const c = new Demo();
+    const p = await openSearch(c);
+    type(p, "broadcast");
+    await p.findByRole("button", { name: /^Turned off NVIDIA Broadcast at startup/ });
+    const box = p.getByRole("textbox", { name: "Search" });
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    fireEvent.keyDown(box, { key: "ArrowUp" });
+    expect(p.getByText(/to ask Rig about it/)).toBeTruthy();
+    fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
     await screen.findByText(/^Answer to: .*Turned off NVIDIA Broadcast at startup/);
     expect(c.sent.at(-1)!.at(-1)!.context).toEqual([{ kind: "change", id: "seed1", label: "Turned off NVIDIA Broadcast at startup" }]);
   });

@@ -91,6 +91,9 @@ function OpenPalette() {
   const pages = useManualSearch(ui.palette ? q : "");
   const [tab, setTab] = useState<"all" | Kind>("all");
   const [active, setActive] = useState(0);
+  // Whether the person moved to a line. Until then the first line is lit only for Enter, and Ctrl Enter asks what's typed.
+  const [moved, setMoved] = useState(false);
+  const restart = () => { setActive(0); setMoved(false); };
   // Whether the arrow keys or the pointer last moved the highlight: the keys' line also wears the focus ring.
   const [keyed, setKeyed] = useState(false);
   // What the arrow keys moved to, read out, since focus stays in the box while the highlight moves.
@@ -98,7 +101,7 @@ function OpenPalette() {
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
   useModal(box, ui.palette, { instant: true });
-  const close = () => { set({ palette: false }); setQ(""); setTab("all"); setActive(0); };
+  const close = () => { set({ palette: false }); setQ(""); setTab("all"); restart(); };
   const open = (route: Route, patch: Parameters<typeof set>[0] = {}) => { set(patch); go(route); close(); };
   // Where one event or change opens. Logs and Changes open at the top of their list for now.
   const showEvent = (_e: PCEvent) => open("events", { recordingId: null });
@@ -210,6 +213,7 @@ function OpenPalette() {
   const total = shown.length + 1;
   const idx = Math.min(active, total - 1);
   const lit = idx < shown.length ? shown[idx] : null;
+  const askLit = moved && lit?.ask ? lit : null;
 
   // The arrow keys keep the highlighted line in view as it moves past the edge of the list.
   useLayoutEffect(() => {
@@ -217,13 +221,13 @@ function OpenPalette() {
   }, [ui.palette, idx]);
 
   const titleAt = (i: number) => (i < shown.length ? `${shown[i].title}, ${kindLabel[shown[i].kind]}` : askText);
-  const moveTo = (i: number) => { setActive(i); setKeyed(true); setSaid(`${titleAt(i)}, ${i + 1} of ${total}`); };
-  const point = (i: number) => { setActive(i); setKeyed(false); };
-  // Tab moves focus as in any dialog; Ctrl Enter asks Rig about what's typed from anywhere in the list.
+  const moveTo = (i: number) => { setActive(i); setMoved(true); setKeyed(true); setSaid(`${titleAt(i)}, ${i + 1} of ${total}`); };
+  const point = (i: number) => { setActive(i); setMoved(true); setKeyed(false); };
+  // Tab moves focus as in any dialog; Ctrl Enter asks Rig about the line moved to, or else about what's typed.
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); moveTo((idx + 1) % total); }
     else if (e.key === "ArrowUp") { e.preventDefault(); moveTo((idx - 1 + total) % total); }
-    else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (lit?.ask) askAboutIt(lit); else runAsk(); }
+    else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (askLit) askAboutIt(askLit); else runAsk(); }
     else if (e.key === "Enter" && e.target === input.current) { e.preventDefault(); if (idx < shown.length) shown[idx].run(); else runAsk(); }
   };
 
@@ -233,13 +237,13 @@ function OpenPalette() {
       <div className="palette" role="dialog" aria-modal="true" aria-label="Search" onKeyDown={onKey}>
         <div className="pal-search">
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M13.5 13.5 17 17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
-          <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); setSaid(""); }} placeholder="Search parts, chats, events, manuals and logs" aria-label="Search" aria-controls="pal-list" />
+          <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); restart(); setSaid(""); }} placeholder="Search parts, chats, events, manuals and logs" aria-label="Search" aria-controls="pal-list" />
           <kbd>Esc</kbd>
         </div>
         {/* Only the kinds that have something for what's typed, and none at all when only All would be left. */}
         {tabs.length > 1 && <div className="pal-tabs" role="tablist" aria-label="Show" onKeyDown={arrowKeys("tab")}>
           {tabs.map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} onClick={() => { setTab(t); setActive(0); input.current?.focus(); }}>
+            <button key={t} type="button" role="tab" aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} onClick={() => { setTab(t); restart(); input.current?.focus(); }}>
               {t === "all" ? "All" : kindLabel[t]}<span>{t === "all" ? matched.length : counts[t] ?? 0}</span>
             </button>
           ))}
@@ -274,7 +278,7 @@ function OpenPalette() {
             </button>
           </div>
         </div>
-        <div className="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Ctrl</kbd><kbd>Enter</kbd> to ask Rig{lit?.ask ? " about it" : ""}</span></div>
+        <div className="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Ctrl</kbd><kbd>Enter</kbd> to ask Rig{askLit ? " about it" : ""}</span></div>
       </div>
     </div>
   );
