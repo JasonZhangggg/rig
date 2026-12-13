@@ -108,7 +108,7 @@ describe("Tune", () => {
     await waitFor(() => expect(document.getElementById("free-up-space")).toBeTruthy());
   });
 
-  it("nothing applies without the review sheet", async () => {
+  it("a power plan switch changes nothing until Apply on the review sheet", async () => {
     fast();
     const client = await show();
     const before = changesOf(client).length;
@@ -126,6 +126,29 @@ describe("Tune", () => {
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Apply/ }));
     await waitFor(() => expect(within(rowOf(card("Power plan"), "High performance")).getByText("In use")).toBeTruthy());
     expect(changesOf(client)).toHaveLength(before + 1);
+  });
+
+  it("Stop background apps reads each setting and changes nothing until a card is approved", async () => {
+    fast();
+    const client = new DemoClient();
+    const applied = vi.spyOn(client, "applyStep");
+    await show(client);
+    const before = changesOf(client).length;
+    fireEvent.click(within(rowOf(card("Worth trying"), "Stop background apps")).getByRole("button", { name: "See what it changes" }));
+    const set = within(screen.getByRole("group", { name: "Stop background apps" }));
+    const names = ["Edge startup boost", "Edge running after it's closed", "Store apps in the background"];
+    for (const name of names) {
+      const apply = await within(set.getByRole("region", { name })).findByRole("button", { name: "Turn off" }) as HTMLButtonElement;
+      await waitFor(() => expect(apply.disabled).toBe(false));
+    }
+    expect(applied).not.toHaveBeenCalled();
+    expect(changesOf(client)).toHaveLength(before);
+    // Saying Not now to every card closes the set, still with nothing changed.
+    for (const name of names) fireEvent.click(within(set.getByRole("region", { name })).getByRole("button", { name: "Not now" }));
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Stop background apps" })).toBeNull());
+    expect(applied).not.toHaveBeenCalled();
+    expect(changesOf(client)).toHaveLength(before);
+    expect(within(rowOf(card("Worth trying"), "Stop background apps")).getByText(/^Edge startup boost, Edge running after it's closed, Store apps in the background\./)).toBeTruthy();
   });
 
   it("starts the background apps set one card at a time, each read first and applied only once approved", async () => {
