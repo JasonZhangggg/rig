@@ -18,5 +18,13 @@
   "gameMode": true,
   "visualEffects": "auto",
   "maxProcessorState": { "ac": 100, "dc": 100 },
-  "security": {"readAt": 1795000000000, "antivirus": [{"name": "Microsoft Defender Antivirus", "enabled": true, "upToDate": true}], "defender": {"realTime": true, "signatureAgeDays": 0, "quickScanAgeDays": 1, "mode": "Normal"}, "firewall": {"domain": true, "private": true, "public": true}, "updates": {"lastInstalledAt": 1794913600000, "restartPending": true, "restartSince": 1794913600000}, "backup": {"oneDrive": ["Desktop", "Documents", "Pictures"]}, "recovery": {"restorePoints": {"count": 4, "newestAt": 1794740800000, "drives": [{"drive": "C:", "on": true}, {"drive": "D:", "on": false}]}, "encryption": [{"drive": "C:", "state": "on", "protectors": ["tpm", "recovery-key"], "microsoftAccount": true}, {"drive": "D:", "state": "off", "protectors": []}]}}
+  "security": {"readAt": 1795000000000, "antivirus": [{"name": "Microsoft Defender Antivirus", "enabled": true, "upToDate": true}], "defender": {"realTime": true, "signatureAgeDays": 0, "quickScanAgeDays": 1, "mode": "Normal"}, "firewall": {"domain": true, "private": true, "public": true}, "updates": {"lastInstalledAt": 1794913600000, "restartPending": true, "restartSince": 1794913600000}, "backup": {"oneDrive": ["Desktop", "Documents", "Pictures"]}, "recovery": {"restorePoints": {"count": 4, "newestAt": 1794740800000, "drives": [{"drive": "C:", "on": true}, {"drive": "D:", "on": false}]}, "encryption": [{"drive": "C:", "state": "on", "protectors": ["tpm", "recovery-key"], "microsoftAccount": true}, {"drive": "D:", "state": "off", "protectors": []}]}},
+  "boots": [
+    { "t": 1794971200000, "ms": 41800, "mainMs": 18900, "postMs": 22900 },
+    { "t": 1794881200000, "ms": 44100, "mainMs": 19600, "postMs": 24500 },
+    { "t": 1794791200000, "ms": 39700, "mainMs": 18200, "postMs": 21500 },
+    { "t": 1794712000000, "ms": 71200, "mainMs": 26300, "postMs": 44900 },
+    { "t": 1794622000000, "ms": 42900, "mainMs": 19100, "postMs": 23800 },
+    { "t": 1794532000000, "ms": 40300, "mainMs": 18600, "postMs": 21700 }
+  ]
 }

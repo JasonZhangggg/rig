@@ -4,6 +4,7 @@
 
 import type { SecurityFacts } from "./safety";
 import type { PciLink } from "./model";
+import type { BootTime } from "./boot";
 
 export type PCKind = "tower" | "laptop";
 
@@ -59,6 +60,8 @@ export interface Disk {
   errors?: number;
   /** On a USB cable, outside the case. Missing from helpers before 0.2.10. */
   external?: boolean;
+  /** An NVMe drive's PCI Express link: lanes and generation now and at most. Missing from older helpers. */
+  link?: PciLink;
 }
 
 export interface Volume {
@@ -144,6 +147,8 @@ export interface SystemFacts {
   gpuPreferences?: Record<string, AppGpu>;
   /** Windows updates, virus protection, the firewall and backup (safety.ts). Missing from helpers before it was read. */
   security?: SecurityFacts;
+  /** How long the last starts took, newest first, from Windows' own records (boot.ts). Missing from older helpers, and until the first read. */
+  boots?: BootTime[];
 }
 
 /** Pick the first sensor that matches, by hardware, type and a name test. */

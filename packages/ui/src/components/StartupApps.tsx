@@ -3,7 +3,7 @@
 // drafts: the primary button opens the review sheet with those changes, and nothing on the PC changes until the person
 // approves it there.
 import { useEffect, useRef, useState } from "react";
-import { fixSteps, startupGuide, suggestedOff, type ActionCall, type StartupAppView } from "@rig/core";
+import { bootLine, fixSteps, startupGuide, suggestedOff, type ActionCall, type StartupAppView } from "@rig/core";
 import { useActions, useAppSelector, useMachineWord, useUI } from "../state";
 import { Fold } from "./Fold";
 import { Row, Rows } from "./Rows";
@@ -33,7 +33,7 @@ function metaFor(a: StartupAppView, on: boolean, word: string) {
 function OpenStartupApps() {
   const { set, review, ask, client } = useActions();
   const ui = useUI();
-  const pc = useAppSelector((c) => ({ name: c.pc.name, apps: c.pc.settings?.startup }));
+  const pc = useAppSelector((c) => ({ name: c.pc.name, apps: c.pc.settings?.startup, boot: c.pc.settings?.boot }));
   const word = useMachineWord();
   const apps = pc.apps ?? [];
   const canChange = client.caps.applyChanges;
@@ -101,6 +101,7 @@ function OpenStartupApps() {
             {pc.apps
               ? `${startsNow} of ${apps.length} start with Windows. Turning one off doesn't remove it.`
               : `Rig hasn't read which apps start with Windows on ${pc.name} yet.`}
+            {pc.boot && ` ${bootLine(pc.boot)}.`}
           </p>
         </div>
         {list.length > 0 && (

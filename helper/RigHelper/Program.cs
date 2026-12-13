@@ -55,6 +55,8 @@ public static class Program
             problems.AddRange(PcKind.SelfChecks());
             problems.AddRange(DiskList.SelfChecks());
             problems.AddRange(PciLink.SelfChecks());
+            problems.AddRange(Boots.SelfChecks());
+            try { all["boots"] = Json.From(Boots.ReadNow()); } catch (Exception e) { all["boots"] = new JsonObject { ["error"] = e.ToString() }; }
             // Updates, virus protection, the firewall and backup, read in full (a facts request may answer before the first read is done).
             try
             {
@@ -258,6 +260,27 @@ public static class Program
 
         var line = LogLine.Sample(now, [41.5, null], [new ProcessDto("game.exe", 50, 2048, 90)], detail: true).ToJsonString();
         if (line != """{"k":"s","t":1795003200000,"v":[41.5,null],"top":[{"name":"game.exe","cpu":50,"memMb":2048,"gpu":90}],"d":1}""") yield return $"recorder sample line is off: {line}";
+
+        // The recorder keeps each history query from the log rules beside its own five, live and read back since a time.
+        var history = LogReads.Rules.History;
+        var live = RecorderCore.Queries(null).ToList();
+        if (live.Count != 5 + history.Length) yield return $"the recorder watches {live.Count} event queries, not {5 + history.Length}";
+        foreach (var h in history)
+        {
+            bool Kept((string Log, string Xpath) q) => q.Log == h.Channel && h.Providers.All(p => q.Xpath.Contains($"@Name='{p}'", StringComparison.Ordinal))
+                && h.Ids.All(id => q.Xpath.Contains($"EventID={id}", StringComparison.Ordinal));
+            if (!live.Any(Kept)) yield return $"the recorder doesn't keep the {string.Join(", ", h.Providers)} history";
+            if (!RecorderCore.Queries("2026-11-18T00:00:00.000Z").Any(q => Kept(q) && q.Xpath.EndsWith(" and TimeCreated[@SystemTime>'2026-11-18T00:00:00.000Z']]]", StringComparison.Ordinal)))
+                yield return $"the recorder reads back the {string.Join(", ", h.Providers)} history without a start time";
+        }
+
+        // An event line carries what it means and its facts only when the facts table gave them.
+        var installed = new EventDto(now, "Application", "MsiInstaller", 1033, "info", "Installed");
+        string plain = LogLine.Event(installed).ToJsonString();
+        if (plain != """{"k":"e","t":1795003200000,"log":"Application","source":"MsiInstaller","id":1033,"level":"info","message":"Installed"}""") yield return $"recorder event line is off: {plain}";
+        string typed = LogLine.Event(installed, "installed an app", new JsonObject { ["product"] = "Rig" }).ToJsonString();
+        if (typed != """{"k":"e","t":1795003200000,"log":"Application","source":"MsiInstaller","id":1033,"level":"info","message":"Installed","what":"installed an app","facts":{"product":"Rig"}}""")
+            yield return $"recorder event line with facts is off: {typed}";
 
         // Windows' sleep events become power lines: what woke it by name, a timer without its task's path, Modern Standby as sleep and wake.
         const string wakeXml = "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System/><EventData><Data Name='SleepTime'>2026-11-18T01:00:00Z</Data><Data Name='WakeSourceType'>5</Data><Data Name='WakeSourceText'>Device -Intel(R) Wi-Fi 6E AX211 160MHz</Data></EventData></Event>";
@@ -463,7 +486,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "recorder.record" => RecordAsk.Edit(p),
         "read" => Reads.Read(p?["read"] as JsonObject, owner, commands.Value.WorkerRead),
         "protection.reverts" => Protections.Reverts(),
-        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "screen.look" or "firmware.after" => commands.Value.Handle(method, p),
+        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "screen.look" or "firmware.after" or "step.drift" => commands.Value.Handle(method, p),
         _ => throw new RigException($"Rig's helper doesn't know \"{method}\"."),
     };
 }

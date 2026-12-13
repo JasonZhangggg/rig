@@ -10,6 +10,7 @@ import { describeChange, memoryTest } from "./changes";
 import { cpuTemp, gpuTemp } from "./health";
 import { gpuLoad, sameChip } from "./limits";
 import { findSensor, ramSensor, type Sensor, type Snapshot } from "./telemetry";
+import { cleanEventFacts } from "./logReads";
 
 // ----- Windows events -----
 
@@ -27,6 +28,8 @@ export interface RawEvent {
   level: EventLevel;
   /** One line, cut short by the helper. */
   message: string;
+  /** What the helper read from the event's fields (rules/logs.json facts), only values that fit a fact's type. */
+  facts?: Record<string, string>;
 }
 
 /** An event with what it means for the person. */
@@ -61,9 +64,10 @@ const eventRules: EventRule[] = [
   { kind: "hardware", source: /whea/i },
   { kind: "disk", source: /^(disk|ntfs|volmgr|stornvme|storahci|nvme|volsnap|microsoft-windows-ntfs)$/i },
   { kind: "power", source: /^microsoft-windows-kernel-general$/i, ids: [12, 13] },
-  { kind: "change", source: /^microsoft-windows-windowsupdateclient$/i, ids: [19] },
-  { kind: "change", source: /^(microsoft-windows-)?userpnp$/i, ids: [20001] },
-  { kind: "change", source: /^msiinstaller$/i, ids: [11707, 1033] },
+  { kind: "change", source: /^microsoft-windows-windowsupdateclient$/i, ids: [19, 20] },
+  { kind: "change", source: /^(microsoft-windows-)?userpnp$/i, ids: [20001, 20003] },
+  { kind: "change", source: /^msiinstaller$/i, ids: [11707, 1033, 1034] },
+  { kind: "change", source: /^service control manager$/i, ids: [7045] },
   { kind: "power", source: /^user32$/i, ids: [1074] },
   { kind: "shutdown", source: /^rig recorder$/i, ids: [RIG_EVENT.unclean] },
   { kind: "power", source: /^rig recorder$/i },
@@ -89,11 +93,13 @@ export function cleanEvents(raw: unknown, max = MAX_EVENTS): PCEvent[] {
     if (seen.has(key)) continue;
     seen.add(key);
     const source = e.source.slice(0, 80);
+    const facts = cleanEventFacts(e.facts);
     out.push({
       t: Math.round(e.t), log: e.log === "Application" ? "Application" : "System", source, id: Math.round(e.id),
       level: levels.includes(e.level as EventLevel) ? e.level as EventLevel : "error",
       message: String(e.message ?? "").replace(/\s+/g, " ").trim().slice(0, MESSAGE_MAX),
       kind: classifyEvent({ source, id: e.id, message: String(e.message ?? "") }),
+      ...(facts && { facts }),
     });
     if (out.length >= max) break;
   }
@@ -110,7 +116,13 @@ export function eventTitle(e: PCEvent): string {
     case "shutdown": return /^rig recorder$/i.test(e.source) ? "Windows stopped suddenly" : "Turned off without shutting down";
     case "disk": return "A drive reported a problem";
     case "power": return powerTitle(e);
-    case "change": { const c = describeChange(e); return c ? `Installed ${c.what}` : "Something was installed"; }
+    case "change": {
+      if (/^msiinstaller$/i.test(e.source) && e.id === 1034) return "An app was removed";
+      if (/windowsupdateclient/i.test(e.source) && e.id === 20) return "A Windows update didn't install";
+      if (/^service control manager$/i.test(e.source)) return "A service was installed";
+      const c = describeChange(e);
+      return c ? `Installed ${c.what}` : "Something was installed";
+    }
     default: return `${e.source} reported ${e.level === "warning" ? "a warning" : "an error"}`;
   }
 }

@@ -46,19 +46,31 @@ describe("Background log", () => {
       { k: "e", t: T0 + 4 * MIN, log: "System", source: "Microsoft-Windows-Kernel-General", id: 12, level: "info", message: "The operating system started" },
       { k: "e", t: T0 + 5 * MIN, log: "Application", source: "Application Error", id: 1000, level: "error", message: "Faulting application name: game.exe, version 1.0" },
     ]);
-    const { problems, power } = log.cleanEvents();
+    const { problems, info } = log.cleanEvents();
     expect(problems.map((e) => [e.kind, eventTitle(e)])).toEqual([["shutdown", "Windows stopped suddenly"], ["crash", "game.exe crashed"]]);
     expect(problems[0].t).toBe(T0 + 10 * MIN);
     expect(problems[0].message).toMatch(/lost power, froze or crashed/);
-    expect(power.map(eventTitle)).toEqual(["Windows started", "Woke up", "Went to sleep", "Plugged in"]);
-    expect(power.every((e) => e.kind === "power" && e.level === "info")).toBe(true);
+    expect(info.map(eventTitle)).toEqual(["Windows started", "Woke up", "Went to sleep", "Plugged in"]);
+    expect(info.every((e) => e.kind === "power" && e.level === "info")).toBe(true);
+  });
+
+  it("keeps installs with their facts, and leaves info events it can't name out of the list", () => {
+    const log = new BackgroundLog();
+    log.ingest([
+      { k: "e", t: T0, log: "System", source: "Microsoft-Windows-UserPnp", id: 20001, level: "info", message: "Driver Management concluded the process to install driver nvlddmkm.inf", facts: { driver: "nvlddmkm.inf", version: "32.0.15.6094", maker: "line\nbreak" } },
+      { k: "e", t: T0 + MIN, log: "System", source: "Microsoft-Windows-Kernel-Boot", id: 27, level: "info", message: "The boot type was 0x0." },
+      { k: "e", t: T0 + 2 * MIN, log: "System", source: "Service Control Manager", id: 7031, level: "error", message: "The Spooler service terminated unexpectedly.", facts: { service: "Spooler" } },
+    ]);
+    const { problems, info } = log.cleanEvents();
+    expect(problems.map((e) => [e.source, e.kind, e.facts])).toEqual([["Service Control Manager", "other", { service: "Spooler" }]]);
+    expect(info.map((e) => [e.source, e.kind, e.facts])).toEqual([["Microsoft-Windows-UserPnp", "change", { driver: "nvlddmkm.inf", version: "32.0.15.6094" }]]);
   });
 
   it("names who restarted Windows, without calling a laptop a PC", () => {
     const log = new BackgroundLog();
     log.ingest([{ k: "e", t: T0, log: "System", source: "User32", id: 1074, level: "info",
       message: "The process C:\\Windows\\System32\\svchost.exe (PC) has initiated the restart of computer PC on behalf of user NT AUTHORITY\\SYSTEM for the following reason: Operating System: Service pack (Planned)" }]);
-    expect(eventTitle(log.cleanEvents().power[0])).toBe("svchost.exe restarted Windows");
+    expect(eventTitle(log.cleanEvents().info[0])).toBe("svchost.exe restarted Windows");
   });
 
   it("makes a recording for each closer look, from a few minutes before it, and one per day", () => {

@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
+import { checkStep, type ApplyReply, type HelperStep, type PreviewReply } from "@rig/core";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
@@ -134,5 +135,38 @@ describe("safe and up to date", () => {
     render(<RigApp client={new DemoClient()} />);
     expect((await screen.findAllByText("Virus definitions are 9 days old")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("heading", { name: "Safe and up to date" })).toBeNull();
+  });
+
+  it("offers Windows' own repairs, each run only from its card after a read and the typed word", async () => {
+    localStorage.setItem("rig.pc", "demo-atlas");
+    location.hash = "safety";
+    const client = new DemoClient();
+    const previewStep = vi.fn(async (_id: string, step: HelperStep): Promise<PreviewReply> => {
+      const verdict = checkStep(step, { tainted: false, byPerson: true });
+      if (verdict.status !== "allowed") throw new Error("a repair should be allowed");
+      return { outcome: "ready", nonce: "n-1", expiresAt: new Date(Date.now() + 6e5).toISOString(), verdict, read: "Name     Status\nwuauserv Running", touches: [] };
+    });
+    const applyStep = vi.fn(async (): Promise<ApplyReply> => ({ outcome: "expired" }));
+    Object.assign(client, { previewStep, applyStep });
+    render(<RigApp client={client} />);
+    const section = (await screen.findByRole("heading", { level: 2, name: "Fix a Windows problem" })).closest("section")!;
+    expect(within(section).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Reset Windows Update: see what it does", "Reset network settings: see what it does", "Repair Windows' file store: see what it does", "Repair system files: see what it does",
+    ]);
+    expect(within(section).getByText(/none of them can be undone/)).toBeTruthy();
+    fireEvent.click(within(section).getByRole("button", { name: "Reset Windows Update: see what it does" }));
+    // Nothing is read or run until the person asks: the card reads first, as the chat's card does.
+    expect(previewStep).not.toHaveBeenCalled();
+    fireEvent.click(await within(section).findByRole("button", { name: "Read current settings" }));
+    await waitFor(() => expect(previewStep).toHaveBeenCalledTimes(1));
+    const sent = previewStep.mock.calls[0][1];
+    expect(sent.kind === "command" && sent.cmd.run).toContain("Rename-Item -LiteralPath 'C:\\Windows\\SoftwareDistribution'");
+    const apply = (await within(section).findByRole("button", { name: "Apply" })) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    const word = within(section).getByText(/^Type/).querySelector("b")!.textContent!;
+    fireEvent.change(within(section).getByRole("textbox"), { target: { value: word } });
+    expect(apply.disabled).toBe(false);
+    fireEvent.click(apply);
+    await waitFor(() => expect(applyStep).toHaveBeenCalledWith("demo-atlas", "n-1", expect.objectContaining({ title: "Reset Windows Update", by: "you" })));
   });
 });

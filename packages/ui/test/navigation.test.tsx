@@ -31,7 +31,10 @@ describe("navigation", () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     const nav = (name: string) => screen.getByRole("link", { name: new RegExp(`^${name}`) });
-    for (const name of ["Home", "My PC", "Ask", "Logs", "Changes"]) expect(nav(name)).toBeTruthy();
+    for (const name of ["Home", "My PC", "Ask", "Logs", "Tune", "Changes"]) expect(nav(name)).toBeTruthy();
+    // Fix problems holds Ask, Tune and Changes, in that order.
+    const fix = screen.getByText("Fix problems").closest(".fp-group")!;
+    expect(within(fix as HTMLElement).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["#chat", "#tune", "#changes"]);
     // Folded into other pages: upgrades and manuals on My PC, performance and games in Logs.
     for (const name of ["Performance", "Games", "Upgrades", "Manuals"]) expect(screen.queryByRole("link", { name: new RegExp(`^${name}`) })).toBeNull();
     expect(screen.getByText("Fix problems")).toBeTruthy();
@@ -86,6 +89,22 @@ describe("navigation", () => {
     expect(screen.getByRole("link", { name: "Readings" }).getAttribute("aria-current")).toBe("page");
     // The sidebar marks Logs, the page the view belongs to.
     expect(screen.getByRole("link", { name: /^Logs/ }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("finds Tune from words about speed and noise", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    fireEvent.click(screen.getByRole("button", { name: /Search or ask/ }));
+    const palette = within(screen.getByRole("dialog", { name: "Search" }));
+    const search = palette.getByRole("textbox", { name: "Search" });
+    for (const words of ["faster", "speed up", "quieter", "noisy fans", "power plan", "background apps"]) {
+      fireEvent.change(search, { target: { value: words } });
+      expect(palette.getByRole("button", { name: /^Tune Make your PC faster or quieter/ }), words).toBeTruthy();
+    }
+    fireEvent.click(palette.getByRole("button", { name: /^Tune / }));
+    expect(location.hash).toBe("#tune");
+    expect(await screen.findByRole("heading", { level: 1, name: "Tune" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^Tune/ }).getAttribute("aria-current")).toBe("page");
   });
 
   it("finds things when the words are typed in any order", async () => {

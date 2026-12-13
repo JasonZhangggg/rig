@@ -269,7 +269,8 @@ public sealed class RecorderCore(string dataDir, Action? onSelfRemove = null)
     // ----- Windows events -----
 
     /// What the recorder reads from the event log: every critical and error, warnings from the sources that explain
-    /// hardware and driver trouble, and the power events that show when the PC started, shut down or restarted and why.
+    /// hardware and driver trouble, the power events that show when the PC started, shut down or restarted and why,
+    /// and the installs and updates in rules/logs.json's history table.
     public static IEnumerable<(string Log, string Xpath)> Queries(string? since)
     {
         string time = since == null ? "" : $" and TimeCreated[@SystemTime>'{since}']";
@@ -280,6 +281,9 @@ public sealed class RecorderCore(string dataDir, Action? onSelfRemove = null)
         yield return ("Application", $"*[System[(Level=1 or Level=2){time}]]");
         // Windows' own word on sleep, for how much battery each sleep used: what woke it, and Modern Standby starting and ending.
         yield return ("System", $"*[System[((Provider[@Name='{WakeProvider}'] and EventID=1) or (Provider[@Name='{StandbyProvider}'] and (EventID=506 or EventID=507))){time}]]");
+        // An entry the self-test refuses is left out, so a bad table can't stop the recorder from starting.
+        foreach (var h in LogReads.Rules.History.Where(h => h.Valid))
+            yield return (h.Channel, $"*[System[{LogParse.Filter(h.Providers, h.Ids, null)}{time}]]");
     }
 
     const string WakeProvider = "Microsoft-Windows-Power-Troubleshooter", StandbyProvider = "Microsoft-Windows-Kernel-Power";
@@ -386,7 +390,8 @@ public sealed class RecorderCore(string dataDir, Action? onSelfRemove = null)
                 lock (gate) lastEventT = Math.Max(lastEventT, e.T);
                 return;
             }
-            log.Write(LogLine.Event(e), essential: true, flush: true);
+            var (what, facts) = LogReads.FactsOf(rec, e.Source);
+            log.Write(LogLine.Event(e, what, facts), essential: true, flush: true);
             lock (gate) lastEventT = Math.Max(lastEventT, e.T);
             if (live) EventAnomaly(e);
         }

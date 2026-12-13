@@ -21,6 +21,7 @@ import { askAi, chatRequest, lookUp, type AiData } from "./aiData";
 import { makeExport, type DataExport } from "./export";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type Log, type Range, type RigClient } from "./client";
 import { HistoryWindow } from "./history";
+import { driftChanges, driftIds, driftNotice, type DriftFound } from "./drift";
 import { cardChip, mainDrive } from "./limits";
 import { HISTORY_WINDOW_MS, type Alert, type DiffRow, type Game, type HistoryPoint, type PC } from "./model";
 import { Recorder, LOG_INTERVAL_MS, type RecorderLog } from "./recorder";
@@ -285,6 +286,7 @@ export class LocalClient implements RigClient {
       this.running = true;
       this.schedule();
       void this.afterRestart();
+      void this.afterUpdate();
       if (this.cloud) {
         this.timers.push(setInterval(() => void this.sync(), this.o.syncEveryMs));
         void this.sync();
@@ -654,8 +656,8 @@ export class LocalClient implements RigClient {
     if (!(await this.isLocal(id))) return this.cloud?.events(id) ?? [];
     await this.readBackground();
     const fromWindows = await this.windowsEvents().catch((e) => { if (this.bg.events.length) return []; throw e; });
-    const { problems, power } = this.bg.cleanEvents();
-    return [...cleanEvents([...fromWindows, ...problems]), ...power].sort((a, b) => b.t - a.t);
+    const { problems, info } = this.bg.cleanEvents();
+    return [...cleanEvents([...fromWindows, ...problems]), ...info].sort((a, b) => b.t - a.t);
   }
 
   /**
@@ -979,6 +981,36 @@ export class LocalClient implements RigClient {
     }
     this.emit();
     void this.sync();
+  }
+
+  /**
+   * When Windows has updated since Rig last started, asks the helper which kept changes moved since Rig made them. It only
+   * reads: each one found gets a note on its change and one notification, and is made again only from a new card.
+   */
+  private async afterUpdate() {
+    try {
+      const helper = this.link.step?.bind(this.link);
+      const build = this.inv?.machine.os.build;
+      if (!helper || !build) return;
+      const was = await this.store.get<string>("windowsBuild");
+      if (was === build) return;
+      const ids = driftIds((await this.store.changes()).map(changeOf));
+      let found: DriftFound[];
+      try { found = ids.length ? (await helper("step.drift", { ids })).found ?? [] : []; } catch { return; }
+      if (was) {
+        const { put, news } = driftChanges((await this.store.changes()).map(changeOf), ids, found, build, this.o.now());
+        this.o.log("info", `change: Windows updated to ${build}, ${news.length} kept ${news.length === 1 ? "change" : "changes"} newly moved since`);
+        for (const c of put) await this.store.putChange(c);
+        const notice = driftNotice(news);
+        if (notice) this.o.notify(notice);
+        if (put.length) { this.emit(); void this.sync(); }
+      }
+      // Kept only once the helper answered and the notes are saved, so a helper too old for this, or a note that couldn't
+      // be saved, asks again on the next start.
+      await this.store.set("windowsBuild", build);
+    } catch (e) {
+      this.o.log("warn", `change: couldn't check kept changes after a Windows update (${e instanceof Error ? e.message : String(e)})`);
+    }
   }
 
   private stepLink(): StepLink["step"] {

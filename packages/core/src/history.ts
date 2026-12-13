@@ -51,6 +51,7 @@ export class HistoryWindow {
   private cpu: number | null = null;
   private gpu: number | null = null;
   private fan: number | null = null;
+  private boardFan: number | null = null;
   private drive: number | null = null;
   private board: number | null = null;
   private loads = { cpuLoad: new Mean(), gpuLoad: new Mean(), mem: new Mean() };
@@ -70,7 +71,9 @@ export class HistoryWindow {
     this.gpu = max(this.gpu, gpuTemp(s, this.chip)?.value ?? null);
     for (const x of s.sensors) {
       if (x.value == null) continue;
-      if (x.type === "fan" && x.value > 0) this.fan = max(this.fan, x.value);
+      if (x.type !== "fan" || x.value <= 0) continue;
+      this.fan = max(this.fan, x.value);
+      if (x.hw !== "gpu") this.boardFan = max(this.boardFan, x.value);
     }
     this.drive = max(this.drive, mainDriveTemp(s, this.driveModel)?.value ?? null);
     this.board = max(this.board, (findSensor(s, "board", "temperature", /system|motherboard|board/i) ?? findSensor(s, "board", "temperature"))?.value ?? null);
@@ -99,7 +102,7 @@ export class HistoryWindow {
 
   point(): HistoryPoint {
     return {
-      t: this.from, cpu: round(this.cpu), gpu: round(this.gpu), busy: this.busy, fan: round(this.fan), game: mostCommon(this.games),
+      t: this.from, cpu: round(this.cpu), gpu: round(this.gpu), busy: this.busy, fan: round(this.fan), boardFan: round(this.boardFan), game: mostCommon(this.games),
       cpuLoad: this.loads.cpuLoad.value(), gpuLoad: this.loads.gpuLoad.value(), mem: this.loads.mem.value(), drive: round(this.drive), board: round(this.board),
       ...(this.hadBattery ? { batt: round(this.batt), drain: this.drain.value() } : {}),
       ...(this.onBattery && this.appReads ? this.busyApps() : {}),

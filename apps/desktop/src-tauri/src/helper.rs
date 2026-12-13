@@ -39,7 +39,7 @@ const COMMAND_READ_SECS: u64 = 20;
 #[cfg_attr(not(windows), allow(dead_code))]
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(COMMAND_PARSE_SECS + COMMAND_RUN_SECS + COMMAND_RESTORE_POINT_SECS + 3 * COMMAND_READ_SECS + 90);
 
-/// An apply or undo can run a program whose rules row gives it longer: winget's is 30 minutes (commands.json).
+/// An apply or undo can run a program whose rules row gives it longer: winget, DISM and SFC get 30 minutes (commands.json).
 /// An apply that rolls back runs the undo too, and a winget read gets the run's 120 seconds.
 #[cfg_attr(not(windows), allow(dead_code))]
 const LONGEST_RUN_SECS: u64 = 30 * 60;

@@ -218,6 +218,15 @@
 .safety .rows > .row.mark-look::before { background: var(--look); }
 .safety .rows > .row.mark-hollow::before { border: 1.5px solid var(--text-3); background: transparent; }
 
+/* Fix a Windows problem: one line per repair, its name and when to use it, with its button at the end. A button opens
+   the repair's card in place of its line. */
+.repairs-note { margin: 0 0 8px; font-size: 13px; }
+.repairs-list { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.repairs-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding-block: 8px; }
+.repairs-what { display: grid; gap: 2px; min-width: 0; }
+.repairs-what .faint { font-size: 13px; }
+.repairs-item > :only-child { flex: 1; }
+
 /* ---------- Manuals tab ----------
    The Manuals title and the search on one line; the pages that match open under them, above the list. */
 /* Search, then two lists that read like the Changes page: Manuals, then Drivers and BIOS. No boxes. */

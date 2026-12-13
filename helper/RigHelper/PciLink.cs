@@ -17,6 +17,15 @@ public static class PciLink
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Locate_DevNodeW(out uint node, string id, uint flags);
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Get_DevNode_PropertyW(uint node, ref DevPropKey key, out uint type, byte[] buffer, ref uint size, uint flags);
 
+    [DllImport("cfgmgr32.dll")] static extern int CM_Get_Parent(out uint parent, uint node, uint flags);
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Get_Device_IDW(uint node, char[] buffer, int length, uint flags);
+
+    static string? IdOf(uint node)
+    {
+        var buf = new char[400];
+        return CM_Get_Device_IDW(node, buf, buf.Length, 0) == 0 ? new string(buf).TrimEnd('\0') : null;
+    }
+
     static uint? Read(uint node, uint pid)
     {
         var key = new DevPropKey { fmtid = PciDevice, pid = pid };
@@ -34,6 +43,29 @@ public static class PciLink
         {
             if (CM_Locate_DevNodeW(out var node, pnp, 0) != 0) return null;
             return Shape(Read(node, 10), Read(node, 12), Read(node, 9), Read(node, 11));
+        }
+        catch (Exception) { return null; }
+    }
+
+    /// The link of the PCI device a disk hangs off: an NVMe drive's PNPDeviceID is its disk ("SCSI\\DISK&VEN_NVME..."),
+    /// whose parent, a step or two up, is the drive's own PCI controller. Null for SATA and USB drives, which have none
+    /// of their own, and where Windows doesn't say.
+    public static object? OfDisk(string pnp)
+    {
+        if (string.IsNullOrEmpty(pnp)) return null;
+        try
+        {
+            if (CM_Locate_DevNodeW(out var node, pnp, 0) != 0) return null;
+            for (int up = 0; up < 3; up++)
+            {
+                if (CM_Get_Parent(out var parent, node, 0) != 0) return null;
+                node = parent;
+                var id = IdOf(node);
+                if (id == null) return null;
+                // Stop at the first PCI device: past it is the processor's or chipset's own bridge, not the drive.
+                if (id.StartsWith("PCI\\", StringComparison.OrdinalIgnoreCase)) return Shape(Read(node, 10), Read(node, 12), Read(node, 9), Read(node, 11));
+            }
+            return null;
         }
         catch (Exception) { return null; }
     }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { fixSteps, type AppliedStep, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type StepOutcome } from "@rig/core";
+import { driftLine, durationWords, fixSteps, measurable, measureChange, type AppliedStep, type HistoryPoint, type Measure, type MeasureLine, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type StepOutcome } from "@rig/core";
 import { DiffTable, StatusChip } from "../components/common";
 import { nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../components/change";
 import { TURN_BACK_ON } from "../components/change/native";
@@ -11,6 +11,7 @@ import { NoChanges } from "./changes/Empty";
 import { bySeverity, issueGo } from "./shared";
 import { dateText } from "../dateText";
 import { whileShown } from "../whileShown";
+import { useHere } from "./logs/Recorder";
 
 type CommandApplied = Extract<AppliedStep, { step: CommandStep }>;
 
@@ -61,6 +62,7 @@ export function Changes() {
   const [all, setAll] = useState(false);
   const logRef = useRef<HTMLElement>(null);
   const arrived = useArrived(data.changes);
+  const measures = useMeasures(data.changes);
   const opened = useBackFromSheet();
   // The newest few, then the rest on request.
   const sorted = [...list].sort((a, b) => b.at.localeCompare(a.at));
@@ -86,7 +88,7 @@ export function Changes() {
               {data.changes.length >= FILTER_AT && <Counts changes={data.changes} filter={filter} onFilter={(f) => { setFilter(f); setAll(false); }} />}
             </div>
             {/* Keyed by the date, so an entry moving in or out of a day doesn't close what's open in it. */}
-            {byDay(shown).map(([date, day]) => <Day key={date} changes={day} arrived={arrived} cited={cited} />)}
+            {byDay(shown).map(([date, day]) => <Day key={date} changes={day} arrived={arrived} cited={cited} measures={measures} />)}
             {sorted.length > FIRST && (
               <button type="button" className="f-link list-all ch-all" aria-expanded={all}
                 onClick={() => { setAll(!all); if (all && logRef.current && logRef.current.getBoundingClientRect().top < 0) logRef.current.scrollIntoView({ block: "start" }); }}>
@@ -138,6 +140,51 @@ function usePreviews(fixes: Issue[]) {
   return rows;
 }
 
+/** How far back the history is read to measure changes: the week before the oldest change it covers, and since. */
+const MEASURE_FROM_DAYS = 30;
+
+/**
+ * A before-and-after for each applied change meant to lighten the PC, from the history Rig already keeps and the starts
+ * Windows timed. The history is read once, and only when a change in the last few weeks needs it.
+ */
+export function useMeasures(changes: Change[]): ReadonlyMap<string, Measure> {
+  const { client } = useActions();
+  const { id, boots } = useAppSelector((c) => ({ id: c.pc.id, boots: c.pc.settings?.boots }));
+  const word = useMachineWord();
+  const [history, setHistory] = useState<{ id: string; points: HistoryPoint[] } | null>(null);
+  const asked = useRef<string | null>(null);
+  const since = Date.now() - (MEASURE_FROM_DAYS - 7) * 864e5;
+  const wanted = changes.filter((c) => c.status === "applied" && Date.parse(c.at) >= since && measurable(c));
+  const need = wanted.length > 0;
+  useEffect(() => {
+    // Once per visit to this PC's page: an undo and a redo don't read it again.
+    if (!need || asked.current === id) return;
+    asked.current = id;
+    // Kept with the PC it's for, so a reply that comes after switching PCs is never shown on another.
+    client.history(id, "30d").then((h) => setHistory({ id, points: h })).catch(() => { if (asked.current === id) asked.current = null; });
+  }, [client, id, need]);
+  if (!history || history.id !== id) return new Map();
+  const now = Date.now();
+  return new Map(wanted.map((c) => [c.id, measureChange(c, history.points, boots, now, word)]));
+}
+
+const measureLabel: Record<MeasureLine["key"], string> = { memory: "Memory in use when quiet", cpu: "Processor in the background", boot: "Time to the desktop" };
+const measureValue = (l: MeasureLine, v: number) => (l.key === "boot" ? durationWords(v) : `${Math.round(v)}%`);
+
+/** What Rig saw before and since a change, in one sentence, with the figures under it once it has them. */
+export function BeforeAfter({ m }: { m: Measure }) {
+  return (
+    <div className="ch-measure" role="group" aria-label="Before and after">
+      <p className={m.status === "done" ? undefined : "muted"}>{m.text}</p>
+      {m.status === "done" && (
+        <ul className="ch-measure-lines">
+          {m.lines.map((l) => <li key={l.key}><span>{measureLabel[l.key]}</span> <span className="num">{measureValue(l, l.before)} → {measureValue(l, l.after)}</span></li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Changes made while the page is open, like a fix just approved in the review sheet: each lights up as it comes in. */
 function useArrived(changes: Change[]): ReadonlySet<string> {
   const known = useRef<Set<string> | null>(null);
@@ -153,12 +200,12 @@ function useArrived(changes: Change[]): ReadonlySet<string> {
   return fresh.current;
 }
 
-function Day({ changes, arrived, cited }: { changes: Change[]; arrived: ReadonlySet<string>; cited: string | null }) {
+function Day({ changes, arrived, cited, measures }: { changes: Change[]; arrived: ReadonlySet<string>; cited: string | null; measures: ReadonlyMap<string, Measure> }) {
   const label = dayLabel(changes[0].at);
   return (
     <section className="ch-day" aria-label={label}>
       <DayLabel day={label} count={changes.length} one="change" many="changes" />
-      <Rows timeline>{changes.map((c) => <Entry key={c.id} c={c} fresh={arrived.has(c.id)} cited={c.id === cited} />)}</Rows>
+      <Rows timeline>{changes.map((c) => <Entry key={c.id} c={c} fresh={arrived.has(c.id)} cited={c.id === cited} measure={measures.get(c.id)} />)}</Rows>
     </section>
   );
 }
@@ -260,18 +307,110 @@ function KeepOff({ revert, onClose, onDone }: { revert: OpenRevert; onClose: () 
   );
 }
 
+/** The drifted steps of `c` that a newer applied change already ran again, by undo id. */
+function madeAgain(c: Change, changes: readonly Change[]): Set<string> {
+  const since = c.drift ? Date.parse(c.drift.at) : Infinity;
+  const newer = changes.filter((x) => x.id !== c.id && x.status === "applied" && Date.parse(x.at) >= since);
+  const runs = new Set(newer.flatMap((x) => x.applied.flatMap((a) => (a.step.kind === "command" ? [a.step.cmd.run] : []))));
+  return new Set(c.applied.flatMap((a) => (a.step.kind === "command" && a.undo.kind === "command" && runs.has(a.step.cmd.run) ? [a.undo.id] : [])));
+}
+
+/** Whether this screen can make a change again: the Rig app on the PC itself, not the website or another PC. */
+function useCanAgain(): boolean {
+  const { client } = useActions();
+  const here = useHere();
+  return here && client.caps.applyChanges && !!client.previewStep && !!client.applyStep && !!client.undoStep;
+}
+
+/**
+ * A change Windows put back after an update, made again from a new card: Rig reads the settings now and the person
+ * approves again. Each step goes on its own card, since each was approved on its own. A card opened here stays to show
+ * what happened, even once the change made again arrives.
+ */
+function MakeAgain({ c }: { c: Change }) {
+  const changes = useAppSelector((s) => s.data.changes);
+  const can = useCanAgain();
+  const word = useMachineWord();
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const drifted = c.applied.filter((a): a is CommandApplied => a.step.kind === "command").filter((a) => c.drift?.steps.some((d) => d.undoId === a.undo.id));
+  const done = madeAgain(c, changes);
+  const shown = drifted.filter((a) => !done.has(a.undo.id) || opened.has(a.undo.id));
+  if (!shown.length) return <p className="muted ch-drift">You made it again after the update.</p>;
+  return (
+    <div className="ch-drift">
+      <p>{driftLine(c.drift!)}</p>
+      {can ? shown.map((a) => (
+        <AgainCard key={a.undo.id} step={a.step} title={c.title} place={drifted.length > 1 ? `${drifted.indexOf(a) + 1} of ${drifted.length}` : undefined}
+          onOpen={() => setOpened((o) => new Set(o).add(a.undo.id))} />
+      )) : <p className="muted">You can make it again from Rig on that {word}.</p>}
+    </div>
+  );
+}
+
+function AgainCard({ step, place, title, onOpen }: { step: CommandStep; place?: string; title: string; onOpen: () => void }) {
+  const { client, toast, refreshChanges } = useActions();
+  const pc = useAppSelector((s) => ({ id: s.pc.id, name: s.pc.name }));
+  const word = useMachineWord();
+  const [preview, setPreview] = useState<PreviewReply | null>(null);
+  const [outcome, setOutcome] = useState<StepOutcome | null>(null);
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const was = useRef(false);
+  // Opening the card moves focus to it, and closing it puts focus back on the button that opened it.
+  useEffect(() => {
+    if (open) box.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    else if (was.current) opener.current?.focus({ preventScroll: true });
+    was.current = open;
+  }, [open]);
+  const run = async (what: string, f: () => Promise<void>) => {
+    try { await f(); } catch (e) { toast(`Rig couldn't ${what}. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim()); }
+  };
+  if (!open) return <button ref={opener} type="button" className="btn sm" onClick={() => { setOpen(true); onOpen(); }}>Make it again</button>;
+  return (
+    <div ref={box}>
+      <StepCard step={step} preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges} place={place}
+        onRead={() => run("read the current settings", async () => { setOutcome(null); setPreview(await client.previewStep!(pc.id, step, false)); })}
+        onApply={() => run("make this change", async () => {
+          if (preview?.outcome !== "ready") return;
+          setOutcome({ apply: await client.applyStep!(pc.id, preview.nonce, { title, by: "you", why: "A Windows update put this back, so you made it again." }) });
+          await refreshChanges();
+        })}
+        onUndo={(force) => run("undo this", async () => {
+          if (outcome?.apply.outcome !== "applied") return;
+          setOutcome({ ...outcome, undo: await client.undoStep!(pc.id, outcome.apply.undo.id, force) });
+          await refreshChanges();
+        })}
+        onDecline={() => setOpen(false)} onSteps={() => setOpen(false)} />
+    </div>
+  );
+}
+
+/** Whether a change has Undo (or Redo, once undone): not a fix that can't be put back, a protection, or a command whose undo can't run. */
+export function canUndoOrRedo(c: Change): boolean {
+  const commands = c.applied.filter((a): a is CommandApplied => a.step.kind === "command");
+  if (c.applied.some((a) => a.step.kind === "native" && nativeNoUndo(a.step.op)) || protectionOf(c)) return false;
+  return commands.length ? c.status === "applied" && commands.some((a) => undoReach(a.step.cmd, a.undo, recordRuns(a.step.cmd)).can) : true;
+}
+
 const protectionOf = (c: Change) => c.applied.flatMap((a) => (a.step.kind === "native" && (a.step.op.name === "protection" || a.step.op.name === "protectionKeep") ? [a.step.op.name] : []))[0];
 
-function Entry({ c, fresh, cited }: { c: Change; fresh: boolean; cited: boolean }) {
+function Entry({ c, fresh, cited, measure }: { c: Change; fresh: boolean; cited: boolean; measure?: Measure }) {
   const { toggleChange, client } = useActions();
   const [busy, setBusy] = useState(false);
   const toggle = () => { setBusy(true); void toggleChange(c.id).finally(() => setBusy(false)); };
   const commands = c.applied.filter((a): a is CommandApplied => a.step.kind === "command");
   const word = c.status === "applied" ? (busy ? "Undoing…" : "Undo") : busy ? "Redoing…" : "Redo";
-  const fixed = c.applied.some((a) => a.step.kind === "native" && nativeNoUndo(a.step.op));
   const protection = protectionOf(c);
-  const canToggle = fixed || protection ? false : commands.length ? c.status === "applied" && commands.some((a) => undoReach(a.step.cmd, a.undo, recordRuns(a.step.cmd)).can) : true;
-  const state = protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.") : commands.length ? (c.status === "applied" ? "Open it to see what Undo can put back." : "Undone.") : c.status === "applied" ? "Old values saved, so you can undo this any time." : "Old values put back.";
+  const canToggle = canUndoOrRedo(c);
+  const drifted = c.status === "applied" && c.drift ? c.drift : undefined;
+  const all = useAppSelector((s) => s.data.changes);
+  const can = useCanAgain();
+  const machine = useMachineWord();
+  const again = drifted ? madeAgain(c, all) : undefined;
+  const left = drifted ? drifted.steps.filter((d) => !again!.has(d.undoId)).length : 0;
+  const driftState = !drifted ? "" : !left ? "You made it again after the update." : `${driftLine(drifted)} ${can ? "Open it to make it again." : `You can make it again from Rig on that ${machine}.`}`;
+  const state = drifted ? driftState : protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.") : commands.length ? (c.status === "applied" ? "Open it to see what Undo can put back." : "Undone.") : c.status === "applied" ? "Old values saved, so you can undo this any time." : "Old values put back.";
   const meta = `By ${c.by === "you" ? "you" : "Rig, after you said yes"}. ${state}`.trim();
   return (
     <Row name={c.title} title={c.title} meta={meta} time={clock(c.at)} at={c.at} fresh={fresh} cited={cited}
@@ -279,6 +418,8 @@ function Entry({ c, fresh, cited }: { c: Change; fresh: boolean; cited: boolean 
       action={client.caps.applyChanges && canToggle && <button className="btn sm ghost" type="button" aria-label={busy ? undefined : `${word}: ${c.title}`} disabled={busy} onClick={toggle}>{word}</button>}
       details={<>
         {(c.why || c.result) && <p className="muted">{[c.why, c.result].filter(Boolean).join(" ")}</p>}
+        {drifted && <MakeAgain c={c} />}
+        {measure && <BeforeAfter m={measure} />}
         {c.diff.length > 0 && <div className="diff-wrap"><DiffTable rows={c.diff} done={c.status} /></div>}
         {commands.map((a, i) => <StepRecord key={i} applied={a} />)}
       </>} />
