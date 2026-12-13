@@ -6,7 +6,8 @@ import type { ChatEvent, ChatMessage, Proposal } from "./client";
 import type { ChatRequest, ReadLayoutRequest } from "./api";
 import type { GameRequirements } from "./canItRun";
 import type { LayoutReading } from "./boardLayout";
-import type { ManualTarget } from "./manuals";
+import type { FactsReading } from "./manualFacts";
+import type { ManualPage, ManualTarget } from "./manuals";
 import type { PcRead, PcReadResult } from "./reads";
 
 /**
@@ -170,6 +171,8 @@ export interface RigAi {
   findRequirements(game: string, signal?: AbortSignal): Promise<{ requirements: GameRequirements; url: string } | null>;
   /** Reads a motherboard's layout drawing from a manual page. */
   readBoardLayout(page: ReadLayoutRequest, board: { maker: string; model: string }, signal?: AbortSignal): Promise<LayoutReading | null>;
+  /** Reads a motherboard manual's spec and slot pages for the facts Upgrades and the part pages quote, each with its page. */
+  readManualFacts(pages: ManualPage[], board: { maker: string; model: string }, signal?: AbortSignal): Promise<FactsReading | null>;
   /** MCP mode: what connected AI apps did, kept while Rig runs. Missing where MCP can't run (the website). */
   mcp?: {
     activity(): McpActivity[];

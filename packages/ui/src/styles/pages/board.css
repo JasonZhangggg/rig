@@ -204,6 +204,20 @@
   .bu-cell { min-height: 36px; }
 }
 
+/* The slot or header picked on the board: a card under its group's cells, with its manual page and a box to ask about it. */
+.bu-slot { flex-basis: 100%; display: grid; gap: 8px; margin-top: 6px; padding: 12px 14px; border-radius: var(--r); background: var(--surface-2); }
+.bu-slot-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bu-slot-head b { font-size: 14px; font-weight: 500; }
+.bu-slot-head small { margin-left: 8px; color: var(--text-3); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
+.bu-slot-close { display: grid; place-items: center; width: 32px; height: 32px; margin: -6px -8px -6px 0; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-3); cursor: pointer; }
+.bu-slot-page { justify-self: start; min-height: 32px; }
+.bu-ask { display: flex; gap: 8px; }
+.bu-ask-box { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: var(--r-sm); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.bu-ask-box:focus-within { box-shadow: inset 0 0 0 2px var(--focus); }
+.bu-chip { flex: none; padding: 2px 7px; border-radius: 999px; background: var(--sel); color: var(--text); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
+.bu-ask-box input { flex: 1; min-width: 0; height: 34px; padding: 0; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 13px; }
+@media (hover: hover) and (pointer: fine) { .bu-slot-close:hover { background: var(--surface); color: var(--text); } }
+
 /* The card's live row: a cell that only reads (no click), and the power bar under it. */
 .bu-cell.is-static { cursor: default; }
 .gp-meter { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }

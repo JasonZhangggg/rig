@@ -8,13 +8,15 @@ const reasons: [RegExp, string][] = [
   [/^Tight on your/i, "tight on your power supply"],
   [/different kit/i, "a different kit from yours"],
   [/memory slots/i, "how many memory slots"],
+  [/most memory it takes/i, "the most memory your board takes"],
   [/2\.5-inch bay/i, "a free 2.5-inch bay"],
   [/replace a drive|Replaces .*drive/i, "replaces a drive"],
+  [/turns off SATA/i, "SATA ports it turns off"],
   [/free M\.2 slot/i, "a free M.2 slot"],
   [/couldn't tell which socket/i, "which socket"],
   [/BIOS update/i, "may need a BIOS update"],
   [/radiator|side panel/i, "room in your case"],
-  [/fan mounts|\bmounts\b.*fan headers/i, "free fan mounts in your case"],
+  [/fan mounts|\bmounts\b.*fan headers|case for free .*mounts/i, "free fan mounts in your case"],
   [/little to spare/i, "little to spare"],
 ];
 

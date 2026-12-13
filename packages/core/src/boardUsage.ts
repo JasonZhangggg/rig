@@ -4,6 +4,7 @@
 // panel, USB, audio or RGB headers, so those are shown as "Rig can't see this", never guessed.
 import type { BoardFacts } from "./model";
 import { placeDrives, slotName, withDriveSlots, type BoardItem, type BoardShape } from "./build";
+import type { Paged } from "./manualFacts";
 
 /** used and free are what Windows shows; unknown is a slot Rig can't see into. */
 export type SlotState = "used" | "free" | "unknown";
@@ -46,17 +47,22 @@ export function portsOf(it: BoardItem) {
   return m ? Math.max(1, +m[2] - +m[1] + 1) : 1;
 }
 
-/** The memory sticks placed in the board's slots: the slot Windows names, else the slots boards ask for first. */
-export function memoryIn(board: BoardShape, facts: BoardFacts) {
+const TYPICAL_ORDER = ["A2", "B2", "A1", "B1"];
+
+/**
+ * The memory sticks placed in the board's slots: the slot Windows names, else the slots the board's manual fills
+ * first (`order`), else the ones most boards ask for first.
+ */
+export function memoryIn(board: BoardShape, facts: BoardFacts, order = TYPICAL_ORDER) {
   const dimms = byKind(board, "dimm");
   const names = dimms.map((d) => d.name);
-  const order = ["A2", "B2", "A1", "B1"].filter((n) => names.includes(n)).concat(names.filter((n) => !["A2", "B2", "A1", "B1"].includes(n)));
+  const fill = order.filter((n) => names.includes(n)).concat(names.filter((n) => !order.includes(n)));
   const placed = new Map<string, BoardFacts["memory"][number]>();
   let guessed = false;
   for (const m of facts.memory) {
     const named = slotName(m.slot);
     if (named && names.includes(named) && !placed.has(named)) { placed.set(named, m); continue; }
-    const next = order.find((n) => !placed.has(n));
+    const next = fill.find((n) => !placed.has(n));
     if (next) { placed.set(next, m); guessed = true; }
   }
   return { dimms, placed, guessed };
@@ -68,21 +74,22 @@ function stick(m: BoardFacts["memory"][number]) {
 
 /**
  * The board's usage, group by group. fanRpm is each fan input's speed now, by sensor id;
- * a missing or zero speed is a fan that isn't plugged in or isn't spinning.
+ * a missing or zero speed is a fan that isn't plugged in or isn't spinning. memoryOrder is the board manual's slot
+ * order with its page, when Rig has read it.
  */
-export function boardUsage(board: BoardShape, facts: BoardFacts, fanRpm: Record<string, number | null | undefined> = {}): UsageGroup[] {
+export function boardUsage(board: BoardShape, facts: BoardFacts, fanRpm: Record<string, number | null | undefined> = {}, memoryOrder?: Paged<string[]>): UsageGroup[] {
   const out: UsageGroup[] = [];
   board = withDriveSlots(board, facts.drives);
   const typical = board.source === "generic" || board.source === "estimated";
 
   // Memory: Windows names each stick's slot on most boards.
-  const { dimms, placed, guessed } = memoryIn(board, facts);
+  const { dimms, placed, guessed } = memoryIn(board, facts, memoryOrder?.value);
   if (dimms.length) {
     const slots = dimms.map((d) => { const m = placed.get(d.name); return slot(d, m ? "used" : "free", m ? stick(m) : undefined); });
     const used = slots.filter((s) => s.state === "used").length;
     out.push({
       key: "memory", title: "Memory", slots, used, total: dimms.length, bySlot: true,
-      note: guessed ? "Windows didn't say which slots, so these are the ones boards fill first." : used ? `${plural(used, "stick")}, ${size(facts.memory.reduce((n, m) => n + m.gb, 0))} in all.` : "No memory reported.",
+      note: guessed ? (memoryOrder ? `Windows didn't say which slots, so these are the ones your manual fills first (page ${memoryOrder.page}).` : "Windows didn't say which slots, so these are the ones boards fill first.") : used ? `${plural(used, "stick")}, ${size(facts.memory.reduce((n, m) => n + m.gb, 0))} in all.` : "No memory reported.",
     });
   }
 

@@ -56,7 +56,9 @@ describe("Greeting", () => {
     render(<RigApp client={new DemoClient()} />);
     const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });
     expect(h1.closest("header")!.textContent).toMatch(/Atlas is running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)\./);
-    const tiles = (await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent);
+    // The week's card is named for the hours it counts once its history arrives, so wait for that before reading the row.
+    await screen.findByRole("heading", { level: 2, name: "When you played" });
+    const tiles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     // Health and what needs a look first, beside the PC in 3D; then what's now, then history, each chart saying so.
     expect(tiles).toEqual(["Health", "Storage", "Things to look at", "Temperatures this week", "Fans", "When you played"]);
     // Health is one compact card: the score in its ring, with the title and the way to the readings beside it, and no sentence.
@@ -81,8 +83,8 @@ describe("Greeting", () => {
     const asks = within(screen.getByRole("group", { name: "Ask Rig" }));
     expect(asks.getAllByRole("button")).toHaveLength(3);
     fireEvent.click(asks.getByRole("button", { name: "What should I upgrade first?" }));
-    await waitFor(() => expect(screen.queryByText("Things to look at")).toBeNull());
-    expect(screen.getAllByText("What should I upgrade first?").length).toBeGreaterThan(0);
+    const side = within(await screen.findByRole("complementary", { name: "Ask" }));
+    expect(side.getAllByText("What should I upgrade first?").length).toBeGreaterThan(0);
   });
 });
 
@@ -134,7 +136,7 @@ describe("Escape and focus", () => {
     fireEvent.keyDown(input, { key: "ArrowDown" });
     expect(palette.getByText(/, 2 of \d+$/)).toBeTruthy();
     fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
-    await waitFor(() => expect(location.hash).toBe("#chat"));
+    await screen.findByRole("complementary", { name: "Ask" });
   });
 
   it("opens the game picked in the palette, not the list of games", async () => {
