@@ -411,9 +411,11 @@ describe("Header names that show on the board", () => {
     fireEvent.pointerUp(stage, { clientX: 10, clientY: 10, button: 0 });
     const slot = within(screen.getByRole("region", { name: "Processor fan (CPU_FAN1)" }));
     fireEvent.change(slot.getByRole("textbox", { name: "Ask about CPU_FAN1" }), { target: { value: "Can a pump go here?" } });
+    const page = location.hash;
     fireEvent.click(slot.getByRole("button", { name: "Ask" }));
-    expect(await screen.findByText("About the Processor fan (CPU_FAN1) on my motherboard: Can a pump go here?")).toBeTruthy();
-    expect(location.hash).toBe("#chat");
+    const side = await screen.findByRole("complementary", { name: "Ask" });
+    expect(await within(side).findByText("About the Processor fan (CPU_FAN1) on my motherboard: Can a pump go here?")).toBeTruthy();
+    expect(location.hash).toBe(page);
   });
 
   it("a header name on a manual page shows it on the board", async () => {
