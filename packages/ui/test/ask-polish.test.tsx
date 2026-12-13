@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActivityStep, Proposal, StepOutcome } from "@rig/core";
 import { DemoClient, demoApply, demoCards, demoNativeCards, demoProposal, demoUndo, type AnyDemoCard } from "@rig/core/demo";
 import { ChangeCards, type ChangeCardsProps } from "../src/components/change";
-import { Activity } from "../src/pages/chat/Activity";
+import { Activity, Thinking } from "../src/pages/chat/Activity";
 import { Settle } from "../src/components/change/Settle";
 
 const { RigApp } = await import("../src/App");
@@ -84,8 +84,8 @@ describe("what Rig is doing, step by step", () => {
 
   it("folds the steps up under What Rig did when the answer starts, instead of dropping them in one frame", async () => {
     const all = steps(3);
-    const { rerender, container } = render(<Activity steps={all} live written={0} />);
-    rerender(<Activity steps={all} live written={12} />);
+    const { rerender, container } = render(<Activity id="a" steps={all} live written={0} />);
+    rerender(<Activity id="a" steps={all} live written={12} />);
     expect(screen.getByText("What Rig did (3)")).toBeTruthy();
     const fold = container.querySelector(".activity-fold")!;
     expect(fold.getAttribute("aria-hidden")).toBe("true");
@@ -98,18 +98,18 @@ describe("what Rig is doing, step by step", () => {
   it("drops them at once with motion turned off", () => {
     document.documentElement.dataset.motion = "reduce";
     const all = steps(3);
-    const { rerender, container } = render(<Activity steps={all} live written={0} />);
-    rerender(<Activity steps={all} live written={12} />);
+    const { rerender, container } = render(<Activity id="a" steps={all} live written={0} />);
+    rerender(<Activity id="a" steps={all} live written={12} />);
     expect(container.querySelector(".activity-fold")).toBeNull();
   });
 
   it("fades a step in once as it arrives, not again as it turns done", () => {
     const all = steps(7);
-    const { rerender, container } = render(<Activity steps={all.slice(0, 6)} live written={0} />);
+    const { rerender, container } = render(<Activity id="a" steps={all.slice(0, 6)} live written={0} />);
     const rows = () => [...container.querySelectorAll("li")];
     const was = rows();
     expect(was.map((li) => li.textContent)).toEqual(["Step 2", "Step 3", "Step 4", "Step 5", "Step 6"]);
-    rerender(<Activity steps={all} live written={0} />);
+    rerender(<Activity id="a" steps={all} live written={0} />);
     const now = rows();
     expect(now.map((li) => li.textContent)).toEqual(["Step 3", "Step 4", "Step 5", "Step 6", "Step 7"]);
     // The step that was going on keeps its row, so nothing about it fades; only Step 7 is a new row.
@@ -119,6 +119,44 @@ describe("what Rig is doing, step by step", () => {
     // The fade belongs to a row arriving, whatever its state, not to a row turning done.
     expect(at("pages/chat.css", ".activity.working li").animation).toMatch(/^activity-in .*backwards$/);
     expect(rules("pages/chat.css").some((r) => r.sel.includes(":not(.now)") && r.decls.animation)).toBe(false);
+  });
+});
+
+describe("while Rig thinks", () => {
+
+  it("says Thinking with a light passing over it, not bouncing dots", () => {
+    render(<Thinking id="t1" />);
+    const line = screen.getByLabelText("Rig is thinking");
+    expect(line.textContent).toBe("Thinking");
+    expect(line.querySelector(".shimmer")?.textContent).toBe("Thinking");
+    expect(at("components.css", ".shimmer").animation).toMatch(/^shimmer 2s linear infinite$/);
+  });
+
+  it("is plain grey words with less motion asked for", () => {
+    expect(at("components.css", ".shimmer", "(prefers-reduced-motion: reduce)").animation).toBe("none");
+    expect(at("components.css", ':root[data-motion="reduce"] .shimmer').background).toBe("none");
+  });
+
+  it("counts the seconds once a wait is long enough to wonder about, and keeps counting through the steps", () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
+    const { unmount } = render(<Thinking id="t2" />);
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(screen.getByLabelText("Rig is thinking").textContent).toBe("Thinking");
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(screen.getByLabelText("Rig is thinking").textContent).toBe("Thinking4s");
+    // The first step takes over from Thinking, and the clock carries on beside the step that's going on.
+    unmount();
+    const all = steps(2);
+    const { rerender, container } = render(<Activity id="t2" steps={all} live written={0} />);
+    act(() => { vi.advanceTimersByTime(1000); });
+    const now = container.querySelector("li.now")!;
+    expect(now.querySelector(".shimmer")?.textContent).toBe("Step 2");
+    expect(now.querySelector(".activity-time")?.textContent).toBe("5s");
+    expect(container.querySelector("li:not(.now) .shimmer, li:not(.now) .activity-time")).toBeNull();
+    // Once words come, the answer shows Rig is on it: no more clock.
+    rerender(<Activity id="t2" steps={all} live written={12} />);
+    expect(container.querySelector(".activity-time")).toBeNull();
   });
 });
 

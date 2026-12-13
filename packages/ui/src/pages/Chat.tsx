@@ -9,7 +9,7 @@ import { Composer } from "./chat/Composer";
 import { FollowUps, notAsked, StarterGrid, useStarters } from "./chat/starters";
 import { Sources } from "./chat/Sources";
 import { Answer } from "./chat/Answer";
-import { Activity } from "./chat/Activity";
+import { Activity, Thinking } from "./chat/Activity";
 import { ProposalCard } from "./chat/ProposalCard";
 import { AskInClaude } from "./chat/AskInClaude";
 import { AiFix } from "./chat/AiFix";
@@ -179,8 +179,8 @@ const Message = memo(function Message({ m, last, fresh }: { m: ChatMessage; last
     <div className={`msg claude${m.error ? " error" : ""}${isNew}`}>
       <span className="sr-only">Rig said:</span>
       <div className="body">
-        <Activity steps={m.activity} live={!!m.pending} written={m.text.length} />
-        {text.trim() ? <Answer text={text} /> : m.pending && !m.activity?.length ? <p className="typing" aria-label="Rig is thinking"><i /><i /><i /></p> : null}
+        <Activity id={m.id} steps={m.activity} live={!!m.pending} written={m.text.length} />
+        {text.trim() ? <Answer text={text} /> : m.pending && !m.activity?.length ? <Thinking id={m.id} /> : null}
         {m.steps && <ol className="steps">{m.steps.map((s) => <li key={s}>{inUnit(s)}</li>)}</ol>}
         {m.steps && m.firmwareSetup && <FirmwareRestart m={m} />}
         {m.sources && <Sources sources={m.sources} />}

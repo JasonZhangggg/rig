@@ -761,3 +761,16 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
   .lede-block.gm-lede.has-facts { grid-template-columns: minmax(0, 560px) minmax(260px, 320px); justify-content: space-between; column-gap: 56px; align-items: start; }
 }
 :is(.part-lede, .gm-lede) .hl { max-width: none; }
+
+/* Words for something Rig is still doing ("Thinking", a step it's on, "Loading"): a light passes over grey text, then
+   rests. The text stays real text. The light is the ink color, so it reads in both themes; with less motion asked
+   for it's plain grey words. */
+.shimmer {
+  --sh-base: var(--text-3); --sh-hi: var(--text);
+  background: linear-gradient(90deg, var(--sh-base) 40%, var(--sh-hi) 50%, var(--sh-base) 60%) 100% 0 / 300% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shimmer 2s linear infinite;
+}
+@keyframes shimmer { to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .shimmer { animation: none; background: none; color: var(--sh-base); } }
+:root[data-motion="reduce"] .shimmer { background: none; color: var(--sh-base); }
