@@ -25,9 +25,19 @@ describe("The fans page", { timeout: 15000 }, () => {
   it("lists every fan with its speed, the board's first and the card's after", async () => {
     const now = await openFans();
     const lines = within(within(now).getByRole("list", { name: "Fans" })).getAllByRole("listitem").map((li) => li.textContent);
-    expect(lines.slice(0, 4)).toEqual([1, 2, 3, 4].map((n) => expect.stringMatching(new RegExp(`^Fan ${n}, [\\d,]+ rpm of [\\d,]+ rpm$`))));
-    expect(lines.slice(4).every((l) => /^CardGraphics \d, ([\d,]+ rpm of [\d,]+ rpm|stopped)$/.test(l!))).toBe(true);
-    expect(within(now).getByText("The board doesn't say which header each fan is on.")).toBeTruthy();
+    expect(lines.slice(0, 4)).toEqual([1, 2, 3, 4].map((n) => expect.stringMatching(new RegExp(`^Fan ${n}[\\d,]+ rpm$`))));
+    expect(lines.slice(4).every((l) => /^Graphics \d([\d,]+ rpm|Stopped)$/.test(l!))).toBe(true);
+    expect(within(now).getByText(/^The board doesn't say which header each fan is on\./)).toBeTruthy();
+  });
+
+  // Each fan was listed twice: once in the list, and again in the table of specs under it.
+  it("lists each fan once, with the card's fans spinning in a game", async () => {
+    // The demo tower plays Baldur's Gate 3 on Thursday evenings; the tests' clock is a Thursday.
+    const evening = new Date(); evening.setHours(21, 0, 0, 0);
+    vi.setSystemTime(evening);
+    const now = await openFans();
+    expect(within(now).getAllByText(/^[\d,]+ rpm$/).length).toBe(6);
+    expect(document.querySelector("main")!.textContent!.match(/Graphics 1/g)).toHaveLength(1);
   });
 
   it("says how the fans answered the processor's heat over the day", async () => {

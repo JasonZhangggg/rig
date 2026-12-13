@@ -604,7 +604,8 @@ function SideUpgrade({ ideas, cat, none }: { ideas: NonNullable<PCUpgrades["list
 /** Fans: each fan's speed a line of the table, then when the dust was last cleaned out and the upgrade worth making. */
 function FansBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades["list"]> }) {
   const inUnit = useTempText();
-  const fanNames = fanFigures(part).map((f) => f.name);
+  // Every fan, the card's too, is a line in the list above, so the table keeps only what isn't a fan's speed.
+  const fanNames = part.specs.filter(([, v]) => /rpm|^stopped$/i.test(v)).map(([k]) => k);
   const rest: TableRow[] = specRows(part, "fans", inUnit, fanNames);
   return (
     <div className="bu">

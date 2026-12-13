@@ -6,8 +6,7 @@ import { useBoardShape } from "../board/boardStage";
 const rpm = (n: number) => `${n.toLocaleString("en-US")} rpm`;
 
 /**
- * Every fan as it spins now, one line each: the header it's on where the board names it, its speed, and a thin bar of
- * how near its top speed it runs. Under them, how the fans answered the processor's heat over the last day, as a small
+ * Every fan as it spins now, one line each: its speed, and the header it's on where the board names it. Under them, how the fans answered the processor's heat over the last day, as a small
  * curve and one sentence.
  */
 export function FansNow() {
@@ -24,16 +23,17 @@ export function FansNow() {
       <ul className="bu-items fan-list" aria-label="Fans">
         {fans.map((f, i) => (
           <li key={`${f.label}-${i}`} className={f.rpm === 0 ? "is-off" : undefined}>
-            <b>{f.card ? "Card" : f.header ?? ""}</b>
-            <span>
-              {f.label}, {f.rpm === 0 ? "stopped" : <>{rpm(f.rpm)}{f.top ? <span className="faint"> of {rpm(f.top)}</span> : null}</>}
-              {f.top && f.rpm > 0 ? <i className="fan-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.round((f.rpm / f.top) * 100))}%` }} /></i> : null}
-            </span>
+            <b>{f.label}</b>
+            <span>{f.rpm === 0 ? "Stopped" : rpm(f.rpm)}{f.header ? <span className="faint">, on {f.header}</span> : null}</span>
           </li>
         ))}
       </ul>
-      {unnamed && <p className="bu-note">The board doesn't say which header each fan is on.</p>}
-      {fans.some((f) => f.card) && <p className="bu-note">The graphics card runs its own fans from its own heat.</p>}
+      {(unnamed || fans.some((f) => f.card)) && (
+        <p className="bu-note">
+          {unnamed && "The board doesn't say which header each fan is on. "}
+          {fans.some((f) => f.card) && "The graphics card runs its own fans from its own heat."}
+        </p>
+      )}
       {curve && <Curve curve={curve} />}
     </section>
   );
@@ -58,7 +58,7 @@ function Curve({ curve }: { curve: FanCurve }) {
       <figcaption className="part-side-h">As it warms</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={says}>
         <polyline points={line} fill="none" />
-        {steps.map((s) => <circle key={s.temp} cx={x(s.temp)} cy={y(s.rpm)} r={2.5} />)}
+        {steps.map((s) => <circle key={s.temp} cx={x(s.temp)} cy={y(s.rpm)} r={2} />)}
       </svg>
       <div className="fan-curve-axis faint" aria-hidden="true"><span>{temp(from.temp)}</span><span>{temp(to.temp)}</span></div>
       <p className="bu-note">{says}</p>

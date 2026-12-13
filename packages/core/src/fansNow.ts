@@ -1,4 +1,4 @@
-// Every fan as it spins now, for the Cooling close-up: its speed against its top speed and the header it's on where the
+// Every fan as it spins now, for the Cooling close-up: its speed and the header it's on where the
 // board names it, and how the fans answer the processor's heat over the last day.
 import { fanHeader } from "./boardUsage";
 import type { BoardItem } from "./build";
@@ -12,8 +12,6 @@ export interface FanNow {
   /** On the graphics card, which runs its own fans. */
   card: boolean;
   rpm: number;
-  /** The speed it reached at most, from the sensor, when it reports one. */
-  top?: number;
 }
 
 const rpmOf = (r: Reading) => Math.max(0, Math.round(r.value ?? 0));
@@ -27,7 +25,7 @@ export function fansNow(readings: readonly Reading[], headers: readonly BoardIte
     const h = onCard ? undefined : fanHeader(r.name, [...headers]);
     const label = onCard ? (card.length > 1 ? `Graphics ${card.indexOf(r) + 1}` : "Graphics")
       : r.name.replace(/^Fan #?(\d+)$/i, "Fan $1").replace(/^CPU Fan$/i, "CPU fan");
-    return { label, ...(h ? { header: h.name } : {}), card: onCard, rpm: rpmOf(r), ...(r.max && r.max > 0 ? { top: Math.round(r.max) } : {}) };
+    return { label, ...(h ? { header: h.name } : {}), card: onCard, rpm: rpmOf(r) };
   });
   return [...out.filter((f) => !f.card), ...out.filter((f) => f.card)];
 }

@@ -15,7 +15,6 @@ describe("fansNow", () => {
       ["Fan 2", undefined, 900, false], ["CPU fan", "CPU_FAN1", 1100, false], ["System Fan #1", "SYS_FAN1", 0, false],
       ["Graphics 1", undefined, 1900, true], ["Graphics 2", undefined, 1880, true],
     ]);
-    expect(now[1].top).toBe(2000);
   });
 });
 
