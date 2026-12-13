@@ -37,16 +37,17 @@ beforeEach(() => {
 });
 afterEach(() => { host.remove(); vi.unstubAllGlobals(); });
 
-/** Each ink material on a part, compiled as WebGL would, with the colour it's drawn in before lighting (linear). */
+/** Each material on a part, compiled as WebGL would, with the colour it's drawn in before lighting (linear). */
 async function drawn(theme: typeof sceneTheme, part: string) {
   const view = createScene(host);
   view.setPC(atlas, theme);
   await vi.waitFor(() => expect(gl.scene).not.toBeNull());
   const out: { albedo: number; shader: string }[] = [];
   gl.scene!.traverse((o) => {
-    const m = (o as ThreeModule.Mesh).material as ThreeModule.MeshToonMaterial;
-    if (o.userData.part !== part || !(m instanceof THREE.MeshToonMaterial) || m.map) return;
-    const sh = { uniforms: {} as Record<string, { value: number }>, vertexShader: "", fragmentShader: THREE.ShaderLib.toon.fragmentShader };
+    const m = (o as ThreeModule.Mesh).material as ThreeModule.MeshToonMaterial | ThreeModule.MeshStandardMaterial;
+    const lib = m instanceof THREE.MeshToonMaterial ? THREE.ShaderLib.toon : m instanceof THREE.MeshStandardMaterial ? THREE.ShaderLib.physical : null;
+    if (o.userData.part !== part || !lib || m.map) return;
+    const sh = { uniforms: {} as Record<string, { value: number }>, vertexShader: "", fragmentShader: lib.fragmentShader };
     m.onBeforeCompile(sh as never, null as never);
     const lift = sh.fragmentShader.includes("mix(vec3(blackLevel)") ? sh.uniforms.blackLevel.value : 0;
     const c = m.color.clone();

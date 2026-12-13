@@ -8,12 +8,15 @@ import type { Command, Touch } from "./change";
 import recipesJson from "./rules/recipes.json";
 import { policyCommand } from "./shorthands/policy";
 import { plain, quote } from "./shorthands/text";
+import { REPAIRS, type RepairId } from "./shorthands/repair";
 
 export * from "./shorthands/firewall";
 export * from "./shorthands/policy";
 export * from "./shorthands/device";
+export * from "./shorthands/task";
 export * from "./shorthands/driver";
 export * from "./shorthands/app";
+export * from "./shorthands/repair";
 
 export type RegistryType = "dword" | "qword" | "string" | "expandString" | "multiString";
 /** How a service starts. `automaticDelayed` is automatic, a little after Windows has started. */
@@ -137,11 +140,26 @@ export interface Recipe {
   registry?: RecipeValue[];
   policy?: (Omit<RecipeValue, "key"> & { scope: "machine" | "user"; key: string })[];
   service?: { name: string; startType: Record<string, ServiceStart> };
+  /** Meant to lighten the PC, so its change gets a before-and-after (measure.ts). */
+  measure?: true;
+  /** A fixed repair script from shorthands/repair.ts, in place of settings. */
+  repair?: RepairId;
 }
 
 export const RECIPES = recipesJson.recipes as unknown as Recipe[];
 
 export const recipeOf = (id: unknown): Recipe | undefined => (typeof id === "string" ? RECIPES.find((r) => r.id === id) : undefined);
+
+/** A few recipe steps that go on one card together, for a wish like fewer background apps. */
+export interface RecipeSet { id: string; title: string; when: string; steps: { id: string; params: RecipeParams }[] }
+export const RECIPE_SETS = recipesJson.sets as unknown as RecipeSet[];
+
+/** A set's steps, ready for a card. */
+export function setSteps(id: string): RecipeStep[] {
+  const set = RECIPE_SETS.find((x) => x.id === id);
+  if (!set) throw new Error(`No recipe set ${id}`);
+  return set.steps.map((s) => ({ kind: "recipe", id: s.id, params: { ...s.params } }));
+}
 
 export const paramWords = (name: string, p: RecipeParam) =>
   "values" in p ? `${name} must be ${p.values.slice(0, -1).join(", ")}${p.values.length > 1 ? " or " : ""}${p.values.at(-1)}` : `${name} must be a whole number from ${p.min} to ${p.max}`;
@@ -160,7 +178,10 @@ export function canonicalRecipe(raw: unknown): RecipeStep | string {
     params[name] = v as string | number;
   }
   const extra = Object.keys(given).find((k) => !Object.hasOwn(recipe.params, k));
-  if (extra !== undefined) return `${recipe.id} takes only ${Object.keys(recipe.params).join(" and ")}`;
+  if (extra !== undefined) {
+    const names = Object.keys(recipe.params);
+    return names.length ? `${recipe.id} takes only ${names.join(" and ")}` : `${recipe.id} takes no params: give it {}`;
+  }
   return { kind: "recipe", id: recipe.id, params };
 }
 
@@ -202,7 +223,7 @@ export function takesEffectWords(recipe: Recipe): string {
   switch (recipe.takesEffect) {
     case "now": return "Takes effect now.";
     case "sign out": return "Takes effect after you sign out and back in.";
-    case "restart": return "Takes effect after you restart the PC.";
+    case "restart": return "Takes effect after a restart.";
     case "app restart": return `Takes effect once you close ${recipe.app ?? "the app"} and open it again.`;
   }
 }
@@ -212,6 +233,7 @@ export function recipeCommand(raw: unknown): Command | string {
   const step = canonicalRecipe(raw);
   if (typeof step === "string") return step;
   const recipe = recipeOf(step.id)!;
+  if (recipe.repair) return { ...REPAIRS[recipe.repair], does: recipeDoes(step) };
   const parts: (Command | string)[] = [
     ...(recipe.registry ?? []).map((v) => registryCommand({ key: v.key, name: v.name, type: v.type, value: written(v.type, pick(step.params, v.value, v.from)) })),
     ...(recipe.policy ?? []).map((v) => policyCommand({ scope: v.scope, key: v.key, name: v.name, type: v.type, value: written(v.type, pick(step.params, v.value, v.from)) })),

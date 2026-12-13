@@ -55,6 +55,8 @@ public static class Program
             problems.AddRange(PcKind.SelfChecks());
             problems.AddRange(DiskList.SelfChecks());
             problems.AddRange(PciLink.SelfChecks());
+            problems.AddRange(Boots.SelfChecks());
+            try { all["boots"] = Json.From(Boots.ReadNow()); } catch (Exception e) { all["boots"] = new JsonObject { ["error"] = e.ToString() }; }
             // Updates, virus protection, the firewall and backup, read in full (a facts request may answer before the first read is done).
             try
             {
@@ -484,7 +486,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "recorder.record" => RecordAsk.Edit(p),
         "read" => Reads.Read(p?["read"] as JsonObject, owner, commands.Value.WorkerRead),
         "protection.reverts" => Protections.Reverts(),
-        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "screen.look" or "firmware.after" => commands.Value.Handle(method, p),
+        "step.check" or "step.preview" or "step.apply" or "step.undo" or "command.check" or "command.preview" or "command.apply" or "command.undo" or "command.read" or "screen.look" or "firmware.after" or "step.drift" => commands.Value.Handle(method, p),
         _ => throw new RigException($"Rig's helper doesn't know \"{method}\"."),
     };
 }

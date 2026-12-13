@@ -275,7 +275,7 @@ export function canonicalCommand(raw: unknown): Command | string {
   return { does: cmd.does, read: cmd.read, run: cmd.run, ...(undo === undefined ? {} : { undo }), touches: touches as Touch[] };
 }
 
-const touchText = (t: Touch) => (t.kind === "registry" ? `${t.key}\\${t.value ?? ""}` : t.kind === "file" ? t.path : t.name);
+export const touchText = (t: Touch) => (t.kind === "registry" ? `${t.key}\\${t.value ?? ""}` : t.kind === "file" ? t.path : t.name);
 /** Where a snapshotted touch is, compared the way writes are. */
 const touchPlace = (t: Touch) => (t.kind === "registry" ? placeOf(t.key) : t.kind === "file" ? placeOf(t.path) : t.kind === "service" ? placeOf(t.name) : "");
 const touchKind = (t: Touch): Write["kind"] => (t.kind === "service" ? "service" : "path");
@@ -656,6 +656,8 @@ export interface StepRpc {
   "screen.look": { params: { app: string; goal: string[] }; reply: ScreenLookReply };
   /** What is due since this PC last restarted after a firmware change: the id of each change and what Windows reads now. Each is answered once. */
   "firmware.after": { params: Record<string, never>; reply: { found: { id: string; says: string }[] } };
+  /** Which of these kept changes moved since Rig made them, by their undo ids. It only reads. Missing on helpers from before it. */
+  "step.drift": { params: { ids: string[] }; reply: { found: { id: string; back: string[]; changed: string[] }[] } };
   /** A read on its own, for a live look: it must check as tier 0, and runs as the person. */
   "command.read": { params: { script: string }; reply: { verdict: Refused } | { printed: string } };
   /** The protections that are off for now and how the last ones ended. Missing on helpers from before them. */

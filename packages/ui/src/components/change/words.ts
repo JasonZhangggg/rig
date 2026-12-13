@@ -12,9 +12,9 @@ const last = (path: string) => path.split("\\").filter(Boolean).pop() ?? path;
 export const touchKind = (t: Touch) => ({ registry: "Registry", file: "File", service: "Service", task: "Scheduled task", firewall: "Firewall rule", device: "Device", other: "Other" })[t.kind];
 export const touchName = (t: Touch) => (t.kind === "registry" ? `${t.key}${t.value ? `\\${t.value}` : ""}` : t.kind === "file" ? t.path : t.name);
 /** A touch's own name, without the path in front. */
-export const touchShort = (t: Touch) => (t.kind === "registry" ? t.value || last(t.key) : t.kind === "file" ? last(t.path) : t.name);
-/** Where a touch lives, when its own name doesn't say: the key of a registry value, the folder of a file. */
-export const touchWhere = (t: Touch) => (t.kind === "registry" ? (t.value ? t.key : t.key !== touchShort(t) ? t.key : undefined) : t.kind === "file" && t.path !== touchShort(t) ? t.path : undefined);
+export const touchShort = (t: Touch) => (t.kind === "registry" ? t.value || last(t.key) : t.kind === "file" ? last(t.path) : t.kind === "task" ? last(t.name) : t.name);
+/** Where a touch lives, when its own name doesn't say: the key of a registry value, the folder of a file or scheduled task. */
+export const touchWhere = (t: Touch) => (t.kind === "registry" ? (t.value ? t.key : t.key !== touchShort(t) ? t.key : undefined) : (t.kind === "file" && t.path !== touchShort(t)) ? t.path : t.kind === "task" && t.name !== `\\${touchShort(t)}` ? t.name.slice(0, t.name.length - touchShort(t).length) : undefined);
 export const snapshotted = (t: Touch) => t.kind === "registry" || t.kind === "file" || t.kind === "service";
 
 const list = (parts: string[]) => (parts.length < 3 ? parts.join(" and ") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);

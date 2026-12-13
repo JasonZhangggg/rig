@@ -231,6 +231,11 @@ describe("each part's readings", () => {
     expect(p.drive).toBeLessThan(Math.round(Math.max(...flat.sensors.filter((x) => x.hw === "storage" && x.type === "temperature").map((x) => x.value!))));
     expect(p.board).toBe(Math.round(read(flat, "board", "temperature", /system/i)));
     expect(new HistoryWindow(0).point()).toMatchObject({ cpuLoad: null, gpuLoad: null, mem: null, drive: null, board: null });
+    // The board's fastest fan apart from the card's, which spin up in a game whatever the processor does.
+    const fans = (hw: (h: string) => boolean) => Math.round(Math.max(...[quiet, flat].flatMap((s) => s.sensors.filter((x) => x.type === "fan" && hw(x.hw)).map((x) => x.value ?? 0))));
+    expect(p.boardFan).toBe(fans((h) => h !== "gpu"));
+    expect(p.fan).toBe(fans(() => true));
+    expect(p.boardFan).toBeLessThan(p.fan!);
   });
 
   // The helper took Windows' lock screen, full screen in front, for a game: LockApp showed as hours of play.

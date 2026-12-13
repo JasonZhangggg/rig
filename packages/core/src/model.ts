@@ -1,6 +1,7 @@
 // The PC as the screens see it. Built from real readings by view.ts on the
 // desktop, received from the server on the web, or taken from demo data.
 
+import type { BootSummary, BootTime } from "./boot";
 import type { ActionCall } from "./actions";
 import type { AppGpu, DisplayConnection, FillKind, PowerModeFacts, SensorType } from "./telemetry";
 import type { BuildShape, Picks } from "./build";
@@ -270,6 +271,10 @@ export interface PCSettings {
   gpuPreferences?: Record<string, AppGpu>;
   /** Every app that starts with Windows, in Windows' order. Older views don't have it. */
   startup?: StartupAppView[];
+  /** How long Windows usually takes to start, where Windows timed its starts (boot.ts). */
+  boot?: BootSummary;
+  /** The starts Windows timed, newest first, to compare before and after a change (measure.ts). */
+  boots?: BootTime[];
 }
 
 /** One app that starts with Windows, as the PC view carries it: no command, which can hold paths in the person's folders. */
@@ -293,6 +298,8 @@ export interface HistoryPoint {
   busy: boolean;
   /** The fastest fan in the window, in rpm. Null when no fan reported a speed; missing on points recorded before Rig kept it. */
   fan?: number | null;
+  /** The fastest of the board's fans, leaving out the graphics card's, which answer its heat and not the processor's. Missing on points recorded before Rig kept it. */
+  boardFan?: number | null;
   /** The game in the foreground for most of the window. Null when none ran; missing on points recorded before Rig kept it. */
   game?: string | null;
   // Each part's own readings. Missing on points recorded before Rig kept them, null when the part didn't report one.

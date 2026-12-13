@@ -32,6 +32,8 @@ public static class Facts
             gpuPreferences = Try(AppGpuStep.Preferences),
             // Updates, virus protection, the firewall and backup: kept a while, and left out until the first read is done.
             security = Security.Read(owner),
+            // How long the last starts took, from Windows' own records: left out until the first read is done.
+            boots = Boots.Read(),
         };
     }
 

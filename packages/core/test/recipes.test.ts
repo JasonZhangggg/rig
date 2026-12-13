@@ -3,7 +3,7 @@
 // as the helper sees it.
 
 import { describe, expect, it } from "vitest";
-import { RECIPES, checkStep, commandHash, helperStep, recipeCommand, stepHash, stepsTitle, takesEffectWords, type Command, type RecipeStep } from "../src";
+import { RECIPES, RECIPE_SETS, canonicalRecipe, cardTier, setSteps, checkStep, commandHash, helperStep, recipeCommand, stepHash, stepsTitle, takesEffectWords, type Command, type RecipeStep } from "../src";
 import vectors from "../src/rules/vectors.json";
 
 const recipe = (id: string, params: Record<string, unknown>) => ({ kind: "recipe", id, params }) as RecipeStep;
@@ -11,14 +11,15 @@ const built = (c: Command | string): Command => {
   if (typeof c === "string") throw new Error(c);
   return c;
 };
-const valuesOf = (r: (typeof RECIPES)[number]) => Object.entries(r.params).flatMap(([name, p]) => ("values" in p ? p.values : [p.min, p.max]).map((v) => ({ [name]: v })));
+const valuesOf = (r: (typeof RECIPES)[number]): Record<string, string | number>[] =>
+  r.repair ? [{}] : Object.entries(r.params).flatMap(([name, p]) => ("values" in p ? p.values : [p.min, p.max]).map((v) => ({ [name]: v })));
 
 describe("Rig's recipes", () => {
-  it("each take one typed param, say what each value does and when it takes effect", () => {
+  it("each take one typed param, or none for a repair, say what each value does and when it takes effect", () => {
     expect(RECIPES.length).toBeGreaterThanOrEqual(12);
     expect(new Set(RECIPES.map((r) => r.id)).size).toBe(RECIPES.length);
     for (const r of RECIPES) {
-      expect(Object.keys(r.params), r.id).toHaveLength(1);
+      expect(Object.keys(r.params), r.id).toHaveLength(r.repair ? 0 : 1);
       expect(["now", "sign out", "restart", "app restart"], r.id).toContain(r.takesEffect);
       expect(!!r.app, r.id).toBe(r.takesEffect === "app restart");
       for (const params of valuesOf(r)) {
@@ -102,9 +103,40 @@ describe("Rig's recipes", () => {
     const by = (id: string) => RECIPES.find((r) => r.id === id)!;
     expect(takesEffectWords(by("storageSense"))).toBe("Takes effect now.");
     expect(takesEffectWords(by("darkMode"))).toBe("Takes effect after you sign out and back in.");
-    expect(takesEffectWords(by("sysMain"))).toBe("Takes effect after you restart the PC.");
+    expect(takesEffectWords(by("sysMain"))).toBe("Takes effect after a restart.");
     expect(takesEffectWords(by("explorerOpensTo"))).toBe("Takes effect once you close File Explorer and open it again.");
     expect(takesEffectWords(by("fileExtensions"))).toBe("Takes effect after you sign out and back in.");
     expect(stepsTitle([recipe("fileExtensions", { state: "show" })])).toBe("Shows file extensions, like .txt, on file names in File Explorer");
+  });
+});
+
+describe("Rig's recipe sets", () => {
+  it("are recipes from the list with a value each takes, few enough for one card", () => {
+    expect(RECIPE_SETS.map((x) => x.id)).toEqual(["backgroundApps", "privacy"]);
+    for (const set of RECIPE_SETS) {
+      const steps = setSteps(set.id);
+      expect(steps.length, set.id).toBeLessThanOrEqual(8);
+      for (const s of steps) expect(canonicalRecipe(s), `${set.id} ${s.id}`).toEqual(s);
+      expect(cardTier(steps), set.id).toBe(2);
+    }
+  });
+
+  it("stop Edge, Widgets and Store apps running in the background with policies, which a managed PC refuses", () => {
+    const cmds = setSteps("backgroundApps").map((s) => built(recipeCommand(s)));
+    expect(cmds.flatMap((c) => c.touches)).toEqual([
+      { kind: "registry", key: "HKLM\\Software\\Policies\\Microsoft\\Edge", value: "StartupBoostEnabled" },
+      { kind: "registry", key: "HKLM\\Software\\Policies\\Microsoft\\Edge", value: "BackgroundModeEnabled" },
+      { kind: "registry", key: "HKLM\\Software\\Policies\\Microsoft\\Dsh", value: "AllowNewsAndInterests" },
+      { kind: "registry", key: "HKLM\\Software\\Policies\\Microsoft\\Windows\\AppPrivacy", value: "LetAppsRunInBackground" },
+    ]);
+    for (const c of cmds) expect(c.run).toContain("managed by a work or school");
+    expect(cmds[3].run).toContain("-Name 'LetAppsRunInBackground' -Type DWord -Value 2");
+    expect(built(recipeCommand(recipe("backgroundStoreApps", { state: "on" }))).run).toContain("-Value 0");
+  });
+
+  it("send Microsoft only the required diagnostic data, never a level Home and Pro ignore", () => {
+    const [diag] = setSteps("privacy");
+    expect(built(recipeCommand(diag)).run).toContain("-Name 'AllowTelemetry' -Type DWord -Value 1");
+    expect(canonicalRecipe({ id: "diagnosticData", params: { level: "off" } })).toBe("level must be required or optional");
   });
 });

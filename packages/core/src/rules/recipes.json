@@ -4,6 +4,10 @@
     "Rig's own recipes for common requests, read by shorthand.ts. Curated by hand, never learned from chats. A recipe step is { kind: \"recipe\", id, params }; Rig compiles it to the registry, policy or service shorthand below and checks the command it makes like any other, with the same tier and daily limit. No text from the model reaches a script.",
     "`params`: each one either `values` (a list of words) or `min` and `max` (a whole number in that range, inclusive). `does`: Rig's sentence for the card, by the value of the recipe's one param, or one sentence for a number. `takesEffect`: now, sign out, restart, or app restart (with `app`, the app to close and open again).",
     "`registry` and `policy` entries take `value` (a map from the param's words to the value written) or `from` (the param whose number is written). `service` takes `startType` the same way.",
+    "`measure`: the recipe is meant to lighten the PC, so its change gets a before-and-after on the Changes page (measure.ts).",
+    "`repair`: a fixed script from shorthands/repair.ts (Windows Update, network, system files) in place of settings; such a recipe takes no params. None can be undone, so each is tier 3.",
+    "`sets`: a few recipe steps that go on one card together, for a wish like fewer background apps; each step is a recipe and value from the list.",
+    "`tasks`: Windows' own scheduled tasks Rig knows are fine to turn off, each with what stops; the chat checks one is on the PC before proposing a task step for it.",
     "Only settings that Windows reads from the registry as written. Settings that take effect only through a Windows call (mouse acceleration through SystemParametersInfo, HDR through the display API) are left out until Rig has a native step for them. Each recipe has a vector in vectors.json for each value."
   ],
   "recipes": [
@@ -102,9 +106,9 @@
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy", "name": "01", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "gameRecording", "title": "Game Bar recording", "when": "let Xbox Game Bar record and broadcast games, or stop it for everyone on this PC",
+      "id": "gameRecording", "measure": true, "title": "Game Bar recording", "when": "let Xbox Game Bar record and broadcast games, or stop it for everyone who signs in here",
       "params": {"state": {"values": ["on", "off"]}},
-      "does": {"on": "Lets Xbox Game Bar record and broadcast games.", "off": "Stops Xbox Game Bar from recording or broadcasting games, for everyone on this PC."},
+      "does": {"on": "Lets Xbox Game Bar record and broadcast games.", "off": "Stops Xbox Game Bar from recording or broadcasting games, for everyone who signs in here."},
       "takesEffect": "restart",
       "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\GameDVR", "name": "AllowGameDVR", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
@@ -128,6 +132,127 @@
       "does": {"on": "Makes Windows Search start a little after Windows again, so it indexes your files.", "off": "Stops Windows Search from starting with Windows, so it stops indexing your files. Searches get slower."},
       "takesEffect": "restart",
       "service": {"name": "WSearch", "startType": {"on": "automaticDelayed", "off": "disabled"}}
+    },
+    {
+      "id": "edgeStartupBoost", "measure": true, "title": "Edge startup boost", "when": "Edge's startup boost, which keeps parts of Edge running after you sign in so it opens faster",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Sets Edge's startup boost on as a policy, so Edge keeps parts of itself running to open faster. Edge will say it's managed by your organization.", "off": "Stops Edge from keeping parts of itself running after you sign in, set as a policy. Edge opens a little slower, and will say it's managed by your organization."},
+      "takesEffect": "restart",
+      "policy": [{"scope": "machine", "key": "Microsoft\\Edge", "name": "StartupBoostEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
+    },
+    {
+      "id": "edgeBackground", "measure": true, "title": "Edge running after it's closed", "when": "whether Edge keeps running in the background, for its extensions and apps, after you close it",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Lets Edge keep running in the background after you close it, set as a policy. Edge will say it's managed by your organization.", "off": "Stops Edge from running in the background after you close it, set as a policy. Edge will say it's managed by your organization."},
+      "takesEffect": "app restart", "app": "Edge",
+      "policy": [{"scope": "machine", "key": "Microsoft\\Edge", "name": "BackgroundModeEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
+    },
+    {
+      "id": "widgets", "measure": true, "title": "Widgets", "when": "Windows' Widgets board (news, weather and stocks on the taskbar), which runs in the background; off removes it for everyone who signs in here",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Allows Windows' Widgets board for everyone who signs in here.", "off": "Turns off Windows' Widgets board and its taskbar button for everyone who signs in here, so it stops running in the background."},
+      "takesEffect": "restart",
+      "policy": [{"scope": "machine", "key": "Microsoft\\Dsh", "name": "AllowNewsAndInterests", "type": "dword", "value": {"on": 1, "off": 0}}]
+    },
+    {
+      "id": "backgroundStoreApps", "measure": true, "title": "Store apps in the background", "when": "whether apps from the Microsoft Store can run in the background when you aren't using them; on leaves it to each app's own setting",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Lets each Store app run in the background as its own setting in Windows Settings says.", "off": "Stops apps from the Microsoft Store running in the background, for everyone who signs in here. Some, like Mail or Phone Link, only update when you open them."},
+      "takesEffect": "restart",
+      "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\AppPrivacy", "name": "LetAppsRunInBackground", "type": "dword", "value": {"on": 0, "off": 2}}]
+    },
+    {
+      "id": "diagnosticData", "title": "Diagnostic data sent to Microsoft", "when": "how much diagnostic data Windows sends Microsoft: only what's required, or optional data too (what apps and sites you use, how you use Windows). Windows can't send none on Home or Pro",
+      "params": {"level": {"values": ["required", "optional"]}},
+      "does": {"required": "Makes Windows send Microsoft only the diagnostic data it requires, set as a policy for everyone who signs in here.", "optional": "Lets Windows send Microsoft optional diagnostic data too, set as a policy for everyone who signs in here."},
+      "takesEffect": "restart",
+      "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\DataCollection", "name": "AllowTelemetry", "type": "dword", "value": {"required": 1, "optional": 3}}]
+    },
+    {
+      "id": "advertisingId", "title": "Advertising ID", "when": "the advertising ID apps use to show you ads based on what you do in them",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Lets apps use your advertising ID to show ads based on what you do.", "off": "Stops apps from using your advertising ID to show ads based on what you do."},
+      "takesEffect": "now",
+      "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo", "name": "Enabled", "type": "dword", "value": {"on": 1, "off": 0}}]
+    },
+    {
+      "id": "tailoredExperiences", "title": "Tailored experiences", "when": "whether Microsoft uses your diagnostic data to show you tips, ads and suggestions",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Lets Microsoft use your diagnostic data for tips, ads and suggestions picked for you.", "off": "Stops Microsoft from using your diagnostic data for tips, ads and suggestions picked for you."},
+      "takesEffect": "now",
+      "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy", "name": "TailoredExperiencesWithDiagnosticDataEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
+    },
+    {
+      "id": "activityHistory", "title": "Activity history", "when": "whether Windows keeps a history of the apps, files and sites you open, and sends it to Microsoft",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Lets Windows keep and send your activity history, set as a policy for everyone who signs in here.", "off": "Stops Windows from keeping or sending a history of the apps, files and sites you open, set as a policy for everyone who signs in here."},
+      "takesEffect": "restart",
+      "policy": [
+        {"scope": "machine", "key": "Microsoft\\Windows\\System", "name": "PublishUserActivities", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"scope": "machine", "key": "Microsoft\\Windows\\System", "name": "UploadUserActivities", "type": "dword", "value": {"on": 1, "off": 0}}
+      ]
+    },
+    {
+      "id": "feedbackPrompts", "title": "Feedback requests", "when": "Windows asking you for feedback in pop-ups",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Lets Windows ask you for feedback, set as a policy for everyone who signs in here.", "off": "Stops Windows from asking you for feedback, set as a policy for everyone who signs in here."},
+      "takesEffect": "restart",
+      "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\DataCollection", "name": "DoNotShowFeedbackNotifications", "type": "dword", "value": {"on": 0, "off": 1}}]
+    },
+    {
+      "id": "windowsSuggestions", "title": "Tips and suggested content", "when": "Windows' tips and suggestions in notifications, and the suggested content in the Settings app",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Turns Windows' tips and suggestions, and the suggested content in Settings, back on.", "off": "Turns off Windows' tips and suggestions, and the suggested content in Settings."},
+      "takesEffect": "now",
+      "registry": [
+        {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-338389Enabled", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-338393Enabled", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-353694Enabled", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-353696Enabled", "type": "dword", "value": {"on": 1, "off": 0}}
+      ]
+    },
+    {
+      "id": "resetWindowsUpdate", "repair": "windowsUpdate", "title": "Reset Windows Update", "when": "Windows Update is stuck: an update keeps failing with an error, sits at 0% or won't download. Updates already installed stay",
+      "params": {},
+      "does": "Stops Windows Update and the services it uses, moves its download folders aside so Windows makes them again, and starts the services again. Updates you have stay installed.",
+      "takesEffect": "now"
+    },
+    {
+      "id": "resetNetwork", "repair": "network", "title": "Reset network settings", "when": "the internet doesn't work or keeps dropping and restarting the router and computer didn't help. Clears addresses and name servers typed in by hand, and VPN or network add-ons may need setting up again",
+      "params": {},
+      "does": "Resets Windows' network settings to how they come: the list of network add-ons, the internet settings of every adapter and the saved name lookups.",
+      "takesEffect": "restart"
+    },
+    {
+      "id": "repairWindowsStore", "repair": "systemStore", "title": "Repair Windows' file store", "when": "Windows reports damaged files, updates fail with corruption errors, or the system file check said it couldn't fix something. Run it before the system file check",
+      "params": {},
+      "does": "Has Windows check its own store of system files and repair it from Windows Update. It can take 10 to 30 minutes, and you can keep working meanwhile.",
+      "takesEffect": "now"
+    },
+    {
+      "id": "repairSystemFiles", "repair": "systemFiles", "title": "Repair system files", "when": "Windows itself misbehaves: crashes, settings or parts of Windows that won't open, errors about missing files. Best run after the file store repair",
+      "params": {},
+      "does": "Has Windows check every system file and replace any that are damaged with a good copy from its store. It can take 10 to 20 minutes.",
+      "takesEffect": "restart"
     }
+  ],
+  "sets": [
+    {
+      "id": "backgroundApps", "title": "Stop background apps", "when": "the person wants fewer things running in the background, to free memory and processor time",
+      "steps": [{"id": "edgeStartupBoost", "params": {"state": "off"}}, {"id": "edgeBackground", "params": {"state": "off"}}, {"id": "widgets", "params": {"state": "off"}}, {"id": "backgroundStoreApps", "params": {"state": "off"}}]
+    },
+    {
+      "id": "privacy", "title": "Send Microsoft less", "when": "the person wants more privacy: Windows sending less data, fewer ads, tips and suggestions",
+      "steps": [{"id": "diagnosticData", "params": {"level": "required"}}, {"id": "advertisingId", "params": {"state": "off"}}, {"id": "tailoredExperiences", "params": {"state": "off"}}, {"id": "activityHistory", "params": {"state": "off"}}, {"id": "feedbackPrompts", "params": {"state": "off"}}, {"id": "windowsSuggestions", "params": {"state": "off"}}]
+    }
+  ],
+  "tasks": [
+    {"path": "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser", "what": "Checks your apps against Windows upgrades and sends the results to Microsoft. It can keep the disk and processor busy for minutes."},
+    {"path": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\Consolidator", "what": "Sends Microsoft data about how you use Windows, for its Customer Experience Improvement Program."},
+    {"path": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\UsbCeip", "what": "Sends Microsoft data about the USB devices you plug in."},
+    {"path": "\\Microsoft\\Windows\\Autochk\\Proxy", "what": "Sends Microsoft data from the disk check Windows runs at start-up."},
+    {"path": "\\Microsoft\\Windows\\DiskDiagnostic\\Microsoft-Windows-DiskDiagnosticDataCollector", "what": "Collects data about your disks for Microsoft's diagnostics."},
+    {"path": "\\Microsoft\\Windows\\Feedback\\Siuf\\DmClient", "what": "Sends Microsoft the feedback data Windows collects."},
+    {"path": "\\Microsoft\\Windows\\Feedback\\Siuf\\DmClientOnScenarioDownload", "what": "Downloads Microsoft's feedback surveys to show you."}
   ]
 }

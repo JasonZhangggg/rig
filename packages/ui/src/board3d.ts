@@ -8,6 +8,16 @@ import * as THREE from "three";
 import type { BoardItem, BoardShape } from "@rig/core";
 import { brushed, canvasTex, decal, rbox, rng, span, type Kit, type MatOpts } from "./parts3d";
 
+
+/**
+ * Brushed metal seen from above: a flat face turned to the camera mirrored the room's bright ceiling and drew white,
+ * so these faces take only a little of the room and stay rough enough to read as satin.
+ */
+function satin(m: THREE.Material): THREE.Material {
+  (m as THREE.MeshStandardMaterial).envMapIntensity = 0.35;
+  return m;
+}
+
 export const PITCH = 0.0254; // 2.54 mm between header pins
 
 export interface BoardNode {
@@ -333,7 +343,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         break;
       }
       case "socket": {
-        const frame = M("#c7cacf", { metal: 1, rough: 0.28, roughMap: brushed([1, 1]) });
+        const frame = satin(M("#7c8085", { metal: 0.8, rough: 1, roughMap: brushed([1, 1]) }));
         g.add(span(-W / 2, W / 2, -H / 2, -H / 2 + 0.05, 0, 0.03, frame, 0.004));
         g.add(span(-W / 2, W / 2, H / 2 - 0.05, H / 2, 0, 0.03, frame, 0.004));
         g.add(span(-W / 2, -W / 2 + 0.05, -H / 2, H / 2, 0, 0.03, frame, 0.004));
@@ -345,7 +355,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         for (const y of [-0.1, 0.06]) { s.lineTo(a, y); s.lineTo(a - n, y); s.lineTo(a - n, y + 0.05); s.lineTo(a, y + 0.05); }
         s.lineTo(a, b); s.lineTo(-a, b);
         for (const y of [0.06, -0.1]) { s.lineTo(-a, y + 0.05); s.lineTo(-a + n, y + 0.05); s.lineTo(-a + n, y); s.lineTo(-a, y); }
-        const ihs = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2 }), M("#d6d8db", { metal: 1, rough: 0.22, roughMap: brushed([2, 2]) }));
+        const ihs = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2 }), satin(M("#858990", { metal: 0.8, rough: 1, roughMap: brushed([2, 2]) })));
         ihs.position.z = 0.01;
         ihs.castShadow = true;
         g.add(ihs);
@@ -381,12 +391,12 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         break;
       }
       case "m2": {
-        const top = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.02, H - 0.02), M("#ffffff", { map: m2Art(it.name), metal: 0.85, rough: 0.35 }));
+        const top = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.02, H - 0.02), M("#8a8e93", { map: m2Art(it.name), metal: 0.8, rough: 0.45 }));
         g.add(rbox(W, H, 0.045, M("#5e6268", { metal: 0.85, rough: 0.35 }), 0, 0, 0.0225, 0.01));
         top.position.z = 0.0458;
         g.add(top);
         for (const sx of [-1, 1]) {
-          const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.012, 16), M("#cfd2d6", { metal: 1, rough: 0.3 }));
+          const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.012, 16), satin(M("#7c8085", { metal: 0.85, rough: 0.6 })));
           screw.rotation.x = Math.PI / 2; screw.position.set(sx * (W / 2 - 0.04), 0, 0.05);
           g.add(screw);
         }
@@ -395,7 +405,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
       }
       case "chipset": {
         g.add(rbox(W, H, 0.09, M("#3d4045", { metal: 0.8, rough: 0.38 }), 0, 0, 0.045, 0.012));
-        const top = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.02, H - 0.02), M("#ffffff", { map: chipsetArt(board.model), metal: 0.8, rough: 0.38 }));
+        const top = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.02, H - 0.02), M("#b2b6bb", { map: chipsetArt(board.model), metal: 0.8, rough: 0.42 }));
         top.position.z = 0.0905;
         g.add(top);
         node.top = 0.1;
@@ -474,15 +484,24 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
     deco.add(im);
   };
   put(chokes, new THREE.BoxGeometry(0.075, 0.075, 0.056), kit.M("#4b4e53", { metal: 0.6, rough: 0.5 }));
-  put(caps, new THREE.CylinderGeometry(0.026, 0.026, 0.07, 16), kit.M("#1c1d20", { metal: 0.4, rough: 0.4 }), Math.PI / 2);
+  // Solid capacitors: a dark sleeve under a brushed aluminium top, as on a real board.
+  const capTop = satin(kit.M("#6f7378", { metal: 0.7, rough: 1, roughMap: brushed([1, 1]) }));
+  put(caps, new THREE.CylinderGeometry(0.026, 0.026, 0.07, 16), kit.M("#1c1d20", { metal: 0.25, rough: 0.55 }), Math.PI / 2);
+  put(caps.map((p) => p.clone().setZ(p.z + 0.0355)), new THREE.CylinderGeometry(0.0235, 0.0235, 0.002, 16), capTop, Math.PI / 2);
   const audio: THREE.Vector3[] = [];
   for (const [u, v] of [[12, 262], [22, 262], [32, 262], [12, 276], [22, 276], [32, 276]]) if (v < board.h - 10) audio.push(new THREE.Vector3(u / 100, -v / 100, 0.045));
-  put(audio, new THREE.CylinderGeometry(0.032, 0.032, 0.09, 18), kit.M("#a8843a", { metal: 0.6, rough: 0.45 }), Math.PI / 2);
+  // Audio capacitors: a muted gold sleeve, not a coin's shine, under the same aluminium top.
+  put(audio, new THREE.CylinderGeometry(0.032, 0.032, 0.09, 18), kit.M("#7d6638", { metal: 0.35, rough: 0.55 }), Math.PI / 2);
+  put(audio.map((p) => p.clone().setZ(p.z + 0.0455)), new THREE.CylinderGeometry(0.029, 0.029, 0.002, 18), capTop, Math.PI / 2);
   const bat = new THREE.Vector3(1.2, -2.68, 0.016);
   if (board.h > 280 && !occupied(bat)) {
-    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.032, 40), kit.M("#d3d5d8", { metal: 1, rough: 0.25 }));
-    coin.rotation.x = Math.PI / 2; coin.position.copy(bat);
-    deco.add(coin);
+    // The clock battery sits in a black holder, its face brushed steel rather than a white disc.
+    const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.02, 40), kit.M("#17181a", { rough: 0.7 }));
+    holder.rotation.x = Math.PI / 2; holder.position.copy(bat).setZ(0.01);
+    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 40), satin(kit.M("#7a7e83", { metal: 0.75, rough: 1, roughMap: brushed([1, 1]) })));
+    coin.rotation.x = Math.PI / 2; coin.position.copy(bat).setZ(0.022);
+    holder.castShadow = coin.castShadow = true;
+    deco.add(holder, coin);
   }
   group.add(deco);
   return { group, nodes, pcb };
