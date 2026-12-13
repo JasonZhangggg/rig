@@ -253,13 +253,15 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   slices.push({ label: "Free", gb: Math.round(freeGb) });
 
   const drives = new Set(snap?.sensors.filter((x) => x.hw === "storage").map((x) => x.hwName));
+  // A drive's readings carry the name the drive gives itself, which can be a serial; they read as the drive is named elsewhere.
+  const sensorDrive = (hw: string) => driveName(inv.disks.find((d) => d.model.trim().toLowerCase() === hw.trim().toLowerCase()) ?? { model: hw, media: "unknown" });
   // The drive's own temperature leads its readings, so Logs follows the same sensor as Home and the drive's page.
   const sensors = st ? [st, ...(snap?.sensors ?? []).filter((x) => x !== st)] : snap?.sensors ?? [];
   const readings: Reading[] = sensors.flatMap((x) => {
     const part = partOf(x, laptop, !dgpu ? undefined : chip == null ? true : chipSensorName(snap?.sensors, chip));
     if (!part || !parts[part] || x.value == null || isSetting(x)) return [];
     const top = Math.max(x.max ?? -Infinity, dayMax[x.id] ?? -Infinity, x.value);
-    return [{ id: x.id, part, name: x.hw === "storage" && drives.size > 1 ? `${x.hwName} ${x.name}` : sensorName(x), type: x.type, value: x.value, min: x.min ?? null, max: top }];
+    return [{ id: x.id, part, name: x.hw === "storage" && drives.size > 1 ? `${sensorDrive(x.hwName)} ${x.name}` : sensorName(x), type: x.type, value: x.value, min: x.min ?? null, max: top }];
   });
 
   const { health, breakdown } = score(laptop, fs, more.events != null);

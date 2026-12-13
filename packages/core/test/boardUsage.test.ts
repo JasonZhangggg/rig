@@ -50,6 +50,25 @@ describe("the motherboard's slot usage", () => {
     expect(g.slots.map((s) => `${s.name}:${s.state}:${s.what ?? ""}`)).toEqual(["M2_1:used:Samsung SSD 990 PRO 2TB, 2 TB", "M2_2:free:", "M2_3:free:"]);
   });
 
+  it("names each M.2 drive once, with its size and slot, and says nothing the rows already say", () => {
+    const g = group(boardUsage(tomahawk, facts()), "m2");
+    expect(g.drives).toEqual([{ name: "Samsung SSD 990 PRO 2TB", size: "2 TB", slot: "M2_1", id: "m2-1" }]);
+    expect(g.note).toBe("");
+    // A typical board's one drive: the list's footer already says the positions are a typical board's.
+    const typical = resolveBuild({ board: { manufacturer: "ASUS", product: "PRIME B650-PLUS" } }).board;
+    const t = group(boardUsage(typical, facts({ drives: [{ model: "NVMe SSD", media: "nvme", sizeGb: 960, system: true }] })), "m2");
+    expect(t.drives).toEqual([{ name: "NVMe SSD", size: "960 GB", slot: "M2_1", id: expect.any(String) }]);
+    expect(t.note).toBe("");
+  });
+
+  it("lists an NVMe drive past the board's slots with no slot", () => {
+    const one = { ...tomahawk, items: tomahawk.items.filter((i) => i.kind !== "m2" || i.name === "M2_1") };
+    const drives = [{ model: "WD_BLACK SN770 1TB", media: "nvme" as const, sizeGb: 1000, system: true }, { model: "Samsung SSD 980 PRO 2TB", media: "nvme" as const, sizeGb: 2000 }];
+    const g = group(boardUsage(one, facts({ drives })), "m2");
+    expect(g.drives).toEqual([{ name: "WD_BLACK SN770 1TB", size: "1 TB", slot: "M2_1", id: expect.any(String) }, { name: "Samsung SSD 980 PRO 2TB", size: "2 TB" }]);
+    expect(g.note).toBe("Samsung SSD 980 PRO 2TB is past the board's slots, most likely in an adapter card.");
+  });
+
   const twoDrives = [
     { model: "WD_BLACK SN770 1TB", media: "nvme" as const, sizeGb: 1000 },
     { model: "Samsung SSD 980 PRO 2TB", media: "nvme" as const, sizeGb: 2000, system: true },
@@ -77,8 +96,36 @@ describe("the motherboard's slot usage", () => {
 
   it("names each SATA drive, but not on a port", () => {
     const g = group(boardUsage(tomahawk, facts({ drives: [{ model: "Crucial MX500 1TB", media: "ssd", sizeGb: 1000 }, { model: "ST4000DM004", media: "hdd", sizeGb: 4000 }] })), "sata");
-    expect(g.drives).toEqual(["Crucial MX500 1TB, 1 TB", "ST4000DM004, 4 TB"]);
+    expect(g.drives).toEqual([{ name: "Crucial MX500 1TB", size: "1 TB" }, { name: "ST4000DM004", size: "4 TB" }]);
     expect(g.bySlot).toBe(false);
+    expect(g.note).toBe("Windows doesn't say which port each drive is on.");
+  });
+
+  it("lists a drive inside the case that Windows didn't say the kind of, with the SATA drives", () => {
+    // Windows' Storage list often says "unspecified" for a newly added SATA drive, and the older list never says.
+    const drives = [{ model: "Samsung SSD 990 PRO 2TB", media: "nvme" as const, sizeGb: 2000, system: true }, { model: "CT500MX500SSD1", media: "unknown" as const, sizeGb: 500 }];
+    const g = group(boardUsage(tomahawk, facts({ drives })), "sata");
+    expect(g.drives).toEqual([{ name: "CT500MX500SSD1", size: "500 GB" }]);
+    expect(g.used).toBe(1);
+    expect(g.note).toBe("Windows doesn't say which port it's on. It didn't say how CT500MX500SSD1 connects, so Rig lists it here.");
+    // A board with no SATA ports in Rig's record still lists it.
+    const bare = { ...tomahawk, items: tomahawk.items.filter((i) => i.kind !== "sata") };
+    expect(group(boardUsage(bare, facts({ drives })), "sata").drives).toEqual([{ name: "CT500MX500SSD1", size: "500 GB" }]);
+  });
+
+  it("lists every drive inside the case once, in the M.2 or the SATA group, and none outside it", () => {
+    const drives = [
+      { model: "NVMe SSD", media: "nvme" as const, sizeGb: 960, system: true },
+      { model: "WD Blue 500GB", media: "unknown" as const, sizeGb: 500 },
+      { model: "ST2000DM008", media: "hdd" as const, sizeGb: 2000 },
+      { model: "Crucial MX500", media: "ssd" as const, sizeGb: 1000 },
+      { model: "WD Elements 25A3", media: "unknown" as const, sizeGb: 4000, external: true },
+    ];
+    for (const board of [tomahawk, resolveBuild({ board: { manufacturer: "ASUS", product: "PRIME B650-PLUS" } }).board]) {
+      const gs = boardUsage(board, facts({ drives }));
+      const listed = gs.flatMap((g) => g.drives ?? []).map((d) => d.name);
+      expect(listed.sort()).toEqual(["Crucial MX500", "NVMe SSD", "ST2000DM008", "WD Blue 500GB"]);
+    }
   });
 
   it("leaves a board Rig has the layout of as it is", () => {
@@ -115,6 +162,20 @@ describe("the motherboard's slot usage", () => {
   it("says when the slots are a typical board's", () => {
     const typical = resolveBuild({ board: { manufacturer: "ASUS", product: "PRIME B650-PLUS" } }).board;
     expect(group(boardUsage(typical, facts()), "memory").note).toMatch(/typical board's/);
+  });
+
+  it("shows both drives of a PC whose NVMe drive gives Windows a serial for its name and whose second drive doesn't say its kind", () => {
+    const inv = structuredClone(atlas) as Inventory;
+    inv.disks = [
+      { model: "0X331111900329A0SEA000050000001T00025000", sizeGb: 960, media: "nvme", number: 0 },
+      { model: "Samsung SSD 870 EVO 500GB", sizeGb: 500, media: "unknown", number: 1 },
+    ];
+    inv.volumes = [{ letter: "C:", sizeGb: 893, freeGb: 400, disk: 0 }, { letter: "D:", label: "New Volume", sizeGb: 465, freeGb: 465, disk: 1 }];
+    const pc = buildPC(inv, null, null);
+    const gs = boardUsage(tomahawk, pc.board!);
+    expect(group(gs, "m2").drives).toEqual([{ name: "NVMe SSD", size: "960 GB", slot: "M2_1", id: "m2-1" }]);
+    expect(group(gs, "sata").drives).toEqual([{ name: "Samsung SSD 870 EVO 500GB", size: "500 GB" }]);
+    expect(JSON.stringify(gs)).not.toContain("0X3311");
   });
 
   it("reads what's plugged in from the PC's inventory", () => {
