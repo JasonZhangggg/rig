@@ -396,7 +396,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         top.position.z = 0.0458;
         g.add(top);
         for (const sx of [-1, 1]) {
-          const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.012, 16), M("#9fa3a8", { metal: 0.9, rough: 0.38 }));
+          const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.012, 16), satin(M("#7c8085", { metal: 0.85, rough: 0.6 })));
           screw.rotation.x = Math.PI / 2; screw.position.set(sx * (W / 2 - 0.04), 0, 0.05);
           g.add(screw);
         }
