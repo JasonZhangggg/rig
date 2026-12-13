@@ -2,9 +2,9 @@
 // Tune makes no change itself. Each row opens the tool's own review: the startup apps list and the power plan go
 // through the review sheet, and each step of the background-apps set through the same card the chat shows.
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { bootLine, gainedText, memoryGbOf, recipeOf, tuneRows, type BootSummary, type KeptTune, type PowerPlanRow, type RecipeStep, type TryTune, type TuneInput } from "@rig/core";
-import { RecipeCard } from "../components/change";
+import { RecipeCard, SetCards } from "../components/change";
 import { Row, Rows } from "../components/Rows";
 import { RollingNumber } from "../components/RollingNumber";
 import { netCheckQuestion } from "../components/NetCheck";
@@ -108,26 +108,8 @@ function Trying({ trying, name }: { trying: TryTune[]; name: string }) {
         <Row name="internet" title={netCheckQuestion(word)} meta="Checks the connection, your router and the internet. Changes nothing."
           action={<button className="btn sm" type="button" onClick={() => set({ netCheck: true })}>Check now</button>} />
       </Rows>
-      {open && <BackgroundSet steps={open} onClose={() => setOpen(null)} />}
+      {open && <SetCards steps={open} label="Stop background apps" why="You chose to stop apps running in the background." titleOf={(s) => `${recipeOf(s.id)!.title} off`} onClose={() => setOpen(null)} />}
     </section>
-  );
-}
-
-/**
- * The steps of Stop background apps not made yet, each on its own card: read as it opens, applied only once approved.
- * Not now puts away just that card; the set closes once none is left.
- */
-function BackgroundSet({ steps, onClose }: { steps: RecipeStep[]; onClose: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [away, setAway] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => { box.current?.focus({ preventScroll: true }); }, []);
-  useEffect(() => { if (away.size === steps.length) onClose(); }, [away, steps.length, onClose]);
-  return (
-    <div ref={box} tabIndex={-1} className="tn-set" role="group" aria-label="Stop background apps">
-      {steps.map((s, i) => !away.has(s.id) && (
-        <RecipeCard key={s.id} step={s} title={`${recipeOf(s.id)!.title} off`} why="You chose to stop apps running in the background." place={steps.length > 1 ? `${i + 1} of ${steps.length}` : undefined} onClose={() => setAway((a) => new Set(a).add(s.id))} />
-      ))}
-    </div>
   );
 }
 

@@ -592,6 +592,10 @@
   ],
   "sets": [
     {
+      "id": "usual", "title": "The usual changes", "when": "the person wants the changes most people make to a new Windows: less diagnostic data, no history of what they open, no suggested apps installed by themselves, the same view in every folder, and End task on the taskbar",
+      "steps": [{"id": "diagnosticData", "params": {"level": "required"}}, {"id": "telemetryService", "params": {"state": "off"}}, {"id": "activityHistory", "params": {"state": "off"}}, {"id": "consumerFeatures", "params": {"state": "off"}}, {"id": "folderDiscovery", "params": {"folders": "general"}}, {"id": "endTaskOnTaskbar", "params": {"state": "on"}}]
+    },
+    {
       "id": "backgroundApps", "title": "Stop background apps", "when": "the person wants fewer things running in the background, to free memory and processor time",
       "steps": [{"id": "edgeStartupBoost", "params": {"state": "off"}}, {"id": "edgeBackground", "params": {"state": "off"}}, {"id": "widgets", "params": {"state": "off"}}, {"id": "backgroundStoreApps", "params": {"state": "off"}}]
     },

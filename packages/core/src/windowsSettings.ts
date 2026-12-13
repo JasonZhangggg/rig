@@ -2,7 +2,8 @@
 // a change goes through the same card the chat shows. One read-only script reads every value at once.
 
 import type { Command, HelperStep } from "./change";
-import { RECIPES, STORE_APPS, appCommand, recipeCaution, recipeMisfit, type Recipe, type RecipeGroup, type RecipeStep, type StoreApp } from "./shorthand";
+import type { Change } from "./client";
+import { RECIPES, RECIPE_SETS, STORE_APPS, appCommand, recipeCommand, recipeCaution, recipeMisfit, type Recipe, type RecipeGroup, type RecipeSet, type RecipeStep, type StoreApp } from "./shorthand";
 
 /** One value a recipe sets: a registry value (policies included) or how a service starts, with what each param value writes. */
 type Place =
@@ -173,3 +174,85 @@ export function storeAppRows(read: SettingsRead | null, search = ""): StoreAppRo
 export function storeAppStep(app: StoreApp): HelperStep {
   return { kind: "command", cmd: appCommand({ id: app.store, action: "uninstall", source: "msstore" }) as Command };
 }
+
+/** One of Rig's sets on the page, for this PC: the steps still to make, leaving out the ones already set and the ones not meant for it. */
+export interface SetRow {
+  set: RecipeSet;
+  /** Not set that way yet, and meant for this PC. Before the read, every step meant for it. */
+  todo: RecipeStep[];
+  /** Already set that way. */
+  made: number;
+  /** Not meant for this PC, so left out. */
+  unfit: number;
+}
+
+/** Whether a step's value holds now: set to it, or it's the value Windows comes with and nothing is set. */
+function holds(step: RecipeStep, read: SettingsRead): boolean {
+  const r = RECIPES.find((x) => x.id === step.id);
+  if (!r) return false;
+  const now = settingNow(r, read.get(r.id));
+  const want = Object.values(step.params)[0];
+  return now.kind === "value" ? now.value === want : now.kind === "windows" && r.windows !== undefined && r.windows === want;
+}
+
+export function setRows(read: SettingsRead | null, pc: { kind: "tower" | "laptop"; memoryGb?: number }): SetRow[] {
+  return RECIPE_SETS.map((set) => setRow(set, read, pc));
+}
+
+/** One set's row for this PC, Rig's own or one made from another PC's settings. */
+export function setRow(set: RecipeSet, read: SettingsRead | null, pc: { kind: "tower" | "laptop"; memoryGb?: number }): SetRow {
+  const steps: RecipeStep[] = set.steps.map((s) => ({ kind: "recipe", id: s.id, params: { ...s.params } }));
+  const fit = steps.filter((s) => !recipeMisfit(s, pc));
+  const todo = read ? fit.filter((s) => !holds(s, read)) : fit;
+  return { set, todo, made: fit.length - todo.length, unfit: set.steps.length - fit.length };
+}
+
+/** Each setting's step by the change script it compiles to, so a change in Changes can be read back as the setting it made. */
+let byRun: Map<string, RecipeStep> | null = null;
+function settingByRun(run: string): RecipeStep | undefined {
+  byRun ??= new Map(SETTING_RECIPES.flatMap((r) => {
+    const [name, p] = Object.entries(r.params)[0]!;
+    return "values" in p ? p.values.map((value): [string, RecipeStep] => {
+      const step: RecipeStep = { kind: "recipe", id: r.id, params: { [name]: value } };
+      return [(recipeCommand(step) as Command).run, step];
+    }) : [];
+  }));
+  const found = byRun.get(run);
+  if (found) return found;
+  // A number setting: try each number in the script.
+  for (const r of SETTING_RECIPES) {
+    const [name, p] = Object.entries(r.params)[0]!;
+    if ("values" in p) continue;
+    for (const n of new Set((run.match(/\d+/g) ?? []).map(Number))) {
+      if (n < p.min || n > p.max) continue;
+      const step: RecipeStep = { kind: "recipe", id: r.id, params: { [name]: n } };
+      const cmd = recipeCommand(step);
+      if (typeof cmd !== "string" && cmd.run === run) return step;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The Windows settings another PC has from Rig now, newest first, one per setting, as a set to make here. Only changes
+ * still made count, and only Rig's own settings, never a command Claude wrote, so nothing here is new to Rig's checks.
+ */
+export function copiedSet(from: { id: string; name: string }, changes: Change[]): RecipeSet | null {
+  const seen = new Set<string>();
+  const steps: RecipeSet["steps"] = [];
+  for (const c of [...changes].sort((a, b) => b.at.localeCompare(a.at))) {
+    if (c.status !== "applied") continue;
+    for (const a of c.applied) {
+      const kept = a.step as { kind: string; cmd?: Command; id?: string; params?: RecipeStep["params"] };
+      const step = kept.kind === "command" && kept.cmd ? settingByRun(kept.cmd.run)
+        : kept.kind === "recipe" && SETTING_RECIPES.some((r) => r.id === kept.id) ? (kept as RecipeStep) : undefined;
+      if (!step || seen.has(step.id)) continue;
+      seen.add(step.id);
+      steps.push({ id: step.id, params: step.params });
+    }
+  }
+  return steps.length ? { id: `copy:${from.id}`, title: `Your settings from ${from.name}`, when: "", steps } : null;
+}
+
+/** What Changes says a set's change was for, so the page can find them again to undo the whole set. */
+export const setWhy = (set: RecipeSet) => `You chose “${set.title}” on the Windows settings page.`;

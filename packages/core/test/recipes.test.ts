@@ -132,7 +132,7 @@ describe("Rig's recipes", () => {
 
 describe("Rig's recipe sets", () => {
   it("are recipes from the list with a value each takes, few enough for one card", () => {
-    expect(RECIPE_SETS.map((x) => x.id)).toEqual(["backgroundApps", "privacy"]);
+    expect(RECIPE_SETS.map((x) => x.id)).toEqual(["usual", "backgroundApps", "privacy"]);
     for (const set of RECIPE_SETS) {
       const steps = setSteps(set.id);
       expect(steps.length, set.id).toBeLessThanOrEqual(8);
