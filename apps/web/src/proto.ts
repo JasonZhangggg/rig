@@ -22,6 +22,14 @@ const presets: Record<string, { title: string; input: BuildInput }> = {
     title: "Lian Li O11 EVO + ROG Strix 4070 SUPER (339 mm) + 360 mm liquid cooler + Dominator 56 mm",
     input: { gpu: { name: "NVIDIA GeForce RTX 4070 SUPER", subsysVendor: "1043" }, board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" }, memory: { modules: ["A1", "A2", "B1", "B2"].map((s) => ({ partNumber: "CMT64GX5M4B6000C30", slot: s })) }, picks: { case: "lianli-o11-evo", cooler: "arctic-lf3-360", gpu: "asus-strix-4070s-oc" } },
   },
+  kraken: {
+    title: "NZXT H5 Flow + Ventus 2X 4070 SUPER + NZXT Kraken 280, named by its own controller: pump on the processor, radiator with two 140 mm fans behind the front panel",
+    input: { gpu: { name: "NVIDIA GeForce RTX 4070 SUPER", subsysVendor: "1462" }, board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" }, memory: { modules: [{ partNumber: "CMH32GX5M2B6000C30", slot: "DIMM_A2" }, { partNumber: "CMH32GX5M2B6000C30", slot: "DIMM_B2" }] }, cooler: { name: "NZXT Kraken 280", liquid: true }, picks: { case: "nzxt-h5-flow" } },
+  },
+  front240: {
+    title: "A typical case + Corsair H100i, named by its own controller: 240 mm radiator with two 120 mm fans behind the front panel",
+    input: { gpu: { name: "NVIDIA GeForce RTX 4070 SUPER" }, board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" }, cooler: { name: "Corsair H100i RGB Elite", liquid: true } },
+  },
   h5: {
     title: "NZXT H5 Flow + MSI Ventus 2X 4070 SUPER (242 mm, 2 fans) + Peerless Assassin",
     input: { gpu: { name: "NVIDIA GeForce RTX 4070 SUPER", subsysVendor: "1462" }, board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" }, memory: { modules: [{ partNumber: "CMH32GX5M2B6000C30", slot: "DIMM_A2" }, { partNumber: "CMH32GX5M2B6000C30", slot: "DIMM_B2" }] }, picks: { case: "nzxt-h5-flow", cooler: "thermalright-pa120se" } },
