@@ -10,6 +10,7 @@ import type { ActivityStep, Proposal, StepOutcome } from "@rig/core";
 import { DemoClient, demoApply, demoCards, demoNativeCards, demoProposal, demoUndo, type AnyDemoCard } from "@rig/core/demo";
 import { ChangeCards, type ChangeCardsProps } from "../src/components/change";
 import { Activity, Thinking } from "../src/pages/chat/Activity";
+import { Answer } from "../src/pages/chat/Answer";
 import { Settle } from "../src/components/change/Settle";
 
 const { RigApp } = await import("../src/App");
@@ -122,6 +123,28 @@ describe("what Rig is doing, step by step", () => {
   });
 });
 
+describe("an answer as it streams in", () => {
+  const words = (c: HTMLElement) => [...c.querySelectorAll(".word")];
+
+  it("fades in only the words that just came, leaving the ones already there as they were", () => {
+    const { container, rerender } = render(<div className="msg claude"><div className="body"><Answer live text="Your fans are **quiet" /></div></div>);
+    const before = words(container);
+    expect(before.map((w) => w.textContent)).toEqual(["Your ", "fans ", "are ", "quiet"]);
+    rerender(<div className="msg claude"><div className="body"><Answer live text={"Your fans are **quiet** now.\n\n- Case fan 1"} /></div></div>);
+    const after = words(container);
+    expect(after.map((w) => w.textContent)).toEqual(["Your ", "fans ", "are ", "quiet", " ", "now.", "Case ", "fan ", "1"]);
+    // The same elements, so they don't fade a second time; a half-written word grows in its own span.
+    expect(after.slice(0, 4)).toEqual(before);
+    expect(container.querySelector("strong")?.textContent).toBe("quiet");
+  });
+
+  it("is plain text once the answer is done", () => {
+    const { container } = render(<Answer text="Your fans are **quiet** now." />);
+    expect(words(container)).toHaveLength(0);
+    expect(container.textContent).toBe("Your fans are quiet now.");
+  });
+});
+
 describe("while Rig thinks", () => {
 
   it("says Thinking with a light passing over it, not bouncing dots", () => {
@@ -205,8 +228,9 @@ describe("messages arriving in Ask", () => {
     const next = within(screen.getByLabelText("Ask next")).getAllByRole("button");
     expect(next.map((b) => b.style.getPropertyValue("--i"))).toEqual(next.map((_, i) => String(i)));
     expect(at("pages/chat.css", ".followups button").animation).toBe("msg-in 200ms var(--ease-out) calc(var(--i, 0) * 40ms) backwards");
-    // Words are read as they come, so a block only fades, and only in an answer arriving now.
-    expect(at("pages/chat.css", ".msg.claude.is-new .body > p, .msg.claude.is-new :is(.answer-list, .steps) > li").animation).toBe("card-swap 160ms var(--ease-out)");
+    // Words are read as they come, so a word only fades, out of a slight blur, with no rise.
+    expect(at("pages/chat.css", ".msg.claude .body .word").animation).toBe("word-in 240ms var(--ease-out)");
+    expect(at("pages/chat.css", ".msg.claude .body .word", "(prefers-reduced-motion: reduce)")["animation-name"]).toBe("card-swap");
   });
 
   it("rises from below, the question from its corner, and only fades with less motion asked for", () => {

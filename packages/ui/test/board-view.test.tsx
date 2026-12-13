@@ -384,6 +384,17 @@ describe("Header names that show on the board", () => {
     expect(within(slot).getByRole("textbox", { name: "Ask about JFP1" })).toBeTruthy();
   }, 15_000);
 
+  it("a header name becomes a button once the line is written, not while its words fade in", async () => {
+    const { Answer } = await import("../src/pages/chat/Answer");
+    const links = { items: resolveBuild({ board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" } }).board.items, show: vi.fn() };
+    const { container, rerender } = render(<Answer text="Plug it into F_PANEL now." board={links} live />);
+    expect(screen.queryByRole("button", { name: "F_PANEL: show on board" })).toBeNull();
+    expect([...container.querySelectorAll(".word")].map((w) => w.textContent).join("")).toBe("Plug it into F_PANEL now.");
+    rerender(<Answer text="Plug it into F_PANEL now." board={links} />);
+    fireEvent.click(screen.getByRole("button", { name: "F_PANEL: show on board" }));
+    expect(links.show).toHaveBeenCalledWith("fp");
+  });
+
   it("a name the board lacks stays plain text", async () => {
     await askRig("Where do I plug in my fans?");
     expect(screen.getByRole("button", { name: "CPU_FAN: show on board" })).toBeTruthy();

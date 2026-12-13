@@ -217,7 +217,9 @@ describe("Stopping an answer", { timeout: 20000 }, () => {
     const box = await screen.findByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "Why is startup slow?" } });
     fireEvent.keyDown(box, { key: "Enter" });
-    await screen.findByText("Let me look at your startup apps.");
+    // While Rig writes, each word is its own span (it fades in), so the paragraph is matched whole.
+    const said = (text: string) => (_: string, el: Element | null) => !!el?.matches(".msg.claude .body > p") && el.textContent === text;
+    await screen.findByText(said("Let me look at your startup apps."));
     expect(box.placeholder).toBe("Rig is answering. Type your next question, or press Stop.");
     fireEvent.click(screen.getByRole("button", { name: "Stop answering" }));
     expect(await screen.findByRole("button", { name: "Send" })).toBeTruthy();
