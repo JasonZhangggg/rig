@@ -2,6 +2,7 @@
 // the demo each provide their own implementation, so the UI never knows where
 // the data comes from.
 
+import type { ChangeDrift } from "./drift";
 import type { ActionCall } from "./actions";
 import type { AppliedStep, ApplyReply, HelperStep, PreviewReply, Step, Tier, UndoReply } from "./change";
 import type { OpenRevert } from "./protection";
@@ -104,6 +105,8 @@ export interface Change {
   tier: Tier;
   applied: AppliedStep[];
   from?: Provenance;
+  /** What Rig found moved after a Windows update (drift.ts). Missing when nothing was. */
+  drift?: ChangeDrift;
 }
 
 export interface ApplyMeta { title?: string; why?: string; by: "you" | "rig"; from?: Provenance }

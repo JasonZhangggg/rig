@@ -1,5 +1,6 @@
 // The one approval path for every step the helper runs by nonce: "step.check",
-// "step.preview", "step.apply", "step.undo" and "command.read"
+// "step.preview", "step.apply", "step.undo" and "command.read", and "step.drift",
+// which only reads whether kept changes are still as Rig left them
 // (packages/core/src/change.ts has the shapes). A step is a command
 // (PowerShell) or a native op (NativeSteps.cs). The same four calls under
 // "command." with `{ cmd }` still answer a Rig app from before native ops.
@@ -357,6 +358,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             case "step.undo" or "command.undo": return Undo(Str(p?["id"]) ?? "", p?["force"]?.GetValueKind() == System.Text.Json.JsonValueKind.True);
             case "command.read": return ReadOnly(Str(p?["script"]) ?? "");
             case "firmware.after": return AfterRestart.Report(store);
+            case "step.drift": return Drift(p?["ids"]);
             case "screen.look":
                 return ScreenStep.LookFor(p, TestOnlyNativeOps, op =>
                 {
@@ -681,7 +683,8 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         var made = Make(person, verdict.Admin, dir, id, step, check.Held, RunRules.TimeoutMs(verdict.Commands, "run", RunTimeoutMs), winget);
 
         var guardedAfter = watch.Read();
-        var hits = Sentinels.Differences(guarded, guardedAfter, touches, moving);
+        var watched = Sentinels.Allowed(touches, step is CommandStep { Cmd: var stepCmd } ? $"{stepCmd.Run}\n{stepCmd.Undo}" : null);
+        var hits = Sentinels.Differences(guarded, guardedAfter, watched, moving);
         // What an installer is expected to add (the rules' `expects`) is listed on the result, not put back; any other hit rolls it back.
         var expects = TestOnlyExpects ?? RunRules.Expects(verdict.Commands, "run");
         bool installs = TestOnlyExpects != null || RunRules.Installs(verdict.Commands);
@@ -735,7 +738,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                 else if (stopped) left.Add("what Rig set in the app: you pressed Stop, so Rig left its window alone. Check it there");
                 else if (Ask(person, "undo", undoing, check.Held, made.Back) is { Ok: false } stuck) left.Add($"Rig's own way back didn't finish ({stuck.Error.TrimEnd('.')})");
                 guardedAfter = watch.Read();
-                hits = Sentinels.Differences(guarded, guardedAfter, touches, moving);
+                hits = Sentinels.Differences(guarded, guardedAfter, watched, moving);
             }
             else
             {
@@ -749,7 +752,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                     if (!ran.Ok) left.Add($"the app may still be installed: its undo {(ran.TimedOut ? "didn't finish" : $"stopped with an error: {ran.Printed.Split('\n')[0].Trim()}")}");
                     guardedAfter = watch.Read();
                 }
-                hits = Sentinels.Differences(guarded, guardedAfter, touches, moving);
+                hits = Sentinels.Differences(guarded, guardedAfter, watched, moving);
                 // With the app still changed, or with no way to tell (a read or the installer that didn't finish), what its installer
                 // was expected to change stays and is listed.
                 if (installs && (changed || unsure || made.TimedOut) && !undone)
@@ -761,7 +764,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
                 }
             }
             for (int i = 0; i < touches.Count; i++) PutBack(states, touches[i], before[i], Path.Combine(dir, $"{i}.bin"), left);
-            if (hits.Count > 0) left.AddRange(GuardBack(watch, guarded, guardedAfter, hits, touches, moving, verdict.Admin));
+            if (hits.Count > 0) left.AddRange(GuardBack(watch, guarded, guardedAfter, hits, watched, moving, verdict.Admin));
             left.AddRange(NotBack(states, touches, before));
             store.DropRecord(id);
             var rolled = new JsonObject
@@ -961,12 +964,13 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
             var guardedAfter = watch.Read();
             // What an uninstall is expected to take away with the app (the rules' `expects`) stays as it left it, and is listed.
             var expects = RunRules.Expects(check?.Verdict.Commands ?? [], "undo");
-            var all = Sentinels.Differences(guarded, guardedAfter, touches, moving);
+            var watched = Sentinels.Allowed(touches, step is CommandStep { Cmd: var stepCmd } ? $"{stepCmd.Run}\n{stepCmd.Undo}" : null);
+            var all = Sentinels.Differences(guarded, guardedAfter, watched, moving);
             var hits = all.Where(h => !expects.Contains(h.Sentinel)).ToList();
             left.AddRange(Sentinels.Hits(guarded, guardedAfter, all.Except(hits).ToList()).Select(h => $"the uninstall also changed {Sentinels.Words(h.Sentinel)}: {h.After}"));
             if (hits.Count > 0)
             {
-                var notBack = GuardBack(watch, guarded, guardedAfter, hits, touches, moving, admin).ToList();
+                var notBack = GuardBack(watch, guarded, guardedAfter, hits, watched, moving, admin).ToList();
                 foreach (var h in Sentinels.Hits(guarded, guardedAfter, hits)) left.Add($"the undo changed a protected place ({Sentinels.Words(h.Sentinel)}), so Rig put it back");
                 failed.AddRange(notBack);
             }
@@ -987,5 +991,39 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         store.SaveRecord(id, rec);
         AfterRestart.Drop(store, id);
         return new JsonObject { ["outcome"] = "undone", ["printed"] = printed, ["left"] = new JsonArray(left.Select(d => (JsonNode)d).ToArray()) };
+    }
+
+    // ----- Recheck -----
+
+    public const int MaxDriftIds = 200;
+
+    /// After a Windows update: which of these kept command changes have moved since Rig made them. It only reads: nothing
+    /// runs and nothing changes. `back` names each place that is as it was before the change, which is what an update
+    /// putting a setting back looks like; `changed` names each place that is neither as Rig left it nor as it was.
+    JsonObject Drift(JsonNode? ids)
+    {
+        using var person = Person.Find(appPid);
+        var found = new JsonArray();
+        foreach (var id in (ids as JsonArray ?? []).Select(n => n?.ToString() ?? "").Distinct().Take(MaxDriftIds))
+        {
+            if (store.Record(id) is not JsonObject rec || rec["undone"] != null || HelperStep.Stored(rec) is not CommandStep step) continue;
+            if (person.Sid != rec["person"]?.ToString()) continue;
+            var touches = step.Cmd.Touches.ToList();
+            if (rec["before"] is not JsonArray before || rec["after"] is not JsonArray after || before.Count != touches.Count || after.Count != touches.Count) continue;
+            var states = new TouchStates(person, rec["admin"]?.GetValue<bool>() == true);
+            var (back, changed) = (new List<string>(), new List<string>());
+            for (int i = 0; i < touches.Count; i++)
+            {
+                // A place the change didn't move, or one Rig didn't read, says nothing about it now.
+                if (before[i] == null || after[i] == null || TouchStates.SameCore(before[i], after[i])) continue;
+                JsonNode? now;
+                try { now = states.Read(touches[i]); } catch (RigException) { continue; }
+                if (TouchStates.SameCore(now, after[i])) continue;
+                (TouchStates.SameCore(now, before[i]) ? back : changed).Add(TouchStates.Name(touches[i]));
+            }
+            if (back.Count + changed.Count > 0)
+                found.Add(new JsonObject { ["id"] = id, ["back"] = new JsonArray(back.Select(b => (JsonNode)b).ToArray()), ["changed"] = new JsonArray(changed.Select(c => (JsonNode)c).ToArray()) });
+        }
+        return new JsonObject { ["found"] = found };
     }
 }

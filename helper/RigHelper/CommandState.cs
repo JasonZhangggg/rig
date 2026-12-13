@@ -28,6 +28,7 @@ using System.ServiceProcess;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
@@ -261,6 +262,44 @@ public sealed class TouchStates(Person person, bool admin)
         return new JsonObject { ["problem"] = (status & DN_HAS_PROBLEM) != 0 ? problem : 0 };
     }
 
+    // ----- Scheduled tasks -----
+
+    /// Whether a scheduled task is turned on, from its definition under System32\Tasks. Absent when there's no such task.
+    static JsonNode ReadTask(Touch t)
+    {
+        string? file = TaskFile(t.Text) ?? throw new RigException("it isn't a scheduled task's name");
+        if (!File.Exists(file)) return Absent;
+        using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        if (fs.Length > 1 << 20) throw new RigException("the task's definition is too big to read");
+        var xml = new byte[fs.Length];
+        fs.ReadExactly(xml);
+        return TaskEnabled(xml) is bool on ? new JsonObject { ["enabled"] = on } : throw new RigException("Rig couldn't read the task's definition");
+    }
+
+    /// The definition file of a task by its whole name, like \Microsoft\Windows\Autochk\Proxy, or null when the name
+    /// could reach outside the tasks folder.
+    public static string? TaskFile(string task)
+    {
+        if (!task.StartsWith('\\') || task.EndsWith('\\') || task.Contains("\\\\") || task.Contains('/') || task.Split('\\').Any(p => p is "." or "..") || task.IndexOfAny(Path.GetInvalidPathChars()) >= 0) return null;
+        string root = Path.Combine(Environment.SystemDirectory, "Tasks");
+        string file = Path.GetFullPath(root + task);
+        return file.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase) ? file : null;
+    }
+
+    /// Whether a task definition says it's turned on (Settings' Enabled, true when it's left out), or null when it doesn't read.
+    public static bool? TaskEnabled(byte[] xml)
+    {
+        try
+        {
+            using var ms = new MemoryStream(xml);
+            var root = System.Xml.Linq.XDocument.Load(ms).Root;
+            var settings = root?.Elements().FirstOrDefault(e => e.Name.LocalName == "Settings");
+            var enabled = settings?.Elements().FirstOrDefault(e => e.Name.LocalName == "Enabled");
+            return root == null ? null : enabled == null || !enabled.Value.Trim().Equals("false", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (System.Xml.XmlException) { return null; }
+    }
+
     void WriteService(Touch t, JsonNode state)
     {
         if (!(admin && Native.IsAdmin())) throw new RigException("it needs admin rights");
@@ -294,12 +333,12 @@ public sealed class TouchStates(Person person, bool admin)
     // ----- One touch -----
 
     /// The state of one touch now, or null for a kind Rig can't read. A file is also copied to `copyTo` when given. A device
-    /// is read but not snapshotted: nothing writes it back, and its undo script turns it back.
+    /// or a scheduled task is read but not snapshotted: nothing writes it back, and its undo script turns it back.
     public JsonNode? Read(Touch t, string? copyTo = null)
     {
         try
         {
-            return t.Kind switch { "registry" => ReadRegistry(t), "file" => ReadFile(t, copyTo), "service" => ReadService(t), "device" => ReadDevice(t), _ => null };
+            return t.Kind switch { "registry" => ReadRegistry(t), "file" => ReadFile(t, copyTo), "service" => ReadService(t), "device" => ReadDevice(t), "task" => ReadTask(t), _ => null };
         }
         catch (Exception e) when (e is not RigException)
         {
@@ -341,6 +380,9 @@ public sealed class TouchStates(Person person, bool admin)
                 return $"{values} value{(values == 1 ? "" : "s")} and {keys} subkey{(keys == 1 ? "" : "s")}";
             case "file":
                 return IsAbsent(state) ? null : $"{Json.Num(state["size"], 0):0} bytes, fingerprint {state["sha256"]!.GetValue<string>()[..12]}";
+            case "task":
+                if (IsAbsent(state)) return null;
+                return state["enabled"]?.GetValue<bool>() == false ? "Off" : "On";
             case "device":
                 if (IsAbsent(state)) return null;
                 return (uint)Json.Num(state["problem"], 0) switch { 0 => "On", CM_PROB_DISABLED => "Off", var p => $"Not working (Windows' problem code {p})" };
@@ -621,21 +663,58 @@ public sealed class Sentinels(Person person, string work)
         return (second, Changed(first, second).ToHashSet());
     }
 
-    /// The items that differ between two readings. A service named in `touches` may have its start type changed, and nothing else.
+    /// The items that differ between two readings. A service named in `touches` may have its start type changed, and a
+    /// scheduled task named in them may be turned on or off, and nothing else.
     public static List<(string Sentinel, string Item)> Differences(Reading before, Reading after, IEnumerable<Touch> touches, IReadOnlySet<(string, string)>? moving = null)
     {
         var allowed = touches.Where(t => t.Kind == "service").Select(t => t.Text + Sep + "start").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var tasks = touches.Where(t => t.Kind == "task").Select(t => t.Text).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var list = new List<(string, string)>();
         foreach (var (sentinel, item) in Changed(before, after))
         {
             bool gone = !after[sentinel].ContainsKey(item);
             if (moving?.Contains((sentinel, item)) == true || KeyOnly(item)) continue;
             if (sentinel == "services" && allowed.Contains(item)) continue;
+            if (sentinel == "scheduledTasks" && tasks.Contains(item) && before.Tasks.TryGetValue(item, out byte[]? was) && after.Tasks.TryGetValue(item, out byte[]? now) && OnlyEnabledDiffers(was, now)) continue;
             // A service, task or way in that went away is no one let in.
             if (gone && (sentinel is "services" or "scheduledTasks" || (sentinel == "winrm" && !item.StartsWith("HK", StringComparison.Ordinal)))) continue;
             list.Add((sentinel, item));
         }
         return list;
+    }
+
+    static readonly System.Text.RegularExpressions.Regex Turns = new(@"^[ \t]*(?:Disable|Enable)-ScheduledTask -TaskPath '((?:[^']|'')*)' -TaskName '((?:[^']|'')*)'[ \t]*\r?$",
+        System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// The touches the watch lets change: a task only when `script` turns that very task on or off, written the way the task
+    /// shorthand writes it. A task a step only lists, or names some other way, is watched like any other.
+    public static List<Touch> Allowed(IEnumerable<Touch> touches, string? script)
+    {
+        var turned = script == null ? [] : Turns.Matches(script).Select(m => m.Groups[1].Value.Replace("''", "'") + m.Groups[2].Value.Replace("''", "'"))
+            .Where(t => !t.Split('\\').Any(p => p is "." or "..")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return touches.Where(t => t.Kind != "task" || turned.Contains(t.Text)).ToList();
+    }
+
+    /// Whether two definitions of a task are the same but for whether it's turned on: the only change a task step may make.
+    public static bool OnlyEnabledDiffers(byte[] before, byte[] after)
+    {
+        static System.Xml.Linq.XElement? Without(byte[] xml)
+        {
+            try
+            {
+                using var ms = new MemoryStream(xml);
+                var root = System.Xml.Linq.XDocument.Load(ms).Root;
+                if (root == null) return null;
+                root.Elements().Where(e => e.Name.LocalName == "Settings").Elements().Where(e => e.Name.LocalName == "Enabled").Remove();
+                // Task Scheduler writes the file again on a change, so only text that isn't spacing counts.
+                foreach (var t in root.DescendantNodes().OfType<System.Xml.Linq.XText>().ToList()) if (string.IsNullOrWhiteSpace(t.Value)) t.Remove();
+                return root;
+            }
+            catch (System.Xml.XmlException) { return null; }
+        }
+        var a = Without(before);
+        var b = Without(after);
+        return a != null && b != null && System.Xml.Linq.XNode.DeepEquals(a, b);
     }
 
     public static List<SentinelHit> Hits(Reading before, Reading after, List<(string Sentinel, string Item)> differences)

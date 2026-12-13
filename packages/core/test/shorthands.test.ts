@@ -3,7 +3,7 @@
 // input can't be used. The shared vectors hold one of each as the helper sees it.
 
 import { describe, expect, it } from "vitest";
-import { appCommand, checkStep, deviceCommand, driverCommand, firewallCommand, policyCommand, type Command, type Verdict } from "../src";
+import { appCommand, checkStep, deviceCommand, taskCommand, TASKS_TO_TURN_OFF, driverCommand, firewallCommand, policyCommand, type Command, type Verdict } from "../src";
 import vectors from "../src/rules/vectors.json";
 
 const built = (c: Command | string): Command => {
@@ -151,6 +151,51 @@ describe("deviceCommand", () => {
   });
 });
 
+describe("taskCommand", () => {
+  const proxy = "\\Microsoft\\Windows\\Autochk\\Proxy";
+
+  it("turns a task off only when it's on, at tier 2 with admin rights, and undo turns it on", () => {
+    const c = built(taskCommand({ path: proxy, enabled: false }));
+    expect(c.does).toBe(`Turns off the scheduled task ${proxy}, so Windows stops running it. It isn't removed, and undo turns it on again.`);
+    expect(c.read).toBe("Get-ScheduledTask -TaskPath '\\Microsoft\\Windows\\Autochk\\' -TaskName 'Proxy' | Select-Object -Property TaskPath, TaskName, State, Description");
+    expect(c.run).toContain("if ($t.State -eq 'Disabled') { throw 'This task is already turned off.' }");
+    expect(c.run.split("\n").at(-1)).toBe("Disable-ScheduledTask -TaskPath '\\Microsoft\\Windows\\Autochk\\' -TaskName 'Proxy'");
+    expect(c.undo).toBe("Enable-ScheduledTask -TaskPath '\\Microsoft\\Windows\\Autochk\\' -TaskName 'Proxy'");
+    expect(c.touches).toEqual([{ kind: "task", name: proxy }]);
+    expect(verdict(c)).toMatchObject({ status: "allowed", tier: 2, admin: true });
+  });
+
+  it("turns a task on only when it's off, and a task in the top folder works too", () => {
+    const c = built(taskCommand({ path: "\\OneDrive Reporting Task", enabled: true }));
+    expect(c.run).toContain("-TaskPath '\\' -TaskName 'OneDrive Reporting Task'");
+    expect(c.run).toContain("if ($t.State -ne 'Disabled') { throw 'This task isn''t turned off, so there is nothing to turn on.' }");
+    expect(verdict(c)).toMatchObject({ status: "allowed", tier: 2 });
+  });
+
+  it("won't turn off a task that keeps Windows updated, protected or able to restore itself, or Rig's own", () => {
+    for (const path of ["\\Microsoft\\Windows\\Windows Defender\\Windows Defender Scheduled Scan", "\\Microsoft\\Windows\\UpdateOrchestrator\\Schedule Scan", "\\Microsoft\\Windows\\WindowsUpdate\\Scheduled Start", "\\Microsoft\\Windows\\SystemRestore\\SR"]) {
+      expect(taskCommand({ path, enabled: false }), path).toMatch(/keeps Windows updated, protected or able to restore itself/);
+    }
+    const back = built(taskCommand({ path: "\\Microsoft\\Windows\\Windows Defender\\Windows Defender Scheduled Scan", enabled: true }));
+    expect(back.undo).toBeUndefined();
+    expect(verdict(back)).toMatchObject({ status: "allowed", tier: 3 });
+    expect(taskCommand({ path: "\\RigHelper-S-1-5-21-1", enabled: false })).toMatch(/its own helper/);
+  });
+
+  it("refuses names it can't pass as plain text", () => {
+    for (const path of ["Proxy", "\\Microsoft\\*", "\\Microsoft\\Windows\\", "\\\\pc\\x", "\\x\u2019", " \\x", "\\x\\..", ""]) expect(taskCommand({ path, enabled: false }), path).toMatch(/path must be/);
+    expect(taskCommand({ path: proxy, enabled: "no" })).toMatch(/enabled must be/);
+  });
+
+  it("lists only tasks it can turn off, each saying what stops", () => {
+    expect(TASKS_TO_TURN_OFF.length).toBeGreaterThanOrEqual(4);
+    for (const t of TASKS_TO_TURN_OFF) {
+      expect(t.what, t.path).toMatch(/^[A-Z].{10,160}\.$/);
+      expect(verdict(taskCommand({ path: t.path, enabled: false })), t.path).toMatchObject({ status: "allowed", tier: 2 });
+    }
+  });
+});
+
 describe("driverCommand", () => {
   const realtek = { inf: "C:\\Drivers\\Realtek\\rt640x64.inf", catalog: "C:\\Drivers\\Realtek\\rt640x64.cat" };
 
@@ -193,6 +238,14 @@ describe("the shorthand vectors", () => {
     for (const v of ones) {
       const [name, input] = Object.entries(v.shorthand!)[0];
       expect(builders[name](input), name).toEqual(v.step!.cmd);
+    }
+  });
+});
+
+describe("the task shorthand's paths", () => {
+  it("refuses a folder or name with . or .. in it, which could reach a task Rig keeps on", () => {
+    for (const path of ["\\Microsoft\\Windows\\..\\Windows\\WindowsUpdate\\Scheduled Start", "\\Microsoft\\Windows\\.\\Windows Defender\\Windows Defender Scheduled Scan", "\\Microsoft\\Windows\\Autochk\\.."]) {
+      expect(typeof taskCommand({ path, enabled: false }), path).toBe("string");
     }
   });
 });

@@ -8,7 +8,9 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
+using System.Security.Cryptography;
 using System.Security.Principal;
+using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Win32;
 
@@ -79,6 +81,7 @@ public static partial class CommandSelfTest
             Check("service snapshot round trip", () => ServiceRoundTrip(ctx));
             Check("two sentinel readings agree", () => SentinelsAgree(ctx));
             Check("a new Run value is a hit and is put back", () => SentinelPutBack(ctx));
+            Check("a task step may turn only its own task on or off", TaskSentinel);
             Check("a harmless change, applied and undone", () => Harmless(ctx));
             Check("undo after something else changed it", () => Drift(ctx));
             Check("a failed change is rolled back", () => FailedRun(ctx));
@@ -517,6 +520,37 @@ public static partial class CommandSelfTest
         watch.PutBack(before, after, hits, admin: false);
         if (Value(ctx.Person, RunKey, "RigSelftest") != null) yield return "the Run value wasn't put back";
         if (!had && Exists(ctx.Person, RunKey)) yield return "the Run key the write made wasn't removed";
+    }
+
+    /// The scheduled tasks watch, on made-up definitions: turning a named task off passes, anything else is a hit.
+    public static IEnumerable<string> TaskSentinel()
+    {
+        const string task = @"\Microsoft\Windows\Autochk\Proxy";
+        static byte[] Def(string enabled, string command) => Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes(
+            $"<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n  <Settings>\r\n    <StartWhenAvailable>true</StartWhenAvailable>{enabled}\r\n  </Settings>\r\n  <Actions Context=\"Author\">\r\n    <Exec><Command>{command}</Command></Exec>\r\n  </Actions>\r\n</Task>\r\n")).ToArray();
+        byte[] on = Def("", "%windir%\\system32\\rundll32.exe"), off = Def("\r\n    <Enabled>false</Enabled>", "%windir%\\system32\\rundll32.exe");
+        byte[] swapped = Def("\r\n    <Enabled>false</Enabled>", @"C:\Users\Public\x.exe");
+        Sentinels.Reading Of(byte[] xml)
+        {
+            var r = new Sentinels.Reading { ["scheduledTasks"] = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [task] = Convert.ToHexString(SHA256.HashData(xml)) } };
+            r.Tasks[task] = xml;
+            return r;
+        }
+        Touch[] named = [new Touch("task", task, null)];
+        if (TouchStates.TaskEnabled(on) != true || TouchStates.TaskEnabled(off) != false) yield return "a task definition's on or off didn't read";
+        if (!Sentinels.OnlyEnabledDiffers(on, off)) yield return "turning a task off read as more than that";
+        if (Sentinels.OnlyEnabledDiffers(on, swapped)) yield return "a task that runs something else read as only turned off";
+        if (Sentinels.Differences(Of(on), Of(off), named).Count != 0) yield return "turning off the task a step names was a hit";
+        if (Sentinels.Differences(Of(on), Of(off), []).Count != 1) yield return "turning off a task no step names wasn't a hit";
+        if (Sentinels.Differences(Of(on), Of(swapped), named).Count != 1) yield return "changing what a named task runs wasn't a hit";
+        // Only a task the script turns on or off, as the task shorthand writes it, may change; a task a step merely lists is watched.
+        int folderEnd = task.LastIndexOf('\\') + 1;
+        string turns = $"Disable-ScheduledTask -TaskPath '{task[..folderEnd]}' -TaskName '{task[folderEnd..]}'";
+        if (Sentinels.Allowed(named, turns).Count != 1) yield return "the task a step turns off wasn't let change";
+        if (Sentinels.Allowed(named, "& 'C:\\Program Files\\Vendor\\tuneup.exe' --apply").Count != 0) yield return "a task a step only lists was let change";
+        if (Sentinels.Allowed(named, turns.Replace(task[..folderEnd], task[..folderEnd] + "..\\" + task[1..folderEnd])).Count != 0) yield return "a task named with .. was let change";
+        if (TouchStates.TaskFile(@"\..\..\config\SAM") != null || TouchStates.TaskFile(@"Microsoft\Windows\Autochk\Proxy") != null) yield return "a task name reached outside the tasks folder";
+        if (TouchStates.TaskFile(task) is not string f || !f.EndsWith(@"\Tasks\Microsoft\Windows\Autochk\Proxy", StringComparison.OrdinalIgnoreCase)) yield return "a task's definition file wasn't found by its name";
     }
 
     // ----- Whole commands -----
