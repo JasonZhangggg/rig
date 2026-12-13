@@ -204,6 +204,7 @@ public static class Inventory
             .Select(d => new DiskList.Drive(Num(d, "Index"), Str(d, "Model"), Num(d, "Size"), Str(d, "MediaType"), Str(d, "InterfaceType"), Str(d, "PNPDeviceID"))).ToList();
         var merged = DiskList.Merge(storage.Select(d => new DiskList.Storage(Str(d, "DeviceId"), Str(d, "FriendlyName"), Num(d, "Size"), Num(d, "MediaType"), Num(d, "BusType"))).ToList(), drives);
         numbers = merged.Where(d => d.Number != null).Select(d => d.Number!.Value).ToHashSet();
+        var pnpOf = drives.GroupBy(d => d.Index).ToDictionary(g => g.Key, g => g.First().PnpId);
         var lhmDrives = lhm.Where(x => x.HardwareType == HardwareType.Storage).ToList();
         var list = new List<object>();
         foreach (var disk in merged)
@@ -234,6 +235,7 @@ public static class Inventory
                 writtenTb = writtenGb is double w ? (double?)Math.Round(w / 1000, 1) : null,
                 // Windows' own reading of the drive's self-test: 0 healthy, 1 warning, 2 unhealthy, 5 unknown.
                 external = disk.External ? (bool?)true : null,
+                link = kind == "nvme" && !disk.External && disk.Number is int no && pnpOf.TryGetValue(no, out var pnp) ? PciLink.OfDisk(pnp) : null,
                 status = d?["HealthStatus"] is null ? null : Num(d, "HealthStatus") switch { 0 => "healthy", 1 => "warning", 2 => "unhealthy", _ => (string?)null },
             });
         }
