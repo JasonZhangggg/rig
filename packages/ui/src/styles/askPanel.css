@@ -1,0 +1,55 @@
+/* ---------- Ask beside the page (components/AskPanel.tsx) ----------
+   The same chat as the Ask page, in a column at the window's right. Its bar stays put and the conversation scrolls in
+   a box of its own, with the message box held at the box's foot, so the page beside it keeps its own scroll. From
+   1100px it's a third column of the frame (shell.css) and the page narrows beside it; under that it lies over the page's
+   right edge; on a phone it covers the screen. */
+:root { --ask-w: clamp(360px, 30vw, 440px); }
+.ask-panel {
+  --bg: var(--ground); --surface-2: var(--well); --page-pad: 20px;
+  position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(var(--ask-w), calc(100vw - 72px));
+  display: flex; flex-direction: column; min-width: 0; background: var(--ground); box-shadow: var(--shadow-lg);
+}
+.ask-panel:focus { outline: none; }
+.ask-panel .page.chat-page { flex: 1; min-height: 0; max-width: none; margin: 0; }
+.ask-panel .chat-bar { position: relative; flex: none; margin: 0; padding: 12px 12px 12px var(--page-pad); box-shadow: 0 1px 0 var(--hair); }
+.ask-panel .chat-title { display: block; }
+.ask-panel .chat-main { min-height: 0; max-width: none; padding: 0 var(--page-pad); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.ask-panel .chat-page.is-empty .chat-main { padding: 32px var(--page-pad) 40px; }
+.ask-panel .thread { gap: 20px; padding: 20px 0; }
+/* The bar is outside the scroller here, so a tall answer's question rests just under the scroller's top. */
+.ask-panel .thread .msg.you { scroll-margin-top: 12px; }
+.ask-panel .msg.you { max-width: 90%; }
+.ask-panel .msg.claude { gap: 10px; }
+.ask-panel .chat-dock { padding-bottom: 14px; }
+.ask-panel .chat-acts { gap: 0; }
+.ask-panel .chat-acts > .btn:last-child { margin-inline-end: 0; }
+.ask-icon { width: var(--ctl-sm); padding: 0; }
+.ask-icon svg { width: 16px; height: 16px; }
+
+/* It comes in from the right edge; it goes at once, and the page takes its room back. */
+@keyframes ask-in { from { opacity: 0; transform: translateX(16px); } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .ask-panel:not([data-closing]) { animation: ask-in 220ms var(--ease-drawer); }
+}
+
+@media (min-width: 1100px) {
+  /* A column of the frame: held to the window's height as the page scrolls, a hairline from the page. */
+  .ask-panel { position: sticky; z-index: 10; bottom: auto; align-self: start; width: auto; height: 100vh; height: 100dvh; box-shadow: -1px 0 0 var(--hair); }
+  /* The corner notice moves off the message box, and a toast centres on the page between the two columns. */
+  :root:has(.fp-frame > .ask-panel) .update-notice { right: calc(var(--ask-w) + 20px); }
+}
+
+@media (max-width: 760px) {
+  /* Under the dialogs (50), which a card in the chat opens over it; over the phone's top bar. */
+  .ask-panel { --page-pad: 16px; width: auto; left: 0; box-shadow: none; }
+  .ask-panel .chat-bar { padding: 4px 6px 4px var(--page-pad); }
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion="reduce"]) .ask-panel:not([data-closing]) { animation: ask-up 240ms var(--ease-drawer); }
+  }
+  /* A closed panel's still copy (modal.ts) slides back down. */
+  .ask-panel[data-closing] { pointer-events: none; animation: ask-down 180ms var(--ease-out) forwards; }
+}
+@keyframes ask-up { from { transform: translateY(24px); opacity: 0; } }
+@keyframes ask-down { to { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ask-panel[data-closing] { animation: none; } }
+:root[data-motion="reduce"] .ask-panel[data-closing] { animation: none; }

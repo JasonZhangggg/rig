@@ -22,6 +22,7 @@ export const tauriLink: HelperLink = {
   storage: (fresh?: boolean) => call<StorageScan>("storage", { fresh: !!fresh }),
   cleanupSizes: () => call<CleanupSizes>("cleanup.sizes"),
   network: (start: boolean) => call<NetworkCheckState>("network", { start }),
+  devices: () => call<unknown>("devices"),
   read: (req: PcReadSpec) => call<{ text: string }>("read", { read: req }).then((r) => r.text),
   step: <K extends keyof StepRpc>(method: K, params: StepRpc[K]["params"]) => call<StepRpc[K]["reply"]>(method, params),
 };

@@ -2,7 +2,8 @@
 // (packages/core/src/safety.ts): the antivirus Windows Security Center knows
 // about, Microsoft Defender's own status, Windows Firewall per network
 // profile, Windows Update (last install, a restart waiting) and backup (File
-// History, OneDrive's folder backup). Only reads, nothing here changes a
+// History, OneDrive's folder backup), with restore points and drive encryption
+// from Recovery.cs. Only reads, nothing here changes a
 // setting. Each part is optional: one Windows doesn't answer for is left out,
 // never guessed, and nothing here throws.
 //
@@ -71,6 +72,7 @@ public static class Security
         firewall = Firewall(),
         updates = Updates(),
         backup = Backup(owner),
+        recovery = Recovery.ReadNow(),
     };
 
     // ----- WMI -----
@@ -336,5 +338,6 @@ public static class Security
         if (InstalledOn("20261112") != nov) yield return "an update's install date as yyyyMMdd didn't read";
         if (InstalledOn("") != null || InstalledOn("soon") != null) yield return "an empty install date read as a date";
         if (Days(65535u) != null || Days(9u) != 9) yield return "Defender's ages read wrong";
+        foreach (var p in Recovery.SelfChecks()) yield return p;
     }
 }

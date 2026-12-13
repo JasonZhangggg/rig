@@ -25,11 +25,21 @@ export interface ChatStore {
   /** Adds or replaces one, keeping the newest CHATS_KEEP. */
   save(chat: SavedChat): Promise<void>;
   remove(machineId: string, id: string): Promise<void>;
+  /** Every saved conversation with its words, the one used most recently first, for search. */
+  words(machineId: string): Promise<ChatWords[]>;
 }
+
+/** A saved conversation with what was said in it, on one line, for search. */
+export interface ChatWords extends ChatSummary { text: string }
+
+/** A conversation search found, with the words around the first match. */
+export interface ChatFind { chat: ChatSummary; snippet: string }
 
 /** How many conversations each PC keeps; the oldest goes when there's one more. */
 export const CHATS_KEEP = 100;
 const TITLE_CHARS = 80;
+/** How much of a conversation search reads: plenty for every question and answer in a long chat. */
+const WORDS_CHARS = 20_000;
 
 /** A conversation's name in the list: its first question, on one line. */
 export function chatTitle(messages: ChatMessage[]): string {
@@ -41,6 +51,50 @@ export function chatTitle(messages: ChatMessage[]): string {
 /** What's worth keeping of a conversation: settled messages only, since an answer still coming won't come back. */
 export function settledMessages(messages: ChatMessage[]): ChatMessage[] {
   return messages.filter((m) => !m.pending).map(({ pending: _, ...m }) => m);
+}
+
+const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/** What was said in a conversation, questions and answers, on one line, without the marks that make answers bold or code. */
+export function chatText(messages: ChatMessage[]): string {
+  return oneLine(messages.map((m) => m.text).join(" ").replace(/[*`]/g, "")).slice(0, WORDS_CHARS);
+}
+
+const lowered = new WeakMap<ChatWords, string>();
+const lower = (c: ChatWords) => {
+  let l = lowered.get(c);
+  if (l === undefined) lowered.set(c, (l = `${c.title} ${c.text}`.toLowerCase()));
+  return l;
+};
+
+/**
+ * The conversations that have every word typed, in any order, in the order given, with the words around the first one.
+ * Lowercased once per conversation, so typing again only scans.
+ */
+export function findChats(chats: ChatWords[], query: string, max = 5): ChatFind[] {
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return [];
+  const out: ChatFind[] = [];
+  for (const c of chats) {
+    if (!terms.every((t) => lower(c).includes(t))) continue;
+    const { text, ...chat } = c;
+    out.push({ chat, snippet: around(text, terms) });
+    if (out.length === max) break;
+  }
+  return out;
+}
+
+/** About a line of a conversation around the first word typed that it has, cut at whole words. */
+function around(text: string, terms: string[], before = 30, after = 70): string {
+  const l = text.toLowerCase();
+  const hits = terms.map((t) => l.indexOf(t)).filter((i) => i >= 0);
+  const at = hits.length ? Math.min(...hits) : 0;
+  const space = text.indexOf(" ", at - before);
+  const from = at <= before ? 0 : space >= 0 && space < at ? space + 1 : at - before;
+  const end = at + after;
+  const last = text.lastIndexOf(" ", end);
+  const to = end >= text.length ? text.length : last > at ? last : end;
+  return `${from > 0 ? "…" : ""}${text.slice(from, to).trim()}${to < text.length ? "…" : ""}`;
 }
 
 /** A key-value store of JSON values, like the desktop's SQLite store or the browser's localStorage. */
@@ -68,6 +122,8 @@ export function kvChats(kv: ChatKV): ChatStore {
     return Array.isArray(list) ? list.filter((c) => c && typeof c.id === "string") : [];
   };
   const newestFirst = (list: ChatSummary[]) => [...list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  // Each conversation's words as last read, so a search reads again only the ones saved since.
+  const read = new Map<string, ChatWords>();
   return {
     list: (machineId) => inTurn(async () => newestFirst(await readList(machineId))),
     get: async (machineId, id) => {
@@ -84,7 +140,22 @@ export function kvChats(kv: ChatKV): ChatStore {
     remove: (machineId, id) => inTurn(async () => {
       await kv.set(listKey(machineId), (await readList(machineId)).filter((c) => c.id !== id));
       await kv.set(chatKey(machineId, id), null);
+      read.delete(chatKey(machineId, id));
     }),
+    words: async (machineId) => {
+      const list = newestFirst(await readList(machineId));
+      const all = await Promise.all(list.map(async (summary) => {
+        const key = chatKey(machineId, summary.id);
+        const known = read.get(key);
+        if (known?.updatedAt === summary.updatedAt) return known;
+        const c = await kv.get<SavedChat>(key).catch(() => null);
+        if (!c || !Array.isArray(c.messages)) return null;
+        const w: ChatWords = { ...summary, text: chatText(c.messages) };
+        read.set(key, w);
+        return w;
+      }));
+      return all.filter((w): w is ChatWords => w !== null);
+    },
   };
 }
 

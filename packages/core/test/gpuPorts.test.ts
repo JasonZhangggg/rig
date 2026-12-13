@@ -66,7 +66,7 @@ describe("the graphics card's plugs", () => {
   });
 
   it("lists each screen and its kind of plug when it doesn't know the card's outputs", () => {
-    const want = { groups: [], elsewhere: [], screens: [{ name: "XV275U F5", detail: "2560 × 1440 at 320 Hz", plug: "an HDMI" }] };
+    const want = { groups: [], elsewhere: [], screens: [{ name: "XV275U F5", width: 2560, height: 1440, hz: 320, plug: "an HDMI" }] };
     const xv = [screen("XV275U F5", { connection: "hdmi", refreshHz: 320 })];
     expect(cardUse(undefined, xv)).toEqual(want);
     expect(cardUse(resolveBuild({ gpu: { name: "AMD Radeon RX 6700 XT" }, picks: { gpu: "rx6700xt-amd" } }).gpu!.ports, xv)).toEqual(want);
@@ -82,8 +82,15 @@ describe("the graphics card's plugs", () => {
     const g = group(cardUse(typical, [screen("LG 27GP850")]), "dp");
     expect(g.outputs.map((o) => o.state)).toEqual(["some", "some", "some"]);
     expect(g.outputs.some((o) => o.screen)).toBe(false);
-    expect(g.screens).toEqual(["LG 27GP850, 2560 × 1440 at 144 Hz"]);
+    expect(g.screens).toEqual([{ name: "LG 27GP850", width: 2560, height: 1440, hz: 144 }]);
     expect(g.note).toBe("1 of 3 in use. Windows doesn't say which ones.");
+  });
+
+  it("offers to run a screen at its fastest rate when it's below one people notice", () => {
+    const at = (refreshHz: number, maxRefreshHz?: number) => group(cardUse(typical, [screen("Dell P2422H", { connection: "hdmi", refreshHz, maxRefreshHz })]), "hdmi").screens[0];
+    expect(at(60, 165)).toMatchObject({ hz: 60, maxHz: 165, fix: { kind: "display.refreshRate", display: "Dell P2422H", hz: 165 } });
+    // Already at its best, a step too small to notice, or a top rate Windows didn't give: nothing to offer.
+    expect([at(165, 165).fix, at(60, 70).fix, at(60).fix]).toEqual([undefined, undefined, undefined]);
   });
 
   it("flags a screen plugged into the motherboard instead of the card", () => {
@@ -113,8 +120,8 @@ describe("the graphics card's plugs", () => {
   it("reads where the demo tower's screens connect from the inventory", () => {
     const pc = buildPC(atlas as Inventory, null, null);
     expect(pc.displays).toEqual([
-      { name: "LG 27GP850", width: 2560, height: 1440, refreshHz: 60, connection: "displayport", onCard: true },
-      { name: "Dell P2422H", width: 1920, height: 1080, refreshHz: 60, connection: "hdmi", onCard: true },
+      { name: "LG 27GP850", width: 2560, height: 1440, refreshHz: 60, maxRefreshHz: 165, connection: "displayport", onCard: true },
+      { name: "Dell P2422H", width: 1920, height: 1080, refreshHz: 60, maxRefreshHz: 60, connection: "hdmi", onCard: true },
     ]);
   });
 });

@@ -382,6 +382,7 @@ describe("Rig's tools in your own Claude app", () => {
     const names = ((await b.rpc("desk", "tools/list")).result!.tools as { name: string }[]).map((t) => t.name);
     expect(names).toEqual(expect.arrayContaining(["describe_pc", "read_pc", "propose_change", "show_steps"]));
     expect(names).not.toContain("propose_script");
+    expect(names).not.toContain("cite");
     expect(await b.rpc("desk", "resources/list")).toMatchObject({ error: { code: -32601 } });
 
     b.disconnect("desk");

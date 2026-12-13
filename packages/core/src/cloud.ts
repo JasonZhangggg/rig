@@ -344,6 +344,7 @@ export class CloudClient implements RigClient {
       }
     },
     manuals: (id) => this.manuals(id),
+    changes: (id) => this.changes(id),
     searchManuals: (id, q, o) => this.searchManuals(id, q, o),
     manualPage: (id, mid, n) => this.manualPage(id, mid, n),
   };

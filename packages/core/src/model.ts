@@ -8,7 +8,7 @@ import type { BatteryView } from "./battery";
 import type { SecurityFacts } from "./safety";
 
 export type Severity = "warn" | "info" | "ok" | "bad";
-export type Route = "overview" | "pc" | "chat" | "changes" | "upgrades" | "games" | "history" | "logs" | "recorded" | "events" | "manuals" | "safety" | "web" | "signin" | "settings";
+export type Route = "overview" | "pc" | "chat" | "changes" | "upgrades" | "games" | "history" | "logs" | "recorded" | "events" | "manuals" | "safety" | "devices" | "web" | "signin" | "settings";
 
 /** One row of a before and after table: [setting, now, after]. */
 export type DiffRow = [string, string, string];
@@ -191,6 +191,8 @@ export interface GraphicsChip {
 export interface DisplayLink {
   name: string;
   width: number; height: number; refreshHz: number;
+  /** The fastest refresh rate Windows offers for it at this resolution. Missing: an older Rig didn't say. */
+  maxRefreshHz?: number;
   /** The kind of plug on the computer's side. Missing: Windows (or an older Rig) didn't say. */
   connection?: DisplayConnection;
   /** True on the graphics card, false on the processor's own graphics (the motherboard's ports). Missing: not known. */

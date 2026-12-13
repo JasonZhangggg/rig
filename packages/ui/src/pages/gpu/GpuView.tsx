@@ -11,7 +11,9 @@ export function describePort(id: string, p: GpuPorts, use: CardUse, pin?: number
   if (out) {
     const g = use.groups.find((x) => x.kind === out.kind);
     const u = g?.outputs.find((o) => o.id === id);
-    return { title: out.label, code: out.version ?? "", state: u?.state, lines: [outputLine(u, g?.screens.map((s) => s.split(",")[0]) ?? [], g?.outputs.length ?? 1)] };
+    const on = u?.screen ? g?.screens.find((s) => s.name === u.screen) : undefined;
+    const size = on ? `${on.width} × ${on.height} at ${on.hz} Hz${on.fix ? `. It can run at ${on.maxHz} Hz` : ""}` : undefined;
+    return { title: out.label, code: out.version ?? "", state: u?.state, lines: [outputLine(u, g?.screens.map((s) => s.name) ?? [], g?.outputs.length ?? 1), ...(size ? [size] : [])] };
   }
   const plug = p.power.find((x) => x.id === id);
   if (!plug) return null;

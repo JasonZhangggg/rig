@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Close } from "../components/common";
 import { useModal } from "../components/modal";
-import type { Manual, ManualPage } from "@rig/core";
+import { boardMentions, type BoardMention, type Manual, type ManualPage } from "@rig/core";
+import { useBoardLinks } from "../pages/board/boardStage";
 import { useActions, useData, useStillPC } from "../state";
 import { getCopy, putCopy } from "./cache";
 import { closePdf, isCancelled, renderPage } from "./pdf";
@@ -112,11 +113,42 @@ function Viewer({ manualId, page }: { manualId: string; page: number }) {
                 {file.state === "ready" && <Zoom z={zoom} setZ={setZoom} />}
                 <button type="button" className="mv-text-btn mv-ask" onClick={askPage} disabled={data.answering}>Ask about this page</button>
               </div>
+              <OnTheBoard manual={manual} page={page} />
               <PageView manual={manual} page={page} zoom={zoom} file={file} onCount={setCount} retry={() => setAttempt((n) => n + 1)} />
             </div>
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** The header and slot names on a board manual's page that are on the PC's board, each a button that shows it there. */
+function OnTheBoard({ manual, page }: { manual: Manual; page: number }) {
+  const { client } = useActions();
+  const pc = useStillPC();
+  const board = useBoardLinks();
+  const [text, setText] = useState("");
+  const on = !!board && manual.kind === "motherboard" && manual.indexed;
+  useEffect(() => {
+    setText("");
+    if (!on) return;
+    let live = true;
+    client.manualPage(pc.id, manual.id, page).then((p) => { if (live) setText(p?.text ?? ""); }, () => {});
+    return () => { live = false; };
+  }, [on, client, pc.id, manual.id, page]);
+  const found = useMemo(() => {
+    const byItem = new Map<string, BoardMention>();
+    for (const m of board ? boardMentions(text, board.items) : []) if (!byItem.has(m.item.id)) byItem.set(m.item.id, m);
+    return [...byItem.values()];
+  }, [text, board]);
+  if (!board || !found.length) return null;
+  return (
+    <div className="mv-board" role="group" aria-label="Show on your board">
+      <span className="faint">Show on your board</span>
+      {found.map((m) => (
+        <button key={m.item.id} type="button" className="mv-text-btn" aria-label={`${m.text}: show on board`} onClick={() => { closeManual(); board.show(m.item.id); }}>{m.text}</button>
+      ))}
     </div>
   );
 }

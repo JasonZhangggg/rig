@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { endDragsOnRelease } from "./dragEnd";
 import { plugPinout, type GpuOutput, type GpuPlug, type GpuPorts, type GpuShape, type OutputKind, type PlugKind, type PlugPinout } from "@rig/core";
-import { canvasTex, gpuPlugAt, isSharedTexture, makeGpu, mm, realMaterial, type Kit } from "./parts3d";
+import { FAN_FPS, canvasTex, fanSpeed, gpuPlugAt, isSharedTexture, makeGpu, mm, realMaterial, type Kit } from "./parts3d";
 import { IN_USE, INTRO_DELAY, INTRO_FROM, INTRO_MS, pinInk, soft } from "./boardScene";
 import { reducedMotion } from "./appearance";
 import { bakeRoom, redrawOnRestore } from "./room3d";
@@ -22,6 +22,9 @@ export interface GpuScene {
   /** Marks outputs in use (a filled frame), free (an outline) and "some of these" (hatched). */
   setUsage(states: Record<string, "used" | "free" | "some">): void;
   reset(): void;
+  /** Spins the card's fans at these speeds, rpm, in the card's order; a card with more fans than readings spins the rest
+   *  at the first. Empty or zero stands them still. Reduced motion keeps them still. */
+  setFans(rpm: number[]): void;
   dispose(): void;
   stats(): { triangles: number; calls: number; ms: number; frames: number };
 }
@@ -119,7 +122,9 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
   // ---------- the card ----------
   // makeGpu's frame: X from the bracket along the card, Y from the backplate (0) to the fans (-thickness),
   // Z from the slot edge up to the top edge. Turned so the top edge is up and the fans face you.
-  const kit: Kit = { M: (c, o) => realMaterial(c, o), accent: `#${accent.getHexString()}` };
+  // The fans' rotors, spun at the card's own readings (setFans).
+  const rotors: THREE.Object3D[] = [];
+  const kit: Kit = { M: (c, o) => realMaterial(c, o), accent: `#${accent.getHexString()}`, spin: (r) => rotors.push(r) };
   const L = mm(shape.length), T = mm(shape.thick), Hc = mm(shape.height);
   const body = makeGpu(kit, shape, { power: false });
   const root = new THREE.Group();
@@ -494,9 +499,27 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
     else camera.setViewOffset(w, h, 0, (card.offsetHeight + 16) / 2, w, h);
   }
 
+  // ---------- fans ----------
+  // A turning fan is drawn at the fans' own frame rate, not every screen frame: smooth to the eye, light on the PC.
+  let fanRpm: number[] = [], fanTimer = 0, fanAt = 0;
+  const spinning = () => !reduced() && fanRpm.some((r) => r > 0) && rotors.length > 0;
+  function setFans(rpm: number[]) {
+    fanRpm = rpm;
+    if (spinning()) { if (!fanAt) fanAt = performance.now(); invalidate(); }
+    else { fanAt = 0; clearTimeout(fanTimer); fanTimer = 0; }
+  }
+  function turnFans() {
+    const now = performance.now(), dt = Math.min(0.2, (now - fanAt) / 1000);
+    fanAt = now;
+    rotors.forEach((r, i) => { r.rotation.z -= dt * fanSpeed(fanRpm[i] ?? fanRpm[0] ?? 0, r.userData.blades ?? 7); });
+    clearTimeout(fanTimer);
+    fanTimer = window.setTimeout(() => { fanTimer = 0; invalidate(); }, 1000 / FAN_FPS - 1);
+  }
+
   const wasT = new THREE.Vector3(), wasP = new THREE.Vector3();
   function tick() {
     raf = 0;
+    if (spinning()) turnFans();
     offsetView();
     let moving = false;
     if (tweenStart >= 0) {
@@ -537,11 +560,13 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
     focus,
     hover,
     setUsage,
+    setFans,
     reset() { focus(null); },
     stats: () => ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, ms: lastMs, frames }),
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
+      clearTimeout(fanTimer);
       ro.disconnect();
       unRestore();
       clearFocus();

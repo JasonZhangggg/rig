@@ -340,6 +340,11 @@ describe("one colour, one meaning", () => {
     for (const theme of both) expect(resolved("--now", theme), theme).toBe(resolved("--accent", theme));
   });
 
+  it("puts what you asked in Ask in a quiet grey box in the ink, not a black one", () => {
+    expect(ruled("pages/chat.css", ".msg.you .bubble", "background")).toBe("var(--well)");
+    expect(ruled("pages/chat.css", ".msg.you .bubble", "color")).toBe("var(--text)");
+  });
+
   it("draws the lead line on Logs, the week's temperature and a drive's biggest share in the chart's blue", () => {
     expect(ruled("pages/logs.css", ".c-ink", "--c")).toBe("var(--hi)");
     expect(ruled("pages/story.css", ".ws-line", "stroke")).toBe("var(--hi)");

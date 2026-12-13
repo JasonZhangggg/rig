@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { cleanAskContext, type ChatMessage } from "@rig/core";
 import { useActions, useData, useStillPC, useTempText } from "../state";
 import { RecordingCard } from "./logs/RecordingCard";
@@ -9,6 +9,7 @@ import { Composer } from "./chat/Composer";
 import { FollowUps, notAsked, StarterGrid, useStarters } from "./chat/starters";
 import { Sources } from "./chat/Sources";
 import { Answer } from "./chat/Answer";
+import { useBoardLinks, type BoardLinks } from "./board/boardStage";
 import { Activity } from "./chat/Activity";
 import { ProposalCard } from "./chat/ProposalCard";
 import { AskInClaude } from "./chat/AskInClaude";
@@ -16,40 +17,47 @@ import { AiFix } from "./chat/AiFix";
 import { AiWith } from "../ai/AiNeeded";
 import { useAi } from "../ai/store";
 
-export function Chat() {
-  return useAi().state.mode === "mcp" ? <AskInClaude /> : <AskRig />;
+/** Ask, as its own page or, with `panel`, beside another page (components/AskPanel.tsx). Both show the same chat. */
+export function Chat({ panel = false }: { panel?: boolean }) {
+  return useAi().state.mode === "mcp" ? <AskInClaude /> : <AskRig panel={panel} />;
 }
 
-function AskRig() {
+function AskRig({ panel }: { panel: boolean }) {
   const { client, clearChat } = useActions();
   const pc = useStillPC();
   const data = useData("answering", "chat");
   const starters = useStarters();
   const box = useRef<HTMLTextAreaElement>(null);
   const empty = data.chat.length === 0;
-  useStickToBottom(data.chat, data.answering);
+  // Beside a page the conversation scrolls in its own box; on the Ask page, the window does.
+  const scroller = useRef<HTMLDivElement>(null);
+  useStickToBottom(data.chat, data.answering, panel ? scroller : null);
   const arrived = useArrivals(data.chat);
+  const board = useBoardLinks();
   // While Rig's AI can't answer, a question asked waits in the box: a follow-up pressed then would take its place.
   const { store, state } = useAi();
   const blocked = !!store?.askBlock(state);
   const next = data.answering || blocked ? [] : notAsked(starters, data.chat);
   const startOver = () => { clearChat(); box.current?.focus(); };
   const [leaving, setLeaving, glide] = useHandOff(empty);
+  // Beside a page, the page keeps its own title as the one top heading.
+  const Title = panel ? "h2" : "h1";
+  const Part = panel ? "h3" : "h2";
   return (
     <div className={`page chat-page${empty ? " is-empty" : ""}${leaving ? " is-leaving" : ""}`}>
-      <ChatBar onNew={startOver} />
-      <div className="chat-main">
+      <ChatBar onNew={startOver} panel={panel} />
+      <div className="chat-main" ref={scroller}>
         {empty ? (
           <div className="chat-hello">
-            <h1>What's going on with {pc.name}?</h1>
+            <Title>What's going on with {pc.name}?</Title>
             <p>Ask in your own words. Rig reads {pc.name}'s temperatures, settings and parts, and checks your parts' manuals.</p>
           </div>
         ) : (
           <>
-            <h1 className="sr-only">Ask Rig about {pc.name}</h1>
-            <h2 className="sr-only">Conversation</h2>
+            <Title className="sr-only">Ask Rig about {pc.name}</Title>
+            <Part className="sr-only">Conversation</Part>
             <div className="thread">
-              {data.chat.map((m, i) => <Message key={m.id} m={m} last={i === data.chat.length - 1} fresh={arrived.has(m.id)} />)}
+              {data.chat.map((m, i) => <Message key={m.id} m={m} last={i === data.chat.length - 1} fresh={arrived.has(m.id)} board={board} />)}
             </div>
           </>
         )}
@@ -106,33 +114,40 @@ function useArrivals(chat: ChatMessage[]): ReadonlySet<string> {
   return fresh.current;
 }
 
-/** Keeps the newest message in view while Rig answers, unless the person has scrolled up to read. */
-function useStickToBottom(chat: ChatMessage[], answering: boolean) {
+/**
+ * Keeps the newest message in view while Rig answers, unless the person has scrolled up to read. `box` is the
+ * conversation's own scroller beside a page; null is the window.
+ */
+function useStickToBottom(chat: ChatMessage[], answering: boolean, box: RefObject<HTMLElement> | null) {
   const stick = useRef(true);
   const seen = useRef(0);
   const room = useRef<[HTMLElement, number] | null>(null);
+  const scroller = () => box?.current ?? document.scrollingElement ?? document.documentElement;
   useEffect(() => {
-    const page = () => document.scrollingElement ?? document.documentElement;
-    const on = () => { const el = page(); stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140; };
-    window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
-  }, []);
+    const on = () => { const el = scroller(); stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140; };
+    const from: HTMLElement | Window = box?.current ?? window;
+    from.addEventListener("scroll", on, { passive: true });
+    return () => from.removeEventListener("scroll", on);
+  }, [box]); // eslint-disable-line react-hooks/exhaustive-deps
   const last = chat[chat.length - 1];
   useLayoutEffect(() => {
     if (chat.length > seen.current) stick.current = true;
     seen.current = chat.length;
     if (!stick.current || !chat.length) return;
-    const el = document.scrollingElement ?? document.documentElement;
+    const el = scroller();
     // An answer taller than the space under the bar, like a change card, is read from its start: the question stays
-    // just under the bar, and the page stops following, so what the change does is on screen before its buttons.
-    const you = [...document.querySelectorAll<HTMLElement>(".thread .msg.you")].pop();
+    // just under the bar, and the view stops following, so what the change does is on screen before its buttons.
+    const you = [...(box?.current ?? document).querySelectorAll<HTMLElement>(".thread .msg.you")].pop();
     if (you) {
       const below = el.scrollHeight - el.scrollTop - el.clientHeight;
       // The question's margin is read once a question, not on every word of the answer.
       if (room.current?.[0] !== you) room.current = [you, parseFloat(getComputedStyle(you).scrollMarginTop) || 0];
       const [, margin] = room.current;
-      if (you.getBoundingClientRect().top - below < margin) {
-        you.scrollIntoView({ block: "start" });
+      const top = you.getBoundingClientRect().top - (box?.current ? el.getBoundingClientRect().top : 0);
+      if (top - below < margin) {
+        // Set directly in a box: scrollIntoView would move the window under it too.
+        if (box?.current) el.scrollTop += top - margin;
+        else you.scrollIntoView({ block: "start" });
         stick.current = false;
         return;
       }
@@ -145,7 +160,7 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean) {
  * One message. While Rig writes, only the message being written is a new object, so the ones above it, change cards
  * and all, aren't drawn again for every word.
  */
-const Message = memo(function Message({ m, last, fresh }: { m: ChatMessage; last: boolean; fresh: boolean }) {
+const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessage; last: boolean; fresh: boolean; board: BoardLinks | null }) {
   const inUnit = useTempText();
   const isNew = fresh ? " is-new" : "";
   // Who said it, for a screen reader: the bubble's place and color say it on screen.
@@ -164,11 +179,10 @@ const Message = memo(function Message({ m, last, fresh }: { m: ChatMessage; last
   const text = inUnit(m.text);
   return (
     <div className={`msg claude${m.error ? " error" : ""}${isNew}`}>
-      <span className="who-mark" aria-hidden="true">R</span>
       <span className="sr-only">Rig said:</span>
       <div className="body">
         <Activity steps={m.activity} live={!!m.pending} written={m.text.length} />
-        {text.trim() ? <Answer text={text} /> : m.pending && !m.activity?.length ? <p className="typing" aria-label="Rig is thinking"><i /><i /><i /></p> : null}
+        {text.trim() ? <Answer text={text} board={board} /> : m.pending && !m.activity?.length ? <p className="typing" aria-label="Rig is thinking"><i /><i /><i /></p> : null}
         {m.steps && <ol className="steps">{m.steps.map((s) => <li key={s}>{inUnit(s)}</li>)}</ol>}
         {m.steps && m.firmwareSetup && <FirmwareRestart m={m} />}
         {m.sources && <Sources sources={m.sources} />}

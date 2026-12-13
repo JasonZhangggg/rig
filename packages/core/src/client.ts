@@ -20,6 +20,7 @@ import type { PcRead } from "./reads";
 import type { ScreenLook } from "./screen";
 import type { CleanupRead } from "./freeSpace";
 import type { NetworkCheckReply } from "./network";
+import type { DevicesReply } from "./devices";
 import type { ChatStore } from "./chats";
 
 export interface Proposal {
@@ -47,6 +48,7 @@ export interface Proposal {
 /** One command step after the person pressed Apply, and after Undo if they pressed that too. */
 export interface StepOutcome { apply: ApplyReply; undo?: UndoReply }
 
+/** Where an answer came from. `url` is a web page, or a place in Rig that Rig linked itself (manualLink, appLink). */
 export interface Source { label: string; kind: "Manual" | "Maker" | "Your PC" | "Web"; url?: string }
 
 export interface ChatMessage {
@@ -225,6 +227,8 @@ export interface RigClient {
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.
    */
   checkNetwork?(machineId: string): Promise<NetworkCheckReply>;
+  /** The devices plugged into the PC, read when My PC's Devices tab opens. Only reads. Only the desktop app and the demo have it. */
+  devices?(machineId: string): Promise<DevicesReply>;
 
   /** The PC's manuals, newest first. */
   manuals(machineId: string): Promise<Manual[]>;

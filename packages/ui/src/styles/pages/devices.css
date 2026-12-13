@@ -1,0 +1,16 @@
+/* ---------- Devices tab ----------
+   The verdict as the tab's title with what needs a look under it, then each kind of device as its own short list, read
+   like the Safety tab: a dot beside each name, green when fine, terracotta when it needs a look. */
+.devices { gap: 28px; }
+.devices .devices-verdict { font: var(--t-title); font-size: 20px; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 10px; }
+.devices-verdict::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; transform: translateY(-3px); }
+.devices-verdict.is-fine::before { background: var(--good); }
+.devices-verdict.is-look::before { background: var(--look); }
+.devices-kind { margin: 0 0 4px; font: var(--t-label); text-transform: uppercase; letter-spacing: .04em; color: var(--text-3); }
+.devices .rows > .row { padding-left: 20px; }
+.devices .rows > .row::before { content: ""; position: absolute; top: 20px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--good-mark); }
+.devices .rows > .row.mark-look::before { background: var(--look); }
+.devices-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.devices-foot p { margin: 0; font-size: 13px; }
+.devices-foot .btn { margin-left: calc(-1 * var(--hang)); }
+.devices-foot svg { width: 16px; height: 16px; }
