@@ -242,6 +242,103 @@ describe("messages arriving in Ask", () => {
   });
 });
 
+describe("going back to the newest message", () => {
+  const page = document.scrollingElement ?? document.documentElement;
+  let top = 0;
+  let tall = 3000;
+  beforeEach(() => {
+    top = 0;
+    tall = 3000;
+    Object.defineProperty(page, "scrollHeight", { configurable: true, get: () => tall });
+    Object.defineProperty(page, "clientHeight", { configurable: true, get: () => 800 });
+    Object.defineProperty(page, "scrollTop", { configurable: true, get: () => top, set: (v: number) => { top = v; } });
+    (page as unknown as { scrollTo: unknown }).scrollTo = vi.fn((o: ScrollToOptions) => { top = o.top ?? top; });
+  });
+  afterEach(() => {
+    for (const k of ["scrollHeight", "clientHeight", "scrollTop"]) delete (page as unknown as Record<string, unknown>)[k];
+    delete (page as unknown as { scrollTo?: unknown }).scrollTo;
+  });
+  const scrollTo = (at: number) => act(() => { top = at; window.dispatchEvent(new Event("scroll")); });
+  const jump = () => document.querySelector<HTMLButtonElement>(".chat-jump")!;
+
+  it("offers a button once the person scrolls up, with a dot when Rig writes more, and takes them back down", async () => {
+    let go!: () => void;
+    const c = new DemoClient();
+    c.chat = async (_pc, _h, on) => { on({ type: "text", text: "Your fans " }); await new Promise<void>((r) => { go = r; }); on({ type: "text", text: "are quiet." }); on({ type: "done" }); };
+    await openAsk(c);
+    await scrollTo(2200);
+    expect(jump().getAttribute("aria-hidden")).toBe("true");
+    expect(jump().tabIndex).toBe(-1);
+    await send("Is it loud?");
+    await screen.findByText("Your");
+    // Reading higher up while Rig writes.
+    await scrollTo(400);
+    expect(screen.getByRole("button", { name: "Go to the newest message" })).toBe(jump());
+    expect(jump().className).toContain("is-shown");
+    tall = 3400;
+    await act(async () => go());
+    expect(screen.getByRole("button", { name: "Go to the newest message, Rig wrote more" }).className).toContain("has-new");
+    fireEvent.click(jump());
+    expect(page.scrollTo).toHaveBeenCalledWith({ top: 3400, behavior: "smooth" });
+    await scrollTo(2600);
+    expect(jump().getAttribute("aria-hidden")).toBe("true");
+    expect(jump().className).not.toContain("has-new");
+  });
+
+  it("shows the dot when the last of the answer lands as Rig finishes", async () => {
+    let go!: () => void;
+    const c = new DemoClient();
+    c.chat = async (_pc, _h, on) => { on({ type: "text", text: "Clean the filters." }); await new Promise<void>((r) => { go = r; }); on({ type: "done" }); };
+    await openAsk(c);
+    await send("Why is it loud?");
+    await screen.findByText("filters.", { exact: false });
+    await scrollTo(400);
+    expect(jump().className).not.toContain("has-new");
+    tall = 3400;
+    await act(async () => go());
+    expect(jump().className).toContain("has-new");
+  });
+
+  it("stays at the newest words after the button, even when the question is far above", async () => {
+    let go!: () => void;
+    const c = new DemoClient();
+    c.chat = async (_pc, _h, on) => { on({ type: "text", text: "A long answer " }); await new Promise<void>((r) => { go = r; }); on({ type: "text", text: "goes on." }); on({ type: "done" }); };
+    await openAsk(c);
+    const pin = vi.spyOn(Element.prototype, "scrollIntoView");
+    try {
+      await send("Tell me everything");
+      await screen.findByText("long");
+      await scrollTo(400);
+      fireEvent.click(jump());
+      pin.mockClear();
+      // The page glides down, and passes through spots that read like the person scrolling.
+      await scrollTo(1200);
+      await act(async () => go());
+      // The message box can still be brought into view as the question goes out; the question itself isn't.
+      expect(pin.mock.contexts.filter((el) => (el as Element).matches(".msg.you"))).toEqual([]);
+      expect(top).toBe(3000);
+    } finally { pin.mockRestore(); }
+  });
+
+  it("hands the keyboard on to the message box once the button has done its job", async () => {
+    await openAsk();
+    await scrollTo(400);
+    jump().focus();
+    fireEvent.click(jump(), { detail: 0 });
+    expect(document.activeElement).toBe(screen.getByRole("textbox"));
+  });
+
+  it("jumps rather than glides with motion turned off", async () => {
+    await openAsk();
+    document.documentElement.dataset.motion = "reduce";
+    try {
+      await scrollTo(400);
+      fireEvent.click(screen.getByRole("button", { name: "Go to the newest message" }));
+      expect(page.scrollTo).toHaveBeenCalledWith({ top: 3000, behavior: "auto" });
+    } finally { delete document.documentElement.dataset.motion; }
+  });
+});
+
 describe("a change card changing size", () => {
   let watched: (() => void) | null = null;
   let animate: ReturnType<typeof vi.fn>;
