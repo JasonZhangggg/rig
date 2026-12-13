@@ -175,13 +175,14 @@ const Message = memo(function Message({ m, last, fresh }: { m: ChatMessage; last
     );
   }
   const text = inUnit(m.text);
+  // Words fade in only in an answer watched arriving: one already under way when Ask opens shows as it stands.
   return (
     <div className={`msg claude${m.error ? " error" : ""}${isNew}`}>
       <span className="sr-only">Rig said:</span>
       <div className="body">
         {/* Words that are only spaces don't count as written yet: Thinking's clock and steps carry on. */}
         <Activity id={m.id} steps={m.activity} live={!!m.pending} written={text.trim() ? m.text.length : 0} />
-        {text.trim() ? <Answer text={text} live={m.pending} /> : m.pending && !m.activity?.length ? <Thinking id={m.id} /> : null}
+        {text.trim() ? <Answer text={text} live={m.pending && fresh} /> : m.pending && !m.activity?.length ? <Thinking id={m.id} /> : null}
         {m.steps && <ol className="steps">{m.steps.map((s) => <li key={s}>{inUnit(s)}</li>)}</ol>}
         {m.steps && m.firmwareSetup && <FirmwareRestart m={m} />}
         {m.sources && <Sources sources={m.sources} />}

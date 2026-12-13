@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 /**
  * Rig's answers are written in a little Markdown: paragraphs split by a blank line, "- " or "1. " lists,
@@ -96,14 +96,21 @@ export function inline(s: string, at?: number): ReactNode[] {
   return out;
 }
 
-/** An answer from Rig, drawn as paragraphs and lists. `live` while it's still being written, so new words fade in. */
+/** One line of an answer. Kept as it is while later lines stream in, so only the line being written draws again. */
+const Line = memo(function Line({ text, live }: { text: string; live?: boolean }) {
+  return <>{inline(text, live ? 0 : undefined)}</>;
+});
+
+/**
+ * An answer from Rig, drawn as paragraphs and lists. `live` while it's being written in front of the person, so new
+ * words fade in.
+ */
 export function Answer({ text, live }: { text: string; live?: boolean }) {
-  const at = live ? 0 : undefined;
   return (
     <>
       {answerBlocks(text).map((b, i) => {
-        if (b.kind === "p") return <p key={i} className={b.heading ? "answer-head" : undefined}>{inline(b.text, at)}</p>;
-        const items = b.items.map((it, k) => <li key={k}>{inline(it, at)}</li>);
+        if (b.kind === "p") return <p key={i} className={b.heading ? "answer-head" : undefined}><Line text={b.text} live={live} /></p>;
+        const items = b.items.map((it, k) => <li key={k}><Line text={it} live={live} /></li>);
         return b.kind === "ul"
           ? <ul key={i} className="answer-list">{items}</ul>
           : <ol key={i} className="answer-list" start={b.start && b.start !== 1 ? b.start : undefined}>{items}</ol>;

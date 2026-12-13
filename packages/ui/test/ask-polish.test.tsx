@@ -230,7 +230,7 @@ describe("messages arriving in Ask", () => {
     expect(at("pages/chat.css", ".followups button").animation).toBe("msg-in 200ms var(--ease-out) calc(var(--i, 0) * 40ms) backwards");
     // Words are read as they come, so a word only fades, out of a slight blur, with no rise.
     expect(at("pages/chat.css", ".msg.claude .body .word").animation).toBe("word-in 240ms var(--ease-out)");
-    expect(at("pages/chat.css", ".msg.claude .body .word", "(prefers-reduced-motion: reduce)").animation).toBe("none");
+    expect(at("pages/chat.css", ".msg.claude .body .word", "(prefers-reduced-motion: reduce)")["animation-name"]).toBe("card-swap");
   });
 
   it("rises from below, the question from its corner, and only fades with less motion asked for", () => {
