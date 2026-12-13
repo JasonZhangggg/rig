@@ -576,6 +576,14 @@
       "takesEffect": "now"
     },
     {
+      "id": "ultimatePlan", "group": "power", "repair": "ultimatePlan", "title": "Ultimate Performance plan", "when": "the person wants Windows' hidden Ultimate Performance power plan on a desktop. It keeps the processor and devices from saving power, for a little less delay at the cost of more power, heat and fan noise",
+      "params": {},
+      "does": "Adds Windows' hidden Ultimate Performance plan to your power plans, without switching to it. Undo deletes it again, moving to Balanced first if it's in use.",
+      "takesEffect": "now",
+      "caution": "It gains little over High performance on most computers, and uses more power and makes more heat and fan noise.",
+      "fits": {"kind": "desktop"}
+    },
+    {
       "id": "repairSystemFiles", "group": "repair", "repair": "systemFiles", "title": "Repair system files", "when": "Windows itself misbehaves: crashes, settings or parts of Windows that won't open, errors about missing files. Best run after the file store repair",
       "params": {},
       "does": "Has Windows check every system file and replace any that are damaged with a good copy from its store. It can take 10 to 20 minutes.",

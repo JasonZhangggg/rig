@@ -43,7 +43,7 @@ export function Tune() {
       <div className="tn-main">
         <Kept kept={kept} gb={memoryGb} />
         <Trying trying={trying} name={name} />
-        {plans.length > 0 && <PowerPlans plans={plans} />}
+        {plans.length > 0 && <PowerPlans plans={plans} tower={pc.kind !== "laptop"} />}
         <p className="tn-foot muted">You see every change first, say yes, and can undo it.</p>
       </div>
     </div>
@@ -131,10 +131,18 @@ function BackgroundSet({ steps, onClose }: { steps: RecipeStep[]; onClose: () =>
   );
 }
 
-function PowerPlans({ plans }: { plans: PowerPlanRow[] }) {
-  const { review } = useActions();
+/** Windows' hidden plan Rig can add on a desktop, as a recipe, so its card says what it costs first. */
+const ULTIMATE: RecipeStep = { kind: "recipe", id: "ultimatePlan", params: {} };
+
+function PowerPlans({ plans, tower }: { plans: PowerPlanRow[]; tower: boolean }) {
+  const { review, client } = useActions();
+  const here = useHere();
   const word = useMachineWord();
   const [reading, setReading] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const ultimate = recipeOf(ULTIMATE.id)!;
+  // Offered only on a desktop that doesn't have it yet; WinUtil and others add it under the same name.
+  const offerUltimate = tower && here && client.caps.applyChanges && !!client.previewStep && !plans.some((p) => /ultimate/i.test(p.name));
   const pick = (p: PowerPlanRow) => {
     setReading(p.guid);
     void review([{ kind: "fix", call: { kind: "power.plan", guid: p.guid } }], { by: "you", why: `You chose the ${p.name} plan on Tune.` }).finally(() => setReading(null));
@@ -147,8 +155,17 @@ function PowerPlans({ plans }: { plans: PowerPlanRow[] }) {
           <Row key={p.guid} name={p.name} title={p.name} meta={p.hint} tag={p.active && <span className="chip ok">In use</span>}
             action={!p.active && <button className="btn sm" type="button" aria-label={`Switch to ${p.name}`} aria-disabled={reading === p.guid || undefined} onClick={() => reading == null && pick(p)}>{reading === p.guid ? "Reading settings…" : "Switch"}</button>} />
         ))}
+        {offerUltimate && (
+          <Row name={ultimate.title} title={ultimate.title} meta={`Hidden in Windows. ${ultimate.caution}`} tag={<span className="chip warn">Read first</span>}
+            action={<button className="btn sm" type="button" aria-expanded={adding} aria-label={`Add the ${ultimate.title}`} onClick={() => setAdding(!adding)}>{adding ? "Close" : "Add"}</button>} />
+        )}
       </Rows>
-      {plans.length === 1 && <p className="muted tn-empty">It's the only plan on this {word}.</p>}
+      {plans.length === 1 && !offerUltimate && <p className="muted tn-empty">It's the only plan on this {word}.</p>}
+      {offerUltimate && adding && (
+        <div className="tn-set" role="group" aria-label={`Add the ${ultimate.title}`}>
+          <RecipeCard step={ULTIMATE} title={`Add the ${ultimate.title}`} why="You chose to add this plan on Tune." onClose={() => setAdding(false)} />
+        </div>
+      )}
     </section>
   );
 }

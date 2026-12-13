@@ -32,7 +32,7 @@ interface DemoBase {
 }
 
 export interface DemoCard extends DemoBase {
-  key: "registry" | "firewall" | "uninstall" | "refused" | "rollback" | "recipe" | "storageSense" | "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles" | "edgeStartupBoost" | "edgeBackground" | "widgets" | "backgroundStoreApps" | `setting:${string}` | `storeApp:${string}`;
+  key: "registry" | "firewall" | "uninstall" | "refused" | "rollback" | "recipe" | "storageSense" | "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles" | "edgeStartupBoost" | "edgeBackground" | "widgets" | "backgroundStoreApps" | "ultimatePlan" | `setting:${string}` | `storeApp:${string}`;
   cmd: Command;
   /** The recipe the chat proposes; `cmd` is what it compiles to. */
   recipe?: RecipeStep;
@@ -209,6 +209,13 @@ export const demoRepairCards: DemoCard[] = [
   repair("repairSystemFiles", "System files: ready to check", "Windows found no damaged system files."),
 ];
 
+/** Adding Windows' hidden Ultimate Performance plan, which Tune offers on a desktop. */
+export const demoUltimateCard: DemoCard = (() => {
+  const recipe: RecipeStep = { kind: "recipe", id: "ultimatePlan", params: {} };
+  const cmd = recipeCommand(recipe) as Command;
+  return { key: "ultimatePlan", ask: "", asks: /(?!)/, says: "", title: "Add the Ultimate Performance plan", cmd, recipe, read: "Balanced (in use)\nHigh performance", values: [[null, "Ultimate Performance"]], after: "Balanced (in use)\nHigh performance\nUltimate Performance" };
+})();
+
 /** The steps of the set that stops background apps, which Tune offers from its own page: each a machine policy not set yet. */
 export const demoTuneCards: DemoCard[] = setSteps("backgroundApps").map((recipe) => {
   const cmd = recipeCommand(recipe) as Command;
@@ -255,7 +262,7 @@ export function demoSettingsRead(changes: { status: string; applied: { step: Ste
 
 const stepOf = (c: AnyDemoCard): HelperStep => ("cmd" in c ? { kind: "command", cmd: c.cmd } : { kind: "native", op: c.op });
 const touchesOf = (c: AnyDemoCard): Touch[] => ("cmd" in c ? c.cmd.touches : (nativeOps[c.op.name] as NativeRule<NativeOp>).touches?.(c.op) ?? []);
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, ...demoSettingCards(), ...demoStoreAppCards()];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, ...demoSettingCards(), ...demoStoreAppCards()];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();
