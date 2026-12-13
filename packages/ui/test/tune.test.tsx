@@ -55,6 +55,25 @@ describe("Tune", () => {
     expect(within(rowOf(kept, "Turned off NVIDIA Broadcast at startup")).getByText(/^(No clear difference yet\.|Saved about|The processor)/)).toBeTruthy();
   });
 
+  it("what a change gained counts up as the measurement comes in, and screen readers get only the final figure", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+    await show();
+    const widgets = rowOf(card(/^Kept and what it gained/), "Widgets off");
+    const meta = await waitFor(() => {
+      const m = widgets.querySelector(".row-meta [aria-hidden='true']");
+      expect(m).toBeTruthy();
+      return m!.parentElement!;
+    }, { timeout: 10_000 });
+    const final = meta.querySelector(".sr-only")!.textContent!;
+    expect(final).toMatch(/^Saved about [\d.]+ GB of memory\.$/);
+    expect(meta.querySelector("[aria-hidden]")!.textContent).toMatch(/^Saved about ([\d.]+ GB|\d+ MB) of memory\.$/);
+    expect(meta.querySelector("[aria-hidden]")!.textContent).not.toBe(final);
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(meta.textContent).toBe(final);
+    expect(meta.querySelector("[aria-hidden]")).toBeNull();
+  });
+
   it("marks a kept change that made the PC heavier as needing a look, in plain words", async () => {
     // Memory ran higher after Widgets went off, not lower.
     class Heavier extends DemoClient {
