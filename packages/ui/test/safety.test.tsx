@@ -63,7 +63,8 @@ describe("safe and up to date", () => {
     fireEvent.click(screen.getByRole("button", { name: "Details: Virus protection" }));
     expect(screen.getByText(/under Protection updates choose Check for updates/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Ask about virus protection" }));
-    await waitFor(() => expect(location.hash).toBe("#chat"));
+    await screen.findByRole("complementary", { name: "Ask" });
+    expect(location.hash).toBe("#safety");
   });
 
   it("adds restore points, drive encryption and what a dead drive would cost under the four rows, on each demo PC", async () => {

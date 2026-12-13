@@ -387,3 +387,17 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .space-bar i.free { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
 .space-bar i::before { content: ""; position: absolute; inset: -6px -1.5px; }
 @media (hover: hover) and (pointer: fine) { .space-bar:hover i:not(:hover) { opacity: .45; } }
+
+/* The BIOS tab's controls on the board: a line on its age when it's old, then one row each, name over a sentence,
+   with its button at the row's end. Rules between rows, as in the specs card. */
+.bios-spot { display: grid; gap: 12px; max-width: 880px; margin-top: 24px; }
+.bios-age { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+.bios-spots { display: grid; margin: 0; padding: 0; list-style: none; }
+.bios-spots li { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.bios-spots li:first-child { border-top: 0; padding-top: 4px; }
+.bios-spots li > div { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.bios-spots b { font-weight: 500; }
+.bios-spots b .faint { font-weight: 400; }
+.bios-spots li span:not(.faint) { font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.bios-spots .btn { flex: none; }
+@media (max-width: 560px) { .bios-spots li { flex-direction: column; align-items: flex-start; gap: 8px; } }
