@@ -58,8 +58,9 @@ describe("the Devices tab", () => {
     render(<RigApp client={new DemoClient()} />);
     const rows = await findings();
     fireEvent.click(within(rows[2]).getByRole("button", { name: "Ask Rig about Samsung T7 on a USB 2 port" }));
-    await waitFor(() => expect(location.hash).toBe("#chat"));
-    expect((await screen.findAllByText(/My Samsung T7 runs at USB 2 speed but can do USB 3/)).length).toBeGreaterThan(0);
+    const side = await screen.findByRole("complementary", { name: "Ask" });
+    expect(location.hash).toBe("#devices");
+    expect((await within(side).findAllByText(/My Samsung T7 runs at USB 2 speed but can do USB 3/)).length).toBeGreaterThan(0);
   });
 
   it("shows the laptop's own devices and findings", async () => {
