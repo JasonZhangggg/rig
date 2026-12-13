@@ -98,7 +98,7 @@ function Viewer({ manualId, page }: { manualId: string; page: number }) {
           </div>
         </header>
         {!manual ? (
-          <div className="mv-empty" role="status">{manuals == null ? "Opening the manual…" : `This manual isn't on ${pc.name} any more.`}</div>
+          <div className="mv-empty" role="status">{manuals == null ? <span className="loading shimmer">Opening the manual…</span> : `This manual isn't on ${pc.name} any more.`}</div>
         ) : (
           <div className="mv-body">
             <Rail manual={manual} page={page} go={go} />
@@ -231,7 +231,7 @@ function PageView({ manual, page, zoom, file, onCount, retry }: { manual: Manual
     return () => { live = false; };
   }, [client, pc.id, manual.id, page, file.state]);
 
-  if (file.state === "loading") return <div className="mv-page mv-empty" role="status">Opening the manual…</div>;
+  if (file.state === "loading") return <div className="mv-page mv-empty" role="status"><span className="loading shimmer">Opening the manual…</span></div>;
   if (file.state === "error") {
     return (
       <div className="mv-page mv-empty" role="alert">
@@ -244,7 +244,7 @@ function PageView({ manual, page, zoom, file, onCount, retry }: { manual: Manual
     return (
       <div className="mv-page mv-textpage">
         <p className="mn-note">The PDF is on the device it was added on, so here's the text Rig read from page {page}.</p>
-        {text === undefined ? <p className="muted" role="status">Loading the page…</p>
+        {text === undefined ? <p className="loading" role="status"><span className="shimmer">Loading the page…</span></p>
           : text ? <div className="mv-text">{text.text}</div>
           : <p className="muted">Rig doesn't have the text of this page.</p>}
       </div>
