@@ -1,6 +1,7 @@
 // MSI MAG B650 TOMAHAWK WIFI. Prototype layout: positions placed by hand from the
 // ATX spacing rules and the board's known header names, not yet traced from the
-// manual's "Overview of Components" page, so they can be off by about 10 mm.
+// manual's "Overview of Components" page, so they can be off by about 10 mm. Slot wiring (spec) is from MSI's
+// specification page for the board: msi.com/Motherboard/MAG-B650-TOMAHAWK-WIFI/Specification.
 // Units mm, from the top rear corner of the board: u toward the front, v down.
 import type { BoardShape } from "../build";
 import { headerPins } from "../headerPins";
@@ -15,7 +16,20 @@ export const msiMagB650TomahawkWifi: Omit<BoardShape, "source"> = {
   form: "atx", w: 244, h: 305, color: "#1f2124",
   layoutFrom: "Placed by hand from the board's header names, so they can be about 10 mm out. Not yet traced from the manual's board drawing.",
   items: [
-    { id: "io", name: "Rear I/O", label: "Rear ports", kind: "io", u: 0, v: 6, w: 24, h: 150 },
+    {
+      id: "io", name: "Rear I/O", label: "Rear ports", kind: "io", u: 0, v: 6, w: 24, h: 150,
+      // From the specification's back panel and USB rows.
+      ports: [
+        { kind: "video", name: "HDMI", plug: "hdmi", note: "HDMI 2.1, up to 4K at 60 Hz. Works only with a processor that has its own graphics." },
+        { kind: "video", name: "DisplayPort", plug: "displayport", note: "DisplayPort 1.4. Works only with a processor that has its own graphics." },
+        { kind: "usb", name: "USB-C 20Gbps", note: "The fastest port, for fast external drives and docks." },
+        { kind: "usb", name: "USB 10Gbps", count: 3, note: "Fast enough for external SSDs." },
+        { kind: "usb", name: "USB 5Gbps", count: 4 },
+        { kind: "usb", name: "USB 2.0", count: 2, note: "Slow, but fine for a keyboard, mouse or headset." },
+        { kind: "network", name: "2.5G LAN" },
+        { kind: "audio", name: "Audio", note: "Audio jacks and an optical out." },
+      ],
+    },
     { id: "vrm-top", name: "", label: "Power heatsink", kind: "heatsink", u: 48, v: 9, w: 96, h: 20 },
     { id: "vrm-left", name: "", label: "Power heatsink", kind: "heatsink", u: 26, v: 30, w: 20, h: 96 },
     { id: "socket", name: "AM5", label: "Processor socket", kind: "socket", u: 84, v: 50, w: 42, h: 42 },
@@ -35,13 +49,13 @@ export const msiMagB650TomahawkWifi: Omit<BoardShape, "source"> = {
     { id: "jusb-c", name: "JUSB3", label: "USB-C front header", kind: "usb", u: 232, v: 150, w: 9, h: 9 },
     { id: "jusb-31", name: "JUSB4", label: "USB 3 front header (19-pin)", kind: "usb", u: 236, v: 186, w: 6, h: 25, pins: { cols: 2, rows: 10, missing: [19] } },
     { id: "sata", name: "SATA1-4", label: "SATA ports", kind: "sata", u: 230, v: 218, w: 13, h: 34 },
-    { id: "m2-1", name: "M2_1", label: "M.2 slot (processor, fastest)", kind: "m2", u: 50, v: 128, w: 80, h: 24 },
-    { id: "pcie1", name: "PCI_E1", label: "Graphics card slot", kind: "pcie", u: 42, v: 158, w: 89, h: 7 },
-    { id: "m2-2", name: "M2_2", label: "M.2 slot (processor)", kind: "m2", u: 50, v: 172, w: 80, h: 22 },
-    { id: "pcie2", name: "PCI_E2", label: "PCIe x1 slot", kind: "pcie", u: 42, v: 200, w: 25, h: 7 },
+    { id: "m2-1", name: "M2_1", label: "M.2 slot (processor, fastest)", kind: "m2", u: 50, v: 128, w: 80, h: 24, spec: { gen: 4, lanes: 4, from: "cpu", sizes: ["22110", "2280"] } },
+    { id: "pcie1", name: "PCI_E1", label: "Graphics card slot", kind: "pcie", u: 42, v: 158, w: 89, h: 7, spec: { gen: 4, lanes: 16, from: "cpu" } },
+    { id: "m2-2", name: "M2_2", label: "M.2 slot (processor)", kind: "m2", u: 50, v: 172, w: 80, h: 22, spec: { gen: 4, lanes: 4, from: "cpu", sizes: ["2280", "2260"] } },
+    { id: "pcie2", name: "PCI_E2", label: "PCIe x16 slot (x2 speed)", kind: "pcie", u: 42, v: 200, w: 89, h: 7, spec: { gen: 4, lanes: 2, from: "chipset", shares: [{ id: "m2-3", says: "With something in both, M2_3 and PCI_E2 each run at x2." }] } },
     { id: "chipset", name: "", label: "Chipset heatsink", kind: "chipset", u: 150, v: 196, w: 70, h: 62 },
-    { id: "m2-3", name: "M2_3", label: "M.2 slot (chipset)", kind: "m2", u: 60, v: 212, w: 80, h: 22 },
-    { id: "pcie3", name: "PCI_E3", label: "PCIe x16 slot (x4 speed)", kind: "pcie", u: 42, v: 240, w: 89, h: 7 },
+    { id: "m2-3", name: "M2_3", label: "M.2 slot (chipset)", kind: "m2", u: 60, v: 212, w: 80, h: 22, spec: { gen: 4, lanes: 4, from: "chipset", sizes: ["2280", "2260"] } },
+    { id: "pcie3", name: "PCI_E3", label: "PCIe x1 slot", kind: "pcie", u: 42, v: 240, w: 25, h: 7, spec: { gen: 3, lanes: 1, from: "chipset" } },
     { id: "jaud", name: "JAUD1", label: "Front audio header", kind: "audio", u: 6, v: 295, w: 13, h: 5, pins: headerPins("audio", { wide: true, edge: true })! },
     { id: "jrgb", name: "JRGB1", label: "12V RGB header", kind: "rgb", u: 30, v: 297, w: 10, h: 3, pins: { cols: 4, rows: 1, names: ["+12V", "Green", "Red", "Blue"] } },
     { id: "jargb1", name: "JARGB_V2_1", label: "5V ARGB header", kind: "rgb", u: 46, v: 297, w: 8, h: 3, pins: { cols: 4, rows: 1, missing: [2], names: ["+5V", "Data", "", "Ground"] } },
