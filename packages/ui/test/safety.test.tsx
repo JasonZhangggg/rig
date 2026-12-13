@@ -95,8 +95,9 @@ describe("safe and up to date", () => {
     fireEvent.click(screen.getByRole("button", { name: "Details: Restore points" }));
     expect(screen.getByText(/select drive C:, choose Configure, then Turn on system protection\./)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Ask about restore points" }));
-    await waitFor(() => expect(location.hash).toBe("#chat"));
-    expect((await screen.findAllByText(/System Protection is off for C: on my laptop/)).length).toBeGreaterThan(0);
+    const side = await screen.findByRole("complementary", { name: "Ask" });
+    expect(location.hash).toBe("#safety");
+    expect((await within(side).findAllByText(/System Protection is off for C: on my laptop/)).length).toBeGreaterThan(0);
   });
 
   it("shows the Home widget when it's added, and opens the Safety tab from a row", async () => {
