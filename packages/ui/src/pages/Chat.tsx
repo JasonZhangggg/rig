@@ -153,7 +153,6 @@ const Message = memo(function Message({ m, last, fresh }: { m: ChatMessage; last
   const text = inUnit(m.text);
   return (
     <div className={`msg claude${m.error ? " error" : ""}${isNew}`}>
-      <span className="who-mark" aria-hidden="true" />
       <span className="sr-only">Rig said:</span>
       <div className="body">
         <Activity steps={m.activity} live={!!m.pending} written={m.text.length} />

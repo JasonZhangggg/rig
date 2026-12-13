@@ -1,4 +1,5 @@
-// Rig's logo is one mark everywhere: the R-bubble in Rig's blue on a white tile, the same as the app icon on the taskbar.
+// Rig's logo is one mark everywhere: the R-bubble in Rig's blue on a white tile, as on the app icon, and in dark the blue
+// on a grey tile.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,18 +14,16 @@ const decls = (file, sel) => {
 };
 
 describe("Rig's logo", () => {
-  it("is the app icon's white tile and blue mark in light and dark alike", () => {
+  it("is the app icon's white tile and blue mark in light, and the dark theme's blue on a grey tile in dark", () => {
     const light = decls("tokens.css", ":root"), dark = decls("tokens.css", ':root[data-theme="dark"]');
     expect([light["--brand"], light["--brand-text"]]).toEqual(["#FFFFFF", "#0071E3"]);
-    expect([dark["--brand"], dark["--brand-text"]]).toEqual([undefined, undefined]);
+    expect([dark["--brand"], dark["--brand-text"]]).toEqual(["#2C2C2E", dark["--accent"]]);
   });
 
-  it("is the same tile and mark in the sidebar, on the start screen and beside Rig's answers", () => {
-    for (const [file, sel] of [["shell.css", ".fp-logo"], ["pages/chat.css", ".msg.claude .who-mark"]]) {
-      expect(decls(file, sel).background).toBe("var(--brand)");
-      // A white tile on a white page keeps its shape by its edge.
-      expect(decls(file, sel)["box-shadow"]).toContain("var(--brand-edge)");
-      expect(decls(file, `${sel}::before`).mask).toContain("var(--brand-mark)");
-    }
+  it("draws the same tile and mark in the sidebar and on the start screen", () => {
+    expect(decls("shell.css", ".fp-logo").background).toBe("var(--brand)");
+    // A white tile on a white page keeps its shape by its edge.
+    expect(decls("shell.css", ".fp-logo")["box-shadow"]).toContain("var(--brand-edge)");
+    expect(decls("shell.css", ".fp-logo::before").mask).toContain("var(--brand-mark)");
   });
 });
