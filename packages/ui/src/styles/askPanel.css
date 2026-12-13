@@ -14,6 +14,8 @@
 .ask-panel .chat-bar { position: relative; flex: none; margin: 0; padding: 12px 12px 12px var(--page-pad); box-shadow: 0 1px 0 var(--hair); }
 .ask-panel .chat-title { display: block; }
 .ask-panel .chat-main { min-height: 0; max-width: none; padding: 0 var(--page-pad); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+/* Only its top fades: the message box sits at its foot and already has its own soft edge above it. */
+.ask-panel .chat-main[data-fade] { mask-image: linear-gradient(to bottom, transparent, black var(--fade-top)), linear-gradient(black, black); }
 .ask-panel .chat-page.is-empty .chat-main { padding: 32px var(--page-pad) 40px; }
 .ask-panel .thread { gap: 20px; padding: 20px 0; }
 /* The bar is outside the scroller here, so a tall answer's question rests just under the scroller's top. */

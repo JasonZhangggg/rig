@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useScrollFade } from "../../components/scrollFade";
 
 const MARGIN = 12;
 const focusable = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -13,6 +14,7 @@ const zoomOf = (el: Element) => (el as Element & { currentCSSZoom?: number }).cu
  * button shut it and put focus back on the control.
  */
 export function Popover({ anchor, label, onClose, children, width = 360 }: { anchor: HTMLElement; label: string; onClose: () => void; children: ReactNode; width?: number }) {
+  const fade = useScrollFade<HTMLDivElement>();
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number; up: boolean } | null>(null);
   const [sheet, setSheet] = useState(false);
@@ -91,7 +93,7 @@ export function Popover({ anchor, label, onClose, children, width = 360 }: { anc
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
           </button>
         </div>
-        <div className="dpop-body">{children}</div>
+        <div className="dpop-body" ref={fade}>{children}</div>
       </div>
     </>,
     document.body,

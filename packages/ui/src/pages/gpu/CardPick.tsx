@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { cardMakers, gpuChip, gpuModels, gpuPick, resolveBuild, type PC, type PlugKind } from "@rig/core";
 import { isInert, useModal } from "../../components/modal";
 import { useActions, useAppSelector, useUI } from "../../state";
+import { useScrollFade } from "../../components/scrollFade";
 
 /** "8 + 6-pin PCIe", "16-pin". */
 export const layoutName = (power: PlugKind[]) => power.map((k) => k.replace("-pin", "")).join(" + ") + (power.some((k) => k === "16-pin") ? "-pin" : "-pin PCIe");
@@ -28,6 +29,7 @@ export function canPick(pc: Pick<CardPC, "gpu" | "vendor" | "sub">) {
 
 /** The "Which card is it?" sheet. first: asked on its own when the PC first shows, so closing it counts as "I'm not sure". */
 export function CardPicker({ pc, first, onClose }: { pc: CardPC; first?: boolean; onClose: () => void }) {
+  const fade = useScrollFade<HTMLUListElement>();
   const { client, toast } = useActions();
   const input = cardInput(pc)!;
   const chip = gpuChip(input.name);
@@ -63,7 +65,7 @@ export function CardPicker({ pc, first, onClose }: { pc: CardPC; first?: boolean
             {first ? " You can change it later on the graphics card's page." : ""}
           </p>
         </div>
-        <ul className="gp-pick-list" aria-label="Models">
+        <ul className="gp-pick-list" aria-label="Models" ref={fade}>
           {models.map((m) => (
             <li key={m.id}>
               <button type="button" className={`gp-pick-row${current === m.id ? " is-on" : ""}`} aria-pressed={current === m.id} onClick={() => save(m.id)}>

@@ -149,6 +149,17 @@
 @media (max-width: 760px) { .diff :is(.before, .after) { white-space: normal; } .diff td { padding-inline: 10px; } }
 :is(.change, .sheet) .diff-wrap { border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
 
+/* ---------- Scroll fades (components/scrollFade.ts) ---------- */
+/* A box that scrolls on its own fades softly at an edge only while there's more beyond it, so a cut-off list reads as
+   more to scroll to. The fade follows the scroll rather than playing, so it's the same with less motion. The
+   scrollbar, a strip on the right, stays crisp. */
+[data-fade] {
+  mask-image: linear-gradient(to bottom, transparent, black var(--fade-top), black calc(100% - var(--fade-bottom)), transparent), linear-gradient(black, black);
+  mask-size: 100% 100%, var(--fade-bar, 0px) 100%;
+  mask-position: 0 0, 100% 0;
+  mask-repeat: no-repeat;
+}
+
 /* ---------- Menus ---------- */
 /* A menu grows out of the button that opened it (its transform-origin sits on that side) in 150ms, and is gone at
    once when it closes. Items are one line, 30px, with a 16px icon on the left where it helps and a shortcut, if

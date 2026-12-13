@@ -11,6 +11,7 @@ import { alertIssue } from "../pages/shared";
 import { useDone } from "../pages/overview/done";
 import { pointerLed } from "../nav";
 import { reducedMotion } from "../appearance";
+import { useScrollFade } from "./scrollFade";
 
 // Settings isn't here: it opens from the account menu at the bottom.
 /** What kind of PC it is, to follow its name after a comma: "Atlas, desktop", "Pebble, ASUS laptop". */
@@ -313,6 +314,7 @@ export function Sidebar({ children, aside }: { children: ReactNode; aside?: Reac
   const unseen = changes === 1 ? "1 change you haven't seen" : `${changes} changes you haven't seen`;
   const slide = useSlide(mini, phone.side);
   const ink = useInk(homeOf(ui.route), mini, !onSettings);
+  const navFade = useScrollFade(ink.nav);
   // Back to app goes to the page that was open before Settings.
   const lastPage = useRef<Route>("overview");
   if (!onSettings && ui.route !== "signin") lastPage.current = ui.route;
@@ -361,7 +363,7 @@ export function Sidebar({ children, aside }: { children: ReactNode; aside?: Reac
           </button>
         </header>
         <nav className={`fp-side${phone.shown ? " open" : ""}`} aria-label="Main" ref={phone.side} {...(phone.shown ? { role: "dialog", "aria-modal": true } : {})}>
-          <div className="fp-nav" ref={ink.nav}>
+          <div className="fp-nav" ref={navFade}>
             {!onSettings && <i className="fp-ink" ref={ink.mark} aria-hidden="true" />}
             {onSettings ? (
               <div className="fp-brand fp-set-top">

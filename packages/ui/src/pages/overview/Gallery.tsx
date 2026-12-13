@@ -5,6 +5,7 @@ import { PCPreview } from "../../components/PCPreview";
 import { useApp, useAppearance, useMachineWord } from "../../state";
 import { sceneThemeFor } from "../../themes";
 import type { TileBox } from "./widgets";
+import { useScrollFade } from "../../components/scrollFade";
 
 /** Where a widget is being dragged to, in screen pixels, or null once it leaves the page. */
 export type Point = { x: number; y: number };
@@ -89,6 +90,7 @@ export interface GalleryProps {
 export function Gallery({ hidden, render, canDrag, from, onAdd, onClose, onHover, onDrop }: GalleryProps) {
   const ref = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
+  const gridFade = useScrollFade(grid);
   const [query, setQuery] = useState("");
   const word = useMachineWord();
   const [frame, setFrame] = useState(320);
@@ -239,7 +241,7 @@ export function Gallery({ hidden, render, canDrag, from, onAdd, onClose, onHover
             </label>
           )}
         </div>
-        <div className="dgal-body" ref={grid}>
+        <div className="dgal-body" ref={gridFade}>
           {!hidden.length ? (
             <p className="dnote">Every widget is on Home. Hide one from its options and it waits here.</p>
           ) : !shown.length ? (

@@ -17,6 +17,7 @@ import { AiFix } from "./chat/AiFix";
 import { AiWith } from "../ai/AiNeeded";
 import { reducedMotion } from "../appearance";
 import { useAi } from "../ai/store";
+import { useScrollFade } from "../components/scrollFade";
 
 /** Ask, as its own page or, with `panel`, beside another page (components/AskPanel.tsx). Both show the same chat. */
 export function Chat({ panel = false }: { panel?: boolean }) {
@@ -33,6 +34,7 @@ function AskRig({ panel }: { panel: boolean }) {
   // Beside a page the conversation scrolls in its own box; on the Ask page, the window does.
   const scroller = useRef<HTMLDivElement>(null);
   const latest = useStickToBottom(data.chat, data.answering, panel ? scroller : null, box);
+  const fade = useScrollFade(scroller);
   const arrived = useArrivals(data.chat);
   const board = useBoardLinks();
   // While Rig's AI can't answer, a question asked waits in the box: a follow-up pressed then would take its place.
@@ -47,7 +49,7 @@ function AskRig({ panel }: { panel: boolean }) {
   return (
     <div className={`page chat-page${empty ? " is-empty" : ""}${leaving ? " is-leaving" : ""}`}>
       <ChatBar onNew={startOver} panel={panel} />
-      <div className="chat-main" ref={scroller}>
+      <div className="chat-main" ref={fade}>
         {empty ? (
           <div className="chat-hello">
             <Title>What's going on with {pc.name}?</Title>
