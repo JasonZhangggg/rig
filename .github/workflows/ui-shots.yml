@@ -41,7 +41,7 @@ jobs:
           node /tmp/pw/shots.mjs "http://localhost:4174/app/?demo" m dark
           node /tmp/pw/shots.mjs "http://localhost:4173/app/?demo" va dark video
           node /tmp/pw/shots.mjs "http://localhost:4174/app/?demo" vm dark video
-          for d in shots/video-*; do f=$(ls $d/*.webm | head -1); n=${d#shots/video-}; ffmpeg -loglevel error -y -i "$f" -vf "fps=15,scale=960:-1:flags=lanczos" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "shots/$n-ask.mp4"; rm -rf "$d"; done
+          for d in shots/video-*; do f=$(ls $d/*.webm | head -1); n=${d#shots/video-}; mv "$f" "shots/$n-ask.webm"; rm -rf "$d"; done
           ls -la shots
       - name: Save the shots on the branch
         if: always()
