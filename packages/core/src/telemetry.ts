@@ -4,6 +4,7 @@
 
 import type { SecurityFacts } from "./safety";
 import type { PciLink } from "./model";
+import type { BootTime } from "./boot";
 
 export type PCKind = "tower" | "laptop";
 
@@ -146,6 +147,8 @@ export interface SystemFacts {
   gpuPreferences?: Record<string, AppGpu>;
   /** Windows updates, virus protection, the firewall and backup (safety.ts). Missing from helpers before it was read. */
   security?: SecurityFacts;
+  /** How long the last starts took, newest first, from Windows' own records (boot.ts). Missing from older helpers, and until the first read. */
+  boots?: BootTime[];
 }
 
 /** Pick the first sensor that matches, by hardware, type and a name test. */

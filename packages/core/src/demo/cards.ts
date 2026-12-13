@@ -31,7 +31,7 @@ interface DemoBase {
 }
 
 export interface DemoCard extends DemoBase {
-  key: "registry" | "firewall" | "uninstall" | "refused" | "rollback" | "recipe" | "storageSense";
+  key: "registry" | "firewall" | "uninstall" | "refused" | "rollback" | "recipe" | "storageSense" | "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles";
   cmd: Command;
   /** The recipe the chat proposes; `cmd` is what it compiles to. */
   recipe?: RecipeStep;
@@ -195,9 +195,22 @@ export const demoPageCards: DemoNativeCard[] = [
   },
 ];
 
+/** Windows' own repair tools, offered from Safety, never from the chat. Each reads what it looks at and can't be undone. */
+const repair = (key: "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles", read: string, after: string): DemoCard => {
+  const recipe: RecipeStep = { kind: "recipe", id: key, params: {} };
+  const cmd = recipeCommand(recipe) as Command;
+  return { key, ask: "", asks: /(?!)/, says: "", title: cmd.does, cmd, recipe, read, after, values: cmd.touches.map(() => [null, null]) };
+};
+export const demoRepairCards: DemoCard[] = [
+  repair("resetWindowsUpdate", "Windows Update: running\nBackground downloads: running\nUpdate signatures: running\nDownload folder: there\nSignature folder: there", "Windows Update: running\nBackground downloads: running\nUpdate signatures: running\nDownload folder: made again\nSignature folder: made again"),
+  repair("resetNetwork", "Wi-Fi: gets its address automatically\nEthernet: not connected", "Network settings reset. They take effect after a restart."),
+  repair("repairWindowsStore", "Windows' file store: ready to check", "No damage found in Windows' file store."),
+  repair("repairSystemFiles", "System files: ready to check", "Windows found no damaged system files."),
+];
+
 const stepOf = (c: AnyDemoCard): HelperStep => ("cmd" in c ? { kind: "command", cmd: c.cmd } : { kind: "native", op: c.op });
 const touchesOf = (c: AnyDemoCard): Touch[] => ("cmd" in c ? c.cmd.touches : (nativeOps[c.op.name] as NativeRule<NativeOp>).touches?.(c.op) ?? []);
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();

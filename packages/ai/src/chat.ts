@@ -23,6 +23,9 @@ import {
   PROBE_LIMITS, RECORD_DEFAULT_MINUTES, RECORD_MAX_MINUTES, RECORD_MIN_MINUTES, captureKinds, captures, catalog, checkProbe, checkRequest, describeCall,
   appLink, describeProbes, describeRecording, eventTitle, isActive, limitsOf, manualLink, stretchWords, probeKinds, probeMetrics, probeWhat, probeWhen, summarise, toRequest, validateCall,
   appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, canonicalRecipe, checkRead, checkStep, commandShape, deviceCommand, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type PcRead, type PcReadResult, type PcReadSpec, type ReadNow, type Step, type Tier, type Touch,
+  RECIPE_SETS,
+  taskCommand, TASKS_TO_TURN_OFF,
+  recipeOf,
   type Change, type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
   type ProbeStatus, type Reading, type RecordingRequest, type ScreenLook, type ScreenLookReply, type Source, type SystemFacts,
   cleanAskContext, type AskContext,
@@ -168,11 +171,12 @@ ${topicsText()}
 Changes:
 - You can change this PC only with the propose_change tool. The person sees a card and decides. Nothing changes until they approve in the app on that PC.
 - Prefer a catalog fix (a fix step) when one fits; they show the value now and after and always undo. Use the exact GUIDs, app names and display names from the PC block.
-- Command steps, recipes and the shorthand steps below ({recipe}, {registry}, {service}, {firewall}, {policy}, {device}, {driver}, {app}, {gpu}, {firmware}), work only when the PC block says commandSteps: true (the Rig app on that PC, new enough to show them). Otherwise use a catalog fix, or give the steps with show_steps.
+- Command steps, recipes and the shorthand steps below ({recipe}, {registry}, {service}, {firewall}, {policy}, {device}, {task}, {driver}, {app}, {gpu}, {firmware}), work only when the PC block says commandSteps: true (the Rig app on that PC, new enough to show them). Otherwise use a catalog fix, or give the steps with show_steps.
 - For a common Windows setting, use one of Rig's recipes ({recipe: {id, params}}) when one fits (the list is in propose_change). Rig built and tested each one, and the card says when it takes effect, so prefer a recipe to {registry} or a command. Use a catalog fix for Game Mode and visual effects.
+- The repair recipes (resetWindowsUpdate, resetNetwork, repairWindowsStore, repairSystemFiles) run Windows' own repair tools. Propose one only for the problem it fixes, after reading what's wrong, one per card, and never as a tune-up: none can be undone. For damaged system files, the file store repair goes first and the system file repair after it.
 - For one registry value, use a registry step ({registry: {key, name, type, value}}); for how a service starts, a service step ({service: {name, startType}}). Rig writes the PowerShell for them, so prefer these to writing it yourself.
 - To change values in a program's or game's own settings file, use {fileEdit}: the file's full path, its format (json, or ini for key=value files, .cfg included) and each value's place as a list of keys. Rig changes only those values' text, saves a copy first and keeps the rest of the file as it is. Look at the file with read_pc first. A key the file doesn't have yet needs add: true.
-- Likewise use {firewall} to add one firewall rule or turn a rule on or off, {policy} for one value under Software\\Policies (not on a PC a work or school manages), {device} to turn one device off or on by its instance id, {driver} to install a signed .inf already on the PC (never a download), and {gpu} for one NVIDIA graphics setting from Rig's list (read it first with read_pc kind gpu; AMD and Intel settings can't be changed yet, so give the steps). Look with read_pc first for rule names, instance ids and file paths.
+- Likewise use {firewall} to add one firewall rule or turn a rule on or off, {policy} for one value under Software\\Policies (not on a PC a work or school manages), {device} to turn one device off or on by its instance id, {task} to turn one Windows scheduled task off or on, {driver} to install a signed .inf already on the PC (never a download), and {gpu} for one NVIDIA graphics setting from Rig's list (read it first with read_pc kind gpu; AMD and Intel settings can't be changed yet, so give the steps). Look with read_pc first for rule names, instance ids and file paths.
 - For a firmware (BIOS) setting, read with read_pc kind firmware first, then use {firmware} with a setting and value from Rig's list, only where the read says canSet. It applies at the next restart; say so, and never restart the PC or ask them to restart it from a command. Where the read says Rig can't change it (no maker tools, a firmware password, drive encryption, or the maker doesn't allow it), give the steps with show_steps and firmwareSetup: true: the app then offers a button that restarts into firmware setup. Base the steps on the board's manual when it has been read.
 - drive_app changes a setting only an app's own window has (NVIDIA Control Panel, a Settings page), and only when no fix, shorthand, command, {gpu}, {fileEdit} or {firmware} step can.
 - To install, update or uninstall an app, use {app} with its winget id (or Microsoft Store id with source msstore), never a download or an installer file: look it up first with read_pc (winget search, list or show), and for an update give from, the version installed now, so undo can go back to it. An install or update also accepts the app's licence for the person, and the card says so.
@@ -308,6 +312,16 @@ const deviceSchema = {
   required: ["instanceId", "enabled"],
 };
 
+const taskSchema = {
+  type: "object",
+  description: "Turn one Windows scheduled task off or on, by its folder and name. Rig won't turn off a task that keeps Windows updated, protected or able to restore itself. Undo turns it back.",
+  properties: {
+    path: { type: "string", description: "The task's folder and name as Task Scheduler shows it (TaskPath then TaskName from Get-ScheduledTask), like \\Microsoft\\Windows\\Autochk\\Proxy." },
+    enabled: { type: "boolean", description: "false turns it off, true turns it on." },
+  },
+  required: ["path", "enabled"],
+};
+
 const driverSchema = {
   type: "object",
   description: "Install a driver from a signed .inf already on this PC, with pnputil. Always the strongest check: Rig can't take a driver back for certain.",
@@ -369,7 +383,9 @@ const gpuSchema = {
   required: ["vendor", "setting", "value", "does"],
 };
 
-const recipeText = RECIPES.map((r) => `- ${r.id} (${r.title}): ${r.when}. params: ${Object.entries(r.params).map(([k, p]) => `${k} (${"values" in p ? p.values.join(", ") : `${p.min} to ${p.max}`})`).join(", ")}. ${takesEffectWords(r)}`).join("\n");
+const recipeText = RECIPES.map((r) => `- ${r.id} (${r.title}): ${r.when}. params: ${Object.keys(r.params).length ? Object.entries(r.params).map(([k, p]) => `${k} (${"values" in p ? p.values.join(", ") : `${p.min} to ${p.max}`})`).join(", ") : "none ({})"}. ${takesEffectWords(r)}`).join("\n");
+const taskText = TASKS_TO_TURN_OFF.map((t) => `- ${t.path}: ${t.what}`).join("\n");
+const setText = RECIPE_SETS.map((x) => `- ${x.title}: when ${x.when}, propose these recipe steps together on one card: ${x.steps.map((st) => `${st.id} ${Object.values(st.params).join(" ")}`).join(", ")}. Leave out a step the person said to keep, or one already set that way.`).join("\n");
 
 const recipeSchema = {
   type: "object",
@@ -415,7 +431,7 @@ const natives: Record<string, (raw: unknown) => NativeOp | string> = {
 
 /** The steps Rig writes the command for, by their key in a proposal. */
 const shorthands: Record<string, (raw: unknown) => Command | string> = {
-  registry: registryCommand, service: serviceCommand, firewall: firewallCommand, policy: policyCommand, device: deviceCommand, driver: driverCommand, app: appCommand,
+  registry: registryCommand, service: serviceCommand, firewall: firewallCommand, policy: policyCommand, device: deviceCommand, task: taskCommand, driver: driverCommand, app: appCommand,
 };
 const stepKinds = ["fix", "recipe", ...Object.keys(shorthands), ...Object.keys(natives), "command"];
 // A screen step comes from drive_app, with the look it names.
@@ -425,7 +441,7 @@ const stepList = stepKinds.filter((k) => k !== "screen").map((k) => `{${k}}`).jo
 export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
   {
     name: "propose_change",
-    description: `Show the person a card proposing changes to their PC. They review and approve it in the Rig app; nothing changes before that. Each step is one of ${stepList}. Prefer a fix when one fits; these are the fixes:\n${catalogText}\nFor a common Windows setting, use one of Rig's recipes when one fits; these are the recipes:\n${recipeText}\nFor one registry value use {registry}, for values in a program's JSON or INI settings file {fileEdit}, for how a service starts {service}, for a firewall rule {firewall}, for a policy value {policy}, to turn a device off or on {device}, for a driver on disk {driver}, to install, update or uninstall an app {app}, for an NVIDIA graphics setting {gpu}, for a firmware (BIOS) setting from Rig's list {firmware}, and to turn Windows Firewall, Defender's real-time protection or SmartScreen off for a while {protection}, never a command, so that it comes back on by itself: Rig writes and checks the PowerShell for them, so prefer them to a hand-written command. For anything else use a command: look with read_pc first, write read as a script that only looks, list everything it touches, and give an undo when one exists. Rig sets the card's risk from the steps and refuses what it can't allow, with the reason.`,
+    description: `Show the person a card proposing changes to their PC. They review and approve it in the Rig app; nothing changes before that. Each step is one of ${stepList}. Prefer a fix when one fits; these are the fixes:\n${catalogText}\nFor a common Windows setting, use one of Rig's recipes when one fits; these are the recipes:\n${recipeText}\nSome wishes take a few recipes on one card; these are the sets:\n${setText}\nThese Windows scheduled tasks are fine to turn off with {task}, for the same wishes; check with read_pc (Get-ScheduledTask) that each is on this PC and turned on first, and leave out any that aren't:\n${taskText}\nFor one registry value use {registry}, for values in a program's JSON or INI settings file {fileEdit}, for how a service starts {service}, for a firewall rule {firewall}, for a policy value {policy}, to turn a device off or on {device}, to turn a scheduled task off or on {task}, for a driver on disk {driver}, to install, update or uninstall an app {app}, for an NVIDIA graphics setting {gpu}, for a firmware (BIOS) setting from Rig's list {firmware}, and to turn Windows Firewall, Defender's real-time protection or SmartScreen off for a while {protection}, never a command, so that it comes back on by itself: Rig writes and checks the PowerShell for them, so prefer them to a hand-written command. For anything else use a command: look with read_pc first, write read as a script that only looks, list everything it touches, and give an undo when one exists. Rig sets the card's risk from the steps and refuses what it can't allow, with the reason.`,
     eager_input_streaming: true,
     input_schema: {
       type: "object",
@@ -434,7 +450,7 @@ export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
         why: { type: "string", description: "One sentence on why this helps with what they asked." },
         steps: {
           type: "array", minItems: 1, maxItems: 8,
-          items: { type: "object", properties: { fix: callSchema, recipe: recipeSchema, registry: registrySchema, service: serviceSchema, firewall: firewallSchema, policy: policySchema, device: deviceSchema, driver: driverSchema, app: appSchema, gpu: gpuSchema, fileEdit: fileEditSchema, firmware: firmwareSchema, protection: protectionSchema, command: commandSchema } },
+          items: { type: "object", properties: { fix: callSchema, recipe: recipeSchema, registry: registrySchema, service: serviceSchema, firewall: firewallSchema, policy: policySchema, device: deviceSchema, task: taskSchema, driver: driverSchema, app: appSchema, gpu: gpuSchema, fileEdit: fileEditSchema, firmware: firmwareSchema, protection: protectionSchema, command: commandSchema } },
         },
       },
       required: ["title", "why", "steps"],
@@ -683,6 +699,7 @@ export function describePC(ctx: ChatContext): string {
     settings: facts && {
       powerPlans: facts.powerPlans, gameMode: facts.gameMode, visualEffects: facts.visualEffects,
       maxProcessorState: facts.maxProcessorState, startupApps: `${facts.startupApps.length}, named in the startup apps block`,
+      startTimes: facts.boots?.length ? { from: "Windows' own start-up records, newest first, in seconds", starts: facts.boots.slice(0, 5).map((b) => ({ at: at(b.t), total: Math.round(b.ms / 1000), desktop: b.mainMs != null ? Math.round(b.mainMs / 1000) : undefined })) } : undefined,
     },
     hardware: inventory && {
       machine: inventory.machine, cpu: inventory.cpu, gpus: inventory.gpus, memory: inventory.memory,
@@ -797,6 +814,9 @@ export function checkProposal(input: ProposeInput, ctx: ChatContext, tainted = f
     : Array.isArray(input.calls) && input.calls.length ? input.calls.map((fix) => ({ fix })) : null;
   if (!raws) return `steps must be a non-empty list of ${stepList}`;
   if (raws.length > 8) return "At most 8 steps on one card";
+  // Windows' repair tools can't be undone, and each fixes one problem: one to a card, alone.
+  const repairs = raws.filter((raw) => recipeOf(((raw ?? {}) as { recipe?: { id?: unknown } }).recipe?.id as string)?.repair);
+  if (repairs.length && raws.length > 1) return "A repair recipe goes on a card of its own: propose one repair, for the problem it fixes, with no other steps";
   const steps: Step[] = [];
   for (const [i, raw] of raws.entries()) {
     const r = (raw ?? {}) as Record<string, unknown>;

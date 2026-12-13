@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { APPROVE_DECLINED, ApiError, SYNC_SEND_ALL, STEP_DIFFERS, checkStep, stepHash, fixSteps, LocalClient, MemoryStore, type ActionCall, type Allowed, type ApplyReply, type ChatEvent, type Command, type StepRpc, type HelperLink, type HelperStep, type MachineSync, type PC, type PcRead, type PcReadResult, type PcReadSpec, type PreviewReply, type Snapshot, type Step, type UndoReply } from "../src";
+import { APPROVE_DECLINED, ApiError, SYNC_SEND_ALL, STEP_DIFFERS, checkStep, recipeCommand, stepHash, fixSteps, LocalClient, MemoryStore, type ActionCall, type Allowed, type ApplyReply, type Change, type ChatEvent, type Command, type StepRpc, type HelperLink, type HelperStep, type MachineSync, type PC, type PcRead, type PcReadResult, type PcReadSpec, type PreviewReply, type Snapshot, type Step, type UndoReply } from "../src";
 import { SimulatedLink, fixtures } from "../src/demo";
 import type { CloudClient } from "../src/cloud";
 import type { ChatRequest, ReadNow, RigAi } from "../src";
@@ -629,6 +629,46 @@ describe("LocalClient", () => {
       await vi.waitFor(() => expect(notify).toHaveBeenCalledWith({ title: "Rig checked a firmware change", body: says }));
       expect((await next.changes(next.id))[0]).toMatchObject({ result: says, status: "applied" });
       next.stop();
+    });
+
+    it("after a Windows update, notes which kept changes Windows put back, and tells the person once", async () => {
+      const cmd = recipeCommand({ kind: "recipe", id: "edgeStartupBoost", params: { state: "off" } }) as Command;
+      const kept = { id: "c9", machineId: fixtures.atlas.inv.machine.id, at: "2026-11-10T09:00:00.000Z", title: "Turned off Edge startup boost", by: "you", status: "applied", why: "", diff: [], result: "", tier: 2,
+        applied: [{ step: { kind: "command", cmd }, undo: { kind: "command", id: "u3", outside: [], fingerprint: "f3" }, rows: [] }] } as unknown as Change;
+      let build = "26100.2605";
+      const asked: string[][] = [];
+      let found: StepRpc["step.drift"]["reply"]["found"] = [];
+      const helper = async <K extends keyof StepRpc>(method: K, params: StepRpc[K]["params"]): Promise<StepRpc[K]["reply"]> => {
+        if (method === "firmware.after") return { found: [] } as StepRpc[K]["reply"];
+        if (method === "step.drift") { asked.push((params as { ids: string[] }).ids); return { found } as StepRpc[K]["reply"]; }
+        throw new Error(`unexpected ${method}`);
+      };
+      const sim = new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts, { now: () => 0 });
+      const link: HelperLink = { hello: () => sim.hello(), inventory: async () => { const inv = await sim.inventory(); return { ...inv, machine: { ...inv.machine, os: { ...inv.machine.os, build } } }; }, facts: () => sim.facts(), snapshot: () => sim.snapshot(), apply: (c) => sim.apply(c), step: helper };
+      const store = new MemoryStore();
+      await store.putChange(kept);
+      const notify = vi.fn();
+      const opts = { tickMs: 1e9, syncEveryMs: 1e9, now: () => new Date("2026-11-17T20:00:00").getTime(), notify };
+
+      // The first start only notes the build: there's nothing to compare it with.
+      const first = new LocalClient(link, store, null, opts);
+      await first.start();
+      await vi.waitFor(() => expect(asked).toEqual([["u3"]]));
+      first.stop();
+      // The same build again asks nothing.
+      const same = new LocalClient(link, store, null, opts);
+      await same.start();
+      same.stop();
+      expect(asked).toHaveLength(1);
+
+      build = "26100.2894";
+      found = [{ id: "u3", back: ["HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\StartupBoostEnabled"], changed: [] }];
+      const next = new LocalClient(link, store, null, opts);
+      await next.start();
+      await vi.waitFor(() => expect(notify).toHaveBeenCalledWith({ title: "A Windows update put back one of your changes", body: "Turned off Edge startup boost. You can make it again from Changes." }));
+      expect((await next.changes(next.id))[0]).toMatchObject({ id: "c9", status: "applied", drift: { build: "26100.2894", steps: [{ undoId: "u3", back: [expect.stringContaining("StartupBoostEnabled")], changed: [] }] } });
+      next.stop();
+      expect(notify).toHaveBeenCalledOnce();
     });
 
     it("logs a file edit with each value's file, place, before and after, as the helper read them", async () => {
