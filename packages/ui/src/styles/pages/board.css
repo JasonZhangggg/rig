@@ -226,7 +226,7 @@
 .sm-now-name { font: inherit; color: var(--text); display: inline; padding: 0; min-height: 0; vertical-align: baseline; }
 .sm-now .bu-checks { margin-top: 8px; }
 .fan-now { margin-bottom: 18px; }
-.fan-list li { grid-template-columns: 76px 1fr; }
+.fan-list li { grid-template-columns: 76px 1fr; align-items: baseline; }
 .fan-list li.is-off span { color: var(--text-3); }
 .fan-bar { display: block; height: 3px; margin-top: 4px; border-radius: 2px; background: var(--line); overflow: hidden; max-width: 220px; }
 .fan-bar > i { display: block; height: 100%; background: var(--text-2); border-radius: inherit; }
