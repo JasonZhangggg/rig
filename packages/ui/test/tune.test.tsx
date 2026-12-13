@@ -2,7 +2,7 @@
 // own sheet or card, and nothing on the PC changes until the person approves it there.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { Change } from "@rig/core";
+import type { Change, HistoryPoint } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 
 vi.mock("../src/scene", () => ({
@@ -53,6 +53,21 @@ describe("Tune", () => {
     expect(within(measured).getByText("Memory in use when quiet")).toBeTruthy();
     // A change that made no difference says so plainly.
     expect(within(rowOf(kept, "Turned off NVIDIA Broadcast at startup")).getByText(/^(No clear difference yet\.|Saved about|The processor)/)).toBeTruthy();
+  });
+
+  it("marks a kept change that made the PC heavier as needing a look, in plain words", async () => {
+    // Memory ran higher after Widgets went off, not lower.
+    class Heavier extends DemoClient {
+      async history(id: string, range: Parameters<DemoClient["history"]>[1]): Promise<HistoryPoint[]> {
+        const at = Date.parse(changesOf(this).find((c) => c.title === "Widgets off")!.at);
+        return (await super.history(id, range)).map((p) => (p.t >= at && p.mem != null ? { ...p, mem: p.mem + 10 } : p));
+      }
+    }
+    await show(new Heavier());
+    const kept = card(/^Kept and what it gained/);
+    await waitFor(() => expect(kept.getByText(/^Uses about [\d.]+ GB of memory more\. Undo puts it back\.$/)).toBeTruthy(), { timeout: 10_000 });
+    expect(within(rowOf(kept, "Widgets off")).getByText("Needs a look: this change made it slower.")).toBeTruthy();
+    expect(screen.queryByText(/heavier/)).toBeNull();
   });
 
   it("lists what's worth trying, with the startup apps count and the background apps still on", async () => {

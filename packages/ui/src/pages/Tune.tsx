@@ -66,7 +66,7 @@ function KeptRow({ k }: { k: KeptTune }) {
   const c = k.change;
   const undo = client.caps.applyChanges && canUndoOrRedo(c);
   return (
-    <Row name={c.title} title={c.title} meta={k.gained} mark={k.verdict === "heavier" ? "look" : "dot"} markLabel={k.verdict === "heavier" ? "This change made it heavier." : undefined}
+    <Row name={c.title} title={c.title} meta={k.gained} mark={k.verdict === "heavier" ? "look" : "dot"} markLabel={k.verdict === "heavier" ? "Needs a look: this change made it slower." : undefined}
       action={undo && <button className="btn sm ghost" type="button" aria-label={busy ? undefined : `Undo: ${c.title}`} disabled={busy}
         onClick={() => { setBusy(true); void toggleChange(c.id).finally(() => setBusy(false)); }}>{busy ? "Undoing…" : "Undo"}</button>}
       details={<>
