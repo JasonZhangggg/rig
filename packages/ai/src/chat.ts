@@ -658,7 +658,7 @@ export function describePC(ctx: ChatContext): string {
       return {
         at: at(i.start), kind: i.kind, events: i.events.length,
         first: { source: first.source, id: first.id, ...stopCodeOf(first), ...(first.facts && { facts: first.facts }) },
-        before: i.before.map((b) => ({ source: b.source, id: b.id, level: b.level, count: b.count, ...(b.facts && { facts: b.facts }) })),
+        before: i.before.map((b) => ({ source: b.source, id: b.id, kind: b.kind, level: b.level, count: b.count, ...(b.facts && { facts: b.facts }) })),
       };
     }),
     manuals: ctx.manuals?.map((m) => ({ id: m.id, part: m.part, kind: m.kind, pageCount: m.pageCount, indexed: m.indexed, diagrams: m.diagrams.map((d) => `${d.kind}, page ${d.page}`) })),

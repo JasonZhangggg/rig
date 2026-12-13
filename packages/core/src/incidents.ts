@@ -3,20 +3,20 @@
 // one problem as several events (a blue screen leaves its report, Kernel-Power 41
 // and EventLog 6008 at the next boot), so they read as one problem here.
 
-import type { EventKind, EventLevel, PCEvent } from "./recordings";
+import { RIG_EVENT, type EventKind, type EventLevel, type PCEvent } from "./recordings";
 
 export type IncidentKind = "blueScreen" | "shutdown" | "hardware" | "driverReset" | "disk" | "appCrash";
 
 const serious = (e: PCEvent) => e.level === "error" || e.level === "critical";
 
 /** The events that start an incident, highest rank first. An incident takes the highest-ranked kind among its events. */
-export const incidentKinds: { kind: IncidentKind; label: string; is: (e: PCEvent) => boolean }[] = [
-  { kind: "blueScreen", label: "Windows crashed (blue screen)", is: (e) => e.kind === "crash" && /bugcheck|systemerrorreporting/i.test(e.source) },
-  { kind: "shutdown", label: "Turned off without shutting down", is: (e) => e.kind === "shutdown" },
-  { kind: "hardware", label: "Hardware reported an error", is: (e) => e.kind === "hardware" && serious(e) },
-  { kind: "driverReset", label: "The graphics driver stopped and recovered", is: (e) => e.kind === "driver" },
-  { kind: "disk", label: "A drive reported a problem", is: (e) => e.kind === "disk" && serious(e) },
-  { kind: "appCrash", label: "An app crashed", is: (e) => e.kind === "crash" },
+export const incidentKinds: { kind: IncidentKind; is: (e: PCEvent) => boolean }[] = [
+  { kind: "blueScreen", is: (e) => e.kind === "crash" && /bugcheck|systemerrorreporting/i.test(e.source) },
+  { kind: "shutdown", is: (e) => e.kind === "shutdown" },
+  { kind: "hardware", is: (e) => e.kind === "hardware" && serious(e) },
+  { kind: "driverReset", is: (e) => e.kind === "driver" },
+  { kind: "disk", is: (e) => e.kind === "disk" && serious(e) },
+  { kind: "appCrash", is: (e) => e.kind === "crash" },
 ];
 
 /** Events of one source and id in the half hour before an incident. */
@@ -44,6 +44,7 @@ export interface Incident {
 }
 
 const JOIN_MS = 10 * 60_000;
+const BOOT_MS = 24 * 60 * 60_000;
 const LEAD_MS = 30 * 60_000;
 const MAX_LEAD_UPS = 8;
 const LEVELS: EventLevel[] = ["critical", "error", "warning", "info"];
@@ -55,7 +56,8 @@ export function incidents(events: readonly PCEvent[]): Incident[] {
   const runs: PCEvent[][] = [];
   for (const e of anchors) {
     const run = runs[runs.length - 1];
-    if (run && e.t - run[run.length - 1].t <= JOIN_MS) run.push(e);
+    const last = run?.[run.length - 1];
+    if (last && (e.t - last.t <= JOIN_MS || (isUnclean(last) && loggedAtBoot(e) && e.t - last.t <= BOOT_MS))) run.push(e);
     else runs.push([e]);
   }
   const taken = new Set(anchors);
@@ -67,6 +69,11 @@ export function incidents(events: readonly PCEvent[]): Incident[] {
     };
   });
 }
+
+const isUnclean = (e: PCEvent) => e.source === "Rig recorder" && e.id === RIG_EVENT.unclean;
+// Windows logs a crash or a sudden stop when it next starts, maybe hours later. Rig's recorder knows when the PC
+// stopped, so those events join that stop, and the half hour before the incident is the half hour before the crash.
+const loggedAtBoot = (e: PCEvent) => !isUnclean(e) && (e.kind === "shutdown" || incidentKinds[0].is(e));
 
 function leadUp(events: PCEvent[]): LeadUp[] {
   const groups = new Map<string, LeadUp>();

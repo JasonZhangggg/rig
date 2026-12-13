@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanEvents, incidents, type RawEvent } from "../src";
+import { RIG_EVENT, cleanEvents, incidents, type RawEvent } from "../src";
 
 const T0 = Date.UTC(2026, 11, 10, 20, 0);
 const MIN = 60_000;
@@ -31,6 +31,18 @@ describe("incidents", () => {
     expect(one.before).toEqual([{
       source: "Microsoft-Windows-WHEA-Logger", id: 19, kind: "hardware", level: "warning", count: 2, first: T0 - 12 * MIN, last: T0 - 10 * MIN, facts: { errorSource: "1", bank: "5" },
     }]);
+  });
+
+  it("reaches back to when Rig saw the PC stop, so the lead-up is what came before the crash", () => {
+    const [one, ...rest] = of([
+      ev(-200, "Microsoft-Windows-WHEA-Logger", 19, "warning"),
+      ev(-180, "Rig recorder", RIG_EVENT.unclean, "critical"),
+      ...blueScreenAtBoot(0),
+    ]);
+    expect(rest).toEqual([]);
+    expect(one.kind).toBe("blueScreen");
+    expect(one.start).toBe(T0 - 180 * MIN);
+    expect(one.before).toMatchObject([{ source: "Microsoft-Windows-WHEA-Logger", id: 19, count: 1 }]);
   });
 
   it("shows a driver install before a graphics reset, with its facts", () => {
