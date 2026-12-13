@@ -3,8 +3,8 @@
 // through the review sheet, and each step of the background-apps set through the same card the chat shows.
 
 import { useEffect, useRef, useState } from "react";
-import { bootLine, gainedText, helperStep, memoryGbOf, recipeOf, tuneRows, type BootSummary, type KeptTune, type PowerPlanRow, type PreviewReply, type RecipeStep, type StepOutcome, type TryTune, type TuneInput } from "@rig/core";
-import { StepCard } from "../components/change";
+import { bootLine, gainedText, memoryGbOf, recipeOf, tuneRows, type BootSummary, type KeptTune, type PowerPlanRow, type RecipeStep, type TryTune, type TuneInput } from "@rig/core";
+import { RecipeCard } from "../components/change";
 import { Row, Rows } from "../components/Rows";
 import { RollingNumber } from "../components/RollingNumber";
 import { netCheckQuestion } from "../components/NetCheck";
@@ -125,44 +125,9 @@ function BackgroundSet({ steps, onClose }: { steps: RecipeStep[]; onClose: () =>
   return (
     <div ref={box} tabIndex={-1} className="tn-set" role="group" aria-label="Stop background apps">
       {steps.map((s, i) => !away.has(s.id) && (
-        <SetStep key={s.id} step={s} place={steps.length > 1 ? `${i + 1} of ${steps.length}` : undefined} onClose={() => setAway((a) => new Set(a).add(s.id))} />
+        <RecipeCard key={s.id} step={s} title={`${recipeOf(s.id)!.title} off`} why="You chose to stop apps running in the background." place={steps.length > 1 ? `${i + 1} of ${steps.length}` : undefined} onClose={() => setAway((a) => new Set(a).add(s.id))} />
       ))}
     </div>
-  );
-}
-
-function SetStep({ step, place, onClose }: { step: RecipeStep; place?: string; onClose: () => void }) {
-  const { client, toast, refreshChanges } = useActions();
-  const pc = useAppSelector((s) => ({ id: s.pc.id, name: s.pc.name }));
-  const word = useMachineWord();
-  const [preview, setPreview] = useState<PreviewReply | null>(null);
-  const [outcome, setOutcome] = useState<StepOutcome | null>(null);
-  const built = helperStep(step);
-  const title = `${recipeOf(step.id)!.title} off`;
-  const run = async (what: string, f: () => Promise<void>) => {
-    try { await f(); } catch (e) { toast(`Rig couldn't ${what}, so nothing changed. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim()); }
-  };
-  const read = () => run("read the current settings", async () => {
-    if (typeof built === "string") return;
-    setOutcome(null);
-    setPreview(await client.previewStep!(pc.id, built, false));
-  });
-  // Read once, as the card opens: reading changes nothing.
-  useEffect(() => { void read(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges} place={place}
-      onRead={read}
-      onApply={() => run("make this change", async () => {
-        if (preview?.outcome !== "ready") return;
-        setOutcome({ apply: await client.applyStep!(pc.id, preview.nonce, { title, by: "you", why: "You chose to stop apps running in the background." }) });
-        await refreshChanges();
-      })}
-      onUndo={(force) => run("undo this", async () => {
-        if (outcome?.apply.outcome !== "applied" || !client.undoStep) return;
-        setOutcome({ ...outcome, undo: await client.undoStep(pc.id, outcome.apply.undo.id, force) });
-        await refreshChanges();
-      })}
-      onDecline={onClose} onSteps={onClose} />
   );
 }
 

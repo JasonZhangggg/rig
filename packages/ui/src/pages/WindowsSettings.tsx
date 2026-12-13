@@ -1,0 +1,142 @@
+// Windows settings: every Windows setting Rig knows, grouped, with what each is set to now. The page only shows.
+// Change opens the setting's values, and the one picked goes on the same card the chat shows: read first, made only
+// once approved, and undone from the card or from Changes. Ask can make every one of them too.
+
+import { useCallback, useEffect, useId, useState } from "react";
+import { memoryGbOf, recipeDoes, settingGroups, type Recipe, type RecipeStep, type SettingNow, type SettingRow, type SettingsRead } from "@rig/core";
+import { RecipeCard } from "../components/change";
+import { Row, RowFigure, Rows } from "../components/Rows";
+import { useActions, useAppSelector, useMachineWord } from "../state";
+import { useHere } from "./logs/Recorder";
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** A recipe value as a person reads it: its word, or a number with its unit. */
+export function valueWords(r: Recipe, value: string | number): string {
+  if (typeof value === "number") return Object.keys(r.params)[0] === "ms" ? `${value} ms` : String(value);
+  return r.labels?.[value] ?? cap(value);
+}
+
+function nowWords(r: Recipe, now: SettingNow, reading: boolean, word: string): string {
+  switch (now.kind) {
+    case "unread": return reading ? "Reading…" : "Not read";
+    case "value": return valueWords(r, now.value);
+    case "windows": return r.windows ? `${valueWords(r, r.windows)}, as Windows comes` : "As Windows comes";
+    case "other": return "Set another way";
+    case "absent": return `Not on this ${word}`;
+  }
+}
+
+/** The values a person can pick, each with Rig's sentence for it. A number setting offers a few. */
+function choices(r: Recipe): { value: string | number; does: string }[] {
+  const [name, p] = Object.entries(r.params)[0];
+  const values: (string | number)[] = "values" in p ? p.values : [p.min, 200, 400].filter((v) => v >= p.min && v <= p.max);
+  return values.map((value) => ({ value, does: recipeDoes({ kind: "recipe", id: r.id, params: { [name]: value } }) }));
+}
+
+export function WindowsSettings() {
+  const { client } = useActions();
+  const here = useHere();
+  const word = useMachineWord();
+  const pc = useAppSelector((c) => ({ id: c.pc.id, name: c.pc.name, kind: c.pc.kind, memoryGb: memoryGbOf(c.pc) }), (a, b) => JSON.stringify(a) === JSON.stringify(b));
+  const canSet = here && client.caps.applyChanges && !!client.readSettings && !!client.previewStep && !!client.applyStep && !!client.undoStep;
+  const [read, setRead] = useState<SettingsRead | null>(null);
+  const [reading, setReading] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+  const searchId = useId();
+
+  const readAll = useCallback(async () => {
+    if (!canSet) return;
+    setReading(true);
+    setFailed(null);
+    try { setRead(await client.readSettings!(pc.id)); } catch (e) { setFailed(e instanceof Error ? e.message : String(e)); } finally { setReading(false); }
+  }, [canSet, client, pc.id]);
+  useEffect(() => { void readAll(); }, [readAll]);
+
+  const groups = settingGroups(read, pc, search);
+  return (
+    <div className="page pg-focus tn-page ws-page">
+      <div className="page-head">
+        <div>
+          <h1>Windows settings</h1>
+          <p className="sub">What Windows is set to on {pc.name}. Change one to see exactly what changes first; you can undo it.</p>
+        </div>
+        {canSet && <button className="btn sm ghost" type="button" disabled={reading} onClick={() => void readAll()}>{reading ? "Reading…" : "Read again"}</button>}
+      </div>
+      <div className="tn-main">
+        <div className="ws-search">
+          <label className="sr-only" htmlFor={searchId}>Search settings</label>
+          <input id={searchId} className="input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search, like dark mode or Copilot" maxLength={60} />
+        </div>
+        {!here && <p className="callout">Open Rig on {pc.name} to see what each one is set to and change it. You can also ask Rig to change any of them.</p>}
+        {failed && <p className="callout warn" role="status">Rig couldn't read the settings, so it doesn't show what they are now. {failed}</p>}
+        {groups.length === 0 && <p className="muted tn-empty">No setting matches “{search}”. Try another word, or ask Rig.</p>}
+        {groups.map((g) => (
+          <section key={g.group} className="card tn-card" aria-labelledby={`ws-${g.group}`}>
+            <div className="card-head"><h2 id={`ws-${g.group}`}>{g.title} <span className="faint num">{g.rows.length}</span></h2></div>
+            <Rows>
+              {g.rows.map((row) => (
+                <SettingLine key={row.recipe.id} row={row} reading={reading} word={word} canSet={canSet} open={open === row.recipe.id}
+                  onOpen={() => setOpen(open === row.recipe.id ? null : row.recipe.id)} />
+              ))}
+            </Rows>
+            {g.rows.some((r) => r.recipe.id === open) && (
+              <ChangeSetting key={open} row={g.rows.find((r) => r.recipe.id === open)!} onClose={() => setOpen(null)} onChanged={() => void readAll()} />
+            )}
+          </section>
+        ))}
+        <p className="tn-foot muted">You see every change first, say yes, and can undo it.</p>
+      </div>
+    </div>
+  );
+}
+
+function SettingLine({ row, reading, word, canSet, open, onOpen }: { row: SettingRow; reading: boolean; word: string; canSet: boolean; open: boolean; onOpen: () => void }) {
+  const r = row.recipe;
+  const tag = row.misfit ? <span className="chip">{row.misfit}</span> : row.caution ? <span className="chip warn">Read first</span> : null;
+  const details = (row.caution || r.fits?.note || row.misfit) ? (
+    <>
+      {row.caution && <p className="muted">{row.caution}</p>}
+      {r.fits?.note && <p className="muted">{cap(r.fits.note)}.</p>}
+      {row.misfit && <p className="muted">{row.misfit}, so Rig doesn't offer the change on this {word}. Putting Windows' own setting back is always open.</p>}
+    </>
+  ) : undefined;
+  return (
+    <Row name={r.title} title={r.title} tag={tag} meta={cap(r.when)}
+      figure={<RowFigure value={nowWords(r, row.now, reading, word)} word="now" look={row.now.kind === "other"} />}
+      details={details}
+      action={canSet && <button className="btn sm" type="button" aria-expanded={open} aria-label={`Change: ${r.title}`} onClick={onOpen}>{open ? "Close" : "Change"}</button>} />
+  );
+}
+
+/** The values to pick from, then the picked one on its card. A value that doesn't suit this PC can't be picked, with why. */
+function ChangeSetting({ row, onClose, onChanged }: { row: SettingRow; onClose: () => void; onChanged: () => void }) {
+  const r = row.recipe;
+  const [picked, setPicked] = useState<RecipeStep | null>(null);
+  const name = Object.keys(r.params)[0];
+  const now = row.now.kind === "value" ? row.now.value : row.now.kind === "windows" ? r.windows : undefined;
+  const offered = choices(r);
+  const blocked = (v: string | number) => row.misfit !== null && v !== r.windows;
+  return (
+    <div className="tn-set ws-change" role="group" aria-label={`Change ${r.title}`}>
+      <fieldset className="ws-values">
+        <legend>{r.title}: pick what it should be</legend>
+        {offered.map((c) => (
+          <label key={String(c.value)} className={`ws-value${blocked(c.value) ? " off" : ""}`}>
+            <input type="radio" name={`ws-${r.id}`} value={String(c.value)} disabled={blocked(c.value) || c.value === now}
+              checked={picked?.params[name] === c.value} onChange={() => setPicked({ kind: "recipe", id: r.id, params: { [name]: c.value } })} />
+            <span>
+              <b>{valueWords(r, c.value)}</b>{c.value === now && <span className="faint"> · now</span>}{c.value === r.windows && c.value !== now && <span className="faint"> · as Windows comes</span>}
+              <span className="muted"> {blocked(c.value) ? `${row.misfit}.` : c.does}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {offered.length === 1 && <p className="muted">Windows comes without this. To go back, undo the change from its card or from Changes.</p>}
+      {picked && <RecipeCard key={JSON.stringify(picked)} step={picked} title={recipeDoes(picked).replace(/\.$/, "")} why="You chose this on the Windows settings page." onClose={onClose} onChanged={onChanged} />}
+      {!picked && <button className="btn sm ghost ws-cancel" type="button" onClick={onClose}>Not now</button>}
+    </div>
+  );
+}

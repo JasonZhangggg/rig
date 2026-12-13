@@ -8,7 +8,7 @@
     "`repair`: a fixed script from shorthands/repair.ts (Windows Update, network, system files) in place of settings; such a recipe takes no params. None can be undone, so each is tier 3.",
     "`sets`: a few recipe steps that go on one card together, for a wish like fewer background apps; each step is a recipe and value from the list.",
     "`tasks`: Windows' own scheduled tasks Rig knows are fine to turn off, each with what stops; the chat checks one is on the PC before proposing a task step for it.",
-    "`group`: where the Windows settings page lists it. `caution`: the cost in one sentence, for a recipe that helps only some PCs; the card and the page show it before the change. `fits`: the PCs it is meant for (`kind` desktop or laptop, `maxMemoryGb`, or a `note` when Rig can't tell); the chat proposes it only there, and the page says why elsewhere. `windows`: the value Windows comes with. The caution and the fit are about the other values, so putting Windows' own value back carries neither and is offered on every PC; without `windows` they are about every value. A recipe with one value (folderDiscovery, classicContextMenu, s3Sleep) has no value that puts Windows back: Windows comes without the value, so undoing the change is the way back.", "Only settings that Windows reads from the registry as written. A setting Windows reads only at sign-in (mouse acceleration, Num Lock) takes effect once the person signs out and in; settings that take effect only through a Windows call (HDR through the display API) are left out until Rig has a native step for them. Each recipe has a vector in vectors.json for each value."
+    "`group`: where the Windows settings page lists it. `caution`: the cost in one sentence, for a recipe that helps only some PCs; the card and the page show it before the change. `fits`: the PCs it is meant for (`kind` desktop or laptop, `maxMemoryGb`, or a `note` when Rig can't tell); the chat proposes it only there, and the page says why elsewhere. `labels`: how the page names a value whose word doesn't read well on its own. `windows`: the value Windows comes with. The caution and the fit are about the other values, so putting Windows' own value back carries neither and is offered on every PC; without `windows` they are about every value. A recipe with one value (folderDiscovery, classicContextMenu, s3Sleep) has no value that puts Windows back: Windows comes without the value, so undoing the change is the way back.", "Only settings that Windows reads from the registry as written. A setting Windows reads only at sign-in (mouse acceleration, Num Lock) takes effect once the person signs out and in; settings that take effect only through a Windows call (HDR through the display API) are left out until Rig has a native step for them. Each recipe has a vector in vectors.json for each value."
   ],
   "recipes": [
     {
@@ -26,7 +26,7 @@
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "Hidden", "type": "dword", "value": {"show": 1, "hide": 2}}]
     },
     {
-      "id": "explorerOpensTo", "group": "explorer", "title": "Where File Explorer opens", "when": "make File Explorer open to This PC or to Home",
+      "id": "explorerOpensTo", "group": "explorer", "labels": {"thisPC": "Drives view"}, "title": "Where File Explorer opens", "when": "make File Explorer open to the drives view or to Home",
       "params": {"state": {"values": ["thisPC", "home"]}},
       "does": {"thisPC": "Makes File Explorer open to This PC.", "home": "Makes File Explorer open to Home."},
       "takesEffect": "app restart", "app": "File Explorer",
@@ -212,9 +212,9 @@
       ]
     },
     {
-      "id": "locationTracking", "group": "privacy", "title": "Location", "when": "Windows' location service, which lets Windows and apps find where this PC is, and the map updates that go with it",
+      "id": "locationTracking", "group": "privacy", "title": "Location", "when": "Windows' location service, which lets Windows and apps find where this computer is, and the map updates that go with it",
       "params": {"state": {"values": ["on", "off"]}},
-      "does": {"on": "Turns Windows' location service back on, so apps you allow can find where this PC is.", "off": "Turns off Windows' location service for everyone who signs in here, so no app can find where this PC is."},
+      "does": {"on": "Turns Windows' location service back on, so apps you allow can find where this computer is.", "off": "Turns off Windows' location service for everyone who signs in here, so no app can find where this computer is."},
       "takesEffect": "restart",
       "registry": [
         {"key": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\location", "name": "Value", "type": "string", "value": {"on": "Allow", "off": "Deny"}},
@@ -263,7 +263,7 @@
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy", "name": "HasAccepted", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "deliveryOptimization", "group": "privacy", "title": "Sharing updates with other PCs", "when": "Delivery Optimization: Windows sending and getting update files from other PCs on your network or the internet. Off downloads updates only from Microsoft",
+      "id": "deliveryOptimization", "group": "privacy", "labels": {"localNetwork": "Local network"}, "title": "Sharing updates with other PCs", "when": "Delivery Optimization: Windows sending and getting update files from other PCs on your network or the internet. Off downloads updates only from Microsoft",
       "params": {"sharing": {"values": ["off", "localNetwork", "internet"]}},
       "does": {"off": "Makes Windows download updates only from Microsoft, without sharing them with other PCs, set as a policy.", "localNetwork": "Lets Windows share update files only with PCs on your own network, set as a policy.", "internet": "Lets Windows share update files with PCs on your network and on the internet, set as a policy."},
       "takesEffect": "restart",
@@ -285,10 +285,10 @@
       "registry": [{"key": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Installer", "name": "DisableCoInstallers", "type": "dword", "value": {"on": 0, "off": 1}}]
     },
     {
-      "id": "firmwareApps", "group": "privacy", "windows": "on", "title": "Apps the PC's firmware installs", "when": "Windows running software the PC's firmware hands it at start-up (WPBT), which some makers use to put their apps back after a reinstall",
-      "caution": "Some makers' tools for this PC, like driver updaters or anti-theft, come back only this way and stop installing.",
+      "id": "firmwareApps", "group": "privacy", "windows": "on", "title": "Apps the firmware installs", "when": "Windows running software the computer's firmware hands it at start-up (WPBT), which some makers use to put their apps back after a reinstall",
+      "caution": "Some makers' tools, like driver updaters or anti-theft, come back only this way and stop installing.",
       "params": {"state": {"values": ["on", "off"]}},
-      "does": {"on": "Lets Windows run software the PC's firmware hands it at start-up again.", "off": "Stops Windows running software the PC's firmware hands it at start-up, so makers' apps can't put themselves back."},
+      "does": {"on": "Lets Windows run software the computer's firmware hands it at start-up again.", "off": "Stops Windows running software the computer's firmware hands it at start-up, so makers' apps can't put themselves back."},
       "takesEffect": "restart",
       "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager", "name": "DisableWpbtExecution", "type": "dword", "value": {"on": 0, "off": 1}}]
     },
@@ -358,14 +358,14 @@
       ]
     },
     {
-      "id": "folderDiscovery", "group": "explorer", "title": "Folder type guessing", "when": "File Explorer guessing each folder's type (pictures, music) from what's in it, which makes big folders slow to open. Undo the change to turn guessing back on",
+      "id": "folderDiscovery", "group": "explorer", "labels": {"general": "Same view in every folder"}, "title": "Folder type guessing", "when": "File Explorer guessing each folder's type (pictures, music) from what's in it, which makes big folders slow to open. Undo the change to turn guessing back on",
       "params": {"folders": {"values": ["general"]}},
       "does": {"general": "Makes File Explorer show every folder as general items instead of guessing its type, so big folders open faster."},
       "takesEffect": "app restart", "app": "File Explorer",
       "registry": [{"key": "HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell", "name": "FolderType", "type": "string", "value": {"general": "NotSpecified"}}]
     },
     {
-      "id": "classicContextMenu", "group": "explorer", "title": "Full right-click menu", "when": "File Explorer's right-click menu showing every item at once, as in Windows 10, instead of Show more options. Undo the change to go back to the short menu",
+      "id": "classicContextMenu", "group": "explorer", "labels": {"full": "Full menu"}, "title": "Full right-click menu", "when": "File Explorer's right-click menu showing every item at once, as in Windows 10, instead of Show more options. Undo the change to go back to the short menu",
       "params": {"menu": {"values": ["full"]}},
       "does": {"full": "Makes File Explorer's right-click menu show every item at once, as in Windows 10, without Show more options."},
       "takesEffect": "app restart", "app": "File Explorer",
@@ -457,18 +457,18 @@
       "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem", "name": "LongPathsEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "utcClock", "group": "system", "windows": "local", "title": "Hardware clock in UTC", "when": "Windows reading the PC's hardware clock as UTC, as Linux does, so the time stays right on a PC that starts both",
-      "fits": {"note": "only for a PC that also starts Linux"}, "caution": "Only for a PC that also starts Linux. On any other PC the clock shows the wrong time after a restart.",
+      "id": "utcClock", "group": "system", "labels": {"utc": "UTC", "local": "Local time"}, "windows": "local", "title": "Hardware clock in UTC", "when": "Windows reading the hardware clock as UTC, as Linux does, so the time stays right on a computer that starts both",
+      "fits": {"note": "only for a computer that also starts Linux"}, "caution": "Only for a computer that also starts Linux. On any other, the clock shows the wrong time after a restart.",
       "params": {"clock": {"values": ["utc", "local"]}},
-      "does": {"utc": "Makes Windows read the PC's hardware clock as UTC, as Linux does.", "local": "Makes Windows read the PC's hardware clock as local time, as Windows comes."},
+      "does": {"utc": "Makes Windows read the hardware clock as UTC, as Linux does.", "local": "Makes Windows read the hardware clock as local time, as Windows comes."},
       "takesEffect": "restart",
       "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation", "name": "RealTimeIsUniversal", "type": "qword", "value": {"utc": 1, "local": 0}}]
     },
     {
       "id": "hibernation", "group": "power", "windows": "on", "title": "Hibernation", "when": "hibernation and its file (hiberfil.sys), which is about as big as the memory. Off frees that disk space and turns off fast startup",
-      "fits": {"kind": "desktop"}, "caution": "Turns off fast startup too, and the PC can't hibernate. It frees disk space, not memory, so it doesn't make the PC faster.",
+      "fits": {"kind": "desktop"}, "caution": "Turns off fast startup too, and Windows can't hibernate. It frees disk space, not memory, so it doesn't speed anything up.",
       "params": {"state": {"values": ["on", "off"]}},
-      "does": {"on": "Turns hibernation back on, with the file it needs and fast startup.", "off": "Turns off hibernation, so Windows deletes its file and frees about as much disk space as the PC has memory."},
+      "does": {"on": "Turns hibernation back on, with the file it needs and fast startup.", "off": "Turns off hibernation, so Windows deletes its file and frees about as much disk space as there is memory."},
       "takesEffect": "restart",
       "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power", "name": "HibernateEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
@@ -484,15 +484,15 @@
       ]
     },
     {
-      "id": "s3Sleep", "group": "power", "title": "Old-style sleep", "when": "using the old sleep (S3), which fully pauses the PC, instead of modern standby. Undo the change to go back to modern standby",
-      "fits": {"kind": "laptop"}, "caution": "Works only if the PC's firmware still has the old sleep. If it doesn't, the PC can't sleep until you undo this.",
+      "id": "s3Sleep", "group": "power", "labels": {"s3": "Old-style sleep"}, "title": "Old-style sleep", "when": "using the old sleep (S3), which fully pauses the computer, instead of modern standby. Undo the change to go back to modern standby",
+      "fits": {"kind": "laptop"}, "caution": "Works only if the firmware still has the old sleep. If it doesn't, Windows can't sleep until you undo this.",
       "params": {"sleep": {"values": ["s3"]}},
-      "does": {"s3": "Makes the PC use the old sleep, which pauses it fully, instead of modern standby."},
+      "does": {"s3": "Makes Windows use the old sleep, which pauses the computer fully, instead of modern standby."},
       "takesEffect": "restart",
       "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power", "name": "PlatformAoAcOverride", "type": "dword", "value": {"s3": 0}}]
     },
     {
-      "id": "ipv6Preference", "group": "network", "windows": "default", "title": "IPv6", "when": "how Windows uses IPv6: as Windows comes, preferring IPv4 when a site has both, or without IPv6 tunnels like Teredo",
+      "id": "ipv6Preference", "group": "network", "labels": {"preferIPv4": "Prefer IPv4", "noTunnels": "No IPv6 tunnels", "both": "Prefer IPv4, no tunnels"}, "windows": "default", "title": "IPv6", "when": "how Windows uses IPv6: as Windows comes, preferring IPv4 when a site has both, or without IPv6 tunnels like Teredo",
       "caution": "A fix for a network that misbehaves with IPv6, not a speed-up. Turning tunnels off breaks Xbox party chat and some games' online play.",
       "params": {"mode": {"values": ["default", "preferIPv4", "noTunnels", "both"]}},
       "does": {"default": "Makes Windows use IPv6 as it comes.", "preferIPv4": "Makes Windows prefer IPv4 when a site has both IPv4 and IPv6.", "noTunnels": "Turns off IPv6 tunnels, like Teredo.", "both": "Makes Windows prefer IPv4 when a site has both, and turns off IPv6 tunnels, like Teredo."},

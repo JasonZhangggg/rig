@@ -150,6 +150,8 @@ export interface Recipe {
   caution?: string;
   /** The PCs it's meant for: a desktop or a laptop, at most this much memory, or a note when Rig can't tell. */
   fits?: RecipeFits;
+  /** How the settings page names a value whose word doesn't read well on its own. */
+  labels?: Record<string, string>;
   /** The value Windows comes with. The caution and the fit are about the other values; without it, about every value. */
   windows?: string;
 }

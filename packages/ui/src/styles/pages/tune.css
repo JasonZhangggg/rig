@@ -12,3 +12,14 @@
   .tn-page .row-acts { gap: 12px; }
   .tn-page .row-acts .btn.sm { min-height: 44px; }
 }
+
+/* ---------- Windows settings ----------
+   Tune's cards and rows, one card per group, with a search over them and a list of values under the row being changed. */
+.ws-page .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.ws-search .input { width: 100%; max-width: 420px; }
+.ws-values { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ws-values legend { font-weight: 600; padding: 0 0 6px; }
+.ws-value { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; line-height: 1.4; }
+.ws-value input { margin-top: 3px; }
+.ws-value.off { cursor: default; opacity: 0.6; }
+.ws-cancel { align-self: flex-start; }

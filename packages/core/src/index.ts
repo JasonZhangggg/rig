@@ -91,3 +91,4 @@ export * from "./slowLoud";
 export * from "./canItRun";
 export * from "./ai";
 export * from "./aiData";
+export * from "./windowsSettings";

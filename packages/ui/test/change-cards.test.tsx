@@ -172,7 +172,7 @@ describe("one of Rig's recipes", () => {
   it("says what the change costs before the change, and says nothing when it puts Windows' own setting back", () => {
     const step = (state: string) => ({ id: "p", title: "x", steps: [{ kind: "recipe" as const, id: "hibernation", params: { state } }], tier: 2 as const, rows: [], status: "waiting" as const });
     show(step("off"));
-    expect(screen.getByText("Read first:").parentElement!.textContent).toBe("Read first: Turns off fast startup too, and the PC can't hibernate. It frees disk space, not memory, so it doesn't make the PC faster.");
+    expect(screen.getByText("Read first:").parentElement!.textContent).toBe("Read first: Turns off fast startup too, and Windows can't hibernate. It frees disk space, not memory, so it doesn't speed anything up.");
     cleanup();
     show(step("on"));
     expect(screen.queryByText("Read first:")).toBeNull();
