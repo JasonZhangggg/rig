@@ -2,7 +2,7 @@
 // or the icon beside it, and one box to ask about the part, kept at the bottom.
 
 import { useState } from "react";
-import type { DiagramKind, Manual } from "@rig/core";
+import type { AskContext, DiagramKind, Manual } from "@rig/core";
 import { useActions } from "../state";
 import { openManual } from "./viewerState";
 import { groupedJumps, jumpGroups, jumpPages, manualJumps, type Jump } from "./words";
@@ -82,13 +82,13 @@ function grow(el: HTMLTextAreaElement) {
 }
 
 /** Ask about the part: the answer comes in the chat, naming the manual page when one helped. */
-export function AskManual({ about, fromManual }: { about: string; fromManual: boolean }) {
+export function AskManual({ about, context, fromManual }: { about: string; context: AskContext[]; fromManual: boolean }) {
   const { ask } = useActions();
   const [q, setQ] = useState("");
   const text = q.trim();
   return (
     <div className="mn-ask-bar">
-      <form className="mn-ask" onSubmit={(e) => { e.preventDefault(); if (text) { ask(`About my ${about}: ${text}`, { fresh: true }); setQ(""); const ta = e.currentTarget.querySelector("textarea"); if (ta) ta.style.height = ""; } }}>
+      <form className="mn-ask" onSubmit={(e) => { e.preventDefault(); if (text) { ask(`About my ${about}: ${text}`, { fresh: true, about: context }); setQ(""); const ta = e.currentTarget.querySelector("textarea"); if (ta) ta.style.height = ""; } }}>
         <textarea id="ask-manual" rows={1} value={q} placeholder={fromManual ? "Ask about this part or its manual" : "Ask about this part"} aria-label="Ask a question about this part"
           title={fromManual ? "Answers say which page of the manual they came from." : "Rig answers from what it knows about this part."}
           onChange={(e) => { setQ(e.target.value); grow(e.target); }}

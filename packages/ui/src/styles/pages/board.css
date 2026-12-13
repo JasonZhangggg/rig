@@ -68,6 +68,11 @@
 @media (hover: hover) and (pointer: fine) {
   .bu-cell:hover { outline: 2px solid var(--text); outline-offset: 2px; }
 }
+/* The board's warm spots: plain cells, the reading quieter than the name. One that runs warm takes heat's orange outline. */
+.bu-cell.is-heat .num { color: var(--text-3); }
+.bu-cell.is-heat.is-warm { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--hot); }
+.bu-cell.is-heat.is-warm .num { color: var(--hot-text); }
+.bu-count.is-warm { color: var(--hot-text); }
 .bu-items { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .bu-items li { display: grid; grid-template-columns: 52px 1fr; gap: 8px; }
 .bu-items.is-plain li { grid-template-columns: 1fr; }

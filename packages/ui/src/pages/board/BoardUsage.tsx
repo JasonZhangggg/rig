@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { manualPageFor, type BoardItem, type SlotUse, type UsageGroup } from "@rig/core";
+import { manualPageFor, type BoardItem, type HeatSpot, type SlotUse, type UsageGroup } from "@rig/core";
 import { reducedMotion } from "../../appearance";
 import { Close } from "../../components/common";
 import { useManuals } from "../../manuals/useManuals";
 import { openManual } from "../../manuals/viewerState";
-import { useActions, useData, useStillPC } from "../../state";
+import { useActions, useData, useStillPC, useTemp } from "../../state";
 import { askAboutSlot, boardStage, useBoardFocused, useBoardPointed, useBoardShape } from "./boardStage";
-import { describe, useUsage } from "./BoardView";
+import { describe, useBoardHeat, useUsage } from "./BoardView";
+import { heatLevel } from "../../heat";
 import { useTip, type TipContent } from "../../components/Tip";
 
 const stateName: Record<SlotUse["state"], string> = { used: "in use", free: "free", unknown: "Rig can't see it" };
@@ -75,6 +76,7 @@ export function revealRow(id: string) {
 export function BoardUsage() {
   const board = useBoardShape();
   const groups = useUsage(board);
+  const heat = useBoardHeat(board);
   const pointed = useBoardPointed();
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   useEffect(() => boardStage.onPick((sid) => {
@@ -87,6 +89,7 @@ export function BoardUsage() {
   return (
     <div className="bu">
       <ul className="bu-groups" aria-label="Slots and headers">
+        {heat.length > 0 && <Heat heat={heat} pointed={pointed} />}
         {groups.map((g, i) => <Group key={g.key} g={g} items={board.items} pointed={pointed} open={toggled[g.key] ?? i < 2} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? i < 2) }))} />)}
       </ul>
       <p className="bu-legend faint" aria-hidden="true"><i className="is-used" />In use<i className="is-free" />Free<i className="is-unknown" />Rig can't see</p>
@@ -168,5 +171,48 @@ function SlotCard({ item, use }: { item: BoardItem; use: SlotUse }) {
         <button type="submit" className="btn sm" disabled={answering}>Ask</button>
       </form>
     </section>
+  );
+}
+
+/** How near its limit a spot runs, in a few words: calm unless it's worth a look. */
+function warmWords(level: number) {
+  return level >= 0.75 ? "Near its limit" : level > 0 ? "Warm, within its limit" : "Well within its limit";
+}
+
+/**
+ * The board's warm spots as one row of cells: the socket, the power delivery and the chipset with their temperatures
+ * now. Pointing at a cell lights its heatsink on the board, where a warm one glows. The count stays quiet until one runs warm.
+ */
+function Heat({ heat, pointed }: { heat: HeatSpot[]; pointed: string | null }) {
+  const t = useTip();
+  const temp = useTemp();
+  const ids = heat.flatMap((h) => h.items);
+  const levels = heat.map((h) => heatLevel(h.temp, h.limit));
+  const warm = heat.filter((_, i) => levels[i] >= 0.5);
+  const count = warm.length
+    ? <span className="bu-count is-warm">{warm.map((h) => h.short).join(", ")} running warm</span>
+    : <span className="bu-count faint">Normal</span>;
+  return (
+    <Fold id="bu-heat" title="Heat" count={count} lit={pointed != null && ids.includes(pointed)}
+      onEnter={() => boardStage.hover(ids)} onLeave={() => boardStage.hover([])}
+      cells={
+        <div className="bu-cells">
+          {heat.map((h, i) => {
+            const tip = t.on({ title: h.label, note: warmWords(levels[i]) });
+            const show = h.items.length > 0;
+            return (
+              <button key={h.key} type="button" className={`bu-cell is-heat${levels[i] >= 0.5 ? " is-warm" : ""}${show && h.items.includes(pointed ?? "") ? " is-lit" : ""}`}
+                aria-label={`${h.label}: ${temp(h.temp)}, ${warmWords(levels[i]).toLowerCase()}.${show ? " Show on the board" : ""}`}
+                onPointerEnter={(e) => { boardStage.hover(h.items); tip.onPointerEnter(e); }} onPointerLeave={(e) => { boardStage.hover(ids); tip.onPointerLeave(e); }}
+                onPointerDown={tip.onPointerDown}
+                onFocus={(e) => { boardStage.hover(h.items); tip.onFocus(e); }} onBlur={() => { boardStage.hover([]); tip.onBlur(); }}
+                onClick={() => { if (show) boardStage.focus(h.items[0]); }}>
+                {h.short} <span className="num">{temp(h.temp, { mark: "degree" })}</span>
+              </button>
+            );
+          })}
+          {t.node}
+        </div>
+      } />
   );
 }
