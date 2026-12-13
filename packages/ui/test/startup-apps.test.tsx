@@ -145,7 +145,7 @@ describe("Startup apps", () => {
     expect(within(foot).getAllByRole("button").map((b) => b.textContent)).toEqual(["Cancel", "Review 5 changes"]);
     fireEvent.click(dialog.getByRole("button", { name: "Ask Rig about these" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Startup apps" })).toBeNull());
-    expect(location.hash).toBe("#chat");
+    await screen.findByRole("complementary", { name: "Ask" });
     expect(await screen.findByText("Which of my startup apps can I safely turn off?")).toBeTruthy();
   });
 
