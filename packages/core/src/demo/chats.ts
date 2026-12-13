@@ -27,5 +27,15 @@ export function demoPastChats(machineId: string, name: string, now: number): Sav
         },
       ],
     },
+    {
+      id: "demo-past-corrected", machineId, title: "Windows says a hardware error was corrected. Should I worry?", startedAt: at(14), updatedAt: at(14, 3),
+      messages: [
+        { id: "demo-past-corrected-q", from: "you", text: "Windows says a hardware error was corrected. Should I worry?" },
+        {
+          id: "demo-past-corrected-a", from: "rig", sources: [{ label: `${name}'s Windows events`, kind: "Your PC" }],
+          text: `Not yet. That entry is from WHEA-Logger, the part of Windows that notes hardware errors. The processor caught a small error and fixed it itself, and it happened once in a month.\n\nIf it starts showing up every day, update the BIOS and turn off any overclock. I'll tell you if it comes back.`,
+        },
+      ],
+    },
   ];
 }
