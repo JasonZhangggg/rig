@@ -1,0 +1,46 @@
+# Screenshots of the board close-up from the demo, for review of the 3D view PRs. Runs only on its own branch.
+name: Shots
+on:
+  push:
+    branches: [claude/shots]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Playwright
+        run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.49.1 && npx playwright install --with-deps chromium
+      - name: Demo as it is
+        run: |
+          pnpm --filter @rig/web build
+          (cd apps/web && npx vite preview --port 4173 --strictPort &) ; sleep 5
+          cp .github/shots/shots.mjs /tmp/pw/ && mkdir -p shots
+          OUT=$PWD/shots node /tmp/pw/shots.mjs "http://localhost:4173/app/?demo#pc" a dark
+          OUT=$PWD/shots node /tmp/pw/shots.mjs "http://localhost:4173/app/?demo#pc" l light
+      - name: Demo with memory below its speed and a screen on the board
+        run: |
+          python3 - <<'PY'
+          import json
+          p = "packages/core/src/demo/fixtures/atlas.inventory.json"
+          d = json.load(open(p))
+          for m in d["memory"]["modules"]: m["speedMhz"] = 4800
+          d["displays"][1]["gpu"] = "AMD Radeon(TM) Graphics"
+          json.dump(d, open(p, "w"), indent=2)
+          PY
+          pnpm --filter @rig/web build
+          (cd apps/web && npx vite preview --port 4174 --strictPort &) ; sleep 5
+          OUT=$PWD/shots node /tmp/pw/shots.mjs "http://localhost:4174/app/?demo#pc" b dark
+      # Kept on this branch, so the pictures can be fetched with git.
+      - name: Save the shots on the branch
+        if: always()
+        run: |
+          git checkout -- packages/core/src/demo/fixtures/atlas.inventory.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -f shots && git commit -qm "Shots" && git push origin HEAD:claude/shots
