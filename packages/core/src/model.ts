@@ -197,6 +197,9 @@ export interface DisplayLink {
   onCard?: boolean;
 }
 
+/** A PCI Express link: lanes (x16, x8) and generation (4 for PCIe 4.0), now and at most. A card at rest may drop to a lower generation. */
+export interface PciLink { lanes: number; maxLanes: number; gen?: number; maxGen?: number }
+
 /** What Windows tells Rig about the things on a motherboard. Anything it can't see (front panel, USB and RGB headers) isn't here. */
 export interface BoardFacts {
   /** Memory sticks, each with the slot Windows says it's in ("DIMM_A2"), when it says. */
@@ -207,8 +210,12 @@ export interface BoardFacts {
   drives: { model: string; media: "nvme" | "ssd" | "hdd" | "unknown"; sizeGb: number; system?: boolean; external?: boolean }[];
   /** The graphics card in a slot; missing with only the processor's own graphics. */
   gpu?: string;
+  /** The graphics card's PCI Express link: lanes it runs on now and the most it can use. Missing from older helpers. */
+  gpuLink?: PciLink;
   /** The board's own fan inputs, by sensor id, so a reading shows which are spinning. */
   fans: { id: string; name: string }[];
+  /** The BIOS the board runs, and when it was made ("Mar 2026"), when Windows says. */
+  bios?: { version: string; date?: string };
 }
 
 /** What a PC reads moment to moment: these change with nearly every reading. */

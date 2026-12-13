@@ -94,6 +94,37 @@ export interface BoardItem {
     /** The maker whose layout the names are, with from "maker". */
     maker?: string;
   };
+  /** How fast a slot is wired and what it shares, from the board's specification. Missing where Rig doesn't know. */
+  spec?: SlotSpec;
+  /** The rear panel's ports, left to right as the specification lists them, on the "io" item. Missing where Rig doesn't know. */
+  ports?: RearPort[];
+}
+
+/** One kind of port on the board's rear panel, as the maker's specification gives it. */
+export interface RearPort {
+  kind: "video" | "usb" | "network" | "audio";
+  /** What it's called on the panel, in plain words ("HDMI", "USB-C 20Gbps", "2.5G LAN"). */
+  name: string;
+  /** How many of it, when more than one. */
+  count?: number;
+  /** For a video port, the kind of plug Windows reports, so a screen on it can be matched to it. */
+  plug?: "hdmi" | "displayport";
+  /** What's worth knowing about it, in a sentence. */
+  note?: string;
+}
+
+/** A slot's wiring, as the maker's specification gives it. */
+export interface SlotSpec {
+  /** PCI Express generation: 4 for PCIe 4.0. */
+  gen?: number;
+  /** Lanes it's wired for, which can be fewer than its length: a full-length slot wired for x2. */
+  lanes?: number;
+  /** Where its lanes come from: the processor's own, or the chipset's, which share one link to the processor. */
+  from?: "cpu" | "chipset";
+  /** M.2 drive lengths it takes ("2280", "22110"). */
+  sizes?: string[];
+  /** Slots it shares lanes with, by item id, each with what happens when both are used. Either slot may carry it. */
+  shares?: { id: string; says: string }[];
 }
 
 export interface BoardShape {
@@ -106,6 +137,16 @@ export interface BoardShape {
   items: BoardItem[];
   /** Where the item positions came from, shown to the person. */
   layoutFrom: string;
+  /** Where the BIOS's own controls are, from the board's manual. Missing: Rig has no record of them. */
+  bios?: BiosSpots;
+}
+
+/** The BIOS's own controls on a board: the button that updates it from a USB stick, and the way to reset its settings. */
+export interface BiosSpots {
+  /** item: the board item it's on, to show it there. */
+  flash?: { name: string; where: string; says: string; item?: string };
+  /** A jumper or button, by the name printed beside it. item only where its place on the drawing is known. */
+  clear?: { name: string; kind: "jumper" | "button"; how: string; item?: string };
 }
 
 export interface BuildShape {
