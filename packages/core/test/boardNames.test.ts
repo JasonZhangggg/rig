@@ -16,7 +16,7 @@ describe("matching a printed header name to the board", () => {
     for (const p of manual) for (const m of boardMentions(p.text, atlas)) found.set(m.text, m.item.id);
     expect(Object.fromEntries(found)).toEqual({
       F_PANEL: "fp", CPU_FAN: "cpu-fan", PUMP_FAN: "pump-fan",
-      M2_1: "m2-1", M2_2: "m2-2",
+      M2_1: "m2-1", M2_2: "m2-2", M2_3: "m2-3",
       "DIMM A1": "dimm-0", A1: "dimm-0", A2: "dimm-1", B1: "dimm-2", B2: "dimm-3", DIMM_A1: "dimm-0", DIMM_A2: "dimm-1", DIMM_B1: "dimm-2", DIMM_B2: "dimm-3",
       JUSB1: "jusb1", JUSB3: "jusb-c", JUSB4: "jusb-31", JAUD1: "jaud", RGB_1: "jrgb",
       CPU_PWR1: "eps", ATX_PWR1: "atx24", PCI_E1: "pcie1", PCI_E2: "pcie2", "SATA1-4": "sata",

@@ -56,6 +56,7 @@ export * from "./sensors";
 export * from "./changes";
 export * from "./build";
 export * from "./boardLayout";
+export * from "./manualFacts";
 export * from "./headerPins";
 export * from "./boardNames";
 export * from "./boardUsage";

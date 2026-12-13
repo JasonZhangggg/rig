@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AiUnavailable, CloudClient, serverDownText, unreachableText, wrongServerText, type ChatEvent, type ChatRequest, type GameRequirements, type LayoutReading,
-  type ManualTarget, type ReadLayoutRequest, type RigAi,
+  type ManualPage, type ManualTarget, type ReadLayoutRequest, type RigAi,
 } from "../src";
 
 const client = () => new CloudClient({ base: "/api" });
@@ -129,13 +129,14 @@ describe("CloudClient manuals", () => {
 
 /** A pretend AI on this device: records what it was asked and answers with `found`. */
 function fakeAi(over: Partial<RigAi> = {}) {
-  const asked: { req?: ChatRequest; manual?: ManualTarget; game?: string; layout?: { page: ReadLayoutRequest; board: { maker: string; model: string } } } = {};
+  const asked: { req?: ChatRequest; manual?: ManualTarget; game?: string; layout?: { page: ReadLayoutRequest; board: { maker: string; model: string } }; facts?: { pages: ManualPage[]; board: { maker: string; model: string } } } = {};
   const ai: RigAi = {
     status: async () => ({ mode: "api-key", state: "ready", end: "abcd" }),
     ask: async (req, onEvent) => { asked.req = req; onEvent({ type: "text", text: "Hi." }); onEvent({ type: "done" }); },
     findManual: async (t) => { asked.manual = t; return { url: "https://dlcdnets.asus.com/b650.pdf", title: "B650 manual" }; },
     findRequirements: async (game) => { asked.game = game; return { requirements: requirements(game), url: "https://store.steampowered.com/app/1" }; },
     readBoardLayout: async (page, board) => { asked.layout = { page, board }; return reading; },
+    readManualFacts: async (pages, board) => { asked.facts = { pages, board }; return { maxMemoryGb: { value: 192, page: pages[0].n } }; },
     ...over,
   };
   return { ai, asked };
@@ -225,6 +226,17 @@ describe("CloudClient lookups with the person's own AI", () => {
     expect(await new CloudClient({ base: "/api", ai }).readBoardLayout("pc", "m1", page)).toEqual({ status: "done" });
     expect(asked.layout).toEqual({ page, board: { maker: "ASUS", model: "ROG STRIX B650-A GAMING WIFI" } });
     expect(seen.filter((s) => s.method === "POST").map((s) => s.body)).toEqual([{ page: 12 }, { page: 12, reading }]);
+  });
+
+  it("reads a board manual's facts from the account's spec and slot pages with the AI, tied to that manual", async () => {
+    const diagrams = [{ page: 3, kind: "specs", label: "Specifications" }, { page: 7, kind: "memory-slots", label: "Memory slot order" }, { page: 12, kind: "board-layout", label: "Board layout" }];
+    serve((url) => (url.endsWith("/manuals") ? Response.json([{ ...manual, indexed: true, diagrams }]) : Response.json({ n: Number(/pages\/(\d+)/.exec(url)?.[1]), text: "4 DDR5 slots, up to 192 GB" })));
+    const { ai, asked } = fakeAi();
+    expect(await new CloudClient({ base: "/api", ai }).manualFacts("pc", "m1")).toEqual({ manualId: "m1", maxMemoryGb: { value: 192, page: 3 } });
+    expect(asked.facts?.pages.map((p) => p.n)).toEqual([3, 7]);
+    expect(asked.facts?.board).toEqual({ maker: "ASUS", model: "ROG STRIX B650-A GAMING WIFI" });
+    // With no AI it fails rather than answering "none", so the screens don't keep the manual as having no facts.
+    await expect(client().manualFacts("pc", "m1")).rejects.toThrow();
   });
 
   it("leaves a board's read to another PC when this one has it or can't read it", async () => {
