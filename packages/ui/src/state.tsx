@@ -71,8 +71,11 @@ export interface Review {
 }
 
 /** A note at the bottom of the window. One with `error` stays until it's dismissed, so a failure isn't missed. */
-/** `id` is new for every toast, so one that replaces another comes in as a new card. */
-export interface ToastState { id: number; msg: string; undo?: string; error?: boolean }
+/**
+ * `id` is new for every toast, so one that replaces another comes in as a new card. `ms` is how long it stays while
+ * nobody is reading it; an error has none and stays until Dismiss.
+ */
+export interface ToastState { id: number; msg: string; undo?: string; error?: boolean; ms?: number }
 
 export interface UI {
   route: Route;
@@ -589,16 +592,12 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     try { await run(); } finally { inFlight.current.delete(key); }
   }, []);
 
-  const timer = useRef(0);
   const toasts = useRef(0);
   const toast = useCallback((msg: string, undo?: string) => {
-    set({ toast: { id: ++toasts.current, msg, undo } });
-    clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => set({ toast: null }), undo ? 6000 : 5000);
+    set({ toast: { id: ++toasts.current, msg, undo, ms: undo ? 6000 : 5000 } });
   }, [set]);
   /** Something failed: said until the person dismisses it. */
   const fail = useCallback((msg: string) => {
-    clearTimeout(timer.current);
     set({ toast: { id: ++toasts.current, msg, error: true } });
   }, [set]);
 
