@@ -1,0 +1,52 @@
+# Pictures and a short recording of Ask and the waits from the demo, before (main) and after, for review of the UI-motion
+# PRs. Runs only on its own branch. The demo is slowed here only, so each state stays on screen long enough to see.
+name: UI shots
+on:
+  push:
+    branches: [claude/ui-shots]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - name: Playwright
+        run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.49.1 && npx playwright install --with-deps chromium && cp $GITHUB_WORKSPACE/.github/ui-shots/shots.mjs /tmp/pw/
+      - name: Main, for the before pictures
+        run: git fetch --depth=1 origin main && git worktree add /tmp/main FETCH_HEAD
+      - name: Slow the demo's answer in both
+        run: |
+          for d in . /tmp/main; do
+            f=$d/packages/core/src/demo/index.ts
+            sed -i 's/static pace = 1;/static pace = 6;/' $f
+            sed -i 's/    const card = demoCardFor(q);/    const card = demoCardFor(q);\n    await sleep(3500);/' $f
+            grep -n "pace = 6\|sleep(3500)" $f
+          done
+      - name: Build and serve both
+        run: |
+          pnpm install --frozen-lockfile && pnpm --filter @rig/web build
+          (cd /tmp/main && pnpm install --frozen-lockfile && pnpm --filter @rig/web build)
+          (cd apps/web && npx vite preview --port 4173 --strictPort &)
+          (cd /tmp/main/apps/web && npx vite preview --port 4174 --strictPort &)
+          sleep 6
+      - name: Shots
+        run: |
+          mkdir -p shots && export OUT=$PWD/shots
+          node /tmp/pw/shots.mjs "http://localhost:4173/app/?demo" a dark
+          node /tmp/pw/shots.mjs "http://localhost:4173/app/?demo" l light
+          node /tmp/pw/shots.mjs "http://localhost:4174/app/?demo" m dark
+          node /tmp/pw/shots.mjs "http://localhost:4173/app/?demo" va dark video
+          node /tmp/pw/shots.mjs "http://localhost:4174/app/?demo" vm dark video
+          for d in shots/video-*; do f=$(ls $d/*.webm | head -1); n=${d#shots/video-}; ffmpeg -loglevel error -y -i "$f" -vf "fps=15,scale=960:-1:flags=lanczos" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "shots/$n-ask.mp4"; rm -rf "$d"; done
+          ls -la shots
+      - name: Save the shots on the branch
+        if: always()
+        run: |
+          git checkout -- packages/core/src/demo/index.ts
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -f shots && git commit -qm "Shots" && git push origin HEAD:claude/ui-shots
