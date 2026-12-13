@@ -8,7 +8,7 @@ import type { BatteryView } from "./battery";
 import type { SecurityFacts } from "./safety";
 
 export type Severity = "warn" | "info" | "ok" | "bad";
-export type Route = "overview" | "pc" | "chat" | "changes" | "upgrades" | "games" | "history" | "logs" | "recorded" | "events" | "manuals" | "safety" | "web" | "signin" | "settings";
+export type Route = "overview" | "pc" | "chat" | "changes" | "upgrades" | "games" | "history" | "logs" | "recorded" | "events" | "manuals" | "safety" | "devices" | "web" | "signin" | "settings";
 
 /** One row of a before and after table: [setting, now, after]. */
 export type DiffRow = [string, string, string];
@@ -32,6 +32,8 @@ export interface Part {
   limit?: number;
   load?: number;
   clock?: string;
+  /** The processor's top speed, MHz, when Windows says. */
+  topMhz?: number;
   fan?: number;
   /** A laptop's dedicated graphics chip is switched off to save power, so it has no reading now. */
   asleep?: boolean;

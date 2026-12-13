@@ -268,7 +268,7 @@ function Root() {
     if (newRoute || !at || at === document.body) main()?.focus({ preventScroll: true });
   }, [where]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const Page = { overview: Overview, pc: PCPage, chat: Chat, changes: Changes, upgrades: PCPage, games: Games, history: Readings, logs: Readings, recorded: RecordingsView, events: EventLog, manuals: PCPage, safety: PCPage, web: Web, signin: Overview, settings: Settings }[ui.route];
+  const Page = { overview: Overview, pc: PCPage, chat: Chat, changes: Changes, upgrades: PCPage, games: Games, history: Readings, logs: Readings, recorded: RecordingsView, events: EventLog, manuals: PCPage, safety: PCPage, devices: PCPage, web: Web, signin: Overview, settings: Settings }[ui.route];
   return (
     <>
       <SceneFeed />

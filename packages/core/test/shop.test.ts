@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildPC, categoryState, demoCatalog, fitOf, gainOf, hardwareFacts, makerOf, makersIn, matchesQuery, priceOf, sameRetailPart, shopFor, suggestUpgrades, type Inventory, type Retail } from "../src";
-import { fixtures } from "../src/demo";
+import { buildPC, categoryState, cleanFacts, withManual, type FactsReading, type ManualFacts, demoCatalog, fitOf, gainOf, hardwareFacts, makerOf, makersIn, matchesQuery, priceOf, sameRetailPart, shopFor, suggestUpgrades, type Inventory, type Retail } from "../src";
+import { fixtures, sampleBoardFacts } from "../src/demo";
 
 const atlas = (): Inventory => structuredClone(fixtures.atlas.inv);
 const pebble = (): Inventory => structuredClone(fixtures.pebble.inv);
@@ -64,6 +64,123 @@ describe("what fits", () => {
     expect(categoryState("memory", p).open).toBe(false);
     expect(categoryState("gpu", p).open).toBe(false);
     expect(categoryState("storage", p)).toMatchObject({ open: true, room: "One M.2 slot, so a swap" });
+  });
+});
+
+describe("what fits, with the board's manual", () => {
+  const manual = (r: FactsReading): ManualFacts => ({ manualId: "m1", ...r });
+  /** A board Rig has no spec sheet for, with two 48 GB sticks of one kit. */
+  const unknownBoard = () => {
+    const inv = atlas();
+    inv.board.product = "B650 AORUS ELITE AX";
+    inv.memory.totalMb = 98304;
+    inv.memory.modules = inv.memory.modules.map((m) => ({ ...m, capacityMb: 49152, partNumber: "F5-6400J3239F48GX2" }));
+    return inv;
+  };
+  const sameKit = { ...item("m-trident-96"), is: { ...item("m-trident-96").is, partNumber: "F5-6400J3239F48GX2" } };
+  const drive = item("s-990pro-2");
+  /** Atlas (Rig's record: three M.2 slots, one SATA drive) with this many NVMe drives. */
+  const withNvme = (n: number, r: FactsReading) => {
+    const base = hardwareFacts(atlas());
+    return withManual({ ...base, storage: { ...base.storage, nvme: n } }, manual(r));
+  };
+  const threeSlots = (m2_2: string[], m2_3: string[] = []): FactsReading => ({
+    m2Slots: { value: [{ name: "M2_1" }, { name: "M2_2", shares: m2_2 }, { name: "M2_3", shares: m2_3 }], page: 8 },
+  });
+
+  it("a manual's max memory settles a memory check", () => {
+    expect(fitOf(sameKit, hardwareFacts(unknownBoard()))).toMatchObject({ verdict: "check", why: "Goes into the 2 free slots for 192 GB in all. Check your board's manual for the most memory it takes." });
+    const fits = fitOf(sameKit, hardwareFacts(unknownBoard(), manual({ maxMemoryGb: { value: 192, page: 3 } })));
+    expect(fits).toMatchObject({ verdict: "fits", why: "Same kit as yours, into the 2 free slots.", manual: [{ text: "Your manual says up to 192 GB.", page: 3 }] });
+    const over = fitOf(sameKit, hardwareFacts(unknownBoard(), manual({ maxMemoryGb: { value: 128, page: 3 } })));
+    expect(over).toMatchObject({ verdict: "no", why: "192 GB is more than the board takes.", manual: [{ text: "Your manual says up to 128 GB.", page: 3 }] });
+  });
+
+  it("a manual's slot order counts the slots Windows didn't report, and the count names its page", () => {
+    const inv = unknownBoard();
+    delete inv.memory.slotsTotal;
+    expect(fitOf(sameKit, hardwareFacts(inv)).why).toBe("Check how many memory slots Atlas has.");
+    const f = hardwareFacts(inv, manual({ maxMemoryGb: { value: 192, page: 3 }, memoryOrder: { value: ["A2", "B2", "A1", "B1"], page: 7 } }));
+    expect(f.memory).toMatchObject({ slotsTotal: 4, slotsPage: 7 });
+    expect(fitOf(sameKit, f)).toMatchObject({
+      verdict: "fits", why: "Same kit as yours, into the 2 free slots.",
+      manual: [{ text: "Your manual shows 4 memory slots.", page: 7 }, { text: "Your manual says up to 192 GB.", page: 3 }],
+    });
+    // A count Windows reported needs no page; an order shorter than the sticks in use counts nothing.
+    const reported = hardwareFacts(unknownBoard(), manual({ memoryOrder: { value: ["A2", "B2"], page: 7 } })).memory;
+    expect(reported.slotsTotal).toBe(4);
+    expect(reported.slotsPage).toBeUndefined();
+    expect(hardwareFacts(inv, manual({ memoryOrder: { value: ["A2"], page: 7 } })).memory.slotsTotal).toBeUndefined();
+  });
+
+  it("a shared M.2 lane warns about SATA", () => {
+    const sata = manual({ m2Slots: { value: [{ name: "M2_1", from: "cpu" }, { name: "M2_2", from: "chipset", shares: ["SATA3", "SATA4"] }], page: 8 } });
+    expect(fitOf(drive, hardwareFacts(atlas(), sata))).toMatchObject({
+      verdict: "check",
+      why: "Goes in a free M.2 slot, but a drive in M2_2 turns off SATA3 and SATA4. Check Atlas's SATA drive isn't on one of them.",
+      manual: [{ text: "Your manual shows 2 M.2 slots.", page: 8 }],
+    });
+    // With no SATA drive there's nothing to turn off.
+    const nvmeOnly = atlas();
+    nvmeOnly.disks = nvmeOnly.disks.filter((d) => d.media === "nvme");
+    expect(fitOf(drive, hardwareFacts(nvmeOnly, sata)).verdict).toBe("fits");
+  });
+
+  it("names no slot Rig can't see is free, and lists every slot that turns off SATA", () => {
+    // One drive in three slots: whichever slot it's in, one that turns nothing off is still free.
+    const one = fitOf(drive, withNvme(1, threeSlots(["SATA3", "SATA4"])));
+    expect(one).toMatchObject({ verdict: "fits", why: "Goes in a free M.2 slot other than M2_2.", also: ["A drive in M2_2 turns off SATA3 and SATA4."] });
+    // Two drives may sit in M2_1 and M2_3, leaving only M2_2.
+    expect(fitOf(drive, withNvme(2, threeSlots(["SATA3", "SATA4"])))).toMatchObject({
+      verdict: "check", why: "Goes in a free M.2 slot, but a drive in M2_2 turns off SATA3 and SATA4. Check Atlas's SATA drive isn't on one of them.",
+    });
+    expect(fitOf(drive, withNvme(1, threeSlots(["SATA3"], ["SATA5", "SATA6"])))).toMatchObject({
+      verdict: "check", why: "Goes in a free M.2 slot, but a drive in M2_2 turns off SATA3, and a drive in M2_3 turns off SATA5 and SATA6. Check Atlas's SATA drive isn't on one of them.",
+    });
+    for (const n of [1, 2]) for (const r of [threeSlots(["SATA3"]), threeSlots(["SATA3"], ["SATA5"]), threeSlots(["PCI_E2"])]) {
+      expect(fitOf(drive, withNvme(n, r)).why).not.toMatch(/^Goes in M2_/);
+    }
+  });
+
+  it("a slot that shares a PCIe slot still fits, and says so", () => {
+    const fit = fitOf(drive, withNvme(2, threeSlots(["PCI_E2"])));
+    expect(fit).toMatchObject({ verdict: "fits", why: "Goes in the free M.2 slot." });
+    expect(fit.also).toEqual(["M2_2 shares lanes with PCI_E2, so using it slows them."]);
+  });
+
+  it("a manual's M.2 list never makes room on a full board", () => {
+    // Rig's record says two M.2 slots and Windows sees two NVMe drives; the reader repeats a slot and lists the Wi-Fi slot.
+    const reading = cleanFacts({ m2Slots: [[["M2_1", "cpu", []], ["M2_1", "cpu", []], ["M2_WIFI", "", []]], 8] }, [8]);
+    const base = hardwareFacts(atlas());
+    const full = { ...base, board: { ...base.board, m2Slots: 2 }, storage: { ...base.storage, nvme: 2 } };
+    const f = withManual(full, manual(reading!));
+    expect(f.board.m2Slots).toBe(2);
+    expect(fitOf(drive, f)).toMatchObject({ verdict: "check", why: "Every M.2 slot is in use, so this would replace a drive." });
+    expect(fitOf(drive, f).manual).toBeUndefined();
+    // Four slots in the manual don't make room on a board Rig knows has three.
+    const four = { m2Slots: { value: ["M2_1", "M2_2", "M2_3", "M2_4"].map((name) => ({ name })), page: 8 } };
+    expect(withNvme(3, four).board.m2Slots).toBe(3);
+    expect(fitOf(drive, withNvme(3, four))).toMatchObject({ verdict: "check", why: "Every M.2 slot is in use, so this would replace a drive." });
+    expect(fitOf(drive, withNvme(3, four)).manual).toBeUndefined();
+    // Nor does a list with fewer slots than the drives Windows sees speak for the board.
+    expect(withNvme(3, { m2Slots: { value: [{ name: "M2_1" }], page: 8 } }).board.m2Slots).toBe(3);
+  });
+
+  it("no manual keeps Check first", () => {
+    const f = hardwareFacts(unknownBoard());
+    expect(fitOf(drive, f)).toMatchObject({ verdict: "check", why: "Check your board's manual for a free M.2 slot." });
+    expect(fitOf(drive, f).manual).toBeUndefined();
+    expect(fitOf(item("f-p14-5"), f).why).toBe("Check your case for free 140 mm mounts and your board for fan headers.");
+  });
+
+  it("the demo board's manual settles the M.2 count and names the fan headers, each with its page", () => {
+    const f = hardwareFacts(unknownBoard(), { manualId: "m1", ...sampleBoardFacts });
+    expect(fitOf(drive, f)).toMatchObject({ verdict: "fits", why: "Goes in one of the 2 free M.2 slots.", manual: [{ text: "Your manual shows 3 M.2 slots.", page: 8 }] });
+    expect(fitOf(item("f-p14-5"), f)).toMatchObject({ verdict: "check", why: "Check your case for free 140 mm mounts.", manual: [{ text: "Your board has 3 case fan headers, at 1 A each.", page: 10 }] });
+    expect(fitOf(item("c-9800x3d"), hardwareFacts(atlas(), { manualId: "m1", ...sampleBoardFacts })).manual).toBeUndefined();
+    const old = atlas();
+    old.board.biosDate = "Jan 2024";
+    expect(fitOf(item("c-9800x3d"), hardwareFacts(old, { manualId: "m1", ...sampleBoardFacts }))).toMatchObject({ verdict: "check", manual: [{ text: "Your board can update its BIOS from a USB stick with no processor fitted (BIOS Flashback).", page: 3 }] });
   });
 });
 

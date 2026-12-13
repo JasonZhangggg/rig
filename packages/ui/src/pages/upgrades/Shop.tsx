@@ -4,7 +4,7 @@
 // every price on screen says so. Photos come only from that feed.
 
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent } from "react";
-import { categoryState, drawWith, fixSteps, fitOf, gainOf, makersIn, matchesQuery, photoOf, priceOf, psuFor, shopCategories, type Fit, type HardwareFacts, type Shop, type ShopCategory, type ShopItem } from "@rig/core";
+import { categoryState, drawWith, fixSteps, fitOf, gainOf, makersIn, matchesQuery, photoOf, priceOf, psuFor, shopCategories, withManual, type Fit, type HardwareFacts, type Shop, type ShopCategory, type ShopItem } from "@rig/core";
 import { useActions, useStillPC, useUI } from "../../state";
 import { partIcon, partOfShopCat } from "../shared";
 import { partOf, type PCUpgrades } from "./PCUpgrades";
@@ -12,6 +12,7 @@ import { dateText } from "../../dateText";
 import { useScrub } from "../../components/Tip";
 import { arrowKeys, fitMenu, openedBy } from "../../components/modal";
 import { checkWhat } from "./fitReason";
+import { ManualQuote, useManualFacts } from "../../manuals/manualFacts";
 import { Reveal } from "../../components/Reveal";
 import { ideaText } from "./pick";
 import { askAbout } from "../../askAbout";
@@ -145,6 +146,8 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
   const ui = useUI();
   const pc = useStillPC();
   const got = useShop();
+  const manual = useManualFacts();
+  const facts = useMemo(() => got?.shop && withManual(got.shop.facts, manual), [got, manual]);
   const store = usePrefs(pc.id);
   const { prefs } = store;
   const [q, setQ] = useState("");
@@ -152,8 +155,8 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
   const [still, setStill] = useState(true);
   // Wait for Rig's pick too, so the kind of part it starts on doesn't change under the person once it arrives.
   if (!got || (!ups.list && !ups.failed)) return <ShopWait name={pc.name} />;
-  if (!got.shop) return <p className="muted">{got.failed ? "Couldn't load parts just now. Check your internet connection, then open Upgrades again." : `Rig hasn't read ${pc.name}'s parts yet. Parts that fit show up once it has.`}</p>;
-  const { facts, items, demo, retailFrom } = got.shop;
+  if (!got.shop || !facts) return <p className="muted">{got.failed ? "Couldn't load parts just now. Check your internet connection, then open Upgrades again." : `Rig hasn't read ${pc.name}'s parts yet. Parts that fit show up once it has.`}</p>;
+  const { items, demo, retailFrom } = got.shop;
   const states = shopCategories.map((c) => categoryState(c.key, facts, prefs.psuW));
   const open = states.filter((s) => s.open);
   // A laptop's cooler, fans and charger aren't upgrades, so only the parts people expect to swap are named.
@@ -510,6 +513,7 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
           <div className="shop-fit">
             <p>{fit.why}</p>
             {fit.also.map((a) => <p key={a} className="muted">{a}</p>)}
+            {fit.manual?.map((l) => facts.board.manual && <ManualQuote key={l.text} line={l} manualId={facts.board.manual.manualId} />)}
             {item.category === "cpu" && <p className="faint">With it, {facts.name} would draw about {drawWith(item, facts)} W at full load.</p>}
           </div>
         </div>

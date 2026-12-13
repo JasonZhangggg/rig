@@ -30,6 +30,12 @@ describe("the motherboard's slot usage", () => {
     expect(g.note).toMatch(/didn't say which slots/);
   });
 
+  it("fills unnamed sticks in the manual's slot order, and names its page", () => {
+    const g = group(boardUsage(tomahawk, facts({ memory: [{ gb: 16 }, { gb: 16 }] }), {}, { value: ["A1", "B1", "A2", "B2"], page: 7 }), "memory");
+    expect(states([g], "memory")).toEqual({ A1: "used", A2: "free", B1: "used", B2: "free" });
+    expect(g.note).toBe("Windows didn't say which slots, so these are the ones your manual fills first (page 7).");
+  });
+
   it("puts the graphics card in the top slot and leaves the others unknown", () => {
     const gs = boardUsage(tomahawk, facts());
     expect(states(gs, "pcie")).toEqual({ PCI_E1: "used", PCI_E2: "unknown", PCI_E3: "unknown" });

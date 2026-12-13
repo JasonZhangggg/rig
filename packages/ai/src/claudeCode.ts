@@ -11,6 +11,7 @@ import { SEAL, chatContext } from "./context";
 import { MANUAL_RULES, manualQuestion } from "./manuals";
 import { REQUIREMENTS_RULES, checkRequirements, requirementsSchema, type RequirementsReport } from "./requirements";
 import { READER, layoutQuestion, parseReading } from "./boardLayout";
+import { FACTS_READER, factsQuestion, parseFacts } from "./manualFacts";
 import type { AiDeps, Way } from "./engine";
 import type { RunTools } from "./mcp";
 
@@ -299,6 +300,11 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
       }, signal ? AbortSignal.any([signal, inTime]) : inTime);
       const reading = parseReading(r.result ?? "");
       return reading && !readingProblem(reading) ? reading : null;
+    },
+
+    async readManualFacts(pages, board, signal) {
+      const r = await runToEnd(await ready(host), { prompt: factsQuestion(pages, board), system: FACTS_READER, builtIn: [] }, signal);
+      return parseFacts(r.result ?? "", pages.map((p) => p.n));
     },
   };
 }

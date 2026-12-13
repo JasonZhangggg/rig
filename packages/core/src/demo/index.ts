@@ -1,4 +1,5 @@
 import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from "../manuals";
+import type { ManualFacts } from "../manualFacts";
 import { describeCall } from "../actions";
 import { suggestedOff } from "../startup";
 import { appliedHelperStep, cardTier, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type Step, type UndoReply } from "../change";
@@ -36,6 +37,8 @@ import { demoCleanup, demoScan } from "./storage";
 import type { CleanupRead } from "../freeSpace";
 import { demoNetwork } from "./network";
 import type { NetworkCheckReply } from "../network";
+import type { DevicesReply } from "../devices";
+import { demoDevices } from "./devices";
 import { DemoManuals } from "./manualShelf";
 import { makerName } from "../manualParts";
 import atlasInv from "./fixtures/atlas.inventory.json";
@@ -54,7 +57,7 @@ export { DemoManuals } from "./manualShelf";
 export { demoScan } from "./storage";
 export { demoNetwork } from "./network";
 export { demoApply, demoCards, demoNativeCards, demoPreview, demoProposal, demoStep, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
-export { sampleBoardManual, sampleLaptopGuide, render as renderSampleManual } from "./manuals";
+export { sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, render as renderSampleManual } from "./manuals";
 export { writePdf, PdfPage } from "./pdf";
 export { demoRequirements, demoRequirementsFor } from "./requirements";
 export { createDemoAi, resetDemoAi, DEMO_CLAUDE_CODE_VERSION, DEMO_CLAUDE_CODE_PATH, DEMO_MCP_APP, type DemoAiOptions } from "./ai";
@@ -70,6 +73,7 @@ export function freshSecurity(facts: SystemFacts, now: number): SystemFacts {
       ...s, readAt: s.readAt + by,
       updates: s.updates && { ...s.updates, lastInstalledAt: at(s.updates.lastInstalledAt), restartSince: at(s.updates.restartSince) },
       backup: s.backup && { ...s.backup, fileHistoryAt: at(s.backup.fileHistoryAt) },
+      recovery: s.recovery && { ...s.recovery, restorePoints: s.recovery.restorePoints && { ...s.recovery.restorePoints, newestAt: at(s.recovery.restorePoints.newestAt) } },
     },
   };
 }
@@ -264,6 +268,14 @@ export class DemoClient implements RigClient {
     if (!p) return { kind: "unsupported", reason: "elsewhere" };
     await sleep(2400 * DemoClient.pace);
     return { kind: "done", reading: demoNetwork(p.inv, Date.now()) };
+  }
+
+  /** Each demo PC's devices, after a short pause like the helper's read. */
+  async devices(machineId: string): Promise<DevicesReply> {
+    const p = this.pcs[machineId];
+    if (!p) return { kind: "unsupported", reason: "elsewhere" };
+    await sleep(300 * DemoClient.pace);
+    return { kind: "done", read: demoDevices(p.inv, Date.now()) };
   }
 
   async account() { return { id: "demo", name: "You", email: "demo@rig.app" }; }
@@ -484,6 +496,7 @@ export class DemoClient implements RigClient {
   async searchManuals(id: string, q: string, opts?: { manualId?: string; limit?: number }): Promise<ManualHit[]> { return this.shelf.search(id, q, opts); }
   async manualPage(id: string, mid: string, n: number): Promise<ManualPage | null> { return this.shelf.page(id, mid, n); }
   async removeManual(id: string, mid: string): Promise<void> { return this.shelf.remove(id, mid); }
+  async manualFacts(id: string, mid: string): Promise<ManualFacts | null> { return this.shelf.facts(id, mid); }
 
   async chat(id: string, history: ChatMessage[], onEvent: (e: ChatEvent) => void, signal?: AbortSignal) {
     const p = this.pcs[id];

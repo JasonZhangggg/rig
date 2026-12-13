@@ -5,10 +5,11 @@ import type { ChatEvent, Source } from "../client";
 import { diagramLabels, findDiagrams } from "../diagrams";
 import { searchPages } from "../manualSearch";
 import { manualLink, type DiagramKind, type Manual, type ManualDiagram, type ManualHit, type ManualPage, type ManualTarget } from "../manuals";
-import { render, sampleBoardManual, sampleLaptopGuide, type SampleManual } from "./manuals";
+import type { ManualFacts } from "../manualFacts";
+import { render, sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, type SampleManual } from "./manuals";
 
 interface Shelf { list: Manual[]; pages: Map<string, ManualPage[]> }
-interface Sample { bytes: Uint8Array; pages: ManualPage[]; title: string }
+interface Sample { bytes: Uint8Array; pages: ManualPage[]; title: string; board: boolean }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -46,7 +47,7 @@ export class DemoManuals {
     const sample = make();
     const { bytes, pages } = render(sample);
     const id = `demo-manual-${++this.seq}`;
-    this.samples.set(id, { bytes, pages, title: sample.title });
+    this.samples.set(id, { bytes, pages, title: sample.title, board: t.kind === "motherboard" });
     const m: Manual = {
       id, machineId: pcId, part: t.part, kind: t.kind, maker: t.maker, model: t.model, title: sample.title,
       host: "Sample made by Rig", source: "found", indexed: false, diagrams: [], addedAt: new Date().toISOString(), bytes: bytes.length,
@@ -95,6 +96,12 @@ export class DemoManuals {
     return structuredClone(this.shelf(pcId).pages.get(id)?.find((p) => p.n === n) ?? null);
   }
 
+  /** The sample board manual's facts, once it's read. The demo has no AI to read them, so they come with the sample. */
+  async facts(pcId: string, id: string): Promise<ManualFacts | null> {
+    const m = this.shelf(pcId).list.find((x) => x.id === id);
+    return m?.indexed && this.samples.get(id)?.board ? { manualId: id, ...structuredClone(sampleBoardFacts) } : null;
+  }
+
   async remove(pcId: string, id: string) {
     const s = this.shelf(pcId);
     s.list = s.list.filter((m) => m.id !== id);
@@ -131,7 +138,7 @@ export class DemoManuals {
     ] : [
       [/front panel|f_panel|power (button|switch)|reset/i, "front-panel", (n) => `The case's buttons and lights go on the front panel header, F_PANEL, at the bottom right edge of the board (page ${n}). Power switch on pins 6 and 8, reset on 5 and 7; neither cares which way round. The two lights have a + side: if one stays dark, turn its plug round.`],
       [/memory|ram|dimm|stick/i, "memory-slots", (n) => `With two sticks, use A2 and B2, the second and fourth slots from the processor (page ${n}). That runs them in dual channel. ${pcName} already has its two sticks there, so the other two slots are free if you add a matching pair.`],
-      [/m\.2|\bm2\b|nvme|ssd/i, "m2-slots", (n) => `The board has two M.2 slots (page ${n}). M2_1, below the processor, already holds the drive Windows is on. M2_2 is free: take off its heatsink (one screw), slide the new drive in at an angle and press it down onto the latch.`],
+      [/m\.2|\bm2\b|nvme|ssd/i, "m2-slots", (n) => `The board has three M.2 slots (page ${n}). M2_1, below the processor, already holds the drive Windows is on. M2_2 is free and also runs from the processor: take off its heatsink (one screw), slide the new drive in at an angle and press it down onto the latch. M2_3 shares lanes with the second PCIe slot, so keep it for a third drive.`],
       [/fan|pump/i, "fan-headers", (n) => `Fan headers are on page ${n}. The cooler's fan goes on CPU_FAN at the top of the board, a liquid cooler's pump on PUMP_FAN, and case fans on CHA_FAN1 (beside the memory) or CHA_FAN2 and CHA_FAN3 (bottom edge).`],
       [/rgb|argb|light/i, "rgb-headers", (n) => `Lighting goes on page ${n}: 5V addressable strips (three wires) on ARGB_1, 12V RGB (four wires) on RGB_1. A 5V strip on the 12V header gets damaged, so check the plug first.`],
       [/usb/i, "usb-headers", (n) => `The case's front USB ports plug into the headers on page ${n}: JUSB1 for USB 2.0, JUSB3 for USB 3.2, and JUSB4 for the Type-C port.`],

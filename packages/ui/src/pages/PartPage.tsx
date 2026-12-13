@@ -4,7 +4,7 @@
 // name to a line and what it is at the right. The board shows its slots and cables that way, the graphics card its
 // ports, the drives each drive, the rest their specs.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { HOT_MARGIN, chipDriverPages, formatTemp, type Issue, type Part, type TempUnit } from "@rig/core";
+import { HOT_MARGIN, chipDriverPages, formatTemp, manualLines, type Issue, type Part, type TempUnit } from "@rig/core";
 import { StageSlot, getStage, useWheelScrollsPage } from "../components/Stage";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
@@ -12,6 +12,7 @@ import { reducedMotion } from "../appearance";
 import { PartManual } from "../manuals/PartManual";
 import { OpensOutside } from "../manuals/ManualOutline";
 import { useManuals } from "../manuals/useManuals";
+import { FromManual, useManualFacts } from "../manuals/manualFacts";
 import { manualRows, modelName } from "../manuals/words";
 import { useApp, useAppSelector, useStillPC, useTemp, useTempText, useTempUnit } from "../state";
 import { CLEAN_EVERY, daysSince, issueAction, partOfShopCat, shopCatOf } from "./shared";
@@ -26,6 +27,8 @@ import { BiosSpot } from "./board/BiosSpot";
 import { boardStage, useBoardShape } from "./board/boardStage";
 import { GpuView } from "./gpu/GpuView";
 import { GpuPorts } from "./gpu/GpuPorts";
+import { CpuNow } from "./cpu/CpuNow";
+import { MemorySticks } from "./memory/MemorySticks";
 import { gpuStage, useCard } from "./gpu/gpuStage";
 import { CardModel } from "./gpu/CardPick";
 import { DriveList, drivesLine } from "./drives/StorageMap";
@@ -424,14 +427,14 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
     case "cables": return <Split stage="board" label="Power cables"><BoardCables /></Split>;
     case "heat": return part.temp !== undefined && part.limit && rangePart(id) ? <TempRange part={{ ...part, temp: part.temp, limit: part.limit }} id={rangePart(id)!} /> : null;
     case "manual": return <PartManual id={id} about={part.name} />;
-    case "drives": return <><Split stage="part" label="Drives"><DriveList /></Split><FreeSpace /></>;
+    case "drives": return <><Split stage="part" label="Drives"><DriveList /><ManualFacts part="storage" /></Split><FreeSpace /></>;
     case "life": return pc.battery ? <BatteryLife battery={pc.battery} /> : null;
-    case "bios": case "drivers": return <><Driver id={id} part={part} />{tab === "bios" && id === "motherboard" && <BiosSpot />}{tab === "bios" && <Specs part={part} id={id} skip={["BIOS"]} />}</>;
+    case "bios": case "drivers": return <><Driver id={id} part={part} />{tab === "bios" && id === "motherboard" && <BiosSpot />}{tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>}</>;
     case "upgrade": return <PartUpgrade ideas={ideas} ups={ups} shop={shopCatOf[id] && <a className="btn sm" href="#upgrades" onClick={() => set({ shopCat: shopCatOf[id] })}>See parts that fit</a>} />;
     case "overview":
       if (id === "ram") return <Split stage="part" label="Slots and specs"><MemoryBody part={part} ideas={ideas} /></Split>;
       if (id === "fans") return <Split stage="part" label="Fans"><FansBody part={part} ideas={ideas} /></Split>;
-      if (id === "cpu") return <Split stage="part" label="Specs"><div className="bu"><PartTable label="Specs" rows={specRows(part, id, inUnit)} />{part.soldered && <p className="bu-note">Soldered to the board, so it can't be upgraded.</p>}</div></Split>;
+      if (id === "cpu") return <Split stage="part" label="Cores and specs"><div className="bu"><CpuNow part={part} /><PartTable label="Specs" rows={specRows(part, id, inUnit)} />{part.soldered && <p className="bu-note">Soldered to the board, so it can't be upgraded.</p>}</div></Split>;
       // Until the model is known the card opens on "Rig can't see your power supply" (or case): a label over it would say it twice.
       return <Split stage="part" label={modelUnset(part) ? null : id === "psu" ? "Power supply" : "Case"}><ModelBody id={id} part={part} onTab={onTab} /></Split>;
     default: return <>{id === "ssd" && !pc.drives?.length && <Space />}<Specs part={part} id={id} /></>;
@@ -564,6 +567,7 @@ function MemoryBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades
           <ul className="bu-cells mem-cells" aria-label="Memory slots">
             {mem.slots.map((s) => <li key={s.id} className={`bu-cell is-${s.state}`} title={s.state === "used" ? s.what ?? "In use" : s.state === "free" ? "Empty" : "Rig can't see it"}>{s.name || s.label}</li>)}
           </ul>
+          <MemorySticks board={board} />
           {mem.note && <p className="bu-note">{mem.note}</p>}
         </>
       ) }
@@ -573,9 +577,16 @@ function MemoryBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades
       {/* How much is in use leads the page as its sentence and bar, and the slots filled sit under the name and in the
           Slots row, so the table doesn't say either again. */}
       <PartTable label="Memory" rows={[slots, ...specRows(part, "ram", inUnit, ["In use", "Slots used"])]} />
+      {!part.soldered && <ManualFacts part="memory" />}
       <SideUpgrade ideas={ideas} cat="memory" none={part.soldered ? "Nothing to add: it's built in." : "Nothing worth adding for what you run now."} />
     </div>
   );
+}
+
+/** What the board's manual says about this part, each line with its page. */
+function ManualFacts({ part }: { part: Parameters<typeof manualLines>[0] }) {
+  const facts = useManualFacts();
+  return facts ? <FromManual lines={manualLines(part, facts)} manualId={facts.manualId} /> : null;
 }
 
 /** Under a part's table: the one upgrade worth making, opened by a quiet label. */
@@ -596,6 +607,7 @@ function FansBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades["
   return (
     <div className="bu">
       <PartTable label="Fans" rows={[...fans, ...specRows(part, "fans", inUnit, fans.map((f) => f.name))]} />
+      <ManualFacts part="fans" />
       <section className="part-side-sec" aria-labelledby="dust-h"><h2 id="dust-h" className="part-side-h">Dust</h2><DustClean /></section>
       <SideUpgrade ideas={ideas} cat="fans" />
     </div>
