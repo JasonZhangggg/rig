@@ -230,3 +230,10 @@ describe("Renaming the PC", () => {
     expect(rename).toHaveBeenCalledWith(expect.any(String), { name: "Desk rig" });
   });
 });
+
+describe("The rename pencil", () => {
+  it("is a square button whose padding can't squeeze the pencil", () => {
+    expect(ruled("pages/pc.css", ".pc-title > .btn.pc-rename", "padding")).toBe("0");
+    expect(ruled("pages/pc.css", ".pc-rename svg", "width")).toBe("18px");
+  });
+});

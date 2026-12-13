@@ -124,6 +124,21 @@ export function rearFanX(surf: number, caseW: number, fan: number) {
   return Math.max(surf - IO_CLEARANCE - half, -caseW / 2 + 0.06 + half);
 }
 
+/** How far a case's rear fan can slide down its mount's slots, as real ones do to clear a radiator over them. */
+export const REAR_FAN_SLIDE = 0.12;
+
+/**
+ * Where the rear exhaust fan's centre sits in height, from where it would sit and its frame's half height. A radiator
+ * under the top panel that comes up to it (its box, fans included, with `near` to spare) takes the room: the fan slides
+ * down to sit under the radiator's fans when its slots reach that far, and otherwise the case has no room for it.
+ */
+export function rearFanY(y: number, half: number, fan: THREE.Box3, radiator?: THREE.Box3, near = 0.15): number | undefined {
+  if (!radiator || !fan.clone().expandByScalar(near).intersectsBox(radiator)) return y;
+  const under = radiator.min.y - 0.05 - half;
+  if (under >= y) return y;
+  return y - under <= REAR_FAN_SLIDE ? under : undefined;
+}
+
 /**
  * Heights of the fans on a dual-chamber case's side mount, bottom to top. They start just over the bottom fans and
  * stack upward, lowered as a whole when that would take the top one through the top panel.
@@ -599,6 +614,7 @@ export function createScene(
     parts.head.position.copy(sock);
     cool.add(parts.head);
     let coolTop = mm(b.cooler.height || 60);
+    let radBox: THREE.Box3 | undefined;
     const mount = parts.radiator ? radiatorMount(b.case, b.cooler, cs, BW) : undefined;
     if (parts.radiator && mount) {
       const rad = parts.radiator;
@@ -616,6 +632,8 @@ export function createScene(
         cool.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, "centripetal"), 48, 0.045, 10, false), hoseMat));
       });
       coolTop = 0.55;
+      // In the case's frame, as the case's own fans are placed: the cooler isn't in the scene yet.
+      if (mount.where === "top") { cool.updateMatrixWorld(true); radBox = new THREE.Box3().setFromObject(rad); }
     }
     add(cool, "cpu", [-1.9, 0.9, 0.4]);
 
@@ -696,9 +714,14 @@ export function createScene(
     if (mount?.where !== "top") row(b.case.fans.top, (i, f) => { f.rotation.x = Math.PI / 2; f.position.set(fanX, H - 0.17, D / 2 - 0.4 - cf / 2 - i * (cf + 0.06)); });
     add(fans, "fans", [0, 0, 1.0]);
     if (b.case.fans.rear) {
-      const rear = makeFan(kit, cf, 0.25, { ...cs.fan, w: cf + 0.05, h: cf + 0.05 });
-      rear.position.set(rearFanX(cs.surf, W, cf), cs.yTop - cf / 2 - 0.08, -D / 2 + 0.16);
-      add(rear, "fans", [0, 0, -1.0]);
+      const half = (cf + 0.05) / 2, x = rearFanX(cs.surf, W, cf), z = -D / 2 + 0.16, y0 = cs.yTop - cf / 2 - 0.08;
+      const spot = new THREE.Box3(new THREE.Vector3(x - half, y0 - half, z - 0.125), new THREE.Vector3(x + half, y0 + half, z + 0.125));
+      const y = rearFanY(y0, half, spot, radBox);
+      if (y != null) {
+        const rear = makeFan(kit, cf, 0.25, { ...cs.fan, w: cf + 0.05, h: cf + 0.05 });
+        rear.position.set(x, y, z);
+        add(rear, "fans", [0, 0, -1.0]);
+      }
     }
 
     // Labels
