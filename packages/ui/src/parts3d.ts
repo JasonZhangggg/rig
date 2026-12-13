@@ -197,7 +197,7 @@ export function span(x0: number, x1: number, y0: number, y1: number, z0: number,
 }
 
 /** Marks a piece that moves aside when its part is shown alone, so you can see inside: a cooler's fans lift off its fins,
- *  a graphics card's fan shroud drops away from its heatsink, a memory stick's heatspreader lifts off its chips. */
+ *  as they unclip for cleaning. Parts that are never taken apart, like a graphics card or a memory stick, stay shut. */
 export function opensBy<T extends THREE.Object3D>(piece: T, x: number, y: number, z: number): T {
   piece.userData.open = [x, y, z];
   return piece;
@@ -605,9 +605,7 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
   }
   card.add(pipes(bends, 0.03, pipeMat));
 
-  // Shroud: a plate across the fan side with a round opening for each fan. Everything from here to the power plug is the
-  // shroud and what sits on it, which drops away from the fins when the card is shown alone.
-  const shroudFrom = card.children.length;
+  // Shroud: a plate across the fan side with a round opening for each fan.
   const n = s.fans, fs = mm(s.fanMm);
   const fanR = fs * 0.5 + 0.02;
   const centers: number[] = [];
@@ -677,11 +675,11 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     const top = xz([[0.02, 0.02], [L - 0.02, 0.02], [L - 0.02, Hc - 0.02], [0.02, Hc - 0.02]]);
     top.holes.push(new THREE.Path(new THREE.Path().absarc(x2, -fanZ, fanR, 0, Math.PI * 2, true).getPoints(48)));
     const topPlate = new THREE.Mesh(plateXZ(top, 0.03, -0.03), shroudMat);
-    card.add(opensBy(topPlate, 0, 0.3, 0));
+    card.add(topPlate);
     const f2 = makeFan(kit, fs, 0.13, d.fan);
     f2.rotation.x = -Math.PI / 2;
     f2.position.set(x2, -0.1, fanZ);
-    card.add(opensBy(f2, 0, 0.3, 0));
+    card.add(f2);
     // Dark center bands between the frame rails
     const dark = kit.M(d.trim, { metal: 0.3, rough: 0.5 });
     card.add(span(centers[0] + fanR + 0.03, L - 0.05, face - 0.004, face, 0.06, Hc - 0.06, dark, 0.004));
@@ -699,11 +697,6 @@ export function makeGpu(kit: Kit, s: GpuShape, o: { power?: boolean } = {}) {
     const light = span(x0, x1, -T + wallH * 0.3, -T + wallH * 0.62, Hc - 0.005, Hc + 0.004, kit.M("#ffffff", d.edgeLight === "rgb" ? { map: rgbStrip(), emissive: "#ffffff", ei: 1.4, emap: true } : { emissive: kit.accent, ei: 1.3, rough: 0.3 }), 0.004);
     card.add(light);
   }
-
-  // The shroud moves as one piece, so it is drawn as one too.
-  const shroud = new THREE.Group();
-  for (const piece of card.children.slice(shroudFrom)) if (!piece.userData.open) shroud.add(piece);
-  card.add(opensBy(shroud, 0, -(wallH + 0.25), 0));
 
   // Power connector (12V-2x6) on the top edge. The card close-up draws its own plugs, with their pins.
   const pc = gpuPlugAt(s);
@@ -892,11 +885,6 @@ export function makeRam(kit: Kit, m: MemoryShape) {
   const g = new THREE.Group();
   const H = mm(m.height), L = 1.33, look = m.look ?? "generic";
   g.add(span(-0.006, 0.006, -L / 2, L / 2, 0.02, H - 0.03, kit.M("#111213", { rough: 0.7 }), 0));
-  // Memory chips on both faces, hidden under the heatspreader until the stick is shown alone and it lifts off
-  const chipAt: THREE.Vector3[] = [];
-  for (const x of [-0.011, 0.011]) for (let i = 0; i < 8; i++) chipAt.push(new THREE.Vector3(x, -L / 2 + 0.11 + i * 0.158, 0.13));
-  g.add(instanced(new THREE.BoxGeometry(0.01, 0.12, 0.1), kit.M("#2c2d31", { metal: 0.3, rough: 0.5 }), chipAt));
-  const shut = g.children.length;
   const lit = look === "vengeance-rgb" ? 0.085 : look === "dominator" ? 0.1 : 0;
   const top = H - lit;
   // Heatspreader outline, drawn along Y and up Z, pressed out to each side
@@ -940,9 +928,6 @@ export function makeRam(kit: Kit, m: MemoryShape) {
       g.add(span(-0.034, 0.034, -L / 2, L / 2, top - 0.012, top + 0.004, kit.M("#c9ccd1", { metal: 1, rough: 0.25, roughMap: brushed([1, 6]) }), 0.004));
     }
   }
-  const lid = new THREE.Group();
-  for (const piece of g.children.slice(shut)) lid.add(piece);
-  g.add(opensBy(lid, 0, 0, H * 0.75));
   return g;
 }
 

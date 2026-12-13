@@ -59,8 +59,8 @@ async function ready(host: AiHost): Promise<ClaudeCodeHost> {
 }
 
 /** The conversation as one prompt, with the newest question last. Null when there's no question. */
-export function conversationPrompt(history: ChatRequest["messages"]): string | null {
-  const messages = toMessages(history);
+export function conversationPrompt(history: ChatRequest["messages"], timeZone?: string): string | null {
+  const messages = toMessages(history, timeZone);
   const question = messages.pop();
   if (!question) return null;
   const earlier = messages.map((m) => `${m.role === "user" ? "The person" : "Rig"}: ${m.content as string}`).join("\n\n");
@@ -232,7 +232,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
     async ask(req, onEvent, signal, read) {
       const cc = await ready(host);
       const made = await chatContext(req, deps.data(), deps.now(), read);
-      const prompt = typeof made === "string" ? null : conversationPrompt(req.messages);
+      const prompt = typeof made === "string" ? null : conversationPrompt(req.messages, made.ctx.timeZone);
       if (typeof made === "string" || !prompt) { onEvent({ type: "error", message: typeof made === "string" ? made : "Ask a question first." }); onEvent({ type: "done" }); return; }
       const { ctx, turn } = made;
       const s: ToolSession = {
