@@ -15,6 +15,7 @@ import { shopCatOf } from "../pages/shared";
 import { netCheckQuestion } from "./NetCheck";
 import { dateText } from "../dateText";
 import { gameSlug } from "../pages/Games";
+import { useScrollFade } from "./scrollFade";
 
 /** What a page is about, so a search in a person's own words finds it. */
 const pageWords = (word: string): Partial<Record<Route, [string, string]>> => ({
@@ -73,6 +74,7 @@ export function Palette() {
 }
 
 function OpenPalette() {
+  const fade = useScrollFade<HTMLDivElement>();
   const ctx = useApp();
   const { ui, pc, data, set, go, ask, client, openRecording, openChat, chatWords } = ctx;
   const temp = useTemp();
@@ -251,7 +253,7 @@ function OpenPalette() {
           ))}
         </div>}
         <span className="sr-only" aria-live="polite">{said}</span>
-        <div className={`pal-body${keyed ? " keyed" : ""}`} id="pal-list">
+        <div className={`pal-body${keyed ? " keyed" : ""}`} id="pal-list" ref={fade}>
           {groups.map(([k, list]) => (
             <div key={k} className="pal-group">
               <div className="pal-label">{kindLabel[k]}</div>

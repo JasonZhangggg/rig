@@ -6,6 +6,7 @@ import { clock, clockSec, momentText } from "./words";
 import { dateText } from "../../dateText";
 import { PartSummary, partLines, type Device } from "./PartSummary";
 import { Icon } from "../../components/common";
+import { useScrollFade } from "../../components/scrollFade";
 
 type Temp = ReturnType<typeof useTemp>;
 
@@ -842,6 +843,7 @@ function SensorFind({ r, query, onQuery, chosen, onChosen, nowOf }: {
   chosen: ReadonlySet<number>; onChosen: (c: ReadonlySet<number>) => void;
   nowOf: (i: number) => string;
 }) {
+  const fade = useScrollFade<HTMLDivElement>();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -901,7 +903,7 @@ function SensorFind({ r, query, onQuery, chosen, onChosen, nowOf }: {
               <input ref={all} type="checkbox" checked={ticked === matches.length} onChange={flipAll} />
               <span>{finding ? `Select all ${matches.length} found` : `Select all ${matches.length}`}</span>
             </label>
-            <div className="ln-find-list" id={`${id}-list`}>
+            <div className="ln-find-list" id={`${id}-list`} ref={fade}>
               {groups.map(({ p, items }) => (
                 <fieldset key={p.id}>
                   <legend>{p.name}</legend>
@@ -947,6 +949,7 @@ function ShowPicker({ pick, onPick, parts, kinds }: {
   parts: { id: string; name: string; now?: string }[];
   kinds: { type: SensorType; title: string; parts: number }[];
 }) {
+  const fade = useScrollFade<HTMLDivElement>();
   const [open, setOpen] = useState(false);
   const [side, setSide] = useState<"parts" | "readings">("kind" in pick ? "readings" : "parts");
   const box = useRef<HTMLDivElement>(null);
@@ -1000,7 +1003,7 @@ function ShowPicker({ pick, onPick, parts, kinds }: {
             {tab("parts", "Parts")}
             {tab("readings", "Readings")}
           </div>
-          <div className="ln-menu-list" role="menu" id={`${id}-list`} aria-labelledby={`${id}-${side}`} onKeyDown={arrows}>
+          <div className="ln-menu-list" ref={fade} role="menu" id={`${id}-list`} aria-labelledby={`${id}-${side}`} onKeyDown={arrows}>
             {side === "parts"
               ? parts.map((p) => {
                 const on = "part" in pick && pick.part === p.id;

@@ -17,10 +17,11 @@
 
 /* ---------- Past chats: a list under the button, newest first ---------- */
 .past-chats { position: relative; }
-.past-list { width: min(380px, calc(100vw - 32px)); max-height: min(460px, calc(100dvh - 140px)); padding: 6px; overflow-y: auto; overscroll-behavior: contain; }
+/* The heading stays put and the chats scroll under it, out to the card's sides and foot, so they fade at its edges. */
+.past-list { width: min(380px, calc(100vw - 32px)); max-height: min(460px, calc(100dvh - 140px)); padding: 6px; overflow: hidden; }
 .past-head { margin: 0; padding: 6px 10px 8px; color: var(--text-3); font-size: 12px; }
-.past-list ul { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
-.past-list li { position: relative; display: flex; align-items: center; border-radius: var(--r-sm); }
+.past-list ul { display: flex; flex-direction: column; gap: 1px; min-height: 0; margin: 0 -6px -6px; padding: 0 6px 6px; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.past-list li { position: relative; flex: none; display: flex; align-items: center; border-radius: var(--r-sm); }
 .past-list li.is-open { background: var(--sel); }
 .past-list li.is-open .past-open span { color: var(--text-2); }
 .past-open {
