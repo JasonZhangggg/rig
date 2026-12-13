@@ -6,11 +6,13 @@ import type { ActionCall } from "./actions";
 import type { AppliedStep, ApplyReply, HelperStep, PreviewReply, Step, Tier, UndoReply } from "./change";
 import type { OpenRevert } from "./protection";
 import type { Identity } from "./view";
+import type { AskContext } from "./askContext";
 import type { DataExport } from "./export";
 import type { DiffRow, HistoryPoint, PC, Upgrade, Game } from "./model";
 import type { Shop } from "./shop";
 import type { GameRequirements } from "./canItRun";
 import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from "./manuals";
+import type { ManualFacts } from "./manualFacts";
 import type { BoardLayoutReply, ReadLayoutRequest } from "./api";
 import type { PCEvent, ProcessUse, Recording, RecordingInfo, RecordingRequest } from "./recordings";
 import type { ProbeSpec } from "./probes";
@@ -18,6 +20,7 @@ import type { PcRead } from "./reads";
 import type { ScreenLook } from "./screen";
 import type { CleanupRead } from "./freeSpace";
 import type { NetworkCheckReply } from "./network";
+import type { DevicesReply } from "./devices";
 import type { ChatStore } from "./chats";
 
 export interface Proposal {
@@ -45,12 +48,15 @@ export interface Proposal {
 /** One command step after the person pressed Apply, and after Undo if they pressed that too. */
 export interface StepOutcome { apply: ApplyReply; undo?: UndoReply }
 
+/** Where an answer came from. `url` is a web page, or a place in Rig that Rig linked itself (manualLink, appLink). */
 export interface Source { label: string; kind: "Manual" | "Maker" | "Your PC" | "Web"; url?: string }
 
 export interface ChatMessage {
   id: string;
   from: "you" | "rig";
   text: string;
+  /** What the person was looking at when they asked, shown as chips over the question. Only on theirs. */
+  context?: AskContext[];
   sources?: Source[];
   steps?: string[];
   /** The steps are done in firmware setup: the app offers a button that restarts into it. */
@@ -221,6 +227,8 @@ export interface RigClient {
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.
    */
   checkNetwork?(machineId: string): Promise<NetworkCheckReply>;
+  /** The devices plugged into the PC, read when My PC's Devices tab opens. Only reads. Only the desktop app and the demo have it. */
+  devices?(machineId: string): Promise<DevicesReply>;
 
   /** The PC's manuals, newest first. */
   manuals(machineId: string): Promise<Manual[]>;
@@ -241,6 +249,12 @@ export interface RigClient {
   boardLayout?(machineId: string, maker: string, model: string): Promise<BoardLayoutReply>;
   /** Has the server read the layout drawing on a page of a found motherboard manual, unless it's read or being read. */
   readBoardLayout?(machineId: string, manualId: string, page: ReadLayoutRequest): Promise<BoardLayoutReply>;
+  /**
+   * Has the person's AI read a found motherboard manual's spec and slot pages for the facts Upgrades and the part pages
+   * quote, each with its page. Null when there's nothing to read or no fact held up; throws when it couldn't read. The
+   * screens keep the answer per manual, so a manual is read once on a device.
+   */
+  manualFacts?(machineId: string, manualId: string): Promise<ManualFacts | null>;
 
   /** A conversation to open the chat with (the demo's example). */
   conversation?(machineId: string): ChatMessage[];

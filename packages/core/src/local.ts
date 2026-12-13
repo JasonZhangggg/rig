@@ -6,6 +6,7 @@
 
 import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from "./manuals";
 import { searchPages } from "./manualSearch";
+import { factsFromManual, type ManualFacts } from "./manualFacts";
 import { describeCall, needsRead, NOT_READ, nowFromUndo, powerSettings, validateCall, type ActionCall, type FixApplied, type FixNow } from "./actions";
 import { SAVER_SETTINGS, type PowerNow } from "./battery";
 import { chargeReadable, chargeReadOf, type ChargeRead } from "./chargeLimit";
@@ -16,7 +17,7 @@ import { emptyAlertState, stepAlerts, USUAL, withAlerts, type AlertState } from 
 import { ApiError, SYNC_SEND_ALL, type BoardLayoutReply, type MachineSync, type ReadLayoutRequest, type SyncReply } from "./api";
 import type { CloudClient } from "./cloud";
 import type { RigAi } from "./ai";
-import { askAi, chatRequest, type AiData } from "./aiData";
+import { askAi, chatRequest, lookUp, type AiData } from "./aiData";
 import { makeExport, type DataExport } from "./export";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type Log, type Range, type RigClient } from "./client";
 import { HistoryWindow } from "./history";
@@ -31,6 +32,7 @@ import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, type PCEve
 import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
+import { cleanDevices, type DevicesReply } from "./devices";
 import { suggestUpgrades } from "./upgrades";
 import { machineWord } from "./machineWord";
 import type { GameRequirements } from "./canItRun";
@@ -66,6 +68,8 @@ export interface HelperLink {
    * Read-only; missing on helpers before the check.
    */
   network?(start: boolean): Promise<NetworkCheckState>;
+  /** The devices plugged in, by kind, with problem codes, USB link speed, Bluetooth battery and HDR (Devices.cs). Read-only; missing on older helpers. */
+  devices?(): Promise<unknown>;
   /** One read the chat asked for: a registry key, CIM instances, or a command or script that checks as a read. Returns what it found as text. Missing on helpers before live reads. */
   read?(req: PcReadSpec): Promise<string>;
   /** Command and native steps: check, preview, apply, undo and read (StepRpc). Missing on helpers before general commands. */
@@ -689,6 +693,15 @@ export class LocalClient implements RigClient {
     return { kind: "done", reading: s.reading };
   }
 
+  async devices(id: string): Promise<DevicesReply> {
+    if (!(await this.isLocal(id))) return { kind: "unsupported", reason: "elsewhere" };
+    if (!this.link.devices) return { kind: "unsupported", reason: "update" };
+    const began = performance.now();
+    const read = cleanDevices(await this.link.devices(), this.o.now());
+    this.o.log("info", `devices: read ${read.devices.length} in ${Math.round(performance.now() - began)} ms`);
+    return { kind: "done", read };
+  }
+
   async measureDrives(id: string) {
     if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to measure its drives.");
     await this.readStorage(this.o.now(), true);
@@ -1189,6 +1202,13 @@ export class LocalClient implements RigClient {
   async readBoardLayout(id: string, mid: string, page: ReadLayoutRequest): Promise<BoardLayoutReply> {
     return this.cloud && (await this.signedIn()) ? this.cloud.readBoardLayout(id, mid, page) : { status: "none" };
   }
+  /** The person's AI reads a board manual's facts here, from its pages kept here or on the account. Throws with no AI. */
+  manualFacts(id: string, mid: string): Promise<ManualFacts | null> {
+    return lookUp(this.o.ai ?? undefined, async (ai) => {
+      const m = (await this.manuals(id)).find((x) => x.id === mid);
+      return m?.indexed ? factsFromManual(ai, m, (n) => this.manualPage(id, mid, n)) : null;
+    });
+  }
 
   // ----- Chat -----
   /** Asks the person's AI. About this PC, it gets the live view and reads the PC right away through the helper. */
@@ -1229,6 +1249,7 @@ export class LocalClient implements RigClient {
       return busy ? { info: busy, created: false } : { info: await this.begin(req), created: true };
     },
     manuals: (id) => this.manuals(id),
+    changes: (id) => this.changes(id),
     searchManuals: (id, q, o) => this.searchManuals(id, q, o),
     manualPage: (id, mid, n) => this.manualPage(id, mid, n),
     here: async () => {

@@ -301,20 +301,20 @@ describe("Past chats from the keyboard", () => {
     press("ArrowDown");
     expect(document.activeElement).toBe(rows()[1]);
     press("End");
-    expect(document.activeElement).toBe(rows()[2]);
+    expect(document.activeElement).toBe(rows()[3]);
     press("ArrowDown");
     expect(document.activeElement).toBe(rows()[0]);
     press("ArrowUp");
-    expect(document.activeElement).toBe(rows()[2]);
+    expect(document.activeElement).toBe(rows()[3]);
     // Tab reaches only the chat in focus and its bin, not every bin in the list.
     const tabbable = list.getAllByRole("button").filter((b) => b.tabIndex === 0);
-    expect(tabbable).toEqual([rows()[2], rows()[2].nextElementSibling]);
+    expect(tabbable).toEqual([rows()[3], rows()[3].nextElementSibling]);
     press("ArrowRight");
-    expect(document.activeElement).toBe(list.getByRole("button", { name: "Delete “Why did my PC restart by itself?”" }));
+    expect(document.activeElement).toBe(list.getByRole("button", { name: "Delete “Windows says a hardware error was corrected. Should I worry?”" }));
     press("ArrowLeft");
-    expect(document.activeElement).toBe(rows()[2]);
+    expect(document.activeElement).toBe(rows()[3]);
     press("Delete");
-    expect(list.getByRole("group", { name: "Delete “Why did my PC restart by itself?”?" })).toBeTruthy();
+    expect(list.getByRole("group", { name: "Delete “Windows says a hardware error was corrected. Should I worry?”?" })).toBeTruthy();
     expect(document.activeElement).toBe(list.getByRole("button", { name: "Keep" }));
   });
 });

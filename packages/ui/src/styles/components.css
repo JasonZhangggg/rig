@@ -233,6 +233,10 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 /* One line per row, 36px: the title, then what it is in grey after it, cut short at the edge. */
 .pal-item { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 10px; border: 0; border-radius: calc(var(--r-menu) - 4px); background: transparent; color: var(--text); text-align: left; cursor: pointer; }
 .pal-item[aria-current="true"] { background: var(--sel); }
+/* A line Rig can ask about, when it's lit, ends in its own Ask Rig button. */
+.pal-row { display: flex; align-items: center; gap: 6px; }
+.pal-row > .pal-item { flex: 1; min-width: 0; }
+.pal-ask { flex: none; }
 /* Moved there with the arrow keys, the line Enter opens wears the focus ring too, inset inside its rounded fill. */
 .pal-body.keyed .pal-item[aria-current="true"] { outline: 2px solid var(--focus); outline-offset: -2px; }
 .pal-ico { width: 20px; height: 20px; flex: none; display: grid; place-items: center; color: var(--text-3); }

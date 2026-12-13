@@ -6,11 +6,12 @@ import {
   AiUnavailable, addressProblem, readingProblem, type AiHost, type AiStatus, type ChatEvent, type ChatRequest, type ClaudeCodeHost,
   type ClaudeCodeRun, type Source,
 } from "@rig/core";
-import { SYSTEM, activityFor, describePC, sourceKind, toMessages, type ChatContext, type ToolSession } from "./chat";
+import { SYSTEM, activityFor, answerSources, describePC, sourceKind, toMessages, type ChatContext, type ToolSession } from "./chat";
 import { SEAL, chatContext } from "./context";
 import { MANUAL_RULES, manualQuestion } from "./manuals";
 import { REQUIREMENTS_RULES, checkRequirements, requirementsSchema, type RequirementsReport } from "./requirements";
 import { READER, layoutQuestion, parseReading } from "./boardLayout";
+import { FACTS_READER, factsQuestion, parseFacts } from "./manualFacts";
 import type { AiDeps, Way } from "./engine";
 import type { RunTools } from "./mcp";
 
@@ -58,8 +59,8 @@ async function ready(host: AiHost): Promise<ClaudeCodeHost> {
 }
 
 /** The conversation as one prompt, with the newest question last. Null when there's no question. */
-export function conversationPrompt(history: ChatRequest["messages"]): string | null {
-  const messages = toMessages(history);
+export function conversationPrompt(history: ChatRequest["messages"], timeZone?: string): string | null {
+  const messages = toMessages(history, timeZone);
   const question = messages.pop();
   if (!question) return null;
   const earlier = messages.map((m) => `${m.role === "user" ? "The person" : "Rig"}: ${m.content as string}`).join("\n\n");
@@ -231,7 +232,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
     async ask(req, onEvent, signal, read) {
       const cc = await ready(host);
       const made = await chatContext(req, deps.data(), deps.now(), read);
-      const prompt = typeof made === "string" ? null : conversationPrompt(req.messages);
+      const prompt = typeof made === "string" ? null : conversationPrompt(req.messages, made.ctx.timeZone);
       if (typeof made === "string" || !prompt) { onEvent({ type: "error", message: typeof made === "string" ? made : "Ask a question first." }); onEvent({ type: "done" }); return; }
       const { ctx, turn } = made;
       const s: ToolSession = {
@@ -261,9 +262,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
       }
       if (problem) onEvent({ type: "error", message: problem });
       else {
-        // Manual pages first: they're the person's own documents.
-        const found = [...s.sources.values(), ...stream.sources.values()].sort((a, b) => Number(b.kind === "Manual") - Number(a.kind === "Manual"));
-        onEvent({ type: "sources", sources: [{ label: `${ctx.view.name}'s readings`, kind: "Your PC" }, ...found.slice(0, 5)] });
+        onEvent({ type: "sources", sources: answerSources(ctx.view.name, [...s.sources.values(), ...stream.sources.values()]) });
       }
       onEvent({ type: "seal", seal: s.tainted ? SEAL.tainted : SEAL.clean });
       onEvent({ type: "done" });
@@ -301,6 +300,11 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
       }, signal ? AbortSignal.any([signal, inTime]) : inTime);
       const reading = parseReading(r.result ?? "");
       return reading && !readingProblem(reading) ? reading : null;
+    },
+
+    async readManualFacts(pages, board, signal) {
+      const r = await runToEnd(await ready(host), { prompt: factsQuestion(pages, board), system: FACTS_READER, builtIn: [] }, signal);
+      return parseFacts(r.result ?? "", pages.map((p) => p.n));
     },
   };
 }

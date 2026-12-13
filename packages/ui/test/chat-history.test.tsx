@@ -61,8 +61,8 @@ describe("Past chats", () => {
     await openAsk(new DemoClient(), false);
     const list = openList();
     expect(list.getByText("Kept on this PC")).toBeTruthy();
-    // The demo's example conversation is on screen; its two older chats follow it.
-    expect(titles(list)).toEqual([expect.stringMatching(/^My screen went black .*…$/), "Is 85° too hot for my graphics card while gaming?", "Why did my PC restart by itself?"]);
+    // The demo's example conversation is on screen; its older chats follow it.
+    expect(titles(list)).toEqual([expect.stringMatching(/^My screen went black .*…$/), "Is 85° too hot for my graphics card while gaming?", "Why did my PC restart by itself?", "Windows says a hardware error was corrected. Should I worry?"]);
     expect(list.getAllByRole("button").find((b) => b.getAttribute("aria-current") === "true")!.textContent).toMatch(/Open now/);
     expect(row(list, /85° too hot/).textContent).toMatch(/Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday/);
   });

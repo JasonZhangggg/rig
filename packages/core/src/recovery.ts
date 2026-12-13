@@ -1,0 +1,176 @@
+// Whether the PC's files and Windows can be recovered: restore points, drive encryption and what a dead drive would
+// cost, as the helper read them (helper/RigHelper/Recovery.cs) beside the backup facts and drive sizes. Only reads, and
+// never a BitLocker recovery key: the helper reports which kinds of key protect a drive and whether Windows saved the
+// recovery key to a Microsoft account, nothing more.
+
+import type { DriveMap, PC } from "./model";
+import type { SafetyRow, SecurityFacts } from "./safety";
+import { machineWord } from "./machineWord";
+
+/** How an encrypted drive unlocks: Win32_EncryptableVolume's key protector types. `recovery-key` is the 48-digit recovery password. */
+export type KeyProtector = "tpm" | "tpm-pin" | "tpm-startup-key" | "tpm-pin-startup-key" | "recovery-key" | "startup-key" | "password" | "certificate" | "account" | "other";
+
+export interface EncryptedVolume {
+  /** "C:". */
+  drive: string;
+  /** paused: encrypted, but its key sits in the clear until protection resumes. */
+  state: "on" | "off" | "paused";
+  /** Missing: Windows didn't say, so Rig can't tell whether there's a recovery key. */
+  protectors?: KeyProtector[];
+  /** True: Windows logged saving the recovery key to a Microsoft account. Anything else is not knowing, since the log is in Windows' own language. */
+  microsoftAccount?: boolean;
+}
+
+export interface RestorePointFacts {
+  /** How many restore points Windows keeps. Missing: couldn't be read. */
+  count?: number;
+  /** When the newest was made, in milliseconds. */
+  newestAt?: number;
+  /** System Protection per fixed drive. Missing: couldn't be read. */
+  drives?: { drive: string; on: boolean }[];
+}
+
+/** Read with the safety facts. Each part is missing when Windows didn't answer. */
+export interface RecoveryFacts {
+  restorePoints?: RestorePointFacts;
+  /** One per volume BitLocker knows. Empty: none can be encrypted. */
+  encryption?: EncryptedVolume[];
+}
+
+export type RecoveryId = "restore" | "encryption" | "drive";
+export type RecoveryRow = Omit<SafetyRow, "id"> & { id: RecoveryId };
+
+const DAY = 864e5;
+const dayWords = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const agoWords = (days: number) => (days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`);
+const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+const letter = (volume: string) => /^[A-Z]:/i.exec(volume)?.[0].toUpperCase();
+
+/** The drive Windows is on, as a letter: from the storage map, or C: when it isn't known. */
+const systemDrive = (drives: DriveMap[] | undefined) => drives?.filter((d) => d.system).flatMap((d) => d.volumes.map(letter)).find(Boolean) ?? "C:";
+
+function restore(r: RestorePointFacts | undefined, sys: string, w: string): Omit<RecoveryRow, "id" | "title"> {
+  const action = "Ask about restore points";
+  if (!r || (r.count == null && r.drives == null)) {
+    return { state: "unknown", line: "Rig couldn't read restore points", why: "Windows didn't say whether it keeps restore points.", action, ask: `How do I check that restore points are on for my ${w}?` };
+  }
+  const on = (r.drives ?? []).filter((d) => d.on).map((d) => d.drive);
+  const sysOn = r.drives?.find((d) => d.drive === sys)?.on;
+  if (sysOn === false) {
+    return {
+      state: "look", chip: "Off", line: `System Protection is off for ${sys}`,
+      why: `Windows makes no restore points for ${sys}, so a bad driver or update can't be rolled back.`,
+      steps: `Open Start, search for Create a restore point, select drive ${sys}, choose Configure, then Turn on system protection.`,
+      action: "Ask what to do", ask: `System Protection is off for ${sys} on my ${w}, so it has no restore points. Should I turn it on, and how much space does it take?`,
+    };
+  }
+  const where = on.length ? `System Protection on for ${list(on)}` : "";
+  if (r.count === 0) {
+    return {
+      state: "look", chip: "None yet", line: `No restore points yet.${where ? ` ${where}` : ""}`,
+      why: "System Protection is on, but Windows has no restore point to go back to yet.",
+      steps: `Open Start, search for Create a restore point, and choose Create.`,
+      action: "Ask what to do", ask: `My ${w} has System Protection on but no restore points. How do I make one?`,
+    };
+  }
+  const newest = r.newestAt != null ? `Newest ${dayWords(r.newestAt)}` : "";
+  const n = r.count ?? 0;
+  return {
+    state: r.count != null ? "ok" : "unknown", line: [newest, where].filter(Boolean).join(". ") || `${n} restore points`,
+    why: r.count != null ? `Windows keeps ${n === 1 ? "1 restore point" : `${n} restore points`}, so a bad driver or update can be rolled back.` : "Windows didn't say how many restore points it keeps.",
+    action, ask: `Are my restore points enough to undo a bad update on my ${w}?`,
+  };
+}
+
+function encryption(vs: EncryptedVolume[] | undefined, w: string): Omit<RecoveryRow, "id" | "title"> {
+  const action = "Ask about encryption";
+  if (!vs) {
+    return { state: "unknown", line: "Rig couldn't read drive encryption", why: "BitLocker didn't answer, so Rig can't say whether your drives are encrypted.", action, ask: `How do I check whether drive encryption is on for my ${w}?` };
+  }
+  const enc = vs.filter((v) => v.state !== "off");
+  const off = vs.filter((v) => v.state === "off").map((v) => v.drive);
+  const offWords = off.length && enc.length ? ` ${list(off)} ${off.length === 1 ? "isn't" : "aren't"} encrypted.` : "";
+  if (!enc.length) {
+    return {
+      state: "none", line: "Off",
+      why: `Your drives aren't encrypted, so anyone who takes one out of this ${w} can read your files. Nothing can lock you out of them either.`,
+      action, ask: `Should I turn on drive encryption on my ${w}?`,
+    };
+  }
+  const paused = enc.find((v) => v.state === "paused");
+  if (paused) {
+    return {
+      state: "look", chip: "Paused", line: `Paused for ${paused.drive}`,
+      why: `${paused.drive} is encrypted, but its key isn't protected until encryption resumes. Windows pauses it for some updates and resumes after a restart.${offWords}`,
+      steps: "Restart. If it stays paused, open Manage BitLocker in Control Panel and choose Resume protection.",
+      action: "Ask what to do", ask: `Drive encryption is paused for ${paused.drive} on my ${w}. Is that safe, and how do I resume it?`,
+    };
+  }
+  const drives = list(enc.map((v) => v.drive));
+  const keyless = enc.find((v) => v.protectors && !v.protectors.includes("recovery-key"));
+  if (keyless) {
+    return {
+      state: "look", chip: "No recovery key", line: `On for ${keyless.drive}, with no recovery key`,
+      why: `If Windows ever asks for the recovery key, after a firmware update or a new part, the files on ${keyless.drive} can't be opened.${offWords}`,
+      steps: "Open Manage BitLocker in Control Panel, choose Back up your recovery key, and save it to your Microsoft account.",
+      action: "Ask what to do", ask: `Drive ${keyless.drive} on my ${w} is encrypted with no recovery key. How do I add one safely?`,
+    };
+  }
+  const unread = enc.filter((v) => !v.protectors).map((v) => v.drive);
+  if (unread.length) {
+    return {
+      state: "unknown", line: `On for ${drives}. Rig couldn't tell whether ${unread.length === 1 ? "it has a recovery key" : `${list(unread)} have recovery keys`}.`,
+      why: `Windows didn't say how ${list(unread)} ${unread.length === 1 ? "unlocks" : "unlock"}. Make sure you know where the recovery key is before a firmware update.${offWords}`,
+      action, ask: `Drive encryption is on for ${drives} on my ${w}. How do I check that I have the recovery key?`,
+    };
+  }
+  const saved = enc.every((v) => v.microsoftAccount === true);
+  const keys = enc.length === 1 ? "The recovery key is" : "The recovery keys are";
+  return {
+    state: "ok", line: saved ? `On for ${drives}. ${keys} saved to your Microsoft account.` : `On for ${drives}. Rig couldn't tell where the recovery key is kept.`,
+    why: `Anyone who takes a drive out can't read it.${saved ? " If Windows asks for the key, sign in at account.microsoft.com/devices/recoverykey." : " Make sure you know where the recovery key is before a firmware update."}${offWords}`,
+    action, ask: `Drive encryption is on for ${drives} on my ${w}. What should I know before a firmware update?`,
+  };
+}
+
+function deadDrive(s: SecurityFacts | undefined, drives: DriveMap[] | undefined, now: number, w: string): Omit<RecoveryRow, "id" | "title"> {
+  const action = "Ask about it";
+  const inside = (drives ?? []).filter((d) => !d.external && d.volumes.some(letter));
+  if (!inside.length) {
+    return { state: "unknown", line: "Rig hasn't measured the drives yet", why: "Rig needs the drive sizes to say what a failed drive would cost.", action, ask: `If a drive in my ${w} died, what would I lose?` };
+  }
+  const files = inside.every((d) => d.fills.some((f) => f.kind === "files"));
+  const sizes = inside.map((d) => ({ drive: letter(d.volumes.find(letter)!)!, gb: Math.round(files ? d.fills.filter((f) => f.kind === "files").reduce((a, f) => a + f.gb, 0) : d.usedGb ?? 0) })).filter((d) => d.gb > 0);
+  if (!sizes.length) {
+    return { state: "ok", line: "No files on the drives", why: "Windows, apps and games can be put back.", action, ask: `If a drive in my ${w} died, what would I lose?` };
+  }
+  const [first, ...rest] = sizes;
+  const line = `${first.gb.toLocaleString("en-US")} GB ${files ? "of your files" : "used"} on ${first.drive}${rest.length ? ` and ${list(rest.map((d) => `${d.gb.toLocaleString("en-US")} GB on ${d.drive}`))}` : ""}`;
+  const b = s?.backup;
+  const kept: string[] = [];
+  if (b?.oneDrive?.length) kept.push(`OneDrive keeps ${list(b.oneDrive)}, so those come back too.`);
+  if (b?.fileHistoryAt != null) kept.push(`File History copied your files ${agoWords(Math.max(0, Math.floor((now - b.fileHistoryAt) / DAY)))}, so you'd lose only what changed since.`);
+  const ask = `If a drive in my ${w} died, what would I lose? It has ${line}.`;
+  if (!kept.length) {
+    if (!b || (b.oneDrive == null && b.fileHistoryAt == null)) {
+      return { state: "unknown", line, why: "Windows, apps and games can be put back. Rig couldn't read your backup, so it can't say whether your files would be.", action, ask };
+    }
+    return { state: "none", line, why: "Windows, apps and games can be put back, but nothing Rig saw keeps a copy of your files, so they'd be gone.", action, ask };
+  }
+  const other = b?.oneDrive?.length && b.fileHistoryAt == null ? " Other files would be gone." : "";
+  return { state: "ok", line, why: `Windows, apps and games can be put back. ${kept.join(" ")}${other}`, action, ask };
+}
+
+const TITLES: Record<RecoveryId, string> = { restore: "Restore points", encryption: "Drive encryption", drive: "If a drive died" };
+
+/** Restore points, drive encryption and what a dead drive would cost, in order. With nothing read, all three say so. */
+export function recoveryRows(s: SecurityFacts | undefined, drives: DriveMap[] | undefined, now = Date.now(), kind?: PC["kind"]): RecoveryRow[] {
+  const w = machineWord(kind);
+  const r = s?.recovery;
+  const rows: [RecoveryId, Omit<RecoveryRow, "id" | "title">][] = [
+    ["restore", restore(r?.restorePoints, systemDrive(drives), w)],
+    ["encryption", encryption(r?.encryption, w)],
+    ["drive", deadDrive(s, drives, now, w)],
+  ];
+  return rows.map(([id, c]) => ({ id, title: TITLES[id], ...c }));
+}

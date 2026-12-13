@@ -1,7 +1,7 @@
 // Rig's AI as a client uses it: createRigAi with the person's key (a pretend Claude), over one PC kept in memory.
 import {
-  buildPC, type AiData, type AiHost, type AiMode, type ChatEvent, type ChatMessage, type ChatRequest, type Manual, type ManualPage, type PcRead, type PcReadResult,
-  type Recording, type RecordingInfo,
+  buildPC, type AiData, type AiHost, type AiMode, type Change, type ChatEvent, type ChatMessage, type ChatRequest, type Manual, type ManualPage, type PcRead, type PcReadResult,
+  type PCEvent, type Recording, type RecordingInfo,
 } from "@rig/core";
 import { SimulatedLink, fixtures } from "@rig/core/demo";
 import type { AnthropicClient } from "../src/apiKey";
@@ -30,12 +30,13 @@ export type ReadManual = { manual: Manual; pages: ManualPage[] };
  * Rig's data for one PC, kept in memory. A recording the AI starts waits for the PC, like one filed from the website.
  * Manual search finds the pages that hold every word asked for.
  */
-export function memoryData(pc: Awaited<ReturnType<typeof atlas>>, recordings: Recording[] = [], manuals: ReadManual[] = []): AiData {
+export function memoryData(pc: Awaited<ReturnType<typeof atlas>>, recordings: Recording[] = [], manuals: ReadManual[] = [], more: { events?: PCEvent[]; changes?: Change[] } = {}): AiData {
   const recs = [...recordings];
   const mine = (id: string) => id === pc.view.id;
   return {
     machine: async (id) => (mine(id) ? pc : null),
-    events: async () => [],
+    events: async (id) => (mine(id) ? more.events ?? [] : []),
+    changes: async (id) => (mine(id) ? more.changes ?? [] : []),
     recordings: async (id) => (mine(id) ? recs.map(({ samples: _s, events: _e, ...info }) => info) : []),
     recording: async (id, rid) => (mine(id) ? recs.find((r) => r.id === rid) ?? null : null),
     async record(id, req) {
@@ -69,10 +70,10 @@ export function anthropic(rounds: FakeRound[], models: () => Promise<unknown> = 
 }
 
 /** Asks with the person's own key, from the Rig app on the PC (`live`) or from the website (`web`). */
-export async function chatSetup(rounds: FakeRound[], o: { reply?: (r: PcRead) => PcReadResult; recordings?: Recording[]; manuals?: ReadManual[]; deps?: Partial<AiDeps> } = {}) {
+export async function chatSetup(rounds: FakeRound[], o: { reply?: (r: PcRead) => PcReadResult; recordings?: Recording[]; manuals?: ReadManual[]; events?: PCEvent[]; changes?: Change[]; deps?: Partial<AiDeps> } = {}) {
   const fake = anthropic(rounds);
   const pc = await atlas();
-  const data = memoryData(pc, o.recordings, o.manuals);
+  const data = memoryData(pc, o.recordings, o.manuals, { events: o.events, changes: o.changes });
   const ai = createRigAi(host(), { data: () => data, now: () => new Date(), anthropic: () => fake.client, ...o.deps });
   const machineId = pc.view.id;
   /** Each batch of reads the PC was asked for. */
