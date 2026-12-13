@@ -201,6 +201,17 @@ export function recipeDoes(step: RecipeStep): string {
 const word = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 
 /**
+ * What an unset value means. A policy that isn't set leaves the choice to the program's own setting (Edge's for a policy
+ * under Microsoft\Edge, Windows' for the rest), so "Not set" there would hide that the program still does what its
+ * own setting says. A plain registry value that's missing is only "Not set": Rig doesn't know the default.
+ */
+function unsetWords(recipe: Recipe): string {
+  const [policy] = recipe.policy ?? [];
+  if (!policy) return "Not set";
+  return /^Microsoft\\Edge(\\|$)/i.test(policy.key) ? "Edge's own setting" : "Windows' own setting";
+}
+
+/**
  * A recipe that sets one value, as a person reads it: the setting's name, what it is now in the recipe's own words,
  * and what it becomes. `read` is the value the helper read (null when it isn't set); leave it out before Rig has read.
  * Null for a recipe that sets more than one value or a service, which its card shows in full.
@@ -214,7 +225,7 @@ export function recipeSetting(step: RecipeStep, read?: string | null): { name: s
   if (given === undefined || (v.from === undefined && !v.value)) return null;
   const after = typeof given === "number" ? String(given) : word(given);
   const back = v.value && Object.entries(v.value).find(([, w]) => String(w) === read)?.[0];
-  const now = read === undefined ? undefined : read === null ? "Not set" : back ? word(back) : read;
+  const now = read === undefined ? undefined : read === null ? unsetWords(recipe) : back ? word(back) : read;
   return { name: recipe.title, now, after, turn: given === "on" || given === "off" ? given : undefined };
 }
 
