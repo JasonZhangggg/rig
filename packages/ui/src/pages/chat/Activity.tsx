@@ -38,6 +38,15 @@ export function Thinking({ id }: { id: string }) {
   return <p className="thinking"><span className="shimmer">Thinking</span><Seconds s={s} /></p>;
 }
 
+/** How long Rig worked, in words: "12s", "1m 5s". */
+function workedFor(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s < 1) return "under a second";
+  if (s < 60) return `${s}s`;
+  return s % 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s / 60}m`;
+}
+const stepCount = (n: number) => `${n} ${n === 1 ? "step" : "steps"}`;
+
 /** Steps kept in view while Rig works before it has written anything: the newest few. */
 const SHOWN = 5;
 /** How long those steps take to fold away once the answer starts (activity-fold in chat.css). */
@@ -45,9 +54,10 @@ const FOLD_MS = 220;
 
 /**
  * What Rig is doing while it answers, one plain line per step, and afterwards a short record of what it did, folded
- * away at the answer's top. `written` is how much of the answer there is so far.
+ * away at the answer's top. `written` is how much of the answer there is so far; `worked` how long Rig took, once
+ * it's done, where it was kept.
  */
-export function Activity({ id, steps, live, written }: { id: string; steps?: ActivityStep[]; live: boolean; written: number }) {
+export function Activity({ id, steps, live, written, worked }: { id: string; steps?: ActivityStep[]; live: boolean; written: number; worked?: number }) {
   const working = live && !written && !!steps?.length;
   // The clock runs until the first words: after that the answer itself shows Rig is on it.
   const seconds = useElapsed(id, live && !written);
@@ -68,8 +78,9 @@ export function Activity({ id, steps, live, written }: { id: string; steps?: Act
   const busy = live && newest.at >= written;
   // Keyed by each step's place in the whole answer, so only a step that just came mounts (and fades in), even once
   // the oldest have scrolled out of the newest few.
+  // While steps still come, the line to each new one draws down to it (chat.css).
   const list = (shown: ActivityStep[], label?: string) => (
-    <ol className="activity-list" aria-label={label}>
+    <ol className={`activity-list${busy ? " live" : ""}`} aria-label={label}>
       {shown.map((s) => {
         const now = busy && s === newest;
         return (
@@ -90,7 +101,7 @@ export function Activity({ id, steps, live, written }: { id: string; steps?: Act
     <>
     <details className="activity record">
       <summary>
-        {busy ? <><Spin /><span className="shimmer">{newest.text}</span></> : <span>What Rig did ({kept.length})</span>}
+        {busy ? <><Spin /><span className="shimmer">{newest.text}</span></> : <span>{worked == null ? `What Rig did: ${stepCount(kept.length)}` : `Worked for ${workedFor(worked)}, ${stepCount(kept.length)}`}</span>}
         <svg className="activity-chev" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </summary>
       {list(busy ? steps : kept)}

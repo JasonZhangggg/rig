@@ -54,6 +54,15 @@ export function answerBlocks(text: string): Block[] {
   return blocks;
 }
 
+/** A line without its **bold**, *emphasis* and `code` marks. */
+const unmarked = (s: string) => s.replace(/\*\*|`/g, "").replace(/(^|[^\w*])\*(?=\S)([^*]*?\S)\*(?![\w*])/g, "$1$2");
+
+/** An answer as plain text, to copy: its paragraphs and lists as they read, without the marks. */
+export function plainAnswer(text: string): string {
+  return answerBlocks(text).map((b) => b.kind === "p" ? unmarked(b.text)
+    : b.items.map((it, k) => `${b.kind === "ul" ? "-" : `${(b.start ?? 1) + k}.`} ${unmarked(it)}`).join("\n")).join("\n\n");
+}
+
 /** Turns the words of a line into what's drawn for them, such as header names that show on the board. */
 type Linker = (text: string) => ReactNode;
 

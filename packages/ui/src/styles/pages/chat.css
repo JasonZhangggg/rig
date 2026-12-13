@@ -87,6 +87,14 @@
 .msg.claude .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; font-size: var(--fs); line-height: 1.6; }
 .msg.error .body > p { color: var(--warn); }
 .msg-retry { display: flex; margin-top: -4px; }
+/* Copy under a finished answer: a quiet icon, faint until the answer is pointed at or in focus, except on the newest. */
+.msg-acts { display: flex; margin: -6px 0 -4px -7px; }
+.btn.msg-copy { width: 28px; min-width: 28px; height: 28px; padding: 0; justify-content: center; color: var(--text-3); transition: opacity 150ms var(--ease-out), color 120ms ease, background-color 120ms ease; }
+.btn.msg-copy[data-said="failed"] { width: auto; padding: 0 8px; }
+@media (hover: hover) and (pointer: fine) {
+  .msg.claude:not(.is-last, :hover, :focus-within) .msg-copy:not([data-said]) { opacity: .4; }
+}
+@media (max-width: 760px) { .btn.msg-copy { width: 40px; min-width: 40px; height: 40px; } .msg-acts { margin: -10px 0 -8px -13px; } }
 .msg-retry .btn { gap: 6px; }
 /* Before Rig has a step or a word: one quiet line, the same size and grey as its steps. */
 .thinking { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 5px 0; font-size: 13px; line-height: 1.45; animation: card-swap 200ms var(--ease-out); }
@@ -281,7 +289,12 @@
 /* What Rig is doing while it answers, and afterwards the record of it, folded at the top of the answer. */
 .activity { color: var(--text-3); font-size: 13px; line-height: 1.45; }
 .activity-list { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
-.activity-list li { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+.activity-list li { position: relative; display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+/* A hairline joins each step's mark to the next, like a timeline: from under this mark to over the next one, across
+   the list's 7px gap. While Rig works, the line to a step that just came draws down to it. */
+.activity-list li:not(:last-child)::after { content: ""; position: absolute; left: 6.5px; top: 19px; bottom: -6px; width: 1px; background: var(--line); transform-origin: top; }
+.activity-list.live li:not(:last-child)::after { animation: activity-line 240ms var(--ease-out); }
+@keyframes activity-line { from { transform: scaleY(0); } }
 .activity-list li > span { min-width: 0; overflow-wrap: anywhere; }
 .activity-list li.now { color: var(--text); }
 .activity-mark { flex: none; width: 14px; height: 14px; margin-top: 2px; }
@@ -295,7 +308,7 @@
 .activity.record { margin-bottom: -4px; }
 .activity.record summary {
   display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: -4px -8px; padding: 4px 8px; border-radius: var(--r-sm);
-  color: var(--text-2); font-weight: 500; list-style: none; cursor: pointer; user-select: none;
+  color: var(--text-2); font-weight: 500; font-variant-numeric: tabular-nums; list-style: none; cursor: pointer; user-select: none;
 }
 .activity.record summary::-webkit-details-marker { display: none; }
 .activity.record summary > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -314,7 +327,7 @@
 .activity.record::details-content { block-size: 0; overflow: clip; transition: block-size 200ms var(--ease-out), content-visibility 200ms allow-discrete; }
 .activity.record[open]::details-content { block-size: auto; }
 @media (prefers-reduced-motion: reduce) {
-  .activity-spin, .activity.working li, .activity.working .activity-mark, .activity-fold { animation: none; }
+  .activity-spin, .activity.working li, .activity.working .activity-mark, .activity-fold, .activity-list.live li:not(:last-child)::after { animation: none; }
   .activity-chev { transition: none; }
 }
 

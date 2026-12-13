@@ -72,6 +72,8 @@ export interface ChatMessage {
   script?: { probe: ProbeSpec; status: "waiting" | "approved" | "declined"; error?: string };
   /** What Rig did while it answered, in order, like "Reading Intel's support page". The newest is going on while it's pending. */
   activity?: ActivityStep[];
+  /** How long Rig worked on this answer, in milliseconds, from the question going out to the end. Older answers have none. */
+  worked?: number;
   pending?: boolean;
   error?: boolean;
   /**
