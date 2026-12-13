@@ -26,8 +26,10 @@ export interface BoardScene {
   hover(ids: string[]): void;
   /** Back to the whole board. */
   reset(): void;
-  /** Marks slots in use (a filled frame) and free (an outline). Slots left out get no mark. */
-  setUsage(states: Record<string, "used" | "free">): void;
+  /** Marks slots in use (a filled frame), in use below full speed (filled in the heat color) and free (an outline). Slots left out get no mark. */
+  setUsage(states: Record<string, "used" | "free" | "slow">): void;
+  /** Warms heatsinks and the socket by how near each runs to its limit, 0 (cool, no tint) to 1. Items left out cool off. */
+  setHeat(spots: { items: string[]; level: number }[]): void;
   dispose(): void;
   /** Triangles and draw calls in the last frame, for the size and speed checks. */
   stats(): { triangles: number; calls: number; ms: number; frames: number };
@@ -98,6 +100,8 @@ export function createBoardScene(
     intro?: boolean;
     /** Name a few landmarks (socket, memory, power) while nothing is picked. Off where pointing at a part says what it is. */
     landmarks?: boolean;
+    /** The app's heat color: what a part near its limit warms to, and the mark on a slot running below full speed. */
+    hot?: string;
   } = {},
 ): BoardScene {
   const accent = new THREE.Color(opts.accent ?? "#8A8F98");
@@ -186,6 +190,19 @@ export function createBoardScene(
   table.setTones(opts.table);
   root.add(table.mesh);
 
+  // The socket and heatsinks warm on their own, so each takes materials no other part of the board shares.
+  const warmable = (n: BoardNode) => n.item.kind === "socket" || n.item.kind === "heatsink" || n.item.kind === "chipset";
+  for (const n of built.nodes) {
+    if (!warmable(n)) continue;
+    const own = new Map<THREE.Material, THREE.Material>();
+    n.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || Array.isArray(o.material)) return;
+      const m = o.material as THREE.Material;
+      if (!own.has(m)) own.set(m, m.clone());
+      o.material = own.get(m)!;
+    });
+  }
+
   // Everything the dimming touches, with its own color to come back to
   const nodes = built.nodes;
   const baseColor = new Map<THREE.Material, THREE.Color>();
@@ -236,7 +253,8 @@ export function createBoardScene(
   }
 
   function makeHalo(n: BoardNode, opacity: number) {
-    const w = n.item.w / 100, h = n.item.h / 100, pad = Math.max(0.035, Math.min(w, h) * 0.25);
+    const w = n.item.w / 100, h = n.item.h / 100;
+    const pad = Math.max(0.035, Math.min(w, h) * 0.25);
     const m = new THREE.MeshBasicMaterial({ map: glowTex(), color: accent, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
     const halo = new THREE.Mesh(new THREE.PlaneGeometry((w + pad * 2) * 1.4, (h + pad * 2) * 1.4), m);
     halo.position.z = 0.0015;
@@ -260,7 +278,8 @@ export function createBoardScene(
     path.lineTo(x, y + r); path.quadraticCurveTo(x, y, x + r, y);
     return path;
   };
-  function setUsage(states: Record<string, "used" | "free">) {
+  const SLOW = new THREE.Color(opts.hot ?? "#d9822b");
+  function setUsage(states: Record<string, "used" | "free" | "slow">) {
     const key = Object.keys(states).sort().map((k) => `${k}=${states[k]}`).join("|");
     if (key === usageKey) return;
     usageKey = key;
@@ -269,14 +288,14 @@ export function createBoardScene(
     for (const n of nodes) {
       const state = states[n.item.id];
       if (!state) continue;
-      const used = state === "used", pad = 0.012, t = used ? 0.011 : 0.007, r = 0.014;
+      const used = state !== "free", pad = 0.012, t = used ? 0.011 : 0.007, r = 0.014;
       const w = n.item.w / 100 + pad * 2, h = n.item.h / 100 + pad * 2;
       const frame = rounded(w, h, r) as THREE.Shape;
       frame.holes.push(rounded(w - t * 2, h - t * 2, r - t, new THREE.Path()));
       const parts: [THREE.Shape, number][] = [[frame, used ? 1 : 0.45]];
       if (used) parts.push([rounded(w - t * 2, h - t * 2, r - t) as THREE.Shape, 0.55]);
       for (const [shape, opacity] of parts) {
-        const m = new THREE.Mesh(new THREE.ShapeGeometry(shape, 6), new THREE.MeshBasicMaterial({ color: used ? USED : 0xffffff, transparent: true, opacity, depthWrite: false, toneMapped: false }));
+        const m = new THREE.Mesh(new THREE.ShapeGeometry(shape, 6), new THREE.MeshBasicMaterial({ color: state === "slow" ? SLOW : used ? USED : 0xffffff, transparent: true, opacity, depthWrite: false, toneMapped: false }));
         m.position.z = n.top + 0.002;
         m.renderOrder = 2;
         n.group.add(m);
@@ -286,17 +305,53 @@ export function createBoardScene(
     invalidate();
   }
 
+  // ---------- heat ----------
+  // Cool parts look as they are. A part past about 60% of its limit takes on a warm glow that deepens toward its limit,
+  // in eighths, so readings that wobble a degree don't draw the board again.
+  const hot = new THREE.Color(opts.hot ?? "#d9822b");
+  let heatKey = "";
+  let heatLevels = new Map<string, number>();
+  let lit = new Set<BoardNode>();
+  function setHeat(spots: { items: string[]; level: number }[]) {
+    const level = new Map<string, number>();
+    for (const s of spots) for (const id of s.items) level.set(id, Math.round(Math.min(1, Math.max(0, s.level)) * 8) / 8);
+    const key = [...level].filter(([, k]) => k > 0).map(([id, k]) => `${id}=${k}`).sort().join("|");
+    if (key === heatKey) return;
+    heatKey = key;
+    heatLevels = level;
+    for (const n of nodes) if (warmable(n)) paint(n);
+    invalidate();
+  }
+  // A warmable part's own color: the accent while it's pointed at (a glow beside a tall part hides under its body, and
+  // one over its metal washes out), else its warmth, else as it was made.
+  function paint(n: BoardNode) {
+    const k = heatLevels.get(n.item.id) ?? 0;
+    for (const mat of nodeMats.get(n) ?? []) {
+      if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
+      const was = (mat.userData.unheated ??= { color: mat.emissive.clone(), i: mat.emissiveIntensity }) as { color: THREE.Color; i: number };
+      if (lit.has(n)) { mat.emissive.copy(accent); mat.emissiveIntensity = 0.55; }
+      else if (k > 0) { mat.emissive.copy(hot); mat.emissiveIntensity = 0.06 + 0.42 * k; }
+      else { mat.emissive.copy(was.color); mat.emissiveIntensity = was.i; }
+    }
+  }
+
   // ---------- hover ----------
   // A softer glow than a pick, and the pin under the pointer stands up a little.
   let hoverHalos: THREE.Mesh[] = [], hoverKey = "";
   let hoverPin: PinAt | null = null;
-  function freeMesh(h: THREE.Mesh) { h.removeFromParent(); h.geometry.dispose(); (h.material as THREE.Material).dispose(); }
+  function freeMesh(h: THREE.Mesh) {
+    h.removeFromParent();
+    h.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
+  }
   function hover(ids: string[]) {
     const key = ids.join("|");
     if (key === hoverKey) return;
     hoverKey = key;
     hoverHalos.forEach(freeMesh);
     hoverHalos = nodes.filter((n) => ids.includes(n.item.id) && !focus.includes(n)).map((n) => makeHalo(n, 0.55));
+    const was = lit;
+    lit = new Set(nodes.filter((n) => warmable(n) && ids.includes(n.item.id)));
+    for (const n of new Set([...was, ...lit])) paint(n);
     invalidate();
   }
   function hoverPinAt(pin: PinAt | null) {
@@ -881,6 +936,7 @@ export function createBoardScene(
     highlight,
     hover,
     setUsage,
+    setHeat,
     setCables,
     hoverCable,
     focusCable,

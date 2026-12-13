@@ -21,7 +21,7 @@ vi.mock("../src/boardScene", async (real) => ({
     board.point = opts.onHover ?? null;
     const rec = (name: string) => (arg?: unknown) => { board.calls.push([name, arg]); };
     return {
-      highlight: rec("highlight"), hover: rec("hover"), reset: rec("reset"), setUsage: rec("setUsage"), dispose: rec("dispose"), stats: () => ({ frames: 0 }),
+      highlight: rec("highlight"), hover: rec("hover"), reset: rec("reset"), setUsage: rec("setUsage"), setHeat: rec("setHeat"), dispose: rec("dispose"), stats: () => ({ frames: 0 }),
       setCables: rec("setCables"), hoverCable: rec("hoverCable"), focusCable: rec("focusCable"),
     };
   },
@@ -48,13 +48,18 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-type DemoPCs = { pcs: Record<string, { inv: { board: { manufacturer: string; product: string } } }> };
+type Inv = { board: { manufacturer: string; product: string }; memory: { modules: { speedMhz?: number; slot?: string }[] } };
+type DemoPCs = { pcs: Record<string, { inv: Inv }> };
 
-/** Opens the board on My PC. With `named`, the board as Windows names it on another PC: maker and product. */
-async function openBoard(named?: { manufacturer: string; product: string }) {
+/**
+ * Opens the board on My PC. With `named`, the board as Windows names it on another PC: maker and product. With `tweak`,
+ * a change to what this PC's Windows reports first.
+ */
+async function openBoard(named?: { manufacturer: string; product: string }, tweak?: (inv: Inv) => void) {
   location.hash = "pc";
   const client = new DemoClient();
   if (named) Object.assign((client as unknown as DemoPCs).pcs["demo-atlas"].inv.board, named);
+  tweak?.((client as unknown as DemoPCs).pcs["demo-atlas"].inv);
   render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }));
   await screen.findByRole("tab", { name: "Slots" });
@@ -136,6 +141,68 @@ describe("The motherboard on My PC", () => {
     expect(group("Memory").classList.contains("is-lit")).toBe(true);
     act(() => board.point!(null));
     expect(document.querySelector(".board-tip")).toBeNull();
+  });
+
+  it("shows where the board runs warm, each spot lighting its heatsink, which warms on the board as it nears its limit", async () => {
+    await openBoard();
+    const heat = group("Heat");
+    const cells = within(heat).getAllByRole("button");
+    expect(cells.map((c) => c.textContent!.replace(/\d+/, "N"))).toEqual(["Socket N°", "Power N°", "Chipset N°"]);
+    expect(cells[1].getAttribute("aria-label")).toMatch(/^Power delivery: \d+°C, (well within its limit|warm, within its limit|near its limit)\. Show on the board$/);
+    fireEvent.pointerEnter(cells[1], { pointerType: "mouse" });
+    expect(board.calls.at(-1)).toEqual(["hover", ["vrm-top", "vrm-left"]]);
+    expect(document.querySelector(".tip")!.textContent).toMatch(/^Power delivery(Well within its limit|Warm, within its limit|Near its limit)$/);
+    fireEvent.click(cells[1]);
+    expect(board.calls.at(-1)).toEqual(["highlight", { id: "vrm-top" }]);
+    const warm = board.calls.filter(([n]) => n === "setHeat").at(-1)?.[1] as { items: string[]; level: number }[];
+    expect(warm.map((w) => w.items)).toEqual([["socket"], ["vrm-top", "vrm-left"], ["chipset"]]);
+    for (const w of warm) expect(w.level).toBeGreaterThanOrEqual(0);
+    // The heatsink's card on the board says how warm it is now.
+    act(() => board.point!({ id: "vrm-left", x: 100, y: 100 }));
+    expect(document.querySelector(".board-tip")!.textContent).toMatch(/^Power heatsink\d+°C now$/);
+  });
+
+  it("gives the board's heat in the unit picked", async () => {
+    localStorage.setItem("rig.tempUnit", "f");
+    await openBoard();
+    const cells = within(group("Heat")).getAllByRole("button");
+    expect(cells[1].getAttribute("aria-label")).toMatch(/^Power delivery: \d+°F, /);
+    // °F figures for board heat run past 100; the Celsius number would stay under it.
+    expect(Number(/(\d+)°/.exec(cells[1].textContent!)![1])).toBeGreaterThan(100);
+    act(() => board.point!({ id: "vrm-left", x: 100, y: 100 }));
+    expect(document.querySelector(".board-tip")!.textContent).toMatch(/^Power heatsink\d+°F now$/);
+  });
+
+  it("says when memory runs below its kit's speed, and marks its slots on the board and in the list", async () => {
+    await openBoard(undefined, (inv) => { inv.memory = { ...inv.memory, modules: inv.memory.modules.map((m) => ({ ...m, speedMhz: 4800 })) }; });
+    const memory = group("Memory");
+    const said = within(memory).getByText(/^Runs at 4800 MT\/s\./).closest("li")!;
+    expect(said.textContent).toBe("Runs at 4800 MT/s. This kit is made for 6000 MT/s. Turning on EXPO in the BIOS lets it run at full speed.");
+    fireEvent.pointerEnter(said);
+    expect(board.calls.at(-1)).toEqual(["hover", ["dimm-1", "dimm-3"]]);
+    expect(within(memory).getByRole("button", { name: /^Memory slot A2 \(A2\)/ }).classList.contains("is-slow")).toBe(true);
+    expect(within(memory).getByRole("button", { name: /^Memory slot A1 \(A1\)/ }).classList.contains("is-slow")).toBe(false);
+    const marks = board.calls.filter(([n]) => n === "setUsage").at(-1)?.[1] as Record<string, string>;
+    expect(marks).toMatchObject({ "dimm-0": "free", "dimm-1": "slow", "dimm-2": "free", "dimm-3": "slow" });
+    expect(document.querySelector(".bu-legend")?.textContent).toBe("In useFreeRig can't seeBelow full speed");
+    act(() => board.point!({ id: "dimm-1", x: 100, y: 100 }));
+    expect(document.querySelector(".board-tip")!.textContent).toContain("Runs at 4800 MT/s");
+  });
+
+  it("says how fast each slot is wired and what it shares, in its card on the board and in the list", async () => {
+    await openBoard();
+    act(() => board.point!({ id: "pcie1", x: 100, y: 100 }));
+    expect(document.querySelector(".board-tip-spec")?.textContent).toBe("PCIe 4.0 x16, from the processor");
+    act(() => board.point!({ id: "m2-3", x: 100, y: 100 }));
+    expect([...document.querySelectorAll(".board-tip-spec")].map((e) => e.textContent)).toEqual(["PCIe 4.0 x4, from the chipset", "With something in both, M2_3 and PCI_E2 each run at x2."]);
+    act(() => board.point!(null));
+    const m23 = within(group("M.2 drives")).getByRole("button", { name: /\(M2_3\): free/ });
+    fireEvent.pointerEnter(m23, { pointerType: "mouse" });
+    expect(document.querySelector(".tip")!.textContent).toBe("M.2 slot (chipset)SpeedPCIe 4.0 x4, from the chipsetFree. With something in both, M2_3 and PCI_E2 each run at x2.");
+    // A slot Rig knows nothing more about keeps its short card.
+    fireEvent.pointerLeave(m23, { pointerType: "mouse" });
+    fireEvent.focus(within(group("Memory")).getByRole("button", { name: /^Memory slot A1 \(A1\): free/ }));
+    expect(document.querySelector(".tip")!.textContent).toBe("Memory slot A1Free");
   });
 
   it("names the pin under the pointer on a header", async () => {
