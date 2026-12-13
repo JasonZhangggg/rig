@@ -1,7 +1,7 @@
 // The Windows settings page: every one of Rig's recipes, grouped, with what each is set to now. The page only shows;
 // a change goes through the same card the chat shows. One read-only script reads every value at once.
 
-import type { Command, HelperStep } from "./change";
+import { CLEAR_TEMP_WORDS, type Command, type HelperStep } from "./change";
 import type { Change } from "./client";
 import { RECIPES, RECIPE_SETS, STORE_APPS, appCommand, recipeCommand, recipeCaution, recipeMisfit, type Recipe, type RecipeGroup, type RecipeSet, type RecipeStep, type StoreApp } from "./shorthand";
 
@@ -256,3 +256,11 @@ export function copiedSet(from: { id: string; name: string }, changes: Change[])
 
 /** What Changes says a set's change was for, so the page can find them again to undo the whole set. */
 export const setWhy = (set: RecipeSet) => `You chose “${set.title}” on the Windows settings page.`;
+
+/** Rig's temp files cleaner, on the same page: the step, and whether a search finds it. */
+export const CLEAR_TEMP_STEP: HelperStep = { kind: "native", op: { name: "clearTemp" } };
+export function clearTempShown(search: string): boolean {
+  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const said = `${CLEAR_TEMP_WORDS.title} ${CLEAR_TEMP_WORDS.does} temporary clean up clear junk free space delete`.toLowerCase();
+  return words.every((w) => said.includes(w));
+}

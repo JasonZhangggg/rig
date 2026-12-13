@@ -126,6 +126,40 @@ describe("Windows settings", () => {
     expect(rowOf("Microsoft Clipchamp").queryByRole("button", { name: /Remove/ })).toBeNull();
   });
 
+  it("offers to clear temp files with how much would go first, the strongest check, and no undo", async () => {
+    fast();
+    const client = await show();
+    const clean = group("Clean up");
+    const row = rowOf("Your temp files");
+    expect(row.getByText("No undo")).toBeTruthy();
+    expect(clean.getByText(/haven't changed since before yesterday/)).toBeTruthy();
+    const before = changesOf(client).length;
+    fireEvent.click(row.getByRole("button", { name: "Review: Your temp files" }));
+    const card = within(screen.getByRole("group", { name: "Clear your temp files" }));
+    expect(await card.findByText(/2\.31 GB in 4,812 files from before/)).toBeTruthy();
+    expect(card.getByText("This deletes files, and Rig can't bring them back.")).toBeTruthy();
+    expect(card.getByText("No. Deleted files can't come back.")).toBeTruthy();
+    const typeIt = await card.findByLabelText(/to turn on Apply/);
+    const word = card.getByText(/to turn on Apply/).querySelector("b")!.textContent!;
+    const apply = card.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    fireEvent.change(typeIt, { target: { value: word } });
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    fireEvent.click(apply);
+    await waitFor(() => expect(changesOf(client)).toHaveLength(before + 1));
+    expect(await card.findByText(/Rig cleared your temp files\. Left now: Under 1 MB in 6 files/)).toBeTruthy();
+    expect(card.queryByRole("button", { name: /^Undo/ })).toBeNull();
+  });
+
+  it("finds the temp files cleaner by searching, and hides it for other words", async () => {
+    await show();
+    const box = screen.getByRole("searchbox", { name: "Search settings" });
+    fireEvent.change(box, { target: { value: "temp" } });
+    expect(screen.getByRole("region", { name: /^Clean up/ })).toBeTruthy();
+    fireEvent.change(box, { target: { value: "dark mode" } });
+    expect(screen.queryByRole("region", { name: /^Clean up/ })).toBeNull();
+  });
+
   it("offers a set as the steps this computer still needs, each on its own card, and undoes the set's changes together", async () => {
     fast();
     const client = await show();

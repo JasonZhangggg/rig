@@ -3,7 +3,7 @@
 // once approved, and undone from the card or from Changes. Ask can make every one of them too.
 
 import { useCallback, useEffect, useId, useState } from "react";
-import { copiedSet, memoryGbOf, recipeDoes, recipeOf, settingGroups, setRow, setRows, setWhy, type RecipeSet, storeAppRows, storeAppStep, type SetRow, type Recipe, type RecipeStep, type SettingNow, type SettingRow, type SettingsRead, type StoreAppRow } from "@rig/core";
+import { CLEAR_TEMP_STEP, CLEAR_TEMP_WORDS, clearTempShown, copiedSet, memoryGbOf, recipeDoes, recipeOf, settingGroups, setRow, setRows, setWhy, type RecipeSet, storeAppRows, storeAppStep, type SetRow, type Recipe, type RecipeStep, type SettingNow, type SettingRow, type SettingsRead, type StoreAppRow } from "@rig/core";
 import { RecipeCard, SetCards } from "../components/change";
 import { Row, RowFigure, Rows } from "../components/Rows";
 import { useActions, useAppSelector, useMachineWord } from "../state";
@@ -67,6 +67,7 @@ export function WindowsSettings() {
 
   const groups = settingGroups(read, pc, search);
   const apps = storeAppRows(read, search);
+  const clean = clearTempShown(search);
   const sets = search.trim() ? [] : [...setRows(read, pc), ...copies.map((c) => setRow(c, read, pc)).filter((r) => r.todo.length > 0 || r.made > 0)];
   const madeBy = (row: SetRow) => changes.filter((c) => c.status === "applied" && c.why === setWhy(row.set));
   const undoSet = async (row: SetRow) => {
@@ -104,7 +105,7 @@ export function WindowsSettings() {
             })()}
           </section>
         )}
-        {groups.length === 0 && apps.length === 0 && <p className="muted tn-empty">No setting matches “{search}”. Try another word, or ask Rig.</p>}
+        {groups.length === 0 && apps.length === 0 && !clean && <p className="muted tn-empty">No setting matches “{search}”. Try another word, or ask Rig.</p>}
         {groups.map((g) => (
           <section key={g.group} className="card tn-card" aria-labelledby={`ws-${g.group}`}>
             <div className="card-head"><h2 id={`ws-${g.group}`}>{g.title} <span className="faint num">{g.rows.length}</span></h2></div>
@@ -139,7 +140,22 @@ export function WindowsSettings() {
             })()}
           </section>
         )}
-        <p className="tn-foot muted">You see every change first, say yes, and can undo it.</p>
+        {clean && (
+          <section className="card tn-card" aria-labelledby="ws-clean">
+            <div className="card-head"><h2 id="ws-clean">Clean up</h2></div>
+            <Rows>
+              <Row name={CLEAR_TEMP_WORDS.place} title={CLEAR_TEMP_WORDS.place} meta={CLEAR_TEMP_WORDS.does} tag={<span className="chip warn">No undo</span>}
+                details={<p className="muted">The card shows how much would go before you say yes. Deleted files can't come back, so it takes Rig's strongest check.</p>}
+                action={canSet && <button className="btn sm" type="button" aria-expanded={open === "clearTemp"} aria-label={`Review: ${CLEAR_TEMP_WORDS.place}`} onClick={() => setOpen(open === "clearTemp" ? null : "clearTemp")}>{open === "clearTemp" ? "Close" : "Review"}</button>} />
+            </Rows>
+            {open === "clearTemp" && (
+              <div className="tn-set ws-change" role="group" aria-label="Clear your temp files">
+                <RecipeCard step={CLEAR_TEMP_STEP} title="Clear your temp files" why="You chose this on the Windows settings page." onClose={() => setOpen(null)} onChanged={() => undefined} />
+              </div>
+            )}
+          </section>
+        )}
+        <p className="tn-foot muted">You see every change first and say yes. Each card says whether it can be undone.</p>
       </div>
     </div>
   );

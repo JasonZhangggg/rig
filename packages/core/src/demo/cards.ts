@@ -38,7 +38,7 @@ export interface DemoCard extends DemoBase {
   recipe?: RecipeStep;
 }
 /** A native op the demo can show, preview, apply and undo. */
-export interface DemoNativeCard extends DemoBase { key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware"; op: NativeOp; /** What the helper found in the app's window, for a screen step. */ look?: ScreenLook }
+export interface DemoNativeCard extends DemoBase { key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp"; op: NativeOp; /** What the helper found in the app's window, for a screen step. */ look?: ScreenLook }
 export type AnyDemoCard = DemoCard | DemoNativeCard;
 
 const extensions: RecipeStep = { kind: "recipe", id: "fileExtensions", params: { state: "show" } };
@@ -196,6 +196,17 @@ export const demoPageCards: DemoNativeCard[] = [
   },
 ];
 
+/** Clearing the person's temp files, offered from the Windows settings page and by Ask. */
+const yesterday = () => new Date(Date.now() - 86_400_000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+export const demoClearTempCard: DemoNativeCard = {
+  key: "clearTemp", ask: "Clear my temp files", asks: /temp files|temporary files/,
+  says: "Your temp folder holds files programs left behind. Clearing the ones that haven't changed since before yesterday frees the space; files in use stay.",
+  title: "Clear your temp files",
+  op: { name: "clearTemp" },
+  read: `2.31 GB in 4,812 files from before ${yesterday()}`,
+  values: [], after: `Under 1 MB in 6 files from before ${yesterday()}`,
+};
+
 /** Windows' own repair tools, offered from Safety, never from the chat. Each reads what it looks at and can't be undone. */
 const repair = (key: "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles", read: string, after: string): DemoCard => {
   const recipe: RecipeStep = { kind: "recipe", id: key, params: {} };
@@ -262,7 +273,7 @@ export function demoSettingsRead(changes: { status: string; applied: { step: Ste
 
 const stepOf = (c: AnyDemoCard): HelperStep => ("cmd" in c ? { kind: "command", cmd: c.cmd } : { kind: "native", op: c.op });
 const touchesOf = (c: AnyDemoCard): Touch[] => ("cmd" in c ? c.cmd.touches : (nativeOps[c.op.name] as NativeRule<NativeOp>).touches?.(c.op) ?? []);
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, ...demoSettingCards(), ...demoStoreAppCards()];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoSettingCards(), ...demoStoreAppCards()];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();

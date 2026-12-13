@@ -1,6 +1,6 @@
 // The Windows settings page's reads: every setting read at once by short read-only scripts, and each row's value now.
 import { describe, expect, it } from "vitest";
-import { RECIPES, STORE_APPS, checkScript, checkStep, parseSettingsRead, recipeOf, recipeWrites, settingGroups, settingNow, settingsReadScripts, SETTING_RECIPES, storeAppRows, storeAppStep, setRows, setWhy, copiedSet, recipeCommand, RECIPE_SETS, windowsRead } from "../src";
+import { RECIPES, STORE_APPS, checkScript, checkStep, parseSettingsRead, recipeOf, recipeWrites, settingGroups, settingNow, settingsReadScripts, SETTING_RECIPES, storeAppRows, storeAppStep, setRows, setWhy, copiedSet, recipeCommand, RECIPE_SETS, CLEAR_TEMP_STEP, clearTempShown, canonicalNative, nativeRows, windowsRead } from "../src";
 import vectors from "../src/rules/vectors.json";
 
 const r = (id: string) => recipeOf(id)!;
@@ -140,5 +140,21 @@ describe("settings from another computer", () => {
     expect(set.title).toBe("Your settings from Atlas");
     expect(set.steps).toEqual([{ id: "menuDelay", params: { ms: 200 } }, { id: "fileExtensions", params: { state: "hide" } }]);
     expect(copiedSet(other, [])).toBeNull();
+  });
+});
+
+describe("the temp files cleaner", () => {
+  it("is a tier 3 native step with no place of its own to send, and shows before and after as the helper reads them", () => {
+    const v = checkStep(CLEAR_TEMP_STEP, {});
+    expect(v.status).not.toBe("refused");
+    expect(v.status !== "refused" && v.tier).toBe(3);
+    expect(canonicalNative({ name: "clearTemp", path: "C:\\Windows" })).toEqual({ name: "clearTemp" });
+    expect(nativeRows({ name: "clearTemp" }, "2.31 GB in 9 files from before Dec 12", "Nothing from before Dec 12")).toEqual([["Your temp files", "2.31 GB in 9 files from before Dec 12", "Nothing from before Dec 12"]]);
+    expect(nativeRows({ name: "clearTemp" })).toEqual([["Your temp files", "As it is now", "Deleted"]]);
+  });
+
+  it("is found by searching for what it does", () => {
+    for (const q of ["", "temp", "temporary files", "clean up", "junk"]) expect(clearTempShown(q)).toBe(true);
+    for (const q of ["dark mode", "copilot"]) expect(clearTempShown(q)).toBe(false);
   });
 });
