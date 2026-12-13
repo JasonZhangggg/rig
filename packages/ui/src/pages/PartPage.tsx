@@ -21,16 +21,19 @@ import { PsuWatts } from "./upgrades/Shop";
 import { useHomeIssues, useOpenIssue } from "./overview/widgets";
 import { TempRange, rangePart, roomText, useTempRange, whenText } from "./TempRange";
 import { BoardView, useUsage } from "./board/BoardView";
-import { BoardUsage, Fold } from "./board/BoardUsage";
+import { BoardUsage, Fold, revealRow } from "./board/BoardUsage";
 import { BoardCables } from "./board/BoardCables";
 import { BiosSpot } from "./board/BiosSpot";
 import { boardStage, useBoardShape } from "./board/boardStage";
 import { GpuView } from "./gpu/GpuView";
 import { GpuPorts } from "./gpu/GpuPorts";
 import { CpuNow } from "./cpu/CpuNow";
+import { MemorySticks } from "./memory/MemorySticks";
 import { gpuStage, useCard } from "./gpu/gpuStage";
 import { CardModel } from "./gpu/CardPick";
 import { DriveList, drivesLine } from "./drives/StorageMap";
+import { DrivesNow } from "./drives/DrivesNow";
+import { FansNow } from "./fans/FansNow";
 import { FreeSpace } from "./drives/FreeSpace";
 import { BatteryHealth, BatteryLife, ChargeBar, batteryLede, capacityOf } from "./battery/Battery";
 import { Lede, LedeBlock, N } from "../components/Lede";
@@ -426,7 +429,7 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
     case "cables": return <Split stage="board" label="Power cables"><BoardCables /></Split>;
     case "heat": return part.temp !== undefined && part.limit && rangePart(id) ? <TempRange part={{ ...part, temp: part.temp, limit: part.limit }} id={rangePart(id)!} /> : null;
     case "manual": return <PartManual id={id} about={part.name} />;
-    case "drives": return <><Split stage="part" label="Drives"><DriveList /><ManualFacts part="storage" /></Split><FreeSpace /></>;
+    case "drives": return <><Split stage="part" label="Drives"><DrivesTab /><ManualFacts part="storage" /></Split><FreeSpace /></>;
     case "life": return pc.battery ? <BatteryLife battery={pc.battery} /> : null;
     case "bios": case "drivers": return <><Driver id={id} part={part} />{tab === "bios" && id === "motherboard" && <BiosSpot />}{tab === "bios" && <><Specs part={part} id={id} skip={["BIOS"]} /><ManualFacts part="board" /></>}</>;
     case "upgrade": return <PartUpgrade ideas={ideas} ups={ups} shop={shopCatOf[id] && <a className="btn sm" href="#upgrades" onClick={() => set({ shopCat: shopCatOf[id] })}>See parts that fit</a>} />;
@@ -438,6 +441,14 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
       return <Split stage="part" label={modelUnset(part) ? null : id === "psu" ? "Power supply" : "Case"}><ModelBody id={id} part={part} onTab={onTab} /></Split>;
     default: return <>{id === "ssd" && !pc.drives?.length && <Space />}<Specs part={part} id={id} /></>;
   }
+}
+
+/** Each drive now over the storage map; a drive's name opens its row in the map and brings it into view. */
+function DrivesTab() {
+  const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
+  const toggle = (i: number) => setOpened((s) => { const n = new Set(s); if (!n.delete(i)) n.add(i); return n; });
+  const show = (i: number) => { setOpened((s) => new Set(s).add(i)); revealRow(`sm-drive-${i}`); };
+  return <><DrivesNow onOpen={show} /><DriveList opened={opened} onToggle={toggle} /></>;
 }
 
 /** The big 3D view beside a tab's list, kept in view while a long list scrolls past it. */
@@ -566,6 +577,7 @@ function MemoryBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades
           <ul className="bu-cells mem-cells" aria-label="Memory slots">
             {mem.slots.map((s) => <li key={s.id} className={`bu-cell is-${s.state}`} title={s.state === "used" ? s.what ?? "In use" : s.state === "free" ? "Empty" : "Rig can't see it"}>{s.name || s.label}</li>)}
           </ul>
+          <MemorySticks board={board} />
           {mem.note && <p className="bu-note">{mem.note}</p>}
         </>
       ) }
@@ -601,10 +613,16 @@ function SideUpgrade({ ideas, cat, none }: { ideas: NonNullable<PCUpgrades["list
 /** Fans: each fan's speed a line of the table, then when the dust was last cleaned out and the upgrade worth making. */
 function FansBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades["list"]> }) {
   const inUnit = useTempText();
-  const fans: TableRow[] = fanFigures(part).map((f) => ({ key: f.name, name: f.name, value: f.rpm === 0 ? "Not spinning" : f.text }));
+  const { pc } = useApp();
+  // Every fan, the card's too, is a line in the list above, so the table keeps only what isn't a fan's speed. With fans in the list, stopped ones
+  // included, "No fan speeds reported" would contradict it.
+  const listed = (pc.readings ?? []).some((r) => r.type === "fan" && r.value != null);
+  const fanNames = part.specs.filter(([, v]) => /rpm|^stopped$/i.test(v) || (listed && /^no fan speeds reported$/i.test(v))).map(([k]) => k);
+  const rest: TableRow[] = specRows(part, "fans", inUnit, fanNames);
   return (
     <div className="bu">
-      <PartTable label="Fans" rows={[...fans, ...specRows(part, "fans", inUnit, fans.map((f) => f.name))]} />
+      <FansNow />
+      {rest.length > 0 && <PartTable label="Fans" rows={rest} />}
       <ManualFacts part="fans" />
       <section className="part-side-sec" aria-labelledby="dust-h"><h2 id="dust-h" className="part-side-h">Dust</h2><DustClean /></section>
       <SideUpgrade ideas={ideas} cat="fans" />

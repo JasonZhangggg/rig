@@ -3,8 +3,8 @@ import type { TableTones } from "./table3d";
 import { defaultAppearance, pageOf, sceneColorsOf, themeOf, type Appearance } from "./appearance";
 
 /**
- * The 3D look: a rendered PC. A pale case with dark parts inside it, shaded in ink and outlined, standing on a flat
- * tabletop with a soft shadow under it: no turntable, no glow. UI colors live in styles/tokens.css.
+ * The 3D look: a rendered PC. A pale case with dark parts inside it, in metal, plastic and glass that catch the light
+ * like the real parts, standing on a flat tabletop with a soft shadow under it: no turntable, no glow, no outlines. UI colors live in styles/tokens.css.
  */
 export const sceneTheme: SceneTheme = {
   bg: "#FFFFFF", floor: "#EFEFF1", caseColor: "#FAFAFA", trim: "#1D1D1F", glass: "#D8DADF", glassOpacity: 0.16,
@@ -14,7 +14,7 @@ export const sceneTheme: SceneTheme = {
   screenBg: "#0B0C0F", screenPanel: "#232C3D", screenLine: "#6A7793",
   ...sceneColorsOf(defaultAppearance), highlight: "#D1D1D6", accent: "#D1D1D6",
   hemi: 0.75, key: 1.8, rim: 0.6, edgeLight: 0.3, blackLevel: 0.025, exposure: 1.0, transparent: true, shadow: 0.22, edge: "#8E8E93", edgeOpacity: 0.35,
-  glow: 0, glowBlend: "normal", interior: 1.5,
+  glow: 0, glowBlend: "normal", interior: 1.5, finish: "real",
 };
 
 /** The same PC at night: a graphite case on black, its parts picked out by the light inside. */

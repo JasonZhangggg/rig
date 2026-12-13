@@ -322,12 +322,12 @@ export function createScene(
     t.needsUpdate = true;
     return t;
   })();
-  // The edge light (SceneTheme.edgeLight): one pair of values every ink material reads, so a new theme needs no rebuild of
+  // The edge light (SceneTheme.edgeLight): one pair of values every material reads, in either finish, so a new theme needs no rebuild of
   // the shaders. It lights only where a surface turns nearly edge-on to the camera (a rounded edge, a silhouette), not a
   // face seen at a slant, and fades out on parts lighter than mid grey. The black level (SceneTheme.blackLevel) rides
   // along in the same values.
   const edgeU = { edgeColor: { value: new THREE.Color("#ffffff") }, edgeStrength: { value: 0 }, blackLevel: { value: 0 } };
-  function edgeLit(m: THREE.MeshToonMaterial) {
+  function edgeLit(m: THREE.MeshToonMaterial | THREE.MeshStandardMaterial) {
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, edgeU);
       sh.fragmentShader = sh.fragmentShader
@@ -348,6 +348,8 @@ export function createScene(
     let m: THREE.MeshStandardMaterial | THREE.MeshToonMaterial;
     if (theme().finish === "real") {
       m = realMaterial(color, o);
+      // Near-black parts keep their lift off black and the light along their edges, or memory and fans vanish on a dark page.
+      edgeLit(m);
       m.userData.outlineParameters = { visible: false };
     } else {
       m = new THREE.MeshToonMaterial({ color, gradientMap: toonRamp, transparent: op < 1 || !!o.cutout, opacity: op, depthWrite: op >= 0.5 && !o.cutout, side: o.side ?? THREE.FrontSide });
