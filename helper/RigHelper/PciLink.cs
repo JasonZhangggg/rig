@@ -1,0 +1,58 @@
+// The PCI Express link a device runs on, from Windows' own PCI device properties (pciprop.h): how many lanes it
+// uses now and the most it can use, and the link's generation now and at most. A graphics card resting at the desktop
+// often drops to a lower generation to save power; its lane count stays, so the lanes are what Rig checks.
+
+using System.Runtime.InteropServices;
+
+namespace Rig.Helper;
+
+public static class PciLink
+{
+    [StructLayout(LayoutKind.Sequential)]
+    struct DevPropKey { public Guid fmtid; public uint pid; }
+
+    // DEVPKEY_PciDevice_*: CurrentLinkSpeed 9, CurrentLinkWidth 10, MaxLinkSpeed 11, MaxLinkWidth 12.
+    static readonly Guid PciDevice = new("3AB22E31-8264-4B4E-9AF5-A8D2D8E33E62");
+
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Locate_DevNodeW(out uint node, string id, uint flags);
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Get_DevNode_PropertyW(uint node, ref DevPropKey key, out uint type, byte[] buffer, ref uint size, uint flags);
+
+    static uint? Read(uint node, uint pid)
+    {
+        var key = new DevPropKey { fmtid = PciDevice, pid = pid };
+        var buf = new byte[4];
+        uint size = 4;
+        if (CM_Get_DevNode_PropertyW(node, ref key, out _, buf, ref size, 0) != 0 || size < 4) return null;
+        return BitConverter.ToUInt32(buf, 0);
+    }
+
+    /// The link of the device with this PNPDeviceID ("PCI\VEN_10DE&..."), or null when Windows doesn't say.
+    public static object? Of(string pnp)
+    {
+        if (!pnp.StartsWith("PCI", StringComparison.OrdinalIgnoreCase)) return null;
+        try
+        {
+            if (CM_Locate_DevNodeW(out var node, pnp, 0) != 0) return null;
+            return Shape(Read(node, 10), Read(node, 12), Read(node, 9), Read(node, 11));
+        }
+        catch (Exception) { return null; }
+    }
+
+    /// The link as Rig sends it, from the four raw values. Lanes are counted (1 to 32); the generation is Windows'
+    /// link speed code, 1 for 2.5 GT/s (PCIe 1.0) up to 6 for 64 GT/s (PCIe 6.0). Anything out of range is left out.
+    public static object? Shape(uint? lanes, uint? maxLanes, uint? gen, uint? maxGen)
+    {
+        static bool Lanes(uint? v) => v is >= 1 and <= 32;
+        static int? Gen(uint? v) => v is >= 1 and <= 6 ? (int)v.Value : null;
+        if (!Lanes(lanes) || !Lanes(maxLanes)) return null;
+        return new { lanes = (int)lanes!.Value, maxLanes = (int)maxLanes!.Value, gen = Gen(gen), maxGen = Gen(maxGen) };
+    }
+
+    public static IEnumerable<string> SelfChecks()
+    {
+        if (Shape(8, 16, 4, 4) is null) yield return "a link of x8 of x16 was left out";
+        if (Shape(0, 16, 1, 4) is not null) yield return "a link with no lanes was kept";
+        if (Shape(16, 16, null, null) is null) yield return "a link with no speed lost its lanes";
+        if (Of("ROOT\\BASICDISPLAY\\0000") is not null) yield return "a virtual display adapter has a link";
+    }
+}

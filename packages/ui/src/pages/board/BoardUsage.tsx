@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { HeatSpot, SlotUse, UsageGroup } from "@rig/core";
+import type { BoardCheck, HeatSpot, SlotUse, UsageGroup } from "@rig/core";
 import { reducedMotion } from "../../appearance";
 import { boardStage, useBoardPointed, useBoardShape } from "./boardStage";
-import { useBoardHeat, useUsage } from "./BoardView";
+import { useBoardChecks, useBoardHeat, useUsage } from "./BoardView";
 import { heatLevel } from "../../heat";
 import { useTip, type TipContent } from "../../components/Tip";
 import { useTemp } from "../../state";
@@ -33,9 +33,11 @@ function whereFrom(from: string) {
  * One kind of slot, port or plug as a row that folds: its name and count with the slots under it always in view, and
  * the sentence about them on opening. Shared by the board's Slots tab and the graphics card's Ports tab.
  */
-export function Fold({ id, title, count, open, onToggle, lit, onEnter, onLeave, cells, children }: {
+export function Fold({ id, title, count, open, onToggle, lit, onEnter, onLeave, cells, checks, children }: {
   id: string; title: string; count?: ReactNode; open?: boolean; onToggle?: () => void; lit?: boolean;
-  onEnter?: () => void; onLeave?: () => void; cells?: ReactNode; children?: ReactNode;
+  onEnter?: () => void; onLeave?: () => void; cells?: ReactNode;
+  /** What's worth knowing about these slots, always in view under the cells, folded or not. */
+  checks?: ReactNode; children?: ReactNode;
 }) {
   // A group with nothing more to say is a plain heading: no button, no chevron.
   if (!children) {
@@ -43,6 +45,7 @@ export function Fold({ id, title, count, open, onToggle, lit, onEnter, onLeave, 
       <li id={id} className={`bu-group${lit ? " is-lit" : ""}`} onPointerEnter={onEnter} onPointerLeave={onLeave}>
         <div className="bu-head"><h3 className="bu-h">{title}</h3>{count}</div>
         {cells}
+        {checks}
       </li>
     );
   }
@@ -55,6 +58,7 @@ export function Fold({ id, title, count, open, onToggle, lit, onEnter, onLeave, 
         <svg className="bu-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </div>
       {cells}
+      {checks}
       <div id={`${id}-more`} className="bu-more" hidden={!open}>{children}</div>
     </li>
   );
@@ -74,6 +78,7 @@ export function BoardUsage() {
   const board = useBoardShape();
   const groups = useUsage(board);
   const heat = useBoardHeat(board);
+  const checks = useBoardChecks(board);
   const pointed = useBoardPointed();
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   useEffect(() => boardStage.onPick((sid) => {
@@ -87,15 +92,15 @@ export function BoardUsage() {
     <div className="bu">
       <ul className="bu-groups" aria-label="Slots and headers">
         {heat.length > 0 && <Heat heat={heat} pointed={pointed} />}
-        {groups.map((g, i) => <Group key={g.key} g={g} pointed={pointed} open={toggled[g.key] ?? i < 2} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? i < 2) }))} />)}
+        {groups.map((g, i) => <Group key={g.key} g={g} checks={checks.filter((c) => c.group === g.key)} pointed={pointed} open={toggled[g.key] ?? i < 2} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? i < 2) }))} />)}
       </ul>
-      <p className="bu-legend faint" aria-hidden="true"><i className="is-used" />In use<i className="is-free" />Free<i className="is-unknown" />Rig can't see</p>
+      <p className="bu-legend faint" aria-hidden="true"><i className="is-used" />In use<i className="is-free" />Free<i className="is-unknown" />Rig can't see{checks.some((c) => c.items.length) && <><i className="is-slow" />Below full speed</>}</p>
       <p className="faint bu-from">Windows doesn't always say which slot a part is in. {whereFrom(board.layoutFrom)}</p>
     </div>
   );
 }
 
-function Group({ g, pointed, open, onToggle }: { g: UsageGroup; pointed: string | null; open: boolean; onToggle: () => void }) {
+function Group({ g, checks, pointed, open, onToggle }: { g: UsageGroup; checks: BoardCheck[]; pointed: string | null; open: boolean; onToggle: () => void }) {
   const ids = g.slots.map((s) => s.id);
   const t = useTip();
   const lit = pointed != null && ids.includes(pointed);
@@ -112,7 +117,7 @@ function Group({ g, pointed, open, onToggle }: { g: UsageGroup; pointed: string 
           {g.slots.map((s) => {
             const tip = t.on(slotTip(s, !!g.bySlot));
             return (
-              <button key={s.id} type="button" className={`bu-cell is-${g.bySlot ? s.state : "unknown"}${pointed === s.id ? " is-lit" : ""}`}
+              <button key={s.id} type="button" className={`bu-cell is-${g.bySlot ? s.state : "unknown"}${s.state === "used" && checks.some((c) => c.items.includes(s.id)) ? " is-slow" : ""}${pointed === s.id ? " is-lit" : ""}`}
                 aria-label={`${s.label}${s.name && s.name !== s.label ? ` (${s.name})` : ""}: ${g.bySlot ? stateName[s.state] : "Rig can't tell which"}${s.what ? `, ${s.what}` : ""}. Show on the board`}
                 onPointerEnter={(e) => { boardStage.hover([s.id]); tip.onPointerEnter(e); }} onPointerLeave={(e) => { boardStage.hover(ids); tip.onPointerLeave(e); }}
                 onPointerDown={tip.onPointerDown}
@@ -124,6 +129,15 @@ function Group({ g, pointed, open, onToggle }: { g: UsageGroup; pointed: string 
           })}
           {t.node}
         </div>
+      )}
+      checks={checks.length > 0 && (
+        <ul className="bu-checks">
+          {checks.map((c) => (
+            <li key={c.key} onPointerEnter={() => boardStage.hover(c.items)} onPointerLeave={() => boardStage.hover(ids)}>
+              <b>{c.title}.</b> {c.says}
+            </li>
+          ))}
+        </ul>
       )}>
       {items.length > 0 && <ul className="bu-items">{items.map((s) => <li key={s.id}><b>{s.name}</b><span>{s.what}</span></li>)}</ul>}
       {g.drives?.length ? <ul className="bu-items is-plain">{g.drives.map((d, i) => <li key={i}><span>{d}</span></li>)}</ul> : null}

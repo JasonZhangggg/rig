@@ -26,8 +26,8 @@ export interface BoardScene {
   hover(ids: string[]): void;
   /** Back to the whole board. */
   reset(): void;
-  /** Marks slots in use (a filled frame) and free (an outline). Slots left out get no mark. */
-  setUsage(states: Record<string, "used" | "free">): void;
+  /** Marks slots in use (a filled frame), in use below full speed (filled in the heat color) and free (an outline). Slots left out get no mark. */
+  setUsage(states: Record<string, "used" | "free" | "slow">): void;
   /** Warms heatsinks and the socket by how near each runs to its limit, 0 (cool, no tint) to 1. Items left out cool off. */
   setHeat(spots: { items: string[]; level: number }[]): void;
   dispose(): void;
@@ -100,7 +100,7 @@ export function createBoardScene(
     intro?: boolean;
     /** Name a few landmarks (socket, memory, power) while nothing is picked. Off where pointing at a part says what it is. */
     landmarks?: boolean;
-    /** The color a part near its limit warms to: the app's heat color, as the 3D PC's heat view. */
+    /** The app's heat color: what a part near its limit warms to, and the mark on a slot running below full speed. */
     hot?: string;
   } = {},
 ): BoardScene {
@@ -278,7 +278,8 @@ export function createBoardScene(
     path.lineTo(x, y + r); path.quadraticCurveTo(x, y, x + r, y);
     return path;
   };
-  function setUsage(states: Record<string, "used" | "free">) {
+  const SLOW = new THREE.Color(opts.hot ?? "#d9822b");
+  function setUsage(states: Record<string, "used" | "free" | "slow">) {
     const key = Object.keys(states).sort().map((k) => `${k}=${states[k]}`).join("|");
     if (key === usageKey) return;
     usageKey = key;
@@ -287,14 +288,14 @@ export function createBoardScene(
     for (const n of nodes) {
       const state = states[n.item.id];
       if (!state) continue;
-      const used = state === "used", pad = 0.012, t = used ? 0.011 : 0.007, r = 0.014;
+      const used = state !== "free", pad = 0.012, t = used ? 0.011 : 0.007, r = 0.014;
       const w = n.item.w / 100 + pad * 2, h = n.item.h / 100 + pad * 2;
       const frame = rounded(w, h, r) as THREE.Shape;
       frame.holes.push(rounded(w - t * 2, h - t * 2, r - t, new THREE.Path()));
       const parts: [THREE.Shape, number][] = [[frame, used ? 1 : 0.45]];
       if (used) parts.push([rounded(w - t * 2, h - t * 2, r - t) as THREE.Shape, 0.55]);
       for (const [shape, opacity] of parts) {
-        const m = new THREE.Mesh(new THREE.ShapeGeometry(shape, 6), new THREE.MeshBasicMaterial({ color: used ? USED : 0xffffff, transparent: true, opacity, depthWrite: false, toneMapped: false }));
+        const m = new THREE.Mesh(new THREE.ShapeGeometry(shape, 6), new THREE.MeshBasicMaterial({ color: state === "slow" ? SLOW : used ? USED : 0xffffff, transparent: true, opacity, depthWrite: false, toneMapped: false }));
         m.position.z = n.top + 0.002;
         m.renderOrder = 2;
         n.group.add(m);

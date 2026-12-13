@@ -124,6 +124,7 @@ public static class Inventory
                 driverVersion = DriverVersion(vendor, Str(v, "DriverVersion")),
                 driverDate = date is DateTime d ? Pretty(d, true) : null,
                 integrated,
+                link = integrated ? null : PciLink.Of(pnp),
             });
         }
         return list;
