@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { cardLive, outputKindName, type CardLive, type CardUse, type GpuPorts as Ports, type OutputState, type gpuPowerOptions } from "@rig/core";
+import { cardLive, fixSteps, outputKindName, type CardLive, type CardUse, type GpuPorts as Ports, type OutputState, type ScreenOn, type gpuPowerOptions } from "@rig/core";
 import { gpuStage, useCard, useGpuPointed } from "./gpuStage";
 import { CardModel, layoutName } from "./CardPick";
-import { useApp, useMachineWord, useTemp } from "../../state";
+import { useActions, useApp, useMachineWord, useTemp } from "../../state";
 import { heatLevel } from "../../heat";
 import { useTip } from "../../components/Tip";
 import { Fold, revealRow } from "../board/BoardUsage";
@@ -93,7 +93,7 @@ function Screens({ screens }: { screens: NonNullable<CardUse["screens"]> }) {
   return (
     <Fold id="gp-screens" title="Screens" count={<span className="num bu-count">{screens.length}</span>}
       cells={screens.length > 0
-        ? <ul className="gp-elsewhere">{screens.map((x) => <li key={x.name}><b>{x.name}</b><span>{x.plug ? `On ${x.plug} output, ${x.detail}` : x.detail}</span></li>)}</ul>
+        ? <ScreenList screens={screens} />
         : <p className="bu-note">No screen is on this card.</p>} />
   );
 }
@@ -102,16 +102,21 @@ function Outputs({ g, pointed, fold }: { g: CardUse["groups"][number]; pointed: 
   const ids = g.outputs.map((o) => o.id);
   const lit = pointed != null && ids.includes(pointed);
   const used = g.outputs.filter((o) => o.state === "used").length;
+  // A screen here that runs below its best rate warms the count, so it shows with the group folded.
+  const slow = g.screens.some((s) => s.fix);
+  const warm = slow ? " is-warm" : "";
   const count = g.outputs[0].state === "unknown" ? <span className="bu-count faint">Can't see</span>
-    : g.outputs[0].state === "some" ? <span className="num bu-count">{g.screens.length} of {g.outputs.length} in use</span>
-    : <span className="num bu-count">{used} of {g.outputs.length} in use</span>;
+    : g.outputs[0].state === "some" ? <span className={`num bu-count${warm}`}>{g.screens.length} of {g.outputs.length} in use</span>
+    : <span className={`num bu-count${warm}`}>{used} of {g.outputs.length} in use</span>;
   return (
     <Fold id={`gp-${g.kind}`} title={g.title} count={count} open={fold.isOpen(g.kind)} onToggle={() => fold.toggle(g.kind)} lit={lit}
+      // A screen that can run faster stays in view with the group folded, with its button; the rest fold away.
+      checks={slow ? <ScreenList screens={g.screens.filter((s) => s.fix)} /> : undefined}
       onEnter={() => gpuStage.hover(ids)} onLeave={() => gpuStage.hover([])}
       cells={
         <div className="bu-cells">
           {g.outputs.map((o) => (
-            <button key={o.id} type="button" className={`bu-cell is-${cellState[o.state]}${pointed === o.id ? " is-lit" : ""}`}
+            <button key={o.id} type="button" className={`bu-cell is-${cellState[o.state]}${o.screen && g.screens.find((s) => s.name === o.screen)?.fix ? " is-slow" : ""}${pointed === o.id ? " is-lit" : ""}`}
               aria-label={`${o.label}: ${stateName[o.state]}${o.screen ? `, ${o.screen}` : ""}. Show on the card`}
               onPointerEnter={() => gpuStage.hover([o.id])} onPointerLeave={() => gpuStage.hover(ids)}
               onFocus={() => gpuStage.hover([o.id])} onBlur={() => gpuStage.hover([])}
@@ -121,9 +126,35 @@ function Outputs({ g, pointed, fold }: { g: CardUse["groups"][number]; pointed: 
           ))}
         </div>
       }>
-      {g.screens.length > 0 && <ul className="bu-items gp-screens">{g.screens.map((s) => <li key={s}>{s}</li>)}</ul>}
+      {g.screens.some((s) => !s.fix) && <ScreenList screens={g.screens.filter((s) => !s.fix)} />}
       {g.note && <p className="bu-note">{g.note}</p>}
     </Fold>
+  );
+}
+
+/**
+ * Each screen with its size and refresh rate, and, when it runs below its best rate, what it can do and a button that
+ * opens the change to review. Nothing changes until it's approved, and Undo puts it back.
+ */
+function ScreenList({ screens }: { screens: ScreenOn[] }) {
+  return <ul className="gp-elsewhere gp-screens">{screens.map((s) => <ScreenRow key={s.name} s={s} />)}</ul>;
+}
+
+function ScreenRow({ s }: { s: ScreenOn }) {
+  const { review } = useActions();
+  const [opening, setOpening] = useState(false);
+  const run = async () => {
+    if (!s.fix || opening) return;
+    setOpening(true);
+    try { await review(fixSteps([s.fix]), { by: "you", why: `Run ${s.name} at ${s.maxHz} Hz` }); } finally { setOpening(false); }
+  };
+  const where = s.plug ? `On ${s.plug} output, ` : "";
+  return (
+    <li className={s.fix ? "is-slow" : undefined}>
+      <b>{s.name}</b>
+      <span>{where}{s.width} × {s.height} at {s.fix ? <b className="num">{s.hz} Hz</b> : `${s.hz} Hz`}{s.fix ? `. It can run at ${s.maxHz} Hz, which looks smoother in games and when scrolling.` : ""}</span>
+      {s.fix && <button type="button" className="btn sm gp-screen-fix" onClick={() => void run()} disabled={opening}>{opening ? "Opening…" : `Run at ${s.maxHz} Hz`}</button>}
+    </li>
   );
 }
 

@@ -68,6 +68,8 @@ const openPorts = async () => {
   await screen.findByRole("tab", { name: "Ports" }, { timeout: 10000 });
 };
 const group = (title: string) => screen.getByRole("heading", { name: title }).closest("li")!;
+/** The line under a screen's name in a list of screens: its plug, size and refresh rate. */
+const screenLine = (within_: HTMLElement, name: string) => within(within_).getByText(name, { selector: "b" }).nextElementSibling?.textContent;
 
 // The first test pays for the app's cold start, which takes several seconds on a busy CI runner, so each test
 // gets as long as the waits above allow.
@@ -85,7 +87,7 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     const dp = group("DisplayPort (3)");
     expect(within(dp).getByText("1 of 3 in use")).toBeTruthy();
     expect(within(dp).getByText("1 of 3 in use. Windows doesn't say which ones.")).toBeTruthy();
-    expect(within(dp).getByText("LG 27GP850, 2560 × 1440 at 60 Hz")).toBeTruthy();
+    expect(within(dp).getByText("LG 27GP850")).toBeTruthy();
     expect(within(dp).getAllByRole("button", { name: /maybe in use, Windows doesn't say which/ })).toHaveLength(3);
   });
 
@@ -125,8 +127,8 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(screen.queryByRole("heading", { name: "HDMI" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Show on the card/ })).toBeNull();
     const screens = group("Screens");
-    expect(within(screens).getByText("On a DisplayPort output, 2560 × 1440 at 60 Hz")).toBeTruthy();
-    expect(within(screens).getByText("On an HDMI output, 1920 × 1080 at 60 Hz")).toBeTruthy();
+    expect(screenLine(screens, "LG 27GP850")).toBe("On a DisplayPort output, 2560 × 1440 at 60 Hz. It can run at 165 Hz, which looks smoother in games and when scrolling.");
+    expect(screenLine(screens, "Dell P2422H")).toBe("On an HDMI output, 1920 × 1080 at 60 Hz");
     const power = group("Power");
     expect(within(power).getByText("16-pin")).toBeTruthy();
     expect(within(power).getByText("Every RTX 4070 SUPER card Rig knows takes this. Check the card's top edge to be sure.")).toBeTruthy();
@@ -154,7 +156,7 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(rows.map((b) => b.textContent)).toEqual(["XFX Speedster SWFT 309 RX 6700 XT8 + 8-pin PCIe", "XFX Speedster QICK 319 RX 6700 XT8 + 8-pin PCIe"]);
     fireEvent.click(rows[1]);
     await openPorts();
-    expect(within(group("Screens")).getByText("On a DisplayPort output, 2560 × 1440 at 60 Hz")).toBeTruthy();
+    expect(screenLine(group("Screens"), "LG 27GP850")).toMatch(/^On a DisplayPort output, 2560 × 1440 at 60 Hz\./);
     const power = group("Power");
     expect(within(power).getByText("2 plugs")).toBeTruthy();
     expect(within(power).getAllByRole("button", { name: /^8-pin power \d\. Show on the card$/ })).toHaveLength(2);
@@ -171,6 +173,24 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(document.querySelector(".board-key")?.textContent).toBe("In useFreeOne of these is in use");
     fireEvent.click(within(group("Power")).getByRole("button", { name: /^16-pin power/ }));
     expect(card.calls.at(-1)).toEqual(["focus", "power-1"]);
+  });
+
+  it("shows each screen's size and refresh rate, and runs one at its fastest rate once the change is approved", async () => {
+    await openCard();
+    const dp = group("DisplayPort (3)");
+    // The group's count warms so a slow screen shows with the group folded.
+    expect(within(dp).getByText("1 of 3 in use").classList.contains("is-warm")).toBe(true);
+    expect(screenLine(dp, "LG 27GP850")).toBe("2560 × 1440 at 60 Hz. It can run at 165 Hz, which looks smoother in games and when scrolling.");
+    // A screen already at its best has no button, and its output carries no mark.
+    const hdmi = group("HDMI");
+    expect(screenLine(hdmi, "Dell P2422H")).toBe("1920 × 1080 at 60 Hz");
+    expect(within(hdmi).queryByRole("button", { name: /^Run at/ })).toBeNull();
+    expect(within(hdmi).getByRole("button", { name: /^HDMI: in use/ }).classList.contains("is-slow")).toBe(false);
+    // Nothing changes until the change is approved.
+    fireEvent.click(within(dp).getByRole("button", { name: "Run at 165 Hz" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }, { timeout: 5000 }));
+    await waitFor(() => expect(screenLine(group("DisplayPort (3)"), "LG 27GP850")).toBe("2560 × 1440 at 165 Hz"), { timeout: 5000 });
+    expect(within(group("DisplayPort (3)")).queryByRole("button", { name: /^Run at/ })).toBeNull();
   });
 
   it("says what's on an output when the card is pointed at, and lights its row", async () => {
