@@ -56,6 +56,7 @@ export * from "./build";
 export * from "./boardLayout";
 export * from "./headerPins";
 export * from "./boardUsage";
+export * from "./boardHeat";
 export * from "./gpuPorts";
 export * from "./cables";
 export * from "./recorded";
