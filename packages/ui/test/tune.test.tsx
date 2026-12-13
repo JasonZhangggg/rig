@@ -151,6 +151,18 @@ describe("Tune", () => {
     expect(within(rowOf(card("Worth trying"), "Stop background apps")).getByText(/^Edge startup boost, Edge running after it's closed, Store apps in the background\./)).toBeTruthy();
   });
 
+  it("offers the background apps set only where Rig can both make and undo the change", async () => {
+    for (const lack of [{ caps: { local: true, applyChanges: false } }, { undoStep: undefined }]) {
+      const client = new DemoClient();
+      Object.assign(client, lack);
+      await show(client);
+      const row = within(rowOf(card("Worth trying"), "Stop background apps"));
+      expect(row.queryByRole("button", { name: "See what it changes" })).toBeNull();
+      expect(row.getByText(/You can do this from Rig on Atlas\.$/)).toBeTruthy();
+      cleanup();
+    }
+  });
+
   it("starts the background apps set one card at a time, each read first and applied only once approved", async () => {
     fast();
     const client = await show();

@@ -81,7 +81,7 @@ function Trying({ trying, name }: { trying: TryTune[]; name: string }) {
   const word = useMachineWord();
   const here = useHere();
   const [open, setOpen] = useState<RecipeStep[] | null>(null);
-  const canSet = here && !!client.previewStep && !!client.applyStep;
+  const canSet = here && client.caps.applyChanges && !!client.previewStep && !!client.applyStep && !!client.undoStep;
   const action = (t: TryTune) => {
     if (t.tool === "startupApps") return <button className="btn sm" type="button" onClick={() => set({ startupApps: true })}>Choose apps</button>;
     if (t.tool === "freeSpace") return <button className="btn sm" type="button" onClick={() => openFreeSpace({ set, go })}>See what to clear</button>;
