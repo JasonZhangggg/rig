@@ -156,6 +156,14 @@ describe("Ask beside the page", () => {
       expect(box.scrollTop).toBe(300 - 100);
       expect(document.documentElement.scrollTop).toBe(0);
       expect(scrolled).not.toHaveBeenCalled();
+      // Reading from the question, the newest words are far below: the button back down shows, and takes the box there.
+      act(() => { box.dispatchEvent(new Event("scroll")); });
+      const down = within(side).getByRole("button", { name: /Go to the newest message/ });
+      expect(down.className).toContain("is-shown");
+      box.scrollTo = vi.fn() as unknown as typeof box.scrollTo;
+      fireEvent.click(down);
+      expect(box.scrollTo).toHaveBeenCalledWith({ top: 3000, behavior: "smooth" });
+      expect(scrolled).not.toHaveBeenCalled();
     } finally {
       Element.prototype.getBoundingClientRect = rect;
       for (const [k, d] of sizes) Object.defineProperty(Element.prototype, k, d);
