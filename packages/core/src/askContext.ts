@@ -22,11 +22,16 @@ export const ASK_CONTEXT_MAX = 6;
 
 const ID = /^[A-Za-z0-9_.:#@/-]{1,64}$/;
 const id = (v: unknown) => (typeof v === "string" && ID.test(v) ? v : undefined);
+
+/** Rig's own id made fit to ride as context: a finding's id can hold a drive's model name, spaces and all. */
+export function askContextId(raw: string): string {
+  return raw.replace(/[^A-Za-z0-9_.:#@/-]+/g, "-").replace(/-{2,}/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+}
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const time = (v: unknown) => { const n = num(v); return n !== undefined && n > 0 && n < 8.64e15 ? n : undefined; };
 const label = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 60) : "");
-/** A Windows event source is written by the program that logged it: only the letters a source name needs, cut short. */
-const source = (v: unknown) => (typeof v === "string" ? v.replace(/[^\w .()/-]/g, "").replace(/\s+/g, " ").trim().slice(0, 64) : "");
+/** A Windows event source is written by the program that logged it: only letters, digits, dot, dash and underscore, cut short. */
+const source = (v: unknown) => (typeof v === "string" ? v.replace(/[^A-Za-z0-9._-]/g, "").slice(0, 32) : "");
 
 /**
  * The context of a question as it may be kept and sent: each item checked field by field, anything malformed dropped,

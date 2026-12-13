@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { ChatMessage } from "@rig/core";
+import { cleanAskContext, type ChatMessage } from "@rig/core";
 import { useActions, useData, useStillPC, useTempText } from "../state";
 import { RecordingCard } from "./logs/RecordingCard";
 import { ChatBar } from "./chat/ChatBar";
@@ -150,7 +150,7 @@ const Message = memo(function Message({ m, last, fresh }: { m: ChatMessage; last
   const isNew = fresh ? " is-new" : "";
   // Who said it, for a screen reader: the bubble's place and color say it on screen.
   if (m.from === "you") {
-    const about = m.context?.filter((c) => c.label) ?? [];
+    const about = cleanAskContext(m.context).filter((c) => c.label);
     return (
       <>
         <span className="sr-only">You asked:</span>

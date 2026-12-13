@@ -1,4 +1,4 @@
-import type { AskContext, Issue, Part, PCEvent } from "@rig/core";
+import { askContextId, type AskContext, type Issue, type Part, type PCEvent } from "@rig/core";
 
 /** A chip's words: whole words, cut short with an ellipsis. Temperatures stay in °C here; the chip shows them in the person's unit. */
 function short(text: string, max = 48): string {
@@ -24,5 +24,5 @@ export const askAbout = {
     ({ kind: "manualPage", manualId, label: page ? `${short(title, 36)}, page ${page}` : short(title), ...(page ? { page } : {}) }),
   game: (id: string, name: string): AskContext => ({ kind: "game", id, label: short(name) }),
   upgrade: (part: string, title: string, item?: string): AskContext => ({ kind: "upgrade", part, label: short(title), ...(item ? { item } : {}) }),
-  finding: (i: Pick<Issue, "id" | "title"> & { part?: string }): AskContext => ({ kind: "finding", id: i.id, label: short(i.title), ...(i.part ? { part: i.part } : {}) }),
+  finding: (i: Pick<Issue, "id" | "title"> & { part?: string }): AskContext => ({ kind: "finding", id: askContextId(i.id), label: short(i.title), ...(i.part ? { part: i.part } : {}) }),
 };

@@ -1,8 +1,9 @@
 // What the person was looking at rides into Ask as Rig's own ids, and shows as chips over their question.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDemoAi, DemoClient } from "@rig/core/demo";
-import { kvChats, memoryKV, type ChatEvent, type ChatMessage, type PC } from "@rig/core";
+import { createDemoAi, DemoClient, fixtures } from "@rig/core/demo";
+import { buildPC, cleanAskContext, kvChats, memoryKV, runRules, type ChatEvent, type ChatMessage, type Inventory, type PC } from "@rig/core";
+import { askAbout } from "../src/askAbout";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
@@ -127,5 +128,54 @@ describe("Ask knows what you were looking at", () => {
     await screen.findByText(/^Answer to: My graphics card/);
     expect(c.sent.at(-1)!.at(-1)!.context).toEqual([{ kind: "part", part: "gpu", temp: 86, label: "Graphics card, 86°C" }]);
     expect([...chips()].map((x) => x.textContent)).toEqual(["Graphics card, 86°C"]);
+  });
+});
+
+describe("every finding can ride into Ask", () => {
+  /** The demo PCs with worn, nearly full drives, so the findings that carry a drive's model name show up too. */
+  const worn = (inv: Inventory): Inventory => ({
+    ...inv,
+    disks: inv.disks.map((d) => ({ ...d, healthPercent: 8, status: "warning" as const })),
+    volumes: inv.volumes.map((v) => ({ ...v, freeGb: v.sizeGb * 0.01 })),
+  });
+
+  it("sends each demo finding as context, worn drive included", async () => {
+    const found: { id: string; title: string; part?: string }[] = [];
+    for (const pc of await new DemoClient().machines()) found.push(...(pc.issues ?? []), ...(pc.alerts ?? []));
+    for (const { inv, facts } of Object.values(fixtures)) {
+      const w = worn(inv);
+      found.push(...(buildPC(w, null, facts).issues ?? []));
+      found.push(...runRules({ inv: w, snap: null, history: [], now: Date.now(), holding: new Set() }));
+    }
+    expect(found.some((f) => f.id.startsWith("drive-wearing:") && f.id.includes(" "))).toBe(true);
+    for (const f of found) {
+      const about = askAbout.finding(f);
+      expect(cleanAskContext([about]), f.id).toEqual([about]);
+    }
+  });
+});
+
+describe("a saved chat Rig can't fully read", () => {
+  it("opens with the chips it can read and leaves the rest out", async () => {
+    const c = new HotGpu();
+    const at = new Date().toISOString();
+    await c.chatStore!.save({
+      id: "odd", machineId: "demo-atlas", title: "Why is it loud?", startedAt: at, updatedAt: at,
+      messages: [
+        { id: "q1", from: "you", text: "Why is it loud?", context: [{ kind: "part", part: "gpu", label: 42 }, null, { kind: "part", part: "gpu", label: "Graphics card" }] as never },
+        { id: "a1", from: "rig", text: "The fans are working hard." },
+        { id: "q2", from: "you", text: "And now?", context: { kind: "part", part: "gpu", label: "Graphics card" } as never },
+      ],
+    });
+    render(<RigApp client={c} />);
+    await screen.findByText(/Things to look at/i);
+    await go("chat");
+    fireEvent.click(await screen.findByRole("button", { name: "Past chats" }));
+    const list = within(screen.getByRole("dialog", { name: "Past chats" }));
+    fireEvent.click(list.getAllByRole("button").find((b) => b.classList.contains("past-open") && /why is it loud/i.test(b.textContent ?? ""))!);
+    await screen.findByText("And now?");
+    const asked = [...document.querySelectorAll(".thread .msg.you")];
+    expect([...asked[0].querySelectorAll(".about-chip")].map((x) => x.textContent)).toEqual(["Graphics card"]);
+    expect(asked[1].querySelectorAll(".about-chip")).toHaveLength(0);
   });
 });
