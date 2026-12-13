@@ -1,7 +1,8 @@
 // The Windows settings page: every one of Rig's recipes, grouped, with what each is set to now. The page only shows;
 // a change goes through the same card the chat shows. One read-only script reads every value at once.
 
-import { RECIPES, recipeCaution, recipeMisfit, type Recipe, type RecipeGroup, type RecipeStep } from "./shorthand";
+import type { Command, HelperStep } from "./change";
+import { RECIPES, STORE_APPS, appCommand, recipeCaution, recipeMisfit, type Recipe, type RecipeGroup, type RecipeStep, type StoreApp } from "./shorthand";
 
 /** One value a recipe sets: a registry value (policies included) or how a service starts, with what each param value writes. */
 type Place =
@@ -36,12 +37,13 @@ const SCRIPT_CHARS = 8000;
 /**
  * The scripts that read every setting, run one after another. Together they print `n=value` for each place that is
  * set, numbered in the order of the recipes and their places, and nothing for one that isn't, so an empty value and a
- * missing one stay apart. They only look.
+ * missing one stay apart. Each Store app that is installed for the person prints `a<n>=` and its version. They only look.
  */
-export function settingsReadScripts(recipes: Recipe[] = SETTING_RECIPES): string[] {
-  const lines = recipes.flatMap(placesOf).map((p, i) => p.kind === "service"
+export function settingsReadScripts(recipes: Recipe[] = SETTING_RECIPES, apps: StoreApp[] = STORE_APPS): string[] {
+  const appLines = apps.map((a, i) => `Get-AppxPackage -Name ${quote(a.package)} | Select-Object -First 1 -ExpandProperty Version | ForEach-Object { 'a${i}=' + $_ }`);
+  const lines = [...recipes.flatMap(placesOf).map((p, i) => p.kind === "service"
     ? `Get-Service -Name ${quote(p.name)} -ErrorAction SilentlyContinue | ForEach-Object { '${i}=' + $_.StartType }`
-    : `Get-ItemProperty -LiteralPath ${quote(`${p.key.slice(0, 4)}:${p.key.slice(4)}`)} -Name ${quote(p.name || "(default)")} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ${quote(p.name || "(default)")} | ForEach-Object { '${i}=' + $_ }`);
+    : `Get-ItemProperty -LiteralPath ${quote(`${p.key.slice(0, 4)}:${p.key.slice(4)}`)} -Name ${quote(p.name || "(default)")} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ${quote(p.name || "(default)")} | ForEach-Object { '${i}=' + $_ }`), ...appLines];
   const scripts: string[] = [];
   for (const line of lines) {
     const last = scripts.length - 1;
@@ -51,16 +53,21 @@ export function settingsReadScripts(recipes: Recipe[] = SETTING_RECIPES): string
   return scripts;
 }
 
-/** What each setting is now, by recipe id, from what the script printed: each place's value, or null where it isn't set. */
+/**
+ * What each setting is now, by recipe id, from what the script printed: each place's value, or null where it isn't set.
+ * A Store app is under `app:` and its package name, with its version, or null when it isn't installed.
+ */
 export type SettingsRead = Map<string, (string | null)[]>;
 
-export function parseSettingsRead(printed: string | string[], recipes: Recipe[] = SETTING_RECIPES): SettingsRead {
-  const got = new Map<number, string>();
+export function parseSettingsRead(printed: string | string[], recipes: Recipe[] = SETTING_RECIPES, apps: StoreApp[] = STORE_APPS): SettingsRead {
+  const got = new Map<number, string>(), gotApp = new Map<number, string>();
   for (const line of [printed].flat().join("\n").split(/\r?\n/)) {
-    const m = /^(\d+)=(.*)$/.exec(line);
-    if (m && !got.has(Number(m[1]))) got.set(Number(m[1]), m[2]);
+    const m = /^(a?)(\d+)=(.*)$/.exec(line);
+    const into = m?.[1] ? gotApp : got;
+    if (m && !into.has(Number(m[2]))) into.set(Number(m[2]), m[3]);
   }
   const out: SettingsRead = new Map();
+  apps.forEach((a, i) => out.set(`app:${a.package}`, [gotApp.get(i) ?? null]));
   let n = 0;
   for (const r of recipes) {
     out.set(r.id, placesOf(r).map((p) => {
@@ -146,4 +153,23 @@ export function recipeWrites(step: RecipeStep): (string | null)[] {
 export function windowsRead(r: Recipe): (string | null)[] {
   const own = r.windows ?? (r.service ? Object.keys(r.service.startType).find((v) => v === "on") : undefined);
   return placesOf(r).map((p) => (p.kind === "service" && own !== undefined ? p.by({ kind: "recipe", id: r.id, params: { _: own } }) ?? null : null));
+}
+
+/** One Store app on the page: whether it's installed for the person now. */
+export interface StoreAppRow {
+  app: StoreApp;
+  /** Its version when installed, null when it isn't, undefined before the read. */
+  installed: string | null | undefined;
+}
+
+/** The Store apps the page lists, kept to the ones whose name or use holds every word searched for. */
+export function storeAppRows(read: SettingsRead | null, search = ""): StoreAppRow[] {
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  return STORE_APPS.filter((a) => words.every((w) => `${a.title} ${a.does} store apps remove uninstall`.toLowerCase().includes(w)))
+    .map((app) => ({ app, installed: read ? read.get(`app:${app.package}`)?.[0] ?? null : undefined }));
+}
+
+/** The step that removes a Store app: the app shorthand's Store uninstall, the same one the chat proposes. */
+export function storeAppStep(app: StoreApp): HelperStep {
+  return { kind: "command", cmd: appCommand({ id: app.store, action: "uninstall", source: "msstore" }) as Command };
 }

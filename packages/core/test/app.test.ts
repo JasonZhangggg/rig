@@ -54,9 +54,24 @@ describe("appCommand", () => {
 
   it("uninstalls at tier 3 and says so", () => {
     const c = built(appCommand({ id: "9NBLGGH4NNS1", action: "uninstall", source: "msstore" }));
-    expect(c.does).toBe("Uninstalls 9NBLGGH4NNS1 from the Microsoft Store with winget. Rig can't put it back as it was, so this always gets Rig's strongest check.");
-    expect(c.does).not.toContain("licence");
+    expect(c.does).toBe("Uninstalls 9NBLGGH4NNS1 from the Microsoft Store with winget. Rig can't put it back as it was, so this always gets Rig's strongest check. Undo tries: it installs a fresh copy from the Store and accepts its licence agreement for you. The app's own data and settings don't come back.");
     expect(verdict(c)).toMatchObject({ status: "allowed", tier: 3 });
+  });
+
+  it("puts a Store app back on undo only when it's gone, names one Rig knows, and keeps a winget uninstall without an undo", () => {
+    const store = built(appCommand({ id: "9WZDNCRFHVFW", action: "uninstall", source: "msstore" }));
+    expect(store.does).toMatch(/^Uninstalls Microsoft News \(9WZDNCRFHVFW\) from the Microsoft Store/);
+    expect(store.undo).toBe([
+      "winget list --id '9WZDNCRFHVFW' --exact --source msstore --accept-source-agreements",
+      "if ($LASTEXITCODE -ne 0) {",
+      "  winget install --exact --source msstore --id '9WZDNCRFHVFW' --silent --accept-source-agreements --accept-package-agreements",
+      "  if ($LASTEXITCODE -ne 0) { throw 'winget didn''t install it again. What it printed is above.' }",
+      "}",
+    ].join("\n"));
+    expect(verdict(store)).toMatchObject({ status: "allowed", tier: 3 });
+    const community = built(appCommand({ id: "Nvidia.Broadcast", action: "uninstall", source: "winget" }));
+    expect(community.undo).toBeUndefined();
+    expect(community.does).not.toContain("Undo");
   });
 
   it("refuses what it can't write safely, in plain words", () => {

@@ -1,13 +1,13 @@
-// One of Rig's recipes the person chose on a page, on the same card the chat shows: read as it opens, applied only once
-// approved, and undone from the card. Tune's background apps and the Windows settings page use it.
+// A change the person chose on a page, on the same card the chat shows: read as it opens, applied only once approved,
+// and undone from the card. Tune's background apps and the Windows settings page use it, for a recipe or a Store app.
 
 import { useEffect, useState } from "react";
-import { helperStep, type PreviewReply, type RecipeStep, type StepOutcome } from "@rig/core";
+import { helperStep, type HelperStep, type PreviewReply, type RecipeStep, type StepOutcome } from "@rig/core";
 import { StepCard } from "./StepCard";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 
 export function RecipeCard({ step, title, why, place, onClose, onChanged }: {
-  step: RecipeStep;
+  step: HelperStep | RecipeStep;
   /** The change's title in Changes. */
   title: string;
   /** Why, in Changes: what the person chose and where. */
@@ -34,7 +34,7 @@ export function RecipeCard({ step, title, why, place, onClose, onChanged }: {
   // Read once, as the card opens: reading changes nothing.
   useEffect(() => { void read(); }, [JSON.stringify(step)]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges} place={place}
+    <StepCard step={step} byPerson rigBuilt={step.kind === "recipe" ? undefined : { title }} preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges} place={place}
       onRead={read}
       onApply={() => run("make this change", async () => {
         if (preview?.outcome !== "ready") return;

@@ -96,4 +96,33 @@ describe("Windows settings", () => {
     expect(rowOf("File extensions").queryByRole("button", { name: /^Change/ })).toBeNull();
     expect(rowOf("File extensions").getByText("Not read")).toBeTruthy();
   });
+
+  it("lists the Store apps that come with Windows, offers Remove only for one that's installed, and removes it only once approved", async () => {
+    fast();
+    const client = await show();
+    const apps = group("Store apps that come with Windows");
+    expect(apps.getByText(/strongest check/)).toBeTruthy();
+    await waitFor(() => expect(rowOf("Microsoft Clipchamp").getByText("Installed")).toBeTruthy());
+    expect(rowOf("Microsoft Copilot").getByText("Not installed")).toBeTruthy();
+    expect(rowOf("Microsoft Copilot").queryByRole("button", { name: /Remove/ })).toBeNull();
+    const before = changesOf(client).length;
+    fireEvent.click(rowOf("Microsoft Clipchamp").getByRole("button", { name: "Remove: Microsoft Clipchamp" }));
+    const remove = within(screen.getByRole("group", { name: "Remove Microsoft Clipchamp" }));
+    expect(await remove.findByText(/Undo tries: it installs a fresh copy from the Store/)).toBeTruthy();
+    expect(remove.getByText("(Rig's own words)")).toBeTruthy();
+    expect(remove.queryByText("Claude says")).toBeNull();
+    expect(remove.getByRole("region", { name: "Remove Microsoft Clipchamp" })).toBeTruthy();
+    const typeIt = await remove.findByLabelText(/to turn on Apply/);
+    const word = remove.getByText(/to turn on Apply/).querySelector("b")!.textContent!;
+    const apply = remove.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    expect(changesOf(client)).toHaveLength(before);
+    fireEvent.change(typeIt, { target: { value: word } });
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    fireEvent.click(apply);
+    await waitFor(() => expect(changesOf(client)).toHaveLength(before + 1));
+    expect(changesOf(client)[0].why).toBe("You chose this on the Windows settings page.");
+    await waitFor(() => expect(rowOf("Microsoft Clipchamp").getByText("Not installed")).toBeTruthy());
+    expect(rowOf("Microsoft Clipchamp").queryByRole("button", { name: /Remove/ })).toBeNull();
+  });
 });

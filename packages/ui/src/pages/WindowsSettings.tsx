@@ -3,7 +3,7 @@
 // once approved, and undone from the card or from Changes. Ask can make every one of them too.
 
 import { useCallback, useEffect, useId, useState } from "react";
-import { memoryGbOf, recipeDoes, settingGroups, type Recipe, type RecipeStep, type SettingNow, type SettingRow, type SettingsRead } from "@rig/core";
+import { memoryGbOf, recipeDoes, settingGroups, storeAppRows, storeAppStep, type Recipe, type RecipeStep, type SettingNow, type SettingRow, type SettingsRead, type StoreAppRow } from "@rig/core";
 import { RecipeCard } from "../components/change";
 import { Row, RowFigure, Rows } from "../components/Rows";
 import { useActions, useAppSelector, useMachineWord } from "../state";
@@ -56,6 +56,7 @@ export function WindowsSettings() {
   useEffect(() => { void readAll(); }, [readAll]);
 
   const groups = settingGroups(read, pc, search);
+  const apps = storeAppRows(read, search);
   return (
     <div className="page pg-focus tn-page ws-page">
       <div className="page-head">
@@ -72,7 +73,7 @@ export function WindowsSettings() {
         </div>
         {!here && <p className="callout">Open Rig on {pc.name} to see what each one is set to and change it. You can also ask Rig to change any of them.</p>}
         {failed && <p className="callout warn" role="status">Rig couldn't read the settings, so it doesn't show what they are now. {failed}</p>}
-        {groups.length === 0 && <p className="muted tn-empty">No setting matches “{search}”. Try another word, or ask Rig.</p>}
+        {groups.length === 0 && apps.length === 0 && <p className="muted tn-empty">No setting matches “{search}”. Try another word, or ask Rig.</p>}
         {groups.map((g) => (
           <section key={g.group} className="card tn-card" aria-labelledby={`ws-${g.group}`}>
             <div className="card-head"><h2 id={`ws-${g.group}`}>{g.title} <span className="faint num">{g.rows.length}</span></h2></div>
@@ -87,6 +88,26 @@ export function WindowsSettings() {
             )}
           </section>
         ))}
+        {apps.length > 0 && (
+          <section className="card tn-card" aria-labelledby="ws-store-apps">
+            <div className="card-head"><h2 id="ws-store-apps">Store apps that come with Windows <span className="faint num">{apps.length}</span></h2></div>
+            <p className="muted ws-note">Removing one takes Rig's strongest check. Undo installs a fresh copy from the Store, without the app's own data and settings.</p>
+            <Rows>
+              {apps.map((row) => (
+                <StoreAppLine key={row.app.package} row={row} reading={reading} canSet={canSet} open={open === `app:${row.app.package}`}
+                  onOpen={() => setOpen(open === `app:${row.app.package}` ? null : `app:${row.app.package}`)} />
+              ))}
+            </Rows>
+            {apps.some((r) => `app:${r.app.package}` === open) && (() => {
+              const app = apps.find((r) => `app:${r.app.package}` === open)!.app;
+              return (
+                <div key={open} className="tn-set ws-change" role="group" aria-label={`Remove ${app.title}`}>
+                  <RecipeCard step={storeAppStep(app)} title={`Remove ${app.title}`} why="You chose this on the Windows settings page." onClose={() => setOpen(null)} onChanged={() => void readAll()} />
+                </div>
+              );
+            })()}
+          </section>
+        )}
         <p className="tn-foot muted">You see every change first, say yes, and can undo it.</p>
       </div>
     </div>
@@ -108,6 +129,16 @@ function SettingLine({ row, reading, word, canSet, open, onOpen }: { row: Settin
       figure={<RowFigure value={nowWords(r, row.now, reading, word)} word="now" look={row.now.kind === "other"} />}
       details={details}
       action={canSet && <button className="btn sm" type="button" aria-expanded={open} aria-label={`Change: ${r.title}`} onClick={onOpen}>{open ? "Close" : "Change"}</button>} />
+  );
+}
+
+function StoreAppLine({ row, reading, canSet, open, onOpen }: { row: StoreAppRow; reading: boolean; canSet: boolean; open: boolean; onOpen: () => void }) {
+  const a = row.app;
+  const now = row.installed === undefined ? (reading ? "Reading…" : "Not read") : row.installed === null ? "Not installed" : "Installed";
+  return (
+    <Row name={a.title} title={a.title} meta={cap(a.does)}
+      figure={<RowFigure value={now} word="now" />}
+      action={canSet && !!row.installed && <button className="btn sm" type="button" aria-expanded={open} aria-label={`Remove: ${a.title}`} onClick={onOpen}>{open ? "Close" : "Remove"}</button>} />
   );
 }
 
