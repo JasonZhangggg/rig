@@ -6,6 +6,7 @@ import { getStage } from "./components/Stage";
 import { ReviewSheet, Toast, UpdateNotice, homeOf, navItems, navLabel } from "./components/Shell";
 import { CardAsk } from "./pages/gpu/CardPick";
 import { Sidebar } from "./components/Sidebar";
+import { AskPanel } from "./components/AskPanel";
 import { Palette } from "./components/Palette";
 import { SlowLoudSheet } from "./components/SlowLoud";
 import { CanItRunSheet } from "./components/CanItRun";
@@ -107,7 +108,7 @@ function NoPCsYet({ client, account, found }: { client: RigClient; account: Acco
   const signOut = () => client.signOut().then(() => { location.hash = "signin"; location.reload(); }, () => {});
   return (
     <div className="splash" role="status">
-      <span className="fp-logo">R<i /></span>
+      <span className="fp-logo" aria-hidden="true" />
       <h1 className="splash-title">No PCs yet.</h1>
       <p className="splash-detail">Install Rig on your Windows PC and sign in there{account ? ` as ${account.email}` : " with this account"}. It shows up here on its own.</p>
       <div className="splash-actions">
@@ -137,7 +138,7 @@ export function Splash({ text, detail, retry, logs }: { text: string; detail?: s
   });
   return (
     <div className={`splash${wait ? " splash-wait" : ""}`} role={problem ? "alert" : "status"} style={wait ? ({ "--splash-wait": `${wait}ms` } as CSSProperties) : undefined}>
-      <span className="fp-logo">R<i /></span>
+      <span className="fp-logo" aria-hidden="true" />
       {/* A message with something to do or read under it is the window's heading, in the ink; a bare "Loading…" stays quiet. */}
       {problem || detail ? <h1 className="splash-title">{text}</h1> : <p>{text}</p>}
       {detail && <p className="splash-detail">{detail}</p>}
@@ -271,7 +272,7 @@ function Root() {
   return (
     <>
       <SceneFeed />
-      <Sidebar><Page /></Sidebar>
+      <Sidebar aside={<AskPanel />}><Page /></Sidebar>
       {/* Before the review sheet, which opens over it. */}
       <StartupApps />
       <ReviewSheet />

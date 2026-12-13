@@ -50,6 +50,12 @@ describe("start problems", () => {
     expect(retry).toHaveBeenCalledOnce();
   });
 
+  // The logo's letter sat inside the status, so a screen reader said "RStarting Rig…".
+  it("says only its words while it starts, not the logo", () => {
+    render(<Splash text="Starting Rig…" />);
+    expect(screen.getByRole("status").textContent).toBe("Starting Rig…");
+  });
+
   it("starts the keyboard on Try again, and says where the log is when its folder won't open", async () => {
     render(<Splash text="Rig couldn't start its helper." retry={() => {}} logs={() => Promise.reject(new Error("no explorer"))} />);
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try again" }));
