@@ -46,7 +46,7 @@ describe("Steady interactions", () => {
 
   it("undoes once however many times Undo is pressed while it works", async () => {
     const client = await show("changes");
-    const undo = await screen.findByRole("button", { name: /^Undo/ });
+    const undo = await screen.findByRole("button", { name: "Undo: Turned off NVIDIA Broadcast at startup" });
     const slow = later<Awaited<ReturnType<DemoClient["undo"]>>>();
     const real = client.undo.bind(client);
     const spy = vi.spyOn(client, "undo").mockImplementation((...a) => slow.promise.then(() => real(...a)));
@@ -56,7 +56,7 @@ describe("Steady interactions", () => {
     await act(async () => { slow.done(undefined as never); });
     await waitFor(() => expect(screen.getByText(/^Undid “.+”\. Your PC is back to how it was before\.$/)).toBeTruthy());
     expect(spy).toHaveBeenCalledTimes(1);
-    fireEvent.click(await screen.findByRole("button", { name: /^Redo/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Redo: Turned off NVIDIA Broadcast at startup" }));
     await waitFor(() => expect(screen.getByText(/^Redid “.+”\. The change is back on\.$/)).toBeTruthy());
   });
 
