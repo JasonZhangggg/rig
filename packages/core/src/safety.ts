@@ -7,6 +7,7 @@
 import type { Finding } from "./diagnose";
 import type { PC } from "./model";
 import { machineWord } from "./machineWord";
+import type { RecoveryFacts } from "./recovery";
 
 /** One antivirus Windows Security Center knows about. `upToDate` is missing when Security Center didn't say. */
 export interface AntivirusProduct { name: string; enabled: boolean; upToDate?: boolean }
@@ -59,6 +60,8 @@ export interface SecurityFacts {
   firewall?: FirewallStatus;
   updates?: UpdateStatus;
   backup?: BackupStatus;
+  /** Restore points and drive encryption (recovery.ts). Missing from helpers before it was read. */
+  recovery?: RecoveryFacts;
 }
 
 export type SafetyId = "updates" | "antivirus" | "firewall" | "backup";
@@ -279,7 +282,7 @@ export function safetyFindings(s: SecurityFacts | undefined, now = Date.now(), k
 }
 
 /** A short line for the whole section: how many need a look. */
-export function safetySummary(rows: readonly SafetyRow[]): string {
+export function safetySummary(rows: readonly Pick<SafetyRow, "state">[]): string {
   const look = rows.filter((r) => r.state === "look").length;
   if (look) return look === 1 ? "One thing needs a look" : `${look} things need a look`;
   if (rows.every((r) => r.state === "unknown")) return "Not read yet";

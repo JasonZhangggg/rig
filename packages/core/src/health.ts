@@ -8,6 +8,7 @@ import { safetyFindings } from "./safety";
 import { machineWord } from "./machineWord";
 import { findSensor, ramSensor, type Inventory, type PCKind } from "./telemetry";
 import { suggestedOff } from "./startup";
+import { refreshFix } from "./actions";
 import { BOOT_SLOW_DESKTOP_MS, bootLine, bootSummary, durationWords } from "./boot";
 import { clearlyHeavy, perHourText, sleepCause, sleepsOf, sleepWhenSaid } from "./sleeps";
 
@@ -151,7 +152,8 @@ export function findings(input: HealthInput): Finding[] {
 
   // Screens below their best refresh rate
   for (const d of inv.displays) {
-    if (d.maxRefreshHz > d.refreshHz && d.maxRefreshHz >= 75) add({ id: `hz-${d.name}`, category: "Startup and speed", weight: 6, severity: "info", title: `${d.name} runs at ${d.refreshHz} Hz but can do ${d.maxRefreshHz} Hz`, body: "Games and scrolling look smoother at the higher rate. Nothing else changes.", action: "Review change", go: "overview", fix: [{ kind: "display.refreshRate", display: d.name, hz: d.maxRefreshHz }] });
+    const fix = refreshFix(d);
+    if (fix) add({ id: `hz-${d.name}`, category: "Startup and speed", weight: 6, severity: "info", title: `${d.name} runs at ${d.refreshHz} Hz but can do ${d.maxRefreshHz} Hz`, body: "Games and scrolling look smoother at the higher rate. Nothing else changes.", action: "Review change", go: "overview", fix: [fix] });
   }
 
   // Battery wear

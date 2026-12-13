@@ -1,9 +1,10 @@
 // What Rig's AI reads from Rig's own data while it answers. The AI runs on the person's device (ai.ts), so each client
 // fills this from what it already has: CloudClient from the account, LocalClient from this PC and the account.
 
-import type { ChatEvent, ChatMessage } from "./client";
+import type { Change, ChatEvent, ChatMessage } from "./client";
 import type { ChatRequest } from "./api";
 import { AiUnavailable, type ReadNow, type RigAi } from "./ai";
+import { cleanAskContext } from "./askContext";
 import type { Manual, ManualHit, ManualPage } from "./manuals";
 import type { PC } from "./model";
 import type { PCEvent, Recording, RecordingInfo, RecordingRequest } from "./recordings";
@@ -20,6 +21,8 @@ export interface AiData {
   /** Starts a recording the AI asked for, or gives the one already waiting or running (`created` false). */
   record(id: string, req: RecordingRequest): Promise<{ info: RecordingInfo; created: boolean }>;
   manuals(id: string): Promise<Manual[]>;
+  /** The changes Rig made on the PC, newest first. */
+  changes?(id: string): Promise<Change[]>;
   searchManuals(id: string, query: string, opts?: { manualId?: string; limit?: number }): Promise<ManualHit[]>;
   manualPage(id: string, mid: string, n: number): Promise<ManualPage | null>;
   /** The PC Rig runs on, for an AI app connected over MCP. Missing where Rig doesn't run on a PC. */
@@ -36,7 +39,10 @@ export interface AiHere {
 
 /** What an ask sends Rig's AI: the conversation, and from the Rig app on the PC its live view (`live`). */
 export function chatRequest(machineId: string, history: ChatMessage[], live?: Omit<ChatRequest, "machineId" | "messages">): ChatRequest {
-  const messages = history.map(({ from, text, seal }) => ({ from, text, ...(seal ? { seal } : {}) }));
+  const messages = history.map(({ from, text, seal, context }) => {
+    const about = from === "you" ? cleanAskContext(context) : [];
+    return { from, text, ...(seal ? { seal } : {}), ...(about.length ? { context: about } : {}) };
+  });
   const chatId = history.find((m) => m.from === "you")?.id;
   return { machineId, messages, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(chatId ? { chatId } : {}), ...live };
 }

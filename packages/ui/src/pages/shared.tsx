@@ -1,6 +1,7 @@
 import { fixSteps, type Alert, type Issue, type PC, type Severity } from "@rig/core";
 import type { Ctx } from "../state";
 import { dateText } from "../dateText";
+import { askAbout } from "../askAbout";
 
 export const partIcon: Record<string, JSX.Element> = {
   cpu: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><rect x="6" y="6" width="12" height="12" rx="2" /><rect x="9.5" y="9.5" width="5" height="5" rx="1" /><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" /></svg>,
@@ -41,6 +42,8 @@ export function shortModel(name: string) {
 
 /** The kind of part on the Upgrades tab for each part on My PC. */
 export const shopCatOf: Record<string, string> = { ram: "memory", ssd: "storage", gpu: "gpu", cpu: "cooler", fans: "fans", psu: "psu" };
+/** The part on My PC for each kind of part on the Upgrades tab; a processor is its own. */
+export const partOfShopCat = (cat: string) => Object.entries(shopCatOf).find(([, c]) => c === cat)?.[0] ?? cat;
 
 /** What opening an issue does, in a few words: the label on its row and on Home's main button. */
 export const issueAction = (i: Issue) => i.action || "Open";
@@ -61,7 +64,7 @@ export function issueGo(i: Issue, pc: PC, ctx: Pick<Ctx, "set" | "go" | "ask" | 
   if (i.open === "startup") { ctx.set({ startupApps: true }); return; }
   // A full drive opens the storage map's Free up space list where the PC has a map, and asks Rig where it doesn't.
   if (i.tab === "drives" && pc.drives?.length) { openFreeSpace(ctx); return; }
-  if (i.ask) { ctx.ask(i.ask, { fresh: true }); return; }
+  if (i.ask) { ctx.ask(i.ask, { fresh: true, about: [askAbout.finding(i)] }); return; }
   if (i.part && i.go === "upgrades") ctx.set({ shopCat: shopCatOf[i.part] ?? null });
   else if (i.part && i.go === "pc") ctx.set({ selected: i.part, tab: i.tab ?? (pc.parts?.[i.part]?.driver ? "drivers" : "live") });
   ctx.go(i.go);

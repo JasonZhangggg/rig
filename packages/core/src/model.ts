@@ -9,7 +9,7 @@ import type { BatteryView } from "./battery";
 import type { SecurityFacts } from "./safety";
 
 export type Severity = "warn" | "info" | "ok" | "bad";
-export type Route = "overview" | "pc" | "chat" | "changes" | "tune" | "upgrades" | "games" | "history" | "logs" | "recorded" | "events" | "manuals" | "safety" | "web" | "signin" | "settings";
+export type Route = "overview" | "pc" | "chat" | "changes" | "tune" | "upgrades" | "games" | "history" | "logs" | "recorded" | "events" | "manuals" | "safety" | "devices" | "web" | "signin" | "settings";
 
 /** One row of a before and after table: [setting, now, after]. */
 export type DiffRow = [string, string, string];
@@ -33,6 +33,8 @@ export interface Part {
   limit?: number;
   load?: number;
   clock?: string;
+  /** The processor's top speed, MHz, when Windows says. */
+  topMhz?: number;
   fan?: number;
   /** A laptop's dedicated graphics chip is switched off to save power, so it has no reading now. */
   asleep?: boolean;
@@ -192,11 +194,16 @@ export interface GraphicsChip {
 export interface DisplayLink {
   name: string;
   width: number; height: number; refreshHz: number;
+  /** The fastest refresh rate Windows offers for it at this resolution. Missing: an older Rig didn't say. */
+  maxRefreshHz?: number;
   /** The kind of plug on the computer's side. Missing: Windows (or an older Rig) didn't say. */
   connection?: DisplayConnection;
   /** True on the graphics card, false on the processor's own graphics (the motherboard's ports). Missing: not known. */
   onCard?: boolean;
 }
+
+/** A PCI Express link: lanes (x16, x8) and generation (4 for PCIe 4.0), now and at most. A card at rest may drop to a lower generation. */
+export interface PciLink { lanes: number; maxLanes: number; gen?: number; maxGen?: number }
 
 /** What Windows tells Rig about the things on a motherboard. Anything it can't see (front panel, USB and RGB headers) isn't here. */
 export interface BoardFacts {
@@ -208,8 +215,12 @@ export interface BoardFacts {
   drives: { model: string; media: "nvme" | "ssd" | "hdd" | "unknown"; sizeGb: number; system?: boolean; external?: boolean }[];
   /** The graphics card in a slot; missing with only the processor's own graphics. */
   gpu?: string;
+  /** The graphics card's PCI Express link: lanes it runs on now and the most it can use. Missing from older helpers. */
+  gpuLink?: PciLink;
   /** The board's own fan inputs, by sensor id, so a reading shows which are spinning. */
   fans: { id: string; name: string }[];
+  /** The BIOS the board runs, and when it was made ("Mar 2026"), when Windows says. */
+  bios?: { version: string; date?: string };
 }
 
 /** What a PC reads moment to moment: these change with nearly every reading. */

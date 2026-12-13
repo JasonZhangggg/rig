@@ -132,7 +132,8 @@ describe("Why was it loud last night", () => {
     expect(await screen.findByRole("heading", { name: "Last night" })).toBeTruthy();
     fireEvent.click(within(await screen.findByRole("group", { name: "Chart" }, { timeout: 5000 })).getByRole("button", { name: "Fans" }));
     fireEvent.click(await screen.findByRole("button", { name: "Ask why" }, { timeout: 5000 }));
-    await waitFor(() => expect(location.hash).toBe("#chat"));
+    await screen.findByRole("complementary", { name: "Ask" });
+    expect(location.hash).toBe("#logs");
     expect(await screen.findByText("Why were my fans loud last night?")).toBeTruthy();
   }, 15_000);
 });
@@ -258,9 +259,9 @@ describe("A finding's question", () => {
     location.hash = "overview";
     await screen.findByText("Things to look at");
     fireEvent.click(list().getAllByRole("button").find((b) => b.classList.contains("f-todo-row"))!);
-    await waitFor(() => expect(location.hash).toBe("#chat"));
+    await screen.findByRole("complementary", { name: "Ask" });
     const mine = await waitFor(() => {
-      const q = [...document.querySelectorAll(".msg.you")].map((m) => m.textContent);
+      const q = [...document.querySelectorAll(".msg.you .bubble")].map((m) => m.textContent);
       expect(q.length).toBe(1);
       return q;
     });
@@ -283,9 +284,9 @@ describe("Asking about an event in Logs", () => {
     location.hash = "events";
     const ask = (await screen.findAllByRole("button", { name: /^Ask about this event: / }))[0];
     fireEvent.click(ask);
-    await waitFor(() => expect(location.hash).toBe("#chat"));
+    await screen.findByRole("complementary", { name: "Ask" });
     const mine = await waitFor(() => {
-      const q = [...document.querySelectorAll(".msg.you")].map((m) => m.textContent);
+      const q = [...document.querySelectorAll(".msg.you .bubble")].map((m) => m.textContent);
       expect(q.length).toBe(1);
       return q;
     });

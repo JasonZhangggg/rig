@@ -1,6 +1,6 @@
 // The motherboard on My PC: a close-up board you can move around and point at, and a Slots tab that says
 // what's plugged in where, from what Windows reports.
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
 import type { BoardHover } from "../src/boardScene";
@@ -10,6 +10,14 @@ vi.mock("../src/scene", () => ({
     new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
 }));
 vi.mock("../src/styles/index.css", () => ({}));
+// pdf.js needs a real browser: the manual viewer draws nothing here.
+vi.mock("../src/manuals/pdf", () => ({
+  loadPdfjs: async () => { throw new Error("No pdf.js in tests"); },
+  closePdf: async () => {},
+  readPdf: async () => ({ pages: [], pageCount: 0 }),
+  renderPage: async () => ({ pageCount: 12, height: 900 }),
+  isCancelled: () => false,
+}));
 
 // The board view's calls, and its pointer, without WebGL.
 const board = vi.hoisted(() => ({ calls: [] as [string, unknown][], point: null as ((h: BoardHover | null) => void) | null, shape: null as null | { form: string; source: string; layoutFrom?: string }, intro: undefined as boolean | undefined }));
@@ -21,8 +29,8 @@ vi.mock("../src/boardScene", async (real) => ({
     board.point = opts.onHover ?? null;
     const rec = (name: string) => (arg?: unknown) => { board.calls.push([name, arg]); };
     return {
-      highlight: rec("highlight"), hover: rec("hover"), reset: rec("reset"), setUsage: rec("setUsage"), dispose: rec("dispose"), stats: () => ({ frames: 0 }),
-      setCables: rec("setCables"), hoverCable: rec("hoverCable"), focusCable: rec("focusCable"),
+      highlight: rec("highlight"), hover: rec("hover"), reset: rec("reset"), setUsage: rec("setUsage"), setHeat: rec("setHeat"), dispose: rec("dispose"), stats: () => ({ frames: 0 }),
+      setCables: rec("setCables"), hoverCable: rec("hoverCable"), focusCable: rec("focusCable"), setPlan: rec("setPlan"),
     };
   },
 }));
@@ -37,6 +45,7 @@ if (!("PointerEvent" in window)) {
   Object.assign(window, { PointerEvent });
 }
 const { pinGroups } = await import("../src/boardScene");
+const { closeManual, openManual } = await import("../src/manuals/viewerState");
 const { resolveBuild } = await import("@rig/core");
 
 beforeEach(() => {
@@ -46,18 +55,25 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("min-width: 1101px"), media: q, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { act(() => closeManual()); cleanup(); vi.unstubAllGlobals(); });
 
-type DemoPCs = { pcs: Record<string, { inv: { board: { manufacturer: string; product: string } } }> };
+type Inv = { board: { manufacturer: string; product: string; biosDate?: string }; memory: { modules: { speedMhz?: number; slot?: string }[] }; displays: { gpu?: string }[] };
+type DemoPCs = { pcs: Record<string, { inv: Inv }> };
 
-/** Opens the board on My PC. With `named`, the board as Windows names it on another PC: maker and product. */
-async function openBoard(named?: { manufacturer: string; product: string }) {
+/**
+ * Opens the board on My PC. With `named`, the board as Windows names it on another PC: maker and product. With `tweak`,
+ * a change to what this PC's Windows reports first.
+ */
+async function openBoard(named?: { manufacturer: string; product: string }, tweak?: (inv: Inv) => void) {
   location.hash = "pc";
   const client = new DemoClient();
+  client.shelf.delay = 0;
   if (named) Object.assign((client as unknown as DemoPCs).pcs["demo-atlas"].inv.board, named);
+  tweak?.((client as unknown as DemoPCs).pcs["demo-atlas"].inv);
   render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }));
   await screen.findByRole("tab", { name: "Slots" });
+  return client;
 }
 const group = (title: string) => screen.getByRole("heading", { name: title }).closest("li")!;
 
@@ -138,6 +154,113 @@ describe("The motherboard on My PC", () => {
     expect(document.querySelector(".board-tip")).toBeNull();
   });
 
+  it("shows where the board runs warm, each spot lighting its heatsink, which warms on the board as it nears its limit", async () => {
+    await openBoard();
+    const heat = group("Heat");
+    const cells = within(heat).getAllByRole("button");
+    expect(cells.map((c) => c.textContent!.replace(/\d+/, "N"))).toEqual(["Socket N°", "Power N°", "Chipset N°"]);
+    expect(cells[1].getAttribute("aria-label")).toMatch(/^Power delivery: \d+°C, (well within its limit|warm, within its limit|near its limit)\. Show on the board$/);
+    fireEvent.pointerEnter(cells[1], { pointerType: "mouse" });
+    expect(board.calls.at(-1)).toEqual(["hover", ["vrm-top", "vrm-left"]]);
+    expect(document.querySelector(".tip")!.textContent).toMatch(/^Power delivery(Well within its limit|Warm, within its limit|Near its limit)$/);
+    fireEvent.click(cells[1]);
+    expect(board.calls.at(-1)).toEqual(["highlight", { id: "vrm-top" }]);
+    const warm = board.calls.filter(([n]) => n === "setHeat").at(-1)?.[1] as { items: string[]; level: number }[];
+    expect(warm.map((w) => w.items)).toEqual([["socket"], ["vrm-top", "vrm-left"], ["chipset"]]);
+    for (const w of warm) expect(w.level).toBeGreaterThanOrEqual(0);
+    // The heatsink's card on the board says how warm it is now.
+    act(() => board.point!({ id: "vrm-left", x: 100, y: 100 }));
+    expect(document.querySelector(".board-tip")!.textContent).toMatch(/^Power heatsink\d+°C now$/);
+  });
+
+  it("gives the board's heat in the unit picked", async () => {
+    localStorage.setItem("rig.tempUnit", "f");
+    await openBoard();
+    const cells = within(group("Heat")).getAllByRole("button");
+    expect(cells[1].getAttribute("aria-label")).toMatch(/^Power delivery: \d+°F, /);
+    // °F figures for board heat run past 100; the Celsius number would stay under it.
+    expect(Number(/(\d+)°/.exec(cells[1].textContent!)![1])).toBeGreaterThan(100);
+    act(() => board.point!({ id: "vrm-left", x: 100, y: 100 }));
+    expect(document.querySelector(".board-tip")!.textContent).toMatch(/^Power heatsink\d+°F now$/);
+  });
+
+  it("says when memory runs below its kit's speed, and marks its slots on the board and in the list", async () => {
+    await openBoard(undefined, (inv) => { inv.memory = { ...inv.memory, modules: inv.memory.modules.map((m) => ({ ...m, speedMhz: 4800 })) }; });
+    const memory = group("Memory");
+    const said = within(memory).getByText(/^Runs at 4800 MT\/s\./).closest("li")!;
+    expect(said.textContent).toBe("Runs at 4800 MT/s. This kit is made for 6000 MT/s. Turning on EXPO in the BIOS lets it run at full speed.");
+    fireEvent.pointerEnter(said);
+    expect(board.calls.at(-1)).toEqual(["hover", ["dimm-1", "dimm-3"]]);
+    expect(within(memory).getByRole("button", { name: /^Memory slot A2 \(A2\)/ }).classList.contains("is-slow")).toBe(true);
+    expect(within(memory).getByRole("button", { name: /^Memory slot A1 \(A1\)/ }).classList.contains("is-slow")).toBe(false);
+    const marks = board.calls.filter(([n]) => n === "setUsage").at(-1)?.[1] as Record<string, string>;
+    expect(marks).toMatchObject({ "dimm-0": "free", "dimm-1": "slow", "dimm-2": "free", "dimm-3": "slow" });
+    expect(document.querySelector(".bu-legend")?.textContent).toBe("In useFreeRig can't seeBelow full speed");
+    act(() => board.point!({ id: "dimm-1", x: 100, y: 100 }));
+    expect(document.querySelector(".board-tip")!.textContent).toContain("Runs at 4800 MT/s");
+  });
+
+  it("says how fast each slot is wired and what it shares, in its card on the board and in the list", async () => {
+    await openBoard();
+    act(() => board.point!({ id: "pcie1", x: 100, y: 100 }));
+    expect(document.querySelector(".board-tip-spec")?.textContent).toBe("PCIe 4.0 x16, from the processor");
+    act(() => board.point!({ id: "m2-3", x: 100, y: 100 }));
+    expect([...document.querySelectorAll(".board-tip-spec")].map((e) => e.textContent)).toEqual(["PCIe 4.0 x4, from the chipset", "With something in both, M2_3 and PCI_E2 each run at x2."]);
+    act(() => board.point!(null));
+    const m23 = within(group("M.2 drives")).getByRole("button", { name: /\(M2_3\): free/ });
+    fireEvent.pointerEnter(m23, { pointerType: "mouse" });
+    expect(document.querySelector(".tip")!.textContent).toBe("M.2 slot (chipset)SpeedPCIe 4.0 x4, from the chipsetFree. With something in both, M2_3 and PCI_E2 each run at x2.");
+    // A slot Rig knows nothing more about keeps its short card.
+    fireEvent.pointerLeave(m23, { pointerType: "mouse" });
+    fireEvent.focus(within(group("Memory")).getByRole("button", { name: /^Memory slot A1 \(A1\): free/ }));
+    expect(document.querySelector(".tip")!.textContent).toBe("Memory slot A1Free");
+  });
+
+  it("shows where an upgrade goes: an outline in its slot and a line on why, gone when it's picked again or the tab closes", async () => {
+    await openBoard();
+    const plan = screen.getByRole("group", { name: "Where an upgrade goes" });
+    expect(within(plan).getAllByRole("button").map((b) => b.textContent)).toEqual(["Memory", "SSD", "Graphics card"]);
+    // Calm until asked: no outline, one quiet line.
+    expect(board.calls.filter(([n]) => n === "setPlan").at(-1)?.[1] ?? null).toBeNull();
+    expect(document.querySelector(".bu-plan-says")?.textContent).toBe("Pick a part to see its slot on the board.");
+
+    fireEvent.click(within(plan).getByRole("button", { name: "SSD" }));
+    expect(within(plan).getByRole("button", { name: "SSD" }).getAttribute("aria-pressed")).toBe("true");
+    expect(board.calls.filter(([n]) => n === "setPlan").at(-1)).toEqual(["setPlan", ["m2-2"]]);
+    expect(board.calls.at(-1)).toEqual(["highlight", { id: "m2-2" }]);
+    expect(document.querySelector(".bu-plan-says")?.textContent).toBe("Add an NVMe SSD in M2_2. It's the fastest free slot, PCIe 4.0 x4, from the processor. Windows doesn't say which slot each drive is in, so check this one is empty first.");
+
+    // Two sticks light where they are, without moving the board.
+    fireEvent.click(within(plan).getByRole("button", { name: "Memory" }));
+    expect(board.calls.filter(([n]) => n === "setPlan").at(-1)).toEqual(["setPlan", ["dimm-0", "dimm-2"]]);
+    expect(board.calls.at(-1)).toEqual(["hover", ["dimm-0", "dimm-2"]]);
+    expect(document.querySelector(".bu-plan-says b")?.textContent).toBe("Add two sticks in A1 and B1.");
+
+    fireEvent.click(within(plan).getByRole("button", { name: "Memory" }));
+    expect(board.calls.filter(([n]) => n === "setPlan").at(-1)).toEqual(["setPlan", null]);
+    fireEvent.click(within(plan).getByRole("button", { name: "Graphics card" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Cables" }));
+    expect(board.calls.filter(([n]) => n === "setPlan").at(-1)).toEqual(["setPlan", null]);
+  });
+
+  it("lists the rear ports folded away, and opens to say so when a screen is on the board's video out", async () => {
+    await openBoard();
+    const rear = group("Back panel");
+    expect(within(rear).getByRole("button", { name: "Back panel" }).getAttribute("aria-expanded")).toBe("false");
+    expect(within(rear).getAllByRole("button", { name: /Show on the board$/ }).map((b) => b.textContent)).toEqual([
+      "HDMI", "DisplayPort", "USB-C 20Gbps", "USB 10Gbps ×3", "USB 5Gbps ×4", "USB 2.0 ×2", "2.5G LAN", "Audio",
+    ]);
+    fireEvent.click(within(rear).getByRole("button", { name: "USB 2.0 ×2. Show on the board" }));
+    expect(board.calls.at(-1)).toEqual(["highlight", { id: "io" }]);
+    cleanup();
+
+    await openBoard(undefined, (inv) => { inv.displays[1].gpu = "AMD Radeon(TM) Graphics"; });
+    const flagged = group("Back panel");
+    expect(within(flagged).getByRole("button", { name: "Back panel" }).getAttribute("aria-expanded")).toBe("true");
+    expect(within(flagged).getByRole("button", { name: "HDMI: Dell P2422H. Show on the board" }).className).toMatch(/is-used.*is-slow/);
+    expect(flagged.querySelector(".bu-checks")?.textContent).toBe("A screen is on the board. Dell P2422H is plugged into the board's HDMI port, so it runs on the processor's graphics. Plugged into the graphics card, games run much faster on it.");
+  });
+
   it("names the pin under the pointer on a header", async () => {
     await openBoard();
     const fp = resolveBuild({ board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" } }).board.items.find((i) => i.id === "fp")!;
@@ -210,5 +333,123 @@ describe("The motherboard on My PC", () => {
     expect(board.calls.at(-1)).toEqual(["focusCable", "gpu"]);
     fireEvent.click(screen.getByRole("tab", { name: "Slots" }));
     expect(board.calls.filter(([n]) => n === "setCables").at(-1)).toEqual(["setCables", null]);
+  });
+  it("says where the BIOS's own controls are on its tab, turns the board to the Flash BIOS button, and says when the BIOS is old", async () => {
+    await openBoard(undefined, (inv) => { inv.board.biosDate = "Nov 2024"; });
+    fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
+    const spot = (await screen.findByRole("heading", { name: "On the board" })).closest("section")!;
+    expect(spot.querySelector(".bios-age")!.textContent).toMatch(/^It's from November 2024, over 2 years ago\. .*a newer one is likely out\.$/);
+    const rows = [...spot.querySelectorAll("li")].map((li) => li.querySelector("b")!.textContent);
+    expect(rows).toEqual(["Flash BIOS button", "Reset BIOS settings (JBAT1 jumper)"]);
+    // Rig doesn't know where JBAT1 sits on its drawing, so it points to the manual rather than guess.
+    expect(within(spot).getByRole("button", { name: "Find it in the manual" })).toBeTruthy();
+    fireEvent.click(within(spot).getByRole("button", { name: "Show on the board" }));
+    expect((await screen.findByRole("tab", { name: "Slots" })).getAttribute("aria-selected")).toBe("true");
+    await waitFor(() => expect(board.calls.filter(([n]) => n === "highlight").at(-1)).toEqual(["highlight", { id: "io" }]));
+  });
+
+  it("keeps the BIOS tab quiet about age while the BIOS is recent", async () => {
+    await openBoard();
+    fireEvent.click(screen.getByRole("tab", { name: "BIOS" }));
+    await screen.findByRole("heading", { name: "On the board" });
+    expect(document.querySelector(".bios-age")).toBeNull();
+  });
+});
+
+/** Asks Rig a question on the Ask page and waits for its answer to finish. */
+async function askRig(q: string) {
+  location.hash = "chat";
+  const client = new DemoClient();
+  client.shelf.delay = 0;
+  render(<RigApp client={client} />);
+  const box = await screen.findByRole("textbox", { name: "Message" });
+  fireEvent.change(box, { target: { value: q } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  await screen.findByText(/This is the demo's sample manual/, undefined, { timeout: 6000 });
+}
+const lastHighlight = () => board.calls.filter(([n]) => n === "highlight").at(-1)?.[1];
+
+describe("Header names that show on the board", () => {
+  it("a header name in an answer lights it on the board", async () => {
+    await askRig("Where does the front panel plug in?");
+    fireEvent.click(screen.getByRole("button", { name: "F_PANEL: show on board" }));
+    expect(await screen.findByRole("tab", { name: "Slots" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Slots" }).getAttribute("aria-selected")).toBe("true");
+    expect(location.hash).toBe("#pc/motherboard");
+    // The board's own name for it, JFP1, with its pin map: the scene draws the map for a header it zooms to.
+    await waitFor(() => expect(lastHighlight()).toEqual({ id: "fp" }));
+    const fp = resolveBuild({ board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" } }).board.items.find((i) => i.id === "fp")!;
+    expect(pinGroups(fp).map((g) => g.name)).toEqual(expect.arrayContaining(["Power switch", "Reset"]));
+    const slot = screen.getByRole("region", { name: "Front panel header (JFP1)" });
+    expect(within(slot).getByRole("textbox", { name: "Ask about JFP1" })).toBeTruthy();
+  }, 15_000);
+
+  it("a name the board lacks stays plain text", async () => {
+    await askRig("Where do I plug in my fans?");
+    expect(screen.getByRole("button", { name: "CPU_FAN: show on board" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "PUMP_FAN: show on board" })).toBeTruthy();
+    // Atlas's board calls its case fan headers SYS_FAN1-4, so the manual's CHA_FAN1 could be any of them.
+    expect(screen.getByText(/CHA_FAN1 \(beside the memory\)/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /CHA_FAN/ })).toBeNull();
+  }, 15_000);
+
+  it("a slot opens its manual page", async () => {
+    await openBoard();
+    fireEvent.click(within(group("Fan headers")).getByRole("button", { name: /\(CPU_FAN1\)/ }));
+    expect(lastHighlight()).toEqual({ id: "cpu-fan" });
+    const slot = within(screen.getByRole("region", { name: "Processor fan (CPU_FAN1)" }));
+    fireEvent.click(await slot.findByRole("button", { name: "Manual page 10: Fan headers" }));
+    const v = within(await screen.findByRole("dialog", { name: /MAG B650/ }));
+    expect((v.getByLabelText("Page number") as HTMLInputElement).value).toBe("10");
+  });
+
+  it("a slot's card asks Rig about it, named in the question", async () => {
+    await openBoard();
+    act(() => board.point!({ id: "cpu-fan", x: 100, y: 100 }));
+    const stage = screen.getByRole("region", { name: "3D view" });
+    fireEvent.pointerDown(stage, { clientX: 10, clientY: 10, button: 0 });
+    fireEvent.pointerUp(stage, { clientX: 10, clientY: 10, button: 0 });
+    const slot = within(screen.getByRole("region", { name: "Processor fan (CPU_FAN1)" }));
+    fireEvent.change(slot.getByRole("textbox", { name: "Ask about CPU_FAN1" }), { target: { value: "Can a pump go here?" } });
+    const page = location.hash;
+    fireEvent.click(slot.getByRole("button", { name: "Ask" }));
+    const side = await screen.findByRole("complementary", { name: "Ask" });
+    expect(await within(side).findByText("About the Processor fan (CPU_FAN1) on my motherboard: Can a pump go here?")).toBeTruthy();
+    expect(location.hash).toBe(page);
+  });
+
+  it("a header name on a manual page shows it on the board", async () => {
+    const client = await openBoard();
+    const [manual] = await client.manuals("demo-atlas");
+    act(() => openManual(manual.id, 9));
+    const v = within(await screen.findByRole("dialog", { name: /MAG B650/ }));
+    fireEvent.click(await v.findByRole("button", { name: "F_PANEL: show on board" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(lastHighlight()).toEqual({ id: "fp" }));
+    expect(screen.getByRole("region", { name: "Front panel header (JFP1)" })).toBeTruthy();
+  });
+
+  it("a header name on a manual page opened over the Cables tab lights it on the Slots tab", async () => {
+    const client = await openBoard();
+    fireEvent.click(screen.getByRole("tab", { name: "Cables" }));
+    const [manual] = await client.manuals("demo-atlas");
+    act(() => openManual(manual.id, 10));
+    fireEvent.click(await within(await screen.findByRole("dialog", { name: /MAG B650/ })).findByRole("button", { name: "CPU_FAN: show on board" }));
+    expect(screen.getByRole("tab", { name: "Slots" }).getAttribute("aria-selected")).toBe("true");
+    await waitFor(() => expect(lastHighlight()).toEqual({ id: "cpu-fan" }));
+    expect(screen.getByRole("region", { name: "Processor fan (CPU_FAN1)" })).toBeTruthy();
+  });
+
+  it("opens on the whole board again after leaving My PC", async () => {
+    await openBoard();
+    fireEvent.click(within(group("Fan headers")).getByRole("button", { name: /\(CPU_FAN1\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: "All parts" }));
+    await screen.findByRole("list", { name: "Parts" });
+    board.calls = [];
+    fireEvent.click(await screen.findByRole("button", { name: /^Motherboard/ }));
+    await screen.findByRole("tab", { name: "Slots" });
+    await waitFor(() => expect(board.calls.some(([n]) => n === "setUsage")).toBe(true));
+    expect(lastHighlight()).toBeUndefined();
+    expect(document.querySelector(".bu-slot")).toBeNull();
   });
 });

@@ -2,7 +2,7 @@
 // (AiData). Nothing here is signed: the device runs the AI itself, so it reads the PC right away and keeps each answer's
 // taint as a plain mark on the answer.
 
-import type { AiData, ChatRequest, Manual, ReadNow } from "@rig/core";
+import type { AiData, Change, ChatRequest, Manual, ReadNow } from "@rig/core";
 import type { ChatContext, Turn } from "./chat";
 import type { PageMatch } from "./manuals";
 
@@ -26,12 +26,13 @@ export async function chatContext(req: ChatRequest, data: AiData, now: Date, rea
     ? { view: { ...req.view, online: true, lastSync: now.toISOString() }, facts: req.facts ?? known?.facts ?? null, inventory: known?.inventory ?? null, live: true }
     : known && { view: known.view, facts: known.facts, inventory: known.inventory };
   if (!base) return "Rig hasn't seen this PC yet. Open the Rig app on it while signed in, then ask again.";
-  const [events, recordings, manuals] = await Promise.all([
+  const [events, recordings, manuals, changes] = await Promise.all([
     data.events(id).catch(() => []), data.recordings(id).catch(() => []), data.manuals(id).catch((): Manual[] => []),
+    data.changes ? data.changes(id).catch((): Change[] => []) : [],
   ]);
   const live = !!base.live;
   const ctx: ChatContext = {
-    ...base, now, events, recordings, manuals,
+    ...base, now, events, recordings, manuals, changes,
     ...(typeof req.tz === "string" && req.tz.length <= 64 ? { timeZone: req.tz } : {}),
     ...(live && Array.isArray(req.probes) ? { probes: req.probes } : {}),
     ...(live && req.steps === true ? { commandSteps: true, ...(req.recipes === true ? { recipeSteps: true } : {}) } : {}),

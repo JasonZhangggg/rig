@@ -1,7 +1,7 @@
 // Home widgets for the rest of Rig: the live chart, drive health, Changes, Windows events, games, upgrades, drivers,
 // logs and manuals. Each is a list of hairline rows under a heading, opening its page when a row is pressed.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity } from "@rig/core";
+import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, recoveryRows, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity } from "@rig/core";
 import { useActions, useApp, useData, useHistory, useMachineWord, useTemp } from "../../state";
 import { useEvents } from "../Logs";
 import { ago, hours } from "../games/words";
@@ -9,12 +9,13 @@ import { serious } from "../logs/summary";
 import { safetyHead } from "../safety/SafetyTab";
 import { stateWord, whenRan } from "../logs/words";
 import { shortType } from "../shared";
-import { useUpgrades } from "../upgrades/PCUpgrades";
+import { partOf, useUpgrades } from "../upgrades/PCUpgrades";
 import type { OptValue } from "./layout";
 import { EmptyNote, useFit, useLeads } from "./parts";
 import { Go, type WidgetProps } from "./widgets";
 import { useScrub, useTip, type TipContent } from "../../components/Tip";
 import { dateText } from "../../dateText";
+import { askAbout } from "../../askAbout";
 
 const on = (opts: Record<string, OptValue>, key: string) => opts[key] !== false;
 const fixed = (props: WidgetProps) => props.box.cols > 1;
@@ -436,7 +437,7 @@ export function UpgradeWidget(props: WidgetProps) {
       )}
       <div className="f-pick-links">
         <button type="button" className="f-link" onClick={open}>See upgrades<Go /></button>
-        {!u.price && <button type="button" className="f-link" onClick={() => ask(`${u.title}: what exactly should I buy for ${pc.name}, and will it fit?`)}>Ask what to buy<Go /></button>}
+        {!u.price && <button type="button" className="f-link" onClick={() => { const part = partOf(u, pc); ask(`${u.title}: what exactly should I buy for ${pc.name}, and will it fit?`, part ? { about: [askAbout.upgrade(part, u.title)] } : undefined); }}>Ask what to buy<Go /></button>}
       </div>
     </section>
   );
@@ -481,8 +482,11 @@ export function SafetyWidget(props: WidgetProps) {
   const { style, opts } = props;
   const { pc, go } = useApp();
   const now = Date.now();
-  const rows = safetyRows(pc.security, now, pc.kind);
-  const summary = safetySummary(rows);
+  // The four rows, and any recovery row that needs a look, so the count is the Safety tab's.
+  const four = safetyRows(pc.security, now, pc.kind);
+  const recovery = recoveryRows(pc.security, pc.drives, now, pc.kind);
+  const rows = [...four, ...recovery.filter((r) => r.state === "look")];
+  const summary = safetySummary([...four, ...recovery]);
   const lines: Line[] = rows.map((r) => ({
     key: r.id, title: r.title, meta: r.line,
     sev: r.state === "look" ? "warn" : undefined,

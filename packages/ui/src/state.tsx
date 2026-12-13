@@ -1,12 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { RecorderLink } from "@rig/core";
+import type { AppLink, RecorderLink } from "@rig/core";
 import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, systemDark, type Appearance } from "./appearance";
 import { aiStore, type AiLink } from "./ai/store";
 import { goBack, startNav } from "./nav";
 import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
-import { AiUnavailable, alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type ChatMessage, type ChatStore, type ChatSummary, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal } from "@rig/core";
+import { AiUnavailable, alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal } from "@rig/core";
 
-export const routes: Route[] = ["overview", "pc", "chat", "changes", "tune", "upgrades", "games", "history", "logs", "recorded", "events", "manuals", "safety", "web", "signin", "settings"];
+export const routes: Route[] = ["overview", "pc", "chat", "changes", "tune", "upgrades", "games", "history", "logs", "recorded", "events", "manuals", "safety", "devices", "web", "signin", "settings"];
 
 /** What the app around the screens can do beyond the client. The desktop app passes these; the website passes none. */
 export interface AppHost {
@@ -97,11 +97,20 @@ export interface UI {
   /** The startup apps dialog is open. */
   startupApps: boolean;
   sideMini: boolean;
+  /** Ask is open beside the page (components/AskPanel.tsx): a question asked from a page answers there, not on the Ask page. */
+  askPanel: boolean;
+  /** Counts the questions asked from a page, so the Ask panel moves the keyboard in for each one and for nothing else. */
+  asked: number;
   /**
-   * Where Logs opens next: a part over a stretch, from a part's "See history" or a mark on a Home chart. `day` is the
-   * local midnight of the day the mark was on. Taken once Logs opens.
+   * Where Logs opens next: a part over a stretch, from a part's "See history" or a mark on a Home chart, or the exact
+   * stretch an answer cites, with a marker at `at`. `day` is the local midnight of the day the mark was on. Taken once
+   * Logs opens.
    */
-  logsAt: { part: string; span: "1h" | "day" | "week"; day?: number } | null;
+  logsAt: { part: string; span: "1h" | "day" | "week"; day?: number } | { part?: string; span: "stretch"; from: number; to: number; at?: number } | null;
+  /** The Windows event Events shows next, scrolled to and opened. Taken once Events opens. */
+  eventAt: { t: number; source: string; id: number } | null;
+  /** The change Changes opens next. Taken once Changes opens. */
+  changeAt: string | null;
   /** The recording open on the Logs page. */
   recordingId: string | null;
   /** Temperatures on screen, saved on this device. */
@@ -219,8 +228,12 @@ export interface Ctx {
   set: (patch: Partial<UI> | ((u: UI) => Partial<UI>)) => void;
   go: (r: Route) => void;
   toast: (msg: string, undo?: string) => void;
-  /** Sends a question. `fresh` starts a new chat for it first, the way a finding does, so it isn't added to an unrelated one. */
-  ask: (q: string, opts?: { fresh?: boolean }) => void;
+  /**
+   * Sends a question. Asked from any page but Ask, Ask opens beside the page and answers there. `fresh` starts a new
+   * chat for it first, the way a finding does, so it isn't added to an unrelated one.
+   * `about` is what the person was looking at, by Rig's own ids: it rides with the question and shows as chips over it.
+   */
+  ask: (q: string, opts?: { fresh?: boolean; about?: AskContext[] }) => void;
   /** Stops the answer Rig is writing. What it wrote so far stays, and the next question can go at once. */
   stopAnswer: () => void;
   /** Asks a failed answer's question again, in place of the question and the failed answer. Does nothing while Rig is answering. */
@@ -231,6 +244,8 @@ export interface Ctx {
   openChat: (id: string) => Promise<void>;
   /** Deletes a past chat from this device. Deleting the one on screen starts a fresh one. */
   deleteChat: (id: string) => Promise<void>;
+  /** Every past chat with what was said in it, newest first, for search. */
+  chatWords: () => Promise<ChatWords[]>;
   /** Opens the review sheet with the current values filled in. Nothing changes until the person confirms. */
   review: (steps: Step[], meta: { title?: string; body?: string; cta?: string; by: "you" | "rig"; why?: string; proposalId?: string }) => Promise<void>;
   confirmReview: () => Promise<void>;
@@ -252,6 +267,8 @@ export interface Ctx {
   startRecording: (minutes: number, reason: string) => Promise<void>;
   stopRecording: (id: string) => Promise<void>;
   openRecording: (id: string | null) => void;
+  /** Opens the place in Rig an answer's source links to (appLink). Never a web address. */
+  openLink: (link: AppLink) => void;
 }
 
 /** What the screens can do: everything in Ctx but the PC, its data and the screen state. The same functions for as long as the PC on screen is. */
@@ -437,7 +454,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     route: routeFromHash(), sub: subFromHash(), selected: partFromHash(),
     pcId: storage.get("rig.pc"),
     exploded: false, tab: "live", shopCat: null, range: "7d",
-    review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, logsAt: null, sideMini: storage.get("rig.sideMini") === "1", recordingId: recordingFromHash(),
+    review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, logsAt: null, eventAt: null, changeAt: null, sideMini: storage.get("rig.sideMini") === "1", askPanel: false, asked: 0, recordingId: recordingFromHash(),
     tempUnit: storedTempUnit(),
   }));
   const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {} });
@@ -532,7 +549,9 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const on = (e: HashChangeEvent) => {
       const part = partFromHash();
       // A part's address picks it; going from a part's address to "#pc", as Back does, goes back to the list.
-      set({ route: routeFromHash(), sub: subFromHash(), recordingId: recordingFromHash(), ...(part ? { selected: part } : location.hash === "#pc" && partFromHash(e.oldURL ? e.oldURL.slice(e.oldURL.indexOf("#")) : "") ? { selected: null } : {}) });
+      const route = routeFromHash();
+      // The Ask page is the panel's chat at full size, so going there puts the panel away.
+      set({ route, sub: subFromHash(), recordingId: recordingFromHash(), ...(route === "chat" ? { askPanel: false } : {}), ...(part ? { selected: part } : location.hash === "#pc" && partFromHash(e.oldURL ? e.oldURL.slice(e.oldURL.indexOf("#")) : "") ? { selected: null } : {}) });
     };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
@@ -596,6 +615,8 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   const chatAbort = useRef<AbortController | null>(null);
   /** Sends a question; set with the actions. */
   const sendNow = useRef<((q: string) => void) | null>(null);
+  /** What a held question was about, so it still goes with it once it's sent. */
+  const heldAbout = useRef<{ q: string; about: AskContext[] } | null>(null);
   // A question held while Rig's AI couldn't answer goes out by itself once a way is set and ready, so it's never left
   // sitting in the box after the person did what Ask asked.
   useEffect(() => {
@@ -686,19 +707,30 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       patchChat(home, (m) => (m.id === messageId && m.script ? { ...m, script: { ...m.script, ...patch } } : m));
 
     /** Sends a question, first taking `drop` (a failed question and its answer) out of the chat, or starting a fresh chat. */
-    const send = (q: string, drop: string[] = [], fresh = false) => {
+    const send = (q: string, drop: string[] = [], fresh = false, about?: AskContext[]) => {
       if (!q.trim() || dataNow.current.answering) return;
-      if (location.hash !== "#chat") location.hash = "chat";
+      const held = heldAbout.current;
+      heldAbout.current = null;
+      const context = cleanAskContext(about ?? (held?.q === q.trim() ? held.about : undefined));
+      const ai = host.ai && aiStore(host.ai);
+      // Asked from a page, the answer comes in beside it. Asked of Claude in the person's own Claude app, nothing answers
+      // here, so the Ask page says how.
+      const onAsk = uiNow.current.route === "chat";
+      if (!onAsk && ai?.askBlock()?.kind === "mcp") location.hash = "chat";
+      else if (!onAsk) set((u) => ({ askPanel: true, asked: u.asked + 1 }));
       // The chat on screen is already saved, so a fresh one leaves it in the list.
       if (fresh && dataNow.current.chat.length) {
         dataNow.current = { ...dataNow.current, chat: [], chatId: null };
         setData((d) => ({ ...d, chat: [], chatId: null }));
       }
       // Rig's AI isn't set up, or runs in the person's Claude app: Ask shows how, with the question kept for them.
-      const ai = host.ai && aiStore(host.ai);
-      if (ai?.askBlock()) { ai.hold(q.trim()); return; }
+      if (ai?.askBlock()) {
+        ai.hold(q.trim());
+        if (context.length) heldAbout.current = { q: q.trim(), about: context };
+        return;
+      }
       ai?.dropHeld();
-      const mine: ChatMessage = { id: uid(), from: "you", text: q.trim() };
+      const mine: ChatMessage = { id: uid(), from: "you", text: q.trim(), ...(context.length ? { context } : {}) };
       const reply: ChatMessage = { id: uid(), from: "rig", text: "", pending: true };
       const history = [...dataNow.current.chat.filter((m) => !m.error && !drop.includes(m.id)), mine];
       setData((d) => ({ ...d, chat: [...d.chat.filter((m) => !drop.includes(m.id)), mine, reply], answering: true }));
@@ -720,7 +752,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       }, ab.signal)
         .catch((err: unknown) => edit((m) => ({ ...m, error: true, text: m.text || (err instanceof AiUnavailable ? aiUnavailable(err) : `Rig couldn't answer just now. ${err instanceof Error ? err.message : ""} Check your internet connection and send it again.`.replace(/\s+/g, " ").trim()) })))
         .finally(() => { if (ab.signal.aborted) return; edit((m) => ({ ...m, pending: false })); setData((d) => ({ ...d, answering: false })); });
-      requestAnimationFrame(() => document.querySelector(".chat-composer")?.scrollIntoView({ block: "end" }));
+      if (onAsk) requestAnimationFrame(() => document.querySelector(".chat-composer")?.scrollIntoView({ block: "end" }));
     };
 
     /** Rig's AI stopped being ready while it answered: Ask's fix shows again once the way is checked. */
@@ -736,7 +768,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       go: (r) => { if (!(r === "settings" && location.hash.startsWith("#settings/"))) location.hash = r; },
       pickPC: (id) => set({ pcId: id, selected: null }),
 
-      ask: (q, opts) => send(q, [], opts?.fresh),
+      ask: (q, opts) => send(q, [], opts?.fresh, opts?.about),
 
       stopAnswer: () => {
         if (!dataNow.current.answering) return;
@@ -750,7 +782,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         const at = chat.findIndex((m) => m.id === messageId);
         const question = chat.slice(0, at).reverse().find((m) => m.from === "you");
         if (at < 0 || !chat[at].error || !question) return;
-        send(question.text, [question.id, messageId]);
+        send(question.text, [question.id, messageId], false, question.context);
       },
 
       clearChat: () => { if (!dataNow.current.answering) setData((d) => ({ ...d, chat: [], chatId: null })); },
@@ -766,8 +798,10 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         }
         savedChat.current = saved.messages;
         setData((d) => ({ ...d, chat: saved.messages, chatId: saved.id }));
-        if (location.hash !== "#chat") location.hash = "chat";
+        if (!uiNow.current.askPanel && location.hash !== "#chat") location.hash = "chat";
       },
+
+      chatWords: () => chatStore.words(pcId),
 
       deleteChat: async (id) => {
         const d0 = dataNow.current;
@@ -828,6 +862,17 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         const view = logRoutes.includes(r) ? r : "recorded";
         if (id == null) { if (uiNow.current.recordingId != null) goBack(view); return; }
         location.hash = `${view}/${encodeURIComponent(id)}`;
+      },
+
+      openLink: (link) => {
+        const to = (patch: Partial<UI>, r: Route) => { set(patch); ctx.go(r); };
+        switch (link.kind) {
+          case "logs": return to({ logsAt: { span: "stretch", from: link.from, to: link.to, part: link.part, at: link.at } }, "logs");
+          case "event": return to({ eventAt: { t: link.t, source: link.source, id: link.id } }, "events");
+          case "change": return to({ changeAt: link.id }, "changes");
+          case "part": return to({ selected: link.part, ...(link.tab ? { tab: link.tab } : {}) }, "pc");
+          case "recording": return ctx.openRecording(link.id);
+        }
       },
 
       commandStep: (proposalId, index, act) => once(`command:${proposalId}:${index}`, async () => {

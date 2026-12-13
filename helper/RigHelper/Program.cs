@@ -54,6 +54,7 @@ public static class Program
             problems.AddRange(Reads.SelfChecks());
             problems.AddRange(PcKind.SelfChecks());
             problems.AddRange(DiskList.SelfChecks());
+            problems.AddRange(PciLink.SelfChecks());
             problems.AddRange(Boots.SelfChecks());
             try { all["boots"] = Json.From(Boots.ReadNow()); } catch (Exception e) { all["boots"] = new JsonObject { ["error"] = e.ToString() }; }
             // Updates, virus protection, the firewall and backup, read in full (a facts request may answer before the first read is done).
@@ -457,6 +458,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "storage" => StorageScan.Read(p?["fresh"] is JsonValue fresh && fresh.TryGetValue(out bool f) && f),
         "cleanup.sizes" => Cleanup.Sizes(owner),
         "network" => NetworkCheck.Read(p?["start"] is JsonValue start && start.TryGetValue(out bool s) && s),
+        "devices" => Json.From(Devices.Read()),
         "fix.read" => Steps.Read(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),
         "apply" => Steps.Apply(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),
         "recorder.probes" => ProbeStore.Edit(p, hw),

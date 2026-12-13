@@ -144,4 +144,19 @@ describe("navigation", () => {
     // Drivers live with the manuals, and the tab says so, so someone after a driver finds it.
     expect(tabs.getByRole("link", { name: "Manuals and drivers" }).getAttribute("href")).toBe("#manuals");
   });
+
+  it("puts Devices after Safety on My PC, and finds it from everyday words", async () => {
+    render(<RigApp client={new DemoClient()} />);
+    await screen.findByText(/Things to look at/i);
+    fireEvent.click(screen.getByRole("button", { name: /Search or ask/ }));
+    const palette = within(screen.getByRole("dialog", { name: "Search" }));
+    fireEvent.change(palette.getByRole("textbox", { name: "Search" }), { target: { value: "bluetooth headset battery" } });
+    fireEvent.click(palette.getByRole("button", { name: /^Devices On My PC/ }));
+    expect(location.hash).toBe("#devices");
+    const tabs = within(await screen.findByRole("navigation", { name: "My PC" }));
+    expect(tabs.getAllByRole("link").map((a) => a.textContent)).toEqual(["Parts", "Upgrades", "Manuals and drivers", "Safety", "Devices"]);
+    expect(tabs.getByRole("link", { name: "Devices" }).getAttribute("aria-current")).toBe("page");
+    // The sidebar marks My PC, the page the tab belongs to.
+    expect(screen.getByRole("link", { name: /^My PC/ }).getAttribute("aria-current")).toBe("page");
+  });
 });

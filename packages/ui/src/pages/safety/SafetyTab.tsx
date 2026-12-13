@@ -1,16 +1,18 @@
 // The Safety tab of My PC: the verdict as its title, then Windows updates, virus protection, the firewall and backup,
-// one row each, as the helper last read them (packages/core/src/safety.ts). A row needing a look gets a chip; Details
+// one row each, as the helper last read them (packages/core/src/safety.ts), and under them restore points, drive
+// encryption and what a dead drive would cost (recovery.ts). A row needing a look gets a chip; Details
 // says why and what to do in Windows. A row with nothing to do says its one sentence of why under its line, with no
 // Details to open. Rig only reads these, so the section's one action, at its foot, asks the chat. Under it, Windows'
 // own repair tools for when something is broken (Repairs.tsx).
 
 import { memo } from "react";
-import { safetyRows, safetySummary, type SafetyState } from "@rig/core";
+import { recoveryRows, safetyRows, safetySummary, type RecoveryRow, type SafetyRow, type SafetyState } from "@rig/core";
 import { Row, Rows, type Mark } from "../../components/Rows";
-import { useActions, useStillPC } from "../../state";
+import { useActions, useAppSelector, useStillPC } from "../../state";
 import { ago } from "../games/words";
 import { Icon } from "../../components/common";
 import { askPath } from "../chat/starters";
+import { askAbout } from "../../askAbout";
 import { Repairs } from "./Repairs";
 
 /** Each row's state for a screen reader, said before its title: the chip and grey line say the same on screen. */
@@ -23,14 +25,26 @@ export function safetyHead(readAt: number | undefined, summary: string, now = Da
 }
 
 /**
- * The tab's title. My PC's line above it says how the whole PC is doing, so an all-clear here names what it covers;
+ * The tab's title. My PC's line above it says how the whole PC is doing, so an all-clear here says it covers the tab;
  * otherwise it's the same count as Home's Safety tile.
  */
-function safetyTitle(rows: ReturnType<typeof safetyRows>) {
-  return allFine(rows) ? "Updates, virus protection, firewall and backup are fine" : safetySummary(rows);
+function safetyTitle(rows: readonly (SafetyRow | RecoveryRow)[]) {
+  return allFine(rows) ? "Nothing on this tab needs a look" : safetySummary(rows);
 }
 
-const allFine = (rows: ReturnType<typeof safetyRows>) => rows.length > 0 && rows.every((r) => r.state !== "look" && r.state !== "unknown");
+/** Rows drawn again only when what they say changes: the drives under them change with every reading. */
+const sameRows = (a: RecoveryRow[], b: RecoveryRow[]) => JSON.stringify(a) === JSON.stringify(b);
+
+const allFine = (rows: readonly (SafetyRow | RecoveryRow)[]) => rows.length > 0 && rows.every((r) => r.state !== "look" && r.state !== "unknown");
+
+function SafetyRowItem({ r }: { r: SafetyRow | RecoveryRow }) {
+  return (
+    <Row name={r.title} title={r.title} mark={markOf[r.state]} markLabel={markLabel[r.state]}
+      meta={r.steps ? r.line : <span className="safety-meta"><span>{r.line}</span><span className="safety-why">{r.why}</span></span>}
+      tag={r.chip ? <span className="chip warn">{r.chip}</span> : null}
+      details={r.steps ? <><p>{r.why}</p><p>{r.steps}</p></> : undefined} />
+  );
+}
 
 export const SafetyTab = memo(function SafetyTab() {
   const pc = useStillPC();
@@ -38,30 +52,31 @@ export const SafetyTab = memo(function SafetyTab() {
   const sec = pc.security;
   const now = Date.now();
   const rows = safetyRows(sec, now, pc.kind);
-  const look = rows.filter((r) => r.state === "look");
-  // One thing to look at: ask about it, as the tab's next step. Otherwise one quiet question about all four.
+  const recovery = useAppSelector((c) => recoveryRows(c.pc.security, c.pc.drives, Date.now(), c.pc.kind), sameRows);
+  const all = [...rows, ...recovery];
+  const look = all.filter((r) => r.state === "look");
+  // One thing to look at: ask about it, as the tab's next step. Otherwise one quiet question about all of them.
   const one = look.length === 1 ? look[0] : null;
-  // The title's dot: green when all four are fine, red when one needs a look, none while something isn't read.
-  const tone = sec?.readAt == null ? "" : allFine(rows) ? " is-fine" : look.length ? " is-look" : "";
+  // The title's dot: green when every row is fine, red when one needs a look, none while something isn't read.
+  const tone = sec?.readAt == null ? "" : allFine(all) ? " is-fine" : look.length ? " is-look" : "";
   return (
     <div className="mt safety">
       <section aria-labelledby="safety-h">
         <div className="safety-top">
-          <h2 id="safety-h" className={`mt-h safety-verdict${tone}`}>{sec?.readAt == null ? "Not read yet" : safetyTitle(rows)}</h2>
+          <h2 id="safety-h" className={`mt-h safety-verdict${tone}`}>{sec?.readAt == null ? "Not read yet" : safetyTitle(all)}</h2>
           {sec?.readAt != null && <span className="faint safety-age">Checked {ago(sec.readAt, now)}</span>}
         </div>
         <Rows label="Safe and up to date">
-          {rows.map((r) => (
-            <Row key={r.id} name={r.title} title={r.title} mark={markOf[r.state]} markLabel={markLabel[r.state]}
-              meta={r.steps ? r.line : <span className="safety-meta"><span>{r.line}</span><span className="safety-why">{r.why}</span></span>}
-              tag={r.chip ? <span className="chip warn">{r.chip}</span> : null}
-              details={r.steps ? <><p>{r.why}</p><p>{r.steps}</p></> : undefined} />
-          ))}
+          {rows.map((r) => <SafetyRowItem key={r.id} r={r} />)}
+        </Rows>
+        <h3 className="safety-sub">If something goes wrong</h3>
+        <Rows label="Backups and recovery">
+          {recovery.map((r) => <SafetyRowItem key={r.id} r={r} />)}
         </Rows>
         <div className="safety-foot">
           {one
-            ? <button type="button" className="btn primary sm" onClick={() => ask(one.ask, { fresh: true })}>Ask about {one.title.toLowerCase()}</button>
-            : <button type="button" className="btn sm safety-ask" onClick={() => ask(`Is ${pc.name} safe and up to date? Look at its Windows updates, virus protection, firewall and backup.`, { fresh: true })}><Icon d={askPath} />Ask Rig about these</button>}
+            ? <button type="button" className="btn primary sm" onClick={() => ask(one.ask, { fresh: true, about: [askAbout.finding({ id: `safety:${one.id}`, title: one.title })] })}>Ask about {one.title.toLowerCase()}</button>
+            : <button type="button" className="btn sm safety-ask" onClick={() => ask(`Is ${pc.name} safe and up to date? Look at its Windows updates, virus protection, firewall, backup, restore points and drive encryption.`, { fresh: true })}><Icon d={askPath} />Ask Rig about these</button>}
           <p className="faint">{sec ? "Rig only reads these. It never changes them by itself." : `Rig reads these with the rest of ${pc.name}'s settings, from the Rig app on it.`}</p>
         </div>
       </section>

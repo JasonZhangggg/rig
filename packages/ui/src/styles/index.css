@@ -14,6 +14,7 @@
 @import "./pages/board.css";
 @import "./pages/drives.css";
 @import "./pages/chat.css";
+@import "./askPanel.css";
 @import "./pages/lists.css";
 @import "./pages/tune.css";
 @import "./pages/history.css";
@@ -24,5 +25,6 @@
 @import "./pages/signin.css";
 @import "./pages/settings.css";
 @import "./pages/manuals.css";
+@import "./pages/devices.css";
 @import "./pages/ai.css";
 @import "./label-icons.css";

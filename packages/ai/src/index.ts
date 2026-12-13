@@ -1,6 +1,7 @@
 export * from "./chat";
 export * from "./manuals";
 export * from "./boardLayout";
+export * from "./manualFacts";
 export * from "./requirements";
 export * from "./context";
 export * from "./apiKey";

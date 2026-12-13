@@ -1,4 +1,5 @@
 import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from "../manuals";
+import type { ManualFacts } from "../manualFacts";
 import { describeCall } from "../actions";
 import { suggestedOff } from "../startup";
 import { appliedHelperStep, cardTier, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type Step, type UndoReply } from "../change";
@@ -26,7 +27,8 @@ import { MemoryStore } from "../local";
 import { kvChats, memoryKV, type ChatStore } from "../chats";
 import { demoPastChats } from "./chats";
 import { Recorder } from "../recorder";
-import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, toRequest, type Recording, type RecordingInfo } from "../recordings";
+import { checkRequest, cleanEvents, cleanProcesses, eventTitle, limitsOf, toInfo, toRequest, type Recording, type RecordingInfo } from "../recordings";
+import { appLink, stretchWords } from "../appLink";
 import { cardChip, mainDrive } from "../limits";
 import { demoBackground } from "./background";
 import { isBackground } from "../background";
@@ -35,6 +37,8 @@ import { demoCleanup, demoScan } from "./storage";
 import type { CleanupRead } from "../freeSpace";
 import { demoNetwork } from "./network";
 import type { NetworkCheckReply } from "../network";
+import type { DevicesReply } from "../devices";
+import { demoDevices } from "./devices";
 import { DemoManuals } from "./manualShelf";
 import { makerName } from "../manualParts";
 import atlasInv from "./fixtures/atlas.inventory.json";
@@ -53,7 +57,7 @@ export { DemoManuals } from "./manualShelf";
 export { demoScan } from "./storage";
 export { demoNetwork } from "./network";
 export { demoApply, demoCards, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
-export { sampleBoardManual, sampleLaptopGuide, render as renderSampleManual } from "./manuals";
+export { sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, render as renderSampleManual } from "./manuals";
 export { writePdf, PdfPage } from "./pdf";
 export { demoRequirements, demoRequirementsFor } from "./requirements";
 export { createDemoAi, resetDemoAi, DEMO_CLAUDE_CODE_VERSION, DEMO_CLAUDE_CODE_PATH, DEMO_MCP_APP, type DemoAiOptions } from "./ai";
@@ -70,6 +74,7 @@ export function freshSecurity(facts: SystemFacts, now: number): SystemFacts {
       ...s, readAt: s.readAt + by,
       updates: s.updates && { ...s.updates, lastInstalledAt: at(s.updates.lastInstalledAt), restartSince: at(s.updates.restartSince) },
       backup: s.backup && { ...s.backup, fileHistoryAt: at(s.backup.fileHistoryAt) },
+      recovery: s.recovery && { ...s.recovery, restorePoints: s.recovery.restorePoints && { ...s.recovery.restorePoints, newestAt: at(s.recovery.restorePoints.newestAt) } },
     },
   };
 }
@@ -273,6 +278,14 @@ export class DemoClient implements RigClient {
     if (!p) return { kind: "unsupported", reason: "elsewhere" };
     await sleep(2400 * DemoClient.pace);
     return { kind: "done", reading: demoNetwork(p.inv, Date.now()) };
+  }
+
+  /** Each demo PC's devices, after a short pause like the helper's read. */
+  async devices(machineId: string): Promise<DevicesReply> {
+    const p = this.pcs[machineId];
+    if (!p) return { kind: "unsupported", reason: "elsewhere" };
+    await sleep(300 * DemoClient.pace);
+    return { kind: "done", read: demoDevices(p.inv, Date.now()) };
   }
 
   async account() { return { id: "demo", name: "You", email: "demo@rig.app" }; }
@@ -495,6 +508,7 @@ export class DemoClient implements RigClient {
   async searchManuals(id: string, q: string, opts?: { manualId?: string; limit?: number }): Promise<ManualHit[]> { return this.shelf.search(id, q, opts); }
   async manualPage(id: string, mid: string, n: number): Promise<ManualPage | null> { return this.shelf.page(id, mid, n); }
   async removeManual(id: string, mid: string): Promise<void> { return this.shelf.remove(id, mid); }
+  async manualFacts(id: string, mid: string): Promise<ManualFacts | null> { return this.shelf.facts(id, mid); }
 
   async chat(id: string, history: ChatMessage[], onEvent: (e: ChatEvent) => void, signal?: AbortSignal) {
     const p = this.pcs[id];
@@ -536,7 +550,10 @@ export class DemoClient implements RigClient {
         await say(`Found it. At ${at} Windows logged that the graphics driver stopped responding and recovered. That's the black screen.\n\nIt wasn't random: the graphics card had been climbing for half an hour and was at ${gpu}°C, ${limit - gpu}° under its ${limit}°C limit, running flat out in Cyberpunk 2077. Its load fell to 4% for about twenty seconds, then the game carried on. The same reset is in the log from a week earlier, also on a Cyberpunk evening.\n\nA card that runs this close to its limit at the same settings usually has dust in the way. Clean the intake filters first; if it still happens, a clean install of the graphics driver is the next step.`);
         await doing("Writing out the steps");
         onEvent({ type: "steps", steps: ["Shut down and unplug the PC.", "Take off the front panel and rinse or vacuum the mesh filter.", "Blow the dust out of the graphics card's fans with short bursts of air.", "Play again and check Logs: the card should stay under 80°C."] });
-        onEvent({ type: "sources", sources: [{ label: "Recording, 45 minutes", kind: "Your PC" }, { label: "Windows event log", kind: "Your PC" }] });
+        onEvent({ type: "sources", sources: [
+          { label: "Recording, 45 minutes", kind: "Your PC", url: appLink({ kind: "recording", id: rec.id }) },
+          { label: `${eventTitle(reset)}, ${at}`, kind: "Your PC", url: appLink({ kind: "event", t: reset.t, source: reset.source, id: reset.id }) },
+        ] });
       } else if (done) {
         await say(`${done.headline ?? "Nothing unusual happened while Rig recorded."} This is the demo, so the readings are made up. Open Logs to see the recording's charts.`);
       } else {
@@ -578,14 +595,31 @@ export class DemoClient implements RigClient {
       await doing("Writing out the steps");
       onEvent({ type: "steps", steps: ["Shut down and unplug the PC.", "Take off the front panel and rinse or vacuum the mesh filter.", "Blow the dust out of the graphics card's fans with short bursts of air.", "Play the same game again and check Logs: it should be back near its usual."] });
       onEvent({ type: "sources", sources: [{ label: "Your temperature history, 30 days", kind: "Your PC" }] });
+    } else if (/what (did|has) rig change|last change|what changed/.test(q)) {
+      await doing("Looking at what Rig changed");
+      const [last] = await this.changes(id);
+      if (!last) await say(`Rig hasn't changed anything on ${p.id.name ?? "this PC"} yet. Every change starts as a card you review, and you can undo it in Changes.`);
+      else {
+        const when = new Date(last.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+        await say(`The last change was "${last.title}" at ${when}${last.status === "undone" ? ", and it's undone now" : ""}. Open it to see the old and new values${last.status === "undone" ? "" : ", or undo it"} in Changes.`);
+        onEvent({ type: "sources", sources: [{ label: `Change: ${last.title}`, kind: "Your PC", url: appLink({ kind: "change", id: last.id }) }] });
+      }
     } else if (/loud|hot|fan|temp|noise|dust/.test(q)) {
       await doing("Looking at your temperatures");
       await doing("Looking at your fans");
       await doing("Reading your temperature history");
-      await say("Some noise while gaming is normal. A steady rise in graphics card temperature at the same settings usually means dust on the intake filters, and cleaning them takes about five minutes.");
+      // About noise, the loudest stretch last night, as a real answer cites it: Logs opens on it with the fans' charts.
+      const night = new Date();
+      night.setDate(night.getDate() - 1);
+      const from = night.setHours(21, 40, 0, 0), to = from + 15 * 60_000;
+      const loud = /loud|fan|noise/.test(q) ? stretchWords(from, to) : null;
+      await say(`${loud ? `The fans were loudest last night from ${loud}, while the graphics card worked hard. ` : ""}Some noise while gaming is normal. A steady rise in graphics card temperature at the same settings usually means dust on the intake filters, and cleaning them takes about five minutes.`);
       await doing("Writing out the steps");
       onEvent({ type: "steps", steps: ["Shut down and unplug the PC.", "Take off the front panel; most pull off from the bottom edge.", "Slide the mesh filter out and rinse or vacuum it.", "Let it dry fully, then put it back."] });
-      onEvent({ type: "sources", sources: [{ label: "Your temperature history, 30 days", kind: "Your PC" }] });
+      onEvent({ type: "sources", sources: [
+        ...(loud ? [{ label: `${p.id.name ?? "Your PC"}'s readings, ${stretchWords(from, to, undefined, Date.now())}`, kind: "Your PC" as const, url: appLink({ kind: "logs", part: "fans", from, to, at: from + 8 * 60_000 }) }] : []),
+        { label: "Your temperature history, 30 days", kind: "Your PC" },
+      ] });
     } else {
       await say("This is the demo, so I'm answering from sample data. On your own PC I read your parts' manuals and live readings, and I can make fixes after you say yes. Try asking why it's loud, why startup is slow, or whether the screen could look smoother.");
     }

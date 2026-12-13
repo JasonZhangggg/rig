@@ -8,6 +8,7 @@ import { chatContext } from "./context";
 import { findManualAddress } from "./manuals";
 import { findRequirements } from "./requirements";
 import { readBoardLayout } from "./boardLayout";
+import { readManualFacts } from "./manualFacts";
 import type { AiDeps, Way } from "./engine";
 
 /** What Rig needs of Anthropic's client: Claude's answers, and the models list to check a key with. */
@@ -81,6 +82,11 @@ export function apiKeyWay(host: AiHost, deps: AiDeps): Way {
     async readBoardLayout(page, board, signal) {
       const claude = await client();
       return (await plain(() => readBoardLayout(claude, page, board, signal))).reading;
+    },
+
+    async readManualFacts(pages, board, signal) {
+      const claude = await client();
+      return (await plain(() => readManualFacts(claude, pages, board, signal))).reading;
     },
   };
 }

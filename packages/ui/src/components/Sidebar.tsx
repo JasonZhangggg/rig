@@ -144,7 +144,8 @@ function AccountBlock({ pick }: { pick: (e: ClickEvent, r: Route) => void }) {
 const REVEAL_MS = 1000;
 
 const phoneQuery = "(max-width: 760px)";
-function usePhone() {
+/** Whether the window is phone sized (760px and under), kept up to date as it's resized. */
+export function usePhone() {
   const [phone, setPhone] = useState(() => typeof matchMedia === "function" && matchMedia(phoneQuery).matches);
   useEffect(() => {
     if (typeof matchMedia !== "function") return;
@@ -289,7 +290,8 @@ function useInk(at: Route, mini: boolean, on: boolean) {
   return { nav, mark };
 }
 
-export function Sidebar({ children }: { children: ReactNode }) {
+/** The app's frame: the sidebar, the page (`children`) and, beside it, what opens there (`aside`, the Ask panel). */
+export function Sidebar({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   const { set } = useActions();
   const ui = useUI();
   // Only what the sidebar shows, so a new reading doesn't draw it (or the page inside it) again.
@@ -350,7 +352,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to the page</a>
       <div className="fp-frame">
         <header className="fp-top">
-          <span className="fp-logo" aria-hidden="true">R<i /></span>
+          <span className="fp-logo" aria-hidden="true" />
           <span className="fp-brand-txt"><b>{label(homeOf(ui.route))}</b><small>{name}, {kindWords(nickname)}</small></span>
           <RecordingChip />
           <button type="button" className="fp-menu-btn" ref={phone.button} onClick={phone.show} aria-label="Open menu" aria-expanded={phone.shown}>
@@ -371,7 +373,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
             ) : (
               <div className="fp-brand" ref={box}>
                 <button type="button" className="fp-brand-btn" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-haspopup="menu" aria-expanded={open} aria-current={ui.route === "web" ? "page" : undefined} aria-label={`Rig ${name}, ${kindWords(nickname)}, switch ${word}`}>
-                  <span className="fp-logo" data-letter="R" aria-hidden="true"><i /></span>
+                  <span className="fp-logo" aria-hidden="true" />
                   <span className="fp-brand-txt"><b>Rig</b>{" "}<small>{name}, {kindWords(nickname)}</small></span>
                 </button>
                 <button type="button" className="fp-collapse" onClick={() => set({ sideMini: !mini })} aria-label={mini ? "Expand sidebar" : "Collapse sidebar"} {...hint.on(mini ? "Expand sidebar" : "Collapse sidebar")}>
@@ -407,6 +409,7 @@ export function Sidebar({ children }: { children: ReactNode }) {
         {hint.node}
         {/* Every page is the one white panel: Home's tiles sit on it like any other page's sections. */}
         <main ref={slide.main} className="fp-main" id="main" tabIndex={-1}>{children}</main>
+        {aside}
       </div>
     </div>
   );

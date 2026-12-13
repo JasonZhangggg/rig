@@ -5,7 +5,7 @@ import { nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../co
 import { TURN_BACK_ON } from "../components/change/native";
 import { Countdown } from "../components/change/Revert";
 import { DayLabel, Row, Rows } from "../components/Rows";
-import { useActions, useAppSelector, useLatest, useMachineWord } from "../state";
+import { useActions, useAppSelector, useLatest, useMachineWord, useUI } from "../state";
 import { Counts, type Filter } from "./changes/Counts";
 import { NoChanges } from "./changes/Empty";
 import { bySeverity, issueGo } from "./shared";
@@ -54,6 +54,11 @@ export function Changes() {
   const undone = new Set(data.changes.filter((c) => c.status === "undone").map((c) => stepsKey(c.applied.map((a) => a.step))));
   const fixes = bySeverity((pc.issues ?? []).filter((i) => i.fix?.length && !undone.has(stepsKey(fixSteps(i.fix)))));
   const rows = usePreviews(fixes);
+  // The change a source in Ask pointed at, taken once: the list opens far enough to hold it, and its row opens.
+  const ui = useUI();
+  const { set } = useActions();
+  const [cited] = useState(ui.changeAt);
+  useEffect(() => { if (cited) set({ changeAt: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [all, setAll] = useState(false);
   const logRef = useRef<HTMLElement>(null);
   const arrived = useArrived(data.changes);
@@ -62,6 +67,8 @@ export function Changes() {
   // The newest few, then the rest on request.
   const sorted = [...list].sort((a, b) => b.at.localeCompare(a.at));
   const shown = all ? sorted : sorted.slice(0, FIRST);
+  const citedAt = cited ? sorted.findIndex((c) => c.id === cited) : -1;
+  useEffect(() => { if (citedAt >= FIRST) setAll(true); }, [citedAt]);
   // A filter that would leave the list empty, like Undone after the last undo is redone, falls back to everything.
   useEffect(() => { if (filter !== "all" && (!list.length || data.changes.length < FILTER_AT)) setFilter("all"); }, [filter, list.length, data.changes.length]);
   return (
@@ -81,7 +88,7 @@ export function Changes() {
               {data.changes.length >= FILTER_AT && <Counts changes={data.changes} filter={filter} onFilter={(f) => { setFilter(f); setAll(false); }} />}
             </div>
             {/* Keyed by the date, so an entry moving in or out of a day doesn't close what's open in it. */}
-            {byDay(shown).map(([date, day]) => <Day key={date} changes={day} arrived={arrived} measures={measures} />)}
+            {byDay(shown).map(([date, day]) => <Day key={date} changes={day} arrived={arrived} cited={cited} measures={measures} />)}
             {sorted.length > FIRST && (
               <button type="button" className="f-link list-all ch-all" aria-expanded={all}
                 onClick={() => { setAll(!all); if (all && logRef.current && logRef.current.getBoundingClientRect().top < 0) logRef.current.scrollIntoView({ block: "start" }); }}>
@@ -193,12 +200,12 @@ function useArrived(changes: Change[]): ReadonlySet<string> {
   return fresh.current;
 }
 
-function Day({ changes, arrived, measures }: { changes: Change[]; arrived: ReadonlySet<string>; measures: ReadonlyMap<string, Measure> }) {
+function Day({ changes, arrived, cited, measures }: { changes: Change[]; arrived: ReadonlySet<string>; cited: string | null; measures: ReadonlyMap<string, Measure> }) {
   const label = dayLabel(changes[0].at);
   return (
     <section className="ch-day" aria-label={label}>
       <DayLabel day={label} count={changes.length} one="change" many="changes" />
-      <Rows timeline>{changes.map((c) => <Entry key={c.id} c={c} fresh={arrived.has(c.id)} measure={measures.get(c.id)} />)}</Rows>
+      <Rows timeline>{changes.map((c) => <Entry key={c.id} c={c} fresh={arrived.has(c.id)} cited={c.id === cited} measure={measures.get(c.id)} />)}</Rows>
     </section>
   );
 }
@@ -388,7 +395,7 @@ export function canUndoOrRedo(c: Change): boolean {
 
 const protectionOf = (c: Change) => c.applied.flatMap((a) => (a.step.kind === "native" && (a.step.op.name === "protection" || a.step.op.name === "protectionKeep") ? [a.step.op.name] : []))[0];
 
-function Entry({ c, fresh, measure }: { c: Change; fresh: boolean; measure?: Measure }) {
+function Entry({ c, fresh, cited, measure }: { c: Change; fresh: boolean; cited: boolean; measure?: Measure }) {
   const { toggleChange, client } = useActions();
   const [busy, setBusy] = useState(false);
   const toggle = () => { setBusy(true); void toggleChange(c.id).finally(() => setBusy(false)); };
@@ -406,7 +413,7 @@ function Entry({ c, fresh, measure }: { c: Change; fresh: boolean; measure?: Mea
   const state = drifted ? driftState : protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.") : commands.length ? (c.status === "applied" ? "Open it to see what Undo can put back." : "Undone.") : c.status === "applied" ? "Old values saved, so you can undo this any time." : "Old values put back.";
   const meta = `By ${c.by === "you" ? "you" : "Rig, after you said yes"}. ${state}`.trim();
   return (
-    <Row name={c.title} title={c.title} meta={meta} time={clock(c.at)} at={c.at} fresh={fresh}
+    <Row name={c.title} title={c.title} meta={meta} time={clock(c.at)} at={c.at} fresh={fresh} cited={cited}
       mark={c.status === "undone" ? "hollow" : "dot"} tag={c.status === "undone" && <StatusChip status="undone" />}
       action={client.caps.applyChanges && canToggle && <button className="btn sm ghost" type="button" aria-label={busy ? undefined : `${word}: ${c.title}`} disabled={busy} onClick={toggle}>{word}</button>}
       details={<>

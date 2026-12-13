@@ -27,6 +27,7 @@ function mcpWay(host: AiHost, server: McpServer): Way {
     findManual: () => unavailable("You picked MCP, so Rig can't look up manuals by itself. Pick Claude Code or your API key in Settings to find them, or add a PDF you have."),
     findRequirements: () => unavailable("You picked MCP, so Rig can't look up a game's requirements by itself. Pick Claude Code or your API key in Settings."),
     readBoardLayout: () => unavailable("You picked MCP, so Rig can't read the board's drawing by itself. Pick Claude Code or your API key in Settings."),
+    readManualFacts: () => unavailable("You picked MCP, so Rig can't read your board's manual by itself. Pick Claude Code or your API key in Settings."),
   };
 }
 
@@ -68,6 +69,7 @@ export function createRigAi(host: AiHost, deps: AiDeps): RigAi {
     findManual: async (target, signal) => (await way()).findManual(target, signal),
     findRequirements: async (game, signal) => (await way()).findRequirements(game, signal),
     readBoardLayout: async (page, board, signal) => (await way()).readBoardLayout(page, board, signal),
+    readManualFacts: async (pages, board, signal) => (await way()).readManualFacts(pages, board, signal),
     ...(host.mcp ? { mcp: { activity: () => server.activity(), peers: () => server.peers(), subscribe: (fn: () => void) => server.subscribe(fn) } } : {}),
   };
 }

@@ -48,10 +48,10 @@ describe("safe and up to date", () => {
     expect(within(rows[0]).getByText("Fine:")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Details:/ })).toBeNull();
     expect(rows.flatMap((r) => [...r.querySelectorAll(".chip")]).length).toBe(0);
-    // Under My PC's line about the whole PC (here, a hot graphics card), the all-clear says what it covers.
-    expect(screen.getByRole("heading", { level: 2, name: "Updates, virus protection, firewall and backup are fine" })).toBeTruthy();
+    // Under My PC's line about the whole PC (here, a hot graphics card), the all-clear covers every row on the tab, recovery too.
+    expect(screen.getByRole("heading", { level: 2, name: "Nothing on this tab needs a look" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Nothing needs a look" })).toBeNull();
-    // Nothing to look at: one quiet Ask for all four, not one per row.
+    // Nothing to look at: one quiet Ask for all of them, not one per row.
     expect(screen.getAllByRole("button", { name: /^Ask/ })).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Ask Rig about these" }).className).not.toContain("primary");
   });
@@ -64,7 +64,42 @@ describe("safe and up to date", () => {
     fireEvent.click(screen.getByRole("button", { name: "Details: Virus protection" }));
     expect(screen.getByText(/under Protection updates choose Check for updates/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Ask about virus protection" }));
-    await waitFor(() => expect(location.hash).toBe("#chat"));
+    await screen.findByRole("complementary", { name: "Ask" });
+    expect(location.hash).toBe("#safety");
+  });
+
+  it("adds restore points, drive encryption and what a dead drive would cost under the four rows, on each demo PC", async () => {
+    const day = (daysAgo: number) => new Date(Date.now() - daysAgo * 864e5 - 5 * 60_000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const recoveryOf = async () => within(await screen.findByRole("list", { name: "Backups and recovery" })).getAllByRole("listitem");
+    const seen = (rows: HTMLElement[]) => rows.map((r) => [r.querySelector(".row-title > span")?.textContent, (r.querySelector(".safety-meta > span:first-child") ?? r.querySelector(".row-meta"))?.textContent]);
+    for (const [pc, expected] of [
+      ["demo-atlas", [["Restore points", `Newest ${day(3)}. System Protection on for C:`], ["Drive encryption", "On for C:. The recovery key is saved to your Microsoft account."], ["If a drive died", "512 GB of your files on C: and 64 GB on D:"]]],
+      ["demo-pebble", [["Restore points", `Newest ${day(1)}. System Protection on for C:`], ["Drive encryption", "On for C:. The recovery key is saved to your Microsoft account."], ["If a drive died", "208 GB of your files on C:"]]],
+    ] as const) {
+      localStorage.setItem("rig.pc", pc);
+      location.hash = "safety";
+      render(<RigApp client={new DemoClient()} />);
+      expect((await rowsOf()).map((r) => r.querySelector(".row-title > span")?.textContent)).toEqual(["Windows updates", "Virus protection", "Firewall", "Backup"]);
+      expect(seen(await recoveryOf())).toEqual(expected);
+      expect(screen.getByRole("heading", { level: 3, name: "If something goes wrong" })).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it("says what to do when System Protection is off, and asks the chat about it", async () => {
+    localStorage.setItem("rig.pc", "demo-comet");
+    location.hash = "safety";
+    render(<RigApp client={new DemoClient()} />);
+    const [restore] = within(await screen.findByRole("list", { name: "Backups and recovery" })).getAllByRole("listitem");
+    expect(within(restore).getByText("Off")).toBeTruthy();
+    expect(within(restore).getByText("System Protection is off for C:")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "One thing needs a look" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Details: Restore points" }));
+    expect(screen.getByText(/select drive C:, choose Configure, then Turn on system protection\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Ask about restore points" }));
+    const side = await screen.findByRole("complementary", { name: "Ask" });
+    expect(location.hash).toBe("#safety");
+    expect((await within(side).findAllByText(/System Protection is off for C: on my laptop/)).length).toBeGreaterThan(0);
   });
 
   it("shows the Home widget when it's added, and opens the Safety tab from a row", async () => {
@@ -78,6 +113,21 @@ describe("safe and up to date", () => {
     expect(screen.getByRole("button", { name: /^Firewall/ }).getAttribute("data-sev")).toBeNull();
     fireEvent.click(row);
     await waitFor(() => expect(location.hash).toBe("#safety"));
+  });
+
+  it("counts the same rows on the Home widget as on the tab, recovery included", async () => {
+    localStorage.setItem("rig.pc", "demo-comet");
+    localStorage.setItem(KEY, JSON.stringify({ v: 1, widgets: ["safety", ...KIND_ORDER.filter((k) => k !== "safety")].map((kind) => ({ id: kind, kind, hidden: kind !== "safety", size: "l" })) }));
+    render(<RigApp client={new DemoClient()} />);
+    const head = await screen.findByRole("heading", { name: "Safe and up to date" });
+    const widget = head.closest("section")!;
+    expect(within(widget).getByText(/^One thing needs a look/)).toBeTruthy();
+    const restore = await within(widget).findByRole("button", { name: /^Restore points/ });
+    expect(restore.textContent).toContain("System Protection is off for C:");
+    expect(restore.getAttribute("data-sev")).toBe("warn");
+    fireEvent.click(restore);
+    await waitFor(() => expect(location.hash).toBe("#safety"));
+    expect(await screen.findByRole("heading", { level: 2, name: "One thing needs a look" })).toBeTruthy();
   });
 
   it("isn't on a new Home, and the problem still shows in Things to look at", async () => {

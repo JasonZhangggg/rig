@@ -4,6 +4,7 @@
 // search, the diagram finder and the chat have something real to work on.
 
 import type { ManualPage } from "../manuals";
+import type { FactsReading } from "../manualFacts";
 import { PAGE_W, PdfPage, textWidth, writePdf } from "./pdf";
 
 type RGB = [number, number, number];
@@ -79,6 +80,22 @@ function pins(p: PdfPage, x: number, y: number, cols: number, rows: number, pitc
   }
 }
 
+/**
+ * The sample board manual's facts, each with the page that prints it. The pages below are drawn from these, so the
+ * demo's facts and its manual always agree. Three M.2 slots, two from the processor and one from the chipset sharing
+ * PCI_E2's lanes, as on the real MAG B650 TOMAHAWK WIFI.
+ */
+export const sampleBoardFacts = {
+  maxMemoryGb: { value: 192, page: 3 },
+  memoryOrder: { value: ["A2", "B2", "A1", "B1"], page: 7 },
+  m2Slots: { value: [{ name: "M2_1", from: "cpu" }, { name: "M2_2", from: "cpu" }, { name: "M2_3", from: "chipset", shares: ["PCI_E2"] }], page: 8 },
+  fanHeaders: { value: [{ name: "CPU_FAN", amps: 1 }, { name: "PUMP_FAN", amps: 3 }, { name: "CHA_FAN1", amps: 1 }, { name: "CHA_FAN2", amps: 1 }, { name: "CHA_FAN3", amps: 1 }], page: 10 },
+  flashback: { value: true, page: 3 },
+} satisfies Required<FactsReading>;
+
+const F = sampleBoardFacts;
+const amps = (header: string) => F.fanHeaders.value.find((h) => h.name === header)!.amps;
+
 /** Atlas's board manual: twelve pages with the board layout, the headers, memory order, M.2, rear ports and specs. */
 export function sampleBoardManual(maker: string, model: string): SampleManual {
   const doc = `${model} sample manual`;
@@ -119,9 +136,9 @@ export function sampleBoardManual(maker: string, model: string): SampleManual {
   table(p, 48, 135, [
     ["CPU", "AMD Ryzen processors for socket AM5"],
     ["Chipset", "AMD B650"],
-    ["Memory", "4 DDR5 slots, up to 192 GB. Dual channel. Speeds above 5200 MT/s use the EXPO profile."],
+    ["Memory", `4 DDR5 slots, up to ${F.maxMemoryGb.value} GB. Dual channel. Speeds above 5200 MT/s use the EXPO profile.`],
     ["Expansion slots", "PCI_E1: PCIe 4.0 x16 for the graphics card. PCI_E2: PCIe 4.0 x4."],
-    ["Storage", "2 M.2 slots (M2_1 from the processor, M2_2 from the chipset), 4 SATA ports"],
+    ["Storage", "3 M.2 slots (M2_1 and M2_2 from the processor, M2_3 from the chipset), 4 SATA ports"],
     ["LAN", "2.5 Gb Ethernet"],
     ["Wireless", "Wi-Fi 6E and Bluetooth 5.3"],
     ["Audio", "7.1 channel audio with optical S/PDIF out"],
@@ -150,6 +167,7 @@ export function sampleBoardManual(maker: string, model: string): SampleManual {
   box(p, bx + 20, by + 180, 200, 10, part);
   box(p, bx + 60, by + 214, 100, 12, slot, "", 6);
   box(p, bx + 20, by + 245, 150, 8, part);
+  box(p, bx + 60, by + 272, 100, 12, slot, "", 6);
   box(p, bx + 185, by + 225, 40, 40, slot, "Chipset", 6.5);
   box(p, bx + 244, by + 222, 10, 50, part);
   const bottom = [["JAUD1", 10], ["ARGB_1", 40], ["RGB_1", 70], ["JUSB1", 100], ["CHA_FAN2", 135], ["CHA_FAN3", 168], ["F_PANEL", 205]] as const;
@@ -160,8 +178,9 @@ export function sampleBoardManual(maker: string, model: string): SampleManual {
   callout(p, "CPU_PWR1 (8-pin)", bx - 14, by + 12, bx + 70, by + 12, "left");
   callout(p, "M2_1 (M.2, CPU)", bx - 14, by + 160, bx + 60, by + 156, "left");
   callout(p, "PCI_E1 (graphics card)", bx - 14, by + 188, bx + 20, by + 185, "left");
-  callout(p, "M2_2 (M.2, chipset)", bx - 14, by + 222, bx + 60, by + 220, "left");
+  callout(p, "M2_2 (M.2, CPU)", bx - 14, by + 222, bx + 60, by + 220, "left");
   callout(p, "PCI_E2", bx - 14, by + 252, bx + 20, by + 249, "left");
+  callout(p, "M2_3 (M.2, chipset)", bx - 14, by + 282, bx + 60, by + 278, "left");
   callout(p, "CPU_FAN", bx + 139, by - 18, bx + 139, by + 11, "above");
   callout(p, "PUMP_FAN", bx + 190, by - 30, bx + 165, by + 11, "above");
   callout(p, "DIMM A1 A2 B1 B2", bx + bw + 14, by + 34, bx + 220, by + 40, "right");
@@ -222,25 +241,26 @@ export function sampleBoardManual(maker: string, model: string): SampleManual {
   // 7. Memory slot order
   p = next("Memory slot order", "Which slots to use for the number of memory sticks you have.");
   dimm.forEach((d, i) => {
-    const on = d === "A2" || d === "B2";
+    const on = F.memoryOrder.value.slice(0, 2).includes(d);
     p.rect(150 + i * 70, 160, 34, 240, { fill: on ? pale : slot, stroke: on ? accent : boardEdge, width: on ? 1.6 : 0.8 });
     p.text(167 + i * 70, 150, `DIMM_${d}`, { size: 9, bold: true, color: ink, align: "center" });
     if (on) p.text(167 + i * 70, 420, "Use first", { size: 8, bold: true, color: accent, align: "center" });
   });
   p.text(120, 280, "CPU", { size: 9, bold: true, color: grey, align: "center" });
   p.arrow(135, 290, 145, 290, grey);
+  const [first, second] = F.memoryOrder.value;
   table(p, 48, 470, [
-    ["1 stick", "A2"],
-    ["2 sticks", "A2 and B2"],
+    ["1 stick", first],
+    ["2 sticks", `${first} and ${second}`],
     ["4 sticks", "A1, A2, B1 and B2"],
   ], [140, 359], 11);
-  p.para(48, 560, 499, "With two sticks use A2 and B2, the second and fourth slots from the processor. That runs them in dual channel, which is noticeably faster than putting both in A1 and A2.", { size: 10.5, color: ink, lead: 15 });
+  p.para(48, 560, 499, `Fill ${first} first, then ${second}. With two sticks use ${first} and ${second}, the second and fourth slots from the processor. That runs them in dual channel, which is noticeably faster than putting both in A1 and A2.`, { size: 10.5, color: ink, lead: 15 });
   finish(p, 7);
 
   // 8. M.2 slots
   p = next("M.2 slots", "Fast SSDs go in the M.2 slots. Each slot takes a 2280 size drive (22 mm wide, 80 mm long).");
-  for (const [i, name] of ["M2_1", "M2_2"].entries()) {
-    const top = 160 + i * 120;
+  for (const [i, { name }] of F.m2Slots.value.entries()) {
+    const top = 150 + i * 80;
     p.rect(80, top, 30, 40, { fill: part, stroke: boardEdge });
     p.rect(110, top + 6, 260, 28, { fill: [0.16, 0.38, 0.3], stroke: boardEdge, width: 0.6 });
     for (let k = 0; k < 4; k++) p.rect(150 + k * 50, top + 11, 36, 18, { fill: [0.2, 0.2, 0.22] });
@@ -248,8 +268,12 @@ export function sampleBoardManual(maker: string, model: string): SampleManual {
     p.text(80, top - 8, name, { size: 10, bold: true, color: ink });
     p.text(400, top - 8, "Standoff at 2280", { size: 8, color: grey, align: "center" });
   }
-  table(p, 48, 430, [["M2_1", "From the processor. PCIe 4.0 x4. Use it for the drive Windows is on."], ["M2_2", "From the chipset. PCIe 4.0 x4. Shares nothing with SATA."]], [80, 419]);
-  steps(p, 48, 500, 499, [
+  table(p, 48, 410, [
+    ["M2_1", "From the processor. PCIe 4.0 x4. Use it for the drive Windows is on."],
+    ["M2_2", "From the processor. PCIe 4.0 x4."],
+    ["M2_3", "From the chipset. PCIe 4.0 x4. Shares lanes with PCI_E2: with both in use, each runs at x2. Shares nothing with SATA."],
+  ], [80, 419]);
+  steps(p, 48, 520, 499, [
     "Remove the heatsink over the slot (one screw) and peel the film off its thermal pad.",
     "Slide the drive into the slot at a slight angle, label up.",
     "Press the end down onto the standoff and turn the latch to hold it.",
@@ -278,11 +302,11 @@ export function sampleBoardManual(maker: string, model: string): SampleManual {
   pins(p, 240, 190, 4, 1, 34);
   ["Ground", "+12V", "Sense", "PWM control"].forEach((l, i) => p.text(240 + i * 34, 228 + (i % 2) * 12, l, { size: 8, color: ink, align: "center" }));
   table(p, 48, 280, [
-    ["CPU_FAN", "Processor cooler fan, 1 A. Needs a fan or the board warns at start."],
-    ["PUMP_FAN", "Liquid cooler pump, 3 A. Runs at full speed by default."],
-    ["CHA_FAN1", "Case fan, 1 A. Next to the memory slots."],
-    ["CHA_FAN2", "Case fan, 1 A. Bottom edge."],
-    ["CHA_FAN3", "Case fan, 1 A. Bottom edge."],
+    ["CPU_FAN", `Processor cooler fan, ${amps("CPU_FAN")} A. Needs a fan or the board warns at start.`],
+    ["PUMP_FAN", `Liquid cooler pump, ${amps("PUMP_FAN")} A. Runs at full speed by default.`],
+    ["CHA_FAN1", `Case fan, ${amps("CHA_FAN1")} A. Next to the memory slots.`],
+    ["CHA_FAN2", `Case fan, ${amps("CHA_FAN2")} A. Bottom edge.`],
+    ["CHA_FAN3", `Case fan, ${amps("CHA_FAN3")} A. Bottom edge.`],
   ], [110, 389]);
   finish(p, 10);
 
