@@ -239,3 +239,8 @@
 .mt-head .mt-q { flex: 0 1 380px; }
 .mt-head + .mt-results { margin: 4px 0 16px; }
 @media (max-width: 640px) { .mt-head .mt-q { flex-basis: 100%; } }
+
+/* A board manual's header names on this page that are on the PC's board, each a button that shows it there. */
+.mv-board { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; padding: 4px 14px; border-bottom: 1px solid var(--line); background: var(--surface); font-size: 13px; }
+.mv-board > span { margin-right: 6px; }
+.mv-board .mv-text-btn { color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
