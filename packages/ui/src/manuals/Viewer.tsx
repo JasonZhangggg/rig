@@ -9,6 +9,7 @@ import { HitList, useManualSearch } from "./Search";
 import { useManuals } from "./useManuals";
 import { closeManual, setViewerPage, useViewer } from "./viewerState";
 import { partName } from "./words";
+import { askAbout } from "../askAbout";
 
 const zooms = [0.75, 1, 1.25, 1.5, 2, 3];
 
@@ -80,7 +81,7 @@ function Viewer({ manualId, page }: { manualId: string; page: number }) {
   const askPage = () => {
     if (!manual) return;
     closeManual();
-    ask(`Page ${page} of the ${manual.title}: what does it show, and what do I need to know from it?`, { fresh: true });
+    ask(`Page ${page} of the ${manual.title}: what does it show, and what do I need to know from it?`, { fresh: true, about: [askAbout.manualPage(manual.id, manual.title, page)] });
   };
 
   return (

@@ -6,6 +6,7 @@ import { networkAnswer, type NetworkAnswer, type NetworkCheckReply } from "@rig/
 import { useActions, useAppSelector, useMachineWord, useUI } from "../state";
 import { useModal } from "./modal";
 import { Row, Rows } from "./Rows";
+import { askAbout } from "../askAbout";
 
 /** The check's question, with the machine's own noun: "Is it my laptop or my internet?" on a laptop. */
 export const netCheckQuestion = (word: string) => `Is it my ${word} or my internet?`;
@@ -49,7 +50,7 @@ function OpenNetCheck() {
     return () => document.removeEventListener("keydown", esc);
   });
 
-  const askAbout = (q: string) => { close(); ask(q); };
+  const askAboutIt = (f: NetworkAnswer["findings"][number]) => { close(); ask(f.ask, { about: [askAbout.finding({ id: `net:${f.id}`, title: f.title })] }); };
   const head = shown.kind === "checking" ? { h: "Checking your connection…", p: `Rig is pinging your router and the internet from ${pc.name}. This takes a few seconds.` }
     : shown.kind === "answer" ? { h: shown.answer.headline, p: shown.answer.sub }
     : shown.kind === "unsupported" ? (shown.reason === "update"
@@ -74,7 +75,7 @@ function OpenNetCheck() {
                 <Rows label="What Rig found">
                   {shown.answer.findings.map((f) => (
                     <Row key={f.id} name={f.title} title={f.title} meta={f.next} details={<p>{f.why}</p>}
-                      action={<button type="button" className="btn ghost sm" aria-label={`Ask Rig: ${f.ask}`} onClick={() => askAbout(f.ask)}>Ask</button>} />
+                      action={<button type="button" className="btn ghost sm" aria-label={`Ask Rig: ${f.ask}`} onClick={() => askAboutIt(f)}>Ask</button>} />
                   ))}
                 </Rows>
               </div>

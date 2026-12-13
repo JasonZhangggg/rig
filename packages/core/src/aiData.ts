@@ -4,6 +4,7 @@
 import type { ChatEvent, ChatMessage } from "./client";
 import type { ChatRequest } from "./api";
 import { AiUnavailable, type ReadNow, type RigAi } from "./ai";
+import { cleanAskContext } from "./askContext";
 import type { Manual, ManualHit, ManualPage } from "./manuals";
 import type { PC } from "./model";
 import type { PCEvent, Recording, RecordingInfo, RecordingRequest } from "./recordings";
@@ -36,7 +37,10 @@ export interface AiHere {
 
 /** What an ask sends Rig's AI: the conversation, and from the Rig app on the PC its live view (`live`). */
 export function chatRequest(machineId: string, history: ChatMessage[], live?: Omit<ChatRequest, "machineId" | "messages">): ChatRequest {
-  const messages = history.map(({ from, text, seal }) => ({ from, text, ...(seal ? { seal } : {}) }));
+  const messages = history.map(({ from, text, seal, context }) => {
+    const about = from === "you" ? cleanAskContext(context) : [];
+    return { from, text, ...(seal ? { seal } : {}), ...(about.length ? { context: about } : {}) };
+  });
   const chatId = history.find((m) => m.from === "you")?.id;
   return { machineId, messages, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(chatId ? { chatId } : {}), ...live };
 }

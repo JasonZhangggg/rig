@@ -6,6 +6,7 @@ import type { ActionCall } from "./actions";
 import type { AppliedStep, ApplyReply, HelperStep, PreviewReply, Step, Tier, UndoReply } from "./change";
 import type { OpenRevert } from "./protection";
 import type { Identity } from "./view";
+import type { AskContext } from "./askContext";
 import type { DataExport } from "./export";
 import type { DiffRow, HistoryPoint, PC, Upgrade, Game } from "./model";
 import type { Shop } from "./shop";
@@ -51,6 +52,8 @@ export interface ChatMessage {
   id: string;
   from: "you" | "rig";
   text: string;
+  /** What the person was looking at when they asked, shown as chips over the question. Only on theirs. */
+  context?: AskContext[];
   sources?: Source[];
   steps?: string[];
   /** The steps are done in firmware setup: the app offers a button that restarts into it. */
