@@ -36,6 +36,8 @@ import { demoCleanup, demoScan } from "./storage";
 import type { CleanupRead } from "../freeSpace";
 import { demoNetwork } from "./network";
 import type { NetworkCheckReply } from "../network";
+import type { DevicesReply } from "../devices";
+import { demoDevices } from "./devices";
 import { DemoManuals } from "./manualShelf";
 import { makerName } from "../manualParts";
 import atlasInv from "./fixtures/atlas.inventory.json";
@@ -265,6 +267,14 @@ export class DemoClient implements RigClient {
     if (!p) return { kind: "unsupported", reason: "elsewhere" };
     await sleep(2400 * DemoClient.pace);
     return { kind: "done", reading: demoNetwork(p.inv, Date.now()) };
+  }
+
+  /** Each demo PC's devices, after a short pause like the helper's read. */
+  async devices(machineId: string): Promise<DevicesReply> {
+    const p = this.pcs[machineId];
+    if (!p) return { kind: "unsupported", reason: "elsewhere" };
+    await sleep(300 * DemoClient.pace);
+    return { kind: "done", read: demoDevices(p.inv, Date.now()) };
   }
 
   async account() { return { id: "demo", name: "You", email: "demo@rig.app" }; }

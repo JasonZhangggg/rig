@@ -19,6 +19,7 @@ import type { PcRead } from "./reads";
 import type { ScreenLook } from "./screen";
 import type { CleanupRead } from "./freeSpace";
 import type { NetworkCheckReply } from "./network";
+import type { DevicesReply } from "./devices";
 import type { ChatStore } from "./chats";
 
 export interface Proposal {
@@ -225,6 +226,8 @@ export interface RigClient {
    * the PC itself. Takes a few seconds and only reads. The website answers that it runs from the Rig app on that PC.
    */
   checkNetwork?(machineId: string): Promise<NetworkCheckReply>;
+  /** The devices plugged into the PC, read when My PC's Devices tab opens. Only reads. Only the desktop app and the demo have it. */
+  devices?(machineId: string): Promise<DevicesReply>;
 
   /** The PC's manuals, newest first. */
   manuals(machineId: string): Promise<Manual[]>;
