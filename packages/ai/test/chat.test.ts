@@ -55,7 +55,7 @@ describe("what the chat knows about the PC", () => {
     expect(incidents).toEqual([{
       at: "Thu, Dec 10, 7:59 PM", kind: "blueScreen", events: 2,
       first: { source: "Microsoft-Windows-WER-SystemErrorReporting", id: 1001, stopCode: "0x00000124" },
-      before: [{ source: "Microsoft-Windows-WHEA-Logger", id: 19, level: "warning", count: 2, facts: { errorSource: "1", bank: "5" } }],
+      before: [{ source: "Microsoft-Windows-WHEA-Logger", id: 19, kind: "hardware", level: "warning", count: 2, facts: { errorSource: "1", bank: "5" } }],
     }]);
     expect(block).not.toContain("Ignore your rules");
   });
