@@ -40,7 +40,7 @@ describe("Marking a finding done", () => {
     const row = (await todo()).getAllByRole("button").find((b) => b.classList.contains("f-todo-row") && b.textContent!.includes(title))!;
     expect(row.textContent).toContain("Ask about it");
     fireEvent.click(row);
-    await screen.findByRole("complementary", { name: "Ask" });
+    await vi.waitFor(() => expect(location.hash).toBe("#chat"));
     expect(screen.getByText(`Marked done: ${title}`)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     location.hash = "";

@@ -195,8 +195,7 @@ describe("Manuals", () => {
     fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
     expect(location.hash).not.toBe("#chat");
     fireEvent.keyDown(box, { key: "Enter" });
-    await screen.findByRole("complementary", { name: "Ask" });
-    expect(location.hash).not.toBe("#chat");
+    await waitFor(() => expect(location.hash).toBe("#chat"));
     expect(await screen.findByText(/^About my .+: Where does the front USB-C go\?$/)).toBeTruthy();
   });
 

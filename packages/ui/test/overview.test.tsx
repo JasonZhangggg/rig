@@ -146,10 +146,8 @@ describe("Home hero in 3D", () => {
     expect(todo.getByText("1 needs a look")).toBeTruthy();
     expect(todo.getByText("2 worth knowing")).toBeTruthy();
     expect(todo.getAllByRole("listitem")).toHaveLength(3);
-    // Its question is answered beside Home, which stays.
     fireEvent.click(todo.getAllByRole("button").find((b) => b.classList.contains("f-todo-row"))!);
-    await screen.findByRole("complementary", { name: "Ask" });
-    expect(screen.getByText("Things to look at")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("Things to look at")).toBeNull());
   });
 
   it("turns heat and the exploded view on in the hero, and puts the scene back on leaving", async () => {
@@ -179,8 +177,8 @@ describe("Home hero in 3D", () => {
     render(<RigApp client={new DemoClient()} />);
     const asks = within(await screen.findByRole("group", { name: "Ask Rig" }));
     fireEvent.click(asks.getByRole("button", { name: "What should I upgrade first?" }));
-    const side = within(await screen.findByRole("complementary", { name: "Ask" }));
-    expect(side.getAllByText("What should I upgrade first?").length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.queryByText("Things to look at")).toBeNull());
+    expect(screen.getAllByText("What should I upgrade first?").length).toBeGreaterThan(0);
   });
 
   it("says there's nothing to look at on a PC without issues", async () => {

@@ -96,6 +96,21 @@ export interface BoardItem {
   };
   /** How fast a slot is wired and what it shares, from the board's specification. Missing where Rig doesn't know. */
   spec?: SlotSpec;
+  /** The rear panel's ports, left to right as the specification lists them, on the "io" item. Missing where Rig doesn't know. */
+  ports?: RearPort[];
+}
+
+/** One kind of port on the board's rear panel, as the maker's specification gives it. */
+export interface RearPort {
+  kind: "video" | "usb" | "network" | "audio";
+  /** What it's called on the panel, in plain words ("HDMI", "USB-C 20Gbps", "2.5G LAN"). */
+  name: string;
+  /** How many of it, when more than one. */
+  count?: number;
+  /** For a video port, the kind of plug Windows reports, so a screen on it can be matched to it. */
+  plug?: "hdmi" | "displayport";
+  /** What's worth knowing about it, in a sentence. */
+  note?: string;
 }
 
 /** A slot's wiring, as the maker's specification gives it. */

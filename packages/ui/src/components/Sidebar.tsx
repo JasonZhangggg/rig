@@ -144,8 +144,7 @@ function AccountBlock({ pick }: { pick: (e: ClickEvent, r: Route) => void }) {
 const REVEAL_MS = 1000;
 
 const phoneQuery = "(max-width: 760px)";
-/** Whether the window is phone sized (760px and under), kept up to date as it's resized. */
-export function usePhone() {
+function usePhone() {
   const [phone, setPhone] = useState(() => typeof matchMedia === "function" && matchMedia(phoneQuery).matches);
   useEffect(() => {
     if (typeof matchMedia !== "function") return;
@@ -290,8 +289,7 @@ function useInk(at: Route, mini: boolean, on: boolean) {
   return { nav, mark };
 }
 
-/** The app's frame: the sidebar, the page (`children`) and, beside it, what opens there (`aside`, the Ask panel). */
-export function Sidebar({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+export function Sidebar({ children }: { children: ReactNode }) {
   const { set } = useActions();
   const ui = useUI();
   // Only what the sidebar shows, so a new reading doesn't draw it (or the page inside it) again.
@@ -409,7 +407,6 @@ export function Sidebar({ children, aside }: { children: ReactNode; aside?: Reac
         {hint.node}
         {/* Every page is the one white panel: Home's tiles sit on it like any other page's sections. */}
         <main ref={slide.main} className="fp-main" id="main" tabIndex={-1}>{children}</main>
-        {aside}
       </div>
     </div>
   );

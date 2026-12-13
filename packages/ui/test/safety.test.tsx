@@ -63,8 +63,7 @@ describe("safe and up to date", () => {
     fireEvent.click(screen.getByRole("button", { name: "Details: Virus protection" }));
     expect(screen.getByText(/under Protection updates choose Check for updates/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Ask about virus protection" }));
-    await screen.findByRole("complementary", { name: "Ask" });
-    expect(location.hash).toBe("#safety");
+    await waitFor(() => expect(location.hash).toBe("#chat"));
   });
 
   it("shows the Home widget when it's added, and opens the Safety tab from a row", async () => {

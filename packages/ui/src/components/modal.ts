@@ -84,7 +84,6 @@ export function useLeave(ref: RefObject<HTMLElement | null>) {
  * focused element alone can't say what opened it.
  */
 let lastPressed: HTMLElement | null = null;
-export const pressedLast = () => (lastPressed?.isConnected && !isInert(lastPressed) ? lastPressed : null);
 
 /** Inside something inert: behind the dialog in front, so it takes no clicks, keys or focus. */
 export function isInert(el: Element | null) {

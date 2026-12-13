@@ -6,7 +6,6 @@ import { getStage } from "./components/Stage";
 import { ReviewSheet, Toast, UpdateNotice, homeOf, navItems, navLabel } from "./components/Shell";
 import { CardAsk } from "./pages/gpu/CardPick";
 import { Sidebar } from "./components/Sidebar";
-import { AskPanel } from "./components/AskPanel";
 import { Palette } from "./components/Palette";
 import { SlowLoudSheet } from "./components/SlowLoud";
 import { CanItRunSheet } from "./components/CanItRun";
@@ -272,7 +271,7 @@ function Root() {
   return (
     <>
       <SceneFeed />
-      <Sidebar aside={<AskPanel />}><Page /></Sidebar>
+      <Sidebar><Page /></Sidebar>
       {/* Before the review sheet, which opens over it. */}
       <StartupApps />
       <ReviewSheet />
