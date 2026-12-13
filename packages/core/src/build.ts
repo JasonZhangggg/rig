@@ -94,6 +94,22 @@ export interface BoardItem {
     /** The maker whose layout the names are, with from "maker". */
     maker?: string;
   };
+  /** How fast a slot is wired and what it shares, from the board's specification. Missing where Rig doesn't know. */
+  spec?: SlotSpec;
+}
+
+/** A slot's wiring, as the maker's specification gives it. */
+export interface SlotSpec {
+  /** PCI Express generation: 4 for PCIe 4.0. */
+  gen?: number;
+  /** Lanes it's wired for, which can be fewer than its length: a full-length slot wired for x2. */
+  lanes?: number;
+  /** Where its lanes come from: the processor's own, or the chipset's, which share one link to the processor. */
+  from?: "cpu" | "chipset";
+  /** M.2 drive lengths it takes ("2280", "22110"). */
+  sizes?: string[];
+  /** Slots it shares lanes with, by item id, each with what happens when both are used. Either slot may carry it. */
+  shares?: { id: string; says: string }[];
 }
 
 export interface BoardShape {

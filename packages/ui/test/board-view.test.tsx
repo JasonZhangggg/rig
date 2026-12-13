@@ -189,6 +189,22 @@ describe("The motherboard on My PC", () => {
     expect(document.querySelector(".board-tip")!.textContent).toContain("Runs at 4800 MT/s");
   });
 
+  it("says how fast each slot is wired and what it shares, in its card on the board and in the list", async () => {
+    await openBoard();
+    act(() => board.point!({ id: "pcie1", x: 100, y: 100 }));
+    expect(document.querySelector(".board-tip-spec")?.textContent).toBe("PCIe 4.0 x16, from the processor");
+    act(() => board.point!({ id: "m2-3", x: 100, y: 100 }));
+    expect([...document.querySelectorAll(".board-tip-spec")].map((e) => e.textContent)).toEqual(["PCIe 4.0 x4, from the chipset", "With something in both, M2_3 and PCI_E2 each run at x2."]);
+    act(() => board.point!(null));
+    const m23 = within(group("M.2 drives")).getByRole("button", { name: /\(M2_3\): free/ });
+    fireEvent.pointerEnter(m23, { pointerType: "mouse" });
+    expect(document.querySelector(".tip")!.textContent).toBe("M.2 slot (chipset)SpeedPCIe 4.0 x4, from the chipsetFree. With something in both, M2_3 and PCI_E2 each run at x2.");
+    // A slot Rig knows nothing more about keeps its short card.
+    fireEvent.pointerLeave(m23, { pointerType: "mouse" });
+    fireEvent.focus(within(group("Memory")).getByRole("button", { name: /^Memory slot A1 \(A1\): free/ }));
+    expect(document.querySelector(".tip")!.textContent).toBe("Memory slot A1Free");
+  });
+
   it("names the pin under the pointer on a header", async () => {
     await openBoard();
     const fp = resolveBuild({ board: { manufacturer: "MSI", product: "MAG B650 TOMAHAWK WIFI" } }).board.items.find((i) => i.id === "fp")!;
