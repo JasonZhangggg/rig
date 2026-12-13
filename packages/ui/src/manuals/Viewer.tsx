@@ -98,7 +98,7 @@ function Viewer({ manualId, page }: { manualId: string; page: number }) {
           </div>
         </header>
         {!manual ? (
-          <div className="mv-empty" role="status">{manuals == null ? <span className="loading shimmer">Opening the manual…</span> : `This manual isn't on ${pc.name} any more.`}</div>
+          <div className="mv-empty" role="status">{manuals == null ? <span className="loading"><span className="shimmer">Opening the manual…</span></span> : `This manual isn't on ${pc.name} any more.`}</div>
         ) : (
           <div className="mv-body">
             <Rail manual={manual} page={page} go={go} />
@@ -231,7 +231,7 @@ function PageView({ manual, page, zoom, file, onCount, retry }: { manual: Manual
     return () => { live = false; };
   }, [client, pc.id, manual.id, page, file.state]);
 
-  if (file.state === "loading") return <div className="mv-page mv-empty" role="status"><span className="loading shimmer">Opening the manual…</span></div>;
+  if (file.state === "loading") return <div className="mv-page mv-empty" role="status"><span className="loading"><span className="shimmer">Opening the manual…</span></span></div>;
   if (file.state === "error") {
     return (
       <div className="mv-page mv-empty" role="alert">

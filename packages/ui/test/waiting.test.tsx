@@ -1,5 +1,6 @@
 // How Rig shows a wait: grey words with a light passing over them, the same in Ask, Logs, Games and the manuals, and
 // only after a moment, so a quick read never flashes them.
+import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,6 +37,13 @@ describe("a wait", () => {
     expect(screen.getByRole("status").querySelector(".shimmer")?.textContent).toBe("Loading readings…");
     rerender(<ChartNote>Nothing logged in this stretch.</ChartNote>);
     expect(screen.getByRole("status").querySelector(".shimmer")).toBeNull();
+  });
+
+  it("keeps the light and the delay on separate elements, since one animation would cancel the other", () => {
+    const src = join(styles, "..");
+    const files = execSync("git ls-files '*.tsx'", { cwd: src, encoding: "utf8" }).split("\n").filter(Boolean);
+    const both = files.filter((f) => /className="[^"]*\bloading\b[^"]*\bshimmer\b|className="[^"]*\bshimmer\b[^"]*\bloading\b/.test(readFileSync(join(src, f), "utf8")));
+    expect(both).toEqual([]);
   });
 
   it("has no bouncing dots left anywhere", () => {
