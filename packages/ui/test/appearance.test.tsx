@@ -130,6 +130,8 @@ describe("the 3D PC", () => {
         expect(t.glow ?? 0, theme).toBe(0);
         expect(t.interior, theme).toBeGreaterThan(0);
         expect(t.pedestal, theme).toBeFalsy();
+        // Shaded like real metal and plastic, not drawn in flat ink with black outlines, which read as a cartoon.
+        expect(t.finish, theme).toBe("real");
         // The case stands off the dark parts inside it, and its outline off the case.
         expect(contrast(t.caseColor, t.board), `${theme} ${page.id}`).toBeGreaterThanOrEqual(1.5);
         expect(contrast(t.edge!, t.caseColor), `${theme} ${page.id}`).toBeGreaterThanOrEqual(3);
