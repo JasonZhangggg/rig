@@ -59,6 +59,8 @@ export interface Disk {
   errors?: number;
   /** On a USB cable, outside the case. Missing from helpers before 0.2.10. */
   external?: boolean;
+  /** An NVMe drive's PCI Express link: lanes and generation now and at most. Missing from older helpers. */
+  link?: PciLink;
 }
 
 export interface Volume {

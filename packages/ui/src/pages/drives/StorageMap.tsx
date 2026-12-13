@@ -37,13 +37,16 @@ export function drivesLine(drives: DriveMap[]) {
  * free under it with its two biggest shares named, its used, free and life as a quiet list under it, and the rest behind What's on it. The page puts what's safe to clear under it. Folder sizes come from a scan the helper runs in the background and
  * keeps for a day, so this never waits on the disk.
  */
-export function DriveList() {
+export function DriveList({ opened, onToggle }: { opened?: ReadonlySet<number>; onToggle?: (i: number) => void } = {}) {
   const drives = useAppSelector((c) => c.pc.drives, Object.is);
   const noAdmin = useAppSelector((c) => !!c.pc.issues?.some((i) => i.id === "needs-admin"));
+  const [own, setOwn] = useState<ReadonlySet<number>>(new Set());
+  const open = opened ?? own;
+  const toggle = onToggle ?? ((i: number) => setOwn((s) => { const n = new Set(s); if (!n.delete(i)) n.add(i); return n; }));
   if (!drives?.length) return null;
   return (
     <ul className="sm-drives" aria-label="Drives">
-      {drives.map((d, i) => <Drive key={`${d.model}-${i}`} d={d} all={drives} noAdmin={noAdmin} first={i === 0} />)}
+      {drives.map((d, i) => <Drive key={`${d.model}-${i}`} id={`sm-drive-${i}`} d={d} all={drives} noAdmin={noAdmin} first={i === 0} open={open.has(i)} onToggle={() => toggle(i)} />)}
     </ul>
   );
 }
@@ -66,9 +69,8 @@ function Measured() {
   );
 }
 
-function Drive({ d, all, noAdmin, first }: { d: DriveMap; all: DriveMap[]; noAdmin: boolean; first: boolean }) {
+function Drive({ id, d, all, noAdmin, first, open, onToggle }: { id: string; d: DriveMap; all: DriveMap[]; noAdmin: boolean; first: boolean; open: boolean; onToggle: () => void }) {
   const temp = useTemp();
-  const [open, setOpen] = useState(false);
   const more = useId();
   const total = totalOf(d);
   const free = freeOf(d);
@@ -86,7 +88,7 @@ function Drive({ d, all, noAdmin, first }: { d: DriveMap; all: DriveMap[]; noAdm
   const parts = [...shares.map((f) => ({ label: f.label, gb: f.gb })), ...(free > 0 ? [{ label: "Free", gb: free }] : [])];
   const m = useMarks({ n: parts.length, side: "below", tip: (k) => ({ title: parts[k].label, rows: [{ name: "Size", value: size(parts[k].gb) }, { name: "Share", value: share(parts[k].gb) }] }) });
   return (
-    <li className="sm-drive">
+    <li id={id} className="sm-drive">
       <div className="sm-main">
       <div className="sm-title">
         <div>
@@ -120,7 +122,7 @@ function Drive({ d, all, noAdmin, first }: { d: DriveMap; all: DriveMap[]; noAdm
         </p>
       )}
 
-      <button type="button" className="f-link sm-more-btn" aria-expanded={open} aria-controls={more} onClick={() => setOpen(!open)}>{open ? "Hide what's on it" : "What's on it"}</button>
+      <button type="button" className="f-link sm-more-btn" aria-expanded={open} aria-controls={more} onClick={onToggle}>{open ? "Hide what's on it" : "What's on it"}</button>
       <div id={more} className="sm-more" hidden={!open}>
         {words && <p className="sm-detail">{words.detail}</p>}
         {!unscanned && shares.length > 0 && (
