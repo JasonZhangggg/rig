@@ -427,7 +427,7 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
     case "manual": return <PartManual id={id} about={part.name} />;
     case "drives": return <><Split stage="part" label="Drives"><DriveList /></Split><FreeSpace /></>;
     case "life": return pc.battery ? <BatteryLife battery={pc.battery} /> : null;
-    case "bios": case "drivers": return <><Driver part={part} />{tab === "bios" && id === "motherboard" && <BiosSpot />}{tab === "bios" && <Specs part={part} id={id} skip={["BIOS"]} />}</>;
+    case "bios": case "drivers": return <><Driver id={id} part={part} />{tab === "bios" && id === "motherboard" && <BiosSpot />}{tab === "bios" && <Specs part={part} id={id} skip={["BIOS"]} />}</>;
     case "upgrade": return <PartUpgrade ideas={ideas} ups={ups} shop={shopCatOf[id] && <a className="btn sm" href="#upgrades" onClick={() => set({ shopCat: shopCatOf[id] })}>See parts that fit</a>} />;
     case "overview":
       if (id === "ram") return <Split stage="part" label="Slots and specs"><MemoryBody part={part} ideas={ideas} /></Split>;
