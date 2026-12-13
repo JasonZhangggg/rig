@@ -17,10 +17,26 @@ await step("pc", async () => { await go("#pc", 7000); await shot("03-pc"); });
 await step("board", async () => { await go("#pc/motherboard", 7000); await shot("04-board-slots"); });
 await step("board m2", async () => { const d = p.locator(".bu-drive, .bu-cell.is-used").first(); await d.click(); await p.waitForTimeout(1500); await shot("05-board-drive-picked"); });
 await step("ram", async () => { await go("#pc/ram", 5000); await shot("06-ram"); });
+await step("customize", async () => {
+  await go("#pc", 6000);
+  const btn = p.getByRole("button", { name: "Customize" });
+  const bb = await btn.boundingBox();
+  console.log("customize button", JSON.stringify(bb), "top element:", await p.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? `${e.tagName}.${e.className}` : null; }, [bb.x + bb.width / 2, bb.y + bb.height / 2]));
+  await btn.click(); await p.waitForTimeout(800);
+  const panel = p.getByRole("dialog", { name: "Customize" });
+  console.log("panel count", await panel.count());
+  if (await panel.count()) {
+    const pb = await panel.boundingBox();
+    console.log("panel box", JSON.stringify(pb), "top element:", await p.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? `${e.tagName}.${e.className}` : null; }, [pb.x + pb.width / 2, pb.y + pb.height / 2]),
+      "styles", await panel.evaluate((e) => { const s = getComputedStyle(e); return [s.position, s.zIndex, s.opacity, s.visibility, s.display].join(" "); }));
+  }
+  await shot("10-customize");
+});
 await step("tune", async () => { await go("#tune", 4000); await shot("07-tune"); await shot("08-tune-full", { fullPage: true }); });
 await step("changes", async () => { await go("#changes", 4000); await shot("09-changes"); });
-for (const build of ["kraken", "o11", "north", "h5"]) {
-  await step(`proto ${build}`, async () => { await p.goto(`${origin}/proto/?build=${build}`); await p.waitForTimeout(7000); await shot(`10-proto-${build}`); });
+await p.setViewportSize({ width: 900, height: 640 });
+for (const build of ["kraken", "front240", "north", "h5"]) {
+  await step(`proto ${build}`, async () => { await p.goto(`${origin}/proto/?build=${build}`, { timeout: 60000 }); await p.waitForTimeout(6000); await shot(`11-proto-${build}`, { timeout: 90000, animations: "disabled" }); });
 }
 await ctx.close();
 await b.close();
