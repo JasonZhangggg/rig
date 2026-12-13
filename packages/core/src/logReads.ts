@@ -243,7 +243,7 @@ const LEFT_OUT = "(left out)";
  * An event's facts, keeping only names and values that fit a fact's patterns, so no app's own text gets through. A value
  * that doesn't fit is dropped, or reads `leftOut` when given. Undefined when nothing is left.
  */
-export function cleanFacts(raw: unknown, leftOut?: string): Record<string, string> | undefined {
+export function cleanEventFacts(raw: unknown, leftOut?: string): Record<string, string> | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw)) {
@@ -259,7 +259,7 @@ function cleanRow(row: unknown): unknown {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(row)) {
     if (k === "facts" || k === "signature") {
-      const facts = cleanFacts(v, LEFT_OUT);
+      const facts = cleanEventFacts(v, LEFT_OUT);
       if (facts) out[k] = facts;
     } else if (ROW_FIELDS[k]) out[k] = ROW_FIELDS[k](v) ? v : LEFT_OUT;
   }

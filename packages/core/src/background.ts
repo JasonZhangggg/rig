@@ -13,7 +13,7 @@ import type { HardwareKind, Sensor, SensorType, Snapshot } from "./telemetry";
 import { readBattery } from "./battery";
 import { wakeName, type SleepLog } from "./sleeps";
 import type { ProbeSpec, ProbeStatus } from "./probes";
-import { cleanFacts } from "./logReads";
+import { cleanEventFacts } from "./logReads";
 
 /** Where the next read carries on: a log file and a byte offset in it. */
 export interface RecorderCursor { file: string; offset: number }
@@ -149,7 +149,7 @@ export class BackgroundLog {
           break;
         }
         case "e": {
-          const facts = cleanFacts(r.facts);
+          const facts = cleanEventFacts(r.facts);
           this.events.push({ t, log: r.log === "Application" ? "Application" : "System", source: str(r.source), id: num(r.id) ?? 0, level: r.level as RawEvent["level"], message: str(r.message), ...(facts && { facts }) });
           break;
         }

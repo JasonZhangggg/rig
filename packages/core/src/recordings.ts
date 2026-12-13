@@ -10,7 +10,7 @@ import { describeChange, memoryTest } from "./changes";
 import { cpuTemp, gpuTemp } from "./health";
 import { gpuLoad, sameChip } from "./limits";
 import { findSensor, ramSensor, type Sensor, type Snapshot } from "./telemetry";
-import { cleanFacts } from "./logReads";
+import { cleanEventFacts } from "./logReads";
 
 // ----- Windows events -----
 
@@ -93,7 +93,7 @@ export function cleanEvents(raw: unknown, max = MAX_EVENTS): PCEvent[] {
     if (seen.has(key)) continue;
     seen.add(key);
     const source = e.source.slice(0, 80);
-    const facts = cleanFacts(e.facts);
+    const facts = cleanEventFacts(e.facts);
     out.push({
       t: Math.round(e.t), log: e.log === "Application" ? "Application" : "System", source, id: Math.round(e.id),
       level: levels.includes(e.level as EventLevel) ? e.level as EventLevel : "error",
