@@ -10,7 +10,7 @@ import { FollowUps, notAsked, StarterGrid, useStarters } from "./chat/starters";
 import { Sources } from "./chat/Sources";
 import { Answer } from "./chat/Answer";
 import { useBoardLinks, type BoardLinks } from "./board/boardStage";
-import { Activity } from "./chat/Activity";
+import { Activity, Thinking } from "./chat/Activity";
 import { ProposalCard } from "./chat/ProposalCard";
 import { AskInClaude } from "./chat/AskInClaude";
 import { AiFix } from "./chat/AiFix";
@@ -181,8 +181,9 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
     <div className={`msg claude${m.error ? " error" : ""}${isNew}`}>
       <span className="sr-only">Rig said:</span>
       <div className="body">
-        <Activity steps={m.activity} live={!!m.pending} written={m.text.length} />
-        {text.trim() ? <Answer text={text} board={board} /> : m.pending && !m.activity?.length ? <p className="typing" aria-label="Rig is thinking"><i /><i /><i /></p> : null}
+        {/* Words that are only spaces don't count as written yet: Thinking's clock and steps carry on. */}
+        <Activity id={m.id} steps={m.activity} live={!!m.pending} written={text.trim() ? m.text.length : 0} />
+        {text.trim() ? <Answer text={text} board={board} /> : m.pending && !m.activity?.length ? <Thinking id={m.id} /> : null}
         {m.steps && <ol className="steps">{m.steps.map((s) => <li key={s}>{inUnit(s)}</li>)}</ol>}
         {m.steps && m.firmwareSetup && <FirmwareRestart m={m} />}
         {m.sources && <Sources sources={m.sources} />}
