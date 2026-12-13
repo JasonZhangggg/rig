@@ -60,7 +60,6 @@ export function RecordingCard({ request }: { request: RecordingRequest }) {
         {state === "failed" && <p className="muted">{live?.error ?? "No readings came in. Start a new recording, and if it fails again, restart Rig."}</p>}
       </div>
       <div className="proposal-foot">
-        <span className="faint">Only reads. Changes nothing on {pc.name}.</span>
         {finished ? (
           <>
             <button className="f-link" type="button" onClick={() => openRecording(request.id)}>Open the recording</button>

@@ -44,7 +44,6 @@ export function Tune() {
         <Kept kept={kept} gb={memoryGb} />
         <Trying trying={trying} name={name} />
         {plans.length > 0 && <PowerPlans plans={plans} />}
-        <p className="tn-foot muted">You see every change first, say yes, and can undo it.</p>
       </div>
     </div>
   );
@@ -103,9 +102,9 @@ function Trying({ trying, name }: { trying: TryTune[]; name: string }) {
       <div className="card-head"><h2 id="tn-try-h">Worth trying</h2></div>
       <Rows>
         {trying.map((t) => <Row key={t.tool} name={t.title} title={t.title} meta={meta(t)} action={action(t)} />)}
-        <Row name="slow or loud" title={`Why is ${name} slow or loud?`} meta="Checks the readings and the busiest apps now. Changes nothing."
+        <Row name="slow or loud" title={`Why is ${name} slow or loud?`} meta="Checks the readings and the busiest apps now."
           action={<button className="btn sm" type="button" onClick={() => set({ slowLoud: true })}>Check now</button>} />
-        <Row name="internet" title={netCheckQuestion(word)} meta="Checks the connection, your router and the internet. Changes nothing."
+        <Row name="internet" title={netCheckQuestion(word)} meta="Checks the connection, your router and the internet."
           action={<button className="btn sm" type="button" onClick={() => set({ netCheck: true })}>Check now</button>} />
       </Rows>
       {open && <BackgroundSet steps={open} onClose={() => setOpen(null)} />}
@@ -124,14 +123,14 @@ function BackgroundSet({ steps, onClose }: { steps: RecipeStep[]; onClose: () =>
   useEffect(() => { if (away.size === steps.length) onClose(); }, [away, steps.length, onClose]);
   return (
     <div ref={box} tabIndex={-1} className="tn-set" role="group" aria-label="Stop background apps">
-      {steps.map((s, i) => !away.has(s.id) && (
-        <SetStep key={s.id} step={s} place={steps.length > 1 ? `${i + 1} of ${steps.length}` : undefined} onClose={() => setAway((a) => new Set(a).add(s.id))} />
+      {steps.map((s) => !away.has(s.id) && (
+        <SetStep key={s.id} step={s} onClose={() => setAway((a) => new Set(a).add(s.id))} />
       ))}
     </div>
   );
 }
 
-function SetStep({ step, place, onClose }: { step: RecipeStep; place?: string; onClose: () => void }) {
+function SetStep({ step, onClose }: { step: RecipeStep; onClose: () => void }) {
   const { client, toast, refreshChanges } = useActions();
   const pc = useAppSelector((s) => ({ id: s.pc.id, name: s.pc.name }));
   const word = useMachineWord();
@@ -150,7 +149,7 @@ function SetStep({ step, place, onClose }: { step: RecipeStep; place?: string; o
   // Read once, as the card opens: reading changes nothing.
   useEffect(() => { void read(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges} place={place}
+    <StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
       onRead={read}
       onApply={() => run("make this change", async () => {
         if (preview?.outcome !== "ready") return;

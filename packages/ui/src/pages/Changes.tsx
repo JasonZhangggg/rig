@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { driftLine, durationWords, fixSteps, measurable, measureChange, type AppliedStep, type HistoryPoint, type Measure, type MeasureLine, type Change, type CommandStep, type DiffRow, type HelperStep, type Issue, type OpenRevert, type PreviewReply, type StepOutcome } from "@rig/core";
 import { DiffTable, StatusChip } from "../components/common";
-import { nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../components/change";
+import { namesLine, nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../components/change";
 import { TURN_BACK_ON } from "../components/change/native";
 import { Countdown } from "../components/change/Revert";
 import { DayLabel, Row, Rows } from "../components/Rows";
@@ -98,8 +98,6 @@ export function Changes() {
             )}
           </section>
         )}
-        {/* How a change goes, said once at the foot. An empty page explains itself in the middle. */}
-        {any && <p className="ch-foot muted">You see every change first, say yes, and can undo it.</p>}
       </div>
     </div>
   );
@@ -233,7 +231,7 @@ function Waiting({ fixes, rows, opened }: { fixes: Issue[]; rows: Record<string,
       <Rows timeline>
         {/* Red only when what's behind the change needs a look, as on Home; otherwise it's worth knowing. */}
         {fixes.map((i) => (
-          <Row key={i.id} name={i.title} title={i.title} meta="Nothing changes until you say yes." mark={i.severity === "warn" || i.severity === "bad" ? "look" : "dot"} markLabel="Waiting for your review."
+          <Row key={i.id} name={i.title} title={i.title} meta={rows[i.id]?.length ? namesLine(rows[i.id].map((r) => r[0])) : undefined} mark={i.severity === "warn" || i.severity === "bad" ? "look" : "dot"} markLabel="Waiting for your review."
             action={<button className="btn sm primary" type="button" aria-label={`Review: ${i.title}`} aria-disabled={reading === i.id || undefined} onClick={() => open(i)}>{reading === i.id ? "Reading settings…" : "Review"}</button>}
             details={<>
               <p className="muted">{i.body}</p>
@@ -411,7 +409,7 @@ function Entry({ c, fresh, cited, measure }: { c: Change; fresh: boolean; cited:
   const again = drifted ? madeAgain(c, all) : undefined;
   const left = drifted ? drifted.steps.filter((d) => !again!.has(d.undoId)).length : 0;
   const driftState = !drifted ? "" : !left ? "You made it again after the update." : `${driftLine(drifted)} ${can ? "Open it to make it again." : `You can make it again from Rig on that ${machine}.`}`;
-  const state = drifted ? driftState : protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.") : commands.length ? (c.status === "applied" ? "Open it to see what Undo can put back." : "Undone.") : c.status === "applied" ? "Old values saved, so you can undo this any time." : "Old values put back.";
+  const state = drifted ? driftState : protection === "protectionKeep" ? "" : protection ? (c.status === "applied" ? "Off for now. Turn it back on under Off for now." : "Back on.") : commands.length ? (c.status === "applied" ? "Open it to see what Undo can put back." : "Undone.") : c.status === "applied" ? "" : "Old values put back.";
   const meta = `By ${c.by === "you" ? "you" : "Rig, after you said yes"}. ${state}`.trim();
   return (
     <Row name={c.title} title={c.title} meta={meta} time={clock(c.at)} at={c.at} fresh={fresh} cited={cited}

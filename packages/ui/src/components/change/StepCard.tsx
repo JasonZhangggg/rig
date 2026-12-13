@@ -5,7 +5,6 @@ import { stale } from "./order";
 import { ClaudeSays, CommandList, Fact, GlanceFrame, NativeSays, Printed, RecipeSays, Scripts, TouchGlance, Untied } from "./parts";
 import { ReadBack, ResultView } from "./Result";
 import { showAboveDock } from "./Settle";
-import { DiffTable } from "../common";
 import { headline, redBack, redKind, redReasons, redWords, riskLine, runCommands, touchName, undoPlan, type RedKind } from "./words";
 
 export interface StepCardProps {
@@ -245,7 +244,6 @@ function AmberCard(p: TierProps) {
         </div>
       ) : (
         <div className="proposal-foot">
-          <span className="faint">Nothing changes until you apply.</span>
           <button className="btn ghost sm" type="button" disabled={busy} onClick={p.onDecline}>Not now</button>
           {p.ready ? <button ref={review} className="btn primary sm" type="button" onClick={() => setReviewing(true)}>Show what runs</button> : <ReadFirst busy={busy} again={!!p.retry} onRead={() => run(p.onRead)} />}
         </div>
@@ -255,13 +253,16 @@ function AmberCard(p: TierProps) {
 }
 
 /**
- * Tier 2, for one of Rig's recipes the person opened from a button of the app's, like Storage Sense: the setting with
- * its value now and after, whether Undo puts it back, then the buttons, as the review sheet shows a change. Everything
- * Rig read and the scripts it runs are one fold below. Approve wakes up a moment after the read, so a double press can't apply.
+ * Tier 2, for one of Rig's recipes the person opened from a button of the app's, like Storage Sense: one line with the
+ * setting, its value now and after, and when it takes effect, with the buttons beside it. Undo is said only when it
+ * can't put everything back. Everything Rig read and the scripts it runs open under "Show what runs". Approve wakes up
+ * a moment after the read, so a double press can't apply.
  */
 function PlainCard(p: TierProps & { recipe: RecipeStep }) {
   const [armed, setArmed] = useState(false);
+  const [runs, setRuns] = useState(false);
   const [busy, run] = useBusy();
+  const runsId = useId();
   useEffect(() => {
     setArmed(false);
     if (!p.ready) return;
@@ -274,26 +275,40 @@ function PlainCard(p: TierProps & { recipe: RecipeStep }) {
   const now = !p.ready ? "Not read yet" : s.now ?? "Rig didn't read this";
   const own = recipeOf(p.recipe.id);
   const act = s.turn === "on" ? "Turn on" : s.turn === "off" ? "Turn off" : "Apply";
+  const when = p.waitsFor ? (p.waitsFor.failed ? `${p.waitsFor.label} didn't go through, so this one won't run.` : `Apply ${p.waitsFor.label} first.`)
+    : own ? takesEffectWords(own).replace(/\.$/, "") : null;
   return (
-    <Frame tone="t2" title={p.look.title} place={p.place} chips={null}>
-      {p.tainted && <OutsideText />}
-      <div className="diff-wrap cc-diff"><DiffTable rows={[[s.name, now, s.after]]} /></div>
-      {p.look.amber.saved ? <p className="cc-note">Rig saves the current value first, so you can undo this.</p> : <p className={`cc-note${p.look.amber.noUndo ? " cc-no" : ""}`}>{p.look.amber.undo}</p>}
-      {p.retry && <p className="cc-note" role="status">{p.retry}</p>}
-      {!p.canApply ? <ElsewhereFoot pcName={p.pcName} /> : p.waitsFor ? <WaitFoot waitsFor={p.waitsFor} onDecline={p.onDecline} /> : (
-        <div className="proposal-foot">
-          <span className="faint">{own ? takesEffectWords(own) : "Nothing changes until you apply."}</span>
-          <button className="btn ghost sm" type="button" disabled={busy} onClick={p.onDecline}>Not now</button>
-          {p.ready ? <button className="btn primary sm" type="button" disabled={!armed || busy} onClick={() => run(p.onApply)}>{busy ? "Applying…" : act}</button> : <ReadFirst busy={busy} again={!!p.retry} onRead={() => run(p.onRead)} />}
+    <section className="proposal step-card t2 cc-row" aria-label={p.look.title}>
+      <div className="cc-row-line">
+        <div className="cc-row-text">
+          <h3>{p.look.title}{p.place && <span className="faint cc-place">{p.place}</span>}</h3>
+          <p className="cc-row-sub">
+            <span className="cc-row-change">
+              <span className="sr-only">Now: </span><span className="cc-row-now">{now}</span>
+              <span className="cc-arrow" aria-hidden="true"> → </span>
+              <span className="sr-only">, after: </span><b>{s.after}</b>
+            </span>
+            {when && <span>{when}</span>}
+            <button type="button" className="linkish cc-row-link" aria-expanded={runs} aria-controls={runsId} onClick={() => setRuns(!runs)}>Show what runs</button>
+          </p>
         </div>
-      )}
-      <details className="cc-fold cc-runs">
-        <summary>Show what runs</summary>
+        {p.canApply && (
+          <div className="cc-row-acts">
+            <button className="btn ghost sm" type="button" disabled={busy} onClick={p.onDecline}>Not now</button>
+            {!p.waitsFor && (p.ready ? <button className="btn primary sm" type="button" disabled={!armed || busy} onClick={() => run(p.onApply)}>{busy ? "Applying…" : act}</button> : <ReadFirst busy={busy} again={!!p.retry} onRead={() => run(p.onRead)} />)}
+          </div>
+        )}
+      </div>
+      {p.tainted && <OutsideText />}
+      {!p.look.amber.saved && <p className={`cc-note${p.look.amber.noUndo ? " cc-no" : ""}`}>{p.look.amber.undo}</p>}
+      {p.retry && <p className="cc-note" role="status">{p.retry}</p>}
+      {!p.canApply && <p className="cc-note faint">Changes are made in the Rig app on {p.pcName}. Open Rig there to apply this.</p>}
+      <div id={runsId} className="cc-row-runs" hidden={!runs}>
         <Body {...p} {...p.look.amber} tainted={false} retry={undefined} />
         <p className="faint cc-note">{p.look.exact}</p>
         {p.look.folds(true)}
-      </details>
-    </Frame>
+      </div>
+    </section>
   );
 }
 
@@ -325,14 +340,12 @@ function RedCard(p: TierProps) {
             <input id={id} className="input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} disabled={busy} />
           </div>
           <div className="proposal-foot">
-            <span className="faint">Nothing changes until you apply.</span>
             <button className="btn ghost sm" type="button" disabled={busy} onClick={p.onDecline}>Not now</button>
             <button className="btn danger sm" type="button" disabled={!ok || busy} aria-describedby={ok ? undefined : `${id}-word`} onClick={() => run(p.onApply)}>{busy ? "Applying…" : "Apply"}</button>
           </div>
         </>
       ) : (
         <div className="proposal-foot">
-          <span className="faint">Nothing changes until you apply.</span>
           <button className="btn ghost sm" type="button" disabled={busy} onClick={p.onDecline}>Not now</button>
           <ReadFirst busy={busy} again={!!p.retry} onRead={() => run(p.onRead)} />
         </div>
@@ -381,7 +394,6 @@ function DoneCard(p: HelperCardProps & { look: Look; outcome: StepOutcome; focus
       {p.look.folds()}
       {p.canApply && (a === "limit" || a === "declined") && (
         <div className="proposal-foot">
-          {a === "declined" && <span className="faint">Nothing changes until you apply.</span>}
           <button className="btn ghost sm" type="button" disabled={busy} onClick={p.onDecline}>Not now</button>
           {a === "declined" && <button className="btn primary sm" type="button" disabled={busy} onClick={() => run(p.onApply)}>{busy ? "Applying…" : "Apply again"}</button>}
         </div>

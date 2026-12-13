@@ -1,5 +1,5 @@
 export { ChangeCards, type ChangeCardsProps, type CommandAct } from "./ChangeCards";
-export { FixCard, type FixCardProps } from "./FixCard";
+export { FixCard, namesLine, type FixCardProps } from "./FixCard";
 export { RefusedCard, StepCard, stepHeadline, type StepCardProps } from "./StepCard";
 export { ChangeList, nativeNoUndo, nativeParts, type NativeChange } from "./native";
 export { AlsoChanged, recordRuns, ResultView, StepRecord, type ResultViewProps } from "./Result";

@@ -190,11 +190,18 @@ describe("Tune", () => {
     const set = within(screen.getByRole("group", { name: "Stop background apps" }));
     for (const name of ["Edge startup boost", "Edge running after it's closed", "Store apps in the background"]) expect(set.getByRole("region", { name })).toBeTruthy();
     expect(set.queryByRole("region", { name: "Widgets" })).toBeNull();
-    const boost = within(set.getByRole("region", { name: "Edge startup boost" }));
-    expect(boost.getByText("1 of 3")).toBeTruthy();
+    const boostRegion = set.getByRole("region", { name: "Edge startup boost" });
+    const boost = within(boostRegion);
     // Each card reads the setting as it opens and waits: nothing has changed yet.
     const apply = await boost.findByRole("button", { name: "Turn off" }) as HTMLButtonElement;
-    expect(within(await boost.findByRole("row", { name: /Edge startup boost/ })).getByText("Not set")).toBeTruthy();
+    // One line: the name, what it is now (an unset policy leaves it to Edge) and what it becomes, and when.
+    expect(boost.getByRole("heading", { name: "Edge startup boost" })).toBeTruthy();
+    await waitFor(() => expect(boostRegion.querySelector(".cc-row-change")!.textContent).toBe("Now: Edge's own setting → , after: Off"));
+    expect(boost.getByText("Takes effect after a restart")).toBeTruthy();
+    expect(boost.queryByRole("table")).toBeNull();
+    expect(boost.queryByText(/of 3$/)).toBeNull();
+    expect(boost.queryByText("Rig saves the current value first, so you can undo this.")).toBeNull();
+    expect(boost.getByRole("button", { name: "Show what runs" }).getAttribute("aria-expanded")).toBe("false");
     expect(changesOf(client)).toHaveLength(before);
     await waitFor(() => expect(apply.disabled).toBe(false));
     fireEvent.click(apply);
@@ -217,6 +224,13 @@ describe("Tune", () => {
     await waitFor(() => expect(card(/^Kept and what it gained/).queryByText("Widgets off")).toBeNull());
     expect(changesOf(client).find((c) => c.title === "Widgets off")!.status).toBe("undone");
     expect(within(rowOf(card("Worth trying"), "Stop background apps")).getByText(/Widgets/)).toBeTruthy();
+  });
+
+  it("says nothing that only restates how a change goes", async () => {
+    await show();
+    expect(screen.queryByText("You see every change first, say yes, and can undo it.")).toBeNull();
+    expect(screen.queryByText(/Changes nothing\./)).toBeNull();
+    expect(within(rowOf(card("Worth trying"), "Is it my PC or my internet?")).getByText("Checks the connection, your router and the internet.")).toBeTruthy();
   });
 
   it("reads as a laptop's on the demo laptop, with its one power plan", async () => {

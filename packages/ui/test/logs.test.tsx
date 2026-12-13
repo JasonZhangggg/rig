@@ -295,6 +295,8 @@ describe("Logs", () => {
     const card = screen.getByText("Recording finished").closest(".rec-card") as HTMLElement;
     // The heading already says it finished, so no "Finished" chip repeats it.
     expect(within(card).queryByText("Finished")).toBeNull();
+    // No line restating that a recording only reads.
+    expect(within(card).queryByText(/Changes nothing/)).toBeNull();
     // What it found is a status line with a red dot, as "Needs a look" is elsewhere, not a whole red sentence.
     expect(within(card).getByText(/to look at\.$/).classList.contains("is-look")).toBe(true);
     screen.getByRole("button", { name: "See what Rig found" });

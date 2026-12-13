@@ -181,18 +181,25 @@ describe("Free up space", () => {
     expect(screen.getByRole("button", { name: /Undo/ })).toBeTruthy();
   });
 
-  it("shows Storage Sense's change as the setting now and after, with the scripts folded away", async () => {
+  it("shows Storage Sense's change on one line, the setting now and after, with the scripts folded away", async () => {
     await openStorage();
     fireEvent.click(await screen.findByRole("button", { name: "Turn on Storage Sense…" }));
-    const card = within(await screen.findByRole("region", { name: "Storage Sense" }));
-    const row = await card.findByRole("row", { name: /Storage Sense/ });
-    await waitFor(() => expect(row.textContent).toBe("Storage SenseOff→On"));
-    expect(card.getByText("Rig saves the current value first, so you can undo this.")).toBeTruthy();
+    const region = await screen.findByRole("region", { name: "Storage Sense" });
+    const card = within(region);
+    await waitFor(() => expect(region.querySelector(".cc-row-change")!.textContent).toBe("Now: Off → , after: On"));
+    expect(card.queryByRole("table")).toBeNull();
+    expect(card.getByText("Takes effect now")).toBeTruthy();
+    expect(card.queryByText("Rig saves the current value first, so you can undo this.")).toBeNull();
     expect(card.getByRole("button", { name: "Not now" })).toBeTruthy();
     // The registry path and the scripts are there to read, behind one closed fold, and no bare warning chip leads.
-    const runs = card.getByText("Show what runs").closest("details")!;
-    expect(runs.open).toBe(false);
+    const show = card.getByRole("button", { name: "Show what runs" });
+    expect(show.getAttribute("aria-expanded")).toBe("false");
+    const runs = document.getElementById(show.getAttribute("aria-controls")!)!;
+    expect(runs.hidden).toBe(true);
     expect(within(runs).getAllByText(/StorageSense\\Par/).length).toBeGreaterThan(0);
+    fireEvent.click(show);
+    expect(show.getAttribute("aria-expanded")).toBe("true");
+    expect(runs.hidden).toBe(false);
     expect(card.queryByText("Check first")).toBeNull();
   });
 
