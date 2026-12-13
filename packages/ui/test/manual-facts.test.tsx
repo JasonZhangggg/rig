@@ -2,7 +2,8 @@
 // manual gives them, as a read of its spec and slot pages would.
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DemoClient } from "@rig/core/demo";
+import { DemoClient, sampleBoardFacts } from "@rig/core/demo";
+import type { Manual, RigClient } from "@rig/core";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -19,7 +20,7 @@ vi.mock("../src/manuals/pdf", () => ({
 
 const { RigApp } = await import("../src/App");
 const { closeManual } = await import("../src/manuals/viewerState");
-const { forgetFactRuns } = await import("../src/manuals/manualFacts");
+const { factsFor, forgetFactRuns } = await import("../src/manuals/manualFacts");
 const { checkWhat } = await import("../src/pages/upgrades/fitReason");
 
 async function show(route: string, client = new DemoClient()) {
@@ -97,7 +98,7 @@ describe("Facts from the board's manual", { timeout: 20000 }, () => {
   it("gives each new check its few words after Check first", () => {
     const check = (why: string) => checkWhat({ verdict: "check", why, also: [] });
     expect(check("Goes into the 2 free slots for 192 GB in all. Check your board's manual for the most memory it takes.")).toBe("the most memory your board takes");
-    expect(check("Goes in M2_2, but it shares lanes with SATA3 and SATA4, which turn off when it's used. Check Atlas's SATA drive isn't on one of them.")).toBe("SATA ports it turns off");
+    expect(check("Goes in a free M.2 slot, but a drive in M2_2 turns off SATA3 and SATA4. Check Atlas's SATA drive isn't on one of them.")).toBe("SATA ports it turns off");
     expect(check("Check your case for free 140 mm mounts.")).toBe("free fan mounts in your case");
   });
 
@@ -113,5 +114,35 @@ describe("Facts from the board's manual", { timeout: 20000 }, () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Memory/ }));
     await fromManual();
     expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps facts per manual, so a replaced manual is read again", async () => {
+    const read = vi.fn(async (_pc: string, id: string) => ({ manualId: id, ...sampleBoardFacts }));
+    const client = { manualFacts: read } as unknown as RigClient;
+    const board = { id: "m1", kind: "motherboard", maker: "MSI", model: "MAG B650 TOMAHAWK WIFI", indexed: true, pageCount: 12 } as Manual;
+    expect(await factsFor(client, "atlas", board)).toEqual(sampleBoardFacts);
+    forgetFactRuns();
+    await factsFor(client, "atlas", board);
+    expect(read).toHaveBeenCalledTimes(1);
+    // The same board model's manual, found again: a new copy, or the same one read to more pages.
+    await factsFor(client, "atlas", { ...board, id: "m2" });
+    await factsFor(client, "atlas", { ...board, pageCount: 14 });
+    expect(read.mock.calls.map((c) => c[1])).toEqual(["m1", "m2", "m1"]);
+  });
+
+  it("doesn't read a manual again when it found nothing, but tries again after a failed read", async () => {
+    const board = { id: "m1", kind: "motherboard", maker: "MSI", model: "MAG B650 TOMAHAWK WIFI", indexed: true, pageCount: 12 } as Manual;
+    const none = vi.fn(async () => null);
+    expect(await factsFor({ manualFacts: none } as unknown as RigClient, "atlas", board)).toBeNull();
+    forgetFactRuns();
+    expect(await factsFor({ manualFacts: none } as unknown as RigClient, "atlas", board)).toBeNull();
+    expect(none).toHaveBeenCalledTimes(1);
+
+    const other = { ...board, id: "m3" };
+    const failing = vi.fn(async () => { throw new Error("The AI is busy."); });
+    expect(await factsFor({ manualFacts: failing } as unknown as RigClient, "atlas", other)).toBeNull();
+    forgetFactRuns();
+    await factsFor({ manualFacts: failing } as unknown as RigClient, "atlas", other);
+    expect(failing).toHaveBeenCalledTimes(2);
   });
 });

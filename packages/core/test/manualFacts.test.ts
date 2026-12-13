@@ -49,6 +49,12 @@ describe("a reading's facts", () => {
     expect(cleanFacts("nothing", [3])).toBeNull();
   });
 
+  it("lists each M.2 drive slot once, without the Wi-Fi card's slot", () => {
+    const r = cleanFacts({ m2Slots: [[["M2_1", "cpu", []], ["m2_1", "cpu", []], ["M2_WIFI", "", []], ["M.2 Key E", "", []], ["M2_2", "chipset", ["SATA2"]]], 8] }, [8]);
+    expect(r?.m2Slots?.value.map((s) => s.name)).toEqual(["M2_1", "M2_2"]);
+    expect(cleanFacts({ m2Slots: [[["WIFI_M2", "", []]], 8] }, [8])).toBeNull();
+  });
+
   it("gives each part's page its lines from the manual", () => {
     expect(manualLines("memory", sampleBoardFacts)).toEqual([{ text: "Fill A2 first, then B2.", page: 7 }, { text: "Takes up to 192 GB.", page: 3 }]);
     expect(manualLines("storage", sampleBoardFacts)).toEqual([{ text: "3 M.2 slots. M2_3 shares lanes with PCI_E2, so using it slows them.", page: 8 }]);

@@ -1,45 +1,61 @@
-// The board manual's facts, read once per board model and kept on this device, the way its layout is. When the
-// on-screen PC's board manual has been read, Rig keeps what its spec and slot pages say (the most memory, the slot
-// order, the M.2 slots, the fan headers, BIOS Flashback), each with its page, so Upgrades and the part pages can quote
-// it and open that page.
+// The board manual's facts, read once per manual and kept on this device. When the on-screen PC's board manual has been
+// read, Rig keeps what its spec and slot pages say (the most memory, the slot order, the M.2 slots, the fan headers,
+// BIOS Flashback), each with its page, so Upgrades and the part pages can quote it and open that page. The reading is
+// kept under the manual's id and page count, so its pages always open the manual they came from, and a replaced
+// manual is read again.
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { boardKey, type FactsReading, type Manual, type ManualFacts, type ManualLine, type RigClient } from "@rig/core";
+import type { FactsReading, Manual, ManualFacts, ManualLine, RigClient } from "@rig/core";
 import { useActions, useStillPC } from "../state";
 import { useManuals } from "./useManuals";
 import { useAiBlock } from "../ai/AiNeeded";
 import { openManual } from "./viewerState";
 
 const PREFIX = "rig-manual-facts:";
+/** Kept for a manual the reader found nothing in, so it isn't read again. */
+const NONE = "none";
 
-function kept(m: Pick<Manual, "maker" | "model">): FactsReading | null {
+type Kept = FactsReading | typeof NONE;
+
+const keyOf = (m: Pick<Manual, "id" | "pageCount">) => `${m.id}:${m.pageCount ?? 0}`;
+
+/** What this device keeps for the manual: its facts, NONE when it has none, or undefined when it hasn't been read. */
+function kept(key: string): Kept | undefined {
   try {
-    const v = localStorage.getItem(PREFIX + boardKey(m.maker, m.model));
-    return v ? (JSON.parse(v) as FactsReading) : null;
-  } catch { return null; }
+    const v = localStorage.getItem(PREFIX + key);
+    return v === null ? undefined : v === NONE ? NONE : (JSON.parse(v) as FactsReading);
+  } catch { return undefined; }
 }
 
-function keep(m: Pick<Manual, "maker" | "model">, r: FactsReading) {
-  try { localStorage.setItem(PREFIX + boardKey(m.maker, m.model), JSON.stringify(r)); } catch { /* storage full or off: read again next time */ }
+function keep(key: string, r: Kept) {
+  try { localStorage.setItem(PREFIX + key, r === NONE ? NONE : JSON.stringify(r)); } catch { /* storage full or off: read again next time */ }
 }
 
-// One read per board model while the app is open, however many screens ask.
+const facts = (r: Kept | undefined) => (r && r !== NONE ? r : null);
+
+// One read per manual while the app is open, however many screens ask.
 const runs = new Map<string, Promise<FactsReading | null>>();
 
-/** The board's facts: kept on this device, else read once from the manual by the client. Null when there are none. */
+/**
+ * The manual's facts: kept on this device, else read once by the client. Null when there are none. A read that finds
+ * nothing is kept as such, so it isn't paid for again; a read that fails can be tried again a minute later.
+ */
 export function factsFor(client: RigClient, pcId: string, m: Manual): Promise<FactsReading | null> {
-  const key = boardKey(m.maker, m.model);
-  const had = kept(m);
-  if (had) return Promise.resolve(had);
+  const key = keyOf(m);
+  const had = kept(key);
+  if (had) return Promise.resolve(facts(had));
   let run = runs.get(key);
   if (!run) {
     run = (client.manualFacts?.(pcId, m.id) ?? Promise.resolve(null)).then(
-      (f) => { if (!f) return null; const { manualId: _id, ...r } = f; keep(m, r); return r; },
-      () => null,
+      (f) => {
+        if (!f) { keep(key, NONE); return null; }
+        const { manualId: _id, ...r } = f;
+        keep(key, r);
+        return r;
+      },
+      () => { setTimeout(() => runs.delete(key), 60_000); return null; },
     );
     runs.set(key, run);
-    // A miss can be tried again later; facts are kept anyway.
-    void run.then((r) => { if (!r) setTimeout(() => runs.delete(key), 60_000); });
   }
   return run;
 }
@@ -53,7 +69,7 @@ const announce = (key: string, r: FactsReading | null) => { shown.set(key, r); l
 
 /**
  * The on-screen PC's board manual facts, tied to its own copy of the manual so each page opens there. Starts the read
- * once the manual has been read, when Rig's AI can run; a board read before is used either way.
+ * once the manual has been read, when Rig's AI can run; a manual read before is used either way.
  */
 export function useManualFacts(): ManualFacts | null {
   const { client } = useActions();
@@ -61,19 +77,19 @@ export function useManualFacts(): ManualFacts | null {
   const { manuals } = useManuals();
   const ai = !useAiBlock();
   const m = manuals?.find((x) => x.kind === "motherboard" && x.indexed);
-  const key = m ? boardKey(m.maker, m.model) : "";
-  const facts = useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f); }; }, () => shown.get(key) ?? null, () => null);
+  const key = m ? keyOf(m) : "";
+  const reading = useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f); }; }, () => shown.get(key) ?? null, () => null);
   useEffect(() => {
     if (!m) return;
-    const had = kept(m);
-    if (had) { announce(key, had); return; }
+    const had = kept(key);
+    if (had) { announce(key, facts(had)); return; }
     if (!ai || !client.manualFacts) return;
     let live = true;
     void factsFor(client, pc.id, m).then((r) => { if (live) announce(key, r); });
     return () => { live = false; };
-  }, [key, m?.id, ai]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, ai]); // eslint-disable-line react-hooks/exhaustive-deps
   const id = m?.id;
-  return useMemo(() => (id && facts ? { ...facts, manualId: id } : null), [id, facts]);
+  return useMemo(() => (id && reading ? { ...reading, manualId: id } : null), [id, reading]);
 }
 
 /** "Page 7", opening the manual there. Its name says whose page it is. */

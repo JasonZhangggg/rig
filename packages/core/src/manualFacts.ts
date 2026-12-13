@@ -20,11 +20,12 @@ export interface M2Slot {
 
 export interface FanHeader { name: string; amps: number }
 
-/** What the reader finds, for one board model. Kept per model, so it names no PC's own copy of the manual. */
+/** What the reader finds in one manual. */
 export interface FactsReading {
   maxMemoryGb?: Paged<number>;
   /** The memory slots in the order the manual fills them, like ["A2", "B2", "A1", "B1"]: one stick in the first, two in the first two. */
   memoryOrder?: Paged<string[]>;
+  /** The slots that take a drive, each once. */
   m2Slots?: Paged<M2Slot[]>;
   fanHeaders?: Paged<FanHeader[]>;
   flashback?: Paged<boolean>;
@@ -61,6 +62,8 @@ export function factText(pages: ManualPage[]): ManualPage[] {
 }
 
 const DIMM = /^[A-D][1-4]$/;
+/** An M.2 slot for a Wi-Fi or Bluetooth card (Key E), which takes no drive. */
+const WIFI_SLOT = /WI-?FI|WLAN|BLUETOOTH|KEY[\s_-]*E\b|\bE[\s_-]*KEY/;
 const pageOf = (p: unknown, sent: number[]) => (typeof p === "number" && sent.includes(p) ? p : null);
 const name = (s: unknown) => (typeof s === "string" ? s.trim().toUpperCase().slice(0, 24) : "");
 
@@ -90,11 +93,15 @@ export function cleanFacts(raw: unknown, sent: number[]): FactsReading | null {
 
   const m2 = pair("m2Slots");
   if (m2 && Array.isArray(m2[0])) {
+    const seen = new Set<string>();
     const slots = m2[0].flatMap((s): M2Slot[] => {
-      if (!Array.isArray(s) || !name(s[0])) return [];
+      if (!Array.isArray(s)) return [];
+      const n = name(s[0]);
+      if (!n || WIFI_SLOT.test(n) || seen.has(n)) return [];
+      seen.add(n);
       const from = s[1] === "cpu" || s[1] === "chipset" ? s[1] : undefined;
       const shares = Array.isArray(s[2]) ? s[2].map(name).filter(Boolean).slice(0, 6) : [];
-      return [{ name: name(s[0]), ...(from ? { from } : {}), ...(shares.length ? { shares } : {}) }];
+      return [{ name: n, ...(from ? { from } : {}), ...(shares.length ? { shares } : {}) }];
     });
     if (slots.length >= 1 && slots.length <= 8) out.m2Slots = { value: slots, page: m2[1] };
   }
@@ -114,7 +121,7 @@ export function cleanFacts(raw: unknown, sent: number[]): FactsReading | null {
 /** One "From your manual" line on a part's page. */
 export interface ManualLine { text: string; page: number }
 
-const andList = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`);
+export const andList = (l: string[], word = "and") => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} ${word} ${l[l.length - 1]}`);
 
 /** What sharing a slot's lanes does, in a sentence. */
 export const sharesWords = (s: M2Slot) => `${s.name} shares lanes with ${andList(s.shares ?? [])}, so using it ${s.shares?.some((x) => /^SATA/.test(x)) ? "turns those off" : "slows them"}.`;

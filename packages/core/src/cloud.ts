@@ -311,11 +311,12 @@ export class CloudClient implements RigClient {
     return save({ page: page.page, reading });
   }
 
-  /** The person's AI reads a board manual's facts on this device, from the page text the account keeps. */
-  async manualFacts(id: string, mid: string): Promise<ManualFacts | null> {
-    const ai = this.opts.ai;
-    const m = ai && (await this.manuals(id)).find((x) => x.id === mid);
-    return ai && m?.indexed ? factsFromManual(ai, m, (n) => this.manualPage(id, mid, n)) : null;
+  /** The person's AI reads a board manual's facts on this device, from the page text the account keeps. Throws with no AI. */
+  manualFacts(id: string, mid: string): Promise<ManualFacts | null> {
+    return lookUp(this.opts.ai, async (ai) => {
+      const m = (await this.manuals(id)).find((x) => x.id === mid);
+      return m?.indexed ? factsFromManual(ai, m, (n) => this.manualPage(id, mid, n)) : null;
+    });
   }
 
   /** Asks Rig, with the person's own AI on this device. */

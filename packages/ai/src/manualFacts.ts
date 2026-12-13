@@ -1,4 +1,4 @@
-// Reads a motherboard manual's spec and slot pages once per board model, for the facts Upgrades and the part pages
+// Reads a motherboard manual's spec and slot pages once per manual, for the facts Upgrades and the part pages
 // quote: the most memory it takes, the order to fill its slots, its M.2 slots and what each shares, its fan headers'
 // current and BIOS Flashback. Text only, at most three pages of it, and each fact comes back with the page that says
 // it; @rig/core keeps only facts on a page that was sent.
@@ -14,8 +14,8 @@ Answer with compact JSON only, no spaces or line breaks. Give each fact as [valu
 {"maxMemoryGb":[192,3],"memoryOrder":[["A2","B2","A1","B1"],7],"m2Slots":[[["M2_1","cpu",[]],["M2_3","chipset",["PCI_E2"]]],8],"fanHeaders":[[["CPU_FAN1",2],["PUMP_FAN1",3]],10],"flashback":[true,3]}
 
 maxMemoryGb: the most memory the board takes, in GB.
-memoryOrder: the memory slots in the order the manual fills them (one stick goes in the first, two in the first two), named like A2.
-m2Slots: every M.2 slot as [name as printed, "cpu" or "chipset" or "", names of what it shares lanes or bandwidth with, as printed, like "PCI_E2" or "SATA5"].
+memoryOrder: every memory slot on the board, in the order the manual fills them (one stick goes in the first, two in the first two), named like A2.
+m2Slots: every M.2 slot that takes a drive, each once, as [name as printed, "cpu" or "chipset" or "", names of what it shares lanes or bandwidth with, as printed, like "PCI_E2" or "SATA5"]. Leave out a slot for a Wi-Fi or Bluetooth card (Key E).
 fanHeaders: every fan or pump header as [name as printed, rated current in amps].
 flashback: true if the board can update its BIOS from a USB stick without a processor (BIOS Flashback, Q-Flash Plus, Flashback button).`;
 

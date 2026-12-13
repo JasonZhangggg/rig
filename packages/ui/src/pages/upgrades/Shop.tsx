@@ -512,7 +512,7 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
           <div className="shop-fit">
             <p>{fit.why}</p>
             {fit.also.map((a) => <p key={a} className="muted">{a}</p>)}
-            {fit.manual && facts.board.manual && <ManualQuote line={fit.manual} manualId={facts.board.manual.manualId} />}
+            {fit.manual?.map((l) => facts.board.manual && <ManualQuote key={l.text} line={l} manualId={facts.board.manual.manualId} />)}
             {item.category === "cpu" && <p className="faint">With it, {facts.name} would draw about {drawWith(item, facts)} W at full load.</p>}
           </div>
         </div>

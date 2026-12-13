@@ -244,8 +244,8 @@ export interface RigClient {
   readBoardLayout?(machineId: string, manualId: string, page: ReadLayoutRequest): Promise<BoardLayoutReply>;
   /**
    * Has the person's AI read a found motherboard manual's spec and slot pages for the facts Upgrades and the part pages
-   * quote, each with its page. Null when there's nothing to read or no fact held up. The screens keep the answer per
-   * board model, so a board is read once on a device.
+   * quote, each with its page. Null when there's nothing to read or no fact held up; throws when it couldn't read. The
+   * screens keep the answer per manual, so a manual is read once on a device.
    */
   manualFacts?(machineId: string, manualId: string): Promise<ManualFacts | null>;
 

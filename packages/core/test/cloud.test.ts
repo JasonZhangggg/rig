@@ -235,7 +235,8 @@ describe("CloudClient lookups with the person's own AI", () => {
     expect(await new CloudClient({ base: "/api", ai }).manualFacts("pc", "m1")).toEqual({ manualId: "m1", maxMemoryGb: { value: 192, page: 3 } });
     expect(asked.facts?.pages.map((p) => p.n)).toEqual([3, 7]);
     expect(asked.facts?.board).toEqual({ maker: "ASUS", model: "ROG STRIX B650-A GAMING WIFI" });
-    expect(await client().manualFacts("pc", "m1")).toBeNull();
+    // With no AI it fails rather than answering "none", so the screens don't keep the manual as having no facts.
+    await expect(client().manualFacts("pc", "m1")).rejects.toThrow();
   });
 
   it("leaves a board's read to another PC when this one has it or can't read it", async () => {

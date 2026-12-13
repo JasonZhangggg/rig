@@ -25,6 +25,12 @@ describe("reading a board manual's facts", () => {
     expect(asked).not.toContain("Page 9:");
   });
 
+  it("asks for each drive slot once, and not the Wi-Fi card's", async () => {
+    const claude = fakeClaude([{ text: answer }]);
+    await readManualFacts(claude.client, sent, board);
+    expect(JSON.stringify(claude.seen[0].system)).toMatch(/M\.2 slot that takes a drive, each once[\s\S]*Leave out a slot for a Wi-Fi or Bluetooth card/);
+  });
+
   it("sends no more than three pages of text", async () => {
     const claude = fakeClaude([{ text: answer }]);
     const long = factText([3, 7, 8, 10].map((n) => ({ n, text: `Page text ${"x".repeat(7000)}` })));

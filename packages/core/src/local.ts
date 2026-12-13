@@ -17,7 +17,7 @@ import { emptyAlertState, stepAlerts, USUAL, withAlerts, type AlertState } from 
 import { ApiError, SYNC_SEND_ALL, type BoardLayoutReply, type MachineSync, type ReadLayoutRequest, type SyncReply } from "./api";
 import type { CloudClient } from "./cloud";
 import type { RigAi } from "./ai";
-import { askAi, chatRequest, type AiData } from "./aiData";
+import { askAi, chatRequest, lookUp, type AiData } from "./aiData";
 import { makeExport, type DataExport } from "./export";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type Log, type Range, type RigClient } from "./client";
 import { HistoryWindow } from "./history";
@@ -1190,11 +1190,12 @@ export class LocalClient implements RigClient {
   async readBoardLayout(id: string, mid: string, page: ReadLayoutRequest): Promise<BoardLayoutReply> {
     return this.cloud && (await this.signedIn()) ? this.cloud.readBoardLayout(id, mid, page) : { status: "none" };
   }
-  /** The person's AI reads a board manual's facts here, from its pages kept here or on the account. */
-  async manualFacts(id: string, mid: string): Promise<ManualFacts | null> {
-    const ai = this.o.ai;
-    const m = ai && (await this.manuals(id)).find((x) => x.id === mid);
-    return ai && m?.indexed ? factsFromManual(ai, m, (n) => this.manualPage(id, mid, n)) : null;
+  /** The person's AI reads a board manual's facts here, from its pages kept here or on the account. Throws with no AI. */
+  manualFacts(id: string, mid: string): Promise<ManualFacts | null> {
+    return lookUp(this.o.ai ?? undefined, async (ai) => {
+      const m = (await this.manuals(id)).find((x) => x.id === mid);
+      return m?.indexed ? factsFromManual(ai, m, (n) => this.manualPage(id, mid, n)) : null;
+    });
   }
 
   // ----- Chat -----
