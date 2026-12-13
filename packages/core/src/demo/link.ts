@@ -10,6 +10,7 @@ import { demoEvents, demoProcesses } from "./logs";
 import { simulate } from "./simulate";
 import { demoScan } from "./storage";
 import { demoNetwork } from "./network";
+import { demoDevices } from "./devices";
 
 export class SimulatedLink implements HelperLink {
   private inv: Inventory;
@@ -28,6 +29,7 @@ export class SimulatedLink implements HelperLink {
   async storage(fresh?: boolean) { const now = (this.opts.now ?? Date.now)(); return demoScan(this.inv, fresh ? now : now - 36e5); }
   /** The connection check finishes at once here. */
   async network() { return { running: false, reading: demoNetwork(this.inv, (this.opts.now ?? Date.now)()) }; }
+  async devices() { return demoDevices(this.inv, (this.opts.now ?? Date.now)()); }
   /** Calls are checked as the server checks them, undo calls included. */
   async apply(call: ActionCall): Promise<FixApplied> {
     const bad = validateCall(call);

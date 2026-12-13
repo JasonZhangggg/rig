@@ -107,6 +107,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
   const warmthRef = useRef(warmth);
   warmthRef.current = warmth;
   useEffect(() => { sceneRef.current?.setHeat(warmth); }, [warmth]);
+  useEffect(() => boardStage.opened(), []);
 
   useEffect(() => {
     const place = (h: BoardHover) => {
