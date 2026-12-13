@@ -8,32 +8,32 @@
     "`repair`: a fixed script from shorthands/repair.ts (Windows Update, network, system files) in place of settings; such a recipe takes no params. None can be undone, so each is tier 3.",
     "`sets`: a few recipe steps that go on one card together, for a wish like fewer background apps; each step is a recipe and value from the list.",
     "`tasks`: Windows' own scheduled tasks Rig knows are fine to turn off, each with what stops; the chat checks one is on the PC before proposing a task step for it.",
-    "Only settings that Windows reads from the registry as written. Settings that take effect only through a Windows call (mouse acceleration through SystemParametersInfo, HDR through the display API) are left out until Rig has a native step for them. Each recipe has a vector in vectors.json for each value."
+    "`group`: where the Windows settings page lists it. `caution`: the cost in one sentence, for a recipe that helps only some PCs; the card and the page show it before the change. `fits`: the PCs it is meant for (`kind` desktop or laptop, `maxMemoryGb`, or a `note` when Rig can't tell); the chat proposes it only there, and the page says why elsewhere. `windows`: the value Windows comes with. The caution and the fit are about the other values, so putting Windows' own value back carries neither and is offered on every PC; without `windows` they are about every value. A recipe with one value (folderDiscovery, classicContextMenu, s3Sleep) has no value that puts Windows back: Windows comes without the value, so undoing the change is the way back.", "Only settings that Windows reads from the registry as written. A setting Windows reads only at sign-in (mouse acceleration, Num Lock) takes effect once the person signs out and in; settings that take effect only through a Windows call (HDR through the display API) are left out until Rig has a native step for them. Each recipe has a vector in vectors.json for each value."
   ],
   "recipes": [
     {
-      "id": "fileExtensions", "title": "File extensions", "when": "show or hide extensions like .txt on file names in File Explorer",
+      "id": "fileExtensions", "group": "explorer", "title": "File extensions", "when": "show or hide extensions like .txt on file names in File Explorer",
       "params": {"state": {"values": ["show", "hide"]}},
       "does": {"show": "Shows file extensions, like .txt, on file names in File Explorer.", "hide": "Hides file extensions, like .txt, on file names in File Explorer."},
       "takesEffect": "sign out",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "HideFileExt", "type": "dword", "value": {"show": 0, "hide": 1}}]
     },
     {
-      "id": "hiddenFiles", "title": "Hidden files", "when": "show or hide hidden files and folders in File Explorer",
+      "id": "hiddenFiles", "group": "explorer", "title": "Hidden files", "when": "show or hide hidden files and folders in File Explorer",
       "params": {"state": {"values": ["show", "hide"]}},
       "does": {"show": "Shows hidden files and folders in File Explorer.", "hide": "Hides hidden files and folders in File Explorer again."},
       "takesEffect": "sign out",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "Hidden", "type": "dword", "value": {"show": 1, "hide": 2}}]
     },
     {
-      "id": "explorerOpensTo", "title": "Where File Explorer opens", "when": "make File Explorer open to This PC or to Home",
+      "id": "explorerOpensTo", "group": "explorer", "title": "Where File Explorer opens", "when": "make File Explorer open to This PC or to Home",
       "params": {"state": {"values": ["thisPC", "home"]}},
       "does": {"thisPC": "Makes File Explorer open to This PC.", "home": "Makes File Explorer open to Home."},
       "takesEffect": "app restart", "app": "File Explorer",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "LaunchTo", "type": "dword", "value": {"thisPC": 1, "home": 2}}]
     },
     {
-      "id": "darkMode", "title": "Dark mode", "when": "dark or light colors for Windows and apps",
+      "id": "darkMode", "group": "look", "title": "Dark mode", "when": "dark or light colors for Windows and apps",
       "params": {"state": {"values": ["dark", "light"]}},
       "does": {"dark": "Turns on dark mode for Windows and your apps.", "light": "Turns on light mode for Windows and your apps."},
       "takesEffect": "sign out",
@@ -43,147 +43,147 @@
       ]
     },
     {
-      "id": "transparency", "title": "Transparency effects", "when": "see-through windows, taskbar and Start menu",
+      "id": "transparency", "group": "look", "title": "Transparency effects", "when": "see-through windows, taskbar and Start menu",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Turns on transparency effects for windows, the taskbar and Start.", "off": "Turns off transparency effects for windows, the taskbar and Start."},
       "takesEffect": "sign out",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "name": "EnableTransparency", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "taskbarAlignment", "title": "Taskbar alignment", "when": "taskbar icons in the middle or on the left",
+      "id": "taskbarAlignment", "group": "start", "title": "Taskbar alignment", "when": "taskbar icons in the middle or on the left",
       "params": {"state": {"values": ["left", "center"]}},
       "does": {"left": "Moves the taskbar's icons and Start button to the left.", "center": "Puts the taskbar's icons and Start button in the middle."},
       "takesEffect": "sign out",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "TaskbarAl", "type": "dword", "value": {"left": 0, "center": 1}}]
     },
     {
-      "id": "taskbarSearch", "title": "Search on the taskbar", "when": "hide the taskbar's search, or show it as an icon or a box",
+      "id": "taskbarSearch", "group": "start", "title": "Search on the taskbar", "when": "hide the taskbar's search, or show it as an icon or a box",
       "params": {"state": {"values": ["hidden", "icon", "box"]}},
       "does": {"hidden": "Hides search on the taskbar.", "icon": "Shows search on the taskbar as an icon.", "box": "Shows search on the taskbar as a box."},
       "takesEffect": "sign out",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Search", "name": "SearchboxTaskbarMode", "type": "dword", "value": {"hidden": 0, "icon": 1, "box": 2}}]
     },
     {
-      "id": "taskViewButton", "title": "Task view button", "when": "show or hide the Task view button on the taskbar",
+      "id": "taskViewButton", "group": "start", "title": "Task view button", "when": "show or hide the Task view button on the taskbar",
       "params": {"state": {"values": ["show", "hide"]}},
       "does": {"show": "Shows the Task view button on the taskbar.", "hide": "Hides the Task view button on the taskbar."},
       "takesEffect": "sign out",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ShowTaskViewButton", "type": "dword", "value": {"show": 1, "hide": 0}}]
     },
     {
-      "id": "startRecentItems", "title": "Recent files in Start", "when": "show or hide recently opened files in Start, jump lists and File Explorer",
+      "id": "startRecentItems", "group": "start", "title": "Recent files in Start", "when": "show or hide recently opened files in Start, jump lists and File Explorer",
       "params": {"state": {"values": ["show", "hide"]}},
       "does": {"show": "Shows recently opened files in Start, jump lists and File Explorer.", "hide": "Stops showing recently opened files in Start, jump lists and File Explorer."},
       "takesEffect": "sign out",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "Start_TrackDocs", "type": "dword", "value": {"show": 1, "hide": 0}}]
     },
     {
-      "id": "startWebSearch", "title": "Web results in Start search", "when": "turn web (Bing) results in Start and taskbar search on or off",
+      "id": "startWebSearch", "group": "start", "title": "Web results in Start search", "when": "turn web (Bing) results in Start and taskbar search on or off",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Lets Start and taskbar search show web results from Bing.", "off": "Stops Start and taskbar search from showing web results from Bing."},
       "takesEffect": "restart",
       "policy": [{"scope": "user", "key": "Microsoft\\Windows\\Explorer", "name": "DisableSearchBoxSuggestions", "type": "dword", "value": {"on": 0, "off": 1}}]
     },
     {
-      "id": "stickyKeysShortcut", "title": "Sticky Keys shortcut", "when": "stop pressing Shift five times from turning on Sticky Keys, or bring that shortcut back",
+      "id": "stickyKeysShortcut", "group": "input", "title": "Sticky Keys shortcut", "when": "stop pressing Shift five times from turning on Sticky Keys, or bring that shortcut back",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Turns the Sticky Keys shortcut back on, so pressing Shift five times asks to turn on Sticky Keys. Sticky Keys itself is left off.", "off": "Turns off the Sticky Keys shortcut, so pressing Shift five times does nothing. Sticky Keys itself is left off."},
       "takesEffect": "sign out",
       "registry": [{"key": "HKCU\\Control Panel\\Accessibility\\StickyKeys", "name": "Flags", "type": "string", "value": {"on": "510", "off": "506"}}]
     },
     {
-      "id": "menuDelay", "title": "How fast menus open", "when": "how long a menu waits before it opens when you point at it, in milliseconds (Windows' default is 400)",
+      "id": "menuDelay", "group": "look", "title": "How fast menus open", "when": "how long a menu waits before it opens when you point at it, in milliseconds (Windows' default is 400)",
       "params": {"ms": {"min": 0, "max": 4000}},
       "does": "Changes how long menus wait before they open when you point at them.",
       "takesEffect": "sign out",
       "registry": [{"key": "HKCU\\Control Panel\\Desktop", "name": "MenuShowDelay", "type": "string", "from": "ms"}]
     },
     {
-      "id": "storageSense", "title": "Storage Sense", "when": "let Windows free up space by itself when the drive gets low",
+      "id": "storageSense", "group": "system", "title": "Storage Sense", "when": "let Windows free up space by itself when the drive gets low",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Turns on Storage Sense, so Windows frees up space by itself when the drive gets low.", "off": "Turns off Storage Sense, so Windows no longer frees up space by itself."},
       "takesEffect": "now",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy", "name": "01", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "gameRecording", "measure": true, "title": "Game Bar recording", "when": "let Xbox Game Bar record and broadcast games, or stop it for everyone who signs in here",
+      "id": "gameRecording", "group": "performance", "measure": true, "title": "Game Bar recording", "when": "let Xbox Game Bar record and broadcast games, or stop it for everyone who signs in here",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Lets Xbox Game Bar record and broadcast games.", "off": "Stops Xbox Game Bar from recording or broadcasting games, for everyone who signs in here."},
       "takesEffect": "restart",
       "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\GameDVR", "name": "AllowGameDVR", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "fastStartup", "title": "Fast startup", "when": "Windows' fast startup, which saves part of Windows at shut down; off makes every shut down a full one",
+      "id": "fastStartup", "group": "power", "title": "Fast startup", "when": "Windows' fast startup, which saves part of Windows at shut down; off makes every shut down a full one",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Turns on fast startup, so shutting down saves part of Windows to start faster. It works only while hibernation is on.", "off": "Turns off fast startup, so every shut down closes Windows fully."},
       "takesEffect": "now",
       "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power", "name": "HiberbootEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "sysMain", "title": "SysMain (Superfetch)", "when": "the SysMain service, which preloads apps you use often",
+      "id": "sysMain", "group": "performance", "title": "SysMain (Superfetch)", "when": "the SysMain service, which preloads apps you use often",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Makes the SysMain service start with Windows again.", "off": "Stops the SysMain service from starting with Windows. It keeps running until you restart."},
       "takesEffect": "restart",
       "service": {"name": "SysMain", "startType": {"on": "automatic", "off": "disabled"}}
     },
     {
-      "id": "searchIndexing", "title": "Search indexing", "when": "the Windows Search service, which indexes files so search finds them fast",
+      "id": "searchIndexing", "group": "performance", "title": "Search indexing", "when": "the Windows Search service, which indexes files so search finds them fast",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Makes Windows Search start a little after Windows again, so it indexes your files.", "off": "Stops Windows Search from starting with Windows, so it stops indexing your files. Searches get slower."},
       "takesEffect": "restart",
       "service": {"name": "WSearch", "startType": {"on": "automaticDelayed", "off": "disabled"}}
     },
     {
-      "id": "edgeStartupBoost", "measure": true, "title": "Edge startup boost", "when": "Edge's startup boost, which keeps parts of Edge running after you sign in so it opens faster",
+      "id": "edgeStartupBoost", "group": "browsers", "measure": true, "title": "Edge startup boost", "when": "Edge's startup boost, which keeps parts of Edge running after you sign in so it opens faster",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Sets Edge's startup boost on as a policy, so Edge keeps parts of itself running to open faster. Edge will say it's managed by your organization.", "off": "Stops Edge from keeping parts of itself running after you sign in, set as a policy. Edge opens a little slower, and will say it's managed by your organization."},
       "takesEffect": "restart",
       "policy": [{"scope": "machine", "key": "Microsoft\\Edge", "name": "StartupBoostEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "edgeBackground", "measure": true, "title": "Edge running after it's closed", "when": "whether Edge keeps running in the background, for its extensions and apps, after you close it",
+      "id": "edgeBackground", "group": "browsers", "measure": true, "title": "Edge running after it's closed", "when": "whether Edge keeps running in the background, for its extensions and apps, after you close it",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Lets Edge keep running in the background after you close it, set as a policy. Edge will say it's managed by your organization.", "off": "Stops Edge from running in the background after you close it, set as a policy. Edge will say it's managed by your organization."},
       "takesEffect": "app restart", "app": "Edge",
       "policy": [{"scope": "machine", "key": "Microsoft\\Edge", "name": "BackgroundModeEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "widgets", "measure": true, "title": "Widgets", "when": "Windows' Widgets board (news, weather and stocks on the taskbar), which runs in the background; off removes it for everyone who signs in here",
+      "id": "widgets", "group": "start", "measure": true, "title": "Widgets", "when": "Windows' Widgets board (news, weather and stocks on the taskbar), which runs in the background; off removes it for everyone who signs in here",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Allows Windows' Widgets board for everyone who signs in here.", "off": "Turns off Windows' Widgets board and its taskbar button for everyone who signs in here, so it stops running in the background."},
       "takesEffect": "restart",
       "policy": [{"scope": "machine", "key": "Microsoft\\Dsh", "name": "AllowNewsAndInterests", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "backgroundStoreApps", "measure": true, "title": "Store apps in the background", "when": "whether apps from the Microsoft Store can run in the background when you aren't using them; on leaves it to each app's own setting",
+      "id": "backgroundStoreApps", "group": "performance", "measure": true, "title": "Store apps in the background", "when": "whether apps from the Microsoft Store can run in the background when you aren't using them; on leaves it to each app's own setting",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Lets each Store app run in the background as its own setting in Windows Settings says.", "off": "Stops apps from the Microsoft Store running in the background, for everyone who signs in here. Some, like Mail or Phone Link, only update when you open them."},
       "takesEffect": "restart",
       "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\AppPrivacy", "name": "LetAppsRunInBackground", "type": "dword", "value": {"on": 0, "off": 2}}]
     },
     {
-      "id": "diagnosticData", "title": "Diagnostic data sent to Microsoft", "when": "how much diagnostic data Windows sends Microsoft: only what's required, or optional data too (what apps and sites you use, how you use Windows). Windows can't send none on Home or Pro",
+      "id": "diagnosticData", "group": "privacy", "title": "Diagnostic data sent to Microsoft", "when": "how much diagnostic data Windows sends Microsoft: only what's required, or optional data too (what apps and sites you use, how you use Windows). Windows can't send none on Home or Pro",
       "params": {"level": {"values": ["required", "optional"]}},
       "does": {"required": "Makes Windows send Microsoft only the diagnostic data it requires, set as a policy for everyone who signs in here.", "optional": "Lets Windows send Microsoft optional diagnostic data too, set as a policy for everyone who signs in here."},
       "takesEffect": "restart",
       "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\DataCollection", "name": "AllowTelemetry", "type": "dword", "value": {"required": 1, "optional": 3}}]
     },
     {
-      "id": "advertisingId", "title": "Advertising ID", "when": "the advertising ID apps use to show you ads based on what you do in them",
+      "id": "advertisingId", "group": "privacy", "title": "Advertising ID", "when": "the advertising ID apps use to show you ads based on what you do in them",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Lets apps use your advertising ID to show ads based on what you do.", "off": "Stops apps from using your advertising ID to show ads based on what you do."},
       "takesEffect": "now",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo", "name": "Enabled", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "tailoredExperiences", "title": "Tailored experiences", "when": "whether Microsoft uses your diagnostic data to show you tips, ads and suggestions",
+      "id": "tailoredExperiences", "group": "privacy", "title": "Tailored experiences", "when": "whether Microsoft uses your diagnostic data to show you tips, ads and suggestions",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Lets Microsoft use your diagnostic data for tips, ads and suggestions picked for you.", "off": "Stops Microsoft from using your diagnostic data for tips, ads and suggestions picked for you."},
       "takesEffect": "now",
       "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy", "name": "TailoredExperiencesWithDiagnosticDataEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
     },
     {
-      "id": "activityHistory", "title": "Activity history", "when": "whether Windows keeps a history of the apps, files and sites you open, and sends it to Microsoft",
+      "id": "activityHistory", "group": "privacy", "title": "Activity history", "when": "whether Windows keeps a history of the apps, files and sites you open, and sends it to Microsoft",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Lets Windows keep and send your activity history, set as a policy for everyone who signs in here.", "off": "Stops Windows from keeping or sending a history of the apps, files and sites you open, set as a policy for everyone who signs in here."},
       "takesEffect": "restart",
@@ -193,14 +193,14 @@
       ]
     },
     {
-      "id": "feedbackPrompts", "title": "Feedback requests", "when": "Windows asking you for feedback in pop-ups",
+      "id": "feedbackPrompts", "group": "privacy", "title": "Feedback requests", "when": "Windows asking you for feedback in pop-ups",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Lets Windows ask you for feedback, set as a policy for everyone who signs in here.", "off": "Stops Windows from asking you for feedback, set as a policy for everyone who signs in here."},
       "takesEffect": "restart",
       "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\DataCollection", "name": "DoNotShowFeedbackNotifications", "type": "dword", "value": {"on": 0, "off": 1}}]
     },
     {
-      "id": "windowsSuggestions", "title": "Tips and suggested content", "when": "Windows' tips and suggestions in notifications, and the suggested content in the Settings app",
+      "id": "windowsSuggestions", "group": "privacy", "title": "Tips and suggested content", "when": "Windows' tips and suggestions in notifications, and the suggested content in the Settings app",
       "params": {"state": {"values": ["on", "off"]}},
       "does": {"on": "Turns Windows' tips and suggestions, and the suggested content in Settings, back on.", "off": "Turns off Windows' tips and suggestions, and the suggested content in Settings."},
       "takesEffect": "now",
@@ -212,25 +212,370 @@
       ]
     },
     {
-      "id": "resetWindowsUpdate", "repair": "windowsUpdate", "title": "Reset Windows Update", "when": "Windows Update is stuck: an update keeps failing with an error, sits at 0% or won't download. Updates already installed stay",
+      "id": "locationTracking", "group": "privacy", "title": "Location", "when": "Windows' location service, which lets Windows and apps find where this PC is, and the map updates that go with it",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Turns Windows' location service back on, so apps you allow can find where this PC is.", "off": "Turns off Windows' location service for everyone who signs in here, so no app can find where this PC is."},
+      "takesEffect": "restart",
+      "registry": [
+        {"key": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\location", "name": "Value", "type": "string", "value": {"on": "Allow", "off": "Deny"}},
+        {"key": "HKLM\\SYSTEM\\Maps", "name": "AutoUpdateEnabled", "type": "dword", "value": {"on": 1, "off": 0}}
+      ],
+      "service": {"name": "lfsvc", "startType": {"on": "manual", "off": "disabled"}}
+    },
+    {
+      "id": "consumerFeatures", "group": "privacy", "title": "Suggested apps installed by Windows", "when": "Windows installing suggested apps and games, like Candy Crush, by itself. Windows honours this policy only on Enterprise and Education; Home and Pro ignore it",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Lets Windows install suggested apps by itself again.", "off": "Stops Windows from installing suggested apps and games by itself, set as a policy. Only Enterprise and Education editions follow it."},
+      "takesEffect": "restart",
+      "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\CloudContent", "name": "DisableWindowsConsumerFeatures", "type": "dword", "value": {"on": 0, "off": 1}}]
+    },
+    {
+      "id": "telemetryService", "group": "privacy", "title": "Telemetry service", "when": "the Connected User Experiences and Telemetry service (DiagTrack), which sends Windows' diagnostic data to Microsoft",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Makes the telemetry service (DiagTrack) start with Windows again.", "off": "Stops the telemetry service (DiagTrack) from starting, so Windows sends Microsoft no diagnostic data from it. It keeps running until you restart."},
+      "takesEffect": "restart",
+      "service": {"name": "DiagTrack", "startType": {"on": "automatic", "off": "disabled"}}
+    },
+    {
+      "id": "errorReporting", "group": "privacy", "title": "Error reports to Microsoft", "when": "the Windows Error Reporting service, which sends Microsoft a report when an app or Windows crashes",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Lets the Windows Error Reporting service start when an app crashes again.", "off": "Stops the Windows Error Reporting service, so crash reports aren't sent to Microsoft. Windows can then offer fewer fixes for crashes."},
+      "takesEffect": "restart",
+      "service": {"name": "WerSvc", "startType": {"on": "manual", "off": "disabled"}}
+    },
+    {
+      "id": "inkingTyping", "group": "privacy", "title": "Inking and typing personalisation", "when": "Windows learning from what you type and write with a pen, and your contacts, to improve suggestions",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Lets Windows learn from your typing, handwriting and contacts again to improve suggestions.", "off": "Stops Windows learning from your typing, handwriting and contacts."},
+      "takesEffect": "sign out",
+      "registry": [
+        {"key": "HKCU\\Software\\Microsoft\\InputPersonalization", "name": "RestrictImplicitInkCollection", "type": "dword", "value": {"on": 0, "off": 1}},
+        {"key": "HKCU\\Software\\Microsoft\\InputPersonalization", "name": "RestrictImplicitTextCollection", "type": "dword", "value": {"on": 0, "off": 1}},
+        {"key": "HKCU\\Software\\Microsoft\\InputPersonalization\\TrainedDataStore", "name": "HarvestContacts", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"key": "HKCU\\Software\\Microsoft\\Personalization\\Settings", "name": "AcceptedPrivacyPolicy", "type": "dword", "value": {"on": 1, "off": 0}}
+      ]
+    },
+    {
+      "id": "onlineSpeech", "group": "privacy", "title": "Online speech recognition", "when": "sending your voice to Microsoft's online speech service for dictation and voice typing",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Turns online speech recognition back on, so dictation sends your voice to Microsoft.", "off": "Turns off online speech recognition, so your voice isn't sent to Microsoft. Dictation in some apps stops working."},
+      "takesEffect": "app restart", "app": "the app you dictate in",
+      "registry": [{"key": "HKCU\\Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy", "name": "HasAccepted", "type": "dword", "value": {"on": 1, "off": 0}}]
+    },
+    {
+      "id": "deliveryOptimization", "group": "privacy", "title": "Sharing updates with other PCs", "when": "Delivery Optimization: Windows sending and getting update files from other PCs on your network or the internet. Off downloads updates only from Microsoft",
+      "params": {"sharing": {"values": ["off", "localNetwork", "internet"]}},
+      "does": {"off": "Makes Windows download updates only from Microsoft, without sharing them with other PCs, set as a policy.", "localNetwork": "Lets Windows share update files only with PCs on your own network, set as a policy.", "internet": "Lets Windows share update files with PCs on your network and on the internet, set as a policy."},
+      "takesEffect": "restart",
+      "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\DeliveryOptimization", "name": "DODownloadMode", "type": "dword", "value": {"off": 0, "localNetwork": 1, "internet": 3}}]
+    },
+    {
+      "id": "deviceCompanionApps", "group": "privacy", "title": "Maker apps for new devices", "when": "Windows fetching makers' apps and icons from the internet when you plug in a device, like a mouse or printer",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Lets Windows fetch makers' apps and icons when you plug in a device again.", "off": "Stops Windows fetching makers' apps and icons when you plug in a device, set as a policy."},
+      "takesEffect": "now",
+      "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\Device Metadata", "name": "PreventDeviceMetadataFromNetwork", "type": "dword", "value": {"on": 0, "off": 1}}]
+    },
+    {
+      "id": "deviceInstallerApps", "group": "privacy", "windows": "on", "title": "Apps that come with device drivers", "when": "driver installers adding their maker's app by themselves when a device is plugged in, like Razer Synapse. The driver itself still installs",
+      "caution": "Some devices' extra features need the app that comes with their driver, and you'd install it yourself instead.",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Lets device drivers install their maker's app by themselves again.", "off": "Stops device drivers installing their maker's app by themselves, like Razer Synapse. Drivers still install."},
+      "takesEffect": "now",
+      "registry": [{"key": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Installer", "name": "DisableCoInstallers", "type": "dword", "value": {"on": 0, "off": 1}}]
+    },
+    {
+      "id": "firmwareApps", "group": "privacy", "windows": "on", "title": "Apps the PC's firmware installs", "when": "Windows running software the PC's firmware hands it at start-up (WPBT), which some makers use to put their apps back after a reinstall",
+      "caution": "Some makers' tools for this PC, like driver updaters or anti-theft, come back only this way and stop installing.",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Lets Windows run software the PC's firmware hands it at start-up again.", "off": "Stops Windows running software the PC's firmware hands it at start-up, so makers' apps can't put themselves back."},
+      "takesEffect": "restart",
+      "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager", "name": "DisableWpbtExecution", "type": "dword", "value": {"on": 0, "off": 1}}]
+    },
+    {
+      "id": "recall", "group": "privacy", "title": "Recall", "when": "Recall, which saves snapshots of your screen so you can search what you saw. Only Copilot+ PCs have it",
+      "params": {"state": {"values": ["allowed", "off"]}},
+      "does": {"allowed": "Allows Recall again, set as a policy. You choose whether to turn it on in Settings.", "off": "Turns off Recall and its screen snapshots for everyone who signs in here, set as a policy."},
+      "takesEffect": "restart",
+      "policy": [
+        {"scope": "machine", "key": "Microsoft\\Windows\\WindowsAI", "name": "AllowRecallEnablement", "type": "dword", "value": {"allowed": 1, "off": 0}},
+        {"scope": "machine", "key": "Microsoft\\Windows\\WindowsAI", "name": "DisableAIDataAnalysis", "type": "dword", "value": {"allowed": 0, "off": 1}}
+      ]
+    },
+    {
+      "id": "copilot", "group": "privacy", "title": "Windows Copilot", "when": "Copilot built into Windows and its taskbar button. The separate Copilot app stays until you uninstall it",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Allows Copilot in Windows again, set as a policy for you.", "off": "Turns off Copilot in Windows and its taskbar button, set as a policy for you. The separate Copilot app stays until you uninstall it."},
+      "takesEffect": "sign out",
+      "policy": [{"scope": "user", "key": "Microsoft\\Windows\\WindowsCopilot", "name": "TurnOffWindowsCopilot", "type": "dword", "value": {"on": 0, "off": 1}}]
+    },
+    {
+      "id": "notepadAi", "group": "privacy", "title": "AI features in Notepad", "when": "Notepad's AI features, like rewriting and summarising text with Copilot",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Allows Notepad's AI features again, set as a policy.", "off": "Turns off Notepad's AI features, like rewriting and summarising text, set as a policy."},
+      "takesEffect": "app restart", "app": "Notepad",
+      "policy": [{"scope": "machine", "key": "WindowsNotepad", "name": "DisableAIFeatures", "type": "dword", "value": {"on": 0, "off": 1}}]
+    },
+    {
+      "id": "startLayout", "group": "start", "title": "Start menu layout", "when": "Windows 11's newer Start menu, or the layout before it with pinned apps on top and the recommended list below",
+      "params": {"layout": {"values": ["previous", "current"]}},
+      "does": {"previous": "Puts back the Start menu layout from before the latest update.", "current": "Gives Start the layout Windows chooses for this version."},
+      "takesEffect": "restart",
+      "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FeatureManagement\\Overrides\\8\\3036241548", "name": "EnabledState", "type": "dword", "value": {"previous": 1, "current": 0}}]
+    },
+    {
+      "id": "endTaskOnTaskbar", "group": "start", "title": "End task on the taskbar", "when": "an End task item when you right-click an app on the taskbar, to close an app that's stuck",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Adds End task to the menu when you right-click an app on the taskbar.", "off": "Takes End task off the menu when you right-click an app on the taskbar."},
+      "takesEffect": "now",
+      "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings", "name": "TaskbarEndTask", "type": "dword", "value": {"on": 1, "off": 0}}]
+    },
+    {
+      "id": "startRecommendations", "group": "start", "title": "Recommendations in Start", "when": "Start's recommended apps, tips and most-used apps",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Shows recommended apps, tips and your most-used apps in Start again.", "off": "Stops Start showing recommended apps, tips and your most-used apps."},
+      "takesEffect": "now",
+      "registry": [
+        {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "Start_IrisRecommendations", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "Start_TrackProgs", "type": "dword", "value": {"on": 1, "off": 0}}
+      ]
+    },
+    {
+      "id": "settingsHome", "group": "start", "title": "Home page in Settings", "when": "the Home page the Settings app opens on, with suggestions and Microsoft account offers",
+      "params": {"state": {"values": ["shown", "hidden"]}},
+      "does": {"shown": "Shows the Home page in the Settings app again.", "hidden": "Hides the Home page in the Settings app, so Settings opens on System."},
+      "takesEffect": "app restart", "app": "Settings",
+      "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "name": "SettingsPageVisibility", "type": "string", "value": {"shown": "show:home", "hidden": "hide:home"}}]
+    },
+    {
+      "id": "explorerHomeGallery", "group": "explorer", "title": "Home and Gallery in File Explorer", "when": "the Home and Gallery entries at the top of File Explorer's side panel",
+      "params": {"state": {"values": ["shown", "hidden"]}},
+      "does": {"shown": "Shows Home and Gallery in File Explorer's side panel.", "hidden": "Hides Home and Gallery from File Explorer's side panel."},
+      "takesEffect": "app restart", "app": "File Explorer",
+      "registry": [
+        {"key": "HKCU\\Software\\Classes\\CLSID\\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}", "name": "System.IsPinnedToNameSpaceTree", "type": "dword", "value": {"shown": 1, "hidden": 0}},
+        {"key": "HKCU\\Software\\Classes\\CLSID\\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}", "name": "System.IsPinnedToNameSpaceTree", "type": "dword", "value": {"shown": 1, "hidden": 0}}
+      ]
+    },
+    {
+      "id": "folderDiscovery", "group": "explorer", "title": "Folder type guessing", "when": "File Explorer guessing each folder's type (pictures, music) from what's in it, which makes big folders slow to open. Undo the change to turn guessing back on",
+      "params": {"folders": {"values": ["general"]}},
+      "does": {"general": "Makes File Explorer show every folder as general items instead of guessing its type, so big folders open faster."},
+      "takesEffect": "app restart", "app": "File Explorer",
+      "registry": [{"key": "HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell", "name": "FolderType", "type": "string", "value": {"general": "NotSpecified"}}]
+    },
+    {
+      "id": "classicContextMenu", "group": "explorer", "title": "Full right-click menu", "when": "File Explorer's right-click menu showing every item at once, as in Windows 10, instead of Show more options. Undo the change to go back to the short menu",
+      "params": {"menu": {"values": ["full"]}},
+      "does": {"full": "Makes File Explorer's right-click menu show every item at once, as in Windows 10, without Show more options."},
+      "takesEffect": "app restart", "app": "File Explorer",
+      "registry": [{"key": "HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32", "name": "", "type": "string", "value": {"full": ""}}]
+    },
+    {
+      "id": "scrollbars", "group": "look", "title": "Scrollbars always shown", "when": "whether scrollbars in Windows' own apps stay shown or shrink away when you're not using them",
+      "params": {"state": {"values": ["always", "auto"]}},
+      "does": {"always": "Keeps scrollbars in Windows' own apps shown all the time.", "auto": "Lets scrollbars in Windows' own apps shrink away when you're not using them."},
+      "takesEffect": "sign out",
+      "registry": [{"key": "HKCU\\Control Panel\\Accessibility", "name": "DynamicScrollbars", "type": "dword", "value": {"always": 0, "auto": 1}}]
+    },
+    {
+      "id": "signInBlur", "group": "look", "title": "Blur on the sign-in screen", "when": "the blurred picture behind where you type your PIN or password",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Blurs the picture behind the sign-in box, as Windows comes.", "off": "Shows the sign-in picture sharp, without blur, set as a policy."},
+      "takesEffect": "restart",
+      "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\System", "name": "DisableAcrylicBackgroundOnLogon", "type": "dword", "value": {"on": 0, "off": 1}}]
+    },
+    {
+      "id": "lockScreen", "group": "look", "title": "Lock screen", "when": "the lock screen picture Windows shows before the sign-in box. Windows honours turning it off only on Enterprise and Education",
+      "params": {"state": {"values": ["shown", "skipped"]}},
+      "does": {"shown": "Shows the lock screen before the sign-in box again.", "skipped": "Goes straight to the sign-in box without the lock screen, set as a policy. Only Enterprise and Education editions follow it."},
+      "takesEffect": "restart",
+      "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\Personalization", "name": "NoLockScreen", "type": "dword", "value": {"shown": 0, "skipped": 1}}]
+    },
+    {
+      "id": "crashDetails", "group": "look", "title": "Details on the crash screen", "when": "the blue crash screen showing the error's details instead of a sad face, which helps find what crashed",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Makes the blue crash screen show the error's details, which helps find what crashed.", "off": "Makes the blue crash screen show a sad face and a short code, as Windows comes."},
+      "takesEffect": "restart",
+      "registry": [
+        {"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\CrashControl", "name": "DisplayParameters", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\CrashControl", "name": "DisableEmoticon", "type": "dword", "value": {"on": 1, "off": 0}}
+      ]
+    },
+    {
+      "id": "signInDetails", "group": "look", "title": "Details while signing in", "when": "Windows saying what it's doing while it starts, signs in and shuts down, like Applying settings, which helps find what's slow",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Makes Windows say what it's doing while it starts, signs in and shuts down, set as a policy.", "off": "Makes Windows show only Welcome while it starts and signs in, set as a policy."},
+      "takesEffect": "restart",
+      "policy": [{"scope": "machine", "key": "Microsoft\\Windows\\System", "name": "VerboseStatus", "type": "dword", "value": {"on": 1, "off": 0}}]
+    },
+    {
+      "id": "batteryPercent", "group": "look", "windows": "hidden", "title": "Battery percentage on the taskbar", "when": "the battery percentage next to the battery icon on the taskbar",
+      "fits": {"kind": "laptop"},
+      "params": {"state": {"values": ["shown", "hidden"]}},
+      "does": {"shown": "Shows the battery percentage next to the battery icon on the taskbar.", "hidden": "Shows only the battery icon on the taskbar, without the percentage."},
+      "takesEffect": "sign out",
+      "registry": [{"key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "IsBatteryPercentageEnabled", "type": "dword", "value": {"shown": 1, "hidden": 0}}]
+    },
+    {
+      "id": "newOutlook", "group": "look", "title": "New Outlook", "when": "whether Outlook opens as the new Outlook or the classic one, for Outlook from Microsoft 365",
+      "params": {"version": {"values": ["new", "classic"]}},
+      "does": {"new": "Makes Outlook open as the new Outlook.", "classic": "Makes Outlook open as the classic Outlook."},
+      "takesEffect": "app restart", "app": "Outlook",
+      "registry": [{"key": "HKCU\\Software\\Microsoft\\Office\\16.0\\Outlook\\Preferences", "name": "UseNewOutlook", "type": "dword", "value": {"new": 1, "classic": 0}}]
+    },
+    {
+      "id": "mouseAcceleration", "group": "input", "title": "Mouse acceleration", "when": "Enhance pointer precision: the pointer moving further when you move the mouse fast. Many gamers turn it off so the same move always goes the same distance",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Turns on Enhance pointer precision, so the pointer goes further when you move the mouse fast.", "off": "Turns off Enhance pointer precision, so the same mouse move always moves the pointer the same distance."},
+      "takesEffect": "sign out",
+      "registry": [
+        {"key": "HKCU\\Control Panel\\Mouse", "name": "MouseSpeed", "type": "string", "value": {"on": "1", "off": "0"}},
+        {"key": "HKCU\\Control Panel\\Mouse", "name": "MouseThreshold1", "type": "string", "value": {"on": "6", "off": "0"}},
+        {"key": "HKCU\\Control Panel\\Mouse", "name": "MouseThreshold2", "type": "string", "value": {"on": "10", "off": "0"}}
+      ]
+    },
+    {
+      "id": "numLock", "group": "input", "title": "Num Lock when you sign in", "when": "Num Lock being on when you sign in, so the number keys type numbers",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Turns Num Lock on when you sign in.", "off": "Leaves Num Lock off when you sign in."},
+      "takesEffect": "sign out",
+      "registry": [{"key": "HKCU\\Control Panel\\Keyboard", "name": "InitialKeyboardIndicators", "type": "string", "value": {"on": "2", "off": "0"}}]
+    },
+    {
+      "id": "windowSnapping", "group": "input", "title": "Window snapping", "when": "windows snapping to the side or a corner of the screen when you drag them there",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Lets windows snap to the side or a corner when you drag them there.", "off": "Stops windows snapping when you drag them to the side or a corner."},
+      "takesEffect": "sign out",
+      "registry": [{"key": "HKCU\\Control Panel\\Desktop", "name": "WindowArrangementActive", "type": "string", "value": {"on": "1", "off": "0"}}]
+    },
+    {
+      "id": "longPaths", "group": "system", "title": "Long file paths", "when": "apps being able to use file paths longer than 260 characters, which some developer tools and deep folders need",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Lets apps use file paths longer than 260 characters.", "off": "Keeps file paths to 260 characters, as Windows comes."},
+      "takesEffect": "restart",
+      "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem", "name": "LongPathsEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
+    },
+    {
+      "id": "utcClock", "group": "system", "windows": "local", "title": "Hardware clock in UTC", "when": "Windows reading the PC's hardware clock as UTC, as Linux does, so the time stays right on a PC that starts both",
+      "fits": {"note": "only for a PC that also starts Linux"}, "caution": "Only for a PC that also starts Linux. On any other PC the clock shows the wrong time after a restart.",
+      "params": {"clock": {"values": ["utc", "local"]}},
+      "does": {"utc": "Makes Windows read the PC's hardware clock as UTC, as Linux does.", "local": "Makes Windows read the PC's hardware clock as local time, as Windows comes."},
+      "takesEffect": "restart",
+      "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation", "name": "RealTimeIsUniversal", "type": "qword", "value": {"utc": 1, "local": 0}}]
+    },
+    {
+      "id": "hibernation", "group": "power", "windows": "on", "title": "Hibernation", "when": "hibernation and its file (hiberfil.sys), which is about as big as the memory. Off frees that disk space and turns off fast startup",
+      "fits": {"kind": "desktop"}, "caution": "Turns off fast startup too, and the PC can't hibernate. It frees disk space, not memory, so it doesn't make the PC faster.",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Turns hibernation back on, with the file it needs and fast startup.", "off": "Turns off hibernation, so Windows deletes its file and frees about as much disk space as the PC has memory."},
+      "takesEffect": "restart",
+      "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power", "name": "HibernateEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
+    },
+    {
+      "id": "sleepNetwork", "group": "power", "windows": "on", "title": "Online while asleep", "when": "a laptop with modern standby staying online while it sleeps. Off stops the battery draining in a bag",
+      "fits": {"kind": "laptop"}, "caution": "Mail, messages and updates don't arrive while the laptop sleeps.",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Lets the laptop stay online while it sleeps, set as a policy.", "off": "Takes the laptop offline while it sleeps, so its battery drains less, set as a policy."},
+      "takesEffect": "restart",
+      "policy": [
+        {"scope": "machine", "key": "Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9", "name": "DCSettingIndex", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"scope": "machine", "key": "Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9", "name": "ACSettingIndex", "type": "dword", "value": {"on": 1, "off": 0}}
+      ]
+    },
+    {
+      "id": "s3Sleep", "group": "power", "title": "Old-style sleep", "when": "using the old sleep (S3), which fully pauses the PC, instead of modern standby. Undo the change to go back to modern standby",
+      "fits": {"kind": "laptop"}, "caution": "Works only if the PC's firmware still has the old sleep. If it doesn't, the PC can't sleep until you undo this.",
+      "params": {"sleep": {"values": ["s3"]}},
+      "does": {"s3": "Makes the PC use the old sleep, which pauses it fully, instead of modern standby."},
+      "takesEffect": "restart",
+      "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power", "name": "PlatformAoAcOverride", "type": "dword", "value": {"s3": 0}}]
+    },
+    {
+      "id": "ipv6Preference", "group": "network", "windows": "default", "title": "IPv6", "when": "how Windows uses IPv6: as Windows comes, preferring IPv4 when a site has both, or without IPv6 tunnels like Teredo",
+      "caution": "A fix for a network that misbehaves with IPv6, not a speed-up. Turning tunnels off breaks Xbox party chat and some games' online play.",
+      "params": {"mode": {"values": ["default", "preferIPv4", "noTunnels", "both"]}},
+      "does": {"default": "Makes Windows use IPv6 as it comes.", "preferIPv4": "Makes Windows prefer IPv4 when a site has both IPv4 and IPv6.", "noTunnels": "Turns off IPv6 tunnels, like Teredo.", "both": "Makes Windows prefer IPv4 when a site has both, and turns off IPv6 tunnels, like Teredo."},
+      "takesEffect": "restart",
+      "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters", "name": "DisabledComponents", "type": "dword", "value": {"default": 0, "preferIPv4": 32, "noTunnels": 1, "both": 33}}]
+    },
+    {
+      "id": "svchostGrouping", "group": "performance", "windows": "split", "measure": true, "title": "Fewer service processes", "when": "Windows running its services grouped in fewer processes, as it does with little memory. Saves memory on PCs with 8 GB or less",
+      "fits": {"maxMemoryGb": 8}, "caution": "One crashed service can take others down with it. Only worth it with 8 GB of memory or less.",
+      "params": {"services": {"values": ["grouped", "split"]}},
+      "does": {"grouped": "Makes Windows run its services grouped in fewer processes, which uses less memory.", "split": "Makes Windows run each service in its own process, as it comes on PCs with more than 3.5 GB of memory."},
+      "takesEffect": "restart",
+      "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control", "name": "SvcHostSplitThresholdInKB", "type": "dword", "value": {"grouped": 4294967295, "split": 3670016}}]
+    },
+    {
+      "id": "edgeExtras", "group": "browsers", "title": "Edge extras", "when": "Edge's shopping helper, Rewards, sidebar, collections, recommendations, feedback prompts and offers to be the default browser",
+      "caution": "Edge then says it's managed by your organisation, because these are set as policies.",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Turns Edge's shopping helper, Rewards, sidebar, collections, recommendations and offers back on.", "off": "Turns off Edge's shopping helper, Rewards, sidebar, collections, recommendations, feedback prompts and offers, set as policies."},
+      "takesEffect": "app restart", "app": "Microsoft Edge",
+      "policy": [
+        {"scope": "machine", "key": "Microsoft\\Edge", "name": "ShowRecommendationsEnabled", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"scope": "machine", "key": "Microsoft\\Edge", "name": "EdgeShoppingAssistantEnabled", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"scope": "machine", "key": "Microsoft\\Edge", "name": "ShowMicrosoftRewards", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"scope": "machine", "key": "Microsoft\\Edge", "name": "EdgeCollectionsEnabled", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"scope": "machine", "key": "Microsoft\\Edge", "name": "PersonalizationReportingEnabled", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"scope": "machine", "key": "Microsoft\\Edge", "name": "UserFeedbackAllowed", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"scope": "machine", "key": "Microsoft\\Edge", "name": "MicrosoftEdgeInsiderPromotionEnabled", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"scope": "machine", "key": "Microsoft\\Edge", "name": "DefaultBrowserSettingsCampaignEnabled", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"scope": "machine", "key": "Microsoft\\Edge", "name": "HubsSidebarEnabled", "type": "dword", "value": {"on": 1, "off": 0}}
+      ]
+    },
+    {
+      "id": "braveExtras", "group": "browsers", "title": "Brave extras", "when": "Brave's Rewards, Wallet, VPN, Leo AI, News and Talk, and the usage pings it sends",
+      "caution": "Brave then says it's managed by your organisation, because these are set as policies.",
+      "params": {"state": {"values": ["on", "off"]}},
+      "does": {"on": "Turns Brave's Rewards, Wallet, VPN, Leo AI, News, Talk and usage pings back on.", "off": "Turns off Brave's Rewards, Wallet, VPN, Leo AI, News, Talk and usage pings, set as policies."},
+      "takesEffect": "app restart", "app": "Brave",
+      "policy": [
+        {"scope": "machine", "key": "BraveSoftware\\Brave", "name": "BraveRewardsDisabled", "type": "dword", "value": {"on": 0, "off": 1}},
+        {"scope": "machine", "key": "BraveSoftware\\Brave", "name": "BraveWalletDisabled", "type": "dword", "value": {"on": 0, "off": 1}},
+        {"scope": "machine", "key": "BraveSoftware\\Brave", "name": "BraveVPNDisabled", "type": "dword", "value": {"on": 0, "off": 1}},
+        {"scope": "machine", "key": "BraveSoftware\\Brave", "name": "BraveAIChatEnabled", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"scope": "machine", "key": "BraveSoftware\\Brave", "name": "BraveNewsDisabled", "type": "dword", "value": {"on": 0, "off": 1}},
+        {"scope": "machine", "key": "BraveSoftware\\Brave", "name": "BraveTalkDisabled", "type": "dword", "value": {"on": 0, "off": 1}},
+        {"scope": "machine", "key": "BraveSoftware\\Brave", "name": "BraveStatsPingEnabled", "type": "dword", "value": {"on": 1, "off": 0}},
+        {"scope": "machine", "key": "BraveSoftware\\Brave", "name": "BraveP3AEnabled", "type": "dword", "value": {"on": 1, "off": 0}}
+      ]
+    },
+    {
+      "id": "updateDelay", "group": "updates", "windows": "default", "title": "Update timing", "when": "how soon Windows Update installs: as Windows comes, or holding feature updates a year, fixes four days and skipping drivers, as WinUtil's security setting does",
+      "caution": "New Windows features come a year late, fixes four days late, and driver updates stop coming through Windows Update.",
+      "params": {"updates": {"values": ["default", "delayed"]}},
+      "does": {"default": "Makes Windows Update install updates and drivers as Windows comes, set as policies.", "delayed": "Holds feature updates for a year and fixes for four days, and skips drivers in Windows Update, set as policies."},
+      "takesEffect": "restart",
+      "policy": [
+        {"scope": "machine", "key": "Microsoft\\Windows\\WindowsUpdate", "name": "DeferFeatureUpdates", "type": "dword", "value": {"default": 0, "delayed": 1}},
+        {"scope": "machine", "key": "Microsoft\\Windows\\WindowsUpdate", "name": "DeferFeatureUpdatesPeriodInDays", "type": "dword", "value": {"default": 0, "delayed": 365}},
+        {"scope": "machine", "key": "Microsoft\\Windows\\WindowsUpdate", "name": "DeferQualityUpdates", "type": "dword", "value": {"default": 0, "delayed": 1}},
+        {"scope": "machine", "key": "Microsoft\\Windows\\WindowsUpdate", "name": "DeferQualityUpdatesPeriodInDays", "type": "dword", "value": {"default": 0, "delayed": 4}},
+        {"scope": "machine", "key": "Microsoft\\Windows\\WindowsUpdate", "name": "ExcludeWUDriversInQualityUpdate", "type": "dword", "value": {"default": 0, "delayed": 1}}
+      ]
+    },
+    {
+      "id": "resetWindowsUpdate", "group": "repair", "repair": "windowsUpdate", "title": "Reset Windows Update", "when": "Windows Update is stuck: an update keeps failing with an error, sits at 0% or won't download. Updates already installed stay",
       "params": {},
       "does": "Stops Windows Update and the services it uses, moves its download folders aside so Windows makes them again, and starts the services again. Updates you have stay installed.",
       "takesEffect": "now"
     },
     {
-      "id": "resetNetwork", "repair": "network", "title": "Reset network settings", "when": "the internet doesn't work or keeps dropping and restarting the router and computer didn't help. Clears addresses and name servers typed in by hand, and VPN or network add-ons may need setting up again",
+      "id": "resetNetwork", "group": "repair", "repair": "network", "title": "Reset network settings", "when": "the internet doesn't work or keeps dropping and restarting the router and computer didn't help. Clears addresses and name servers typed in by hand, and VPN or network add-ons may need setting up again",
       "params": {},
       "does": "Resets Windows' network settings to how they come: the list of network add-ons, the internet settings of every adapter and the saved name lookups.",
       "takesEffect": "restart"
     },
     {
-      "id": "repairWindowsStore", "repair": "systemStore", "title": "Repair Windows' file store", "when": "Windows reports damaged files, updates fail with corruption errors, or the system file check said it couldn't fix something. Run it before the system file check",
+      "id": "repairWindowsStore", "group": "repair", "repair": "systemStore", "title": "Repair Windows' file store", "when": "Windows reports damaged files, updates fail with corruption errors, or the system file check said it couldn't fix something. Run it before the system file check",
       "params": {},
       "does": "Has Windows check its own store of system files and repair it from Windows Update. It can take 10 to 30 minutes, and you can keep working meanwhile.",
       "takesEffect": "now"
     },
     {
-      "id": "repairSystemFiles", "repair": "systemFiles", "title": "Repair system files", "when": "Windows itself misbehaves: crashes, settings or parts of Windows that won't open, errors about missing files. Best run after the file store repair",
+      "id": "repairSystemFiles", "group": "repair", "repair": "systemFiles", "title": "Repair system files", "when": "Windows itself misbehaves: crashes, settings or parts of Windows that won't open, errors about missing files. Best run after the file store repair",
       "params": {},
       "does": "Has Windows check every system file and replace any that are damaged with a good copy from its store. It can take 10 to 20 minutes.",
       "takesEffect": "restart"
