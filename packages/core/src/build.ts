@@ -96,6 +96,21 @@ export interface BoardItem {
   };
   /** How fast a slot is wired and what it shares, from the board's specification. Missing where Rig doesn't know. */
   spec?: SlotSpec;
+  /** The rear panel's ports, left to right as the specification lists them, on the "io" item. Missing where Rig doesn't know. */
+  ports?: RearPort[];
+}
+
+/** One kind of port on the board's rear panel, as the maker's specification gives it. */
+export interface RearPort {
+  kind: "video" | "usb" | "network" | "audio";
+  /** What it's called on the panel, in plain words ("HDMI", "USB-C 20Gbps", "2.5G LAN"). */
+  name: string;
+  /** How many of it, when more than one. */
+  count?: number;
+  /** For a video port, the kind of plug Windows reports, so a screen on it can be matched to it. */
+  plug?: "hdmi" | "displayport";
+  /** What's worth knowing about it, in a sentence. */
+  note?: string;
 }
 
 /** A slot's wiring, as the maker's specification gives it. */
@@ -122,6 +137,16 @@ export interface BoardShape {
   items: BoardItem[];
   /** Where the item positions came from, shown to the person. */
   layoutFrom: string;
+  /** Where the BIOS's own controls are, from the board's manual. Missing: Rig has no record of them. */
+  bios?: BiosSpots;
+}
+
+/** The BIOS's own controls on a board: the button that updates it from a USB stick, and the way to reset its settings. */
+export interface BiosSpots {
+  /** item: the board item it's on, to show it there. */
+  flash?: { name: string; where: string; says: string; item?: string };
+  /** A jumper or button, by the name printed beside it. item only where its place on the drawing is known. */
+  clear?: { name: string; kind: "jumper" | "button"; how: string; item?: string };
 }
 
 export interface BuildShape {

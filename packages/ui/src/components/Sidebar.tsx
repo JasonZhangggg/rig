@@ -352,7 +352,7 @@ export function Sidebar({ children, aside }: { children: ReactNode; aside?: Reac
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to the page</a>
       <div className="fp-frame">
         <header className="fp-top">
-          <span className="fp-logo" aria-hidden="true" />
+          <span className="fp-logo" aria-hidden="true">R<i /></span>
           <span className="fp-brand-txt"><b>{label(homeOf(ui.route))}</b><small>{name}, {kindWords(nickname)}</small></span>
           <RecordingChip />
           <button type="button" className="fp-menu-btn" ref={phone.button} onClick={phone.show} aria-label="Open menu" aria-expanded={phone.shown}>
@@ -373,7 +373,7 @@ export function Sidebar({ children, aside }: { children: ReactNode; aside?: Reac
             ) : (
               <div className="fp-brand" ref={box}>
                 <button type="button" className="fp-brand-btn" onClick={(e) => { setHow(openedBy(e)); setOpen(!open); }} aria-haspopup="menu" aria-expanded={open} aria-current={ui.route === "web" ? "page" : undefined} aria-label={`Rig ${name}, ${kindWords(nickname)}, switch ${word}`}>
-                  <span className="fp-logo" aria-hidden="true" />
+                  <span className="fp-logo" data-letter="R" aria-hidden="true"><i /></span>
                   <span className="fp-brand-txt"><b>Rig</b>{" "}<small>{name}, {kindWords(nickname)}</small></span>
                 </button>
                 <button type="button" className="fp-collapse" onClick={() => set({ sideMini: !mini })} aria-label={mini ? "Expand sidebar" : "Collapse sidebar"} {...hint.on(mini ? "Expand sidebar" : "Collapse sidebar")}>
