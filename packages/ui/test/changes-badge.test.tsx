@@ -27,16 +27,16 @@ describe("the Changes count in the sidebar", () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     await settle();
-    // The demo PC has a change from five days ago.
+    // The demo PC has changes from five days and two weeks ago.
     expect(badge()).toBe("");
   });
 
   it("counts a change you haven't seen, and clears once you open Changes", async () => {
-    // Last time you looked at Changes was before the demo PC's change was made.
+    // Last time you looked at Changes was before the demo PC's two changes were made.
     localStorage.setItem("rig.changesSeen.demo-atlas", JSON.stringify({ at: new Date(0).toISOString(), ids: [] }));
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
-    await waitFor(() => expect(badge()).toBe("1"));
+    await waitFor(() => expect(badge()).toBe("2"));
     await open("changes");
     await screen.findByRole("heading", { level: 1, name: "Changes" });
     await waitFor(() => expect(badge()).toBe(""));

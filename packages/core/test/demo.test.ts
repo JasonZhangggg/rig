@@ -77,7 +77,8 @@ describe("demo history", () => {
         const sum = (k: keyof HistoryPoint) => Math.round(m.reduce((s, p) => s + (Number(p[k]) || 0), 0));
         return { points: m.length, cpu: sum("cpu"), gpu: sum("gpu"), fan: sum("fan"), cpuLoad: sum("cpuLoad"), mem: sum("mem"), busy: m.filter((p) => p.busy).length };
       };
-      expect(await month("demo-atlas")).toEqual({ points: 4320, cpu: 205128, gpu: 204333, fan: 4907449, cpuLoad: 82417, mem: 141161, busy: 648 });
+      // Memory ran 4 points higher before Atlas turned Widgets off two weeks ago: 2304 windows.
+      expect(await month("demo-atlas")).toEqual({ points: 4320, cpu: 205128, gpu: 204333, fan: 4907449, cpuLoad: 82417, mem: 141161 + 4 * 2304, busy: 648 });
       expect(await month("demo-pebble")).toEqual({ points: 4320, cpu: 253682, gpu: 0, fan: 9662040, cpuLoad: 76781, mem: 259527, busy: 390 });
     } finally {
       if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
