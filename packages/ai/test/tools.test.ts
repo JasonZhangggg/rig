@@ -1,7 +1,7 @@
 // What Ask's tools give the person: cards, steps, recordings, custom logs and the PC's manuals.
 import { describe, expect, it } from "vitest";
-import { manualLink, type ChatEvent, type Manual, type ManualPage, type ProbeStatus } from "@rig/core";
-import { demoRecording, fixtures } from "@rig/core/demo";
+import { appLink, cleanEvents, eventTitle, manualLink, parseAppLink, type Change, type ChatEvent, type Manual, type ManualPage, type ProbeStatus } from "@rig/core";
+import { demoEvents, demoRecording, fixtures } from "@rig/core/demo";
 import { ask, chatSetup, lastToolResults, of, said } from "./harness";
 
 describe("cards and steps", () => {
@@ -97,6 +97,93 @@ describe("recordings", () => {
     expect(result).toContain("Cyberpunk2077.exe");
     expect(result.length).toBeLessThan(6000);
     expect(of(events, "sources")[0].sources.map((x) => x.label)).toContain("Recording, 45 minutes");
+  });
+
+  it("a recording source carries its link", async () => {
+    const rec = demoRecording(fixtures.atlas.inv, NOW);
+    const t = await chatSetup([{ tool: { name: "read_recording", input: { recording_id: rec.id } } }, { text: "The driver reset." }], { recordings: [rec] });
+    const [{ sources }] = of(await t.web(ask("What did the recording find?")), "sources");
+    const source = sources.find((x) => x.label === "Recording, 45 minutes")!;
+    expect(source.url).toBe(appLink({ kind: "recording", id: rec.id }));
+    expect(parseAppLink(source.url)).toEqual({ kind: "recording", id: rec.id });
+  });
+});
+
+describe("sources that open their place in Rig", () => {
+  const now = Date.now();
+  const events = cleanEvents(demoEvents("tower", now));
+  const change: Change = {
+    id: "ch-1", machineId: "x", at: new Date(now - 36e5).toISOString(), title: "Turn on Game Mode", by: "rig", status: "applied", why: "", diff: [], result: "", tier: 1,
+    applied: [{ step: { kind: "fix", call: { kind: "windows.gameMode", enabled: true } }, undo: { kind: "fix", call: { kind: "windows.gameMode", enabled: false } }, rows: [] }],
+  };
+  const iso = (t: number) => new Date(t).toISOString();
+  const from = now - 12 * 36e5, to = from + 15 * 60_000;
+
+  it("links the stretch, event and change the answer cites, and tells the model each one's ref", async () => {
+    const t = await chatSetup([
+      { tool: { name: "cite", input: { readings: [{ from: iso(from), to: iso(to), part: "fans", at: iso(from + 60_000) }], events: ["e1"], changes: ["ch-1"] } } },
+      { text: "Your fans ramped up while the card was hot." },
+    ], { events, changes: [change] });
+    const got = await t.web(ask("Why were my fans loud last night?"), { tz: "America/New_York" });
+    const block = JSON.stringify(t.seen[0].system);
+    expect(block).toContain('\\"ref\\":\\"e1\\"');
+    expect(block).toContain('\\"rigChanges\\":[{\\"id\\":\\"ch-1\\"');
+    // A change's title was written by an earlier answer, so the model gets what kind of step it was instead.
+    expect(block).not.toContain("Turn on Game Mode");
+    expect(block).toMatch(/\\"nowISO\\":\\"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d-0[45]:00\\"/);
+    const [{ sources }] = of(got, "sources");
+    expect(sources.map((x) => parseAppLink(x.url))).toEqual([
+      { kind: "logs", from, to, part: "fans", at: from + 60_000 },
+      { kind: "event", t: events[0].t, source: events[0].source, id: events[0].id },
+      { kind: "change", id: "ch-1" },
+    ]);
+    expect(sources[0].label).toMatch(new RegExp(`^${t.pc.view.name}'s readings, \\d+:\\d\\d( [AP]M)? to \\d+:\\d\\d [AP]M( yesterday)?$`));
+    expect(sources[1].label).toContain(eventTitle(events[0]));
+    expect(sources[2].label).toBe("Change: Turn on Game Mode");
+  });
+
+  it("leaves out what Rig can't place, and keeps the PC's readings as a whole without a stretch", async () => {
+    const t = await chatSetup([
+      { tool: { name: "cite", input: { readings: [{ from: iso(to), to: iso(from) }, { from: "last night", to: "https://example.com" }], events: ["e99", "https://example.com"], changes: ["nope"] } } },
+      { text: "Hard to say." },
+    ], { events, changes: [change] });
+    const got = await t.web(ask("Why were my fans loud last night?"));
+    expect(lastToolResults(t.seen[1])).toContain("Left out");
+    const [{ sources }] = of(got, "sources");
+    expect(sources).toEqual([{ label: `${t.pc.view.name}'s readings`, kind: "Your PC" }]);
+  });
+
+  it("says the day of a stretch that isn't today, and spans across midnight with both days", async () => {
+    // Noon in New York on Dec 12; 2:40 UTC that day is 9:40 PM on Dec 11 there.
+    const noon = new Date(Date.UTC(2026, 11, 12, 17));
+    const at = (d: number, h: number, m: number) => iso(Date.UTC(2026, 11, d, h, m));
+    const t = await chatSetup([
+      { tool: { name: "cite", input: { readings: [
+        { from: at(12, 2, 40), to: at(12, 2, 55) },
+        { from: "2026-12-05T21:40:00-05:00", to: "2026-12-05T21:55:00-05:00" },
+        { from: "2026-12-09T23:50:00-05:00", to: "2026-12-10T00:10:00-05:00" },
+      ] } } },
+      { text: "Loud then." },
+    ], { deps: { now: () => noon } });
+    const [{ sources }] = of(await t.web(ask("When were my fans loud?"), { tz: "America/New_York" }), "sources");
+    const name = t.pc.view.name;
+    expect(sources.map((x) => x.label)).toEqual([
+      `${name}'s readings, 9:40 to 9:55 PM yesterday`,
+      `${name}'s readings, 9:40 to 9:55 PM on Dec 5`,
+      `${name}'s readings, 11:50 PM on Dec 9 to 12:10 AM on Dec 10`,
+    ]);
+  });
+
+  it("refuses a time without its UTC offset, which would be read on the wrong clock", async () => {
+    const local = (t: number) => iso(t).slice(0, 19);
+    const t = await chatSetup([
+      { tool: { name: "cite", input: { readings: [{ from: local(from), to: local(to) }, { from: iso(from).slice(0, 10), to: iso(to) }] } } },
+      { text: "Hard to say." },
+    ]);
+    const got = await t.web(ask("Why were my fans loud last night?"));
+    expect(lastToolResults(t.seen[1])).toContain("Left out");
+    const [{ sources }] = of(got, "sources");
+    expect(sources).toEqual([{ label: `${t.pc.view.name}'s readings`, kind: "Your PC" }]);
   });
 });
 
