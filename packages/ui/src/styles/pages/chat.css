@@ -80,7 +80,8 @@
    is plain at a glance without outweighing the answer or the blue buttons. */
 .msg.you .bubble { padding: 10px 16px; border-radius: var(--r) var(--r) var(--r-sm) var(--r); background: var(--well); color: var(--text); font-size: var(--fs); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.claude { width: 100%; }
-.msg.claude .who-mark { width: 24px; height: 24px; flex: none; display: grid; place-items: center; margin-top: 0; border-radius: var(--r-sm); background: var(--primary); color: var(--primary-text); font-size: 11px; font-weight: 600; }
+.msg.claude .who-mark { width: 24px; height: 24px; flex: none; display: grid; place-items: center; margin-top: 0; border-radius: var(--r-sm); background: var(--brand); }
+.msg.claude .who-mark::before { content: ""; width: 62%; height: 62%; background: var(--brand-text); mask: var(--brand-mark) center / contain no-repeat; }
 .msg.claude .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; font-size: var(--fs); line-height: 1.6; }
 .msg.error .body > p { color: var(--warn); }
 .msg-retry { display: flex; margin-top: -4px; }
