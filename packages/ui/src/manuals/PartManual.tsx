@@ -8,6 +8,7 @@ import { openManual } from "./viewerState";
 import { useManuals } from "./useManuals";
 import { helpsWith, manualRows } from "./words";
 import { askAbout } from "../askAbout";
+import { Loading } from "../components/Loading";
 
 /** The kind of manual a part on My PC has of its own, when Windows can't name it. */
 const ownKind: Record<string, ManualKind> = { case: "case", psu: "psu", cpu: "cooler", ram: "memory", ssd: "storage" };
@@ -22,7 +23,7 @@ export function PartManual({ id, about }: { id: string; about: string }) {
   const pc = useStillPC();
   const state = useManuals();
   const [adding, setAdding] = useState(false);
-  if (state.manuals == null) return <p className="muted" role="status">Loading manuals…</p>;
+  if (state.manuals == null) return <Loading>Loading manuals…</Loading>;
   // A laptop's parts are built in and covered by the laptop's own manual, all but a drive that can be swapped.
   const laptop = pc.kind === "laptop";
   const key = laptop && id !== "ssd" ? "chassis" : id;

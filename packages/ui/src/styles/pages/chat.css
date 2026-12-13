@@ -94,11 +94,6 @@
 .activity-time { flex: none; margin-left: 2px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 /* The step going on stays a shade darker than the ones done, as it was in ink before it shimmered. */
 .activity-list li.now .shimmer, .activity.record summary .shimmer { --sh-base: var(--text-2); }
-.typing { display: inline-flex; gap: 4px; padding: 10px 0; }
-.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); animation: rig-dot 1.2s infinite ease-in-out; }
-.typing i:nth-child(2) { animation-delay: .15s; }
-.typing i:nth-child(3) { animation-delay: .3s; }
-@keyframes rig-dot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 
 /* Sources are one line of small print under the answer: each manual named once, its pages plain links. */
 .sources { margin: 0; color: var(--text-3); font-size: 13px; line-height: 1.55; }
@@ -271,8 +266,6 @@
   .followups button { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .typing i { animation: none; }
-  .typing i { opacity: .6; }
   .starter, .chat-send { transition: none; }
 }
 

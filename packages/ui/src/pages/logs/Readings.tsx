@@ -81,7 +81,7 @@ function useDays(need: RecordingInfo[]): { list: Recording[] | null; failed: boo
 }
 
 /** What one stretch of the chart shows, and where its readings came from. */
-interface Shown { /** The read behind it failed, so it says so and offers to try again rather than "nothing logged". */ failed?: () => void; r: Recorded | null; /** Every reading, not thinned, for each sensor's exact lowest and highest. */ whole?: Recorded | null; from: number; to: number; title: string; source: string; note?: string; live?: boolean; empty?: string }
+interface Shown { /** The read behind it failed, so it says so and offers to try again rather than "nothing logged". */ failed?: () => void; r: Recorded | null; /** Every reading, not thinned, for each sensor's exact lowest and highest. */ whole?: Recorded | null; from: number; to: number; title: string; source: string; note?: string; live?: boolean; empty?: string; /** `empty` is a wait, not an answer. */ loading?: boolean }
 
 /** Every reading on the PC, over whatever stretch you pick: the last few minutes as they come in, back to the last month. */
 function ReadingsView() {
@@ -152,7 +152,7 @@ function ReadingsView() {
       };
     }
     if (logged) {
-      if (!recs) return { r: null, from, to, title, source: "", empty: "Loading…" };
+      if (!recs) return { r: null, from, to, title, source: "", empty: "Loading the recording…", loading: true };
       if (dayRead.failed) return { r: null, from, to, title, source: "", failed: dayRead.retry };
       const all = recs.length ? recorded(recs.length === 1 ? recs[0] : joinRecordings(recs), pc.parts?.gpu?.chip, pc.kind) : null;
       const inRange = all ? all.points.filter((p) => p.t >= from && p.t <= to) : [];
@@ -166,7 +166,7 @@ function ReadingsView() {
         empty: "Nothing logged in this stretch.",
       };
     }
-    if (!history) return { r: null, from, to, title, source: "", empty: "Loading…" };
+    if (!history) return { r: null, from, to, title, source: "", empty: "Loading readings…", loading: true };
     if (read.failed) return { r: null, from, to, title, source: "", failed: read.retry };
     const points = history.filter((p) => p.t >= from && p.t <= to);
     const r = points.length ? historyRecorded(thin(points, from, to - from), pc.kind) : null;
@@ -223,7 +223,7 @@ function ReadingsView() {
             {shown.source && <span className="faint" aria-live="off">{shown.source}</span>}
           </span>
         </div>}
-        {story ? <WeekStory openDay={openDay} /> : shown.failed ? <LoadFailed what="the readings" onRetry={shown.failed} /> : !shown.r ? <ChartNote>{shown.empty ?? "Nothing to show."}</ChartNote>
+        {story ? <WeekStory openDay={openDay} /> : shown.failed ? <LoadFailed what="the readings" onRetry={shown.failed} /> : !shown.r ? <ChartNote busy={shown.loading}>{shown.empty ?? "Nothing to show."}</ChartNote>
           : <AllSensors startPart={at?.part} onAskFans={isLive(span) ? undefined : () => ask(`Why were my fans loud ${fansWhen}?`, { fresh: true, about: [askAbout.range(shown.from, shown.to, shown.title, at?.part)] })} r={shown.r} whole={shown.whole} from={shown.from} to={shown.to} limits={limits} bands={bands} marks={marks} compact={isPhone()} live={live} liveSpan={isLive(span) ? spanMs[span] : undefined} week={week} stretch={`${span}|${dayInfo?.id ?? ""}|${span === "stretch" ? from : ""}`} device={{ laptop: full.kind === "laptop", battery: full.battery, asleep: !dayInfo && full.online && full.parts?.gpu?.asleep ? ["gpu"] : [], cpu: full.parts?.cpu && { name: full.parts.cpu.name, kind: full.kind, hot: !!full.issues?.some((i) => i.id === "cpu-hot") } }} />}
         {!story && shown.r && shown.note && <p className="faint lv-since">{shown.note}</p>}
       </section>

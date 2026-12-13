@@ -13,6 +13,7 @@ import { manualRows } from "./words";
 import { Row, Rows } from "../components/Rows";
 import { OpensOutside } from "./ManualOutline";
 import { askAbout } from "../askAbout";
+import { Loading } from "../components/Loading";
 
 const addable: ManualKind[] = ["monitor", "cooler", "case", "psu", "memory", "storage", "other"];
 /** A laptop has no case, cooler or power supply to add; a dock, mouse or charger goes under Other. */
@@ -49,7 +50,7 @@ export const ManualsTab = memo(function ManualsTab() {
               : <p className="muted">{none}</p>}
           </div>
         )}
-        {state.manuals == null ? <p className="muted" role="status">Loading manuals…</p> : (
+        {state.manuals == null ? <Loading>Loading manuals…</Loading> : (
           <>
             {state.loadError && <p className="callout warn mt-error">{state.loadError}</p>}
             <ul className="mt-list">
