@@ -1,0 +1,42 @@
+// The memory page: each stick in its slot with the speed it runs at against its kit's, and its rated latency.
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DemoClient } from "@rig/core/demo";
+
+vi.mock("../src/scene", () => ({
+  createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
+    new Proxy({}, { get: (_t, key) => (key === "select" ? onSelect : () => {}) }),
+}));
+vi.mock("../src/styles/index.css", () => ({}));
+
+const { RigApp } = await import("../src/App");
+type DemoPCs = { pcs: Record<string, { inv: { memory: { modules: { speedMhz?: number }[] } } }> };
+
+beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+async function openMemory(mts?: number) {
+  location.hash = "pc";
+  const client = new DemoClient();
+  if (mts) (client as unknown as DemoPCs).pcs["demo-atlas"].inv.memory.modules.forEach((m) => { m.speedMhz = mts; });
+  render(<RigApp client={client} />);
+  fireEvent.click(await screen.findByRole("button", { name: /^Memory/ }, { timeout: 10000 }));
+  return screen.findByRole("list", { name: "Memory sticks" }, { timeout: 10000 });
+}
+const lines = (list: HTMLElement) => within(list).getAllByRole("listitem").map((li) => li.textContent);
+
+describe("The memory page", { timeout: 15000 }, () => {
+  it("puts each stick in its slot with its speed, its kit's speed and its latency", async () => {
+    const list = await openMemory();
+    expect(lines(list)).toEqual(["A216 GB Corsair, 6000 MT/s, its full speed, CL30", "B216 GB Corsair, 6000 MT/s, its full speed, CL30"]);
+    expect(screen.getByText(/^CL30 is how many clock ticks the memory waits before it answers/)).toBeTruthy();
+    expect(screen.queryByText(/^Runs at/)).toBeNull();
+  });
+
+  it("marks sticks running below their kit's speed and says how to run them at full speed", async () => {
+    const list = await openMemory(4800);
+    expect(lines(list)[0]).toBe("A216 GB Corsair, 4800 of 6000 MT/s, CL30");
+    expect(within(list).getAllByRole("listitem")[0].classList.contains("is-slow")).toBe(true);
+    expect(screen.getByText("Runs at 4800 MT/s.").closest("li")?.textContent).toMatch(/Turning on EXPO in the BIOS lets it run at full speed\.$/);
+  });
+});

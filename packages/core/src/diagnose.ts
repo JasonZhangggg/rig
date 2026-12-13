@@ -169,6 +169,20 @@ export function ratedSpeed(partNumber: string | null | undefined): number | null
   return null;
 }
 
+/**
+ * A memory kit's rated CAS latency (CL), from its part number, for the same makers as ratedSpeed: the clock ticks it
+ * waits before it answers a read. Null where the part number doesn't say.
+ */
+export function ratedLatency(partNumber: string | null | undefined): number | null {
+  const p = (partNumber ?? "").trim().toUpperCase();
+  const m = /^F[45]-\d{4}[A-Z](\d{2})/.exec(p) // G.Skill: F4-3600C16, F5-6000J3038
+    ?? /^CM\w+?M\d[A-Z]\d{4}C(\d{2})/.exec(p) // Corsair: CMK32GX5M2B6000C30
+    ?? /^(?:KF|HX)\d{3}C(\d{2})/.exec(p) // Kingston Fury and HyperX: KF560C36
+    ?? /^BL(?:\d+K)?\d+G\d{2}C(\d{2})/.exec(p) // Crucial Ballistix: BL2K16G36C16U4B
+    ?? /\d{4}HC(\d{2})/.exec(p); // TeamGroup: TF3D416G3200HC16F01
+  return m ? +m[1] : null;
+}
+
 /** The memory's rated speed and the speed it runs at, when it runs well below the rating. Null when it's fine or Rig can't tell. */
 export function slowMemory(inv: Inventory): { rated: number; running: number } | null {
   return speedGap(inv.memory.modules);
