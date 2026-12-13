@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { boardHeat, boardUsage, pinNumber, type BoardItem, type BoardShape, type HeatSpot, type PC, type SlotUse } from "@rig/core";
+import { boardChecks, boardHeat, boardUsage, pinNumber, specLines, type BoardCheck, type BoardItem, type BoardShape, type HeatSpot, type PC, type SlotUse } from "@rig/core";
 import type { BoardHover, BoardScene } from "../../boardScene";
 import { pinGroups } from "../../boardPins";
 import { LATE_MS, sceneIn } from "../../components/sceneIn";
@@ -27,6 +27,13 @@ export function useBoardHeat(board: BoardShape) {
   return useMemo(() => boardHeat(board, pc.readings ?? [], cpuLimit), [board, pc.readings, cpuLimit]);
 }
 
+/** Whether the board's parts run at full speed: memory at its kit's speed and on both channels, the graphics card on all its lanes. */
+export function useBoardChecks(board: BoardShape) {
+  const { pc } = useApp();
+  const cpu = pc.parts?.cpu?.name;
+  return useMemo(() => (pc.board ? boardChecks(board, pc.board, cpu) : []), [board, pc.board, cpu]);
+}
+
 const stateWords: Record<SlotUse["state"], string> = { used: "In use", free: "Free", unknown: "Windows can't see what's plugged in here" };
 /** Why Rig can't say, for the kinds where Windows sees part of the picture. */
 const unknownWords: Partial<Record<BoardItem["kind"], string>> = {
@@ -36,13 +43,16 @@ const unknownWords: Partial<Record<BoardItem["kind"], string>> = {
   power: "Optional. Windows can't tell if it's plugged in",
 };
 
-/** What the pointer is over, in a line or two: the item, what's in it, how warm it runs, and the pin when it's on one. */
-export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC, "parts">, pin?: number, heat: HeatSpot[] = [], fmt: (c: number) => string = (c) => `${c}°C`) {
+/** What the pointer is over, in a line or two: the item, what's in it, how warm it runs, what's slowing it, how it's wired, and the pin when it's on one. */
+export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC, "parts">, pin?: number, heat: HeatSpot[] = [], checks: BoardCheck[] = [], board?: BoardShape, fmt: (c: number) => string = (c) => `${c}°C`) {
   const lines: string[] = [];
   const warm = heat.find((h) => h.items.includes(item.id));
   if (item.kind === "socket" && pc.parts?.cpu) lines.push(pc.parts.cpu.name);
   else if (use) lines.push(use.what ? use.what : use.state === "unknown" ? unknownWords[item.kind] ?? stateWords.unknown : stateWords[use.state]);
   if (warm) lines.push(`${fmt(warm.temp)} now`);
+  // Only a slot in use carries a check's title: a free slot a check points at ("a second stick in B2") stays plainly free.
+  const check = use?.state === "used" ? checks.find((c) => c.items.includes(item.id)) : undefined;
+  if (check) lines.push(check.title);
   let pinLine: string | undefined;
   if (pin !== undefined && item.pins) {
     const n = pinNumber(item, pin);
@@ -50,7 +60,9 @@ export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC,
     const q = named?.pins.find((x) => x.index === pin);
     pinLine = named ? `Pin ${n}: ${named.name}${q?.sign ? ` ${q.sign}` : ""}` : `Pin ${n}`;
   }
-  return { title: item.label, code: item.name && item.name !== item.label ? item.name : "", lines, pin: pinLine };
+  // How fast the slot is wired and what it shares, quieter than what's in it.
+  const spec = board ? specLines(item, board) : [];
+  return { title: item.label, code: item.name && item.name !== item.label ? item.name : "", lines, spec, pin: pinLine };
 }
 
 /**
@@ -63,6 +75,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
   const { pc } = useApp();
   const usage = useUsage(board);
   const heat = useBoardHeat(board);
+  const checks = useBoardChecks(board);
   const temp = useTemp();
   const host = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -79,11 +92,13 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
   // Only the first board drawn zooms in; one drawn again for a new look just appears.
   const introRef = useRef(intro);
   // Slots Rig can place get a mark on the board: filled when in use, an outline when free.
+  // A slot in use that runs below full speed is marked in heat's orange, so it stands out without a word on the board.
   const marks = useMemo(() => {
-    const m: Record<string, "used" | "free"> = {};
-    for (const g of usage) if (g.bySlot) for (const s of g.slots) if (s.state !== "unknown") m[s.id] = s.state;
+    const m: Record<string, "used" | "free" | "slow"> = {};
+    const slow = new Set(checks.flatMap((c) => c.items));
+    for (const g of usage) if (g.bySlot) for (const s of g.slots) if (s.state !== "unknown") m[s.id] = s.state === "used" && slow.has(s.id) ? "slow" : s.state;
     return m;
-  }, [usage]);
+  }, [usage, checks]);
   const marksRef = useRef(marks);
   marksRef.current = marks;
   useEffect(() => { sceneRef.current?.setUsage(marks); }, [marks]);
@@ -153,13 +168,14 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
 
   const item = tip ? board.items.find((i) => i.id === tip.id) : undefined;
   const use = item ? usage.flatMap((g) => g.slots).find((s) => s.id === item.id) : undefined;
-  const d = item ? describe(item, use, pc, tip?.pin, heat, temp) : null;
+  const d = item ? describe(item, use, pc, tip?.pin, heat, checks, board, temp) : null;
   return (
     <div className="board-stage" ref={host} aria-label={`${board.model}, close up`} role="img">
       {d && (
-        <div className={`board-tip${use ? ` is-${use.state}` : ""}`} ref={tipRef} aria-hidden="true">
+        <div className={`board-tip${use ? ` is-${use.state}` : ""}${use?.state === "used" && checks.some((c) => c.items.includes(use.id)) ? " is-slow" : ""}`} ref={tipRef} aria-hidden="true">
           <b>{d.title}{d.code && <small>{d.code}</small>}</b>
           {d.lines.map((l) => <span key={l}>{l}</span>)}
+          {d.spec.map((l) => <span key={l} className="board-tip-spec">{l}</span>)}
           {d.pin && <span className="board-tip-pin">{d.pin}</span>}
         </div>
       )}

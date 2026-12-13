@@ -31,6 +31,7 @@
 .board-tip b { color: var(--text); font-weight: 500; }
 .board-tip b small { margin-left: 6px; color: var(--text-3); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
 .board-tip.is-used span:first-of-type { color: var(--text); }
+.board-tip-spec { color: var(--text-3); font-size: 12px; }
 .board-tip-pin { color: var(--text); font-weight: 550; font-variant-numeric: tabular-nums; }
 
 /* Slots: one block per kind, a row of slot names that read as filled, empty or unseen, then one line on what's in them. */
@@ -73,12 +74,29 @@
 .bu-cell.is-heat.is-warm { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--hot); }
 .bu-cell.is-heat.is-warm .num { color: var(--hot-text); }
 .bu-count.is-warm { color: var(--hot-text); }
+/* A slot in use below full speed keeps its green and takes heat's orange dot, as the dot beside what the list says about it. */
+.bu-cell.is-slow { position: relative; }
+.bu-cell.is-slow::after { content: ""; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--hot); box-shadow: 0 0 0 2px var(--surface, var(--bg)); }
+.bu-legend i.is-slow { width: 8px; height: 8px; margin-right: -10px; border-radius: 50%; background: var(--hot); box-shadow: none; }
+.board-tip.is-slow span:nth-of-type(2) { color: var(--hot-text); }
+/* What's worth knowing about a group: one plain sentence each, its few words first. */
+.bu-checks { display: grid; gap: 6px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.4; color: var(--text-2); }
+.bu-checks li { position: relative; padding-left: 14px; }
+.bu-checks li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 6px; height: 6px; border-radius: 50%; background: var(--hot); }
+.bu-checks b { color: var(--text); font-weight: 500; }
 .bu-items { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .bu-items li { display: grid; grid-template-columns: 52px 1fr; gap: 8px; }
 .bu-items.is-plain li { grid-template-columns: 1fr; }
 .bu-items b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .bu-items span { color: var(--text-2); }
 .bu-note { margin: 0; color: var(--text-3); font-size: 13px; line-height: 1.4; }
+/* Where an upgrade goes: one quiet row under the slots, a line under it once a part is picked. */
+.bu-plan { position: relative; display: grid; gap: 6px; margin: 0 -12px; padding: 14px 12px; }
+.bu-plan::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; border-top: 1px solid var(--line); }
+.bu-plan .bu-head { margin-bottom: -8px; }
+.bu-plan-says { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-2); text-wrap: pretty; }
+.bu-plan-says b { color: var(--text); font-weight: 500; }
+.bu-plan-check { color: var(--text-3); }
 .bu-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0 0; font-size: 12px; }
 .bu-legend i { display: inline-block; width: 14px; height: 10px; margin-right: -8px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
 .bu-legend i.is-used { background: var(--in-use); box-shadow: none; }

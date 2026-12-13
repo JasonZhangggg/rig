@@ -26,10 +26,12 @@ export interface BoardScene {
   hover(ids: string[]): void;
   /** Back to the whole board. */
   reset(): void;
-  /** Marks slots in use (a filled frame) and free (an outline). Slots left out get no mark. */
-  setUsage(states: Record<string, "used" | "free">): void;
+  /** Marks slots in use (a filled frame), in use below full speed (filled in the heat color) and free (an outline). Slots left out get no mark. */
+  setUsage(states: Record<string, "used" | "free" | "slow">): void;
   /** Warms heatsinks and the socket by how near each runs to its limit, 0 (cool, no tint) to 1. Items left out cool off. */
   setHeat(spots: { items: string[]; level: number }[]): void;
+  /** Draws where a new part would go: a see-through outline of it standing in each of these slots, or nothing with null. */
+  setPlan(ids: string[] | null): void;
   dispose(): void;
   /** Triangles and draw calls in the last frame, for the size and speed checks. */
   stats(): { triangles: number; calls: number; ms: number; frames: number };
@@ -100,7 +102,7 @@ export function createBoardScene(
     intro?: boolean;
     /** Name a few landmarks (socket, memory, power) while nothing is picked. Off where pointing at a part says what it is. */
     landmarks?: boolean;
-    /** The color a part near its limit warms to: the app's heat color, as the 3D PC's heat view. */
+    /** The app's heat color: what a part near its limit warms to, and the mark on a slot running below full speed. */
     hot?: string;
   } = {},
 ): BoardScene {
@@ -278,7 +280,8 @@ export function createBoardScene(
     path.lineTo(x, y + r); path.quadraticCurveTo(x, y, x + r, y);
     return path;
   };
-  function setUsage(states: Record<string, "used" | "free">) {
+  const SLOW = new THREE.Color(opts.hot ?? "#d9822b");
+  function setUsage(states: Record<string, "used" | "free" | "slow">) {
     const key = Object.keys(states).sort().map((k) => `${k}=${states[k]}`).join("|");
     if (key === usageKey) return;
     usageKey = key;
@@ -287,14 +290,14 @@ export function createBoardScene(
     for (const n of nodes) {
       const state = states[n.item.id];
       if (!state) continue;
-      const used = state === "used", pad = 0.012, t = used ? 0.011 : 0.007, r = 0.014;
+      const used = state !== "free", pad = 0.012, t = used ? 0.011 : 0.007, r = 0.014;
       const w = n.item.w / 100 + pad * 2, h = n.item.h / 100 + pad * 2;
       const frame = rounded(w, h, r) as THREE.Shape;
       frame.holes.push(rounded(w - t * 2, h - t * 2, r - t, new THREE.Path()));
       const parts: [THREE.Shape, number][] = [[frame, used ? 1 : 0.45]];
       if (used) parts.push([rounded(w - t * 2, h - t * 2, r - t) as THREE.Shape, 0.55]);
       for (const [shape, opacity] of parts) {
-        const m = new THREE.Mesh(new THREE.ShapeGeometry(shape, 6), new THREE.MeshBasicMaterial({ color: used ? USED : 0xffffff, transparent: true, opacity, depthWrite: false, toneMapped: false }));
+        const m = new THREE.Mesh(new THREE.ShapeGeometry(shape, 6), new THREE.MeshBasicMaterial({ color: state === "slow" ? SLOW : used ? USED : 0xffffff, transparent: true, opacity, depthWrite: false, toneMapped: false }));
         m.position.z = n.top + 0.002;
         m.renderOrder = 2;
         n.group.add(m);
@@ -332,6 +335,47 @@ export function createBoardScene(
       else if (k > 0) { mat.emissive.copy(hot); mat.emissiveIntensity = 0.06 + 0.42 * k; }
       else { mat.emissive.copy(was.color); mat.emissiveIntensity = was.i; }
     }
+  }
+
+  // ---------- upgrade preview ----------
+  // The new part as a see-through outline in its slot, in the highlight's color: a stick standing up, a drive lying
+  // flat, a card standing in its slot. Ports get only the frame, since what plugs in sits elsewhere in the case.
+  let planMarks: THREE.Object3D[] = [], planKey = "";
+  const ghostHeight: Partial<Record<BoardItem["kind"], number>> = { dimm: 0.31, m2: 0.014, pcie: 0.12 };
+  function setPlan(ids: string[] | null) {
+    const key = ids?.join("|") ?? "";
+    if (key === planKey) return;
+    planKey = key;
+    for (const o of planMarks) {
+      o.removeFromParent();
+      if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); }
+    }
+    planMarks = [];
+    for (const n of nodes) {
+      if (!ids?.includes(n.item.id)) continue;
+      const w = n.item.w / 100, h = n.item.h / 100, pad = 0.012, t = 0.009, r = 0.014;
+      const frame = rounded(w + pad * 2, h + pad * 2, r) as THREE.Shape;
+      frame.holes.push(rounded(w + pad * 2 - t * 2, h + pad * 2 - t * 2, r - t, new THREE.Path()));
+      const ring = new THREE.Mesh(new THREE.ShapeGeometry(frame, 6), new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }));
+      ring.position.z = n.top + 0.003;
+      ring.renderOrder = 3;
+      n.group.add(ring);
+      planMarks.push(ring);
+      const tall = ghostHeight[n.item.kind];
+      if (!tall) continue;
+      // A card stands as a thin board along its slot; a stick and a drive keep their slot's footprint.
+      const depth = n.item.kind === "pcie" ? Math.min(h, 0.05) : h;
+      const box = new THREE.BoxGeometry(w, depth, tall);
+      const body = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.14, depthWrite: false, toneMapped: false }));
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({ color: accent, transparent: true, opacity: 0.75, toneMapped: false }));
+      for (const o of [body, edges]) {
+        o.position.z = n.top + 0.004 + tall / 2;
+        o.renderOrder = 3;
+        n.group.add(o);
+        planMarks.push(o);
+      }
+    }
+    invalidate();
   }
 
   // ---------- hover ----------
@@ -936,6 +980,7 @@ export function createBoardScene(
     hover,
     setUsage,
     setHeat,
+    setPlan,
     setCables,
     hoverCable,
     focusCable,

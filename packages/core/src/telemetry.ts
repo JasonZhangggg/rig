@@ -3,6 +3,7 @@
 // all three places at once. The helper writes JSON with camelCase names.
 
 import type { SecurityFacts } from "./safety";
+import type { PciLink } from "./model";
 
 export type PCKind = "tower" | "laptop";
 
@@ -17,7 +18,7 @@ export interface Inventory {
     os: { name: string; version: string; build: string };
   };
   cpu: { name: string; cores: number; threads: number; maxClockMhz?: number };
-  gpus: { name: string; vendor: "nvidia" | "amd" | "intel" | "other"; /** PCI subsystem vendor and id ("1da2", "e445"): the card's maker and its exact model. Missing from older helpers. */ subsysVendor?: string; subsysId?: string; vramMb?: number; driverVersion?: string; driverDate?: string; integrated: boolean }[];
+  gpus: { name: string; vendor: "nvidia" | "amd" | "intel" | "other"; /** PCI subsystem vendor and id ("1da2", "e445"): the card's maker and its exact model. Missing from older helpers. */ subsysVendor?: string; subsysId?: string; vramMb?: number; driverVersion?: string; driverDate?: string; integrated: boolean; /** Its PCI Express link. Missing from older helpers and where Windows doesn't say. */ link?: PciLink }[];
   board: { manufacturer: string; product: string; biosVersion: string; biosDate?: string };
   memory: {
     totalMb: number; slotsTotal?: number;

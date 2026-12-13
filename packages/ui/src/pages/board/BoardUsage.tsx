@@ -1,23 +1,27 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { manualPageFor, type BoardItem, type HeatSpot, type SlotUse, type UsageGroup } from "@rig/core";
+import { manualPageFor, planKinds, planUpgrade, rearPanel, specLine, sharesOf, type BoardCheck, type BoardItem, type BoardShape, type HeatSpot, type PlanKind, type RearPortUse, type SlotUse, type UsageGroup } from "@rig/core";
 import { reducedMotion } from "../../appearance";
 import { Close } from "../../components/common";
 import { useManuals } from "../../manuals/useManuals";
 import { openManual } from "../../manuals/viewerState";
-import { useActions, useData, useStillPC, useTemp } from "../../state";
+import { useActions, useApp, useData, useStillPC, useTemp } from "../../state";
 import { askAboutSlot, boardStage, useBoardFocused, useBoardPointed, useBoardShape } from "./boardStage";
-import { describe, useBoardHeat, useUsage } from "./BoardView";
+import { describe, useBoardChecks, useBoardHeat, useUsage } from "./BoardView";
 import { heatLevel } from "../../heat";
 import { useTip, type TipContent } from "../../components/Tip";
 
 const stateName: Record<SlotUse["state"], string> = { used: "in use", free: "free", unknown: "Rig can't see it" };
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 
-/** A slot's card: its name, then what's in it, or whether it's free. */
-function slotTip(s: SlotUse, bySlot: boolean): TipContent {
-  if (!bySlot) return { title: s.label, note: "Rig can't tell which of these is in use" };
-  if (s.state === "used" && s.what) return { title: s.label, rows: [{ name: "In use", value: s.what }] };
-  return { title: s.label, note: cap(stateName[s.state]) };
+/** A slot's card: its name, then what's in it, or whether it's free, then how fast it's wired and what it shares. */
+function slotTip(s: SlotUse, bySlot: boolean, board: BoardShape): TipContent {
+  const item = board.items.find((i) => i.id === s.id);
+  const speed = item && specLine(item);
+  const shared = item ? sharesOf(item, board).map((x) => x.says).join(" ") : "";
+  const rows = speed ? [{ name: "Speed", value: speed }] : [];
+  if (!bySlot) return { title: s.label, rows, note: shared ? `Rig can't tell which of these is in use. ${shared}` : "Rig can't tell which of these is in use" };
+  if (s.state === "used" && s.what) return { title: s.label, rows: [{ name: "In use", value: s.what }, ...rows], note: shared || undefined };
+  return { title: s.label, rows, note: shared ? `${cap(stateName[s.state])}. ${shared}` : cap(stateName[s.state]) };
 }
 
 /** What a header on the board is for, in a word, before the code printed beside it ("Front USB (JUSB3)"). */
@@ -36,9 +40,11 @@ function whereFrom(from: string) {
  * One kind of slot, port or plug as a row that folds: its name and count with the slots under it always in view, and
  * the sentence about them on opening. Shared by the board's Slots tab and the graphics card's Ports tab.
  */
-export function Fold({ id, title, count, open, onToggle, lit, onEnter, onLeave, cells, children }: {
+export function Fold({ id, title, count, open, onToggle, lit, onEnter, onLeave, cells, checks, children }: {
   id: string; title: string; count?: ReactNode; open?: boolean; onToggle?: () => void; lit?: boolean;
-  onEnter?: () => void; onLeave?: () => void; cells?: ReactNode; children?: ReactNode;
+  onEnter?: () => void; onLeave?: () => void; cells?: ReactNode;
+  /** What's worth knowing about these slots, always in view under the cells, folded or not. */
+  checks?: ReactNode; children?: ReactNode;
 }) {
   // A group with nothing more to say is a plain heading: no button, no chevron.
   if (!children) {
@@ -46,6 +52,7 @@ export function Fold({ id, title, count, open, onToggle, lit, onEnter, onLeave, 
       <li id={id} className={`bu-group${lit ? " is-lit" : ""}`} onPointerEnter={onEnter} onPointerLeave={onLeave}>
         <div className="bu-head"><h3 className="bu-h">{title}</h3>{count}</div>
         {cells}
+        {checks}
       </li>
     );
   }
@@ -58,6 +65,7 @@ export function Fold({ id, title, count, open, onToggle, lit, onEnter, onLeave, 
         <svg className="bu-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </div>
       {cells}
+      {checks}
       <div id={`${id}-more`} className="bu-more" hidden={!open}>{children}</div>
     </li>
   );
@@ -77,6 +85,7 @@ export function BoardUsage() {
   const board = useBoardShape();
   const groups = useUsage(board);
   const heat = useBoardHeat(board);
+  const checks = useBoardChecks(board);
   const pointed = useBoardPointed();
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   useEffect(() => boardStage.onPick((sid) => {
@@ -90,20 +99,22 @@ export function BoardUsage() {
     <div className="bu">
       <ul className="bu-groups" aria-label="Slots and headers">
         {heat.length > 0 && <Heat heat={heat} pointed={pointed} />}
-        {groups.map((g, i) => <Group key={g.key} g={g} items={board.items} pointed={pointed} open={toggled[g.key] ?? i < 2} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? i < 2) }))} />)}
+        {groups.map((g, i) => <Group key={g.key} g={g} board={board} checks={checks.filter((c) => c.group === g.key)} pointed={pointed} open={toggled[g.key] ?? i < 2} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? i < 2) }))} />)}
+        <RearGroup board={board} pointed={pointed} toggled={toggled.rear} onToggle={(open) => setToggled((t) => ({ ...t, rear: open }))} />
       </ul>
-      <p className="bu-legend faint" aria-hidden="true"><i className="is-used" />In use<i className="is-free" />Free<i className="is-unknown" />Rig can't see</p>
+      <UpgradePlan board={board} groups={groups} />
+      <p className="bu-legend faint" aria-hidden="true"><i className="is-used" />In use<i className="is-free" />Free<i className="is-unknown" />Rig can't see{checks.some((c) => c.items.length) && <><i className="is-slow" />Below full speed</>}</p>
       <p className="faint bu-from">Windows doesn't always say which slot a part is in. {whereFrom(board.layoutFrom)}</p>
     </div>
   );
 }
 
-function Group({ g, items: all, pointed, open, onToggle }: { g: UsageGroup; items: readonly BoardItem[]; pointed: string | null; open: boolean; onToggle: () => void }) {
+function Group({ g, board, checks, pointed, open, onToggle }: { g: UsageGroup; board: BoardShape; checks: BoardCheck[]; pointed: string | null; open: boolean; onToggle: () => void }) {
   const ids = g.slots.map((s) => s.id);
   const t = useTip();
   const focused = useBoardFocused();
   const picked = g.slots.find((s) => s.id === focused);
-  const pickedItem = picked && all.find((i) => i.id === picked.id);
+  const pickedItem = picked && board.items.find((i) => i.id === picked.id);
   const lit = pointed != null && ids.includes(pointed);
   const items = g.bySlot ? g.slots.filter((s) => s.state === "used" && s.what && g.key !== "power") : [];
   const count = g.used !== undefined && g.total !== undefined
@@ -116,9 +127,9 @@ function Group({ g, items: all, pointed, open, onToggle }: { g: UsageGroup; item
       cells={g.slots.length > 0 && (
         <div className="bu-cells">
           {g.slots.map((s) => {
-            const tip = t.on(slotTip(s, !!g.bySlot));
+            const tip = t.on(slotTip(s, !!g.bySlot, board));
             return (
-              <button key={s.id} type="button" className={`bu-cell is-${g.bySlot ? s.state : "unknown"}${pointed === s.id ? " is-lit" : ""}`}
+              <button key={s.id} type="button" className={`bu-cell is-${g.bySlot ? s.state : "unknown"}${s.state === "used" && checks.some((c) => c.items.includes(s.id)) ? " is-slow" : ""}${pointed === s.id ? " is-lit" : ""}`}
                 aria-label={`${s.label}${s.name && s.name !== s.label ? ` (${s.name})` : ""}: ${g.bySlot ? stateName[s.state] : "Rig can't tell which"}${s.what ? `, ${s.what}` : ""}. Show on the board`}
                 onPointerEnter={(e) => { boardStage.hover([s.id]); tip.onPointerEnter(e); }} onPointerLeave={(e) => { boardStage.hover(ids); tip.onPointerLeave(e); }}
                 onPointerDown={tip.onPointerDown}
@@ -131,6 +142,15 @@ function Group({ g, items: all, pointed, open, onToggle }: { g: UsageGroup; item
           {t.node}
           {pickedItem && <SlotCard key={pickedItem.id} item={pickedItem} use={picked} />}
         </div>
+      )}
+      checks={checks.length > 0 && (
+        <ul className="bu-checks">
+          {checks.map((c) => (
+            <li key={c.key} onPointerEnter={() => boardStage.hover(c.items)} onPointerLeave={() => boardStage.hover(ids)}>
+              <b>{c.title}.</b> {c.says}
+            </li>
+          ))}
+        </ul>
       )}>
       {items.length > 0 && <ul className="bu-items">{items.map((s) => <li key={s.id}><b>{s.name}</b><span>{s.what}</span></li>)}</ul>}
       {g.drives?.length ? <ul className="bu-items is-plain">{g.drives.map((d, i) => <li key={i}><span>{d}</span></li>)}</ul> : null}
@@ -214,5 +234,88 @@ function Heat({ heat, pointed }: { heat: HeatSpot[]; pointed: string | null }) {
           {t.node}
         </div>
       } />
+  );
+}
+
+/**
+ * Where a new part would go: a row of the kinds the board has room to show, and on picking one, its outline in the
+ * slot on the board with a sentence on why there. Picking it again, or leaving the tab, takes the outline away.
+ */
+function UpgradePlan({ board, groups }: { board: BoardShape; groups: UsageGroup[] }) {
+  const [kind, setKind] = useState<PlanKind | null>(null);
+  const plans = planKinds.flatMap((k) => { const plan = planUpgrade(board, groups, k.kind); return plan ? [{ ...k, plan }] : []; });
+  const on = plans.find((p) => p.kind === kind)?.plan ?? null;
+  const key = on?.items.join("|") ?? "";
+  useEffect(() => {
+    const ids = key ? key.split("|") : null;
+    boardStage.plan(ids);
+    // One slot: the board turns to it. Two or more: they glow where they are, so the board stays as it was.
+    if (ids?.length === 1) boardStage.focus(ids[0]);
+    else boardStage.hover(ids ?? []);
+  }, [key]);
+  useEffect(() => () => { boardStage.plan(null); }, []);
+  if (!plans.length) return null;
+  return (
+    <section className="bu-plan" aria-labelledby="bu-plan-h">
+      <div className="bu-head">
+        <h3 id="bu-plan-h" className="bu-h">Where an upgrade goes</h3>
+        <div className="seg" role="group" aria-labelledby="bu-plan-h">
+          {plans.map((p) => (
+            <button key={p.kind} type="button" aria-pressed={kind === p.kind}
+              onClick={() => { if (kind === p.kind) boardStage.reset(); setKind(kind === p.kind ? null : p.kind); }}>{p.label}</button>
+          ))}
+        </div>
+      </div>
+      <p className="bu-plan-says" aria-live="polite">
+        {on ? <><b>{on.title}.</b> {on.says}{on.check && <span className="bu-plan-check"> {on.check}</span>}</> : <span className="faint">Pick a part to see its slot on the board.</span>}
+      </p>
+    </section>
+  );
+}
+
+const portTitle = (p: RearPortUse) => (p.count ? `${p.name} ×${p.count}` : p.name);
+function portTip(p: RearPortUse): TipContent {
+  const rows = p.screens.map((name) => ({ name: "Screen", value: name }));
+  return { title: portTitle(p), rows, note: p.note };
+}
+
+/**
+ * The rear panel: its ports, with any screen on the board's own video out. It starts folded, unless a screen is on the
+ * board's video out while a graphics card is in, which it opens to say.
+ */
+function RearGroup({ board, pointed, toggled, onToggle }: { board: BoardShape; pointed: string | null; toggled?: boolean; onToggle: (open: boolean) => void }) {
+  const { pc } = useApp();
+  const t = useTip();
+  const panel = rearPanel(board, pc.displays, pc.board?.gpu);
+  if (!panel || (!panel.ports.length && !panel.check)) return null;
+  const open = toggled ?? !!panel.check;
+  const ids = [panel.id];
+  const count = panel.check
+    ? <span className="bu-count is-warm">{panel.screens.length === 1 ? "1 screen on it" : `${panel.screens.length} screens on it`}</span>
+    : panel.screens.length ? <span className="bu-count">{panel.screens.length === 1 ? "1 screen" : `${panel.screens.length} screens`}</span> : null;
+  return (
+    <Fold id="bu-rear" title="Back panel" count={count} open={open} onToggle={() => onToggle(!open)} lit={pointed === panel.id}
+      onEnter={() => boardStage.hover(ids)} onLeave={() => boardStage.hover([])}
+      cells={panel.ports.length > 0 && (
+        <div className="bu-cells">
+          {panel.ports.map((p) => {
+            const tip = t.on(portTip(p));
+            const used = p.screens.length > 0;
+            return (
+              <button key={p.name} type="button" className={`bu-cell is-${used ? "used" : p.plug ? "free" : "unknown"}${used && panel.check ? " is-slow" : ""}`}
+                aria-label={`${portTitle(p)}${used ? `: ${p.screens.join(", ")}` : ""}. Show on the board`}
+                onPointerEnter={tip.onPointerEnter} onPointerLeave={tip.onPointerLeave} onPointerDown={tip.onPointerDown}
+                onFocus={(e) => { boardStage.hover(ids); tip.onFocus(e); }} onBlur={() => { boardStage.hover([]); tip.onBlur(); }}
+                onClick={() => boardStage.focus(panel.id)}>
+                {portTitle(p)}
+              </button>
+            );
+          })}
+          {t.node}
+        </div>
+      )}>
+      {panel.check && <ul className="bu-checks"><li><b>{panel.check.title}.</b> {panel.check.says}</li></ul>}
+      <p className="bu-note">{panel.ports.length ? "Windows doesn't say what's in each USB port. The faster ones suit external drives and docks." : "Rig doesn't have a list of this board's rear ports yet."}</p>
+    </Fold>
   );
 }

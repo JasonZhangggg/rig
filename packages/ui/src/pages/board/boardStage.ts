@@ -14,16 +14,22 @@ let focused: string | null = null;
 let views = 0;
 // The cable guide's cables, kept here so a board view drawn again (a new size of window, a new look) draws them too.
 let cables: CableDraw[] | null = null;
+// The slots a planned upgrade goes in, kept for the same reason.
+let plan: string[] | null = null;
+// An item to turn to once the board view opens, from a link on a tab without the board (the BIOS tab's controls).
+let soon: string | null = null;
 const subs = new Set<() => void>();
 // Told when a click (not a drag) in the view picks what's under the pointer, so its row can come into view.
 const picks = new Set<(id: string) => void>();
 
 export const boardStage = {
   attach(s: BoardScene | null) {
-    view = s;
-    s?.setCables(cables);
+    view = s; s?.setCables(cables); s?.setPlan(plan);
     if (s && focused) s.highlight({ id: focused });
+    if (s && soon) { s.highlight({ id: soon }); soon = null; }
   },
+  /** Zooms to one item now if the board is on screen, else as soon as it opens. */
+  focusOnOpen(id: string) { if (view) view.highlight({ id }); else soon = id; },
   /** Lights items without moving the camera. */
   hover(ids: string[]) { view?.hover(ids); },
   /** Zooms to one item, with its pin map when it has named pins, now or as soon as the board is drawn. */
@@ -47,6 +53,8 @@ export const boardStage = {
   /** Draws the cable guide on the board, or takes it away with null. */
   cables(list: CableDraw[] | null) { cables = list; view?.setCables(list); },
   hoverCable(id: string | null) { view?.hoverCable(id); },
+  /** Draws a new part's outline in the slots it would go in, or takes it away with null. */
+  plan(ids: string[] | null) { plan = ids; view?.setPlan(ids); },
   focusCable(id: string) { view?.focusCable(id); },
   /** The board view says what the pointer is over. */
   pointed(id: string | null) {
