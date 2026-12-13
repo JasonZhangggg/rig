@@ -52,9 +52,11 @@ describe("fanCurve", () => {
   it("calls a fan that slows or peaks in the middle anything but flat, and names the peak", () => {
     const falling = fanCurve(curveOf({ 45: 1400, 55: 1100, 65: 800 }))!;
     expect(falling.flat).toBe(false);
-    expect(falling.top).toEqual(falling.from);
+    expect(falling.peak).toBeUndefined();
     const hump = fanCurve(curveOf({ 45: 900, 55: 1500, 65: 900 }))!;
     expect(hump.flat).toBe(false);
-    expect(hump.top).toEqual({ temp: 57.5, rpm: 1500 });
+    expect(hump.peak).toEqual({ temp: 57.5, rpm: 1500 });
+    // A fan that speeds up and then holds has no peak: its top is where it ends.
+    expect(fanCurve(curveOf({ 45: 900, 55: 1215, 65: 1215 }))!.peak).toBeUndefined();
   });
 });

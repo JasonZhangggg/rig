@@ -52,7 +52,7 @@ function Curve({ curve }: { curve: FanCurve }) {
   const x = (t: number) => pad + ((t - t0) / Math.max(1, t1 - t0)) * (W - pad * 2);
   const y = (r: number) => H - pad - ((r - (hi - span)) / span) * (H - pad * 2);
   const line = steps.map((s) => `${x(s.temp).toFixed(1)},${y(s.rpm).toFixed(1)}`).join(" ");
-  const top = curve.top !== from && curve.top !== to ? curve.top : undefined;
+  const top = curve.peak;
   const says = curve.flat
     ? `The fastest fan on the board held near ${rpm(Math.round((from.rpm + to.rpm) / 2))} whatever the processor's heat over the last day.`
     : `The fastest fan on the board ran near ${rpm(from.rpm)} with the processor at ${temp(from.temp)}${top ? `, up to ${rpm(top.rpm)} at ${temp(top.temp)}` : ""}, and ${rpm(to.rpm)} at ${temp(to.temp)}.`;

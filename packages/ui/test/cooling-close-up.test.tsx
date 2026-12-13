@@ -60,6 +60,8 @@ describe("The fans page", { timeout: 15000 }, () => {
     // The card's fans pass 1,880 rpm in a game; the board's never come near, so a figure that high came from the card.
     const rpms = says.textContent!.match(/[\d,]+(?= rpm)/g)!.map((n) => Number(n.replace(/,/g, "")));
     expect(Math.max(...rpms)).toBeLessThan(1800);
+    // A speed named twice, "up to 1,215 rpm at 53°C, and 1,215 rpm at 58°C", says nothing the first didn't.
+    expect(new Set(rpms).size).toBe(rpms.length);
   });
 
   // A laptop's board is a typical one, so its headers are a guess and no fan is put on one.

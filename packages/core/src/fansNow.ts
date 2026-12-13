@@ -40,8 +40,8 @@ export interface FanCurve {
   /** The coolest and hottest steps, in °C; the page converts them. */
   from: { temp: number; rpm: number };
   to: { temp: number; rpm: number };
-  /** The fastest step, which is `from` when the fan slows as it warms and sits between the ends when it peaks in the middle. */
-  top: { temp: number; rpm: number };
+  /** A step between the ends clearly faster than both, when the fan peaks in the middle and slows again. */
+  peak?: { temp: number; rpm: number };
   /** The fan barely changes with heat: every step within 100 rpm or a tenth of the slowest. */
   flat: boolean;
 }
@@ -64,6 +64,9 @@ export function fanCurve(points: readonly HistoryPoint[]): FanCurve | undefined 
   if (steps.length < 3) return undefined;
   const rpms = steps.map((s) => s.rpm);
   const lo = Math.min(...rpms), hi = Math.max(...rpms);
+  const from = steps[0], to = steps[steps.length - 1];
+  const clear = Math.max(100, lo * 0.1);
   const top = steps.find((s) => s.rpm === hi)!;
-  return { steps, from: steps[0], to: steps[steps.length - 1], top, flat: hi - lo < Math.max(100, lo * 0.1) };
+  const peak = top.rpm - Math.max(from.rpm, to.rpm) >= clear ? top : undefined;
+  return { steps, from, to, ...(peak ? { peak } : {}), flat: hi - lo < clear };
 }
