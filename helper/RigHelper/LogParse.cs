@@ -176,6 +176,14 @@ public static class LogParse
     /// An event log query from fixed parts: providers, ids and levels as given, and the window in UTC.
     public static string XPath(IReadOnlyList<string>? providers, IReadOnlyList<int>? ids, IReadOnlyList<int>? levels, DateTime fromUtc, DateTime toUtc)
     {
+        string filter = Filter(providers, ids, levels);
+        string window = $"TimeCreated[@SystemTime>='{fromUtc:yyyy-MM-ddTHH:mm:ss.fffZ}' and @SystemTime<='{toUtc:yyyy-MM-ddTHH:mm:ss.fffZ}']";
+        return $"*[System[{(filter.Length > 0 ? filter + " and " : "")}{window}]]";
+    }
+
+    /// The inside of an event log query's System[...] for providers, ids and levels, with no time. Empty when none are given.
+    public static string Filter(IReadOnlyList<string>? providers, IReadOnlyList<int>? ids, IReadOnlyList<int>? levels)
+    {
         var parts = new List<string>();
         if (providers is { Count: > 0 })
         {
@@ -184,8 +192,7 @@ public static class LogParse
         }
         if (ids is { Count: > 0 }) parts.Add($"({string.Join(" or ", ids.Select(i => $"EventID={i.ToString(CultureInfo.InvariantCulture)}"))})");
         if (levels is { Count: > 0 }) parts.Add($"({string.Join(" or ", levels.Select(l => $"Level={l.ToString(CultureInfo.InvariantCulture)}"))})");
-        parts.Add($"TimeCreated[@SystemTime>='{fromUtc:yyyy-MM-ddTHH:mm:ss.fffZ}' and @SystemTime<='{toUtc:yyyy-MM-ddTHH:mm:ss.fffZ}']");
-        return $"*[System[{string.Join(" and ", parts)}]]";
+        return string.Join(" and ", parts);
     }
 
     /// Adds items to an array while the answer stays under `budget` characters; returns how many were left out.
