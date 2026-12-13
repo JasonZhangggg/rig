@@ -90,6 +90,27 @@
 .bu-items b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .bu-items span { color: var(--text-2); }
 .bu-note { margin: 0; color: var(--text-3); font-size: 13px; line-height: 1.4; }
+/* Drives: one row each, its name, its size, and the slot quietly at the end. The swatch is the legend's In use. */
+.bu-drives { display: grid; gap: 6px; }
+.bu-drive-list { display: grid; margin: 0 -8px; padding: 0; list-style: none; }
+.bu-drive {
+  display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 36px; padding: 8px; border: 0; border-radius: var(--r-sm);
+  background: transparent; color: var(--text); font: inherit; font-size: 14px; line-height: 1.3; text-align: left; cursor: pointer;
+  transition: background-color 120ms var(--ease-out);
+}
+.bu-drive::before { content: ""; flex: none; align-self: center; width: 10px; height: 8px; border-radius: 2px; background: var(--in-use); }
+.bu-drive-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.bu-drive-size { flex: none; color: var(--text-2); font-size: 13px; }
+.bu-drive-slot { flex: none; margin-left: auto; color: var(--text-3); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
+.bu-drive.is-lit, .bu-drive.is-picked, .bu-drive:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.bu-drive.is-static { cursor: default; }
+@media (hover: hover) and (pointer: fine) { button.bu-drive:hover { background-color: var(--sel); } }
+.bu-drive-list .bu-slot { margin: 4px 8px 6px; }
+/* Free M.2 slots after the drives, on one quiet line. */
+.bu-free { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--text-3); font-size: 13px; }
+.bu-free > span { margin-right: 2px; }
+.bu-slot.is-brief { padding: 10px 12px; }
+.bu-slot.is-brief .bu-slot-close { align-self: center; margin: 0 -6px 0 0; }
 /* Where an upgrade goes: one quiet row under the slots, a line under it once a part is picked. */
 .bu-plan { position: relative; display: grid; gap: 6px; margin: 0 -12px; padding: 14px 12px; }
 .bu-plan::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; border-top: 1px solid var(--line); }
@@ -202,6 +223,7 @@
   .board-stage, .board-stage canvas { touch-action: pan-y !important; }
   .bu-cells { gap: 8px; }
   .bu-cell { min-height: 36px; }
+  .bu-drive { min-height: 44px; }
 }
 
 /* The slot or header picked on the board: a card under its group's cells, with its manual page and a box to ask about it. */

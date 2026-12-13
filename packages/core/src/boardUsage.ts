@@ -32,8 +32,20 @@ export interface UsageGroup {
   note: string;
   /** False when Windows can say how many are in use but not which ones, so the list shows a count, not slot by slot. */
   bySlot: boolean;
-  /** What's plugged in when it can't be shown slot by slot (SATA drives), one line each. */
-  drives?: string[];
+  /** The drives in an M.2 or SATA group, one row each, so the list names each drive once. */
+  drives?: DriveRow[];
+}
+
+/** One drive in the M.2 or SATA group. */
+export interface DriveRow {
+  /** Its name as people read it: "Samsung SSD 990 PRO 2TB", or "NVMe SSD" for a drive that gives Windows a serial-like string. */
+  name: string;
+  /** "960 GB", "2 TB". */
+  size: string;
+  /** The printed name of the slot Rig shows it in ("M2_1"). None for a SATA drive, whose port Windows doesn't say. */
+  slot?: string;
+  /** The board item to light for it, when Rig shows it in one. */
+  id?: string;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -118,25 +130,36 @@ export function boardUsage(board: BoardShape, facts: BoardFacts, fanRpm: Record<
     const slots = m2.map((it) => { const d = inSlot.get(it.id); return d ? slot(it, "used", `${d.model}, ${size(d.sizeGb)}`) : slot(it, "free"); });
     const extra = nvme.filter((d) => ![...inSlot.values()].includes(d));
     const n = nvme.length, t = m2.length;
+    const drives: DriveRow[] = [
+      ...m2.flatMap((it) => { const d = inSlot.get(it.id); return d ? [{ name: d.model, size: size(d.sizeGb), slot: it.name, id: it.id }] : []; }),
+      ...extra.map((d) => ({ name: d.model, size: size(d.sizeGb) })),
+    ];
     out.push({
-      key: "m2", title: "M.2 drives", slots, used: inSlot.size, total: t || undefined, bySlot: true,
+      key: "m2", title: "M.2 drives", slots, used: inSlot.size, total: t || undefined, bySlot: true, drives,
+      // The rows name each drive and its slot, so the note only says what they can't: which slot is a guess, and a drive past the slots.
       note: n === 0 ? "No NVMe drives."
         : [
           n > 1 && t > 1 ? "Windows doesn't say which slot each drive is in, so they're shown in the slots boards fill first, the drive Windows runs from in the first." : "",
-          extra.length ? `${extra.map((d) => `${d.model} (${size(d.sizeGb)})`).join(", ")} ${extra.length === 1 ? "is" : "are"} past the board's slots, most likely in an adapter card.` : "",
-        ].filter(Boolean).join(" ") || `${plural(n, "NVMe drive")}.`,
+          extra.length ? `${extra.map((d) => d.model).join(" and ")} ${extra.length === 1 ? "is" : "are"} past the board's slots, most likely in an adapter card.` : "",
+        ].filter(Boolean).join(" "),
     });
   }
 
-  // SATA: SSDs and hard drives that aren't NVMe or on a USB cable. Windows doesn't say which port, so this is a count with each drive named.
+  // SATA: every drive inside that isn't NVMe. Windows doesn't say which port, so this is a count with each drive named.
+  // A drive Windows didn't say the kind of is listed here too: inside the case and not NVMe, it's almost always on a SATA port.
   const sata = byKind(board, "sata");
-  const sataDrives = inside.filter((d) => d.media === "ssd" || d.media === "hdd");
+  const sataDrives = inside.filter((d) => d.media !== "nvme");
   if (sata.length || sataDrives.length) {
     const ports = sata.reduce((n, s) => n + portsOf(s), 0);
+    const unsure = sataDrives.filter((d) => d.media === "unknown");
     out.push({
       key: "sata", title: "SATA ports", slots: sata.map((s) => slot(s, sataDrives.length ? "used" : "free")), used: sataDrives.length, total: ports || undefined, bySlot: false,
-      drives: sataDrives.map((d) => `${d.model}, ${size(d.sizeGb)}`),
-      note: sataDrives.length ? "Windows doesn't say which port each drive is on." : "No SATA drives.",
+      drives: sataDrives.map((d) => ({ name: d.model, size: size(d.sizeGb) })),
+      note: !sataDrives.length ? "No SATA drives."
+        : [
+          sataDrives.length > 1 ? "Windows doesn't say which port each drive is on." : "Windows doesn't say which port it's on.",
+          unsure.length ? `It didn't say how ${unsure.map((d) => d.model).join(" and ")} ${unsure.length === 1 ? "connects" : "connect"}, so Rig lists ${unsure.length === 1 ? "it" : "them"} here.` : "",
+        ].filter(Boolean).join(" "),
     });
   }
 
@@ -177,7 +200,8 @@ export function boardUsage(board: BoardShape, facts: BoardFacts, fanRpm: Record<
     out.push({ key: "headers", title: "Front panel, USB, audio and lighting", slots: blind.map((b) => slot(b, "unknown")), bySlot: true, note: "Windows can't see what's plugged into these. Point at one for its pins." });
   }
 
-  if (typical) for (const g of out) g.note = `${g.note} The slots are a typical board's until Rig reads your board's layout.`.trim();
+  // The drive groups name no position, and the list's own footer already says the drawing is a typical board's.
+  if (typical) for (const g of out) if (g.key !== "m2" && g.key !== "sata") g.note = `${g.note} The slots are a typical board's until Rig reads your board's layout.`.trim();
   return out;
 }
 

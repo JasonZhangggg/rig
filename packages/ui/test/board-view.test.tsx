@@ -57,7 +57,10 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => closeManual()); cleanup(); vi.unstubAllGlobals(); });
 
-type Inv = { board: { manufacturer: string; product: string; biosDate?: string }; memory: { modules: { speedMhz?: number; slot?: string }[] }; displays: { gpu?: string }[] };
+type Inv = {
+  board: { manufacturer: string; product: string; biosDate?: string }; memory: { modules: { speedMhz?: number; slot?: string }[] }; displays: { gpu?: string }[];
+  disks: { model: string; sizeGb: number; media: string; number?: number }[]; volumes: { letter: string; label?: string; sizeGb: number; freeGb: number; disk?: number }[];
+};
 type DemoPCs = { pcs: Record<string, { inv: Inv }> };
 
 /**
@@ -108,7 +111,7 @@ describe("The motherboard on My PC", () => {
   it("shows the NVMe drive in the board's first M.2 slot, and says it can't see the front panel", async () => {
     await openBoard();
     expect(within(group("M.2 drives")).getByText("1 of 3 in use")).toBeTruthy();
-    expect(within(group("M.2 drives")).getByRole("button", { name: /^M\.2 slot \(processor, fastest\) \(M2_1\): in use, Samsung SSD 990 PRO 2TB/ })).toBeTruthy();
+    expect(within(group("M.2 drives")).getByRole("button", { name: "Samsung SSD 990 PRO 2TB, 2 TB, in M2_1. Show on the board" })).toBeTruthy();
     expect(within(group("M.2 drives")).getByRole("button", { name: /\(M2_2\): free/ })).toBeTruthy();
     // The headers say what each is for before the code printed on the board, and that Windows can't see into them.
     const headers = within(group("Front panel, USB, audio and lighting"));
@@ -117,6 +120,62 @@ describe("The motherboard on My PC", () => {
     // Where the positions came from, in plain words, not a note about how they were made.
     expect(screen.getByText(/Positions on the drawing are close, not exact\./)).toBeTruthy();
     expect(screen.queryByText(/Placed by hand|traced/)).toBeNull();
+  });
+
+  it("lists each M.2 drive as one row, its name, size and slot once, with the free slots after it", async () => {
+    await openBoard();
+    const m2 = group("M.2 drives");
+    const row = within(m2).getByRole("button", { name: /^Samsung SSD 990 PRO 2TB/ });
+    expect([...row.children].map((c) => c.textContent)).toEqual(["Samsung SSD 990 PRO 2TB", "2 TB", "M2_1"]);
+    // Nothing under the row says it again: the slot's name shows once, the drive's once, and there's no fold with a note.
+    expect(m2.textContent!.match(/M2_1/g)).toHaveLength(1);
+    expect(m2.textContent!.match(/Samsung SSD 990 PRO 2TB/g)).toHaveLength(1);
+    expect(within(m2).queryByRole("button", { name: "M.2 drives" })).toBeNull();
+    expect(m2.querySelector(".bu-free")?.textContent).toBe("Free slotsM2_2M2_3");
+    // The hard drive is in the SATA group, with its size.
+    const sata = within(group("SATA ports")).getByRole("button", { name: /^ST4000DM004-2U9104/ });
+    expect([...sata.children].map((c) => c.textContent)).toEqual(["ST4000DM004-2U9104", "4 TB"]);
+  });
+
+  it("lights a drive's slot on the board while its row is pointed at, and zooms in on a click with a box to ask about it", async () => {
+    await openBoard();
+    const m2 = group("M.2 drives");
+    const row = within(m2).getByRole("button", { name: /^Samsung SSD 990 PRO 2TB/ });
+    fireEvent.pointerEnter(row, { pointerType: "mouse" });
+    expect(board.calls.at(-1)).toEqual(["hover", ["m2-1"]]);
+    // Its card says how the slot is wired, not the drive the row already names.
+    expect(document.querySelector(".tip")!.textContent).toBe("M.2 slot (processor, fastest)SpeedPCIe 4.0 x4, from the processor");
+    fireEvent.pointerLeave(row, { pointerType: "mouse" });
+    fireEvent.click(row);
+    expect(board.calls.at(-1)).toEqual(["highlight", { id: "m2-1" }]);
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    const ask = within(m2).getByRole("textbox", { name: "Ask about M2_1" });
+    expect(ask.getAttribute("placeholder")).toBe("Ask about this slot");
+    // The slot's name and the drive still show once each: the box under the row doesn't repeat them.
+    expect(m2.textContent!.match(/M2_1/g)).toHaveLength(1);
+    expect(within(m2).queryByText("Add the board's manual")).toBeNull();
+    fireEvent.click(row);
+    expect(board.calls.at(-1)?.[0]).toBe("reset");
+    await waitFor(() => expect(within(m2).queryByRole("textbox")).toBeNull());
+  });
+
+  it("shows both drives of a PC whose NVMe drive names itself with a serial and whose second drive doesn't say its kind", async () => {
+    await openBoard({ manufacturer: "ASRock", product: "H670M Pro RS" }, (inv) => {
+      inv.disks = [
+        { model: "0X331111900329A0SEA000050000001T00025000", sizeGb: 960, media: "nvme", number: 0 },
+        { model: "Samsung SSD 870 EVO 500GB", sizeGb: 500, media: "unknown", number: 1 },
+      ];
+      inv.volumes = [{ letter: "C:", sizeGb: 893, freeGb: 400, disk: 0 }, { letter: "D:", label: "New Volume", sizeGb: 465, freeGb: 465, disk: 1 }];
+    });
+    const m2 = group("M.2 drives");
+    expect(within(m2).getByText("1 of 1 in use")).toBeTruthy();
+    expect([...within(m2).getByRole("button", { name: /^NVMe SSD/ }).children].map((c) => c.textContent)).toEqual(["NVMe SSD", "960 GB", "M2_1"]);
+    expect(within(m2).queryByText(/NVMe drive\./)).toBeNull();
+    // Rig has no SATA ports on record for this board, so the row has nothing to light: it reads, it doesn't click.
+    const sata = group("SATA ports");
+    expect(sata.querySelector(".bu-drive")?.textContent).toBe("Samsung SSD 870 EVO 500GB500 GB");
+    expect(within(sata).queryByRole("button", { name: /Samsung/ })).toBeNull();
+    expect(document.body.textContent).not.toContain("0X3311");
   });
 
   it("says what's in a slot in a card, under the pointer or on Tab", async () => {
