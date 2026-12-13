@@ -43,7 +43,7 @@ export function describeChange(e: Pick<PCEvent, "t" | "source" | "id" | "message
     if (maker) return { t: e.t, type: "driver", graphics: true, what: `the ${maker} graphics driver` };
     return base ? { t: e.t, type: "driver", graphics: false, what: `a driver (${base})` } : null;
   }
-  if (/^msiinstaller$/i.test(e.source)) {
+  if (/^msiinstaller$/i.test(e.source) && e.id !== 1034) {
     const name = /^product:\s*(.+?)\s+--\s+installation completed successfully/i.exec(msg)?.[1] ?? /product name:\s*(.+?)\.\s+product version/i.exec(msg)?.[1];
     if (!name || (e.id === 1033 && /installation success or error status:\s*[1-9]/i.test(msg))) return null;
     return { t: e.t, type: "app", graphics: /nvidia|radeon|amd software|intel.*graphics/i.test(name), what: name.trim().slice(0, 60) };

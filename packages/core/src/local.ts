@@ -650,8 +650,8 @@ export class LocalClient implements RigClient {
     if (!(await this.isLocal(id))) return this.cloud?.events(id) ?? [];
     await this.readBackground();
     const fromWindows = await this.windowsEvents().catch((e) => { if (this.bg.events.length) return []; throw e; });
-    const { problems, power } = this.bg.cleanEvents();
-    return [...cleanEvents([...fromWindows, ...problems]), ...power].sort((a, b) => b.t - a.t);
+    const { problems, info } = this.bg.cleanEvents();
+    return [...cleanEvents([...fromWindows, ...problems]), ...info].sort((a, b) => b.t - a.t);
   }
 
   /**
