@@ -88,6 +88,12 @@
 .msg.error .body > p { color: var(--warn); }
 .msg-retry { display: flex; margin-top: -4px; }
 .msg-retry .btn { gap: 6px; }
+/* Before Rig has a step or a word: one quiet line, the same size and grey as its steps. */
+.thinking { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 5px 0; font-size: 13px; line-height: 1.45; animation: card-swap 200ms var(--ease-out); }
+/* How long Rig has been at it, once that's long enough to wonder about: figures that don't jostle as they count. */
+.activity-time { flex: none; margin-left: 2px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+/* The step going on stays a shade darker than the ones done, as it was in ink before it shimmered. */
+.activity-list li.now .shimmer, .activity.record summary .shimmer { --sh-base: var(--text-2); }
 .typing { display: inline-flex; gap: 4px; padding: 10px 0; }
 .typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); animation: rig-dot 1.2s infinite ease-in-out; }
 .typing i:nth-child(2) { animation-delay: .15s; }
