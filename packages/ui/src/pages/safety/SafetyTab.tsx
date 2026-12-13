@@ -10,6 +10,7 @@ import { useActions, useStillPC } from "../../state";
 import { ago } from "../games/words";
 import { Icon } from "../../components/common";
 import { askPath } from "../chat/starters";
+import { askAbout } from "../../askAbout";
 
 /** Each row's state for a screen reader, said before its title: the chip and grey line say the same on screen. */
 const markLabel: Record<SafetyState, string> = { ok: "Fine:", look: "Needs a look:", none: "Not read:", unknown: "Not read:" };
@@ -58,7 +59,7 @@ export const SafetyTab = memo(function SafetyTab() {
         </Rows>
         <div className="safety-foot">
           {one
-            ? <button type="button" className="btn primary sm" onClick={() => ask(one.ask, { fresh: true })}>Ask about {one.title.toLowerCase()}</button>
+            ? <button type="button" className="btn primary sm" onClick={() => ask(one.ask, { fresh: true, about: [askAbout.finding({ id: `safety:${one.id}`, title: one.title })] })}>Ask about {one.title.toLowerCase()}</button>
             : <button type="button" className="btn sm safety-ask" onClick={() => ask(`Is ${pc.name} safe and up to date? Look at its Windows updates, virus protection, firewall and backup.`, { fresh: true })}><Icon d={askPath} />Ask Rig about these</button>}
           <p className="faint">{sec ? "Rig only reads these. It never changes them by itself." : `Rig reads these with the rest of ${pc.name}'s settings, from the Rig app on it.`}</p>
         </div>
