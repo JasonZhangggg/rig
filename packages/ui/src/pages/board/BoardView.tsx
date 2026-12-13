@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { boardUsage, pinNumber, type BoardItem, type BoardShape, type PC, type SlotUse } from "@rig/core";
+import { boardChecks, boardHeat, boardUsage, pinNumber, type BoardCheck, type BoardItem, type BoardShape, type HeatSpot, type PC, type SlotUse } from "@rig/core";
 import type { BoardHover, BoardScene } from "../../boardScene";
 import { pinGroups } from "../../boardPins";
 import { LATE_MS, sceneIn } from "../../components/sceneIn";
 import { statusOf } from "../../appearance";
+import { heatLevel } from "../../heat";
 import { tableOf } from "../../themes";
-import { useApp, useAppearance } from "../../state";
+import { useApp, useAppearance, useTemp } from "../../state";
 import { boardStage, useBoardShape } from "./boardStage";
 
 /** Every slot's usage by item id, from the PC's live readings. */
@@ -19,6 +20,20 @@ export function useUsage(board: BoardShape) {
   }, [board, pc.board, pc.readings]);
 }
 
+/** Where the board runs warm now, from its own sensors: socket, power delivery, chipset. */
+export function useBoardHeat(board: BoardShape) {
+  const { pc } = useApp();
+  const cpuLimit = pc.parts?.cpu?.limit;
+  return useMemo(() => boardHeat(board, pc.readings ?? [], cpuLimit), [board, pc.readings, cpuLimit]);
+}
+
+/** Whether the board's parts run at full speed: memory at its kit's speed and on both channels, the graphics card on all its lanes. */
+export function useBoardChecks(board: BoardShape) {
+  const { pc } = useApp();
+  const cpu = pc.parts?.cpu?.name;
+  return useMemo(() => (pc.board ? boardChecks(board, pc.board, cpu) : []), [board, pc.board, cpu]);
+}
+
 const stateWords: Record<SlotUse["state"], string> = { used: "In use", free: "Free", unknown: "Windows can't see what's plugged in here" };
 /** Why Rig can't say, for the kinds where Windows sees part of the picture. */
 const unknownWords: Partial<Record<BoardItem["kind"], string>> = {
@@ -28,11 +43,16 @@ const unknownWords: Partial<Record<BoardItem["kind"], string>> = {
   power: "Optional. Windows can't tell if it's plugged in",
 };
 
-/** What the pointer is over, in a line or two: the item, what's in it, and the pin when it's on one. */
-export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC, "parts">, pin?: number) {
+/** What the pointer is over, in a line or two: the item, what's in it, how warm it runs, what's slowing it, and the pin when it's on one. */
+export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC, "parts">, pin?: number, heat: HeatSpot[] = [], checks: BoardCheck[] = [], fmt: (c: number) => string = (c) => `${c}°C`) {
   const lines: string[] = [];
+  const warm = heat.find((h) => h.items.includes(item.id));
   if (item.kind === "socket" && pc.parts?.cpu) lines.push(pc.parts.cpu.name);
   else if (use) lines.push(use.what ? use.what : use.state === "unknown" ? unknownWords[item.kind] ?? stateWords.unknown : stateWords[use.state]);
+  if (warm) lines.push(`${fmt(warm.temp)} now`);
+  // Only a slot in use carries a check's title: a free slot a check points at ("a second stick in B2") stays plainly free.
+  const check = use?.state === "used" ? checks.find((c) => c.items.includes(item.id)) : undefined;
+  if (check) lines.push(check.title);
   let pinLine: string | undefined;
   if (pin !== undefined && item.pins) {
     const n = pinNumber(item, pin);
@@ -52,6 +72,9 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
   const board = useBoardShape();
   const { pc } = useApp();
   const usage = useUsage(board);
+  const heat = useBoardHeat(board);
+  const checks = useBoardChecks(board);
+  const temp = useTemp();
   const host = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const at = useRef({ x: 0, y: 0 });
@@ -60,20 +83,28 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
   // The glow on a picked or pointed-at slot is the app's own highlight, so it follows Settings, Appearance.
   const look = useAppearance();
   const accent = useMemo(() => statusOf(look).good.solid, [look]);
+  const hot = useMemo(() => statusOf(look).hot.solid, [look]);
   const tones = useMemo(() => tableOf(look), [look]);
   const table = `${tones.top} ${tones.edge}`;
   const sceneRef = useRef<BoardScene | null>(null);
   // Only the first board drawn zooms in; one drawn again for a new look just appears.
   const introRef = useRef(intro);
   // Slots Rig can place get a mark on the board: filled when in use, an outline when free.
+  // A slot in use that runs below full speed is marked in heat's orange, so it stands out without a word on the board.
   const marks = useMemo(() => {
-    const m: Record<string, "used" | "free"> = {};
-    for (const g of usage) if (g.bySlot) for (const s of g.slots) if (s.state !== "unknown") m[s.id] = s.state;
+    const m: Record<string, "used" | "free" | "slow"> = {};
+    const slow = new Set(checks.flatMap((c) => c.items));
+    for (const g of usage) if (g.bySlot) for (const s of g.slots) if (s.state !== "unknown") m[s.id] = s.state === "used" && slow.has(s.id) ? "slow" : s.state;
     return m;
-  }, [usage]);
+  }, [usage, checks]);
   const marksRef = useRef(marks);
   marksRef.current = marks;
   useEffect(() => { sceneRef.current?.setUsage(marks); }, [marks]);
+  // Heatsinks warm on the board as they near their limit; cool ones look as they are.
+  const warmth = useMemo(() => heat.map((h) => ({ items: h.items, level: heatLevel(h.temp, h.limit) })), [heat]);
+  const warmthRef = useRef(warmth);
+  warmthRef.current = warmth;
+  useEffect(() => { sceneRef.current?.setHeat(warmth); }, [warmth]);
 
   useEffect(() => {
     const place = (h: BoardHover) => {
@@ -90,6 +121,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
       try {
         made = createBoardScene(el, board, {
           accent,
+          hot,
           table: { top: table.split(" ")[0], edge: table.split(" ")[1] },
           intro: introRef.current,
           landmarks: false,
@@ -106,6 +138,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
       }
       introRef.current = false;
       made.setUsage(marksRef.current);
+      made.setHeat(warmthRef.current);
       s = sceneRef.current = made;
       boardStage.attach(made);
       if (performance.now() - asked > LATE_MS) sceneIn(el);
@@ -115,7 +148,7 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
       if (!s) return;
       sceneRef.current = null; boardStage.attach(null); boardStage.pointed(null); s.dispose();
     };
-  }, [board, accent, table]);
+  }, [board, accent, hot, table]);
 
   // Beside the pointer, flipped to its left where it would run under the pin map or off the view.
   function placeTip() {
@@ -132,11 +165,11 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
 
   const item = tip ? board.items.find((i) => i.id === tip.id) : undefined;
   const use = item ? usage.flatMap((g) => g.slots).find((s) => s.id === item.id) : undefined;
-  const d = item ? describe(item, use, pc, tip?.pin) : null;
+  const d = item ? describe(item, use, pc, tip?.pin, heat, checks, temp) : null;
   return (
     <div className="board-stage" ref={host} aria-label={`${board.model}, close up`} role="img">
       {d && (
-        <div className={`board-tip${use ? ` is-${use.state}` : ""}`} ref={tipRef} aria-hidden="true">
+        <div className={`board-tip${use ? ` is-${use.state}` : ""}${use?.state === "used" && checks.some((c) => c.items.includes(use.id)) ? " is-slow" : ""}`} ref={tipRef} aria-hidden="true">
           <b>{d.title}{d.code && <small>{d.code}</small>}</b>
           {d.lines.map((l) => <span key={l}>{l}</span>)}
           {d.pin && <span className="board-tip-pin">{d.pin}</span>}

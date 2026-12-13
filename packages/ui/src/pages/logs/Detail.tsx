@@ -10,6 +10,7 @@ import { EventRow } from "./Events";
 import { Progress, StateChip } from "./RecordingCard";
 import { AllSensors } from "./Lanes";
 import { clock, clockSec, dayName, gb, isPhone, shortDay } from "./words";
+import { askAbout } from "../../askAbout";
 
 /** A recording or a log from Logs. Custom logs have a page of their own, since what they write can be anything. */
 export function Detail({ info, onBack }: { info: RecordingInfo; onBack: () => void }) {
@@ -124,8 +125,8 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
           {!(look && info.state === "done") && <StateChip state={info.state} />}
           {active && <button type="button" className="btn" disabled={stopping} onClick={stop}>{stopping ? "Stopping…" : "Stop recording"}</button>}
           {/* Rig's chat reads recordings on its server, and background logs stay on this PC. */}
-          {look && !active && lookQuestion && <button type="button" className="btn primary sm" disabled={data.answering} onClick={() => ask(lookQuestion, { fresh: true })}>Ask about this</button>}
-          {!info.background && !active && <button type="button" className="btn primary sm" disabled={data.answering || info.state === "pending"} onClick={() => ask(question, { fresh: true })}>Ask about this</button>}
+          {look && !active && lookQuestion && <button type="button" className="btn primary sm" disabled={data.answering} onClick={() => ask(lookQuestion, { fresh: true, about: [askAbout.recording(info.id, title)] })}>Ask about this</button>}
+          {!info.background && !active && <button type="button" className="btn primary sm" disabled={data.answering || info.state === "pending"} onClick={() => ask(question, { fresh: true, about: [askAbout.recording(info.id, title)] })}>Ask about this</button>}
         </div>
       </div>
 

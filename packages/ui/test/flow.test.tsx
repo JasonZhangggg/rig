@@ -260,7 +260,7 @@ describe("A finding's question", () => {
     fireEvent.click(list().getAllByRole("button").find((b) => b.classList.contains("f-todo-row"))!);
     await waitFor(() => expect(location.hash).toBe("#chat"));
     const mine = await waitFor(() => {
-      const q = [...document.querySelectorAll(".msg.you")].map((m) => m.textContent);
+      const q = [...document.querySelectorAll(".msg.you .bubble")].map((m) => m.textContent);
       expect(q.length).toBe(1);
       return q;
     });
@@ -285,7 +285,7 @@ describe("Asking about an event in Logs", () => {
     fireEvent.click(ask);
     await waitFor(() => expect(location.hash).toBe("#chat"));
     const mine = await waitFor(() => {
-      const q = [...document.querySelectorAll(".msg.you")].map((m) => m.textContent);
+      const q = [...document.querySelectorAll(".msg.you .bubble")].map((m) => m.textContent);
       expect(q.length).toBe(1);
       return q;
     });
