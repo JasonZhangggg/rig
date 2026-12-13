@@ -45,19 +45,6 @@ export const shopCatOf: Record<string, string> = { ram: "memory", ssd: "storage"
 /** What opening an issue does, in a few words: the label on its row and on Home's main button. */
 export const issueAction = (i: Issue) => i.action || "Open";
 
-// What clicking an issue does everywhere
-export function issueGo(i: Issue, pc: PC, ctx: Pick<Ctx, "set" | "go" | "ask" | "review">) {
-  if (i.fix) { ctx.review(fixSteps(i.fix), { by: "you", why: i.title }); return; }
-  if (i.open === "startup") { ctx.set({ startupApps: true }); return; }
-  // A full drive opens the storage map's Free up space list where the PC has a map, and asks Rig where it doesn't.
-  const map = i.tab === "drives" && !!pc.drives?.length;
-  if (i.ask && !map) { ctx.ask(i.ask, { fresh: true }); return; }
-  if (i.part && i.go === "upgrades") ctx.set({ shopCat: shopCatOf[i.part] ?? null });
-  else if (i.part && i.go === "pc") ctx.set({ selected: i.part, tab: i.tab ?? (pc.parts?.[i.part]?.driver ? "drivers" : "live") });
-  ctx.go(i.go);
-  if (map) revealWhenShown(FREE_SPACE_ID);
-}
-
 /** The storage map's Free up space list, which a full drive's finding opens at. */
 export const FREE_SPACE_ID = "free-up-space";
 
@@ -66,6 +53,18 @@ export function openFreeSpace(ctx: Pick<Ctx, "set" | "go">) {
   ctx.set({ selected: "ssd", tab: "drives" });
   ctx.go("pc");
   revealWhenShown(FREE_SPACE_ID);
+}
+
+// What clicking an issue does everywhere
+export function issueGo(i: Issue, pc: PC, ctx: Pick<Ctx, "set" | "go" | "ask" | "review">) {
+  if (i.fix) { ctx.review(fixSteps(i.fix), { by: "you", why: i.title }); return; }
+  if (i.open === "startup") { ctx.set({ startupApps: true }); return; }
+  // A full drive opens the storage map's Free up space list where the PC has a map, and asks Rig where it doesn't.
+  if (i.tab === "drives" && pc.drives?.length) { openFreeSpace(ctx); return; }
+  if (i.ask) { ctx.ask(i.ask, { fresh: true }); return; }
+  if (i.part && i.go === "upgrades") ctx.set({ shopCat: shopCatOf[i.part] ?? null });
+  else if (i.part && i.go === "pc") ctx.set({ selected: i.part, tab: i.tab ?? (pc.parts?.[i.part]?.driver ? "drivers" : "live") });
+  ctx.go(i.go);
 }
 
 /** Scrolls to an element once the page that holds it has drawn it, giving up after about a second. */
