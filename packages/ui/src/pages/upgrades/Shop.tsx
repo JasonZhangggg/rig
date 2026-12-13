@@ -6,14 +6,15 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent } from "react";
 import { categoryState, drawWith, fixSteps, fitOf, gainOf, makersIn, matchesQuery, photoOf, priceOf, psuFor, shopCategories, type Fit, type HardwareFacts, type Shop, type ShopCategory, type ShopItem } from "@rig/core";
 import { useActions, useStillPC, useUI } from "../../state";
-import { partIcon } from "../shared";
-import type { PCUpgrades } from "./PCUpgrades";
+import { partIcon, partOfShopCat } from "../shared";
+import { partOf, type PCUpgrades } from "./PCUpgrades";
 import { dateText } from "../../dateText";
 import { useScrub } from "../../components/Tip";
 import { arrowKeys, fitMenu, openedBy } from "../../components/modal";
 import { checkWhat } from "./fitReason";
 import { Reveal } from "../../components/Reveal";
 import { ideaText } from "./pick";
+import { askAbout } from "../../askAbout";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {})}`;
 
@@ -237,7 +238,7 @@ function Lead({ facts, onShow, showing, pickText, said }: { facts: HardwareFacts
           </div>
           {/* When the list below already shows the pick's kind, a button that does nothing would mislead: say so instead. */}
           {onShow ? (showing ? <span className="faint shop-pick-here">Showing below</span> : <button type="button" className="btn primary" onClick={onShow}>See parts that fit</button>)
-            : <button type="button" className="btn primary" onClick={() => ask(`${pickText.idea.title}: what exactly should I buy for ${pc.name}?`, { fresh: true })}>Ask what to buy</button>}
+            : <button type="button" className="btn primary" onClick={() => { const part = partOf(pickText.idea, pc); ask(`${pickText.idea.title}: what exactly should I buy for ${pc.name}?`, { fresh: true, ...(part ? { about: [askAbout.upgrade(part, pickText.idea.title)] } : {}) }); }}>Ask what to buy</button>}
         </section>
       )}
       {free && (
@@ -536,7 +537,7 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
           </div>
         </div>
         <div className="shop-actions">
-          <button type="button" className="btn sm ghost" onClick={() => ask(`Would the ${item.name} be a good upgrade for ${facts.name}? Rig says: ${fit.why}`, { fresh: true })}>Ask Rig about it</button>
+          <button type="button" className="btn sm ghost" onClick={() => ask(`Would the ${item.name} be a good upgrade for ${facts.name}? Rig says: ${fit.why}`, { fresh: true, about: [askAbout.upgrade(partOfShopCat(item.category), item.name, item.id)] })}>Ask Rig about it</button>
         </div>
       </Reveal>
     </li>

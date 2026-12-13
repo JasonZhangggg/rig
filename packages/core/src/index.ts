@@ -18,6 +18,7 @@ export * from "./protection";
 export { checkScript, rulesVersion, secondLook, type ScriptUse } from "./check";
 export * from "./client";
 export * from "./chats";
+export * from "./askContext";
 export * from "./health";
 export * from "./safety";
 export * from "./limits";

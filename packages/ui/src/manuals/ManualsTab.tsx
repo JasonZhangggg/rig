@@ -12,6 +12,7 @@ import { openManual } from "./viewerState";
 import { manualRows } from "./words";
 import { Row, Rows } from "../components/Rows";
 import { OpensOutside } from "./ManualOutline";
+import { askAbout } from "../askAbout";
 
 const addable: ManualKind[] = ["monitor", "cooler", "case", "psu", "memory", "storage", "other"];
 /** A laptop has no case, cooler or power supply to add; a dock, mouse or charger goes under Other. */
@@ -93,7 +94,7 @@ function Drivers() {
               tag={newer ? <span className="chip warn">{r.latest} is out</span> : null}
               action={<>
                 {/* Unless Rig already knows a newer one is out, the first question is whether there is one, so that's always offered. */}
-                {r.ask && !newer && <button type="button" className="btn ghost sm" onClick={() => ask(r.ask!.question, { fresh: true })}>{r.ask.label}</button>}
+                {r.ask && !newer && <button type="button" className="btn ghost sm" onClick={() => { const part = pc.parts?.[r.id]; ask(r.ask!.question, { fresh: true, ...(part ? { about: [askAbout.part(r.id, part)] } : {}) }); }}>{r.ask.label}</button>}
                 {r.link && <a className="btn ghost sm" href={r.link.href} target="_blank" rel="noreferrer">{r.link.label}<OpensOutside /></a>}
               </>} />
           );
