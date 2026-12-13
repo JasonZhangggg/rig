@@ -19,7 +19,7 @@ vi.mock("../src/gpuScene", async (real) => ({
     card.point = opts.onHover ?? null;
     card.ports = ports;
     const rec = (name: string) => (arg?: unknown) => { card.calls.push([name, arg]); };
-    return { focus: rec("focus"), hover: rec("hover"), reset: rec("reset"), setUsage: rec("setUsage"), dispose: rec("dispose"), stats: () => ({ frames: 0 }) };
+    return { focus: rec("focus"), hover: rec("hover"), reset: rec("reset"), setUsage: rec("setUsage"), setFans: rec("setFans"), dispose: rec("dispose"), stats: () => ({ frames: 0 }) };
   },
 }));
 
@@ -68,6 +68,8 @@ const openPorts = async () => {
   await screen.findByRole("tab", { name: "Ports" }, { timeout: 10000 });
 };
 const group = (title: string) => screen.getByRole("heading", { name: title }).closest("li")!;
+/** The line under a screen's name in a list of screens: its plug, size and refresh rate. */
+const screenLine = (within_: HTMLElement, name: string) => within(within_).getByText(name, { selector: "b" }).nextElementSibling?.textContent;
 
 // The first test pays for the app's cold start, which takes several seconds on a busy CI runner, so each test
 // gets as long as the waits above allow.
@@ -85,7 +87,7 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     const dp = group("DisplayPort (3)");
     expect(within(dp).getByText("1 of 3 in use")).toBeTruthy();
     expect(within(dp).getByText("1 of 3 in use. Windows doesn't say which ones.")).toBeTruthy();
-    expect(within(dp).getByText("LG 27GP850, 2560 × 1440 at 60 Hz")).toBeTruthy();
+    expect(within(dp).getByText("LG 27GP850")).toBeTruthy();
     expect(within(dp).getAllByRole("button", { name: /maybe in use, Windows doesn't say which/ })).toHaveLength(3);
   });
 
@@ -125,8 +127,8 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(screen.queryByRole("heading", { name: "HDMI" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Show on the card/ })).toBeNull();
     const screens = group("Screens");
-    expect(within(screens).getByText("On a DisplayPort output, 2560 × 1440 at 60 Hz")).toBeTruthy();
-    expect(within(screens).getByText("On an HDMI output, 1920 × 1080 at 60 Hz")).toBeTruthy();
+    expect(screenLine(screens, "LG 27GP850")).toBe("On a DisplayPort output, 2560 × 1440 at 60 Hz. It can run at 165 Hz, which looks smoother in games and when scrolling.");
+    expect(screenLine(screens, "Dell P2422H")).toBe("On an HDMI output, 1920 × 1080 at 60 Hz");
     const power = group("Power");
     expect(within(power).getByText("16-pin")).toBeTruthy();
     expect(within(power).getByText("Every RTX 4070 SUPER card Rig knows takes this. Check the card's top edge to be sure.")).toBeTruthy();
@@ -154,7 +156,7 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(rows.map((b) => b.textContent)).toEqual(["XFX Speedster SWFT 309 RX 6700 XT8 + 8-pin PCIe", "XFX Speedster QICK 319 RX 6700 XT8 + 8-pin PCIe"]);
     fireEvent.click(rows[1]);
     await openPorts();
-    expect(within(group("Screens")).getByText("On a DisplayPort output, 2560 × 1440 at 60 Hz")).toBeTruthy();
+    expect(screenLine(group("Screens"), "LG 27GP850")).toMatch(/^On a DisplayPort output, 2560 × 1440 at 60 Hz\./);
     const power = group("Power");
     expect(within(power).getByText("2 plugs")).toBeTruthy();
     expect(within(power).getAllByRole("button", { name: /^8-pin power \d\. Show on the card$/ })).toHaveLength(2);
@@ -173,6 +175,24 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(card.calls.at(-1)).toEqual(["focus", "power-1"]);
   });
 
+  it("shows each screen's size and refresh rate, and runs one at its fastest rate once the change is approved", async () => {
+    await openCard();
+    const dp = group("DisplayPort (3)");
+    // The group's count warms so a slow screen shows with the group folded.
+    expect(within(dp).getByText("1 of 3 in use").classList.contains("is-warm")).toBe(true);
+    expect(screenLine(dp, "LG 27GP850")).toBe("2560 × 1440 at 60 Hz. It can run at 165 Hz, which looks smoother in games and when scrolling.");
+    // A screen already at its best has no button, and its output carries no mark.
+    const hdmi = group("HDMI");
+    expect(screenLine(hdmi, "Dell P2422H")).toBe("1920 × 1080 at 60 Hz");
+    expect(within(hdmi).queryByRole("button", { name: /^Run at/ })).toBeNull();
+    expect(within(hdmi).getByRole("button", { name: /^HDMI: in use/ }).classList.contains("is-slow")).toBe(false);
+    // Nothing changes until the change is approved.
+    fireEvent.click(within(dp).getByRole("button", { name: "Run at 165 Hz" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }, { timeout: 5000 }));
+    await waitFor(() => expect(screenLine(group("DisplayPort (3)"), "LG 27GP850")).toBe("2560 × 1440 at 165 Hz"), { timeout: 5000 });
+    expect(within(group("DisplayPort (3)")).queryByRole("button", { name: /^Run at/ })).toBeNull();
+  });
+
   it("says what's on an output when the card is pointed at, and lights its row", async () => {
     await openCard();
     act(() => card.point!({ id: "dp-2", x: 100, y: 100 }));
@@ -188,5 +208,33 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     await openCard();
     fireEvent.click(screen.getByRole("button", { name: "Reset view" }));
     expect(card.calls.at(-1)?.[0]).toBe("reset");
+  });
+  it("shows the card as it runs now: its temperatures, fans and power, the slot's speed, and spins its fans to match", async () => {
+    await openCard();
+    const now = group("Now");
+    const cells = [...now.querySelectorAll(".bu-cell")].map((c) => c.textContent!.replace(/[\d,]+/g, "N"));
+    expect(cells.slice(0, 3)).toEqual(["Core N°", "Hot spot N°", "Memory N°"]);
+    expect(cells.slice(3)).toEqual([expect.stringMatching(/^Fans (N rpm|off)$/), "Power N W"]);
+    // The power meter and the slot's speed fold under the row, and open with it.
+    const toggle = within(now).getByRole("button", { name: "Now" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(within(now).getByText(/^Drawing \d+ W\. Its power plugs and the slot can give \d+ W together\.$/).closest("[hidden]")).toBeNull();
+    expect(within(now).getByText("Slot speed PCIe 4.0 x16.").closest("p")!.textContent).toBe("Slot speed PCIe 4.0 x16. On all 16 lanes, its full speed.");
+    // Pointing at the power cell lights the card's power plugs.
+    fireEvent.pointerEnter(within(now).getByRole("button", { name: /^Drawing \d+ W of \d+ W\. Show the power plugs$/ }));
+    expect(card.calls.at(-1)?.[0]).toBe("hover");
+    expect((card.calls.at(-1)?.[1] as string[])[0]).toMatch(/^power-/);
+    expect(card.calls.some(([n]) => n === "setFans")).toBe(true);
+  });
+
+  it("gives the card's heat in the unit picked", async () => {
+    localStorage.setItem("rig.tempUnit", "f");
+    await openCard();
+    const core = group("Now").querySelector(".bu-cell")!;
+    expect(core.getAttribute("aria-label")).toMatch(/^Core: \d+°F, /);
+    // A graphics card's core in °F runs past 100; the Celsius number would stay under it.
+    expect(Number(/(\d+)°/.exec(core.textContent!)![1])).toBeGreaterThan(100);
   });
 });

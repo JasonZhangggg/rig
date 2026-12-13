@@ -191,6 +191,8 @@ export interface GraphicsChip {
 export interface DisplayLink {
   name: string;
   width: number; height: number; refreshHz: number;
+  /** The fastest refresh rate Windows offers for it at this resolution. Missing: an older Rig didn't say. */
+  maxRefreshHz?: number;
   /** The kind of plug on the computer's side. Missing: Windows (or an older Rig) didn't say. */
   connection?: DisplayConnection;
   /** True on the graphics card, false on the processor's own graphics (the motherboard's ports). Missing: not known. */

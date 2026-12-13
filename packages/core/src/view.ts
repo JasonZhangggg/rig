@@ -298,7 +298,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     gpuSubsys: dgpu && !dgpu.integrated && dgpu.subsysVendor ? { vendor: dgpu.subsysVendor, id: dgpu.subsysId } : undefined,
     graphics: inv.gpus.map((g) => ({ name: g.name, maker: chipMaker[g.vendor], driver: g.driverVersion, integrated: g.integrated })),
     displays: inv.displays.map((d) => ({
-      name: d.name, width: d.width, height: d.height, refreshHz: d.refreshHz, connection: d.connection,
+      name: d.name, width: d.width, height: d.height, refreshHz: d.refreshHz, maxRefreshHz: d.maxRefreshHz, connection: d.connection,
       onCard: d.gpu && dgpu && !dgpu.integrated ? d.gpu === dgpu.name : undefined,
     })),
     ...(battery ? { battery } : {}),

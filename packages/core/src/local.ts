@@ -1229,6 +1229,7 @@ export class LocalClient implements RigClient {
       return busy ? { info: busy, created: false } : { info: await this.begin(req), created: true };
     },
     manuals: (id) => this.manuals(id),
+    changes: (id) => this.changes(id),
     searchManuals: (id, q, o) => this.searchManuals(id, q, o),
     manualPage: (id, mid, n) => this.manualPage(id, mid, n),
     here: async () => {
