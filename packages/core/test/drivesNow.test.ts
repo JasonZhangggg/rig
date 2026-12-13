@@ -32,7 +32,7 @@ describe("drivesNow", () => {
     expect(driveLink({ lanes: 4, maxLanes: 4, gen: 4, maxGen: 4 }, "990 PRO")).toEqual({ text: "PCIe 4.0 x4" });
     const gen = driveLink({ lanes: 4, maxLanes: 4, gen: 3, maxGen: 4 }, "990 PRO");
     expect(gen.slow).toMatchObject({ now: "PCIe 3.0", best: "4.0" });
-    expect(gen.slow?.why).toMatch(/^990 PRO runs at PCIe 3\.0 but can run at PCIe 4\.0/);
+    expect(gen.slow?.why).toMatch(/^990 PRO runs at PCIe 3\.0, though it can run at PCIe 4\.0/);
     expect(driveLink({ lanes: 2, maxLanes: 4, gen: 4, maxGen: 4 }, "990 PRO").slow).toMatchObject({ now: "x2", best: "x4" });
   });
 
@@ -40,5 +40,38 @@ describe("drivesNow", () => {
     const [d] = drivesNow([drive({})]);
     expect(d.slot).toBeUndefined();
     expect(d.link).toBeUndefined();
+  });
+});
+
+// From a stress test: each of these showed a wrong or made-up figure.
+describe("drivesNow, honest about what it can't know", () => {
+  const gen4 = { ...board, source: "detected", items: board.items.map((i) => ({ ...i, spec: { gen: 4, lanes: 4 } })) } as unknown as BoardShape;
+
+  it("doesn't call a PCIe 5.0 drive slow in a slot that only runs PCIe 4.0", () => {
+    const [d] = drivesNow([drive({ model: "Crucial T705 2TB", system: true, link: { lanes: 4, maxLanes: 4, gen: 4, maxGen: 5 } })], gen4);
+    expect(d.link).toEqual({ text: "PCIe 4.0 x4" });
+  });
+
+  it("names both the generation and the lanes when it's short of both, and gives no figure for how much slower", () => {
+    const s = driveLink({ lanes: 2, maxLanes: 4, gen: 3, maxGen: 4 }, "990 PRO").slow!;
+    expect(s).toMatchObject({ now: "PCIe 3.0 x2", best: "4.0 x4" });
+    expect(driveLink({ lanes: 1, maxLanes: 4, gen: 4, maxGen: 4 }, "990 PRO").slow!.why).not.toMatch(/halves/);
+  });
+
+  it("gives no slot on a board Rig only guessed, and makes up no slot past the board's own", () => {
+    const guess = { ...gen4, source: "generic" } as BoardShape;
+    expect(drivesNow([drive({ system: true })], guess)[0].slot).toBeUndefined();
+    const four = drivesNow([1, 2, 3].map((n) => drive({ model: `Drive ${n} 1TB`, sizeGb: 1000 })), gen4);
+    expect(four.map((d) => d.slot)).toEqual(["M2_1", "M2_2", undefined]);
+  });
+
+  it("says the slot is a guess even for one NVMe drive, when the board has more than one M.2 slot", () => {
+    expect(drivesNow([drive({ system: true })], gen4)[0].slotGuessed).toBe(true);
+  });
+
+  it("tells two drives of the same model apart, and gives neither a temperature that may be the other's", () => {
+    const now = drivesNow([drive({ system: true, temp: 41 }), drive({ temp: 41 })], gen4);
+    expect(now.map((d) => d.short)).toEqual(["990 PRO 2 TB in M2_1", "990 PRO 2 TB in M2_2"]);
+    expect(now.map((d) => d.temp)).toEqual([undefined, undefined]);
   });
 });

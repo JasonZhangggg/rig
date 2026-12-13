@@ -16,6 +16,7 @@ export function DrivesNow({ onOpen }: { onOpen: (index: number) => void }) {
   const now = useMemo(() => drivesNow(drives ?? [], board), [drives, board]);
   if (!now.length) return null;
   const warm = (d: DriveNow) => d.temp != null && heatLevel(d.temp, d.limit) >= 0.5;
+  const placed = now.some((d) => d.slot);
   const checks = now.flatMap((d) => [
     ...(warm(d) ? [`${d.short} is at ${temp(d.temp)}. ${d.media === "hdd" ? `Hard drives wear faster past ${temp(d.limit)}` : `It slows itself down near ${temp(d.limit)}`}, so more air over it helps.`] : []),
     ...(d.link?.slow ? [d.link.slow.why] : []),
@@ -23,10 +24,10 @@ export function DrivesNow({ onOpen }: { onOpen: (index: number) => void }) {
   const guessed = now.some((d) => d.slotGuessed);
   return (
     <section className="sm-now" aria-label="Drives now">
-      <ul className="bu-items sm-now-list">
+      <ul className={`bu-items sm-now-list${placed ? "" : " is-plain"}`}>
         {now.map((d) => (
           <li key={d.index} className={warm(d) || d.link?.slow ? "is-slow" : undefined}>
-            <b>{d.slot === "Drive bay" ? "Bay" : d.slot ?? ""}</b>
+            {placed && <b>{d.slot === "Drive bay" ? "Bay" : d.slot ?? ""}</b>}
             <span>
               <button type="button" className="f-link sm-now-name" aria-label={`Show ${d.short} in the list below`} onClick={() => onOpen(d.index)}>{d.short}</button>
               {words(d, warm(d), temp)}
@@ -34,8 +35,8 @@ export function DrivesNow({ onOpen }: { onOpen: (index: number) => void }) {
           </li>
         ))}
       </ul>
-      {checks.length > 0 && <ul className="bu-checks">{checks.map((c) => <li key={c}>{c}</li>)}</ul>}
-      {guessed && <p className="bu-note">Windows doesn't say which M.2 slot each drive is in, so they're shown in the order boards fill them.</p>}
+      {checks.length > 0 && <ul className="bu-checks">{checks.map((c, i) => <li key={i}>{c}</li>)}</ul>}
+      {guessed && <p className="bu-note">Windows doesn't say which M.2 slot a drive is in, so Rig shows the order boards fill them in.</p>}
     </section>
   );
 }

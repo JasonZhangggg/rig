@@ -16,8 +16,9 @@ type DemoPCs = { pcs: Record<string, { inv: { disks: { link?: Link }[] } }> };
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-async function openStorage(link?: Link) {
+async function openStorage(link?: Link, pc?: string) {
   location.hash = "pc";
+  if (pc) localStorage.setItem("rig.pc", pc);
   const client = new DemoClient();
   if (link) (client as unknown as DemoPCs).pcs["demo-atlas"].inv.disks[0].link = link;
   render(<RigApp client={client} />);
@@ -49,6 +50,13 @@ describe("The Storage page's drives now", { timeout: 15000 }, () => {
     const li = within(now).getAllByRole("listitem")[0];
     expect(li.textContent).toMatch(/PCIe 3\.0 of 4\.0 x4$/);
     expect(li.classList.contains("is-slow")).toBe(true);
-    expect(within(now).getByText(/^990 PRO 2 TB runs at PCIe 3\.0 but can run at PCIe 4\.0/)).toBeTruthy();
+    expect(within(now).getByText(/^990 PRO 2 TB runs at PCIe 3\.0, though it and its slot can run at PCIe 4\.0/)).toBeTruthy();
+  });
+
+  // A laptop has no board Rig knows, so it was given the slot name of a typical desktop board.
+  it("names no slot on a laptop", async () => {
+    const now = await openStorage(undefined, "demo-pebble");
+    expect(lines(now)[0]).toMatch(/^PC SN560 1 TB, /);
+    expect(within(now).queryByText(/M.2 slot/)).toBeNull();
   });
 });
