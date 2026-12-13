@@ -221,7 +221,7 @@
 /* A memory stick running below its kit's speed: the speed it runs at in heat's orange. */
 .mem-sticks li.is-slow span b { font-weight: 500; color: var(--hot-text); }
 .sm-now { margin-bottom: 18px; }
-.sm-now-list li { grid-template-columns: 40px 1fr; }
+.sm-now-list li { grid-template-columns: 40px 1fr; align-items: baseline; }
 .sm-now-list li.is-slow span b { font-weight: 500; color: var(--hot-text); }
-.sm-now-name { font: inherit; color: var(--text-1); }
+.sm-now-name { font: inherit; color: var(--text-1); display: inline; padding: 0; min-height: 0; vertical-align: baseline; }
 .sm-now .bu-checks { margin-top: 8px; }
