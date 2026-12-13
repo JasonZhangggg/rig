@@ -90,7 +90,7 @@ export function calm(points: readonly HistoryPoint[], keys: readonly HistoryKey[
 
 /** A message in the chart's place, the same size, so the page doesn't jump when the chart arrives. */
 export function ChartNote({ children, busy }: { children: string; busy?: boolean }) {
-  return <div className="chart chart-empty" role="status" aria-busy={busy || undefined}><p className="muted">{children}</p></div>;
+  return <div className="chart chart-empty" role="status" aria-busy={busy || undefined}><p className={busy ? "loading" : "muted"}>{busy ? <span className="shimmer">{children}</span> : children}</p></div>;
 }
 
 /** Temperatures (in the viewer's unit) or load over time, with shaded busy periods. Gaps where the PC was off stay empty. */

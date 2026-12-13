@@ -141,7 +141,7 @@ export function Splash({ text, detail, retry, logs }: { text: string; detail?: s
     <div className={`splash${wait ? " splash-wait" : ""}`} role={problem ? "alert" : "status"} style={wait ? ({ "--splash-wait": `${wait}ms` } as CSSProperties) : undefined}>
       <span className="fp-logo" aria-hidden="true" />
       {/* A message with something to do or read under it is the window's heading, in the ink; a bare "Loading…" stays quiet. */}
-      {problem || detail ? <h1 className="splash-title">{text}</h1> : <p>{text}</p>}
+      {problem || detail ? <h1 className="splash-title">{text}</h1> : <p><span className="shimmer">{text}</span></p>}
       {detail && <p className="splash-detail">{detail}</p>}
       {noLogs && <p className="splash-detail">{LOGS_FAILED}</p>}
       {problem && (

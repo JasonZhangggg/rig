@@ -41,7 +41,7 @@ export function WeekStory({ openDay }: { openDay?: (day: number) => (() => void)
 
   // A read that failed isn't a quiet week: it says so and offers to try again.
   if (read.failed || eventRead.failed) return <LoadFailed what="the week" onRetry={() => { if (read.failed) read.retry(); if (eventRead.failed) eventRead.retry(); }} />;
-  if (!story) return <ChartNote busy>Loading…</ChartNote>;
+  if (!story) return <ChartNote busy>Loading the week…</ChartNote>;
   const { figures: f, headline } = story;
   const deg = (v: number | null) => temp(v, { mark: "degree" });
   return (

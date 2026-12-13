@@ -64,9 +64,8 @@ function OpenNetCheck() {
         <div className="sheet-head">
           <span className="label">{pc.name}: {netCheckQuestion(word)}</span>
           {/* Each new answer fades in where the last words were; the live heading itself stays, so it's read out. */}
-          <h2 id="net-check-h" className="plain-h" aria-live="polite"><span key={shown.kind} className="nc-swap">{head.h}</span></h2>
+          <h2 id="net-check-h" className="plain-h" aria-live="polite"><span key={shown.kind} className={`nc-swap${shown.kind === "checking" ? " shimmer" : ""}`}>{head.h}</span></h2>
           <p id="net-check-p" className="muted"><span key={shown.kind} className="nc-swap">{head.p}</span></p>
-          {shown.kind === "checking" && <p className="typing" aria-hidden="true"><i /><i /><i /></p>}
         </div>
         {shown.kind === "answer" && (
           <>

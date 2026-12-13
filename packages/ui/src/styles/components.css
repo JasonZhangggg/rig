@@ -677,7 +677,8 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 @media (prefers-reduced-motion: reduce) { .cc-fold summary::before { transition: none; } }
 
 /* "Is it my PC or my internet?" (components/NetCheck.tsx): the findings as rows, then what was measured in one quiet line of figures. */
-.net-check .sheet-head .typing { padding: 6px 0 2px; }
+/* While the check runs, its heading is the wait: a shade darker than other waiting words, as it's a heading. */
+.net-check .shimmer { --sh-base: var(--text-2); }
 .net-check-rows { padding: 4px var(--sheet-pad) 0; }
 .net-check-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; margin: 12px var(--sheet-pad) 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .net-check-facts dt { color: var(--text-3); font-size: 12px; font-weight: 500; }
@@ -773,5 +774,8 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
   animation: shimmer 2.4s linear infinite;
 }
 @keyframes shimmer { 0% { background-position: 100% 0; } 65%, 100% { background-position: 0 0; } }
+/* A wait's words come in after 150ms, so a quick read never flashes them. */
+.loading { animation: loading-in 200ms var(--ease-out) 150ms backwards; }
+@keyframes loading-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .shimmer { animation: none; background: none; color: var(--sh-base); } }
 :root[data-motion="reduce"] .shimmer { background: none; color: var(--sh-base); }
