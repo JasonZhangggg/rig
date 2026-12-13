@@ -291,6 +291,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       memorySlots: m.slotsTotal,
       drives: inv.disks.map((d) => ({ model: d.model, media: d.media, sizeGb: Math.round(d.sizeGb), ...(d === disk ? { system: true } : {}), ...(d.external ? { external: true } : {}) })),
       gpu: inv.gpus.find((g) => !g.integrated)?.name,
+      ...(inv.gpus.find((g) => !g.integrated)?.link ? { gpuLink: inv.gpus.find((g) => !g.integrated)!.link } : {}),
       fans: (snap?.sensors ?? []).filter((x) => x.hw === "board" && x.type === "fan").map((x) => ({ id: x.id, name: x.name })),
     },
     gpuSubsys: dgpu && !dgpu.integrated && dgpu.subsysVendor ? { vendor: dgpu.subsysVendor, id: dgpu.subsysId } : undefined,

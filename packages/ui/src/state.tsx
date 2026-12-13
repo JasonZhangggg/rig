@@ -97,6 +97,10 @@ export interface UI {
   /** The startup apps dialog is open. */
   startupApps: boolean;
   sideMini: boolean;
+  /** Ask is open beside the page (components/AskPanel.tsx): a question asked from a page answers there, not on the Ask page. */
+  askPanel: boolean;
+  /** Counts the questions asked from a page, so the Ask panel moves the keyboard in for each one and for nothing else. */
+  asked: number;
   /**
    * Where Logs opens next: a part over a stretch, from a part's "See history" or a mark on a Home chart, or the exact
    * stretch an answer cites, with a marker at `at`. `day` is the local midnight of the day the mark was on. Taken once
@@ -225,7 +229,8 @@ export interface Ctx {
   go: (r: Route) => void;
   toast: (msg: string, undo?: string) => void;
   /**
-   * Sends a question. `fresh` starts a new chat for it first, the way a finding does, so it isn't added to an unrelated one.
+   * Sends a question. Asked from any page but Ask, Ask opens beside the page and answers there. `fresh` starts a new
+   * chat for it first, the way a finding does, so it isn't added to an unrelated one.
    * `about` is what the person was looking at, by Rig's own ids: it rides with the question and shows as chips over it.
    */
   ask: (q: string, opts?: { fresh?: boolean; about?: AskContext[] }) => void;
@@ -447,7 +452,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     route: routeFromHash(), sub: subFromHash(), selected: partFromHash(),
     pcId: storage.get("rig.pc"),
     exploded: false, tab: "live", shopCat: null, range: "7d",
-    review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, logsAt: null, eventAt: null, changeAt: null, sideMini: storage.get("rig.sideMini") === "1", recordingId: recordingFromHash(),
+    review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, logsAt: null, eventAt: null, changeAt: null, sideMini: storage.get("rig.sideMini") === "1", askPanel: false, asked: 0, recordingId: recordingFromHash(),
     tempUnit: storedTempUnit(),
   }));
   const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {} });
@@ -542,7 +547,9 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     const on = (e: HashChangeEvent) => {
       const part = partFromHash();
       // A part's address picks it; going from a part's address to "#pc", as Back does, goes back to the list.
-      set({ route: routeFromHash(), sub: subFromHash(), recordingId: recordingFromHash(), ...(part ? { selected: part } : location.hash === "#pc" && partFromHash(e.oldURL ? e.oldURL.slice(e.oldURL.indexOf("#")) : "") ? { selected: null } : {}) });
+      const route = routeFromHash();
+      // The Ask page is the panel's chat at full size, so going there puts the panel away.
+      set({ route, sub: subFromHash(), recordingId: recordingFromHash(), ...(route === "chat" ? { askPanel: false } : {}), ...(part ? { selected: part } : location.hash === "#pc" && partFromHash(e.oldURL ? e.oldURL.slice(e.oldURL.indexOf("#")) : "") ? { selected: null } : {}) });
     };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
@@ -703,14 +710,18 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       const held = heldAbout.current;
       heldAbout.current = null;
       const context = cleanAskContext(about ?? (held?.q === q.trim() ? held.about : undefined));
-      if (location.hash !== "#chat") location.hash = "chat";
+      const ai = host.ai && aiStore(host.ai);
+      // Asked from a page, the answer comes in beside it. Asked of Claude in the person's own Claude app, nothing answers
+      // here, so the Ask page says how.
+      const onAsk = uiNow.current.route === "chat";
+      if (!onAsk && ai?.askBlock()?.kind === "mcp") location.hash = "chat";
+      else if (!onAsk) set((u) => ({ askPanel: true, asked: u.asked + 1 }));
       // The chat on screen is already saved, so a fresh one leaves it in the list.
       if (fresh && dataNow.current.chat.length) {
         dataNow.current = { ...dataNow.current, chat: [], chatId: null };
         setData((d) => ({ ...d, chat: [], chatId: null }));
       }
       // Rig's AI isn't set up, or runs in the person's Claude app: Ask shows how, with the question kept for them.
-      const ai = host.ai && aiStore(host.ai);
       if (ai?.askBlock()) {
         ai.hold(q.trim());
         if (context.length) heldAbout.current = { q: q.trim(), about: context };
@@ -739,7 +750,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       }, ab.signal)
         .catch((err: unknown) => edit((m) => ({ ...m, error: true, text: m.text || (err instanceof AiUnavailable ? aiUnavailable(err) : `Rig couldn't answer just now. ${err instanceof Error ? err.message : ""} Check your internet connection and send it again.`.replace(/\s+/g, " ").trim()) })))
         .finally(() => { if (ab.signal.aborted) return; edit((m) => ({ ...m, pending: false })); setData((d) => ({ ...d, answering: false })); });
-      requestAnimationFrame(() => document.querySelector(".chat-composer")?.scrollIntoView({ block: "end" }));
+      if (onAsk) requestAnimationFrame(() => document.querySelector(".chat-composer")?.scrollIntoView({ block: "end" }));
     };
 
     /** Rig's AI stopped being ready while it answered: Ask's fix shows again once the way is checked. */
@@ -785,7 +796,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         }
         savedChat.current = saved.messages;
         setData((d) => ({ ...d, chat: saved.messages, chatId: saved.id }));
-        if (location.hash !== "#chat") location.hash = "chat";
+        if (!uiNow.current.askPanel && location.hash !== "#chat") location.hash = "chat";
       },
 
       deleteChat: async (id) => {

@@ -171,8 +171,13 @@ export function ratedSpeed(partNumber: string | null | undefined): number | null
 
 /** The memory's rated speed and the speed it runs at, when it runs well below the rating. Null when it's fine or Rig can't tell. */
 export function slowMemory(inv: Inventory): { rated: number; running: number } | null {
-  const speeds = inv.memory.modules.map((m) => m.speedMhz).filter((v): v is number => !!v);
-  const rated = Math.max(0, ...inv.memory.modules.map((m) => ratedSpeed(m.partNumber) ?? 0));
+  return speedGap(inv.memory.modules);
+}
+
+/** The same, for any list of sticks with the speed each runs at (MT/s, or the clock on some boards) and its part number. */
+export function speedGap(sticks: readonly { speedMhz?: number; partNumber?: string }[]): { rated: number; running: number } | null {
+  const speeds = sticks.map((m) => m.speedMhz).filter((v): v is number => !!v);
+  const rated = Math.max(0, ...sticks.map((m) => ratedSpeed(m.partNumber) ?? 0));
   if (!speeds.length || !rated) return null;
   const running = Math.min(...speeds);
   // Some boards report the clock (half the transfer rate): 1800 for a 3600 kit is running at full speed.
