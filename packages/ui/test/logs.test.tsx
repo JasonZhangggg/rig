@@ -210,6 +210,7 @@ describe("Logs", () => {
     fireEvent.click(within(row).getByRole("button", { name: /^Ask/ }));
     await screen.findByRole("complementary", { name: "Ask" });
     await screen.findByText(/Windows logged "Discord\.exe crashed" on Atlas/);
+    expect(location.hash).toBe("#events");
   });
 
   it("groups events by day, with how many on each", async () => {
@@ -278,9 +279,12 @@ describe("Logs", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apps and Windows events" }));
     screen.getByText("Cyberpunk2077.exe", { selector: "td" });
     screen.getByText("Windows events during the recording");
+    const page = location.hash;
+    expect(page).toMatch(/^#recorded\/./);
     fireEvent.click(screen.getByRole("button", { name: "Ask about this" }));
     await screen.findByRole("complementary", { name: "Ask" });
     await screen.findByText(/Found it\. At/, undefined, { timeout: 8000 });
+    expect(location.hash).toBe(page);
   }, 12000);
 
   it("shows the conversation that started the recording, and lets you start and stop one", async () => {
@@ -469,9 +473,12 @@ describe("Logs", () => {
       expect(key.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       // A finished closer look doesn't say "Finished"; it ends on a question to ask, in words only.
       expect(screen.queryByText("Finished")).toBeNull();
+      const page = location.hash;
+      expect(page).toMatch(/^#events\/./);
       fireEvent.click(screen.getByRole("button", { name: "Ask about this" }));
       await screen.findByRole("complementary", { name: "Ask" });
       await screen.findByText(/"The graphics driver stopped and recovered" happened on .+, and Rig took a closer look\. Heat .+ What does it mean, and should I do anything\?/);
+      expect(location.hash).toBe(page);
     } finally { vi.useRealTimers(); }
   });
 

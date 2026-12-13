@@ -57,9 +57,12 @@ describe("Games", () => {
     expect(screen.getByRole("list", { name: "Sessions" })).toBeTruthy();
     expect(screen.getByText("Sample numbers in the demo", { exact: false })).toBeTruthy();
 
+    const page = location.hash;
+    expect(page).toMatch(/^#games\/./);
     fireEvent.click(screen.getByRole("button", { name: "Ask about this game" }));
     await screen.findByRole("complementary", { name: "Ask" });
     expect(await screen.findByText(/How can I make Cyberpunk 2077 run better and cooler/)).toBeTruthy();
+    expect(location.hash).toBe(page);
   });
 
   it("sorts the list by most played, hottest or most recent, and still opens a game", async () => {
@@ -131,9 +134,12 @@ describe("Games", () => {
     // What to do comes from the readings, and asks Rig how.
     const todo = within(heat).getByRole("list", { name: "What to do" });
     expect(within(todo).getByText("Clean the dust filters")).toBeTruthy();
+    const page = location.hash;
+    expect(page).toMatch(/^#games\/./);
     fireEvent.click(within(todo).getByRole("button", { name: "How" }));
     await screen.findByRole("complementary", { name: "Ask" });
     expect(await screen.findByText(/Cyberpunk 2077 gets my graphics card hot sooner than it did/)).toBeTruthy();
+    expect(location.hash).toBe(page);
   });
 
   it("reads a session's squares with the arrow keys, each with its ten minutes and its hottest", async () => {

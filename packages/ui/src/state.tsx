@@ -99,6 +99,8 @@ export interface UI {
   sideMini: boolean;
   /** Ask is open beside the page (components/AskPanel.tsx): a question asked from a page answers there, not on the Ask page. */
   askPanel: boolean;
+  /** Counts the questions asked from a page, so the Ask panel moves the keyboard in for each one and for nothing else. */
+  asked: number;
   /**
    * Where Logs opens next: a part over a stretch, from a part's "See history" or a mark on a Home chart. `day` is the
    * local midnight of the day the mark was on. Taken once Logs opens.
@@ -443,7 +445,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     route: routeFromHash(), sub: subFromHash(), selected: partFromHash(),
     pcId: storage.get("rig.pc"),
     exploded: false, tab: "live", shopCat: null, range: "7d",
-    review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, logsAt: null, sideMini: storage.get("rig.sideMini") === "1", askPanel: false, recordingId: recordingFromHash(),
+    review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, logsAt: null, sideMini: storage.get("rig.sideMini") === "1", askPanel: false, asked: 0, recordingId: recordingFromHash(),
     tempUnit: storedTempUnit(),
   }));
   const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {} });
@@ -706,7 +708,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       // here, so the Ask page says how.
       const onAsk = uiNow.current.route === "chat";
       if (!onAsk && ai?.askBlock()?.kind === "mcp") location.hash = "chat";
-      else if (!onAsk && !uiNow.current.askPanel) set({ askPanel: true });
+      else if (!onAsk) set((u) => ({ askPanel: true, asked: u.asked + 1 }));
       // The chat on screen is already saved, so a fresh one leaves it in the list.
       if (fresh && dataNow.current.chat.length) {
         dataNow.current = { ...dataNow.current, chat: [], chatId: null };

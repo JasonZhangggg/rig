@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { useActions, useData, useUI } from "../state";
+import { useActions, useUI } from "../state";
 import { Chat } from "../pages/Chat";
 import { useAi } from "../ai/store";
 import { isInert, pressedLast, useModal } from "./modal";
@@ -24,7 +24,6 @@ function Panel() {
   const phone = usePhone();
   const box = useRef<HTMLElement>(null);
   const back = useRef<HTMLElement | null>(null);
-  const asked = useData("chat").chat.length;
   useModal(box, phone);
 
   // Each question asked from the page brings the keyboard here, to the message box (a phone's keyboard would cover the
@@ -35,7 +34,7 @@ function Panel() {
     const at = document.activeElement;
     back.current = at instanceof HTMLElement && at !== document.body ? at : pressedLast();
     (el.querySelector<HTMLElement>(phone ? "button.ask-icon" : "#ask-chat") ?? el).focus({ preventScroll: true });
-  }, [asked]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ui.asked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Closing puts the keyboard back where it was, unless it has already moved on to the page.
   useLayoutEffect(() => {
@@ -47,6 +46,18 @@ function Panel() {
       to?.focus({ preventScroll: true });
     };
   }, []);
+
+  // On a phone it covers the page, so the phone's Back closes it rather than changing the page under it.
+  useEffect(() => {
+    if (!phone) return;
+    history.pushState({ ...history.state, rigAsk: true }, "");
+    const onPop = () => { if (!history.state?.rigAsk) set({ askPanel: false }); };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      if (history.state?.rigAsk) history.back();
+    };
+  }, [phone, set]);
 
   // On a phone it covers the page, so a link in an answer that opens another page shows that page.
   const where = `${ui.route}|${ui.sub ?? ""}|${ui.selected ?? ""}`;

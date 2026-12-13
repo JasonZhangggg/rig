@@ -13,7 +13,7 @@ const { RigApp } = await import("../src/App");
 class HotGpu extends DemoClient {
   constructor() { super(); this.chatStore = kvChats(memoryKV()); }
   override watch(id: string, cb: (pc: PC) => void) {
-    return super.watch(id, (pc) => cb({
+    return super.watch(id, (pc) => cb(!pc.parts?.gpu ? pc : {
       ...pc,
       parts: { ...pc.parts, gpu: { ...pc.parts!.gpu, temp: 86, warn: true } },
       issues: (pc.issues ?? []).filter((i) => i.part !== "gpu"),
@@ -74,6 +74,30 @@ describe("Ask beside the page", () => {
     await waitFor(() => expect(panel()).toBeNull());
     expect(document.activeElement).toBe(button);
     expect(location.hash).toBe("#pc/gpu");
+  });
+
+  it("each question from the page brings the keyboard back to the box, even when the chat is the same length", async () => {
+    const button = await askFromGpu();
+    const side = await screen.findByRole("complementary", { name: "Ask" });
+    await within(side).findByText(/^Answer to:/);
+    const box = within(side).getByRole("textbox", { name: "Message" });
+    expect(document.activeElement).toBe(box);
+    button.focus();
+    fireEvent.click(button);
+    await waitFor(() => expect(document.activeElement).toBe(box));
+    await within(side).findByText(/^Answer to:/);
+  });
+
+  it("switching PC leaves the keyboard where it was", async () => {
+    await askFromGpu();
+    const side = await screen.findByRole("complementary", { name: "Ask" });
+    await within(side).findByText(/^Answer to:/);
+    fireEvent.click(screen.getByRole("button", { name: /switch PC$/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Pebble/ }));
+    await screen.findByRole("heading", { level: 1, name: "Pebble" });
+    await waitFor(() => expect(within(side).queryByText(/^Answer to:/)).toBeNull());
+    expect(panel()).toBe(side);
+    expect(side.contains(document.activeElement)).toBe(false);
   });
 
   it("Close puts it away the same way", async () => {
@@ -176,5 +200,16 @@ describe("Ask beside the page", () => {
     expect(document.documentElement.style.overflow).toBe("");
     expect(location.hash).toBe("#pc/gpu");
     expect(document.activeElement).toBe(button);
+  });
+
+  it("a phone's Back closes it and keeps the page under it", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width: 760px"), media: q, addEventListener() {}, removeEventListener() {} }));
+    await askFromGpu();
+    const sheet = await screen.findByRole("dialog", { name: "Ask" });
+    await within(sheet).findByText(/^Answer to:/);
+    await act(async () => { history.back(); });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Ask" })).toBeNull());
+    expect(location.hash).toBe("#pc/gpu");
+    expect(screen.getByRole("button", { name: "Ask what to do" })).toBeTruthy();
   });
 });
