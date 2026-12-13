@@ -23,6 +23,7 @@ export * from "./health";
 export * from "./safety";
 export * from "./limits";
 export * from "./diagnose";
+export * from "./incidents";
 export * from "./history";
 export * from "./recordings";
 export * from "./recorder";
