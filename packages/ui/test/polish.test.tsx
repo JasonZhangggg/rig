@@ -83,8 +83,8 @@ describe("Greeting", () => {
     const asks = within(screen.getByRole("group", { name: "Ask Rig" }));
     expect(asks.getAllByRole("button")).toHaveLength(3);
     fireEvent.click(asks.getByRole("button", { name: "What should I upgrade first?" }));
-    await waitFor(() => expect(screen.queryByText("Things to look at")).toBeNull());
-    expect(screen.getAllByText("What should I upgrade first?").length).toBeGreaterThan(0);
+    const side = within(await screen.findByRole("complementary", { name: "Ask" }));
+    expect(side.getAllByText("What should I upgrade first?").length).toBeGreaterThan(0);
   });
 });
 
@@ -136,7 +136,7 @@ describe("Escape and focus", () => {
     fireEvent.keyDown(input, { key: "ArrowDown" });
     expect(palette.getByText(/, 2 of \d+$/)).toBeTruthy();
     fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
-    await waitFor(() => expect(location.hash).toBe("#chat"));
+    await screen.findByRole("complementary", { name: "Ask" });
   });
 
   it("opens the game picked in the palette, not the list of games", async () => {
