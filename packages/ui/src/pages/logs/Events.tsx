@@ -4,6 +4,7 @@ import { Row } from "../../components/Rows";
 import { useActions, useData, useStillPC } from "../../state";
 import { isApp, needsLook, serious, type Highlight } from "./summary";
 import { clock, clockSec, dayName, kindWord, shortDay } from "./words";
+import { askAbout } from "../../askAbout";
 
 /** What the counts can pick: one thing that went wrong (its key), the minor entries, or everything (null). */
 export type EventPick = string | null;
@@ -41,7 +42,7 @@ export function EventRow({ e, seconds, fresh, caught, times }: { e: PCEvent; sec
   const pc = useStillPC();
   const data = useData("answering");
   const title = eventTitle(e);
-  const question = `Windows logged "${title}" on ${pc.name} on ${shortDay(e.t)} at ${clock(e.t)} (${e.source}, event ${e.id}). What does it mean, and should I do anything?`;
+  const question = `Windows logged "${title}" on ${pc.name} on ${shortDay(e.t)} at ${clock(e.t)}. What does it mean, and should I do anything?`;
   return (
     <Row fresh={fresh} name={title} title={title} time={seconds ? clockSec(e.t) : clock(e.t)} at={new Date(e.t).toISOString()}
       mark={needsLook(e) ? "look" : "dot"} markLabel={kindWord(e.kind)}
@@ -51,7 +52,7 @@ export function EventRow({ e, seconds, fresh, caught, times }: { e: PCEvent; sec
         {/* Who logged it, and the exact second, are for a closer read: the row says what it was. */}
         <p className="faint ev-src">Logged by {e.source} at {clockSec(e.t)} as event {e.id}</p>
       </>}
-      action={<>{caught}<button type="button" className="btn sm" aria-label={`Ask about this event: ${title}`} disabled={data.answering} onClick={() => ask(question, { fresh: true })}>Ask</button></>} />
+      action={<>{caught}<button type="button" className="btn sm" aria-label={`Ask about this event: ${title}`} disabled={data.answering} onClick={() => ask(question, { fresh: true, about: [askAbout.event(e, `${shortDay(e.t)}, ${clock(e.t)}`)] })}>Ask</button></>} />
   );
 }
 
