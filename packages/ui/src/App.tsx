@@ -19,6 +19,7 @@ import { NetCheck } from "./components/NetCheck";
 import { CloseGuard } from "./components/CloseGuard";
 import { Chat } from "./pages/Chat";
 import { Changes } from "./pages/Changes";
+import { Tune } from "./pages/Tune";
 import { Games } from "./pages/Games";
 import { EventLog } from "./pages/logs/EventLog";
 import { Readings } from "./pages/logs/Readings";
@@ -268,7 +269,7 @@ function Root() {
     if (newRoute || !at || at === document.body) main()?.focus({ preventScroll: true });
   }, [where]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const Page = { overview: Overview, pc: PCPage, chat: Chat, changes: Changes, upgrades: PCPage, games: Games, history: Readings, logs: Readings, recorded: RecordingsView, events: EventLog, manuals: PCPage, safety: PCPage, devices: PCPage, web: Web, signin: Overview, settings: Settings }[ui.route];
+  const Page = { overview: Overview, pc: PCPage, chat: Chat, changes: Changes, tune: Tune, upgrades: PCPage, games: Games, history: Readings, logs: Readings, recorded: RecordingsView, events: EventLog, manuals: PCPage, safety: PCPage, devices: PCPage, web: Web, signin: Overview, settings: Settings }[ui.route];
   return (
     <>
       <SceneFeed />
