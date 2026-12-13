@@ -57,7 +57,7 @@ export function realMaterial(color: THREE.ColorRepresentation, o: MatOpts = {}):
   if (o.map) m.map = o.map;
   // Fine mesh and vents blend their holes in: up close each hole shows, and further away the alpha map's smaller copies
   // (mipmaps) average them into an even see-through sheet. A hashed or hard cut drew far-off mesh as noisy dots.
-  if (o.alphaMap) { m.alphaMap = o.alphaMap; m.transparent = true; m.depthWrite = false; m.alphaTest = 0.002; }
+  if (o.alphaMap) { m.alphaMap = o.alphaMap; m.transparent = true; m.depthWrite = false; m.alphaTest = 0.002; m.userData.blend = true; }
   if (o.roughMap) m.roughnessMap = o.roughMap;
   if (o.bump) { m.bumpMap = o.bump; m.bumpScale = o.bumpScale ?? 1; }
   if (o.emissive) {

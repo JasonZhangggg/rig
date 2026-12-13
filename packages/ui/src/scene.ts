@@ -1193,9 +1193,10 @@ export function createScene(
         // A material the staying part shares with another keeps its look, so the part itself never fades.
         const k = keptMats.has(m) ? 1 : shownOf(e.partId);
         m.opacity = op * k;
-        m.transparent = op < 1 || k < 1 || !!m.userData.cutout;
+        // Mesh and vents blend their holes in (realMaterial), so they stay see-through at full opacity too.
+        m.transparent = op < 1 || k < 1 || !!m.userData.cutout || !!m.userData.blend;
         // Fading parts still fill the depth buffer, or the dark outline drawn behind each one would show through it.
-        m.depthWrite = op >= 0.5 && !m.userData.cutout;
+        m.depthWrite = op >= 0.5 && !m.userData.cutout && !m.userData.blend;
       });
     }
   }
