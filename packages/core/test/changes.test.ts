@@ -40,6 +40,15 @@ describe("what changed on the PC", () => {
     expect(cleanEvents([{ ...e, kind: undefined }])[0].kind).toBe("change");
   });
 
+  it("doesn't call a removal or a failed update an install", () => {
+    const removed = ev(0, "MsiInstaller", 1034, "Windows Installer removed the product. Product Name: Razer Synapse. Product Version: 3.9. Product Language: 1033.", "info", "Application");
+    const failed = ev(0, "Microsoft-Windows-WindowsUpdateClient", 20, "Installation Failure: Windows failed to install the following update with error 0x80070002: 2026-11 Cumulative Update (KB5046617).");
+    expect([removed.kind, failed.kind]).toEqual(["change", "change"]);
+    expect([describeChange(removed), describeChange(failed)]).toEqual([null, null]);
+    expect([eventTitle(removed), eventTitle(failed)]).toEqual(["An app was removed", "A Windows update didn't install"]);
+    expect(eventTitle(ev(0, "Service Control Manager", 7045, "A service was installed in the system.", "info"))).toBe("A service was installed");
+  });
+
   it("reads Windows' memory test verdict", () => {
     const pass = ev(0, "Microsoft-Windows-MemoryDiagnostics-Results", 1101, "The Windows Memory Diagnostic tested the computer's memory and detected no errors", "info");
     const fail = ev(0, "Microsoft-Windows-MemoryDiagnostics-Results", 1102, "The Windows Memory Diagnostic tested the computer's memory and detected hardware errors", "error");

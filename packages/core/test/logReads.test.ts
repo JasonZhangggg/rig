@@ -133,6 +133,16 @@ describe("log reads", () => {
     expect(logFilesText()).toContain("setupapi");
   });
 
+  it("keeps history the recorder can read, and says what each of its events means", () => {
+    expect(LOG_RULES.history.length).toBeGreaterThan(0);
+    for (const q of LOG_RULES.history) {
+      expect(checkRead({ kind: "log", source: "events", channel: q.channel, providers: q.providers, ids: q.ids }), q.channel).not.toBeTypeOf("string");
+      for (const provider of q.providers ?? []) for (const id of q.ids ?? []) {
+        expect(LOG_RULES.facts.some((f) => f.provider === provider && f.ids.includes(id)), `${provider} ${id}`).toBe(true);
+      }
+    }
+  });
+
   it("is embedded in the helper", () => {
     const csproj = readFileSync(new URL("../../../helper/RigHelper/RigHelper.csproj", import.meta.url), "utf8");
     expect(csproj).toContain('packages\\core\\src\\rules\\logs.json" LogicalName="Rig.Rules.logs.json"');

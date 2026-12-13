@@ -45,7 +45,7 @@ describe("working out each sleep", () => {
     expect(sleepTitle(s)).toBe("9 h asleep, used 38%");
     expect(sleepMeta(s)).toMatch(/^11:40\sPM to 8:40\sAM, 80% to 42%$/);
     // The Logs row says the charge it went to sleep with, and not the stale one on waking.
-    const rows = log.cleanEvents().power.map((e) => e.message);
+    const rows = log.cleanEvents().info.map((e) => e.message);
     expect(rows).toContain("Went to sleep (80% charged).");
     expect(rows).toContain("Woke up.");
   });
@@ -67,7 +67,7 @@ describe("working out each sleep", () => {
       ask: expect.stringContaining("How do I stop the adapter waking it?"),
     });
     // The Logs page's wake rows say what woke it too.
-    expect(log.cleanEvents().power.some((e) => e.message === "Woke up. What woke it: Intel Wi-Fi 6E AX211.")).toBe(true);
+    expect(log.cleanEvents().info.some((e) => e.message === "Woke up. What woke it: Intel Wi-Fi 6E AX211.")).toBe(true);
   });
 
   it("takes the service's sleep and Windows' Modern Standby event for the same moment as one", () => {
@@ -77,7 +77,7 @@ describe("working out each sleep", () => {
       power(at("2026-11-28T07:40:00"), "wake", { win: 507, pct: 75, ac: false }),
       power(at("2026-11-28T07:41:00"), "wake", { ac: false }),
     ]);
-    expect(log.cleanEvents().power).toHaveLength(2);
+    expect(log.cleanEvents().info).toHaveLength(2);
     expect(sleepsOf("laptop", log.sleep, [], now)).toMatchObject([{ fromPct: 80, toPct: 75, used: 5, heavy: false }]);
   });
 

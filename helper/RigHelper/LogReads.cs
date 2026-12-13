@@ -28,9 +28,14 @@ public static class LogReads
         int MessageChars, int LineChars, int TextChars, long ScanBytes, int Examine, int Providers, int Ids, int ContainsChars);
     public sealed record FactField(string Key, string[] From, string Type);
     public sealed record FactRule(string Provider, int[] Ids, string Says, FactField[] Fields);
+    /// Events the background recorder keeps beyond errors and warnings, such as installs and updates.
+    public sealed record HistoryQuery(string Channel, string[] Providers, int[] Ids)
+    {
+        public bool Valid => LogParse.Channel.IsMatch(Channel) && Providers.Length > 0 && Ids.Length > 0 && Providers.All(LogParse.Provider.IsMatch);
+    }
     public sealed record Table(Limits Limits, Dictionary<string, bool> Sources, Dictionary<string, Topic> Topics, Dictionary<string, FileRule> Files,
         Dictionary<string, Vendor> Vendors, string[] VendorExtensions, int VendorDepth, Dictionary<string, string> Bugchecks, Dictionary<string, string> EsrtStatus, Dictionary<string, string> EsrtType,
-        FactRule[] FactRules, Dictionary<string, FactRule> Facts);
+        FactRule[] FactRules, Dictionary<string, FactRule> Facts, HistoryQuery[] History);
 
     static readonly Lazy<Table> table = new(Load);
     public static Table Rules => table.Value;
@@ -59,8 +64,9 @@ public static class LogReads
             (f["fields"] as JsonObject ?? []).Select(kv => new FactField(kv.Key, List(kv.Value!["from"]), kv.Value["type"]!.GetValue<string>())).ToArray())).ToArray();
         var facts = new Dictionary<string, FactRule>(StringComparer.OrdinalIgnoreCase);
         foreach (var r in factRules) foreach (int id in r.Ids) facts.TryAdd($"{r.Provider}|{id}", r);
+        var history = (o["history"] as JsonArray ?? []).Select(h => new HistoryQuery(h!["channel"]!.GetValue<string>(), List(h["providers"]), Ints(h["ids"]))).ToArray();
         return new Table(limits, sources, topics, files, vendors, List(o["vendorExtensions"]), (int)Json.Num(o["vendorDepth"], 4),
-            new Dictionary<string, string>(Map(o["bugchecks"]), StringComparer.OrdinalIgnoreCase), Map(o["esrtStatus"]), Map(o["esrtType"]), factRules, facts);
+            new Dictionary<string, string>(Map(o["bugchecks"]), StringComparer.OrdinalIgnoreCase), Map(o["esrtStatus"]), Map(o["esrtType"]), factRules, facts, history);
     }
 
     static string? Text(JsonObject o, string key) => o[key] is JsonValue v && v.TryGetValue(out string? s) ? s : null;
@@ -158,7 +164,8 @@ public static class LogReads
     static bool WantsText(JsonObject req) => req["text"] is JsonValue v && v.TryGetValue(out bool b) && b;
 
     /// An event's facts from the table: only values that fit their type, so none can carry an app's own sentence.
-    static (string? What, JsonObject? Facts) FactsOf(EventRecord rec, string provider)
+    /// The event's XML is read only for a provider and id the table covers.
+    public static (string? What, JsonObject? Facts) FactsOf(EventRecord rec, string provider)
     {
         if (!Rules.Facts.TryGetValue($"{provider}|{rec.Id}", out var rule)) return (null, null);
         if (rule.Fields.Length == 0) return (rule.Says, null);
@@ -673,6 +680,9 @@ public static class LogReads
         foreach (var (topic, t) in Rules.Topics)
             foreach (var q in t.Queries)
                 if (!LogParse.Channel.IsMatch(q.Channel) || q.Providers.Any(p => !LogParse.Provider.IsMatch(p))) yield return $"topic {topic} has a channel or source name the checks refuse";
+        if (Rules.History.Length == 0) yield return "the log table has no history for the recorder";
+        foreach (var h in Rules.History)
+            if (!h.Valid) yield return $"the history query for {h.Channel} needs a channel, sources and ids the checks accept";
         foreach (var f in Rules.FactRules)
         {
             if (!LogParse.Provider.IsMatch(f.Provider) || f.Ids.Length == 0) yield return $"the facts for {f.Provider} name a source or ids the checks refuse";

@@ -13,6 +13,7 @@ import type { HardwareKind, Sensor, SensorType, Snapshot } from "./telemetry";
 import { readBattery } from "./battery";
 import { wakeName, type SleepLog } from "./sleeps";
 import type { ProbeSpec, ProbeStatus } from "./probes";
+import { cleanEventFacts } from "./logReads";
 
 /** Where the next read carries on: a log file and a byte offset in it. */
 export interface RecorderCursor { file: string; offset: number }
@@ -147,9 +148,11 @@ export class BackgroundLog {
           this.charge(t, snap);
           break;
         }
-        case "e":
-          this.events.push({ t, log: r.log === "Application" ? "Application" : "System", source: str(r.source), id: num(r.id) ?? 0, level: r.level as RawEvent["level"], message: str(r.message) });
+        case "e": {
+          const facts = cleanEventFacts(r.facts);
+          this.events.push({ t, log: r.log === "Application" ? "Application" : "System", source: str(r.source), id: num(r.id) ?? 0, level: r.level as RawEvent["level"], message: str(r.message), ...(facts && { facts }) });
           break;
+        }
         case "power": {
           const pct = num(r.pct);
           const charge = pct != null ? ` (${pct}% charged)` : "";
@@ -263,9 +266,13 @@ export class BackgroundLog {
     this.samples = this.samples.filter((x) => startOfDay(x.t) >= today || near(x.t));
   }
 
-  /** The recorder's events, cleaned and labelled: problems and power events kept apart so a busy week of sleep and wake can't push out a crash. */
-  cleanEvents(): { problems: PCEvent[]; power: PCEvent[] } {
-    return { problems: cleanEvents(this.events.filter((e) => e.level !== "info")), power: cleanEvents(this.events.filter((e) => e.level === "info"), 150) };
+  /**
+   * The recorder's events, cleaned and labelled: problems kept apart from info events (power, updates and installs) so a busy
+   * week of sleep and wake can't push out a crash. An info event Rig can't name is left out: it isn't a problem.
+   */
+  cleanEvents(): { problems: PCEvent[]; info: PCEvent[] } {
+    const info = cleanEvents(this.events.filter((e) => e.level === "info"), 150).filter((e) => e.kind === "power" || e.kind === "change");
+    return { problems: cleanEvents(this.events.filter((e) => e.level !== "info")), info };
   }
 }
 

@@ -28,7 +28,7 @@ import {
   recipeOf,
   type Change, type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
   type ProbeStatus, type Reading, type RecordingRequest, type ScreenLook, type ScreenLookReply, type Source, type SystemFacts,
-  cleanAskContext, type AskContext,
+  cleanAskContext, type AskContext, incidents, incidentKinds,
 } from "@rig/core";
 import { excerpt, shortTitle, type PageMatch } from "./manuals";
 
@@ -143,6 +143,7 @@ How to answer:
 Diagnosing:
 - Each issue in the PC block comes with its evidence and how sure Rig is (sure, likely or possible). Build on it, and say how sure you are in plain words. Don't turn a "possible" into a fact.
 - Each part's limit in the block is that chip's own. Ryzen 7000 and 9000 chips (not X3D) and Intel's unlocked 13th and 14th gen and Core Ultra 200 chips run right up to their limit under a heavy load by design. That's only a problem at rest, or when the PC also slows down or crashes.
+- incidents in the PC block group each crash, graphics reset or sudden shutdown with the warnings, errors and installs in the 30 minutes before it. Start from them.
 - Tie events to readings before naming a cause. A shutdown with no blue screen while the PC was busy but cool points at the power supply; one near a limit points at heat. A blue screen's stop code narrows it: 0x124 is a hardware error (processor, memory or an overclock), 0x1A, 0x50 and 0x3B often memory, 0x116 and 0x117 the graphics card or its driver, 0x133 and 0x9F a driver, 0x7A and 0xF4 storage.
 - Updates and installs in the events (kind change) show what changed. When trouble started right after one, say so and suggest undoing it as a test. When many apps crash in the same file, that file (a graphics driver, an overlay, Windows itself) is the lead, not the apps.
 - One event is not a pattern. When the readings and events don't settle it, say what each likely cause would look like and record instead of guessing.
@@ -677,6 +678,7 @@ const MAX_CHANGES = 10;
 const stepKind = (step: Change["applied"][number]["step"]) => (step.kind === "fix" ? step.call.kind : step.kind === "native" ? step.op.name : "command");
 
 const isBlueScreen = (e: PCEvent) => e.kind === "crash" && /bugcheck|systemerrorreporting/i.test(e.source);
+const stopCodeOf = (e: PCEvent) => { const stop = isBlueScreen(e) ? stopCode(e.message) : null; return stop ? { stopCode: `0x${stop.toString(16).padStart(8, "0")}` } : {}; };
 
 /**
  * A compact description of the PC for the model. It holds facts Rig or Windows reported, not text others wrote: Windows
@@ -707,9 +709,14 @@ export function describePC(ctx: ChatContext): string {
     },
     now: localTime(ctx.now ?? new Date(), ctx.timeZone),
     nowISO: isoAt(ctx.now ?? new Date(), ctx.timeZone),
-    windowsEvents: ctx.events?.slice(0, MAX_EVENTS).map((e, i) => {
-      const stop = isBlueScreen(e) ? stopCode(e.message) : null;
-      return { ref: `e${i + 1}`, at: at(e.t), kind: e.kind, source: e.source, id: e.id, level: e.level, ...(stop ? { stopCode: `0x${stop.toString(16).padStart(8, "0")}` } : {}) };
+    windowsEvents: ctx.events?.slice(0, MAX_EVENTS).map((e, i) => ({ ref: `e${i + 1}`, at: at(e.t), kind: e.kind, source: e.source, id: e.id, level: e.level, ...stopCodeOf(e) })),
+    incidents: ctx.events && incidents(ctx.events).slice(0, 8).map((i) => {
+      const first = i.events.find(incidentKinds.find((k) => k.kind === i.kind)!.is)!;
+      return {
+        at: at(i.start), kind: i.kind, events: i.events.length,
+        first: { source: first.source, id: first.id, ...stopCodeOf(first), ...(first.facts && { facts: first.facts }) },
+        before: i.before.map((b) => ({ source: b.source, id: b.id, kind: b.kind, level: b.level, count: b.count, ...(b.facts && { facts: b.facts }) })),
+      };
     }),
     rigChanges: ctx.changes?.slice(0, MAX_CHANGES).map((c) => ({ id: c.id, at: at(Date.parse(c.at)), by: c.by, status: c.status, steps: c.applied.map((a) => stepKind(a.step)) })),
     manuals: ctx.manuals?.map((m) => ({ id: m.id, part: m.part, kind: m.kind, pageCount: m.pageCount, indexed: m.indexed, diagrams: m.diagrams.map((d) => `${d.kind}, page ${d.page}`) })),
