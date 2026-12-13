@@ -181,7 +181,7 @@ const Message = memo(function Message({ m, last, fresh }: { m: ChatMessage; last
       <div className="body">
         {/* Words that are only spaces don't count as written yet: Thinking's clock and steps carry on. */}
         <Activity id={m.id} steps={m.activity} live={!!m.pending} written={text.trim() ? m.text.length : 0} />
-        {text.trim() ? <Answer text={text} /> : m.pending && !m.activity?.length ? <Thinking id={m.id} /> : null}
+        {text.trim() ? <Answer text={text} live={m.pending} /> : m.pending && !m.activity?.length ? <Thinking id={m.id} /> : null}
         {m.steps && <ol className="steps">{m.steps.map((s) => <li key={s}>{inUnit(s)}</li>)}</ol>}
         {m.steps && m.firmwareSetup && <FirmwareRestart m={m} />}
         {m.sources && <Sources sources={m.sources} />}

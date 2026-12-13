@@ -52,44 +52,58 @@ export function answerBlocks(text: string): Block[] {
   return blocks;
 }
 
-/** **bold**, *emphasis* and `code` inside a line; every other character is shown as it is. */
-export function inline(s: string): ReactNode[] {
+/**
+ * **bold**, *emphasis* and `code` inside a line; every other character is shown as it is. With `at`, the line's place
+ * in an answer still being written, each word is its own span keyed by where it starts, so as words stream in only the
+ * new ones mount, and fade in (chat.css), while the ones already there stay put.
+ */
+export function inline(s: string, at?: number): ReactNode[] {
   const out: ReactNode[] = [];
   let buf = "";
-  const flush = () => { if (buf) out.push(buf); buf = ""; };
+  let from = 0;
+  const key = (i: number) => at === undefined ? out.length : `${at + i}`;
+  const flush = () => {
+    if (!buf) return;
+    if (at === undefined) out.push(buf);
+    else for (const w of buf.matchAll(/\S+\s*|\s+/g)) out.push(<span key={`w${at + from + w.index}`} className="word">{w[0]}</span>);
+    buf = "";
+  };
+  const add = (c: string, i: number) => { if (!buf) from = i; buf += c; };
+  const sub = (inner: string, i: number) => inline(inner, at === undefined ? undefined : at + i);
   let i = 0;
   while (i < s.length) {
     if (s[i] === "`") {
       const j = s.indexOf("`", i + 1);
-      if (j > i + 1) { flush(); out.push(<code key={out.length}>{s.slice(i + 1, j)}</code>); i = j + 1; continue; }
+      if (j > i + 1) { flush(); out.push(<code key={key(i)}>{s.slice(i + 1, j)}</code>); i = j + 1; continue; }
     }
     if (s.startsWith("**", i)) {
       const j = s.indexOf("**", i + 2);
       const inner = j < 0 ? s.slice(i + 2) : s.slice(i + 2, j);
-      if (inner.trim()) { flush(); out.push(<strong key={out.length}>{inline(inner)}</strong>); i = j < 0 ? s.length : j + 2; continue; }
+      if (inner.trim()) { flush(); out.push(<strong key={key(i)}>{sub(inner, i + 2)}</strong>); i = j < 0 ? s.length : j + 2; continue; }
       // "**" with nothing after it yet (still streaming) or nothing inside: drop the marks.
       if (j < 0 || j === i + 2) { i = j < 0 ? s.length : j + 2; continue; }
     }
     if (s[i] === "*" && s[i + 1] && /\S/.test(s[i + 1]) && s[i + 1] !== "*" && !/\w/.test(s[i - 1] ?? "")) {
       const j = s.indexOf("*", i + 1);
       if (j > i + 1 && /\S/.test(s[j - 1]) && s[j + 1] !== "*" && !/\w/.test(s[j + 1] ?? "")) {
-        flush(); out.push(<em key={out.length}>{inline(s.slice(i + 1, j))}</em>); i = j + 1; continue;
+        flush(); out.push(<em key={key(i)}>{sub(s.slice(i + 1, j), i + 1)}</em>); i = j + 1; continue;
       }
     }
-    buf += s[i];
+    add(s[i], i);
     i++;
   }
   flush();
   return out;
 }
 
-/** An answer from Rig, drawn as paragraphs and lists. */
-export function Answer({ text }: { text: string }) {
+/** An answer from Rig, drawn as paragraphs and lists. `live` while it's still being written, so new words fade in. */
+export function Answer({ text, live }: { text: string; live?: boolean }) {
+  const at = live ? 0 : undefined;
   return (
     <>
       {answerBlocks(text).map((b, i) => {
-        if (b.kind === "p") return <p key={i} className={b.heading ? "answer-head" : undefined}>{inline(b.text)}</p>;
-        const items = b.items.map((it, k) => <li key={k}>{inline(it)}</li>);
+        if (b.kind === "p") return <p key={i} className={b.heading ? "answer-head" : undefined}>{inline(b.text, at)}</p>;
+        const items = b.items.map((it, k) => <li key={k}>{inline(it, at)}</li>);
         return b.kind === "ul"
           ? <ul key={i} className="answer-list">{items}</ul>
           : <ol key={i} className="answer-list" start={b.start && b.start !== 1 ? b.start : undefined}>{items}</ol>;
