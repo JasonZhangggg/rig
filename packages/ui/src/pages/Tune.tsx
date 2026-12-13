@@ -139,8 +139,7 @@ function SetStep({ step, place, onClose }: { step: RecipeStep; place?: string; o
     setPreview(await client.previewStep!(pc.id, built, false));
   });
   // Read once, as the card opens: reading changes nothing.
-  const started = useRef(false);
-  useEffect(() => { if (!started.current) { started.current = true; void read(); } });
+  useEffect(() => { void read(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges} place={place}
       onRead={read}
