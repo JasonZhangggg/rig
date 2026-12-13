@@ -8,7 +8,8 @@
 //   stop     it stopped on purpose: {why}
 //   sensors  the sensor list the next "s" lines refer to: {list: [[id, hw, hwName, type, name], ...]}
 //   s        one reading: {v: [value per sensor, in list order], top?: [busiest apps], d?: 1 when in a closer look}
-//   e        a Windows event, shaped like RawEvent in packages/core/src/recordings.ts
+//   e        a Windows event, shaped like RawEvent in packages/core/src/recordings.ts, with {what, facts} added when
+//            rules/logs.json's facts table covers its source and id: what it means and its typed facts
 //   power    sleep, wake, plugged in or on battery: {what, pct?, ac?}; Windows' Modern Standby start and end as sleep and
 //            wake with {win: 506 or 507}; what Windows says woke it: {what: "wokeBy", by}
 //   anomaly  a closer look started: {why, text}
@@ -105,10 +106,12 @@ public static class LogLine
         return o;
     }
 
-    public static JsonObject Event(EventDto e)
+    public static JsonObject Event(EventDto e, string? what = null, JsonObject? facts = null)
     {
         var o = Of("e", e.T);
         o["log"] = e.Log; o["source"] = e.Source; o["id"] = e.Id; o["level"] = e.Level; o["message"] = e.Message;
+        if (what != null) o["what"] = what;
+        if (facts != null) o["facts"] = facts;
         return o;
     }
 }
