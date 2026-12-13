@@ -7,6 +7,7 @@ import { AskManual, ManualSections, OpenManualIcon } from "./ManualOutline";
 import { openManual } from "./viewerState";
 import { useManuals } from "./useManuals";
 import { helpsWith, manualRows } from "./words";
+import { askAbout } from "../askAbout";
 
 /** The kind of manual a part on My PC has of its own, when Windows can't name it. */
 const ownKind: Record<string, ManualKind> = { case: "case", psu: "psu", cpu: "cooler", ram: "memory", ssd: "storage" };
@@ -36,6 +37,8 @@ export function PartManual({ id, about }: { id: string; about: string }) {
       intro={askFirst.has(id) ? `Windows can't see which ${name} this is. Tell Rig the model and it finds the maker's manual.` : `Tell Rig the model of the ${name} and it finds the maker's manual.`} />
     : null;
   const fromManual = !!(row?.manual?.indexed || related);
+  const read = row?.manual?.indexed ? row.manual : related;
+  const context = [...(part ? [askAbout.part(id, part)] : []), ...(read ? [askAbout.manualPage(read.id, read.title)] : [])];
   return (
     <div className="mn-part">
      <div className="mn-part-in">
@@ -59,7 +62,7 @@ export function PartManual({ id, about }: { id: string; about: string }) {
       <section className="mn-part-ask" aria-labelledby="mn-ask-h">
         <h2 id="mn-ask-h" className="mn-ask-h">Ask Rig</h2>
         <p className="faint mn-ask-note">{fromManual ? "Answers say which page they came from." : "Rig answers from what it knows about this part."}</p>
-        <AskManual about={about} fromManual={fromManual} />
+        <AskManual about={about} context={context} fromManual={fromManual} />
       </section>
      </div>
     </div>
