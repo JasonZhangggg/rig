@@ -191,6 +191,13 @@
 /* The tick arrives rather than swapping in, so the press reads as done. */
 .copy-tick { transition: opacity 150ms var(--ease-out), scale 150ms var(--ease-out), filter 150ms var(--ease-out); }
 @starting-style { .copy-tick { opacity: 0; scale: .8; filter: blur(2px); } }
+/* An icon-only copy button keeps both icons, one over the other: the copy icon gives way to the tick and back. */
+.copy-icons { display: grid; }
+.copy-icons > svg { grid-area: 1 / 1; transition: opacity 150ms var(--ease-out), scale 150ms var(--ease-out); }
+.copy-icon .copy-icons > .copy-tick { opacity: 0; scale: .8; }
+.copy-icon[data-said="copied"] .copy-icons > svg:first-child { opacity: 0; scale: .8; }
+.copy-icon[data-said="copied"] .copy-icons > .copy-tick { opacity: 1; scale: 1; }
+@media (prefers-reduced-motion: reduce) { .copy-icons > svg, .copy-icon .copy-icons > svg { scale: 1; } }
 
 /* ---------- Two steps, on frosted glass ---------- */
 /* The sheet is frosted glass over a softly blurred app, with a hairline edge. Its first step is the ways as separate

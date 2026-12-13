@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as KeyEvent } from "react";
 import { dateText } from "../../dateText";
 import { useActions, useData, useMachineWord } from "../../state";
+import { useScrollFade } from "../../components/scrollFade";
 
 const DAY = 864e5;
 const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return +d; };
@@ -28,6 +29,7 @@ const Bin = () => (
  * Deleting asks once, in the row. A click outside or Escape closes the list.
  */
 export function PastChats() {
+  const fade = useScrollFade<HTMLUListElement>();
   const { client, openChat, deleteChat } = useActions();
   const { chats, chatId, answering } = useData("chats", "chatId", "answering");
   const word = useMachineWord();
@@ -97,7 +99,7 @@ export function PastChats() {
       {open && (
         <div className="sh-menu past-list" role="dialog" aria-label="Past chats">
           <p className="past-head">Kept {where}</p>
-          <ul onKeyDown={onKey}>
+          <ul ref={fade} onKeyDown={onKey}>
             {chats.map((c) => (
               <li key={c.id} data-id={c.id} className={c.id === chatId ? "is-open" : undefined} onFocus={() => setCur(c.id)}>
                 {asking === c.id ? (

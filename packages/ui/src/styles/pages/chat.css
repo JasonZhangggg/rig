@@ -17,10 +17,11 @@
 
 /* ---------- Past chats: a list under the button, newest first ---------- */
 .past-chats { position: relative; }
-.past-list { width: min(380px, calc(100vw - 32px)); max-height: min(460px, calc(100dvh - 140px)); padding: 6px; overflow-y: auto; overscroll-behavior: contain; }
+/* The heading stays put and the chats scroll under it, out to the card's sides and foot, so they fade at its edges. */
+.past-list { width: min(380px, calc(100vw - 32px)); max-height: min(460px, calc(100dvh - 140px)); padding: 6px; overflow: hidden; }
 .past-head { margin: 0; padding: 6px 10px 8px; color: var(--text-3); font-size: 12px; }
-.past-list ul { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
-.past-list li { position: relative; display: flex; align-items: center; border-radius: var(--r-sm); }
+.past-list ul { display: flex; flex-direction: column; gap: 1px; min-height: 0; margin: 0 -6px -6px; padding: 0 6px 6px; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.past-list li { position: relative; flex: none; display: flex; align-items: center; border-radius: var(--r-sm); }
 .past-list li.is-open { background: var(--sel); }
 .past-list li.is-open .past-open span { color: var(--text-2); }
 .past-open {
@@ -87,6 +88,14 @@
 .msg.claude .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; font-size: var(--fs); line-height: 1.6; }
 .msg.error .body > p { color: var(--warn); }
 .msg-retry { display: flex; margin-top: -4px; }
+/* Copy under a finished answer: a quiet icon, faint until the answer is pointed at or in focus, except on the newest. */
+.msg-acts { display: flex; margin: -6px 0 -4px -7px; }
+.btn.msg-copy { width: 28px; min-width: 28px; height: 28px; padding: 0; justify-content: center; color: var(--text-3); transition: opacity 150ms var(--ease-out), color 120ms ease, background-color 120ms ease; }
+.btn.msg-copy[data-said="failed"] { width: auto; padding: 0 8px; }
+@media (hover: hover) and (pointer: fine) {
+  .msg.claude:not(.is-last, :hover, :focus-within) .msg-copy:not([data-said]) { opacity: .4; }
+}
+@media (max-width: 760px) { .btn.msg-copy { width: 40px; min-width: 40px; height: 40px; } .msg-acts { margin: -10px 0 -8px -13px; } }
 .msg-retry .btn { gap: 6px; }
 /* Before Rig has a step or a word: one quiet line, the same size and grey as its steps. */
 .thinking { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 5px 0; font-size: 13px; line-height: 1.45; animation: card-swap 200ms var(--ease-out); }
@@ -94,11 +103,6 @@
 .activity-time { flex: none; margin-left: 2px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 /* The step going on stays a shade darker than the ones done, as it was in ink before it shimmered. */
 .activity-list li.now .shimmer, .activity.record summary .shimmer { --sh-base: var(--text-2); }
-.typing { display: inline-flex; gap: 4px; padding: 10px 0; }
-.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); animation: rig-dot 1.2s infinite ease-in-out; }
-.typing i:nth-child(2) { animation-delay: .15s; }
-.typing i:nth-child(3) { animation-delay: .3s; }
-@keyframes rig-dot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 
 /* Sources are one line of small print under the answer: each manual named once, its pages plain links. */
 .sources { margin: 0; color: var(--text-3); font-size: 13px; line-height: 1.55; }
@@ -170,21 +174,41 @@
 @keyframes chip-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
 /* While a card eases to its new height, what's past that height is hidden, but not its shadow. */
 .settle.is-settling { overflow: clip; overflow-clip-margin: 24px; }
-/* As Rig writes, each new paragraph or list item fades in where it lands: no rise, since it's read as it comes, and
-   never word by word. When it's done, the questions to ask next rise in one after another. The send button's icon
-   fades between Send and Stop. */
-.msg.claude.is-new .body > p, .msg.claude.is-new :is(.answer-list, .steps) > li { animation: card-swap 160ms var(--ease-out); }
+/* As Rig writes, each word fades in where it lands, out of a slight blur: no rise, since it's read as it comes, and no
+   caret. Words arrive a few at a time, so the line fills smoothly instead of in jumps. Once the answer is done its
+   words are plain text again (Answer.tsx). A step in the list fades in whole. When it's done, the questions to ask
+   next rise in one after another. The send button's icon fades between Send and Stop. */
+.msg.claude .body .word { animation: word-in 240ms var(--ease-out); }
+@keyframes word-in { from { opacity: 0; filter: blur(2px); } }
+.msg.claude.is-new .steps > li { animation: card-swap 160ms var(--ease-out); }
 .followups button { animation: msg-in 200ms var(--ease-out) calc(var(--i, 0) * 40ms) backwards; }
 .chat-send svg { animation: card-swap 120ms var(--ease-out); }
 @media (prefers-reduced-motion: reduce) {
   .thread > .msg.is-new, .msg.is-new .body > :is(.proposal, .step-cards, .settle), .followups button { animation-name: card-swap; }
   .msg.is-new :is(.step-card, .proposal) .chip.ok::before, .msg.is-new .cc-check path { animation: none; }
+  .msg.claude .body .word { animation-name: card-swap; filter: none; }
 }
 
 /* ---------- Composer, pinned to the bottom once there's a conversation ---------- */
 .chat-dock { display: flex; flex-direction: column; gap: 10px; }
 .chat-page:not(.is-empty) .chat-dock { position: sticky; z-index: 4; bottom: 0; padding: 4px 0 18px; background: var(--bg); }
 .chat-page:not(.is-empty) .chat-dock::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 12px; background: var(--bg); pointer-events: none; }
+
+/* Back to the newest message: a round button over the dock once the person has scrolled up, easing up into place and
+   quicker out. A dot says Rig has written more down there. */
+.chat-jump {
+  position: absolute; z-index: 1; left: 50%; bottom: calc(100% + 14px); width: 34px; height: 34px; display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: var(--surface); color: var(--text-2); box-shadow: var(--shadow-card), 0 0 0 1px var(--line); cursor: pointer;
+  opacity: 0; transform: translate(-50%, 8px) scale(.95); pointer-events: none;
+  transition: opacity 150ms ease, transform 150ms var(--ease-out), color 120ms ease;
+}
+.chat-jump.is-shown { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; transition-duration: 200ms, 200ms, 120ms; }
+.chat-jump.is-shown:active { transform: translate(-50%, 0) scale(.94); transition-duration: 100ms; }
+.chat-jump::after { content: ""; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--surface); opacity: 0; transform: scale(.4); transition: opacity 150ms ease, transform 200ms var(--ease-out); }
+.chat-jump.has-new::after { opacity: 1; transform: none; }
+@media (hover: hover) and (pointer: fine) { .chat-jump:hover { color: var(--text); } }
+@media (max-width: 760px) { .chat-jump { width: 40px; height: 40px; } }
+@media (prefers-reduced-motion: reduce) { .chat-jump, .chat-jump::after { transition: opacity 150ms ease; } .chat-jump, .chat-jump.is-shown, .chat-jump.is-shown:active { transform: translate(-50%, 0); } }
 
 /* A bordered field with soft corners and a round send button in its corner. */
 .chat-composer {
@@ -251,8 +275,6 @@
   .followups button { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .typing i { animation: none; }
-  .typing i { opacity: .6; }
   .starter, .chat-send { transition: none; }
 }
 
@@ -268,7 +290,12 @@
 /* What Rig is doing while it answers, and afterwards the record of it, folded at the top of the answer. */
 .activity { color: var(--text-3); font-size: 13px; line-height: 1.45; }
 .activity-list { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
-.activity-list li { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+.activity-list li { position: relative; display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+/* A hairline joins each step's mark to the next, like a timeline: from under this mark to over the next one, across
+   the list's 7px gap. While Rig works, the line to a step that just came draws down to it. */
+.activity-list li:not(:last-child)::after { content: ""; position: absolute; left: 6.5px; top: 19px; bottom: -6px; width: 1px; background: var(--line); transform-origin: top; }
+.activity-list.live li:not(:last-child)::after { animation: activity-line 240ms var(--ease-out); }
+@keyframes activity-line { from { transform: scaleY(0); } }
 .activity-list li > span { min-width: 0; overflow-wrap: anywhere; }
 .activity-list li.now { color: var(--text); }
 .activity-mark { flex: none; width: 14px; height: 14px; margin-top: 2px; }
@@ -282,7 +309,7 @@
 .activity.record { margin-bottom: -4px; }
 .activity.record summary {
   display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: -4px -8px; padding: 4px 8px; border-radius: var(--r-sm);
-  color: var(--text-2); font-weight: 500; list-style: none; cursor: pointer; user-select: none;
+  color: var(--text-2); font-weight: 500; font-variant-numeric: tabular-nums; list-style: none; cursor: pointer; user-select: none;
 }
 .activity.record summary::-webkit-details-marker { display: none; }
 .activity.record summary > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -301,7 +328,7 @@
 .activity.record::details-content { block-size: 0; overflow: clip; transition: block-size 200ms var(--ease-out), content-visibility 200ms allow-discrete; }
 .activity.record[open]::details-content { block-size: auto; }
 @media (prefers-reduced-motion: reduce) {
-  .activity-spin, .activity.working li, .activity.working .activity-mark, .activity-fold { animation: none; }
+  .activity-spin, .activity.working li, .activity.working .activity-mark, .activity-fold, .activity-list.live li:not(:last-child)::after { animation: none; }
   .activity-chev { transition: none; }
 }
 

@@ -5,6 +5,7 @@ import { nativeNoUndo, recordRuns, StepCard, StepRecord, undoReach } from "../co
 import { TURN_BACK_ON } from "../components/change/native";
 import { Countdown } from "../components/change/Revert";
 import { DayLabel, Row, Rows } from "../components/Rows";
+import { RollingNumber } from "../components/RollingNumber";
 import { useActions, useAppSelector, useLatest, useMachineWord, useUI } from "../state";
 import { Counts, type Filter } from "./changes/Counts";
 import { NoChanges } from "./changes/Empty";
@@ -178,7 +179,7 @@ export function BeforeAfter({ m }: { m: Measure }) {
       <p className={m.status === "done" ? undefined : "muted"}>{m.text}</p>
       {m.status === "done" && (
         <ul className="ch-measure-lines">
-          {m.lines.map((l) => <li key={l.key}><span>{measureLabel[l.key]}</span> <span className="num">{measureValue(l, l.before)} → {measureValue(l, l.after)}</span></li>)}
+          {m.lines.map((l) => <li key={l.key}><span>{measureLabel[l.key]}</span> <RollingNumber value={[l.before, l.after]} format={([b, a]) => `${measureValue(l, b)} → ${measureValue(l, a)}`} /></li>)}
         </ul>
       )}
     </div>

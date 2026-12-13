@@ -166,9 +166,9 @@ describe("What Rig is doing", () => {
     await screen.findByText("Your driver is the newest one.");
     await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeTruthy());
     expect(screen.queryByRole("list", { name: "What Rig is doing" })).toBeNull();
-    const record = screen.getByText("What Rig did (2)").closest("details")!;
+    const record = screen.getByText(/^Worked for under a second, 2 steps$/).closest("details")!;
     expect(record.open).toBe(false);
-    fireEvent.click(within(record).getByText("What Rig did (2)"));
+    fireEvent.click(within(record).getByText(/2 steps$/));
     expect(record.open).toBe(true);
     expect(texts(record)).toEqual(["Reading Intel's support page", "Looking at your drivers"]);
     expect(within(record).queryByRole("listitem", { current: "step" })).toBeNull();
@@ -186,7 +186,7 @@ describe("What Rig is doing", () => {
     });
     await screen.findByText("Looking at your drivers", { selector: "summary span" });
     await act(async () => go());
-    await screen.findByText("What Rig did (1)");
+    await screen.findByText(/^Worked for .*, 1 step$/);
   });
 
   it("keeps nothing extra on an answer that only looked over the readings", async () => {

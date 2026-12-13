@@ -9,6 +9,7 @@ import { partName } from "./games/words";
 import { LogsHead } from "./logs/Head";
 import { LoadFailed } from "./logs/LoadFailed";
 import { CAN_RUN_ASK } from "../components/CanItRun";
+import { Loading, useArrive } from "../components/Loading";
 
 /** A game's name as its address has it: "Cyberpunk 2077" is "cyberpunk-2077". */
 export const gameSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "game";
@@ -71,6 +72,7 @@ export function Games() {
   // list says Rig hasn't seen it and the address goes back to the list.
   const [widened, setWidened] = useState<string | null>(null);
   const settled = library != null && fresh && !read.failed;
+  const arrive = useArrive(library == null && !read.failed);
   useEffect(() => {
     if (!open || !settled) return;
     if (game) { setWidened(open); return; }
@@ -93,14 +95,14 @@ export function Games() {
         </div>
       )} />
       {unseen && <p className="callout" role="status">{range === "30d" ? "Rig hasn't seen that game in the last 30 days." : "Rig didn't see that game this week. Month shows the last 30 days."}</p>}
-      {read.failed ? <LoadFailed what="your games" onRetry={read.retry} /> : library == null ? <p className="muted" role="status">Loading…</p> : library.games.length ? (
+      {read.failed ? <LoadFailed what="your games" onRetry={read.retry} /> : library == null ? <Loading rows={4} shape="game">Loading your games…</Loading> : library.games.length ? (
         <>
-          <Library library={library} when={when} range={seg} sort={sort} onSort={setSort} tuned={(name) => !!tuning(name)} onOpen={show}>
+          <Library className={arrive} library={library} when={when} range={seg} sort={sort} onSort={setSort} tuned={(name) => !!tuning(name)} onOpen={show}>
             <RecentSessions library={library} onOpen={show} />
           </Library>
         </>
       ) : (
-        <section className="card gm-empty">
+        <section className={`card gm-empty${arrive ? ` ${arrive}` : ""}`}>
           <div className="empty">
             <h2 className="plain-h">{!recorded ? "No games recorded yet" : week ? "No games this week" : "No games this month"}</h2>
             <p className="muted" style={{ maxWidth: "56ch" }}>

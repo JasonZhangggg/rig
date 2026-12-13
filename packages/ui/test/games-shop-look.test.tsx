@@ -346,7 +346,7 @@ describe("Upgrades", () => {
   });
 
   // While the parts loaded the tab was one grey line, and then a page a thousand pixels tall dropped in under it.
-  it("holds the pick, the kinds and the first parts' places while the parts load, breathing only with motion on", async () => {
+  it("holds the pick, the kinds and the first parts' places while the parts load, with the light passing only with motion on", async () => {
     const client = new DemoClient();
     client.shop = () => new Promise(() => {});
     await show("upgrades", client);
@@ -354,14 +354,16 @@ describe("Upgrades", () => {
     expect(wait.textContent).toMatch(/^Looking at what fits Atlas/);
     const pick = wait.querySelector(".shop-wait-pick")!;
     expect(computed(pick, "height")).toBe("102px");
-    expect(computed(pick, "background")).toBe("var(--surface-2)");
+    expect(computed(pick, "background")).toMatch(/var\(--surface-2\)$/);
     expect(wait.querySelectorAll(".shop-wait-rail li")).toHaveLength(7);
     expect(computed(wait.querySelector(".shop-grid")!, "grid-template-columns")).toBe("220px minmax(0, 1fr)");
     const rows = wait.querySelectorAll(".shop-wait-rows li");
     expect(rows).toHaveLength(4);
     expect(computed(rows[0], "height")).toBe("52px");
-    expect(computed(pick, "animation")).toBe("shop-wait 1.2s ease-in-out infinite alternate");
-    expect(computed(pick, "animation", { width: 1440, reduce: true })).toBeUndefined();
+    // The same grey places and passing light as every list's wait, only after a moment, and still with less motion.
+    expect(computed(wait, "animation")).toBe("loading-in 200ms var(--ease-out) 150ms backwards");
+    expect(computed(pick, "animation")).toBe("ph-sheen 1.6s var(--ease-out) infinite");
+    expect(computed(pick, "animation", { width: 1440, reduce: true })).toBe("none");
     expect(computed(wait.querySelector(".shop-wait-rail")!, "display", { width: 390 })).toBe("none");
   });
 

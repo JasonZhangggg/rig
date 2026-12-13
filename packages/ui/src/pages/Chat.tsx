@@ -8,14 +8,17 @@ import { ProbeNote, ScriptCard } from "./chat/ScriptCard";
 import { Composer } from "./chat/Composer";
 import { FollowUps, notAsked, StarterGrid, useStarters } from "./chat/starters";
 import { Sources } from "./chat/Sources";
-import { Answer } from "./chat/Answer";
+import { Answer, plainAnswer } from "./chat/Answer";
+import { CopyButton } from "../components/Copy";
 import { useBoardLinks, type BoardLinks } from "./board/boardStage";
 import { Activity, Thinking } from "./chat/Activity";
 import { ProposalCard } from "./chat/ProposalCard";
 import { AskInClaude } from "./chat/AskInClaude";
 import { AiFix } from "./chat/AiFix";
 import { AiWith } from "../ai/AiNeeded";
+import { reducedMotion } from "../appearance";
 import { useAi } from "../ai/store";
+import { useScrollFade } from "../components/scrollFade";
 
 /** Ask, as its own page or, with `panel`, beside another page (components/AskPanel.tsx). Both show the same chat. */
 export function Chat({ panel = false }: { panel?: boolean }) {
@@ -31,7 +34,8 @@ function AskRig({ panel }: { panel: boolean }) {
   const empty = data.chat.length === 0;
   // Beside a page the conversation scrolls in its own box; on the Ask page, the window does.
   const scroller = useRef<HTMLDivElement>(null);
-  useStickToBottom(data.chat, data.answering, panel ? scroller : null);
+  const latest = useStickToBottom(data.chat, data.answering, panel ? scroller : null, box);
+  const fade = useScrollFade(scroller);
   const arrived = useArrivals(data.chat);
   const board = useBoardLinks();
   // While Rig's AI can't answer, a question asked waits in the box: a follow-up pressed then would take its place.
@@ -46,7 +50,7 @@ function AskRig({ panel }: { panel: boolean }) {
   return (
     <div className={`page chat-page${empty ? " is-empty" : ""}${leaving ? " is-leaving" : ""}`}>
       <ChatBar onNew={startOver} panel={panel} />
-      <div className="chat-main" ref={scroller}>
+      <div className="chat-main" ref={fade}>
         {empty ? (
           <div className="chat-hello">
             <Title>What's going on with {pc.name}?</Title>
@@ -62,6 +66,7 @@ function AskRig({ panel }: { panel: boolean }) {
           </>
         )}
         <div className="chat-dock">
+          {!empty && <JumpToLatest {...latest} />}
           {!empty && <FollowUps starters={next} />}
           <AiFix />
           <Composer ref={box} big={empty} />
@@ -114,39 +119,69 @@ function useArrivals(chat: ChatMessage[]): ReadonlySet<string> {
   return fresh.current;
 }
 
+/** How far from the foot of the thread the person has to have scrolled before Jump to the newest shows. */
+const AWAY_PX = 240;
+
+type Latest = { away: boolean; unread: boolean; jump: (byKeys: boolean) => void };
+
 /**
- * Keeps the newest message in view while Rig answers, unless the person has scrolled up to read. `box` is the
- * conversation's own scroller beside a page; null is the window.
+ * Keeps the newest message in view while Rig answers, unless the person has scrolled up to read. Then `away` is set,
+ * `unread` once Rig has written more below them, and `jump` takes them back down and follows again. `area` is the
+ * conversation's own scroller beside a page; null is the window. `composer` takes the keyboard after a jump.
  */
-function useStickToBottom(chat: ChatMessage[], answering: boolean, box: RefObject<HTMLElement> | null) {
+function useStickToBottom(chat: ChatMessage[], answering: boolean, area: RefObject<HTMLElement> | null, composer: RefObject<HTMLTextAreaElement>): Latest {
   const stick = useRef(true);
   const seen = useRef(0);
   const room = useRef<[HTMLElement, number] | null>(null);
-  const scroller = () => box?.current ?? document.scrollingElement ?? document.documentElement;
+  // The question last brought up under the bar: each question is brought up once, so going back down stays down.
+  const pinned = useRef<HTMLElement | null>(null);
+  // Set while the view glides down after the button: the scrolls on the way aren't the person scrolling.
+  const gliding = useRef(0);
+  // How tall the conversation was last time: when it grows while the person reads further up, Rig wrote more below.
+  const tall = useRef(0);
+  const [away, setAway] = useState(false);
+  const [unread, setUnread] = useState(false);
+  const scroller = () => area?.current ?? document.scrollingElement ?? document.documentElement;
+  const below = () => { const el = scroller(); return el.scrollHeight - el.scrollTop - el.clientHeight; };
+  const lastQuestion = () => [...(area?.current ?? document).querySelectorAll<HTMLElement>(".thread .msg.you")].pop();
   useEffect(() => {
-    const on = () => { const el = scroller(); stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140; };
-    const from: HTMLElement | Window = box?.current ?? window;
+    const on = () => {
+      const b = below();
+      if (gliding.current && b >= 140) return;
+      stick.current = b < 140;
+      setAway(b > AWAY_PX);
+      if (b < 140) setUnread(false);
+    };
+    const from: HTMLElement | Window = area?.current ?? window;
     from.addEventListener("scroll", on, { passive: true });
     return () => from.removeEventListener("scroll", on);
-  }, [box]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [area]); // eslint-disable-line react-hooks/exhaustive-deps
   const last = chat[chat.length - 1];
   useLayoutEffect(() => {
     if (chat.length > seen.current) stick.current = true;
     seen.current = chat.length;
-    if (!stick.current || !chat.length) return;
+    if (!chat.length) return;
     const el = scroller();
+    const grew = el.scrollHeight > tall.current;
+    tall.current = el.scrollHeight;
+    // Rig went on writing while the person reads further up: the button says there's more below. An answer growing
+    // under the person, read from its question or after they scrolled up, can leave the newest words out of sight
+    // without a scroll: the button shows then too. The dot goes by what grew, since the last words and the sources can
+    // land with the end of the answer.
+    if (!stick.current) { const b = below(); setAway(b > AWAY_PX); if (grew && b > AWAY_PX) setUnread(true); return; }
     // An answer taller than the space under the bar, like a change card, is read from its start: the question stays
     // just under the bar, and the view stops following, so what the change does is on screen before its buttons.
-    const you = [...(box?.current ?? document).querySelectorAll<HTMLElement>(".thread .msg.you")].pop();
+    const you = lastQuestion();
     if (you) {
-      const below = el.scrollHeight - el.scrollTop - el.clientHeight;
+      const gap = below();
       // The question's margin is read once a question, not on every word of the answer.
       if (room.current?.[0] !== you) room.current = [you, parseFloat(getComputedStyle(you).scrollMarginTop) || 0];
       const [, margin] = room.current;
-      const top = you.getBoundingClientRect().top - (box?.current ? el.getBoundingClientRect().top : 0);
-      if (top - below < margin) {
+      const top = you.getBoundingClientRect().top - (area?.current ? el.getBoundingClientRect().top : 0);
+      if (pinned.current !== you && top - gap < margin) {
+        pinned.current = you;
         // Set directly in a box: scrollIntoView would move the window under it too.
-        if (box?.current) el.scrollTop += top - margin;
+        if (area?.current) el.scrollTop += top - margin;
         else you.scrollIntoView({ block: "start" });
         stick.current = false;
         return;
@@ -154,6 +189,20 @@ function useStickToBottom(chat: ChatMessage[], answering: boolean, box: RefObjec
     }
     el.scrollTop = el.scrollHeight;
   }, [chat.length, last?.text, last?.activity?.length, last?.steps, last?.sources, last?.proposal, last?.script, last?.restart, answering]);
+  const jump = (byKeys: boolean) => {
+    stick.current = true;
+    // Going down is the person's choice: the question isn't brought back up under them after it.
+    pinned.current = lastQuestion() ?? null;
+    setUnread(false);
+    const el = scroller();
+    const glide = !reducedMotion();
+    window.clearTimeout(gliding.current);
+    if (glide) gliding.current = window.setTimeout(() => { gliding.current = 0; }, 900);
+    el.scrollTo({ top: el.scrollHeight, behavior: glide ? "smooth" : "auto" });
+    // The button hides once the view is down: someone on the keyboard carries on in the message box.
+    if (byKeys) composer.current?.focus({ preventScroll: true });
+  };
+  return { away, unread, jump };
 }
 
 /**
@@ -177,16 +226,19 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
     );
   }
   const text = inUnit(m.text);
+  const done = !m.pending && !m.error && !!text.trim();
+  // Words fade in only in an answer watched arriving: one already under way when Ask opens shows as it stands.
   return (
-    <div className={`msg claude${m.error ? " error" : ""}${isNew}`}>
+    <div className={`msg claude${m.error ? " error" : ""}${last ? " is-last" : ""}${isNew}`}>
       <span className="sr-only">Rig said:</span>
       <div className="body">
         {/* Words that are only spaces don't count as written yet: Thinking's clock and steps carry on. */}
-        <Activity id={m.id} steps={m.activity} live={!!m.pending} written={text.trim() ? m.text.length : 0} />
-        {text.trim() ? <Answer text={text} board={board} /> : m.pending && !m.activity?.length ? <Thinking id={m.id} /> : null}
+        <Activity id={m.id} steps={m.activity} live={!!m.pending} written={text.trim() ? m.text.length : 0} worked={m.worked} />
+        {text.trim() ? <Answer text={text} board={board} live={m.pending && fresh} /> : m.pending && !m.activity?.length ? <Thinking id={m.id} /> : null}
         {m.steps && <ol className="steps">{m.steps.map((s) => <li key={s}>{inUnit(s)}</li>)}</ol>}
         {m.steps && m.firmwareSetup && <FirmwareRestart m={m} />}
         {m.sources && <Sources sources={m.sources} />}
+        {done && <div className="msg-acts"><CopyButton icon text={copyText(text, m.steps?.map(inUnit))} what="Rig's answer" className="btn ghost sm msg-copy" /></div>}
         {m.proposal && <ProposalCard p={m.proposal} />}
         {m.recording && <RecordingCard request={m.recording} />}
         {m.probe && <ProbeNote m={m} />}
@@ -196,6 +248,12 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
     </div>
   );
 });
+
+/** What Copy under an answer copies: its words as they read, then its numbered steps. */
+function copyText(text: string, steps?: string[]): string {
+  const plain = plainAnswer(text);
+  return steps?.length ? `${plain}\n\n${steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}` : plain;
+}
 
 /**
  * What a screen reader hears while Rig answers: once when it starts, once when it's done, not every word as it streams
@@ -227,5 +285,19 @@ function Retry({ id }: { id: string }) {
         Retry
       </button>
     </div>
+  );
+}
+
+/**
+ * A round button over the message box once the person has scrolled up from the newest message, with a dot when Rig has
+ * written more down there. It stays in the page while hidden, so it can ease in and out.
+ */
+function JumpToLatest({ away, unread, jump }: Latest) {
+  return (
+    <button type="button" className={`chat-jump${away ? " is-shown" : ""}${unread ? " has-new" : ""}`}
+      onClick={(e) => { if (e.detail) e.currentTarget.blur(); jump(e.detail === 0); }}
+      aria-hidden={!away} tabIndex={away ? 0 : -1} aria-label={unread ? "Go to the newest message, Rig wrote more" : "Go to the newest message"}>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </button>
   );
 }

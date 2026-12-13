@@ -3,9 +3,10 @@
 // through the review sheet, and each step of the background-apps set through the same card the chat shows.
 
 import { useEffect, useRef, useState } from "react";
-import { bootLine, helperStep, memoryGbOf, recipeOf, tuneRows, type BootSummary, type KeptTune, type PowerPlanRow, type PreviewReply, type RecipeStep, type StepOutcome, type TryTune, type TuneInput } from "@rig/core";
+import { bootLine, gainedText, helperStep, memoryGbOf, recipeOf, tuneRows, type BootSummary, type KeptTune, type PowerPlanRow, type PreviewReply, type RecipeStep, type StepOutcome, type TryTune, type TuneInput } from "@rig/core";
 import { StepCard } from "../components/change";
 import { Row, Rows } from "../components/Rows";
+import { RollingNumber } from "../components/RollingNumber";
 import { netCheckQuestion } from "../components/NetCheck";
 import { useActions, useAppSelector, useMachineWord } from "../state";
 import { BeforeAfter, canUndoOrRedo, useMeasures } from "./Changes";
@@ -40,7 +41,7 @@ export function Tune() {
         </div>
       </div>
       <div className="tn-main">
-        <Kept kept={kept} />
+        <Kept kept={kept} gb={memoryGb} />
         <Trying trying={trying} name={name} />
         {plans.length > 0 && <PowerPlans plans={plans} />}
         <p className="tn-foot muted">You see every change first, say yes, and can undo it.</p>
@@ -49,24 +50,24 @@ export function Tune() {
   );
 }
 
-function Kept({ kept }: { kept: KeptTune[] }) {
+function Kept({ kept, gb }: { kept: KeptTune[]; gb?: number }) {
   const word = useMachineWord();
   return (
     <section className="card tn-card" aria-labelledby="tn-kept-h">
       <div className="card-head"><h2 id="tn-kept-h">Kept and what it gained {kept.length > 0 && <span className="faint num">{kept.length}</span>}</h2></div>
-      {kept.length ? <Rows>{kept.map((k) => <KeptRow key={k.change.id} k={k} />)}</Rows>
+      {kept.length ? <Rows>{kept.map((k) => <KeptRow key={k.change.id} k={k} gb={gb} />)}</Rows>
         : <p className="muted tn-empty">Nothing kept yet. Once you make a change below, Rig compares the week before it with the time since and shows here what it gained for your {word}.</p>}
     </section>
   );
 }
 
-function KeptRow({ k }: { k: KeptTune }) {
+function KeptRow({ k, gb }: { k: KeptTune; gb?: number }) {
   const { toggleChange, client } = useActions();
   const [busy, setBusy] = useState(false);
   const c = k.change;
   const undo = client.caps.applyChanges && canUndoOrRedo(c);
   return (
-    <Row name={c.title} title={c.title} meta={k.gained} mark={k.verdict === "heavier" ? "look" : "dot"} markLabel={k.verdict === "heavier" ? "Needs a look: this change made it slower." : undefined}
+    <Row name={c.title} title={c.title} meta={<Gained k={k} gb={gb} />} mark={k.verdict === "heavier" ? "look" : "dot"} markLabel={k.verdict === "heavier" ? "Needs a look: this change made it slower." : undefined}
       action={undo && <button className="btn sm ghost" type="button" aria-label={busy ? undefined : `Undo: ${c.title}`} disabled={busy}
         onClick={() => { setBusy(true); void toggleChange(c.id).finally(() => setBusy(false)); }}>{busy ? "Undoing…" : "Undo"}</button>}
       details={<>
@@ -74,6 +75,14 @@ function KeptRow({ k }: { k: KeptTune }) {
         {k.measure && <BeforeAfter m={k.measure} />}
       </>} />
   );
+}
+
+/** What a kept change gained, its figures counting up from nothing as the measurement comes in. */
+function Gained({ k, gb }: { k: KeptTune; gb?: number }) {
+  const m = k.measure;
+  if (m?.status !== "done" || k.verdict === "same") return <>{k.gained}</>;
+  return <RollingNumber value={m.lines.map((l) => l.after - l.before)}
+    format={(ds) => gainedText({ ...m, lines: m.lines.map((l, i) => ({ ...l, after: l.before + ds[i] })) }, gb).gained} />;
 }
 
 function Trying({ trying, name }: { trying: TryTune[]; name: string }) {

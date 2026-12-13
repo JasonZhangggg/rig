@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { askTitle, type Route } from "@rig/core";
 import { useActions, useUI, useUpdates } from "../state";
 import { updateWhat } from "../pages/settings/UpdatesSection";
@@ -73,16 +73,60 @@ export function ReviewSheet() {
   );
 }
 
+/**
+ * Counts `ms` down for the toast `id`, then calls `done`. It holds while the pointer is over the card, while focus is
+ * inside it or while the window is hidden, and goes on with the time that was left, so Undo never goes mid-read.
+ * Says whether it's holding, so the line under the toast can hold too.
+ */
+function useCountdown(card: RefObject<HTMLElement | null>, id: number | undefined, ms: number | undefined, done: () => void) {
+  const [held, setHeld] = useState(false);
+  const end = useRef(done);
+  end.current = done;
+  useEffect(() => {
+    const el = card.current;
+    if (!el || !ms) return;
+    let left = ms, since = 0, timer = 0, over = false, inside = el.contains(document.activeElement);
+    const check = () => {
+      const hold = over || inside || document.hidden;
+      if (hold && since) { left -= Date.now() - since; since = 0; clearTimeout(timer); }
+      else if (!hold && !since) { since = Date.now(); timer = window.setTimeout(() => end.current(), left); }
+      setHeld(hold);
+    };
+    const enter = () => { over = true; check(); };
+    const exit = () => { over = false; check(); };
+    const focusIn = () => { inside = true; check(); };
+    const focusOut = (e: FocusEvent) => { inside = el.contains(e.relatedTarget as Node | null); check(); };
+    el.addEventListener("pointerenter", enter);
+    el.addEventListener("pointerleave", exit);
+    el.addEventListener("focusin", focusIn);
+    el.addEventListener("focusout", focusOut);
+    document.addEventListener("visibilitychange", check);
+    check();
+    return () => {
+      clearTimeout(timer);
+      el.removeEventListener("pointerenter", enter);
+      el.removeEventListener("pointerleave", exit);
+      el.removeEventListener("focusin", focusIn);
+      el.removeEventListener("focusout", focusOut);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [card, id, ms]);
+  return held;
+}
+
 export function Toast() {
   const { set, toggleChange } = useActions();
   const ui = useUI();
   const t = ui.toast;
   const card = useRef<HTMLDivElement>(null);
   useLeave(card);
+  const held = useCountdown(card, t?.id, t?.ms, () => set({ toast: null }));
   return (
     <div className="toast-region" role="status">
       {t && (
-        <div key={t.id} ref={card} className={`toast${t.error ? " is-error" : ""}`} role={t.error ? "alert" : undefined}>
+        <div key={t.id} ref={card} className={`toast${t.error ? " is-error" : ""}`} role={t.error ? "alert" : undefined}
+          data-held={t.ms && held ? "" : undefined} style={t.ms ? { "--toast-ms": `${t.ms}ms` } as CSSProperties : undefined}>
+          {t.ms && <span className="toast-time" aria-hidden="true" />}
           <span>{t.msg}</span>
           {t.error && <button className="btn sm" type="button" onClick={() => set({ toast: null })}>Dismiss</button>}
           {t.undo && <button className="btn sm" type="button" onClick={() => { const id = t.undo!; set({ toast: null }); if (!undoDoneKey(id)) void toggleChange(id); }}>Undo</button>}

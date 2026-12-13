@@ -5,6 +5,7 @@ import { useActions } from "../state";
 import { AiChooser, WaySetup } from "./Chooser";
 import { useAi, useAiRecheck, usable, type AiState, type AiStore } from "./store";
 import { RECOMMENDED, WAYS } from "./ways";
+import { useScrollFade } from "../components/scrollFade";
 
 /** Said when the picker closes with no way picked, so "later" says where later is. */
 export const LATER = "No problem. Set up Rig's AI any time in Settings, under AI.";
@@ -29,6 +30,7 @@ export function AiPicker() {
 }
 
 function OpenPicker({ store, state }: { store: AiStore; state: AiState }) {
+  const fade = useScrollFade<HTMLDivElement>();
   const { toast } = useActions();
   const box = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
@@ -78,7 +80,7 @@ function OpenPicker({ store, state }: { store: AiStore; state: AiState }) {
           <h2 ref={head} tabIndex={-1} className="plain-h">{way ? WAYS[way].title : "How should Rig's AI run?"}</h2>
           <p id="ai-sub" className="muted">{way ? WAYS[way].line : "Rig's AI answers questions about your PC and suggests fixes. It runs on your own Claude account, never on Rig's. Everything else works without it."}</p>
         </div>
-        <div className="ai-sheet-body">
+        <div className="ai-sheet-body" ref={fade}>
           {way ? (
             <section className="ai-setup" aria-label={`Set up: ${WAYS[way].title}`}>
               <WaySetup mode={way} store={store} state={state} lead={waiting || !usable(way, state.status[way])} first />

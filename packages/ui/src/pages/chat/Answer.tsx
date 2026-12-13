@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, memo, type ReactNode } from "react";
 import { boardMentions } from "@rig/core";
 import type { BoardLinks } from "../board/boardStage";
 
@@ -54,34 +54,57 @@ export function answerBlocks(text: string): Block[] {
   return blocks;
 }
 
+/** A line without its **bold**, *emphasis* and `code` marks. */
+const unmarked = (s: string) => s.replace(/\*\*|`/g, "").replace(/(^|[^\w*])\*(?=\S)([^*]*?\S)\*(?![\w*])/g, "$1$2");
+
+/** An answer as plain text, to copy: its paragraphs and lists as they read, without the marks. */
+export function plainAnswer(text: string): string {
+  return answerBlocks(text).map((b) => b.kind === "p" ? unmarked(b.text)
+    : b.items.map((it, k) => `${b.kind === "ul" ? "-" : `${(b.start ?? 1) + k}.`} ${unmarked(it)}`).join("\n")).join("\n\n");
+}
+
 /** Turns the words of a line into what's drawn for them, such as header names that show on the board. */
 type Linker = (text: string) => ReactNode;
 
-/** **bold**, *emphasis* and `code` inside a line; every other character is shown as it is. */
-export function inline(s: string, link?: Linker): ReactNode[] {
+/**
+ * **bold**, *emphasis* and `code` inside a line; every other character is shown as it is. With `at`, the line is being
+ * written in front of the person: each word is its own element so it can fade in, keyed by where it sits in the line.
+ * Board names become buttons once the line is written.
+ */
+export function inline(s: string, link?: Linker, at?: number): ReactNode[] {
   const out: ReactNode[] = [];
   let buf = "";
-  const flush = () => { if (buf) out.push(link ? <Fragment key={out.length}>{link(buf)}</Fragment> : buf); buf = ""; };
+  let from = 0;
+  const key = (i: number) => at === undefined ? out.length : `${at + i}`;
+  const flush = () => {
+    if (!buf) return;
+    if (at !== undefined) for (const w of buf.matchAll(/\S+\s*|\s+/g)) out.push(<span key={`w${at + from + w.index}`} className="word">{w[0]}</span>);
+    else out.push(link ? <Fragment key={out.length}>{link(buf)}</Fragment> : buf);
+    buf = "";
+  };
+  const add = (c: string, i: number) => { if (!buf) from = i; buf += c; };
+  const sub = (inner: string, i: number) => inline(inner, link, at === undefined ? undefined : at + i);
+  const named = (t: string) => link && at === undefined ? link(t) : t;
   let i = 0;
   while (i < s.length) {
     if (s[i] === "`") {
       const j = s.indexOf("`", i + 1);
-      if (j > i + 1) { flush(); out.push(<code key={out.length}>{link ? link(s.slice(i + 1, j)) : s.slice(i + 1, j)}</code>); i = j + 1; continue; }
+      if (j > i + 1) { flush(); out.push(<code key={key(i)}>{named(s.slice(i + 1, j))}</code>); i = j + 1; continue; }
     }
     if (s.startsWith("**", i)) {
       const j = s.indexOf("**", i + 2);
       const inner = j < 0 ? s.slice(i + 2) : s.slice(i + 2, j);
-      if (inner.trim()) { flush(); out.push(<strong key={out.length}>{inline(inner, link)}</strong>); i = j < 0 ? s.length : j + 2; continue; }
+      if (inner.trim()) { flush(); out.push(<strong key={key(i)}>{sub(inner, i + 2)}</strong>); i = j < 0 ? s.length : j + 2; continue; }
       // "**" with nothing after it yet (still streaming) or nothing inside: drop the marks.
       if (j < 0 || j === i + 2) { i = j < 0 ? s.length : j + 2; continue; }
     }
     if (s[i] === "*" && s[i + 1] && /\S/.test(s[i + 1]) && s[i + 1] !== "*" && !/\w/.test(s[i - 1] ?? "")) {
       const j = s.indexOf("*", i + 1);
       if (j > i + 1 && /\S/.test(s[j - 1]) && s[j + 1] !== "*" && !/\w/.test(s[j + 1] ?? "")) {
-        flush(); out.push(<em key={out.length}>{inline(s.slice(i + 1, j), link)}</em>); i = j + 1; continue;
+        flush(); out.push(<em key={key(i)}>{sub(s.slice(i + 1, j), i + 1)}</em>); i = j + 1; continue;
       }
     }
-    buf += s[i];
+    add(s[i], i);
     i++;
   }
   flush();
@@ -105,14 +128,21 @@ function boardLinker(board: BoardLinks): Linker {
   };
 }
 
-/** An answer from Rig, drawn as paragraphs and lists. With `board`, names on the PC's board show it there. */
-export function Answer({ text, board }: { text: string; board?: BoardLinks | null }) {
-  const link = board ? boardLinker(board) : undefined;
+/** One line of an answer. Kept as it is while later lines stream in, so only the line being written draws again. */
+const Line = memo(function Line({ text, live, board }: { text: string; live?: boolean; board?: BoardLinks | null }) {
+  return <>{inline(text, board ? boardLinker(board) : undefined, live ? 0 : undefined)}</>;
+});
+
+/**
+ * An answer from Rig, drawn as paragraphs and lists. With `board`, names on the PC's board show it there. `live` while
+ * it's being written in front of the person, so new words fade in.
+ */
+export function Answer({ text, board, live }: { text: string; board?: BoardLinks | null; live?: boolean }) {
   return (
     <>
       {answerBlocks(text).map((b, i) => {
-        if (b.kind === "p") return <p key={i} className={b.heading ? "answer-head" : undefined}>{inline(b.text, link)}</p>;
-        const items = b.items.map((it, k) => <li key={k}>{inline(it, link)}</li>);
+        if (b.kind === "p") return <p key={i} className={b.heading ? "answer-head" : undefined}><Line text={b.text} live={live} board={board} /></p>;
+        const items = b.items.map((it, k) => <li key={k}><Line text={it} live={live} board={board} /></li>);
         return b.kind === "ul"
           ? <ul key={i} className="answer-list">{items}</ul>
           : <ol key={i} className="answer-list" start={b.start && b.start !== 1 ? b.start : undefined}>{items}</ol>;
