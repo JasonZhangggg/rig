@@ -44,9 +44,9 @@
 .fp-brand-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 6px; border: 0; background: transparent; border-radius: 12px; cursor: pointer; color: var(--text); text-align: left; }
 /* On Your PCs, the switcher that holds it is marked as the place you are, the way a page's row is. */
 .fp-brand-btn[aria-current="page"] { background: var(--sel); }
-.fp-logo { width: 28px; height: 28px; flex: none; border-radius: 9px; background: var(--brand); box-shadow: inset 0 0 0 1px var(--brand-edge); display: grid; place-items: center; }
-/* The R-bubble, at the same share of the tile as on the app icon. */
-.fp-logo::before { content: ""; width: 62%; height: 62%; background: var(--brand-text); mask: var(--brand-mark) center / contain no-repeat; }
+.fp-logo { width: 28px; height: 28px; flex: none; display: grid; place-items: center; }
+/* The R-bubble on the page's own background: no tile, so it fills more of its box than on the app icon. */
+.fp-logo::before { content: ""; width: 80%; height: 80%; background: var(--brand-text); mask: var(--brand-mark) center / contain no-repeat; }
 /* A badge's letter is drawn, not written, so the button's visible words are exactly its name for voice control. */
 [data-letter]::before { content: attr(data-letter); }
 .fp-brand-txt { display: grid; min-width: 0; }
@@ -245,7 +245,7 @@
 .splash .splash-title:has(+ .splash-detail) { font: var(--t-section); letter-spacing: -.012em; }
 .splash .splash-detail { margin-top: -6px; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 .splash-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.splash .fp-logo { width: 40px; height: 40px; border-radius: 10px; }
+.splash .fp-logo { width: 40px; height: 40px; }
 .splash[role="status"] .fp-logo { animation: rig-pulse 1.6s ease-in-out infinite; }
 @keyframes rig-pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .splash[role="status"] .fp-logo { animation: none; } }
@@ -298,7 +298,6 @@ button.fp-rec-txt { cursor: pointer; }
 .fp-item:is([aria-current="page"], [aria-current="location"]) svg { color: var(--text); }
 .fp-search { border-radius: 8px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--hair); }
 .fp-search kbd { border-color: var(--hair); }
-.fp-logo { border-radius: 8px; }
 
 /* The page you're on: its icon in the accent on the soft grey fill; every other icon stays grey. */
 .fp-item:is([aria-current="page"], [aria-current="location"]) svg { color: var(--accent); }

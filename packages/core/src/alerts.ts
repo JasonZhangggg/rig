@@ -13,6 +13,7 @@
 import { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
 import { cpuLimit, cpuTemp, gpuLimit, gpuTemp, limitByDesign, summaryLine } from "./health";
 import { cardChip, chipSensorName, throttlingHard } from "./limits";
+import { driveName } from "./driveName";
 import { tempsInText, type TempUnit } from "./units";
 import { HISTORY_WINDOW_MS, type Alert, type AlertKind, type HistoryPoint, type PC, type Severity } from "./model";
 import { findSensor, type Inventory, type Sensor, type Snapshot } from "./telemetry";
@@ -182,9 +183,9 @@ const driveWearing: AlertRule = {
     if (h == null || h >= (holding.has(id) ? WEAR_LOW + 2 : WEAR_LOW)) return [];
     return [{
       id, part: "ssd", severity: h < WEAR_CRITICAL ? "bad" : "warn",
-      title: `${d.model} is nearly worn out`,
+      title: `${driveName(d)} is nearly worn out`,
       detail: `It reports ${h}% of its life left. Back up anything important now and plan to replace it.`,
-      ask: `My ${d.model} reports ${h}% of its life left. How soon should I replace it?`,
+      ask: `My ${driveName(d)} reports ${h}% of its life left. How soon should I replace it?`,
       covers: [`disk-${d.model}`],
       figure: { value: h, unit: "%", at: "life left" },
     }];

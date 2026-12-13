@@ -41,7 +41,8 @@ function walnut() {
 function sheet(kit: Kit, w: number, h: number, color: string, holes: { key: string; per: number; size?: number; hex?: boolean }, o: { metal?: number; rough?: number } = {}) {
   const alpha = perforated(holes.key, [Math.max(1, Math.round(w * holes.per)), Math.max(1, Math.round(h * holes.per))], holes.size ?? 0.32, holes.hex ?? true);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), kit.M(color, { alphaMap: alpha, side: THREE.DoubleSide, metal: o.metal ?? 0.3, rough: o.rough ?? 0.55 }));
-  m.castShadow = true;
+  // Most light passes through mesh, so it casts no shadow; a solid one darkened the whole inside.
+  m.castShadow = false;
   return m;
 }
 
@@ -200,7 +201,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
     front.add(span(-W / 2, W / 2, 0.05, y0, D / 2 - 0.04, D / 2, body, 0.006));
     front.add(span(-W / 2, W / 2, y1, H, D / 2 - 0.04, D / 2, body, 0.006));
     for (const sx of [-1, 1]) front.add(span(sx * W / 2 - sx * side, sx * W / 2, 0.05, H, D / 2 - 0.04, D / 2, body, 0.01));
-    const wood = kit.M("#ffffff", { map: walnut(), rough: 0.55, clearcoat: 0.15 });
+    const wood = kit.M("#ffffff", { map: walnut(), rough: 0.55 });
     for (const x of xs) front.add(rbox(bar, y1 - y0, 0.05, wood, x, (y0 + y1) / 2, D / 2 - 0.005, 0.01));
   } else if (look === "o11-evo") {
     // Glass front, with a brushed pillar in the corner by the board

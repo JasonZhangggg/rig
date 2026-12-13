@@ -8,6 +8,7 @@ import { safetyFindings } from "./safety";
 import { machineWord } from "./machineWord";
 import { findSensor, ramSensor, type Inventory, type PCKind } from "./telemetry";
 import { suggestedOff } from "./startup";
+import { driveName } from "./driveName";
 import { refreshFix } from "./actions";
 import { BOOT_SLOW_DESKTOP_MS, bootLine, bootSummary, durationWords } from "./boot";
 import { clearlyHeavy, perHourText, sleepCause, sleepsOf, sleepWhenSaid } from "./sleeps";
@@ -122,7 +123,7 @@ export function findings(input: HealthInput): Finding[] {
   }
   // Life left as the drive reports it. 80% left still means years of use, so only the last fifth counts.
   for (const d of inv.disks) {
-    if (d.healthPercent != null && d.healthPercent < WEAR_LOW) add({ id: `disk-${d.model}`, category: "Storage", weight: d.healthPercent < WEAR_CRITICAL ? 35 : 25, severity: d.healthPercent < WEAR_CRITICAL ? "bad" : "warn", confidence: "sure", evidence: [`Life left ${d.healthPercent}%${d.writtenTb != null ? `, ${d.writtenTb} TB written` : ""}`], title: `${d.model} is wearing out`, figure: { value: d.healthPercent, unit: "%", at: "life left" }, body: `It reports ${d.healthPercent}% of its life left. Keep a backup of anything important and plan a replacement.`, action: "See upgrades", part: "ssd", go: "upgrades" });
+    if (d.healthPercent != null && d.healthPercent < WEAR_LOW) add({ id: `disk-${d.model}`, category: "Storage", weight: d.healthPercent < WEAR_CRITICAL ? 35 : 25, severity: d.healthPercent < WEAR_CRITICAL ? "bad" : "warn", confidence: "sure", evidence: [`Life left ${d.healthPercent}%${d.writtenTb != null ? `, ${d.writtenTb} TB written` : ""}`], title: `${driveName(d)} is wearing out`, figure: { value: d.healthPercent, unit: "%", at: "life left" }, body: `It reports ${d.healthPercent}% of its life left. Keep a backup of anything important and plan a replacement.`, action: "See upgrades", part: "ssd", go: "upgrades" });
   }
 
   // Memory that stays full. Use rises and falls in seconds, so one reading isn't worth a look, and it goes once use falls.

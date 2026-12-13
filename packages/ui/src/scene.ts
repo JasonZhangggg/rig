@@ -12,7 +12,7 @@ import { reducedMotion } from "./appearance";
 import { heatLevel } from "./heat";
 import { createSceneLabels, type LabelPoint } from "./sceneLabels";
 import { mergeStatic } from "./merge3d";
-import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, makeCooler, makeFan, makeGpu, makeRam, mm, openUp, realMaterial, span, type Kit, type MakeMat, type MatOpts } from "./parts3d";
+import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, openUp, realMaterial, span, type Kit, type MakeMat, type MatOpts } from "./parts3d";
 import { makeBoard } from "./board3d";
 import { bakeRoom, redrawOnRestore } from "./room3d";
 import { makeCase, makePsu } from "./case3d";
@@ -267,10 +267,10 @@ export function createScene(
     return new THREE.CanvasTexture(c);
   })();
 
-  // Turntable: a glossy disc with a thin lit edge, like a product stand
+  // Turntable: a matte disc with a thin lit edge, like a product stand
   const PED_TOP = -0.05;
   const pedestal = new THREE.Group();
-  const pedMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 1.2 });
+  const pedMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: matteRough(0.3), metalness: 0, envMapIntensity: MATTE.env });
   const pedDisc = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.02, 0.16, 96), pedMat);
   pedDisc.position.y = PED_TOP - 0.08;
   pedDisc.receiveShadow = true;

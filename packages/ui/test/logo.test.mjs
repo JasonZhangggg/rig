@@ -1,5 +1,5 @@
-// Rig's logo is one mark everywhere: the R-bubble in Rig's blue on a white tile, as on the app icon, and in dark the blue
-// on a grey tile.
+// Rig's logo is one mark everywhere: the R-bubble in Rig's blue straight on the page, with no tile, so it blends into
+// the sidebar and the start screen in light and dark.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,16 +14,17 @@ const decls = (file, sel) => {
 };
 
 describe("Rig's logo", () => {
-  it("is the app icon's white tile and blue mark in light, and the dark theme's blue on a grey tile in dark", () => {
+  it("is Rig's blue in light and the dark theme's blue in dark", () => {
     const light = decls("tokens.css", ":root"), dark = decls("tokens.css", ':root[data-theme="dark"]');
-    expect([light["--brand"], light["--brand-text"]]).toEqual(["#FFFFFF", "#0071E3"]);
-    expect([dark["--brand"], dark["--brand-text"]]).toEqual(["#2C2C2E", dark["--accent"]]);
+    expect(light["--brand-text"]).toBe("#0071E3");
+    expect(dark["--brand-text"]).toBe(dark["--accent"]);
   });
 
-  it("draws the same tile and mark in the sidebar and on the start screen", () => {
-    expect(decls("shell.css", ".fp-logo").background).toBe("var(--brand)");
-    // A white tile on a white page keeps its shape by its edge.
-    expect(decls("shell.css", ".fp-logo")["box-shadow"]).toContain("var(--brand-edge)");
+  it("sits on the page's own background, with no tile or edge around it", () => {
+    const box = decls("shell.css", ".fp-logo");
+    expect(box.background).toBeUndefined();
+    expect(box["box-shadow"]).toBeUndefined();
+    expect(decls("shell.css", ".splash .fp-logo").background).toBeUndefined();
     expect(decls("shell.css", ".fp-logo::before").mask).toContain("var(--brand-mark)");
   });
 });

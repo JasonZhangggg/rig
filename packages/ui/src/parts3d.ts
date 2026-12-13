@@ -19,7 +19,9 @@ export interface MatOpts {
   emap?: boolean;
   /** A printed or cut-out shape: the map's alpha decides what shows. */
   cutout?: boolean;
-  side?: THREE.Side; clearcoat?: number; glass?: boolean; envI?: number;
+  side?: THREE.Side; glass?: boolean;
+  /** How much of the room the part reflects, at most MATTE.env. */
+  envI?: number;
 }
 export type MakeMat = (color: THREE.ColorRepresentation, o?: MatOpts) => THREE.Material;
 
@@ -31,21 +33,31 @@ export interface Kit {
   accent: string;
 }
 
-/** Physically based material for the "real" finish and the board view. */
+/**
+ * How much of the room every 3D view's parts reflect. Rig draws parts matte, like a product shot on a soft white
+ * stage: a part's own finish (metal, rough) still tells metal from plastic, but no face turns into a white mirror of the
+ * room. Glass keeps its smooth surface and takes the same small share of the room.
+ */
+export const MATTE = { env: 0.45, minRough: 0.5, metal: 0.75 };
+/** A part's finish as drawn: rougher and a little less metallic than asked, so nothing reads as glossy. */
+export const matteRough = (rough: number) => MATTE.minRough + (1 - MATTE.minRough) * rough;
+
+/** Physically based material for the "real" finish and the board view, drawn matte (MATTE). */
 export function realMaterial(color: THREE.ColorRepresentation, o: MatOpts = {}): THREE.MeshStandardMaterial {
   const op = o.op ?? 1;
-  const phys = o.clearcoat !== undefined || o.glass;
-  const m = phys ? new THREE.MeshPhysicalMaterial() : new THREE.MeshStandardMaterial();
+  const m = o.glass ? new THREE.MeshPhysicalMaterial() : new THREE.MeshStandardMaterial();
   m.color.set(color);
-  m.metalness = o.metal ?? 0;
-  m.roughness = o.rough ?? 0.6;
+  m.metalness = (o.metal ?? 0) * MATTE.metal;
+  m.roughness = matteRough(o.rough ?? 0.6);
+  m.envMapIntensity = MATTE.env;
   m.opacity = op;
   m.transparent = op < 1 || !!o.cutout;
   m.depthWrite = op >= 0.5 && !o.cutout;
   m.side = o.side ?? THREE.FrontSide;
   if (o.map) m.map = o.map;
-  // Hashed alpha keeps fine mesh and vents see-through at any distance, where a hard cut turns them solid
-  if (o.alphaMap) { m.alphaMap = o.alphaMap; m.alphaHash = true; m.transparent = false; m.depthWrite = true; }
+  // Fine mesh and vents blend their holes in: up close each hole shows, and further away the alpha map's smaller copies
+  // (mipmaps) average them into an even see-through sheet. A hashed or hard cut drew far-off mesh as noisy dots.
+  if (o.alphaMap) { m.alphaMap = o.alphaMap; m.transparent = true; m.depthWrite = false; m.alphaTest = 0.002; }
   if (o.roughMap) m.roughnessMap = o.roughMap;
   if (o.bump) { m.bumpMap = o.bump; m.bumpScale = o.bumpScale ?? 1; }
   if (o.emissive) {
@@ -54,11 +66,9 @@ export function realMaterial(color: THREE.ColorRepresentation, o: MatOpts = {}):
     if (o.emap && o.map) m.emissiveMap = o.map;
   }
   if (o.cutout) { m.alphaTest = 0.04; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; m.userData.cutout = true; }
-  if (m instanceof THREE.MeshPhysicalMaterial) {
-    if (o.clearcoat) { m.clearcoat = o.clearcoat; m.clearcoatRoughness = 0.08; }
-    if (o.glass) { m.roughness = 0.03; m.metalness = 0; m.envMapIntensity = 1.6; }
-  }
-  if (o.envI !== undefined) m.envMapIntensity = o.envI;
+  // Glass stays smooth, so it still reads as glass, but takes no more of the room than anything else.
+  if (o.glass) { m.roughness = 0.08; m.metalness = 0; }
+  if (o.envI !== undefined) m.envMapIntensity = Math.min(o.envI, MATTE.env);
   return m;
 }
 

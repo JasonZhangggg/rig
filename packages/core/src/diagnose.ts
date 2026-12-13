@@ -13,6 +13,7 @@ import type { HistoryPoint, Issue } from "./model";
 import type { PCEvent } from "./recordings";
 import { describeChange, memoryTest, type PCChange } from "./changes";
 import { machineWord } from "./machineWord";
+import { driveName } from "./driveName";
 import type { Inventory, Snapshot, SystemFacts } from "./telemetry";
 import { cardChip, cpuLimit, driveTemp, gpuHotSpot, gpuLimit, gpuLoad, gpuMemTemp, gpuTemp, hotSpotLimit } from "./limits";
 
@@ -112,11 +113,12 @@ function drives({ inv, snap }: HealthInput, add: Add) {
   const laptop = inv.machine.kind === "laptop";
   for (const d of inv.disks) {
     const name = d.model;
+    const shown = driveName(d);
     if (d.status === "unhealthy" || d.status === "warning") {
       const bad = d.status === "unhealthy";
       add({
         id: `disk-status-${name}`, category: "Storage", weight: bad ? 45 : 30, severity: bad ? "bad" : "warn", part: "ssd", confidence: "sure",
-        title: bad ? `Windows says ${name} is failing` : `Windows reports a problem with ${name}`,
+        title: bad ? `Windows says ${shown} is failing` : `Windows reports a problem with ${shown}`,
         body: bad ? "The drive's own self-test says it may stop working. Back up anything important now and replace it." : "The drive's self-test flagged a problem. Back up what matters and keep an eye on it.",
         evidence: [`Windows storage health: ${d.status}`, ...(d.healthPercent != null ? [`Life left: ${d.healthPercent}%`] : [])],
         action: "See upgrades", go: "upgrades",
@@ -129,7 +131,7 @@ function drives({ inv, snap }: HealthInput, add: Add) {
     if (spare != null && floor != null && floor > 0 && spare <= floor) {
       add({
         id: `disk-spare-${name}`, category: "Storage", weight: 40, severity: "bad", part: "ssd", confidence: "sure",
-        title: `${name} has run out of spare space`,
+        title: `${shown} has run out of spare space`,
         body: "It replaces worn-out blocks from a reserve, and that reserve is used up. Back up now and replace the drive.",
         evidence: [`Spare left ${round(spare)}%, maker's minimum ${round(floor)}%`],
         action: "See upgrades", go: "upgrades",
@@ -140,12 +142,12 @@ function drives({ inv, snap }: HealthInput, add: Add) {
     if (temp != null && temp >= warm) {
       add({
         id: `disk-hot-${name}`, category: "Temperatures", weight: 10, severity: temp >= warm + 10 ? "bad" : "warn", part: "ssd", confidence: "sure",
-        title: `${name} is at ${round(temp)}°C`,
+        title: `${shown} is at ${round(temp)}°C`,
         body: laptop
           ? `${d.media === "hdd" ? "Hard drives wear faster above about 50°C." : "It slows itself down when it gets this hot."} Keep the vents clear and use the laptop on a hard, flat surface.`
           : d.media === "hdd" ? "Hard drives wear faster above about 50°C. A case fan blowing across it fixes most of this." : "It slows itself down when it gets this hot. A heatsink or the board's drive cover, and some airflow over it, usually fixes it.",
         evidence: [`Drive ${round(temp)}°C, ${{ nvme: "NVMe drives", ssd: "SATA SSDs", hdd: "hard drives", unknown: "drives" }[d.media]} start to slow or wear faster around ${warm}°C`],
-        action: "Ask about it", go: "chat", ask: `My drive ${name} is at ${round(temp)}°C. Is that too hot?`,
+        action: "Ask about it", go: "chat", ask: `My drive ${shown} is at ${round(temp)}°C. Is that too hot?`,
       });
     }
   }
