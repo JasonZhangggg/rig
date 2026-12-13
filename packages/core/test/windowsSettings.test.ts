@@ -145,9 +145,7 @@ describe("settings from another computer", () => {
 
 describe("the temp files cleaner", () => {
   it("is a tier 3 native step with no place of its own to send, and shows before and after as the helper reads them", () => {
-    const v = checkStep(CLEAR_TEMP_STEP, {});
-    expect(v.status).not.toBe("refused");
-    expect(v.status !== "refused" && v.tier).toBe(3);
+    expect(checkStep(CLEAR_TEMP_STEP)).toMatchObject({ status: "allowed", tier: 3 });
     expect(canonicalNative({ name: "clearTemp", path: "C:\\Windows" })).toEqual({ name: "clearTemp" });
     expect(nativeRows({ name: "clearTemp" }, "2.31 GB in 9 files from before Dec 12", "Nothing from before Dec 12")).toEqual([["Your temp files", "2.31 GB in 9 files from before Dec 12", "Nothing from before Dec 12"]]);
     expect(nativeRows({ name: "clearTemp" })).toEqual([["Your temp files", "As it is now", "Deleted"]]);
