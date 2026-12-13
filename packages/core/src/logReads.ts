@@ -30,6 +30,7 @@ interface LogRules {
   vendors: Record<string, LogVendor>;
   vendorExtensions: string[];
   vendorDepth: number;
+  history: LogQuery[];
   facts: LogFact[];
   factTypes: Record<FactType, string>;
   bugchecks: Record<string, string>;
@@ -219,7 +220,7 @@ export const FACT_PATTERNS: Record<FactType, RegExp> = {
   name: /^[\p{L}\p{N}][\p{L}\p{N} ._()+&#,/:!-]{0,63}$/u,
   file: /^[\p{L}\p{N}][\p{L}\p{N} ._()+&#,!-]{0,63}$/u,
 };
-const isFact = (v: unknown) => typeof v === "string" && (Object.values(FACT_PATTERNS).some((p) => p.test(v)) || BUGCHECK_NAMES.has(v));
+const isFact = (v: unknown): v is string => typeof v === "string" && (Object.values(FACT_PATTERNS).some((p) => p.test(v)) || BUGCHECK_NAMES.has(v));
 const BUGCHECK_NAMES = new Set(Object.values(LOG_RULES.bugchecks));
 const SAYS = new Set([...LOG_RULES.facts.map((f) => f.says), ...Object.values(LOG_RULES.topics).map((t) => t.says)]);
 const ISO = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,7})?Z$/;
@@ -238,18 +239,27 @@ const ROW_FIELDS: Record<string, (v: unknown) => boolean> = {
 };
 const LEFT_OUT = "(left out)";
 
+/**
+ * An event's facts, keeping only names and values that fit a fact's patterns, so no app's own text gets through. A value
+ * that doesn't fit is dropped, or reads `leftOut` when given.
+ */
+export function cleanFacts(raw: unknown, leftOut?: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw)) {
+    if (!FACT_PATTERNS.name.test(k)) continue;
+    if (isFact(v)) out[k] = v;
+    else if (leftOut) out[k] = leftOut;
+  }
+  return out;
+}
+
 function cleanRow(row: unknown): unknown {
   if (!row || typeof row !== "object" || Array.isArray(row)) return row;
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(row)) {
     if (k === "facts" || k === "signature") {
-      if (!v || typeof v !== "object" || Array.isArray(v)) continue;
-      const facts: Record<string, unknown> = {};
-      for (const [fk, fv] of Object.entries(v)) {
-        const key = FACT_PATTERNS.name.test(fk) ? fk : null;
-        if (key) facts[key] = isFact(fv) ? fv : LEFT_OUT;
-      }
-      out[k] = facts;
+      if (v && typeof v === "object" && !Array.isArray(v)) out[k] = cleanFacts(v, LEFT_OUT);
     } else if (ROW_FIELDS[k]) out[k] = ROW_FIELDS[k](v) ? v : LEFT_OUT;
   }
   return out;
