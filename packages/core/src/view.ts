@@ -8,6 +8,7 @@ import { findSensor, ramSensor, type Disk, type Inventory, type Sensor, type Sna
 import { cardChip, chipSensorName, gpuAsleep, gpuLoad, gpuSensor, graphicsCard, mainDrive, mainDriveTemp } from "./limits";
 import { driveMaps } from "./drives";
 import { driveName } from "./driveName";
+import { memoryMaker } from "./memoryMaker";
 import { batteryView, type PowerNow } from "./battery";
 import type { ChargeRead } from "./chargeLimit";
 import { isSetting, sensorName } from "./sensors";
@@ -168,7 +169,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const soldered = !!onBoard;
   parts.ram = {
     name: !soldered && m.modules.length > 1 && m.modules.every((x) => x.capacityMb === m.modules[0].capacityMb)
-      ? `${m.modules.length} × ${gb(m.modules[0].capacityMb)} GB${m.modules[0].manufacturer ? ` ${m.modules[0].manufacturer}` : ""}`
+      ? `${m.modules.length} × ${gb(m.modules[0].capacityMb)} GB${memoryMaker(m.modules[0]) ? ` ${memoryMaker(m.modules[0])}` : ""}`
       : `${gb(m.totalMb)} GB`,
     type: "Memory", modelSource: "generic", temp: round(memTemp?.value), load: round(memLoad?.value),
     ...(onBoard === "reported" ? { soldered: true } : {}),
@@ -294,7 +295,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     ...(cooler ? { cooler } : {}),
     readings,
     board: laptop ? undefined : {
-      memory: m.modules.map((x) => ({ slot: x.slot, gb: gb(x.capacityMb), mts: x.speedMhz, maker: x.manufacturer, partNumber: x.partNumber })),
+      memory: m.modules.map((x) => ({ slot: x.slot, gb: gb(x.capacityMb), mts: x.speedMhz, maker: memoryMaker(x), partNumber: x.partNumber })),
       memorySlots: m.slotsTotal,
       drives: inv.disks.map((d) => ({ model: driveName(d), media: d.media, sizeGb: Math.round(d.sizeGb), ...(d === disk ? { system: true } : {}), ...(d.external ? { external: true } : {}) })),
       gpu: inv.gpus.find((g) => !g.integrated)?.name,
