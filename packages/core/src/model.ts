@@ -4,7 +4,7 @@
 import type { BootSummary, BootTime } from "./boot";
 import type { ActionCall } from "./actions";
 import type { AppGpu, DisplayConnection, FillKind, PowerModeFacts, SensorType } from "./telemetry";
-import type { BuildShape, Picks } from "./build";
+import type { BuildShape, CoolerSeen, Picks } from "./build";
 import type { BatteryView } from "./battery";
 import type { SecurityFacts } from "./safety";
 
@@ -168,6 +168,8 @@ export interface PC {
   readings?: Reading[];
   /** The shape of each part for the 3D view, from build.ts. Missing: a typical tower. */
   build?: BuildShape;
+  /** What the sensors show of a desktop's processor cooler (build.ts coolerSeen). Missing: nothing reports it, as on most PCs. */
+  cooler?: CoolerSeen;
   /** What Windows says is plugged into the motherboard, for the board's slot usage (boardUsage.ts). Desktops only. */
   board?: BoardFacts;
   /** The screens Windows shows, with how each one connects, for the graphics card's outputs (gpuPorts.ts). */
