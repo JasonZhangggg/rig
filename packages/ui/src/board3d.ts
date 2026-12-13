@@ -8,6 +8,16 @@ import * as THREE from "three";
 import type { BoardItem, BoardShape } from "@rig/core";
 import { brushed, canvasTex, decal, rbox, rng, span, type Kit, type MatOpts } from "./parts3d";
 
+
+/**
+ * Brushed metal seen from above: a flat face turned to the camera mirrored the room's bright ceiling and drew white,
+ * so these faces take only a little of the room and stay rough enough to read as satin.
+ */
+function satin(m: THREE.Material): THREE.Material {
+  (m as THREE.MeshStandardMaterial).envMapIntensity = 0.35;
+  return m;
+}
+
 export const PITCH = 0.0254; // 2.54 mm between header pins
 
 export interface BoardNode {
@@ -333,7 +343,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         break;
       }
       case "socket": {
-        const frame = M("#8a8e93", { metal: 0.85, rough: 0.45, roughMap: brushed([1, 1]) });
+        const frame = satin(M("#7c8085", { metal: 0.8, rough: 1, roughMap: brushed([1, 1]) }));
         g.add(span(-W / 2, W / 2, -H / 2, -H / 2 + 0.05, 0, 0.03, frame, 0.004));
         g.add(span(-W / 2, W / 2, H / 2 - 0.05, H / 2, 0, 0.03, frame, 0.004));
         g.add(span(-W / 2, -W / 2 + 0.05, -H / 2, H / 2, 0, 0.03, frame, 0.004));
@@ -345,7 +355,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
         for (const y of [-0.1, 0.06]) { s.lineTo(a, y); s.lineTo(a - n, y); s.lineTo(a - n, y + 0.05); s.lineTo(a, y + 0.05); }
         s.lineTo(a, b); s.lineTo(-a, b);
         for (const y of [0.06, -0.1]) { s.lineTo(-a, y + 0.05); s.lineTo(-a + n, y + 0.05); s.lineTo(-a + n, y); s.lineTo(-a, y); }
-        const ihs = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2 }), M("#8e9297", { metal: 0.85, rough: 0.48, roughMap: brushed([2, 2]) }));
+        const ihs = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2 }), satin(M("#858990", { metal: 0.8, rough: 1, roughMap: brushed([2, 2]) })));
         ihs.position.z = 0.01;
         ihs.castShadow = true;
         g.add(ihs);
@@ -475,7 +485,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
   };
   put(chokes, new THREE.BoxGeometry(0.075, 0.075, 0.056), kit.M("#4b4e53", { metal: 0.6, rough: 0.5 }));
   // Solid capacitors: a dark sleeve under a brushed aluminium top, as on a real board.
-  const capTop = kit.M("#6f7378", { metal: 0.7, rough: 0.55, roughMap: brushed([1, 1]) });
+  const capTop = satin(kit.M("#6f7378", { metal: 0.7, rough: 1, roughMap: brushed([1, 1]) }));
   put(caps, new THREE.CylinderGeometry(0.026, 0.026, 0.07, 16), kit.M("#1c1d20", { metal: 0.25, rough: 0.55 }), Math.PI / 2);
   put(caps.map((p) => p.clone().setZ(p.z + 0.0355)), new THREE.CylinderGeometry(0.0235, 0.0235, 0.002, 16), capTop, Math.PI / 2);
   const audio: THREE.Vector3[] = [];
@@ -488,7 +498,7 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
     // The clock battery sits in a black holder, its face brushed steel rather than a white disc.
     const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.02, 40), kit.M("#17181a", { rough: 0.7 }));
     holder.rotation.x = Math.PI / 2; holder.position.copy(bat).setZ(0.01);
-    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 40), kit.M("#7f8388", { metal: 0.75, rough: 0.55, roughMap: brushed([1, 1]) }));
+    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 40), satin(kit.M("#7a7e83", { metal: 0.75, rough: 1, roughMap: brushed([1, 1]) })));
     coin.rotation.x = Math.PI / 2; coin.position.copy(bat).setZ(0.022);
     holder.castShadow = coin.castShadow = true;
     deco.add(holder, coin);
