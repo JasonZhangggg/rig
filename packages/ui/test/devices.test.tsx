@@ -70,4 +70,16 @@ describe("the Devices tab", () => {
     expect(rows.map(titleOf)).toEqual(["Realtek USB GbE Family Controller has no driver", "MX Master 3S battery at 15%", "HDR is off on Built-in display"]);
     expect(screen.getByRole("link", { name: "Devices" }).getAttribute("href")).toBe("#devices");
   });
+
+  it("lists a device turned off on purpose without counting it", async () => {
+    localStorage.setItem("rig.pc", "demo-comet");
+    location.hash = "devices";
+    render(<RigApp client={new DemoClient()} />);
+    expect(await screen.findByRole("heading", { level: 2, name: "Nothing needs a look" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Needs a look" })).toBeNull();
+    const camera = within(screen.getByRole("list", { name: "USB" })).getAllByRole("listitem").find((li) => titleOf(li) === "Integrated Camera")!;
+    expect(within(camera).getByText("Turned off in Windows")).toBeTruthy();
+    expect(within(camera).getByText("Turned off:")).toBeTruthy();
+    expect(within(camera).queryByText("Needs a look:")).toBeNull();
+  });
 });

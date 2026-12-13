@@ -55,6 +55,8 @@ const KINDS: [DeviceKind, string][] = [
 
 /** Code 45: Windows remembers the device but it isn't plugged in now. That's not a problem. */
 const UNPLUGGED = 45;
+/** Code 22: someone turned the device off in Device Manager, usually on purpose. Listed, never counted. */
+const TURNED_OFF = 22;
 /** A screen's best rate must reach this to count, as health.ts has it: 60 against 70 isn't worth a change. */
 const SMOOTH_HZ = 75;
 const LOW_BATTERY = 20;
@@ -109,7 +111,8 @@ export function problemWords(code: number): { short: string; why: string; fix: s
     : { short: `has a problem (code ${code})`, why: "Windows reports a problem with this device that Rig has no words for yet.", fix: `${RESTART} If it stays, unplug it and plug it back in, then ${DRIVER.toLowerCase()}`, known: false };
 }
 
-const hasProblem = (d: Device) => !!d.problem && d.problem !== UNPLUGGED;
+export const isTurnedOff = (d: Device) => d.problem === TURNED_OFF;
+const hasProblem = (d: Device) => !!d.problem && d.problem !== UNPLUGGED && d.problem !== TURNED_OFF;
 const slowPort = (d: Device) => d.usb?.best === 3 && d.usb.now === 2;
 const belowBest = (d: Device) => d.refreshHz != null && d.maxRefreshHz != null && d.maxRefreshHz > d.refreshHz && d.maxRefreshHz >= SMOOTH_HZ;
 const lowBattery = (d: Device) => d.batteryPercent != null && d.batteryPercent <= LOW_BATTERY;
@@ -183,6 +186,7 @@ export function deviceGroups(devices: readonly Device[]): DeviceGroup[] {
 
 /** One grey line under a device's name. */
 export function deviceLine(d: Device): string {
+  if (isTurnedOff(d)) return "Turned off in Windows";
   if (hasProblem(d)) {
     const p = problemWords(d.problem!);
     if (!p.known) return `Problem code ${d.problem}`;

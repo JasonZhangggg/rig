@@ -1,6 +1,7 @@
 // The demo PCs' devices. Atlas, the tower: its LG runs at 60 of 165 Hz with HDR off, a Samsung T7 sits on a USB 2
 // port, a controller stopped with code 43, and a Bluetooth headset reports its battery. Pebble, the laptop: HDR off on
-// its OLED screen, a Bluetooth mouse nearly flat, and a dock's network adapter with no driver. Screens come from the
+// its OLED screen, a Bluetooth mouse nearly flat, and a dock's network adapter with no driver. Comet: nothing wrong, and
+// its camera turned off in Device Manager on purpose. Screens come from the
 // inventory, so a refresh rate the demo changed shows here too.
 
 import type { Device, DevicesRead } from "../devices";
@@ -44,6 +45,7 @@ const comet: Device[] = [
   { kind: "audio", name: "Speakers (Realtek(R) Audio)", id: "SWD\\MMDEVAPI\\{0.0.0.00000000}.{C1D2E3F4-0001}" },
   { kind: "controller", name: "Xbox Wireless Controller", id: "USB\\VID_045E&PID_0B12\\3039363431313739383135353630" },
   { kind: "bluetooth", name: "MediaTek Bluetooth Adapter", id: "USB\\VID_0E8D&PID_0717\\000000000" },
+  { kind: "usb", name: "Integrated Camera", id: "USB\\VID_13D3&PID_56FB&MI_00\\6&2A3B4C5D&0&0000", problem: 22 },
 ];
 
 export function demoDevices(inv: Inventory, now: number): DevicesRead {

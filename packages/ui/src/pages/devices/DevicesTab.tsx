@@ -3,8 +3,8 @@
 // catalog covers (the refresh rate) has its button, which opens the usual review sheet; the rest give steps only.
 
 import { memo, useEffect, useRef, useState } from "react";
-import { deviceFindings, deviceGroups, deviceLine, devicesSummary, fixSteps, type DeviceFinding, type DevicesRead, type DevicesReply } from "@rig/core";
-import { Row, Rows } from "../../components/Rows";
+import { deviceFindings, deviceGroups, deviceLine, devicesSummary, fixSteps, isTurnedOff, type Device, type DeviceFinding, type DevicesRead, type DevicesReply } from "@rig/core";
+import { Row, Rows, type Mark } from "../../components/Rows";
 import { useActions, useAppSelector, useData, useMachineWord } from "../../state";
 import { Icon } from "../../components/common";
 import { askPath } from "../chat/starters";
@@ -14,6 +14,11 @@ type Shown =
   | { kind: "done"; read: DevicesRead }
   | { kind: "unsupported"; reason: Extract<DevicesReply, { kind: "unsupported" }>["reason"] }
   | { kind: "failed"; message: string };
+
+function markOf(d: Device, flagged: Set<string>): { mark: Mark; markLabel: string } {
+  if (flagged.has(d.id)) return { mark: "look", markLabel: "Needs a look:" };
+  return isTurnedOff(d) ? { mark: "hollow", markLabel: "Turned off:" } : { mark: "dot", markLabel: "Fine:" };
+}
 
 export const DevicesTab = memo(function DevicesTab() {
   const { client, ask, review } = useActions();
@@ -79,8 +84,7 @@ export const DevicesTab = memo(function DevicesTab() {
           <h3 id={`devices-${g.kind}`} className="devices-kind">{g.label}</h3>
           <Rows label={g.label}>
             {g.devices.map((d) => (
-              <Row key={d.id} name={d.name} title={d.name} meta={deviceLine(d)}
-                mark={flagged.has(d.id) ? "look" : "dot"} markLabel={flagged.has(d.id) ? "Needs a look:" : "Fine:"} />
+              <Row key={d.id} name={d.name} title={d.name} meta={deviceLine(d)} {...markOf(d, flagged)} />
             ))}
           </Rows>
         </section>

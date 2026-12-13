@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CloudClient, LocalClient, MemoryStore, cleanDevices, deviceFindings, deviceGroups, deviceLine, devicesSummary, problemWords, type Device, type HelperLink, type RigClient } from "../src";
+import { CloudClient, LocalClient, MemoryStore, cleanDevices, deviceFindings, deviceGroups, deviceLine, devicesSummary, isTurnedOff, problemWords, type Device, type HelperLink, type RigClient } from "../src";
 import { DemoClient, SimulatedLink, fixtures } from "../src/demo";
 
 const screen = (over: Partial<Device> = {}): Device => ({ kind: "monitor", name: "LG 27GP850", id: "LG 27GP850", refreshHz: 60, maxRefreshHz: 165, hdr: "off", ...over });
@@ -55,6 +55,16 @@ describe("device findings", () => {
     expect(titles([{ kind: "usb", name: "Card reader", id: "x", problem: 45 }])).toEqual([]);
   });
 
+  it("leaves a device turned off on purpose out of the count, and says it's off on its line", () => {
+    const off: Device = { kind: "other", name: "Integrated Camera", id: "USB\\VID_13D3&PID_56FB\\1", problem: 22 };
+    expect(deviceFindings([off])).toEqual([]);
+    expect(devicesSummary(deviceFindings([off]))).toBe("Nothing needs a look");
+    expect(isTurnedOff(off)).toBe(true);
+    expect(isTurnedOff({ ...off, problem: 43 })).toBe(false);
+    expect(deviceLine(off)).toBe("Turned off in Windows");
+    expect(deviceGroups([off]).map((g) => g.devices.map((d) => d.name))).toEqual([["Integrated Camera"]]);
+  });
+
   it("says a Bluetooth battery is low, and shows any battery on the device's line", () => {
     const low: Device = { kind: "bluetooth", name: "MX Master 3S", id: "BTHLE\\DEV_1", batteryPercent: 15 };
     expect(titles([low])).toEqual(["MX Master 3S battery at 15%"]);
@@ -80,7 +90,7 @@ describe("device groups", () => {
     expect(deviceLine(screen())).toBe("60 of 165 Hz, HDR off");
     expect(deviceLine({ kind: "usb", name: "T7", id: "u", usb: { now: 2, best: 3 } })).toBe("On a USB 2 port, can do USB 3");
     expect(deviceLine({ kind: "mouse", name: "G502", id: "m" })).toBe("Working");
-    expect(deviceLine({ kind: "mouse", name: "G502", id: "m", problem: 22 })).toBe("Turned off (code 22)");
+    expect(deviceLine({ kind: "mouse", name: "G502", id: "m", problem: 10 })).toBe("Couldn't start (code 10)");
   });
 });
 
