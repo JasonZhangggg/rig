@@ -7,6 +7,7 @@ import { useEventsRead, useOpenLog } from "../Logs";
 import { useKept } from "../../nav";
 import { Counters, EventRow, MINOR, type EventPick } from "./Events";
 import { LogsHead } from "./Head";
+import { Loading } from "../../components/Loading";
 import { LoadFailed } from "./LoadFailed";
 import { highlights, serious } from "./summary";
 import { clock, dayName } from "./words";
@@ -132,7 +133,7 @@ export function EventLog() {
           {online ? <span className="lv-badge on">Live</span> : <span className="lv-badge">Offline, showing what Rig last read</span>}
         </div>
         {/* Everything arrives at once, so rows never push each other down as the log is read. */}
-        {events == null ? <p className="muted lv-wait">Reading the logs…</p>
+        {events == null ? <Loading rows={5} shape="event">Reading the logs…</Loading>
           : <>
             {/* Windows' log couldn't be read: says so, so it isn't taken for a quiet month. What Rig keeps itself still lists. */}
             {read.failed && <LoadFailed what="the event log" onRetry={read.retry} />}
