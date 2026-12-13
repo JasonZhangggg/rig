@@ -8,7 +8,8 @@ import { ProbeNote, ScriptCard } from "./chat/ScriptCard";
 import { Composer } from "./chat/Composer";
 import { FollowUps, notAsked, StarterGrid, useStarters } from "./chat/starters";
 import { Sources } from "./chat/Sources";
-import { Answer } from "./chat/Answer";
+import { Answer, plainAnswer } from "./chat/Answer";
+import { CopyButton } from "../components/Copy";
 import { useBoardLinks, type BoardLinks } from "./board/boardStage";
 import { Activity, Thinking } from "./chat/Activity";
 import { ProposalCard } from "./chat/ProposalCard";
@@ -223,17 +224,19 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
     );
   }
   const text = inUnit(m.text);
+  const done = !m.pending && !m.error && !!text.trim();
   // Words fade in only in an answer watched arriving: one already under way when Ask opens shows as it stands.
   return (
-    <div className={`msg claude${m.error ? " error" : ""}${isNew}`}>
+    <div className={`msg claude${m.error ? " error" : ""}${last ? " is-last" : ""}${isNew}`}>
       <span className="sr-only">Rig said:</span>
       <div className="body">
         {/* Words that are only spaces don't count as written yet: Thinking's clock and steps carry on. */}
-        <Activity id={m.id} steps={m.activity} live={!!m.pending} written={text.trim() ? m.text.length : 0} />
+        <Activity id={m.id} steps={m.activity} live={!!m.pending} written={text.trim() ? m.text.length : 0} worked={m.worked} />
         {text.trim() ? <Answer text={text} board={board} live={m.pending && fresh} /> : m.pending && !m.activity?.length ? <Thinking id={m.id} /> : null}
         {m.steps && <ol className="steps">{m.steps.map((s) => <li key={s}>{inUnit(s)}</li>)}</ol>}
         {m.steps && m.firmwareSetup && <FirmwareRestart m={m} />}
         {m.sources && <Sources sources={m.sources} />}
+        {done && <div className="msg-acts"><CopyButton icon text={copyText(text, m.steps?.map(inUnit))} what="Rig's answer" className="btn ghost sm msg-copy" /></div>}
         {m.proposal && <ProposalCard p={m.proposal} />}
         {m.recording && <RecordingCard request={m.recording} />}
         {m.probe && <ProbeNote m={m} />}
@@ -243,6 +246,12 @@ const Message = memo(function Message({ m, last, fresh, board }: { m: ChatMessag
     </div>
   );
 });
+
+/** What Copy under an answer copies: its words as they read, then its numbered steps. */
+function copyText(text: string, steps?: string[]): string {
+  const plain = plainAnswer(text);
+  return steps?.length ? `${plain}\n\n${steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}` : plain;
+}
 
 /**
  * What a screen reader hears while Rig answers: once when it starts, once when it's done, not every word as it streams

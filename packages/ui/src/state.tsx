@@ -613,6 +613,8 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
   }, [data.recordings, toast]);
 
   const chatAbort = useRef<AbortController | null>(null);
+  /** When the answer under way started, so a finished or stopped answer keeps how long Rig worked on it. */
+  const chatBegan = useRef(0);
   /** Sends a question; set with the actions. */
   const sendNow = useRef<((q: string) => void) | null>(null);
   /** What a held question was about, so it still goes with it once it's sent. */
@@ -737,6 +739,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
       chatAbort.current?.abort();
       const ab = new AbortController();
       chatAbort.current = ab;
+      const began = (chatBegan.current = Date.now());
       const edit = (f: (m: ChatMessage) => ChatMessage) => !ab.signal.aborted && setData((d) => ({ ...d, chat: d.chat.map((m) => (m.id === reply.id ? f(m) : m)) }));
       client.chat(pcId, history, (e) => {
         if (e.type === "text") edit((m) => ({ ...m, text: m.text + e.text }));
@@ -751,7 +754,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         else if (e.type === "error") edit((m) => ({ ...m, error: true, text: m.text || e.message }));
       }, ab.signal)
         .catch((err: unknown) => edit((m) => ({ ...m, error: true, text: m.text || (err instanceof AiUnavailable ? aiUnavailable(err) : `Rig couldn't answer just now. ${err instanceof Error ? err.message : ""} Check your internet connection and send it again.`.replace(/\s+/g, " ").trim()) })))
-        .finally(() => { if (ab.signal.aborted) return; edit((m) => ({ ...m, pending: false })); setData((d) => ({ ...d, answering: false })); });
+        .finally(() => { if (ab.signal.aborted) return; edit((m) => ({ ...m, pending: false, worked: Date.now() - began })); setData((d) => ({ ...d, answering: false })); });
       if (onAsk) requestAnimationFrame(() => document.querySelector(".chat-composer")?.scrollIntoView({ block: "end" }));
     };
 
@@ -774,7 +777,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         if (!dataNow.current.answering) return;
         chatAbort.current?.abort();
         chatAbort.current = null;
-        setData((d) => ({ ...d, answering: false, chat: d.chat.map((m) => (m.pending ? { ...m, pending: false, text: m.text || "You stopped this answer." } : m)) }));
+        setData((d) => ({ ...d, answering: false, chat: d.chat.map((m) => (m.pending ? { ...m, pending: false, worked: Date.now() - chatBegan.current, text: m.text || "You stopped this answer." } : m)) }));
       },
 
       retry: (messageId) => {

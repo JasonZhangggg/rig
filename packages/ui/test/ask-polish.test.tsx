@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import postcss from "postcss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActivityStep, Proposal, StepOutcome } from "@rig/core";
@@ -87,7 +87,7 @@ describe("what Rig is doing, step by step", () => {
     const all = steps(3);
     const { rerender, container } = render(<Activity id="a" steps={all} live written={0} />);
     rerender(<Activity id="a" steps={all} live written={12} />);
-    expect(screen.getByText("What Rig did (3)")).toBeTruthy();
+    expect(screen.getByText("What Rig did: 3 steps")).toBeTruthy();
     const fold = container.querySelector(".activity-fold")!;
     expect(fold.getAttribute("aria-hidden")).toBe("true");
     expect([...fold.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Step 1", "Step 2", "Step 3"]);
@@ -547,5 +547,155 @@ describe("My PC's Safety tab", () => {
     const ask = screen.getByRole("button", { name: "Ask Rig about these" });
     expect(ask.className).toBe("btn sm safety-ask");
     expect(ask.querySelector("svg")).toBeTruthy();
+  });
+});
+
+describe("copying an answer", () => {
+  let writeText: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  });
+  afterEach(() => { Reflect.deleteProperty(navigator, "clipboard"); });
+
+  it("puts a quiet Copy under a finished answer that copies its plain words, then shows a tick for a moment", async () => {
+    let go!: () => void;
+    const gate = new Promise<void>((r) => { go = r; });
+    const c = new DemoClient();
+    c.chat = async (_pc, _h, on) => {
+      on({ type: "text", text: "Your fans are **quiet**.\n\n- Check `CPU_FAN`\n- Clean the *front* filter" });
+      await gate;
+      on({ type: "done" });
+    };
+    await openAsk(c);
+    const copies = () => document.querySelectorAll(".thread .msg-copy").length;
+    const before = copies();
+    await send("Is it loud?");
+    await waitFor(() => expect([...document.querySelectorAll(".thread .msg.claude")].pop()!.textContent).toMatch(/Your fans are quiet/));
+    // Not while Rig is still writing it.
+    expect(copies()).toBe(before);
+    await act(async () => go());
+    await waitFor(() => expect(copies()).toBe(before + 1));
+    const last = [...document.querySelectorAll<HTMLElement>(".thread .msg.claude")].pop()!;
+    expect(last.classList.contains("is-last")).toBe(true);
+    const copy = within(last).getByRole("button", { name: "Copy Rig's answer" });
+    await act(async () => { fireEvent.click(copy); });
+    expect(writeText).toHaveBeenCalledWith("Your fans are quiet.\n\n- Check CPU_FAN\n- Clean the front filter");
+    expect(copy.dataset.said).toBe("copied");
+    expect(copy.getAttribute("aria-label")).toBeNull();
+    expect(copy.textContent).toBe("Copied");
+    expect(copy.querySelector(".copy-tick")).toBeTruthy();
+  });
+
+  it("is faint until the answer is pointed at, only where there's a pointer, and never on the newest", () => {
+    const hover = "(hover: hover) and (pointer: fine)";
+    expect(at("pages/chat.css", ".msg.claude:not(.is-last, :hover, :focus-within) .msg-copy:not([data-said])", hover).opacity).toBe(".4");
+    expect(rules("pages/chat.css").some((r) => r.sel.includes(".msg-copy") && r.decls.opacity && r.at !== hover)).toBe(false);
+    // The tick cross-fades with the copy icon, without the scale with less motion asked for.
+    expect(at("pages/ai.css", '.copy-icon[data-said="copied"] .copy-icons > .copy-tick').opacity).toBe("1");
+    expect(at("pages/ai.css", ".copy-icons > svg, .copy-icon .copy-icons > svg", "(prefers-reduced-motion: reduce)").scale).toBe("1");
+  });
+});
+
+describe("how long Rig worked", () => {
+  const kept = (n: number) => steps(n);
+  const summary = (worked?: number, n = 5) => {
+    const { container, unmount } = render(<Activity id="w" steps={kept(n)} live={false} written={10} worked={worked} />);
+    const text = container.querySelector("summary")!.textContent;
+    unmount();
+    return text;
+  };
+
+  it("says how long Rig worked and how many steps it took, once the answer is done", () => {
+    expect(summary(12_000)).toBe("Worked for 12s, 5 steps");
+    expect(summary(65_000, 1)).toBe("Worked for 1m 5s, 1 step");
+    expect(summary(120_000, 2)).toBe("Worked for 2m, 2 steps");
+    expect(summary(300, 2)).toBe("Worked for under a second, 2 steps");
+  });
+
+  it("gives only the steps for an answer from before Rig kept the time", () => {
+    expect(summary(undefined, 2)).toBe("What Rig did: 2 steps");
+  });
+
+  it("keeps the time from the question going out to the answer's end", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const c = new DemoClient();
+      c.chat = async (_pc, _h, on) => {
+        on({ type: "activity", text: "Reading your fan curve" });
+        vi.setSystemTime(Date.now() + 12_400);
+        on({ type: "text", text: "It's fine." });
+        on({ type: "done" });
+      };
+      await openAsk(c);
+      await send("Is it loud?");
+      expect(await screen.findByText("Worked for 12s, 1 step")).toBeTruthy();
+    } finally { vi.useRealTimers(); }
+  });
+});
+
+describe("Escape while Rig answers", () => {
+  async function answering() {
+    const c = new DemoClient();
+    c.chat = (_pc, _h, on, signal) => new Promise<void>((done) => {
+      on({ type: "text", text: "Looking into it" });
+      signal?.addEventListener("abort", () => done());
+    });
+    await openAsk(c);
+    await send("Why is it loud?");
+    await screen.findByRole("button", { name: "Stop answering" });
+  }
+
+  it("stops Rig from the message box, as Stop does", async () => {
+    await answering();
+    expect(screen.getByRole("button", { name: "Stop answering" }).title).toBe("Stop answering (Esc)");
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), { key: "Escape" });
+    await screen.findByRole("button", { name: "Send" });
+    expect(screen.getByText("Looking into it")).toBeTruthy();
+  });
+
+  it("stops Rig with the keyboard on nothing in particular", async () => {
+    await answering();
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await screen.findByRole("button", { name: "Send" });
+  });
+
+  it("leaves Rig answering when Escape is for a dialog that's open, or was already used", async () => {
+    await answering();
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Stop answering" })).toBeTruthy();
+    // Escape used by something else on the page doesn't stop Rig either.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    (document.activeElement as HTMLElement | null)?.blur();
+    const used = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    used.preventDefault();
+    document.body.dispatchEvent(used);
+    expect(screen.getByRole("button", { name: "Stop answering" })).toBeTruthy();
+  });
+});
+
+describe("the line joining Rig's steps", () => {
+  it("joins each step's mark to the next with a faint hairline", () => {
+    const line = at("pages/chat.css", ".activity-list li:not(:last-child)::after");
+    expect(line.width).toBe("1px");
+    expect(line.background).toBe("var(--line)");
+    expect(line["transform-origin"]).toBe("top");
+    expect(at("pages/chat.css", ".activity-list li").position).toBe("relative");
+  });
+
+  it("draws down to a new step while Rig works, and just shows on a finished record or with less motion", () => {
+    const all = steps(3);
+    const { container, rerender } = render(<Activity id="l" steps={all} live written={0} />);
+    expect(container.querySelector(".activity-list")!.classList.contains("live")).toBe(true);
+    rerender(<Activity id="l" steps={all} live={false} written={12} worked={4000} />);
+    expect(container.querySelector("details .activity-list")!.classList.contains("live")).toBe(false);
+    expect(at("pages/chat.css", ".activity-list.live li:not(:last-child)::after").animation).toMatch(/^activity-line 240ms var\(--ease-out\)$/);
+    const reduce = rules("pages/chat.css").find((r) => r.at === "(prefers-reduced-motion: reduce)" && r.sel.includes(".activity-list.live li:not(:last-child)::after"));
+    expect(reduce?.decls.animation).toBe("none");
   });
 });

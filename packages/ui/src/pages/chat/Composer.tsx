@@ -51,7 +51,22 @@ export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean }>(funct
   };
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
+    // Escape stops Rig, as Stop does. Heard here first, so Ask beside a page stays open: the next Escape closes it.
+    if (e.key === "Escape" && answering && !e.defaultPrevented && !e.nativeEvent.isComposing) { e.preventDefault(); stopAnswer(); }
   };
+  // With the keyboard on nothing in particular, Escape stops Rig too, unless a dialog or menu is open to take it.
+  useEffect(() => {
+    if (!answering) return;
+    const key = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || (e.target !== document.body && e.target !== document.documentElement)) return;
+      // Ask itself is a dialog on a phone: that one doesn't count.
+      if ([...document.querySelectorAll('[aria-modal="true"]')].some((d) => !d.contains(own.current))) return;
+      e.preventDefault();
+      stopAnswer();
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [answering, stopAnswer]);
 
   // The box is bigger than the text field inside it: a tap anywhere on it, padding included, goes to the field.
   const onBox = (e: { target: EventTarget; currentTarget: EventTarget }) => e.target === e.currentTarget;
@@ -71,7 +86,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, { big?: boolean }>(funct
       />
       {answering ? (
         // While Rig answers, the same place stops it: what's written so far stays, and the box keeps the keyboard.
-        <button className="chat-send" type="button" aria-label="Stop answering" title="Stop answering"
+        <button className="chat-send" type="button" aria-label="Stop answering" title="Stop answering (Esc)"
           onClick={() => { stopAnswer(); own.current?.focus({ preventScroll: true }); }}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="6" y="6" width="8" height="8" rx="1.5" fill="currentColor" /></svg>
         </button>
