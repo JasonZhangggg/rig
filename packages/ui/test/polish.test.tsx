@@ -56,9 +56,7 @@ describe("Greeting", () => {
     render(<RigApp client={new DemoClient()} />);
     const h1 = await screen.findByRole("heading", { level: 1, name: /^Good / });
     expect(h1.closest("header")!.textContent).toMatch(/Atlas is running well\. (Nothing needs a look|One thing needs a look|\d+ things need a look)\./);
-    // The week's card is named for the hours it counts once its history arrives, so wait for that before reading the row.
-    await screen.findByRole("heading", { level: 2, name: "When you played" });
-    const tiles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    const tiles = (await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent);
     // Health and what needs a look first, beside the PC in 3D; then what's now, then history, each chart saying so.
     expect(tiles).toEqual(["Health", "Storage", "Things to look at", "Temperatures this week", "Fans", "When you played"]);
     // Health is one compact card: the score in its ring, with the title and the way to the readings beside it, and no sentence.

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { boardChecks, boardHeat, boardUsage, pinNumber, type BoardCheck, type BoardItem, type BoardShape, type HeatSpot, type PC, type SlotUse } from "@rig/core";
+import { boardChecks, boardHeat, boardUsage, pinNumber, specLines, type BoardCheck, type BoardItem, type BoardShape, type HeatSpot, type PC, type SlotUse } from "@rig/core";
 import type { BoardHover, BoardScene } from "../../boardScene";
 import { pinGroups } from "../../boardPins";
 import { LATE_MS, sceneIn } from "../../components/sceneIn";
@@ -43,8 +43,8 @@ const unknownWords: Partial<Record<BoardItem["kind"], string>> = {
   power: "Optional. Windows can't tell if it's plugged in",
 };
 
-/** What the pointer is over, in a line or two: the item, what's in it, how warm it runs, what's slowing it, and the pin when it's on one. */
-export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC, "parts">, pin?: number, heat: HeatSpot[] = [], checks: BoardCheck[] = [], fmt: (c: number) => string = (c) => `${c}°C`) {
+/** What the pointer is over, in a line or two: the item, what's in it, how warm it runs, what's slowing it, how it's wired, and the pin when it's on one. */
+export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC, "parts">, pin?: number, heat: HeatSpot[] = [], checks: BoardCheck[] = [], board?: BoardShape, fmt: (c: number) => string = (c) => `${c}°C`) {
   const lines: string[] = [];
   const warm = heat.find((h) => h.items.includes(item.id));
   if (item.kind === "socket" && pc.parts?.cpu) lines.push(pc.parts.cpu.name);
@@ -60,7 +60,9 @@ export function describe(item: BoardItem, use: SlotUse | undefined, pc: Pick<PC,
     const q = named?.pins.find((x) => x.index === pin);
     pinLine = named ? `Pin ${n}: ${named.name}${q?.sign ? ` ${q.sign}` : ""}` : `Pin ${n}`;
   }
-  return { title: item.label, code: item.name && item.name !== item.label ? item.name : "", lines, pin: pinLine };
+  // How fast the slot is wired and what it shares, quieter than what's in it.
+  const spec = board ? specLines(item, board) : [];
+  return { title: item.label, code: item.name && item.name !== item.label ? item.name : "", lines, spec, pin: pinLine };
 }
 
 /**
@@ -165,13 +167,14 @@ export function BoardView({ intro = false }: { intro?: boolean }) {
 
   const item = tip ? board.items.find((i) => i.id === tip.id) : undefined;
   const use = item ? usage.flatMap((g) => g.slots).find((s) => s.id === item.id) : undefined;
-  const d = item ? describe(item, use, pc, tip?.pin, heat, checks, temp) : null;
+  const d = item ? describe(item, use, pc, tip?.pin, heat, checks, board, temp) : null;
   return (
     <div className="board-stage" ref={host} aria-label={`${board.model}, close up`} role="img">
       {d && (
         <div className={`board-tip${use ? ` is-${use.state}` : ""}${use?.state === "used" && checks.some((c) => c.items.includes(use.id)) ? " is-slow" : ""}`} ref={tipRef} aria-hidden="true">
           <b>{d.title}{d.code && <small>{d.code}</small>}</b>
           {d.lines.map((l) => <span key={l}>{l}</span>)}
+          {d.spec.map((l) => <span key={l} className="board-tip-spec">{l}</span>)}
           {d.pin && <span className="board-tip-pin">{d.pin}</span>}
         </div>
       )}

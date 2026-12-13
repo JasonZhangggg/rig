@@ -22,7 +22,7 @@ vi.mock("../src/boardScene", async (real) => ({
     const rec = (name: string) => (arg?: unknown) => { board.calls.push([name, arg]); };
     return {
       highlight: rec("highlight"), hover: rec("hover"), reset: rec("reset"), setUsage: rec("setUsage"), setHeat: rec("setHeat"), dispose: rec("dispose"), stats: () => ({ frames: 0 }),
-      setCables: rec("setCables"), hoverCable: rec("hoverCable"), focusCable: rec("focusCable"),
+      setCables: rec("setCables"), hoverCable: rec("hoverCable"), focusCable: rec("focusCable"), setPlan: rec("setPlan"),
     };
   },
 }));
@@ -48,7 +48,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-type Inv = { board: { manufacturer: string; product: string }; memory: { modules: { speedMhz?: number; slot?: string }[] } };
+type Inv = { board: { manufacturer: string; product: string }; memory: { modules: { speedMhz?: number; slot?: string }[] }; displays: { gpu?: string }[] };
 type DemoPCs = { pcs: Record<string, { inv: Inv }> };
 
 /**
@@ -187,6 +187,67 @@ describe("The motherboard on My PC", () => {
     expect(document.querySelector(".bu-legend")?.textContent).toBe("In useFreeRig can't seeBelow full speed");
     act(() => board.point!({ id: "dimm-1", x: 100, y: 100 }));
     expect(document.querySelector(".board-tip")!.textContent).toContain("Runs at 4800 MT/s");
+  });
+
+  it("says how fast each slot is wired and what it shares, in its card on the board and in the list", async () => {
+    await openBoard();
+    act(() => board.point!({ id: "pcie1", x: 100, y: 100 }));
+    expect(document.querySelector(".board-tip-spec")?.textContent).toBe("PCIe 4.0 x16, from the processor");
+    act(() => board.point!({ id: "m2-3", x: 100, y: 100 }));
+    expect([...document.querySelectorAll(".board-tip-spec")].map((e) => e.textContent)).toEqual(["PCIe 4.0 x4, from the chipset", "With something in both, M2_3 and PCI_E2 each run at x2."]);
+    act(() => board.point!(null));
+    const m23 = within(group("M.2 drives")).getByRole("button", { name: /\(M2_3\): free/ });
+    fireEvent.pointerEnter(m23, { pointerType: "mouse" });
+    expect(document.querySelector(".tip")!.textContent).toBe("M.2 slot (chipset)SpeedPCIe 4.0 x4, from the chipsetFree. With something in both, M2_3 and PCI_E2 each run at x2.");
+    // A slot Rig knows nothing more about keeps its short card.
+    fireEvent.pointerLeave(m23, { pointerType: "mouse" });
+    fireEvent.focus(within(group("Memory")).getByRole("button", { name: /^Memory slot A1 \(A1\): free/ }));
+    expect(document.querySelector(".tip")!.textContent).toBe("Memory slot A1Free");
+  });
+
+  it("shows where an upgrade goes: an outline in its slot and a line on why, gone when it's picked again or the tab closes", async () => {
+    await openBoard();
+    const plan = screen.getByRole("group", { name: "Where an upgrade goes" });
+    expect(within(plan).getAllByRole("button").map((b) => b.textContent)).toEqual(["Memory", "SSD", "Graphics card"]);
+    // Calm until asked: no outline, one quiet line.
+    expect(board.calls.filter(([n]) => n === "setPlan").at(-1)?.[1] ?? null).toBeNull();
+    expect(document.querySelector(".bu-plan-says")?.textContent).toBe("Pick a part to see its slot on the board.");
+
+    fireEvent.click(within(plan).getByRole("button", { name: "SSD" }));
+    expect(within(plan).getByRole("button", { name: "SSD" }).getAttribute("aria-pressed")).toBe("true");
+    expect(board.calls.filter(([n]) => n === "setPlan").at(-1)).toEqual(["setPlan", ["m2-2"]]);
+    expect(board.calls.at(-1)).toEqual(["highlight", { id: "m2-2" }]);
+    expect(document.querySelector(".bu-plan-says")?.textContent).toBe("Add an NVMe SSD in M2_2. It's the fastest free slot, PCIe 4.0 x4, from the processor. Windows doesn't say which slot each drive is in, so check this one is empty first.");
+
+    // Two sticks light where they are, without moving the board.
+    fireEvent.click(within(plan).getByRole("button", { name: "Memory" }));
+    expect(board.calls.filter(([n]) => n === "setPlan").at(-1)).toEqual(["setPlan", ["dimm-0", "dimm-2"]]);
+    expect(board.calls.at(-1)).toEqual(["hover", ["dimm-0", "dimm-2"]]);
+    expect(document.querySelector(".bu-plan-says b")?.textContent).toBe("Add two sticks in A1 and B1.");
+
+    fireEvent.click(within(plan).getByRole("button", { name: "Memory" }));
+    expect(board.calls.filter(([n]) => n === "setPlan").at(-1)).toEqual(["setPlan", null]);
+    fireEvent.click(within(plan).getByRole("button", { name: "Graphics card" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Cables" }));
+    expect(board.calls.filter(([n]) => n === "setPlan").at(-1)).toEqual(["setPlan", null]);
+  });
+
+  it("lists the rear ports folded away, and opens to say so when a screen is on the board's video out", async () => {
+    await openBoard();
+    const rear = group("Back panel");
+    expect(within(rear).getByRole("button", { name: "Back panel" }).getAttribute("aria-expanded")).toBe("false");
+    expect(within(rear).getAllByRole("button", { name: /Show on the board$/ }).map((b) => b.textContent)).toEqual([
+      "HDMI", "DisplayPort", "USB-C 20Gbps", "USB 10Gbps ×3", "USB 5Gbps ×4", "USB 2.0 ×2", "2.5G LAN", "Audio",
+    ]);
+    fireEvent.click(within(rear).getByRole("button", { name: "USB 2.0 ×2. Show on the board" }));
+    expect(board.calls.at(-1)).toEqual(["highlight", { id: "io" }]);
+    cleanup();
+
+    await openBoard(undefined, (inv) => { inv.displays[1].gpu = "AMD Radeon(TM) Graphics"; });
+    const flagged = group("Back panel");
+    expect(within(flagged).getByRole("button", { name: "Back panel" }).getAttribute("aria-expanded")).toBe("true");
+    expect(within(flagged).getByRole("button", { name: "HDMI: Dell P2422H. Show on the board" }).className).toMatch(/is-used.*is-slow/);
+    expect(flagged.querySelector(".bu-checks")?.textContent).toBe("A screen is on the board. Dell P2422H is plugged into the board's HDMI port, so it runs on the processor's graphics. Plugged into the graphics card, games run much faster on it.");
   });
 
   it("names the pin under the pointer on a header", async () => {
