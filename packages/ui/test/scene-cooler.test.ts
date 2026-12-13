@@ -105,4 +105,33 @@ describe("the processor's cooler in the 3D PC", () => {
     expect(c.fans).toBe(2);
     expect(c.box.max.z - c.box.min.z).toBeLessThan(2);
   });
+
+  it("keeps the rear fan out of a radiator under the top panel: it slides down under it, or leaves when there's no room", () => {
+    for (const pc of [atlas, { ...unknown, cooler: { name: "NZXT Kraken 280", liquid: true } }] as PC[]) {
+      const view = createScene(host);
+      view.setPC(pc, sceneTheme);
+      advance(200);
+      const scene = seen.scene as ThreeModule.Scene;
+      scene.updateMatrixWorld(true);
+      // The radiator with its fans: every part of the cooler from its fans' bottom up.
+      const cpuFans: ThreeModule.Box3[] = [], rear: ThreeModule.Box3[] = [];
+      scene.traverse((o) => {
+        if (o.userData.blades == null) return;
+        let part: string | undefined;
+        o.traverse((c) => { part ??= c.userData.part; });
+        const box = new THREE.Box3().setFromObject(o);
+        if (part === "cpu") cpuFans.push(box);
+        else if (part === "fans" && box.max.z < 0 && box.max.y > 2.5) rear.push(box);
+      });
+      const bottom = Math.min(...cpuFans.map((b) => b.min.y)) - 0.01;
+      const radiator = new THREE.Box3();
+      scene.traverse((o) => { if ((o as ThreeModule.Mesh).isMesh && o.userData.part === "cpu") { const b = new THREE.Box3().setFromObject(o); if (b.min.y >= bottom) radiator.union(b); } });
+      view.dispose();
+      expect(cpuFans.length).toBeGreaterThan(1);
+      for (const f of rear) expect(f.clone().expandByScalar(0.1).intersectsBox(radiator), `${pc.cooler?.name ?? "demo"}: the rear fan runs into the radiator`).toBe(false);
+      // A shorter radiator that stops short of it leaves the rear fan where it was.
+      if (pc !== atlas) expect(rear.length).toBe(1);
+    }
+  });
 });
+
