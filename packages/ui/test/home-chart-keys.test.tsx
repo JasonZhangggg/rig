@@ -98,7 +98,7 @@ describe("Home's charts and the keyboard", () => {
 
   it("marks the part's limit on the range rows, which the note names", async () => {
     home({ kind: "temps", style: "rows" });
-    const chart = within(await findTile("temps")).getByRole("img");
+    const chart = await within(await findTile("temps")).findByRole("img");
     expect(tile("temps").textContent).toMatch(/limit 88°/);
     expect(chart.textContent).toContain("Limit 88°");
   });
@@ -128,7 +128,7 @@ describe("Enter and a click on Home's charts", () => {
 
   it("opens Logs on that day from a day of temperatures", async () => {
     home({ kind: "temps", style: "rows" });
-    const chart = within(await findTile("temps")).getByRole("img");
+    const chart = await within(await findTile("temps")).findByRole("img");
     key(chart, "End");
     expect(card()).toMatch(/^Today/);
     key(chart, "Enter");
@@ -137,7 +137,7 @@ describe("Enter and a click on Home's charts", () => {
 
   it("opens Logs on an earlier day, not the newest, from a day of temperatures", async () => {
     home({ kind: "temps", style: "rows" });
-    const chart = within(await findTile("temps")).getByRole("img");
+    const chart = await within(await findTile("temps")).findByRole("img");
     key(chart, "Home");
     const day = card()!.match(/^[A-Z][a-z]+day/)![0];
     key(chart, "Enter");

@@ -415,6 +415,16 @@ kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px soli
 /* Something that went wrong keeps a terracotta dot before its words, and stays until Dismiss. */
 .toast.is-error > span::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--look); vertical-align: .08em; }
 @starting-style { .toast { opacity: 0; transform: translate(-50%, 8px); } }
+/* How long a toast has left: a hairline along its bottom edge that runs out, left to right, as it goes. It holds while
+   the toast does (the pointer over it, focus in it, the window hidden; useCountdown in Shell.tsx). */
+.toast-time { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.toast-time::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: color-mix(in srgb, var(--text) 22%, transparent);
+  transform-origin: left; animation: toast-time var(--toast-ms, 5000ms) linear forwards;
+}
+.toast[data-held] .toast-time::after { animation-play-state: paused; }
+@keyframes toast-time { to { transform: scaleX(0); } }
+:root[data-motion="reduce"] .toast-time { display: none; }
 /* A toast that goes, or that a newer one replaces, fades out where it was as the new one comes in. */
 .toast[data-closing] { pointer-events: none; transition: none; animation: drop-out 150ms ease-out forwards; }
 @keyframes drop-out { to { opacity: 0; translate: 0 4px; } }
@@ -464,6 +474,8 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
   /* Leaving, they only fade. */
   :is(.scrim, .mv-scrim)[data-closing] > * { animation: none; }
   :is(.toast, .update-notice)[data-closing] { animation-name: fade-out; }
+  /* No moving line; the toast still holds while it's read. */
+  .toast-time { display: none; }
 }
 
 /* ---------- 3D stage. One WebGL view moves between slots, so the card behind it paints the light. ---------- */
