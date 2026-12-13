@@ -35,11 +35,11 @@ const at = async (ms) => { const w = ms - (Date.now() - t0); if (w > 0) await p.
 await at(1600); await shot("01-thinking");
 await at(3250); await shot("02-thinking-seconds");
 await at(9500); await shot("03-steps");
-await step("stream", async () => { await p.locator(".msg.claude .body .word").first().waitFor({ timeout: 20000 }); await p.waitForTimeout(450); await shot("04-streaming"); });
+await step("stream", async () => { await p.locator(".msg.claude .body .word").first().waitFor({ timeout: 40000 }); await p.waitForTimeout(450); await shot("04-streaming"); });
 await step("done", async () => { await p.getByRole("button", { name: "Send" }).waitFor({ timeout: 40000 }); await p.waitForTimeout(500); await shot("05-answered"); });
 // A second question, so the page is taller than the window and there is somewhere to scroll up to.
-await step("second question", async () => { await box.fill("Why is Atlas loud?"); await box.press("Enter"); await p.locator(".msg.claude").nth(1).locator(".body .word").first().waitFor({ timeout: 40000 }); await p.waitForTimeout(600); });
-await step("scroll up", async () => { await p.mouse.move(900, 400); await p.mouse.wheel(0, -1600); await p.waitForTimeout(900); await shot("06-jump-button"); });
+await step("second question", async () => { await p.setViewportSize({ width: 1280, height: 600 }); await box.fill("Why is Atlas loud?"); await box.press("Enter"); await p.locator(".msg.claude").nth(1).locator(".body .word").first().waitFor({ timeout: 40000 }); await p.waitForTimeout(600); });
+await step("scroll up", async () => { await p.mouse.move(900, 400); await p.mouse.wheel(0, -900); await p.waitForTimeout(900); await shot("06-jump-button"); });
 await step("more written", async () => { await p.getByRole("button", { name: "Send" }).waitFor({ timeout: 40000 }); await p.waitForTimeout(400); await shot("07-jump-dot"); });
 await step("jump", async () => { await p.locator(".chat-jump.is-shown").click(); await p.waitForTimeout(1200); await shot("08-back-at-newest"); });
 await step("games", async () => { await p.goto(`${base}#games`); await p.waitForTimeout(300); await shot("09-games-loading"); });
