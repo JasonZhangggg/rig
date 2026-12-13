@@ -31,6 +31,9 @@ await step("customize", async () => {
       "styles", await panel.evaluate((e) => { const s = getComputedStyle(e); return [s.position, s.zIndex, s.opacity, s.visibility, s.display].join(" "); }));
   }
   await shot("10-customize");
+  await p.keyboard.press("Escape"); await p.waitForTimeout(400);
+  const pen = p.getByRole("button", { name: /^Rename/ });
+  if (await pen.count()) { await shot("12-rename-pencil", { clip: { x: 220, y: 20, width: 700, height: 140 } }); await pen.click(); await p.waitForTimeout(400); await p.keyboard.type("Desk rig"); await shot("13-renaming", { clip: { x: 220, y: 20, width: 700, height: 140 } }); }
 });
 await step("tune", async () => { await go("#tune", 4000); await shot("07-tune"); await shot("08-tune-full", { fullPage: true }); });
 await step("changes", async () => { await go("#changes", 4000); await shot("09-changes"); });
