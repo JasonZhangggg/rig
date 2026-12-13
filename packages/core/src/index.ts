@@ -21,6 +21,7 @@ export * from "./chats";
 export * from "./askContext";
 export * from "./health";
 export * from "./safety";
+export * from "./recovery";
 export * from "./limits";
 export * from "./diagnose";
 export * from "./history";
