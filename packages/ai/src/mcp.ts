@@ -47,9 +47,12 @@ const DESCRIBE_PC = {
   inputSchema: { type: "object", properties: {} },
 };
 
-/** Rig's tools as MCP lists them. A script needs Rig's own chat to show it for approval, so MCP peers don't get that one. */
+/**
+ * Rig's tools as MCP lists them. A script needs Rig's own chat to show it for approval, and sources show only under an
+ * answer there, so MCP peers don't get those two.
+ */
 const listed = (run: boolean) => [
-  ...toolDefinitions.filter((t) => run || t.name !== "propose_script").map((t) => ({ name: t.name, description: t.description, inputSchema: t.input_schema })),
+  ...toolDefinitions.filter((t) => run || (t.name !== "propose_script" && t.name !== "cite")).map((t) => ({ name: t.name, description: t.description, inputSchema: t.input_schema })),
   ...(run ? [] : [DESCRIBE_PC]),
 ];
 
