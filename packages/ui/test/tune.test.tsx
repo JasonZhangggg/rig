@@ -75,14 +75,17 @@ describe("Tune", () => {
     const trying = card("Worth trying");
     expect(within(rowOf(trying, "Startup apps")).getByText(/^8 of 9 on\. Rig suggests turning \d off$/)).toBeTruthy();
     expect(within(rowOf(trying, "Stop background apps")).getByText(/^Edge startup boost, Edge running after it's closed, Store apps in the background\./)).toBeTruthy();
-    expect(trying.getByText("Free up space")).toBeTruthy();
+    // Atlas's Windows drive has plenty of room.
+    expect(trying.queryByText("Free up space")).toBeNull();
     expect(trying.getByText("Why is Atlas slow or loud?")).toBeTruthy();
     expect(trying.getByText("Is it my PC or my internet?")).toBeTruthy();
   });
 
   it("rows open the existing sheets", async () => {
     fast();
-    await show();
+    const low = new DemoClient();
+    (low as unknown as { pcs: Record<string, { inv: { volumes: { freeGb: number }[] } }> }).pcs["demo-atlas"].inv.volumes[0].freeGb = 200;
+    await show(low);
     const trying = card("Worth trying");
     fireEvent.click(within(rowOf(trying, "Startup apps")).getByRole("button", { name: "Choose apps" }));
     expect(await screen.findByRole("dialog", { name: "Startup apps" })).toBeTruthy();

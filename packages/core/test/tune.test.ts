@@ -24,17 +24,25 @@ function ran(id: string, title: string, step: ReturnType<typeof setSteps>[number
 const lighter = (memory: [number, number]): Measure => ({ status: "done", verdict: "lighter", lines: [{ key: "memory", before: memory[0], after: memory[1], change: "less" }, { key: "cpu", before: 8, after: 8, change: "same" }], text: "" });
 
 describe("Tune's rows on the demo desktop", () => {
-  it("lists startup apps, the background-apps set, free space and every power plan", async () => {
+  it("lists startup apps, the background-apps set and every power plan", async () => {
     const { pc, changes } = await demo("demo-atlas");
     const { trying, plans } = tuneRows({ pc, changes });
     const on = pc.settings!.startup!.filter((a) => a.enabled).length;
-    expect(trying.map((t) => t.tool)).toEqual(["startupApps", "backgroundApps", "freeSpace"]);
+    // Atlas's Windows drive has plenty of room, so Free up space isn't worth trying there.
+    expect(trying.map((t) => t.tool)).toEqual(["startupApps", "backgroundApps"]);
     expect(trying[0].meta).toMatch(new RegExp(`^${on} of ${pc.settings!.startup!.length} on`));
     // Widgets is already off, kept from two weeks ago, so the set offers the rest.
     expect(trying[1].meta).toBe("Edge startup boost, Edge running after it's closed, Store apps in the background. Frees memory and processor time.");
-    expect(trying[2].meta).toMatch(/^[\d.,]+ (GB|TB) free of [\d.,]+ (GB|TB)/);
     expect(plans.map((p) => [p.name, p.active])).toEqual([["Balanced", true], ["High performance", false], ["Power saver", false]]);
     expect(plans[1].hint).toBe("Keeps the processor fast all the time. The PC runs warmer and a little louder.");
+  });
+
+  it("lists Free up space only once the Windows drive is running low", async () => {
+    const { pc, changes } = await demo("demo-atlas");
+    const free = (freeGb: number) => tuneRows({ pc: { ...pc, drives: [{ system: true, freeGb, sizeGb: 2000 }] }, changes }).trying.find((t) => t.tool === "freeSpace");
+    expect(free(1200)).toBeUndefined();
+    expect(free(300)).toBeUndefined();
+    expect(free(290)).toMatchObject({ title: "Free up space", meta: "290 GB free of 2.0 TB. Windows slows down when the drive is nearly full" });
   });
 
   it("shows each kept change with what Rig measured from the history", async () => {

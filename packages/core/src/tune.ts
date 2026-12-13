@@ -101,9 +101,8 @@ export function tuneRows({ pc, changes, measures, memoryGb: gb }: TuneInput): Tu
     trying.push({ tool: "backgroundApps", title: "Stop background apps", meta: `${names.join(", ")}. Frees memory and processor time.`, steps: left });
   }
   const sys = pc.drives?.find((d) => d.system && d.freeGb != null);
-  if (sys) {
-    const low = sys.freeGb! < sys.sizeGb * LOW_FREE;
-    trying.push({ tool: "freeSpace", title: "Free up space", meta: `${spaceText(sys.freeGb!)} free of ${spaceText(sys.sizeGb)}${low ? ". Windows slows down when the drive is nearly full" : ""}` });
+  if (sys && sys.freeGb! < sys.sizeGb * LOW_FREE) {
+    trying.push({ tool: "freeSpace", title: "Free up space", meta: `${spaceText(sys.freeGb!)} free of ${spaceText(sys.sizeGb)}. Windows slows down when the drive is nearly full` });
   }
 
   const plans = (pc.settings?.powerPlans ?? []).map((p) => {
