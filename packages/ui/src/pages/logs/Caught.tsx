@@ -9,6 +9,7 @@ import { useWidth } from "./Lanes";
 import { clock, dayName, isPhone } from "./words";
 import { numbered } from "../../components/Lede";
 import { dateText } from "../../dateText";
+import { askAbout } from "../../askAbout";
 
 const MIN = 60_000;
 const lower = (s: string) => s[0].toLowerCase() + s.slice(1);
@@ -274,7 +275,7 @@ export function CaughtTodo({ caught, info }: { caught: Caught; info: RecordingIn
         {heat ? recordRow("Record your next game", `${info.minutes} minutes, to check it stays in your normal range`) : recordRow("Record the next time you play", `${info.minutes} minutes. Rig keeps the same readings`)}
         {!heat && !info.background && (
           <Row name="Ask Rig about it" title="Ask Rig about it" meta="It reads this recording and the event log"
-            action={<button type="button" className="btn ghost sm" disabled={data.answering} onClick={() => ask(`Look at the recording "${info.reason}". What could have caused ${caught.what}?`)}>Ask</button>} />
+            action={<button type="button" className="btn ghost sm" disabled={data.answering} onClick={() => ask(`Look at the recording "${info.reason}". What could have caused ${caught.what}?`, { about: [askAbout.recording(info.id, info.reason)] })}>Ask</button>} />
         )}
       </Rows>
     </section>
