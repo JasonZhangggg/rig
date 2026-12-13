@@ -40,7 +40,7 @@ All of Rig's AI runs on the person's own device, with their own Claude. The firs
 - **Claude Code** (`claude-code`): Rig runs the Claude Code that's installed and signed in on the PC, with Rig's tools attached. Claude Code does the sign-in; Rig never sees it.
 - **API key** (`api-key`): Rig calls Claude with the person's own Anthropic API key, straight from the device. The key stays on the device (Windows Credential Manager in the app, the browser's storage on the website) and goes only to api.anthropic.com. The website offers only this way.
 
-The chat, its tools, the finders and the layout reader are in `packages/ai` (`@rig/ai`), the same code for all three ways. Tiers, the never list and refusals still come from Rig's own code, and every change still goes through the preview, approval in the app, snapshot, verify and undo.
+The chat, its tools, the finders and the layout reader are in `packages/ai` (`@rig/ai`), the same code for all three ways. A question asked from a page carries what the person was looking at (`AskContext` in `packages/core/src/askContext.ts`): Rig's own ids and times for a part, a stretch of readings, a Windows event, a recording, a change, a manual page, a game, an upgrade or a finding. Ask shows each as a chip over the question. The model gets only the ids and times, fenced as data in a `<looking-at>` block of at most 1500 characters ahead of the question; the chips' words stay on screen. Tiers, the never list and refusals still come from Rig's own code, and every change still goes through the preview, approval in the app, snapshot, verify and undo.
 
 ## Changes are safe by construction
 

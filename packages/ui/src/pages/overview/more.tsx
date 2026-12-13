@@ -9,12 +9,13 @@ import { serious } from "../logs/summary";
 import { safetyHead } from "../safety/SafetyTab";
 import { stateWord, whenRan } from "../logs/words";
 import { shortType } from "../shared";
-import { useUpgrades } from "../upgrades/PCUpgrades";
+import { partOf, useUpgrades } from "../upgrades/PCUpgrades";
 import type { OptValue } from "./layout";
 import { EmptyNote, useFit, useLeads } from "./parts";
 import { Go, type WidgetProps } from "./widgets";
 import { useScrub, useTip, type TipContent } from "../../components/Tip";
 import { dateText } from "../../dateText";
+import { askAbout } from "../../askAbout";
 
 const on = (opts: Record<string, OptValue>, key: string) => opts[key] !== false;
 const fixed = (props: WidgetProps) => props.box.cols > 1;
@@ -436,7 +437,7 @@ export function UpgradeWidget(props: WidgetProps) {
       )}
       <div className="f-pick-links">
         <button type="button" className="f-link" onClick={open}>See upgrades<Go /></button>
-        {!u.price && <button type="button" className="f-link" onClick={() => ask(`${u.title}: what exactly should I buy for ${pc.name}, and will it fit?`)}>Ask what to buy<Go /></button>}
+        {!u.price && <button type="button" className="f-link" onClick={() => { const part = partOf(u, pc); ask(`${u.title}: what exactly should I buy for ${pc.name}, and will it fit?`, part ? { about: [askAbout.upgrade(part, u.title)] } : undefined); }}>Ask what to buy<Go /></button>}
       </div>
     </section>
   );

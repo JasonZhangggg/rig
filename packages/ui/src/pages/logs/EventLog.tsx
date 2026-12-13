@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { eventTitle, logTitle, type Alert, type PCEvent, type RecordingInfo } from "@rig/core";
+import { eventTitle, logTitle, type Alert, type AskContext, type PCEvent, type RecordingInfo } from "@rig/core";
 import { Close, Icon } from "../../components/common";
 import { DayLabel, FreshCtx, Row, Rows } from "../../components/Rows";
 import { useActions, useAppSelector, useData, useStillPC } from "../../state";
@@ -10,6 +10,7 @@ import { LogsHead } from "./Head";
 import { LoadFailed } from "./LoadFailed";
 import { highlights, serious } from "./summary";
 import { clock, dayName } from "./words";
+import { askAbout } from "../../askAbout";
 
 const DAY = 864e5;
 /** How far back the log reaches: as far as Windows keeps its events here. */
@@ -171,11 +172,11 @@ function FreshRow({ fresh, children }: { fresh: boolean; children: ReactNode }) 
 }
 
 /** A problem Rig is watching that's still going on, like a part running hot. */
-function AlertRow({ a, onAsk, busy }: { a: Alert; onAsk: (q: string) => void; busy: boolean }) {
+function AlertRow({ a, onAsk, busy }: { a: Alert; onAsk: (q: string, opts: { about: AskContext[] }) => void; busy: boolean }) {
   const t = Date.parse(a.since);
   return (
     <Row name={a.title} title={a.title} time={clock(t)} at={a.since} mark="look" markLabel="Still going"
       meta={`Still going. ${a.detail}`}
-      action={a.ask ? <button type="button" className="btn sm" disabled={busy} aria-label={`Ask about this: ${a.title}`} onClick={() => onAsk(a.ask!)}>Ask</button> : undefined} />
+      action={a.ask ? <button type="button" className="btn sm" disabled={busy} aria-label={`Ask about this: ${a.title}`} onClick={() => onAsk(a.ask!, { about: [askAbout.finding(a)] })}>Ask</button> : undefined} />
   );
 }
