@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
+import type { PC } from "@rig/core";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -14,9 +15,21 @@ const { RigApp } = await import("../src/App");
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-async function openFans() {
+// Every fan stopped, as a quiet PC can report with its fans idle at low heat.
+const stopped = (pc: PC): PC => ({
+  ...pc,
+  readings: pc.readings?.map((r) => (r.type === "fan" ? { ...r, value: 0 } : r)),
+  parts: { ...pc.parts, fans: { ...pc.parts!.fans!, fan: undefined, specs: [["Fans", "No fan speeds reported"]] } },
+});
+class Stopped extends DemoClient {
+  override async machines() { return (await super.machines()).map(stopped); }
+  override watch(id: string, cb: (pc: PC) => void) { return super.watch(id, (pc) => cb(stopped(pc))); }
+}
+
+async function openFans(pc = "demo-atlas", client: DemoClient = new DemoClient()) {
   location.hash = "pc";
-  render(<RigApp client={new DemoClient()} />);
+  localStorage.setItem("rig.pc", pc);
+  render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Cooling/ }, { timeout: 10000 }));
   return screen.findByRole("region", { name: "Fans now" }, { timeout: 10000 });
 }
@@ -42,7 +55,24 @@ describe("The fans page", { timeout: 15000 }, () => {
 
   it("says how the fans answered the processor's heat over the day", async () => {
     const now = await openFans();
-    const says = await within(now).findByText(/^Your fastest fan (ran near [\d,]+ rpm with the processor at \d+°C, and [\d,]+ rpm at \d+°C|held near [\d,]+ rpm whatever)/, undefined, { timeout: 10000 });
+    const says = await within(now).findByText(/^The fastest fan on the board (ran near [\d,]+ rpm with the processor at \d+°C(, up to [\d,]+ rpm at \d+°C)?, and [\d,]+ rpm at \d+°C|held near [\d,]+ rpm whatever)/, undefined, { timeout: 10000 });
     expect(within(now).getByRole("img", { name: says.textContent! })).toBeTruthy();
+    // The card's fans pass 1,880 rpm in a game; the board's never come near, so a figure that high came from the card.
+    const rpms = says.textContent!.match(/[\d,]+(?= rpm)/g)!.map((n) => Number(n.replace(/,/g, "")));
+    expect(Math.max(...rpms)).toBeLessThan(1800);
+  });
+
+  // A laptop's board is a typical one, so its headers are a guess and no fan is put on one.
+  it("puts no laptop fan on a header", async () => {
+    const now = await openFans("demo-pebble");
+    expect(within(now).getAllByRole("listitem").length).toBeGreaterThan(0);
+    expect(within(now).queryByText(/, on /)).toBeNull();
+    expect(within(now).queryByText(/which header/)).toBeNull();
+  });
+
+  it("says nothing about missing fan speeds when every fan is listed as stopped", async () => {
+    const now = await openFans("demo-atlas", new Stopped());
+    expect(within(now).getAllByText("Stopped").length).toBeGreaterThan(3);
+    expect(screen.queryByText("No fan speeds reported")).toBeNull();
   });
 });

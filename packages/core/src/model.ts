@@ -293,6 +293,8 @@ export interface HistoryPoint {
   busy: boolean;
   /** The fastest fan in the window, in rpm. Null when no fan reported a speed; missing on points recorded before Rig kept it. */
   fan?: number | null;
+  /** The fastest of the board's fans, leaving out the graphics card's, which answer its heat and not the processor's. Missing on points recorded before Rig kept it. */
+  boardFan?: number | null;
   /** The game in the foreground for most of the window. Null when none ran; missing on points recorded before Rig kept it. */
   game?: string | null;
   // Each part's own readings. Missing on points recorded before Rig kept them, null when the part didn't report one.

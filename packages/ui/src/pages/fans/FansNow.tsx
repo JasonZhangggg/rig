@@ -12,7 +12,9 @@ const rpm = (n: number) => `${n.toLocaleString("en-US")} rpm`;
 export function FansNow() {
   const { pc } = useApp();
   const board = useBoardShape();
-  const headers = useMemo(() => board.items.filter((i) => i.kind === "fan"), [board]);
+  // A typical board's headers are a guess, so no fan is put on one.
+  const guessed = board.source === "generic" || board.source === "estimated";
+  const headers = useMemo(() => (guessed ? [] : board.items.filter((i) => i.kind === "fan")), [board, guessed]);
   const fans = useMemo(() => fansNow(pc.readings ?? [], headers), [pc.readings, headers]);
   const history = useHistory("24h");
   const curve = useMemo(() => (history ? fanCurve(history) : undefined), [history]);
@@ -39,7 +41,7 @@ export function FansNow() {
   );
 }
 
-/** The fastest fan against the processor's heat over the day: a line through each 5° band, and what it comes to in words. */
+/** The board's fastest fan against the processor's heat over the day: a line through each 5° band, and what it comes to in words. */
 function Curve({ curve }: { curve: FanCurve }) {
   const temp = useTemp();
   const { steps, from, to } = curve;
@@ -50,9 +52,10 @@ function Curve({ curve }: { curve: FanCurve }) {
   const x = (t: number) => pad + ((t - t0) / Math.max(1, t1 - t0)) * (W - pad * 2);
   const y = (r: number) => H - pad - ((r - (hi - span)) / span) * (H - pad * 2);
   const line = steps.map((s) => `${x(s.temp).toFixed(1)},${y(s.rpm).toFixed(1)}`).join(" ");
+  const top = curve.top !== from && curve.top !== to ? curve.top : undefined;
   const says = curve.flat
-    ? `Your fastest fan held near ${rpm(Math.round((from.rpm + to.rpm) / 2))} whatever the processor's heat over the last day.`
-    : `Your fastest fan ran near ${rpm(from.rpm)} with the processor at ${temp(from.temp)}, and ${rpm(to.rpm)} at ${temp(to.temp)}.`;
+    ? `The fastest fan on the board held near ${rpm(Math.round((from.rpm + to.rpm) / 2))} whatever the processor's heat over the last day.`
+    : `The fastest fan on the board ran near ${rpm(from.rpm)} with the processor at ${temp(from.temp)}${top ? `, up to ${rpm(top.rpm)} at ${temp(top.temp)}` : ""}, and ${rpm(to.rpm)} at ${temp(to.temp)}.`;
   return (
     <figure className="fan-curve">
       <figcaption className="part-side-h">As it warms</figcaption>
