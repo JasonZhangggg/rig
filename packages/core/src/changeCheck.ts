@@ -27,6 +27,7 @@ const DEVICE_FAILED = [411, 219];
 
 const from = (source: RegExp, ids: number[]) => (e: PCEvent) => source.test(e.source) && ids.includes(e.id);
 const serviceFailed = from(/^service control manager$/i, SERVICE_FAILED);
+const startTypeChanged = from(/^service control manager$/i, [7040]);
 const deviceFailed = from(/^microsoft-windows-kernel-pnp$/i, DEVICE_FAILED);
 const driverInstallFailed = (e: PCEvent) => from(/^(microsoft-windows-)?userpnp$/i, [20001, 20003])(e) && failedStatus(e.facts?.status);
 const appInstallFailed = (e: PCEvent) => from(/^msiinstaller$/i, [1033, 1034])(e) && failedStatus(e.facts?.status);
@@ -49,7 +50,8 @@ interface Watch {
   targets(c: Change): string[];
   /** How long after the change its trouble counts, within the week. */
   ms: number;
-  is(e: PCEvent, target: string): boolean;
+  /** `names`: the target's other names in the logs, like a service's display name. */
+  is(e: PCEvent, target: string, names: string[]): boolean;
   line(n: number, target: string): string;
 }
 
@@ -57,8 +59,7 @@ const watches: Watch[] = [
   {
     targets: (c) => touched(c, "service"),
     ms: CHECK_DAYS * D,
-    // Windows often names the service by its display name here, which Rig doesn't keep, so only the short name matches.
-    is: (e, name) => serviceFailed(e) && same(e.facts?.service, name),
+    is: (e, name, names) => serviceFailed(e) && (same(e.facts?.service, name) || names.some((n) => same(e.facts?.service, n))),
     line: (n, name) => `The ${name} service failed ${times(n)} since this change.`,
   },
   {
@@ -100,12 +101,16 @@ export function checkChange(c: Change, events: readonly PCEvent[], now: number):
   const drifted = c.drift ? Date.parse(c.drift.at) : Infinity;
   const until = Math.min(now, drifted, at + span);
 
+  // Windows names a failed service by its display name. When its start type changes, as Rig's service steps do, it logs
+  // both names (7040), so those events say which display name is which service.
+  const displayNames = (name: string) => events.flatMap((e) => (startTypeChanged(e) && same(e.facts?.key, name) && e.facts?.service ? [e.facts.service] : []));
   const lines: string[] = [];
   const claimed = new Set<PCEvent>();
   for (const w of watches) {
     for (const target of w.targets(c)) {
       const end = Math.min(until, at + w.ms);
-      const hits = events.filter((e) => e.t >= at && e.t < end && !claimed.has(e) && w.is(e, target));
+      const names = displayNames(target);
+      const hits = events.filter((e) => e.t >= at && e.t < end && !claimed.has(e) && w.is(e, target, names));
       hits.forEach((e) => claimed.add(e));
       if (hits.length) lines.push(w.line(hits.length, target));
     }

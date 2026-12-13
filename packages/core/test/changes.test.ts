@@ -47,6 +47,7 @@ describe("what changed on the PC", () => {
     expect([describeChange(removed), describeChange(failed)]).toEqual([null, null]);
     expect([eventTitle(removed), eventTitle(failed)]).toEqual(["An app was removed", "A Windows update didn't install"]);
     expect(eventTitle(ev(0, "Service Control Manager", 7045, "A service was installed in the system.", "info"))).toBe("A service was installed");
+    expect(eventTitle(ev(0, "Service Control Manager", 7040, "The start type of the Print Spooler service was changed from auto start to disabled.", "info"))).toBe("A service's start type changed");
   });
 
   it("reads Windows' memory test verdict", () => {

@@ -33,6 +33,12 @@ describe("checking a change in Windows' logs", () => {
     expect(check(spooler, [ev(at + H, "Service Control Manager", 7036, "info", { service: "Spooler", state: "stopped" })], at + 3 * D).status).toBe("watching");
   });
 
+  it("knows a service Rig changed by the display name Windows gives it when its start type changes", () => {
+    const startType = ev(at + MIN, "Service Control Manager", 7040, "info", { service: "Print Spooler", was: "auto start", now: "disabled", key: "Spooler" });
+    expect(check(spooler, [startType, scm(at + H, "Print Spooler", 7034)], at + 3 * D).lines).toEqual(["The Spooler service failed once since this change."]);
+    expect(check(spooler, [scm(at + H, "Print Spooler", 7034)], at + 3 * D).status).toBe("watching");
+  });
+
   it("counts a device Rig turned on failing to start", () => {
     const id = "USB\\VID_046D&PID_C52B\\5&1A2B3C&0&2";
     const c = change(deviceCommand({ instanceId: id, enabled: true }) as Command);
