@@ -779,3 +779,26 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 @keyframes loading-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .shimmer { animation: none; background: none; color: var(--sh-base); } }
 :root[data-motion="reduce"] .shimmer { background: none; color: var(--sh-base); }
+/* A list's wait (Loading with rows): grey places shaped like its rows, so nothing jumps when they come. One soft light
+   crosses every place at once: the band is fixed to the window, three windows wide, so each place shows the part of it
+   that's over it. It eases across in about a second and rests till 1.6s. With less motion asked for, plain grey. */
+.ph-list { pointer-events: none; }
+.ph {
+  --ph-hi: color-mix(in srgb, var(--text) 7%, transparent);
+  display: block; border-radius: 4px;
+  background: linear-gradient(90deg, transparent 40%, var(--ph-hi) 50%, transparent 60%) fixed 100% 0 / 300% 100% no-repeat, var(--surface-2);
+  animation: ph-sheen 1.6s var(--ease-out) infinite;
+}
+@keyframes ph-sheen { 0% { background-position: 100% 0; } 60%, 100% { background-position: 0 0; } }
+/* A line of text's place: as tall as one line of the text around it, the bar a little shorter, centred in it. */
+.ph-line { width: var(--w); max-width: 100%; height: .75em; margin-block: calc((1lh - .75em) / 2); }
+.ph-end { margin-left: auto; }
+.ph-badge { width: 28px; height: 28px; border-radius: var(--r-sm); }
+.ph-bar { height: 6px; border-radius: 3px; }
+.ph-btn { width: 104px; height: var(--ctl-sm); border-radius: var(--r-sm); }
+.ph-list .rows.timeline > .row::before { background: var(--surface-2); box-shadow: 0 0 0 4px var(--bg); }
+.ph-list .rows.timeline > .row:not(:last-child)::after { background: var(--line); }
+@media (prefers-reduced-motion: reduce) { .ph { animation: none; background: var(--surface-2); } }
+:root[data-motion="reduce"] .ph { background: var(--surface-2); }
+/* The real rows that take a list's wait's place fade in, rather than swapping in one frame. */
+.arrive { animation: loading-in 200ms var(--ease-out); }

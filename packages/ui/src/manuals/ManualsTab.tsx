@@ -13,7 +13,7 @@ import { manualRows } from "./words";
 import { Row, Rows } from "../components/Rows";
 import { OpensOutside } from "./ManualOutline";
 import { askAbout } from "../askAbout";
-import { Loading } from "../components/Loading";
+import { Loading, useArrive } from "../components/Loading";
 
 const addable: ManualKind[] = ["monitor", "cooler", "case", "psu", "memory", "storage", "other"];
 /** A laptop has no case, cooler or power supply to add; a dock, mouse or charger goes under Other. */
@@ -23,6 +23,7 @@ const laptopAddable: ManualKind[] = ["monitor", "other", "storage"];
 export const ManualsTab = memo(function ManualsTab() {
   const pc = useStillPC();
   const state = useManuals();
+  const arrive = useArrive(state.manuals == null);
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const { hits, error } = useManualSearch(q);
@@ -50,10 +51,10 @@ export const ManualsTab = memo(function ManualsTab() {
               : <p className="muted">{none}</p>}
           </div>
         )}
-        {state.manuals == null ? <Loading>Loading manuals…</Loading> : (
+        {state.manuals == null ? <Loading rows={3} shape="manual">Loading manuals…</Loading> : (
           <>
             {state.loadError && <p className="callout warn mt-error">{state.loadError}</p>}
-            <ul className="mt-list">
+            <ul className={`mt-list${arrive ? ` ${arrive}` : ""}`}>
               {rows.map((r) => <ManualCard key={r.target.part} row={r} store={state.store} />)}
               <li className="mn-row mt-add">
                 {adding

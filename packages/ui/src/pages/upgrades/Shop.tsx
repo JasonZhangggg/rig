@@ -67,16 +67,16 @@ function PartPhoto({ cat, image, big }: { cat: ShopCategory; image?: string; big
   );
 }
 
-/** While the parts and Rig's pick load: grey shapes where the pick, the kinds and the first parts will be, so nothing
- * jumps once they come. */
+/** While the parts and Rig's pick load: grey places for the pick, the kinds and the first parts (the `.ph` places in
+ * components.css), so nothing jumps once they come. */
 function ShopWait({ name }: { name: string }) {
   return (
-    <div className="shop shop-wait" role="status">
+    <div className="shop shop-wait loading ph-list" role="status">
       <span className="sr-only">Looking at what fits {name}…</span>
-      <div className="shop-wait-pick" aria-hidden="true" />
+      <div className="shop-wait-pick ph" aria-hidden="true" />
       <div className="shop-grid" aria-hidden="true">
-        <ul className="shop-wait-rail">{Array.from({ length: 7 }, (_, n) => <li key={n} />)}</ul>
-        <ul className="shop-wait-rows">{Array.from({ length: 4 }, (_, n) => <li key={n} />)}</ul>
+        <ul className="shop-wait-rail">{Array.from({ length: 7 }, (_, n) => <li key={n} className="ph" />)}</ul>
+        <ul className="shop-wait-rows">{Array.from({ length: 4 }, (_, n) => <li key={n} className="ph" />)}</ul>
       </div>
     </div>
   );
