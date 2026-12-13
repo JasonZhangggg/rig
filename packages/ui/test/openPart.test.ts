@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { CoolerShape, GpuShape, MemoryShape } from "@rig/core";
 import { makeCooler, makeGpu, makeRam, openUp, plainFan, type Kit } from "../src/parts3d";
 
-// A part picked in the 3D PC is shown alone. It then opens up so you can see inside it: a graphics card's fan shroud
-// drops away from its fins, a tower cooler's fans lift off its fins, and a memory stick's heatspreader lifts off its chips.
+// A part picked in the 3D PC is shown alone. A tower cooler then opens up, as its fans really unclip for cleaning: they
+// lift off its fins so you can see them. A graphics card or a memory stick is never taken apart, so it stays shut.
 
 const kit: Kit = { M: () => new THREE.MeshBasicMaterial(), spin: () => {}, accent: "#ffffff" };
 
@@ -21,7 +21,7 @@ function firstSeen(part: THREE.Object3D, at: THREE.Vector3, dir: THREE.Vector3) 
   return { mesh: hit.object, movesAside: moves(hit.object) };
 }
 
-/** The part's own pieces that stay put and are drawn many times over (fins, or memory chips): where they all are, and
+/** The part's own pieces that stay put and are drawn many times over (fins): where they all are, and
  *  where one of them is: the middle one, or the one nearest a point. */
 function biggestStill(part: THREE.Object3D, near?: THREE.Vector3) {
   let best: THREE.InstancedMesh | null = null;
@@ -51,19 +51,6 @@ const sticks: MemoryShape[] = [
 ];
 
 describe("a part shown alone opening up", () => {
-  for (const shape of [tuf, plainCard]) {
-    it(`shows the fins of ${shape.model} past its fan shroud`, () => {
-      const card = makeGpu(kit, shape);
-      const fins = biggestStill(card);
-      // Looking at the card's top edge, at the height of the fins' lower part: the shroud's wall is in the way.
-      const at = new THREE.Vector3(fins.one.x, fins.all.min.y + 0.03, fins.all.max.z);
-      const dir = new THREE.Vector3(0, 0, -1);
-      expect(firstSeen(card, at, dir).movesAside).toBe(true);
-      openUp(card, 1);
-      expect(firstSeen(card, at, dir).movesAside).toBe(false);
-    });
-  }
-
   it("lifts a tower cooler's fans off its fins", () => {
     const { head } = makeCooler(kit, d15, plainFan("#222222"));
     // Side on, through the outer fan: it covers the fins until it lifts off.
@@ -84,27 +71,26 @@ describe("a part shown alone opening up", () => {
     expect(firstSeen(head, at!, dir).movesAside).toBe(false);
   });
 
-  for (const m of sticks) {
-    it(`shows the memory chips under the heatspreader of ${m.model}`, () => {
-      const stick = makeRam(kit, m);
-      const at = biggestStill(stick).one;
-      const dir = new THREE.Vector3(-1, 0, 0);
-      expect(firstSeen(stick, at, dir).movesAside).toBe(true);
-      openUp(stick, 1);
-      const seen = firstSeen(stick, at, dir);
-      expect(seen.movesAside).toBe(false);
-      expect(seen.mesh).toBeInstanceOf(THREE.InstancedMesh);
+  const neverOpened: [string, () => THREE.Object3D][] = [
+    ...[tuf, plainCard].map((c): [string, () => THREE.Object3D] => [`graphics card ${c.model}`, () => makeGpu(kit, c)]),
+    ...sticks.map((m): [string, () => THREE.Object3D] => [`memory stick ${m.model}`, () => makeRam(kit, m)]),
+  ];
+  for (const [name, make] of neverOpened) {
+    it(`keeps the ${name} shut, as it's never taken apart`, () => {
+      const part = make();
+      const shut = positions(part);
+      openUp(part, 1);
+      expect(positions(part)).toEqual(shut);
     });
   }
 
-  it("puts every piece back where it was when the part shuts", () => {
-    for (const part of [makeGpu(kit, tuf), makeCooler(kit, d15, plainFan("#222222")).head, makeRam(kit, sticks[0])]) {
-      const shut = positions(part);
-      openUp(part, 1);
-      expect(positions(part)).not.toEqual(shut);
-      openUp(part, 0.4);
-      openUp(part, 0);
-      expect(positions(part)).toEqual(shut);
-    }
+  it("puts every piece of the cooler back where it was when it shuts", () => {
+    const part = makeCooler(kit, d15, plainFan("#222222")).head;
+    const shut = positions(part);
+    openUp(part, 1);
+    expect(positions(part)).not.toEqual(shut);
+    openUp(part, 0.4);
+    openUp(part, 0);
+    expect(positions(part)).toEqual(shut);
   });
 });

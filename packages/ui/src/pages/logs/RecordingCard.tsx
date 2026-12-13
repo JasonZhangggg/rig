@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { RecordingInfo, RecordingRequest } from "@rig/core";
 import { useActions, useData, useMachineWord, useStillPC, useTempText } from "../../state";
 import { clock, minutes, stateWord } from "./words";
+import { askAbout } from "../../askAbout";
 
 /** The clock, ticking once a second while something on screen counts down. */
 export function useNow(running: boolean): number {
@@ -63,7 +64,7 @@ export function RecordingCard({ request }: { request: RecordingRequest }) {
         {finished ? (
           <>
             <button className="f-link" type="button" onClick={() => openRecording(request.id)}>Open the recording</button>
-            <button className="btn primary sm" type="button" disabled={data.answering} onClick={() => ask("The recording finished. What did it find?")}>See what Rig found</button>
+            <button className="btn primary sm" type="button" disabled={data.answering} onClick={() => ask("The recording finished. What did it find?", { about: [askAbout.recording(request.id, request.reason)] })}>See what Rig found</button>
           </>
         ) : state !== "failed" && <button className="btn sm" type="button" disabled={stopping} onClick={() => { setStopping(true); void stopRecording(request.id).finally(() => setStopping(false)); }}>{stopping ? "Stopping…" : "Stop"}</button>}
       </div>

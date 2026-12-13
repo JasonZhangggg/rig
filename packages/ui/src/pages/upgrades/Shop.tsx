@@ -4,16 +4,18 @@
 // every price on screen says so. Photos come only from that feed.
 
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent } from "react";
-import { categoryState, drawWith, fixSteps, fitOf, gainOf, makersIn, matchesQuery, photoOf, priceOf, psuFor, shopCategories, type Fit, type HardwareFacts, type Shop, type ShopCategory, type ShopItem } from "@rig/core";
+import { categoryState, drawWith, fixSteps, fitOf, gainOf, makersIn, matchesQuery, photoOf, priceOf, psuFor, shopCategories, withManual, type Fit, type HardwareFacts, type Shop, type ShopCategory, type ShopItem } from "@rig/core";
 import { useActions, useStillPC, useUI } from "../../state";
-import { partIcon } from "../shared";
-import type { PCUpgrades } from "./PCUpgrades";
+import { partIcon, partOfShopCat } from "../shared";
+import { partOf, type PCUpgrades } from "./PCUpgrades";
 import { dateText } from "../../dateText";
 import { useScrub } from "../../components/Tip";
 import { arrowKeys, fitMenu, openedBy } from "../../components/modal";
 import { checkWhat } from "./fitReason";
+import { ManualQuote, useManualFacts } from "../../manuals/manualFacts";
 import { Reveal } from "../../components/Reveal";
 import { ideaText } from "./pick";
+import { askAbout } from "../../askAbout";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", n % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {})}`;
 
@@ -144,6 +146,8 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
   const ui = useUI();
   const pc = useStillPC();
   const got = useShop();
+  const manual = useManualFacts();
+  const facts = useMemo(() => got?.shop && withManual(got.shop.facts, manual), [got, manual]);
   const store = usePrefs(pc.id);
   const { prefs } = store;
   const [q, setQ] = useState("");
@@ -151,8 +155,8 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
   const [still, setStill] = useState(true);
   // Wait for Rig's pick too, so the kind of part it starts on doesn't change under the person once it arrives.
   if (!got || (!ups.list && !ups.failed)) return <ShopWait name={pc.name} />;
-  if (!got.shop) return <p className="muted">{got.failed ? "Couldn't load parts just now. Check your internet connection, then open Upgrades again." : `Rig hasn't read ${pc.name}'s parts yet. Parts that fit show up once it has.`}</p>;
-  const { facts, items, demo, retailFrom } = got.shop;
+  if (!got.shop || !facts) return <p className="muted">{got.failed ? "Couldn't load parts just now. Check your internet connection, then open Upgrades again." : `Rig hasn't read ${pc.name}'s parts yet. Parts that fit show up once it has.`}</p>;
+  const { items, demo, retailFrom } = got.shop;
   const states = shopCategories.map((c) => categoryState(c.key, facts, prefs.psuW));
   const open = states.filter((s) => s.open);
   // A laptop's cooler, fans and charger aren't upgrades, so only the parts people expect to swap are named.
@@ -237,7 +241,7 @@ function Lead({ facts, onShow, showing, pickText, said }: { facts: HardwareFacts
           </div>
           {/* When the list below already shows the pick's kind, a button that does nothing would mislead: say so instead. */}
           {onShow ? (showing ? <span className="faint shop-pick-here">Showing below</span> : <button type="button" className="btn primary" onClick={onShow}>See parts that fit</button>)
-            : <button type="button" className="btn primary" onClick={() => ask(`${pickText.idea.title}: what exactly should I buy for ${pc.name}?`, { fresh: true })}>Ask what to buy</button>}
+            : <button type="button" className="btn primary" onClick={() => { const part = partOf(pickText.idea, pc); ask(`${pickText.idea.title}: what exactly should I buy for ${pc.name}?`, { fresh: true, ...(part ? { about: [askAbout.upgrade(part, pickText.idea.title)] } : {}) }); }}>Ask what to buy</button>}
         </section>
       )}
       {free && (
@@ -509,6 +513,7 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
           <div className="shop-fit">
             <p>{fit.why}</p>
             {fit.also.map((a) => <p key={a} className="muted">{a}</p>)}
+            {fit.manual?.map((l) => facts.board.manual && <ManualQuote key={l.text} line={l} manualId={facts.board.manual.manualId} />)}
             {item.category === "cpu" && <p className="faint">With it, {facts.name} would draw about {drawWith(item, facts)} W at full load.</p>}
           </div>
         </div>
@@ -536,7 +541,7 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
           </div>
         </div>
         <div className="shop-actions">
-          <button type="button" className="btn sm ghost" onClick={() => ask(`Would the ${item.name} be a good upgrade for ${facts.name}? Rig says: ${fit.why}`, { fresh: true })}>Ask Rig about it</button>
+          <button type="button" className="btn sm ghost" onClick={() => ask(`Would the ${item.name} be a good upgrade for ${facts.name}? Rig says: ${fit.why}`, { fresh: true, about: [askAbout.upgrade(partOfShopCat(item.category), item.name, item.id)] })}>Ask Rig about it</button>
         </div>
       </Reveal>
     </li>

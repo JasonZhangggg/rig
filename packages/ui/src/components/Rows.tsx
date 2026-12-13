@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 /** Set around a row that arrived while its list was on screen, like a new entry in the live log, so it shows as new for a moment. */
 export const FreshCtx = createContext(false);
@@ -42,12 +42,16 @@ export interface RowProps {
   pick?: { pressed: boolean; onPick: () => void };
   /** It just arrived in a list that's on screen. */
   fresh?: boolean;
+  /** A source in Ask pointed here: it comes into view lit up, with its Details open. */
+  cited?: boolean;
 }
 
-export function Row({ time, at, mark, markLabel, title, tag, meta, figure, action, details, name, pick, fresh: freshProp }: RowProps) {
-  const [open, setOpen] = useState(false);
-  const fresh = useContext(FreshCtx) || freshProp;
+export function Row({ time, at, mark, markLabel, title, tag, meta, figure, action, details, name, pick, fresh: freshProp, cited }: RowProps) {
+  const [open, setOpen] = useState(!!cited && details != null);
+  const fresh = useContext(FreshCtx) || freshProp || cited;
   const id = useId();
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => { if (cited) ref.current?.scrollIntoView?.({ block: "center" }); }, [cited]);
   const main = (
     <>
       {time != null && <time className="row-time num" dateTime={at}>{time}</time>}
@@ -59,7 +63,7 @@ export function Row({ time, at, mark, markLabel, title, tag, meta, figure, actio
     </>
   );
   return (
-    <li className={`row${mark ? markClass[mark] : ""}${time != null ? " has-time" : ""}${open ? " open" : ""}${fresh ? " row-new" : ""}`}>
+    <li ref={ref} className={`row${mark ? markClass[mark] : ""}${time != null ? " has-time" : ""}${open ? " open" : ""}${fresh ? " row-new" : ""}`}>
       {mark && markLabel && <span className="sr-only">{markLabel}</span>}
       {pick
         ? <button type="button" className="row-main row-pick" aria-pressed={pick.pressed} onClick={pick.onPick}>{main}</button>
