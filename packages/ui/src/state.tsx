@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { RecorderLink } from "@rig/core";
+import type { AppLink, RecorderLink } from "@rig/core";
 import { applyAppearance, defaultAppearance, onSystemTheme, parseAppearance, systemDark, type Appearance } from "./appearance";
 import { aiStore, type AiLink } from "./ai/store";
 import { goBack, startNav } from "./nav";
 import { applyWord, appliedCount, stale, stepHeadline, undoneLine, waitingOn } from "./components/change";
-import { AiUnavailable, alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, type ChatMessage, type ChatStore, type ChatSummary, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal } from "@rig/core";
+import { AiUnavailable, alertRules, formatTemp, machineWord, helperStep, livePoint, liveSpec, RESTART_WORDS, isTempUnit, tempsInText, stepsTitle, type TempFormat, type TempUnit, type Account, type AlertKind, type Change, type AskContext, cleanAskContext, type ChatMessage, type ChatStore, type ChatSummary, type ChatWords, CHATS_KEEP, chatTitle, kvChats, type DiffRow, type HistoryPoint, type PC, type StillPC, type Range, type RecordingInfo, type RigClient, type Route, type Step, type StepOutcome, type UndoReply, type OpenRevert, type Proposal } from "@rig/core";
 
 export const routes: Route[] = ["overview", "pc", "chat", "changes", "upgrades", "games", "history", "logs", "recorded", "events", "manuals", "safety", "web", "signin", "settings"];
 
@@ -102,10 +102,15 @@ export interface UI {
   /** Counts the questions asked from a page, so the Ask panel moves the keyboard in for each one and for nothing else. */
   asked: number;
   /**
-   * Where Logs opens next: a part over a stretch, from a part's "See history" or a mark on a Home chart. `day` is the
-   * local midnight of the day the mark was on. Taken once Logs opens.
+   * Where Logs opens next: a part over a stretch, from a part's "See history" or a mark on a Home chart, or the exact
+   * stretch an answer cites, with a marker at `at`. `day` is the local midnight of the day the mark was on. Taken once
+   * Logs opens.
    */
-  logsAt: { part: string; span: "1h" | "day" | "week"; day?: number } | null;
+  logsAt: { part: string; span: "1h" | "day" | "week"; day?: number } | { part?: string; span: "stretch"; from: number; to: number; at?: number } | null;
+  /** The Windows event Events shows next, scrolled to and opened. Taken once Events opens. */
+  eventAt: { t: number; source: string; id: number } | null;
+  /** The change Changes opens next. Taken once Changes opens. */
+  changeAt: string | null;
   /** The recording open on the Logs page. */
   recordingId: string | null;
   /** Temperatures on screen, saved on this device. */
@@ -239,6 +244,8 @@ export interface Ctx {
   openChat: (id: string) => Promise<void>;
   /** Deletes a past chat from this device. Deleting the one on screen starts a fresh one. */
   deleteChat: (id: string) => Promise<void>;
+  /** Every past chat with what was said in it, newest first, for search. */
+  chatWords: () => Promise<ChatWords[]>;
   /** Opens the review sheet with the current values filled in. Nothing changes until the person confirms. */
   review: (steps: Step[], meta: { title?: string; body?: string; cta?: string; by: "you" | "rig"; why?: string; proposalId?: string }) => Promise<void>;
   confirmReview: () => Promise<void>;
@@ -260,6 +267,8 @@ export interface Ctx {
   startRecording: (minutes: number, reason: string) => Promise<void>;
   stopRecording: (id: string) => Promise<void>;
   openRecording: (id: string | null) => void;
+  /** Opens the place in Rig an answer's source links to (appLink). Never a web address. */
+  openLink: (link: AppLink) => void;
 }
 
 /** What the screens can do: everything in Ctx but the PC, its data and the screen state. The same functions for as long as the PC on screen is. */
@@ -445,7 +454,7 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
     route: routeFromHash(), sub: subFromHash(), selected: partFromHash(),
     pcId: storage.get("rig.pc"),
     exploded: false, tab: "live", shopCat: null, range: "7d",
-    review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, logsAt: null, sideMini: storage.get("rig.sideMini") === "1", askPanel: false, asked: 0, recordingId: recordingFromHash(),
+    review: null, toast: null, palette: false, slowLoud: false, netCheck: false, canRun: null, startupApps: false, logsAt: null, eventAt: null, changeAt: null, sideMini: storage.get("rig.sideMini") === "1", askPanel: false, asked: 0, recordingId: recordingFromHash(),
     tempUnit: storedTempUnit(),
   }));
   const [data, setData] = useState<Data>({ account: null, pcs: [], pc: null, changes: [], chat: [], chatFor: null, chatId: null, chats: [], answering: false, recordings: [], unseenChanges: 0, live: [], claude: {} });
@@ -792,6 +801,8 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         if (!uiNow.current.askPanel && location.hash !== "#chat") location.hash = "chat";
       },
 
+      chatWords: () => chatStore.words(pcId),
+
       deleteChat: async (id) => {
         const d0 = dataNow.current;
         if (d0.chatId === id && d0.answering) return;
@@ -851,6 +862,17 @@ export function AppProvider({ client, host = noHost, children, fallback, stallMs
         const view = logRoutes.includes(r) ? r : "recorded";
         if (id == null) { if (uiNow.current.recordingId != null) goBack(view); return; }
         location.hash = `${view}/${encodeURIComponent(id)}`;
+      },
+
+      openLink: (link) => {
+        const to = (patch: Partial<UI>, r: Route) => { set(patch); ctx.go(r); };
+        switch (link.kind) {
+          case "logs": return to({ logsAt: { span: "stretch", from: link.from, to: link.to, part: link.part, at: link.at } }, "logs");
+          case "event": return to({ eventAt: { t: link.t, source: link.source, id: link.id } }, "events");
+          case "change": return to({ changeAt: link.id }, "changes");
+          case "part": return to({ selected: link.part, ...(link.tab ? { tab: link.tab } : {}) }, "pc");
+          case "recording": return ctx.openRecording(link.id);
+        }
       },
 
       commandStep: (proposalId, index, act) => once(`command:${proposalId}:${index}`, async () => {

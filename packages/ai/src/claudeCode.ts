@@ -6,7 +6,7 @@ import {
   AiUnavailable, addressProblem, readingProblem, type AiHost, type AiStatus, type ChatEvent, type ChatRequest, type ClaudeCodeHost,
   type ClaudeCodeRun, type Source,
 } from "@rig/core";
-import { SYSTEM, activityFor, describePC, sourceKind, toMessages, type ChatContext, type ToolSession } from "./chat";
+import { SYSTEM, activityFor, answerSources, describePC, sourceKind, toMessages, type ChatContext, type ToolSession } from "./chat";
 import { SEAL, chatContext } from "./context";
 import { MANUAL_RULES, manualQuestion } from "./manuals";
 import { REQUIREMENTS_RULES, checkRequirements, requirementsSchema, type RequirementsReport } from "./requirements";
@@ -261,9 +261,7 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
       }
       if (problem) onEvent({ type: "error", message: problem });
       else {
-        // Manual pages first: they're the person's own documents.
-        const found = [...s.sources.values(), ...stream.sources.values()].sort((a, b) => Number(b.kind === "Manual") - Number(a.kind === "Manual"));
-        onEvent({ type: "sources", sources: [{ label: `${ctx.view.name}'s readings`, kind: "Your PC" }, ...found.slice(0, 5)] });
+        onEvent({ type: "sources", sources: answerSources(ctx.view.name, [...s.sources.values(), ...stream.sources.values()]) });
       }
       onEvent({ type: "seal", seal: s.tainted ? SEAL.tainted : SEAL.clean });
       onEvent({ type: "done" });
