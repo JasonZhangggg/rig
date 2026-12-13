@@ -22,7 +22,7 @@ vi.mock("../src/boardScene", async (real) => ({
     const rec = (name: string) => (arg?: unknown) => { board.calls.push([name, arg]); };
     return {
       highlight: rec("highlight"), hover: rec("hover"), reset: rec("reset"), setUsage: rec("setUsage"), setHeat: rec("setHeat"), dispose: rec("dispose"), stats: () => ({ frames: 0 }),
-      setCables: rec("setCables"), hoverCable: rec("hoverCable"), focusCable: rec("focusCable"),
+      setCables: rec("setCables"), hoverCable: rec("hoverCable"), focusCable: rec("focusCable"), setPlan: rec("setPlan"),
     };
   },
 }));
@@ -203,6 +203,33 @@ describe("The motherboard on My PC", () => {
     fireEvent.pointerLeave(m23, { pointerType: "mouse" });
     fireEvent.focus(within(group("Memory")).getByRole("button", { name: /^Memory slot A1 \(A1\): free/ }));
     expect(document.querySelector(".tip")!.textContent).toBe("Memory slot A1Free");
+  });
+
+  it("shows where an upgrade goes: an outline in its slot and a line on why, gone when it's picked again or the tab closes", async () => {
+    await openBoard();
+    const plan = screen.getByRole("group", { name: "Where an upgrade goes" });
+    expect(within(plan).getAllByRole("button").map((b) => b.textContent)).toEqual(["Memory", "SSD", "Graphics card"]);
+    // Calm until asked: no outline, one quiet line.
+    expect(board.calls.filter(([n]) => n === "setPlan").at(-1)?.[1] ?? null).toBeNull();
+    expect(document.querySelector(".bu-plan-says")?.textContent).toBe("Pick a part to see its slot on the board.");
+
+    fireEvent.click(within(plan).getByRole("button", { name: "SSD" }));
+    expect(within(plan).getByRole("button", { name: "SSD" }).getAttribute("aria-pressed")).toBe("true");
+    expect(board.calls.filter(([n]) => n === "setPlan").at(-1)).toEqual(["setPlan", ["m2-2"]]);
+    expect(board.calls.at(-1)).toEqual(["highlight", { id: "m2-2" }]);
+    expect(document.querySelector(".bu-plan-says")?.textContent).toBe("Add an NVMe SSD in M2_2. It's the fastest free slot, PCIe 4.0 x4, from the processor. Windows doesn't say which slot each drive is in, so check this one is empty first.");
+
+    // Two sticks light where they are, without moving the board.
+    fireEvent.click(within(plan).getByRole("button", { name: "Memory" }));
+    expect(board.calls.filter(([n]) => n === "setPlan").at(-1)).toEqual(["setPlan", ["dimm-0", "dimm-2"]]);
+    expect(board.calls.at(-1)).toEqual(["hover", ["dimm-0", "dimm-2"]]);
+    expect(document.querySelector(".bu-plan-says b")?.textContent).toBe("Add two sticks in A1 and B1.");
+
+    fireEvent.click(within(plan).getByRole("button", { name: "Memory" }));
+    expect(board.calls.filter(([n]) => n === "setPlan").at(-1)).toEqual(["setPlan", null]);
+    fireEvent.click(within(plan).getByRole("button", { name: "Graphics card" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Cables" }));
+    expect(board.calls.filter(([n]) => n === "setPlan").at(-1)).toEqual(["setPlan", null]);
   });
 
   it("names the pin under the pointer on a header", async () => {

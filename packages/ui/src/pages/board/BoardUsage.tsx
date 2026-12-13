@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { specLine, sharesOf, type BoardCheck, type BoardShape, type HeatSpot, type SlotUse, type UsageGroup } from "@rig/core";
+import { planKinds, planUpgrade, specLine, sharesOf, type BoardCheck, type BoardShape, type HeatSpot, type PlanKind, type SlotUse, type UsageGroup } from "@rig/core";
 import { reducedMotion } from "../../appearance";
 import { boardStage, useBoardPointed, useBoardShape } from "./boardStage";
 import { useBoardChecks, useBoardHeat, useUsage } from "./BoardView";
@@ -98,6 +98,7 @@ export function BoardUsage() {
         {heat.length > 0 && <Heat heat={heat} pointed={pointed} />}
         {groups.map((g, i) => <Group key={g.key} g={g} board={board} checks={checks.filter((c) => c.group === g.key)} pointed={pointed} open={toggled[g.key] ?? i < 2} onToggle={() => setToggled((t) => ({ ...t, [g.key]: !(t[g.key] ?? i < 2) }))} />)}
       </ul>
+      <UpgradePlan board={board} groups={groups} />
       <p className="bu-legend faint" aria-hidden="true"><i className="is-used" />In use<i className="is-free" />Free<i className="is-unknown" />Rig can't see{checks.some((c) => c.items.length) && <><i className="is-slow" />Below full speed</>}</p>
       <p className="faint bu-from">Windows doesn't always say which slot a part is in. {whereFrom(board.layoutFrom)}</p>
     </div>
@@ -190,5 +191,41 @@ function Heat({ heat, pointed }: { heat: HeatSpot[]; pointed: string | null }) {
           {t.node}
         </div>
       } />
+  );
+}
+
+/**
+ * Where a new part would go: a row of the kinds the board has room to show, and on picking one, its outline in the
+ * slot on the board with a sentence on why there. Picking it again, or leaving the tab, takes the outline away.
+ */
+function UpgradePlan({ board, groups }: { board: BoardShape; groups: UsageGroup[] }) {
+  const [kind, setKind] = useState<PlanKind | null>(null);
+  const plans = planKinds.flatMap((k) => { const plan = planUpgrade(board, groups, k.kind); return plan ? [{ ...k, plan }] : []; });
+  const on = plans.find((p) => p.kind === kind)?.plan ?? null;
+  const key = on?.items.join("|") ?? "";
+  useEffect(() => {
+    const ids = key ? key.split("|") : null;
+    boardStage.plan(ids);
+    // One slot: the board turns to it. Two or more: they glow where they are, so the board stays as it was.
+    if (ids?.length === 1) boardStage.focus(ids[0]);
+    else boardStage.hover(ids ?? []);
+  }, [key]);
+  useEffect(() => () => { boardStage.plan(null); }, []);
+  if (!plans.length) return null;
+  return (
+    <section className="bu-plan" aria-labelledby="bu-plan-h">
+      <div className="bu-head">
+        <h3 id="bu-plan-h" className="bu-h">Where an upgrade goes</h3>
+        <div className="seg" role="group" aria-labelledby="bu-plan-h">
+          {plans.map((p) => (
+            <button key={p.kind} type="button" aria-pressed={kind === p.kind}
+              onClick={() => { if (kind === p.kind) boardStage.reset(); setKind(kind === p.kind ? null : p.kind); }}>{p.label}</button>
+          ))}
+        </div>
+      </div>
+      <p className="bu-plan-says" aria-live="polite">
+        {on ? <><b>{on.title}.</b> {on.says}{on.check && <span className="bu-plan-check"> {on.check}</span>}</> : <span className="faint">Pick a part to see its slot on the board.</span>}
+      </p>
+    </section>
   );
 }

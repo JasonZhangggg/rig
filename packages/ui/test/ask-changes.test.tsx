@@ -149,6 +149,7 @@ describe("Ask, read aloud", { timeout: 20000 }, () => {
     const you = document.querySelector(".thread .msg.you")!;
     expect(you.previousElementSibling?.textContent).toBe("You asked:");
     const rig = document.querySelector(".thread .msg.claude")!;
+    expect(rig.querySelector(".who-mark")!.getAttribute("aria-hidden")).toBe("true");
     expect(within(rig as HTMLElement).getByText("Rig said:")).toBeTruthy();
   });
 
