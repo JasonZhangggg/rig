@@ -214,6 +214,8 @@ export interface BoardFacts {
   gpuLink?: PciLink;
   /** The board's own fan inputs, by sensor id, so a reading shows which are spinning. */
   fans: { id: string; name: string }[];
+  /** The BIOS the board runs, and when it was made ("Mar 2026"), when Windows says. */
+  bios?: { version: string; date?: string };
 }
 
 /** What a PC reads moment to moment: these change with nearly every reading. */

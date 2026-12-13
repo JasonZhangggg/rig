@@ -205,3 +205,10 @@
   .bu-cells { gap: 8px; }
   .bu-cell { min-height: 36px; }
 }
+
+/* The card's live row: a cell that only reads (no click), and the power bar under it. */
+.bu-cell.is-static { cursor: default; }
+.gp-meter { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.gp-meter span { display: block; height: 100%; border-radius: inherit; background: var(--accent, var(--text-2)); transition: width .4s var(--ease-out); }
+.gp-meter span.is-warm { background: var(--hot); }
+.bu-note.is-warm b { color: var(--hot-text); }

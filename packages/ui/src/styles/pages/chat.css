@@ -313,4 +313,4 @@
 
 /* The note after a change sits above the follow-ups, the message box and its line, not over them. A dialog still puts
    it at the top. */
-body:has(.chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom: 196px; }
+body:has(.fp-main > .chat-page:not(.is-empty)):not(:has(.scrim)) .toast { bottom: 196px; }
