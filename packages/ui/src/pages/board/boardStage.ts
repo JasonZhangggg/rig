@@ -13,12 +13,19 @@ let hovered: string | null = null;
 let cables: CableDraw[] | null = null;
 // The slots a planned upgrade goes in, kept for the same reason.
 let plan: string[] | null = null;
+// An item to turn to once the board view opens, from a link on a tab without the board (the BIOS tab's controls).
+let soon: string | null = null;
 const subs = new Set<() => void>();
 // Told when a click (not a drag) in the view picks what's under the pointer, so its row can come into view.
 const picks = new Set<(id: string) => void>();
 
 export const boardStage = {
-  attach(s: BoardScene | null) { view = s; s?.setCables(cables); s?.setPlan(plan); },
+  attach(s: BoardScene | null) {
+    view = s; s?.setCables(cables); s?.setPlan(plan);
+    if (s && soon) { s.highlight({ id: soon }); soon = null; }
+  },
+  /** Zooms to one item now if the board is on screen, else as soon as it opens. */
+  focusOnOpen(id: string) { if (view) view.highlight({ id }); else soon = id; },
   /** Lights items without moving the camera. */
   hover(ids: string[]) { view?.hover(ids); },
   /** Zooms to one item, with its pin map when it has named pins. */
