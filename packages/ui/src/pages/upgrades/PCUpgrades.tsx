@@ -2,12 +2,13 @@
 // on each part that has an idea.
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import type { PC, Upgrade } from "@rig/core";
+import type { StillPC, Upgrade } from "@rig/core";
 import { ManualRef } from "../../manuals/ManualRef";
 import { useTip } from "../../components/Tip";
 import { useActions, useAppSelector, useStillPC } from "../../state";
 import { bestPick, ideaText, roomPart, type Pick } from "./pick";
 import { roomIn, type Room } from "./room";
+import { askAbout } from "../../askAbout";
 
 const fitChip: Record<Upgrade["fit"], JSX.Element> = {
   fits: <span className="chip ok">Fits</span>,
@@ -19,7 +20,7 @@ const fitWords: Record<Upgrade["fit"], string> = { fits: "Fits as it is", check:
 
 /** The part on My PC each kind of upgrade belongs to, best first. */
 const partKeys: Record<string, string[]> = { Memory: ["ram"], Storage: ["ssd"], Cooling: ["fans"], Battery: ["battery"], Processor: ["cpu"], "Graphics card": ["gpu"] };
-export const partOf = (u: Upgrade, pc: PC) => partKeys[u.part]?.find((k) => pc.parts?.[k]) ?? null;
+export const partOf = (u: Upgrade, pc: { parts?: StillPC["parts"] }) => partKeys[u.part]?.find((k) => pc.parts?.[k]) ?? null;
 
 export interface PCUpgrades { list: Upgrade[] | null; failed: boolean; pick: Pick | null; room: Room[] }
 
@@ -48,7 +49,7 @@ function AskBuy({ u, primary }: { u: Upgrade; primary?: boolean }) {
   const pc = useStillPC();
   if (u.price) return <span className="up-price">{u.price}</span>;
   if (u.fit === "no") return null;
-  return <button className={`btn sm${primary ? " primary" : ""}`} type="button" onClick={() => ask(`${u.title}: what exactly should I buy for ${pc.name}, and will it fit?`, { fresh: true })}>Ask what to buy</button>;
+  return <button className={`btn sm${primary ? " primary" : ""}`} type="button" onClick={() => { const part = partOf(u, pc); ask(`${u.title}: what exactly should I buy for ${pc.name}, and will it fit?`, { fresh: true, ...(part ? { about: [askAbout.upgrade(part, u.title)] } : {}) }); }}>Ask what to buy</button>;
 }
 
 function Meter({ r }: { r: Room }) {
