@@ -2,6 +2,7 @@ import type { Game } from "@rig/core";
 import { DiffTable } from "../../components/common";
 import { useTip } from "../../components/Tip";
 import { useActions } from "../../state";
+import { askAbout } from "../../askAbout";
 
 /** Measured frame rates and the settings that would run better. Only for a game with measurements. */
 export function Tuning({ game }: { game: Game }) {
@@ -34,7 +35,7 @@ export function Tuning({ game }: { game: Game }) {
           {game.settings.length > 0 && <div className="diff-wrap"><DiffTable rows={game.settings} /></div>}
           {game.settings.length > 0 && (
             <div style={{ display: "flex", justifyContent: "flex-end" }}>
-              <button className="btn sm primary" type="button" onClick={() => ask(`How do I set ${game.settings.map((s) => `${s[0]} to ${s[2]}`).join(", ")} in ${game.name}?`)}>How to set these</button>
+              <button className="btn sm primary" type="button" onClick={() => ask(`How do I set ${game.settings.map((s) => `${s[0]} to ${s[2]}`).join(", ")} in ${game.name}?`, { about: [askAbout.game(game.id, game.name)] })}>How to set these</button>
             </div>
           )}
         </div>

@@ -14,7 +14,7 @@ import { OpensOutside } from "../manuals/ManualOutline";
 import { useManuals } from "../manuals/useManuals";
 import { manualRows, modelName } from "../manuals/words";
 import { useApp, useAppSelector, useStillPC, useTemp, useTempText, useTempUnit } from "../state";
-import { CLEAN_EVERY, daysSince, issueAction, shopCatOf } from "./shared";
+import { CLEAN_EVERY, daysSince, issueAction, partOfShopCat, shopCatOf } from "./shared";
 import { PartUpgrade, partOf, type PCUpgrades } from "./upgrades/PCUpgrades";
 import { PsuWatts } from "./upgrades/Shop";
 import { useHomeIssues, useOpenIssue } from "./overview/widgets";
@@ -33,6 +33,7 @@ import { FreeSpace } from "./drives/FreeSpace";
 import { BatteryHealth, BatteryLife, ChargeBar, batteryLede, capacityOf } from "./battery/Battery";
 import { Lede, LedeBlock, N } from "../components/Lede";
 import { HeatLine, type HeatBand } from "../components/HeatLine";
+import { askAbout } from "../askAbout";
 
 /**
  * What a part's page leads with: one sentence carrying its readings. Every part says them in the sentence, with no
@@ -320,7 +321,7 @@ function PartStatus({ id, part, saysHere }: { id: string; part: Part; saysHere: 
     return (
       <div className="part-status is-look" role="status">
         <p>{`${temp(part.temp)}, ${limitWords(part.temp, part.limit, unit)}`}</p>
-        <button type="button" className="btn primary sm" onClick={() => ask(`My ${part.type.toLowerCase()} is at ${temp(part.temp)}, ${limitWords(part.temp, part.limit, unit)}. What should I do?`, { fresh: true })}>Ask what to do</button>
+        <button type="button" className="btn primary sm" onClick={() => ask(`My ${part.type.toLowerCase()} is at ${temp(part.temp)}, ${limitWords(part.temp, part.limit, unit)}. What should I do?`, { fresh: true, about: [askAbout.part(id, part, true)] })}>Ask what to do</button>
       </div>
     );
   }
@@ -425,7 +426,7 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
     case "manual": return <PartManual id={id} about={part.name} />;
     case "drives": return <><Split stage="part" label="Drives"><DriveList /></Split><FreeSpace /></>;
     case "life": return pc.battery ? <BatteryLife battery={pc.battery} /> : null;
-    case "bios": case "drivers": return <><Driver part={part} />{tab === "bios" && id === "motherboard" && <BiosSpot />}{tab === "bios" && <Specs part={part} id={id} skip={["BIOS"]} />}</>;
+    case "bios": case "drivers": return <><Driver id={id} part={part} />{tab === "bios" && id === "motherboard" && <BiosSpot />}{tab === "bios" && <Specs part={part} id={id} skip={["BIOS"]} />}</>;
     case "upgrade": return <PartUpgrade ideas={ideas} ups={ups} shop={shopCatOf[id] && <a className="btn sm" href="#upgrades" onClick={() => set({ shopCat: shopCatOf[id] })}>See parts that fit</a>} />;
     case "overview":
       if (id === "ram") return <Split stage="part" label="Slots and specs"><MemoryBody part={part} ideas={ideas} /></Split>;
@@ -522,14 +523,14 @@ function Specs({ part, id, skip = [] }: { part: Part; id: string; skip?: string[
       {id === "battery" && <BatteryHealth part={part} />}
       {rows.length > 0 && <dl className="spec-grid">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{inUnit(v)}</dd></div>)}</dl>}
       {id === "gpu" && card && <CardModel model={card.shape.model} source={card.shape.source} />}
-      {id === "gpu" && part.driver && <Driver part={part} />}
+      {id === "gpu" && part.driver && <Driver id={id} part={part} />}
       {part.soldered && <p className="part-note faint">Soldered to the board, so it can't be upgraded.</p>}
     </div>
   );
 }
 
 /** The driver or BIOS installed, and a way to ask whether there's a newer one. Rig never installs either itself. */
-function Driver({ part }: { part: Part }) {
+function Driver({ id, part }: { id: string; part: Part }) {
   const { ask } = useApp();
   const d = part.driver;
   if (!d) return null;
@@ -543,7 +544,7 @@ function Driver({ part }: { part: Part }) {
         {d.note && <div><dt>Installed</dt><dd>{d.note.replace(/^(Installed|From) /, "").replace(/\.$/, "")}</dd></div>}
       </dl>
       <div className="detail-actions">
-        <button className="btn primary sm" type="button" onClick={() => ask(`Is there a newer ${part.type.toLowerCase()} ${bios ? "BIOS" : "driver"} for my ${part.name}? I have ${d.installed}.`, { fresh: true })}>Ask if there's a newer one</button>
+        <button className="btn primary sm" type="button" onClick={() => ask(`Is there a newer ${part.type.toLowerCase()} ${bios ? "BIOS" : "driver"} for my ${part.name}? I have ${d.installed}.`, { fresh: true, about: [askAbout.part(id, part)] })}>Ask if there's a newer one</button>
         {maker && <a className="f-link opens-link" href={chipDriverPages[maker]} target="_blank" rel="noreferrer">{maker} downloads<OpensOutside /></a>}
       </div>
       <p className="faint detail-note">Rig never installs drivers or BIOS updates by itself.</p>
@@ -681,7 +682,7 @@ function UpgradeIdea({ u, cat }: { u: NonNullable<PCUpgrades["list"]>[number]; c
       {u.gain && <p className="muted">{u.gain}</p>}
       <div className="detail-actions">
         <a className="btn primary sm" href="#upgrades" onClick={() => set({ shopCat: cat })}>See parts that fit</a>
-        {u.fit !== "no" && <button className="f-link" type="button" onClick={() => ask(`${u.title}: what exactly should I buy for ${pc.name}, and will it fit?`, { fresh: true })}>Ask what to buy</button>}
+        {u.fit !== "no" && <button className="f-link" type="button" onClick={() => ask(`${u.title}: what exactly should I buy for ${pc.name}, and will it fit?`, { fresh: true, about: [askAbout.upgrade(partOfShopCat(cat), u.title)] })}>Ask what to buy</button>}
       </div>
     </div>
   );
