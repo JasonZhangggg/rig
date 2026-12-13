@@ -8,6 +8,10 @@ const key = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 /** MSI puts a J before its header names: JRGB1 is the RGB_1 another manual prints. Only for a name with an _ in it, as "USB3" is rarely JUSB3. */
 const bare = (k: string) => k.replace(/^J(?=[A-Z])/, "");
 const unnumbered = (k: string) => k.replace(/\d+$/, "");
+/** The number a name ends in; a header printed without one is the first of its kind. */
+const numberOf = (k: string) => Number(/\d+$/.exec(k)?.[0] ?? 1);
+/** "USB_2" and "USB_3" are as often the USB version as a header's number, so they never stand for JUSB2 or JUSB3. */
+const usbVersion = /^USB[_-]\d$/i;
 
 /** Names that mean one kind of header whatever the maker prints, and the label that picks it out from others of its kind. */
 const kindNames: [RegExp, BoardItem["kind"], RegExp?][] = [
@@ -33,13 +37,15 @@ export function boardItemFor(printed: string, items: readonly BoardItem[]): Boar
   if (slot) return one(pool.filter((i) => i.kind === "dimm" && i.name === slot));
   const k = key(printed);
   if (!k) return undefined;
-  const joined = printed.includes("_");
+  const joined = printed.includes("_") && !usbVersion.test(printed);
   const same = pool.filter((i) => key(i.name) === k || (joined && bare(key(i.name)) === bare(k)));
   if (same.length) return one(same);
   const numbered = /\d$/.test(k) ? undefined : one(pool.filter((i) => unnumbered(key(i.name)) === k || (joined && unnumbered(bare(key(i.name))) === bare(k))));
   if (numbered) return numbered;
   const kind = kindNames.find(([re]) => re.test(printed.toUpperCase()));
-  return kind && one(pool.filter((i) => i.kind === kind[1] && (!kind[2] || kind[2].test(i.label))));
+  // "CPU_FAN2" is a second processor fan header: on a board with only CPU_FAN1 it names nothing.
+  const sameNumber = (i: BoardItem) => !/\d$/.test(k) || numberOf(key(i.name)) === numberOf(k);
+  return kind && one(pool.filter((i) => i.kind === kind[1] && (!kind[2] || kind[2].test(i.label)) && sameNumber(i)));
 }
 
 export interface BoardMention { start: number; end: number; text: string; item: BoardItem }

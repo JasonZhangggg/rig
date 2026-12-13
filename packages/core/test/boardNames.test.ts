@@ -33,6 +33,13 @@ describe("matching a printed header name to the board", () => {
     expect([id("JFP1"), id("JFP2"), id("CPU_FAN1"), id("SYS_FAN3"), id("JRGB1"), id("RGB_1"), id("ATX_PWR"), id("PCI_E1")]).toEqual(["fp", "fp2", "cpu-fan", "sys-fan3", "jrgb", "jrgb", "atx24", "pcie1"]);
   });
 
+  it("never lights another header for a number the board doesn't have", () => {
+    const typical = resolveBuild({ board: { manufacturer: "ASRock", product: "H670M Pro RS" } }).board.items;
+    for (const n of ["CPU_FAN2", "F_PANEL2", "JFP3", "PUMP_FAN2", "JAUD2", "ATX_PWR2", "USB_2", "USB_3"]) expect(id(n)).toBeUndefined();
+    for (const n of ["CPU_FAN2", "F_PANEL2", "ATX_PWR2"]) expect(boardItemFor(n, typical)).toBeUndefined();
+    expect([id("CPU_FAN1"), id("F_PANEL1"), id("PUMP_FAN1"), boardItemFor("F_PANEL1", typical)?.id, boardItemFor("CPU_FAN1", typical)?.id]).toEqual(["cpu-fan", "fp", "pump-fan", "fp", "cpu-fan"]);
+  });
+
   it("never links the socket, heatsinks or rear ports", () => {
     expect(id("AM5")).toBeUndefined();
   });
