@@ -24,9 +24,14 @@ export function fanSeen(s: Pick<Sensor, "value" | "max">, dayMax?: number): bool
  * `controls` are that device's control readings only.
  */
 export function dutyOf(fan: { id: string; name: string }, controls: readonly { id: string; name: string; value: number | null }[]): number | undefined {
-  const twin = fan.id.replace(/\/fan\/(\d+)$/, "/control/$1");
-  const c = (twin !== fan.id ? controls.find((x) => x.id === twin) : undefined) ?? controls.find((x) => x.name === fan.name);
+  const c = controlOf(fan, controls);
   return c?.value == null ? undefined : Math.round(c.value);
+}
+
+/** The control reading that sets a fan input, as dutyOf finds it. */
+export function controlOf<C extends { id: string; name: string }>(fan: { id: string; name: string }, controls: readonly C[]): C | undefined {
+  const twin = fan.id.replace(/\/fan\/(\d+)$/, "/control/$1");
+  return (twin !== fan.id ? controls.find((x) => x.id === twin) : undefined) ?? controls.find((x) => x.name === fan.name);
 }
 
 /** At or under this duty, in percent, a fan that follows its control runs slowly. */
@@ -40,4 +45,30 @@ export const FIXED_RPM = { tower: 1500, laptop: 3800 } as const;
  */
 export function ignoresDuty(f: { rpm: number; duty?: number }, kind: "tower" | "laptop" = "tower"): boolean {
   return f.duty != null && f.duty <= LOW_DUTY && f.rpm >= FIXED_RPM[kind];
+}
+
+/** A liquid cooler's pump runs at least this fast; few desktop fans reach it, and a fan that does on a header that ignores its duty is rare. */
+export const PUMP_RPM = 2000;
+/** Steady: every speed Rig has seen of it stays within this share of its fastest. */
+export const STEADY = 0.15;
+/** Below this a fan input's reading is noise, or the helper's first read, not something turning. */
+const TURNING_RPM = 100;
+
+/**
+ * A desktop fan input that runs like a liquid cooler's pump: fast at a low duty (ignoresDuty), never slower than a pump
+ * runs, and steady rather than following its control. Steady is what Rig has seen of it: its lowest and highest speeds
+ * since the helper started (`min`, `max`), or `held`, the recorded history showing it held this speed while the
+ * processor's heat moved. Once it's known to be steady, the lowest duty its control read in that time (`dutyMin`) counts
+ * as much as the duty now, so the guess holds while the board raises the duty under load and the pump stays put.
+ * A lowest speed under TURNING_RPM (a fan that stops at rest, or the helper's first read) says nothing of how steady it is.
+ * Never for a laptop: its small fans run this fast as fans.
+ */
+export function runsLikePump(f: { rpm: number; min?: number | null; max?: number | null; duty?: number; dutyMin?: number | null; held?: boolean }): boolean {
+  const seen = f.min != null && f.min >= TURNING_RPM;
+  const slowest = seen ? Math.min(f.rpm, f.min!) : f.rpm;
+  const fastest = Math.max(f.rpm, f.max ?? 0);
+  if (slowest < PUMP_RPM || fastest - slowest > fastest * STEADY) return false;
+  // A control's 0 since start is as often its first read as a duty the board set.
+  const lows = [f.duty, (seen || f.held) && f.dutyMin != null && f.dutyMin > 0 ? Math.round(f.dutyMin) : undefined].filter((d): d is number => d != null);
+  return ignoresDuty({ rpm: slowest, duty: lows.length ? Math.min(...lows) : undefined }, "tower");
 }

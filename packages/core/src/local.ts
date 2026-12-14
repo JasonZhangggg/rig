@@ -34,7 +34,7 @@ import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, type PCEve
 import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
-import { cleanDevices, type DevicesReply } from "./devices";
+import { cleanDevices, type Device, type DevicesReply } from "./devices";
 import { suggestUpgrades } from "./upgrades";
 import { machineWord } from "./machineWord";
 import type { GameRequirements } from "./canItRun";
@@ -219,6 +219,8 @@ export class LocalClient implements RigClient {
   private scan: StorageScan | null = null;
   private scanAskedAt = -Infinity;
   private scanReading: Promise<void> | null = null;
+  /** The devices Windows listed the last time My PC's Devices tab read them, for the cooler guess. */
+  private deviceList: Device[] | undefined;
   /** Steps the helper previewed, by nonce: the step as it was checked and the helper's verdict. */
   private previewed = new Map<string, { step: HelperStep; verdict: Allowed; expiresAt: string }>();
   /** The looks the helper answered for the chat, by id, so a screen step is checked here against the look it names. */
@@ -418,7 +420,7 @@ export class LocalClient implements RigClient {
   /** The live view of this PC. */
   view(): PC {
     if (!this.inv) throw new Error("Rig hasn't read this PC yet.");
-    const { findings: _f, ...built } = buildPC(this.inv, this.snap, this.facts, this.identity, this.dayMax, { events: this.eventLog?.list, history: this.recent, now: this.o.now(), scan: this.scan, power: this.power, sleep: this.bg.sleep, charge: this.charge });
+    const { findings: _f, ...built } = buildPC(this.inv, this.snap, this.facts, this.identity, this.dayMax, { events: this.eventLog?.list, history: this.recent, now: this.o.now(), scan: this.scan, power: this.power, sleep: this.bg.sleep, charge: this.charge, devices: this.deviceList });
     const pc = withAlerts({ ...built, id: this.id }, this.alerts);
     if (this.lastError && !this.snap) pc.summary = `Rig can't read the sensors right now. ${this.lastError}`;
     return pc;
@@ -706,6 +708,9 @@ export class LocalClient implements RigClient {
     const began = performance.now();
     const read = cleanDevices(await this.link.devices(), this.o.now());
     this.o.log("info", `devices: read ${read.devices.length} in ${Math.round(performance.now() - began)} ms`);
+    // Kept for the cooler guess: a liquid cooler's USB controller among them draws a liquid cooler.
+    this.deviceList = read.devices;
+    this.emit();
     return { kind: "done", read };
   }
 

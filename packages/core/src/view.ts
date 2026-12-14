@@ -96,6 +96,8 @@ export type Evidence = Pick<HealthInput, "events" | "history" | "now" | "sleep">
   power?: PowerNow;
   /** A Dell or HP laptop's battery charge limit, from the helper's firmware read (chargeLimit.ts). */
   charge?: ChargeRead | null;
+  /** The devices Windows lists, from the last time Rig read them (devices.ts), for a liquid cooler's USB controller. */
+  devices?: readonly { name: string; id?: string }[];
 };
 
 /** A board or laptop by its maker as people write it: "ASUS GA403UV", not "ASUSTeK COMPUTER INC. GA403UV". */
@@ -109,7 +111,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   inv = withDriveFacts(inv);
   const laptop = inv.machine.kind === "laptop";
   const parts: Record<string, Part> = {};
-  const { scan, power, charge, ...evidence } = more;
+  const { scan, power, charge, devices, ...evidence } = more;
   const fs = findings({ inv, snap, facts, ...evidence });
   const cpuLim = cpuLimit(inv.cpu.name, snap);
   const warnPart = new Set(fs.filter((f) => f.severity === "warn" || f.severity === "bad").map((f) => f.part).filter(Boolean));
@@ -121,7 +123,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   // Only a fan its name calls the processor's: a board's first input is often a case fan or a pump.
   const cpuFan = cpuFanOf(snap);
   // A laptop's fans can report as a "cooler" too; only a desktop's processor cooler is drawn, liquid or air as guessCooler reads it.
-  const cooler = laptop ? undefined : guessCooler({ sensors: snap?.sensors });
+  const cooler = laptop ? undefined : guessCooler({ sensors: snap?.sensors, devices, apps: facts?.startupApps, history: evidence.history });
   parts.cpu = {
     name: inv.cpu.name, type: laptop ? "Processor" : "Processor and cooler", modelSource: "generic",
     temp: round(ct?.value), tempMax: ct ? round(Math.max(dayMax[ct.id] ?? 0, ct.value ?? 0)) : undefined, limit: cpuLim,
