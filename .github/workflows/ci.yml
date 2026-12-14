@@ -11,22 +11,70 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  # Types, tests and builds that run anywhere. The main branch requires this
-  # job by name, so keep it called "check". Its steps are in .github/actions/check.
+  # What a pull request touches, so the checks skip what it can't break. Pushes to
+  # main and runs by hand check everything.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ts: ${{ steps.f.outputs.ts }}
+      rust: ${{ steps.f.outputs.rust }}
+      helper: ${{ steps.f.outputs.helper }}
+    steps:
+      - id: f
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          all() { printf 'ts=true\nrust=true\nhelper=true\n' >> "$GITHUB_OUTPUT"; }
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then all; exit 0; fi
+          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --paginate --jq '.[].filename')
+          echo "$files"
+          # GitHub lists at most 3000 files; a bigger change checks everything.
+          if [ "$(wc -l <<< "$files")" -ge 3000 ]; then all; exit 0; fi
+          any() { grep -qE "$1" <<< "$files" && echo true || echo false; }
+          # TypeScript: everything but the helper, the docs, notes and the desktop's Rust code.
+          ts=$(grep -vE '^(helper/|docs/|apps/desktop/src-tauri/(src|windows|icons|capabilities)/)|\.md$' <<< "$files" | grep -q . && echo true || echo false)
+          rust=$(any '^(apps/desktop/|apps/setup/|packages/|tools/|\.github/|package\.json$|pnpm-)')
+          # The helper builds the shared rules into itself.
+          helper=$(any '^(helper/|packages/core/src/rules/|nuget\.config$|\.github/)')
+          printf 'ts=%s\nrust=%s\nhelper=%s\n' "$ts" "$rust" "$helper" | tee -a "$GITHUB_OUTPUT"
+
+  checks:
+    needs: changes
+    uses: ./.github/workflows/checks.yml
+    with:
+      ts: ${{ needs.changes.outputs.ts == 'true' }}
+      rust: ${{ needs.changes.outputs.rust == 'true' }}
+      helper: ${{ needs.changes.outputs.helper == 'true' }}
+
+  # The main branch requires this job by name, so keep it called "check". It passes
+  # when every check above passed or had nothing to check.
   check:
+    needs: [changes, checks]
+    if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/check
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          CHECKS: ${{ needs.checks.result }}
+        run: |
+          echo "What changed: $CHANGES. Checks: $CHECKS."
+          [ "$CHANGES" = success ] && { [ "$CHECKS" = success ] || [ "$CHECKS" = skipped ]; }
 
   # The real thing: helper self-test on Windows and the installer.
   # Windows minutes count double on private repos, so this runs only when
   # started by hand (Actions tab > CI > Run workflow). Every release builds and
-  # tests the installer with the same steps (release.yml).
+  # tests the installer with the same steps (release.yml). It doesn't wait for
+  # the checks, so both finish at about the same time.
   windows:
     runs-on: windows-latest
-    needs: check
     if: github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v4

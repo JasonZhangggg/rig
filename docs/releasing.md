@@ -27,7 +27,7 @@ A tag with a hyphen, like `v0.2.0-beta.1`, is published as a pre-release.
 [`.github/workflows/release.yml`](../.github/workflows/release.yml):
 
 1. Checks the tag looks like `v1.2.3` and matches the version in every file (`node tools/version.mjs check v1.2.3`).
-2. Runs the same checks as CI: types, tests, the website and desktop builds, the Rust tests and the helper build ([`.github/actions/check`](../.github/actions/check/action.yml)).
+2. Runs the same checks as CI: types, tests, the website and desktop builds, the Rust tests and the helper build ([`.github/workflows/checks.yml`](../.github/workflows/checks.yml)). They run as jobs side by side, and alongside the Windows build in step 3; nothing is published until both pass.
 3. On Windows, builds the helper, runs its self-test, bundles it into the app and builds the installer with the server address from `RIG_API_URL`, then wraps the installer in Rig Setup, the window people install and uninstall with ([`apps/setup`](../apps/setup/README.md)). It installs and uninstalls with that window and with the plain `/S` flag to check both work. CI's `windows` job uses the same steps ([`.github/actions/windows-installer`](../.github/actions/windows-installer/action.yml)).
 4. Publishes the release `Rig 0.2.0` with `Rig-Setup-0.2.0-x64.exe` (Rig Setup) and `SHA256SUMS.txt`. The updater signature isn't on the release: it belongs to the plain installer inside Rig Setup, which only the `update` job sends. The notes start with how to install, then list the merged pull requests, sorted by label ([`.github/release.yml`](../.github/release.yml): `feature` or `enhancement` under New, `bug` or `fix` under Fixes, `skip-changelog` left out).
 5. Sends a full release to installed copies (see Updates).
