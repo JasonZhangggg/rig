@@ -36,11 +36,12 @@ export function NativeSays({ own, said }: { own: string | null; said: string }) 
   return own ? <RigSays text={own} /> : <ClaudeSays text={said} />;
 }
 
-/** A recipe's sentence: Rig's own words, with when the change is seen. */
-export function RecipeSays({ does, when }: { does: string; when: string }) {
+/** A recipe's sentence: Rig's own words, what the change costs when it has a cost, and when the change is seen. */
+export function RecipeSays({ does, when, caution }: { does: string; when: string; caution?: string }) {
   return (
     <Fact label="Rig's own recipe">
       <p className="cc-quote">{does}</p>
+      {caution && <p className="callout warn"><strong>Read first:</strong> {caution}</p>}
       <p className="faint">{when}</p>
     </Fact>
   );

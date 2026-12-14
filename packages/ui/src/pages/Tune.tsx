@@ -2,9 +2,9 @@
 // Tune makes no change itself. Each row opens the tool's own review: the startup apps list and the power plan go
 // through the review sheet, and each step of the background-apps set through the same card the chat shows.
 
-import { useEffect, useRef, useState } from "react";
-import { bootLine, gainedText, helperStep, memoryGbOf, recipeOf, tuneRows, type BootSummary, type KeptTune, type PowerPlanRow, type PreviewReply, type RecipeStep, type StepOutcome, type TryTune, type TuneInput } from "@rig/core";
-import { StepCard } from "../components/change";
+import { useState } from "react";
+import { bootLine, gainedText, memoryGbOf, recipeOf, tuneRows, type BootSummary, type KeptTune, type PowerPlanRow, type RecipeStep, type TryTune, type TuneInput } from "@rig/core";
+import { RecipeCard, SetCards } from "../components/change";
 import { Row, Rows } from "../components/Rows";
 import { RollingNumber } from "../components/RollingNumber";
 import { netCheckQuestion } from "../components/NetCheck";
@@ -43,7 +43,7 @@ export function Tune() {
       <div className="tn-main">
         <Kept kept={kept} gb={memoryGb} />
         <Trying trying={trying} name={name} />
-        {plans.length > 0 && <PowerPlans plans={plans} />}
+        {plans.length > 0 && <PowerPlans plans={plans} tower={pc.kind !== "laptop"} />}
       </div>
     </div>
   );
@@ -107,68 +107,23 @@ function Trying({ trying, name }: { trying: TryTune[]; name: string }) {
         <Row name="internet" title={netCheckQuestion(word)} meta="Checks the connection, your router and the internet."
           action={<button className="btn sm" type="button" onClick={() => set({ netCheck: true })}>Check now</button>} />
       </Rows>
-      {open && <BackgroundSet steps={open} onClose={() => setOpen(null)} />}
+      {open && <SetCards steps={open} label="Stop background apps" why="You chose to stop apps running in the background." titleOf={(s) => `${recipeOf(s.id)!.title} off`} onClose={() => setOpen(null)} />}
     </section>
   );
 }
 
-/**
- * The steps of Stop background apps not made yet, each on its own card: read as it opens, applied only once approved.
- * Not now puts away just that card; the set closes once none is left.
- */
-function BackgroundSet({ steps, onClose }: { steps: RecipeStep[]; onClose: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [away, setAway] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => { box.current?.focus({ preventScroll: true }); }, []);
-  useEffect(() => { if (away.size === steps.length) onClose(); }, [away, steps.length, onClose]);
-  return (
-    <div ref={box} tabIndex={-1} className="tn-set" role="group" aria-label="Stop background apps">
-      {steps.map((s) => !away.has(s.id) && (
-        <SetStep key={s.id} step={s} onClose={() => setAway((a) => new Set(a).add(s.id))} />
-      ))}
-    </div>
-  );
-}
+/** Windows' hidden plan Rig can add on a desktop, as a recipe, so its card says what it costs first. */
+const ULTIMATE: RecipeStep = { kind: "recipe", id: "ultimatePlan", params: {} };
 
-function SetStep({ step, onClose }: { step: RecipeStep; onClose: () => void }) {
-  const { client, toast, refreshChanges } = useActions();
-  const pc = useAppSelector((s) => ({ id: s.pc.id, name: s.pc.name }));
-  const word = useMachineWord();
-  const [preview, setPreview] = useState<PreviewReply | null>(null);
-  const [outcome, setOutcome] = useState<StepOutcome | null>(null);
-  const built = helperStep(step);
-  const title = `${recipeOf(step.id)!.title} off`;
-  const run = async (what: string, f: () => Promise<void>) => {
-    try { await f(); } catch (e) { toast(`Rig couldn't ${what}, so nothing changed. ${e instanceof Error ? e.message : ""}`.replace(/\s+/g, " ").trim()); }
-  };
-  const read = () => run("read the current settings", async () => {
-    if (typeof built === "string") return;
-    setOutcome(null);
-    setPreview(await client.previewStep!(pc.id, built, false));
-  });
-  // Read once, as the card opens: reading changes nothing.
-  useEffect(() => { void read(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <StepCard step={step} byPerson preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges}
-      onRead={read}
-      onApply={() => run("make this change", async () => {
-        if (preview?.outcome !== "ready") return;
-        setOutcome({ apply: await client.applyStep!(pc.id, preview.nonce, { title, by: "you", why: "You chose to stop apps running in the background." }) });
-        await refreshChanges();
-      })}
-      onUndo={(force) => run("undo this", async () => {
-        if (outcome?.apply.outcome !== "applied" || !client.undoStep) return;
-        setOutcome({ ...outcome, undo: await client.undoStep(pc.id, outcome.apply.undo.id, force) });
-        await refreshChanges();
-      })}
-      onDecline={onClose} onSteps={onClose} />
-  );
-}
-
-function PowerPlans({ plans }: { plans: PowerPlanRow[] }) {
-  const { review } = useActions();
+function PowerPlans({ plans, tower }: { plans: PowerPlanRow[]; tower: boolean }) {
+  const { review, client } = useActions();
+  const here = useHere();
   const word = useMachineWord();
   const [reading, setReading] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const ultimate = recipeOf(ULTIMATE.id)!;
+  // Offered only on a desktop that doesn't have it yet; WinUtil and others add it under the same name.
+  const offerUltimate = tower && here && client.caps.applyChanges && !!client.previewStep && !plans.some((p) => /ultimate/i.test(p.name));
   const pick = (p: PowerPlanRow) => {
     setReading(p.guid);
     void review([{ kind: "fix", call: { kind: "power.plan", guid: p.guid } }], { by: "you", why: `You chose the ${p.name} plan on Tune.` }).finally(() => setReading(null));
@@ -181,8 +136,17 @@ function PowerPlans({ plans }: { plans: PowerPlanRow[] }) {
           <Row key={p.guid} name={p.name} title={p.name} meta={p.hint} tag={p.active && <span className="chip ok">In use</span>}
             action={!p.active && <button className="btn sm" type="button" aria-label={`Switch to ${p.name}`} aria-disabled={reading === p.guid || undefined} onClick={() => reading == null && pick(p)}>{reading === p.guid ? "Reading settings…" : "Switch"}</button>} />
         ))}
+        {offerUltimate && (
+          <Row name={ultimate.title} title={ultimate.title} meta={`Hidden in Windows. ${ultimate.caution}`} tag={<span className="chip warn">Read first</span>}
+            action={<button className="btn sm" type="button" aria-expanded={adding} aria-label={`Add the ${ultimate.title}`} onClick={() => setAdding(!adding)}>{adding ? "Close" : "Add"}</button>} />
+        )}
       </Rows>
-      {plans.length === 1 && <p className="muted tn-empty">It's the only plan on this {word}.</p>}
+      {plans.length === 1 && !offerUltimate && <p className="muted tn-empty">It's the only plan on this {word}.</p>}
+      {offerUltimate && adding && (
+        <div className="tn-set" role="group" aria-label={`Add the ${ultimate.title}`}>
+          <RecipeCard step={ULTIMATE} title={`Add the ${ultimate.title}`} why="You chose to add this plan on Tune." onClose={() => setAdding(false)} />
+        </div>
+      )}
     </section>
   );
 }

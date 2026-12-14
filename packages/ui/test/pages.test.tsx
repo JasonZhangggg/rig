@@ -2,7 +2,7 @@
 // and what each says when there's little or nothing to show yet.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { Change, Inventory, PC, Upgrade } from "@rig/core";
+import { cleanEvents, serviceCommand, type Change, type Command, type Inventory, type PC, type Upgrade } from "@rig/core";
 import { DemoClient, demoApply, demoCards } from "@rig/core/demo";
 
 vi.mock("../src/scene", () => ({
@@ -53,6 +53,9 @@ describe("Changes", () => {
     expect(within(measured).getByText(/^(Since this change, |Rig sees no clear difference since this change\.)/)).toBeTruthy();
     expect(within(measured).getByText("Memory in use when quiet")).toBeTruthy();
     expect(within(measured).getAllByText(/^\d+% → \d+%$/).length).toBeGreaterThan(0);
+    // Rig also reads Windows' logs for trouble after the change, and keeps reading for a week.
+    const logs = await within(change).findByRole("group", { name: "Windows' logs" });
+    expect(within(logs).getByText("No trouble in Windows' logs so far; Rig keeps checking for a week.")).toBeTruthy();
 
     fireEvent.click(within(waiting).getAllByRole("button", { name: /^Review:/ })[0]);
     expect(await screen.findByRole("dialog")).toBeTruthy();
@@ -87,6 +90,29 @@ describe("Changes", () => {
     // The row says so, and the card stays to show what happened.
     expect(await within(row).findByText("By you. You made it again after the update.")).toBeTruthy();
     expect(within(row).getByRole("region", { name: "Changes a registry value" })).toBeTruthy();
+  });
+
+  it("says when Windows logged trouble after a change, with what it found", async () => {
+    const client = new DemoClient();
+    const pcs = (client as unknown as { pcs: Record<string, { changes: Change[] }> }).pcs;
+    const at = Date.now() - 2 * 864e5;
+    const cmd = serviceCommand({ name: "Spooler", startType: "disabled" }) as Command;
+    const reply = demoApply(demoCards.find((c) => c.key === "registry")!);
+    if (reply.outcome !== "applied") throw new Error("the demo card should apply");
+    pcs["demo-atlas"].changes.push({
+      id: "spooler", machineId: "demo-atlas", at: new Date(at).toISOString(), title: "Set the Spooler service to never start", by: "you", status: "applied", why: "", result: "", diff: [], tier: 2,
+      applied: [{ step: { kind: "command", cmd }, undo: reply.undo, rows: [] }],
+    } as Change);
+    client.events = async () => cleanEvents([
+      { t: at + 36e5, log: "System", source: "Service Control Manager", id: 7031, level: "error", message: "", facts: { service: "Spooler" } },
+      { t: at + 2 * 36e5, log: "System", source: "Service Control Manager", id: 7031, level: "error", message: "", facts: { service: "Spooler" } },
+    ]);
+    await show("changes", client);
+    const row = (await screen.findByText("Set the Spooler service to never start")).closest("li")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Details: Set the Spooler service to never start" }));
+    const logs = await within(row).findByRole("group", { name: "Windows' logs" });
+    expect(within(logs).getByText("Windows logged trouble after this change. Undo puts it back.")).toBeTruthy();
+    expect(within(logs).getByText("The Spooler service failed twice since this change.")).toBeTruthy();
   });
 
   // A setting worth knowing about was marked as a problem on Changes, and as worth knowing on Home.

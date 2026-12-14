@@ -46,7 +46,7 @@ describe("laptop words", () => {
     localStorage.setItem("rig.pc", "demo-pebble");
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
-    for (const route of ["overview", "pc", "logs", "upgrades", "manuals", "safety", "games", "events", "chat", "changes", "tune", "settings"]) {
+    for (const route of ["overview", "pc", "logs", "upgrades", "manuals", "safety", "games", "events", "chat", "changes", "tune", "windows", "settings"]) {
       await go(route);
       await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
       expect(shown().match(machinePC)?.[0], `#${route}`).toBeUndefined();

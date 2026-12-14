@@ -169,8 +169,17 @@ describe("one of Rig's recipes", () => {
     expect(screen.getByLabelText("Change script").textContent).toBe(card("recipe").cmd.run);
   });
 
+  it("says what the change costs before the change, and says nothing when it puts Windows' own setting back", () => {
+    const step = (state: string) => ({ id: "p", title: "x", steps: [{ kind: "recipe" as const, id: "hibernation", params: { state } }], tier: 2 as const, rows: [], status: "waiting" as const });
+    show(step("off"));
+    expect(screen.getByText("Read first:").parentElement!.textContent).toBe("Read first: Turns off fast startup too, and Windows can't hibernate. It frees disk space, not memory, so it doesn't speed anything up.");
+    cleanup();
+    show(step("on"));
+    expect(screen.queryByText("Read first:")).toBeNull();
+  });
+
   it("is refused in plain words when this copy of Rig doesn't have it", () => {
-    show({ id: "p", title: "x", steps: [{ kind: "recipe", id: "mouseAcceleration", params: { state: "off" } }], tier: 2, rows: [], status: "waiting" });
+    show({ id: "p", title: "x", steps: [{ kind: "recipe", id: "hdr", params: { state: "off" } }], tier: 2, rows: [], status: "waiting" });
     expect(screen.getByRole("heading", { name: "Rig won't make this change" })).toBeTruthy();
     expect(screen.getByText("This isn't one of Rig's recipes.")).toBeTruthy();
     expect(button("Show what runs")).toBeNull();

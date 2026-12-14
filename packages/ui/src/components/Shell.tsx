@@ -13,6 +13,7 @@ export const navItems: [Route, string, string][] = [
   ["chat", "Ask", "M4 5h12v8H9l-4 3v-3H4z"],
   ["changes", "Changes", "M4 10a6 6 0 1 0 2-4.5M4 4v3h3M10 7v3l2 2"],
   ["tune", "Tune", "M4 6h7M15 6h1M4 14h1M9 14h7M13 4v4M7 12v4"],
+  ["windows", "Windows settings", "M4 4h5v5H4zM11 4h5v5h-5zM4 11h5v5H4zM11 11h5v5h-5z"],
   ["upgrades", "Upgrades", "M10 16V5M5.5 9.5 10 5l4.5 4.5"],
   ["manuals", "Manuals and drivers", "M5 16.5v-11A1.5 1.5 0 0 1 6.5 4H15v11H6.5A1.5 1.5 0 0 0 5 16.5 1.5 1.5 0 0 0 6.5 18H15"],
   ["safety", "Safety", "M10 3 4.5 5v4.5c0 3.6 2.3 6.4 5.5 7.5 3.2-1.1 5.5-3.9 5.5-7.5V5zM7.5 10l2 2 3.5-4"],

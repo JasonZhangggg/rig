@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { checkStep, helperStep, recipeDoes, recipeOf, recipeSetting, rulesVersion, takesEffectWords, type Allowed, type Command, type FoundCommand, type HelperStep, type PreviewReply, type RecipeStep, type Refused, type ScreenLook, type StepOutcome, type Tier, type Touch, type Verdict } from "@rig/core";
+import { checkStep, helperStep, recipeCaution, recipeDoes, recipeOf, recipeSetting, rulesVersion, takesEffectWords, type Allowed, type Command, type FoundCommand, type HelperStep, type PreviewReply, type RecipeStep, type Refused, type ScreenLook, type StepOutcome, type Tier, type Touch, type Verdict } from "@rig/core";
 import { knownNative, nativeDoes, nativeOf, nativeOwnDoes, NativeWhat } from "./native";
 import { stale } from "./order";
-import { ClaudeSays, CommandList, Fact, GlanceFrame, NativeSays, Printed, RecipeSays, Scripts, TouchGlance, Untied } from "./parts";
+import { ClaudeSays, CommandList, Fact, GlanceFrame, NativeSays, Printed, RecipeSays, RigSays, Scripts, TouchGlance, Untied } from "./parts";
 import { ReadBack, ResultView } from "./Result";
 import { showAboveDock } from "./Settle";
 import { headline, redBack, redKind, redReasons, redWords, riskLine, runCommands, touchName, undoPlan, type RedKind } from "./words";
@@ -23,6 +23,8 @@ export interface StepCardProps {
   tainted?: boolean;
   /** The person's own choice from a button of the app's, never from the chat: Keep it off on Changes, Storage Sense, the battery's charge limit. */
   byPerson?: boolean;
+  /** A command the app built from Rig's own list, like removing a Store app on Windows settings: its title, and its sentence shown as Rig's, never as Claude's. */
+  rigBuilt?: { title: string };
   /** The looks the proposal's screen steps came from. */
   looks?: ScreenLook[];
   declined?: boolean;
@@ -117,7 +119,7 @@ interface Look {
 
 const key = (t: Touch) => `${t.kind}|${touchName(t)}`.toLowerCase();
 
-function commandLook(cmd: Command, verdict: Verdict | undefined, pcName: string, word: string, recipe?: RecipeStep): Look {
+function commandLook(cmd: Command, verdict: Verdict | undefined, pcName: string, word: string, recipe?: RecipeStep, rigBuilt?: { title: string }): Look {
   const commands = verdict?.commands ?? [];
   const admin = verdict?.status === "allowed" && verdict.admin;
   const runs = runCommands(cmd, commands);
@@ -126,9 +128,9 @@ function commandLook(cmd: Command, verdict: Verdict | undefined, pcName: string,
   const words = redWords(kind, word);
   const own = recipe && recipeOf(recipe.id);
   return {
-    title: own ? own.title : headline(cmd, commands, word), does: cmd.does, runs,
-    says: own ? <RecipeSays does={cmd.does} when={takesEffectWords(own)} /> : <ClaudeSays text={cmd.does} />,
-    whatLabel: own ? "It changes" : "Claude says it changes",
+    title: own ? own.title : rigBuilt ? rigBuilt.title : headline(cmd, commands, word), does: cmd.does, runs,
+    says: own ? <RecipeSays does={cmd.does} when={takesEffectWords(own)} caution={recipeCaution(recipe)} /> : rigBuilt ? <RigSays text={cmd.does} /> : <ClaudeSays text={cmd.does} />,
+    whatLabel: own || rigBuilt ? "It changes" : "Claude says it changes",
     what: (ready) => {
       const read = new Map(ready?.touches.map((t) => [key(t.touch), t.value]));
       return <TouchGlance touches={cmd.touches.map((touch) => ({ touch, now: !ready ? undefined : read.has(key(touch)) ? read.get(key(touch))! : false }))} />;
@@ -174,8 +176,8 @@ function nativeLook(native: NonNullable<ReturnType<typeof nativeOf>>, verdict: V
 }
 
 /** How the card shows this step, or null for a native op this app doesn't know. */
-function lookOf(step: HelperStep, verdict: Verdict | undefined, pcName: string, word: string, looks?: ScreenLook[], recipe?: RecipeStep): Look | null {
-  if (step.kind === "command") return commandLook(step.cmd, verdict, pcName, word, recipe);
+function lookOf(step: HelperStep, verdict: Verdict | undefined, pcName: string, word: string, looks?: ScreenLook[], recipe?: RecipeStep, rigBuilt?: { title: string }): Look | null {
+  if (step.kind === "command") return commandLook(step.cmd, verdict, pcName, word, recipe, rigBuilt);
   const native = nativeOf(step.op, looks);
   return native && nativeLook(native, verdict, pcName, word);
 }
@@ -281,7 +283,7 @@ function PlainCard(p: TierProps & { recipe: RecipeStep }) {
     <section className="proposal step-card t2 cc-row" aria-label={p.look.title}>
       <div className="cc-row-line">
         <div className="cc-row-text">
-          <h3>{p.look.title}{p.place && <span className="faint cc-place">{p.place}</span>}</h3>
+          <div className="cc-row-title"><h3>{p.look.title}</h3>{p.place && <span className="faint cc-place">{p.place}</span>}</div>
           <p className="cc-row-sub">
             <span className="cc-row-change">
               <span className="sr-only">Now: </span><span className="cc-row-now">{now}</span>
@@ -300,6 +302,7 @@ function PlainCard(p: TierProps & { recipe: RecipeStep }) {
         )}
       </div>
       {p.tainted && <OutsideText />}
+      {recipeCaution(p.recipe) && <p className="callout warn"><strong>Read first:</strong> {recipeCaution(p.recipe)}</p>}
       {!p.look.amber.saved && <p className={`cc-note${p.look.amber.noUndo ? " cc-no" : ""}`}>{p.look.amber.undo}</p>}
       {p.retry && <p className="cc-note" role="status">{p.retry}</p>}
       {!p.canApply && <p className="cc-note faint">Changes are made in the Rig app on {p.pcName}. Open Rig there to apply this.</p>}
@@ -425,7 +428,7 @@ function HelperCard(p: HelperCardProps) {
   const nothingRan = a?.outcome === "limit" || a?.outcome === "declined";
   const verdict = p.preview?.verdict ?? checkStep(p.step, { tainted: !!p.tainted, looks: p.looks, byPerson: p.byPerson });
   if (p.step.kind === "native" && !knownNative(p.step.op)) return <RefusedCard step={p.step} verdict={newerKind} place={p.place} onSteps={p.onSteps} />;
-  const look = lookOf(p.step, verdict, p.pcName, p.word ?? "PC", p.looks, p.recipe);
+  const look = lookOf(p.step, verdict, p.pcName, p.word ?? "PC", p.looks, p.recipe, p.rigBuilt);
   if (look && p.outcome && !back && !(p.declined && nothingRan)) return <DoneCard {...p} look={look} outcome={p.outcome} focus={pressed.current} />;
   if (verdict.status === "refused" || !look) return <RefusedCard step={p.step} verdict={verdict.status === "refused" ? verdict : refusal("This isn't a kind of change Rig makes.")} place={p.place} onSteps={p.onSteps} />;
   if (p.declined) {

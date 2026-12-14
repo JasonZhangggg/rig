@@ -4,10 +4,12 @@
 // scan, and when each was last played from the recorded history. Pure, so the
 // desktop, the demo and the tests agree.
 //
-// Rig clears none of these itself. Its shared rules make deleting files a change
+// Rig clears none of these from here. Its shared rules make deleting files a change
 // with no undo (Remove-Item is tier 3 in rules/commands.json), and they only take
 // targets written out in full, never a folder's contents by pattern or by pipe, so
-// there's no step Rig could check that empties these folders. Recipes (rules/recipes.json)
+// there's no command Rig could check that empties these folders. The one exception
+// is the person's own temp folder, which the helper's own `clearTemp` op clears from
+// the Windows settings page (change.ts); this list's temp row also counts Windows' own. Recipes (rules/recipes.json)
 // only set registry values, policies and services. So each cleanup is steps the person
 // follows in Windows' own tools, and the one change Rig offers is the Storage Sense
 // recipe: a registry value it snapshots and puts back on undo.

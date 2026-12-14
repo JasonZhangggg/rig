@@ -12,7 +12,8 @@ import { SAVER_SETTINGS, type PowerNow } from "./battery";
 import { chargeReadable, chargeReadOf, type ChargeRead } from "./chargeLimit";
 import { openRevert, protectionRow, revertResult, type OpenRevert } from "./protection";
 import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StoredChange, type UndoReply } from "./change";
-import { ruleWords, rulesVersion } from "./check";
+import { checkScript, ruleWords, rulesVersion } from "./check";
+import { parseSettingsRead, settingsReadScripts, type SettingsRead } from "./windowsSettings";
 import { emptyAlertState, stepAlerts, USUAL, withAlerts, type AlertState } from "./alerts";
 import { ApiError, SYNC_SEND_ALL, type BoardLayoutReply, type MachineSync, type ReadLayoutRequest, type SyncReply } from "./api";
 import type { CloudClient } from "./cloud";
@@ -1021,6 +1022,21 @@ export class LocalClient implements RigClient {
 
   private helperUndo(undoId: string, force?: boolean): Promise<UndoReply> {
     return this.stepLink()("step.undo", force ? { id: undoId, force: true } : { id: undoId });
+  }
+
+  /** Every setting on the Windows settings page, read by the helper with Rig's own read-only scripts, each checked again here first. */
+  async readSettings(id: string): Promise<SettingsRead> {
+    await this.local(id);
+    const helper = this.stepLink();
+    const printed: string[] = [];
+    for (const script of settingsReadScripts()) {
+      const mine = checkScript(script, "read");
+      if (mine.status === "refused") throw new Error(mine.refused);
+      const reply = await helper("command.read", { script });
+      if ("verdict" in reply) throw new Error(reply.verdict.refused);
+      printed.push(reply.printed);
+    }
+    return parseSettingsRead(printed);
   }
 
   previewStep(id: string, step: HelperStep, tainted: boolean): Promise<PreviewReply> {

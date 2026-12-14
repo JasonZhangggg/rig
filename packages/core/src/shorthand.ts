@@ -144,9 +144,48 @@ export interface Recipe {
   measure?: true;
   /** A fixed repair script from shorthands/repair.ts, in place of settings. */
   repair?: RepairId;
+  /** Where the Windows settings page lists it. */
+  group: RecipeGroup;
+  /** The cost of the change in one sentence, shown before it on the card and the settings page. Set on recipes that help only some PCs. */
+  caution?: string;
+  /** The PCs it's meant for: a desktop or a laptop, at most this much memory, or a note when Rig can't tell. */
+  fits?: RecipeFits;
+  /** How the settings page names a value whose word doesn't read well on its own. */
+  labels?: Record<string, string>;
+  /** The value Windows comes with. The caution and the fit are about the other values; without it, about every value. */
+  windows?: string;
+}
+
+export type RecipeGroup = "privacy" | "start" | "explorer" | "look" | "input" | "system" | "power" | "network" | "performance" | "browsers" | "updates" | "repair";
+export interface RecipeFits {
+  kind?: "desktop" | "laptop";
+  maxMemoryGb?: number;
+  note?: string;
 }
 
 export const RECIPES = recipesJson.recipes as unknown as Recipe[];
+
+/** Whether a recipe step moves off the value Windows comes with (always, for a recipe that doesn't say which that is). */
+function leavesWindows(step: RecipeStep): boolean {
+  const own = recipeOf(step.id)?.windows;
+  return own === undefined || Object.values(step.params).some((v) => String(v) !== own);
+}
+
+/** What a recipe step costs, in one sentence, when it moves off Windows' own value and the recipe has a cost; else undefined. */
+export const recipeCaution = (step: RecipeStep): string | undefined => (leavesWindows(step) ? recipeOf(step.id)?.caution : undefined);
+
+/**
+ * Why a recipe step's value isn't meant for this PC, in a few words, or null when it is (or Rig can't tell). A tower is a desktop;
+ * memory unknown counts as fitting, since the page and the chat then say the limit instead.
+ */
+export function recipeMisfit(step: RecipeStep, pc: { kind: "tower" | "laptop"; memoryGb?: number }): string | null {
+  const f = leavesWindows(step) ? recipeOf(step.id)?.fits : undefined;
+  if (!f) return null;
+  if (f.kind === "desktop" && pc.kind === "laptop") return "Not for laptops";
+  if (f.kind === "laptop" && pc.kind !== "laptop") return "Only for laptops";
+  if (f.maxMemoryGb !== undefined && pc.memoryGb !== undefined && pc.memoryGb > f.maxMemoryGb) return `Only for ${f.maxMemoryGb} GB of memory or less`;
+  return null;
+}
 
 export const recipeOf = (id: unknown): Recipe | undefined => (typeof id === "string" ? RECIPES.find((r) => r.id === id) : undefined);
 

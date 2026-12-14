@@ -670,7 +670,8 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 .cc-row-line { display: flex; align-items: center; gap: 8px 16px; }
 .cc-row-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .cc-row-text h3 { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
-.cc-row-text h3 :is(.cc-place, .chip) { margin-left: 8px; font-weight: 400; vertical-align: 1px; }
+.cc-row-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.cc-row-text h3 .chip { margin-left: 8px; font-weight: 400; vertical-align: 1px; }
 .cc-row-sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin: 0; color: var(--text-3); font-size: 13px; line-height: 1.45; }
 .cc-row-change { color: var(--text-2); }
 .cc-row-change b { color: var(--text); font-weight: 500; }

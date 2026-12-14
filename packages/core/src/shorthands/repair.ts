@@ -1,11 +1,18 @@
 // Repairs: fixed scripts for problems Windows' own tools fix, like Windows Update stuck on an error or a connection
 // that Windows can't get working. Recipes in recipes.json name one with `repair`, so the chat and the app's buttons
 // reach them by id, and nothing from the model is in a script. Each is checked by commands.json like any command.
-// None can be undone the way a setting can, so each is tier 3; the card says what's left as the way back.
+// None can be undone the way a setting can, so each is tier 3; the card says what's left as the way back. Adding the
+// Ultimate Performance plan is here too, as a fixed script: its undo deletes the plan again, which is tier 3 as well.
 
 import type { Command } from "../change";
 
-export type RepairId = "windowsUpdate" | "network" | "systemStore" | "systemFiles";
+export type RepairId = "windowsUpdate" | "network" | "systemStore" | "systemFiles" | "ultimatePlan";
+
+/** Windows' hidden Ultimate Performance plan, which Windows copies to make a plan people can pick. */
+export const ULTIMATE_SOURCE = "e9a42b02-d5df-448d-aa00-03f14749eb61";
+/** The copy Rig makes always has this id, so the undo deletes exactly the plan Rig added. */
+export const ULTIMATE_PLAN = "5a3f6c1e-8d2b-4f7a-9c1e-2b7d4e6a9f03";
+const BALANCED = "381b4222-f694-41f0-9685-ff5bb260df2e";
 
 const PENDING = "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing\\RebootPending";
 /** Stops a repair while Windows is waiting to restart to finish installing, when repairing would get in its way. */
@@ -51,6 +58,22 @@ export const REPAIRS: Readonly<Record<RepairId, Omit<Command, "does">>> = {
     read: "Get-Volume -DriveLetter C | Select-Object -Property DriveLetter, SizeRemaining, Size",
     run: [notPending, "dism /online /cleanup-image /restorehealth"].join("\n"),
     touches: [{ kind: "other", name: "Windows' store of system files" }],
+  },
+  ultimatePlan: {
+    read: "powercfg /list",
+    run: [
+      "$plans = powercfg /list | Out-String",
+      `if ($plans -match '${ULTIMATE_PLAN}') { throw 'Rig added the Ultimate Performance plan before, and it is still there. Pick it under Power plan on Tune.' }`,
+      `powercfg -duplicatescheme ${ULTIMATE_SOURCE} ${ULTIMATE_PLAN}`,
+      "if ($LASTEXITCODE -ne 0) { throw 'Windows didn''t add the plan. What it printed is above.' }",
+    ].join("\n"),
+    // Windows can't delete the plan in use, so the undo moves to Balanced first when it is.
+    undo: [
+      "$now = powercfg /getactivescheme | Out-String",
+      `if ($now -match '${ULTIMATE_PLAN}') { powercfg -setactive ${BALANCED} }`,
+      `powercfg -delete ${ULTIMATE_PLAN}`,
+    ].join("\n"),
+    touches: [{ kind: "other", name: "Power plans (adds Ultimate Performance)" }],
   },
   systemFiles: {
     read: "Get-Volume -DriveLetter C | Select-Object -Property DriveLetter, SizeRemaining, Size",
