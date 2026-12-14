@@ -13,17 +13,17 @@ const msi = [t("board", "CPU Core", 46, 29, 52), t("board", "Temperature #2", 30
 describe("the motherboard's temperature", () => {
   it("isn't the board's input that follows the processor", () => {
     const pc = buildPC(atlas(), snap(msi), null);
-    expect(pc.parts.motherboard.temp).toBe(30);
+    expect(pc.parts!.motherboard.temp).toBe(30);
   });
 
   it("shows none when the only board inputs follow the processor or the power parts", () => {
     const pc = buildPC(atlas(), snap([t("board", "CPU Core", 46, 29, 52), t("board", "VRM MOS", 50, 40, 55)]), null);
-    expect(pc.parts.motherboard.temp).toBeUndefined();
+    expect(pc.parts!.motherboard.temp).toBeUndefined();
   });
 
   it("still takes an input the board names as its own", () => {
     const pc = buildPC(atlas(), snap([t("board", "CPU", 46, 29, 52), t("board", "System", 33, 31, 34)]), null);
-    expect(pc.parts.motherboard.temp).toBe(33);
+    expect(pc.parts!.motherboard.temp).toBe(33);
   });
 
   it("logs the board's own reading in the history, not the processor's", () => {
