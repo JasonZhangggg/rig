@@ -1,6 +1,6 @@
 // The Windows settings page's reads: every setting read at once by short read-only scripts, and each row's value now.
 import { describe, expect, it } from "vitest";
-import { RECIPES, checkScript, parseSettingsRead, recipeOf, recipeWrites, settingGroups, settingNow, settingsReadScripts, SETTING_RECIPES, windowsRead } from "../src";
+import { RECIPES, STORE_APPS, checkScript, checkStep, parseSettingsRead, recipeOf, recipeWrites, settingGroups, settingNow, settingsReadScripts, SETTING_RECIPES, storeAppRows, storeAppStep, setRows, setWhy, copiedSet, recipeCommand, RECIPE_SETS, CLEAR_TEMP_STEP, clearTempShown, canonicalNative, nativeRows, windowsRead } from "../src";
 import vectors from "../src/rules/vectors.json";
 
 const r = (id: string) => recipeOf(id)!;
@@ -14,15 +14,15 @@ describe("reading every Windows setting", () => {
     expect(groups.map((g) => g.title)).toContain("Privacy and ads");
   });
 
-  it("reads with short scripts that Rig rates a look, in only the two shapes the helper checks too", () => {
+  it("reads with short scripts that Rig rates a look, in only the three shapes the helper checks too", () => {
     const scripts = settingsReadScripts();
     expect(scripts.length).toBeGreaterThan(1);
     for (const s of scripts) {
       expect(s.length).toBeLessThanOrEqual(8000);
       expect(checkScript(s, "read")).toMatchObject({ status: "allowed", tier: 0, admin: false });
-      for (const line of s.split("\n")) expect(line).toMatch(/^(Get-ItemProperty -LiteralPath '(HKLM|HKCU):\\[^']+' -Name '[^']+' -ErrorAction SilentlyContinue \| Select-Object -ExpandProperty '[^']+' \| ForEach-Object \{ '\d+=' \+ \$_ \}|Get-Service -Name '[A-Za-z]+' -ErrorAction SilentlyContinue \| ForEach-Object \{ '\d+=' \+ \$_\.StartType \})$/);
+      for (const line of s.split("\n")) expect(line).toMatch(/^(Get-ItemProperty -LiteralPath '(HKLM|HKCU):\\[^']+' -Name '[^']+' -ErrorAction SilentlyContinue \| Select-Object -ExpandProperty '[^']+' \| ForEach-Object \{ '\d+=' \+ \$_ \}|Get-Service -Name '[A-Za-z]+' -ErrorAction SilentlyContinue \| ForEach-Object \{ '\d+=' \+ \$_\.StartType \}|Get-AppxPackage -Name '[A-Za-z0-9.]+' \| Select-Object -First 1 -ExpandProperty Version \| ForEach-Object \{ 'a\d+=' \+ \$_ \})$/);
     }
-    expect(vectors.some((v) => "script" in v && !!v.script?.includes("Select-Object -ExpandProperty 'HibernateEnabled' | ForEach-Object { '0=' + $_ }"))).toBe(true);
+    expect(vectors.some((v) => "script" in v && !!v.script?.includes("Select-Object -ExpandProperty 'HibernateEnabled' | ForEach-Object { '0=' + $_ }") && !!v.script?.includes("Get-AppxPackage -Name 'Microsoft.BingNews'"))).toBe(true);
   });
 
   it("gives each recipe its places back by number, tells an empty value from a missing one, and reads a dword as unsigned", () => {
@@ -77,5 +77,82 @@ describe("the page's rows", () => {
     expect(ids).not.toContain("fileExtensions");
     expect(settingGroups(null, { kind: "tower" }, "privacy").map((g) => g.group)).toEqual(["privacy"]);
     expect(settingGroups(null, { kind: "tower" }, "zzzz")).toEqual([]);
+  });
+});
+
+describe("Store apps on the Windows settings page", () => {
+  it("knows each app by its package and a Store id, once each, and leaves out the retired ones and the Store itself", () => {
+    expect(new Set(STORE_APPS.map((a) => a.package)).size).toBe(STORE_APPS.length);
+    expect(new Set(STORE_APPS.map((a) => a.store)).size).toBe(STORE_APPS.length);
+    for (const a of STORE_APPS) expect(a.store).toMatch(/^[A-Z0-9]{12,14}$/);
+    const titles = STORE_APPS.map((a) => a.title).join(" ");
+    for (const gone of ["Skype", "Cortana", "People", "3D Viewer", "Dev Home", "Microsoft Store"]) expect(titles).not.toContain(gone);
+  });
+
+  it("tells an installed app from one that isn't, and says nothing before the read", () => {
+    const at = STORE_APPS.findIndex((a) => a.package === "Microsoft.BingWeather");
+    const got = parseSettingsRead(`a${at}=4.53.52331.0\r\n0=1`);
+    const rows = storeAppRows(got);
+    expect(rows.find((x) => x.app.package === "Microsoft.BingWeather")!.installed).toBe("4.53.52331.0");
+    expect(rows.find((x) => x.app.package === "Microsoft.BingNews")!.installed).toBeNull();
+    expect(storeAppRows(null).every((x) => x.installed === undefined)).toBe(true);
+    expect(storeAppRows(null, "weather").map((x) => x.app.title)).toEqual(["MSN Weather"]);
+    expect(storeAppRows(null, "store apps").length).toBe(STORE_APPS.length);
+  });
+
+  it("removes one with the Store uninstall at Rig's strongest check, with an undo that installs it again", () => {
+    const step = storeAppStep(STORE_APPS.find((a) => a.package === "Clipchamp.Clipchamp")!);
+    expect(step.kind === "command" && step.cmd.does).toMatch(/^Uninstalls Microsoft Clipchamp \(9P1J8S7CCWWT\) from the Microsoft Store/);
+    expect(step.kind === "command" && step.cmd.undo).toContain("winget install --exact --source msstore --id '9P1J8S7CCWWT'");
+    expect(checkStep(step)).toMatchObject({ status: "allowed", tier: 3 });
+  });
+});
+
+describe("sets on the Windows settings page", () => {
+  it("leaves out the steps already set and the ones not meant for this computer, and says how many", () => {
+    const usual = RECIPE_SETS.find((x) => x.id === "usual")!;
+    const at = (id: string) => SETTING_RECIPES.slice(0, SETTING_RECIPES.findIndex((x) => x.id === id)).reduce((n, x) => n + windowsRead(x).length, 0);
+    // Activity history already off: every one of its values written as the step writes them.
+    const writes = recipeWrites({ kind: "recipe", id: "activityHistory", params: { state: "off" } });
+    const printed = writes.map((v, i) => (v === null ? "" : `${at("activityHistory") + i}=${v}`)).filter(Boolean).join("\n");
+    const row = setRows(parseSettingsRead(printed), { kind: "tower" }).find((x) => x.set.id === "usual")!;
+    expect(row.made).toBe(1);
+    expect(row.todo.map((s) => s.id)).not.toContain("activityHistory");
+    expect(row.todo.length + row.made + row.unfit).toBe(usual.steps.length);
+    expect(setRows(null, { kind: "tower" }).find((x) => x.set.id === "usual")!.todo).toHaveLength(usual.steps.length);
+    expect(setWhy(usual)).toBe("You chose “The usual changes” on the Windows settings page.");
+  });
+});
+
+describe("settings from another computer", () => {
+  const made = (id: string, params: Record<string, string | number>, at: string, status: "applied" | "undone" = "applied") =>
+    ({ id: at, at, title: "x", status, why: "x", tier: 2, applied: [{ step: { kind: "command", cmd: recipeCommand({ kind: "recipe", id, params }) }, undo: { kind: "command" }, rows: [] }] }) as never;
+
+  it("reads Rig's settings back from Changes, newest first and one each, leaving out what was undone and anything else", () => {
+    const other = { id: "a", name: "Atlas" };
+    const set = copiedSet(other, [
+      made("fileExtensions", { state: "show" }, "2026-12-01"),
+      made("fileExtensions", { state: "hide" }, "2026-12-02"),
+      made("darkMode", { state: "dark" }, "2026-12-03", "undone"),
+      made("menuDelay", { ms: 200 }, "2026-12-04"),
+      { id: "c", at: "2026-12-05", title: "x", status: "applied", why: "x", tier: 2, applied: [{ step: { kind: "command", cmd: { does: "x", read: "x", run: "Get-Date", touches: [] } }, undo: { kind: "command" }, rows: [] }] } as never,
+    ])!;
+    expect(set.title).toBe("Your settings from Atlas");
+    expect(set.steps).toEqual([{ id: "menuDelay", params: { ms: 200 } }, { id: "fileExtensions", params: { state: "hide" } }]);
+    expect(copiedSet(other, [])).toBeNull();
+  });
+});
+
+describe("the temp files cleaner", () => {
+  it("is a tier 3 native step with no place of its own to send, and shows before and after as the helper reads them", () => {
+    expect(checkStep(CLEAR_TEMP_STEP)).toMatchObject({ status: "allowed", tier: 3 });
+    expect(canonicalNative({ name: "clearTemp", path: "C:\\Windows" })).toEqual({ name: "clearTemp" });
+    expect(nativeRows({ name: "clearTemp" }, "2.31 GB in 9 files from before Dec 12", "Nothing from before Dec 12")).toEqual([["Your temp files", "2.31 GB in 9 files from before Dec 12", "Nothing from before Dec 12"]]);
+    expect(nativeRows({ name: "clearTemp" })).toEqual([["Your temp files", "As it is now", "Deleted"]]);
+  });
+
+  it("is found by searching for what it does", () => {
+    for (const q of ["", "temp", "temporary files", "clean up", "junk"]) expect(clearTempShown(q)).toBe(true);
+    for (const q of ["dark mode", "copilot"]) expect(clearTempShown(q)).toBe(false);
   });
 });

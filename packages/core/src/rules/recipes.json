@@ -8,6 +8,7 @@
     "`repair`: a fixed script from shorthands/repair.ts (Windows Update, network, system files) in place of settings; such a recipe takes no params. None can be undone, so each is tier 3.",
     "`sets`: a few recipe steps that go on one card together, for a wish like fewer background apps; each step is a recipe and value from the list.",
     "`tasks`: Windows' own scheduled tasks Rig knows are fine to turn off, each with what stops; the chat checks one is on the PC before proposing a task step for it.",
+    "`storeApps`: Store apps that come with Windows and that people often remove, for the Windows settings page and the chat. `package` is Windows' package name, which Get-AppxPackage -Name reads; `store` is its Microsoft Store id (checked on apps.microsoft.com), which the app shorthand uninstalls and installs again. `does` says what the app is for. Left out: the Store itself, anything Windows needs to run, and retired apps (Skype, Cortana, People, Mixed Reality Portal, 3D Viewer, Dev Home).",
     "`group`: where the Windows settings page lists it. `caution`: the cost in one sentence, for a recipe that helps only some PCs; the card and the page show it before the change. `fits`: the PCs it is meant for (`kind` desktop or laptop, `maxMemoryGb`, or a `note` when Rig can't tell); the chat proposes it only there, and the page says why elsewhere. `labels`: how the page names a value whose word doesn't read well on its own. `windows`: the value Windows comes with. The caution and the fit are about the other values, so putting Windows' own value back carries neither and is offered on every PC; without `windows` they are about every value. A recipe with one value (folderDiscovery, classicContextMenu, s3Sleep) has no value that puts Windows back: Windows comes without the value, so undoing the change is the way back.", "Only settings that Windows reads from the registry as written. A setting Windows reads only at sign-in (mouse acceleration, Num Lock) takes effect once the person signs out and in; settings that take effect only through a Windows call (HDR through the display API) are left out until Rig has a native step for them. Each recipe has a vector in vectors.json for each value."
   ],
   "recipes": [
@@ -575,6 +576,14 @@
       "takesEffect": "now"
     },
     {
+      "id": "ultimatePlan", "group": "power", "repair": "ultimatePlan", "title": "Ultimate Performance plan", "when": "the person wants Windows' hidden Ultimate Performance power plan on a desktop. It keeps the processor and devices from saving power, for a little less delay at the cost of more power, heat and fan noise",
+      "params": {},
+      "does": "Adds Windows' hidden Ultimate Performance plan to your power plans, without switching to it. Undo deletes it again, moving to Balanced first if it's in use.",
+      "takesEffect": "now",
+      "caution": "It gains little over High performance on most computers, and uses more power and makes more heat and fan noise.",
+      "fits": {"kind": "desktop"}
+    },
+    {
       "id": "repairSystemFiles", "group": "repair", "repair": "systemFiles", "title": "Repair system files", "when": "Windows itself misbehaves: crashes, settings or parts of Windows that won't open, errors about missing files. Best run after the file store repair",
       "params": {},
       "does": "Has Windows check every system file and replace any that are damaged with a good copy from its store. It can take 10 to 20 minutes.",
@@ -582,6 +591,10 @@
     }
   ],
   "sets": [
+    {
+      "id": "usual", "title": "The usual changes", "when": "the person wants the changes most people make to a new Windows: less diagnostic data, no history of what they open, no suggested apps installed by themselves, the same view in every folder, and End task on the taskbar",
+      "steps": [{"id": "diagnosticData", "params": {"level": "required"}}, {"id": "telemetryService", "params": {"state": "off"}}, {"id": "activityHistory", "params": {"state": "off"}}, {"id": "consumerFeatures", "params": {"state": "off"}}, {"id": "folderDiscovery", "params": {"folders": "general"}}, {"id": "endTaskOnTaskbar", "params": {"state": "on"}}]
+    },
     {
       "id": "backgroundApps", "title": "Stop background apps", "when": "the person wants fewer things running in the background, to free memory and processor time",
       "steps": [{"id": "edgeStartupBoost", "params": {"state": "off"}}, {"id": "edgeBackground", "params": {"state": "off"}}, {"id": "widgets", "params": {"state": "off"}}, {"id": "backgroundStoreApps", "params": {"state": "off"}}]
@@ -599,5 +612,30 @@
     {"path": "\\Microsoft\\Windows\\DiskDiagnostic\\Microsoft-Windows-DiskDiagnosticDataCollector", "what": "Collects data about your disks for Microsoft's diagnostics."},
     {"path": "\\Microsoft\\Windows\\Feedback\\Siuf\\DmClient", "what": "Sends Microsoft the feedback data Windows collects."},
     {"path": "\\Microsoft\\Windows\\Feedback\\Siuf\\DmClientOnScenarioDownload", "what": "Downloads Microsoft's feedback surveys to show you."}
+  ],
+  "storeApps": [
+    {"package": "Microsoft.BingNews", "store": "9WZDNCRFHVFW", "title": "Microsoft News", "does": "news headlines from MSN"},
+    {"package": "Microsoft.BingWeather", "store": "9WZDNCRFJ3Q2", "title": "MSN Weather", "does": "weather forecasts from MSN"},
+    {"package": "Microsoft.GetHelp", "store": "9PKDZBMV1H3T", "title": "Get Help", "does": "Microsoft's support chat and troubleshooters"},
+    {"package": "Microsoft.Getstarted", "store": "9WZDNCRDTBJJ", "title": "Microsoft Tips", "does": "tips for using Windows"},
+    {"package": "Microsoft.MicrosoftSolitaireCollection", "store": "9WZDNCRFHWD2", "title": "Microsoft Solitaire Collection", "does": "card games, with ads unless you pay"},
+    {"package": "Clipchamp.Clipchamp", "store": "9P1J8S7CCWWT", "title": "Microsoft Clipchamp", "does": "a video editor"},
+    {"package": "Microsoft.Todos", "store": "9NBLGGH5R558", "title": "Microsoft To Do", "does": "to-do lists that sync with Outlook"},
+    {"package": "Microsoft.WindowsFeedbackHub", "store": "9NBLGGH4R32N", "title": "Feedback Hub", "does": "sending feedback to Microsoft"},
+    {"package": "Microsoft.WindowsMaps", "store": "9WZDNCRDTBVB", "title": "Windows Maps", "does": "maps and directions"},
+    {"package": "Microsoft.ZuneMusic", "store": "9WZDNCRFJ3PT", "title": "Windows Media Player", "does": "playing music and videos"},
+    {"package": "Microsoft.ZuneVideo", "store": "9WZDNCRFJ3P2", "title": "Movies & TV", "does": "playing videos and films bought from Microsoft"},
+    {"package": "Microsoft.MicrosoftOfficeHub", "store": "9WZDNCRD29V9", "title": "Microsoft 365", "does": "a launcher for Office apps and files"},
+    {"package": "Microsoft.OutlookForWindows", "store": "9NRX63209R7B", "title": "New Outlook", "does": "the new Outlook for mail and calendar"},
+    {"package": "Microsoft.PowerAutomateDesktop", "store": "9NFTCH6J7FHV", "title": "Power Automate", "does": "recording and running automated tasks"},
+    {"package": "MSTeams", "store": "XP8BT8DW290MPQ", "title": "Microsoft Teams", "does": "chat and video calls"},
+    {"package": "Microsoft.WindowsAlarms", "store": "9WZDNCRFJ3PR", "title": "Windows Clock", "does": "alarms, timers and focus sessions"},
+    {"package": "Microsoft.WindowsSoundRecorder", "store": "9WZDNCRFHWKN", "title": "Sound Recorder", "does": "recording sound from a microphone"},
+    {"package": "Microsoft.YourPhone", "store": "9NMPJ99VJBWV", "title": "Phone Link", "does": "texts, calls and photos from your phone"},
+    {"package": "Microsoft.GamingApp", "store": "9MV0B5HZVK9Z", "title": "Xbox", "does": "Game Pass and the Xbox store; games bought there need it"},
+    {"package": "Microsoft.Copilot", "store": "9NHT9RB2F4HD", "title": "Microsoft Copilot", "does": "Microsoft's AI chat app"},
+    {"package": "MicrosoftCorporationII.QuickAssist", "store": "9P7BP5VNWKX5", "title": "Quick Assist", "does": "letting someone help you over the internet"},
+    {"package": "MicrosoftCorporationII.MicrosoftFamily", "store": "9PDJDJS743XF", "title": "Microsoft Family Safety", "does": "screen time and limits for a family"},
+    {"package": "Microsoft.MicrosoftStickyNotes", "store": "9NBLGGH4QGHW", "title": "Sticky Notes", "does": "notes on the desktop that sync with OneNote"}
   ]
 }

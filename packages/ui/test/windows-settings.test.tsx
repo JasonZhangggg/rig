@@ -96,4 +96,112 @@ describe("Windows settings", () => {
     expect(rowOf("File extensions").queryByRole("button", { name: /^Change/ })).toBeNull();
     expect(rowOf("File extensions").getByText("Not read")).toBeTruthy();
   });
+
+  it("lists the Store apps that come with Windows, offers Remove only for one that's installed, and removes it only once approved", async () => {
+    fast();
+    const client = await show();
+    const apps = group("Store apps that come with Windows");
+    expect(apps.getByText(/strongest check/)).toBeTruthy();
+    await waitFor(() => expect(rowOf("Microsoft Clipchamp").getByText("Installed")).toBeTruthy());
+    expect(rowOf("Microsoft Copilot").getByText("Not installed")).toBeTruthy();
+    expect(rowOf("Microsoft Copilot").queryByRole("button", { name: /Remove/ })).toBeNull();
+    const before = changesOf(client).length;
+    fireEvent.click(rowOf("Microsoft Clipchamp").getByRole("button", { name: "Remove: Microsoft Clipchamp" }));
+    const remove = within(screen.getByRole("group", { name: "Remove Microsoft Clipchamp" }));
+    expect(await remove.findByText(/Undo tries: it installs a fresh copy from the Store/)).toBeTruthy();
+    expect(remove.getByText("(Rig's own words)")).toBeTruthy();
+    expect(remove.queryByText("Claude says")).toBeNull();
+    expect(remove.getByRole("region", { name: "Remove Microsoft Clipchamp" })).toBeTruthy();
+    const typeIt = await remove.findByLabelText(/to turn on Apply/);
+    const word = remove.getByText(/to turn on Apply/).querySelector("b")!.textContent!;
+    const apply = remove.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    expect(changesOf(client)).toHaveLength(before);
+    fireEvent.change(typeIt, { target: { value: word } });
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    fireEvent.click(apply);
+    await waitFor(() => expect(changesOf(client)).toHaveLength(before + 1));
+    expect(changesOf(client)[0].why).toBe("You chose this on the Windows settings page.");
+    await waitFor(() => expect(rowOf("Microsoft Clipchamp").getByText("Not installed")).toBeTruthy());
+    expect(rowOf("Microsoft Clipchamp").queryByRole("button", { name: /Remove/ })).toBeNull();
+  });
+
+  it("offers to clear temp files with how much would go first, the strongest check, and no undo", async () => {
+    fast();
+    const client = await show();
+    const clean = group("Clean up");
+    const row = rowOf("Your temp files");
+    expect(row.getByText("No undo")).toBeTruthy();
+    expect(clean.getByText(/haven't changed since before yesterday/)).toBeTruthy();
+    const before = changesOf(client).length;
+    fireEvent.click(row.getByRole("button", { name: "Review: Your temp files" }));
+    const card = within(screen.getByRole("group", { name: "Clear your temp files" }));
+    expect(await card.findByText(/2\.31 GB in 4,812 files from before/)).toBeTruthy();
+    expect(card.getByText("This deletes files, and Rig can't bring them back.")).toBeTruthy();
+    expect(card.getByText("No. Deleted files can't come back.")).toBeTruthy();
+    const typeIt = await card.findByLabelText(/to turn on Apply/);
+    const word = card.getByText(/to turn on Apply/).querySelector("b")!.textContent!;
+    const apply = card.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    fireEvent.change(typeIt, { target: { value: word } });
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    fireEvent.click(apply);
+    await waitFor(() => expect(changesOf(client)).toHaveLength(before + 1));
+    expect(await card.findByText(/Rig cleared your temp files\. Left now: Under 1 MB in 6 files/)).toBeTruthy();
+    expect(card.queryByRole("button", { name: /^Undo/ })).toBeNull();
+  });
+
+  it("finds the temp files cleaner by searching, and hides it for other words", async () => {
+    await show();
+    const box = screen.getByRole("searchbox", { name: "Search settings" });
+    fireEvent.change(box, { target: { value: "temp" } });
+    expect(screen.getByRole("region", { name: /^Clean up/ })).toBeTruthy();
+    fireEvent.change(box, { target: { value: "dark mode" } });
+    expect(screen.queryByRole("region", { name: /^Clean up/ })).toBeNull();
+  });
+
+  it("offers a set as the steps this computer still needs, each on its own card, and undoes the set's changes together", async () => {
+    fast();
+    const client = await show();
+    const sets = group("A few at once");
+    const usual = within(sets.getByText("The usual changes", { selector: ".row-title span" }).closest("li")!);
+    await waitFor(() => expect(usual.getByText(/^\d still to change: /)).toBeTruthy());
+    const count = Number(usual.getByRole("button", { name: "Review: The usual changes" }).textContent!.replace("Review ", ""));
+    expect(count).toBeGreaterThan(1);
+    const before = changesOf(client).length;
+    fireEvent.click(usual.getByRole("button", { name: "Review: The usual changes" }));
+    const cards = within(screen.getByRole("group", { name: "The usual changes" }));
+    expect(cards.getAllByText(new RegExp(`^1 of ${count}$`)).length).toBe(1);
+    expect(changesOf(client)).toHaveLength(before);
+    const apply = (await cards.findAllByRole("button", { name: "Apply" }))[0] as HTMLButtonElement;
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    fireEvent.click(apply);
+    await waitFor(() => expect(changesOf(client)).toHaveLength(before + 1));
+    expect(changesOf(client)[0].why).toBe("You chose “The usual changes” on the Windows settings page.");
+    const undo = await usual.findByRole("button", { name: "Undo The usual changes" });
+    fireEvent.click(undo);
+    await waitFor(() => expect(changesOf(client)[0].status).toBe("undone"));
+  });
+
+  it("offers the settings made on another of your computers, as a set to make here", async () => {
+    fast();
+    const client = await show();
+    fireEvent.click(rowOf("File extensions").getByRole("button", { name: "Change: File extensions" }));
+    const change = within(screen.getByRole("group", { name: "Change File extensions" }));
+    fireEvent.click(change.getByRole("radio", { name: /^Show/ }));
+    const apply = await within(change.getByRole("region", { name: "File extensions" })).findByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    fireEvent.click(apply);
+    await waitFor(() => expect(changesOf(client)[0].why).toBe("You chose this on the Windows settings page."));
+    cleanup();
+    await show(client, "demo-pebble");
+    const name = (await client.machines()).find((p) => p.id === "demo-atlas")!.name;
+    const copy = await screen.findByText(`Your settings from ${name}`, { selector: ".row-title span" });
+    const row = within(copy.closest("li")!);
+    await waitFor(() => expect(row.getByText(/still to change: .*File extensions/)).toBeTruthy());
+    fireEvent.click(row.getByRole("button", { name: `Review: Your settings from ${name}` }));
+    const cards = within(screen.getByRole("group", { name: `Your settings from ${name}` }));
+    expect(await cards.findByText(/Shows file extensions/)).toBeTruthy();
+    expect(changesOf(client, "demo-pebble").some((c) => c.why.includes("Your settings from"))).toBe(false);
+  }, 15000);
 });

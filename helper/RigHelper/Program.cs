@@ -68,6 +68,7 @@ public static class Program
             catch (Exception e) { all["security"] = new JsonObject { ["error"] = e.ToString() }; }
             problems.AddRange(Security.SelfChecks());
             problems.AddRange(LogReads.SelfChecks(null));
+            problems.AddRange(ClearTempStep.SelfChecks());
             problems.AddRange(NetworkCheck.SelfChecks(all));
             var (gpuChecks, gpuProblems) = Gpu.SelfTest();
             all["gpu"] = gpuChecks;

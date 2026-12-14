@@ -6,8 +6,8 @@
 import { checkStep, nativeOps, type ApplyReply, type Command, type CommandUndo, type HelperStep, type HelperUndo, type NativeOp, type NativeRule, type PreviewReply, type RunResult, type Step, type Touch, type UndoReply } from "../change";
 import type { Proposal } from "../client";
 import type { ScreenLook } from "../screen";
-import { recipeCommand, recipeDoes, recipeOf, setSteps, type RecipeStep } from "../shorthand";
-import { recipeWrites, SETTING_RECIPES, windowsRead, type SettingsRead } from "../windowsSettings";
+import { recipeCommand, recipeDoes, recipeOf, setSteps, STORE_APPS, type RecipeStep } from "../shorthand";
+import { recipeWrites, SETTING_RECIPES, storeAppStep, windowsRead, type SettingsRead } from "../windowsSettings";
 import { FIRMWARE_SETTINGS } from "../firmware";
 
 interface DemoBase {
@@ -32,13 +32,13 @@ interface DemoBase {
 }
 
 export interface DemoCard extends DemoBase {
-  key: "registry" | "firewall" | "uninstall" | "refused" | "rollback" | "recipe" | "storageSense" | "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles" | "edgeStartupBoost" | "edgeBackground" | "widgets" | "backgroundStoreApps" | `setting:${string}`;
+  key: "registry" | "firewall" | "uninstall" | "refused" | "rollback" | "recipe" | "storageSense" | "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles" | "edgeStartupBoost" | "edgeBackground" | "widgets" | "backgroundStoreApps" | "ultimatePlan" | `setting:${string}` | `storeApp:${string}`;
   cmd: Command;
   /** The recipe the chat proposes; `cmd` is what it compiles to. */
   recipe?: RecipeStep;
 }
 /** A native op the demo can show, preview, apply and undo. */
-export interface DemoNativeCard extends DemoBase { key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware"; op: NativeOp; /** What the helper found in the app's window, for a screen step. */ look?: ScreenLook }
+export interface DemoNativeCard extends DemoBase { key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp"; op: NativeOp; /** What the helper found in the app's window, for a screen step. */ look?: ScreenLook }
 export type AnyDemoCard = DemoCard | DemoNativeCard;
 
 const extensions: RecipeStep = { kind: "recipe", id: "fileExtensions", params: { state: "show" } };
@@ -196,6 +196,17 @@ export const demoPageCards: DemoNativeCard[] = [
   },
 ];
 
+/** Clearing the person's temp files, offered from the Windows settings page and by Ask. */
+const yesterday = () => new Date(Date.now() - 86_400_000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+export const demoClearTempCard: DemoNativeCard = {
+  key: "clearTemp", ask: "Clear my temp files", asks: /temp files|temporary files/,
+  says: "Your temp folder holds files programs left behind. Clearing the ones that haven't changed since before yesterday frees the space; files in use stay.",
+  title: "Clear your temp files",
+  op: { name: "clearTemp" },
+  read: `2.31 GB in 4,812 files from before ${yesterday()}`,
+  values: [], after: `Under 1 MB in 6 files from before ${yesterday()}`,
+};
+
 /** Windows' own repair tools, offered from Safety, never from the chat. Each reads what it looks at and can't be undone. */
 const repair = (key: "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles", read: string, after: string): DemoCard => {
   const recipe: RecipeStep = { kind: "recipe", id: key, params: {} };
@@ -208,6 +219,13 @@ export const demoRepairCards: DemoCard[] = [
   repair("repairWindowsStore", "Windows' file store: ready to check", "No damage found in Windows' file store."),
   repair("repairSystemFiles", "System files: ready to check", "Windows found no damaged system files."),
 ];
+
+/** Adding Windows' hidden Ultimate Performance plan, which Tune offers on a desktop. */
+export const demoUltimateCard: DemoCard = (() => {
+  const recipe: RecipeStep = { kind: "recipe", id: "ultimatePlan", params: {} };
+  const cmd = recipeCommand(recipe) as Command;
+  return { key: "ultimatePlan", ask: "", asks: /(?!)/, says: "", title: "Add the Ultimate Performance plan", cmd, recipe, read: "Balanced (in use)\nHigh performance", values: [[null, "Ultimate Performance"]], after: "Balanced (in use)\nHigh performance\nUltimate Performance" };
+})();
 
 /** The steps of the set that stops background apps, which Tune offers from its own page: each a machine policy not set yet. */
 export const demoTuneCards: DemoCard[] = setSteps("backgroundApps").map((recipe) => {
@@ -226,13 +244,25 @@ export const demoSettingCards = (): DemoCard[] => (settingCards ??= SETTING_RECI
   return { key: `setting:${r.id}:${v}` as const, ask: "", asks: /(?!)/, says: "", title: recipeDoes(recipe).replace(/\.$/, ""), cmd, recipe, read: "Not set", values: cmd.touches.map((_, i) => [before[i] ?? null, after[i] ?? before[i] ?? null]), after: String(v) };
 })));
 
+/** Removing each Store app the page lists, for the demo. */
+let storeAppCards: DemoCard[] | null = null;
+export const demoStoreAppCards = (): DemoCard[] => (storeAppCards ??= STORE_APPS.map((app) => {
+  const step = storeAppStep(app) as { kind: "command"; cmd: Command };
+  return { key: `storeApp:${app.package}` as const, ask: "", asks: /(?!)/, says: "", title: `Remove ${app.title}`, cmd: step.cmd, read: `${app.title}: installed`, values: [["Installed", "Not installed"]], after: `${app.title}: not installed` };
+}));
+/** The Store apps the demo PC came without, as many do. */
+const DEMO_NOT_INSTALLED = new Set(["Microsoft.PowerAutomateDesktop", "MicrosoftCorporationII.MicrosoftFamily", "Microsoft.Copilot"]);
+
 /** What the settings page reads on the demo PC: Windows as it comes, with the demo's own recipe changes that are still made. */
 export function demoSettingsRead(changes: { status: string; applied: { step: Step }[] }[]): SettingsRead {
   const read: SettingsRead = new Map(SETTING_RECIPES.map((r) => [r.id, windowsRead(r)]));
+  for (const a of STORE_APPS) read.set(`app:${a.package}`, [DEMO_NOT_INSTALLED.has(a.package) ? null : "1.0.0.0"]);
   for (const c of [...changes].reverse()) {
     if (c.status !== "applied") continue;
     for (const a of c.applied) {
-      const recipe = a.step.kind === "command" ? (demoCardByStep(a.step) as DemoCard | undefined)?.recipe : a.step.kind === "recipe" ? a.step : undefined;
+      const card = a.step.kind === "command" ? (demoCardByStep(a.step) as DemoCard | undefined) : undefined;
+      if (card?.key.startsWith("storeApp:")) read.set(`app:${card.key.slice("storeApp:".length)}`, [null]);
+      const recipe = a.step.kind === "command" ? card?.recipe : a.step.kind === "recipe" ? a.step : undefined;
       if (!recipe) continue;
       const now = read.get(recipe.id) ?? [];
       read.set(recipe.id, recipeWrites(recipe).map((v, i) => v ?? now[i] ?? null));
@@ -243,7 +273,7 @@ export function demoSettingsRead(changes: { status: string; applied: { step: Ste
 
 const stepOf = (c: AnyDemoCard): HelperStep => ("cmd" in c ? { kind: "command", cmd: c.cmd } : { kind: "native", op: c.op });
 const touchesOf = (c: AnyDemoCard): Touch[] => ("cmd" in c ? c.cmd.touches : (nativeOps[c.op.name] as NativeRule<NativeOp>).touches?.(c.op) ?? []);
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, ...demoSettingCards()];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoSettingCards(), ...demoStoreAppCards()];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();

@@ -5,10 +5,24 @@
 // there, not there, or not the version the card names), so its undo puts back
 // exactly what was there. An uninstall or an update has nothing that puts
 // the person's copy back as it was, so both are tier 3. An update that names
-// the version it replaces also tries to install that version again on undo.
+// the version it replaces also tries to install that version again on undo,
+// and a Store uninstall tries to install a fresh copy from the Store.
 
 import type { Command } from "../change";
+import recipesJson from "../rules/recipes.json";
 import { quote } from "./text";
+
+/** A Store app that comes with Windows and that people often remove (recipes.json). */
+export interface StoreApp {
+  /** Windows' package name, which Get-AppxPackage -Name reads. */
+  package: string;
+  /** Its Microsoft Store id. */
+  store: string;
+  title: string;
+  /** What it's for, in a few words. */
+  does: string;
+}
+export const STORE_APPS = recipesJson.storeApps as StoreApp[];
 
 export type AppSource = "winget" | "msstore";
 export interface AppShorthand {
@@ -45,7 +59,8 @@ export function appCommand(raw: unknown): Command | string {
   if (a.from !== undefined && (a.action !== "upgrade" || a.source === "msstore")) return a.source === "msstore" ? "the Microsoft Store can't install an older version again, so leave from out" : "from is only for upgrade";
   if (a.from !== undefined && a.from === a.version) return "version and from are the same, so there is nothing to update";
 
-  const s = a.source, name = `${id} from ${SOURCE_WORDS[s]}`;
+  const s = a.source, known = s === "msstore" ? STORE_APPS.find((x) => x.store === id!.toUpperCase()) : undefined;
+  const name = `${known ? `${known.title} (${id})` : id} from ${SOURCE_WORDS[s]}`;
   const list = `winget list --id ${quote(id!)} --exact --source ${s}`;
   // The run's own look accepts the source's terms like the change after it, so the Store can't stop it with a question.
   const there = `${list} --accept-source-agreements`;
@@ -60,16 +75,19 @@ export function appCommand(raw: unknown): Command | string {
       read: list,
       run: [there, `if ($LASTEXITCODE -eq 0) { throw ${quote(`${id} is already installed, so there is nothing to install.`)} }`, `${head("install", s, id!)}${version} ${agree}`, fails("install it")].join("\n"),
       undo: uninstall.join("\n"),
-      touches: [{ kind: "other", name: `The app ${id}` }],
+      touches: [{ kind: "other", name: `The app ${known ? known.title : id}` }],
     };
   }
   const installed = [there, `if ($LASTEXITCODE -ne 0) { throw ${quote(`${id} isn't installed from ${SOURCE_WORDS[s]}, so there is nothing to ${a.action === "upgrade" ? "update" : "uninstall"}.`)} }`];
   if (a.action === "uninstall") {
+    // The Store always has the app's newest version, so undo can install it again, though not the person's copy.
+    const again = s === "msstore" ? [there, `if ($LASTEXITCODE -ne 0) {`, `  ${head("install", s, id!)} ${agree}`, `  ${fails("install it again")}`, `}`].join("\n") : undefined;
     return {
-      does: `Uninstalls ${name} with winget. Rig can't put it back as it was, so this always gets Rig's strongest check.`,
+      does: `Uninstalls ${name} with winget. Rig can't put it back as it was, so this always gets Rig's strongest check.${again ? ` Undo tries: it installs a fresh copy from the Store and accepts its licence agreement for you. The app's own data and settings don't come back.` : ""}`,
       read: list,
       run: [...installed, ...uninstall].join("\n"),
-      touches: [{ kind: "other", name: `The app ${id}` }],
+      ...(again ? { undo: again } : {}),
+      touches: [{ kind: "other", name: `The app ${known ? known.title : id}` }],
     };
   }
   const to = a.version ? `version ${a.version}` : "its newest version";
@@ -92,6 +110,6 @@ export function appCommand(raw: unknown): Command | string {
     read: list,
     run: run.join("\n"),
     ...(a.from ? { undo: [...uninstall, `${head("install", s, id!)} --version ${quote(a.from)} ${agree}`, fails("install the old version again")].join("\n") } : {}),
-    touches: [{ kind: "other", name: `The app ${id}` }],
+    touches: [{ kind: "other", name: `The app ${known ? known.title : id}` }],
   };
 }

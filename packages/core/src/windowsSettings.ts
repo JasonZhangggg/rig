@@ -1,7 +1,9 @@
 // The Windows settings page: every one of Rig's recipes, grouped, with what each is set to now. The page only shows;
 // a change goes through the same card the chat shows. One read-only script reads every value at once.
 
-import { RECIPES, recipeCaution, recipeMisfit, type Recipe, type RecipeGroup, type RecipeStep } from "./shorthand";
+import { CLEAR_TEMP_WORDS, type Command, type HelperStep } from "./change";
+import type { Change } from "./client";
+import { RECIPES, RECIPE_SETS, STORE_APPS, appCommand, recipeCommand, recipeCaution, recipeMisfit, type Recipe, type RecipeGroup, type RecipeSet, type RecipeStep, type StoreApp } from "./shorthand";
 
 /** One value a recipe sets: a registry value (policies included) or how a service starts, with what each param value writes. */
 type Place =
@@ -36,12 +38,13 @@ const SCRIPT_CHARS = 8000;
 /**
  * The scripts that read every setting, run one after another. Together they print `n=value` for each place that is
  * set, numbered in the order of the recipes and their places, and nothing for one that isn't, so an empty value and a
- * missing one stay apart. They only look.
+ * missing one stay apart. Each Store app that is installed for the person prints `a<n>=` and its version. They only look.
  */
-export function settingsReadScripts(recipes: Recipe[] = SETTING_RECIPES): string[] {
-  const lines = recipes.flatMap(placesOf).map((p, i) => p.kind === "service"
+export function settingsReadScripts(recipes: Recipe[] = SETTING_RECIPES, apps: StoreApp[] = STORE_APPS): string[] {
+  const appLines = apps.map((a, i) => `Get-AppxPackage -Name ${quote(a.package)} | Select-Object -First 1 -ExpandProperty Version | ForEach-Object { 'a${i}=' + $_ }`);
+  const lines = [...recipes.flatMap(placesOf).map((p, i) => p.kind === "service"
     ? `Get-Service -Name ${quote(p.name)} -ErrorAction SilentlyContinue | ForEach-Object { '${i}=' + $_.StartType }`
-    : `Get-ItemProperty -LiteralPath ${quote(`${p.key.slice(0, 4)}:${p.key.slice(4)}`)} -Name ${quote(p.name || "(default)")} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ${quote(p.name || "(default)")} | ForEach-Object { '${i}=' + $_ }`);
+    : `Get-ItemProperty -LiteralPath ${quote(`${p.key.slice(0, 4)}:${p.key.slice(4)}`)} -Name ${quote(p.name || "(default)")} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ${quote(p.name || "(default)")} | ForEach-Object { '${i}=' + $_ }`), ...appLines];
   const scripts: string[] = [];
   for (const line of lines) {
     const last = scripts.length - 1;
@@ -51,16 +54,21 @@ export function settingsReadScripts(recipes: Recipe[] = SETTING_RECIPES): string
   return scripts;
 }
 
-/** What each setting is now, by recipe id, from what the script printed: each place's value, or null where it isn't set. */
+/**
+ * What each setting is now, by recipe id, from what the script printed: each place's value, or null where it isn't set.
+ * A Store app is under `app:` and its package name, with its version, or null when it isn't installed.
+ */
 export type SettingsRead = Map<string, (string | null)[]>;
 
-export function parseSettingsRead(printed: string | string[], recipes: Recipe[] = SETTING_RECIPES): SettingsRead {
-  const got = new Map<number, string>();
+export function parseSettingsRead(printed: string | string[], recipes: Recipe[] = SETTING_RECIPES, apps: StoreApp[] = STORE_APPS): SettingsRead {
+  const got = new Map<number, string>(), gotApp = new Map<number, string>();
   for (const line of [printed].flat().join("\n").split(/\r?\n/)) {
-    const m = /^(\d+)=(.*)$/.exec(line);
-    if (m && !got.has(Number(m[1]))) got.set(Number(m[1]), m[2]);
+    const m = /^(a?)(\d+)=(.*)$/.exec(line);
+    const into = m?.[1] ? gotApp : got;
+    if (m && !into.has(Number(m[2]))) into.set(Number(m[2]), m[3]);
   }
   const out: SettingsRead = new Map();
+  apps.forEach((a, i) => out.set(`app:${a.package}`, [gotApp.get(i) ?? null]));
   let n = 0;
   for (const r of recipes) {
     out.set(r.id, placesOf(r).map((p) => {
@@ -146,4 +154,113 @@ export function recipeWrites(step: RecipeStep): (string | null)[] {
 export function windowsRead(r: Recipe): (string | null)[] {
   const own = r.windows ?? (r.service ? Object.keys(r.service.startType).find((v) => v === "on") : undefined);
   return placesOf(r).map((p) => (p.kind === "service" && own !== undefined ? p.by({ kind: "recipe", id: r.id, params: { _: own } }) ?? null : null));
+}
+
+/** One Store app on the page: whether it's installed for the person now. */
+export interface StoreAppRow {
+  app: StoreApp;
+  /** Its version when installed, null when it isn't, undefined before the read. */
+  installed: string | null | undefined;
+}
+
+/** The Store apps the page lists, kept to the ones whose name or use holds every word searched for. */
+export function storeAppRows(read: SettingsRead | null, search = ""): StoreAppRow[] {
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  return STORE_APPS.filter((a) => words.every((w) => `${a.title} ${a.does} store apps remove uninstall`.toLowerCase().includes(w)))
+    .map((app) => ({ app, installed: read ? read.get(`app:${app.package}`)?.[0] ?? null : undefined }));
+}
+
+/** The step that removes a Store app: the app shorthand's Store uninstall, the same one the chat proposes. */
+export function storeAppStep(app: StoreApp): HelperStep {
+  return { kind: "command", cmd: appCommand({ id: app.store, action: "uninstall", source: "msstore" }) as Command };
+}
+
+/** One of Rig's sets on the page, for this PC: the steps still to make, leaving out the ones already set and the ones not meant for it. */
+export interface SetRow {
+  set: RecipeSet;
+  /** Not set that way yet, and meant for this PC. Before the read, every step meant for it. */
+  todo: RecipeStep[];
+  /** Already set that way. */
+  made: number;
+  /** Not meant for this PC, so left out. */
+  unfit: number;
+}
+
+/** Whether a step's value holds now: set to it, or it's the value Windows comes with and nothing is set. */
+function holds(step: RecipeStep, read: SettingsRead): boolean {
+  const r = RECIPES.find((x) => x.id === step.id);
+  if (!r) return false;
+  const now = settingNow(r, read.get(r.id));
+  const want = Object.values(step.params)[0];
+  return now.kind === "value" ? now.value === want : now.kind === "windows" && r.windows !== undefined && r.windows === want;
+}
+
+export function setRows(read: SettingsRead | null, pc: { kind: "tower" | "laptop"; memoryGb?: number }): SetRow[] {
+  return RECIPE_SETS.map((set) => setRow(set, read, pc));
+}
+
+/** One set's row for this PC, Rig's own or one made from another PC's settings. */
+export function setRow(set: RecipeSet, read: SettingsRead | null, pc: { kind: "tower" | "laptop"; memoryGb?: number }): SetRow {
+  const steps: RecipeStep[] = set.steps.map((s) => ({ kind: "recipe", id: s.id, params: { ...s.params } }));
+  const fit = steps.filter((s) => !recipeMisfit(s, pc));
+  const todo = read ? fit.filter((s) => !holds(s, read)) : fit;
+  return { set, todo, made: fit.length - todo.length, unfit: set.steps.length - fit.length };
+}
+
+/** Each setting's step by the change script it compiles to, so a change in Changes can be read back as the setting it made. */
+let byRun: Map<string, RecipeStep> | null = null;
+function settingByRun(run: string): RecipeStep | undefined {
+  byRun ??= new Map(SETTING_RECIPES.flatMap((r) => {
+    const [name, p] = Object.entries(r.params)[0]!;
+    return "values" in p ? p.values.map((value): [string, RecipeStep] => {
+      const step: RecipeStep = { kind: "recipe", id: r.id, params: { [name]: value } };
+      return [(recipeCommand(step) as Command).run, step];
+    }) : [];
+  }));
+  const found = byRun.get(run);
+  if (found) return found;
+  // A number setting: try each number in the script.
+  for (const r of SETTING_RECIPES) {
+    const [name, p] = Object.entries(r.params)[0]!;
+    if ("values" in p) continue;
+    for (const n of new Set((run.match(/\d+/g) ?? []).map(Number))) {
+      if (n < p.min || n > p.max) continue;
+      const step: RecipeStep = { kind: "recipe", id: r.id, params: { [name]: n } };
+      const cmd = recipeCommand(step);
+      if (typeof cmd !== "string" && cmd.run === run) return step;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The Windows settings another PC has from Rig now, newest first, one per setting, as a set to make here. Only changes
+ * still made count, and only Rig's own settings, never a command Claude wrote, so nothing here is new to Rig's checks.
+ */
+export function copiedSet(from: { id: string; name: string }, changes: Change[]): RecipeSet | null {
+  const seen = new Set<string>();
+  const steps: RecipeSet["steps"] = [];
+  for (const c of [...changes].sort((a, b) => b.at.localeCompare(a.at))) {
+    if (c.status !== "applied") continue;
+    for (const a of c.applied) {
+      const kept = a.step as { kind: string; cmd?: Command; id?: string; params?: RecipeStep["params"] };
+      const step = kept.kind === "command" && kept.cmd ? settingByRun(kept.cmd.run)
+        : kept.kind === "recipe" && SETTING_RECIPES.some((r) => r.id === kept.id) ? (kept as RecipeStep) : undefined;
+      if (!step || seen.has(step.id)) continue;
+      seen.add(step.id);
+      steps.push({ id: step.id, params: step.params });
+    }
+  }
+  return steps.length ? { id: `copy:${from.id}`, title: `Your settings from ${from.name}`, when: "", steps } : null;
+}
+
+/** What Changes says a set's change was for, so the page can find them again to undo the whole set. */
+export const setWhy = (set: RecipeSet) => `You chose “${set.title}” on the Windows settings page.`;
+
+/** Rig's temp files cleaner, on the same page: the step, and whether a search finds it. */
+export const CLEAR_TEMP_STEP: HelperStep = { kind: "native", op: { name: "clearTemp" } };
+export function clearTempShown(search: string): boolean {
+  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const said = `${CLEAR_TEMP_WORDS.title} ${CLEAR_TEMP_WORDS.does} temporary clean up clear junk free space delete`.toLowerCase();
+  return words.every((w) => said.includes(w));
 }

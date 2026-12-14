@@ -46,7 +46,25 @@ export function helperStep(step: HelperStep | RecipeStep): HelperStep | string {
  * in the helper itself after Windows' permission prompt (firmware, and the protection ops). A new op is one member here, one entry in `nativeOps`, and one
  * class in the helper (NativeSteps.cs).
  */
-export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp;
+export type NativeOp = SelftestOp | GpuOp | FileEditOp | ScreenOp | FirmwareOp | RestartFirmwareOp | ProtectionOp | ProtectionKeepOp | ClearTempOp;
+
+/**
+ * Deletes the files in the person's own temp folder that haven't changed since before yesterday, as the person and never
+ * elevated, skipping files in use and never following links (helper/RigHelper/ClearTemp.cs). Deleted files don't come
+ * back, so it has no undo. The op carries nothing: where and which files are the helper's own rule.
+ */
+export interface ClearTempOp {
+  name: "clearTemp";
+}
+
+/** The words for clearing temp files, the same on the card, in the changes log and in Ask. */
+export const CLEAR_TEMP_WORDS = {
+  does: "Deletes the files in your temp folder that haven't changed since before yesterday. Files in use stay.",
+  tier: "Deletes files, and Rig can't bring them back.",
+  title: "Cleared your temp files",
+  place: "Your temp files",
+  after: "Deleted",
+} as const;
 
 /**
  * Sets one control in an app's window to a value the control offered when Rig looked. The helper kept the walk, the app
@@ -149,6 +167,13 @@ export const nativeOps: { [N in NativeOp["name"]]: NativeRule<Extract<NativeOp, 
   },
   protection: protectionRule,
   protectionKeep: protectionKeepRule,
+  clearTemp: {
+    canonical: () => ({ name: "clearTemp" }),
+    tier: () => 3,
+    reasons: () => [CLEAR_TEMP_WORDS.tier],
+    title: () => CLEAR_TEMP_WORDS.title,
+    rows: (_op, before, after) => [[CLEAR_TEMP_WORDS.place, before?.trim() || "As it is now", after?.trim() || CLEAR_TEMP_WORDS.after]],
+  },
 };
 
 /** The control's name and value from the helper's one-line read of it, when it is one. */

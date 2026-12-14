@@ -7,3 +7,4 @@ export { Claim, ClaudeSays, CommandList, Fact, Glance, Pre, Printed, ReadCompare
 export { appliedCount, stale, waitingOn } from "./order";
 export { applyWord, headline, nativeReach, undoneLine, undoReach } from "./words";
 export { RecipeCard } from "./RecipeCard";
+export { SetCards } from "./SetCards";

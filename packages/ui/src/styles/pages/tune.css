@@ -22,4 +22,6 @@
 .ws-value { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; line-height: 1.4; }
 .ws-value input { margin-top: 3px; }
 .ws-value.off { cursor: default; opacity: 0.6; }
+.ws-note { margin: 0 0 8px; max-width: 70ch; }
+.ws-set-acts { display: inline-flex; gap: 8px; }
 .ws-cancel { align-self: flex-start; }

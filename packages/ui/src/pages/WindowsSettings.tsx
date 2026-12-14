@@ -3,8 +3,8 @@
 // once approved, and undone from the card or from Changes. Ask can make every one of them too.
 
 import { useCallback, useEffect, useId, useState } from "react";
-import { memoryGbOf, recipeDoes, settingGroups, type Recipe, type RecipeStep, type SettingNow, type SettingRow, type SettingsRead } from "@rig/core";
-import { RecipeCard } from "../components/change";
+import { CLEAR_TEMP_STEP, CLEAR_TEMP_WORDS, clearTempShown, copiedSet, memoryGbOf, recipeDoes, recipeOf, settingGroups, setRow, setRows, setWhy, type RecipeSet, storeAppRows, storeAppStep, type SetRow, type Recipe, type RecipeStep, type SettingNow, type SettingRow, type SettingsRead, type StoreAppRow } from "@rig/core";
+import { RecipeCard, SetCards } from "../components/change";
 import { Row, RowFigure, Rows } from "../components/Rows";
 import { useActions, useAppSelector, useMachineWord } from "../state";
 import { useHere } from "./logs/Recorder";
@@ -35,7 +35,8 @@ function choices(r: Recipe): { value: string | number; does: string }[] {
 }
 
 export function WindowsSettings() {
-  const { client } = useActions();
+  const { client, toggleChange } = useActions();
+  const changes = useAppSelector((c) => c.data.changes, Object.is);
   const here = useHere();
   const word = useMachineWord();
   const pc = useAppSelector((c) => ({ id: c.pc.id, name: c.pc.name, kind: c.pc.kind, memoryGb: memoryGbOf(c.pc) }), (a, b) => JSON.stringify(a) === JSON.stringify(b));
@@ -46,6 +47,15 @@ export function WindowsSettings() {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const searchId = useId();
+  const others = useAppSelector((c) => c.data.pcs.filter((p) => p.id !== c.pc.id).map((p) => ({ id: p.id, name: p.name })), (a, b) => JSON.stringify(a) === JSON.stringify(b));
+  const [copies, setCopies] = useState<RecipeSet[]>([]);
+  // Rig's settings on the person's other computers, to make here too. Only Rig's own settings, read from Changes.
+  useEffect(() => {
+    if (!canSet) return;
+    let live = true;
+    void Promise.all(others.map(async (o) => copiedSet(o, await client.changes(o.id).catch(() => [])))).then((sets) => { if (live) setCopies(sets.filter((x): x is RecipeSet => x !== null)); });
+    return () => { live = false; };
+  }, [canSet, client, others]);
 
   const readAll = useCallback(async () => {
     if (!canSet) return;
@@ -56,6 +66,14 @@ export function WindowsSettings() {
   useEffect(() => { void readAll(); }, [readAll]);
 
   const groups = settingGroups(read, pc, search);
+  const apps = storeAppRows(read, search);
+  const clean = clearTempShown(search);
+  const sets = search.trim() ? [] : [...setRows(read, pc), ...copies.map((c) => setRow(c, read, pc)).filter((r) => r.todo.length > 0 || r.made > 0)];
+  const madeBy = (row: SetRow) => changes.filter((c) => c.status === "applied" && c.why === setWhy(row.set));
+  const undoSet = async (row: SetRow) => {
+    for (const c of madeBy(row)) await toggleChange(c.id);
+    await readAll();
+  };
   return (
     <div className="page pg-focus tn-page ws-page">
       <div className="page-head">
@@ -72,7 +90,22 @@ export function WindowsSettings() {
         </div>
         {!here && <p className="callout">Open Rig on {pc.name} to see what each one is set to and change it. You can also ask Rig to change any of them.</p>}
         {failed && <p className="callout warn" role="status">Rig couldn't read the settings, so it doesn't show what they are now. {failed}</p>}
-        {groups.length === 0 && <p className="muted tn-empty">No setting matches “{search}”. Try another word, or ask Rig.</p>}
+        {sets.length > 0 && (
+          <section className="card tn-card" aria-labelledby="ws-sets">
+            <div className="card-head"><h2 id="ws-sets">A few at once</h2></div>
+            <Rows>
+              {sets.map((row) => (
+                <SetLine key={row.set.id} row={row} read={!!read} canSet={canSet} word={word} open={open === `set:${row.set.id}`} undoable={madeBy(row).length}
+                  onOpen={() => setOpen(open === `set:${row.set.id}` ? null : `set:${row.set.id}`)} onUndo={() => void undoSet(row)} />
+              ))}
+            </Rows>
+            {sets.some((r) => `set:${r.set.id}` === open && r.todo.length > 0) && (() => {
+              const row = sets.find((r) => `set:${r.set.id}` === open)!;
+              return <SetCards key={open} steps={row.todo} label={row.set.title} why={setWhy(row.set)} titleOf={(s) => recipeDoes(s).replace(/\.$/, "")} onClose={() => setOpen(null)} onChanged={() => void readAll()} />;
+            })()}
+          </section>
+        )}
+        {groups.length === 0 && apps.length === 0 && !clean && <p className="muted tn-empty">No setting matches “{search}”. Try another word, or ask Rig.</p>}
         {groups.map((g) => (
           <section key={g.group} className="card tn-card" aria-labelledby={`ws-${g.group}`}>
             <div className="card-head"><h2 id={`ws-${g.group}`}>{g.title} <span className="faint num">{g.rows.length}</span></h2></div>
@@ -87,7 +120,42 @@ export function WindowsSettings() {
             )}
           </section>
         ))}
-        <p className="tn-foot muted">You see every change first, say yes, and can undo it.</p>
+        {apps.length > 0 && (
+          <section className="card tn-card" aria-labelledby="ws-store-apps">
+            <div className="card-head"><h2 id="ws-store-apps">Store apps that come with Windows <span className="faint num">{apps.length}</span></h2></div>
+            <p className="muted ws-note">Removing one takes Rig's strongest check. Undo installs a fresh copy from the Store, without the app's own data and settings.</p>
+            <Rows>
+              {apps.map((row) => (
+                <StoreAppLine key={row.app.package} row={row} reading={reading} canSet={canSet} open={open === `app:${row.app.package}`}
+                  onOpen={() => setOpen(open === `app:${row.app.package}` ? null : `app:${row.app.package}`)} />
+              ))}
+            </Rows>
+            {apps.some((r) => `app:${r.app.package}` === open) && (() => {
+              const app = apps.find((r) => `app:${r.app.package}` === open)!.app;
+              return (
+                <div key={open} className="tn-set ws-change" role="group" aria-label={`Remove ${app.title}`}>
+                  <RecipeCard step={storeAppStep(app)} title={`Remove ${app.title}`} why="You chose this on the Windows settings page." onClose={() => setOpen(null)} onChanged={() => void readAll()} />
+                </div>
+              );
+            })()}
+          </section>
+        )}
+        {clean && (
+          <section className="card tn-card" aria-labelledby="ws-clean">
+            <div className="card-head"><h2 id="ws-clean">Clean up</h2></div>
+            <Rows>
+              <Row name={CLEAR_TEMP_WORDS.place} title={CLEAR_TEMP_WORDS.place} meta={CLEAR_TEMP_WORDS.does} tag={<span className="chip warn">No undo</span>}
+                details={<p className="muted">The card shows how much would go before you say yes. Deleted files can't come back, so it takes Rig's strongest check.</p>}
+                action={canSet && <button className="btn sm" type="button" aria-expanded={open === "clearTemp"} aria-label={`Review: ${CLEAR_TEMP_WORDS.place}`} onClick={() => setOpen(open === "clearTemp" ? null : "clearTemp")}>{open === "clearTemp" ? "Close" : "Review"}</button>} />
+            </Rows>
+            {open === "clearTemp" && (
+              <div className="tn-set ws-change" role="group" aria-label="Clear your temp files">
+                <RecipeCard step={CLEAR_TEMP_STEP} title="Clear your temp files" why="You chose this on the Windows settings page." onClose={() => setOpen(null)} onChanged={() => undefined} />
+              </div>
+            )}
+          </section>
+        )}
+        <p className="tn-foot muted">You see every change first and say yes. Each card says whether it can be undone.</p>
       </div>
     </div>
   );
@@ -108,6 +176,33 @@ function SettingLine({ row, reading, word, canSet, open, onOpen }: { row: Settin
       figure={<RowFigure value={nowWords(r, row.now, reading, word)} word="now" look={row.now.kind === "other"} />}
       details={details}
       action={canSet && <button className="btn sm" type="button" aria-expanded={open} aria-label={`Change: ${r.title}`} onClick={onOpen}>{open ? "Close" : "Change"}</button>} />
+  );
+}
+
+function SetLine({ row, read, canSet, word, open, undoable, onOpen, onUndo }: { row: SetRow; read: boolean; canSet: boolean; word: string; open: boolean; undoable: number; onOpen: () => void; onUndo: () => void }) {
+  const names = row.todo.map((s) => recipeOf(s.id)!.title).join(", ");
+  const meta = !read ? `${row.todo.length} settings: ${names}.`
+    : row.todo.length ? `${row.todo.length} still to change: ${names}.${row.made ? ` ${row.made} already set.` : ""}`
+      : "All set on this " + word + ".";
+  const left = row.unfit ? ` ${row.unfit} ${row.unfit === 1 ? "isn't" : "aren't"} meant for this ${word}, so ${row.unfit === 1 ? "it's" : "they're"} left out.` : "";
+  return (
+    <Row name={row.set.title} title={row.set.title} meta={meta + left}
+      action={canSet && (
+        <span className="ws-set-acts">
+          {undoable > 0 && <button className="btn sm ghost" type="button" aria-label={`Undo ${row.set.title}`} onClick={onUndo}>Undo {undoable === 1 ? "it" : `all ${undoable}`}</button>}
+          {read && row.todo.length > 0 && <button className="btn sm" type="button" aria-expanded={open} aria-label={`Review: ${row.set.title}`} onClick={onOpen}>{open ? "Close" : `Review ${row.todo.length}`}</button>}
+        </span>
+      )} />
+  );
+}
+
+function StoreAppLine({ row, reading, canSet, open, onOpen }: { row: StoreAppRow; reading: boolean; canSet: boolean; open: boolean; onOpen: () => void }) {
+  const a = row.app;
+  const now = row.installed === undefined ? (reading ? "Reading…" : "Not read") : row.installed === null ? "Not installed" : "Installed";
+  return (
+    <Row name={a.title} title={a.title} meta={cap(a.does)}
+      figure={<RowFigure value={now} word="now" />}
+      action={canSet && !!row.installed && <button className="btn sm" type="button" aria-expanded={open} aria-label={`Remove: ${a.title}`} onClick={onOpen}>{open ? "Close" : "Remove"}</button>} />
   );
 }
 

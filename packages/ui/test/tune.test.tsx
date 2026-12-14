@@ -147,6 +147,28 @@ describe("Tune", () => {
     expect(changesOf(client)).toHaveLength(before + 1);
   });
 
+  it("offers Windows' hidden Ultimate Performance plan on a desktop, says what it costs, and adds it only with the card's word typed", async () => {
+    fast();
+    const client = await show();
+    const power = card("Power plan");
+    const row = within(rowOf(power, "Ultimate Performance plan"));
+    expect(row.getByText(/gains little over High performance/)).toBeTruthy();
+    expect(row.getByText("Read first")).toBeTruthy();
+    const before = changesOf(client).length;
+    fireEvent.click(row.getByRole("button", { name: "Add the Ultimate Performance plan" }));
+    const adding = within(screen.getByRole("group", { name: "Add the Ultimate Performance plan" }));
+    expect(await adding.findByText(/without switching to it/)).toBeTruthy();
+    const typeIt = await adding.findByLabelText(/to turn on Apply/);
+    const apply = adding.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    expect(changesOf(client)).toHaveLength(before);
+    fireEvent.change(typeIt, { target: { value: adding.getByText(/to turn on Apply/).querySelector("b")!.textContent } });
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    fireEvent.click(apply);
+    await waitFor(() => expect(changesOf(client)).toHaveLength(before + 1));
+    expect(changesOf(client)[0].why).toBe("You chose to add this plan on Tune.");
+  });
+
   it("Stop background apps reads each setting and changes nothing until a card is approved", async () => {
     fast();
     const client = new DemoClient();
@@ -223,6 +245,7 @@ describe("Tune", () => {
     await show(new DemoClient(), "demo-comet");
     expect(card(/^Kept and what it gained/).getByText(/^Nothing kept yet\..*for your laptop\.$/)).toBeTruthy();
     expect(card("Power plan").getByText("It's the only plan on this laptop.")).toBeTruthy();
+    expect(card("Power plan").queryByText("Ultimate Performance plan")).toBeNull();
     expect(card("Worth trying").getByText("Is it my laptop or my internet?")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\bPC\b/);
   });

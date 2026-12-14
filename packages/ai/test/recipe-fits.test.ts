@@ -26,6 +26,10 @@ describe("settings meant for some PCs", () => {
   it("offers turning hibernation off on a desktop", async () => {
     expect(typeof checkProposal(card("hibernation", { state: "off" }), await context("atlas"))).not.toBe("string");
   });
+  it("adds the Ultimate Performance plan only on a desktop, where the card names its cost", async () => {
+    expect(checkProposal(card("ultimatePlan", {}), await context("pebble"))).toMatch(/^Step 1: recipe: ultimatePlan isn't meant for .+ \(not for laptops\)/);
+    expect(typeof checkProposal(card("ultimatePlan", {}), await context("atlas"))).not.toBe("string");
+  });
   it("offers the battery percentage only on a laptop", async () => {
     expect(checkProposal(card("batteryPercent", { state: "shown" }), await context("atlas"))).toMatch(/\(only for laptops\)/);
     expect(typeof checkProposal(card("batteryPercent", { state: "shown" }), await context("comet"))).not.toBe("string");
