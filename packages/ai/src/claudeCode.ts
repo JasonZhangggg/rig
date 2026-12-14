@@ -3,7 +3,7 @@
 // own sign-in and keeps its own limits; Rig only reads what it writes.
 
 import {
-  AiUnavailable, addressProblem, readingProblem, type AiHost, type AiStatus, type ChatEvent, type ChatRequest, type ClaudeCodeHost,
+  AiUnavailable, readingProblem, type AiHost, type AiStatus, type ChatEvent, type ChatRequest, type ClaudeCodeHost,
   type ClaudeCodeRun, type Source,
 } from "@rig/core";
 import { SYSTEM, activityFor, answerSources, describePC, sourceKind, toMessages, type ChatContext, type ToolSession } from "./chat";
@@ -275,8 +275,9 @@ export function claudeCodeWay(host: AiHost, deps: AiDeps, runs: Map<string, RunT
         schema: { type: "object", properties: { found: { type: "boolean" }, url: { type: "string" }, title: { type: "string" } }, required: ["found"] },
       }, signal));
       if (r?.found !== true || typeof r.url !== "string" || r.url.length > 2048) return null;
+      // An address off the maker's site goes to Rig's server anyway, which refuses it and says why. Answering "none" here
+      // would keep the model as one with no manual, for everyone, for a week, when it was only a wrong address.
       const url = r.url.trim();
-      if (addressProblem(target.maker, url)) return null;
       return { url, title: clip(r.title, 160) || `${target.maker} ${target.model} user manual` };
     },
 
