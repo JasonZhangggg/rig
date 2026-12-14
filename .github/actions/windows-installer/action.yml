@@ -46,15 +46,13 @@ runs:
     - name: Build the helper
       shell: pwsh
       run: dotnet publish helper/RigHelper -c Release -o helper-out
-    - name: Helper self-test (reads parts, settings and sensors once)
+    # The self-test takes about five minutes and needs only the helper, so it runs while the app
+    # builds. Its result is checked before the install test, which it mustn't overlap.
+    - name: Start the helper self-test (reads parts, settings and sensors once)
       shell: pwsh
       run: |
-        $p = Start-Process helper-out/RigHelper.exe -ArgumentList "--selftest", "selftest.json" -Wait -PassThru
-        Get-Content selftest.json
-        if ($p.ExitCode -ne 0) { throw "Helper self-test failed" }
-    - uses: actions/upload-artifact@v4
-      if: always()
-      with: { name: helper-selftest, path: selftest.json, if-no-files-found: ignore, overwrite: true }
+        $run = '$p = Start-Process helper-out/RigHelper.exe -ArgumentList "--selftest", "selftest.json" -Wait -PassThru; Set-Content selftest.exit $p.ExitCode'
+        Start-Process pwsh -ArgumentList "-NoProfile", "-Command", $run -WorkingDirectory $PWD -WindowStyle Hidden
 
     - name: Put the helper where Tauri bundles it
       shell: pwsh
@@ -62,11 +60,7 @@ runs:
         New-Item -ItemType Directory -Force apps/desktop/src-tauri/binaries | Out-Null
         Copy-Item helper-out/RigHelper.exe apps/desktop/src-tauri/binaries/RigHelper-x86_64-pc-windows-msvc.exe
 
-    - uses: pnpm/action-setup@v4
-    - uses: actions/setup-node@v4
-      with: { node-version: 22, cache: pnpm }
-    - run: pnpm install --frozen-lockfile
-      shell: pwsh
+    - uses: ./.github/actions/node
     - uses: dtolnay/rust-toolchain@stable
     - uses: Swatinem/rust-cache@v2
       with:
@@ -132,6 +126,20 @@ runs:
         node tools/setup.mjs pack "${{ steps.find.outputs.installer }}" "$out"
         echo "setup=$out" >> "$GITHUB_OUTPUT"
 
+    - name: Helper self-test result
+      shell: pwsh
+      run: |
+        $deadline = (Get-Date).AddMinutes(20)
+        while (-not (Test-Path selftest.exit)) {
+          if ((Get-Date) -gt $deadline) { throw "The helper self-test was still running after 20 minutes" }
+          Start-Sleep -Seconds 5
+        }
+        Get-Content selftest.json -ErrorAction SilentlyContinue
+        if ((Get-Content selftest.exit).Trim() -ne "0") { throw "Helper self-test failed" }
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with: { name: helper-selftest, path: selftest.json, if-no-files-found: ignore, overwrite: true }
+
     - name: Install with Rig Setup, check PawnIO and the helper, then uninstall
       shell: pwsh
       env:
@@ -193,8 +201,8 @@ runs:
         Stop-Process -Id $busy.Id -Force -ErrorAction SilentlyContinue
         $busy.WaitForExit()
 
-        $p = Start-Process (Join-Path $dir "RigHelper.exe") -ArgumentList "--selftest", "installed-selftest.json" -Wait -PassThru
-        $driver = (Get-Content installed-selftest.json | ConvertFrom-Json).snapshot.driver
+        $p = Start-Process (Join-Path $dir "RigHelper.exe") -ArgumentList "--hello", "installed-hello.json" -Wait -PassThru
+        $driver = (Get-Content installed-hello.json | ConvertFrom-Json).driver
         "Helper sees PawnIO: installed=$($driver.installed) version=$($driver.version)"
         if (-not $driver.installed) { throw "The installed helper can't see PawnIO" }
         # Like Settings, Apps: the copy in Rig's folder hands over to one in the temp folder and exits.
