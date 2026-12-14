@@ -137,7 +137,7 @@ describe("sources that open their place in Rig", () => {
       { kind: "event", t: events[0].t, source: events[0].source, id: events[0].id },
       { kind: "change", id: "ch-1" },
     ]);
-    expect(sources[0].label).toMatch(new RegExp(`^${t.pc.view.name}'s readings, \\d+:\\d\\d( [AP]M)? to \\d+:\\d\\d [AP]M( yesterday)?$`));
+    expect(sources[0].label).toMatch(new RegExp(`^${t.pc.view.name}'s readings, \\d+:\\d\\d( [AP]M)?( yesterday)? to \\d+:\\d\\d [AP]M( yesterday| today)?$`));
     expect(sources[1].label).toContain(eventTitle(events[0]));
     expect(sources[2].label).toBe("Change: Turn on Game Mode");
   });

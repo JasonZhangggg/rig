@@ -94,7 +94,11 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
       </div>
     );
   } else if (job?.step === "notfound" || job?.step === "error") {
-    if (job.step === "notfound") line = `Rig couldn't find this manual on ${maker}'s site.`;
+    if (job.step === "notfound") {
+      line = `Rig couldn't find this manual on ${maker}'s site.`;
+      // Some makers' sites turn automatic readers away, older models above all. The person's browser still gets in.
+      aside = <p className="mn-note">Some makers' sites block automatic lookups. You can download it from {maker}'s support page for this model and add it here.</p>;
+    }
     else if (job.ai && block) aside = <AiNeeded block={block} what="find this manual" ask={`Use Rig to find the manual for my ${target.maker} ${target.model}.`} />;
     else aside = <p className="callout warn">{job.message}</p>;
     actions = (
