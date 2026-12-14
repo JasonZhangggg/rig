@@ -3,7 +3,7 @@
 // as the helper sees it.
 
 import { describe, expect, it } from "vitest";
-import { RECIPES, RECIPE_SETS, canonicalRecipe, recipeCaution, recipeMisfit, cardTier, setSteps, checkStep, commandHash, helperStep, recipeCommand, stepHash, stepsTitle, takesEffectWords, type Command, type RecipeStep } from "../src";
+import { RECIPES, RECIPE_SETS, canonicalRecipe, recipeCaution, recipeMisfit, cardTier, setSteps, checkStep, commandHash, helperStep, recipeCommand, recipeSetting, stepHash, stepsTitle, takesEffectWords, type Command, type RecipeStep } from "../src";
 import vectors from "../src/rules/vectors.json";
 
 const recipe = (id: string, params: Record<string, unknown>) => ({ kind: "recipe", id, params }) as RecipeStep;
@@ -127,6 +127,22 @@ describe("Rig's recipes", () => {
     expect(takesEffectWords(by("explorerOpensTo"))).toBe("Takes effect once you close File Explorer and open it again.");
     expect(takesEffectWords(by("fileExtensions"))).toBe("Takes effect after you sign out and back in.");
     expect(stepsTitle([recipe("fileExtensions", { state: "show" })])).toBe("Shows file extensions, like .txt, on file names in File Explorer");
+  });
+});
+
+describe("a recipe's one setting, now and after", () => {
+  it("says an unset policy leaves it to Edge's or Windows' own setting, so Now and After read as a real change", () => {
+    expect(recipeSetting(recipe("edgeStartupBoost", { state: "off" }), null)).toMatchObject({ name: "Edge startup boost", now: "Edge's own setting", after: "Off", turn: "off" });
+    expect(recipeSetting(recipe("edgeBackground", { state: "off" }), null)?.now).toBe("Edge's own setting");
+    expect(recipeSetting(recipe("widgets", { state: "off" }), null)?.now).toBe("Windows' own setting");
+    expect(recipeSetting(recipe("backgroundStoreApps", { state: "off" }), null)?.now).toBe("Windows' own setting");
+  });
+
+  it("names a set policy by its word, and leaves a missing plain registry value as Not set, since Rig doesn't know its default", () => {
+    expect(recipeSetting(recipe("widgets", { state: "off" }), "1")?.now).toBe("On");
+    expect(recipeSetting(recipe("edgeStartupBoost", { state: "off" }), "0")?.now).toBe("Off");
+    expect(recipeSetting(recipe("advertisingId", { state: "off" }), null)?.now).toBe("Not set");
+    expect(recipeSetting(recipe("widgets", { state: "off" }))?.now).toBeUndefined();
   });
 });
 

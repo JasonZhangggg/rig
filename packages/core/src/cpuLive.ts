@@ -1,5 +1,5 @@
 // The processor as it runs now, for its close-up: each core's load, and its clock and temperature where the chip reports
-// them per core, with the fastest clock now against the chip's top speed and a line on how the work is spread.
+// them per core, with the fastest clock now beside the chip's base speed and a line on how the work is spread.
 import type { Reading } from "./model";
 import { coreLoad, coresOf } from "./sensors";
 
@@ -20,8 +20,8 @@ export interface CpuLive {
   cores: CpuCoreNow[];
   /** The fastest core's clock now, MHz. */
   mhz?: number;
-  /** The chip's top speed, MHz, when known. */
-  topMhz?: number;
+  /** The chip's base (rated) speed, MHz, when known. Cores boost above it, so it is no ceiling. */
+  baseMhz?: number;
   /** A line on how the work is spread across the cores, when there's something worth saying. */
   spread?: string;
 }
@@ -32,7 +32,7 @@ const round = (v: number | null | undefined) => (v == null ? undefined : Math.ro
  * How the processor runs now, from its readings. One core far busier than the rest is how games and most apps run;
  * every core busy is long work like a video export. Anything in between needs no comment.
  */
-export function cpuLive(readings: readonly Reading[], opts: { topMhz?: number } = {}): CpuLive {
+export function cpuLive(readings: readonly Reading[], opts: { baseMhz?: number } = {}): CpuLive {
   const cores: CpuCoreNow[] = coresOf(readings).map((c) => {
     const load = coreLoad(c);
     const temp = round(c.temp?.value);
@@ -55,7 +55,7 @@ export function cpuLive(readings: readonly Reading[], opts: { topMhz?: number } 
   return {
     cores,
     ...(clocks.length ? { mhz: Math.max(...clocks) } : {}),
-    ...(opts.topMhz ? { topMhz: opts.topMhz } : {}),
+    ...(opts.baseMhz ? { baseMhz: opts.baseMhz } : {}),
     ...(spread ? { spread } : {}),
   };
 }

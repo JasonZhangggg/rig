@@ -62,7 +62,9 @@ const eventRules: EventRule[] = [
   { kind: "driver", source: /^display$/i, ids: [4101] },
   { kind: "driver", source: /^(nvlddmkm|amdkmdag|amdwddmg|atikmdag|igfx\w*|dxgkrnl)$/i },
   { kind: "hardware", source: /whea/i },
-  { kind: "disk", source: /^(disk|ntfs|volmgr|stornvme|storahci|nvme|volsnap|microsoft-windows-ntfs)$/i },
+  // Volume Shadow Copy keeps restore points; its events are about the space set aside for them, not a drive fault.
+  { kind: "other", source: /^volsnap$/i },
+  { kind: "disk", source: /^(disk|ntfs|volmgr|stornvme|storahci|nvme|microsoft-windows-ntfs)$/i },
   { kind: "power", source: /^microsoft-windows-kernel-general$/i, ids: [12, 13] },
   { kind: "change", source: /^microsoft-windows-windowsupdateclient$/i, ids: [19, 20] },
   { kind: "change", source: /^(microsoft-windows-)?userpnp$/i, ids: [20001, 20003] },
@@ -123,7 +125,9 @@ export function eventTitle(e: PCEvent): string {
       const c = describeChange(e);
       return c ? `Installed ${c.what}` : "Something was installed";
     }
-    default: return `${e.source} reported ${e.level === "warning" ? "a warning" : "an error"}`;
+    default:
+      if (/^volsnap$/i.test(e.source)) return e.id === 36 || e.id === 35 ? "Restore point space ran out" : "Windows reported a restore point problem";
+      return `${e.source} reported ${e.level === "warning" ? "a warning" : "an error"}`;
   }
 }
 

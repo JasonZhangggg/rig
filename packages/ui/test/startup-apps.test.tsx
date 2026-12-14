@@ -42,7 +42,8 @@ describe("Startup apps", () => {
     expect(dialog.getByRole("switch", { name: "OneDrive" }).getAttribute("aria-checked")).toBe("true");
     expect(dialog.getByText("Keeps your files backed up to OneDrive. Best left on")).toBeTruthy();
     expect(dialog.getAllByRole("switch")).toHaveLength(9);
-    expect(dialog.getByText(/Nothing changes until you approve the review/)).toBeTruthy();
+    // No line restating that the review comes first and Undo after: the buttons say it.
+    expect(dialog.queryByText(/Nothing changes until/)).toBeNull();
     // The one filled button reviews the five.
     expect((dialog.getByRole("button", { name: "Review 5 changes" }) as HTMLButtonElement).disabled).toBe(false);
   });

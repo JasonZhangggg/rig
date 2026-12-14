@@ -35,7 +35,7 @@ export const plugPinColor: Record<string, string> = { "+12V": soft.ochre, Ground
 /** Each output's opening, mm: long side along the bracket, short side across it. */
 const opening: Record<OutputKind, { w: number; h: number }> = { hdmi: { w: 14, h: 4.5 }, dp: { w: 16, h: 4.8 }, "usb-c": { w: 8.4, h: 2.6 }, dvi: { w: 37, h: 9 } };
 /** Each plug's housing on the card, mm, along the card and across it, and its pin pitch. */
-const housing: Record<PlugKind, { w: number; h: number; pitch: number }> = { "16-pin": { w: 21, h: 9.5, pitch: 3 }, "8-pin": { w: 20, h: 9.5, pitch: 4.2 }, "6-pin": { w: 15.5, h: 9.5, pitch: 4.2 } };
+const housing: Record<PlugKind, { w: number; h: number; pitch: number }> = { "16-pin": { w: 21, h: 9.5, pitch: 3 }, "12-pin": { w: 19, h: 7.5, pitch: 3 }, "8-pin": { w: 20, h: 9.5, pitch: 4.2 }, "6-pin": { w: 15.5, h: 9.5, pitch: 4.2 } };
 
 /** An output's outline in its own plane: x along the bracket, y across it, centered. */
 function outline(kind: OutputKind, inset = 0): THREE.Shape {
@@ -304,7 +304,7 @@ export function createGpuScene(container: HTMLElement, shape: GpuShape, p: GpuPo
     head.className = "po-head";
     head.innerHTML = `<span class="po-name"></span><span class="po-label"></span>`;
     head.children[0].textContent = plug.label.replace(/ power( \d)?$/, "$1").replace(/^(\d+-pin)/, "$1 plug");
-    head.children[1].textContent = plug.kind === "16-pin" ? "12V-2x6 power from the power supply" : "PCIe power from the power supply";
+    head.children[1].textContent = plug.kind === "16-pin" ? "12V-2x6 power from the power supply" : plug.kind === "12-pin" ? "Power from 8-pin PCIe cables, through the card's adapter" : "PCIe power from the power supply";
     const cols = po.rows[0].length;
     const grid = document.createElement("div");
     grid.className = `po-grid is-labeled${cols > 5 ? " is-wide" : ""}`;

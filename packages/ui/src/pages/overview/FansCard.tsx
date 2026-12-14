@@ -55,7 +55,18 @@ function Stat({ fan, dir, tone }: Headline) {
   );
 }
 
-const describe = (trend: FanTrend) => `Fastest fan every six hours over the last ${Math.round(trend.columns.length / 4)} days, up to ${whole.format(trend.scale ?? 0)} rpm.`;
+/**
+ * What the chart covers, by the readings it has: "last 4 days" only when they go back that far, else since the day they
+ * start, or today. A PC Rig has watched for an hour has an hour of readings, not four days.
+ */
+export function covered(trend: FanTrend, now = Date.now()): string {
+  const first = trend.columns.findIndex((c) => c.rpm != null);
+  if (first <= 0) return `last ${Math.round(trend.columns.length / 4)} days`;
+  const from = trend.columns[first].from;
+  return dayOf(from) === dayOf(now) ? "today" : `since ${longWeekday(from)}`;
+}
+
+const describe = (trend: FanTrend) => `Fastest fan every six hours ${covered(trend).replace(/^last/, "over the last")}, up to ${whole.format(trend.scale ?? 0)} rpm.`;
 const lit = (level: number | null, rpm: number | null) => (level == null || !rpm ? 0 : Math.max(1, Math.round(level * ROWS)));
 
 const SLICE_MS = 6 * 3_600_000;
@@ -237,7 +248,7 @@ export function FansCard({ fans, trend: full, style = "dots", days = 4, live = t
   const rings = style === "rings" && !compact;
   // While history loads the chart's room is kept, so the page doesn't grow under the reader when it arrives.
   const loading = !full && !rings && !compact;
-  const note = rings ? "Each fan against its top speed" : trend?.scale != null && !compact ? `Fastest fan every six hours, last ${days} days` : undefined;
+  const note = rings ? "Each fan against its top speed" : trend?.scale != null && !compact ? `Fastest fan every six hours, ${covered(trend)}` : undefined;
   const empty = <EmptyNote ghost={!!fans?.length}>{fans?.length ? "Rig is still learning how fast the fans run. Their week shows up here soon." : `This ${word} doesn't report fan speeds, so there's nothing to show here.`}</EmptyNote>;
   return (
     <section className={`f-pane bl-fans${compact ? " compact" : ""}`} aria-busy={loading || undefined}>

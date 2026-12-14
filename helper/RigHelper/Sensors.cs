@@ -17,9 +17,14 @@ public sealed class Sensors : IDisposable
     readonly Computer pc;
     readonly object gate = new();
 
-    /// storage: false leaves drives out, for the background recorder, so reading health data never wakes a sleeping hard drive.
-    public Sensors(bool storage = true)
+    readonly Predicate<IHardware>? keepDrive;
+
+    /// storage: false leaves drives out. keepDrive, when given, picks the drives that are read at all: the background
+    /// recorder keeps only SSDs, so reading never wakes a sleeping hard drive. LibreHardwareMonitor still asks each drive
+    /// what it is once, when the sensors open; the recorder opens drives only on a PC that has an SSD.
+    public Sensors(bool storage = true, Predicate<IHardware>? keepDrive = null)
     {
+        this.keepDrive = keepDrive;
         pc = new Computer
         {
             IsCpuEnabled = true, IsGpuEnabled = true, IsMemoryEnabled = true, IsMotherboardEnabled = true,
@@ -51,7 +56,8 @@ public sealed class Sensors : IDisposable
         var list = new List<SensorDto>();
         lock (gate)
         {
-            foreach (var h in pc.Hardware) Read(h, null, list);
+            foreach (var h in pc.Hardware)
+                if (h.HardwareType != HardwareType.Storage || keepDrive == null || keepDrive(h)) Read(h, null, list);
         }
         return list;
     }
@@ -126,8 +132,23 @@ public sealed class Sensors : IDisposable
 }
 
 /// The game in front, when there is one: a full-screen window that isn't the desktop, Windows' own screens or a browser.
+/// Anything run from the Windows folder (the screenshot overlay, the lock screen, Start, Settings) is Windows' own, never a game,
+/// so that rule covers what a list of names would miss. Core also drops a "game" that left the graphics card idle.
 static class Foreground
 {
+    static readonly string WindowsDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\') + "\\";
+
+    /// True when the process's program is under the Windows folder. False when Windows won't say, so a game is never lost to an error.
+    static bool IsWindowsOwn(System.Diagnostics.Process p)
+    {
+        try
+        {
+            string? file = p.MainModule?.FileName;
+            return WindowsDir.Length > 1 && file != null && file.StartsWith(WindowsDir, StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return false; }
+    }
+
     static readonly HashSet<string> NotGames = new(StringComparer.OrdinalIgnoreCase)
     {
         "explorer", "chrome", "msedge", "firefox", "brave", "opera", "vlc", "mpc-hc64", "applicationframehost", "rig", "powerpnt", "zoom", "teams", "ms-teams",
@@ -143,7 +164,7 @@ static class Foreground
             if (w == IntPtr.Zero || !Native.IsFullScreen(w)) return null;
             Native.GetWindowThreadProcessId(w, out uint pid);
             using var p = System.Diagnostics.Process.GetProcessById((int)pid);
-            if (NotGames.Contains(p.ProcessName)) return null;
+            if (NotGames.Contains(p.ProcessName) || IsWindowsOwn(p)) return null;
             string title = p.MainWindowTitle;
             return string.IsNullOrWhiteSpace(title) ? p.ProcessName : title;
         }

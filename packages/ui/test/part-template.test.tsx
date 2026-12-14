@@ -101,13 +101,13 @@ describe("The graphics card", () => {
     // One sentence carries the reading now, the load and the week's hottest; the bar under it marks the limit.
     expect(lede.textContent).toMatch(/^\d+°C now, (mostly resting|light work|busy|working flat out) at \d+% load\. Its hottest this week was 90°C, /);
     // Past its limit is said in words, not only by the figure's color.
-    expect(lede.textContent).toMatch(/, past the 88°C where it slows itself down\.$/);
+    expect(lede.textContent).toMatch(/, past the 90°C where it slows itself down\.$/);
     // No block of facts beside it repeating the limit, and no idle clock.
     expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
     // The small heat line names its cool end and the limit, and where it usually sits; the week's hottest is past the
     // limit, too close to its name to get one of its own.
     const names = [...document.querySelectorAll(".part-hl-ends > span")].map((n) => n.textContent);
-    expect(names).toEqual([expect.stringMatching(/^\d+°C$/), "88°C limit", "in games", "at rest"]);
+    expect(names).toEqual([expect.stringMatching(/^\d+°C$/), "90°C limit", "in games", "at rest"]);
     // The tabs come before the 3D view in the page, so they're in reach without scrolling past it.
     const tablist = screen.getByRole("tablist");
     const view = screen.getByRole("region", { name: "3D view" });
@@ -130,10 +130,12 @@ describe("The processor", () => {
   it("says its room in one line and reads temperature, load and fan once each", async () => {
     await openPart(/^Processor and cooler/);
     expect(screen.getByText(/^\d+° to spare (at its hottest|now)$/)).toBeTruthy();
-    // The temperature, load, speed and fan in one sentence, with no block of facts beside it.
-    expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^\d+°C now, .+ at \d+% load, running at [\d.]+ GHz with its fan at [\d,]+ rpm\./);
+    // The temperature, load and speed in one sentence, with no block of facts beside it. Atlas's board numbers its fans
+    // ("Fan #1"), and a number doesn't say which is the processor's, so the sentence gives it no fan.
+    expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^\d+°C now, .+ at \d+% load, running at [\d.]+ GHz\./);
+    expect(document.querySelector(".part-lede .lede")!.textContent).not.toMatch(/its fan/);
     expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
-    expect(screen.getAllByText(/ rpm$/)).toHaveLength(1);
+    expect(screen.queryAllByText(/ rpm$/)).toHaveLength(0);
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Heat", "Manual"]);
     expect(screen.queryByText(/3D shape from its size/)).toBeNull();
     // It opens as the graphics card's ports do: the part alone in 3D beside its specs as a table, a spec to a line.

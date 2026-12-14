@@ -5,8 +5,6 @@ import { StatusChip } from "../common";
 export interface FixCardProps {
   title: string;
   rows: DiffRow[];
-  /** How many fixes the card makes. */
-  count: number;
   status: Proposal["status"];
   /** Applied once, then undone: the old values are back. */
   undone?: boolean;
@@ -32,11 +30,11 @@ export function namesLine(names: string[]) {
 const focusLost = () => { const a = document.activeElement; return !a || a === document.body || a.tagName === "MAIN"; };
 
 /**
- * Rig's own fixes, in one line: what they'd do and what they touch. Review opens the sheet with the current and new
- * values, read from the PC, so the table is shown once, where it's approved. Once applied the title says what was done,
+ * Rig's own fixes, in one line: what they'd do and what they touch, with the buttons beside them. Review opens the sheet
+ * with the current and new values, read from the PC, so the table is shown once, where it's approved. Once applied the title says what was done,
  * with Undo beside it; once undone, or turned down, Review again opens the same sheet.
  */
-export function FixCard({ title, rows, count, status, undone, reviewing, onReview, onDecline, onUndo }: FixCardProps) {
+export function FixCard({ title, rows, status, undone, reviewing, onReview, onDecline, onUndo }: FixCardProps) {
   const [reading, setReading] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const what = namesLine(rows.map((r) => r[0]));
@@ -62,34 +60,35 @@ export function FixCard({ title, rows, count, status, undone, reviewing, onRevie
     setUndoing(true);
     void Promise.resolve(onUndo()).finally(() => setUndoing(false));
   };
-  const n = count === 1 ? "1 change" : `${count} changes`;
   const reviewBtn = (label: string, first?: boolean) => (
     <button ref={first ? toNext : undefined} className="btn primary sm" type="button" aria-disabled={reading || undefined} onClick={review}>{reading ? "Reading settings…" : label}</button>
   );
+  const said = state === "undone" ? "You undid this. The old values are back." : state === "declined" ? "Nothing here was changed." : null;
   return (
-    <div className="proposal">
-      <div className="proposal-head">
-        <h3>{state === "applied" ? title : state === "waiting" ? `${askTitle(title)}?` : askTitle(title)}</h3>
-        {state === "applied" ? <StatusChip status="applied" /> : state === "undone" ? <StatusChip status="undone" /> : state === "declined" ? <span className="chip quiet">Not now</span> : <span className="chip info">Waiting for you</span>}
-      </div>
-      {what && <p className="faint proposal-what">{what}</p>}
-      <div className="proposal-foot">
-        <span className="faint">
-          {state === "applied" ? `${n}, old values saved` : state === "undone" ? "You undid this. The old values are back." : state === "declined" ? "Nothing here was changed." : `${n}. Undo anytime.`}
-        </span>
-        {state === "applied" ? (
-          <>
-            {onUndo && <button ref={toNext} className="btn sm" type="button" aria-disabled={undoing || undefined} onClick={undo}>{undoing ? "Undoing…" : "Undo"}</button>}
-            <a ref={onUndo ? undefined : toNext} className="btn ghost sm" href="#changes">View in Changes</a>
-          </>
-        ) : state === "undone" ? reviewBtn("Review again", true) : state === "declined" ? (
-          <button ref={toNext} className="btn ghost sm" type="button" aria-disabled={reading || undefined} onClick={review}>{reading ? "Reading settings…" : "Review after all"}</button>
-        ) : (
-          <>
-            <button className="btn ghost sm" type="button" aria-disabled={reading || undefined} onClick={() => { if (!reading) onDecline(); }}>Not now</button>
-            {reviewBtn("Review", true)}
-          </>
-        )}
+    <div className="proposal fix-row">
+      <div className="cc-row-line">
+        <div className="cc-row-text">
+          <h3>
+            {state === "applied" ? title : state === "waiting" ? `${askTitle(title)}?` : askTitle(title)}
+            {state === "applied" ? <StatusChip status="applied" /> : state === "undone" ? <StatusChip status="undone" /> : state === "declined" && <span className="chip quiet">Not now</span>}
+          </h3>
+          {(what || said) && <p className="cc-row-sub">{what && <span className="cc-row-change">{what}</span>}{said && <span>{said}</span>}</p>}
+        </div>
+        <div className="cc-row-acts">
+          {state === "applied" ? (
+            <>
+              {onUndo && <button ref={toNext} className="btn sm" type="button" aria-disabled={undoing || undefined} onClick={undo}>{undoing ? "Undoing…" : "Undo"}</button>}
+              <a ref={onUndo ? undefined : toNext} className="btn ghost sm" href="#changes">View in Changes</a>
+            </>
+          ) : state === "undone" ? reviewBtn("Review again", true) : state === "declined" ? (
+            <button ref={toNext} className="btn ghost sm" type="button" aria-disabled={reading || undefined} onClick={review}>{reading ? "Reading settings…" : "Review after all"}</button>
+          ) : (
+            <>
+              <button className="btn ghost sm" type="button" aria-disabled={reading || undefined} onClick={() => { if (!reading) onDecline(); }}>Not now</button>
+              {reviewBtn("Review", true)}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

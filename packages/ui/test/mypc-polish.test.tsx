@@ -202,3 +202,38 @@ describe("The heat line under a part's sentence", () => {
     expect(ruled("pages/pc.css", ".part-hl.is-off", "height")).toBeUndefined();
   });
 });
+
+describe("Renaming the PC", () => {
+  it("can be pressed: Customize sits above the tab row, which is drawn after it", () => {
+    // The tab row is positioned and comes after Customize (order: 1), so without a z-index it covers the button.
+    expect(ruled("pages/pc.css", ".pc-head .pc-views", "order")).toBe("1");
+    expect(Number(ruled("pages/pc.css", ".pc-head > .pc-customize", "z-index"))).toBeGreaterThan(0);
+  });
+
+  it("renames it from the pencil beside its name: Enter saves, Escape puts the name back", async () => {
+    location.hash = "pc";
+    const client = new DemoClient();
+    const rename = vi.spyOn(client, "rename");
+    render(<RigApp client={client} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Rename Atlas" }, { timeout: 10000 }));
+    const field = screen.getByRole("textbox", { name: "Name of this PC" });
+    fireEvent.change(field, { target: { value: "Nope" } });
+    fireEvent.keyDown(field, { key: "Escape" });
+    fireEvent.blur(field);
+    expect(rename).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { level: 1, name: "Atlas" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Rename Atlas" }));
+    const again = screen.getByRole("textbox", { name: "Name of this PC" });
+    fireEvent.change(again, { target: { value: "Desk rig" } });
+    fireEvent.keyDown(again, { key: "Enter" });
+    fireEvent.blur(again);
+    expect(rename).toHaveBeenCalledWith(expect.any(String), { name: "Desk rig" });
+  });
+});
+
+describe("The rename pencil", () => {
+  it("is a square button whose padding can't squeeze the pencil", () => {
+    expect(ruled("pages/pc.css", ".pc-title > .btn.pc-rename", "padding")).toBe("0");
+    expect(ruled("pages/pc.css", ".pc-rename svg", "width")).toBe("18px");
+  });
+});

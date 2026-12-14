@@ -1,6 +1,7 @@
 // Every fan as it spins now, for the Cooling close-up: its speed and the header it's on where the
 // board names it, and how the fans answer the processor's heat over the last day.
 import { fanHeader } from "./boardUsage";
+import { dutyOf } from "./fanRole";
 import type { BoardItem } from "./build";
 import type { HistoryPoint, Reading } from "./model";
 
@@ -12,13 +13,17 @@ export interface FanNow {
   /** On the graphics card, which runs its own fans. */
   card: boolean;
   rpm: number;
+  /** The duty the board or card sets it to, in percent, when a control reading sits beside it. */
+  duty?: number;
 }
 
 const rpmOf = (r: Reading) => Math.max(0, Math.round(r.value ?? 0));
 
 /** The fans in the order a person would count them: the board's fans by number, then the card's. */
 export function fansNow(readings: readonly Reading[], headers: readonly BoardItem[] = []): FanNow[] {
-  const fans = readings.filter((r) => r.type === "fan" && r.value != null);
+  // An input that has never turned (its highest reading is 0) has no fan on it. A fan that stops at rest has turned.
+  const fans = readings.filter((r) => r.type === "fan" && r.value != null && !(r.max != null && r.max <= 0 && r.value <= 0));
+  const controls = readings.filter((r) => r.type === "control");
   // The card's fans are filed under it. A name says so only for a fan whose part isn't known to be the board's.
   const card = fans.filter((r) => r.part === "gpu" || (r.part !== "fans" && /\bgpu\b/i.test(r.name)));
   const free = [...headers];
@@ -29,7 +34,8 @@ export function fansNow(readings: readonly Reading[], headers: readonly BoardIte
     if (h) free.splice(free.indexOf(h), 1);
     const label = onCard ? (card.length > 1 ? `Graphics ${card.indexOf(r) + 1}` : "Graphics")
       : r.name.replace(/^Fan #?(\d+)$/i, "Fan $1").replace(/^CPU Fan$/i, "CPU fan");
-    return { label, ...(h ? { header: h.name } : {}), card: onCard, rpm: rpmOf(r) };
+    const duty = dutyOf(r, controls.filter((c) => c.part === r.part));
+    return { label, ...(h ? { header: h.name } : {}), card: onCard, rpm: rpmOf(r), ...(duty != null ? { duty } : {}) };
   });
   return [...out.filter((f) => !f.card), ...out.filter((f) => f.card)];
 }

@@ -50,6 +50,16 @@ describe("where a new part goes on the board", () => {
     expect(p?.items.every((id) => tomahawk.items.find((i) => i.id === id)?.kind === "sata")).toBe(true);
   });
 
+  it("points to SATA when the M.2 slots are full and a SATA drive shows the board has ports its layout doesn't draw", () => {
+    const nvme = (n: number) => ({ model: `Drive ${n}`, media: "nvme" as const, sizeGb: 1000 });
+    const f = facts({ drives: [nvme(1), nvme(2), nvme(3), { model: "CT500MX500SSD1", media: "ssd", sizeGb: 500 }] });
+    const bare = withDriveSlots({ ...tomahawk, items: tomahawk.items.filter((i) => i.kind !== "sata") }, f.drives);
+    const p = planUpgrade(bare, boardUsage(bare, f), "storage");
+    expect(p?.title).toBe("Every M.2 slot is in use");
+    expect(p?.says).toBe("A 2.5-inch SATA SSD is the way to add a drive. This PC already has a SATA drive, so the board has SATA ports. It needs a SATA cable to the board and a power cable from the power supply.");
+    expect(p?.says).not.toMatch(/adapter card/);
+  });
+
   it("keeps a new graphics card in the top slot", () => {
     expect(plan("graphics")?.title).toBe("Swap the card in PCI_E1");
     expect(plan("graphics")?.says).toBe("A new card goes in the same slot, PCIe 4.0 x16, from the processor. Check your power supply has the watts and plugs the new card asks for.");

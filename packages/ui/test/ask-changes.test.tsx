@@ -39,6 +39,8 @@ describe("A fix card in Ask", { timeout: 20000 }, () => {
     expect(within(card).getByText("Steam, Discord, Spotify, Epic Games Launcher and Adobe Creative Cloud")).toBeTruthy();
     fireEvent.click(within(card).getByRole("button", { name: "Review" }));
     expect(within(await sheet()).getByRole("button", { name: "Apply 5 changes" })).toBeTruthy();
+    // The sheet shows the values now and after and its buttons, with no line restating that Undo exists.
+    expect(within(await sheet()).queryByText(/Rig saves the current values first/)).toBeNull();
   });
 
   it("keeps Review focusable while Rig reads, and hands focus back to it when the sheet is closed", async () => {
@@ -59,7 +61,7 @@ describe("A fix card in Ask", { timeout: 20000 }, () => {
     fireEvent.click(within(await sheet()).getByRole("button", { name: "Apply 5 changes" }));
     const undo = await within(card).findByRole("button", { name: "Undo" }, { timeout: 3000 });
     expect(within(card).getByText("Applied")).toBeTruthy();
-    expect(within(card).getByText("5 changes, old values saved")).toBeTruthy();
+    expect(within(card).queryByText(/old values saved/)).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(undo));
 
     fireEvent.click(undo);
@@ -262,7 +264,7 @@ describe("Changes after an undo", { timeout: 20000 }, () => {
     fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
     const undo = await screen.findByRole("button", { name: "Undo: Set LG 27GP850 to 165 Hz" }, { timeout: 3000 });
     const entry = () => screen.getByRole("button", { name: /^(Undo|Redo): Set LG 27GP850/ }).closest("li") as HTMLElement;
-    expect(within(entry()).getByText("By you. Old values saved, so you can undo this any time.")).toBeTruthy();
+    expect(within(entry()).getByText("By you.")).toBeTruthy();
     const cells = () => [...entry().querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => `${td.className}:${td.textContent}`));
     const applied = cells();
     expect(applied[0]).toEqual([expect.any(String), "before:60 Hz", "arrow:→", "after:165 Hz"]);

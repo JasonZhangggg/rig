@@ -19,7 +19,9 @@ export interface MatOpts {
   emap?: boolean;
   /** A printed or cut-out shape: the map's alpha decides what shows. */
   cutout?: boolean;
-  side?: THREE.Side; clearcoat?: number; glass?: boolean; envI?: number;
+  side?: THREE.Side; glass?: boolean;
+  /** How much of the room the part reflects, at most MATTE.env. */
+  envI?: number;
 }
 export type MakeMat = (color: THREE.ColorRepresentation, o?: MatOpts) => THREE.Material;
 
@@ -31,21 +33,31 @@ export interface Kit {
   accent: string;
 }
 
-/** Physically based material for the "real" finish and the board view. */
+/**
+ * How much of the room every 3D view's parts reflect. Rig draws parts matte, like a product shot on a soft white
+ * stage: a part's own finish (metal, rough) still tells metal from plastic, but no face turns into a white mirror of the
+ * room. Glass keeps its smooth surface and takes the same small share of the room.
+ */
+export const MATTE = { env: 0.45, minRough: 0.5, metal: 0.75 };
+/** A part's finish as drawn: rougher and a little less metallic than asked, so nothing reads as glossy. */
+export const matteRough = (rough: number) => MATTE.minRough + (1 - MATTE.minRough) * rough;
+
+/** Physically based material for the "real" finish and the board view, drawn matte (MATTE). */
 export function realMaterial(color: THREE.ColorRepresentation, o: MatOpts = {}): THREE.MeshStandardMaterial {
   const op = o.op ?? 1;
-  const phys = o.clearcoat !== undefined || o.glass;
-  const m = phys ? new THREE.MeshPhysicalMaterial() : new THREE.MeshStandardMaterial();
+  const m = o.glass ? new THREE.MeshPhysicalMaterial() : new THREE.MeshStandardMaterial();
   m.color.set(color);
-  m.metalness = o.metal ?? 0;
-  m.roughness = o.rough ?? 0.6;
+  m.metalness = (o.metal ?? 0) * MATTE.metal;
+  m.roughness = matteRough(o.rough ?? 0.6);
+  m.envMapIntensity = MATTE.env;
   m.opacity = op;
   m.transparent = op < 1 || !!o.cutout;
   m.depthWrite = op >= 0.5 && !o.cutout;
   m.side = o.side ?? THREE.FrontSide;
   if (o.map) m.map = o.map;
-  // Hashed alpha keeps fine mesh and vents see-through at any distance, where a hard cut turns them solid
-  if (o.alphaMap) { m.alphaMap = o.alphaMap; m.alphaHash = true; m.transparent = false; m.depthWrite = true; }
+  // Fine mesh and vents blend their holes in: up close each hole shows, and further away the alpha map's smaller copies
+  // (mipmaps) average them into an even see-through sheet. A hashed or hard cut drew far-off mesh as noisy dots.
+  if (o.alphaMap) { m.alphaMap = o.alphaMap; m.transparent = true; m.depthWrite = false; m.alphaTest = 0.002; m.userData.blend = true; }
   if (o.roughMap) m.roughnessMap = o.roughMap;
   if (o.bump) { m.bumpMap = o.bump; m.bumpScale = o.bumpScale ?? 1; }
   if (o.emissive) {
@@ -54,11 +66,9 @@ export function realMaterial(color: THREE.ColorRepresentation, o: MatOpts = {}):
     if (o.emap && o.map) m.emissiveMap = o.map;
   }
   if (o.cutout) { m.alphaTest = 0.04; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; m.userData.cutout = true; }
-  if (m instanceof THREE.MeshPhysicalMaterial) {
-    if (o.clearcoat) { m.clearcoat = o.clearcoat; m.clearcoatRoughness = 0.08; }
-    if (o.glass) { m.roughness = 0.03; m.metalness = 0; m.envMapIntensity = 1.6; }
-  }
-  if (o.envI !== undefined) m.envMapIntensity = o.envI;
+  // Glass stays smooth, so it still reads as glass, but takes no more of the room than anything else.
+  if (o.glass) { m.roughness = 0.08; m.metalness = 0; }
+  if (o.envI !== undefined) m.envMapIntensity = Math.min(o.envI, MATTE.env);
   return m;
 }
 
@@ -792,17 +802,57 @@ function lf3Pump(kit: Kit) {
     fit.position.set(0.3 + dx, 0.4, 0.3);
     g.add(fit);
   }
-  return g;
+  return { head: g, hoses: [-0.12, 0.12].map((dx) => new THREE.Vector3(0.3 + dx, 0.48, 0.3)) };
+}
+
+/**
+ * A liquid cooler's pump block, in the board frame on the socket: a square foot on the cold plate under a round cap,
+ * a ring around the cap lit in the PC's light, and two hose fittings on the side toward the top of the case.
+ */
+function pumpBlock(kit: Kit, c: CoolerShape) {
+  const g = new THREE.Group();
+  const body = kit.M(c.color, { rough: 0.5, metal: 0.15 });
+  g.add(rbox(0.66, 0.66, 0.1, kit.M("#b9bcc0", { metal: 0.9, rough: 0.35 }), 0, 0, 0.05, 0.02));
+  g.add(rbox(0.62, 0.62, 0.12, body, 0, 0, 0.16, 0.05));
+  const cyl = (r: number, h: number, z: number, mat: THREE.Material, seg = 48) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), mat);
+    m.rotation.x = Math.PI / 2;
+    m.position.z = z;
+    return m;
+  };
+  g.add(cyl(0.3, 0.24, 0.34, body));
+  g.add(cyl(0.255, 0.02, 0.465, kit.M("#0e0f11", { rough: 0.35, metal: 0.2 })));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.275, 0.016, 10, 72), kit.M(kit.accent, { emissive: kit.accent, ei: 1.4, rough: 0.3 }));
+  ring.position.z = 0.462;
+  g.add(ring);
+  // A small lit mark in the middle of the cap
+  g.add(cyl(0.06, 0.012, 0.478, kit.M(kit.accent, { emissive: kit.accent, ei: 1.2, rough: 0.3 }), 24));
+  const hoses: THREE.Vector3[] = [];
+  for (const dx of [-0.11, 0.11]) {
+    const fit = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.12, 18), kit.M("#111214", { rough: 0.5 }));
+    fit.position.set(dx, 0.32, 0.3);
+    g.add(fit);
+    hoses.push(new THREE.Vector3(dx, 0.38, 0.3));
+  }
+  return { head: g, hoses };
+}
+
+/** A radiator's fans and size: fans across its length (140 mm fans on a 140, 280 or 420), its length, width and thickness. */
+export function radiatorSize(c: Pick<CoolerShape, "radiator">) {
+  const mmLong = c.radiator ?? 360;
+  const fan = mmLong % 140 === 0 && mmLong % 120 !== 0 ? 1.4 : 1.2;
+  const n = Math.max(1, Math.round(mmLong / 100 / fan));
+  return { n, fan, len: n * fan + 0.38, wid: fan, th: 0.3 };
 }
 
 /**
  * A radiator with its fans, in the board frame, lying flat under the top panel: X along its length,
  * Y its thickness (fans underneath blowing up), Z across. Centered on its own middle.
  */
-export function makeRadiator(kit: Kit, c: CoolerShape) {
+export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   const g = new THREE.Group();
-  const n = (c.radiator ?? 360) / 120;
-  const len = n * 1.2 + 0.38, wid = 1.2, th = 0.38;
+  const { n, fan, len, wid, th } = radiatorSize(c);
+  const arctic = c.look === "lf3";
   const finTex = canvasTex("rad-fins", 64, 64, (ctx) => {
     ctx.fillStyle = "#121315"; ctx.fillRect(0, 0, 64, 64);
     ctx.strokeStyle = "#3a3c40"; ctx.lineWidth = 2;
@@ -814,19 +864,37 @@ export function makeRadiator(kit: Kit, c: CoolerShape) {
   const tank = kit.M(c.color, { rough: 0.5, metal: 0.2 });
   g.add(span(-len / 2, -len / 2 + 0.2, 0, th, -wid / 2 - 0.02, wid / 2 + 0.02, tank, 0.02));
   g.add(span(len / 2 - 0.2, len / 2, 0, th, -wid / 2 - 0.02, wid / 2 + 0.02, tank, 0.02));
-  const name = decal(kit, "ARCTIC", 0.08, { color: "#cfd2d6", weight: 700, spacing: 0.18 });
-  name.rotation.x = -Math.PI / 2;
-  name.position.set(-len / 2 + 0.1, th + 0.001, 0);
-  name.rotation.z = Math.PI / 2;
-  g.add(name);
-  const fanLook: FanLook = { blades: 5, blade: "#151618", frame: "#151618", hub: "#151618", sticker: { text: "ARCTIC", bg: "#151618", color: "#cfd2d6" }, sweep: -0.6, fill: 0.92 };
+  if (arctic) {
+    const name = decal(kit, "ARCTIC", 0.08, { color: "#cfd2d6", weight: 700, spacing: 0.18 });
+    name.rotation.x = -Math.PI / 2;
+    name.position.set(-len / 2 + 0.1, th + 0.001, 0);
+    name.rotation.z = Math.PI / 2;
+    g.add(name);
+  }
+  // The hoses come in at the end tank's fittings, at -len/2.
+  const fitMat = kit.M("#111214", { rough: 0.5 });
+  for (const dz of [-0.19, 0.19]) {
+    const fit = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.12, 18), fitMat);
+    fit.rotation.z = Math.PI / 2;
+    fit.position.set(-len / 2 + 0.02, th * 0.55, dz);
+    g.add(fit);
+  }
+  const fanLook: FanLook = arctic
+    ? { blades: 5, blade: "#151618", frame: "#151618", hub: "#151618", sticker: { text: "ARCTIC", bg: "#151618", color: "#cfd2d6" }, sweep: -0.6, fill: 0.92 }
+    : fallbackFan ?? { blades: 7, blade: "#18191b", frame: "#18191b", hub: "#18191b", sweep: -0.6, fill: 0.84 };
   for (let i = 0; i < n; i++) {
-    const f = makeFan(kit, 1.2, 0.25, fanLook);
+    const f = makeFan(kit, fan, 0.25, { ...fanLook, w: fan, h: fan });
     f.rotation.x = Math.PI / 2;
-    f.position.set((i - (n - 1) / 2) * 1.22, -0.125, 0);
+    f.position.set((i - (n - 1) / 2) * (fan + 0.01), -0.125, 0);
     g.add(f);
   }
   return g;
+}
+
+/** Where a radiator's hoses come in, in its own frame: the fittings on its end tank. */
+export function radiatorHoseEnds(c: Pick<CoolerShape, "radiator">) {
+  const { len, th } = radiatorSize(c);
+  return [-0.19, 0.19].map((dz) => new THREE.Vector3(-len / 2 - 0.04, th * 0.55, dz));
 }
 
 /** AMD Wraith Prism: a round shroud with a lit ring over a round heatsink. */
@@ -850,12 +918,19 @@ function wraith(kit: Kit, h: number) {
   return g;
 }
 
-export interface CoolerParts { head: THREE.Group; radiator?: THREE.Group }
+/**
+ * head sits on the socket. A liquid cooler also has its radiator, with its fans, for the view to mount where the case
+ * has room, and hoses: where the hoses leave the pump, in the head's frame.
+ */
+export interface CoolerParts { head: THREE.Group; radiator?: THREE.Group; hoses?: THREE.Vector3[] }
 
 /** The processor cooler in the board frame, centered on the socket at the board's surface. */
 export function makeCooler(kit: Kit, c: CoolerShape, fallbackFan: FanLook): CoolerParts {
   const h = mm(c.height);
-  if (c.kind === "aio") return { head: lf3Pump(kit), radiator: makeRadiator(kit, c) };
+  if (c.kind === "aio") {
+    const pump = c.look === "lf3" ? lf3Pump(kit) : pumpBlock(kit, c);
+    return { ...pump, radiator: makeRadiator(kit, c, fallbackFan) };
+  }
   if (c.kind === "low-profile") return { head: wraith(kit, h) };
   if (c.look === "nh-d15") {
     return { head: towerCooler(kit, {

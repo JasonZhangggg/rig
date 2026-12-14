@@ -63,8 +63,7 @@ export function ReviewSheet() {
           <p className="muted">{r.body}</p>
         </div>
         <div className="diff-wrap"><DiffTable rows={r.rows} /></div>
-        {r.error ? <div className="callout warn" role="alert">{r.error}</div>
-          : <p className="note faint" style={{ fontSize: 12.5 }}>Rig saves the current values first, so you can undo this.</p>}
+        {r.error && <div className="callout warn" role="alert">{r.error}</div>}
         <div className="sheet-foot">
           <button className="btn ghost" type="button" aria-disabled={r.busy} onClick={() => { if (!r.busy) set({ review: null }); }} autoFocus>Cancel</button>
           <button className="btn primary" type="button" aria-disabled={r.busy} onClick={() => { if (!r.busy) confirmReview(); }}>{r.busy ? "Applying…" : r.cta}</button>

@@ -44,7 +44,6 @@ export function Tune() {
         <Kept kept={kept} gb={memoryGb} />
         <Trying trying={trying} name={name} />
         {plans.length > 0 && <PowerPlans plans={plans} tower={pc.kind !== "laptop"} />}
-        <p className="tn-foot muted">You see every change first, say yes, and can undo it.</p>
       </div>
     </div>
   );
@@ -103,9 +102,9 @@ function Trying({ trying, name }: { trying: TryTune[]; name: string }) {
       <div className="card-head"><h2 id="tn-try-h">Worth trying</h2></div>
       <Rows>
         {trying.map((t) => <Row key={t.tool} name={t.title} title={t.title} meta={meta(t)} action={action(t)} />)}
-        <Row name="slow or loud" title={`Why is ${name} slow or loud?`} meta="Checks the readings and the busiest apps now. Changes nothing."
+        <Row name="slow or loud" title={`Why is ${name} slow or loud?`} meta="Checks the readings and the busiest apps now."
           action={<button className="btn sm" type="button" onClick={() => set({ slowLoud: true })}>Check now</button>} />
-        <Row name="internet" title={netCheckQuestion(word)} meta="Checks the connection, your router and the internet. Changes nothing."
+        <Row name="internet" title={netCheckQuestion(word)} meta="Checks the connection, your router and the internet."
           action={<button className="btn sm" type="button" onClick={() => set({ netCheck: true })}>Check now</button>} />
       </Rows>
       {open && <SetCards steps={open} label="Stop background apps" why="You chose to stop apps running in the background." titleOf={(s) => `${recipeOf(s.id)!.title} off`} onClose={() => setOpen(null)} />}

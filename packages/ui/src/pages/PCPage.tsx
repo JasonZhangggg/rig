@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit } from "@rig/core";
 import { StageSlot, getStage, hoverPart, useStageHover, useWheelScrollsPage } from "../components/Stage";
+import { TypicalParts } from "../components/TypicalParts";
 import { useApp, useTemp, useTempText, useTempUnit } from "../state";
 import { replaceHash } from "../nav";
 import { ManualsTab } from "../manuals/ManualsTab";
@@ -82,7 +83,7 @@ export function PCPage() {
     <LitPart />
     <div className="page pc-page">
       <div className="page-head pc-head has-tabs">
-        <div><h1>{pc.name}</h1><p className="sub">{sub}</p></div>
+        <div><PcTitle /><p className="sub">{sub}</p></div>
         {/* The tabs come before Customize for the keyboard, as they're read; the CSS puts Customize at the tab row's right end. */}
         <nav className="lg-views pc-views" aria-label={`My ${machineWord(pc.kind)}`}>
           {pcViews.map(([r, label]) => <a key={r} href={`#${r}`} aria-current={view === r ? "page" : undefined}>{label}</a>)}
@@ -99,6 +100,7 @@ export function PCPage() {
       <div className="pc-view" ref={viewRef}>
         <section className={`stage-card${ui.exploded ? " is-exploded" : ""}`} aria-label="3D view" ref={stageRef}>
           <StageSlot id="pc-stage" />
+          <TypicalParts />
           <StageMarks issues={issues} heat={false} onOpen={openIssue} onDone={markDone} />
           <div className="stage-tools" role="toolbar" aria-label="View">
             <button className="btn ghost sm" type="button" aria-pressed={ui.exploded} onClick={() => set({ exploded: !ui.exploded })}><ExplodeIcon />Exploded view</button>
@@ -151,6 +153,43 @@ function useFitStage(view: RefObject<HTMLDivElement | null>, page: string) {
     wide.addEventListener("change", fit);
     return () => { ro.disconnect(); window.removeEventListener("resize", fit); wide.removeEventListener("change", fit); };
   }, [view, page]);
+}
+
+/** The PC's name as the page's title, with a pencil beside it that turns the title into a field to rename it in place.
+ *  Enter or leaving the field saves; Escape puts the name back. */
+function PcTitle() {
+  const { pc, client, toast } = useApp();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(pc.name);
+  const pencil = useRef<HTMLButtonElement>(null);
+  const cancelled = useRef(false);
+  const start = () => { setName(pc.name); cancelled.current = false; setEditing(true); };
+  const finish = () => {
+    setEditing(false);
+    const n = name.trim();
+    if (!cancelled.current && n && n !== pc.name) client.rename(pc.id, { name: n }).catch(() => toast("Couldn't save that. Try again."));
+    requestAnimationFrame(() => pencil.current?.focus());
+  };
+  return (
+    <div className="pc-title">
+      {editing ? (
+        <h1><input className="pc-title-input" aria-label={`Name of this ${machineWord(pc.kind)}`} autoFocus value={name} maxLength={24}
+          onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} onBlur={finish}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+            // Escape puts the name back and closes the field, and nothing else on the page.
+            if (e.key === "Escape") { e.preventDefault(); cancelled.current = true; (e.target as HTMLInputElement).blur(); }
+          }} /></h1>
+      ) : (
+        <>
+          <h1>{pc.name}</h1>
+          <button ref={pencil} type="button" className="btn ghost sm pc-rename" aria-label={`Rename ${pc.name}`} title="Rename" onClick={start}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 2.6l2.8 2.8M2.5 13.5l.7-3.2 7.9-7.9a1.4 1.4 0 0 1 2 0l.5.5a1.4 1.4 0 0 1 0 2l-7.9 7.9z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg>
+          </button>
+        </>
+      )}
+    </div>
+  );
 }
 
 /** Each accent by the name people call it, for a screen reader. */

@@ -55,6 +55,17 @@ describe("recorded, memory", () => {
   });
 });
 
+describe("recorded, drives", () => {
+  it("files each SSD's logged temperature under Storage, named by its drive when there are two", () => {
+    const ref = (id: string, hwName: string): SensorRef => ({ id, hw: "storage", hwName, type: "temperature", name: "Temperature" });
+    const r = recorded({ sensors: [ref("/nvme/0/temperature/0", "0X331111900329A0SEA000050000001T00025000"), ref("/ssd/1/temperature/0", "CT500MX500SSD1")], samples: [{ t: 1, all: [42, 34] }] });
+    const storage = r.parts.find((p) => p.id === "ssd")!;
+    expect(storage.name).toBe("Storage");
+    expect(storage.sensors.map((i) => r.sensors[i].name)).toEqual(["Drive Temperature", "CT500MX500SSD1 Temperature"]);
+    expect(r.points[0].v[storage.lead]).toBe(42);
+  });
+});
+
 describe("liveRecorded", () => {
   const reading = (id: string, part: string, value: number) => ({ id, part, type: "temperature", name: id, value }) as Reading;
   const samples: LiveSample[] = [{ t: 1, vals: { a: 40, b: 50, c: 60 } }, { t: 2, vals: { a: 41, b: 51, c: 61 } }];

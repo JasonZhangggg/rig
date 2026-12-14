@@ -51,12 +51,25 @@ export interface CoolerShape {
   /** Height off the board for an air cooler, mm. */
   height: number;
   fanMm: 120 | 140;
-  /** Radiator length for a liquid cooler, mm (240, 280, 360). */
-  radiator?: 240 | 280 | 360;
+  /** Radiator length for a liquid cooler, mm: 120 mm fans for 120, 240 and 360, 140 mm fans for 140, 280 and 420. */
+  radiator?: RadiatorMm;
   /** Fins or pump, and the fans' own color when it isn't the theme's. */
   color: string; fanColor?: string;
   /** The drawn design ("nh-d15", "pa120", "lf3", "wraith"); missing: a plain cooler of its kind. */
   look?: string;
+}
+
+export type RadiatorMm = 120 | 140 | 240 | 280 | 360 | 420;
+
+/**
+ * What Windows can see of the processor cooler. A liquid cooler with its own USB controller (NZXT Kraken, Corsair's
+ * H-series and others LibreHardwareMonitor reads) names itself and reports its pump; most coolers report nothing.
+ */
+export interface CoolerSeen {
+  /** The cooler's name as its controller gives it ("NZXT Kraken X63"). */
+  name?: string;
+  /** It reports a pump or a coolant temperature, so it's a liquid cooler whatever its name says. */
+  liquid?: boolean;
 }
 
 export interface MemoryShape {
@@ -163,6 +176,8 @@ export interface BuildInput {
   /** The board's layout read from its manual (boardLayout.ts), used when Rig has no record of its own for it. */
   boardLayout?: Omit<BoardShape, "source">;
   memory?: { slotsTotal?: number; modules: { partNumber?: string; manufacturer?: string; slot?: string }[] };
+  /** What Windows can see of the processor cooler (coolerSeen). */
+  cooler?: CoolerSeen;
   /** The models the person chose in Rig. gpu is a card id from gpus or cardModels, or "unsure:<chip>" when they said they don't know. */
   picks?: Picks;
 }
@@ -249,7 +264,8 @@ function typicalItems(form: BoardShape["form"], maker?: string): BoardItem[] {
   ];
   if (form !== "itx") {
     items.push(
-      { id: "m2-1", name: "M2_1", label: "M.2 slot (processor)", kind: "m2", u: 48, v: 132, w: 80, h: 22 },
+      // Whether it's wired to the processor or the chipset differs from board to board, so a typical board doesn't say.
+      { id: "m2-1", name: "M2_1", label: "M.2 slot", kind: "m2", u: 48, v: 132, w: 80, h: 22 },
       { id: "chipset", name: "", label: "Chipset heatsink", kind: "chipset", u: 168, v: 196, w: 45, h: 45 },
       // The front headers sit along the bottom edge on nearly every board: audio at the rear, USB 2 in the middle,
       // the front panel at the front, and the 19-pin USB 3 header on the front edge where its cable reaches.
@@ -342,6 +358,26 @@ export const cardModels: Record<string, CardModel> = Object.fromEntries(([
   ...(second ? { power: ["8-pin", second === 6 ? "6-pin" : "8-pin"] as PlugKind[], from: from.startsWith("From ") ? from : fromSpec(from) } : {}),
 }]));
 
+/** The PCI vendor id of each graphics chip's maker, by the brand in the chip's name. */
+const chipVendor: Record<string, string> = { RTX: "10de", GTX: "10de", RX: "1002", Arc: "8086" };
+
+/**
+ * The chip maker's own board: a card whose PCI subsystem vendor is the maker of its chip (10DE on an NVIDIA chip, 1002 on
+ * an AMD one) is built by that maker, as NVIDIA's Founders Edition and AMD's own cards are; partners' cards carry their
+ * own id. NVIDIA's own cards' power plugs are from its spec pages (checked 2026-12-14): its 12-pin from the RTX 3060 Ti to
+ * the 3090, a 16-pin on the 3090 Ti and the RTX 40 and 50 cards.
+ */
+export function ownBoard(input: NonNullable<BuildInput["gpu"]>): CardModel | undefined {
+  const chip = gpuChip(input.name);
+  const maker = chip ? chipVendor[chip.split(" ")[0]] : undefined;
+  if (!chip || !maker || input.subsysVendor?.toLowerCase() !== maker) return undefined;
+  if (maker !== "10de") return { name: `${cardMakers[maker]}'s own ${chip}`, chip, maker };
+  const m = /^RTX (\d)0(\d)0( Ti)?/.exec(chip);
+  const power: PlugKind[] | undefined = !m ? undefined : +m[1] >= 4 ? ["16-pin"] : m[1] === "3" && m[2] === "9" && m[3] ? ["16-pin"]
+    : m[1] === "3" && (+m[2] >= 7 || (m[2] === "6" && m[3])) ? ["12-pin"] : undefined;
+  return { name: `NVIDIA ${chip} Founders Edition`, chip, maker, ...(power ? { power, from: fromSpec("NVIDIA") } : {}) };
+}
+
 /** One model the card could be, for the "Which card is it?" list. power is missing where Rig hasn't checked its plugs. */
 export interface CardChoice { id: string; name: string; maker?: string; power?: PlugKind[] }
 
@@ -383,10 +419,17 @@ export function gpuPowerOptions(input: NonNullable<BuildInput["gpu"]>): { chip?:
   return { chip, maker, layouts };
 }
 
-/** "DIMM_A2", "A2", "DIMM A2" -> "A2". Other forms ("Controller0-ChannelA-DIMM1") aren't read yet. */
+/**
+ * "DIMM_A2", "A2", "DIMM A2" -> "A2". Many boards count from 0 within a channel instead: "ChannelA-DIMM0" is A1 and
+ * "ChannelB-DIMM1" is B2, with "Controller0-" before it on some. A second controller's channels aren't the board's
+ * B slots on every board, so those aren't read.
+ */
 export function slotName(locator?: string) {
-  const m = /^(?:DIMM)?[\s_-]*([AB])[\s_-]*([12])$/i.exec((locator ?? "").trim());
-  return m ? `${m[1].toUpperCase()}${m[2]}` : undefined;
+  const l = (locator ?? "").trim();
+  const m = /^(?:DIMM)?[\s_-]*([AB])[\s_-]*([12])$/i.exec(l);
+  if (m) return `${m[1].toUpperCase()}${m[2]}`;
+  const c = /^(?:Controller0[\s_-]*)?Channel[\s_-]*([AB])[\s_-]*DIMM[\s_-]*([01])$/i.exec(l);
+  return c ? `${c[1].toUpperCase()}${+c[2] + 1}` : undefined;
 }
 
 export function memoryFamily(partNumber?: string) {
@@ -416,6 +459,7 @@ export function resolveBuild(input: BuildInput): BuildShape {
     const chip = gpuChip(input.gpu.name);
     const named = id ? found.find(([, g]) => g.subsys?.includes(id)) : undefined;
     const namedModel = id ? Object.values(cardModels).find((m) => m.chip === chip && sameMaker(m.maker, input.gpu!.subsysVendor) && m.subsys?.includes(id)) : undefined;
+    const own = ownBoard(input.gpu);
     const size = chip && chipTypical[chip] ? chipTypical[chip] : { length: 267, height: 134, thick: 42, fans: 2, fanMm: 95 };
     const card = (g: (typeof gpus)[string]) => { const { chip: _c, maker: _m, subsys: _s, ...shape } = g; return shape; };
     // A card Rig only knows by name: a typical card of its chip to draw, with just its power plugs, and no outputs.
@@ -425,11 +469,16 @@ export function resolveBuild(input: BuildInput): BuildShape {
     else if (pick && pick !== "unsure" && cardModels[pick]) gpu = byName(cardModels[pick], "picked");
     else if (named) gpu = { ...card(named[1]), source: "detected" };
     else if (namedModel) gpu = byName(namedModel, "detected");
+    else if (own) {
+      // The chip maker's own board: drawn as Rig's record of it where it has one, by name otherwise.
+      const drawn = found.find(([, g]) => g.maker === own.maker);
+      gpu = drawn ? { ...card(drawn[1]), source: "detected" } : byName(own, "detected");
+    }
     else if (found.length === 1 && input.gpu.subsysVendor) gpu = { ...card(found[0][1]), ports: undefined, source: "catalog" };
     else gpu = { model: input.gpu.name, source: chip && chipTypical[chip] ? "estimated" : "generic", ...size, shroud: "#2f3033", backplate: true };
   }
 
-  const cooler = picks.cooler && coolers[picks.cooler] ? { ...coolers[picks.cooler], source: "picked" as const } : genericCooler;
+  const cooler = resolveCooler(input.cooler, picks.cooler);
 
   // Memory: the family from the part number, the sticks from the slots they report.
   const mods = input.memory?.modules ?? [];
@@ -450,6 +499,84 @@ export function resolveBuild(input: BuildInput): BuildShape {
   const real = (s: ShapeSource) => s === "detected" || s === "picked" || s === "catalog";
   const shapes = [c.source, board.source, cooler.source, memory.source, ...(gpu ? [gpu.source] : [])];
   return { case: c, board, gpu, cooler, memory, known: shapes.filter(real).length / shapes.length };
+}
+
+// ---------- coolers ----------
+
+/**
+ * The cooler to draw: the person's pick, else the one its own controller names (a model Rig knows, or one it can tell
+ * the kind of from its name), else a liquid cooler of a typical size when it reports a pump, else a typical air cooler.
+ */
+function resolveCooler(seen: CoolerSeen | undefined, pick: string | undefined): CoolerShape {
+  if (pick && coolers[pick]) return { ...coolers[pick], source: "picked" };
+  const named = seen?.name ? coolerFromName(seen.name) : undefined;
+  if (named && (named.kind === "aio" || !seen?.liquid)) return named;
+  if (seen?.liquid) return { ...liquidShape((seen.name ?? "").toLowerCase(), seen.name?.trim() || "Liquid cooler"), source: "estimated" };
+  return genericCooler;
+}
+
+// Words that only liquid coolers' names carry: the kind itself, and the lines of the makers that sell them. Checked
+// against the makers' own range names, 2026-12.
+const liquidNames = [
+  /\b(aio|liquid|water|hydro|radiator|pump|loop|custom loop)\b/,
+  /kraken|galahad|hydroshift|nautilus|capellix|coreliquid|masterliquid|toughliquid|waterforce|ryujin|ryuo|\bfloe\b|\bnucleus\b|\bd5 ?next\b/,
+  // Corsair's H-series (H60 to H170i, iCUE Link Titan), EK's (EK-AIO, EK-Nucleus, EK-Quantum), Deepcool's LS, LT, LE and LQ.
+  /\bh(55|60|80|100|105|110|115|150|170)i?\b|\btitan \d{3}\b/, /\bek\b/, /\bl[stqe] ?\d{3}\b/, /\b(pure|silent) loop\b/, /\bstrix lc\b|\brog lc\b/,
+];
+// Words only air coolers' names carry.
+const airNames = [
+  /\bnh-?[a-z]\d+|\bnh [a-z]\d+/, /assassin|phantom spirit|frost (commander|spirit)|dark rock|pure rock|shadow rock|hyper \d{3}|wraith|\bfuma\b|\bmugen\b|\bkotetsu\b|\bshuriken\b|\bninja\b/,
+  /\ba[kg] ?\d{3}\b/, /\bfreezer (\d{2}|[ai]\d{2}|esports)\b/, /\b(air|tower|heatsink)\b/,
+];
+const dualTowers = /nh-?d\d+|nh [d]\d+|peerless assassin|phantom spirit|frost commander|dark rock pro|\bak ?620\b|\bfuma\b|\bassassin\b|dual tower/;
+const lowProfile = /wraith|nh-?l\d|nh [l]\d|\bl9\b|low.profile|stealth|laminar/;
+// Model numbers that give a radiator's size when the name doesn't say it in mm.
+const radiatorBy: [RegExp, RadiatorMm][] = [
+  [/\bkraken [xz]?53\b|\bh(100|105)i?\b|\bl[stqe] ?5\d{2}\b/, 240],
+  [/\bkraken [xz]?63\b|\bh(110|115)i?\b/, 280],
+  [/\bkraken [xz]?73\b|\bh150i?\b|\bl[stqe] ?7\d{2}\b/, 360],
+  [/\bh170i?\b/, 420],
+  [/\bh(55|60|80)i?\b|\bl[stqe] ?3\d{2}\b/, 120],
+];
+
+/** A liquid cooler's shape from its name: its radiator's size where the name gives it, else 360 mm, the most common. */
+function liquidShape(lower: string, model: string): Omit<CoolerShape, "source"> {
+  const mm = /(?<!\d)(120|140|240|280|360|420)(?!\d)/.exec(lower)?.[1];
+  const radiator = (mm ? Number(mm) : radiatorBy.find(([re]) => re.test(lower))?.[1] ?? 360) as RadiatorMm;
+  return { model, kind: "aio", height: 0, fanMm: radiator % 140 === 0 && radiator % 120 !== 0 ? 140 : 120, radiator, color: "#1f2023" };
+}
+
+/**
+ * A cooler's shape from its name: a model Rig draws, or the kind its name shows (liquid or air, and how big) for one
+ * it doesn't. Undefined when the name doesn't say, as for a fan controller.
+ */
+export function coolerFromName(name: string): CoolerShape | undefined {
+  const lower = name.toLowerCase().replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
+  const model = name.trim();
+  if (!lower) return undefined;
+  if (/liquid freezer (iii|3)\b/.test(lower) && /(?<!\d)360(?!\d)/.test(lower)) return { ...coolers["arctic-lf3-360"], source: "catalog" };
+  if (/nh-?d15/.test(lower)) return { ...coolers["noctua-nh-d15"], source: "catalog" };
+  if (/peerless assassin 120/.test(lower)) return { ...coolers["thermalright-pa120se"], source: "catalog" };
+  if (/wraith prism/.test(lower)) return { ...coolers["amd-wraith-prism"], source: "catalog" };
+  if (liquidNames.some((re) => re.test(lower))) return { ...liquidShape(lower, model), ...(/liquid freezer/.test(lower) ? { look: "lf3" } : {}), source: "estimated" };
+  if (airNames.some((re) => re.test(lower))) {
+    const kind = lowProfile.test(lower) ? "low-profile" : dualTowers.test(lower) ? "dual-tower" : "tower";
+    return { model, source: "estimated", kind, height: kind === "low-profile" ? 60 : kind === "dual-tower" ? 158 : 155, fanMm: /(?<!\d)140(?!\d)|nh-?d15|nh-?u14/.test(lower) ? 140 : 120, color: "#c9ccd0" };
+  }
+  return undefined;
+}
+
+/**
+ * What the sensors show of the cooler: a liquid cooler's own controller, by the name it gives and whether it reports
+ * a pump or its coolant's temperature. Undefined when no cooler reports anything, which is most PCs.
+ */
+export function coolerSeen(sensors: readonly { hw: string; hwName: string; name: string; type: string }[] | undefined): CoolerSeen | undefined {
+  const own = (sensors ?? []).filter((s) => s.hw === "cooler");
+  if (!own.length) return undefined;
+  const names = [...new Set(own.map((s) => s.hwName.trim()).filter(Boolean))];
+  const name = names.find((n) => coolerFromName(n)) ?? (names.length === 1 ? names[0] : undefined);
+  const liquid = own.some((s) => /pump|coolant|liquid|water/i.test(s.name)) || coolerFromName(name ?? "")?.kind === "aio";
+  return { ...(name ? { name } : {}), ...(liquid ? { liquid } : {}) };
 }
 
 // ---------- drives ----------

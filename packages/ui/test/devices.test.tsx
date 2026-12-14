@@ -78,7 +78,7 @@ describe("the Devices tab", () => {
     render(<RigApp client={new DemoClient()} />);
     expect(await screen.findByRole("heading", { level: 2, name: "Nothing needs a look" })).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Needs a look" })).toBeNull();
-    const camera = within(screen.getByRole("list", { name: "USB" })).getAllByRole("listitem").find((li) => titleOf(li) === "Integrated Camera")!;
+    const camera = within(screen.getByRole("list", { name: "Cameras" })).getAllByRole("listitem").find((li) => titleOf(li) === "Integrated Camera")!;
     expect(within(camera).getByText("Turned off in Windows")).toBeTruthy();
     expect(within(camera).getByText("Turned off:")).toBeTruthy();
     expect(within(camera).queryByText("Needs a look:")).toBeNull();

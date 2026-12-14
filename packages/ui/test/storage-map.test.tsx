@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
+import type { Inventory } from "@rig/core";
 
 /** A sentence whose figures are set apart as numbers, found by its whole text. */
 const whole = (text: string) => (_: string, el: Element | null) => !!el && el.textContent === text && ![...el.children].some((c) => c.textContent === text);
@@ -99,6 +100,35 @@ describe("Storage map", () => {
     expect(hdd.getByText("Wear: hard drives don't count it")).toBeTruthy();
   });
 
+  it("names a drive's maker and shows every figure it reports with its unit, SMART-only SATA drives included", async () => {
+    const client = new DemoClient();
+    const a = (id: number, current: number, raw: number) => ({ id, current, worst: current, raw });
+    // The two drives of a real PC: a Seagate NVMe drive whose model is a serial, and a Crucial MX500 that reports only SMART.
+    (client as unknown as { pcs: Record<string, { inv: Inventory }> }).pcs["demo-atlas"].inv.disks = [
+      { model: "0X331111900329A0SEA000050000001T00025000", sizeGb: 960, media: "nvme", number: 0, pciVendor: "1bb1", healthPercent: 99, writtenTb: 7.6, readTb: 6.8, powerOnHours: 42_356, status: "healthy" },
+      { model: "CT500MX500SSD1", sizeGb: 500, media: "ssd", number: 1, status: "healthy",
+        smart: [a(9, 100, 12_242), a(12, 100, 10_305), a(173, 55, 676), a(174, 100, 237), a(180, 0, 45), a(202, 55, 45), a(246, 100, 84_291_015_625)] },
+    ];
+    await openStorage(client);
+    const list = within(screen.getByRole("list", { name: "Drives" }));
+    expect(list.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Seagate NVMe SSD", "CT500MX500SSD1"]);
+    openDetails();
+    const nvme = within(screen.getByRole("group", { name: "Health of Seagate NVMe SSD" }));
+    expect(nvme.getByText("7.6 TB")).toBeTruthy();
+    expect(nvme.getByText("6.8 TB")).toBeTruthy();
+    expect(nvme.getByText("42,356 hours, about 4 years 10 months")).toBeTruthy();
+    const sata = screen.getByRole("group", { name: "Health of CT500MX500SSD1" });
+    expect([...sata.querySelectorAll("dt")].map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`)).toEqual([
+      "Written so far: 43.2 TB",
+      "Powered on: 12,242 hours, about 1 year 5 months",
+      "Turned on: 10,305 times",
+      "Lost power: 237 times without shutting down",
+    ]);
+    expect(list.getByText("55%")).toBeTruthy();
+    // Nothing it reports is called missing any more.
+    expect(screen.queryByText(/Life left: this drive doesn't report it|Hours powered on: not reported/)).toBeNull();
+  });
+
   it("lists every drive beside them in 3D, the one Windows runs from first", async () => {
     await openStorage();
     const drives = within(screen.getByRole("list", { name: "Drives" }));
@@ -181,18 +211,25 @@ describe("Free up space", () => {
     expect(screen.getByRole("button", { name: /Undo/ })).toBeTruthy();
   });
 
-  it("shows Storage Sense's change as the setting now and after, with the scripts folded away", async () => {
+  it("shows Storage Sense's change on one line, the setting now and after, with the scripts folded away", async () => {
     await openStorage();
     fireEvent.click(await screen.findByRole("button", { name: "Turn on Storage Sense…" }));
-    const card = within(await screen.findByRole("region", { name: "Storage Sense" }));
-    const row = await card.findByRole("row", { name: /Storage Sense/ });
-    await waitFor(() => expect(row.textContent).toBe("Storage SenseOff→On"));
-    expect(card.getByText("Rig saves the current value first, so you can undo this.")).toBeTruthy();
+    const region = await screen.findByRole("region", { name: "Storage Sense" });
+    const card = within(region);
+    await waitFor(() => expect(region.querySelector(".cc-row-change")!.textContent).toBe("Now: Off → , after: On"));
+    expect(card.queryByRole("table")).toBeNull();
+    expect(card.getByText("Takes effect now")).toBeTruthy();
+    expect(card.queryByText("Rig saves the current value first, so you can undo this.")).toBeNull();
     expect(card.getByRole("button", { name: "Not now" })).toBeTruthy();
     // The registry path and the scripts are there to read, behind one closed fold, and no bare warning chip leads.
-    const runs = card.getByText("Show what runs").closest("details")!;
-    expect(runs.open).toBe(false);
+    const show = card.getByRole("button", { name: "Show what runs" });
+    expect(show.getAttribute("aria-expanded")).toBe("false");
+    const runs = document.getElementById(show.getAttribute("aria-controls")!)!;
+    expect(runs.hidden).toBe(true);
     expect(within(runs).getAllByText(/StorageSense\\Par/).length).toBeGreaterThan(0);
+    fireEvent.click(show);
+    expect(show.getAttribute("aria-expanded")).toBe("true");
+    expect(runs.hidden).toBe(false);
     expect(card.queryByText("Check first")).toBeNull();
   });
 

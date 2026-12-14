@@ -13,9 +13,11 @@
 import { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
 import { cpuLimit, cpuTemp, gpuLimit, gpuTemp, limitByDesign, summaryLine } from "./health";
 import { cardChip, chipSensorName, throttlingHard } from "./limits";
+import { driveName } from "./driveName";
 import { tempsInText, type TempUnit } from "./units";
 import { HISTORY_WINDOW_MS, type Alert, type AlertKind, type HistoryPoint, type PC, type Severity } from "./model";
 import { findSensor, type Inventory, type Sensor, type Snapshot } from "./telemetry";
+import { cpuFanOf } from "./fanRole";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -57,7 +59,7 @@ interface Watched { key: "cpu" | "gpu"; name: string; limit: number; temp: Senso
 function watched(inv: Inventory, snap: Snapshot | null): Watched[] {
   const out: Watched[] = [{ key: "cpu", name: "Processor", limit: cpuLimit(inv.cpu.name, snap), temp: cpuTemp(snap) }];
   const gpu = inv.gpus.find((g) => !g.integrated);
-  if (gpu) out.push({ key: "gpu", name: "Graphics card", limit: gpuLimit(gpu.vendor), temp: gpuTemp(snap, cardChip(inv)) });
+  if (gpu) out.push({ key: "gpu", name: "Graphics card", limit: gpuLimit(gpu.vendor, gpu.name), temp: gpuTemp(snap, cardChip(inv)) });
   return out;
 }
 
@@ -97,12 +99,14 @@ export const FAN_HOT_MARGIN = 20;
 export const FAN_HOT_MIN = 65;
 export const FAN_HOT_MAX = 80;
 
-/** The fans that cool each watched part: the graphics card's own, and the processor's (the one the PC view shows, or every fan on a laptop). */
+/**
+ * The fans that cool each watched part: the graphics card's own, and the processor's: the one its name calls the CPU fan,
+ * else every board fan (a bare "Fan #1" could be any of them), and every fan on a laptop.
+ */
 function fansFor(inv: Inventory, snap: Snapshot | null): Record<Watched["key"], Sensor[]> {
   const fans = snap?.sensors.filter((s) => s.type === "fan" && s.value != null) ?? [];
-  const cpu = inv.machine.kind === "laptop"
-    ? fans.filter((s) => s.hw !== "gpu")
-    : [findSensor(snap, "board", "fan", /cpu|#1/i) ?? findSensor(snap, "cooler", "fan")].filter((s): s is Sensor => !!s);
+  const named = cpuFanOf(snap);
+  const cpu = inv.machine.kind === "laptop" ? fans.filter((s) => s.hw !== "gpu") : named ? [named] : fans.filter((s) => s.hw === "board");
   const chip = cardChip(inv), own = chip && chipSensorName(snap?.sensors, chip);
   return { cpu, gpu: fans.filter((s) => s.hw === "gpu" && (!chip || s.hwName === own)) };
 }
@@ -128,7 +132,8 @@ const fanStopped: AlertRule = {
       const what = p.key === "gpu" ? "card" : "processor";
       const advice = p.key === "gpu" ? "Check that nothing is caught in it and its cable is plugged in."
         : laptop ? "Keep the vents clear. If it stays stopped, the fan may need replacing."
-        : "Check that the cooler's fan cable is plugged in and nothing is caught in it.";
+        : fan === "Processor fan" ? "Check that the cooler's fan cable is plugged in and nothing is caught in it."
+        : "Check that its cable is plugged in and nothing is caught in it.";
       return [{
         id, part: p.key, severity: "bad",
         title: `${fan} has stopped`,
@@ -182,9 +187,9 @@ const driveWearing: AlertRule = {
     if (h == null || h >= (holding.has(id) ? WEAR_LOW + 2 : WEAR_LOW)) return [];
     return [{
       id, part: "ssd", severity: h < WEAR_CRITICAL ? "bad" : "warn",
-      title: `${d.model} is nearly worn out`,
+      title: `${driveName(d)} is nearly worn out`,
       detail: `It reports ${h}% of its life left. Back up anything important now and plan to replace it.`,
-      ask: `My ${d.model} reports ${h}% of its life left. How soon should I replace it?`,
+      ask: `My ${driveName(d)} reports ${h}% of its life left. How soon should I replace it?`,
       covers: [`disk-${d.model}`],
       figure: { value: h, unit: "%", at: "life left" },
     }];

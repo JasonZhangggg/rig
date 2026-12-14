@@ -67,7 +67,10 @@ describe("the graphics card's plug", () => {
     expect(gpuPlug("NVIDIA GeForce RTX 4070 Ti SUPER").plug).toBe("16-pin");
     expect(gpuPlug("NVIDIA GeForce RTX 4070 SUPER").plug).toBe("16-pin or 8-pin");
     expect(gpuPlug("NVIDIA GeForce RTX 4060").words).toBe("Most RTX 4060 cards take one 8-pin PCIe plug.");
-    expect(gpuPlug("NVIDIA GeForce RTX 3080").words).toBe("Most RTX 3080 cards take two or three 8-pin PCIe plugs.");
+    // NVIDIA's own Founders Edition of the RTX 3060 Ti to 3090 takes its 12-pin plug, so that's named beside most cards' plugs.
+    expect(gpuPlug("NVIDIA GeForce RTX 3080")).toEqual({ plug: "8-pin PCIe or 12-pin", words: "Most RTX 3080 cards take two or three 8-pin PCIe plugs. NVIDIA's own Founders Edition takes NVIDIA's 12-pin plug, through an adapter from 8-pin cables. Look at the card's top edge." });
+    expect(gpuPlug("NVIDIA GeForce RTX 3090 Ti").plug).toBe("8-pin PCIe or 16-pin");
+    expect(gpuPlug("NVIDIA GeForce RTX 3060").words).toBe("Most RTX 3060 cards take one or two 8-pin PCIe plugs.");
     expect(gpuPlug("AMD Radeon RX 7900 XTX").words).toBe("Most RX 7900 XTX cards take two or three 8-pin PCIe plugs.");
     expect(gpuPlug("Intel(R) Arc(TM) A770 Graphics").plug).toBe("8-pin PCIe");
   });

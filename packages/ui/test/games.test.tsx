@@ -184,7 +184,7 @@ describe("Games", () => {
     await screen.findByText("Games this month");
     fireEvent.click(within(await screen.findByRole("list", { name: "Games" })).getAllByRole("button").find((r) => r.textContent!.includes("Baldur's Gate 3"))!);
     const heat = await screen.findByRole("region", { name: "When it got hot" });
-    expect(screen.getByRole("heading", { level: 1, name: "Baldur's Gate 3" }).parentElement!.textContent).toContain("The graphics card stayed under 82°C");
+    expect(screen.getByRole("heading", { level: 1, name: "Baldur's Gate 3" }).parentElement!.textContent).toContain("The graphics card stayed under 84°C");
     expect(within(heat).queryByText("Getting worse")).toBeNull();
     expect(within(heat).queryByRole("list", { name: "What to do" })).toBeNull();
     expect(within(heat).getByRole("list", { name: "Sessions" }).querySelector(".hq-hot")).toBeNull();
@@ -242,7 +242,7 @@ describe("Games", () => {
     expect(cards()).toEqual([]);
     fireEvent.focus(line);
     expect(cards()).toHaveLength(1);
-    expect(cards()[0]).toMatch(/^Hottest\d+°CMost of the time\d+°CSlows down at88°C$/);
+    expect(cards()[0]).toMatch(/^Hottest\d+°CMost of the time\d+°CSlows down at90°C$/);
     fireEvent.blur(line);
     expect(cards()).toEqual([]);
   });

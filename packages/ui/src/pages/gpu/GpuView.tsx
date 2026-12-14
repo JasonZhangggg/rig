@@ -21,7 +21,7 @@ export function describePort(id: string, p: GpuPorts, use: CardUse, pin?: number
   const pins = [...po.rows.flat(), ...(po.sense ?? [])];
   const at = pin !== undefined ? pins[pin] : undefined;
   return {
-    title: plug.label, code: plug.kind === "16-pin" ? "12V-2x6" : "PCIe", state: undefined,
+    title: plug.label, code: plug.kind === "16-pin" ? "12V-2x6" : plug.kind === "12-pin" ? "12-pin" : "PCIe", state: undefined,
     lines: ["From the power supply. The card won't start without it."],
     pin: at ? (at.number ? `Pin ${at.number}: ${at.name}` : at.name === "Power" ? "Power pin (+12V or ground)" : `${at.name} pin`) : undefined,
   };

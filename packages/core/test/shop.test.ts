@@ -43,6 +43,41 @@ describe("what fits", () => {
     expect(fitOf(item("c-9800x3d"), hardwareFacts(old)).verdict).toBe("check");
   });
 
+  it("processor: an older Intel desktop rules out parts for other sockets", () => {
+    const old = atlas();
+    old.cpu = { ...old.cpu, name: "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz" };
+    old.board = { ...old.board, manufacturer: "Micro-Star International Co., Ltd.", product: "Z370-A PRO (MS-7B48)" };
+    const o = hardwareFacts(old);
+    expect(o.cpu.socket).toBe("LGA1151");
+    expect(fitOf(item("c-9700x"), o)).toMatchObject({ verdict: "no", why: "Needs an AM5 board. Atlas has LGA1151." });
+    expect(fitOf(item("c-14700k"), o)).toMatchObject({ verdict: "no", why: "Needs an LGA1700 board. Atlas has LGA1151." });
+    expect(fitOf(item("k-lf3-360"), o)).toMatchObject({ verdict: "no", why: "Doesn't mount on LGA1151." });
+  });
+
+  it("processor: the board's chipset names the socket when the processor's name doesn't", () => {
+    const xeon = atlas();
+    xeon.cpu = { ...xeon.cpu, name: "Intel(R) Xeon(R) CPU E5-2680 v4 @ 2.40GHz" };
+    xeon.board = { ...xeon.board, product: "X99-A II" };
+    expect(hardwareFacts(xeon).cpu.socket).toBe("LGA2011-3");
+    for (const [product, socket] of [["ROG STRIX B550-F GAMING", "AM4"], ["TUF GAMING B550M-PLUS", "AM4"], ["X570S AORUS MASTER", "AM4"], ["PRIME Z390-A", "LGA1151"], ["B660M DS3H DDR4", "LGA1700"], ["0K3CM7", undefined]] as const) {
+      const pc = atlas();
+      pc.cpu = { ...pc.cpu, name: "Some Processor" };
+      pc.board = { ...pc.board, product };
+      expect(hardwareFacts(pc).cpu.socket).toBe(socket);
+    }
+  });
+
+  it("cooler: says the mount is unchecked when Rig can't tell the socket", () => {
+    const pc = atlas();
+    pc.cpu = { ...pc.cpu, name: "Some Processor" };
+    pc.board = { ...pc.board, product: "0K3CM7" };
+    const u = hardwareFacts(pc);
+    expect(u.cpu.socket).toBeUndefined();
+    const why = fitOf(item("k-lf3-360"), u).why;
+    expect(why).toMatch(/^Rig couldn't tell which socket Atlas's processor has, so check it is AM5, AM4, LGA1700 or LGA1851\./);
+    expect(why).not.toMatch(/Mounts on/);
+  });
+
   it("graphics card: checked against the power supply once Rig knows it", () => {
     const card = item("g-5080");
     expect(fitOf(card, f).verdict).toBe("check");
@@ -340,5 +375,37 @@ describe("a laptop's own parts", () => {
     const f = hardwareFacts(pebble());
     expect(categoryState("gpu", f)).toMatchObject({ open: false, have: "Built into the processor" });
     expect(fitOf(item("g-5070"), f).why).toBe("Pebble's graphics are built into its processor.");
+  });
+});
+
+describe("storage room, said the same way everywhere", () => {
+  /** A PC with an NVMe drive whose model is a serial, a Crucial SATA SSD, and a board Rig has no record of. */
+  const twoDrives = (): Inventory => ({
+    ...atlas(),
+    board: { manufacturer: "Micro-Star International Co., Ltd.", product: "MS-7B23", biosVersion: "2.D0" },
+    disks: [
+      { model: "0X331111900329A0SEA000050000001T00025000", sizeGb: 960, media: "nvme", number: 0, pciVendor: "1bb1" },
+      { model: "CT500MX500SSD1", sizeGb: 500, media: "ssd", number: 1 },
+    ],
+  });
+
+  it("names every drive inside, not just the first Windows lists", () => {
+    const f = hardwareFacts(twoDrives());
+    expect(f.storage.drive).toBe("Seagate NVMe SSD and CT500MX500SSD1");
+    expect(categoryState("storage", f).have).toBe("Seagate NVMe SSD and CT500MX500SSD1");
+  });
+
+  it("suggests a SATA SSD, not another NVMe drive that may not fit, when Rig doesn't know of a free M.2 slot", () => {
+    const s = suggestUpgrades(twoDrives()).find((u) => u.part === "Storage")!;
+    expect(s).toMatchObject({ fit: "check", title: "Add a 2.5-inch SATA SSD" });
+    expect(s.detail).toBe("This PC already has a SATA drive, so its board has SATA ports. It needs a free 2.5-inch bay, a SATA cable and a power cable from the power supply.");
+  });
+
+  it("calls another NVMe drive a fit only with a free M.2 slot Rig knows of", () => {
+    const inv = atlas();
+    expect(hardwareFacts(inv).board.m2Slots).toBeGreaterThan(hardwareFacts(inv).storage.nvme);
+    expect(suggestUpgrades(inv).find((u) => u.part === "Storage")).toMatchObject({ fit: "fits", title: "Add another NVMe SSD" });
+    const nvmeOnly = { ...twoDrives(), disks: [twoDrives().disks[0]] };
+    expect(suggestUpgrades(nvmeOnly).find((u) => u.part === "Storage")).toMatchObject({ fit: "check", title: "Add another NVMe SSD", detail: "Check your board's manual for a free M.2 slot. Rig can look it up for you." });
   });
 });

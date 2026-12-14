@@ -155,6 +155,14 @@ describe("weekEvenings", () => {
     expect(weekEvenings(windows("2026-11-16T21:00", "2026-11-16T22:00", { busy: true, game: "LockApp.exe" }), ctx()).days[5].sessions).toEqual([]);
   });
 
+  // ScreenClippingHost, Windows' screenshot overlay, was recorded as "Played 0.5 h".
+  it("leaves out a full-screen window recorded as a game while the graphics card sat idle", () => {
+    const pts = [...windows("2026-11-16T19:00", "2026-11-16T20:00", game("TFT", 60)), ...windows("2026-11-16T21:30", "2026-11-16T22:00", { busy: true, game: "ScreenClippingHost", cpuLoad: 6, gpuLoad: 2 })];
+    const e = weekEvenings(pts, ctx());
+    expect(e.days[5].sessions.map((s) => s.game)).toEqual(["TFT"]);
+    expect(e.hours).toBe(1);
+  });
+
   it("keeps a busy stretch behind the lock screen as a background task, not a game", () => {
     const pts = windows("2026-11-16T21:00", "2026-11-16T22:00", { busy: true, game: "LockApp", cpuLoad: 92, gpuLoad: 4 });
     const e = weekEvenings(pts, ctx());

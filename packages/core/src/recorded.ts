@@ -8,6 +8,8 @@ import type { Recording, RecordingInfo, SensorRef } from "./recordings";
 import type { HardwareKind, SensorType } from "./telemetry";
 import { isSetting, sensorName } from "./sensors";
 import { chipSensorName } from "./limits";
+import { driveName } from "./driveName";
+import { unplugged } from "./boardTemp";
 
 /** One sensor of a recording, filed under a part. */
 export interface RecordedSensor extends SensorRef { part: string }
@@ -30,6 +32,7 @@ function partOf(s: SensorRef, chip?: string | null): string | null {
     case "cpu": return "cpu";
     case "board": return "motherboard";
     case "memory": return "ram";
+    case "storage": return "ssd";
     default: return null;
   }
 }
@@ -106,8 +109,11 @@ export function recorded(rec: Pick<Recording, "samples" | "sensors">, chip?: str
   let points: RecordedPoint[];
   if (full) {
     const own = chip == null ? undefined : chipSensorName(rec.sensors, chip) ?? null;
-    const keep = rec.sensors!.map((s, i) => [s, i] as const).filter(([s, i]) => partOf(s, own) && !isSetting(s) && rec.samples.some((x) => x.all?.[i] != null));
-    sensors = keep.map(([s]) => ({ ...s, name: sensorName(s), part: partOf(s, own)! }));
+    const dead = deadInputs(rec);
+    const keep = rec.sensors!.map((s, i) => [s, i] as const).filter(([s, i]) => partOf(s, own) && !isSetting(s) && !dead.has(i) && rec.samples.some((x) => x.all?.[i] != null));
+    // With more than one drive, each drive's readings carry its name, as in the live view.
+    const drives = new Set(keep.filter(([s]) => s.hw === "storage").map(([s]) => s.hwName));
+    sensors = keep.map(([s]) => ({ ...s, name: s.hw === "storage" && drives.size > 1 ? `${driveName({ model: s.hwName, media: "unknown" })} ${s.name}` : sensorName(s), part: partOf(s, own)! }));
     points = rec.samples.map((x) => ({ t: x.t, v: keep.map(([, i]) => x.all?.[i] ?? null) }));
   } else {
     const keep = main.filter(([k]) => rec.samples.some((x) => x[k] != null));
@@ -115,6 +121,31 @@ export function recorded(rec: Pick<Recording, "samples" | "sensors">, chip?: str
     points = rec.samples.map((x) => ({ t: x.t, v: keep.map(([k]) => x[k] ?? null) }));
   }
   return withParts(sensors, points, full, kind);
+}
+
+/**
+ * The board inputs with nothing wired to them, by index: each read one impossible value the whole recording (unplugged),
+ * set against the coolest any part with its own sensor read.
+ */
+function deadInputs(rec: Pick<Recording, "samples" | "sensors">): Set<number> {
+  const sensors = rec.sensors ?? [];
+  const range = (i: number) => {
+    let min = Infinity, max = -Infinity;
+    for (const x of rec.samples) { const v = x.all?.[i]; if (v != null) { if (v < min) min = v; if (v > max) max = v; } }
+    return min <= max ? { min, max } : null;
+  };
+  let coolest: number | undefined;
+  sensors.forEach((s, i) => {
+    if (s.type !== "temperature" || s.hw === "board") return;
+    for (const x of rec.samples) { const v = x.all?.[i]; if (v != null && v > 0 && v < 127 && (coolest == null || v < coolest)) coolest = v; }
+  });
+  const dead = new Set<number>();
+  sensors.forEach((s, i) => {
+    if (s.hw !== "board" || s.type !== "temperature") return;
+    const r = range(i);
+    if (r && unplugged({ hw: s.hw, type: s.type, value: r.max <= 0 ? r.max : r.min, ...r }, coolest)) dead.add(i);
+  });
+  return dead;
 }
 
 /**

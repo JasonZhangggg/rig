@@ -7,6 +7,7 @@ import type { DriveFill, DriveMap, Severity } from "./model";
 import type { Disk, FillKind, Inventory, Snapshot, StorageScan, Volume } from "./telemetry";
 import { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
 import { driveTemp } from "./limits";
+import { driveName } from "./driveName";
 
 export const fillLabel: Record<DriveFill["kind"], string> = {
   windows: "Windows", apps: "Apps", games: "Games", files: "Your files", system: "Page and sleep files", other: "Other", free: "Free",
@@ -104,7 +105,7 @@ export function driveMaps(inv: Pick<Inventory, "disks" | "volumes">, scan: Stora
     const hasVol = volumes.length > 0;
     const winGb = fills.find((f) => f.kind === "windows")?.gb ?? 0;
     return {
-      model: disk?.model ?? "Other drives",
+      model: disk ? driveName(disk) : "Other drives",
       media: disk?.media ?? "unknown",
       sizeGb: Math.round(disk?.sizeGb ?? volumes.reduce((n, v) => n + v.sizeGb, 0)),
       volumes: volumes.map(nameOf),
@@ -116,7 +117,10 @@ export function driveMaps(inv: Pick<Inventory, "disks" | "volumes">, scan: Stora
       health: driveHealth(disk),
       ...(disk?.healthPercent != null ? { lifeLeft: disk.healthPercent } : {}),
       ...(disk?.writtenTb != null ? { writtenTb: disk.writtenTb } : {}),
+      ...(disk?.readTb != null ? { readTb: disk.readTb } : {}),
       ...(disk?.powerOnHours != null ? { powerOnHours: disk.powerOnHours } : {}),
+      ...(disk?.powerCycles != null ? { powerCycles: disk.powerCycles } : {}),
+      ...(disk?.unsafeShutdowns != null ? { unsafeShutdowns: disk.unsafeShutdowns } : {}),
       ...(disk?.errors ? { errors: disk.errors } : {}),
       ...(disk && tempOf(disk, snap) != null ? { temp: tempOf(disk, snap) } : {}),
       unknown: disk ? unknownOf(disk) : ["Which drive these volumes are on"],

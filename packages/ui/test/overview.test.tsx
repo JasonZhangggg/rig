@@ -75,7 +75,7 @@ describe("Home charts", () => {
     // Each row of pills is named once, where it sits, so there is no key to look up.
     for (const name of ["Peak", "Gaming", "Idle"]) expect(within(temps).getByText(name)).toBeTruthy();
     // One part from end to end, its own idle included, with its limit to judge the red day by.
-    expect(within(temps).getByText(/^Graphics card, each day, °C, limit 88°$/)).toBeTruthy();
+    expect(within(temps).getByText(/^Graphics card, each day, °C, limit 90°$/)).toBeTruthy();
     const fans = screen.getByRole("heading", { name: "Fans" }).closest("section")!;
     await waitFor(() => expect(fans.querySelectorAll("circle.pl-dot").length).toBeGreaterThan(0));
     expect(within(fans).getByText(/^Fastest fan every six hours, last 4 days$/)).toBeTruthy();
@@ -106,6 +106,17 @@ describe("Home charts", () => {
     const { container } = render(<FansCard fans={[]} trend={fanTrend([], ctx)} />);
     expect(screen.getByText(/doesn't report fan speeds/)).toBeTruthy();
     expect(container.textContent).not.toMatch(/\d/);
+  });
+
+  // Rig started recording an hour ago: the chart says it covers today, not four days.
+  it("names the stretch the fan chart covers by the readings it has", () => {
+    const now = new Date().setHours(12, 0, 0, 0);
+    const ctx = insightContext({ kind: "tower" }, now);
+    const hour: HistoryPoint[] = Array.from({ length: 6 }, (_, i) => ({ t: now - (6 - i) * 10 * 60_000, cpu: 45, gpu: 40, busy: false, fan: 2280, boardFan: 2280 }));
+    const { container } = render(<FansCard fans={[{ label: "Fan 1", rpm: 2284, max: 2308 }]} trend={fanTrend(hour, ctx)} />);
+    expect(within(container).getByText("Fastest fan every six hours, today")).toBeTruthy();
+    expect(within(container).getByRole("img", { name: /^Fastest fan every six hours today, up to 2,280 rpm\.$/ })).toBeTruthy();
+    expect(container.textContent).not.toMatch(/last 4 days/);
   });
 
   it("shows the fastest fan on a dial in a small card, against its own top speed", () => {

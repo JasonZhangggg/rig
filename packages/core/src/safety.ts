@@ -15,10 +15,14 @@ export interface AntivirusProduct { name: string; enabled: boolean; upToDate?: b
 /** Microsoft Defender's own status. Each field is missing when Defender didn't report it. */
 export interface DefenderStatus {
   realTime?: boolean;
-  /** Days since its virus definitions were updated. */
+  /** Whole days since its virus definitions were updated: 0 for anything in the last 24 hours. */
   signatureAgeDays?: number;
-  /** Days since its last quick scan. */
+  /** Whole days since its last quick scan. */
   quickScanAgeDays?: number;
+  /** When its virus definitions were updated, in milliseconds. Missing from older helpers. */
+  signatureUpdatedAt?: number;
+  /** When its last quick scan finished, in milliseconds. Missing from older helpers. */
+  quickScanAt?: number;
   /** "Normal" when it's the antivirus in charge; "Passive Mode" and the like when another one is. */
   mode?: string;
 }
@@ -95,6 +99,15 @@ export const SIGNATURES_LOOK_DAYS = 7;
 
 const daysSince = (t: number, now: number) => Math.max(0, Math.floor((now - t) / DAY));
 const agoWords = (days: number) => (days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`);
+const midnight = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+/** A time as "today", "yesterday" or "3 days ago", by the local calendar day, not by 24-hour stretches. */
+const dayWords = (t: number, now: number) => agoWords(Math.max(0, Math.round((midnight(now) - midnight(t)) / DAY)));
+/**
+ * Defender's own time when the helper sent it, else its whole-day age, which can't tell today from yesterday: 0 is
+ * anything in the last 24 hours.
+ */
+const defenderWhen = (at: number | undefined, age: number | undefined, now: number) =>
+  at != null ? dayWords(at, now) : age == null ? undefined : age === 0 ? "in the last day" : age === 1 ? "a day ago" : `${age} days ago`;
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 const isDefender = (name: string) => /defender/i.test(name);
 
@@ -145,7 +158,7 @@ function updates(u: UpdateStatus | undefined, now: number, w: string): Check {
   };
 }
 
-function antivirus(products: AntivirusProduct[] | undefined, d: DefenderStatus | undefined, w: string): Check {
+function antivirus(products: AntivirusProduct[] | undefined, d: DefenderStatus | undefined, w: string, now: number): Check {
   const action = "Ask about it";
   if (!products && !d) {
     return { state: "unknown", line: "Rig couldn't read virus protection", why: "Windows Security didn't answer, so Rig can't say which antivirus is on.", action, ask: "How do I check that virus protection is on in Windows?" };
@@ -173,10 +186,11 @@ function antivirus(products: AntivirusProduct[] | undefined, d: DefenderStatus |
     return { state: "unknown", line: "Rig couldn't tell if virus protection is on", why: "Microsoft Defender answered without saying whether it's on.", action, ask: "How do I check that virus protection is on in Windows?" };
   }
   if (defenderOn) {
-    const age = d?.signatureAgeDays;
+    const age = d?.signatureUpdatedAt != null ? daysSince(d.signatureUpdatedAt, now) : d?.signatureAgeDays;
+    const updated = defenderWhen(d?.signatureUpdatedAt, d?.signatureAgeDays, now);
     if (age != null && age > SIGNATURES_LOOK_DAYS) {
       return {
-        state: "look", chip: `${age} days old`, line: `Microsoft Defender, on, updated ${agoWords(age)}`,
+        state: "look", chip: `${age} days old`, line: `Microsoft Defender, on, updated ${updated}`,
         why: `Defender checks files against a list of known viruses that it updates every day. Its list is ${age} days old, so it can miss new ones.`,
         steps: "Open Windows Security, Virus & threat protection, and under Protection updates choose Check for updates.",
         action: "Ask what to do", ask: `Microsoft Defender's virus definitions are ${age} days old. How do I get them updating again?`,
@@ -187,10 +201,10 @@ function antivirus(products: AntivirusProduct[] | undefined, d: DefenderStatus |
         },
       };
     }
-    const scan = d?.quickScanAgeDays;
+    const scan = defenderWhen(d?.quickScanAt, d?.quickScanAgeDays, now);
     return {
-      state: "ok", line: age != null ? `Microsoft Defender, on, updated ${agoWords(age)}` : "Microsoft Defender, on",
-      why: `Defender checks files as you open them${scan != null ? `, and last scanned the ${w} ${agoWords(scan)}` : ""}.`,
+      state: "ok", line: updated ? `Microsoft Defender, on, updated ${updated}` : "Microsoft Defender, on",
+      why: `Defender checks files as you open them${scan ? `, and last scanned the ${w} ${scan}` : ""}.`,
       action, ask: `Is Microsoft Defender enough protection for my ${w}?`,
     };
   }
@@ -267,7 +281,7 @@ const TITLES: Record<SafetyId, string> = { updates: "Windows updates", antivirus
 
 function checks(s: SecurityFacts | undefined, now: number, kind?: PC["kind"]): [SafetyId, Check][] {
   const w = machineWord(kind);
-  return [["updates", updates(s?.updates, now, w)], ["antivirus", antivirus(s?.antivirus, s?.defender, w)], ["firewall", firewall(s?.firewall, w)], ["backup", backup(s?.backup, now)]];
+  return [["updates", updates(s?.updates, now, w)], ["antivirus", antivirus(s?.antivirus, s?.defender, w, now)], ["firewall", firewall(s?.firewall, w)], ["backup", backup(s?.backup, now)]];
 }
 
 /** The four rows, in order. With nothing read, all four say so. */

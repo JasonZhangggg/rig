@@ -30,6 +30,16 @@ const reset = (local: string) => event(local, { source: "Display", id: 4101, lev
 const discord = (local: string): RawEvent => ({ ...event(local, { source: "Application Error", id: 1000, level: "error", message: "Faulting application name: Discord.exe, version: 1.0" }), log: "Application" });
 
 describe("weekStory", () => {
+  // Rig started keeping readings an hour ago: that's no quiet week, and there's no week before to compare with.
+  it("says where the readings start when they cover only part of the week", () => {
+    const hour = windows("2026-11-26T22:00", "2026-11-26T23:00");
+    const s = weekStory({ points: hour }, ctx);
+    expect(s.since).toBe(at("2026-11-26T22:00"));
+    expect(s.headline).toEqual({ lead: "Quiet so far", rest: null });
+    expect([s.figures.resting.before, s.figures.played.before, s.figures.hottest.before]).toEqual([null, null, null]);
+    expect(weekStory({ points: [...lastWeek, ...thisWeek] }, ctx).since).toBeUndefined();
+  });
+
   it("calls an ordinary week normal, with its figures against the week before", () => {
     const s = weekStory({ points: [...lastWeek, ...thisWeek] }, ctx);
     expect(s.headline).toEqual({ lead: "A normal week", rest: null });
@@ -122,7 +132,8 @@ describe("weekStory", () => {
     expect(weekStory({ points: lastWeek }, ctx).headline).toEqual({ lead: "Nothing logged this week", rest: null });
     const laptop = weekStory({ points: windows("2026-11-26T08:00", "2026-11-26T10:00", { gpu: null }) }, { ...ctx, kind: "laptop" });
     expect(laptop.subject).toBe("cpu");
-    expect(laptop.headline).toEqual({ lead: "A quiet week", rest: null });
+    // Two hours of readings, on the week's last day, are no "quiet week".
+    expect(laptop.headline).toEqual({ lead: "Quiet so far", rest: null });
     expect(laptop.figures.played).toEqual({ now: 0, before: null, look: false });
   });
 });

@@ -46,12 +46,17 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
  * Opens the card on My PC. picked: the demo's owner told Rig it's MSI's Ventus. detected: Windows' ids name it.
  * unknown: neither, so Rig asks which card it is first. An RX 6700 XT from XFX that Windows doesn't name the model of.
  */
-async function openCard(how: "picked" | "detected" | "unknown" | "xfx" = "picked") {
+async function openCard(how: "picked" | "detected" | "unknown" | "xfx" | "fe" = "picked") {
   location.hash = "pc";
   const client = new DemoClient();
   const atlas = (client as unknown as DemoPCs).pcs["demo-atlas"];
   if (how !== "picked") delete atlas.id.picks;
   if (how === "detected") Object.assign(atlas.inv.gpus[0], { subsysVendor: "1462", subsysId: "0001" });
+  // NVIDIA's own RTX 3070: Windows' subsystem vendor is NVIDIA itself, 10DE.
+  if (how === "fe") {
+    Object.assign(atlas.inv.gpus[0], { name: "NVIDIA GeForce RTX 3070", subsysVendor: "10DE", subsysId: "146B" });
+    atlas.inv.displays.forEach((d) => { d.gpu = "NVIDIA GeForce RTX 3070"; });
+  }
   if (how === "xfx") {
     Object.assign(atlas.inv.gpus[0], { name: "AMD Radeon RX 6700 XT", subsysVendor: "1eae" });
     atlas.inv.displays.forEach((d) => { d.gpu = "AMD Radeon RX 6700 XT"; });
@@ -227,6 +232,31 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(card.calls.at(-1)?.[0]).toBe("hover");
     expect((card.calls.at(-1)?.[1] as string[])[0]).toMatch(/^power-/);
     expect(card.calls.some(([n]) => n === "setFans")).toBe(true);
+  });
+
+  it("names the chip maker's own card from Windows' ids without asking, with the 12-pin plug NVIDIA gave it", async () => {
+    await openCard("fe");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText(/Rig can't tell which/)).toBeNull();
+    const power = group("Power");
+    expect(within(power).getByText("12-pin")).toBeTruthy();
+    expect(within(power).getByText("From the power supply. The card won't start without it. Use the adapter that came with the card, or a 12-pin cable made for it.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Specs" }));
+    const model = document.querySelector(".gp-model") as HTMLElement;
+    expect(within(model).getByText("NVIDIA RTX 3070 Founders Edition")).toBeTruthy();
+    expect(within(model).getByText("Windows names it")).toBeTruthy();
+  });
+
+  it("speaks of the card's fans, since its driver gives one speed for all of them", async () => {
+    // Wednesday evening, in the demo's Cyberpunk session, so the card's fans are spinning.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 25, 20, 0));
+    try {
+      await openCard();
+      const lede = document.querySelector(".part-lede .lede")!.textContent!;
+      expect(lede).toMatch(/its fans at [\d,]+ rpm/);
+      expect(lede).not.toMatch(/its fan at/);
+    } finally { vi.useRealTimers(); }
   });
 
   it("gives the card's heat in the unit picked", async () => {

@@ -139,8 +139,23 @@ public static class Security
             realTime = Prop(o, "RealTimeProtectionEnabled") as bool?,
             signatureAgeDays = Days(Prop(o, "AntivirusSignatureAge")),
             quickScanAgeDays = Days(Prop(o, "QuickScanAge")),
+            // The times themselves: the ages above are whole days since, so yesterday afternoon reads as 0, "today".
+            signatureUpdatedAt = CimTime(Text(o, "AntivirusSignatureLastUpdated")),
+            quickScanAt = CimTime(Text(o, "QuickScanEndTime")),
             mode = mode.Length > 0 ? mode : null,
         };
+    }
+
+    /// A WMI time ("20261212152100.000000-480") in milliseconds, or null when it's blank, before 2000 (Defender's "never") or more than a day ahead.
+    public static long? CimTime(string s)
+    {
+        if (s.Length == 0) return null;
+        try
+        {
+            var t = new DateTimeOffset(ManagementDateTimeConverter.ToDateTime(s));
+            return t.Year < 2000 || t > DateTimeOffset.UtcNow.AddDays(1) ? null : t.ToUnixTimeMilliseconds();
+        }
+        catch { return null; }
     }
 
     /// An age in days, or null for Defender's "never" values (65535 and up).
@@ -338,6 +353,8 @@ public static class Security
         if (InstalledOn("20261112") != nov) yield return "an update's install date as yyyyMMdd didn't read";
         if (InstalledOn("") != null || InstalledOn("soon") != null) yield return "an empty install date read as a date";
         if (Days(65535u) != null || Days(9u) != 9) yield return "Defender's ages read wrong";
+        if (CimTime("20251212152100.000000+000") != new DateTimeOffset(2025, 12, 12, 15, 21, 0, TimeSpan.Zero).ToUnixTimeMilliseconds()
+            || CimTime("16010101000000.000000+000") != null || CimTime("") != null) yield return "Defender's update and scan times read wrong";
         foreach (var p in Recovery.SelfChecks()) yield return p;
     }
 }

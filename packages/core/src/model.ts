@@ -4,7 +4,7 @@
 import type { BootSummary, BootTime } from "./boot";
 import type { ActionCall } from "./actions";
 import type { AppGpu, DisplayConnection, FillKind, PowerModeFacts, SensorType } from "./telemetry";
-import type { BuildShape, Picks } from "./build";
+import type { BuildShape, CoolerSeen, Picks } from "./build";
 import type { BatteryView } from "./battery";
 import type { SecurityFacts } from "./safety";
 
@@ -31,10 +31,12 @@ export interface Part {
   tempMax?: number;
   /** The maker's safe limit, when known. */
   limit?: number;
+  /** The limit is a cautious figure for parts like this one, not the maker's figure for this part. */
+  limitGuess?: boolean;
   load?: number;
   clock?: string;
-  /** The processor's top speed, MHz, when Windows says. */
-  topMhz?: number;
+  /** The processor's base (rated) speed, MHz, when Windows says. Cores boost above it under load. */
+  baseMhz?: number;
   fan?: number;
   /** A laptop's dedicated graphics chip is switched off to save power, so it has no reading now. */
   asleep?: boolean;
@@ -88,7 +90,13 @@ export interface Stat { label: string; value: number; unit: string; note: string
 
 export interface HealthPart { label: string; value: number; note: string; sev: Severity }
 
-export interface FanReading { label: string; rpm: number; max: number }
+export interface FanReading {
+  label: string; rpm: number; max: number;
+  /** The duty the board or card sets it to, in percent, when a control reading sits beside it. */
+  duty?: number;
+  /** On the graphics card, which runs its own fans. */
+  card?: true;
+}
 export interface StorageSlice { label: string; gb: number }
 
 /** One share of a drive: a kind of thing Rig sized, what it couldn't sort (other), or free space. */
@@ -121,7 +129,11 @@ export interface DriveMap {
   health: { sev: Severity; text: string };
   lifeLeft?: number;
   writtenTb?: number;
+  readTb?: number;
   powerOnHours?: number;
+  /** Times it was turned on, and times it lost power without shutting down, where the drive counts them. */
+  powerCycles?: number;
+  unsafeShutdowns?: number;
   errors?: number;
   temp?: number;
   /** What Windows couldn't tell Rig about this drive, one plain line each. */
@@ -168,6 +180,8 @@ export interface PC {
   readings?: Reading[];
   /** The shape of each part for the 3D view, from build.ts. Missing: a typical tower. */
   build?: BuildShape;
+  /** What the sensors show of a desktop's processor cooler (build.ts coolerSeen). Missing: nothing reports it, as on most PCs. */
+  cooler?: CoolerSeen;
   /** What Windows says is plugged into the motherboard, for the board's slot usage (boardUsage.ts). Desktops only. */
   board?: BoardFacts;
   /** The screens Windows shows, with how each one connects, for the graphics card's outputs (gpuPorts.ts). */

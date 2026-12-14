@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { HOT_MARGIN, chipDriverPages, formatTemp, manualLines, type Issue, type Part, type TempUnit } from "@rig/core";
 import { StageSlot, getStage, useWheelScrollsPage } from "../components/Stage";
+import { TypicalParts } from "../components/TypicalParts";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
 import { reducedMotion } from "../appearance";
@@ -391,8 +392,10 @@ function usePartLede(id: string, part: Part): PartLedeData {
   // 900 rpm", or the sentence itself when there's nothing before it.
   // A fan at 0 rpm is resting, as a graphics card's does when it's cool, and isn't said.
   const fanAt = fan ? <N tick={fan} step={250}>{`${fan.toLocaleString("en-US")} rpm`}</N> : null;
-  const runs = clock ? <>, running at <N>{clock}</N>{fanAt && <> with its fan at {fanAt}</>}</> : fanAt ? <>, its fan at {fanAt}</> : null;
-  const runsAlone = clock ? <>Running at <N>{clock}</N>{fanAt && <> with its fan at {fanAt}</>}.</> : fanAt ? <>Its fan is at {fanAt}.</> : null;
+  // A graphics card's driver gives one speed for all its fans, and most cards have two or three, so it isn't "its fan".
+  const fans = id === "gpu" ? "fans" : "fan";
+  const runs = clock ? <>, running at <N>{clock}</N>{fanAt && <> with its {fans} at {fanAt}</>}</> : fanAt ? <>, its {fans} at {fanAt}</> : null;
+  const runsAlone = clock ? <>Running at <N>{clock}</N>{fanAt && <> with its {fans} at {fanAt}</>}.</> : fanAt ? <>Its {fans} {id === "gpu" ? "are" : "is"} at {fanAt}.</> : null;
   if (id === "ram") {
     // Its speed is in the table beside the 3D view, with the slots and sticks.
     const use = spec(part, "In use"), total = spec(part, "Total");
@@ -409,7 +412,7 @@ function usePartLede(id: string, part: Part): PartLedeData {
     const at = peak && (read!.room.from === "week" && read!.room.at ? whenText(read!.room.at, read!.room.game ?? undefined) : peak.at ? whenText(peak.at) : undefined);
     const hot = !!peak && !!part.limit && peak.temp >= part.limit - HOT_MARGIN;
     // Past or close to the limit is said in words, not only by the number's color.
-    const near = peak && part.limit && hot ? `, ${peak.temp >= part.limit ? "past" : "close to"} the ${formatTemp(part.limit, unit)} where it slows itself down` : "";
+    const near = peak && part.limit && hot ? `, ${peak.temp >= part.limit ? "past" : "close to"} the ${formatTemp(part.limit, unit)} where ${part.limitGuess ? "cards like it usually slow down" : "it slows itself down"}` : "";
     // The limit is the bar's to mark, and the sentence says it once the part runs near it.
     return { say: <>{now} now{loadBit}{runs}.{peak && <> Its hottest this week was <N tone={hot && "look"}>{temp(peak.temp)}</N>{at && `, ${lowerFirst(at)}`}{near}.</>}</> };
   }
@@ -435,7 +438,8 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
     case "upgrade": return <PartUpgrade ideas={ideas} ups={ups} shop={shopCatOf[id] && <a className="btn sm" href="#upgrades" onClick={() => set({ shopCat: shopCatOf[id] })}>See parts that fit</a>} />;
     case "overview":
       if (id === "ram") return <Split stage="part" label="Slots and specs"><MemoryBody part={part} ideas={ideas} /></Split>;
-      if (id === "fans") return <Split stage="part" label="Fans"><FansBody part={part} ideas={ideas} /></Split>;
+      // The page itself is "Fans", so its side says what's in it.
+      if (id === "fans") return <Split stage="part" label="Each fan"><FansBody part={part} ideas={ideas} /></Split>;
       if (id === "cpu") return <Split stage="part" label="Cores and specs"><div className="bu"><CpuNow part={part} /><PartTable label="Specs" rows={specRows(part, id, inUnit)} />{part.soldered && <p className="bu-note">Soldered to the board, so it can't be upgraded.</p>}</div></Split>;
       // Until the model is known the card opens on "Rig can't see your power supply" (or case): a label over it would say it twice.
       return <Split stage="part" label={modelUnset(part) ? null : id === "psu" ? "Power supply" : "Case"}><ModelBody id={id} part={part} onTab={onTab} /></Split>;
@@ -491,7 +495,7 @@ function Split({ stage, label, children }: { stage: "board" | "gpu" | "part"; la
           down.current = null;
           if (d && e.button === 0 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) store.pick();
         }}>
-        {stage === "board" ? <BoardView intro={intro} /> : stage === "gpu" ? <GpuView intro={intro} /> : <StageSlot id="part-stage" />}
+        {stage === "board" ? <BoardView intro={intro} /> : stage === "gpu" ? <GpuView intro={intro} /> : <><StageSlot id="part-stage" /><TypicalParts /></>}
         <div className="stage-tools" role="toolbar" aria-label="View">
           <button className="btn ghost sm" type="button" onClick={() => store.reset()}>Reset view</button>
         </div>

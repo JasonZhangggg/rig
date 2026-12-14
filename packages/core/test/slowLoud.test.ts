@@ -188,7 +188,7 @@ describe("reading the busiest apps", () => {
     const a = slowOrLoud({ pc, processes: procs, now: Date.now() });
     // The demo desktop is dusty, so its card also reaches its limit.
     expect(a.headline).toBe("The fans are loud. Here's why.");
-    expect(a.causes.map((c) => c.title)).toEqual(["Cyberpunk 2077 keeps the graphics card at 97%", "Graphics card is at its 88°C limit", "Windows Security is scanning in the background"]);
+    expect(a.causes.map((c) => c.title)).toEqual(["Cyberpunk 2077 keeps the graphics card at 97%", "Graphics card is at its 90°C limit", "Windows Security is scanning in the background"]);
     // Home shows the same game.
     expect(pc.parts?.gpu?.load).toBe(97);
   });

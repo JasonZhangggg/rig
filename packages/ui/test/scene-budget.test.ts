@@ -63,6 +63,8 @@ const { DemoClient } = await import("@rig/core/demo");
 const { sceneTheme, sceneThemeDark } = await import("../src/themes");
 const pcs = await new DemoClient().machines();
 const atlas = pcs.find((p) => p.name === "Atlas")!, pebble = pcs.find((p) => p.name === "Pebble")!;
+// The demo desktop has a liquid cooler; the same PC with a typical air cooler, as when nothing says which it has.
+const atlasAir = { ...atlas, picks: { gpu: atlas.picks?.gpu } };
 
 const clock = { now: 1000, id: 0, queue: new Map<number, FrameRequestCallback>() };
 function advance(ms: number) {
@@ -107,6 +109,8 @@ describe("what the 3D PC costs to draw", () => {
   const views = [
     ["the desktop whole, as on Home and My PC", atlas, undefined, { calls: 200, triangles: 120_000 }],
     ["the desktop's processor and cooler alone", atlas, "cpu", { calls: 40, triangles: 28_000 }],
+    ["the desktop's processor and air cooler alone", atlasAir, "cpu", { calls: 40, triangles: 28_000 }],
+    ["the desktop whole, air-cooled", atlasAir, undefined, { calls: 200, triangles: 120_000 }],
     ["the desktop's graphics card alone", atlas, "gpu", { calls: 28, triangles: 21_500 }],
     ["the laptop whole", pebble, undefined, { calls: 50, triangles: 25_500 }],
   ] as const;

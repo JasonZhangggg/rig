@@ -238,6 +238,26 @@ describe("Upgrades", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Show 2 that won't fit" }));
     expect(within(row(/Kingston Fury Beast/)).getByText("Won't fit")).toBeTruthy();
+    // Both show, not only those that fit in the first five.
+    expect(within(row(/Crucial 32 GB/)).getByText("Won't fit")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Show all/ })).toBeNull();
+  });
+
+  it("lists no processor as one that could go in when Rig can't tell the socket", async () => {
+    const client = new DemoClient();
+    const atlas = (client as unknown as { pcs: Record<string, { inv: Inventory }> }).pcs["demo-atlas"];
+    atlas.inv.cpu = { ...atlas.inv.cpu, name: "Some Processor" };
+    atlas.inv.board = { ...atlas.inv.board, product: "0K3CM7" };
+    await show("upgrades", client);
+    fireEvent.click(await rail().findByRole("button", { name: /Processor/ }));
+    expect(screen.getByText(/Rig couldn't tell which socket its board has, so it can't say which processors fit\./)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Ryzen 7 9700X/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show all 4 anyway" }));
+    expect(within(row(/Ryzen 7 9700X/)).getByText(/Check first/).textContent).toBe("Check first: which socket");
+    // The cooler list doesn't claim a check it couldn't make.
+    fireEvent.click(rail().getByRole("button", { name: /CPU cooler/ }));
+    expect(screen.queryByText(/Rig checks each one fits/)).toBeNull();
+    expect(screen.getByText(/Rig couldn't tell its processor's socket/)).toBeTruthy();
   });
 
   it("builds a list with a total and the power it needs", async () => {

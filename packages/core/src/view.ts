@@ -5,16 +5,21 @@
 import type { FanReading, HistoryPoint, Issue, Part, PC, Reading, Stat, StorageSlice } from "./model";
 import { cpuLimit, cpuTemp, findings, gpuLimit, gpuTemp, score, summaryLine, type Finding, type HealthInput } from "./health";
 import { findSensor, ramSensor, type Disk, type Inventory, type Sensor, type Snapshot, type StorageScan, type SystemFacts } from "./telemetry";
-import { cardChip, chipSensorName, gpuAsleep, gpuLoad, gpuSensor, graphicsCard, mainDrive, mainDriveTemp } from "./limits";
+import { cardChip, chipSensorName, gpuAsleep, gpuLimitKnown, gpuLoad, gpuSensor, graphicsCard, mainDrive, mainDriveTemp } from "./limits";
 import { driveMaps } from "./drives";
+import { driveName } from "./driveName";
+import { withDriveFacts } from "./smart";
+import { memoryMaker, partNumberOf } from "./memoryMaker";
 import { batteryView, type PowerNow } from "./battery";
 import type { ChargeRead } from "./chargeLimit";
 import { isSetting, sensorName } from "./sensors";
 import { solderedMemory } from "./shop";
-import type { Picks } from "./build";
+import { coolerSeen, type Picks } from "./build";
+import { cpuFanOf, dutyOf, fanSeen } from "./fanRole";
 import { bootSummary, cleanBoots } from "./boot";
 import { graphicsWord, machineWord } from "./machineWord";
 import { makerName } from "./manualParts";
+import { boardTemp as boardTempOf, coolestPart, unplugged } from "./boardTemp";
 
 const sizeText = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb)} GB`);
 const mediaText: Record<Disk["media"], string> = { nvme: "NVMe SSD", ssd: "SATA SSD", hdd: "Hard drive", unknown: "Drive" };
@@ -99,6 +104,8 @@ function madeBy(maker: string | undefined, model: string | undefined): string {
 }
 
 export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFacts | null, id: Identity = {}, dayMax: DayMax = {}, more: Evidence = {}): PC & { findings: Finding[] } {
+  // What a SATA drive's own counters say, filled in where the helper had no figure (smart.ts).
+  inv = withDriveFacts(inv);
   const laptop = inv.machine.kind === "laptop";
   const parts: Record<string, Part> = {};
   const { scan, power, charge, ...evidence } = more;
@@ -110,13 +117,17 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const ct = cpuTemp(snap);
   const cpuLoad = findSensor(snap, "cpu", "load", /total/i);
   const cpuClock = maxOf(snap, (s) => s.hw === "cpu" && s.type === "clock" && /core/i.test(s.name));
-  const cpuFan = findSensor(snap, "board", "fan", /cpu|#1/i) ?? findSensor(snap, "cooler", "fan");
+  // Only a fan its name calls the processor's: a board's first input is often a case fan or a pump.
+  const cpuFan = cpuFanOf(snap);
+  // A laptop's fans can report as a "cooler" too; only a desktop's processor cooler is drawn.
+  const cooler = laptop ? undefined : coolerSeen(snap?.sensors);
   parts.cpu = {
     name: inv.cpu.name, type: laptop ? "Processor" : "Processor and cooler", modelSource: "generic",
     temp: round(ct?.value), tempMax: ct ? round(Math.max(dayMax[ct.id] ?? 0, ct.value ?? 0)) : undefined, limit: cpuLim,
-    load: round(cpuLoad?.value), clock: ghz(cpuClock), ...(inv.cpu.maxClockMhz ? { topMhz: inv.cpu.maxClockMhz } : {}), fan: laptop ? undefined : round(cpuFan?.value),
+    load: round(cpuLoad?.value), clock: ghz(cpuClock), ...(inv.cpu.maxClockMhz ? { baseMhz: inv.cpu.maxClockMhz } : {}), fan: laptop ? undefined : round(cpuFan?.value),
     warn: warnPart.has("cpu"),
-    specs: [["Cores", `${inv.cpu.cores} cores, ${inv.cpu.threads} threads`], ...(inv.cpu.maxClockMhz ? [["Top speed", ghz(inv.cpu.maxClockMhz)!] as [string, string]] : []), ["Slows down at", `${cpuLim}°C`]],
+    specs: [["Cores", `${inv.cpu.cores} cores, ${inv.cpu.threads} threads`], // Windows' MaxClockSpeed is the rated (base) clock, not the boost the chip reaches under load.
+      ...(inv.cpu.maxClockMhz ? [["Base speed", ghz(inv.cpu.maxClockMhz)!] as [string, string]] : []), ["Slows down at", `${cpuLim}°C`]],
     manual: [],
   };
 
@@ -126,21 +137,26 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     // Its own readings only: on a laptop with two graphics chips, the built-in one's are not the card's.
     const gt = gpuTemp(snap, chip);
     const asleep = laptop && chip != null && !gt && gpuAsleep(snap, chip);
+    // NVIDIA's published limit for this chip where Rig has it; otherwise a cautious figure for its maker's cards, said as one.
+    const gLim = gpuLimit(dgpu.vendor, dgpu.name), gKnown = gpuLimitKnown(dgpu.vendor, dgpu.name);
+    // The processor's own graphics, which Windows lists only while it's turned on, said beside the card it isn't.
+    const builtIn = !dgpu.integrated ? inv.gpus.find((g) => g.integrated && !/microsoft basic/i.test(g.name)) : undefined;
     parts.gpu = {
       name: dgpu.name, type: graphicsWord(inv.machine.kind), modelSource: "generic",
       // Windows names the chip, not the exact card; the card's own maker isn't known yet.
       maker: chipMaker[dgpu.vendor], model: dgpu.name.replace(/\s*\((TM|R)\)/gi, "").replace(/^(NVIDIA|AMD|Intel)\s+/i, ""),
-      temp: round(gt?.value), tempMax: gt ? round(Math.max(dayMax[gt.id] ?? 0, gt.value ?? 0)) : undefined, limit: gpuLimit(dgpu.vendor),
+      temp: round(gt?.value), tempMax: gt ? round(Math.max(dayMax[gt.id] ?? 0, gt.value ?? 0)) : undefined, limit: gLim, ...(gKnown ? {} : { limitGuess: true }),
       load: round(gpuLoad(snap, chip)?.value), clock: ghz(gpuSensor(snap, "clock", /core/i, chip)?.value),
       fan: round(gpuSensor(snap, "fan", undefined, chip)?.value), warn: warnPart.has("gpu"), ...(asleep ? { asleep } : {}), ...(chip ? { chip } : {}),
-      specs: [...(dgpu.vramMb ? [["Memory", `${gb(dgpu.vramMb)} GB`] as [string, string]] : []), ["Slows down at", `${gpuLimit(dgpu.vendor)}°C`]],
+      specs: [...(dgpu.vramMb ? [["Memory", `${gb(dgpu.vramMb)} GB`] as [string, string]] : []), gKnown ? ["Slows down at", `${gLim}°C`] as [string, string] : ["Usual limit", `About ${gLim}°C`] as [string, string],
+        ...(builtIn ? [["Built-in graphics", builtIn.name.replace(/\((TM|R)\)|[®™]/gi, "").replace(/\s+/g, " ").trim()] as [string, string]] : [])],
       manual: [],
       driver: dgpu.driverVersion ? { installed: `${dgpu.vendor === "nvidia" ? "NVIDIA" : dgpu.vendor === "amd" ? "AMD" : "Driver"} ${dgpu.driverVersion}`, note: dgpu.driverDate ? `Installed ${dgpu.driverDate}.` : "" } : undefined,
     };
   }
 
   // Board
-  const boardTemp = findSensor(snap, "board", "temperature", /system|motherboard|board/i) ?? findSensor(snap, "board", "temperature");
+  const boardTemp = boardTempOf(snap);
   const boardPart: Part = {
     name: madeBy(inv.board.manufacturer, inv.board.product), type: "Motherboard", modelSource: "generic",
     maker: inv.board.manufacturer || undefined, model: inv.board.product || undefined,
@@ -163,15 +179,18 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   // Only memory the modules themselves say is soldered gets the callout; a guess stays an upgrade idea to check.
   const onBoard = solderedMemory(inv);
   const soldered = !!onBoard;
+  // The part number the sticks give, once for a kit, each one where they differ.
+  const partNumbers = [...new Set(m.modules.map((x) => partNumberOf(x.partNumber)).filter((p): p is string => !!p))];
   parts.ram = {
     name: !soldered && m.modules.length > 1 && m.modules.every((x) => x.capacityMb === m.modules[0].capacityMb)
-      ? `${m.modules.length} × ${gb(m.modules[0].capacityMb)} GB${m.modules[0].manufacturer ? ` ${m.modules[0].manufacturer}` : ""}`
+      ? `${m.modules.length} × ${gb(m.modules[0].capacityMb)} GB${memoryMaker(m.modules[0]) ? ` ${memoryMaker(m.modules[0])}` : ""}`
       : `${gb(m.totalMb)} GB`,
     type: "Memory", modelSource: "generic", temp: round(memTemp?.value), load: round(memLoad?.value),
     ...(onBoard === "reported" ? { soldered: true } : {}),
     specs: [
       ["Total", `${gb(m.totalMb)} GB`],
       ...(speed ? [["Speed", `${speed} MT/s`] as [string, string]] : []),
+      ...(partNumbers.length ? [[partNumbers.length > 1 ? "Part numbers" : "Part number", partNumbers.join(", ")] as [string, string]] : []),
       ...(m.slotsTotal && !soldered ? [["Slots used", `${m.modules.length} of ${m.slotsTotal}`] as [string, string]] : []),
       ...(inUse != null ? [["In use", `${inUse.toFixed(1)} GB`] as [string, string]] : []),
     ],
@@ -186,7 +205,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     const sys = inv.volumes.find((v) => v.letter.startsWith("C")) ?? inv.volumes[0];
     const others = inv.disks.filter((d) => d !== disk);
     parts.ssd = {
-      name: disk.model, type: "Storage", modelSource: "generic", temp: round(st?.value), tempMax: st ? round(Math.max(dayMax[st.id] ?? 0, st.value ?? 0)) : undefined,
+      name: driveName(disk), type: "Storage", modelSource: "generic", temp: round(st?.value), tempMax: st ? round(Math.max(dayMax[st.id] ?? 0, st.value ?? 0)) : undefined,
       warn: warnPart.has("ssd"),
       specs: [
         ["Size", sizeText(disk.sizeGb)],
@@ -197,22 +216,29 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
         ...(sys ? [["Free", `${Math.round(sys.freeGb)} GB on ${sys.letter}`] as [string, string]] : []),
         // The part is the main drive, so the rest each get a line here; the Drives tab has each one in full.
         ...(others.length ? [["Drives in this PC", `${others.length + 1}`] as [string, string]] : []),
-        ...others.map((d, i) => [`Drive ${i + 2}`, `${d.model}, ${sizeText(d.sizeGb)} ${mediaText[d.media].replace(/^Hard drive$|^Drive$/, (m) => m.toLowerCase())}${d.external ? " on USB" : ""}${lettersOn(inv, d)}`] as [string, string]),
+        ...others.map((d, i) => [`Drive ${i + 2}`, `${driveName(d)}, ${sizeText(d.sizeGb)} ${mediaText[d.media].replace(/^Hard drive$|^Drive$/, (m) => m.toLowerCase())}${d.external ? " on USB" : ""}${lettersOn(inv, d)}`] as [string, string]),
       ],
       manual: [],
     };
   }
 
-  // Fans
-  const fanSensors = snap?.sensors.filter((s) => s.type === "fan" && (s.value ?? 0) > 0) ?? [];
+  // Fans: every input with a fan on it, stopped ones included, so "1 of 2 spinning" can be said. An input that has
+  // never turned has nothing plugged in and isn't a fan.
+  const fanSensors = snap?.sensors.filter((s) => s.type === "fan" && s.value != null && fanSeen(s, dayMax[s.id])) ?? [];
   // A graphics card's fans are "Graphics", numbered when it has more than one so no two rows read alike.
   const cardFans = fanSensors.filter((s) => s.hw === "gpu");
-  const fans: FanReading[] = fanSensors.map((s) => ({
-    label: s.hw === "gpu" ? (cardFans.length > 1 ? `Graphics ${cardFans.indexOf(s) + 1}` : "Graphics") : s.name.replace(/^Fan #?/, "Fan "),
-    rpm: Math.round(s.value!), max: Math.max(2000, Math.round(s.max ?? 0)),
-  }));
+  const controls = snap?.sensors.filter((s) => s.type === "control") ?? [];
+  const fans: FanReading[] = fanSensors.map((s) => {
+    const duty = dutyOf(s, controls.filter((c) => c.hw === s.hw && c.hwName === s.hwName));
+    return {
+      label: s.hw === "gpu" ? (cardFans.length > 1 ? `Graphics ${cardFans.indexOf(s) + 1}` : "Graphics") : s.name.replace(/^Fan #?/, "Fan "),
+      rpm: Math.round(s.value!), max: Math.max(2000, Math.round(s.max ?? 0)),
+      ...(duty != null ? { duty } : {}), ...(s.hw === "gpu" ? { card: true as const } : {}),
+    };
+  });
   parts.fans = {
-    name: laptop ? "Laptop fans" : "Case fans", type: "Cooling", modelSource: "generic",
+    // Rig can't tell a case fan from a cooler's fan or a pump on a board's inputs, so they're just fans.
+    name: laptop ? "Laptop fans" : "Fans", type: "Cooling", modelSource: "generic",
     // The fastest fan, as Home and Logs count the fans, so the figure agrees wherever it shows.
     fan: fans.length ? Math.max(...fans.map((f) => f.rpm)) : undefined,
     specs: fans.length ? fans.map((f) => [f.label, `${f.rpm.toLocaleString("en-US")} rpm`] as [string, string]) : [["Fans", "No fan speeds reported"]],
@@ -250,13 +276,17 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   slices.push({ label: "Free", gb: Math.round(freeGb) });
 
   const drives = new Set(snap?.sensors.filter((x) => x.hw === "storage").map((x) => x.hwName));
+  // A drive's readings carry the name the drive gives itself, which can be a serial; they read as the drive is named elsewhere.
+  const sensorDrive = (hw: string) => driveName(inv.disks.find((d) => d.model.trim().toLowerCase() === hw.trim().toLowerCase()) ?? { model: hw, media: "unknown" });
   // The drive's own temperature leads its readings, so Logs follows the same sensor as Home and the drive's page.
   const sensors = st ? [st, ...(snap?.sensors ?? []).filter((x) => x !== st)] : snap?.sensors ?? [];
+  // A board input with nothing wired to it reads a fixed, impossible temperature, so it isn't listed as a reading.
+  const coolest = coolestPart(sensors);
   const readings: Reading[] = sensors.flatMap((x) => {
     const part = partOf(x, laptop, !dgpu ? undefined : chip == null ? true : chipSensorName(snap?.sensors, chip));
-    if (!part || !parts[part] || x.value == null || isSetting(x)) return [];
+    if (!part || !parts[part] || x.value == null || isSetting(x) || unplugged(x, coolest)) return [];
     const top = Math.max(x.max ?? -Infinity, dayMax[x.id] ?? -Infinity, x.value);
-    return [{ id: x.id, part, name: x.hw === "storage" && drives.size > 1 ? `${x.hwName} ${x.name}` : sensorName(x), type: x.type, value: x.value, min: x.min ?? null, max: top }];
+    return [{ id: x.id, part, name: x.hw === "storage" && drives.size > 1 ? `${sensorDrive(x.hwName)} ${x.name}` : sensorName(x), type: x.type, value: x.value, min: x.min ?? null, max: top }];
   });
 
   const { health, breakdown } = score(laptop, fs, more.events != null);
@@ -286,11 +316,12 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     security: facts?.security,
     cleanedAt: id.cleanedAt,
     picks: id.picks,
+    ...(cooler ? { cooler } : {}),
     readings,
     board: laptop ? undefined : {
-      memory: m.modules.map((x) => ({ slot: x.slot, gb: gb(x.capacityMb), mts: x.speedMhz, maker: x.manufacturer, partNumber: x.partNumber })),
+      memory: m.modules.map((x) => ({ slot: x.slot, gb: gb(x.capacityMb), mts: x.speedMhz, maker: memoryMaker(x), partNumber: partNumberOf(x.partNumber) })),
       memorySlots: m.slotsTotal,
-      drives: inv.disks.map((d) => ({ model: d.model, media: d.media, sizeGb: Math.round(d.sizeGb), ...(d === disk ? { system: true } : {}), ...(d.external ? { external: true } : {}) })),
+      drives: inv.disks.map((d) => ({ model: driveName(d), media: d.media, sizeGb: Math.round(d.sizeGb), ...(d === disk ? { system: true } : {}), ...(d.external ? { external: true } : {}) })),
       gpu: inv.gpus.find((g) => !g.integrated)?.name,
       ...(inv.gpus.find((g) => !g.integrated)?.link ? { gpuLink: inv.gpus.find((g) => !g.integrated)!.link } : {}),
       fans: (snap?.sensors ?? []).filter((x) => x.hw === "board" && x.type === "fan").map((x) => ({ id: x.id, name: x.name })),

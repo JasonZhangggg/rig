@@ -7,12 +7,12 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { endDragsOnRelease } from "./dragEnd";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
-import { formatTemp, placeDrives, resolveBuild, type DrivePlace, type PC, type Part, type TempUnit } from "@rig/core";
+import { formatTemp, placeDrives, resolveBuild, type CaseShape, type CoolerShape, type DrivePlace, type PC, type Part, type TempUnit } from "@rig/core";
 import { reducedMotion } from "./appearance";
 import { heatLevel } from "./heat";
 import { createSceneLabels, type LabelPoint } from "./sceneLabels";
 import { mergeStatic } from "./merge3d";
-import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, makeCooler, makeFan, makeGpu, makeRam, mm, openUp, realMaterial, span, type Kit, type MakeMat, type MatOpts } from "./parts3d";
+import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, openUp, radiatorHoseEnds, radiatorSize, realMaterial, span, type Kit, type MakeMat, type MatOpts } from "./parts3d";
 import { makeBoard } from "./board3d";
 import { bakeRoom, redrawOnRestore } from "./room3d";
 import { makeCase, makePsu } from "./case3d";
@@ -124,6 +124,21 @@ export function rearFanX(surf: number, caseW: number, fan: number) {
   return Math.max(surf - IO_CLEARANCE - half, -caseW / 2 + 0.06 + half);
 }
 
+/** How far a case's rear fan can slide down its mount's slots, as real ones do to clear a radiator over them. */
+export const REAR_FAN_SLIDE = 0.12;
+
+/**
+ * Where the rear exhaust fan's centre sits in height, from where it would sit and its frame's half height. A radiator
+ * under the top panel that comes up to it (its box, fans included, with `near` to spare) takes the room: the fan slides
+ * down to sit under the radiator's fans when its slots reach that far, and otherwise the case has no room for it.
+ */
+export function rearFanY(y: number, half: number, fan: THREE.Box3, radiator?: THREE.Box3, near = 0.15): number | undefined {
+  if (!radiator || !fan.clone().expandByScalar(near).intersectsBox(radiator)) return y;
+  const under = radiator.min.y - 0.05 - half;
+  if (under >= y) return y;
+  return y - under <= REAR_FAN_SLIDE ? under : undefined;
+}
+
 /**
  * Heights of the fans on a dual-chamber case's side mount, bottom to top. They start just over the bottom fans and
  * stack upward, lowered as a whole when that would take the top one through the top panel.
@@ -132,6 +147,30 @@ export function sideFanHeights(n: number, fan: number, caseH: number) {
   const pitch = fan + 0.06, half = (fan + 0.05) / 2;
   const first = Math.min(0.95 + fan / 2, caseH - 0.12 - half - (n - 1) * pitch);
   return Array.from({ length: n }, (_, i) => first + i * pitch);
+}
+
+/**
+ * Where a liquid cooler's radiator goes, in the board frame (X from the board's rear edge toward the front panel, Y up
+ * from the board's top edge, Z out toward the glass), and how it's turned. A dual-chamber case takes it under its top
+ * panel, over the board. A standard case takes it behind the front panel when it fits above the power supply's
+ * shroud, else under the top panel toward the glass, clear of the memory and the rear fan.
+ */
+export function radiatorMount(c: Pick<CaseShape, "w" | "h" | "d" | "layout">, cooler: Pick<CoolerShape, "radiator">, cs: { surf: number; yTop: number; shroud: number }, boardW: number): { where: "top" | "front"; at: [number, number, number]; turn: number } {
+  const W = mm(c.w), H = mm(c.h), D = mm(c.d);
+  const { len, wid, th } = radiatorSize(cooler);
+  // The glass, from the board's face; the radiator's fans hang under it, 0.25 deep.
+  const glassZ = cs.surf + W / 2 - 0.05;
+  const topY = H - 0.06 - th - cs.yTop;
+  if (c.layout === "dual-chamber") return { where: "top", at: [Math.min(D - 0.27 - len / 2, Math.max(len / 2 - 0.05, boardW / 2 + 0.6)), topY, glassZ * 0.48], turn: 0 };
+  // Front: standing on end with its fans facing in and its hoses at the top, with room over it for them to bend.
+  const frontTop = H - 0.3;
+  const frontRoom = frontTop - (cs.shroud + 0.05);
+  const topRoom = D - 0.63;
+  if (len <= frontRoom || len > topRoom) {
+    return { where: "front", at: [D - 0.5, frontTop - len / 2 - cs.yTop, cs.surf + 0.04], turn: -Math.PI / 2 };
+  }
+  // Top: from past the rear fan to short of the front fans, as close to the glass as it goes.
+  return { where: "top", at: [Math.min(D - 0.43 - len / 2, Math.max(0.2 + len / 2, (D - 0.23) / 2)), topY, glassZ - wid / 2 - 0.04], turn: 0 };
 }
 
 /** The drives inside the PC to draw, from its storage map; before Rig has read them, the one drive a PC always has. */
@@ -267,10 +306,10 @@ export function createScene(
     return new THREE.CanvasTexture(c);
   })();
 
-  // Turntable: a glossy disc with a thin lit edge, like a product stand
+  // Turntable: a matte disc with a thin lit edge, like a product stand
   const PED_TOP = -0.05;
   const pedestal = new THREE.Group();
-  const pedMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 1.2 });
+  const pedMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: matteRough(0.3), metalness: 0, envMapIntensity: MATTE.env });
   const pedDisc = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.02, 0.16, 96), pedMat);
   pedDisc.position.y = PED_TOP - 0.08;
   pedDisc.receiveShadow = true;
@@ -498,7 +537,9 @@ export function createScene(
   let spinPart = "fans";
   function buildTower(pc: PC, th: SceneTheme): Framing {
     // Every size and design comes from the PC's build (build.ts); without one, a typical tower.
-    const b = pc.build ?? resolveBuild({});
+    // The memory sticks Windows reports, in the slots it names, so the view draws as many as are in.
+    const memory = pc.board?.memory.length ? { slotsTotal: pc.board.memorySlots, modules: pc.board.memory.map((m) => ({ slot: m.slot, partNumber: m.partNumber })) } : undefined;
+    const b = pc.build ?? resolveBuild({ cooler: pc.cooler, memory, picks: pc.picks?.cooler ? { cooler: pc.picks.cooler } : undefined });
     const accent = th.accent ?? pc.accent;
     const kit: Kit = { M, spin: (r) => state.rotors.push({ rotor: r, partId: spinPart }), accent };
     const W = mm(b.case.w), H = mm(b.case.h), D = mm(b.case.d);
@@ -566,7 +607,8 @@ export function createScene(
       add(bay, "ssd", [-2.6, dual ? 0.4 : 1.1, 1.2]);
     }
 
-    // Processor cooler on the socket; a liquid cooler's radiator under the top panel (or behind the front)
+    // Processor cooler on the socket. A liquid cooler has a pump block there instead, and hoses up to its radiator,
+    // which stands behind the front panel or lies under the top panel, wherever the case has room for it.
     spinPart = "cpu";
     const sock = mid(at("socket") ?? { u: 85, v: 52, w: 40, h: 40 });
     const parts = makeCooler(kit, b.cooler, cs.fan);
@@ -574,29 +616,26 @@ export function createScene(
     parts.head.position.copy(sock);
     cool.add(parts.head);
     let coolTop = mm(b.cooler.height || 60);
-    if (parts.radiator) {
+    let radBox: THREE.Box3 | undefined;
+    const mount = parts.radiator ? radiatorMount(b.case, b.cooler, cs, BW) : undefined;
+    if (parts.radiator && mount) {
       const rad = parts.radiator;
-      const len = ((b.cooler.radiator ?? 360) / 120) * 1.2 + 0.38;
-      const span0 = D - 0.12; // board X of the front panel
-      const glassZ = cs.surf + W / 2 - 0.05; // board Z of the glass
-      if (dual) {
-        rad.position.set(Math.min(span0 - len / 2 - 0.15, Math.max(len / 2 - 0.05, BW / 2 + 0.6)), H - 0.03 - cs.yTop - 0.38, glassZ * 0.48);
-      } else {
-        // No room over the board in a standard case: the radiator stands behind the front panel
-        rad.rotation.z = -Math.PI / 2;
-        rad.position.set(span0 - 0.3, (H + cs.shroud) / 2 - cs.yTop, glassZ * 0.5);
-      }
+      rad.position.set(...mount.at);
+      rad.rotation.z = mount.turn;
       cool.add(rad);
-      // Hoses from the pump to the radiator's end tank
-      const hoses: THREE.Vector3[][] = [];
       rad.updateMatrix();
-      for (const dz of [-0.12, 0.12]) {
-        const a = sock.clone().add(new THREE.Vector3(0.3 + dz, 0.48, 0.3));
-        const end = new THREE.Vector3(-len / 2 + 0.1, 0.19, dz * 1.6).applyMatrix4(rad.matrix);
-        hoses.push([a, a.clone().add(new THREE.Vector3(0, 0.35, 0.1)), end.clone().add(new THREE.Vector3(0.2, -0.3, 0)), end]);
-      }
-      for (const path of hoses) cool.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 64, 0.05, 12, false), M("#141516", { rough: 0.7 })));
+      const hoseMat = M("#141516", { rough: 0.7 });
+      radiatorHoseEnds(b.cooler).forEach((end, i) => {
+        const from = (parts.hoses?.[i] ?? new THREE.Vector3(0, 0.4, 0.3)).clone().add(sock);
+        const to = end.clone().applyMatrix4(rad.matrix);
+        // Out of the end tank's fitting first, then the slack between, as a hose hangs.
+        const out = end.clone().add(new THREE.Vector3(-0.14, 0, 0)).applyMatrix4(rad.matrix);
+        const path = [from, from.clone().add(new THREE.Vector3(0, 0.24, 0.14)), from.clone().lerp(out, 0.5).add(new THREE.Vector3(0, 0.1, 0.2)), out, to];
+        cool.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, "centripetal"), 48, 0.045, 10, false), hoseMat));
+      });
       coolTop = 0.55;
+      // In the case's frame, as the case's own fans are placed: the cooler isn't in the scene yet.
+      if (mount.where === "top") { cool.updateMatrixWorld(true); radBox = new THREE.Box3().setFromObject(rad); }
     }
     add(cool, "cpu", [-1.9, 0.9, 0.4]);
 
@@ -668,17 +707,23 @@ export function createScene(
       }
     };
     const fanX = (-W / 2 + cs.surf) / 2;
-    row(b.case.fans.front, (i, f) => f.position.set(-0.04, H - 0.32 - cf / 2 - i * (cf + 0.06), D / 2 - 0.17));
+    // A radiator's own fans take the place of the case's fans where it's mounted.
+    if (mount?.where !== "front") row(b.case.fans.front, (i, f) => f.position.set(-0.04, H - 0.32 - cf / 2 - i * (cf + 0.06), D / 2 - 0.17));
     if (dual) row(b.case.fans.bottom, (i, f) => { f.rotation.x = Math.PI / 2; f.position.set(fanX, 0.24, D / 2 - 0.3 - cf / 2 - i * (cf + 0.06)); });
     else row(b.case.fans.bottom, (_i, f) => { f.rotation.x = Math.PI / 2 + 0.45; f.position.set(fanX - 0.05, cs.shroud + 0.2, D / 2 - 0.65); });
     const sideY = sideFanHeights(b.case.fans.side, cf, H);
     row(b.case.fans.side, (i, f) => { f.rotation.y = Math.PI / 2; f.position.set(cs.surf - 0.17, sideY[i], D / 2 - 0.3 - cf / 2); });
-    if (b.cooler.kind !== "aio" || !dual) row(b.case.fans.top, (i, f) => { f.rotation.x = Math.PI / 2; f.position.set(fanX, H - 0.17, D / 2 - 0.4 - cf / 2 - i * (cf + 0.06)); });
+    if (mount?.where !== "top") row(b.case.fans.top, (i, f) => { f.rotation.x = Math.PI / 2; f.position.set(fanX, H - 0.17, D / 2 - 0.4 - cf / 2 - i * (cf + 0.06)); });
     add(fans, "fans", [0, 0, 1.0]);
     if (b.case.fans.rear) {
-      const rear = makeFan(kit, cf, 0.25, { ...cs.fan, w: cf + 0.05, h: cf + 0.05 });
-      rear.position.set(rearFanX(cs.surf, W, cf), cs.yTop - cf / 2 - 0.08, -D / 2 + 0.16);
-      add(rear, "fans", [0, 0, -1.0]);
+      const half = (cf + 0.05) / 2, x = rearFanX(cs.surf, W, cf), z = -D / 2 + 0.16, y0 = cs.yTop - cf / 2 - 0.08;
+      const spot = new THREE.Box3(new THREE.Vector3(x - half, y0 - half, z - 0.125), new THREE.Vector3(x + half, y0 + half, z + 0.125));
+      const y = rearFanY(y0, half, spot, radBox);
+      if (y != null) {
+        const rear = makeFan(kit, cf, 0.25, { ...cs.fan, w: cf + 0.05, h: cf + 0.05 });
+        rear.position.set(x, y, z);
+        add(rear, "fans", [0, 0, -1.0]);
+      }
     }
 
     // Labels
@@ -1173,9 +1218,10 @@ export function createScene(
         // A material the staying part shares with another keeps its look, so the part itself never fades.
         const k = keptMats.has(m) ? 1 : shownOf(e.partId);
         m.opacity = op * k;
-        m.transparent = op < 1 || k < 1 || !!m.userData.cutout;
+        // Mesh and vents blend their holes in (realMaterial), so they stay see-through at full opacity too.
+        m.transparent = op < 1 || k < 1 || !!m.userData.cutout || !!m.userData.blend;
         // Fading parts still fill the depth buffer, or the dark outline drawn behind each one would show through it.
-        m.depthWrite = op >= 0.5 && !m.userData.cutout;
+        m.depthWrite = op >= 0.5 && !m.userData.cutout && !m.userData.blend;
       });
     }
   }

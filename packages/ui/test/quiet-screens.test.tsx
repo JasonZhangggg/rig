@@ -31,16 +31,20 @@ describe("Changes", () => {
     return client;
   };
 
-  it("puts what waits for review first, the changes after, and how a change goes in one line at the foot", async () => {
+  it("puts what waits for review first, naming what each changes, then the changes, with no line restating how a change goes", async () => {
     await show("changes");
     const waiting = await screen.findByRole("region", { name: /^Waiting for review/ });
     const row = within(waiting).getByText(/runs at 60 Hz but can do 165 Hz/).closest("li")!;
     expect(within(row).getByText("Waiting for your review.")).toBeTruthy();
+    // Its grey line names the setting it changes, the first one in the before and after behind Details.
+    await waitFor(() => expect(row.querySelector("tbody tr td")).toBeTruthy());
+    expect(row.querySelector(".row-meta")!.textContent).toBe(row.querySelector("tbody tr td")!.textContent);
     expect(within(row).getByRole("button", { name: /^Review:/ }).className).toMatch(/primary/);
     const log = await screen.findByRole("region", { name: "Recent changes" });
     expect(waiting.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const foot = screen.getByText("You see every change first, say yes, and can undo it.");
-    expect(log.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // No line at the foot restating how a change goes, and no row saying nothing changes until you say yes.
+    expect(screen.queryByText("You see every change first, say yes, and can undo it.")).toBeNull();
+    expect(screen.queryByText("Nothing changes until you say yes.")).toBeNull();
     expect(screen.queryByRole("complementary", { name: "How changes work" })).toBeNull();
     // One change has nothing to filter.
     expect(screen.queryByRole("group", { name: "Show only" })).toBeNull();

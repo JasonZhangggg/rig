@@ -5,8 +5,10 @@
 .tn-card .card-head h2 > .num { margin-left: 2px; }
 .tn-card .row-more { grid-column: 1; align-items: stretch; }
 .tn-empty { margin: 0; padding: 4px 0 8px; max-width: 72ch; }
-.tn-set { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 6px; }
-.tn-foot { margin: 0; font-size: 13px; }
+/* The background apps set: one line per setting, flat in the card with hairlines between, like the rows above it. */
+.tn-set { display: flex; flex-direction: column; padding: 0 0 4px; border-top: 1px solid var(--line); }
+.tn-set > .step-card { padding-inline: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.tn-set > .step-card + .step-card { border-top: 1px solid var(--line); }
 /* On a phone a row's buttons are a full finger tall. */
 @media (max-width: 760px) {
   .tn-page .row-acts { gap: 12px; }

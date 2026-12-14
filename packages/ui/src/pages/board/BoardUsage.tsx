@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { manualPageFor, planKinds, planUpgrade, rearPanel, specLine, sharesOf, type BoardCheck, type BoardItem, type BoardShape, type HeatSpot, type PlanKind, type RearPortUse, type SlotUse, type UsageGroup } from "@rig/core";
+import { manualPageFor, planKinds, planUpgrade, rearPanel, specLine, sharesOf, type BoardCheck, type BoardItem, type BoardShape, type DriveRow, type HeatSpot, type PlanKind, type RearPortUse, type SlotUse, type UsageGroup } from "@rig/core";
 import { reducedMotion } from "../../appearance";
 import { Close } from "../../components/common";
 import { useManuals } from "../../manuals/useManuals";
@@ -24,9 +24,29 @@ function slotTip(s: SlotUse, bySlot: boolean, board: BoardShape): TipContent {
   return { title: s.label, rows, note: shared ? `${cap(stateName[s.state])}. ${shared}` : cap(stateName[s.state]) };
 }
 
+/** A drive row's card: the slot it's in, how fast that's wired and what it shares. The row itself already names the drive. */
+function driveTip(id: string, board: BoardShape): TipContent | null {
+  const item = board.items.find((i) => i.id === id);
+  if (!item) return null;
+  const speed = specLine(item);
+  const shared = sharesOf(item, board).map((x) => x.says).join(" ");
+  return speed || shared ? { title: item.label, rows: speed ? [{ name: "Speed", value: speed }] : [], note: shared || undefined } : null;
+}
+
 /** What a header on the board is for, in a word, before the code printed beside it ("Front USB (JUSB3)"). */
 const headerWords: [RegExp, string][] = [[/USB/, "Front USB"], [/audio/i, "Audio"], [/RGB/, "Lights"], [/front panel/i, "Power button"], [/speaker/i, "Speaker"]];
 const kindWord = (label: string) => headerWords.find(([r]) => r.test(label))?.[1];
+/**
+ * A header's cell: its kind and the code printed beside it ("Front USB (JUSB3)"). A typical board's headers have no
+ * printed code, so they read by kind alone, with the USB version where the label gives it ("Front USB 3").
+ */
+function headerText(s: SlotUse) {
+  const kind = kindWord(s.label);
+  if (!kind) return s.name || s.label;
+  if (s.name) return `${kind} (${s.name})`;
+  const usb = kind === "Front USB" ? /USB (\d)/.exec(s.label)?.[1] : undefined;
+  return usb ? `${kind} ${usb}` : kind;
+}
 
 /** How near the drawing's positions are, in a person's words, from where Rig got them. */
 function whereFrom(from: string) {
@@ -121,6 +141,16 @@ function Group({ g, board, checks, pointed, open, onToggle }: { g: UsageGroup; b
     ? <span className="num bu-count">{g.used} of {g.total}{g.key === "fan" ? " spinning" : " in use"}</span>
     : g.used !== undefined ? <span className="num bu-count">{g.used} in use</span>
     : g.slots.every((s) => s.state === "unknown") ? <span className="bu-count faint">Windows can't see these</span> : null;
+  // Drives read as one row each, the drive's name, size and slot, with nothing under them that says it again.
+  if (g.drives) {
+    return (
+      <Fold id={`bu-${g.key}`} title={g.title} count={count} open={open} onToggle={onToggle} lit={lit}
+        onEnter={() => boardStage.hover(ids)} onLeave={() => boardStage.hover([])}
+        cells={<DriveRows g={g} board={board} pointed={pointed} focused={focused} />}>
+        {g.note ? <p className="bu-note">{g.note}</p> : undefined}
+      </Fold>
+    );
+  }
   return (
     <Fold id={`bu-${g.key}`} title={g.title} count={count} open={open} onToggle={onToggle} lit={lit}
       onEnter={() => boardStage.hover(ids)} onLeave={() => boardStage.hover([])}
@@ -135,7 +165,7 @@ function Group({ g, board, checks, pointed, open, onToggle }: { g: UsageGroup; b
                 onPointerDown={tip.onPointerDown}
                 onFocus={(e) => { boardStage.hover([s.id]); tip.onFocus(e); }} onBlur={() => { boardStage.hover([]); tip.onBlur(); }}
                 onClick={() => boardStage.focus(s.id)}>
-                {g.key === "headers" && kindWord(s.label) ? <>{kindWord(s.label)} ({s.name})</> : s.name || s.label}
+                {g.key === "headers" ? headerText(s) : s.name || s.label}
               </button>
             );
           })}
@@ -153,14 +183,79 @@ function Group({ g, board, checks, pointed, open, onToggle }: { g: UsageGroup; b
         </ul>
       )}>
       {items.length > 0 && <ul className="bu-items">{items.map((s) => <li key={s.id}><b>{s.name}</b><span>{s.what}</span></li>)}</ul>}
-      {g.drives?.length ? <ul className="bu-items is-plain">{g.drives.map((d, i) => <li key={i}><span>{d}</span></li>)}</ul> : null}
       <p className="bu-note">{g.note}</p>
     </Fold>
   );
 }
 
-/** The slot or header picked on the board or in the list: what's in it, its manual page, and a box to ask about it. */
-function SlotCard({ item, use }: { item: BoardItem; use: SlotUse }) {
+/**
+ * The drives in a drive group, one row each: its name, its size, and the slot Rig shows it in, quietly. Pointing at a
+ * row lights its slot on the board (a SATA drive lights the ports, since Windows doesn't say which); clicking turns
+ * the board to it and opens a box to ask about it under the row. Free M.2 slots follow on one quiet line.
+ */
+function DriveRows({ g, board, pointed, focused }: { g: UsageGroup; board: BoardShape; pointed: string | null; focused: string | null }) {
+  const t = useTip();
+  const ids = g.slots.map((s) => s.id);
+  const rows = g.drives ?? [];
+  const free = g.bySlot ? g.slots.filter((s) => s.state === "free") : [];
+  const picked = g.slots.find((s) => s.id === focused);
+  const pickedItem = picked && board.items.find((i) => i.id === picked.id);
+  const onRow = pickedItem && rows.some((d) => d.id === pickedItem.id);
+  const row = (d: DriveRow, i: number) => {
+    const lights = d.id ? [d.id] : ids;
+    const tip = d.id ? driveTip(d.id, board) : null;
+    const on = tip ? t.on(tip) : null;
+    const isPicked = !!d.id && d.id === focused;
+    const words = <><span className="bu-drive-name">{d.name}</span><span className="bu-drive-size num">{d.size}</span>{d.slot && <span className="bu-drive-slot">{d.slot}</span>}</>;
+    // With no slot or port on record to light, the row only reads.
+    if (!lights.length) return <li key={`drive-${i}`}><div className="bu-drive is-static">{words}</div></li>;
+    return (
+      <li key={`${d.id ?? "drive"}-${i}`}>
+        <button type="button" className={`bu-drive${d.id && pointed === d.id ? " is-lit" : ""}${isPicked ? " is-picked" : ""}`}
+          aria-label={`${d.name}, ${d.size}${d.slot ? `, in ${d.slot}` : ""}. Show on the board`}
+          aria-expanded={d.id ? isPicked : undefined}
+          onPointerEnter={(e) => { boardStage.hover(lights); on?.onPointerEnter(e); }} onPointerLeave={(e) => { boardStage.hover(ids); on?.onPointerLeave(e); }}
+          onPointerDown={on?.onPointerDown}
+          onFocus={(e) => { boardStage.hover(lights); on?.onFocus(e); }} onBlur={() => { boardStage.hover([]); on?.onBlur(); }}
+          onClick={() => { if (isPicked) boardStage.reset(); else boardStage.focus(lights[0]); }}>
+          {words}
+        </button>
+        {isPicked && pickedItem && <SlotCard key={pickedItem.id} item={pickedItem} use={picked!} brief />}
+      </li>
+    );
+  };
+  return (
+    <div className="bu-drives">
+      {rows.length > 0 && <ul className="bu-drive-list">{rows.map(row)}</ul>}
+      {free.length > 0 && (
+        <p className="bu-free">
+          <span>{free.length === 1 ? "Free slot" : "Free slots"}</span>
+          {free.map((s) => {
+            const tip = t.on(slotTip(s, true, board));
+            return (
+              <button key={s.id} type="button" className={`bu-cell is-free${pointed === s.id ? " is-lit" : ""}`}
+                aria-label={`${s.label}${s.name && s.name !== s.label ? ` (${s.name})` : ""}: free. Show on the board`}
+                onPointerEnter={(e) => { boardStage.hover([s.id]); tip.onPointerEnter(e); }} onPointerLeave={(e) => { boardStage.hover(ids); tip.onPointerLeave(e); }}
+                onPointerDown={tip.onPointerDown}
+                onFocus={(e) => { boardStage.hover([s.id]); tip.onFocus(e); }} onBlur={() => { boardStage.hover([]); tip.onBlur(); }}
+                onClick={() => boardStage.focus(s.id)}>
+                {s.name || s.label}
+              </button>
+            );
+          })}
+        </p>
+      )}
+      {t.node}
+      {pickedItem && !onRow && <SlotCard key={pickedItem.id} item={pickedItem} use={picked!} />}
+    </div>
+  );
+}
+
+/**
+ * The slot or header picked on the board or in the list: what's in it, its manual page, and a box to ask about it.
+ * Brief, under a drive's row, it leaves out what the row already says: the slot's name and what's in it.
+ */
+function SlotCard({ item, use, brief = false }: { item: BoardItem; use: SlotUse; brief?: boolean }) {
   const { ask, set } = useActions();
   const { answering } = useData("answering");
   const pc = useStillPC();
@@ -174,21 +269,25 @@ function SlotCard({ item, use }: { item: BoardItem; use: SlotUse }) {
     e.preventDefault();
     askAboutSlot(ask, item, q.trim() || "What plugs in here, and how?");
   };
+  const close = <button type="button" className="bu-slot-close" onClick={() => boardStage.reset()} aria-label="Close"><Close size={16} /></button>;
   return (
-    <section className="bu-slot" aria-label={d.code ? `${d.title} (${d.code})` : d.title}>
-      <div className="bu-slot-head">
-        <b>{d.title}{d.code && <small>{d.code}</small>}</b>
-        <button type="button" className="bu-slot-close" onClick={() => boardStage.reset()} aria-label="Close"><Close size={16} /></button>
-      </div>
-      {d.lines.map((l) => <p key={l} className="bu-note">{l}</p>)}
+    <section className={`bu-slot${brief ? " is-brief" : ""}`} aria-label={d.code ? `${d.title} (${d.code})` : d.title}>
+      {!brief && (
+        <div className="bu-slot-head">
+          <b>{d.title}{d.code && <small>{d.code}</small>}</b>
+          {close}
+        </div>
+      )}
+      {!brief && d.lines.map((l) => <p key={l} className="bu-note">{l}</p>)}
       {manual && page && <button type="button" className="f-link bu-slot-page" onClick={() => openManual(manual.id, page.page)}>Manual page {page.page}: {page.label}</button>}
-      {manuals && !manual && <button type="button" className="f-link bu-slot-page" onClick={() => set({ tab: "manual" })}>Add the board's manual</button>}
+      {!brief && manuals && !manual && <button type="button" className="f-link bu-slot-page" onClick={() => set({ tab: "manual" })}>Add the board's manual</button>}
       <form className="bu-ask" onSubmit={send}>
         <label className="bu-ask-box">
-          <span className="bu-chip">{name}</span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="What plugs in here?" aria-label={`Ask about ${name}`} />
+          {!brief && <span className="bu-chip">{name}</span>}
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={brief ? "Ask about this slot" : "What plugs in here?"} aria-label={`Ask about ${name}`} />
         </label>
         <button type="submit" className="btn sm" disabled={answering}>Ask</button>
+        {brief && close}
       </form>
     </section>
   );

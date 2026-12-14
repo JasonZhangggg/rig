@@ -132,8 +132,11 @@ describe("hover cards in Games", () => {
 
   it("reads a session's square: its ten minutes, its hottest, how far in and how near the limit", async () => {
     const heat = await openCyberpunk();
-    mouse(heat.querySelector(".hq-hot")!);
+    const hot = heat.querySelector(".hq-hot")!;
+    mouse(hot);
     expect(text()).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+, .+[AP]MHottest\d+°C(First 10 min|.+ in)(, \d+°C under its limit|, at its limit|, \d+°C over its limit)$/);
+    // The cool square can sit on another session's row, whose card is its own.
+    leave(hot);
     mouse(heat.querySelector(".hq-cool, .hq-normal")!);
     expect(text()).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+, .+[AP]MHottest\d+°C(First 10 min|.+ in)$/);
   });

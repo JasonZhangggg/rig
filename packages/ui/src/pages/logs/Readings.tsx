@@ -12,6 +12,16 @@ import { clock, dayName, isPhone } from "./words";
 import { askAbout } from "../../askAbout";
 
 const MIN = 60_000, HOUR = 36e5, DAY = 864e5;
+
+/**
+ * A long stretch named by the readings it has: "Last 7 days" only when they go back that far. Readings that start a day or
+ * more into it name where they start: "Since 11:23 AM", "Since yesterday", "Since Saturday, Dec 12".
+ */
+function stretchTitle(title: string, from: number, first: number | undefined): string {
+  if (first == null || first - from < DAY) return title;
+  const day = dayName(first);
+  return day === "Today" ? `Since ${clock(first)}` : day === "Yesterday" ? "Since yesterday" : `Since ${day}`;
+}
 const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
 /**
@@ -125,6 +135,7 @@ function ReadingsView() {
   const dayRead = useDays(need);
   const recs = dayRead.list;
   const read = useHistoryRead(historyRange(span, from, now));
+  // Moving to a longer stretch keeps the last one's readings on screen until its own arrive; those don't say where it starts.
   const history = read.points;
   // Each part's usual over the last week, as Home shows it, for the part rows.
   const weekPoints = useHistory("7d");
@@ -160,7 +171,7 @@ function ReadingsView() {
       const first = r?.points[0]?.t ?? from, last = r?.points.at(-1)?.t ?? to;
       // A day draws from its first reading; a stretch up to now draws all of it, so a gap shows as a gap.
       return {
-        r: r && r.points.length ? r : null, title, whole: all ? { ...all, points: inRange } : null,
+        r: r && r.points.length ? r : null, title: dayInfo ? title : stretchTitle(title, from, r?.points[0]?.t), whole: all ? { ...all, points: inRange } : null,
         from: dayInfo ? first : from, to: dayInfo ? Math.max(last, first + HOUR) : to,
         source: dayInfo ? `${clock(first)} to ${last >= to - MIN ? "midnight" : clock(last)}, every 30 s` : marked,
         empty: "Nothing logged in this stretch.",
@@ -171,17 +182,17 @@ function ReadingsView() {
     const points = history.filter((p) => p.t >= from && p.t <= to);
     const r = points.length ? historyRecorded(thin(points, from, to - from), pc.kind) : null;
     return {
-      r, whole: r ? historyRecorded(points, pc.kind) : null, from, to, title, source: marked || "Every 10 minutes while Rig was open",
+      r, whole: r ? historyRecorded(points, pc.kind) : null, from, to, title: span === "stretch" || span === "night" || read.range !== historyRange(span, from, now) ? title : stretchTitle(title, from, points[0]?.t), source: marked || "Every 10 minutes while Rig was open",
       note: span !== "month" ? `Turn on the background log in Settings on this ${machineWord(pc.kind)} to keep every sensor every 30 seconds, even while Rig is closed.` : undefined,
       empty: span === "night" ? `Nothing logged on ${pc.name} last night.` : span === "stretch" ? `Nothing logged on ${pc.name} in this stretch.` : `Nothing logged on ${pc.name} in the last ${span === "month" ? "30 days" : span === "week" ? "7 days" : "24 hours"}.`,
     };
-  }, [span, data.live, full.readings, full.online, recs, history, read.failed, dayRead.failed, from, to, dayInfo, pc.name, pc.kind, logged]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [span, data.live, full.readings, full.online, recs, history, read.range, read.failed, dayRead.failed, from, to, dayInfo, pc.name, pc.kind, logged]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (opened) return opened;
   const pickSpan = (k: Span) => { setSpan(k); setPick(0); };
   const marks = span === "stretch" && cited?.at != null ? [{ t: cited.at }] : undefined;
   const day = dayName(from);
-  const fansWhen = span === "stretch" ? `from ${clock(from)} to ${clock(to)} ${day === "Today" || day === "Yesterday" ? day.toLowerCase() : `on ${day}`}` : shown.title.replace(/^Last/, "last").replace(/^(?!last)/, "on ");
+  const fansWhen = span === "stretch" ? `from ${clock(from)} to ${clock(to)} ${day === "Today" || day === "Yesterday" ? day.toLowerCase() : `on ${day}`}` : shown.title.replace(/^(Last|Since)/, (w) => w.toLowerCase()).replace(/^(?!last|since)/, "on ");
   // A day on the week's chart opens that day's log, where there is one.
   const openDay = (day: number) => {
     const k = days.findIndex((d) => d.startedAt != null && startOfDay(d.startedAt) === day);

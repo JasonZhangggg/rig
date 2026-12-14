@@ -62,6 +62,23 @@ export interface Disk {
   external?: boolean;
   /** An NVMe drive's PCI Express link: lanes and generation now and at most. Missing from older helpers. */
   link?: PciLink;
+  /** Data read over its life, in TB (10^12 bytes), as the drive counts it. Missing from older helpers. */
+  readTb?: number;
+  /** A SATA drive's own SMART attributes, raw, for smart.ts to decode (admin only). Missing from older helpers. */
+  smart?: SmartAttribute[];
+  /** An NVMe drive's controller's PCI vendor id, lower case ("1bb1"), which names its maker. Missing from older helpers. */
+  pciVendor?: string;
+  /** Times it was turned on, and times it lost power without shutting down, decoded from `smart` (smart.ts). */
+  powerCycles?: number;
+  unsafeShutdowns?: number;
+}
+
+/** One SMART attribute as the drive reports it: its number, normalized current and worst values, and the raw counter. */
+export interface SmartAttribute {
+  id: number;
+  current: number;
+  worst: number;
+  raw: number;
 }
 
 export interface Volume {

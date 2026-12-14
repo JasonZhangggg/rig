@@ -36,7 +36,7 @@ export interface ChangeCardsProps {
 export function ChangeCards({ proposal: p, previews = [], outcomes = [], pcName, word, canApply, tainted, reviewing, onReviewFixes, onDecline, onUndoFixes, onCommandStep, onSteps }: ChangeCardsProps) {
   const fixes = p.steps.filter((s) => s.kind === "fix").length;
   // A change applied and then undone goes back to waiting, keeping the id of the change it made.
-  const fixCard = fixes > 0 && <FixCard title={p.title} rows={p.rows} count={fixes} status={p.status} undone={p.status === "waiting" && !!p.changeId} reviewing={reviewing}
+  const fixCard = fixes > 0 && <FixCard title={p.title} rows={p.rows} status={p.status} undone={p.status === "waiting" && !!p.changeId} reviewing={reviewing}
     onReview={onReviewFixes} onDecline={onDecline} onUndo={canApply && p.changeId ? onUndoFixes : undefined} />;
   if (fixes === p.steps.length) return fixCard ? <Settle>{fixCard}</Settle> : null;
   const helped = p.steps.length - fixes;

@@ -663,13 +663,28 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 .cc-fold summary::before { content: "›"; width: 12px; color: var(--text-3); font-size: 16px; line-height: 1; transition: transform .15s var(--ease-out); }
 .cc-fold[open] > summary::before { transform: rotate(90deg); }
 .cc-script { margin-bottom: 10px; max-height: 320px; }
-/* A setting Rig's own recipe changes, as the review sheet shows one: Now and After in a well, the undo line, the
-   buttons, then what Rig read and runs folded under "Show what runs". */
-.step-card .cc-diff { max-width: 560px; margin: 2px 0 10px; border-radius: var(--r); background: var(--card-well); overflow: hidden; }
-.step-card .cc-diff + .cc-note { margin-bottom: 8px; }
-.cc-runs { margin-top: 8px; border-bottom: 0; }
-.cc-runs[open] > summary { margin-bottom: 6px; }
-.cc-runs > .cc-note { margin-top: 10px; }
+/* A setting Rig's own recipe changes, as one line: its name, then Now → After and when it takes effect in grey, the
+   buttons on the right. What Rig read and runs opens under it from the quiet "Show what runs". On a phone the buttons
+   go under the words, each an equal share. */
+.step-card.cc-row, .proposal.fix-row { padding: 10px 14px; }
+.cc-row-line { display: flex; align-items: center; gap: 8px 16px; }
+.cc-row-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.cc-row-text h3 { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.cc-row-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.cc-row-text h3 .chip { margin-left: 8px; font-weight: 400; vertical-align: 1px; }
+.cc-row-sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin: 0; color: var(--text-3); font-size: 13px; line-height: 1.45; }
+.cc-row-change { color: var(--text-2); }
+.cc-row-change b { color: var(--text); font-weight: 500; }
+.cc-row-link { color: var(--text-3); font-size: 12px; font-weight: 400; }
+.cc-row-acts { flex: none; display: flex; align-items: center; gap: 6px; }
+.cc-row > .cc-note { margin-top: 6px; }
+.cc-row-runs { display: grid; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.cc-row-runs[hidden] { display: none; }
+@media (max-width: 760px) {
+  .cc-row-line { flex-wrap: wrap; }
+  .cc-row-acts { width: 100%; gap: 8px; }
+  .cc-row-acts .btn { flex: 1; min-height: 44px; }
+}
 .cc-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; font-size: 13px; }
 .cc-confirm .input { flex: 1; min-width: 140px; max-width: 220px; height: 36px; }
 .cc-undo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
