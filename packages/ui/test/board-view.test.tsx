@@ -122,6 +122,16 @@ describe("The motherboard on My PC", () => {
     expect(screen.queryByText(/Placed by hand|traced/)).toBeNull();
   });
 
+  it("on a board Rig has no layout for, names the headers by kind without empty brackets, and counts only what's in use", async () => {
+    await openBoard({ manufacturer: "Micro-Star International Co., Ltd.", product: "Z370-A PRO (MS-7B48)" });
+    expect(board.shape).toMatchObject({ source: "estimated" });
+    const headers = group("Front panel, USB, audio and lighting");
+    expect([...headers.querySelectorAll(".bu-cell")].map((b) => b.textContent)).toEqual(["Audio", "Front USB 2", "Front USB 3", "Power button (JFP1)"]);
+    expect(headers.textContent).not.toContain("()");
+    expect(within(group("Expansion slots")).getByText("1 in use")).toBeTruthy();
+    expect(within(group("M.2 drives")).getByText("1 in use")).toBeTruthy();
+  });
+
   it("lists each M.2 drive as one row, its name, size and slot once, with the free slots after it", async () => {
     await openBoard();
     const m2 = group("M.2 drives");
@@ -168,7 +178,8 @@ describe("The motherboard on My PC", () => {
       inv.volumes = [{ letter: "C:", sizeGb: 893, freeGb: 400, disk: 0 }, { letter: "D:", label: "New Volume", sizeGb: 465, freeGb: 465, disk: 1 }];
     });
     const m2 = group("M.2 drives");
-    expect(within(m2).getByText("1 of 1 in use")).toBeTruthy();
+    // A typical board's slot count isn't this board's, so only what's in use is counted.
+    expect(within(m2).getByText("1 in use")).toBeTruthy();
     expect([...within(m2).getByRole("button", { name: /^NVMe SSD/ }).children].map((c) => c.textContent)).toEqual(["NVMe SSD", "960 GB", "M2_1"]);
     expect(within(m2).queryByText(/NVMe drive\./)).toBeNull();
     // Rig has no SATA ports on record for this board, so the row has nothing to light: it reads, it doesn't click.

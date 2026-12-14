@@ -181,6 +181,20 @@ describe("the motherboard's slot usage", () => {
     expect(group(boardUsage(typical, facts()), "memory").note).toMatch(/typical board's/);
   });
 
+  it("doesn't count a typical board's slots and headers as yours, or say which way its M.2 slot is wired", () => {
+    const typical = resolveBuild({ board: { manufacturer: "Micro-Star International Co., Ltd.", product: "Z370-A PRO (MS-7B48)" } }).board;
+    const six = [1, 2, 3, 4, 5, 6].map((n) => ({ id: `f${n}`, name: `Fan #${n}` }));
+    const gs = boardUsage(typical, facts({ fans: six, drives: [{ model: "NVMe SSD", media: "nvme", sizeGb: 960, system: true }] }), { f1: 1200 });
+    const pcie = group(gs, "pcie");
+    expect([pcie.used, pcie.total]).toEqual([1, undefined]);
+    expect(pcie.note).toMatch(/^The graphics card is almost always in the top long slot\./);
+    const fan = group(gs, "fan");
+    expect([fan.used, fan.total]).toEqual([1, 6]);
+    const m2 = group(gs, "m2");
+    expect([m2.used, m2.total]).toEqual([1, undefined]);
+    expect(m2.slots.map((s) => s.label)).toEqual(["M.2 slot"]);
+  });
+
   it("shows both drives of a PC whose NVMe drive gives Windows a serial for its name and whose second drive doesn't say its kind", () => {
     const inv = structuredClone(atlas) as Inventory;
     inv.disks = [

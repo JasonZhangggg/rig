@@ -264,7 +264,8 @@ function typicalItems(form: BoardShape["form"], maker?: string): BoardItem[] {
   ];
   if (form !== "itx") {
     items.push(
-      { id: "m2-1", name: "M2_1", label: "M.2 slot (processor)", kind: "m2", u: 48, v: 132, w: 80, h: 22 },
+      // Whether it's wired to the processor or the chipset differs from board to board, so a typical board doesn't say.
+      { id: "m2-1", name: "M2_1", label: "M.2 slot", kind: "m2", u: 48, v: 132, w: 80, h: 22 },
       { id: "chipset", name: "", label: "Chipset heatsink", kind: "chipset", u: 168, v: 196, w: 45, h: 45 },
       // The front headers sit along the bottom edge on nearly every board: audio at the rear, USB 2 in the middle,
       // the front panel at the front, and the 19-pin USB 3 header on the front edge where its cable reaches.
