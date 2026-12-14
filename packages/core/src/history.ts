@@ -35,11 +35,20 @@ export function isBusy(s: Snapshot, chip?: string): boolean {
 }
 
 /**
- * A history window as play. One recorded with a Windows screen as its game, before Rig left those out, names no game
- * and counts as busy only when the processor or graphics card averaged above 70%.
+ * The graphics card's average load, in percent, below which a full-screen window isn't a game. A game draws frames
+ * all the time; a full-screen tool (a screenshot overlay, a slideshow, a video) leaves the card all but idle.
+ */
+export const GAME_GPU_LOAD = 10;
+
+/** Whether a window named as a game is one: not one of Windows' own screens, and the card worked while it was in front (when Rig could read the card). */
+const played = (game: string | null | undefined, gpu: number | null | undefined) => !!gameOf({ game }) && (gpu == null || gpu >= GAME_GPU_LOAD);
+
+/**
+ * A history window as play. One recorded with a Windows screen, or a full-screen window that left the graphics card
+ * idle, as its game names no game and counts as busy only when the processor or graphics card averaged above 70%.
  */
 export function asPlayed(p: HistoryPoint): HistoryPoint {
-  return p.game && !gameOf(p) ? { ...p, game: null, busy: (p.cpuLoad ?? 0) > 70 || (p.gpuLoad ?? 0) > 70 } : p;
+  return p.game && !played(p.game, p.gpuLoad) ? { ...p, game: null, busy: (p.cpuLoad ?? 0) > 70 || (p.gpuLoad ?? 0) > 70 } : p;
 }
 
 /**
@@ -57,6 +66,8 @@ export class HistoryWindow {
   private loads = { cpuLoad: new Mean(), gpuLoad: new Mean(), mem: new Mean() };
   private busy = false;
   private games: string[] = [];
+  /** The card's load while a game was in front, so a full-screen window that leaves it idle isn't kept as one. */
+  private gameGpu = new Mean();
   private batt: number | null = null;
   private drain = new Mean(10);
   private hadBattery = false;
@@ -80,9 +91,10 @@ export class HistoryWindow {
     this.loads.cpuLoad.add(findSensor(s, "cpu", "load", /total/i)?.value);
     this.loads.gpuLoad.add(gpuLoad(s, this.chip)?.value);
     this.loads.mem.add(ramSensor(s, "load", /^memory$/i)?.value);
-    this.busy ||= isBusy(s, this.chip);
+    // A game makes the window busy only if it holds up as one in point(), so here only the loads count.
     const game = gameOf(s);
-    if (game) this.games.push(game);
+    this.busy ||= isBusy(game ? { ...s, game: null } : s, this.chip);
+    if (game) { this.games.push(game); this.gameGpu.add(gpuLoad(s, this.chip)?.value); }
     const b = readBattery(s);
     if (b) {
       this.hadBattery = true;
@@ -101,8 +113,10 @@ export class HistoryWindow {
   }
 
   point(): HistoryPoint {
+    const top = mostCommon(this.games);
+    const game = played(top, this.gameGpu.value()) ? top : null;
     return {
-      t: this.from, cpu: round(this.cpu), gpu: round(this.gpu), busy: this.busy, fan: round(this.fan), boardFan: round(this.boardFan), game: mostCommon(this.games),
+      t: this.from, cpu: round(this.cpu), gpu: round(this.gpu), busy: this.busy || !!game, fan: round(this.fan), boardFan: round(this.boardFan), game,
       cpuLoad: this.loads.cpuLoad.value(), gpuLoad: this.loads.gpuLoad.value(), mem: this.loads.mem.value(), drive: round(this.drive), board: round(this.board),
       ...(this.hadBattery ? { batt: round(this.batt), drain: this.drain.value() } : {}),
       ...(this.onBattery && this.appReads ? this.busyApps() : {}),
