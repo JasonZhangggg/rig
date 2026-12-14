@@ -58,7 +58,7 @@ interface Watched { key: "cpu" | "gpu"; name: string; limit: number; temp: Senso
 function watched(inv: Inventory, snap: Snapshot | null): Watched[] {
   const out: Watched[] = [{ key: "cpu", name: "Processor", limit: cpuLimit(inv.cpu.name, snap), temp: cpuTemp(snap) }];
   const gpu = inv.gpus.find((g) => !g.integrated);
-  if (gpu) out.push({ key: "gpu", name: "Graphics card", limit: gpuLimit(gpu.vendor), temp: gpuTemp(snap, cardChip(inv)) });
+  if (gpu) out.push({ key: "gpu", name: "Graphics card", limit: gpuLimit(gpu.vendor, gpu.name), temp: gpuTemp(snap, cardChip(inv)) });
   return out;
 }
 

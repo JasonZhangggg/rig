@@ -465,10 +465,10 @@ describe("Logs", () => {
       fireEvent.click((await within(log).findAllByRole("button", { name: "Closer look: The graphics driver stopped and recovered" }))[0]);
       await screen.findByRole("heading", { level: 1, name: "The graphics driver stopped and recovered" });
       // It answers first: whether heat had a part, from the hotter part against its limit.
-      screen.getByText(/^Heat (doesn't look like the cause: the graphics card peaked at \d+°C, \d+° under its 88°C limit|may have played a part: the graphics card .+ 88°C limit)\.$/);
+      screen.getByText(/^Heat (doesn't look like the cause: the graphics card peaked at \d+°C, \d+° under its 90°C limit|may have played a part: the graphics card .+ 90°C limit)\.$/);
       const key = screen.getByLabelText("Key readings");
       within(key).getByText("Graphics card");
-      within(key).getByText("limit 88°C");
+      within(key).getByText("limit 90°C");
       // Every sensor is there, folded under the finding and its chart.
       const all = screen.getByRole("region", { name: /^All sensors/ });
       expect(within(all).getByRole("button", { name: /^All sensors/ }).getAttribute("aria-expanded")).toBe("false");

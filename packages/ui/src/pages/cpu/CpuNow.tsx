@@ -9,12 +9,12 @@ const ghz = (mhz: number) => `${(mhz / 1000).toFixed(mhz >= 10000 ? 1 : 2).repla
 
 /**
  * The processor as it runs now, above its specs: a cell for each core that fills as the core gets busier, its clock and
- * temperature on a point or a tap, and under them the fastest clock against the top speed and a line on how the work is
+ * temperature on a point or a tap, and under them the fastest clock beside the base speed and a line on how the work is
  * spread. Quiet unless a core runs warm.
  */
 export function CpuNow({ part }: { part: Part }) {
   const { pc } = useApp();
-  const live = useMemo(() => cpuLive(pc.readings ?? [], { topMhz: part.topMhz }), [pc.readings, part.topMhz]);
+  const live = useMemo(() => cpuLive(pc.readings ?? [], { baseMhz: part.baseMhz }), [pc.readings, part.baseMhz]);
   const t = useTip();
   const temp = useTemp();
   if (!live.cores.length) return null;
@@ -46,7 +46,7 @@ export function CpuNow({ part }: { part: Part }) {
         </div>
       } checks={(live.mhz || live.spread) && (
         <>
-          {live.mhz && <p className="bu-note">Fastest core at <b className="num">{ghz(live.mhz)}</b>{live.topMhz ? `, of ${ghz(live.topMhz)} at most.` : "."}</p>}
+          {live.mhz && <p className="bu-note">Fastest core at <b className="num">{ghz(live.mhz)}</b>{live.baseMhz ? ` (base speed ${ghz(live.baseMhz)}).` : "."}</p>}
           {live.spread && <p className="bu-note">{live.spread}</p>}
         </>
       )} />

@@ -101,13 +101,13 @@ describe("The graphics card", () => {
     // One sentence carries the reading now, the load and the week's hottest; the bar under it marks the limit.
     expect(lede.textContent).toMatch(/^\d+°C now, (mostly resting|light work|busy|working flat out) at \d+% load\. Its hottest this week was 90°C, /);
     // Past its limit is said in words, not only by the figure's color.
-    expect(lede.textContent).toMatch(/, past the 88°C where it slows itself down\.$/);
+    expect(lede.textContent).toMatch(/, past the 90°C where it slows itself down\.$/);
     // No block of facts beside it repeating the limit, and no idle clock.
     expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
     // The small heat line names its cool end and the limit, and where it usually sits; the week's hottest is past the
     // limit, too close to its name to get one of its own.
     const names = [...document.querySelectorAll(".part-hl-ends > span")].map((n) => n.textContent);
-    expect(names).toEqual([expect.stringMatching(/^\d+°C$/), "88°C limit", "in games", "at rest"]);
+    expect(names).toEqual([expect.stringMatching(/^\d+°C$/), "90°C limit", "in games", "at rest"]);
     // The tabs come before the 3D view in the page, so they're in reach without scrolling past it.
     const tablist = screen.getByRole("tablist");
     const view = screen.getByRole("region", { name: "3D view" });

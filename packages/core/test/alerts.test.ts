@@ -56,13 +56,13 @@ describe("a part at its safe limit", () => {
   });
 
   it("alerts once it has stayed there for two minutes, from when it got there", () => {
-    const { out, last } = run(atlas(), steady(T0, 3 * MIN, snap({ gpu: 89 })));
+    const { out, last } = run(atlas(), steady(T0, 3 * MIN, snap({ gpu: 91 })));
     const first = out.findIndex((a) => a.length > 0);
     expect(first).toBe(12);
     expect(last).toHaveLength(1);
     expect(last[0]).toMatchObject({ id: "too-hot:gpu", kind: "too-hot", part: "gpu", severity: "bad", since: new Date(T0).toISOString(), covers: ["gpu-hot", "gpu-warm"] });
-    expect(last[0].title).toBe("Graphics card is staying at its 88°C limit");
-    expect(last[0].detail).toMatch(/^It's at 89°C/);
+    expect(last[0].title).toBe("Graphics card is staying at its 90°C limit");
+    expect(last[0].detail).toMatch(/^It's at 91°C/);
   });
 
   it("uses the processor's own limit", () => {
@@ -71,10 +71,10 @@ describe("a part at its safe limit", () => {
   });
 
   it("keeps waiting out the hold while it hovers just under the limit, and starts over after a real dip", () => {
-    const hover = run(atlas(), [...steady(T0, 60_000, snap({ gpu: 89 })), ...steady(T0 + 70_000, 70_000, snap({ gpu: 86 }))]);
+    const hover = run(atlas(), [...steady(T0, 60_000, snap({ gpu: 91 })), ...steady(T0 + 70_000, 70_000, snap({ gpu: 88 }))]);
     expect(ids(hover.last)).toEqual(["too-hot:gpu"]);
 
-    const dip = run(atlas(), [...steady(T0, 60_000, snap({ gpu: 89 })), { at: T0 + 65_000, snap: snap({ gpu: 80 }) }, ...steady(T0 + 70_000, 70_000, snap({ gpu: 89 }))]);
+    const dip = run(atlas(), [...steady(T0, 60_000, snap({ gpu: 91 })), { at: T0 + 65_000, snap: snap({ gpu: 80 }) }, ...steady(T0 + 70_000, 70_000, snap({ gpu: 91 }))]);
     expect(dip.last).toEqual([]);
   });
 

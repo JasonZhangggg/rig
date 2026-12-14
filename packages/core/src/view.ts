@@ -5,7 +5,7 @@
 import type { FanReading, HistoryPoint, Issue, Part, PC, Reading, Stat, StorageSlice } from "./model";
 import { cpuLimit, cpuTemp, findings, gpuLimit, gpuTemp, score, summaryLine, type Finding, type HealthInput } from "./health";
 import { findSensor, ramSensor, type Disk, type Inventory, type Sensor, type Snapshot, type StorageScan, type SystemFacts } from "./telemetry";
-import { cardChip, chipSensorName, gpuAsleep, gpuLoad, gpuSensor, graphicsCard, mainDrive, mainDriveTemp } from "./limits";
+import { cardChip, chipSensorName, gpuAsleep, gpuLimitKnown, gpuLoad, gpuSensor, graphicsCard, mainDrive, mainDriveTemp } from "./limits";
 import { driveMaps } from "./drives";
 import { driveName } from "./driveName";
 import { memoryMaker } from "./memoryMaker";
@@ -118,9 +118,10 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   parts.cpu = {
     name: inv.cpu.name, type: laptop ? "Processor" : "Processor and cooler", modelSource: "generic",
     temp: round(ct?.value), tempMax: ct ? round(Math.max(dayMax[ct.id] ?? 0, ct.value ?? 0)) : undefined, limit: cpuLim,
-    load: round(cpuLoad?.value), clock: ghz(cpuClock), ...(inv.cpu.maxClockMhz ? { topMhz: inv.cpu.maxClockMhz } : {}), fan: laptop ? undefined : round(cpuFan?.value),
+    load: round(cpuLoad?.value), clock: ghz(cpuClock), ...(inv.cpu.maxClockMhz ? { baseMhz: inv.cpu.maxClockMhz } : {}), fan: laptop ? undefined : round(cpuFan?.value),
     warn: warnPart.has("cpu"),
-    specs: [["Cores", `${inv.cpu.cores} cores, ${inv.cpu.threads} threads`], ...(inv.cpu.maxClockMhz ? [["Top speed", ghz(inv.cpu.maxClockMhz)!] as [string, string]] : []), ["Slows down at", `${cpuLim}°C`]],
+    specs: [["Cores", `${inv.cpu.cores} cores, ${inv.cpu.threads} threads`], // Windows' MaxClockSpeed is the rated (base) clock, not the boost the chip reaches under load.
+      ...(inv.cpu.maxClockMhz ? [["Base speed", ghz(inv.cpu.maxClockMhz)!] as [string, string]] : []), ["Slows down at", `${cpuLim}°C`]],
     manual: [],
   };
 
@@ -130,14 +131,19 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     // Its own readings only: on a laptop with two graphics chips, the built-in one's are not the card's.
     const gt = gpuTemp(snap, chip);
     const asleep = laptop && chip != null && !gt && gpuAsleep(snap, chip);
+    // NVIDIA's published limit for this chip where Rig has it; otherwise a cautious figure for its maker's cards, said as one.
+    const gLim = gpuLimit(dgpu.vendor, dgpu.name), gKnown = gpuLimitKnown(dgpu.vendor, dgpu.name);
+    // The processor's own graphics, which Windows lists only while it's turned on, said beside the card it isn't.
+    const builtIn = !dgpu.integrated ? inv.gpus.find((g) => g.integrated && !/microsoft basic/i.test(g.name)) : undefined;
     parts.gpu = {
       name: dgpu.name, type: graphicsWord(inv.machine.kind), modelSource: "generic",
       // Windows names the chip, not the exact card; the card's own maker isn't known yet.
       maker: chipMaker[dgpu.vendor], model: dgpu.name.replace(/\s*\((TM|R)\)/gi, "").replace(/^(NVIDIA|AMD|Intel)\s+/i, ""),
-      temp: round(gt?.value), tempMax: gt ? round(Math.max(dayMax[gt.id] ?? 0, gt.value ?? 0)) : undefined, limit: gpuLimit(dgpu.vendor),
+      temp: round(gt?.value), tempMax: gt ? round(Math.max(dayMax[gt.id] ?? 0, gt.value ?? 0)) : undefined, limit: gLim, ...(gKnown ? {} : { limitGuess: true }),
       load: round(gpuLoad(snap, chip)?.value), clock: ghz(gpuSensor(snap, "clock", /core/i, chip)?.value),
       fan: round(gpuSensor(snap, "fan", undefined, chip)?.value), warn: warnPart.has("gpu"), ...(asleep ? { asleep } : {}), ...(chip ? { chip } : {}),
-      specs: [...(dgpu.vramMb ? [["Memory", `${gb(dgpu.vramMb)} GB`] as [string, string]] : []), ["Slows down at", `${gpuLimit(dgpu.vendor)}°C`]],
+      specs: [...(dgpu.vramMb ? [["Memory", `${gb(dgpu.vramMb)} GB`] as [string, string]] : []), gKnown ? ["Slows down at", `${gLim}°C`] as [string, string] : ["Usual limit", `About ${gLim}°C`] as [string, string],
+        ...(builtIn ? [["Built-in graphics", builtIn.name.replace(/\((TM|R)\)|[®™]/gi, "").replace(/\s+/g, " ").trim()] as [string, string]] : [])],
       manual: [],
       driver: dgpu.driverVersion ? { installed: `${dgpu.vendor === "nvidia" ? "NVIDIA" : dgpu.vendor === "amd" ? "AMD" : "Driver"} ${dgpu.driverVersion}`, note: dgpu.driverDate ? `Installed ${dgpu.driverDate}.` : "" } : undefined,
     };

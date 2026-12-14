@@ -31,10 +31,12 @@ export interface Part {
   tempMax?: number;
   /** The maker's safe limit, when known. */
   limit?: number;
+  /** The limit is a cautious figure for parts like this one, not the maker's figure for this part. */
+  limitGuess?: boolean;
   load?: number;
   clock?: string;
-  /** The processor's top speed, MHz, when Windows says. */
-  topMhz?: number;
+  /** The processor's base (rated) speed, MHz, when Windows says. Cores boost above it under load. */
+  baseMhz?: number;
   fan?: number;
   /** A laptop's dedicated graphics chip is switched off to save power, so it has no reading now. */
   asleep?: boolean;

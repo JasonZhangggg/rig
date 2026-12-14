@@ -180,10 +180,8 @@ export function driverRows(pc: StillPC): DriverRow[] {
       link: chip ? { label: `${chip} downloads`, href: chipDriverPages[chip] } : undefined,
     }];
   });
-  // A desktop lists them in its parts' order.
-  if (!laptop) return fromParts;
-
-  // The processor's own graphics: a laptop shows no part for it, but its driver matters as much.
+  // The processor's own graphics, where Windows has it turned on beside the card (or on a laptop, beside nothing): no
+  // part shows it, but its driver matters as much.
   const shown = parts.gpu?.name;
   const chips = (pc.graphics ?? []).filter((g) => g.name !== shown && !/microsoft basic/i.test(g.name)).map((g): DriverRow => {
     const installed = g.driver ? `${g.maker ?? "Driver"} ${g.driver}` : undefined;
@@ -194,6 +192,11 @@ export function driverRows(pc: StillPC): DriverRow[] {
       link: href ? { label: `${g.maker} downloads`, href } : undefined,
     };
   });
+  // A desktop lists them in its parts' order, the built-in graphics just after the card.
+  if (!laptop) {
+    const at = fromParts.findIndex((r) => r.id === "gpu") + 1 || fromParts.length;
+    return [...fromParts.slice(0, at), ...chips, ...fromParts.slice(at)];
+  }
   // Graphics first, the BIOS last.
   const isBios = (r: DriverRow) => r.what === "BIOS";
   return [...rows, ...fromParts.filter((r) => !isBios(r)), ...chips, ...fromParts.filter(isBios)];

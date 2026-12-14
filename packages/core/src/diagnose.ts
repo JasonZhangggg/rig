@@ -492,7 +492,7 @@ function stability(input: HealthInput, now: number, add: Add) {
   if (!events) return;
   const recent = (days: number) => events.filter((e) => e.t <= now && now - e.t < days * DAY);
   const gpu = inv.gpus.find((g) => !g.integrated);
-  const lim = { cpu: cpuLimit(inv.cpu.name, snap), gpu: gpu ? gpuLimit(gpu.vendor) : Infinity };
+  const lim = { cpu: cpuLimit(inv.cpu.name, snap), gpu: gpu ? gpuLimit(gpu.vendor, gpu.name) : Infinity };
   const fortnight = recent(14);
   const lastMemoryTest = events.filter((e) => memoryTest(e) != null).sort((a, b) => b.t - a.t)[0] ?? null;
 

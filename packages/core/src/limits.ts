@@ -174,9 +174,33 @@ export function cpuLimit(name: string, snap?: Snapshot | null): number {
   return 100;
 }
 
-/** The graphics core's limit: AMD's edge reading and Intel Arc cards run to about 100°C, NVIDIA's cards start slowing near 88°C. */
-export function gpuLimit(vendor: string): number {
-  return vendor === "amd" ? 100 : vendor === "intel" ? 95 : 88;
+/**
+ * NVIDIA's published "Maximum GPU Temperature" for a desktop GeForce chip, in °C, from the specs table on each card's page
+ * on nvidia.com: the temperature the card's boost holds it under by slowing down. Undefined for chips NVIDIA's pages don't
+ * list here, and for laptop chips, whose limit the laptop's maker sets.
+ */
+export function nvidiaMaxTemp(name: string): number | undefined {
+  if (/laptop|mobile|max-q/i.test(name)) return undefined;
+  const m = /RTX\s*(50|40|30)(\d0)\b(\s*Ti)?/i.exec(name);
+  if (!m) return undefined;
+  const [series, tier, ti] = [m[1], m[2], !!m[3]];
+  if (series === "50") return ({ "90": 90, "80": 88, "70": ti ? 88 : 85, "60": ti ? 87 : 89, "50": 87 } as Record<string, number>)[tier];
+  if (series === "40") return 90;
+  return tier === "90" && ti ? 92 : 93;
+}
+
+/**
+ * The graphics core's limit, in °C. NVIDIA's own published figure for the chip where Rig has it (nvidiaMaxTemp);
+ * otherwise a cautious figure for the maker's cards: AMD's edge reading and Intel Arc cards run to about 100 and 95°C,
+ * and NVIDIA's other cards to somewhere from 88°C up. gpuLimitKnown says which it is.
+ */
+export function gpuLimit(vendor: string, name = ""): number {
+  return (vendor === "nvidia" ? nvidiaMaxTemp(name) : undefined) ?? (vendor === "amd" ? 100 : vendor === "intel" ? 95 : 88);
+}
+
+/** True when gpuLimit is the chip maker's published figure for this chip, not a cautious figure for its maker's cards. */
+export function gpuLimitKnown(vendor: string, name = ""): boolean {
+  return vendor === "nvidia" && nvidiaMaxTemp(name) !== undefined;
 }
 
 /** The hot spot's limit: AMD and Intel cards slow down at 110°C, NVIDIA's at about 105°C. */
