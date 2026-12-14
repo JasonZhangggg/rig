@@ -246,9 +246,19 @@
 .splash .splash-detail { margin-top: -6px; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 .splash-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .splash .fp-logo { width: 40px; height: 40px; }
-.splash[role="status"] .fp-logo { animation: rig-pulse 1.6s ease-in-out infinite; }
-@keyframes rig-pulse { 50% { opacity: .55; } }
-@media (prefers-reduced-motion: reduce) { .splash[role="status"] .fp-logo { animation: none; } }
+/* The start screen draws the mark itself (App.tsx), so it can trace it: the outline draws in, the blue fills it, then it
+   breathes while Rig waits for its helper. Drawn and filled is how it rests, so motion turned down, or a problem, shows
+   the plain mark at once, never an empty window. */
+.splash .splash-logo::before { content: none; }
+.splash-logo svg { width: 80%; height: 80%; overflow: visible; }
+.splash-logo path { fill: var(--brand-text); stroke: var(--brand-text); stroke-width: 22; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+@keyframes rig-draw { from { stroke-dashoffset: 1; } }
+@keyframes rig-fill { from { fill-opacity: 0; } }
+@keyframes rig-pulse { 50% { opacity: .6; transform: scale(.96); } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .splash[role="status"] .splash-logo path { animation: rig-draw 1.1s var(--ease-out) both, rig-fill 420ms ease-out 850ms both; }
+  :root:not([data-motion="reduce"]) .splash[role="status"] .splash-logo { animation: rig-pulse 2s ease-in-out 1.4s infinite; }
+}
 /* "Loading…" waits a moment before it shows, so a quick start never flashes it (App.tsx); a problem shows at once. */
 @keyframes splash-in { from { opacity: 0; } }
 /* A message that shows at once (a problem, or what came of Try again) brings its words in under the logo, which holds
