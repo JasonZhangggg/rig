@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { eventTitle, findChats, machineWord, type AskContext, type ChatWords, type Change, type Game, type PCEvent, type Route, type Upgrade } from "@rig/core";
 import { useApp, useTemp, useUI } from "../state";
 import { focusSection, introOf, settingsSections } from "../pages/settings/sections";
-import { clock, kindWord, minutes, shortDay, stateWord, whenRan } from "../pages/logs/words";
+import { clock, customWord, kindWord, minutes, shortDay, stateWord, whenRan } from "../pages/logs/words";
 import { eventAbout, eventQuestion } from "../pages/logs/Events";
 import { askAbout } from "../askAbout";
 import { navItems, navLabel } from "./Shell";
@@ -177,7 +177,17 @@ function OpenPalette() {
       const part = partOf(u, pc);
       items.push({ id: `u-${u.title}`, kind: "upgrades", title: u.title, sub: [u.part, u.price].filter(Boolean).join(", "), badge: u.fit === "fits" ? { text: "Fits", tone: "ok" } : u.fit === "check" ? { text: "Check first", tone: "warn" } : undefined, ask: part ? { q: `${u.title}: what exactly should I buy for ${pc.name}, and will it fit?`, about: askAbout.upgrade(part, u.title) } : undefined, run: () => open("upgrades", { shopCat: part ? shopCatOf[part] ?? null : null }) });
     }
-    for (const r of data.recordings) items.push({ id: `r-${r.id}`, kind: "logs", title: r.reason, sub: `Recording for ${minutes(r.minutes)}. ${whenRan(r)}`, keys: r.headline, badge: { text: stateWord[r.state], tone: recTone[r.state] }, ask: { q: `Look at the recording "${r.reason}". What did it find?`, about: askAbout.recording(r.id, r.reason) }, run: () => { openRecording(r.id); close(); } });
+    // Each as Logs lists it: a recording as one, the background recorder's logs and custom logs as logs, never as recordings.
+    for (const r of data.recordings) {
+      const label = r.custom?.spec.label ?? r.reason;
+      const what = r.custom ? "custom log" : r.background ? "background log" : "recording";
+      items.push({
+        id: `r-${r.id}`, kind: "logs", title: label, keys: r.headline,
+        sub: r.custom ? `Custom log, ${customWord(r.custom.state).toLowerCase()}` : r.background ? `Background log, in Readings and Events. ${whenRan(r)}` : `Recording for ${minutes(r.minutes)}. ${whenRan(r)}`,
+        badge: r.custom || r.background ? undefined : { text: stateWord[r.state], tone: recTone[r.state] },
+        ask: { q: `Look at the ${what} "${label}". What did it find?`, about: askAbout.recording(r.id, label) }, run: () => { openRecording(r.id); close(); },
+      });
+    }
     for (const m of manuals ?? []) {
       if (!m.indexed) continue;
       items.push({ id: `m-${m.id}`, kind: "manuals", title: m.title, sub: `Manual, ${m.pageCount ?? "?"} pages`, keys: `${m.maker} ${m.model} manual`, searchOnly: true, run: () => { openManual(m.id); close(); } });
