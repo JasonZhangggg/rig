@@ -7,26 +7,30 @@ import type { ManualKind } from "./manuals";
 
 // ----- Manuals on each maker's download hosts -----
 
+interface Folder { host: string; path: string }
+
 /**
  * The download host some makers serve manual PDFs from, and the folder they're in. Their main sites turn automatic
  * readers away (MSI's and Gigabyte's answer 403, ASRock's sends a bot check), these hosts don't. ASUS names its PDFs
  * after a document number that can't be worked out from the model, so the server reads ASUS's own list of a model's
- * manuals instead (probeAsusManual in apps/server/src/manuals.ts).
+ * manuals instead (asusManualList here, probeAsusManual in apps/server/src/manuals.ts).
+ *
+ * `fallback` is a second host some files live on alone: download.gigabyte.com serves the files it has and answers a
+ * name it hasn't with a redirect to the same name on download1.gigabyte.com/Files/Manual/, where some older manuals
+ * are. That one redirect is followed; download1 alone would miss the newer files.
  */
-const downloadSites: Record<string, { host: string; path: string; max: number }> = {
+const downloadSites: Record<string, Folder & { max: number; fallback?: Folder }> = {
   msi: { host: "download-2.msi.com", path: "/archive/mnu_exe/mb/", max: 48 },
-  gigabyte: { host: "download1.gigabyte.com", path: "/Files/Manual/", max: 64 },
+  gigabyte: { host: "download.gigabyte.com", path: "/FileList/Manual/", max: 96, fallback: { host: "download1.gigabyte.com", path: "/Files/Manual/" } },
   asrock: { host: "download.asrock.com", path: "/Manual/", max: 6 },
 };
 
 /**
- * Other addresses for the same files: download.msi.com redirects every request to the same path on download-2.msi.com,
- * and download.gigabyte.com answers every name, real or not, with a redirect to download1.gigabyte.com/Files/Manual/.
- * Rig asks the host behind them directly, and moves an address the AI found on one of these to it.
+ * Other addresses for the same files that only redirect to the host Rig asks: download.msi.com sends every request to
+ * the same path on download-2.msi.com. Rig asks the host behind it directly, and moves an address the AI found on it.
  */
-const otherHosts: Record<string, readonly { host: string; path: string }[]> = {
+const otherHosts: Record<string, readonly Folder[]> = {
   msi: [{ host: "download.msi.com", path: "/archive/mnu_exe/mb/" }],
-  gigabyte: [{ host: "download.gigabyte.com", path: "/FileList/Manual/" }, { host: "download.gigabyte.com", path: "/Files/Manual/" }],
 };
 
 const siteOf = (maker: string) => { const id = makerId(maker); return Object.hasOwn(downloadSites, id) ? { id, ...downloadSites[id] } : null; };
@@ -62,34 +66,40 @@ function msiNames(model: string, code?: string): string[] {
   return names;
 }
 
+/** Gigabyte's manual revisions Rig tries, after the board's own: rev. 1.0 to 1.5 (b550-aorus-elite-series_1504). */
+const GB_REVISIONS = ["10", "11", "12", "13", "14", "15"];
+/** The document versions after a revision, the usual ones first, newest first so the newest copy wins; 05 and 06 later. */
+const GB_VERSIONS = ["04", "03", "02", "01"];
+const GB_LATER_VERSIONS = ["06", "05"];
+
 /**
  * Gigabyte names a manual mb_manual_{model}_{revision}{version}_e.pdf, the model in lower case with dashes for spaces
- * and no "(rev. 1.1)" ("B850I AORUS PRO" -> mb_manual_b850i-aorus-pro_1103_e.pdf); older ones mb_manual_{model}_e_v1.pdf.
- * The board's own revision, when the model gives it, goes first, then revisions 1.0 to 1.3. Some boards share one
- * manual filed under a series name, the model with its last word or two taken off ("B760M DS3H AX" ->
- * mb_manual_b760m-ds3h-series_..., "B550 AORUS ELITE V2" -> mb_manual_b550-aorus-elite-series_...): those come after
- * every name of the board's own, with fewer revisions each.
+ * and no "(rev. 1.1)" ("B850I AORUS PRO" -> mb_manual_b850i-aorus-pro_1103_e.pdf); older ones mb_manual_{model}_e.pdf
+ * or _e_v1.pdf. The board's own revision, when the model gives it, goes first, then revisions 1.0 to 1.5, each with
+ * versions 01 to 04 before 05 and 06. Some boards share one manual filed under a series name: the model with its last
+ * word or two, or nothing, replaced by "series" ("B760M DS3H AX" -> mb_manual_b760m-ds3h-series_...,
+ * "B550 AORUS ELITE V2" -> mb_manual_b550-aorus-elite-series_...). The two likeliest of those come after every name of
+ * the board's own, revision by revision, so the usual versions of every revision fit in the limit.
  */
 function gigabyteNames(model: string): string[] {
   const plain = bareModel(/^gigabyte\s+/i, model);
   const rev = /\(\s*rev\.?\s*(\d)\.(\d)\s*\)/i.exec(plain);
   const slug = plain.replace(/\(\s*rev[^)]*\)/gi, " ").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   if (!slug) return [];
-  const own = rev ? `${rev[1]}${rev[2]}` : "";
-  const revs = unique([own, "10", "11", "12", "13"]).slice(0, 4);
-  const names: string[] = [];
-  revs.forEach((r, i) => {
-    names.push(...["01", "02", "03", "1", "04", "05", "06"].map((v) => `mb_manual_${slug}_${r}${v}_e.pdf`));
-    if (i === 0) names.push(`mb_manual_${slug}_e.pdf`, `mb_manual_${slug}_e_v1.pdf`, `mb_manual_${slug}_e_v2.pdf`);
-  });
+  const revs = unique([rev ? `${rev[1]}${rev[2]}` : "", ...GB_REVISIONS]);
+  const file = (name: string, r: string, v: string) => `mb_manual_${name}_${r}${v}_e.pdf`;
+  const each = (names: string[], versions: string[]) => revs.flatMap((r) => names.flatMap((n) => versions.map((v) => file(n, r, v))));
   const words = slug.split("-");
   const series = unique([1, 2, 0].map((drop) => words.length - drop >= 2 && words.at(-1) !== "series"
-    ? `${words.slice(0, words.length - drop).join("-")}-series` : ""));
-  for (const s of series) {
-    for (const r of unique([own || "10", "11"])) names.push(...["01", "02", "03", "04", "05"].map((v) => `mb_manual_${s}_${r}${v}_e.pdf`));
-    names.push(`mb_manual_${s}_e.pdf`);
-  }
-  return names;
+    ? `${words.slice(0, words.length - drop).join("-")}-series` : "")).slice(0, 2);
+  return [
+    ...each([slug], GB_VERSIONS),
+    `mb_manual_${slug}_e.pdf`, `mb_manual_${slug}_e_v1.pdf`, `mb_manual_${slug}_e_v2.pdf`, file(slug, revs[0], "1"),
+    ...each([slug], GB_LATER_VERSIONS),
+    ...each(series, GB_VERSIONS),
+    ...each(series, GB_LATER_VERSIONS),
+    ...series.map((s) => `mb_manual_${s}_e.pdf`),
+  ];
 }
 
 /**
@@ -126,15 +136,15 @@ function fileIn(address: string, host: string, path: string): string | null {
   return /\.pdf$/i.test(rest) && !/\/|\\|%2f|%5c/i.test(rest) ? rest : null;
 }
 
-/** Whether an address is on this maker's download host, in its manual folder, as manualAddresses gives them. */
+/** Whether an address is in a maker's manual folder on its download host, or on the host some of its files live on alone. */
 export function isDownloadAddress(maker: string, address: string): boolean {
   const site = siteOf(maker);
-  return !!site && fileIn(address, site.host, site.path) !== null;
+  return !!site && [site, ...(site.fallback ? [site.fallback] : [])].some((f) => fileIn(address, f.host, f.path) !== null);
 }
 
 /**
  * The same file on the host Rig asks, for an address on one of the maker's other download hosts that only redirect
- * there (download.msi.com, download.gigabyte.com). Any other address comes back as it is.
+ * there (download.msi.com). Any other address comes back as it is.
  */
 export function mainDownloadAddress(maker: string, address: string): string {
   const site = siteOf(maker);
@@ -144,6 +154,48 @@ export function mainDownloadAddress(maker: string, address: string): string {
     if (name !== null) return `https://${site.host}${site.path}${name}`;
   }
   return address;
+}
+
+/**
+ * The one address a download host's redirect for this address may lead to, or null when none is followed: from a host
+ * that only redirects (download.msi.com) to the same file on the host Rig asks, and from the host Rig asks to the same
+ * file on the host some files live on alone (download.gigabyte.com to download1.gigabyte.com/Files/Manual/).
+ */
+export function downloadRedirect(maker: string, address: string): string | null {
+  const site = siteOf(maker);
+  if (!site) return null;
+  const main = mainDownloadAddress(maker, address);
+  if (main !== address) return main;
+  const name = site.fallback ? fileIn(address, site.host, site.path) : null;
+  return site.fallback && name !== null ? `https://${site.fallback.host}${site.fallback.path}${name}` : null;
+}
+
+// ----- ASUS's own list of a model's manuals -----
+
+/** "ASUS PRIME Z790-P WIFI (rev 1.0)" -> "PRIME Z790-P WIFI", the model the way ASUS's manual list takes it. */
+export const asusModelName = (model: string) => model.replace(/\s+/g, " ").trim().replace(/^asus(tek)?\s+/i, "")
+  .replace(/\s*\([^)]*\)\s*$/, "").trim();
+
+/**
+ * The address of ASUS's public list of a model's manuals, the one its support page reads: the model as ASUS writes
+ * it, spaces and all, in the query (PRIME%20Z790-P%20WIFI).
+ */
+export const asusManualList = (model: string) =>
+  `https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=${encodeURIComponent(asusModelName(model))}&pdhashedid=&systemCode=asus`;
+
+// ----- Everything Rig would ask for a board -----
+
+/**
+ * Exactly the addresses Rig asks for a board's manual before the AI looks, in order: the file names on MSI's,
+ * Gigabyte's and ASRock's download hosts (manualAddresses), or ASUS's list of the model's manuals. `fallbacks`, where
+ * a maker has one, is the address Rig follows for each when the host redirects it there (downloadRedirect). Nothing
+ * for another maker. For tools that check these against the real hosts.
+ */
+export function manualCandidatesFor(maker: string, model: string, code?: string): { urls: string[]; fallbacks?: (string | null)[] } {
+  if (makerId(maker) === "asus") return { urls: asusModelName(model) ? [asusManualList(model)] : [] };
+  const urls = manualAddresses(maker, model, code);
+  const site = siteOf(maker);
+  return site?.fallback ? { urls, fallbacks: urls.map((u) => downloadRedirect(maker, u)) } : { urls };
 }
 
 // ----- Each maker's support page -----

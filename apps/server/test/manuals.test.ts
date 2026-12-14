@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MANUAL_MAX_BYTES, type FindManualReply, type Manual, type ManualHit, type ManualPage, type ManualTarget } from "@rig/core";
+import { MANUAL_MAX_BYTES, asusManualList, type FindManualReply, type Manual, type ManualHit, type ManualPage, type ManualTarget } from "@rig/core";
 import {
-  PROBE_MAX, asusFileScore, asusManualFiles, asusManualList, checkPages, firstManualThere, probeAsusManual, probeMakerManual, sourceKey, trimSnippet,
+  PROBE_MAX, asusFileScore, asusManualFiles, checkPages, firstManualThere, probeAsusManual, probeMakerManual, sourceKey, trimSnippet,
 } from "../src/manuals";
 import type { Fetch } from "../src/manuals";
 import type { Env } from "../src/env";
@@ -190,8 +190,8 @@ describe("finding a manual", () => {
 describe("a board's manual on its maker's download hosts", () => {
   const MSI_DL = "https://download-2.msi.com/archive/mnu_exe/mb/";
   const MSI_OLD = "https://download.msi.com/archive/mnu_exe/mb/";
-  const GB = "https://download1.gigabyte.com/Files/Manual/";
-  const GB_OLD = "https://download.gigabyte.com/FileList/Manual/";
+  const GB = "https://download.gigabyte.com/FileList/Manual/";
+  const GB1 = "https://download1.gigabyte.com/Files/Manual/";
   const AR = "https://download.asrock.com/Manual/";
   const z370: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "MSI", model: "Z370-A PRO", source: "detected", code: "MS-7B48" };
   const b650m: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "Micro-Star International Co., Ltd.", model: "PRO B650M-P", source: "detected", code: "MS-7E27" };
@@ -251,29 +251,64 @@ describe("a board's manual on its maker's download hosts", () => {
     expect(web.asked.map((a) => a.url)).toEqual([`${MSI_DL}B450TOMAHAWKMAX.pdf`]);
   });
 
-  it("asks Gigabyte's download1 host, never download.gigabyte.com, which redirects every name", async () => {
-    const at = `${GB}mb_manual_b650-aorus-elite-ax_1204_e.pdf`;
-    const everyName = (url: string) => url.startsWith(GB_OLD) ? moved(url.replace(GB_OLD, GB))() : new Response(null, { status: 404 });
-    const web = hostWeb({ [at]: pdfHead }, everyName);
-    expect(await probeMakerManual(web.fetch, { ...aorus, model: "B650 AORUS ELITE AX" })).toBe(at);
-    expect(web.asked.every((a) => a.url.startsWith(GB))).toBe(true);
-    // An address on download.gigabyte.com counts only for what download1 says about it.
-    web.asked.length = 0;
-    expect(await firstManualThere(web.fetch, "Gigabyte", [`${GB_OLD}mb_manual_b650-aorus-elite-ax_1204_e.pdf`])).toBe(at);
-    expect(await firstManualThere(web.fetch, "Gigabyte", [`${GB_OLD}mb_manual_b650-aorus-elite-ax_1304_e.pdf`])).toBeNull();
-    expect(web.asked.map((a) => a.url)).toEqual([
-      `${GB_OLD}mb_manual_b650-aorus-elite-ax_1204_e.pdf`, at,
-      `${GB_OLD}mb_manual_b650-aorus-elite-ax_1304_e.pdf`, `${GB}mb_manual_b650-aorus-elite-ax_1304_e.pdf`,
-    ]);
+  /** Gigabyte's hosts as they behave: download.gigabyte.com serves its files and redirects any other name to download1. */
+  const gigabyteWeb = (main: string[], only1: string[], other: Record<string, (init?: RequestInit) => Response> = {}) => hostWeb(
+    { ...Object.fromEntries([...main.map((n) => [`${GB}${n}`, pdfHead]), ...only1.map((n) => [`${GB1}${n}`, pdfHead])]), ...other },
+    (url) => url.startsWith(GB) ? moved(url.replace(GB, GB1))() : new Response(null, { status: 404 }),
+  );
+
+  it("finds a Gigabyte board's manual on download.gigabyte.com, asking that host first", async () => {
+    const name = "mb_manual_b650-aorus-elite-ax_1204_e.pdf";
+    const web = gigabyteWeb([name], []);
+    expect(await probeMakerManual(web.fetch, { ...aorus, model: "B650 AORUS ELITE AX" })).toBe(`${GB}${name}`);
+    expect(web.asked[0].url.startsWith(GB)).toBe(true);
+    // Found on the main host: never asked on download1.
+    expect(web.asked.filter((a) => a.url === `${GB}${name}`)).toHaveLength(1);
+    expect(web.asked.some((a) => a.url === `${GB1}${name}`)).toBe(false);
   });
 
-  it("finds a Gigabyte board's manual filed under its series", async () => {
-    const at = `${GB}mb_manual_b760m-ds3h-series_1002_e.pdf`;
-    const web = hostWeb({ [at]: pdfHead });
-    expect(await probeMakerManual(web.fetch, { ...aorus, model: "B760M DS3H AX" })).toBe(at);
+  it("follows download.gigabyte.com's redirect to the same name on download1 once, for files only there", async () => {
+    const name = "mb_manual_h310m-s2h_e.pdf";
+    const web = gigabyteWeb([], [name]);
+    expect(await probeMakerManual(web.fetch, { ...aorus, model: "H310M S2H" })).toBe(`${GB1}${name}`);
+    const i = web.asked.findIndex((a) => a.url === `${GB}${name}`);
+    expect(web.asked.filter((a) => a.url === `${GB1}${name}`)).toHaveLength(1);
+    expect(web.asked.findIndex((a) => a.url === `${GB1}${name}`)).toBeGreaterThan(i);
+
+    // Sent on to download1 and not there either: a miss, with no other request for that name.
+    web.asked.length = 0;
+    expect(await firstManualThere(web.fetch, "Gigabyte", [`${GB}mb_manual_h310m-s2h_e_v1.pdf`])).toBeNull();
+    expect(web.asked.map((a) => a.url)).toEqual([`${GB}mb_manual_h310m-s2h_e_v1.pdf`, `${GB1}mb_manual_h310m-s2h_e_v1.pdf`]);
+  });
+
+  it("refuses any other redirect from Gigabyte's hosts", async () => {
+    const odd = {
+      // Another name, another folder, another host, and a redirect from download1 itself.
+      [`${GB}mb_manual_a_e.pdf`]: moved(`${GB1}mb_manual_b_e.pdf`),
+      [`${GB}mb_manual_c_e.pdf`]: moved("https://download1.gigabyte.com/Other/mb_manual_c_e.pdf"),
+      [`${GB}mb_manual_d_e.pdf`]: moved("https://files.evil.net/Files/Manual/mb_manual_d_e.pdf"),
+      [`${GB1}mb_manual_e_e.pdf`]: moved(`${GB}mb_manual_e_e.pdf`),
+      [`${GB}mb_manual_e_e.pdf`]: pdfHead,
+    };
+    const web = gigabyteWeb([], ["mb_manual_b_e.pdf"], odd);
+    for (const url of [`${GB}mb_manual_a_e.pdf`, `${GB}mb_manual_c_e.pdf`, `${GB}mb_manual_d_e.pdf`, `${GB1}mb_manual_e_e.pdf`]) {
+      web.asked.length = 0;
+      expect(await firstManualThere(web.fetch, "Gigabyte", [url]), url).toBeNull();
+      expect(web.asked.map((a) => a.url), url).toEqual([url]);
+    }
+  });
+
+  it("finds a Gigabyte board's manual filed under its series, up to revision 1.5", async () => {
+    const at = `${GB}mb_manual_b550-aorus-elite-series_1504_e.pdf`;
+    const web = gigabyteWeb(["mb_manual_b550-aorus-elite-series_1504_e.pdf"], []);
+    expect(await probeMakerManual(web.fetch, { ...aorus, model: "B550 AORUS ELITE V2" }, { deadlineMs: 60_000 })).toBe(at);
     // Every name of the board's own first.
-    expect(web.asked.slice(0, 31).every((a) => a.url.includes("mb_manual_b760m-ds3h-ax_"))).toBe(true);
+    const own = web.asked.filter((a) => a.url.startsWith(GB)).slice(0, 40);
+    expect(own.every((a) => a.url.includes("mb_manual_b550-aorus-elite-v2_"))).toBe(true);
     expect(web.asked.length).toBeLessThanOrEqual(PROBE_MAX);
+
+    const ds3h = gigabyteWeb([], ["mb_manual_b760m-ds3h-series_1304_e.pdf"]);
+    expect(await probeMakerManual(ds3h.fetch, { ...aorus, model: "B760M DS3H AX" }, { deadlineMs: 60_000 })).toBe(`${GB1}mb_manual_b760m-ds3h-series_1304_e.pdf`);
   });
 
   it("finds an ASRock board's manual under the model as ASRock writes it", async () => {
@@ -343,16 +378,16 @@ describe("a board's manual on its maker's download hosts", () => {
 
     const gb = `${GB}mb_manual_b850i-aorus-pro_1103_e.pdf`, ar = `${AR}B550M%20Pro%20RS.pdf`;
     const u = await manualSetup({ [gb]: pdfAt, [ar]: pdfAt });
-    expect((await u.ask(aorus)).manual).toMatchObject({ url: gb, host: "download1.gigabyte.com" });
+    expect((await u.ask(aorus)).manual).toMatchObject({ url: gb, host: "download.gigabyte.com" });
     expect((await u.ask(asrock)).manual).toMatchObject({ url: ar, host: "download.asrock.com" });
   });
 
-  it("opens a Gigabyte address the AI found on download.gigabyte.com on download1", async () => {
-    const gb = `${GB}mb_manual_b850i-aorus-pro_1103_e.pdf`;
-    const t = await manualSetup({ [gb]: pdfAt });
-    const found = (await t.ask({ ...aorus, model: "B850I AORUS PRO WIFI" }, { url: `${GB_OLD}mb_manual_b850i-aorus-pro_1103_e.pdf`, title: "" })).manual;
-    expect(found).toMatchObject({ url: gb, host: "download1.gigabyte.com" });
-    expect(t.web.asked.some((u) => u.startsWith(GB_OLD))).toBe(false);
+  it("takes a Gigabyte address the AI found on either of Gigabyte's download hosts", async () => {
+    const main = `${GB}mb_manual_b850i-aorus-pro_1103_e.pdf`, old = `${GB1}mb_manual_h310m-s2h_e.pdf`;
+    const t = await manualSetup({ [main]: pdfAt, [old]: pdfAt });
+    // Probes miss for these models (everything else is 404), so the AI's addresses are what's checked.
+    expect((await t.ask({ ...aorus, model: "B850I AORUS PRO WIFI" }, { url: main, title: "" })).manual).toMatchObject({ url: main, host: "download.gigabyte.com" });
+    expect((await t.ask({ ...aorus, model: "H310M S2H" }, { url: old, title: "" })).manual).toMatchObject({ url: old, host: "download1.gigabyte.com" });
   });
 
   it("asks the device's AI when the download hosts haven't it, and doesn't ask them again after", async () => {
@@ -422,7 +457,7 @@ describe("an ASUS board's manual from ASUS's list", () => {
   }
 
   it("reads the model's list and picks the English user's manual, whatever the JSON looks like", () => {
-    expect(LIST).toBe("https://www.asus.com/support/webapi/ProductV2/GetPDManual?website=global&model=prime-a620-plus-wifi6&pdhashedid=&pdid=99999&region=&country=&siteID=www&sitelang=");
+    expect(LIST).toBe("https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=PRIME%20A620-PLUS%20WIFI6&pdhashedid=&systemCode=asus");
     const files = asusManualFiles(list);
     // Each file once, without ASUS's query, and nothing off ASUS's file host.
     expect(files.map((f) => f.url)).toEqual([`${DIR}C23064_PRIME_A620-PLUS_WIFI6_UM_WEB.pdf`, `${DIR}Q23065_PRIME_A620-PLUS_WIFI6_QSG.pdf`, ENGLISH]);
@@ -445,6 +480,45 @@ describe("an ASUS board's manual from ASUS's list", () => {
     // The English file gone: nothing.
     const gone = web({ [LIST]: json(list) });
     expect(await probeAsusManual(gone.fetch, prime)).toBeNull();
+  });
+
+  it("picks the English user's manual from a full list with BIOS manuals and other languages", async () => {
+    const z790: ManualTarget = { ...prime, model: "PRIME Z790-P WIFI" };
+    const list = asusManualList(z790.model);
+    expect(list).toContain("model=PRIME%20Z790-P%20WIFI&");
+    const dir = "https://dlcdnets.asus.com/pub/ASUS/mb/LGA1700/PRIME_Z790-P_WIFI/";
+    const um = `${dir}E20425_PRIME_Z790-P_WIFI_UM_WEB.pdf`;
+    const full = asusJson([
+      { title: "ASUS Motherboard BIOS Manual (English)", url: "https://dlcdnets.asus.com/pub/ASUS/mb/14Others/E20840_Intel_700_Series_BIOS_EM_WEB.pdf" },
+      { title: "PRIME Z790-P WIFI 用戶手冊 (繁體中文)", url: `${dir}T20425_PRIME_Z790-P_WIFI_UM_WEB.pdf` },
+      { title: "PRIME Z790-P WIFI 用户手册 (简体中文)", url: `${dir}C20425_PRIME_Z790-P_WIFI_UM_WEB.pdf` },
+      { title: "PRIME Z790-P WIFI ユーザーマニュアル (日本語)", url: `${dir}J20425_PRIME_Z790-P_WIFI_UM_WEB.pdf` },
+      { title: "PRIME Z790-P WIFI Manuel de l'utilisateur (Français)", url: `${dir}F20425_PRIME_Z790-P_WIFI_UM_WEB.pdf` },
+      { title: "ASUS Motherboard BIOS Manual (Simplified Chinese)", url: "https://dlcdnets.asus.com/pub/ASUS/mb/14Others/C20841_Intel_700_Series_BIOS_EM_WEB.pdf" },
+      { title: "PRIME Z790-P WIFI User's Manual (English)", url: um },
+      { title: "Quick Installation Guide", url: `${dir}Q20426_PRIME_Z790-P_WIFI_QIG.pdf` },
+      { title: "Declaration of Conformity", url: `${dir}DoC_PRIME_Z790-P_WIFI.pdf` },
+    ]);
+    const files = asusManualFiles(full);
+    expect([...files].sort((a, b) => asusFileScore(b) - asusFileScore(a))[0].url).toBe(um);
+    // Picked on the name alone, too, with no title to go on.
+    expect(asusFileScore({ url: um, about: "" })).toBeGreaterThan(asusFileScore({ url: `${dir}T20425_PRIME_Z790-P_WIFI_UM_WEB.pdf`, about: "User Manual" }));
+    const w = web({ [list]: json(full), [um]: pdfHead });
+    expect(await probeAsusManual(w.fetch, z790)).toBe(um);
+    expect(w.asked).toEqual([list, um]);
+  });
+
+  it("takes ASUS's FAIL answer, or an empty list, as no manual", async () => {
+    for (const text of [
+      JSON.stringify({ Status: "FAIL", Message: "找不到資料表", Result: null }),
+      JSON.stringify({ Status: "SUCCESS", Message: "", Result: null }),
+      JSON.stringify({ Status: "SUCCESS", Result: { } }),
+      JSON.stringify({ Status: "SUCCESS", Result: [] }),
+    ]) {
+      const w = web({ [LIST]: json(text) });
+      expect(await probeAsusManual(w.fetch, prime), text).toBeNull();
+      expect(w.asked).toEqual([LIST]);
+    }
   });
 
   it("stops when ASUS turns the request away or sends it off its own site", async () => {

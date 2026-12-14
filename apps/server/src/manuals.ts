@@ -6,7 +6,8 @@
 // only after these checks, and checked again before every download.
 
 import {
-  MANUAL_MAX_BYTES, MANUAL_MAX_PAGES, MANUAL_PAGE_CHARS, addressProblem, isDownloadAddress, mainDownloadAddress, makerId, manualAddresses, manualKinds,
+  MANUAL_MAX_BYTES, MANUAL_MAX_PAGES, MANUAL_PAGE_CHARS, addressProblem, asusManualList, asusModelName, downloadRedirect, isDownloadAddress,
+  mainDownloadAddress, makerId, manualAddresses, manualKinds,
   type DiagramKind, type ManualDiagram, type ManualKind, type ManualPage, type ManualTarget,
 } from "@rig/core";
 
@@ -188,7 +189,7 @@ export interface Found { url: string; title: string; host: string; bytes?: numbe
 
 /** Opens an address as the maker's PDF and closes it again: where it ends up after redirects, or why Rig can't use it. */
 export async function checkManualAddress(fetchFn: Fetch, maker: string, url: string): Promise<Omit<Found, "title"> | string> {
-  // An address on a download host that only redirects to another (download.gigabyte.com) is opened on that one.
+  // An address on a download host that only redirects to another (download.msi.com) is opened on that one.
   const open = await openPdf(fetchFn, maker, mainDownloadAddress(maker, url), AbortSignal.timeout(20_000));
   if (!open.ok) return open.reason;
   await open.rest.cancel();
@@ -197,8 +198,11 @@ export async function checkManualAddress(fetchFn: Fetch, maker: string, url: str
 
 // ----- Manuals on the maker's download hosts -----
 
-/** The most requests one search sends, however many names there are to try: every name once, and a few spare. */
-export const PROBE_MAX = 64;
+/**
+ * The most requests one search sends: every name once (Gigabyte's are up to 96), and once more where the host sends it
+ * to the host some files live on alone or won't answer HEAD. The deadline below still ends a slow search sooner.
+ */
+export const PROBE_MAX = 192;
 const PROBE_AT_ONCE = 4;
 const PROBE_TIMEOUT_MS = 4000;
 /** The whole search gives up after this long, so a slow host can't hold the lookup up. */
@@ -214,8 +218,9 @@ const drop = async (res: Response | null) => { await res?.body?.cancel().catch((
 /**
  * The first of these addresses that's a PDF, asked a few at a time, in order: HEAD first, the first byte where a host
  * won't answer HEAD. Only a straight 200 (or 206 for the first byte) with a PDF type counts, on an address `allowed`
- * takes. A redirect isn't followed, except once from one of the maker's other download hosts to the same file on the
- * host Rig asks (mainDownloadAddress in packages/core/src/makerPages.ts): then it's that address that's there. A host
+ * takes. A redirect isn't followed, except once to the one address downloadRedirect (packages/core/src/makerPages.ts)
+ * gives for it: from download.msi.com to the same file on download-2.msi.com, or from download.gigabyte.com, which
+ * redirects a name it hasn't, to the same file on download1.gigabyte.com. Then it's what that address says that counts. A host
  * that answers 403 or a bot check isn't asked again in this search. The address it gives still goes through
  * checkManualAddress.
  */
@@ -223,7 +228,7 @@ export async function firstManualThere(
   fetchFn: Fetch, maker: string, urls: readonly string[], opts: ProbeOptions & { allowed?: (url: string) => boolean } = {},
 ): Promise<string | null> {
   const max = opts.max ?? PROBE_MAX, atOnce = opts.atOnce ?? PROBE_AT_ONCE, timeoutMs = opts.timeoutMs ?? PROBE_TIMEOUT_MS;
-  const allowed = opts.allowed ?? ((u: string) => isDownloadAddress(maker, u) || mainDownloadAddress(maker, u) !== u);
+  const allowed = opts.allowed ?? ((u: string) => isDownloadAddress(maker, u) || downloadRedirect(maker, u) !== null);
   const now = opts.now ?? Date.now;
   const until = now() + (opts.deadlineMs ?? PROBE_DEADLINE_MS);
   const queue = urls.filter(allowed);
@@ -239,7 +244,7 @@ export async function firstManualThere(
     if (turnedAway(res)) { away.add(hostOf(url)); await drop(res); return null; }
     return res;
   };
-  /** The answer for an address, through at most one redirect to the same file on the maker's main download host. */
+  /** The answer for an address, through at most one redirect, to the one address downloadRedirect allows. */
   const answer = async (url: string, init: RequestInit): Promise<{ res: Response; at: string } | null> => {
     const res = await ask(url, init);
     const location = res && res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
@@ -247,8 +252,8 @@ export async function firstManualThere(
     await drop(res);
     let next: string;
     try { next = new URL(location, url).href; } catch { return null; }
-    const main = mainDownloadAddress(maker, url);
-    if (main === url || next !== main || !isDownloadAddress(maker, next)) return null;
+    const to = downloadRedirect(maker, url);
+    if (to === null || next !== to || !isDownloadAddress(maker, next)) return null;
     const moved = await ask(next, init);
     return moved && { res: moved, at: next };
   };
@@ -295,22 +300,13 @@ export async function probeMakerManual(
 
 // ----- ASUS's own list of a model's manuals -----
 
-const ASUS_SITE = "www.asus.com";
+const ASUS_SITE = "www.asus.com";  // asusManualList in packages/core/src/makerPages.ts
 const ASUS_FILES = "dlcdnets.asus.com";
 /** The most of ASUS's list Rig reads: a model's list is a few kilobytes. */
 const ASUS_LIST_MAX_BYTES = 1024 * 1024;
 const ASUS_LIST_TIMEOUT_MS = 8000;
 /** How many of the best files in the list Rig checks, in case the first is gone. */
 const ASUS_TRIES = 3;
-
-/** "ASUS ROG STRIX B650-A GAMING WIFI" -> "rog-strix-b650-a-gaming-wifi", the way ASUS writes a model in its addresses. */
-export const asusModelSlug = (model: string) => model.replace(/\s+/g, " ").trim().replace(/^asus(tek)?\s+/i, "")
-  .replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase().replace(/\s+/g, "-");
-
-/** The address of ASUS's public list of a model's manuals, the one its support page reads. */
-export const asusManualList = (model: string) =>
-  `https://${ASUS_SITE}/support/webapi/ProductV2/GetPDManual?website=global&model=${encodeURIComponent(asusModelSlug(model))}`
-  + "&pdhashedid=&pdid=99999&region=&country=&siteID=www&sitelang=";
 
 /** An ASUS manual's address, plain https under /pub/ on its file host, without the query ASUS adds; or null. */
 export function asusFile(address: string): string | null {
@@ -361,14 +357,15 @@ const OTHER_LANGUAGE = /\b(chinese|simplified|traditional|japanese|korean|french
 const LANGUAGE_CODE = /_(cn|sc|tc|tw|jp|ja|kr|ko|fr|de|es|it|ru|pl|pt|tr|cz|nl|ar|th|vn|id|hu|ua)(_|\.pdf$)/i;
 
 /**
- * How likely a file in ASUS's list is the English user's manual, higher first. A user's manual or user guide, or a
- * file ending _UM or _UM_WEB, counts for most; English, or no other language, next (ASUS starts an English manual's
- * name with E and its document number); a quick start guide, a BIOS manual or a declaration counts against it.
+ * How likely a file in ASUS's list is the English user's manual, higher first. A name like E20425_..._UM_WEB.pdf,
+ * E and the document number then _UM_, is ASUS's own name for it and beats everything else. Otherwise a user's manual
+ * or user guide, or a file ending _UM or _UM_WEB, counts for most; English, or no other language, next; a quick start
+ * guide, a BIOS manual or a declaration counts against it.
  */
 export function asusFileScore(f: AsusFile): number {
   const name = decodeURIComponent(f.url.slice(f.url.lastIndexOf("/") + 1));
   const words = `${f.about} ${name.replace(/[_-]/g, " ")}`;
-  let score = 0;
+  let score = /^E\d{3,6}_.*_UM(_[A-Z0-9]+)*\.pdf$/i.test(name) ? 10 : 0;
   if (/user'?s?\s*(manual|guide)|\bum\b/i.test(words) || /_UM(_WEB)?\.pdf$/i.test(name)) score += 4;
   if (/_UM_WEB\.pdf$/i.test(name)) score += 1;
   if (/\benglish\b/i.test(f.about)) score += 2;
@@ -387,13 +384,29 @@ export function asusFileScore(f: AsusFile): number {
 export async function probeAsusManual(
   fetchFn: Fetch, t: Pick<ManualTarget, "maker" | "model" | "kind">, opts: ProbeOptions & { listTimeoutMs?: number } = {},
 ): Promise<string | null> {
-  if (t.kind !== "motherboard" || makerId(t.maker) !== "asus" || !asusModelSlug(t.model)) return null;
+  if (t.kind !== "motherboard" || makerId(t.maker) !== "asus" || !asusModelName(t.model)) return null;
   const text = await readAsusList(fetchFn, asusManualList(t.model), opts.listTimeoutMs ?? ASUS_LIST_TIMEOUT_MS);
-  if (text === null) return null;
+  if (text === null || asusListEmpty(text)) return null;
   const ranked = asusManualFiles(text).map((f, i) => ({ f, i, score: asusFileScore(f) }))
     .filter((r) => r.score > 0).sort((a, b) => b.score - a.score || a.i - b.i).slice(0, ASUS_TRIES);
   if (!ranked.length) return null;
   return firstManualThere(fetchFn, t.maker, ranked.map((r) => r.f.url), { atOnce: 1, ...opts, allowed: (u) => asusFile(u) === u });
+}
+
+/**
+ * Whether ASUS's list says it has nothing for the model: {"Status":"FAIL","Message":"找不到資料表","Result":null} for a
+ * model it doesn't know, or an empty Result. That's no manual, not a fault.
+ */
+export function asusListEmpty(text: string): boolean {
+  let json: unknown;
+  try { json = JSON.parse(text); } catch { return false; }
+  if (!json || typeof json !== "object" || Array.isArray(json)) return false;
+  const o = json as Record<string, unknown>;
+  if (/^fail/i.test(String(o.Status ?? o.status ?? ""))) return true;
+  const key = ["Result", "result"].find((k) => Object.hasOwn(o, k));
+  if (key === undefined) return false;
+  const result = o[key];
+  return result === null || result === "" || (Array.isArray(result) ? !result.length : typeof result === "object" && !Object.keys(result).length);
 }
 
 /** ASUS's list as text, or null when ASUS turns the request away, it isn't there, or it's too big. */

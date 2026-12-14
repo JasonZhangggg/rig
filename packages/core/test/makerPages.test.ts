@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addressProblem, boardCode, hasDownloadSite, isDownloadAddress, mainDownloadAddress, manualAddresses, supportPage } from "../src";
+import {
+  addressProblem, asusManualList, boardCode, downloadRedirect, hasDownloadSite, isDownloadAddress, mainDownloadAddress, manualAddresses, manualCandidatesFor,
+  supportPage,
+} from "../src";
 
 const MSI_DL = "https://download-2.msi.com/archive/mnu_exe/mb/";
 const MSI_OLD = "https://download.msi.com/archive/mnu_exe/mb/";
-const GB = "https://download1.gigabyte.com/Files/Manual/";
-const GB_OLD = "https://download.gigabyte.com/FileList/Manual/";
+const GB = "https://download.gigabyte.com/FileList/Manual/";
+const GB1 = "https://download1.gigabyte.com/Files/Manual/";
 const AR = "https://download.asrock.com/Manual/";
 
 /** Every address is on the maker's own site and one Rig's probe takes, with no repeats, within the maker's limit. */
@@ -84,51 +87,85 @@ describe("MSI's manuals on its download host", () => {
 });
 
 describe("Gigabyte's manuals on its download host", () => {
-  it("names the PDF mb_manual_ with the model in lower case, dashes for spaces, and the revision and version, on download1", () => {
+  it("names the PDF mb_manual_ with the model in lower case, dashes for spaces, and the revision and version, on download.gigabyte.com", () => {
     const list = manualAddresses("Gigabyte Technology Co., Ltd.", "B850I AORUS PRO");
-    expect(list[0]).toBe(`${GB}mb_manual_b850i-aorus-pro_1001_e.pdf`);
+    expect(list.slice(0, 4)).toEqual(["1004", "1003", "1002", "1001"].map((rv) => `${GB}mb_manual_b850i-aorus-pro_${rv}_e.pdf`));
     expect(list).toContain(`${GB}mb_manual_b850i-aorus-pro_1103_e.pdf`);
-    expectSound("Gigabyte", list, 64);
+    expectSound("Gigabyte", list, 96);
+    expect(list.every((u) => u.startsWith(GB))).toBe(true);
     expect(manualAddresses("GIGABYTE", "B760M C")).toContain(`${GB}mb_manual_b760m-c_1302_e.pdf`);
     expect(manualAddresses("Gigabyte", "X870E AORUS XTREME X3D AI TOP")).toContain(`${GB}mb_manual_x870e-aorus-xtreme-x3d-ai-top_101_e.pdf`);
     expect(manualAddresses("Gigabyte", "X570 UD")).toContain(`${GB}mb_manual_x570-ud_e_v1.pdf`);
-    // Seen on Gigabyte's host.
+    expect(manualAddresses("Gigabyte", "H310M S2H")).toContain(`${GB}mb_manual_h310m-s2h_e.pdf`);
+    // Seen on Gigabyte's hosts.
     expect(manualAddresses("Gigabyte", "B650 AORUS ELITE AX")).toContain(`${GB}mb_manual_b650-aorus-elite-ax_1204_e.pdf`);
     expect(manualAddresses("Gigabyte", "X870E AORUS MASTER")).toContain(`${GB}mb_manual_x870e-aorus-master_1003_e.pdf`);
+    // Revisions up to 1.5 and versions up to 06.
+    const b650 = manualAddresses("Gigabyte", "B650 AORUS ELITE AX");
+    expect(b650).toContain(`${GB}mb_manual_b650-aorus-elite-ax_1504_e.pdf`);
+    expect(b650).toContain(`${GB}mb_manual_b650-aorus-elite-ax_1506_e.pdf`);
+    expect(place(b650, "mb_manual_b650-aorus-elite-ax_1501_e.pdf")).toBeLessThan(place(b650, "mb_manual_b650-aorus-elite-ax_1006_e.pdf"));
   });
 
   it("leaves the revision out of the name, and tries the board's own revision first", () => {
     const list = manualAddresses("AORUS", "B760M-C (rev. 1.3)");
-    expect(list[0]).toBe(`${GB}mb_manual_b760m-c_1301_e.pdf`);
-    expect(list[1]).toBe(`${GB}mb_manual_b760m-c_1302_e.pdf`);
+    expect(list[0]).toBe(`${GB}mb_manual_b760m-c_1304_e.pdf`);
+    expect(list[1]).toBe(`${GB}mb_manual_b760m-c_1303_e.pdf`);
     expect(list.every((u) => !u.includes("rev"))).toBe(true);
-    expectSound("Gigabyte", list, 64);
+    expectSound("Gigabyte", list, 96);
   });
 
-  it("tries the series a board's manual may be filed under, after every name of its own", () => {
+  it("tries the series a board's manual may be filed under, after every name of its own, up to revision 1.5", () => {
     const ds3h = manualAddresses("Gigabyte", "B760M DS3H AX");
-    expectSound("Gigabyte", ds3h, 64);
-    expect(ds3h).toContain(`${GB}mb_manual_b760m-ds3h-series_1001_e.pdf`);
-    expect(ds3h).toContain(`${GB}mb_manual_b760m-ds3h-ax-series_e.pdf`);
+    expectSound("Gigabyte", ds3h, 96);
+    expect(ds3h).toContain(`${GB}mb_manual_b760m-ds3h-series_1304_e.pdf`);
+    expect(ds3h).toContain(`${GB}mb_manual_b760m-ds3h-series_1504_e.pdf`);
+    expect(ds3h).toContain(`${GB}mb_manual_b760m-ds3h-ax-series_1001_e.pdf`);
     // One word is too few for a series.
     expect(ds3h.some((u) => u.includes("_b760m-series"))).toBe(false);
     const own = ds3h.filter((u) => u.includes("mb_manual_b760m-ds3h-ax_"));
     expect(ds3h.slice(0, own.length)).toEqual(own);
     expect(own).toContain(`${GB}mb_manual_b760m-ds3h-ax_1306_e.pdf`);
+    // A two-word model is its own series.
+    expect(manualAddresses("Gigabyte", "B760M DS3H")).toContain(`${GB}mb_manual_b760m-ds3h-series_1304_e.pdf`);
 
     const elite = manualAddresses("Gigabyte", "B550 AORUS ELITE V2 (rev. 1.1)");
-    expectSound("Gigabyte", elite, 64);
-    expect(elite[0]).toBe(`${GB}mb_manual_b550-aorus-elite-v2_1101_e.pdf`);
-    expect(elite).toContain(`${GB}mb_manual_b550-aorus-elite-series_1101_e.pdf`);
+    expectSound("Gigabyte", elite, 96);
+    expect(elite[0]).toBe(`${GB}mb_manual_b550-aorus-elite-v2_1104_e.pdf`);
+    expect(elite).toContain(`${GB}mb_manual_b550-aorus-elite-series_1504_e.pdf`);
     expect(elite).toContain(`${GB}mb_manual_b550-aorus-series_1102_e.pdf`);
     expect(place(elite, "mb_manual_b550-aorus-elite-series_1101_e.pdf")).toBeLessThan(place(elite, "mb_manual_b550-aorus-series_1101_e.pdf"));
+    expect(manualAddresses("Gigabyte", "B550 AORUS ELITE V2")).toContain(`${GB}mb_manual_b550-aorus-elite-series_1504_e.pdf`);
   });
 
-  it("moves an address on download.gigabyte.com, which redirects every name, to download1", () => {
-    expect(mainDownloadAddress("Gigabyte", `${GB_OLD}mb_manual_x570-ud_e_v1.pdf`)).toBe(`${GB}mb_manual_x570-ud_e_v1.pdf`);
-    expect(mainDownloadAddress("Gigabyte", "https://download.gigabyte.com/Files/Manual/mb_manual_x570-ud_e_v1.pdf")).toBe(`${GB}mb_manual_x570-ud_e_v1.pdf`);
-    expect(mainDownloadAddress("Gigabyte", "https://www.gigabyte.com/FileList/Manual/mb_manual_x570-ud_e_v1.pdf")).toBe("https://www.gigabyte.com/FileList/Manual/mb_manual_x570-ud_e_v1.pdf");
-    expect(isDownloadAddress("Gigabyte", `${GB_OLD}mb_manual_x570-ud_e_v1.pdf`)).toBe(false);
+  it("follows download.gigabyte.com's redirect to the same name on download1 only, and takes addresses on either host", () => {
+    const name = "mb_manual_h310m-s2h_e.pdf";
+    expect(downloadRedirect("Gigabyte", `${GB}${name}`)).toBe(`${GB1}${name}`);
+    expect(downloadRedirect("Gigabyte", `${GB1}${name}`)).toBeNull();
+    expect(downloadRedirect("Gigabyte", `${GB}${name}?x=1`)).toBeNull();
+    expect(downloadRedirect("Gigabyte", "https://www.gigabyte.com/FileList/Manual/mb_manual_x570-ud_e_v1.pdf")).toBeNull();
+    expect(isDownloadAddress("Gigabyte", `${GB}${name}`) && isDownloadAddress("Gigabyte", `${GB1}${name}`)).toBe(true);
+    expect(mainDownloadAddress("Gigabyte", `${GB1}${name}`)).toBe(`${GB1}${name}`);
+    expect(mainDownloadAddress("Gigabyte", `${GB}${name}`)).toBe(`${GB}${name}`);
+    // MSI's only redirect is from download.msi.com to download-2.
+    expect(downloadRedirect("MSI", `${MSI_OLD}Z390-APRO.pdf`)).toBe(`${MSI_DL}Z390-APRO.pdf`);
+    expect(downloadRedirect("MSI", `${MSI_DL}Z390-APRO.pdf`)).toBeNull();
+    expect(downloadRedirect("ASRock", `${AR}B550M%20Pro%20RS.pdf`)).toBeNull();
+  });
+});
+
+describe("the addresses Rig would ask for a board", () => {
+  it("lists the download host's names, Gigabyte's with where each may redirect, and ASUS's list", () => {
+    expect(manualCandidatesFor("MSI", "Z370-A PRO", "MS-7B48")).toEqual({ urls: manualAddresses("MSI", "Z370-A PRO", "MS-7B48") });
+    const gb = manualCandidatesFor("Gigabyte", "B650 AORUS ELITE AX");
+    expect(gb.urls).toEqual(manualAddresses("Gigabyte", "B650 AORUS ELITE AX"));
+    expect(gb.fallbacks?.[0]).toBe(gb.urls[0].replace(GB, GB1));
+    expect(gb.fallbacks).toHaveLength(gb.urls.length);
+    expect(manualCandidatesFor("ASUSTeK COMPUTER INC.", "PRIME Z790-P WIFI")).toEqual({
+      urls: ["https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=PRIME%20Z790-P%20WIFI&pdhashedid=&systemCode=asus"],
+    });
+    expect(asusManualList("ASUS PRIME Z790-P WIFI")).toBe(asusManualList("PRIME  Z790-P WIFI"));
+    expect(manualCandidatesFor("Corsair", "RM850x")).toEqual({ urls: [] });
   });
 });
 
@@ -167,6 +204,7 @@ describe("manual addresses Rig builds", () => {
     expect(isDownloadAddress("MSI", `${MSI_DL}sub/E7B48v1.2.pdf`)).toBe(false);
     // Each maker's own host only.
     expect(isDownloadAddress("ASRock", `${GB}mb_manual_x570-ud_e_v1.pdf`)).toBe(false);
+    expect(isDownloadAddress("Gigabyte", "https://download.gigabyte.com/Files/Manual/mb_manual_x570-ud_e_v1.pdf")).toBe(false);
     expect(isDownloadAddress("Gigabyte", `${GB}mb_manual_x570-ud_e_v1.pdf`)).toBe(true);
     expect(isDownloadAddress("Gigabyte", `${GB}mb_manual_x570-ud_e_v1.pdf?x=1`)).toBe(false);
   });
