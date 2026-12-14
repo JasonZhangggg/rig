@@ -91,7 +91,7 @@ jobs:
   windows:
     runs-on: windows-latest
     needs: changes
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.changes.outputs.installer == 'true')
+    if: github.event_name == 'workflow_dispatch' || (true && needs.changes.outputs.installer == 'true')
     outputs:
       qa: ${{ steps.qa.outputs.version }}
     steps:
@@ -102,13 +102,13 @@ jobs:
         id: build
         with:
           api-url: ${{ vars.RIG_API_URL }}
-          qa-build: ${{ github.event_name == 'push' && github.run_number || '' }}
-          channel: ${{ github.event_name == 'push' && 'qa' || 'stable' }}
-          updater-key: ${{ github.event_name == 'push' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
-          updater-key-password: ${{ github.event_name == 'push' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+          qa-build: ${{ true && github.run_number || '' }}
+          channel: ${{ true && 'qa' || 'stable' }}
+          updater-key: ${{ true && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          updater-key-password: ${{ true && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
       - name: The QA build's version
         id: qa
-        if: github.event_name == 'push'
+        if: true
         shell: bash
         run: echo "version=${{ steps.build.outputs.version }}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
@@ -204,39 +204,4 @@ jobs:
           Start-Sleep 5
           if (Get-Service RigRecorder -ErrorAction SilentlyContinue) { throw "RigRecorder is still installed after uninstall" }
           if (Test-Path "$env:ProgramFiles/Rig/Recorder/RigRecorder.exe") { throw "The recorder's program is still there" }
-
-  # Sends a QA build to installed QA copies once it and the checks pass. Stable
-  # copies ask another address, so they never see it.
-  qa:
-    needs: [check, windows]
-    if: always() && needs.check.result == 'success' && needs.windows.result == 'success' && needs.windows.outputs.qa
-    runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      VERSION: ${{ needs.windows.outputs.qa }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: rig-qa-update, path: update }
-      - name: Check there's a signed update to send
-        id: sig
-        run: |
-          if [ -f "update/Rig-Setup-$VERSION-x64.exe.sig" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"
-          else echo "::warning::No TAURI_SIGNING_PRIVATE_KEY secret, so QA copies won't update to $VERSION. See docs/releasing.md."; fi
-      - uses: ./.github/actions/node
-        if: steps.sig.outputs.ok
-      - name: Send it to QA copies, keeping the latest three
-        if: steps.sig.outputs.ok
-        run: node tools/publish-update.mjs --channel qa "$VERSION" "update/Rig-Setup-$VERSION-x64.exe" "update/Rig-Setup-$VERSION-x64.exe.sig"
-      - name: Where to get it
-        run: |
-          {
-            echo "## Rig $VERSION (QA)"
-            echo
-            echo "- **Install it:** download **rig-qa** under Artifacts below and run \`Rig-Setup-$VERSION-x64.exe\`. It replaces the Rig on that PC and from then on updates only to newer QA builds."
-            echo "- **Already on QA:** Rig offers this update by itself, or use Settings, Updates, Check for updates."
-            echo "- **Back to stable:** install the latest release over it."
-            echo "- **Commit:** $GITHUB_SHA"
-          } >> "$GITHUB_STEP_SUMMARY"
 
