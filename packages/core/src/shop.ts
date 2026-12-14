@@ -189,7 +189,7 @@ export function hardwareFacts(inv: Inventory, manual?: ManualFacts | null): Hard
       sata: inv.disks.filter((d) => d.media === "ssd" || d.media === "hdd").length,
       totalTb: inv.disks.reduce((n, d) => n + d.sizeGb, 0) / 1000,
       // Every drive inside, by the names the other screens give them, not just the first Windows lists.
-      drive: andList(inv.disks.filter((d) => !d.external).map(driveName)) || undefined,
+      drive: andList(inv.disks.filter((d) => !d.external).map((d) => driveName(d))) || undefined,
     },
     draw: { cpu: cpuW, gpu: gpuW, rest, total: cpuW + gpuW + rest },
     os: { name: inv.machine.os.name, build: inv.machine.os.build || undefined },

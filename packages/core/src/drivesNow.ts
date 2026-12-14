@@ -31,13 +31,13 @@ export interface DriveLink {
 /** Where drives slow themselves down: NVMe near 80°C, SATA SSDs near 70°C; hard drives wear faster past 60°C. */
 const LIMIT: Record<DriveMap["media"], number> = { nvme: 80, ssd: 70, hdd: 60, unknown: 70 };
 
-const MAKERS = /^(samsung|western digital|wdc|wd|crucial|kingston|seagate|sk ?hynix|micron|sabrent|corsair|adata|xpg|teamgroup|team|toshiba|kioxia|intel|lexar|pny|solidigm|hp|msi|gigabyte|patriot|silicon power)\b[\s_-]*/i;
+const MAKERS = /^(samsung|western digital|wdc|wd|crucial|kingston|seagate|sk ?hynix|micron|sabrent|corsair|adata|xpg|teamgroup|team|toshiba|kioxia|intel|lexar|pny|solidigm|hp|msi|gigabyte|patriot|silicon power|sandisk|hgst|hitachi|transcend|netac|inland|apacer|verbatim|lenovo|acer|hikvision|fanxiang|kingspec)\b[\s_-]*/i;
 const gb = (n: number) => (n >= 1000 ? `${+(n / 1000).toFixed(1)} TB` : `${Math.round(n)} GB`);
 const kind: Record<DriveMap["media"], string> = { nvme: "NVMe SSD", ssd: "SSD", hdd: "hard drive", unknown: "drive" };
 
 /** A drive's name without its maker, the word SSD or its size; a bare model code becomes its size and kind. */
 export function shortDriveName(d: Pick<DriveMap, "model" | "sizeGb" | "media">) {
-  const rest = d.model.replace(MAKERS, "").replace(/\b(ssd|nvme|m\.2)\b/gi, "").replace(/\b\d+(\.\d+)?\s?(tb|gb)\b/gi, "").replace(/\s+/g, " ").trim();
+  const rest = d.model.replace(MAKERS, "").replace(/\b(sata ssd|ssd|nvme|m\.2|hard drive|drive)\b/gi, "").replace(/\b\d+(\.\d+)?\s?(tb|gb)\b/gi, "").replace(/\s+/g, " ").trim();
   const code = !rest.includes(" ") && /\d/.test(rest) && rest.length >= 8;
   if (!rest || code) return `${gb(d.sizeGb)} ${kind[d.media]}`;
   return d.sizeGb ? `${rest} ${gb(d.sizeGb)}` : rest;
