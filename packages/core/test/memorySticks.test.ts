@@ -26,5 +26,6 @@ describe("the memory sticks", () => {
 
   it("lists the sticks as Windows names them when Rig doesn't know the board", () => {
     expect(memorySticks(undefined, facts([{ slot: "DIMM_A1", gb: 8, mts: 3200 }])).sticks).toEqual([{ slot: "A1", gb: 8, mts: 3200, slow: false }]);
+    expect(memorySticks(undefined, facts([{ slot: "ChannelB-DIMM1", gb: 8, mts: 2400 }])).sticks[0].slot).toBe("B2");
   });
 });

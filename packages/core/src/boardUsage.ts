@@ -72,7 +72,10 @@ export function memoryIn(board: BoardShape, facts: BoardFacts, order = TYPICAL_O
   const placed = new Map<string, BoardFacts["memory"][number]>();
   let guessed = false;
   for (const m of facts.memory) {
-    const named = slotName(m.slot);
+    let named = slotName(m.slot);
+    // A board with one slot to a channel may print it as A2 where Windows counts it as the channel's first (A1).
+    const own = named ? names.filter((n) => n[0] === named![0]) : [];
+    if (named && !names.includes(named) && own.length === 1) named = own[0];
     if (named && names.includes(named) && !placed.has(named)) { placed.set(named, m); continue; }
     const next = fill.find((n) => !placed.has(n));
     if (next) { placed.set(next, m); guessed = true; }

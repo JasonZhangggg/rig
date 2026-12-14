@@ -398,10 +398,17 @@ export function gpuPowerOptions(input: NonNullable<BuildInput["gpu"]>): { chip?:
   return { chip, maker, layouts };
 }
 
-/** "DIMM_A2", "A2", "DIMM A2" -> "A2". Other forms ("Controller0-ChannelA-DIMM1") aren't read yet. */
+/**
+ * "DIMM_A2", "A2", "DIMM A2" -> "A2". Many boards count from 0 within a channel instead: "ChannelA-DIMM0" is A1 and
+ * "ChannelB-DIMM1" is B2, with "Controller0-" before it on some. A second controller's channels aren't the board's
+ * B slots on every board, so those aren't read.
+ */
 export function slotName(locator?: string) {
-  const m = /^(?:DIMM)?[\s_-]*([AB])[\s_-]*([12])$/i.exec((locator ?? "").trim());
-  return m ? `${m[1].toUpperCase()}${m[2]}` : undefined;
+  const l = (locator ?? "").trim();
+  const m = /^(?:DIMM)?[\s_-]*([AB])[\s_-]*([12])$/i.exec(l);
+  if (m) return `${m[1].toUpperCase()}${m[2]}`;
+  const c = /^(?:Controller0[\s_-]*)?Channel[\s_-]*([AB])[\s_-]*DIMM[\s_-]*([01])$/i.exec(l);
+  return c ? `${c[1].toUpperCase()}${+c[2] + 1}` : undefined;
 }
 
 export function memoryFamily(partNumber?: string) {

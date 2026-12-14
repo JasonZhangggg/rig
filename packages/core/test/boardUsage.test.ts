@@ -30,6 +30,23 @@ describe("the motherboard's slot usage", () => {
     expect(g.note).toMatch(/didn't say which slots/);
   });
 
+  it("reads the slots of boards that count each channel's slots from 0 (MSI's ChannelA-DIMM0 is DIMMA1)", () => {
+    const four = ["ChannelA-DIMM0", "ChannelA-DIMM1", "ChannelB-DIMM0", "ChannelB-DIMM1"].map((slot) => ({ slot, gb: 8, mts: 2400, maker: "Crucial" }));
+    const g = group(boardUsage(tomahawk, facts({ memory: four })), "memory");
+    expect(states([g], "memory")).toEqual({ A1: "used", A2: "used", B1: "used", B2: "used" });
+    expect(g.note).toBe("4 sticks, 32 GB in all.");
+    const two = group(boardUsage(tomahawk, facts({ memory: [{ slot: "Controller0-ChannelA-DIMM0", gb: 16 }, { slot: "Controller0-ChannelB-DIMM0", gb: 16 }] })), "memory");
+    expect(states([two], "memory")).toEqual({ A1: "used", A2: "free", B1: "used", B2: "free" });
+    expect(two.note).not.toMatch(/didn't say/);
+  });
+
+  it("puts a stick Windows counts as its channel's first in a mini-ITX board's one slot for that channel", () => {
+    const itx = resolveBuild({ board: { manufacturer: "ASUS", product: "ROG STRIX B650E-I GAMING WIFI" } }).board;
+    const g = group(boardUsage(itx, facts({ memory: [{ slot: "ChannelA-DIMM0", gb: 16 }, { slot: "ChannelB-DIMM0", gb: 16 }] })), "memory");
+    expect(g.slots.map((s) => s.state)).toEqual(["used", "used"]);
+    expect(g.note).not.toMatch(/didn't say/);
+  });
+
   it("fills unnamed sticks in the manual's slot order, and names its page", () => {
     const g = group(boardUsage(tomahawk, facts({ memory: [{ gb: 16 }, { gb: 16 }] }), {}, { value: ["A1", "B1", "A2", "B2"], page: 7 }), "memory");
     expect(states([g], "memory")).toEqual({ A1: "used", A2: "free", B1: "used", B2: "free" });
