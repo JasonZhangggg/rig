@@ -7,8 +7,8 @@ import { isInert, useModal } from "../../components/modal";
 import { useActions, useAppSelector, useUI } from "../../state";
 import { useScrollFade } from "../../components/scrollFade";
 
-/** "8 + 6-pin PCIe", "16-pin". */
-export const layoutName = (power: PlugKind[]) => power.map((k) => k.replace("-pin", "")).join(" + ") + (power.some((k) => k === "16-pin") ? "-pin" : "-pin PCIe");
+/** "8 + 6-pin PCIe", "16-pin", "12-pin". */
+export const layoutName = (power: PlugKind[]) => power.map((k) => k.replace("-pin", "")).join(" + ") + (power.some((k) => k === "16-pin" || k === "12-pin") ? "-pin" : "-pin PCIe");
 
 /** The few things about the PC these need, as plain values so a new reading alone doesn't draw them again. */
 interface CardPC { id: string; name: string; picks: PC["picks"]; gpu?: string; vendor?: string; sub?: string; desktop: boolean }

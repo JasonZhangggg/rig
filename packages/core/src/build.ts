@@ -357,6 +357,26 @@ export const cardModels: Record<string, CardModel> = Object.fromEntries(([
   ...(second ? { power: ["8-pin", second === 6 ? "6-pin" : "8-pin"] as PlugKind[], from: from.startsWith("From ") ? from : fromSpec(from) } : {}),
 }]));
 
+/** The PCI vendor id of each graphics chip's maker, by the brand in the chip's name. */
+const chipVendor: Record<string, string> = { RTX: "10de", GTX: "10de", RX: "1002", Arc: "8086" };
+
+/**
+ * The chip maker's own board: a card whose PCI subsystem vendor is the maker of its chip (10DE on an NVIDIA chip, 1002 on
+ * an AMD one) is built by that maker, as NVIDIA's Founders Edition and AMD's own cards are; partners' cards carry their
+ * own id. NVIDIA's own cards' power plugs are from its spec pages (checked 2026-12-14): its 12-pin from the RTX 3060 Ti to
+ * the 3090, a 16-pin on the 3090 Ti and the RTX 40 and 50 cards.
+ */
+export function ownBoard(input: NonNullable<BuildInput["gpu"]>): CardModel | undefined {
+  const chip = gpuChip(input.name);
+  const maker = chip ? chipVendor[chip.split(" ")[0]] : undefined;
+  if (!chip || !maker || input.subsysVendor?.toLowerCase() !== maker) return undefined;
+  if (maker !== "10de") return { name: `${cardMakers[maker]}'s own ${chip}`, chip, maker };
+  const m = /^RTX (\d)0(\d)0( Ti)?/.exec(chip);
+  const power: PlugKind[] | undefined = !m ? undefined : +m[1] >= 4 ? ["16-pin"] : m[1] === "3" && m[2] === "9" && m[3] ? ["16-pin"]
+    : m[1] === "3" && (+m[2] >= 7 || (m[2] === "6" && m[3])) ? ["12-pin"] : undefined;
+  return { name: `NVIDIA ${chip} Founders Edition`, chip, maker, ...(power ? { power, from: fromSpec("NVIDIA") } : {}) };
+}
+
 /** One model the card could be, for the "Which card is it?" list. power is missing where Rig hasn't checked its plugs. */
 export interface CardChoice { id: string; name: string; maker?: string; power?: PlugKind[] }
 
@@ -431,6 +451,7 @@ export function resolveBuild(input: BuildInput): BuildShape {
     const chip = gpuChip(input.gpu.name);
     const named = id ? found.find(([, g]) => g.subsys?.includes(id)) : undefined;
     const namedModel = id ? Object.values(cardModels).find((m) => m.chip === chip && sameMaker(m.maker, input.gpu!.subsysVendor) && m.subsys?.includes(id)) : undefined;
+    const own = ownBoard(input.gpu);
     const size = chip && chipTypical[chip] ? chipTypical[chip] : { length: 267, height: 134, thick: 42, fans: 2, fanMm: 95 };
     const card = (g: (typeof gpus)[string]) => { const { chip: _c, maker: _m, subsys: _s, ...shape } = g; return shape; };
     // A card Rig only knows by name: a typical card of its chip to draw, with just its power plugs, and no outputs.
@@ -440,6 +461,11 @@ export function resolveBuild(input: BuildInput): BuildShape {
     else if (pick && pick !== "unsure" && cardModels[pick]) gpu = byName(cardModels[pick], "picked");
     else if (named) gpu = { ...card(named[1]), source: "detected" };
     else if (namedModel) gpu = byName(namedModel, "detected");
+    else if (own) {
+      // The chip maker's own board: drawn as Rig's record of it where it has one, by name otherwise.
+      const drawn = found.find(([, g]) => g.maker === own.maker);
+      gpu = drawn ? { ...card(drawn[1]), source: "detected" } : byName(own, "detected");
+    }
     else if (found.length === 1 && input.gpu.subsysVendor) gpu = { ...card(found[0][1]), ports: undefined, source: "catalog" };
     else gpu = { model: input.gpu.name, source: chip && chipTypical[chip] ? "estimated" : "generic", ...size, shroud: "#2f3033", backplate: true };
   }

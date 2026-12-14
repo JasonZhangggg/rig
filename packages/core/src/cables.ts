@@ -51,7 +51,14 @@ export function gpuPlug(name: string): { plug: string; words: string } {
   const eights = (count: string) => ({ plug: "8-pin PCIe", words: `Most ${of} take ${count} 8-pin PCIe plugs.` });
   if (brand === "RTX" && gen >= 50) return tier >= 70 ? sixteen : either;
   if (brand === "RTX" && gen === 40) return tier >= 80 || (tier === 70 && ti) ? sixteen : tier === 70 ? either : { plug: "8-pin PCIe", words: `Most ${of} take one 8-pin PCIe plug.` };
-  if (brand === "RTX" && gen === 30) return tier >= 80 ? eights("two or three") : eights("one or two");
+  if (brand === "RTX" && gen === 30) {
+    const most = tier >= 80 ? eights("two or three") : eights("one or two");
+    // NVIDIA's own Founders Edition boards: its 12-pin plug from the RTX 3060 Ti to the 3090, a 16-pin on the 3090 Ti.
+    const fe = tier === 90 && ti ? "16-pin" : tier >= 70 || (tier === 60 && ti) ? "12-pin" : null;
+    if (!fe) return most;
+    const how = fe === "12-pin" ? "NVIDIA's 12-pin plug, through an adapter from 8-pin cables" : "one 16-pin plug";
+    return { plug: `${most.plug} or ${fe}`, words: `${most.words} NVIDIA's own Founders Edition takes ${how}. Look at the card's top edge.` };
+  }
   if (brand === "RX") return n >= 7800 ? eights("two or three") : { plug: "8-pin or 6-pin PCIe", words: `${chip} cards take one or two PCIe plugs, 8-pin or 6-pin, depending on the maker. Look at the card's top edge.` };
   return eights("one or two");
 }
@@ -59,6 +66,7 @@ export function gpuPlug(name: string): { plug: string; words: string } {
 /** A known card's own plugs: "8-pin + 6-pin PCIe", "This card takes one 8-pin and one 6-pin PCIe plug." */
 function cardPlugs(power: GpuPlug[]): { plug: string; words: string } {
   if (power.some((x) => x.kind === "16-pin")) return { plug: "16-pin", words: "This card takes one 16-pin plug (12V-2x6)." };
+  if (power.some((x) => x.kind === "12-pin")) return { plug: "12-pin", words: "This card takes NVIDIA's 12-pin plug, through the adapter from 8-pin PCIe cables that came with it." };
   const count = (k: string) => power.filter((x) => x.kind === k).length;
   const word = ["", "one", "two", "three"];
   const kinds = ["8-pin", "6-pin"].filter((k) => count(k));

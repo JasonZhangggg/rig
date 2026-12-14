@@ -9,7 +9,8 @@ import { refreshFix, type ActionCall } from "./actions";
 import type { DisplayConnection } from "./telemetry";
 
 export type OutputKind = "hdmi" | "dp" | "usb-c" | "dvi";
-export type PlugKind = "16-pin" | "8-pin" | "6-pin";
+/** 12-pin is NVIDIA's own plug on its RTX 30 Founders Edition cards, fed through an adapter from 8-pin PCIe cables. */
+export type PlugKind = "16-pin" | "12-pin" | "8-pin" | "6-pin";
 
 export interface GpuOutput {
   id: string;
@@ -36,7 +37,7 @@ export interface GpuPorts {
 }
 
 const kindName: Record<OutputKind, string> = { hdmi: "HDMI", dp: "DisplayPort", "usb-c": "USB-C", dvi: "DVI" };
-const plugName: Record<PlugKind, string> = { "16-pin": "16-pin power", "8-pin": "8-pin power", "6-pin": "6-pin power" };
+const plugName: Record<PlugKind, string> = { "16-pin": "16-pin power", "12-pin": "12-pin power", "8-pin": "8-pin power", "6-pin": "6-pin power" };
 
 /** A card's plugs from a short list: ports([["dp", 3, "1.4a"], ["hdmi", 1, "2.1a"]], ["16-pin"], ...). */
 export function ports(outs: [OutputKind, number, string?][], power: PlugKind[], from: string, exact: boolean): GpuPorts {
@@ -71,6 +72,14 @@ export function plugPinout(kind: PlugKind): PlugPinout {
       sense: Array.from({ length: 4 }, () => ({ name: "Sense" })),
       rows: [power(), power()],
       note: "Six of the big pins carry +12V and six are ground. The four small pins tell the card the plug is all the way in, so push until the latch clicks and no gap shows.",
+    };
+  }
+  if (kind === "12-pin") {
+    // NVIDIA's 12-pin: the 16-pin's twelve power pins without its sense pins.
+    const power = () => Array.from({ length: 6 }, () => ({ name: "Power" }));
+    return {
+      rows: [power(), power()],
+      note: "Six of the pins carry +12V and six are ground. Cards with this plug came with an adapter from 8-pin PCIe cables: use it, or a 12-pin cable made for these cards.",
     };
   }
   // PCIe plugs: +12V on pins 1 to 3, ground on the rest, and the clip side all ground (black wires).
