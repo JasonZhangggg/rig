@@ -5,6 +5,7 @@ import { applyAppearance } from "./appearance";
 import { getStage } from "./components/Stage";
 import { ReviewSheet, Toast, UpdateNotice, homeOf, navItems, navLabel } from "./components/Shell";
 import { CardAsk } from "./pages/gpu/CardPick";
+import { PartsAsk } from "./pages/PartsEditor";
 import { Sidebar } from "./components/Sidebar";
 import { AskPanel } from "./components/AskPanel";
 import { Palette } from "./components/Palette";
@@ -187,9 +188,10 @@ function SceneFeed() {
   const themeKey = JSON.stringify(sceneThemeFor(look));
   const theme = useMemo(() => JSON.parse(themeKey) as SceneTheme, [themeKey]);
   const built = useRef(theme);
-  // The cooler drawn is part of the shape: Rig's guess arrives with the readings, and the person's choice under Customize changes it.
+  // The cooler drawn is part of the shape: Rig's guess arrives with the readings, and the person's choice under Customize
+  // changes it. The case they picked changes what's drawn too.
   const cooler = pc.kind === "laptop" ? undefined : drawnCooler(pc);
-  const shape = `${pc.id}|${pc.kind}|${Object.keys(pc.parts ?? {}).join()}|${cooler ? `${cooler.source}:${cooler.kind}:${cooler.model}:${cooler.radiator ?? ""}` : ""}`;
+  const shape = `${pc.id}|${pc.kind}|${Object.keys(pc.parts ?? {}).join()}|${cooler ? `${cooler.source}:${cooler.kind}:${cooler.model}:${cooler.radiator ?? ""}` : ""}|${pc.picks?.case ?? ""}:${pc.parts?.case?.name ?? ""}`;
   useEffect(() => { built.current = theme; scene.setPC(pc, theme); }, [shape]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (built.current !== theme) { built.current = theme; scene.setTheme(theme); } }, [theme, scene]);
   useEffect(() => { scene.update(pc); }, [pc, scene]);
@@ -287,6 +289,7 @@ function Root() {
       <StartupApps />
       <ReviewSheet />
       <CardAsk />
+      <PartsAsk />
       <ManualViewer />
       <NetCheck />
       <SlowLoudSheet />

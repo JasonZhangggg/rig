@@ -21,9 +21,11 @@ describe("boards Windows names", () => {
     expect(hardwareFacts(withBoard("Micro-Star International Co., Ltd.", product)).board.m2Slots).toBe(3);
   });
 
+  // By the name on the box: MSI's code for the board ("MS-7D75") goes beside it, for the search, not in the model.
   it.each(boardsMatrix)("looks up $product's own manual", ({ manufacturer, product }) => {
     const t = manualTargets(buildPC(withBoard(manufacturer, product), null, null)).find((x) => x.kind === "motherboard");
-    expect(t).toMatchObject({ model: product });
+    const code = /\((MS-[0-9A-Z]+)\)$/.exec(product)?.[1];
+    expect(t).toMatchObject({ model: product.replace(/\s*\(MS-[0-9A-Z]+\)$/, ""), ...(code ? { code } : {}) });
     expect(t!.maker).not.toBe("");
   });
 });

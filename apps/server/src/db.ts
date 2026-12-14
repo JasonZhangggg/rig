@@ -4,7 +4,7 @@
 
 import { sql, type Selectable } from "kysely";
 import {
-  changeOf, cleanEvents, isActive, makeExport, newRecording, toInfo, toRequest,
+  changeOf, cleanEvents, isActive, makeExport, newRecording, toInfo, toRequest, withPartEdits,
   type Change, type DataExport, type GameRequirements, type StoredChange, type Game, type HistoryPoint, type Identity, type Inventory, type MachineSync, type Manual, type ManualDiagram,
   type ManualKind, type ManualPage, type PC, type PCEvent, type Recording, type RecordingInfo, type RecordingRequest, type SystemFacts,
 } from "@rig/core";
@@ -61,11 +61,14 @@ function fromRow(r: Pick<Row, "id" | "synced_at"> & Partial<Row>): MachineRow {
   };
 }
 
-/** The view the website shows: the PC's last upload with the account's name and color on top. */
+/**
+ * The view the website shows: the PC's last upload with the account's name and color on top, and the person's names for
+ * its parts, which may be newer than the upload.
+ */
 export function present(m: MachineParts<"view" | "identity">, now = Date.now()): PC {
   const seen = Date.parse(m.syncedAt);
   const id = Object.fromEntries(Object.entries(m.identity).filter(([, v]) => v != null)) as Identity;
-  return { ...m.view, ...id, id: m.id, lastSync: m.syncedAt, seenAt: m.view.seenAt ?? m.syncedAt, online: now - seen < ONLINE_MS };
+  return withPartEdits({ ...m.view, ...id, id: m.id, lastSync: m.syncedAt, seenAt: m.view.seenAt ?? m.syncedAt, online: now - seen < ONLINE_MS });
 }
 
 function toManual(r: Selectable<RigTables["manuals"]>): Manual {

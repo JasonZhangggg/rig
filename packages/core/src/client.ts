@@ -240,6 +240,11 @@ export interface RigClient {
   manuals(machineId: string): Promise<Manual[]>;
   /** Looks up the maker's manual for a part and adds it, unread. Null when Rig couldn't find one. Needs the server (signed in), except in the demo. */
   findManual?(machineId: string, target: ManualTarget): Promise<Manual | null>;
+  /**
+   * Adds the manual at an address the person pasted, once Rig's server has checked it's a PDF on the part's maker's own
+   * site. Throws with why it can't use the address. Needs the server (signed in), except in the demo.
+   */
+  addManualLink?(machineId: string, target: ManualTarget, url: string): Promise<Manual>;
   /** Adds a PDF the person picked. Its file stays on this device (the screens keep a copy); read it next with saveManualPages. */
   addManualFile(machineId: string, target: ManualTarget, file: { name: string; bytes: number }): Promise<Manual>;
   /** The PDF of a found manual, downloaded through Rig's server. Throws for an added file (only the device it was added on has it). */
