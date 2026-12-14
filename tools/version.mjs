@@ -2,6 +2,7 @@
 // the desktop crate (and its Cargo.lock entry) and the helper.
 //   node tools/version.mjs set 0.2.0     writes it everywhere
 //   node tools/version.mjs check [v0.2.0] fails if any disagree, or differ from the tag
+//   node tools/version.mjs qa 57         writes the QA build's version, like 0.2.1-qa.57 after 0.2.0 (CI only, never committed)
 // --root <dir> runs against another copy of the repo (for the tests).
 import fs from "node:fs";
 import path from "node:path";
@@ -85,6 +86,13 @@ function check(tag) {
   console.log(`Rig ${want}: all ${all.length} files agree${tag ? ` with ${tag}` : ""}.`);
 }
 
+/** A QA build previews the next version, so it ranks above the release it follows and below the one it leads to. */
+function qa(build) {
+  if (!/^\d+$/.test(build ?? "")) fail(`Give the build number, like 57, not "${build ?? ""}".`);
+  const [major, minor, patch] = readAll()[0].version.split(/[.-]/).map(Number);
+  set(`${major}.${minor}.${patch + 1}-qa.${build}`);
+}
+
 function fail(msg) {
   console.error(msg);
   process.exit(1);
@@ -93,4 +101,5 @@ function fail(msg) {
 const [cmd, arg] = args;
 if (cmd === "set") set(arg);
 else if (cmd === "check") check(arg);
-else fail("Usage: node tools/version.mjs set <version> | check [tag]");
+else if (cmd === "qa") qa(arg);
+else fail("Usage: node tools/version.mjs set <version> | check [tag] | qa <build number>");

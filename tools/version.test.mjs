@@ -71,3 +71,11 @@ test("set refuses something that isn't a version", () => {
   for (const bad of ["", "v1.2.3", "1.2", "latest"]) assert.equal(run(dir, "set", bad).status, 1, bad);
   assert.deepEqual(snapshot(dir), before);
 });
+
+test("qa writes the next patch as a QA build everywhere", () => {
+  const dir = copy();
+  assert.equal(run(dir, "set", "0.3.9").status, 0);
+  assert.equal(run(dir, "qa", "57").status, 0);
+  assert.equal(run(dir, "check", "v0.3.10-qa.57").status, 0);
+  assert.equal(run(dir, "qa", "x").status, 1);
+});
