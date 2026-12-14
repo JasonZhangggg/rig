@@ -35,8 +35,8 @@ const places = [
   },
   {
     file: "apps/desktop/src-tauri/Cargo.lock",
-    read: (t) => t.match(/^\[\[package\]\]\nname = "rig"\nversion = "([^"]*)"/m)?.[1],
-    write: (t, v) => t.replace(/^(\[\[package\]\]\nname = "rig"\nversion = ")[^"]*(")/m, `$1${v}$2`),
+    read: (t) => t.match(/^\[\[package\]\]\r?\nname = "rig"\r?\nversion = "([^"]*)"/m)?.[1],
+    write: (t, v) => t.replace(/^(\[\[package\]\]\r?\nname = "rig"\r?\nversion = ")[^"]*(")/m, `$1${v}$2`),
   },
   {
     file: "helper/RigHelper/RigHelper.csproj",

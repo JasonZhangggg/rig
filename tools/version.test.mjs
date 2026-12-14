@@ -79,3 +79,14 @@ test("qa writes the next patch as a QA build everywhere", () => {
   assert.equal(run(dir, "check", "v0.3.10-qa.57").status, 0);
   assert.equal(run(dir, "qa", "x").status, 1);
 });
+
+test("qa works on a Windows checkout, where every file ends its lines with CRLF", () => {
+  const dir = copy();
+  for (const f of files) {
+    const p = path.join(dir, f);
+    fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace(/\r?\n/g, "\r\n"));
+  }
+  assert.equal(run(dir, "set", "0.3.9").status, 0);
+  assert.equal(run(dir, "qa", "57").status, 0);
+  assert.equal(run(dir, "check", "v0.3.10-qa.57").status, 0);
+});
