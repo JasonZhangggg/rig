@@ -22,8 +22,8 @@ describe("Storage on Home", () => {
     render(<RigApp client={new DemoClient()} />);
     let rows: Element[] = [];
     await waitFor(() => { rows = [...document.querySelectorAll(".f-store-list > li.drive")]; expect(rows.length).toBe(2); });
-    expect(rows[0].textContent).toMatch(/^C: Samsung SSD 990 PRO 2TB[\d.]+ [GT]B free$/);
-    expect(rows[1].textContent).toMatch(/ST4000DM004-2U9104[\d.]+ [GT]B free$/);
+    expect(rows[0].textContent).toMatch(/^C: Samsung 990 PRO 2 TB[\d.]+ [GT]B free$/);
+    expect(rows[1].textContent).toMatch(/Seagate BarraCuda 4 TB[\d.]+ [GT]B free$/);
     expect(document.querySelectorAll(".f-store-list .f-store-mini")).toHaveLength(2);
     // The heading says what's free across every drive, not only their total size.
     expect(document.querySelector(".f-store .pl-head")!.textContent).toMatch(/^Storage[\d.]+ [GT]B free of [\d.]+ [GT]B/);
