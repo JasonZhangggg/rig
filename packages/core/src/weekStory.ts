@@ -80,6 +80,8 @@ export interface WeekStory {
   points: StoryPoint[];
   /** Oldest first. */
   marks: StoryMark[];
+  /** When the readings start, when that's a day or more into the week: Rig hasn't watched the whole week, so it's no week's story. */
+  since?: number;
 }
 
 export interface StoryInput {
@@ -235,13 +237,15 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
   if (count("hardware").some((e) => e.level !== "warning")) clauses.push("Windows logged a hardware error");
   if (risen) clauses.push(`the ${partWord(subject)} rested ${restNow! - restBefore!}° warmer than the week before`);
 
+  // Readings that start partway through say so: an hour of readings is no "quiet week".
+  const since = week.length && week[0].t - from >= DAY ? week[0].t : undefined;
   const headline = !week.length ? { lead: "Nothing logged this week", rest: null }
-    : !clauses.length ? { lead: games.hours > 0 ? "A normal week" : "A quiet week", rest: null }
-    : clauses.length <= 2 ? { lead: "A normal week, except", rest: clauses.join(" and ") }
-    : { lead: "Not quite a normal week:", rest: `${clauses.slice(0, 2).join(", ")}, and ${clauses.length - 2} more below` };
+    : !clauses.length ? { lead: since ? (games.hours > 0 ? "Normal so far" : "Quiet so far") : games.hours > 0 ? "A normal week" : "A quiet week", rest: null }
+    : clauses.length <= 2 ? { lead: since ? "Normal so far, except" : "A normal week, except", rest: clauses.join(" and ") }
+    : { lead: since ? "Not quite normal so far:" : "Not quite a normal week:", rest: `${clauses.slice(0, 2).join(", ")}, and ${clauses.length - 2} more below` };
 
   return {
-    subject, limit, hotLine, from, to, days, headline, figures, marks,
+    subject, limit, hotLine, from, to, days, headline, figures, marks, ...(since ? { since } : {}),
     resting: days.map((d, i) => rest(week.filter((p) => p.t >= d && p.t < (days[i + 1] ?? to + 1)))),
     points: week.map((p) => ({ t: p.t, v: read(p), game: p.game ?? null })),
   };
