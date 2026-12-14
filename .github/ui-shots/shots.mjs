@@ -11,8 +11,8 @@ const step = async (name, f) => { try { await f(); } catch (e) { console.log("st
 await p.addInitScript((theme) => { try { localStorage.setItem("rig.appearance.v1", JSON.stringify({ theme })); } catch {} }, scheme);
 const app = `${origin}/app/?demo`;
 const go = async (hash, wait = 5000) => { await p.goto(`${app}${hash}`); await p.waitForTimeout(wait); if (await p.locator(".ai-scrim").count()) { await p.keyboard.press("Escape"); await p.waitForTimeout(400); } };
-await step("drives", async () => { await go("#pc/drives", 7000); await shot("01-drives"); await shot("02-drives-full", { fullPage: true }); });
-await step("drive hover", async () => { const box = p.locator(".sm-drive, [class*='drive-box'], .drive").first(); await box.hover(); await p.waitForTimeout(1500); await shot("03-drive-hover"); });
+await step("drives", async () => { await go("#pc/ssd", 7000); await shot("01-drives"); await shot("02-drives-full", { fullPage: true }); });
+await step("drive hover", async () => { const box = p.locator(".sm-drive").nth(1); await box.hover(); await p.waitForTimeout(1500); await shot("03-drive-hover"); });
 await step("pc", async () => { await go("#pc", 7000); await shot("04-pc-cooler-note"); });
 await step("customize", async () => { await p.getByRole("button", { name: "Customize" }).click(); await p.waitForTimeout(800); await shot("05-customize-cooler"); });
 await step("settings loading", async () => { await go("#overview", 4000); await p.evaluate(() => { location.hash = "windows"; }); await p.waitForTimeout(120); await shot("06-settings-reading"); await p.waitForTimeout(3000); await shot("07-settings-read"); });
