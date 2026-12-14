@@ -70,6 +70,8 @@ export interface CoolerSeen {
   name?: string;
   /** It reports a pump or a coolant temperature, so it's a liquid cooler whatever its name says. */
   liquid?: boolean;
+  /** What Rig went on, in a few plain words that follow "because" ("something is plugged into the board's pump header (AIO Pump)"). From guessCooler. */
+  because?: string;
 }
 
 export interface MemoryShape {
@@ -182,6 +184,7 @@ export interface BuildInput {
   picks?: Picks;
 }
 
+/** cooler is a model from coolers, or "air" or "liquid" when the person only said which kind. */
 export interface Picks { case?: string; cooler?: string; gpu?: string }
 
 // ---------- catalog ----------
@@ -504,11 +507,17 @@ export function resolveBuild(input: BuildInput): BuildShape {
 // ---------- coolers ----------
 
 /**
- * The cooler to draw: the person's pick, else the one its own controller names (a model Rig knows, or one it can tell
- * the kind of from its name), else a liquid cooler of a typical size when it reports a pump, else a typical air cooler.
+ * The cooler to draw: the person's pick (a model, or just air or liquid), else the one its own controller names (a model
+ * Rig knows, or one it can tell the kind of from its name), else a liquid cooler of a typical size when it reports a
+ * pump or guessCooler found other signs of one, else a typical air cooler.
  */
 function resolveCooler(seen: CoolerSeen | undefined, pick: string | undefined): CoolerShape {
   if (pick && coolers[pick]) return { ...coolers[pick], source: "picked" };
+  if (pick === "air") return { ...genericCooler, model: "Air cooler", source: "picked" };
+  if (pick === "liquid") {
+    const named = seen?.name ? coolerFromName(seen.name) : undefined;
+    return named?.kind === "aio" ? { ...named, source: "picked" } : { ...liquidShape("", "Liquid cooler"), source: "picked" };
+  }
   const named = seen?.name ? coolerFromName(seen.name) : undefined;
   if (named && (named.kind === "aio" || !seen?.liquid)) return named;
   if (seen?.liquid) return { ...liquidShape((seen.name ?? "").toLowerCase(), seen.name?.trim() || "Liquid cooler"), source: "estimated" };

@@ -27,3 +27,15 @@ export function typicalPartsLine(parts: readonly string[]): string | null {
   const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
   return `The ${list} ${parts.length === 1 ? "is a typical one" : "are typical ones"}. Rig can't see ${parts.length === 1 ? "it" : "them"}.`;
 }
+
+/**
+ * Why the cooler is drawn as it is, when Rig guessed it from what it reads (guessCooler): "The cooler is drawn as liquid
+ * cooled because something is plugged into the board's pump header (AIO Pump). Change it under Customize on My PC."
+ * Null when the person picked it, when nothing was found (typicalPartsLine already calls it a typical one), and on a laptop.
+ */
+export function coolerLine(pc: Pick<PC, "kind" | "build" | "cooler" | "picks">): string | null {
+  if (pc.kind === "laptop" || !pc.cooler?.because) return null;
+  const b = pc.build ?? resolveBuild({ cooler: pc.cooler, picks: pc.picks?.cooler ? { cooler: pc.picks.cooler } : undefined });
+  if (b.cooler.source === "picked" || b.cooler.source === "generic") return null;
+  return `The cooler is drawn as ${b.cooler.kind === "aio" ? "liquid" : "air"} cooled because ${pc.cooler.because}. Change it under Customize on My PC.`;
+}

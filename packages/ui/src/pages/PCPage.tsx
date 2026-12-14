@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit } from "@rig/core";
+import { coolers, formatTemp, machineWord, type Issue, type Part, type Route, type TempUnit } from "@rig/core";
 import { StageSlot, getStage, hoverPart, useStageHover, useWheelScrollsPage } from "../components/Stage";
 import { TypicalParts } from "../components/TypicalParts";
 import { useApp, useTemp, useTempText, useTempUnit } from "../state";
@@ -204,6 +204,10 @@ function Customize({ onDone }: { onDone: () => void }) {
   const sent = useRef(pc.name);
   const update = (patch: { name?: string; accent?: string }) => client.rename(pc.id, patch).catch(() => { if (patch.name) sent.current = pc.name; toast("Couldn't save that. Try again."); });
   const saveName = () => { const n = name.trim(); if (n && n !== pc.name && n !== sent.current) { sent.current = n; void update({ name: n }); } };
+  // The cooler the 3D view draws: Rig's guess until the person says air or liquid. A model picked elsewhere counts as its kind.
+  const pick = pc.picks?.cooler;
+  const coolerKind = !pick ? "guess" : pick === "air" || pick === "liquid" ? pick : coolers[pick]?.kind === "aio" ? "liquid" : coolers[pick] ? "air" : "guess";
+  const pickCooler = (cooler?: "air" | "liquid") => client.rename(pc.id, { picks: { ...pc.picks, cooler } }).catch(() => toast("Couldn't save that. Try again."));
   return (
     <div className="card customize" role="dialog" aria-label="Customize">
       <div className="field"><label className="label" htmlFor="pc-name">Name</label><input className="input" id="pc-name" autoFocus value={name} maxLength={24} onChange={(e) => setName(e.target.value)} onBlur={saveName} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /></div>
@@ -214,6 +218,16 @@ function Customize({ onDone }: { onDone: () => void }) {
         </div>
       </div>
       <p className="faint customize-note">The accent marks this {machineWord(pc.kind)} in your list of PCs.</p>
+      {pc.kind !== "laptop" && (
+        <div className="field">
+          <span className="label" id="pc-cooler">Cooler</span>
+          <div className="seg" role="group" aria-labelledby="pc-cooler">
+            {([["guess", "Rig's guess"], ["air", "Air"], ["liquid", "Liquid"]] as const).map(([k, label]) => (
+              <button key={k} type="button" aria-pressed={coolerKind === k} onClick={() => pickCooler(k === "guess" ? undefined : k)}>{label}</button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="customize-foot"><button className="btn primary sm" type="button" onClick={() => { saveName(); onDone(); }}>Done</button></div>
     </div>
   );
