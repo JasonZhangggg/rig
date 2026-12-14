@@ -18,6 +18,8 @@ export interface StickNow {
   ratedMts?: number;
   /** Its rated CAS latency. */
   cl?: number;
+  /** The part number printed on it, as Windows reads it. */
+  partNumber?: string;
   /** Runs well below its kit's speed: a memory profile (XMP or EXPO) is off in the BIOS. */
   slow: boolean;
 }
@@ -34,7 +36,7 @@ export function memorySticks(board: BoardShape | undefined, facts: BoardFacts): 
     const mts = halfClock ? m.mts! * 2 : m.mts;
     return {
       ...(slot ? { slot } : {}), ...(slotId ? { slotId } : {}), gb: m.gb, ...(m.maker ? { maker: m.maker } : {}),
-      ...(mts ? { mts } : {}), ...(rated ? { ratedMts: rated } : {}), ...(cl ? { cl } : {}),
+      ...(mts ? { mts } : {}), ...(rated ? { ratedMts: rated } : {}), ...(cl ? { cl } : {}), ...(m.partNumber ? { partNumber: m.partNumber } : {}),
       slow: !!(rated && mts && rated >= mts * 1.12),
     };
   };

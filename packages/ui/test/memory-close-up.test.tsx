@@ -10,15 +10,16 @@ vi.mock("../src/scene", () => ({
 vi.mock("../src/styles/index.css", () => ({}));
 
 const { RigApp } = await import("../src/App");
-type DemoPCs = { pcs: Record<string, { inv: { memory: { modules: { speedMhz?: number }[] } } }> };
+type DemoPCs = { pcs: Record<string, { inv: { memory: { modules: { speedMhz?: number; partNumber?: string }[] } } }> };
 
 beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-async function openMemory(mts?: number) {
+async function openMemory(mts?: number, parts?: string[]) {
   location.hash = "pc";
   const client = new DemoClient();
   if (mts) (client as unknown as DemoPCs).pcs["demo-atlas"].inv.memory.modules.forEach((m) => { m.speedMhz = mts; });
+  if (parts) (client as unknown as DemoPCs).pcs["demo-atlas"].inv.memory.modules.forEach((m, i) => { m.partNumber = parts[i]; });
   render(<RigApp client={client} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Memory/ }, { timeout: 10000 }));
   return screen.findByRole("list", { name: "Memory sticks" }, { timeout: 10000 });
@@ -31,6 +32,15 @@ describe("The memory page", { timeout: 15000 }, () => {
     expect(lines(list)).toEqual(["A216 GB Corsair, 6000 MT/s, its full speed, CL30", "B216 GB Corsair, 6000 MT/s, its full speed, CL30"]);
     expect(screen.getByText(/^CL30 is how many clock ticks the memory waits before it answers/)).toBeTruthy();
     expect(screen.queryByText(/^Runs at/)).toBeNull();
+  });
+
+  it("gives the kit's part number once in the table, and each stick's where they differ", async () => {
+    await openMemory();
+    const table = within(screen.getByRole("list", { name: "Memory" }));
+    expect(table.getByText("Part number").closest("li")?.textContent).toContain("CMK32GX5M2B6000C30");
+    cleanup();
+    const list = await openMemory(undefined, ["CMK32GX5M2B6000C30", "CMK32GX5M2B6000C36"]);
+    expect(lines(list)).toEqual(["A216 GB Corsair, 6000 MT/s, its full speed, CL30, part CMK32GX5M2B6000C30", "B216 GB Corsair, 6000 MT/s, its full speed, CL36, part CMK32GX5M2B6000C36"]);
   });
 
   it("marks sticks running below their kit's speed and says how to run them at full speed", async () => {

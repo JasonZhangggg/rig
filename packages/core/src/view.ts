@@ -8,7 +8,7 @@ import { findSensor, ramSensor, type Disk, type Inventory, type Sensor, type Sna
 import { cardChip, chipSensorName, gpuAsleep, gpuLoad, gpuSensor, graphicsCard, mainDrive, mainDriveTemp } from "./limits";
 import { driveMaps } from "./drives";
 import { driveName } from "./driveName";
-import { memoryMaker } from "./memoryMaker";
+import { memoryMaker, partNumberOf } from "./memoryMaker";
 import { batteryView, type PowerNow } from "./battery";
 import type { ChargeRead } from "./chargeLimit";
 import { isSetting, sensorName } from "./sensors";
@@ -168,6 +168,8 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   // Only memory the modules themselves say is soldered gets the callout; a guess stays an upgrade idea to check.
   const onBoard = solderedMemory(inv);
   const soldered = !!onBoard;
+  // The part number the sticks give, once for a kit, each one where they differ.
+  const partNumbers = [...new Set(m.modules.map((x) => partNumberOf(x.partNumber)).filter((p): p is string => !!p))];
   parts.ram = {
     name: !soldered && m.modules.length > 1 && m.modules.every((x) => x.capacityMb === m.modules[0].capacityMb)
       ? `${m.modules.length} × ${gb(m.modules[0].capacityMb)} GB${memoryMaker(m.modules[0]) ? ` ${memoryMaker(m.modules[0])}` : ""}`
@@ -177,6 +179,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     specs: [
       ["Total", `${gb(m.totalMb)} GB`],
       ...(speed ? [["Speed", `${speed} MT/s`] as [string, string]] : []),
+      ...(partNumbers.length ? [[partNumbers.length > 1 ? "Part numbers" : "Part number", partNumbers.join(", ")] as [string, string]] : []),
       ...(m.slotsTotal && !soldered ? [["Slots used", `${m.modules.length} of ${m.slotsTotal}`] as [string, string]] : []),
       ...(inUse != null ? [["In use", `${inUse.toFixed(1)} GB`] as [string, string]] : []),
     ],
@@ -298,7 +301,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     ...(cooler ? { cooler } : {}),
     readings,
     board: laptop ? undefined : {
-      memory: m.modules.map((x) => ({ slot: x.slot, gb: gb(x.capacityMb), mts: x.speedMhz, maker: memoryMaker(x), partNumber: x.partNumber })),
+      memory: m.modules.map((x) => ({ slot: x.slot, gb: gb(x.capacityMb), mts: x.speedMhz, maker: memoryMaker(x), partNumber: partNumberOf(x.partNumber) })),
       memorySlots: m.slotsTotal,
       drives: inv.disks.map((d) => ({ model: driveName(d), media: d.media, sizeGb: Math.round(d.sizeGb), ...(d === disk ? { system: true } : {}), ...(d.external ? { external: true } : {}) })),
       gpu: inv.gpus.find((g) => !g.integrated)?.name,

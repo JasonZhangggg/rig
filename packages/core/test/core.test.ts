@@ -186,6 +186,17 @@ describe("each part's readings", () => {
     expect(odd.stats!.find((s) => s.label === "Memory")!.note).toBe("");
   });
 
+  // No screen showed the memory's part number, which names the exact kit (and here, two batches of it).
+  it("gives the memory's part number, once for a kit and each one where the sticks differ", () => {
+    const spec = (inv: Inventory) => buildPC(inv, null, null).parts!.ram.specs.find(([n]) => /^Part number/.test(n));
+    expect(spec(atlas())).toEqual(["Part number", "CMK32GX5M2B6000C30"]);
+    const inv = atlas();
+    inv.memory = { totalMb: 32768, slotsTotal: 4, modules: ["16FARG", "16FARG", "16FBD", "16FBD"].map((b, i) => ({ manufacturer: "859B", partNumber: `BLS8G4D240FSC.${b}   `, capacityMb: 8192, speedMhz: 2400, slot: `Channel${"AB"[i >> 1]}-DIMM${i % 2}` })) };
+    expect(spec(inv)).toEqual(["Part numbers", "BLS8G4D240FSC.16FARG, BLS8G4D240FSC.16FBD"]);
+    inv.memory.modules.forEach((m) => { m.partNumber = "Unknown"; });
+    expect(spec(inv)).toBeUndefined();
+  });
+
   // Home's Right now read "2948 of 5588 GB used" beside a Storage widget that said "2.6 TB free of 5.6 TB".
   it("says how much of the drives is used in the units the Storage widget uses", () => {
     const inv = atlas();
