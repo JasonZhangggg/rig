@@ -132,7 +132,13 @@ public sealed class RecorderCore(string dataDir, Action? onSelfRemove = null)
         Prune();
 
         Sensors? hw = null;
-        try { hw = new Sensors(storage: false); }
+        // SSD temperatures are logged. Hard drives are left out of every reading, so a sleeping one stays asleep; drives are
+        // opened at all only on a PC with an SSD, as opening asks each drive once what it is.
+        try
+        {
+            var solid = Inventory.SolidDiskNumbers();
+            hw = new Sensors(storage: solid.Count > 0, keepDrive: h => DiskList.LhmNumber(h.Identifier.ToString()) is int n && solid.Contains(n));
+        }
         catch (Exception e) { Note($"Couldn't open the sensors: {e.Message}"); }
         // Closed when the recorder stops, so the sensor driver is let go of too.
         using var closeSensors = hw;

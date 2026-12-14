@@ -17,9 +17,14 @@ public sealed class Sensors : IDisposable
     readonly Computer pc;
     readonly object gate = new();
 
-    /// storage: false leaves drives out, for the background recorder, so reading health data never wakes a sleeping hard drive.
-    public Sensors(bool storage = true)
+    readonly Predicate<IHardware>? keepDrive;
+
+    /// storage: false leaves drives out. keepDrive, when given, picks the drives that are read at all: the background
+    /// recorder keeps only SSDs, so reading never wakes a sleeping hard drive. LibreHardwareMonitor still asks each drive
+    /// what it is once, when the sensors open; the recorder opens drives only on a PC that has an SSD.
+    public Sensors(bool storage = true, Predicate<IHardware>? keepDrive = null)
     {
+        this.keepDrive = keepDrive;
         pc = new Computer
         {
             IsCpuEnabled = true, IsGpuEnabled = true, IsMemoryEnabled = true, IsMotherboardEnabled = true,
@@ -51,7 +56,8 @@ public sealed class Sensors : IDisposable
         var list = new List<SensorDto>();
         lock (gate)
         {
-            foreach (var h in pc.Hardware) Read(h, null, list);
+            foreach (var h in pc.Hardware)
+                if (h.HardwareType != HardwareType.Storage || keepDrive == null || keepDrive(h)) Read(h, null, list);
         }
         return list;
     }

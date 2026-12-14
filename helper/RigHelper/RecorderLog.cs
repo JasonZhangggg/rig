@@ -121,7 +121,8 @@ public static class LogLine
 public static class LogSensors
 {
     static readonly HashSet<string> Kept = ["temperature", "load", "fan", "power", "level", "control"];
-    public static List<SensorDto> Pick(IEnumerable<SensorDto> all) => all.Where(s => Kept.Contains(s.Type)).ToList();
+    /// A drive's temperature only: its space and activity readings don't belong in a day's log.
+    public static List<SensorDto> Pick(IEnumerable<SensorDto> all) => all.Where(s => Kept.Contains(s.Type) && (s.Hw != "storage" || s.Type == "temperature")).ToList();
 }
 
 /// The key of the sensor list the recorder last saw, built again only when the list changes.

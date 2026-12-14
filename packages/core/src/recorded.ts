@@ -8,6 +8,7 @@ import type { Recording, RecordingInfo, SensorRef } from "./recordings";
 import type { HardwareKind, SensorType } from "./telemetry";
 import { isSetting, sensorName } from "./sensors";
 import { chipSensorName } from "./limits";
+import { driveName } from "./driveName";
 
 /** One sensor of a recording, filed under a part. */
 export interface RecordedSensor extends SensorRef { part: string }
@@ -30,6 +31,7 @@ function partOf(s: SensorRef, chip?: string | null): string | null {
     case "cpu": return "cpu";
     case "board": return "motherboard";
     case "memory": return "ram";
+    case "storage": return "ssd";
     default: return null;
   }
 }
@@ -107,7 +109,9 @@ export function recorded(rec: Pick<Recording, "samples" | "sensors">, chip?: str
   if (full) {
     const own = chip == null ? undefined : chipSensorName(rec.sensors, chip) ?? null;
     const keep = rec.sensors!.map((s, i) => [s, i] as const).filter(([s, i]) => partOf(s, own) && !isSetting(s) && rec.samples.some((x) => x.all?.[i] != null));
-    sensors = keep.map(([s]) => ({ ...s, name: sensorName(s), part: partOf(s, own)! }));
+    // With more than one drive, each drive's readings carry its name, as in the live view.
+    const drives = new Set(keep.filter(([s]) => s.hw === "storage").map(([s]) => s.hwName));
+    sensors = keep.map(([s]) => ({ ...s, name: s.hw === "storage" && drives.size > 1 ? `${driveName({ model: s.hwName, media: "unknown" })} ${s.name}` : sensorName(s), part: partOf(s, own)! }));
     points = rec.samples.map((x) => ({ t: x.t, v: keep.map(([, i]) => x.all?.[i] ?? null) }));
   } else {
     const keep = main.filter(([k]) => rec.samples.some((x) => x[k] != null));
