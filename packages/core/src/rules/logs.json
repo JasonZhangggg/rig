@@ -200,7 +200,7 @@
   "history": [
     { "channel": "System", "providers": ["Microsoft-Windows-UserPnp"], "ids": [20001, 20003] },
     { "channel": "System", "providers": ["Microsoft-Windows-WindowsUpdateClient"], "ids": [19, 20] },
-    { "channel": "System", "providers": ["Service Control Manager"], "ids": [7045] },
+    { "channel": "System", "providers": ["Service Control Manager"], "ids": [7040, 7045] },
     { "channel": "Application", "providers": ["MsiInstaller"], "ids": [1033, 1034] }
   ],
   "facts": [
