@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MANUAL_MAX_BYTES, type FindManualReply, type Manual, type ManualHit, type ManualPage, type ManualTarget } from "@rig/core";
-import { MSI_PROBE_MAX, checkPages, probeMsiManual, sourceKey, trimSnippet } from "../src/manuals";
+import { PROBE_MAX, checkPages, probeMakerManual, sourceKey, trimSnippet } from "../src/manuals";
 import type { Fetch } from "../src/manuals";
 import type { Env } from "../src/env";
 import { setup, syncPayload } from "./helpers";
@@ -181,82 +181,162 @@ describe("finding a manual", () => {
   });
 });
 
-describe("an MSI board's manual by its code", () => {
+describe("a board's manual on its maker's download hosts", () => {
   const MSI_DL = "https://download.msi.com/archive/mnu_exe/mb/";
   const MSI_DL2 = "https://download-2.msi.com/archive/mnu_exe/mb/";
+  const GB = "https://download.gigabyte.com/FileList/Manual/";
+  const AR = "https://download.asrock.com/Manual/";
   const z370: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "MSI", model: "Z370-A PRO", source: "detected", code: "MS-7B48" };
+  const b650m: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "Micro-Star International Co., Ltd.", model: "PRO B650M-P", source: "detected", code: "MS-7E27" };
+  const aorus: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "Gigabyte Technology Co., Ltd.", model: "B850I AORUS PRO", source: "detected" };
+  const asrock: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "ASRock", model: "B550M Pro RS", source: "detected" };
   const pdfHead = () => new Response(null, { headers: { "content-type": "application/pdf", "content-length": "4096000" } });
 
-  /** MSI's download hosts: only the addresses given answer, everything else is 404. Records each request. */
-  function msiWeb(routes: Record<string, (init?: RequestInit) => Response>) {
-    const asked: { url: string; method: string }[] = [];
+  /** A maker's download hosts: only the addresses given answer, everything else is 404. Records each request. */
+  function hostWeb(routes: Record<string, (init?: RequestInit) => Response>, fallback = () => new Response(null, { status: 404 })) {
+    const asked: { url: string; method: string; range?: string }[] = [];
     const fetch: Fetch = async (url, init) => {
-      asked.push({ url, method: init?.method ?? "GET" });
+      asked.push({ url, method: init?.method ?? "GET", range: new Headers(init?.headers).get("range") ?? undefined });
       const r = routes[url];
-      return r ? r(init) : new Response(null, { status: 404 });
+      return r ? r(init) : fallback();
     };
     return { fetch, asked };
   }
 
-  it("finds E7B48v1.2.pdf when only that one is there, and stops", async () => {
-    const web = msiWeb({ [`${MSI_DL}E7B48v1.2.pdf`]: pdfHead });
-    expect(await probeMsiManual(web.fetch, z370)).toBe(`${MSI_DL}E7B48v1.2.pdf`);
+  it("finds an MSI board's manual by its marketing name, with HEAD, and stops", async () => {
+    const web = hostWeb({ [`${MSI_DL}PROB650M-P.pdf`]: pdfHead });
+    expect(await probeMakerManual(web.fetch, b650m)).toBe(`${MSI_DL}PROB650M-P.pdf`);
     expect(web.asked.every((a) => a.method === "HEAD")).toBe(true);
-    expect(web.asked.map((a) => a.url)).toContain(`${MSI_DL2}E7B48v1.0.pdf`);
-    // v1.0 to v1.2 on both hosts, asked four at a time: nothing past the batch it was found in.
-    expect(web.asked.length).toBe(8);
+    expect(web.asked.length).toBe(4);
+  });
+
+  it("falls back to the board code's versions when no marketing name is there", async () => {
+    const web = hostWeb({ [`${MSI_DL}E7B48v1.2.pdf`]: pdfHead });
+    expect(await probeMakerManual(web.fetch, z370)).toBe(`${MSI_DL}E7B48v1.2.pdf`);
+    // Six names on both hosts, then v1.0 to v1.2 on both, asked four at a time: nothing past the batch it was found in.
+    expect(web.asked.length).toBe(20);
     expect(web.asked.some((a) => a.url.includes("v1.5") || a.url.includes("v2."))).toBe(false);
   });
 
+  it("finds a Gigabyte board's manual by revision and version", async () => {
+    const at = `${GB}mb_manual_b850i-aorus-pro_1103_e.pdf`;
+    const web = hostWeb({ [at]: pdfHead });
+    expect(await probeMakerManual(web.fetch, aorus)).toBe(at);
+    expect(web.asked.every((a) => a.url.startsWith(GB))).toBe(true);
+  });
+
+  it("finds an ASRock board's manual under the model as ASRock writes it", async () => {
+    const at = `${AR}B550M%20Pro%20RS.pdf`;
+    const web = hostWeb({ [at]: pdfHead });
+    expect(await probeMakerManual(web.fetch, asrock)).toBe(at);
+    expect(web.asked.map((a) => a.url)).toEqual([at, `${AR}B550M-Pro-RS.pdf`]);
+  });
+
+  it("stops asking a host that answers 403 or a bot check, and keeps asking the others", async () => {
+    const at = `${MSI_DL2}E7B48v2.0.pdf`;
+    const web = hostWeb({ [at]: pdfHead }, () => new Response(null, { status: 404 }));
+    const refusing: Fetch = async (url, init) => url.startsWith(MSI_DL) ? (web.asked.push({ url, method: init?.method ?? "GET" }), new Response("Forbidden", { status: 403 })) : web.fetch(url, init);
+    expect(await probeMakerManual(refusing, z370)).toBe(at);
+    // The first batch reached download.msi.com twice before its 403 came back; after that, never again.
+    expect(web.asked.filter((a) => a.url.startsWith(MSI_DL)).length).toBe(2);
+
+    const check = hostWeb({}, () => new Response("<html>Just a moment...</html>", { status: 503, headers: { "cf-mitigated": "challenge", "content-type": "text/html" } }));
+    expect(await probeMakerManual(check.fetch, { ...asrock, model: "B760M-X Gen5" }, { atOnce: 1 })).toBeNull();
+    expect(check.asked.length).toBe(1);
+  });
+
   it("doesn't take a web page, a redirect or a file that isn't a PDF", async () => {
-    const web = msiWeb({
-      [`${MSI_DL}E7B48v1.0.pdf`]: () => new Response(null, { headers: { "content-type": "text/html" } }),
-      [`${MSI_DL2}E7B48v1.0.pdf`]: () => new Response(null, { status: 302, headers: { location: "https://files.evil.net/E7B48v1.0.pdf", "content-type": "application/pdf" } }),
-      [`${MSI_DL}E7B48v1.1.pdf`]: () => new Response(null, { status: 301, headers: { location: "https://www.msi.com/page-not-found", "content-type": "application/pdf" } }),
-      [`${MSI_DL2}E7B48v1.1.pdf`]: () => new Response(null, { headers: { "content-type": "application/octet-stream" } }),
+    const web = hostWeb({
+      [`${MSI_DL}Z370-APRO.pdf`]: () => new Response(null, { headers: { "content-type": "text/html" } }),
+      [`${MSI_DL2}Z370-APRO.pdf`]: () => new Response(null, { status: 302, headers: { location: "https://files.evil.net/E7B48v1.0.pdf", "content-type": "application/pdf" } }),
+      [`${MSI_DL}Z370-APRO_English.pdf`]: () => new Response(null, { status: 301, headers: { location: "https://www.msi.com/page-not-found", "content-type": "application/pdf" } }),
+      [`${MSI_DL2}Z370-APRO_English.pdf`]: () => new Response(null, { headers: { "content-type": "application/octet-stream" } }),
     });
-    expect(await probeMsiManual(web.fetch, z370)).toBeNull();
+    expect(await probeMakerManual(web.fetch, z370)).toBeNull();
     // It never follows a redirect, wherever it points.
     expect(web.asked.some((a) => !a.url.startsWith(MSI_DL) && !a.url.startsWith(MSI_DL2))).toBe(false);
   });
 
-  it("asks no more than its limit, and nothing at all for another maker or a board with no code", async () => {
-    const web = msiWeb({});
-    expect(await probeMsiManual(web.fetch, z370)).toBeNull();
-    expect(web.asked.length).toBe(MSI_PROBE_MAX);
-    const few = msiWeb({ [`${MSI_DL}E7B48v3.0.pdf`]: pdfHead });
-    expect(await probeMsiManual(few.fetch, z370, { max: 10 })).toBeNull();
+  it("asks no more than its limit, and nothing at all for another maker or kind of part", async () => {
+    const web = hostWeb({});
+    expect(await probeMakerManual(web.fetch, z370)).toBeNull();
+    expect(web.asked.length).toBe(48);
+    const noHead = hostWeb({}, () => new Response(null, { status: 405 }));
+    expect(await probeMakerManual(noHead.fetch, z370)).toBeNull();
+    expect(noHead.asked.length).toBe(PROBE_MAX);
+    const few = hostWeb({ [`${MSI_DL}E7B48v3.0.pdf`]: pdfHead });
+    expect(await probeMakerManual(few.fetch, z370, { max: 10 })).toBeNull();
     expect(few.asked.length).toBe(10);
-    const none = msiWeb({});
-    await probeMsiManual(none.fetch, { ...z370, maker: "ASUS" });
-    await probeMsiManual(none.fetch, { ...z370, code: undefined });
+    const none = hostWeb({});
+    await probeMakerManual(none.fetch, { ...z370, maker: "ASUS" });
+    await probeMakerManual(none.fetch, { ...z370, kind: "gpu" });
     expect(none.asked).toEqual([]);
   });
 
-  it("asks for the first bytes when a host won't answer HEAD", async () => {
-    const at = `${MSI_DL}E7B48v1.0.pdf`;
-    const web = msiWeb({ [at]: (init) => init?.method === "HEAD" ? new Response(null, { status: 405 }) : new Response(PDF, { status: 206, headers: { "content-type": "application/pdf" } }) });
-    expect(await probeMsiManual(web.fetch, z370)).toBe(at);
-    expect(web.asked.filter((a) => a.url === at).map((a) => a.method)).toEqual(["HEAD", "GET"]);
+  it("asks for the first byte when a host won't answer HEAD", async () => {
+    const at = `${MSI_DL}Z370-APRO.pdf`;
+    const web = hostWeb({ [at]: (init) => init?.method === "HEAD" ? new Response(null, { status: 405 }) : new Response(PDF.slice(0, 1), { status: 206, headers: { "content-type": "application/pdf" } }) });
+    expect(await probeMakerManual(web.fetch, z370)).toBe(at);
+    expect(web.asked.filter((a) => a.url === at).map((a) => [a.method, a.range])).toEqual([["HEAD", undefined], ["GET", "bytes=0-0"]]);
   });
 
-  it("adds the manual from MSI's download host when the AI finds nothing, and shares it", async () => {
+  it("adds the manual from the maker's download host before asking the device's AI, and shares it", async () => {
     const at = `${MSI_DL}E7B48v1.2.pdf`;
     const t = await manualSetup({ [at]: pdfAt });
-    expect(await t.ask(z370)).toEqual({ manual: null, lookup: true });
-    expect((await t.ask(z370, null)).manual).toMatchObject({ part: "motherboard", url: at, host: "download.msi.com", source: "found", title: "MSI Z370-A PRO user manual" });
+    // No lookup: the device needs no AI for this.
+    expect((await t.ask(z370)).manual).toMatchObject({ part: "motherboard", url: at, host: "download.msi.com", source: "found", title: "MSI Z370-A PRO user manual" });
+    const asked = t.web.asked.length;
     const other = await t.signUp("eve@example.com");
     await t.call(`/api/machines/${t.id}/sync`, { method: "PUT", json: t.s, cookie: other });
     expect((await t.ask(z370, undefined, other)).manual?.url).toBe(at);
+    expect(t.web.asked.length).toBe(asked);
+
+    const gb = `${GB}mb_manual_b850i-aorus-pro_1103_e.pdf`, ar = `${AR}B550M%20Pro%20RS.pdf`;
+    const u = await manualSetup({ [gb]: pdfAt, [ar]: pdfAt });
+    expect((await u.ask(aorus)).manual).toMatchObject({ url: gb, host: "download.gigabyte.com" });
+    expect((await u.ask(asrock)).manual).toMatchObject({ url: ar, host: "download.asrock.com" });
   });
 
-  it("uses it too when the AI's address can't be used, and says no manual when MSI hasn't one either", async () => {
+  it("asks the device's AI when the download hosts haven't it, and doesn't ask them again after", async () => {
+    const t = await manualSetup({});
+    expect(await t.ask(asrock)).toEqual({ manual: null, lookup: true });
+    const asked = t.web.asked.length;
+    expect(asked).toBeGreaterThan(0);
+    expect(t.web.asked.every((u) => u.startsWith(AR))).toBe(true);
+    expect(await t.ask(asrock, null)).toEqual({ manual: null });
+    expect(await t.ask(asrock, { url: "https://manualslib.example.com/b550m.pdf", title: "" })).toEqual({ manual: null, problem: expect.stringMatching(/isn't ASRock's own site/) });
+    expect(await t.ask(asrock)).toEqual({ manual: null });
+    expect(t.web.asked.length).toBe(asked);
+    // A maker Rig can't work the names out for goes straight to the AI.
+    expect(await t.ask(board)).toEqual({ manual: null, lookup: true });
+    expect(t.web.asked.length).toBe(asked);
+  });
+
+  it("uses them when the AI's address can't be used, if they weren't asked yet", async () => {
     const at = `${MSI_DL2}E7B48v2.0.pdf`;
     const t = await manualSetup({ [at]: pdfAt });
     expect((await t.ask(z370, { url: "https://manualslib.example.com/z370.pdf", title: "" })).manual?.url).toBe(at);
-    const x: ManualTarget = { ...z370, model: "B450 GAMING PLUS", code: "MS-7B86" };
-    expect(await t.ask(x, null)).toEqual({ manual: null });
-    expect(await t.ask(x, { url: "https://manualslib.example.com/b450.pdf", title: "" })).toEqual({ manual: null, problem: expect.stringMatching(/isn't MSI's own site/) });
+  });
+
+  it("still asks them for a board whose miss was cached before Rig asked them", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const at = `${GB}mb_manual_b850i-aorus-pro_1103_e.pdf`;
+    const t = await manualSetup({ [at]: pdfAt });
+    await t.db.insertInto("manual_sources").values({ key: sourceKey(aorus), missed_at: new Date() }).execute();
+    expect((await t.ask(aorus)).manual?.url).toBe(at);
+
+    // A miss from before, and no file there either: the hosts are asked once, then the week-long miss stands.
+    const x870: ManualTarget = { ...aorus, model: "X870E AORUS MASTER" };
+    await t.db.insertInto("manual_sources").values({ key: sourceKey(x870), missed_at: new Date() }).execute();
+    const before = t.web.asked.length;
+    expect(await t.ask(x870)).toEqual({ manual: null });
+    const once = t.web.asked.length;
+    expect(once).toBeGreaterThan(before);
+    expect(await t.ask(x870)).toEqual({ manual: null });
+    expect(t.web.asked.length).toBe(once);
+    vi.setSystemTime(Date.now() + 8 * 864e5);
+    expect(await t.ask(x870)).toEqual({ manual: null, lookup: true });
+    expect(t.web.asked.length).toBeGreaterThan(once);
   });
 });
 

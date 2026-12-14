@@ -6,7 +6,7 @@
 // only after these checks, and checked again before every download.
 
 import {
-  MANUAL_MAX_BYTES, MANUAL_MAX_PAGES, MANUAL_PAGE_CHARS, addressProblem, isMsiManualAddress, makerId, manualKinds, msiManualAddresses,
+  MANUAL_MAX_BYTES, MANUAL_MAX_PAGES, MANUAL_PAGE_CHARS, addressProblem, isDownloadAddress, makerId, manualAddresses, manualKinds,
   type DiagramKind, type ManualDiagram, type ManualKind, type ManualPage, type ManualTarget,
 } from "@rig/core";
 
@@ -194,55 +194,67 @@ export async function checkManualAddress(fetchFn: Fetch, maker: string, url: str
   return { url: open.url, host: open.host, bytes: open.bytes };
 }
 
-// ----- MSI's manuals by board code -----
+// ----- Manuals on the maker's download hosts -----
 
-/** The most addresses one search asks MSI's download hosts about, however many versions there are to try. */
-export const MSI_PROBE_MAX = 36;
-const MSI_PROBE_AT_ONCE = 4;
-const MSI_PROBE_TIMEOUT_MS = 4000;
+/** The most requests one search sends, however many names there are to try: every MSI name once, and a few spare. */
+export const PROBE_MAX = 64;
+const PROBE_AT_ONCE = 4;
+const PROBE_TIMEOUT_MS = 4000;
 /** The whole search gives up after this long, so a slow host can't hold the lookup up. */
-const MSI_PROBE_DEADLINE_MS = 20_000;
+const PROBE_DEADLINE_MS = 20_000;
 
 const pdfType = (res: Response) => /^application\/(x-)?pdf\b/i.test(res.headers.get("content-type") ?? "");
+/** A host that turns plain requests away: refused, rate-limited, or a bot check in front of it. */
+const turnedAway = (res: Response) => res.status === 403 || res.status === 429 || res.headers.has("cf-mitigated") || res.headers.has("x-iinfo");
 
 /**
- * MSI's main site turns automatic readers away, so the AI often can't find an MSI board's manual. Its download hosts
- * don't, and they name a board's manual after its code (MS-7B48 -> E7B48v1.2.pdf), so Rig asks them for each version in
- * turn, a few at a time, and stops at the first that's there. Only a straight 200 with a PDF type counts: a redirect,
- * a page or anything off those hosts doesn't. The address it gives still goes through checkManualAddress like a found one.
+ * MSI's, Gigabyte's and ASRock's main sites turn automatic readers away, so the AI often can't find their boards'
+ * manuals. Their download hosts don't, and they name each manual after the model in a way Rig can work out
+ * (manualAddresses in packages/core/src/makerPages.ts), so Rig asks for each name in turn, a few at a time, and stops
+ * at the first that's there. HEAD first, the first byte where a host won't answer HEAD. Only a straight 200 (or 206 for
+ * the first byte) with a PDF type counts: a redirect, a page or anything off those hosts doesn't. A host that answers
+ * 403 or a bot check isn't asked again in this search. The address it gives still goes through checkManualAddress.
  */
-export async function probeMsiManual(
-  fetchFn: Fetch, t: Pick<ManualTarget, "maker" | "kind" | "code">,
+export async function probeMakerManual(
+  fetchFn: Fetch, t: Pick<ManualTarget, "maker" | "model" | "kind" | "code">,
   opts: { max?: number; atOnce?: number; timeoutMs?: number; deadlineMs?: number; now?: () => number } = {},
 ): Promise<string | null> {
-  const max = opts.max ?? MSI_PROBE_MAX, atOnce = opts.atOnce ?? MSI_PROBE_AT_ONCE, timeoutMs = opts.timeoutMs ?? MSI_PROBE_TIMEOUT_MS;
+  if (t.kind !== "motherboard") return null;
+  const max = opts.max ?? PROBE_MAX, atOnce = opts.atOnce ?? PROBE_AT_ONCE, timeoutMs = opts.timeoutMs ?? PROBE_TIMEOUT_MS;
   const now = opts.now ?? Date.now;
-  const until = now() + (opts.deadlineMs ?? MSI_PROBE_DEADLINE_MS);
-  const queue = msiManualAddresses(t).filter(isMsiManualAddress);
+  const until = now() + (opts.deadlineMs ?? PROBE_DEADLINE_MS);
+  const queue = manualAddresses(t.maker, t.model, t.code).filter((u) => isDownloadAddress(t.maker, u));
+  const away = new Set<string>();
+  const hostOf = (url: string) => new URL(url).hostname.toLowerCase();
   let asked = 0;
 
   const ask = async (url: string, init: RequestInit): Promise<Response | null> => {
-    if (asked >= max) return null;
+    if (asked >= max || away.has(hostOf(url))) return null;
     asked++;
-    try { return await fetchFn(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(timeoutMs) }); } catch { return null; }
+    let res: Response;
+    try { res = await fetchFn(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(timeoutMs) }); } catch { return null; }
+    if (turnedAway(res)) { away.add(hostOf(url)); await res.body?.cancel().catch(() => {}); return null; }
+    return res;
   };
   const isThere = async (url: string): Promise<boolean> => {
     let res = await ask(url, { method: "HEAD", headers: { accept: "application/pdf" } });
-    // A host that won't answer HEAD gets the first bytes instead.
     let ranged = false;
     if (res && (res.status === 405 || res.status === 501)) {
       await res.body?.cancel().catch(() => {});
-      res = await ask(url, { method: "GET", headers: { accept: "application/pdf", range: "bytes=0-1023" } });
+      res = await ask(url, { method: "GET", headers: { accept: "application/pdf", range: "bytes=0-0" } });
       ranged = true;
     }
     if (!res) return false;
     await res.body?.cancel().catch(() => {});
-    const landed = res.url ? isMsiManualAddress(res.url) : true;
+    const landed = res.url ? isDownloadAddress(t.maker, res.url) : true;
     return (res.status === 200 || (ranged && res.status === 206)) && !res.redirected && landed && pdfType(res);
   };
 
-  for (let at = 0; at < queue.length && asked < max && now() < until; at += atOnce) {
-    const batch = queue.slice(at, at + atOnce);
+  let at = 0;
+  while (at < queue.length && asked < max && now() < until) {
+    const batch: string[] = [];
+    while (batch.length < atOnce && at < queue.length) { const u = queue[at++]; if (!away.has(hostOf(u))) batch.push(u); }
+    if (!batch.length) break;
     const there = await Promise.all(batch.map(isThere));
     const hit = batch.find((_, i) => there[i]);
     if (hit) return hit;

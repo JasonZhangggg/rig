@@ -1,38 +1,106 @@
-// Addresses on a maker's own site that Rig builds itself, rather than ones the AI found: where MSI keeps a board's manual
-// by its board code, and each maker's support page for a model, which opens in the person's own browser when a lookup
-// finds nothing. Pure, so the server, the screens and the tests agree.
+// Addresses on a maker's own site that Rig builds itself, rather than ones the AI found: where MSI, Gigabyte and ASRock
+// may keep a board's manual on their download hosts, and each maker's support page for a model, which opens in the
+// person's own browser when a lookup finds nothing. Pure, so the server, the screens and the tests agree.
 
 import { makerId } from "./makers";
 import type { ManualKind } from "./manuals";
 
-// ----- MSI's manuals by board code -----
+// ----- Manuals on each maker's download hosts -----
 
-/** The hosts MSI serves manual PDFs from. Its main site turns automatic readers away, these don't. */
-export const MSI_MANUAL_HOSTS = ["download.msi.com", "download-2.msi.com"] as const;
-const MSI_MANUAL_PATH = "/archive/mnu_exe/mb/";
+/**
+ * The download hosts some makers serve manual PDFs from, and the folder they're in. Their main sites turn automatic
+ * readers away (MSI's and Gigabyte's answer 403, ASRock's sends a bot check), these hosts don't. ASUS names its PDFs
+ * after a document number that can't be worked out from the model, so it's left to the AI.
+ */
+const downloadSites: Record<string, { hosts: readonly string[]; path: string; max: number }> = {
+  msi: { hosts: ["download.msi.com", "download-2.msi.com"], path: "/archive/mnu_exe/mb/", max: 48 },
+  gigabyte: { hosts: ["download.gigabyte.com"], path: "/FileList/Manual/", max: 32 },
+  asrock: { hosts: ["download.asrock.com"], path: "/Manual/", max: 6 },
+};
 
-/** Manual versions Rig tries, oldest first: most boards have a 1.x manual, and the first one found ends the search. */
+const siteOf = (maker: string) => { const id = makerId(maker); return Object.hasOwn(downloadSites, id) ? { id, ...downloadSites[id] } : null; };
+
+/** Whether Rig can look for a maker's manuals on its download hosts by their file names. */
+export const hasDownloadSite = (maker: string) => siteOf(maker) !== null;
+
+const unique = (list: string[]) => [...new Set(list.filter(Boolean))];
+
+/** A model as people and Windows write it, without the maker's name in front or a board code after it. */
+const bareModel = (maker: RegExp, model: string) => model.replace(/\s+/g, " ").trim().replace(maker, "").replace(/\s*\(\s*MS-[0-9A-Z]{4,5}\s*\)\s*$/i, "").trim();
+
+/** Manual versions Rig tries by an MSI board's code, oldest first: most boards have a 1.x manual. */
 const MSI_VERSIONS: string[] = [];
 for (let major = 1; major <= 3; major++) for (let minor = 0; minor <= 5; minor++) MSI_VERSIONS.push(`${major}.${minor}`);
 
 /**
- * Where an MSI board's manual may be, from its board code: MSI names the PDF after the code, "MS-7B48" ->
- * E7B48v1.0.pdf, E7B48v1.1.pdf… on each of its download hosts. Nothing for another maker or a model with no code.
+ * MSI names a board's manual after its marketing name, upper case with the spaces taken out ("PRO B650M-P" ->
+ * PROB650M-P.pdf, "MAG Z790 TOMAHAWK WIFI" -> MAGZ790TOMAHAWKWIFI.pdf), sometimes with _English or _EN after it; older
+ * boards after the board code ("MS-7B86" -> E7B86v2.1.pdf). Names first, since they need no code, then the code's versions.
  */
-export function msiManualAddresses(t: { maker: string; kind: ManualKind; code?: string }): string[] {
-  if (makerId(t.maker) !== "msi" || t.kind !== "motherboard" || !t.code) return [];
-  const m = /^MS-([0-9A-Z]{4,5})$/i.exec(t.code.trim());
-  if (!m) return [];
-  const id = m[1].toUpperCase();
-  return MSI_VERSIONS.flatMap((v) => MSI_MANUAL_HOSTS.map((h) => `https://${h}${MSI_MANUAL_PATH}E${id}v${v}.pdf`));
+function msiNames(model: string, code?: string): string[] {
+  const m = bareModel(/^msi\s+/i, model).toUpperCase();
+  const names: string[] = [];
+  if (m && !/^MS-[0-9A-Z]{4,5}$/.test(m)) {
+    const keepDash = m.replace(/\s+/g, "").replace(/[^A-Z0-9-]/g, "");
+    for (const n of unique([keepDash, keepDash.replace(/-/g, "")])) names.push(`${n}.pdf`, `${n}_English.pdf`, `${n}_EN.pdf`);
+  }
+  const c = code && /^MS-([0-9A-Z]{4,5})$/i.exec(code.trim());
+  if (c) for (const v of MSI_VERSIONS) names.push(`E${c[1].toUpperCase()}v${v}.pdf`);
+  return names;
 }
 
-/** Whether an address is one msiManualAddresses could give: https, on one of MSI's download hosts, in its manual folder. */
-export function isMsiManualAddress(address: string): boolean {
+/**
+ * Gigabyte names a manual mb_manual_{model}_{revision}{version}_e.pdf, the model in lower case with dashes for spaces
+ * and no "(rev. 1.1)" ("B850I AORUS PRO" -> mb_manual_b850i-aorus-pro_1103_e.pdf); older ones mb_manual_{model}_e_v1.pdf.
+ * The board's own revision, when the model gives it, goes first, then revisions 1.0 to 1.3.
+ */
+function gigabyteNames(model: string): string[] {
+  const plain = bareModel(/^gigabyte\s+/i, model);
+  const rev = /\(\s*rev\.?\s*(\d)\.(\d)\s*\)/i.exec(plain);
+  const slug = plain.replace(/\(\s*rev[^)]*\)/gi, " ").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  if (!slug) return [];
+  const revs = unique([rev ? `${rev[1]}${rev[2]}` : "", "10", "11", "12", "13"]).slice(0, 4);
+  const names: string[] = [];
+  revs.forEach((r, i) => {
+    names.push(...["01", "02", "03", "1", "04", "05", "06"].map((v) => `mb_manual_${slug}_${r}${v}_e.pdf`));
+    if (i === 0) names.push(`mb_manual_${slug}_e.pdf`, `mb_manual_${slug}_e_v1.pdf`, `mb_manual_${slug}_e_v2.pdf`);
+  });
+  return names;
+}
+
+/**
+ * ASRock names a manual after the model as it writes it, spaces kept or as dashes ("B550M Pro RS.pdf",
+ * "B760M-X Gen5.pdf"), with any slash dropped ("Fatal1ty AB350 Gaming-ITX/ac" -> "Fatal1ty AB350 Gaming-ITXac.pdf").
+ */
+function asrockNames(model: string): string[] {
+  const m = bareModel(/^asrock\s+/i, model).replace(/\//g, "");
+  if (!m) return [];
+  const wifi = (s: string) => s.replace(/\bwi-?fi\b/gi, "WiFi");
+  return unique([m, m.replace(/ /g, "-"), m.replace(/-/g, " "), wifi(m), wifi(m).replace(/ /g, "-")]).map((n) => `${n}.pdf`);
+}
+
+const namers: Record<string, (model: string, code?: string) => string[]> = { msi: msiNames, gigabyte: gigabyteNames, asrock: asrockNames };
+
+/**
+ * Where a board's manual may be on its maker's download hosts, most likely first: every file name the maker uses for
+ * a model like it, on each of its hosts. Only MSI, Gigabyte and ASRock, each bounded; nothing for another maker.
+ */
+export function manualAddresses(maker: string, model: string, code?: string): string[] {
+  const site = siteOf(maker);
+  if (!site) return [];
+  const urls = namers[site.id](model, code).flatMap((n) => site.hosts.map((h) => `https://${h}${site.path}${encodeURIComponent(n)}`));
+  return unique(urls).filter((u) => isDownloadAddress(maker, u)).slice(0, site.max);
+}
+
+/** Whether an address is on one of this maker's download hosts, in its manual folder, as manualAddresses gives them. */
+export function isDownloadAddress(maker: string, address: string): boolean {
+  const site = siteOf(maker);
   let u: URL;
   try { u = new URL(address); } catch { return false; }
-  return u.protocol === "https:" && !u.port && !u.username && (MSI_MANUAL_HOSTS as readonly string[]).includes(u.hostname.toLowerCase())
-    && u.pathname.startsWith(MSI_MANUAL_PATH) && /\.pdf$/i.test(u.pathname);
+  if (!site || u.protocol !== "https:" || u.port || u.username || u.password || u.search || u.hash) return false;
+  const rest = u.pathname.slice(site.path.length);
+  return site.hosts.includes(u.hostname.toLowerCase()) && u.pathname.startsWith(site.path) && /\.pdf$/i.test(rest)
+    && !/\/|\\|%2f|%5c/i.test(rest);
 }
 
 // ----- Each maker's support page -----

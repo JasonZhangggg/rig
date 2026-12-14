@@ -2,7 +2,7 @@
 // needs an account, and the PC must be on it, like recordings.
 
 import {
-  MANUAL_MAX_BYTES, boardKey, readingProblem,
+  MANUAL_MAX_BYTES, boardKey, hasDownloadSite, readingProblem,
   type AddManualRequest, type BoardLayoutReply, type FindManualReply, type FindManualRequest, type LayoutReading, type Manual, type ManualHit, type ManualTarget,
   type SaveLayoutRequest,
 } from "@rig/core";
@@ -10,7 +10,7 @@ import { parseReading } from "@rig/ai";
 import type { AppHono, C } from "./app";
 import type { BoardLayoutRow, MachineParts } from "./db";
 import {
-  MISS_DAYS, checkManualAddress, checkPages, checkTarget, openPdf, pdfStream, probeMsiManual, sourceKey, trimSnippet,
+  MISS_DAYS, checkManualAddress, checkPages, checkTarget, openPdf, pdfStream, probeMakerManual, sourceKey, trimSnippet,
   type Fetch, type Found,
 } from "./manuals";
 
@@ -39,9 +39,11 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
   const { validId } = d;
   const base = "/api/machines/:id/manuals";
   const noManual = (c: C) => c.json({ message: "That manual isn't on this PC." }, 404);
-  /** An MSI board's manual from MSI's download hosts, by the board's code, checked like an address the AI found. */
-  const fromMsiCode = async (t: ManualTarget): Promise<Found | null> => {
-    const url = await probeMsiManual(d.fetch, t);
+  /** Whether Rig can look for this part's manual on its maker's download hosts: MSI, Gigabyte and ASRock boards. */
+  const probeable = (t: ManualTarget) => t.kind === "motherboard" && hasDownloadSite(t.maker);
+  /** A board's manual from its maker's download hosts, by the maker's file names, checked like an address the AI found. */
+  const fromMakerHosts = async (t: ManualTarget): Promise<Found | null> => {
+    const url = await probeMakerManual(d.fetch, t);
     if (!url) return null;
     const opened = await checkManualAddress(d.fetch, t.maker, url);
     return typeof opened === "string" ? null : { ...opened, title: "" };
@@ -83,6 +85,18 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
     const key = sourceKey(t);
     const given = body.given === true;
     const cached = given ? null : await store.manualSource(key);
+    const fresh = (at: Date | null | undefined) => !!at && d.now().getTime() - at.getTime() < MISS_DAYS * 864e5;
+    const missed = cached && "missedAt" in cached ? cached : null;
+    // The maker's download hosts are asked once a week per board, before the AI or after it, whichever comes first.
+    // A miss cached before Rig asked them doesn't stop it asking.
+    let probed = fresh(missed?.probedAt);
+    const probe = async (): Promise<Found | null> => {
+      if (!probeable(t) || probed) return null;
+      probed = true;
+      const guessed = await fromMakerHosts(t);
+      if (!guessed) await store.markManualProbed(key, d.now());
+      return guessed;
+    };
     let found: Found | null;
     if (given) {
       // An address the person pasted: checked like a found one, kept for this PC, not shared with every account.
@@ -93,11 +107,16 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
       found = { ...opened, title: typeof f.title === "string" ? f.title.replace(/\s+/g, " ").trim().slice(0, 200) : "" };
     } else if (cached && "found" in cached) found = cached.found;
     else if (body.found === undefined) {
-      if (cached && d.now().getTime() - cached.missedAt.getTime() < MISS_DAYS * 864e5) return c.json<FindManualReply>({ manual: null });
-      return c.json<FindManualReply>({ manual: null, lookup: true });
+      // MSI's, Gigabyte's and ASRock's download hosts first: quick, and they need no AI on the device.
+      const guessed = await probe();
+      if (guessed) {
+        await store.saveManualSource(key, guessed, d.now());
+        found = guessed;
+      } else if (fresh(missed?.missedAt)) return c.json<FindManualReply>({ manual: null });
+      else return c.json<FindManualReply>({ manual: null, lookup: true });
     } else if (body.found === null) {
-      // The AI found nothing. For an MSI board, MSI's download hosts may still have it under the board's code.
-      const guessed = await fromMsiCode(t);
+      // The AI found nothing. The maker's download hosts may still have it, if they weren't asked already.
+      const guessed = await probe();
       await store.saveManualSource(key, guessed, d.now());
       if (!guessed) return c.json<FindManualReply>({ manual: null });
       found = guessed;
@@ -110,7 +129,7 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
       // The device's AI picked a wrong address. That isn't a miss for everyone: the next device may find the right one.
       // The reason goes back, so the screen can say what went wrong rather than that there's no manual.
       if (typeof opened === "string") {
-        const guessed = await fromMsiCode(t);
+        const guessed = await probe();
         if (!guessed) return c.json<FindManualReply>({ manual: null, problem: opened });
         found = guessed;
       } else found = { ...opened, title: (f.title ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };

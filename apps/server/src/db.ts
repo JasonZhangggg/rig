@@ -335,11 +335,21 @@ export class Store {
       .onConflict((oc) => oc.column("key").doUpdateSet(values)).execute();
   }
 
-  /** What the finder last found for a part ("kind|maker|model"), shared by every account. */
-  async manualSource(key: string): Promise<{ found: Found } | { missedAt: Date } | null> {
+  /**
+   * What the finder last found for a part ("kind|maker|model"), shared by every account: the manual, or when it last
+   * found nothing and when Rig last looked on the maker's download hosts (null when it hasn't).
+   */
+  async manualSource(key: string): Promise<{ found: Found } | { missedAt: Date | null; probedAt: Date | null } | null> {
     const r = await this.db.selectFrom("manual_sources").selectAll().where("key", "=", key).executeTakeFirst();
     if (r?.url) return { found: { url: r.url, title: r.title ?? "", host: r.host ?? new URL(r.url).hostname, ...(r.bytes != null ? { bytes: r.bytes } : {}) } };
-    return r?.missed_at ? { missedAt: new Date(r.missed_at) } : null;
+    if (!r || (!r.missed_at && !r.probed_at)) return null;
+    return { missedAt: r.missed_at ? new Date(r.missed_at) : null, probedAt: r.probed_at ? new Date(r.probed_at) : null };
+  }
+
+  /** Remembers that Rig looked on the maker's download hosts and found nothing, without counting it as the AI's miss. */
+  async markManualProbed(key: string, now = new Date()): Promise<void> {
+    await this.db.insertInto("manual_sources").values({ key, probed_at: now })
+      .onConflict((oc) => oc.column("key").doUpdateSet({ probed_at: now })).execute();
   }
 
   /** Remembers what the finder found, or that it found nothing (null). */
