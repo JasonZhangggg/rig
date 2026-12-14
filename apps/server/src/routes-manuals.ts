@@ -2,7 +2,7 @@
 // needs an account, and the PC must be on it, like recordings.
 
 import {
-  MANUAL_MAX_BYTES, boardKey, hasDownloadSite, readingProblem,
+  MANUAL_MAX_BYTES, boardKey, hasDownloadSite, makerId, readingProblem,
   type AddManualRequest, type BoardLayoutReply, type FindManualReply, type FindManualRequest, type LayoutReading, type Manual, type ManualHit, type ManualTarget,
   type SaveLayoutRequest,
 } from "@rig/core";
@@ -10,7 +10,7 @@ import { parseReading } from "@rig/ai";
 import type { AppHono, C } from "./app";
 import type { BoardLayoutRow, MachineParts } from "./db";
 import {
-  MISS_DAYS, checkManualAddress, checkPages, checkTarget, openPdf, pdfStream, probeMakerManual, sourceKey, trimSnippet,
+  MISS_DAYS, checkManualAddress, checkPages, checkTarget, openPdf, pdfStream, probeAsusManual, probeMakerManual, sourceKey, trimSnippet,
   type Fetch, type Found,
 } from "./manuals";
 
@@ -39,11 +39,14 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
   const { validId } = d;
   const base = "/api/machines/:id/manuals";
   const noManual = (c: C) => c.json({ message: "That manual isn't on this PC." }, 404);
-  /** Whether Rig can look for this part's manual on its maker's download hosts: MSI, Gigabyte and ASRock boards. */
-  const probeable = (t: ManualTarget) => t.kind === "motherboard" && hasDownloadSite(t.maker);
-  /** A board's manual from its maker's download hosts, by the maker's file names, checked like an address the AI found. */
+  /** Whether Rig can look for this part's manual on its maker's own hosts: MSI, Gigabyte, ASRock and ASUS boards. */
+  const probeable = (t: ManualTarget) => t.kind === "motherboard" && (hasDownloadSite(t.maker) || makerId(t.maker) === "asus");
+  /**
+   * A board's manual from its maker's own hosts, by the maker's file names or, for ASUS, its list of the model's
+   * manuals, checked like an address the AI found.
+   */
   const fromMakerHosts = async (t: ManualTarget): Promise<Found | null> => {
-    const url = await probeMakerManual(d.fetch, t);
+    const url = makerId(t.maker) === "asus" ? await probeAsusManual(d.fetch, t) : await probeMakerManual(d.fetch, t);
     if (!url) return null;
     const opened = await checkManualAddress(d.fetch, t.maker, url);
     return typeof opened === "string" ? null : { ...opened, title: "" };
@@ -107,7 +110,7 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
       found = { ...opened, title: typeof f.title === "string" ? f.title.replace(/\s+/g, " ").trim().slice(0, 200) : "" };
     } else if (cached && "found" in cached) found = cached.found;
     else if (body.found === undefined) {
-      // MSI's, Gigabyte's and ASRock's download hosts first: quick, and they need no AI on the device.
+      // The maker's own hosts first (MSI's, Gigabyte's, ASRock's and ASUS's): quick, and they need no AI on the device.
       const guessed = await probe();
       if (guessed) {
         await store.saveManualSource(key, guessed, d.now());

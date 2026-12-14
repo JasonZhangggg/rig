@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MANUAL_MAX_BYTES, type FindManualReply, type Manual, type ManualHit, type ManualPage, type ManualTarget } from "@rig/core";
-import { PROBE_MAX, checkPages, probeMakerManual, sourceKey, trimSnippet } from "../src/manuals";
+import {
+  PROBE_MAX, asusFileScore, asusManualFiles, asusManualList, checkPages, firstManualThere, probeAsusManual, probeMakerManual, sourceKey, trimSnippet,
+} from "../src/manuals";
 import type { Fetch } from "../src/manuals";
 import type { Env } from "../src/env";
 import { setup, syncPayload } from "./helpers";
@@ -42,6 +44,8 @@ describe("page text from the app", () => {
 const PDF = new TextEncoder().encode("%PDF-1.7\n% a tiny pretend manual\n%%EOF\n");
 const BOARD_URL = "https://dlcdnets.asus.com/pub/ASUS/mb/E21369_ROG_STRIX_B650-A_GAMING_WIFI_UM.pdf";
 const board: ManualTarget = { part: "board", kind: "motherboard", maker: "ASUS", model: "ROG STRIX B650-A GAMING WIFI", source: "detected" };
+/** ASUS's list of the board's manuals, which Rig reads once a week before the AI looks. Not there in most tests. */
+const BOARD_LIST = asusManualList(board.model);
 
 /** A pretend internet: each address answers as told. Records every address asked for. */
 function fakeWeb(routes: Record<string, () => Response>) {
@@ -93,14 +97,15 @@ describe("finding a manual", () => {
     const m = await found();
     expect(m).toMatchObject({ part: "board", kind: "motherboard", maker: "ASUS", title: TITLE, url: BOARD_URL, host: "dlcdnets.asus.com", source: "found", indexed: false, diagrams: [], bytes: PDF.length });
     expect(await list()).toEqual([m]);
-    expect(web.asked).toEqual([BOARD_URL]);
+    expect(web.asked).toEqual([BOARD_LIST, BOARD_URL]);
   });
 
   it("refuses an address off the maker's site without opening it, and lets the next device look again", async () => {
     const evil = "https://asus.com.evil.net/manual.pdf";
     const { ask, found, list, web } = await manualSetup({ [evil]: pdfAt });
     expect(await found(board, { url: evil, title: "ASUS manual" })).toBeNull();
-    expect(web.asked).toEqual([]);
+    // Only ASUS's own list of the model's manuals was read, not the address.
+    expect(web.asked).toEqual([BOARD_LIST]);
     expect(await list()).toEqual([]);
     expect(await ask()).toEqual({ manual: null, lookup: true });
   });
@@ -115,7 +120,7 @@ describe("finding a manual", () => {
     });
     expect(await found(board, { url: page, title: "Downloads" })).toBeNull();
     expect(await found(board, { url: hop, title: "Manual" })).toBeNull();
-    expect(web.asked).toEqual([page, hop]);
+    expect(web.asked).toEqual([page, BOARD_LIST, hop]);
     expect(await list()).toEqual([]);
   });
 
@@ -152,12 +157,13 @@ describe("finding a manual", () => {
   });
 
   it("adds a manual from a link the person pasted, on the maker's site, for their PC alone", async () => {
-    // MSI's manuals download from download.msi.com, a part of msi.com.
-    const msi = "https://download.msi.com/archive/mnu_exe/mb/E7B48v1.0.pdf";
+    // MSI's manuals download from download-2.msi.com, a part of msi.com. download.msi.com only redirects there, so a
+    // link on it is opened there.
+    const msi = "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v1.0.pdf";
     const z370: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "MSI", model: "Z370-A PRO", source: "detected" };
     const t = await manualSetup({ [msi]: pdfAt, [BOARD_URL]: pdfAt });
     const paste = async (target: ManualTarget, url: string, who = t.cookie) => (await (await t.call(`${t.base}/find`, { method: "POST", json: { target, found: { url, title: "" }, given: true }, cookie: who })).json()) as FindManualReply;
-    expect((await paste(z370, msi)).manual).toMatchObject({ part: "motherboard", url: msi, host: "download.msi.com", source: "found", title: "MSI Z370-A PRO user manual" });
+    expect((await paste(z370, "https://download.msi.com/archive/mnu_exe/mb/E7B48v1.0.pdf")).manual).toMatchObject({ part: "motherboard", url: msi, host: "download-2.msi.com", source: "found", title: "MSI Z370-A PRO user manual" });
     // Not shared: another account with the same board still looks for itself.
     const other = await t.signUp("eve@example.com");
     await t.call(`/api/machines/${t.id}/sync`, { method: "PUT", json: t.s, cookie: other });
@@ -182,47 +188,92 @@ describe("finding a manual", () => {
 });
 
 describe("a board's manual on its maker's download hosts", () => {
-  const MSI_DL = "https://download.msi.com/archive/mnu_exe/mb/";
-  const MSI_DL2 = "https://download-2.msi.com/archive/mnu_exe/mb/";
-  const GB = "https://download.gigabyte.com/FileList/Manual/";
+  const MSI_DL = "https://download-2.msi.com/archive/mnu_exe/mb/";
+  const MSI_OLD = "https://download.msi.com/archive/mnu_exe/mb/";
+  const GB = "https://download1.gigabyte.com/Files/Manual/";
+  const GB_OLD = "https://download.gigabyte.com/FileList/Manual/";
   const AR = "https://download.asrock.com/Manual/";
   const z370: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "MSI", model: "Z370-A PRO", source: "detected", code: "MS-7B48" };
   const b650m: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "Micro-Star International Co., Ltd.", model: "PRO B650M-P", source: "detected", code: "MS-7E27" };
   const aorus: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "Gigabyte Technology Co., Ltd.", model: "B850I AORUS PRO", source: "detected" };
   const asrock: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "ASRock", model: "B550M Pro RS", source: "detected" };
   const pdfHead = () => new Response(null, { headers: { "content-type": "application/pdf", "content-length": "4096000" } });
+  const moved = (to: string) => () => new Response(null, { status: 302, headers: { location: to } });
 
   /** A maker's download hosts: only the addresses given answer, everything else is 404. Records each request. */
-  function hostWeb(routes: Record<string, (init?: RequestInit) => Response>, fallback = () => new Response(null, { status: 404 })) {
+  function hostWeb(routes: Record<string, (init?: RequestInit) => Response>, fallback = (_url: string) => new Response(null, { status: 404 })) {
     const asked: { url: string; method: string; range?: string }[] = [];
     const fetch: Fetch = async (url, init) => {
       asked.push({ url, method: init?.method ?? "GET", range: new Headers(init?.headers).get("range") ?? undefined });
       const r = routes[url];
-      return r ? r(init) : fallback();
+      return r ? r(init) : fallback(url);
     };
     return { fetch, asked };
   }
 
-  it("finds an MSI board's manual by its marketing name, with HEAD, and stops", async () => {
+  it("finds an MSI board's manual by its marketing name on download-2.msi.com, with HEAD, and stops", async () => {
     const web = hostWeb({ [`${MSI_DL}PROB650M-P.pdf`]: pdfHead });
     expect(await probeMakerManual(web.fetch, b650m)).toBe(`${MSI_DL}PROB650M-P.pdf`);
-    expect(web.asked.every((a) => a.method === "HEAD")).toBe(true);
+    expect(web.asked.every((a) => a.method === "HEAD" && a.url.startsWith(MSI_DL))).toBe(true);
     expect(web.asked.length).toBe(4);
   });
 
   it("falls back to the board code's versions when no marketing name is there", async () => {
     const web = hostWeb({ [`${MSI_DL}E7B48v1.2.pdf`]: pdfHead });
     expect(await probeMakerManual(web.fetch, z370)).toBe(`${MSI_DL}E7B48v1.2.pdf`);
-    // Six names on both hosts, then v1.0 to v1.2 on both, asked four at a time: nothing past the batch it was found in.
-    expect(web.asked.length).toBe(20);
-    expect(web.asked.some((a) => a.url.includes("v1.5") || a.url.includes("v2."))).toBe(false);
+    // Six names, then v1.0 to v1.2, asked four at a time: nothing past the batch it was found in.
+    expect(web.asked.length).toBe(12);
+    expect(web.asked.some((a) => a.url.includes("v2."))).toBe(false);
+    expect(web.asked.some((a) => a.url.startsWith(MSI_OLD))).toBe(false);
   });
 
-  it("finds a Gigabyte board's manual by revision and version", async () => {
-    const at = `${GB}mb_manual_b850i-aorus-pro_1103_e.pdf`;
-    const web = hostWeb({ [at]: pdfHead });
-    expect(await probeMakerManual(web.fetch, aorus)).toBe(at);
+  it("follows download.msi.com's redirect to the same file on download-2.msi.com once, and no other redirect", async () => {
+    const web = hostWeb({
+      [`${MSI_OLD}MAGB550TOMAHAWK.pdf`]: moved(`${MSI_DL}MAGB550TOMAHAWK.pdf`),
+      [`${MSI_DL}MAGB550TOMAHAWK.pdf`]: pdfHead,
+      // Another file, another host, or a redirect from the host Rig asks: none is taken.
+      [`${MSI_OLD}B450GAMINGPLUS.pdf`]: moved(`${MSI_DL}MAGB550TOMAHAWK.pdf`),
+      [`${MSI_OLD}X470GAMINGPLUS.pdf`]: moved("https://files.evil.net/archive/mnu_exe/mb/X470GAMINGPLUS.pdf"),
+      [`${MSI_DL}B450TOMAHAWKMAX.pdf`]: moved(`${MSI_DL}MAGB550TOMAHAWK.pdf`),
+      // A second redirect after the first.
+      [`${MSI_OLD}Z390-APRO.pdf`]: moved(`${MSI_DL}Z390-APRO.pdf`),
+      [`${MSI_DL}Z390-APRO.pdf`]: moved(`${MSI_DL}MAGB550TOMAHAWK.pdf`),
+    });
+    expect(await firstManualThere(web.fetch, "MSI", [`${MSI_OLD}MAGB550TOMAHAWK.pdf`])).toBe(`${MSI_DL}MAGB550TOMAHAWK.pdf`);
+    expect(web.asked.map((a) => a.url)).toEqual([`${MSI_OLD}MAGB550TOMAHAWK.pdf`, `${MSI_DL}MAGB550TOMAHAWK.pdf`]);
+    for (const name of ["B450GAMINGPLUS.pdf", "X470GAMINGPLUS.pdf", "Z390-APRO.pdf"]) {
+      web.asked.length = 0;
+      expect(await firstManualThere(web.fetch, "MSI", [`${MSI_OLD}${name}`]), name).toBeNull();
+      expect(web.asked.every((a) => a.url !== `${MSI_DL}MAGB550TOMAHAWK.pdf` && !a.url.includes("evil")), name).toBe(true);
+    }
+    web.asked.length = 0;
+    expect(await firstManualThere(web.fetch, "MSI", [`${MSI_DL}B450TOMAHAWKMAX.pdf`])).toBeNull();
+    expect(web.asked.map((a) => a.url)).toEqual([`${MSI_DL}B450TOMAHAWKMAX.pdf`]);
+  });
+
+  it("asks Gigabyte's download1 host, never download.gigabyte.com, which redirects every name", async () => {
+    const at = `${GB}mb_manual_b650-aorus-elite-ax_1204_e.pdf`;
+    const everyName = (url: string) => url.startsWith(GB_OLD) ? moved(url.replace(GB_OLD, GB))() : new Response(null, { status: 404 });
+    const web = hostWeb({ [at]: pdfHead }, everyName);
+    expect(await probeMakerManual(web.fetch, { ...aorus, model: "B650 AORUS ELITE AX" })).toBe(at);
     expect(web.asked.every((a) => a.url.startsWith(GB))).toBe(true);
+    // An address on download.gigabyte.com counts only for what download1 says about it.
+    web.asked.length = 0;
+    expect(await firstManualThere(web.fetch, "Gigabyte", [`${GB_OLD}mb_manual_b650-aorus-elite-ax_1204_e.pdf`])).toBe(at);
+    expect(await firstManualThere(web.fetch, "Gigabyte", [`${GB_OLD}mb_manual_b650-aorus-elite-ax_1304_e.pdf`])).toBeNull();
+    expect(web.asked.map((a) => a.url)).toEqual([
+      `${GB_OLD}mb_manual_b650-aorus-elite-ax_1204_e.pdf`, at,
+      `${GB_OLD}mb_manual_b650-aorus-elite-ax_1304_e.pdf`, `${GB}mb_manual_b650-aorus-elite-ax_1304_e.pdf`,
+    ]);
+  });
+
+  it("finds a Gigabyte board's manual filed under its series", async () => {
+    const at = `${GB}mb_manual_b760m-ds3h-series_1002_e.pdf`;
+    const web = hostWeb({ [at]: pdfHead });
+    expect(await probeMakerManual(web.fetch, { ...aorus, model: "B760M DS3H AX" })).toBe(at);
+    // Every name of the board's own first.
+    expect(web.asked.slice(0, 31).every((a) => a.url.includes("mb_manual_b760m-ds3h-ax_"))).toBe(true);
+    expect(web.asked.length).toBeLessThanOrEqual(PROBE_MAX);
   });
 
   it("finds an ASRock board's manual under the model as ASRock writes it", async () => {
@@ -232,13 +283,11 @@ describe("a board's manual on its maker's download hosts", () => {
     expect(web.asked.map((a) => a.url)).toEqual([at, `${AR}B550M-Pro-RS.pdf`]);
   });
 
-  it("stops asking a host that answers 403 or a bot check, and keeps asking the others", async () => {
-    const at = `${MSI_DL2}E7B48v2.0.pdf`;
-    const web = hostWeb({ [at]: pdfHead }, () => new Response(null, { status: 404 }));
-    const refusing: Fetch = async (url, init) => url.startsWith(MSI_DL) ? (web.asked.push({ url, method: init?.method ?? "GET" }), new Response("Forbidden", { status: 403 })) : web.fetch(url, init);
-    expect(await probeMakerManual(refusing, z370)).toBe(at);
-    // The first batch reached download.msi.com twice before its 403 came back; after that, never again.
-    expect(web.asked.filter((a) => a.url.startsWith(MSI_DL)).length).toBe(2);
+  it("stops asking a host that answers 403 or a bot check", async () => {
+    const web = hostWeb({ [`${MSI_DL}E7B48v2.0.pdf`]: pdfHead }, () => new Response("Forbidden", { status: 403 }));
+    expect(await probeMakerManual(web.fetch, z370)).toBeNull();
+    // The first batch reached the host before its 403s came back; after that, never again.
+    expect(web.asked.length).toBe(4);
 
     const check = hostWeb({}, () => new Response("<html>Just a moment...</html>", { status: 503, headers: { "cf-mitigated": "challenge", "content-type": "text/html" } }));
     expect(await probeMakerManual(check.fetch, { ...asrock, model: "B760M-X Gen5" }, { atOnce: 1 })).toBeNull();
@@ -248,21 +297,22 @@ describe("a board's manual on its maker's download hosts", () => {
   it("doesn't take a web page, a redirect or a file that isn't a PDF", async () => {
     const web = hostWeb({
       [`${MSI_DL}Z370-APRO.pdf`]: () => new Response(null, { headers: { "content-type": "text/html" } }),
-      [`${MSI_DL2}Z370-APRO.pdf`]: () => new Response(null, { status: 302, headers: { location: "https://files.evil.net/E7B48v1.0.pdf", "content-type": "application/pdf" } }),
+      [`${MSI_DL}Z370APRO.pdf`]: () => new Response(null, { status: 302, headers: { location: "https://files.evil.net/E7B48v1.0.pdf", "content-type": "application/pdf" } }),
       [`${MSI_DL}Z370-APRO_English.pdf`]: () => new Response(null, { status: 301, headers: { location: "https://www.msi.com/page-not-found", "content-type": "application/pdf" } }),
-      [`${MSI_DL2}Z370-APRO_English.pdf`]: () => new Response(null, { headers: { "content-type": "application/octet-stream" } }),
+      [`${MSI_DL}Z370APRO_English.pdf`]: () => new Response(null, { headers: { "content-type": "application/octet-stream" } }),
     });
     expect(await probeMakerManual(web.fetch, z370)).toBeNull();
-    // It never follows a redirect, wherever it points.
-    expect(web.asked.some((a) => !a.url.startsWith(MSI_DL) && !a.url.startsWith(MSI_DL2))).toBe(false);
+    // It never follows those redirects.
+    expect(web.asked.some((a) => !a.url.startsWith(MSI_DL))).toBe(false);
   });
 
   it("asks no more than its limit, and nothing at all for another maker or kind of part", async () => {
     const web = hostWeb({});
     expect(await probeMakerManual(web.fetch, z370)).toBeNull();
-    expect(web.asked.length).toBe(48);
+    // Six names and eighteen versions, each once.
+    expect(web.asked.length).toBe(24);
     const noHead = hostWeb({}, () => new Response(null, { status: 405 }));
-    expect(await probeMakerManual(noHead.fetch, z370)).toBeNull();
+    expect(await probeMakerManual(noHead.fetch, aorus)).toBeNull();
     expect(noHead.asked.length).toBe(PROBE_MAX);
     const few = hostWeb({ [`${MSI_DL}E7B48v3.0.pdf`]: pdfHead });
     expect(await probeMakerManual(few.fetch, z370, { max: 10 })).toBeNull();
@@ -284,7 +334,7 @@ describe("a board's manual on its maker's download hosts", () => {
     const at = `${MSI_DL}E7B48v1.2.pdf`;
     const t = await manualSetup({ [at]: pdfAt });
     // No lookup: the device needs no AI for this.
-    expect((await t.ask(z370)).manual).toMatchObject({ part: "motherboard", url: at, host: "download.msi.com", source: "found", title: "MSI Z370-A PRO user manual" });
+    expect((await t.ask(z370)).manual).toMatchObject({ part: "motherboard", url: at, host: "download-2.msi.com", source: "found", title: "MSI Z370-A PRO user manual" });
     const asked = t.web.asked.length;
     const other = await t.signUp("eve@example.com");
     await t.call(`/api/machines/${t.id}/sync`, { method: "PUT", json: t.s, cookie: other });
@@ -293,8 +343,16 @@ describe("a board's manual on its maker's download hosts", () => {
 
     const gb = `${GB}mb_manual_b850i-aorus-pro_1103_e.pdf`, ar = `${AR}B550M%20Pro%20RS.pdf`;
     const u = await manualSetup({ [gb]: pdfAt, [ar]: pdfAt });
-    expect((await u.ask(aorus)).manual).toMatchObject({ url: gb, host: "download.gigabyte.com" });
+    expect((await u.ask(aorus)).manual).toMatchObject({ url: gb, host: "download1.gigabyte.com" });
     expect((await u.ask(asrock)).manual).toMatchObject({ url: ar, host: "download.asrock.com" });
+  });
+
+  it("opens a Gigabyte address the AI found on download.gigabyte.com on download1", async () => {
+    const gb = `${GB}mb_manual_b850i-aorus-pro_1103_e.pdf`;
+    const t = await manualSetup({ [gb]: pdfAt });
+    const found = (await t.ask({ ...aorus, model: "B850I AORUS PRO WIFI" }, { url: `${GB_OLD}mb_manual_b850i-aorus-pro_1103_e.pdf`, title: "" })).manual;
+    expect(found).toMatchObject({ url: gb, host: "download1.gigabyte.com" });
+    expect(t.web.asked.some((u) => u.startsWith(GB_OLD))).toBe(false);
   });
 
   it("asks the device's AI when the download hosts haven't it, and doesn't ask them again after", async () => {
@@ -307,13 +365,13 @@ describe("a board's manual on its maker's download hosts", () => {
     expect(await t.ask(asrock, { url: "https://manualslib.example.com/b550m.pdf", title: "" })).toEqual({ manual: null, problem: expect.stringMatching(/isn't ASRock's own site/) });
     expect(await t.ask(asrock)).toEqual({ manual: null });
     expect(t.web.asked.length).toBe(asked);
-    // A maker Rig can't work the names out for goes straight to the AI.
-    expect(await t.ask(board)).toEqual({ manual: null, lookup: true });
+    // A maker Rig has no hosts for goes straight to the AI.
+    expect(await t.ask({ ...board, maker: "Biostar", model: "B550MH" })).toEqual({ manual: null, lookup: true });
     expect(t.web.asked.length).toBe(asked);
   });
 
   it("uses them when the AI's address can't be used, if they weren't asked yet", async () => {
-    const at = `${MSI_DL2}E7B48v2.0.pdf`;
+    const at = `${MSI_DL}E7B48v2.0.pdf`;
     const t = await manualSetup({ [at]: pdfAt });
     expect((await t.ask(z370, { url: "https://manualslib.example.com/z370.pdf", title: "" })).manual?.url).toBe(at);
   });
@@ -337,6 +395,83 @@ describe("a board's manual on its maker's download hosts", () => {
     vi.setSystemTime(Date.now() + 8 * 864e5);
     expect(await t.ask(x870)).toEqual({ manual: null, lookup: true });
     expect(t.web.asked.length).toBeGreaterThan(once);
+  });
+});
+
+describe("an ASUS board's manual from ASUS's list", () => {
+  const prime: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "ASUSTeK COMPUTER INC.", model: "PRIME A620-PLUS WIFI6", source: "detected" };
+  const LIST = asusManualList(prime.model);
+  const DIR = "https://dlcdnets.asus.com/pub/ASUS/mb/SocketAM5/PRIME_A620-PLUS_WIFI6/";
+  const ENGLISH = `${DIR}E23064_PRIME_A620-PLUS_WIFI6_UM_WEB.pdf`;
+  /** A list in a shape like ASUS's, with its slashes escaped the way some JSON writers do. */
+  const asusJson = (files: { title: string; url: string }[]) => JSON.stringify({
+    Status: "SUCCESS",
+    Result: { Obj: [{ Name: "Manual", Files: files.map((f) => ({ Title: f.title, Version: "WEB", DownloadUrl: { Global: `${f.url}?model=PRIME%20A620-PLUS%20WIFI6`, China: f.url.replace("dlcdnets.asus.com", "dlcdnets.asus.com.cn") } })) }] },
+  }).replace(/\//g, "\\/");
+  const list = asusJson([
+    { title: "PRIME A620-PLUS WIFI6 User's Manual (Simplified Chinese)", url: `${DIR}C23064_PRIME_A620-PLUS_WIFI6_UM_WEB.pdf` },
+    { title: "PRIME A620-PLUS WIFI6 Quick Start Guide", url: `${DIR}Q23065_PRIME_A620-PLUS_WIFI6_QSG.pdf` },
+    { title: "PRIME A620-PLUS WIFI6 User's Manual (English)", url: ENGLISH },
+  ]);
+  const json = (text: string) => () => new Response(text, { headers: { "content-type": "application/json" } });
+  const pdfHead = () => new Response(null, { headers: { "content-type": "application/pdf" } });
+  function web(routes: Record<string, () => Response>) {
+    const asked: string[] = [];
+    const fetch: Fetch = async (url) => { asked.push(url); return routes[url]?.() ?? new Response(null, { status: 404 }); };
+    return { fetch, asked };
+  }
+
+  it("reads the model's list and picks the English user's manual, whatever the JSON looks like", () => {
+    expect(LIST).toBe("https://www.asus.com/support/webapi/ProductV2/GetPDManual?website=global&model=prime-a620-plus-wifi6&pdhashedid=&pdid=99999&region=&country=&siteID=www&sitelang=");
+    const files = asusManualFiles(list);
+    // Each file once, without ASUS's query, and nothing off ASUS's file host.
+    expect(files.map((f) => f.url)).toEqual([`${DIR}C23064_PRIME_A620-PLUS_WIFI6_UM_WEB.pdf`, `${DIR}Q23065_PRIME_A620-PLUS_WIFI6_QSG.pdf`, ENGLISH]);
+    const best = [...files].sort((a, b) => asusFileScore(b) - asusFileScore(a))[0];
+    expect(best.url).toBe(ENGLISH);
+    // A page rather than JSON still gives its addresses.
+    expect(asusManualFiles(`<a href="https:\\/\\/dlcdnets.asus.com\\/pub\\/ASUS\\/mb\\/x\\/E1_X_UM.pdf">User Manual</a>`).map((f) => f.url))
+      .toEqual(["https://dlcdnets.asus.com/pub/ASUS/mb/x/E1_X_UM.pdf"]);
+    expect(asusManualFiles("{\"a\":\"https://evil.net/pub/E1_UM.pdf\",\"b\":\"https://dlcdnets.asus.com/pub/../x_UM.pdf\"}")).toEqual([]);
+  });
+
+  it("finds an ASUS board's manual from the list and checks the file", async () => {
+    const w = web({ [LIST]: json(list), [ENGLISH]: pdfHead });
+    expect(await probeAsusManual(w.fetch, prime)).toBe(ENGLISH);
+    expect(w.asked).toEqual([LIST, ENGLISH]);
+    // Only a user's manual counts: a list with a quick start guide alone gives nothing to check.
+    const qsg = web({ [LIST]: json(asusJson([{ title: "Quick Start Guide", url: `${DIR}Q23065_PRIME_A620-PLUS_WIFI6_QSG.pdf` }])) });
+    expect(await probeAsusManual(qsg.fetch, prime)).toBeNull();
+    expect(qsg.asked).toEqual([LIST]);
+    // The English file gone: nothing.
+    const gone = web({ [LIST]: json(list) });
+    expect(await probeAsusManual(gone.fetch, prime)).toBeNull();
+  });
+
+  it("stops when ASUS turns the request away or sends it off its own site", async () => {
+    for (const answer of [
+      () => new Response("Forbidden", { status: 403 }),
+      () => new Response("slow down", { status: 429 }),
+      () => new Response("<html>Just a moment...</html>", { status: 200, headers: { "cf-mitigated": "challenge" } }),
+      () => new Response(null, { status: 302, headers: { location: "https://files.evil.net/list.json" } }),
+    ]) {
+      const w = web({ [LIST]: answer, [ENGLISH]: pdfHead, "https://files.evil.net/list.json": json(list) });
+      expect(await probeAsusManual(w.fetch, prime)).toBeNull();
+      expect(w.asked).toEqual([LIST]);
+    }
+    const none = web({});
+    expect(await probeAsusManual(none.fetch, { ...prime, kind: "gpu" })).toBeNull();
+    expect(await probeAsusManual(none.fetch, { ...prime, maker: "MSI" })).toBeNull();
+    expect(none.asked).toEqual([]);
+  });
+
+  it("adds an ASUS board's manual from the list before asking the device's AI", async () => {
+    const t = await manualSetup({ [LIST]: json(list), [ENGLISH]: pdfAt });
+    expect((await t.ask(prime)).manual).toMatchObject({ url: ENGLISH, host: "dlcdnets.asus.com", source: "found" });
+    // A list that's turned away leaves it to the AI, and isn't read again that week.
+    const u = await manualSetup({ [BOARD_LIST]: () => new Response("Forbidden", { status: 403 }) });
+    expect(await u.ask(board)).toEqual({ manual: null, lookup: true });
+    expect(await u.ask(board, null)).toEqual({ manual: null });
+    expect(u.web.asked).toEqual([BOARD_LIST]);
   });
 });
 
