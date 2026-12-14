@@ -2,7 +2,7 @@
 // same card the chat shows, read first and made only once approved.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { Change } from "@rig/core";
+import { RECIPES, type Change } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
 
 vi.mock("../src/scene", () => ({
@@ -95,6 +95,33 @@ describe("Windows settings", () => {
     await show(client);
     expect(rowOf("File extensions").queryByRole("button", { name: /^Change/ })).toBeNull();
     expect(rowOf("File extensions").getByText("Not read")).toBeTruthy();
+  });
+
+  it("fills in each group as its part is read, with a quiet bar and no Reading now while the rest waits", async () => {
+    fast();
+    const client = new DemoClient();
+    const full = await client.readSettings("demo-atlas");
+    const privacyOnly = new Map([...full].filter(([id]) => RECIPES.find((r) => r.id === id)?.group === "privacy"));
+    Object.assign(client, { readSettings: (_id: string, onPart?: (r: typeof full) => void) => { onPart?.(privacyOnly); return new Promise(() => {}); } });
+    await show(client);
+    await waitFor(() => expect(rowOf("Windows Copilot").getByText("now")).toBeTruthy());
+    const waiting = rowOf("File extensions");
+    expect(waiting.queryByText("Reading…")).toBeNull();
+    expect(waiting.queryByText("now")).toBeNull();
+    expect(waiting.getByText("Reading").className).toBe("sr-only");
+  });
+
+  it("says Not read quietly, with one line about it, for settings a finished read couldn't get", async () => {
+    fast();
+    const client = new DemoClient();
+    const full = await client.readSettings("demo-atlas");
+    const privacyOnly = new Map([...full].filter(([id]) => RECIPES.find((r) => r.id === id)?.group === "privacy"));
+    Object.assign(client, { readSettings: async () => privacyOnly });
+    await show(client);
+    await waitFor(() => expect(rowOf("File extensions").getByText("Not read")).toBeTruthy());
+    expect(rowOf("File extensions").queryByText("now")).toBeNull();
+    expect(screen.getByText(/couldn't read some of these just now/)).toBeTruthy();
+    expect(rowOf("Windows Copilot").getByText("now")).toBeTruthy();
   });
 
   it("lists the Store apps that come with Windows, offers Remove only for one that's installed, and removes it only once approved", async () => {

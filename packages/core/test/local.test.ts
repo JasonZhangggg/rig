@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { APPROVE_DECLINED, ApiError, SYNC_SEND_ALL, STEP_DIFFERS, checkStep, recipeCommand, stepHash, fixSteps, LocalClient, MemoryStore, type ActionCall, type Allowed, type ApplyReply, type Change, type ChatEvent, type Command, type StepRpc, type HelperLink, type HelperStep, type MachineSync, type PC, type PcRead, type PcReadResult, type PcReadSpec, type PreviewReply, type Snapshot, type Step, type UndoReply } from "../src";
+import { APPROVE_DECLINED, ApiError, SETTING_RECIPES, settingsReadScripts, windowsRead, SYNC_SEND_ALL, STEP_DIFFERS, checkStep, recipeCommand, stepHash, fixSteps, LocalClient, MemoryStore, type ActionCall, type Allowed, type ApplyReply, type Change, type ChatEvent, type Command, type StepRpc, type HelperLink, type HelperStep, type MachineSync, type PC, type PcRead, type PcReadResult, type PcReadSpec, type PreviewReply, type Snapshot, type Step, type UndoReply } from "../src";
 import { SimulatedLink, fixtures } from "../src/demo";
 import type { CloudClient } from "../src/cloud";
 import type { ChatRequest, ReadNow, RigAi } from "../src";
@@ -816,4 +816,55 @@ describe("LocalClient", () => {
       client.stop();
     });
   });
+
+  describe("the Windows settings read", () => {
+    const scripts = settingsReadScripts();
+    const firstOf = (i: number) => Number(/'(\d+)='/.exec(scripts[i])?.[1] ?? NaN);
+    const recipeAt = (place: number) => { let n = 0; for (const r of SETTING_RECIPES) { n += windowsRead(r).length; if (place < n) return r.id; } throw new Error("none"); };
+    const stepWith = (answer: (i: number) => Promise<string>) => {
+      const calls: string[] = [];
+      const step = (async (method: string, params: { script?: string }) => {
+        if (method === "firmware.after") return { found: [] };
+        if (method !== "command.read") throw new Error(`unexpected ${method}`);
+        const i = scripts.indexOf(params.script!);
+        calls.push(String(i));
+        return { printed: await answer(i) };
+      }) as unknown as HelperLink["step"];
+      return { step, calls };
+    };
+
+    it("hands the page each part as it's read, and leaves a part that ran out of time unread instead of as Windows comes", async () => {
+      const { step } = stepWith(async (i) => (i === 1 ? "The read didn't finish in 20 seconds, so Rig stopped it." : Number.isNaN(firstOf(i)) ? "" : `${firstOf(i)}=1`));
+      const logs: string[] = [];
+      const { client } = setup({ step });
+      (client as unknown as { o: { log: (l: string, m: string) => void } }).o.log = (_l, m) => logs.push(m);
+      await client.start();
+      const parts: number[] = [];
+      const read = await client.readSettings(client.id, (r) => parts.push(r.size));
+      client.stop();
+      expect(parts).toHaveLength(scripts.length);
+      expect(parts[0]).toBeGreaterThan(0);
+      expect(parts[0]).toBeLessThan(parts[2]);
+      expect(read.has(recipeAt(firstOf(0)))).toBe(true);
+      expect(read.has(recipeAt(firstOf(1) + 1))).toBe(false);
+      expect(logs.some((m) => /part 2 of \d+ wasn't read/.test(m))).toBe(true);
+    });
+
+    it("stops waiting on a part the helper never answers, keeping what it read", async () => {
+      vi.useFakeTimers();
+      try {
+        const { step } = stepWith((i) => (i === 1 ? new Promise<string>(() => {}) : Promise.resolve("")));
+        const { client } = setup({ step });
+        await client.start();
+        const going = client.readSettings(client.id);
+        await vi.advanceTimersByTimeAsync(61_000);
+        const read = await going;
+        client.stop();
+        expect(read.has(recipeAt(firstOf(0)))).toBe(true);
+        expect(read.has(recipeAt(firstOf(1) + 1))).toBe(false);
+        expect(read.has(recipeAt(firstOf(scripts.length - 2)))).toBe(false);
+      } finally { vi.useRealTimers(); }
+    });
+  });
 });
+

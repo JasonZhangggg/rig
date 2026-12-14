@@ -268,8 +268,8 @@ export interface RigClient {
   chatStore?: ChatStore;
   /** Has the helper read the current state for a command or native step and check it, so its card can show it. Only where changes can be made. */
   previewStep?(machineId: string, step: HelperStep, tainted: boolean): Promise<PreviewReply>;
-  /** Reads what every Windows setting on the settings page is now, in one go. It only looks. Only where changes can be made. */
-  readSettings?(machineId: string): Promise<SettingsRead>;
+  /** Reads what every Windows setting on the settings page is now. It only looks. `onPart` gets what is read so far as the read goes. Only where changes can be made. */
+  readSettings?(machineId: string, onPart?: (read: SettingsRead) => void): Promise<SettingsRead>;
   /** Runs a step the helper previewed, by the nonce from its preview. Only where changes can be made. */
   applyStep?(machineId: string, nonce: string, meta: ApplyMeta): Promise<ApplyReply>;
   /** Puts a step back, by the id in its undo record. With `force`, even when something else changed those places since. */

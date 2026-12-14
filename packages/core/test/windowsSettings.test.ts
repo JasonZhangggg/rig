@@ -35,6 +35,20 @@ describe("reading every Windows setting", () => {
     expect(got.get("svchostGrouping")).toEqual(["4294967295"]);
     expect(got.get("fileExtensions")).toEqual([null]);
   });
+
+  it("leaves a script's settings unread when it ran out of time or printed only an error, but not when it printed nothing", () => {
+    const scripts = settingsReadScripts();
+    const ids = (i: number) => { const nums = [...scripts[i].matchAll(/'(\d+)='/g)].map((m) => Number(m[1])); let n = 0; const out: string[] = []; for (const r of SETTING_RECIPES) { const k = windowsRead(r).length; if (nums.includes(n) && nums.includes(n + k - 1)) out.push(r.id); n += k; } return out; };
+    const printed = scripts.map((): string | null => "");
+    printed[0] = "Import-Module : The specified module was not loaded.";
+    printed[1] = "The read didn't finish in 20 seconds, so Rig stopped it.";
+    printed[scripts.length - 1] = null;
+    const got = parseSettingsRead(printed);
+    for (const id of [...ids(0), ...ids(1)]) expect(got.has(id)).toBe(false);
+    for (const id of ids(2)) expect(got.get(id)?.every((v) => v === null)).toBe(true);
+    expect(settingNow(recipeOf(ids(1)[0])!, got.get(ids(1)[0]))).toEqual({ kind: "unread" });
+    expect(storeAppRows(got).some((a) => a.installed === undefined)).toBe(true);
+  });
 });
 
 describe("what a setting is now", () => {
