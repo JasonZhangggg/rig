@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
+import type { HistoryPoint, Range, RecordingInfo } from "@rig/core";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
@@ -10,6 +11,16 @@ const { RigApp } = await import("../src/App");
 
 async function open(route: string) {
   await act(async () => { location.hash = route; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+}
+
+/** A PC Rig started watching an hour ago: an hour of readings, no week before. */
+class NewToRig extends DemoClient {
+  override async history(id: string, range: Range): Promise<HistoryPoint[]> {
+    const now = Date.now();
+    return (await super.history(id, range)).filter((p) => p.t >= now - 3_600_000);
+  }
+  // No background log either: the history is all there is.
+  override watchRecordings(id: string, cb: (list: RecordingInfo[]) => void) { return super.watchRecordings(id, (list) => cb(list.filter((r) => !r.id.startsWith("bg-d-")))); }
 }
 
 describe("The week as a story", () => {
@@ -159,6 +170,25 @@ describe("The week as a story", () => {
       expect(list.textContent).toMatch(/°F/);
       // Figures only: the chart's own words sit beside its figures in the text, as in "180°" then "Close to its limit".
       expect(story.textContent).not.toMatch(/\d°C\b/);
+    } finally { vi.useRealTimers(); }
+  });
+
+  // Rig started keeping readings an hour ago: the story says where they start, and claims no week and no week before.
+  it("says where the readings start when Rig hasn't watched the whole week", { timeout: 15000 }, async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 19, 12, 20));
+    try {
+      render(<RigApp client={new NewToRig()} />);
+      await screen.findByText(/Things to look at/i);
+      await open("logs");
+      const readings = await screen.findByRole("region", { name: "Readings" });
+      const story = await within(readings).findByRole("region", { name: /so far/ }, { timeout: 8000 });
+      expect(within(story).getByText(/^Readings start today at 1[12]:\d\d AM, when Rig began keeping them\.$/)).toBeTruthy();
+      expect(within(story).queryByLabelText("This week against the week before")).toBeNull();
+      expect(within(story).getByLabelText(/^Since today at 1[12]:\d\d AM$/).textContent).not.toMatch(/before|last week/);
+      // Every sensor over the week is named by the readings too, not "Last 7 days".
+      fireEvent.click(within(readings).getByRole("switch", { name: "All sensors" }));
+      expect(await within(readings).findByRole("heading", { level: 2, name: /^Since 1[12]:\d\d AM$/ }, { timeout: 8000 })).toBeTruthy();
     } finally { vi.useRealTimers(); }
   });
 });

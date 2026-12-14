@@ -90,7 +90,13 @@ export interface Stat { label: string; value: number; unit: string; note: string
 
 export interface HealthPart { label: string; value: number; note: string; sev: Severity }
 
-export interface FanReading { label: string; rpm: number; max: number }
+export interface FanReading {
+  label: string; rpm: number; max: number;
+  /** The duty the board or card sets it to, in percent, when a control reading sits beside it. */
+  duty?: number;
+  /** On the graphics card, which runs its own fans. */
+  card?: true;
+}
 export interface StorageSlice { label: string; gb: number }
 
 /** One share of a drive: a kind of thing Rig sized, what it couldn't sort (other), or free space. */

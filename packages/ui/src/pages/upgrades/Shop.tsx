@@ -5,7 +5,7 @@
 
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent } from "react";
 import { categoryState, drawWith, fixSteps, fitOf, gainOf, makersIn, matchesQuery, photoOf, priceOf, psuFor, shopCategories, withManual, type Fit, type HardwareFacts, type Shop, type ShopCategory, type ShopItem } from "@rig/core";
-import { useActions, useStillPC, useUI } from "../../state";
+import { useActions, useAppSelector, useStillPC, useUI } from "../../state";
 import { partIcon, partOfShopCat } from "../shared";
 import { partOf, type PCUpgrades } from "./PCUpgrades";
 import { dateText } from "../../dateText";
@@ -145,6 +145,7 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
   const { set } = useActions();
   const ui = useUI();
   const pc = useStillPC();
+  const fans = useBoardFans();
   const got = useShop();
   const manual = useManualFacts();
   const facts = useMemo(() => got?.shop && withManual(got.shop.facts, manual), [got, manual]);
@@ -157,7 +158,7 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
   if (!got || (!ups.list && !ups.failed)) return <ShopWait name={pc.name} />;
   if (!got.shop || !facts) return <p className="muted">{got.failed ? "Couldn't load parts just now. Check your internet connection, then open Upgrades again." : `Rig hasn't read ${pc.name}'s parts yet. Parts that fit show up once it has.`}</p>;
   const { items, demo, retailFrom } = got.shop;
-  const states = shopCategories.map((c) => categoryState(c.key, facts, prefs.psuW));
+  const states = shopCategories.map((c) => categoryState(c.key, facts, prefs.psuW, fans));
   const open = states.filter((s) => s.open);
   // A laptop's cooler, fans and charger aren't upgrades, so only the parts people expect to swap are named.
   const closed = states.filter((s) => !s.open && closedWord[s.key]);
@@ -312,6 +313,9 @@ function SourceNote({ from }: { from: string }) {
   return <p className="shop-source faint" role="note">Photos and prices marked {from} come from <span className="shop-source-mark">{from}</span>.</p>;
 }
 
+/** How many fans the board reads, as the Cooling page lists them: the card runs its own. A count, so it changes only when a fan does. */
+const useBoardFans = () => useAppSelector((c) => c.pc.fans?.filter((f) => !f.card).length ?? 0, Object.is);
+
 type Store = ReturnType<typeof usePrefs>;
 
 interface CategoryProps {
@@ -324,7 +328,7 @@ interface CategoryProps {
 
 function CategoryView({ cat, items, facts, store, demo, from, q, setQ, elsewhere, onElsewhere }: CategoryProps) {
   const psuW = store.prefs.psuW;
-  const st = categoryState(cat, facts, psuW);
+  const st = categoryState(cat, facts, psuW, useBoardFans());
   const [onlyFits, setOnlyFits] = useState(true);
   const [sort, setSort] = useState<Sort>("rig");
   const [makers, setMakers] = useState<string[]>([]);

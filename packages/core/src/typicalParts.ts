@@ -1,0 +1,29 @@
+// The parts the 3D view draws without knowing them. Windows doesn't report a desktop's case, power supply or (usually)
+// its cooler, so the view draws typical ones; the screens say so rather than let the drawing pass for what's inside.
+
+import { resolveBuild } from "./build";
+import type { PC } from "./model";
+
+/**
+ * The parts of a desktop the 3D view draws as typical ones, as a person names them, or none. The build is the one the view
+ * draws (scene.ts): the PC's own, else the cooler its sensors or the person's pick name, and a typical case. A laptop is
+ * drawn from its own size, so it has none.
+ */
+export function typicalParts(pc: Pick<PC, "kind" | "build" | "cooler" | "picks">): string[] {
+  if (pc.kind === "laptop") return [];
+  const b = pc.build ?? resolveBuild({ cooler: pc.cooler, picks: pc.picks?.cooler ? { cooler: pc.picks.cooler } : undefined });
+  const typical = b.case.source === "generic";
+  return [
+    ...(typical ? ["case", "case fans"] : []),
+    // Rig never reads a power supply's model, so its box is always a typical one.
+    "power supply",
+    ...(b.cooler.source === "generic" ? ["cooler"] : []),
+  ];
+}
+
+/** The parts in a sentence: "The case, case fans, power supply and cooler are typical ones. Rig can't see them." */
+export function typicalPartsLine(parts: readonly string[]): string | null {
+  if (!parts.length) return null;
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  return `The ${list} ${parts.length === 1 ? "is a typical one" : "are typical ones"}. Rig can't see ${parts.length === 1 ? "it" : "them"}.`;
+}

@@ -8,7 +8,7 @@ import { useActions, useData, useHistoryRead, useStillPC, useTemp, useTempText }
 import { useEventsRead } from "../Logs";
 import { LoadFailed } from "./LoadFailed";
 import { useWidth } from "./Lanes";
-import { clock } from "./words";
+import { clock, dayName } from "./words";
 import { dateText } from "../../dateText";
 
 type Temp = ReturnType<typeof useTemp>;
@@ -44,14 +44,18 @@ export function WeekStory({ openDay }: { openDay?: (day: number) => (() => void)
   if (!story) return <ChartNote busy>Loading the week…</ChartNote>;
   const { figures: f, headline } = story;
   const deg = (v: number | null) => temp(v, { mark: "degree" });
+  // Against the week before only when there was one; and by the readings there are, when they start partway through.
+  const before = f.resting.before != null || f.played.before != null || f.hottest.before != null;
+  const sinceWords = story.since == null ? null : `${dayName(story.since).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())} at ${clock(story.since)}`;
   return (
     <section className="ws" aria-labelledby="ws-h">
       <div className="ws-top">
         <div className="ws-say">
           <h2 id="ws-h" className="ws-headline">{headline.lead}{headline.rest && <> <span className="ws-rest">{text(headline.rest)}</span></>}</h2>
+          {sinceWords && <p className="faint ws-since">Readings start {sinceWords}, when Rig began keeping them.</p>}
         </div>
         {story.points.length > 0 && (
-          <Facts className="ws-facts" label="This week against the week before" facts={[
+          <Facts className="ws-facts" label={sinceWords ? `Since ${sinceWords}` : before ? "This week against the week before" : "This week"} facts={[
             { key: "rest", label: "Resting", value: deg(f.resting.now), note: f.resting.before == null ? null : `${deg(f.resting.before)} before` },
             { key: "played", label: "Played", value: f.played.now == null ? "–" : hours(f.played.now), note: f.played.before == null ? null : `${hours(f.played.before)} last week` },
             { key: "hot", label: "Hottest", value: deg(f.hottest.now), note: f.hottest.before == null ? null : `${deg(f.hottest.before)} last week`, tone: f.hottest.look && "look" },
