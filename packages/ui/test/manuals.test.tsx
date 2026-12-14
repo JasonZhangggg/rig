@@ -251,6 +251,23 @@ describe("Manuals", () => {
     const found = await card(/^Case:/);
     expect(await found.findByText(/Rig couldn't find this manual on Fractal Design's site\./)).toBeTruthy();
     expect(found.getByText(/download it from Fractal Design's support page for this model and add it here/)).toBeTruthy();
+    // Rig has no support page for this maker, so it offers none.
+    expect(found.queryByRole("link", { name: /support page/ })).toBeNull();
+  });
+
+  it("opens the maker's support page for the model in the browser when Rig can't find the manual", async () => {
+    await partTab("Case");
+    fireEvent.change(await screen.findByLabelText("Maker"), { target: { value: "Gigabyte" } });
+    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "C301 GLASS" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find manual" }));
+    const found = await card(/^Case:/);
+    const link = await found.findByRole("link", { name: "Open Gigabyte's support page (opens in your browser)" });
+    expect(link.getAttribute("href")).toBe("https://www.gigabyte.com/Search?kw=C301%20GLASS");
+    // A link that leaves Rig opens in the person's own browser, like the maker's download links.
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noreferrer");
+    // Once it's downloaded, the PDF goes in right beside it.
+    expect(found.getByRole("button", { name: "Add a PDF you have" })).toBeTruthy();
   });
 
   it("adds a manual for something that isn't a part, like the monitor, on the Manuals tab", async () => {

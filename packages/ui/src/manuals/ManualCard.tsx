@@ -1,10 +1,10 @@
 import { useRef, useState, type ReactNode } from "react";
-import type { DiagramKind, Manual, PartTarget } from "@rig/core";
+import { supportPage, type DiagramKind, type Manual, type PartTarget } from "@rig/core";
 import { useActions } from "../state";
 import { AiNeeded, useAiBlock } from "../ai/AiNeeded";
 import { MoreMenu } from "../components/MoreMenu";
 import { openManual } from "./viewerState";
-import { ManualSections, OpenManualIcon } from "./ManualOutline";
+import { ManualSections, OpenManualIcon, OpensOutside } from "./ManualOutline";
 import type { ManualStore } from "./useManuals";
 import { busy, jobText, modelName, pagesText, partName, type Row } from "./words";
 
@@ -101,8 +101,11 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
     }
     else if (job.ai && block) aside = <AiNeeded block={block} what="find this manual" ask={`Use Rig to find the manual for my ${target.maker} ${target.model}.`} />;
     else aside = <p className="callout warn">{job.message}</p>;
+    // Where the person can get it themselves: the model's page on the maker's own site, in their browser.
+    const support = job.step === "notfound" ? supportPage(target) : null;
     actions = (
       <>
+        {support && <a className="btn ghost sm" href={support.href} target="_blank" rel="noreferrer">{support.label}<OpensOutside /></a>}
         {/* When Rig's AI needs setting up first, that's the one filled button; the PDF is the other way. */}
         <PickPdf className={compact && !(job.step === "error" && job.ai && block) ? "btn primary sm" : "btn ghost sm"} onPick={(f) => add(f, m?.id)}>Add a PDF you have</PickPdf>
         {job.step === "error" && job.ai ? null : job.step === "notfound" || !m ? <button type="button" className="btn ghost sm" onClick={() => setForm("again")}>Search again with a different model name</button>
