@@ -62,6 +62,7 @@ export * from "./manualText";
 export * from "./sensors";
 export * from "./changes";
 export * from "./build";
+export * from "./typicalParts";
 export * from "./boardLayout";
 export * from "./manualFacts";
 export * from "./headerPins";
