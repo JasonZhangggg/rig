@@ -26,6 +26,14 @@ public static class Program
         // RigHelper.exe --start-task --pipe <pipe> --parent <id>: the app, with no admin rights, asks for the task above.
         if (args.Length > 0 && args[0] == HelperTask.StartFlag) return HelperTask.Start(args);
 
+        // RigHelper.exe --hello out.json: the helper's version and whether it sees PawnIO, with no sensors read.
+        // CI checks an installed copy with it, where a full self-test would take minutes to answer one question.
+        if (Arg(args, "--hello") is string helloFile)
+        {
+            await File.WriteAllTextAsync(helloFile, Handler.Hello()!.ToJsonString(Json.Options));
+            return 0;
+        }
+
         // RigHelper.exe --selftest out.json: reads everything once and writes it to a file.
         // Used by CI on a Windows runner, and handy for checking a PC by hand.
         if (Arg(args, "--selftest") is string outFile)
@@ -484,9 +492,11 @@ public class Handler(Sensors hw, int? appPid = null)
     /// Reads of HKCU go to the hive of the account the Rig app runs as, which isn't this process's own when someone else typed the admin password.
     readonly string? owner = appPid is int pid ? Native.ProcessUserSid(pid) : null;
 
+    public static JsonNode? Hello() => Json.From(new { version = typeof(Handler).Assembly.GetName().Version?.ToString() ?? "0", elevated = Native.IsAdmin(), driver = Sensors.Driver() });
+
     public JsonNode? Handle(string method, JsonNode? p) => method switch
     {
-        "hello" => Json.From(new { version = typeof(Handler).Assembly.GetName().Version?.ToString() ?? "0", elevated = Native.IsAdmin(), driver = Sensors.Driver() }),
+        "hello" => Hello(),
         "inventory" => Json.From(Inventory.Read(hw)),
         "facts" => Json.From(Facts.Read(owner)),
         "snapshot" => Json.From(hw.Snapshot()),

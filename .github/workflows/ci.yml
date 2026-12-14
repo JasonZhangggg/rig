@@ -11,29 +11,106 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  # Types, tests and builds that run anywhere. The main branch requires this
-  # job by name, so keep it called "check". Its steps are in .github/actions/check.
+  # What a pull request touches, so the checks skip what it can't break. Pushes to
+  # main and runs by hand check everything. A push to main also says whether it
+  # changed anything in the installer, which decides whether it makes a QA build.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ts: ${{ steps.f.outputs.ts }}
+      rust: ${{ steps.f.outputs.rust }}
+      helper: ${{ steps.f.outputs.helper }}
+      installer: ${{ steps.f.outputs.installer }}
+    steps:
+      - id: f
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          all() { printf 'ts=true\nrust=true\nhelper=true\n' >> "$GITHUB_OUTPUT"; }
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            all
+            # Docs and notes alone make no QA build. GitHub compares at most 300 files; more makes one.
+            files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$AFTER" --jq '.files[].filename' 2>/dev/null) || files=everything
+            [ "$(wc -l <<< "$files")" -lt 300 ] || files=everything
+            installer=$(grep -vE '^docs/|\.md$' <<< "$files" | grep -q . && echo true || echo false)
+            echo "installer=$installer" | tee -a "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then all; exit 0; fi
+          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --paginate --jq '.[].filename')
+          echo "$files"
+          # GitHub lists at most 3000 files; a bigger change checks everything.
+          if [ "$(wc -l <<< "$files")" -ge 3000 ]; then all; exit 0; fi
+          any() { grep -qE "$1" <<< "$files" && echo true || echo false; }
+          # TypeScript: everything but the helper, the docs, notes and the desktop's Rust code.
+          ts=$(grep -vE '^(helper/|docs/|apps/desktop/src-tauri/(src|windows|icons|capabilities)/)|\.md$' <<< "$files" | grep -q . && echo true || echo false)
+          rust=$(any '^(apps/desktop/|apps/setup/|packages/|tools/|\.github/|package\.json$|pnpm-)')
+          # The helper builds the shared rules into itself.
+          helper=$(any '^(helper/|packages/core/src/rules/|nuget\.config$|\.github/)')
+          printf 'ts=%s\nrust=%s\nhelper=%s\n' "$ts" "$rust" "$helper" | tee -a "$GITHUB_OUTPUT"
+
+  checks:
+    needs: changes
+    uses: ./.github/workflows/checks.yml
+    with:
+      ts: ${{ needs.changes.outputs.ts == 'true' }}
+      rust: ${{ needs.changes.outputs.rust == 'true' }}
+      helper: ${{ needs.changes.outputs.helper == 'true' }}
+
+  # The main branch requires this job by name, so keep it called "check". It passes
+  # when every check above passed or had nothing to check.
   check:
+    needs: [changes, checks]
+    if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/check
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          CHECKS: ${{ needs.checks.result }}
+        run: |
+          echo "What changed: $CHANGES. Checks: $CHECKS."
+          [ "$CHANGES" = success ] && { [ "$CHECKS" = success ] || [ "$CHECKS" = skipped ]; }
 
   # The real thing: helper self-test on Windows and the installer.
-  # Windows minutes count double on private repos, so this runs only when
-  # started by hand (Actions tab > CI > Run workflow). Every release builds and
-  # tests the installer with the same steps (release.yml).
+  # Windows minutes count double on private repos, so this runs when started by
+  # hand (Actions tab > CI > Run workflow) and for QA builds: each push to main
+  # that changes the app. Pushes close together cancel the older run, so a batch
+  # of merges makes one QA build. Every release builds and tests the installer
+  # with the same steps (release.yml). It doesn't wait for the checks, so both
+  # finish at about the same time.
   windows:
     runs-on: windows-latest
-    needs: check
-    if: github.event_name == 'workflow_dispatch'
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.changes.outputs.installer == 'true')
+    outputs:
+      qa: ${{ steps.qa.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+      # A push builds a QA build: the next patch with this run's number, like 0.3.10-qa.57
+      # after 0.3.9, that updates only from the qa channel. Runs by hand don't update.
       - uses: ./.github/actions/windows-installer
         id: build
         with:
           api-url: ${{ vars.RIG_API_URL }}
+          qa-build: ${{ github.event_name == 'push' && github.run_number || '' }}
+          channel: ${{ github.event_name == 'push' && 'qa' || 'stable' }}
+          updater-key: ${{ github.event_name == 'push' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          updater-key-password: ${{ github.event_name == 'push' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+      - name: The QA build's version
+        id: qa
+        if: github.event_name == 'push'
+        shell: bash
+        run: echo "version=${{ steps.build.outputs.version }}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: rig-windows-installer
@@ -42,6 +119,27 @@ jobs:
         with:
           name: rig-windows-setup
           path: ${{ steps.build.outputs.setup }}
+      - name: Give the QA build's files their names
+        if: steps.qa.outputs.version
+        shell: bash
+        env:
+          SETUP: ${{ steps.build.outputs.setup }}
+          INSTALLER: ${{ steps.build.outputs.installer }}
+          SIGNATURE: ${{ steps.build.outputs.signature }}
+          VERSION: ${{ steps.qa.outputs.version }}
+        run: |
+          mkdir -p qa update
+          cp "$SETUP" "qa/Rig-Setup-$VERSION-x64.exe"
+          cp "$INSTALLER" "update/Rig-Setup-$VERSION-x64.exe"
+          [ -z "$SIGNATURE" ] || cp "$SIGNATURE" "update/Rig-Setup-$VERSION-x64.exe.sig"
+          ls -l qa update
+      # Rig Setup, to download and run. The plain installer and its signature are what QA copies update with.
+      - uses: actions/upload-artifact@v4
+        if: steps.qa.outputs.version
+        with: { name: rig-qa, path: qa/, if-no-files-found: error, retention-days: 14 }
+      - uses: actions/upload-artifact@v4
+        if: steps.qa.outputs.version
+        with: { name: rig-qa-update, path: update/, if-no-files-found: error, retention-days: 14 }
       # The background recorder: record briefly in a plain process, then install
       # Rig silently, check the RigRecorder service runs and writes its log, and
       # uninstall it again and check the service is gone.
@@ -106,3 +204,39 @@ jobs:
           Start-Sleep 5
           if (Get-Service RigRecorder -ErrorAction SilentlyContinue) { throw "RigRecorder is still installed after uninstall" }
           if (Test-Path "$env:ProgramFiles/Rig/Recorder/RigRecorder.exe") { throw "The recorder's program is still there" }
+
+  # Sends a QA build to installed QA copies once it and the checks pass. Stable
+  # copies ask another address, so they never see it.
+  qa:
+    needs: [check, windows]
+    if: always() && needs.check.result == 'success' && needs.windows.result == 'success' && needs.windows.outputs.qa
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      VERSION: ${{ needs.windows.outputs.qa }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: rig-qa-update, path: update }
+      - name: Check there's a signed update to send
+        id: sig
+        run: |
+          if [ -f "update/Rig-Setup-$VERSION-x64.exe.sig" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"
+          else echo "::warning::No TAURI_SIGNING_PRIVATE_KEY secret, so QA copies won't update to $VERSION. See docs/releasing.md."; fi
+      - uses: ./.github/actions/node
+        if: steps.sig.outputs.ok
+      - name: Send it to QA copies, keeping the latest three
+        if: steps.sig.outputs.ok
+        run: node tools/publish-update.mjs --channel qa "$VERSION" "update/Rig-Setup-$VERSION-x64.exe" "update/Rig-Setup-$VERSION-x64.exe.sig"
+      - name: Where to get it
+        run: |
+          {
+            echo "## Rig $VERSION (QA)"
+            echo
+            echo "- **Install it:** download **rig-qa** under Artifacts below and run \`Rig-Setup-$VERSION-x64.exe\`. It replaces the Rig on that PC and from then on updates only to newer QA builds."
+            echo "- **Already on QA:** Rig offers this update by itself, or use Settings, Updates, Check for updates."
+            echo "- **Back to stable:** install the latest release over it."
+            echo "- **Commit:** $GITHUB_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"
+

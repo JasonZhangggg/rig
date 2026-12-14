@@ -27,7 +27,7 @@ A tag with a hyphen, like `v0.2.0-beta.1`, is published as a pre-release.
 [`.github/workflows/release.yml`](../.github/workflows/release.yml):
 
 1. Checks the tag looks like `v1.2.3` and matches the version in every file (`node tools/version.mjs check v1.2.3`).
-2. Runs the same checks as CI: types, tests, the website and desktop builds, the Rust tests and the helper build ([`.github/actions/check`](../.github/actions/check/action.yml)).
+2. Runs the same checks as CI: types, tests, the website and desktop builds, the Rust tests and the helper build ([`.github/workflows/checks.yml`](../.github/workflows/checks.yml)). They run as jobs side by side, and alongside the Windows build in step 3; nothing is published until both pass.
 3. On Windows, builds the helper, runs its self-test, bundles it into the app and builds the installer with the server address from `RIG_API_URL`, then wraps the installer in Rig Setup, the window people install and uninstall with ([`apps/setup`](../apps/setup/README.md)). It installs and uninstalls with that window and with the plain `/S` flag to check both work. CI's `windows` job uses the same steps ([`.github/actions/windows-installer`](../.github/actions/windows-installer/action.yml)).
 4. Publishes the release `Rig 0.2.0` with `Rig-Setup-0.2.0-x64.exe` (Rig Setup) and `SHA256SUMS.txt`. The updater signature isn't on the release: it belongs to the plain installer inside Rig Setup, which only the `update` job sends. The notes start with how to install, then list the merged pull requests, sorted by label ([`.github/release.yml`](../.github/release.yml): `feature` or `enhancement` under New, `bug` or `fix` under Fixes, `skip-changelog` left out).
 5. Sends a full release to installed copies (see Updates).
@@ -54,6 +54,17 @@ Each update is signed with the updater key, and the app refuses one signed with 
 Until both halves are there, releases still publish to GitHub, but the installer has no updater and the `update` job says so.
 
 The `CLOUDFLARE_API_TOKEN` secret needs Workers R2 Storage: Edit for the bucket. Storage stays far under R2's free 10 GB, and downloads cost nothing.
+
+## QA builds
+
+Every merge to `main` that changes more than docs builds a QA build, a test installer of what's on `main` now (`.github/workflows/ci.yml`, the `windows` and `qa` jobs). A merge that lands while one is building stops it and builds the newer `main` instead, so a batch of merges makes one build.
+
+- **Version:** the next patch with the run's number, like `0.3.10-qa.57` after `0.3.9` (`node tools/version.mjs qa 57`). Nothing is committed. A release of `0.3.10` later counts as newer than every `0.3.10-qa` build.
+- **Getting one:** open the run in Actions, CI and download **rig-qa** under Artifacts. The run's summary says the same. Artifacts are kept for 14 days.
+- **Updates:** a QA build asks `/api/updates/qa`, which serves the `qa/` folder of the `rig-updates` bucket. The `qa` job uploads each QA build there once the checks pass and keeps the latest three. Stable copies ask `/api/updates`, which never reads `qa/`, so they are never offered a QA build.
+- **On a PC:** installing a QA build replaces the Rig on that PC, and it then updates only to newer QA builds. To go back to stable, install the latest release over it.
+
+QA builds use the same `TAURI_SIGNING_PRIVATE_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets and `RIG_API_URL` variable as releases. Without the updater key the installer still builds, but QA copies don't update. The server serves `/api/updates/qa` only once it is deployed with this change.
 
 ## The installer isn't signed yet
 
