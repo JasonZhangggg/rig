@@ -436,7 +436,8 @@ function TabBody({ id, part, tab, ideas, ups, onTab }: { id: string; part: Part;
     case "upgrade": return <PartUpgrade ideas={ideas} ups={ups} shop={shopCatOf[id] && <a className="btn sm" href="#upgrades" onClick={() => set({ shopCat: shopCatOf[id] })}>See parts that fit</a>} />;
     case "overview":
       if (id === "ram") return <Split stage="part" label="Slots and specs"><MemoryBody part={part} ideas={ideas} /></Split>;
-      if (id === "fans") return <Split stage="part" label="Fans"><FansBody part={part} ideas={ideas} /></Split>;
+      // The page itself is "Fans", so its side says what's in it.
+      if (id === "fans") return <Split stage="part" label="Each fan"><FansBody part={part} ideas={ideas} /></Split>;
       if (id === "cpu") return <Split stage="part" label="Cores and specs"><div className="bu"><CpuNow part={part} /><PartTable label="Specs" rows={specRows(part, id, inUnit)} />{part.soldered && <p className="bu-note">Soldered to the board, so it can't be upgraded.</p>}</div></Split>;
       // Until the model is known the card opens on "Rig can't see your power supply" (or case): a label over it would say it twice.
       return <Split stage="part" label={modelUnset(part) ? null : id === "psu" ? "Power supply" : "Case"}><ModelBody id={id} part={part} onTab={onTab} /></Split>;

@@ -135,6 +135,7 @@ function ReadingsView() {
   const dayRead = useDays(need);
   const recs = dayRead.list;
   const read = useHistoryRead(historyRange(span, from, now));
+  // Moving to a longer stretch keeps the last one's readings on screen until its own arrive; those don't say where it starts.
   const history = read.points;
   // Each part's usual over the last week, as Home shows it, for the part rows.
   const weekPoints = useHistory("7d");
@@ -181,11 +182,11 @@ function ReadingsView() {
     const points = history.filter((p) => p.t >= from && p.t <= to);
     const r = points.length ? historyRecorded(thin(points, from, to - from), pc.kind) : null;
     return {
-      r, whole: r ? historyRecorded(points, pc.kind) : null, from, to, title: span === "stretch" || span === "night" ? title : stretchTitle(title, from, points[0]?.t), source: marked || "Every 10 minutes while Rig was open",
+      r, whole: r ? historyRecorded(points, pc.kind) : null, from, to, title: span === "stretch" || span === "night" || read.range !== historyRange(span, from, now) ? title : stretchTitle(title, from, points[0]?.t), source: marked || "Every 10 minutes while Rig was open",
       note: span !== "month" ? `Turn on the background log in Settings on this ${machineWord(pc.kind)} to keep every sensor every 30 seconds, even while Rig is closed.` : undefined,
       empty: span === "night" ? `Nothing logged on ${pc.name} last night.` : span === "stretch" ? `Nothing logged on ${pc.name} in this stretch.` : `Nothing logged on ${pc.name} in the last ${span === "month" ? "30 days" : span === "week" ? "7 days" : "24 hours"}.`,
     };
-  }, [span, data.live, full.readings, full.online, recs, history, read.failed, dayRead.failed, from, to, dayInfo, pc.name, pc.kind, logged]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [span, data.live, full.readings, full.online, recs, history, read.range, read.failed, dayRead.failed, from, to, dayInfo, pc.name, pc.kind, logged]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (opened) return opened;
   const pickSpan = (k: Span) => { setSpan(k); setPick(0); };

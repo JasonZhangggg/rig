@@ -130,10 +130,12 @@ describe("The processor", () => {
   it("says its room in one line and reads temperature, load and fan once each", async () => {
     await openPart(/^Processor and cooler/);
     expect(screen.getByText(/^\d+° to spare (at its hottest|now)$/)).toBeTruthy();
-    // The temperature, load, speed and fan in one sentence, with no block of facts beside it.
-    expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^\d+°C now, .+ at \d+% load, running at [\d.]+ GHz with its fan at [\d,]+ rpm\./);
+    // The temperature, load and speed in one sentence, with no block of facts beside it. Atlas's board numbers its fans
+    // ("Fan #1"), and a number doesn't say which is the processor's, so the sentence gives it no fan.
+    expect(document.querySelector(".part-lede .lede")!.textContent).toMatch(/^\d+°C now, .+ at \d+% load, running at [\d.]+ GHz\./);
+    expect(document.querySelector(".part-lede .lede")!.textContent).not.toMatch(/its fan/);
     expect(document.querySelectorAll(".part-lede .fact").length).toBe(0);
-    expect(screen.getAllByText(/ rpm$/)).toHaveLength(1);
+    expect(screen.queryAllByText(/ rpm$/)).toHaveLength(0);
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Heat", "Manual"]);
     expect(screen.queryByText(/3D shape from its size/)).toBeNull();
     // It opens as the graphics card's ports do: the part alone in 3D beside its specs as a table, a spec to a line.
