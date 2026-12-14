@@ -5,6 +5,7 @@
 import type { Inventory } from "./telemetry";
 import { boardModel } from "./build";
 import { andList, sharesWords, type ManualFacts, type ManualLine } from "./manualFacts";
+import { socketOf } from "./socket";
 
 export type ShopCategory = "memory" | "storage" | "gpu" | "cpu" | "cooler" | "fans" | "psu";
 
@@ -115,15 +116,6 @@ const boards: Record<string, { m2Slots: number; maxRamGb: number }> = {
   "MAG B650 TOMAHAWK WIFI": { m2Slots: 3, maxRamGb: 192 },
 };
 
-function socketOf(cpu: string, laptop: boolean): string | undefined {
-  if (laptop) return undefined;
-  if (/Ryzen \d \d?[789]\d{3}/i.test(cpu)) return "AM5";
-  if (/Ryzen \d \d?[1-5]\d{3}/i.test(cpu)) return "AM4";
-  if (/i[3579]-1[234]\d{3}/i.test(cpu)) return "LGA1700";
-  if (/Ultra [579] 2\d\d/i.test(cpu)) return "LGA1851";
-  return undefined;
-}
-
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "Mar 2026" as "2026-03", so dates compare as text. */
 function yearMonth(s?: string): string | undefined {
@@ -173,7 +165,7 @@ export function hardwareFacts(inv: Inventory, manual?: ManualFacts | null): Hard
   const m = inv.memory;
   const first = m.modules[0];
   const speed = first?.speedMhz;
-  const socket = socketOf(inv.cpu.name, laptop);
+  const socket = socketOf(inv.cpu.name, inv.board.product, laptop);
   const ddr: 4 | 5 | undefined = socket === "AM5" || socket === "LGA1851" ? 5 : socket === "AM4" ? 4 : speed ? (speed >= 4800 ? 5 : 4) : undefined;
   const gpu = inv.gpus.find((g) => !g.integrated);
   const board = boards[boardModel(inv.board.product)];
@@ -324,8 +316,10 @@ export function fitOf(item: ShopItem, f: HardwareFacts, psuW?: number): Fit {
       if (f.cpu.socket && !is.sockets?.includes(f.cpu.socket)) return fit("no", `Doesn't mount on ${f.cpu.socket}.`);
       const headers = f.board.manual?.fanHeaders;
       const pump = headers?.value.find((h) => /PUMP/.test(h.name));
-      if (is.radiatorMm) return fit("check", `Mounts on ${f.cpu.socket ?? "your socket"}. Needs room for a ${is.radiatorMm} mm radiator in your case.`, [], [pump && headers && { text: `Plug its pump into ${pump.name}, rated ${pump.amps} A.`, page: headers.page }]);
-      return fit("check", `Mounts on ${f.cpu.socket ?? "your socket"}. Check that its ${is.heightMm} mm height clears your case's side panel.`);
+      // With no socket, Rig hasn't checked the mount, so it says so first.
+      const mount = f.cpu.socket ? `Mounts on ${f.cpu.socket}.` : `Rig couldn't tell which socket ${pc}'s processor has, so check it ${is.sockets?.length ? `is ${andList(is.sockets, "or")}` : "takes this cooler"}.`;
+      if (is.radiatorMm) return fit("check", `${mount} Needs room for a ${is.radiatorMm} mm radiator in your case.`, [], [pump && headers && { text: `Plug its pump into ${pump.name}, rated ${pump.amps} A.`, page: headers.page }]);
+      return fit("check", `${mount} Check that its ${is.heightMm} mm height clears your case's side panel.`);
     }
     case "fans": {
       if (f.laptop) return fit("no", `${pc} has no case fan mounts.`);

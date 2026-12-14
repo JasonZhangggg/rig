@@ -332,16 +332,18 @@ function CategoryView({ cat, items, facts, store, demo, from, q, setQ, elsewhere
   const [adding, setAdding] = useState(false);
   const [filtering, setFiltering] = useState(false);
   const [all, setAll] = useState(false);
+  // With no socket Rig can't say any processor goes in, so none is listed as one that could until asked.
+  const noSocket = cat === "cpu" && !facts.laptop && !facts.cpu.socket;
   const found = useMemo(() => items.filter((i) => matchesQuery(i, q)), [items, q]);
   // A maker stays on the row while it's picked, so it can be unpicked when the search no longer matches it.
   const makerList = [...makersIn(found), ...makers.filter((m) => !found.some((i) => i.maker === m)).map((maker) => ({ maker, count: 0 }))];
   const rows = useMemo(() => {
     const r = found.filter((i) => !makers.length || makers.includes(i.maker)).map((i) => ({ i, fit: fitOf(i, facts, psuW) }));
-    const shown = onlyFits ? r.filter((x) => x.fit.verdict !== "no") : r;
+    const shown = !onlyFits ? r : noSocket ? [] : r.filter((x) => x.fit.verdict !== "no");
     return shown.sort((a, b) => sort === "low" ? priceOf(a.i) - priceOf(b.i)
       : sort === "high" ? priceOf(b.i) - priceOf(a.i)
       : verdictRank[a.fit.verdict] - verdictRank[b.fit.verdict] || +addsNothing(a.i, facts) - +addsNothing(b.i, facts) || priceOf(a.i) - priceOf(b.i));
-  }, [found, makers, facts, psuW, onlyFits, sort]);
+  }, [found, makers, facts, psuW, onlyFits, sort, noSocket]);
   const filtered = found.filter((i) => !makers.length || makers.includes(i.maker));
   const hidden = filtered.length - rows.length;
   const searching = q.trim().length > 0;
@@ -384,10 +386,10 @@ function CategoryView({ cat, items, facts, store, demo, from, q, setQ, elsewhere
       {rows.length > shownRows.length && <button type="button" className="linkish shop-all" onClick={() => setAll(true)}>Show all {rows.length}</button>}
       {!rows.length && (
         <p className="muted shop-none" role="status">
-          {searching && !found.length ? `No ${kind} ${verb(kind)} "${q.trim()}".` : !filtered.length ? `No ${kind} from ${andList(makers)}${searching ? ` ${verb(kind)} "${q.trim()}"` : ""}.` : `None of these could go in ${facts.name}.`}
+          {searching && !found.length ? `No ${kind} ${verb(kind)} "${q.trim()}".` : !filtered.length ? `No ${kind} from ${andList(makers)}${searching ? ` ${verb(kind)} "${q.trim()}"` : ""}.` : noSocket && onlyFits ? `Rig can't say which of these go in ${facts.name} without its socket.` : `None of these could go in ${facts.name}.`}
         </p>
       )}
-      {hidden > 0 && <button type="button" className="linkish shop-hidden" onClick={() => setOnlyFits(false)}>Show {hidden} that won't fit</button>}
+      {hidden > 0 && <button type="button" className="linkish shop-hidden" onClick={() => { setOnlyFits(false); setAll(true); }}>{noSocket ? `Show all ${hidden} anyway` : `Show ${hidden} that won't fit`}</button>}
       {searching && elsewhere.length > 0 && (
         <p className="shop-elsewhere">Also matching "{q.trim()}":{" "}
           {elsewhere.map((m, i) => <span key={m.key}>{i > 0 && ", "}<button type="button" className="linkish" onClick={() => onElsewhere(m.key)}>{m.label} ({m.n})</button></span>)}
@@ -435,7 +437,10 @@ function AddOwn({ cat, kind, name, store, onDone }: { cat: ShopCategory; kind: s
 
 /** What the PC has of this kind now, or what Rig can't see of it. */
 function headLine(cat: ShopCategory, f: HardwareFacts, have: string, room?: string) {
-  if (cat === "cooler") return `Windows can't see which cooler ${f.name} has. Rig checks each one fits the ${f.cpu.socket ?? "processor's"} socket, and its size is yours to check.`;
+  if (cat === "cooler") return f.cpu.socket
+    ? `Windows can't see which cooler ${f.name} has. Rig checks each one fits the ${f.cpu.socket} socket, and its size is yours to check.`
+    : `Windows can't see which cooler ${f.name} has, and Rig couldn't tell its processor's socket, so the socket and the size are yours to check.`;
+  if (cat === "cpu" && !f.laptop && !f.cpu.socket) return `${f.name} has ${have}. Rig couldn't tell which socket its board has, so it can't say which processors fit.`;
   if (cat === "fans") return `Windows can't see ${f.name}'s free fan mounts, so each fan is yours to check against the case.`;
   if (cat === "psu") return `${f.name} draws about ${f.draw.total} W at full load, estimated from its processor, graphics card and the rest.`;
   return `${f.name} has ${have}${room ? `. ${room}` : ""}.`;

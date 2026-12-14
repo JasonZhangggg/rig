@@ -110,8 +110,21 @@ export const cpusMatrix: { name: string; socket?: string }[] = [
   { name: "Intel(R) Core(TM) i5-14600KF", socket: "LGA1700" },
   { name: "Intel(R) Core(TM) Ultra 9 285K", socket: "LGA1851" },
   { name: "Intel(R) Core(TM) Ultra 5 245K", socket: "LGA1851" },
-  { name: "Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz" },
-  { name: "Intel(R) Core(TM) i5-9600K CPU @ 3.70GHz" },
+  { name: "Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz", socket: "LGA1200" },
+  { name: "Intel(R) Core(TM) i5-9600K CPU @ 3.70GHz", socket: "LGA1151" },
+  { name: "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz", socket: "LGA1151" },
+  { name: "Intel(R) Core(TM) i7-6700K CPU @ 4.00GHz", socket: "LGA1151" },
+  { name: "Intel(R) Core(TM) i7-4790K CPU @ 4.00GHz", socket: "LGA1150" },
+  { name: "Intel(R) Core(TM) i7-3770 CPU @ 3.40GHz", socket: "LGA1155" },
+  { name: "Intel(R) Core(TM) i7-5820K CPU @ 3.30GHz", socket: "LGA2011-3" },
+  { name: "Intel(R) Core(TM) i9-10900X CPU @ 3.70GHz", socket: "LGA2066" },
+  { name: "Intel(R) Core(TM) i9-10900K CPU @ 3.70GHz", socket: "LGA1200" },
+  { name: "11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz", socket: "LGA1200" },
+  { name: "AMD Ryzen 5 1600 Six-Core Processor", socket: "AM4" },
+  { name: "AMD FX(tm)-8350 Eight-Core Processor", socket: "AM3+" },
+  // Soldered to the board, as in a mini PC: no socket, whatever the board's name says.
+  { name: "13th Gen Intel(R) Core(TM) i7-13700H" },
+  { name: "AMD Ryzen 7 7840HS w/ Radeon 780M Graphics" },
   { name: "AMD Ryzen Threadripper 7960X 24-Cores" },
 ];
 
