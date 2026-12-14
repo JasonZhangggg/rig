@@ -98,6 +98,7 @@ public sealed class RecorderCore(string dataDir, Action? onSelfRemove = null)
     readonly Watch watch = new();
     readonly Ring ring = new(60);
     readonly SensorKey sensorKey = new();
+    readonly PeakHold peaks = new();
     readonly object gate = new();
     readonly HashSet<string> seenEvents = [];
     readonly List<EventLogWatcher> watchers = [];
@@ -181,6 +182,7 @@ public sealed class RecorderCore(string dataDir, Action? onSelfRemove = null)
                     lastRound = now;
                     var (kept, reading) = lastReading.Value;
                     var values = kept.Select(s => s.Value).ToArray();
+                    peaks.Add(headerId, kept, values);
                     // A recording someone asked for (record.json) is a closer look that lasts until its end.
                     var ask = asks.Current();
                     if (ask != null && asks.NeedsMark(ask))
@@ -211,6 +213,8 @@ public sealed class RecorderCore(string dataDir, Action? onSelfRemove = null)
                         if (fired is { } hit) Marker(now, hit.Why, hit.Text);
                         // What led up to it: the readings held in memory that aren't in the log yet.
                         foreach (var e in ring.TakeUnwritten(headerId, before: now)) log.Write(LogLine.Sample(e.T, e.Values, e.Top, detail: true));
+                        // Those readings are in the log one by one now, so the sample below needn't carry their highs.
+                        peaks.Clear();
                         if (top == null) { top = SafeTop(fresh: true); if (top != null) lastApps = now; entry = entry with { Top = top }; }
                         detail = true;
                     }
@@ -218,7 +222,7 @@ public sealed class RecorderCore(string dataDir, Action? onSelfRemove = null)
                     if (due || detail)
                     {
                         entry.Written = true;
-                        log.Write(LogLine.Sample(now, values, entry.Top, detail), flush: true);
+                        log.Write(LogLine.Sample(now, peaks.Take(values), entry.Top, detail), flush: true);
                         lastSample = now;
                     }
                     ring.Add(entry);

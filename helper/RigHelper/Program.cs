@@ -302,6 +302,20 @@ public static class Program
         if (keys.Of([.. two, S("gpu", "load", "GPU Load", 1)]) != "/cpu/CPU Total|/gpu/GPU Core|/gpu/GPU Load" || keys.Of([two[1], two[0]]) != "/gpu/GPU Core|/cpu/CPU Total" || keys.Of([]) != "")
             yield return "the recorder missed a change in its sensor list";
 
+        // A heat peak between two written samples still reaches the log; loads are written as they read.
+        var held = new PeakHold();
+        var pair = new List<SensorDto> { S("cpu", "temperature", "Core Max", 0), S("cpu", "load", "CPU Total", 0) };
+        held.Add(1, pair, [50, 10]);
+        held.Add(1, pair, [53, 90]);
+        held.Add(1, pair, [51, 20]);
+        var wrote = held.Take([51, 20]);
+        if (wrote[0] != 53 || wrote[1] != 20) yield return $"the log missed a heat peak between samples: {wrote[0]} {wrote[1]}";
+        held.Add(1, pair, [48, 5]);
+        if (held.Take([48, 5])[0] != 48) yield return "the log kept an old heat peak past its sample";
+        held.Add(1, pair, [60, 5]);
+        held.Add(2, [pair[1], pair[0]], [5, 49]);
+        if (held.Take([5, 49]) is var moved && (moved[0] != 5 || moved[1] != 49)) yield return "the log carried a heat peak to another sensor after the list changed";
+
         var r = Reading.From(now, [S("cpu", "temperature", "Core Max", 70), S("cpu", "temperature", "CPU Core #1 Distance to TjMax", 30), S("gpu", "temperature", "GPU Hot Spot", 99), S("gpu", "temperature", "GPU Core", 60)]);
         if (r.Cpu != 70 || r.Gpu != 60) yield return $"recorder picks the wrong temperatures: {r.Cpu} {r.Gpu}";
         var mem = Reading.From(now, [new SensorDto("/vram/load/0", "memory", "Virtual Memory", "load", "Memory", 91, null, null), new SensorDto("/ram/load/0", "memory", "Total Memory", "load", "Memory", 40, null, null)]);
