@@ -1,0 +1,247 @@
+[
+  {
+    "maker": "MSI",
+    "model": "MAG B760M MORTAR WIFI"
+  },
+  {
+    "maker": "MSI",
+    "model": "PRO B760M-A WIFI"
+  },
+  {
+    "maker": "MSI",
+    "model": "MPG Z790 EDGE WIFI"
+  },
+  {
+    "maker": "MSI",
+    "model": "MAG Z790 TOMAHAWK WIFI"
+  },
+  {
+    "maker": "MSI",
+    "model": "PRO B550M-VC WIFI"
+  },
+  {
+    "maker": "MSI",
+    "model": "MAG B550M MORTAR"
+  },
+  {
+    "maker": "MSI",
+    "model": "B450M PRO-VDH MAX"
+  },
+  {
+    "maker": "MSI",
+    "model": "B450-A PRO MAX"
+  },
+  {
+    "maker": "MSI",
+    "model": "MPG X570 GAMING PLUS"
+  },
+  {
+    "maker": "MSI",
+    "model": "MAG X570S TOMAHAWK MAX WIFI"
+  },
+  {
+    "maker": "MSI",
+    "model": "PRO X670-P WIFI"
+  },
+  {
+    "maker": "MSI",
+    "model": "MAG B850 TOMAHAWK MAX WIFI"
+  },
+  {
+    "maker": "MSI",
+    "model": "MPG B650 CARBON WIFI"
+  },
+  {
+    "maker": "MSI",
+    "model": "MEG Z690 UNIFY"
+  },
+  {
+    "maker": "MSI",
+    "model": "PRO Z690-A"
+  },
+  {
+    "maker": "MSI",
+    "model": "Z370-A PRO",
+    "code": "MS-7B48"
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "B650 GAMING X AX"
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "B650M DS3H"
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "X670 AORUS ELITE AX"
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "Z790 UD AX"
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "B760 GAMING X AX"
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "B660M DS3H DDR4"
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "Z690 AORUS ELITE AX"
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "B550 GAMING X V2"
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "X570S AORUS ELITE AX"
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "B450M DS3H"
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "A520M DS3H"
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "B850 AORUS ELITE WIFI7"
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "X870 AORUS ELITE WIFI7"
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "Z890 AORUS ELITE WIFI7"
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "H610M S2H"
+  },
+  {
+    "maker": "ASRock",
+    "model": "B650M PG Riptide"
+  },
+  {
+    "maker": "ASRock",
+    "model": "X670E Steel Legend"
+  },
+  {
+    "maker": "ASRock",
+    "model": "B760M Pro RS"
+  },
+  {
+    "maker": "ASRock",
+    "model": "Z790 Pro RS"
+  },
+  {
+    "maker": "ASRock",
+    "model": "B550 Phantom Gaming 4"
+  },
+  {
+    "maker": "ASRock",
+    "model": "B450 Steel Legend"
+  },
+  {
+    "maker": "ASRock",
+    "model": "X570 Steel Legend"
+  },
+  {
+    "maker": "ASRock",
+    "model": "A620M-HDV/M.2+"
+  },
+  {
+    "maker": "ASRock",
+    "model": "B860 Steel Legend WiFi"
+  },
+  {
+    "maker": "ASRock",
+    "model": "Z890 Pro RS"
+  },
+  {
+    "maker": "ASRock",
+    "model": "H510M-HDV"
+  },
+  {
+    "maker": "ASRock",
+    "model": "B460M Pro4"
+  },
+  {
+    "maker": "ASRock",
+    "model": "X870 Pro RS"
+  },
+  {
+    "maker": "ASRock",
+    "model": "B650E Taichi"
+  },
+  {
+    "maker": "ASRock",
+    "model": "Z690 Phantom Gaming 4"
+  },
+  {
+    "maker": "ASUS",
+    "model": "ROG STRIX B550-F GAMING"
+  },
+  {
+    "maker": "ASUS",
+    "model": "TUF GAMING B650-PLUS WIFI"
+  },
+  {
+    "maker": "ASUS",
+    "model": "PRIME B550M-A"
+  },
+  {
+    "maker": "ASUS",
+    "model": "ROG STRIX Z690-A GAMING WIFI D4"
+  },
+  {
+    "maker": "ASUS",
+    "model": "PRIME X670-P"
+  },
+  {
+    "maker": "ASUS",
+    "model": "TUF GAMING Z790-PLUS WIFI"
+  },
+  {
+    "maker": "ASUS",
+    "model": "ROG STRIX X870E-E GAMING WIFI"
+  },
+  {
+    "maker": "ASUS",
+    "model": "PRIME B760M-A WIFI"
+  },
+  {
+    "maker": "ASUS",
+    "model": "ROG STRIX B450-F GAMING"
+  },
+  {
+    "maker": "ASUS",
+    "model": "PRIME Z390-A"
+  },
+  {
+    "maker": "ASUS",
+    "model": "TUF GAMING X570-PLUS"
+  },
+  {
+    "maker": "ASUS",
+    "model": "PRIME H610M-E D4"
+  },
+  {
+    "maker": "ASUS",
+    "model": "ROG CROSSHAIR X670E HERO"
+  },
+  {
+    "maker": "ASUS",
+    "model": "PRIME B650-PLUS"
+  },
+  {
+    "maker": "ASUS",
+    "model": "ROG STRIX B760-I GAMING WIFI"
+  }
+]

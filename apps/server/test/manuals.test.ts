@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MANUAL_MAX_BYTES, asusManualList, type FindManualReply, type Manual, type ManualHit, type ManualPage, type ManualTarget } from "@rig/core";
+import { MANUAL_MAX_BYTES, MANUAL_PROBE_BUDGET, asusManualList, probeShare, type FindManualReply, type Manual, type ManualHit, type ManualPage, type ManualTarget } from "@rig/core";
 import {
-  PROBE_MAX, asusFileScore, asusManualFiles, checkPages, firstManualThere, probeAsusManual, probeMakerManual, sourceKey, trimSnippet,
+  asusFileScore, asusManualFiles, checkPages, firstManualThere, probeAsusManual, probeMakerManual, sourceKey, trimSnippet,
 } from "../src/manuals";
 import type { Fetch } from "../src/manuals";
 import type { Env } from "../src/env";
@@ -47,13 +47,13 @@ const board: ManualTarget = { part: "board", kind: "motherboard", maker: "ASUS",
 /** ASUS's list of the board's manuals, which Rig reads once a week before the AI looks. Not there in most tests. */
 const BOARD_LIST = asusManualList(board.model);
 
-/** A pretend internet: each address answers as told. Records every address asked for. */
-function fakeWeb(routes: Record<string, () => Response>) {
+/** A pretend internet: each address answers as told, any other with `other` (404). Records every address asked for. */
+function fakeWeb(routes: Record<string, () => Response>, other?: (url: string, init?: RequestInit) => Response) {
   const asked: string[] = [];
-  const fetch: Fetch = async (url) => {
+  const fetch: Fetch = async (url, init) => {
     asked.push(url);
     const r = routes[url];
-    return r ? r() : new Response("not found", { status: 404 });
+    return r ? r() : other ? other(url, init) : new Response("not found", { status: 404 });
   };
   return { fetch, asked, routes };
 }
@@ -61,8 +61,10 @@ const pdfAt = () => new Response(PDF, { headers: { "content-type": "application/
 
 const TITLE = "ROG STRIX B650-A GAMING WIFI user manual";
 
-async function manualSetup(routes: Record<string, () => Response> = { [BOARD_URL]: pdfAt }, env: Partial<Env> = {}) {
-  const web = fakeWeb(routes);
+async function manualSetup(
+  routes: Record<string, () => Response> = { [BOARD_URL]: pdfAt }, env: Partial<Env> = {}, other?: (url: string, init?: RequestInit) => Response,
+) {
+  const web = fakeWeb(routes, other);
   const t = await setup(env, web.fetch);
   const cookie = await t.signUp("ana@example.com");
   const s = await syncPayload();
@@ -298,17 +300,23 @@ describe("a board's manual on its maker's download hosts", () => {
     }
   });
 
-  it("finds a Gigabyte board's manual filed under its series, up to revision 1.5", async () => {
+  it("finds a Gigabyte board's manual filed under its series", async () => {
     const at = `${GB}mb_manual_b550-aorus-elite-series_1504_e.pdf`;
     const web = gigabyteWeb(["mb_manual_b550-aorus-elite-series_1504_e.pdf"], []);
     expect(await probeMakerManual(web.fetch, { ...aorus, model: "B550 AORUS ELITE V2" }, { deadlineMs: 60_000 })).toBe(at);
-    // Every name of the board's own first.
-    const own = web.asked.filter((a) => a.url.startsWith(GB)).slice(0, 40);
-    expect(own.every((a) => a.url.includes("mb_manual_b550-aorus-elite-v2_"))).toBe(true);
-    expect(web.asked.length).toBeLessThanOrEqual(PROBE_MAX);
+    // The board's own likeliest names first.
+    expect(web.asked.slice(0, 7).every((a) => a.url.includes("mb_manual_b550-aorus-elite-v2_"))).toBe(true);
+    expect(web.asked.length).toBeLessThanOrEqual(probeShare(MANUAL_PROBE_BUDGET));
 
-    const ds3h = gigabyteWeb([], ["mb_manual_b760m-ds3h-series_1304_e.pdf"]);
-    expect(await probeMakerManual(ds3h.fetch, { ...aorus, model: "B760M DS3H AX" }, { deadlineMs: 60_000 })).toBe(`${GB1}mb_manual_b760m-ds3h-series_1304_e.pdf`);
+    const ds3h = gigabyteWeb(["mb_manual_b760m-ds3h-series_1304_e.pdf"], []);
+    expect(await probeMakerManual(ds3h.fetch, { ...aorus, model: "B760M DS3H AX" }, { deadlineMs: 60_000 })).toBe(`${GB}mb_manual_b760m-ds3h-series_1304_e.pdf`);
+  });
+
+  it("doesn't follow download.gigabyte.com's redirect for a name with a revision and version, so it costs one request", async () => {
+    const name = "mb_manual_b650m-ds3h_1304_e.pdf";
+    const web = gigabyteWeb([], [name]);
+    expect(await firstManualThere(web.fetch, "Gigabyte", [`${GB}${name}`])).toBeNull();
+    expect(web.asked.map((a) => a.url)).toEqual([`${GB}${name}`]);
   });
 
   it("finds an ASRock board's manual under the model as ASRock writes it", async () => {
@@ -348,7 +356,7 @@ describe("a board's manual on its maker's download hosts", () => {
     expect(web.asked.length).toBe(24);
     const noHead = hostWeb({}, () => new Response(null, { status: 405 }));
     expect(await probeMakerManual(noHead.fetch, aorus)).toBeNull();
-    expect(noHead.asked.length).toBe(PROBE_MAX);
+    expect(noHead.asked.length).toBe(probeShare(MANUAL_PROBE_BUDGET));
     const few = hostWeb({ [`${MSI_DL}E7B48v3.0.pdf`]: pdfHead });
     expect(await probeMakerManual(few.fetch, z370, { max: 10 })).toBeNull();
     expect(few.asked.length).toBe(10);
@@ -409,6 +417,44 @@ describe("a board's manual on its maker's download hosts", () => {
     const at = `${MSI_DL}E7B48v2.0.pdf`;
     const t = await manualSetup({ [at]: pdfAt });
     expect((await t.ask(z370, { url: "https://manualslib.example.com/z370.pdf", title: "" })).manual?.url).toBe(at);
+  });
+
+  /** Hosts at their most costly: HEAD is refused, so every name takes two requests or three, and nothing is there. */
+  const costly = (url: string, init?: RequestInit) => {
+    if (init?.method === "HEAD") return new Response(null, { status: 405 });
+    if (url.startsWith(GB)) return new Response(null, { status: 302, headers: { location: url.replace(GB, GB1) } });
+    return new Response(null, { status: 404 });
+  };
+
+  it("never sends more requests in one search than its budget, the AI's address and the PDF included", async () => {
+    // The AI's address goes round Gigabyte's site four times before it's a 404, then the hosts are asked.
+    const hops = [1, 2, 3, 4].map((n) => `https://download.gigabyte.com/FileList/Manual/hop${n}.pdf`);
+    const routes = Object.fromEntries(hops.slice(0, 3).map((h, i) => [h, () => new Response(null, { status: 302, headers: { location: hops[i + 1] } })]));
+    const t = await manualSetup(routes, {}, costly);
+    expect(await t.ask(aorus, { url: hops[0], title: "" })).toMatchObject({ manual: null, problem: expect.any(String) });
+    expect(t.web.asked.length).toBeGreaterThan(MANUAL_PROBE_BUDGET - 10);
+    expect(t.web.asked.length).toBeLessThanOrEqual(MANUAL_PROBE_BUDGET);
+
+    // A search that finds the PDF late still has the request it keeps for opening it.
+    const late = `${MSI_DL}E7B48v3.5.pdf`;
+    const u = await manualSetup({ [late]: pdfAt }, {}, (_url, init) => init?.method === "HEAD" ? new Response(null, { status: 405 }) : new Response(null, { status: 404 }));
+    expect((await u.ask(z370)).manual?.url).toBe(late);
+    // Every request of the budget used, the last one to open the PDF, and no more.
+    expect(u.web.asked.length).toBe(MANUAL_PROBE_BUDGET);
+    expect(u.web.asked.at(-1)).toBe(late);
+  });
+
+  it("takes a bigger budget from the MANUAL_PROBE_BUDGET setting, and ignores one that isn't a sensible number", async () => {
+    const big = await manualSetup({}, { MANUAL_PROBE_BUDGET: "120" }, costly);
+    await big.ask(aorus);
+    expect(big.web.asked.length).toBeGreaterThan(MANUAL_PROBE_BUDGET);
+    expect(big.web.asked.length).toBeLessThanOrEqual(120);
+    for (const setting of ["lots", "0", "-5", "1e9", "4.5"]) {
+      const odd = await manualSetup({}, { MANUAL_PROBE_BUDGET: setting }, costly);
+      await odd.ask(aorus);
+      expect(odd.web.asked.length, setting).toBeLessThanOrEqual(MANUAL_PROBE_BUDGET);
+      expect(odd.web.asked.length, setting).toBeGreaterThan(MANUAL_PROBE_BUDGET - 10);
+    }
   });
 
   it("still asks them for a board whose miss was cached before Rig asked them", async () => {
@@ -534,6 +580,10 @@ describe("an ASUS board's manual from ASUS's list", () => {
     }
     const none = web({});
     expect(await probeAsusManual(none.fetch, { ...prime, kind: "gpu" })).toBeNull();
+    // Its limit counts the list: with two requests, the list and one file.
+    const tight = web({ [LIST]: json(list) });
+    expect(await probeAsusManual(tight.fetch, prime, { max: 2 })).toBeNull();
+    expect(tight.asked).toEqual([LIST, ENGLISH]);
     expect(await probeAsusManual(none.fetch, { ...prime, maker: "MSI" })).toBeNull();
     expect(none.asked).toEqual([]);
   });

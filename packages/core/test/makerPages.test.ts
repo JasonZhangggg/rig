@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  addressProblem, asusManualList, boardCode, downloadRedirect, hasDownloadSite, isDownloadAddress, mainDownloadAddress, manualAddresses, manualCandidatesFor,
-  supportPage,
+  MANUAL_PROBE_BUDGET, addressCost, addressProblem, asusManualList, boardCode, downloadRedirect, hasDownloadSite, isDownloadAddress, mainDownloadAddress,
+  manualAddresses, manualCandidatesFor, probeShare, supportPage,
 } from "../src";
 
 const MSI_DL = "https://download-2.msi.com/archive/mnu_exe/mb/";
@@ -10,10 +10,13 @@ const GB = "https://download.gigabyte.com/FileList/Manual/";
 const GB1 = "https://download1.gigabyte.com/Files/Manual/";
 const AR = "https://download.asrock.com/Manual/";
 
-/** Every address is on the maker's own site and one Rig's probe takes, with no repeats, within the maker's limit. */
-function expectSound(maker: string, list: string[], max: number) {
+/** What asking for every address in a list costs when none is there. */
+const costOf = (maker: string, list: string[]) => list.reduce((n, u) => n + addressCost(maker, u), 0);
+
+/** Every address is on the maker's own site and one Rig's probe takes, with no repeats, within a search's budget. */
+function expectSound(maker: string, list: string[]) {
   expect(list.length).toBeGreaterThan(0);
-  expect(list.length).toBeLessThanOrEqual(max);
+  expect(costOf(maker, list)).toBeLessThanOrEqual(probeShare(MANUAL_PROBE_BUDGET));
   expect(new Set(list).size).toBe(list.length);
   for (const u of list) { expect(addressProblem(maker, u), u).toBeNull(); expect(isDownloadAddress(maker, u), u).toBe(true); }
 }
@@ -26,7 +29,7 @@ describe("MSI's manuals on its download host", () => {
     const list = manualAddresses("Micro-Star International Co., Ltd.", "PRO B650M-P");
     expect(list.slice(0, 2)).toEqual([`${MSI_DL}PROB650M-P.pdf`, `${MSI_DL}PROB650MP.pdf`]);
     expect(list.every((u) => u.startsWith(MSI_DL))).toBe(true);
-    expectSound("MSI", list, 48);
+    expectSound("MSI", list);
     expect(manualAddresses("MSI", "MEG Z790 ACE")[0]).toBe(`${MSI_DL}MEGZ790ACE.pdf`);
     expect(manualAddresses("MSI", "Z790M GAMING PLUS WIFI")).toContain(`${MSI_DL}Z790MGAMINGPLUSWIFI_English.pdf`);
     expect(manualAddresses("MSI", "MEG Z790 GODLIKE")).toContain(`${MSI_DL}MEGZ790GODLIKE_EN.pdf`);
@@ -67,7 +70,7 @@ describe("MSI's manuals on its download host", () => {
     expect(list[6]).toBe(`${MSI_DL}E7B48v1.0.pdf`);
     expect(list).toContain(`${MSI_DL}E7B48v2.1.pdf`);
     expect(list.at(-1)).toBe(`${MSI_DL}E7B48v3.5.pdf`);
-    expectSound("MSI", list, 48);
+    expectSound("MSI", list);
     // A name without a dash has one form.
     expect(manualAddresses("MSI", "B450 GAMING PLUS", "MS-7B86").slice(0, 3))
       .toEqual([`${MSI_DL}B450GAMINGPLUS.pdf`, `${MSI_DL}B450GAMINGPLUS_English.pdf`, `${MSI_DL}B450GAMINGPLUS_EN.pdf`]);
@@ -89,22 +92,25 @@ describe("MSI's manuals on its download host", () => {
 describe("Gigabyte's manuals on its download host", () => {
   it("names the PDF mb_manual_ with the model in lower case, dashes for spaces, and the revision and version, on download.gigabyte.com", () => {
     const list = manualAddresses("Gigabyte Technology Co., Ltd.", "B850I AORUS PRO");
-    expect(list.slice(0, 4)).toEqual(["1004", "1003", "1002", "1001"].map((rv) => `${GB}mb_manual_b850i-aorus-pro_${rv}_e.pdf`));
+    // The revisions and versions seen on Gigabyte's host first.
+    expect(list.slice(0, 7)).toEqual(["1003", "1103", "1204", "1302", "1304", "1306", "1504"].map((rv) => `${GB}mb_manual_b850i-aorus-pro_${rv}_e.pdf`));
     expect(list).toContain(`${GB}mb_manual_b850i-aorus-pro_1103_e.pdf`);
-    expectSound("Gigabyte", list, 96);
+    expectSound("Gigabyte", list);
     expect(list.every((u) => u.startsWith(GB))).toBe(true);
     expect(manualAddresses("GIGABYTE", "B760M C")).toContain(`${GB}mb_manual_b760m-c_1302_e.pdf`);
-    expect(manualAddresses("Gigabyte", "X870E AORUS XTREME X3D AI TOP")).toContain(`${GB}mb_manual_x870e-aorus-xtreme-x3d-ai-top_101_e.pdf`);
     expect(manualAddresses("Gigabyte", "X570 UD")).toContain(`${GB}mb_manual_x570-ud_e_v1.pdf`);
     expect(manualAddresses("Gigabyte", "H310M S2H")).toContain(`${GB}mb_manual_h310m-s2h_e.pdf`);
     // Seen on Gigabyte's hosts.
     expect(manualAddresses("Gigabyte", "B650 AORUS ELITE AX")).toContain(`${GB}mb_manual_b650-aorus-elite-ax_1204_e.pdf`);
     expect(manualAddresses("Gigabyte", "X870E AORUS MASTER")).toContain(`${GB}mb_manual_x870e-aorus-master_1003_e.pdf`);
-    // Revisions up to 1.5 and versions up to 06.
+    // Revisions up to 1.5; the older name right after the seen ones, the usual versions before the rare ones.
     const b650 = manualAddresses("Gigabyte", "B650 AORUS ELITE AX");
     expect(b650).toContain(`${GB}mb_manual_b650-aorus-elite-ax_1504_e.pdf`);
-    expect(b650).toContain(`${GB}mb_manual_b650-aorus-elite-ax_1506_e.pdf`);
-    expect(place(b650, "mb_manual_b650-aorus-elite-ax_1501_e.pdf")).toBeLessThan(place(b650, "mb_manual_b650-aorus-elite-ax_1006_e.pdf"));
+    expect(b650[7]).toBe(`${GB}mb_manual_b650-aorus-elite-ax_e.pdf`);
+    expect(place(b650, "mb_manual_b650-aorus-elite-ax_1001_e.pdf")).toBeGreaterThan(7);
+    expect(place(b650, "mb_manual_b650-aorus-elite-ax_1001_e.pdf")).toBeLessThan(place(b650, "mb_manual_b650-aorus-elite-ax_e_v1.pdf"));
+    // A two-word model has room for 05 and 06 too.
+    expect(manualAddresses("Gigabyte", "B650M DS3H")).toContain(`${GB}mb_manual_b650m-ds3h_1006_e.pdf`);
   });
 
   it("leaves the revision out of the name, and tries the board's own revision first", () => {
@@ -112,35 +118,40 @@ describe("Gigabyte's manuals on its download host", () => {
     expect(list[0]).toBe(`${GB}mb_manual_b760m-c_1304_e.pdf`);
     expect(list[1]).toBe(`${GB}mb_manual_b760m-c_1303_e.pdf`);
     expect(list.every((u) => !u.includes("rev"))).toBe(true);
-    expectSound("Gigabyte", list, 96);
+    expectSound("Gigabyte", list);
   });
 
-  it("tries the series a board's manual may be filed under, after every name of its own, up to revision 1.5", () => {
+  it("tries the series a board's manual may be filed under, after the board's own likeliest names", () => {
     const ds3h = manualAddresses("Gigabyte", "B760M DS3H AX");
-    expectSound("Gigabyte", ds3h, 96);
+    expectSound("Gigabyte", ds3h);
     expect(ds3h).toContain(`${GB}mb_manual_b760m-ds3h-series_1304_e.pdf`);
     expect(ds3h).toContain(`${GB}mb_manual_b760m-ds3h-series_1504_e.pdf`);
-    expect(ds3h).toContain(`${GB}mb_manual_b760m-ds3h-ax-series_1001_e.pdf`);
+    expect(ds3h).toContain(`${GB}mb_manual_b760m-ds3h-ax-series_1304_e.pdf`);
     // One word is too few for a series.
     expect(ds3h.some((u) => u.includes("_b760m-series"))).toBe(false);
-    const own = ds3h.filter((u) => u.includes("mb_manual_b760m-ds3h-ax_"));
-    expect(ds3h.slice(0, own.length)).toEqual(own);
-    expect(own).toContain(`${GB}mb_manual_b760m-ds3h-ax_1306_e.pdf`);
+    // The board's own seen names and older name come before any series.
+    expect(ds3h.slice(0, 8).every((u) => u.includes("mb_manual_b760m-ds3h-ax_"))).toBe(true);
+    expect(ds3h).toContain(`${GB}mb_manual_b760m-ds3h-ax_1306_e.pdf`);
+    expect(place(ds3h, "mb_manual_b760m-ds3h-series_1003_e.pdf")).toBe(8);
     // A two-word model is its own series.
     expect(manualAddresses("Gigabyte", "B760M DS3H")).toContain(`${GB}mb_manual_b760m-ds3h-series_1304_e.pdf`);
 
     const elite = manualAddresses("Gigabyte", "B550 AORUS ELITE V2 (rev. 1.1)");
-    expectSound("Gigabyte", elite, 96);
+    expectSound("Gigabyte", elite);
     expect(elite[0]).toBe(`${GB}mb_manual_b550-aorus-elite-v2_1104_e.pdf`);
     expect(elite).toContain(`${GB}mb_manual_b550-aorus-elite-series_1504_e.pdf`);
-    expect(elite).toContain(`${GB}mb_manual_b550-aorus-series_1102_e.pdf`);
-    expect(place(elite, "mb_manual_b550-aorus-elite-series_1101_e.pdf")).toBeLessThan(place(elite, "mb_manual_b550-aorus-series_1101_e.pdf"));
+    expect(elite).toContain(`${GB}mb_manual_b550-aorus-series_1103_e.pdf`);
+    expect(place(elite, "mb_manual_b550-aorus-elite-series_1103_e.pdf")).toBeLessThan(place(elite, "mb_manual_b550-aorus-series_1103_e.pdf"));
     expect(manualAddresses("Gigabyte", "B550 AORUS ELITE V2")).toContain(`${GB}mb_manual_b550-aorus-elite-series_1504_e.pdf`);
   });
 
   it("follows download.gigabyte.com's redirect to the same name on download1 only, and takes addresses on either host", () => {
     const name = "mb_manual_h310m-s2h_e.pdf";
     expect(downloadRedirect("Gigabyte", `${GB}${name}`)).toBe(`${GB1}${name}`);
+    expect(downloadRedirect("Gigabyte", `${GB}mb_manual_x570-ud_e_v1.pdf`)).toBe(`${GB1}mb_manual_x570-ud_e_v1.pdf`);
+    // The newer names, with a revision and version, have been on the main host: their redirect isn't followed.
+    expect(downloadRedirect("Gigabyte", `${GB}mb_manual_b650m-ds3h_1304_e.pdf`)).toBeNull();
+    expect(downloadRedirect("Gigabyte", `${GB}mb_manual_b760m-ds3h-series_1304_e.pdf`)).toBeNull();
     expect(downloadRedirect("Gigabyte", `${GB1}${name}`)).toBeNull();
     expect(downloadRedirect("Gigabyte", `${GB}${name}?x=1`)).toBeNull();
     expect(downloadRedirect("Gigabyte", "https://www.gigabyte.com/FileList/Manual/mb_manual_x570-ud_e_v1.pdf")).toBeNull();
@@ -159,8 +170,12 @@ describe("the addresses Rig would ask for a board", () => {
     expect(manualCandidatesFor("MSI", "Z370-A PRO", "MS-7B48")).toEqual({ urls: manualAddresses("MSI", "Z370-A PRO", "MS-7B48") });
     const gb = manualCandidatesFor("Gigabyte", "B650 AORUS ELITE AX");
     expect(gb.urls).toEqual(manualAddresses("Gigabyte", "B650 AORUS ELITE AX"));
-    expect(gb.fallbacks?.[0]).toBe(gb.urls[0].replace(GB, GB1));
     expect(gb.fallbacks).toHaveLength(gb.urls.length);
+    expect(gb.fallbacks?.[0]).toBeNull();
+    const older = gb.urls.indexOf(`${GB}mb_manual_b650-aorus-elite-ax_e.pdf`);
+    expect(gb.fallbacks?.[older]).toBe(`${GB1}mb_manual_b650-aorus-elite-ax_e.pdf`);
+    expect(gb.fallbacks?.filter((f) => f !== null).map((f) => f!.slice(GB1.length)))
+      .toEqual(["mb_manual_b650-aorus-elite-ax_e.pdf", "mb_manual_b650-aorus-elite-ax_e_v1.pdf", "mb_manual_b650-aorus-elite-ax_e_v2.pdf"]);
     expect(manualCandidatesFor("ASUSTeK COMPUTER INC.", "PRIME Z790-P WIFI")).toEqual({
       urls: ["https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=PRIME%20Z790-P%20WIFI&pdhashedid=&systemCode=asus"],
     });
@@ -169,12 +184,44 @@ describe("the addresses Rig would ask for a board", () => {
   });
 });
 
+describe("a search's budget", () => {
+  it("fits every board's names in the requests a search may send, the likeliest first, and takes more with a bigger budget", () => {
+    const boards: [string, string, string?][] = [
+      ["MSI", "Z370-A PRO", "MS-7B48"], ["MSI", "MAG B760M MORTAR WIFI"], ["Gigabyte", "B650 GAMING X AX"], ["Gigabyte", "B760M DS3H AX"],
+      ["Gigabyte", "B550 AORUS ELITE V2 (rev. 1.1)"], ["ASRock", "A620M-HDV/M.2+"],
+    ];
+    expect(MANUAL_PROBE_BUDGET).toBeLessThan(50);
+    for (const [maker, model, code] of boards) {
+      const list = manualAddresses(maker, model, code);
+      expectSound(maker, list);
+      expect(manualCandidatesFor(maker, model, code).urls).toEqual(list);
+      // A bigger budget asks for the same names first, then more.
+      const more = manualAddresses(maker, model, code, 500);
+      expect(more.slice(0, list.length), model).toEqual(list);
+      // A smaller one stops sooner.
+      expect(costOf(maker, manualAddresses(maker, model, code, 10))).toBeLessThanOrEqual(10);
+    }
+    // Gigabyte's lists fill the budget, counting a second request for each older name that's sent on to download1.
+    const gb = manualAddresses("Gigabyte", "B650 GAMING X AX");
+    expect(costOf("Gigabyte", gb)).toBe(probeShare(MANUAL_PROBE_BUDGET));
+    expect(gb.length).toBeLessThan(costOf("Gigabyte", gb));
+    expect(manualAddresses("Gigabyte", "B650 GAMING X AX", undefined, 500).length).toBeGreaterThan(gb.length);
+  });
+
+  it("asks for MSI's board-code names last, after every marketing name", () => {
+    const list = manualAddresses("MSI", "Z370-A PRO", "MS-7B48");
+    const first = list.findIndex((u) => /\/E7B48v/.test(u));
+    expect(first).toBe(6);
+    expect(list.slice(first).every((u) => /\/E7B48v\d\.\d\.pdf$/.test(u))).toBe(true);
+  });
+});
+
 describe("ASRock's manuals on its download host", () => {
   it("names the PDF after the model as ASRock writes it, spaces kept or as dashes", () => {
     const list = manualAddresses("ASRock", "B550M Pro RS");
     expect(list[0]).toBe(`${AR}B550M%20Pro%20RS.pdf`);
     expect(list).toContain(`${AR}B550M-Pro-RS.pdf`);
-    expectSound("ASRock", list, 6);
+    expectSound("ASRock", list);
     expect(manualAddresses("ASRock", "B760M-X Gen5")[0]).toBe(`${AR}B760M-X%20Gen5.pdf`);
     expect(manualAddresses("ASRock", "A620AM-P WIFI")).toContain(`${AR}A620AM-P%20WiFi.pdf`);
     expect(manualAddresses("ASRock", "970 Extreme3 R2.0")[0]).toBe(`${AR}970%20Extreme3%20R2.0.pdf`);

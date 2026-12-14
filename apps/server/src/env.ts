@@ -16,4 +16,9 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   /** Best Buy Products API key, for real photos and prices on Upgrades. Secret. Without it every price is demo. */
   BESTBUY_API_KEY?: string;
+  /**
+   * The most requests one manual search sends to makers' sites (45 when unset). The Workers free plan allows 50 per
+   * request; raise it on a paid plan for more guesses per board.
+   */
+  MANUAL_PROBE_BUDGET?: string;
 }

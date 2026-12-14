@@ -6,8 +6,8 @@
 // only after these checks, and checked again before every download.
 
 import {
-  MANUAL_MAX_BYTES, MANUAL_MAX_PAGES, MANUAL_PAGE_CHARS, addressProblem, asusManualList, asusModelName, downloadRedirect, isDownloadAddress,
-  mainDownloadAddress, makerId, manualAddresses, manualKinds,
+  MANUAL_MAX_BYTES, MANUAL_MAX_PAGES, MANUAL_PAGE_CHARS, MANUAL_PROBE_BUDGET, addressProblem, asusManualList, asusModelName, downloadRedirect,
+  isDownloadAddress, mainDownloadAddress, makerId, manualAddresses, manualKinds, probeShare,
   type DiagramKind, type ManualDiagram, type ManualKind, type ManualPage, type ManualTarget,
 } from "@rig/core";
 
@@ -198,16 +198,45 @@ export async function checkManualAddress(fetchFn: Fetch, maker: string, url: str
 
 // ----- Manuals on the maker's download hosts -----
 
-/**
- * The most requests one search sends: every name once (Gigabyte's are up to 96), and once more where the host sends it
- * to the host some files live on alone or won't answer HEAD. The deadline below still ends a slow search sooner.
- */
-export const PROBE_MAX = 192;
+// ----- A search's budget of requests -----
+
+/** What a search's fetch throws once its budget is spent; openPdf and the probes take it as no answer. */
+export class BudgetSpent extends Error {
+  constructor() { super("This search has asked the maker's sites as many times as it may."); }
+}
+
+/** A fetch that sends at most `max` requests, and how many it has left. */
+export interface Budgeted { fetch: Fetch; left: () => number }
+
+export function budgeted(fetchFn: Fetch, max: number): Budgeted {
+  let left = Math.max(0, Math.floor(max));
+  return {
+    fetch: (input, init) => {
+      if (left <= 0) return Promise.reject(new BudgetSpent());
+      left--;
+      return fetchFn(input, init);
+    },
+    left: () => left,
+  };
+}
+
+/** A search's budget from the MANUAL_PROBE_BUDGET setting: a whole number from 5 to 1000, else MANUAL_PROBE_BUDGET. */
+export function probeBudget(setting: string | number | undefined): number {
+  const n = typeof setting === "number" ? setting : Number(String(setting ?? "").trim() || NaN);
+  return Number.isInteger(n) && n >= 5 && n <= 1000 ? n : MANUAL_PROBE_BUDGET;
+}
+
+// ----- Manuals on the maker's download hosts -----
+
 const PROBE_AT_ONCE = 4;
 const PROBE_TIMEOUT_MS = 4000;
 /** The whole search gives up after this long, so a slow host can't hold the lookup up. */
 const PROBE_DEADLINE_MS = 20_000;
 
+/**
+ * `max` is the most requests the probe sends, everything counted (ASUS's list too); without it, a search's share of
+ * MANUAL_PROBE_BUDGET (probeShare in packages/core/src/makerPages.ts).
+ */
 export interface ProbeOptions { max?: number; atOnce?: number; timeoutMs?: number; deadlineMs?: number; now?: () => number }
 
 const pdfType = (res: Response) => /^application\/(x-)?pdf\b/i.test(res.headers.get("content-type") ?? "");
@@ -227,7 +256,7 @@ const drop = async (res: Response | null) => { await res?.body?.cancel().catch((
 export async function firstManualThere(
   fetchFn: Fetch, maker: string, urls: readonly string[], opts: ProbeOptions & { allowed?: (url: string) => boolean } = {},
 ): Promise<string | null> {
-  const max = opts.max ?? PROBE_MAX, atOnce = opts.atOnce ?? PROBE_AT_ONCE, timeoutMs = opts.timeoutMs ?? PROBE_TIMEOUT_MS;
+  const max = opts.max ?? probeShare(MANUAL_PROBE_BUDGET), atOnce = opts.atOnce ?? PROBE_AT_ONCE, timeoutMs = opts.timeoutMs ?? PROBE_TIMEOUT_MS;
   const allowed = opts.allowed ?? ((u: string) => isDownloadAddress(maker, u) || downloadRedirect(maker, u) !== null);
   const now = opts.now ?? Date.now;
   const until = now() + (opts.deadlineMs ?? PROBE_DEADLINE_MS);
@@ -295,7 +324,8 @@ export async function probeMakerManual(
   fetchFn: Fetch, t: Pick<ManualTarget, "maker" | "model" | "kind" | "code">, opts: ProbeOptions = {},
 ): Promise<string | null> {
   if (t.kind !== "motherboard") return null;
-  return firstManualThere(fetchFn, t.maker, manualAddresses(t.maker, t.model, t.code), opts);
+  const max = opts.max ?? probeShare(MANUAL_PROBE_BUDGET);
+  return firstManualThere(fetchFn, t.maker, manualAddresses(t.maker, t.model, t.code, max), { ...opts, max });
 }
 
 // ----- ASUS's own list of a model's manuals -----
@@ -385,12 +415,13 @@ export async function probeAsusManual(
   fetchFn: Fetch, t: Pick<ManualTarget, "maker" | "model" | "kind">, opts: ProbeOptions & { listTimeoutMs?: number } = {},
 ): Promise<string | null> {
   if (t.kind !== "motherboard" || makerId(t.maker) !== "asus" || !asusModelName(t.model)) return null;
-  const text = await readAsusList(fetchFn, asusManualList(t.model), opts.listTimeoutMs ?? ASUS_LIST_TIMEOUT_MS);
+  const budget = budgeted(fetchFn, opts.max ?? probeShare(MANUAL_PROBE_BUDGET));
+  const text = await readAsusList(budget.fetch, asusManualList(t.model), opts.listTimeoutMs ?? ASUS_LIST_TIMEOUT_MS);
   if (text === null || asusListEmpty(text)) return null;
   const ranked = asusManualFiles(text).map((f, i) => ({ f, i, score: asusFileScore(f) }))
     .filter((r) => r.score > 0).sort((a, b) => b.score - a.score || a.i - b.i).slice(0, ASUS_TRIES);
   if (!ranked.length) return null;
-  return firstManualThere(fetchFn, t.maker, ranked.map((r) => r.f.url), { atOnce: 1, ...opts, allowed: (u) => asusFile(u) === u });
+  return firstManualThere(fetchFn, t.maker, ranked.map((r) => r.f.url), { atOnce: 1, ...opts, max: budget.left(), allowed: (u) => asusFile(u) === u });
 }
 
 /**

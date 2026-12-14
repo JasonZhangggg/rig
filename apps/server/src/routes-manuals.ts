@@ -2,7 +2,7 @@
 // needs an account, and the PC must be on it, like recordings.
 
 import {
-  MANUAL_MAX_BYTES, boardKey, hasDownloadSite, makerId, readingProblem,
+  MANUAL_CHECK_RESERVE, MANUAL_MAX_BYTES, boardKey, hasDownloadSite, makerId, readingProblem,
   type AddManualRequest, type BoardLayoutReply, type FindManualReply, type FindManualRequest, type LayoutReading, type Manual, type ManualHit, type ManualTarget,
   type SaveLayoutRequest,
 } from "@rig/core";
@@ -10,8 +10,8 @@ import { parseReading } from "@rig/ai";
 import type { AppHono, C } from "./app";
 import type { BoardLayoutRow, MachineParts } from "./db";
 import {
-  MISS_DAYS, checkManualAddress, checkPages, checkTarget, openPdf, pdfStream, probeAsusManual, probeMakerManual, sourceKey, trimSnippet,
-  type Fetch, type Found,
+  MISS_DAYS, budgeted, checkManualAddress, checkPages, checkTarget, openPdf, pdfStream, probeAsusManual, probeBudget, probeMakerManual, sourceKey,
+  trimSnippet, type Budgeted, type Fetch, type Found,
 } from "./manuals";
 
 /** A layout read that started this long ago and never finished is tried again. */
@@ -43,12 +43,15 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
   const probeable = (t: ManualTarget) => t.kind === "motherboard" && (hasDownloadSite(t.maker) || makerId(t.maker) === "asus");
   /**
    * A board's manual from its maker's own hosts, by the maker's file names or, for ASUS, its list of the model's
-   * manuals, checked like an address the AI found.
+   * manuals, checked like an address the AI found. It asks with what's left of the search's budget, keeping one
+   * request for opening what it found.
    */
-  const fromMakerHosts = async (t: ManualTarget): Promise<Found | null> => {
-    const url = makerId(t.maker) === "asus" ? await probeAsusManual(d.fetch, t) : await probeMakerManual(d.fetch, t);
+  const fromMakerHosts = async (t: ManualTarget, net: Budgeted): Promise<Found | null> => {
+    const max = net.left() - MANUAL_CHECK_RESERVE;
+    if (max <= 0) return null;
+    const url = makerId(t.maker) === "asus" ? await probeAsusManual(net.fetch, t, { max }) : await probeMakerManual(net.fetch, t, { max });
     if (!url) return null;
-    const opened = await checkManualAddress(d.fetch, t.maker, url);
+    const opened = await checkManualAddress(net.fetch, t.maker, url);
     return typeof opened === "string" ? null : { ...opened, title: "" };
   };
   const manualOf = async (c: C, m: { id: string }) => {
@@ -86,6 +89,8 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
     const store = c.get("store");
     const user = c.get("user");
     const key = sourceKey(t);
+    // Every request this search sends to makers' sites, within the budget: a Worker may send only so many per request.
+    const net = budgeted(d.fetch, probeBudget(c.env.MANUAL_PROBE_BUDGET));
     const given = body.given === true;
     const cached = given ? null : await store.manualSource(key);
     const fresh = (at: Date | null | undefined) => !!at && d.now().getTime() - at.getTime() < MISS_DAYS * 864e5;
@@ -96,7 +101,7 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
     const probe = async (): Promise<Found | null> => {
       if (!probeable(t) || probed) return null;
       probed = true;
-      const guessed = await fromMakerHosts(t);
+      const guessed = await fromMakerHosts(t, net);
       if (!guessed) await store.markManualProbed(key, d.now());
       return guessed;
     };
@@ -105,7 +110,7 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
       // An address the person pasted: checked like a found one, kept for this PC, not shared with every account.
       const f = body.found as { url?: unknown; title?: unknown } | null | undefined;
       if (!f || typeof f !== "object" || typeof f.url !== "string" || f.url.length > 2000) return c.json({ message: "Paste the address of the manual's PDF." }, 400);
-      const opened = await checkManualAddress(d.fetch, t.maker, f.url.trim());
+      const opened = await checkManualAddress(net.fetch, t.maker, f.url.trim());
       if (typeof opened === "string") return c.json<FindManualReply>({ manual: null, problem: opened });
       found = { ...opened, title: typeof f.title === "string" ? f.title.replace(/\s+/g, " ").trim().slice(0, 200) : "" };
     } else if (cached && "found" in cached) found = cached.found;
@@ -128,7 +133,7 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
       if (!f || typeof f !== "object" || typeof f.url !== "string" || f.url.length > 2000 || (f.title !== undefined && typeof f.title !== "string")) {
         return c.json({ message: "found must be the manual's address and title." }, 400);
       }
-      const opened = await checkManualAddress(d.fetch, t.maker, f.url);
+      const opened = await checkManualAddress(net.fetch, t.maker, f.url);
       // The device's AI picked a wrong address. That isn't a miss for everyone: the next device may find the right one.
       // The reason goes back, so the screen can say what went wrong rather than that there's no manual.
       if (typeof opened === "string") {

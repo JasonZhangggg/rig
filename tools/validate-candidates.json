@@ -1,0 +1,3302 @@
+[
+  {
+    "maker": "MSI",
+    "model": "MAG B760M MORTAR WIFI",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MAGB760MMORTARWIFI.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MAGB760MMORTARWIFI_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MAGB760MMORTARWIFI_EN.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "MSI",
+    "model": "PRO B760M-A WIFI",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROB760M-AWIFI.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROB760MAWIFI.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROB760M-AWIFI_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROB760MAWIFI_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROB760M-AWIFI_EN.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROB760MAWIFI_EN.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "MSI",
+    "model": "MPG Z790 EDGE WIFI",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MPGZ790EDGEWIFI.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MPGZ790EDGEWIFI_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MPGZ790EDGEWIFI_EN.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "MSI",
+    "model": "MAG Z790 TOMAHAWK WIFI",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MAGZ790TOMAHAWKWIFI.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MAGZ790TOMAHAWKWIFI_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MAGZ790TOMAHAWKWIFI_EN.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "MSI",
+    "model": "PRO B550M-VC WIFI",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROB550M-VCWIFI.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROB550MVCWIFI.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROB550M-VCWIFI_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROB550MVCWIFI_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROB550M-VCWIFI_EN.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROB550MVCWIFI_EN.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "MSI",
+    "model": "MAG B550M MORTAR",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MAGB550MMORTAR.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MAGB550MMORTAR_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MAGB550MMORTAR_EN.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "MSI",
+    "model": "B450M PRO-VDH MAX",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/B450MPRO-VDHMAX.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/B450MPROVDHMAX.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/B450MPRO-VDHMAX_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/B450MPROVDHMAX_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/B450MPRO-VDHMAX_EN.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/B450MPROVDHMAX_EN.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "MSI",
+    "model": "B450-A PRO MAX",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/B450-APROMAX.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/B450APROMAX.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/B450-APROMAX_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/B450APROMAX_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/B450-APROMAX_EN.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/B450APROMAX_EN.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "MSI",
+    "model": "MPG X570 GAMING PLUS",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MPGX570GAMINGPLUS.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MPGX570GAMINGPLUS_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MPGX570GAMINGPLUS_EN.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "MSI",
+    "model": "MAG X570S TOMAHAWK MAX WIFI",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MAGX570STOMAHAWKMAXWIFI.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MAGX570STOMAHAWKMAXWIFI_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MAGX570STOMAHAWKMAXWIFI_EN.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "MSI",
+    "model": "PRO X670-P WIFI",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROX670-PWIFI.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROX670PWIFI.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROX670-PWIFI_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROX670PWIFI_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROX670-PWIFI_EN.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROX670PWIFI_EN.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "MSI",
+    "model": "MAG B850 TOMAHAWK MAX WIFI",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MAGB850TOMAHAWKMAXWIFI.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MAGB850TOMAHAWKMAXWIFI_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MAGB850TOMAHAWKMAXWIFI_EN.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "MSI",
+    "model": "MPG B650 CARBON WIFI",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MPGB650CARBONWIFI.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MPGB650CARBONWIFI_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MPGB650CARBONWIFI_EN.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "MSI",
+    "model": "MEG Z690 UNIFY",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MEGZ690UNIFY.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MEGZ690UNIFY_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/MEGZ690UNIFY_EN.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "MSI",
+    "model": "PRO Z690-A",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROZ690-A.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROZ690A.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROZ690-A_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROZ690A_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROZ690-A_EN.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/PROZ690A_EN.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "MSI",
+    "model": "Z370-A PRO",
+    "code": "MS-7B48",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/Z370-APRO.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/Z370APRO.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/Z370-APRO_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/Z370APRO_English.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/Z370-APRO_EN.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/Z370APRO_EN.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v1.0.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v1.1.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v1.2.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v1.3.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v1.4.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v1.5.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v2.0.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v2.1.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v2.2.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v2.3.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v2.4.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v2.5.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v3.0.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v3.1.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v3.2.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v3.3.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v3.4.pdf"
+      },
+      {
+        "url": "https://download-2.msi.com/archive/mnu_exe/mb/E7B48v3.5.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "B650 GAMING X AX",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_e.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b650-gaming-x-ax_e.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1004_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1002_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1001_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1104_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1102_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1101_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1203_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1202_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1201_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1303_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1301_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_e_v1.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b650-gaming-x-ax_e_v1.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_e_v2.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b650-gaming-x-ax_e_v2.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1404_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1403_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1402_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1401_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1503_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-ax_1502_e.pdf",
+        "fallback": null
+      }
+    ]
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "B650M DS3H",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_e.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b650m-ds3h_e.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1004_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1002_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1001_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1104_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1102_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1101_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1203_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1202_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1201_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1303_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1301_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_e_v1.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b650m-ds3h_e_v1.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_e_v2.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b650m-ds3h_e_v2.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1404_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1403_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1402_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1401_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1503_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1502_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1501_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1006_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1005_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1106_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1105_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1206_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-ds3h_1205_e.pdf",
+        "fallback": null
+      }
+    ]
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "X670 AORUS ELITE AX",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_e.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_x670-aorus-elite-ax_e.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1004_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1002_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1001_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1104_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1102_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1101_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1203_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1202_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1201_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1303_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1301_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_e_v1.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_x670-aorus-elite-ax_e_v1.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_e_v2.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_x670-aorus-elite-ax_e_v2.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1404_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1403_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1402_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1401_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1503_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x670-aorus-elite-ax_1502_e.pdf",
+        "fallback": null
+      }
+    ]
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "Z790 UD AX",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_e.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_z790-ud-ax_e.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1004_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1002_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1001_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1104_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1102_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1101_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1203_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1202_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1201_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1303_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1301_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_e_v1.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_z790-ud-ax_e_v1.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_e_v2.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_z790-ud-ax_e_v2.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1404_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1403_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1402_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1401_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1503_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-ax_1502_e.pdf",
+        "fallback": null
+      }
+    ]
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "B760 GAMING X AX",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_e.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b760-gaming-x-ax_e.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1004_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1002_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1001_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1104_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1102_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1101_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1203_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1202_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1201_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1303_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1301_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_e_v1.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b760-gaming-x-ax_e_v1.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_e_v2.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b760-gaming-x-ax_e_v2.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1404_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1403_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1402_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1401_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1503_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gaming-x-ax_1502_e.pdf",
+        "fallback": null
+      }
+    ]
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "B660M DS3H DDR4",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_e.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b660m-ds3h-ddr4_e.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1004_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1002_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1001_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1104_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1102_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1101_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1203_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1202_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1201_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1303_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1301_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_e_v1.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b660m-ds3h-ddr4_e_v1.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_e_v2.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b660m-ds3h-ddr4_e_v2.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1404_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1403_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1402_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1401_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1503_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-ds3h-ddr4_1502_e.pdf",
+        "fallback": null
+      }
+    ]
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "Z690 AORUS ELITE AX",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_e.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_z690-aorus-elite-ax_e.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1004_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1002_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1001_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1104_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1102_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1101_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1203_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1202_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1201_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1303_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1301_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_e_v1.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_z690-aorus-elite-ax_e_v1.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_e_v2.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_z690-aorus-elite-ax_e_v2.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1404_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1403_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1402_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1401_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1503_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z690-aorus-elite-ax_1502_e.pdf",
+        "fallback": null
+      }
+    ]
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "B550 GAMING X V2",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_e.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b550-gaming-x-v2_e.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1004_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1002_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1001_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1104_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1102_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1101_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1203_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1202_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1201_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1303_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1301_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_e_v1.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b550-gaming-x-v2_e_v1.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_e_v2.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b550-gaming-x-v2_e_v2.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1404_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1403_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1402_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1401_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1503_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_1502_e.pdf",
+        "fallback": null
+      }
+    ]
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "X570S AORUS ELITE AX",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_e.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_x570s-aorus-elite-ax_e.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1004_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1002_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1001_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1104_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1102_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1101_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1203_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1202_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1201_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1303_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1301_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_e_v1.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_x570s-aorus-elite-ax_e_v1.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_e_v2.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_x570s-aorus-elite-ax_e_v2.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1404_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1403_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1402_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1401_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1503_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_1502_e.pdf",
+        "fallback": null
+      }
+    ]
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "B450M DS3H",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_e.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b450m-ds3h_e.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1004_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1002_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1001_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1104_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1102_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1101_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1203_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1202_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1201_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1303_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1301_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_e_v1.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b450m-ds3h_e_v1.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_e_v2.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b450m-ds3h_e_v2.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1404_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1403_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1402_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1401_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1503_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1502_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1501_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1006_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1005_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1106_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1105_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1206_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_1205_e.pdf",
+        "fallback": null
+      }
+    ]
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "A520M DS3H",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_e.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_a520m-ds3h_e.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1004_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1002_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1001_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1104_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1102_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1101_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1203_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1202_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1201_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1303_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1301_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_e_v1.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_a520m-ds3h_e_v1.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_e_v2.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_a520m-ds3h_e_v2.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1404_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1403_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1402_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1401_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1503_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1502_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1501_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1006_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1005_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1106_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1105_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1206_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_a520m-ds3h_1205_e.pdf",
+        "fallback": null
+      }
+    ]
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "B850 AORUS ELITE WIFI7",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_e.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b850-aorus-elite-wifi7_e.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1004_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1002_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1001_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1104_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1102_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1101_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1203_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1202_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1201_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1303_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1301_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_e_v1.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b850-aorus-elite-wifi7_e_v1.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_e_v2.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_b850-aorus-elite-wifi7_e_v2.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1404_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1403_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1402_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1401_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1503_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wifi7_1502_e.pdf",
+        "fallback": null
+      }
+    ]
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "X870 AORUS ELITE WIFI7",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_e.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_x870-aorus-elite-wifi7_e.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1004_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1002_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1001_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1104_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1102_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1101_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1203_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1202_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1201_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1303_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1301_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_e_v1.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_x870-aorus-elite-wifi7_e_v1.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_e_v2.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_x870-aorus-elite-wifi7_e_v2.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1404_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1403_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1402_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1401_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1503_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_x870-aorus-elite-wifi7_1502_e.pdf",
+        "fallback": null
+      }
+    ]
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "Z890 AORUS ELITE WIFI7",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_e.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_z890-aorus-elite-wifi7_e.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1004_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1002_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1001_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1104_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1102_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1101_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1203_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1202_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1201_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1303_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1301_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_e_v1.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_z890-aorus-elite-wifi7_e_v1.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_e_v2.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_z890-aorus-elite-wifi7_e_v2.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1404_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1403_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1402_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1401_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1503_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_z890-aorus-elite-wifi7_1502_e.pdf",
+        "fallback": null
+      }
+    ]
+  },
+  {
+    "maker": "Gigabyte",
+    "model": "H610M S2H",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_e.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_h610m-s2h_e.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h-series_1003_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h-series_1103_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h-series_1204_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h-series_1302_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h-series_1304_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h-series_1306_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h-series_1504_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1004_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1002_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1001_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1104_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1102_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1101_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1203_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1202_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1201_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1303_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1301_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_e_v1.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_h610m-s2h_e_v1.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_e_v2.pdf",
+        "fallback": "https://download1.gigabyte.com/Files/Manual/mb_manual_h610m-s2h_e_v2.pdf"
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1404_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1403_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1402_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1401_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1503_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1502_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1501_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1006_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1005_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1106_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1105_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1206_e.pdf",
+        "fallback": null
+      },
+      {
+        "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_1205_e.pdf",
+        "fallback": null
+      }
+    ]
+  },
+  {
+    "maker": "ASRock",
+    "model": "B650M PG Riptide",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.asrock.com/Manual/B650M%20PG%20Riptide.pdf"
+      },
+      {
+        "url": "https://download.asrock.com/Manual/B650M-PG-Riptide.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "ASRock",
+    "model": "X670E Steel Legend",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.asrock.com/Manual/X670E%20Steel%20Legend.pdf"
+      },
+      {
+        "url": "https://download.asrock.com/Manual/X670E-Steel-Legend.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "ASRock",
+    "model": "B760M Pro RS",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.asrock.com/Manual/B760M%20Pro%20RS.pdf"
+      },
+      {
+        "url": "https://download.asrock.com/Manual/B760M-Pro-RS.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "ASRock",
+    "model": "Z790 Pro RS",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.asrock.com/Manual/Z790%20Pro%20RS.pdf"
+      },
+      {
+        "url": "https://download.asrock.com/Manual/Z790-Pro-RS.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "ASRock",
+    "model": "B550 Phantom Gaming 4",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.asrock.com/Manual/B550%20Phantom%20Gaming%204.pdf"
+      },
+      {
+        "url": "https://download.asrock.com/Manual/B550-Phantom-Gaming-4.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "ASRock",
+    "model": "B450 Steel Legend",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.asrock.com/Manual/B450%20Steel%20Legend.pdf"
+      },
+      {
+        "url": "https://download.asrock.com/Manual/B450-Steel-Legend.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "ASRock",
+    "model": "X570 Steel Legend",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.asrock.com/Manual/X570%20Steel%20Legend.pdf"
+      },
+      {
+        "url": "https://download.asrock.com/Manual/X570-Steel-Legend.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "ASRock",
+    "model": "A620M-HDV/M.2+",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.asrock.com/Manual/A620M-HDVM.2%2B.pdf"
+      },
+      {
+        "url": "https://download.asrock.com/Manual/A620M%20HDVM.2%2B.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "ASRock",
+    "model": "B860 Steel Legend WiFi",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.asrock.com/Manual/B860%20Steel%20Legend%20WiFi.pdf"
+      },
+      {
+        "url": "https://download.asrock.com/Manual/B860-Steel-Legend-WiFi.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "ASRock",
+    "model": "Z890 Pro RS",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.asrock.com/Manual/Z890%20Pro%20RS.pdf"
+      },
+      {
+        "url": "https://download.asrock.com/Manual/Z890-Pro-RS.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "ASRock",
+    "model": "H510M-HDV",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.asrock.com/Manual/H510M-HDV.pdf"
+      },
+      {
+        "url": "https://download.asrock.com/Manual/H510M%20HDV.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "ASRock",
+    "model": "B460M Pro4",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.asrock.com/Manual/B460M%20Pro4.pdf"
+      },
+      {
+        "url": "https://download.asrock.com/Manual/B460M-Pro4.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "ASRock",
+    "model": "X870 Pro RS",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.asrock.com/Manual/X870%20Pro%20RS.pdf"
+      },
+      {
+        "url": "https://download.asrock.com/Manual/X870-Pro-RS.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "ASRock",
+    "model": "B650E Taichi",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.asrock.com/Manual/B650E%20Taichi.pdf"
+      },
+      {
+        "url": "https://download.asrock.com/Manual/B650E-Taichi.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "ASRock",
+    "model": "Z690 Phantom Gaming 4",
+    "budget": 45,
+    "kind": "files",
+    "tries": [
+      {
+        "url": "https://download.asrock.com/Manual/Z690%20Phantom%20Gaming%204.pdf"
+      },
+      {
+        "url": "https://download.asrock.com/Manual/Z690-Phantom-Gaming-4.pdf"
+      }
+    ]
+  },
+  {
+    "maker": "ASUS",
+    "model": "ROG STRIX B550-F GAMING",
+    "budget": 45,
+    "kind": "asus",
+    "tries": [],
+    "listUrl": "https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=ROG%20STRIX%20B550-F%20GAMING&pdhashedid=&systemCode=asus"
+  },
+  {
+    "maker": "ASUS",
+    "model": "TUF GAMING B650-PLUS WIFI",
+    "budget": 45,
+    "kind": "asus",
+    "tries": [],
+    "listUrl": "https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=TUF%20GAMING%20B650-PLUS%20WIFI&pdhashedid=&systemCode=asus"
+  },
+  {
+    "maker": "ASUS",
+    "model": "PRIME B550M-A",
+    "budget": 45,
+    "kind": "asus",
+    "tries": [],
+    "listUrl": "https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=PRIME%20B550M-A&pdhashedid=&systemCode=asus"
+  },
+  {
+    "maker": "ASUS",
+    "model": "ROG STRIX Z690-A GAMING WIFI D4",
+    "budget": 45,
+    "kind": "asus",
+    "tries": [],
+    "listUrl": "https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=ROG%20STRIX%20Z690-A%20GAMING%20WIFI%20D4&pdhashedid=&systemCode=asus"
+  },
+  {
+    "maker": "ASUS",
+    "model": "PRIME X670-P",
+    "budget": 45,
+    "kind": "asus",
+    "tries": [],
+    "listUrl": "https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=PRIME%20X670-P&pdhashedid=&systemCode=asus"
+  },
+  {
+    "maker": "ASUS",
+    "model": "TUF GAMING Z790-PLUS WIFI",
+    "budget": 45,
+    "kind": "asus",
+    "tries": [],
+    "listUrl": "https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=TUF%20GAMING%20Z790-PLUS%20WIFI&pdhashedid=&systemCode=asus"
+  },
+  {
+    "maker": "ASUS",
+    "model": "ROG STRIX X870E-E GAMING WIFI",
+    "budget": 45,
+    "kind": "asus",
+    "tries": [],
+    "listUrl": "https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=ROG%20STRIX%20X870E-E%20GAMING%20WIFI&pdhashedid=&systemCode=asus"
+  },
+  {
+    "maker": "ASUS",
+    "model": "PRIME B760M-A WIFI",
+    "budget": 45,
+    "kind": "asus",
+    "tries": [],
+    "listUrl": "https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=PRIME%20B760M-A%20WIFI&pdhashedid=&systemCode=asus"
+  },
+  {
+    "maker": "ASUS",
+    "model": "ROG STRIX B450-F GAMING",
+    "budget": 45,
+    "kind": "asus",
+    "tries": [],
+    "listUrl": "https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=ROG%20STRIX%20B450-F%20GAMING&pdhashedid=&systemCode=asus"
+  },
+  {
+    "maker": "ASUS",
+    "model": "PRIME Z390-A",
+    "budget": 45,
+    "kind": "asus",
+    "tries": [],
+    "listUrl": "https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=PRIME%20Z390-A&pdhashedid=&systemCode=asus"
+  },
+  {
+    "maker": "ASUS",
+    "model": "TUF GAMING X570-PLUS",
+    "budget": 45,
+    "kind": "asus",
+    "tries": [],
+    "listUrl": "https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=TUF%20GAMING%20X570-PLUS&pdhashedid=&systemCode=asus"
+  },
+  {
+    "maker": "ASUS",
+    "model": "PRIME H610M-E D4",
+    "budget": 45,
+    "kind": "asus",
+    "tries": [],
+    "listUrl": "https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=PRIME%20H610M-E%20D4&pdhashedid=&systemCode=asus"
+  },
+  {
+    "maker": "ASUS",
+    "model": "ROG CROSSHAIR X670E HERO",
+    "budget": 45,
+    "kind": "asus",
+    "tries": [],
+    "listUrl": "https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=ROG%20CROSSHAIR%20X670E%20HERO&pdhashedid=&systemCode=asus"
+  },
+  {
+    "maker": "ASUS",
+    "model": "PRIME B650-PLUS",
+    "budget": 45,
+    "kind": "asus",
+    "tries": [],
+    "listUrl": "https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=PRIME%20B650-PLUS&pdhashedid=&systemCode=asus"
+  },
+  {
+    "maker": "ASUS",
+    "model": "ROG STRIX B760-I GAMING WIFI",
+    "budget": 45,
+    "kind": "asus",
+    "tries": [],
+    "listUrl": "https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=ROG%20STRIX%20B760-I%20GAMING%20WIFI&pdhashedid=&systemCode=asus"
+  }
+]
