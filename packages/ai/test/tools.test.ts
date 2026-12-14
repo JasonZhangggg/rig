@@ -110,7 +110,8 @@ describe("recordings", () => {
 });
 
 describe("sources that open their place in Rig", () => {
-  const now = Date.now();
+  // 9 AM in New York, so the stretch 12 hours back is last night there whatever time the test runs.
+  const now = Date.UTC(2026, 11, 12, 14);
   const events = cleanEvents(demoEvents("tower", now));
   const change: Change = {
     id: "ch-1", machineId: "x", at: new Date(now - 36e5).toISOString(), title: "Turn on Game Mode", by: "rig", status: "applied", why: "", diff: [], result: "", tier: 1,
@@ -123,7 +124,7 @@ describe("sources that open their place in Rig", () => {
     const t = await chatSetup([
       { tool: { name: "cite", input: { readings: [{ from: iso(from), to: iso(to), part: "fans", at: iso(from + 60_000) }], events: ["e1"], changes: ["ch-1"] } } },
       { text: "Your fans ramped up while the card was hot." },
-    ], { events, changes: [change] });
+    ], { events, changes: [change], deps: { now: () => new Date(now) } });
     const got = await t.web(ask("Why were my fans loud last night?"), { tz: "America/New_York" });
     const block = JSON.stringify(t.seen[0].system);
     expect(block).toContain('\\"ref\\":\\"e1\\"');
@@ -137,7 +138,7 @@ describe("sources that open their place in Rig", () => {
       { kind: "event", t: events[0].t, source: events[0].source, id: events[0].id },
       { kind: "change", id: "ch-1" },
     ]);
-    expect(sources[0].label).toMatch(new RegExp(`^${t.pc.view.name}'s readings, \\d+:\\d\\d( [AP]M)? to \\d+:\\d\\d [AP]M( yesterday)?$`));
+    expect(sources[0].label).toBe(`${t.pc.view.name}'s readings, 9:00 to 9:15 PM yesterday`);
     expect(sources[1].label).toContain(eventTitle(events[0]));
     expect(sources[2].label).toBe("Change: Turn on Game Mode");
   });
