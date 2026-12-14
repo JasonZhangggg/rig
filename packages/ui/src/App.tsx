@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import type { Account, RigClient } from "@rig/core";
+import { drawnCooler, type Account, type RigClient } from "@rig/core";
 import { AppProvider, useApp, useAppearance, useMachineWord, useUI, type AppHost } from "./state";
 import { applyAppearance } from "./appearance";
 import { getStage } from "./components/Stage";
@@ -181,7 +181,9 @@ function SceneFeed() {
   const themeKey = JSON.stringify(sceneThemeFor(look));
   const theme = useMemo(() => JSON.parse(themeKey) as SceneTheme, [themeKey]);
   const built = useRef(theme);
-  const shape = `${pc.id}|${pc.kind}|${Object.keys(pc.parts ?? {}).join()}`;
+  // The cooler drawn is part of the shape: Rig's guess arrives with the readings, and the person's choice under Customize changes it.
+  const cooler = pc.kind === "laptop" ? undefined : drawnCooler(pc);
+  const shape = `${pc.id}|${pc.kind}|${Object.keys(pc.parts ?? {}).join()}|${cooler ? `${cooler.source}:${cooler.kind}:${cooler.model}:${cooler.radiator ?? ""}` : ""}`;
   useEffect(() => { built.current = theme; scene.setPC(pc, theme); }, [shape]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (built.current !== theme) { built.current = theme; scene.setTheme(theme); } }, [theme, scene]);
   useEffect(() => { scene.update(pc); }, [pc, scene]);
