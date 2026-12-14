@@ -1,0 +1,20 @@
+// Pictures for review of the settings, drives and cooler PR. Not part of the app.
+import { chromium } from "playwright";
+const [, , origin, prefix, scheme = "dark"] = process.argv;
+const out = process.env.OUT ?? "shots";
+const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: scheme });
+const p = await ctx.newPage();
+p.on("pageerror", (e) => console.log("pageerror", e.message));
+const shot = async (name, opts = {}) => { await p.screenshot({ path: `${out}/${prefix}-${name}.png`, ...opts }); console.log("shot", prefix, name); };
+const step = async (name, f) => { try { await f(); } catch (e) { console.log("step failed", name, e.message); } };
+await p.addInitScript((theme) => { try { localStorage.setItem("rig.appearance.v1", JSON.stringify({ theme })); } catch {} }, scheme);
+const app = `${origin}/app/?demo`;
+const go = async (hash, wait = 5000) => { await p.goto(`${app}${hash}`); await p.waitForTimeout(wait); if (await p.locator(".ai-scrim").count()) { await p.keyboard.press("Escape"); await p.waitForTimeout(400); } };
+await step("drives", async () => { await go("#pc/drives", 7000); await shot("01-drives"); await shot("02-drives-full", { fullPage: true }); });
+await step("drive hover", async () => { const box = p.locator(".sm-drive, [class*='drive-box'], .drive").first(); await box.hover(); await p.waitForTimeout(1500); await shot("03-drive-hover"); });
+await step("pc", async () => { await go("#pc", 7000); await shot("04-pc-cooler-note"); });
+await step("customize", async () => { await p.getByRole("button", { name: "Customize" }).click(); await p.waitForTimeout(800); await shot("05-customize-cooler"); });
+await step("settings loading", async () => { await go("#overview", 4000); await p.evaluate(() => { location.hash = "windows"; }); await p.waitForTimeout(120); await shot("06-settings-reading"); await p.waitForTimeout(3000); await shot("07-settings-read"); });
+await ctx.close();
+await b.close();
