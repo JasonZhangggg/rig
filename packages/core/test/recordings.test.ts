@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  LocalClient, MAX_SAMPLES, MemoryStore, Recorder, checkRequest, classifyEvent, cleanEvents, cleanRecording, describeRecording, intervalFor, newRecording, summarise,
+  LocalClient, MAX_SAMPLES, MemoryStore, Recorder, checkRequest, classifyEvent, cleanEvents, eventTitle, cleanRecording, describeRecording, intervalFor, newRecording, summarise,
   type PCEvent, type RawEvent, type Recording, type RecordingRequest, type RecordingSample,
 } from "../src";
 import { logTitle, recorded, type RecordingInfo, type RigAi } from "../src";
@@ -29,6 +29,10 @@ describe("Windows events", () => {
     expect(kind("Microsoft-Windows-WHEA-Logger", 18)).toBe("hardware");
     expect(kind("disk", 7)).toBe("disk");
     expect(kind("Ntfs", 55)).toBe("disk");
+    // Restore points running out of their space is no drive fault.
+    expect(kind("volsnap", 36)).toBe("other");
+    const [vss] = cleanEvents([{ t: T0, log: "System", source: "volsnap", id: 36, level: "error", message: "The shadow copies of volume C: were aborted because the shadow copy storage could not grow due to a user imposed limit." }]);
+    expect(eventTitle(vss)).toBe("Restore point space ran out");
     expect(kind("Service Control Manager", 7031)).toBe("other");
     for (const [source, id] of [["Microsoft-Windows-UserPnp", 20001], ["Microsoft-Windows-UserPnp", 20003], ["Microsoft-Windows-WindowsUpdateClient", 19], ["Microsoft-Windows-WindowsUpdateClient", 20],
       ["Service Control Manager", 7045], ["MsiInstaller", 1033], ["MsiInstaller", 1034]] as const) expect(kind(source, id), `${source} ${id}`).toBe("change");
