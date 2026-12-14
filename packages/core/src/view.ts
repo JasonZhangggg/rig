@@ -14,7 +14,8 @@ import { batteryView, type PowerNow } from "./battery";
 import type { ChargeRead } from "./chargeLimit";
 import { isSetting, sensorName } from "./sensors";
 import { solderedMemory } from "./shop";
-import { coolerSeen, type Picks } from "./build";
+import { type Picks } from "./build";
+import { guessCooler } from "./coolerGuess";
 import { cpuFanOf, dutyOf, fanSeen } from "./fanRole";
 import { bootSummary, cleanBoots } from "./boot";
 import { graphicsWord, machineWord } from "./machineWord";
@@ -119,8 +120,8 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const cpuClock = maxOf(snap, (s) => s.hw === "cpu" && s.type === "clock" && /core/i.test(s.name));
   // Only a fan its name calls the processor's: a board's first input is often a case fan or a pump.
   const cpuFan = cpuFanOf(snap);
-  // A laptop's fans can report as a "cooler" too; only a desktop's processor cooler is drawn.
-  const cooler = laptop ? undefined : coolerSeen(snap?.sensors);
+  // A laptop's fans can report as a "cooler" too; only a desktop's processor cooler is drawn, liquid or air as guessCooler reads it.
+  const cooler = laptop ? undefined : guessCooler({ sensors: snap?.sensors });
   parts.cpu = {
     name: inv.cpu.name, type: laptop ? "Processor" : "Processor and cooler", modelSource: "generic",
     temp: round(ct?.value), tempMax: ct ? round(Math.max(dayMax[ct.id] ?? 0, ct.value ?? 0)) : undefined, limit: cpuLim,
@@ -216,7 +217,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
         ...(sys ? [["Free", `${Math.round(sys.freeGb)} GB on ${sys.letter}`] as [string, string]] : []),
         // The part is the main drive, so the rest each get a line here; the Drives tab has each one in full.
         ...(others.length ? [["Drives in this PC", `${others.length + 1}`] as [string, string]] : []),
-        ...others.map((d, i) => [`Drive ${i + 2}`, `${driveName(d)}, ${sizeText(d.sizeGb)} ${mediaText[d.media].replace(/^Hard drive$|^Drive$/, (m) => m.toLowerCase())}${d.external ? " on USB" : ""}${lettersOn(inv, d)}`] as [string, string]),
+        ...others.map((d, i) => [`Drive ${i + 2}`, `${driveName(d, { size: false })}, ${sizeText(d.sizeGb)} ${mediaText[d.media].replace(/^Hard drive$|^Drive$/, (m) => m.toLowerCase())}${d.external ? " on USB" : ""}${lettersOn(inv, d)}`] as [string, string]),
       ],
       manual: [],
     };
@@ -321,7 +322,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     board: laptop ? undefined : {
       memory: m.modules.map((x) => ({ slot: x.slot, gb: gb(x.capacityMb), mts: x.speedMhz, maker: memoryMaker(x), partNumber: partNumberOf(x.partNumber) })),
       memorySlots: m.slotsTotal,
-      drives: inv.disks.map((d) => ({ model: driveName(d), media: d.media, sizeGb: Math.round(d.sizeGb), ...(d === disk ? { system: true } : {}), ...(d.external ? { external: true } : {}) })),
+      drives: inv.disks.map((d) => ({ model: driveName(d, { size: false }), media: d.media, sizeGb: Math.round(d.sizeGb), ...(d === disk ? { system: true } : {}), ...(d.external ? { external: true } : {}) })),
       gpu: inv.gpus.find((g) => !g.integrated)?.name,
       ...(inv.gpus.find((g) => !g.integrated)?.link ? { gpuLink: inv.gpus.find((g) => !g.integrated)!.link } : {}),
       fans: (snap?.sensors ?? []).filter((x) => x.hw === "board" && x.type === "fan").map((x) => ({ id: x.id, name: x.name })),

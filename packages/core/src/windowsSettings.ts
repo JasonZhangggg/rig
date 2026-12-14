@@ -1,5 +1,5 @@
 // The Windows settings page: every one of Rig's recipes, grouped, with what each is set to now. The page only shows;
-// a change goes through the same card the chat shows. One read-only script reads every value at once.
+// a change goes through the same card the chat shows. A few read-only scripts read every value, one after another.
 
 import { CLEAR_TEMP_WORDS, type Command, type HelperStep } from "./change";
 import type { Change } from "./client";
@@ -55,28 +55,69 @@ export function settingsReadScripts(recipes: Recipe[] = SETTING_RECIPES, apps: S
 }
 
 /**
- * What each setting is now, by recipe id, from what the script printed: each place's value, or null where it isn't set.
+ * What each setting is now, by recipe id, from what the scripts printed: each place's value, or null where it isn't set.
  * A Store app is under `app:` and its package name, with its version, or null when it isn't installed.
+ * A setting that wasn't read is missing, so the page never takes a read that didn't finish for "not set".
  */
 export type SettingsRead = Map<string, (string | null)[]>;
 
-export function parseSettingsRead(printed: string | string[], recipes: Recipe[] = SETTING_RECIPES, apps: StoreApp[] = STORE_APPS): SettingsRead {
+/** What the helper prints in place of a read that ran out of time (Commands.cs). */
+const TIMED_OUT = /^The read didn't finish in \d+ seconds/;
+const VALUE_LINE = /^(a?)(\d+)=(.*)$/;
+
+/**
+ * Whether a script's output can be trusted as its whole answer: it didn't run out of time, and it isn't only an error.
+ * A script whose values are all unset prints nothing, which is a full answer.
+ */
+export function settingsPartRead(printed: string | null | undefined): boolean {
+  if (printed == null || TIMED_OUT.test(printed.trim())) return false;
+  const lines = printed.split(/\r?\n/).filter((l) => l.trim());
+  return lines.length === 0 || lines.some((l) => VALUE_LINE.test(l));
+}
+
+/** The numbered places and apps one read script answers for. */
+function answersFor(script: string): { places: number[]; apps: number[] } {
+  const places: number[] = [], apps: number[] = [];
+  for (const m of script.matchAll(/'(a?)(\d+)='/g)) (m[1] ? apps : places).push(Number(m[2]));
+  return { places, apps };
+}
+
+/**
+ * `printed` is either one text that answers for everything, or one entry per script from `settingsReadScripts`, in
+ * order, with null for a script that hasn't run. A script that didn't run, ran out of time or printed only an error
+ * leaves its settings out.
+ */
+export function parseSettingsRead(printed: string | (string | null)[], recipes: Recipe[] = SETTING_RECIPES, apps: StoreApp[] = STORE_APPS): SettingsRead {
   const got = new Map<number, string>(), gotApp = new Map<number, string>();
-  for (const line of [printed].flat().join("\n").split(/\r?\n/)) {
-    const m = /^(a?)(\d+)=(.*)$/.exec(line);
+  const unread = new Set<number>(), unreadApp = new Set<number>();
+  const parts = typeof printed === "string" ? [printed] : printed;
+  if (typeof printed !== "string") {
+    settingsReadScripts(recipes, apps).forEach((script, i) => {
+      if (settingsPartRead(parts[i])) return;
+      const a = answersFor(script);
+      a.places.forEach((n) => unread.add(n));
+      a.apps.forEach((n) => unreadApp.add(n));
+    });
+  }
+  for (const line of parts.filter((x): x is string => x != null).join("\n").split(/\r?\n/)) {
+    const m = VALUE_LINE.exec(line);
     const into = m?.[1] ? gotApp : got;
     if (m && !into.has(Number(m[2]))) into.set(Number(m[2]), m[3]);
   }
   const out: SettingsRead = new Map();
-  apps.forEach((a, i) => out.set(`app:${a.package}`, [gotApp.get(i) ?? null]));
+  apps.forEach((a, i) => { if (!unreadApp.has(i)) out.set(`app:${a.package}`, [gotApp.get(i) ?? null]); });
   let n = 0;
   for (const r of recipes) {
-    out.set(r.id, placesOf(r).map((p) => {
+    const first = n;
+    const values = placesOf(r).map((p) => {
       const v = got.get(n++);
       if (v === undefined) return null;
       // Windows PowerShell reads a dword as a signed number.
       return p.kind === "registry" && p.type === "dword" && /^-\d+$/.test(v) ? String(Number(v) + 2 ** 32) : v;
-    }));
+    });
+    let whole = true;
+    for (let i = first; i < n; i++) if (unread.has(i)) whole = false;
+    if (whole) out.set(r.id, values);
   }
   return out;
 }
@@ -167,7 +208,7 @@ export interface StoreAppRow {
 export function storeAppRows(read: SettingsRead | null, search = ""): StoreAppRow[] {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   return STORE_APPS.filter((a) => words.every((w) => `${a.title} ${a.does} store apps remove uninstall`.toLowerCase().includes(w)))
-    .map((app) => ({ app, installed: read ? read.get(`app:${app.package}`)?.[0] ?? null : undefined }));
+    .map((app) => ({ app, installed: read?.has(`app:${app.package}`) ? read.get(`app:${app.package}`)![0] : undefined }));
 }
 
 /** The step that removes a Store app: the app shorthand's Store uninstall, the same one the chat proposes. */

@@ -17,14 +17,23 @@ export function valueWords(r: Recipe, value: string | number): string {
   return r.labels?.[value] ?? cap(value);
 }
 
-function nowWords(r: Recipe, now: SettingNow, reading: boolean, word: string): string {
+function nowWords(r: Recipe, now: Exclude<SettingNow, { kind: "unread" }>, word: string): string {
   switch (now.kind) {
-    case "unread": return reading ? "Reading…" : "Not read";
     case "value": return valueWords(r, now.value);
     case "windows": return r.windows ? `${valueWords(r, r.windows)}, as Windows comes` : "As Windows comes";
     case "other": return "Set another way";
     case "absent": return `Not on this ${word}`;
   }
+}
+
+/**
+ * The figure for a value not read yet: a faint bar while the read goes on, a quiet "Not read" once it's over. Neither has
+ * the "now" under it, since there's no value to be now.
+ */
+function Unread({ reading }: { reading: boolean }) {
+  return reading
+    ? <span className="row-fig row-wait"><span className="sr-only">Reading</span></span>
+    : <span className="row-fig row-quiet">Not read</span>;
 }
 
 /** The values a person can pick, each with Rig's sentence for it. A number setting offers a few. */
@@ -61,7 +70,7 @@ export function WindowsSettings() {
     if (!canSet) return;
     setReading(true);
     setFailed(null);
-    try { setRead(await client.readSettings!(pc.id)); } catch (e) { setFailed(e instanceof Error ? e.message : String(e)); } finally { setReading(false); }
+    try { setRead(await client.readSettings!(pc.id, setRead)); } catch (e) { setFailed(e instanceof Error ? e.message : String(e)); } finally { setReading(false); }
   }, [canSet, client, pc.id]);
   useEffect(() => { void readAll(); }, [readAll]);
 
@@ -90,6 +99,9 @@ export function WindowsSettings() {
         </div>
         {!here && <p className="callout">Open Rig on {pc.name} to see what each one is set to and change it. You can also ask Rig to change any of them.</p>}
         {failed && <p className="callout warn" role="status">Rig couldn't read the settings, so it doesn't show what they are now. {failed}</p>}
+        {!failed && !reading && read && (groups.some((g) => g.rows.some((r) => r.now.kind === "unread")) || apps.some((a) => a.installed === undefined)) && (
+          <p className="callout" role="status">Rig couldn't read some of these just now, so they say Not read. Read again to try once more.</p>
+        )}
         {sets.length > 0 && (
           <section className="card tn-card" aria-labelledby="ws-sets">
             <div className="card-head"><h2 id="ws-sets">A few at once</h2></div>
@@ -173,7 +185,7 @@ function SettingLine({ row, reading, word, canSet, open, onOpen }: { row: Settin
   ) : undefined;
   return (
     <Row name={r.title} title={r.title} tag={tag} meta={cap(r.when)}
-      figure={<RowFigure value={nowWords(r, row.now, reading, word)} word="now" look={row.now.kind === "other"} />}
+      figure={row.now.kind === "unread" ? <Unread reading={reading} /> : <RowFigure value={nowWords(r, row.now, word)} word="now" look={row.now.kind === "other"} />}
       details={details}
       action={canSet && <button className="btn sm" type="button" aria-expanded={open} aria-label={`Change: ${r.title}`} onClick={onOpen}>{open ? "Close" : "Change"}</button>} />
   );
@@ -198,10 +210,9 @@ function SetLine({ row, read, canSet, word, open, undoable, onOpen, onUndo }: { 
 
 function StoreAppLine({ row, reading, canSet, open, onOpen }: { row: StoreAppRow; reading: boolean; canSet: boolean; open: boolean; onOpen: () => void }) {
   const a = row.app;
-  const now = row.installed === undefined ? (reading ? "Reading…" : "Not read") : row.installed === null ? "Not installed" : "Installed";
   return (
     <Row name={a.title} title={a.title} meta={cap(a.does)}
-      figure={<RowFigure value={now} word="now" />}
+      figure={row.installed === undefined ? <Unread reading={reading} /> : <RowFigure value={row.installed === null ? "Not installed" : "Installed"} word="now" />}
       action={canSet && !!row.installed && <button className="btn sm" type="button" aria-expanded={open} aria-label={`Remove: ${a.title}`} onClick={onOpen}>{open ? "Close" : "Remove"}</button>} />
   );
 }

@@ -1,13 +1,19 @@
-import { useId, useState } from "react";
-import { moveOne, roomFor, roomWords, type DriveMap } from "@rig/core";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { drivesNow, moveOne, roomFor, roomWords, type DriveMap, type DriveNow } from "@rig/core";
 import { Row, RowFigure, Rows } from "../../components/Rows";
+import { getStage } from "../../components/Stage";
+import { heatLevel } from "../../heat";
+import { useBoardShape } from "../board/boardStage";
 import { useApp, useAppSelector, useMachineWord, useTemp } from "../../state";
 import { ago } from "../games/words";
 import { useMarks } from "../../components/Tip";
 import { Facts, Lede, numbered } from "../../components/Lede";
 
 const size = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb).toLocaleString()} GB`);
-const mediaName: Record<DriveMap["media"], string> = { nvme: "NVMe SSD", ssd: "SATA SSD", hdd: "Hard drive", unknown: "Drive" };
+/** How each kind of drive connects, which says where to look for it in the PC. */
+const kindName: Record<DriveMap["media"], string> = { nvme: "M.2 NVMe SSD", ssd: "SATA SSD", hdd: "SATA hard drive", unknown: "Drive" };
+/** A name that already ends in its size ("Crucial MX500 500 GB") doesn't need the size again under it. */
+const SIZED = /\d\s?(GB|TB)$/i;
 /** Past this share used, the used part of a drive's bar needs a look. */
 const FULL = 0.9;
 /** Each share of a drive a step of graphite, darkest first; past the fifth they share the last. */
@@ -37,21 +43,36 @@ export function drivesLine(drives: DriveMap[]) {
 }
 
 /**
- * The drives as one ruled list, a drive to a line: how much room it has in games as a sentence, one bar of used and
- * free under it with its two biggest shares named, its used, free and life as a quiet list under it, and the rest behind What's on it. The page puts what's safe to clear under it. Folder sizes come from a scan the helper runs in the background and
- * keeps for a day, so this never waits on the disk.
+ * The drives, each in its own box with its name over it: how it connects and where it sits, its letters and size, its
+ * temperature and link, then how much room it has in games as a sentence, one bar of used and free with its two biggest
+ * shares named, and the rest behind What's on it. Pointing at a drive's box, or pressing it, lights that drive up in the
+ * 3D view beside the list. Folder sizes come from a scan the helper runs in the background and keeps for a day, so this
+ * never waits on the disk.
  */
-export function DriveList({ opened, onToggle }: { opened?: ReadonlySet<number>; onToggle?: (i: number) => void } = {}) {
+export function DriveList() {
   const drives = useAppSelector((c) => c.pc.drives, Object.is);
   const noAdmin = useAppSelector((c) => !!c.pc.issues?.some((i) => i.id === "needs-admin"));
+  const board = useBoardShape();
+  const now = useMemo(() => new Map(drivesNow(drives ?? [], board).map((d) => [d.index, d])), [drives, board]);
   const [own, setOwn] = useState<ReadonlySet<number>>(new Set());
-  const open = opened ?? own;
-  const toggle = onToggle ?? ((i: number) => setOwn((s) => { const n = new Set(s); if (!n.delete(i)) n.add(i); return n; }));
+  const [pointed, setPointed] = useState<number | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  const lit = pointed ?? picked;
+  useEffect(() => { getStage().scene.markDrive(lit); }, [lit]);
+  useEffect(() => () => getStage().scene.markDrive(null), []);
+  const toggle = (i: number) => setOwn((s) => { const n = new Set(s); if (!n.delete(i)) n.add(i); return n; });
   if (!drives?.length) return null;
+  const guessed = [...now.values()].some((d) => d.slotGuessed);
   return (
-    <ul className="sm-drives" aria-label="Drives">
-      {drives.map((d, i) => <Drive key={`${d.model}-${i}`} id={`sm-drive-${i}`} d={d} all={drives} noAdmin={noAdmin} first={i === 0} open={open.has(i)} onToggle={() => toggle(i)} />)}
-    </ul>
+    <>
+      <ul className="sm-drives" aria-label="Drives">
+        {drives.map((d, i) => (
+          <Drive key={`${d.model}-${i}`} id={`sm-drive-${i}`} d={d} now={now.get(i)} all={drives} noAdmin={noAdmin} first={i === 0} open={own.has(i)} onToggle={() => toggle(i)}
+            lit={lit === i} onPoint={(on) => setPointed(on ? i : null)} onPick={() => setPicked(i)} />
+        ))}
+      </ul>
+      {guessed && <p className="bu-note sm-guess">Windows doesn't say which M.2 slot a drive is in, so Rig shows the order boards fill them in.</p>}
+    </>
   );
 }
 
@@ -73,7 +94,12 @@ function Measured() {
   );
 }
 
-function Drive({ id, d, all, noAdmin, first, open, onToggle }: { id: string; d: DriveMap; all: DriveMap[]; noAdmin: boolean; first: boolean; open: boolean; onToggle: () => void }) {
+type DriveProps = {
+  id: string; d: DriveMap; now?: DriveNow; all: DriveMap[]; noAdmin: boolean; first: boolean; open: boolean; onToggle: () => void;
+  lit: boolean; onPoint: (on: boolean) => void; onPick: () => void;
+};
+
+function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, onPick }: DriveProps) {
   const temp = useTemp();
   const more = useId();
   const total = totalOf(d);
@@ -91,16 +117,29 @@ function Drive({ id, d, all, noAdmin, first, open, onToggle }: { id: string; d: 
   // The bar's shares and its free space, one Tab stop; the card opens under the bar, clear of the drive's name above it.
   const parts = [...shares.map((f) => ({ label: f.label, gb: f.gb })), ...(free > 0 ? [{ label: "Free", gb: free }] : [])];
   const m = useMarks({ n: parts.length, side: "below", tip: (k) => ({ title: parts[k].label, rows: [{ name: "Size", value: size(parts[k].gb) }, { name: "Share", value: share(parts[k].gb) }] }) });
+  const name = useId();
+  // How it connects and where it sits, then its letters and its size when the name doesn't say it.
+  const where = d.external ? `USB ${d.media === "hdd" ? "hard drive" : d.media === "unknown" ? "drive" : "SSD"}` : now?.slot === "Drive bay" ? `${kindName[d.media]}, in the drive bay`
+    : now?.slot && !/slot/i.test(now.slot) ? `${kindName[d.media]}, slot ${now.slot}` : kindName[d.media];
+  const warm = now?.temp != null && heatLevel(now.temp, now.limit) >= 0.5;
+  const checks = [
+    ...(warm ? [`It's at ${temp(now!.temp)}. ${d.media === "hdd" ? `Hard drives wear faster past ${temp(now!.limit)}` : `It slows itself down near ${temp(now!.limit)}`}, so more air over it helps.`] : []),
+    ...(now?.link?.slow ? [now.link.slow.why] : []),
+  ];
   return (
-    <li id={id} className="sm-drive">
+    <li id={id} className={`sm-drive${lit ? " is-lit" : ""}`} aria-labelledby={name}
+      onPointerEnter={() => onPoint(true)} onPointerLeave={() => onPoint(false)}
+      onFocus={() => onPoint(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onPoint(false); }} onClick={onPick}>
       <div className="sm-main">
       <div className="sm-title">
         <div>
-          <h3>{d.model}</h3>
-          <p className="sm-cap">{[d.volumes.join(", "), mediaName[d.media], d.external ? "USB" : null, d.sizeGb ? size(d.sizeGb) : null].filter(Boolean).join(", ")}</p>
+          <h3 id={name}>{d.model}</h3>
+          <p className="sm-cap">{[where, d.volumes.join(", "), d.sizeGb && !SIZED.test(d.model) ? size(d.sizeGb) : null].filter(Boolean).join(" · ")}</p>
+          {now && <LiveLine now={now} warm={warm} temp={temp} />}
         </div>
         <span className={`sm-health-word is-${d.health.sev}`}>{d.health.text}</span>
       </div>
+      {checks.length > 0 && <ul className="bu-checks sm-checks">{checks.map((c) => <li key={c}>{c}</li>)}</ul>}
 
       <Lede size="section" className="sm-room">{words ? numbered(words.headline, { bare: true, tone: full && "look" }) : d.scanning ? "Measuring…" : numbered(`${size(free)} free`)}</Lede>
 
@@ -180,4 +219,20 @@ function Drive({ id, d, all, noAdmin, first, open, onToggle }: { id: string; d: 
       ]} />
     </li>
   );
+}
+
+/** Its temperature and the link an NVMe drive runs on, in one quiet line: "41°C, PCIe 4.0 x4". */
+function LiveLine({ now, warm, temp }: { now: DriveNow; warm: boolean; temp: ReturnType<typeof useTemp> }) {
+  const parts: ReactNode[] = [];
+  if (now.temp != null) parts.push(warm ? <b key="t" className="num">{temp(now.temp)}</b> : temp(now.temp));
+  if (now.link) {
+    const s = now.link.slow;
+    if (!s) parts.push(now.link.text);
+    else {
+      const [before, after] = now.link.text.split(s.now);
+      parts.push(<span key="k">{before}<b>{s.now}</b> of {s.best}{after}</span>);
+    }
+  }
+  if (!parts.length) return null;
+  return <p className={`sm-live${warm || now.link?.slow ? " is-slow" : ""}`}>{parts.map((p, i) => <span key={i}>{i ? ", " : ""}{p}</span>)}</p>;
 }

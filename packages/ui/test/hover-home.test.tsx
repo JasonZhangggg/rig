@@ -106,7 +106,7 @@ describe("hover cards on Home", () => {
   });
 
   it("says what wore a drive from its life left bar", async () => {
-    expect(await hover([{ kind: "drives", style: "meters" }], ".f-rows-meter", (els) => els[0])).toMatch(/^Samsung SSD 990 PRO 2TBWritten so far[\d.]+ TB$/);
+    expect(await hover([{ kind: "drives", style: "meters" }], ".f-rows-meter", (els) => els[0])).toMatch(/^Samsung 990 PRO 2 TBWritten so far[\d.]+ TB$/);
   });
 
   it("says when a running log started and when it ends", async () => {

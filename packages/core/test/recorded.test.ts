@@ -61,7 +61,7 @@ describe("recorded, drives", () => {
     const r = recorded({ sensors: [ref("/nvme/0/temperature/0", "0X331111900329A0SEA000050000001T00025000"), ref("/ssd/1/temperature/0", "CT500MX500SSD1")], samples: [{ t: 1, all: [42, 34] }] });
     const storage = r.parts.find((p) => p.id === "ssd")!;
     expect(storage.name).toBe("Storage");
-    expect(storage.sensors.map((i) => r.sensors[i].name)).toEqual(["Drive Temperature", "CT500MX500SSD1 Temperature"]);
+    expect(storage.sensors.map((i) => r.sensors[i].name)).toEqual(["Drive Temperature", "Crucial MX500 500 GB Temperature"]);
     expect(r.points[0].v[storage.lead]).toBe(42);
   });
 });

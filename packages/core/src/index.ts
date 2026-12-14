@@ -65,6 +65,7 @@ export * from "./manualText";
 export * from "./sensors";
 export * from "./changes";
 export * from "./build";
+export * from "./coolerGuess";
 export * from "./typicalParts";
 export * from "./boardLayout";
 export * from "./manualFacts";

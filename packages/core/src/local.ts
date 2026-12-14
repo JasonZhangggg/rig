@@ -13,7 +13,7 @@ import { chargeReadable, chargeReadOf, type ChargeRead } from "./chargeLimit";
 import { openRevert, protectionRow, revertResult, type OpenRevert } from "./protection";
 import { appliedHelperStep, canonicalStep, cardTier, changeOf, checkStep, runRows, stepHash, stepsTitle, type Allowed, type AppliedStep, type ApplyReply, type FixStep, type FixUndo, type HelperStep, type PreviewReply, type Step, type StepLink, type StoredChange, type UndoReply } from "./change";
 import { checkScript, ruleWords, rulesVersion } from "./check";
-import { parseSettingsRead, settingsReadScripts, type SettingsRead } from "./windowsSettings";
+import { parseSettingsRead, settingsPartRead, settingsReadScripts, type SettingsRead } from "./windowsSettings";
 import { emptyAlertState, stepAlerts, USUAL, withAlerts, type AlertState } from "./alerts";
 import { ApiError, SYNC_SEND_ALL, type BoardLayoutReply, type MachineSync, type ReadLayoutRequest, type SyncReply } from "./api";
 import type { CloudClient } from "./cloud";
@@ -43,6 +43,9 @@ import { withDriveFacts } from "./smart";
 import { buildPC, type DayMax, type Identity } from "./view";
 import { SLOW_LOUD_APPS } from "./slowLoud";
 import { kvChats, type ChatStore } from "./chats";
+
+/** How long one part of the settings read may take before the page stops waiting for the rest: the helper gives a read 20 seconds. */
+const SETTINGS_PART_MS = 60_000;
 
 /** The elevated Windows helper (or a stand-in), one call at a time. */
 export interface HelperLink {
@@ -1024,17 +1027,35 @@ export class LocalClient implements RigClient {
     return this.stepLink()("step.undo", force ? { id: undoId, force: true } : { id: undoId });
   }
 
-  /** Every setting on the Windows settings page, read by the helper with Rig's own read-only scripts, each checked again here first. */
-  async readSettings(id: string): Promise<SettingsRead> {
+  /**
+   * Every setting on the Windows settings page, read by the helper with Rig's own read-only scripts, each checked again
+   * here first. The scripts run one after another, and `onPart` gets what's read so far after each, so the page fills in
+   * as it goes. A part that runs out of time or prints only an error leaves its settings unread, and is logged.
+   */
+  async readSettings(id: string, onPart?: (read: SettingsRead) => void): Promise<SettingsRead> {
     await this.local(id);
     const helper = this.stepLink();
-    const printed: string[] = [];
-    for (const script of settingsReadScripts()) {
+    const scripts = settingsReadScripts();
+    const printed: (string | null)[] = scripts.map(() => null);
+    for (const [i, script] of scripts.entries()) {
       const mine = checkScript(script, "read");
       if (mine.status === "refused") throw new Error(mine.refused);
-      const reply = await helper("command.read", { script });
+      const started = this.o.now();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<"late">((done) => { timer = setTimeout(() => done("late"), SETTINGS_PART_MS); });
+      const reply = await Promise.race([helper("command.read", { script }), late]).finally(() => clearTimeout(timer));
+      const part = `settings: part ${i + 1} of ${scripts.length}`;
+      if (reply === "late") {
+        // The helper answers one call at a time, so the rest would only wait behind this one.
+        this.o.log("warn", `${part} got no answer in ${SETTINGS_PART_MS / 1000} seconds; the rest stay unread`);
+        break;
+      }
       if ("verdict" in reply) throw new Error(reply.verdict.refused);
-      printed.push(reply.printed);
+      printed[i] = reply.printed;
+      const took = this.o.now() - started;
+      if (!settingsPartRead(reply.printed)) this.o.log("warn", `${part} wasn't read after ${took} ms: ${reply.printed.trim().slice(0, 300)}`);
+      else if (took > 5000) this.o.log("info", `${part} took ${took} ms`);
+      onPart?.(parseSettingsRead(printed));
     }
     return parseSettingsRead(printed);
   }

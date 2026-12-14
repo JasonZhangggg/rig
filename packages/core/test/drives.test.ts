@@ -11,8 +11,8 @@ describe("the storage map", () => {
   it("puts each volume on its own drive, Windows' drive first", () => {
     const maps = driveMaps({ disks: [hdd(), nvme()], volumes: [vol("D:", 3726, 1914, 1, "Games"), vol("C:", 1862, 726, 0, "Windows")] }, null);
     expect(maps.map((m) => [m.model, m.volumes, m.system])).toEqual([
-      ["Samsung SSD 990 PRO 2TB", ["C: Windows"], true],
-      ["ST4000DM004", ["D: Games"], false],
+      ["Samsung 990 PRO 2 TB", ["C: Windows"], true],
+      ["Seagate BarraCuda 4 TB", ["D: Games"], false],
     ]);
     expect(maps[1]).toMatchObject({ usedGb: 1812, freeGb: 1914 });
   });
@@ -64,7 +64,7 @@ describe("the storage map", () => {
 
   it("keeps volumes it can't place on a drive apart, and says so", () => {
     const maps = driveMaps({ disks: [nvme({ number: undefined }), hdd({ number: undefined })], volumes: [vol("C:", 1000, 400)] }, null);
-    expect(maps.map((m) => m.model)).toEqual(["Other drives", "Samsung SSD 990 PRO 2TB", "ST4000DM004"]);
+    expect(maps.map((m) => m.model)).toEqual(["Other drives", "Samsung 990 PRO 2 TB", "Seagate BarraCuda 4 TB"]);
     expect(maps[0].unknown).toEqual(["Which drive these volumes are on"]);
     expect(maps[1].fills).toEqual([]);
   });
@@ -90,7 +90,7 @@ describe("the storage map", () => {
   it("rides on the PC view, so the website shows the same map", () => {
     const s = scan([{ letter: "C:", fills: [{ kind: "games", gb: 200 }] }]);
     const pc = buildPC(fixtures.atlas.inv, null, null, {}, {}, { scan: s });
-    expect(pc.drives?.map((d) => d.model)).toEqual(["Samsung SSD 990 PRO 2TB", "ST4000DM004-2U9104"]);
+    expect(pc.drives?.map((d) => d.model)).toEqual(["Samsung 990 PRO 2 TB", "Seagate BarraCuda 4 TB"]);
     expect(pc.drives?.[0].fills.map((f) => f.label)).toEqual(["Games", "Other", "Free"]);
     // D: wasn't in that scan, so it shows used and free.
     expect(pc.drives?.[1].fills.map((f) => f.label)).toEqual(["Used", "Free"]);
@@ -105,13 +105,13 @@ describe("the storage map", () => {
     const specs = (inv: Parameters<typeof buildPC>[0]) => (buildPC(inv, null, null).parts?.ssd?.specs ?? []).filter(([k]) => /^Drive|^Drives/.test(k));
     const hdd = fixtures.atlas.inv.disks[1];
     const letters = fixtures.atlas.inv.volumes.filter((v) => v.disk === hdd.number).map((v) => v.letter).join(" ");
-    expect(specs(fixtures.atlas.inv)).toEqual([["Drives in this PC", "2"], ["Drive 2", `ST4000DM004-2U9104, 4.0 TB hard drive${letters ? `, ${letters}` : ""}`]]);
+    expect(specs(fixtures.atlas.inv)).toEqual([["Drives in this PC", "2"], ["Drive 2", `Seagate BarraCuda, 4.0 TB hard drive${letters ? `, ${letters}` : ""}`]]);
     const three = { ...fixtures.atlas.inv, disks: [...fixtures.atlas.inv.disks, { model: "Crucial CT1000MX500SSD1", sizeGb: 1000, media: "unknown" as const, number: 2 }] };
     expect(specs(three).map(([k]) => k)).toEqual(["Drives in this PC", "Drive 2", "Drive 3"]);
     // Kinds keep their capitals where they're names: NVMe and SSD, not "nvme ssd".
     const fast = { ...fixtures.atlas.inv, disks: [...fixtures.atlas.inv.disks, { model: "WD_BLACK SN770 1TB", sizeGb: 1000, media: "nvme" as const, number: 2 }] };
-    expect(specs(fast)[2][1]).toBe("WD_BLACK SN770 1TB, 1.0 TB NVMe SSD");
-    expect(specs(three)[2][1]).toBe("Crucial CT1000MX500SSD1, 1.0 TB drive");
+    expect(specs(fast)[2][1]).toBe("WD Black SN770, 1.0 TB NVMe SSD");
+    expect(specs(three)[2][1]).toBe("Crucial MX500, 1.0 TB drive");
     expect(specs({ ...fixtures.atlas.inv, disks: [fixtures.atlas.inv.disks[0]] })).toEqual([]);
   });
 });

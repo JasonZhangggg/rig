@@ -70,3 +70,9 @@
 .row.row-new { animation: row-new 2.4s var(--ease-out) both; }
 @keyframes row-new { from { background: var(--sel); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .row.row-new { animation: none; } }
+/* A value still being read: a faint bar where the value will be, and once the read is over without it, a quiet word. */
+.row-fig.row-wait { width: 64px; height: 10px; border-radius: 5px; align-self: center; background: linear-gradient(90deg, var(--line) 0%, var(--line-strong) 50%, var(--line) 100%); background-size: 200% 100%; animation: row-wait 1.6s ease-in-out infinite; opacity: .7; }
+@keyframes row-wait { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .row-fig.row-wait { animation: none; } }
+:root[data-motion="reduce"] .row-fig.row-wait { animation: none; }
+.row-fig.row-quiet { align-self: center; color: var(--text-3); font-size: 13px; }
