@@ -1,0 +1,7 @@
+{
+  "note": "Managed by JasonZhangggg/agent-skills (scripts/distribute.py). Change the list in that repo's projects.json, not here; edits to these folders are overwritten.",
+  "agents": [
+    "comment-sicko",
+    "poteto-agent"
+  ]
+}
