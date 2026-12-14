@@ -31,10 +31,10 @@ describe("navigation", () => {
     render(<RigApp client={new DemoClient()} />);
     await screen.findByText(/Things to look at/i);
     const nav = (name: string) => screen.getByRole("link", { name: new RegExp(`^${name}`) });
-    for (const name of ["Home", "My PC", "Ask", "Logs", "Tune", "Changes"]) expect(nav(name)).toBeTruthy();
-    // Fix problems holds Ask, Tune and Changes, in that order.
+    for (const name of ["Home", "My PC", "Ask", "Logs", "Tune", "Windows settings", "Changes"]) expect(nav(name)).toBeTruthy();
+    // Fix problems holds Ask, Tune, Windows settings and Changes, in that order.
     const fix = screen.getByText("Fix problems").closest(".fp-group")!;
-    expect(within(fix as HTMLElement).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["#chat", "#tune", "#changes"]);
+    expect(within(fix as HTMLElement).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["#chat", "#tune", "#windows", "#changes"]);
     // Folded into other pages: upgrades and manuals on My PC, performance and games in Logs.
     for (const name of ["Performance", "Games", "Upgrades", "Manuals"]) expect(screen.queryByRole("link", { name: new RegExp(`^${name}`) })).toBeNull();
     expect(screen.getByText("Fix problems")).toBeTruthy();

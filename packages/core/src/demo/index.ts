@@ -3,7 +3,7 @@ import type { ManualFacts } from "../manualFacts";
 import { describeCall } from "../actions";
 import { suggestedOff } from "../startup";
 import { appliedHelperStep, cardTier, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type Step, type UndoReply } from "../change";
-import { demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoProposal, demoStep, demoUndo } from "./cards";
+import { demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStep, demoUndo } from "./cards";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type RigClient, type Range } from "../client";
 import { HISTORY_WINDOW_MS, type DiffRow, type Game, type HistoryPoint, type PC } from "../model";
 import type { Inventory, Sensor, StorageScan, SystemFacts } from "../telemetry";
@@ -35,6 +35,7 @@ import { isBackground } from "../background";
 import { DEMO_RECORDING_ID, demoConversation, demoEvents, demoProcesses, demoRecording } from "./logs";
 import { demoCleanup, demoScan } from "./storage";
 import type { CleanupRead } from "../freeSpace";
+import type { SettingsRead } from "../windowsSettings";
 import { demoNetwork } from "./network";
 import type { NetworkCheckReply } from "../network";
 import type { DevicesReply } from "../devices";
@@ -447,6 +448,14 @@ export class DemoClient implements RigClient {
     if (!this.pcs[id] || !card) throw new Error("The demo can only read its own example changes.");
     await sleep(300 * DemoClient.pace);
     return demoPreview(card, tainted);
+  }
+
+  /** The settings page's reads on the demo PC: Windows as it comes, with the changes made here that are still made. */
+  async readSettings(id: string): Promise<SettingsRead> {
+    const p = this.pcs[id];
+    if (!p) throw new Error("The demo can only read its own PCs.");
+    await sleep(300 * DemoClient.pace);
+    return demoSettingsRead(p.changes);
   }
 
   /** Answers the way the helper would for one of the demo's example changes. Nothing on the demo PC changes. */

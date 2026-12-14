@@ -3,7 +3,7 @@
 // as the helper sees it.
 
 import { describe, expect, it } from "vitest";
-import { RECIPES, RECIPE_SETS, canonicalRecipe, cardTier, setSteps, checkStep, commandHash, helperStep, recipeCommand, stepHash, stepsTitle, takesEffectWords, type Command, type RecipeStep } from "../src";
+import { RECIPES, RECIPE_SETS, canonicalRecipe, recipeCaution, recipeMisfit, cardTier, setSteps, checkStep, commandHash, helperStep, recipeCommand, stepHash, stepsTitle, takesEffectWords, type Command, type RecipeStep } from "../src";
 import vectors from "../src/rules/vectors.json";
 
 const recipe = (id: string, params: Record<string, unknown>) => ({ kind: "recipe", id, params }) as RecipeStep;
@@ -29,6 +29,26 @@ describe("Rig's recipes", () => {
         expect(checkStep(step), `${r.id} ${JSON.stringify(params)}`).toMatchObject({ status: "allowed" });
       }
     }
+  });
+
+  it("list each under a group, and warn or limit only away from the value Windows comes with", () => {
+    for (const r of RECIPES) {
+      expect(r.group, r.id).toMatch(/^(privacy|start|explorer|look|input|system|power|network|performance|browsers|updates|repair)$/);
+      const values = Object.values(r.params).flatMap((p) => ("values" in p ? p.values : []));
+      if (r.windows !== undefined) expect(values, r.id).toContain(r.windows);
+      if (r.windows !== undefined) expect(r.caution ?? r.fits, `${r.id} says Windows' value only to scope a caution or a fit`).toBeDefined();
+      if (r.caution) expect(r.caution, r.id).toMatch(/^[A-Z].{10,200}\.$/);
+    }
+    expect(recipeCaution(recipe("hibernation", { state: "off" }))).toMatch(/^Turns off fast startup/);
+    expect(recipeCaution(recipe("hibernation", { state: "on" }))).toBeUndefined();
+    expect(recipeCaution(recipe("edgeExtras", { state: "on" }))).toMatch(/managed/);
+    const laptop = { kind: "laptop" as const }, tower = { kind: "tower" as const, memoryGb: 32 };
+    expect(recipeMisfit(recipe("hibernation", { state: "off" }), laptop)).toBe("Not for laptops");
+    expect(recipeMisfit(recipe("hibernation", { state: "on" }), laptop)).toBeNull();
+    expect(recipeMisfit(recipe("s3Sleep", { sleep: "s3" }), tower)).toBe("Only for laptops");
+    expect(recipeMisfit(recipe("svchostGrouping", { services: "grouped" }), tower)).toBe("Only for 8 GB of memory or less");
+    expect(recipeMisfit(recipe("svchostGrouping", { services: "grouped" }), { kind: "tower" })).toBeNull();
+    expect(recipeMisfit(recipe("utcClock", { clock: "utc" }), tower)).toBeNull();
   });
 
   it("are the vectors the helper's selftest parses, one for each recipe", () => {
@@ -71,7 +91,7 @@ describe("Rig's recipes", () => {
       const v = checkStep(s);
       return v.status === "refused" ? v.refused : `allowed: ${JSON.stringify(v)}`;
     };
-    expect(words(recipe("mouseAcceleration", { state: "off" }))).toBe("This isn't one of Rig's recipes.");
+    expect(words(recipe("hdr", { state: "off" }))).toBe("This isn't one of Rig's recipes.");
     expect(words(recipe("toString", {}))).toBe("This isn't one of Rig's recipes.");
     expect(words(recipe("fileExtensions", { state: "maybe" }))).toBe("state must be show or hide.");
     expect(words(recipe("taskbarSearch", { state: 1 }))).toBe("state must be hidden, icon or box.");

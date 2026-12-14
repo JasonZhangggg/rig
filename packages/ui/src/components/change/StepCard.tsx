@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { checkStep, helperStep, recipeDoes, recipeOf, recipeSetting, rulesVersion, takesEffectWords, type Allowed, type Command, type FoundCommand, type HelperStep, type PreviewReply, type RecipeStep, type Refused, type ScreenLook, type StepOutcome, type Tier, type Touch, type Verdict } from "@rig/core";
+import { checkStep, helperStep, recipeCaution, recipeDoes, recipeOf, recipeSetting, rulesVersion, takesEffectWords, type Allowed, type Command, type FoundCommand, type HelperStep, type PreviewReply, type RecipeStep, type Refused, type ScreenLook, type StepOutcome, type Tier, type Touch, type Verdict } from "@rig/core";
 import { knownNative, nativeDoes, nativeOf, nativeOwnDoes, NativeWhat } from "./native";
 import { stale } from "./order";
 import { ClaudeSays, CommandList, Fact, GlanceFrame, NativeSays, Printed, RecipeSays, Scripts, TouchGlance, Untied } from "./parts";
@@ -128,7 +128,7 @@ function commandLook(cmd: Command, verdict: Verdict | undefined, pcName: string,
   const own = recipe && recipeOf(recipe.id);
   return {
     title: own ? own.title : headline(cmd, commands, word), does: cmd.does, runs,
-    says: own ? <RecipeSays does={cmd.does} when={takesEffectWords(own)} /> : <ClaudeSays text={cmd.does} />,
+    says: own ? <RecipeSays does={cmd.does} when={takesEffectWords(own)} caution={recipeCaution(recipe)} /> : <ClaudeSays text={cmd.does} />,
     whatLabel: own ? "It changes" : "Claude says it changes",
     what: (ready) => {
       const read = new Map(ready?.touches.map((t) => [key(t.touch), t.value]));
@@ -278,6 +278,7 @@ function PlainCard(p: TierProps & { recipe: RecipeStep }) {
     <Frame tone="t2" title={p.look.title} place={p.place} chips={null}>
       {p.tainted && <OutsideText />}
       <div className="diff-wrap cc-diff"><DiffTable rows={[[s.name, now, s.after]]} /></div>
+      {recipeCaution(p.recipe) && <p className="callout warn"><strong>Read first:</strong> {recipeCaution(p.recipe)}</p>}
       {p.look.amber.saved ? <p className="cc-note">Rig saves the current value first, so you can undo this.</p> : <p className={`cc-note${p.look.amber.noUndo ? " cc-no" : ""}`}>{p.look.amber.undo}</p>}
       {p.retry && <p className="cc-note" role="status">{p.retry}</p>}
       {!p.canApply ? <ElsewhereFoot pcName={p.pcName} /> : p.waitsFor ? <WaitFoot waitsFor={p.waitsFor} onDecline={p.onDecline} /> : (

@@ -3,10 +3,11 @@
 // person applies or undoes it. The verdicts come from the same check the app
 // runs, so the cards show real parsed commands and tiers.
 
-import { checkStep, nativeOps, type ApplyReply, type Command, type CommandUndo, type HelperStep, type HelperUndo, type NativeOp, type NativeRule, type PreviewReply, type RunResult, type Touch, type UndoReply } from "../change";
+import { checkStep, nativeOps, type ApplyReply, type Command, type CommandUndo, type HelperStep, type HelperUndo, type NativeOp, type NativeRule, type PreviewReply, type RunResult, type Step, type Touch, type UndoReply } from "../change";
 import type { Proposal } from "../client";
 import type { ScreenLook } from "../screen";
-import { recipeCommand, recipeOf, setSteps, type RecipeStep } from "../shorthand";
+import { recipeCommand, recipeDoes, recipeOf, setSteps, type RecipeStep } from "../shorthand";
+import { recipeWrites, SETTING_RECIPES, windowsRead, type SettingsRead } from "../windowsSettings";
 import { FIRMWARE_SETTINGS } from "../firmware";
 
 interface DemoBase {
@@ -31,7 +32,7 @@ interface DemoBase {
 }
 
 export interface DemoCard extends DemoBase {
-  key: "registry" | "firewall" | "uninstall" | "refused" | "rollback" | "recipe" | "storageSense" | "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles" | "edgeStartupBoost" | "edgeBackground" | "widgets" | "backgroundStoreApps";
+  key: "registry" | "firewall" | "uninstall" | "refused" | "rollback" | "recipe" | "storageSense" | "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles" | "edgeStartupBoost" | "edgeBackground" | "widgets" | "backgroundStoreApps" | `setting:${string}`;
   cmd: Command;
   /** The recipe the chat proposes; `cmd` is what it compiles to. */
   recipe?: RecipeStep;
@@ -214,9 +215,35 @@ export const demoTuneCards: DemoCard[] = setSteps("backgroundApps").map((recipe)
   return { key: recipe.id as DemoCard["key"], ask: "", asks: /(?!)/, says: "", title: `${recipeOf(recipe.id)!.title} off`, cmd, recipe, read: "Not set", values: cmd.touches.map(() => [null, "0"]), after: "0" };
 });
 
+/** Every change the Windows settings page offers, for the demo to read, make and undo. menuDelay takes a number, so a few of them. */
+const settingChoices = (r: (typeof SETTING_RECIPES)[number]): (string | number)[] =>
+  Object.values(r.params).flatMap((p): (string | number)[] => ("values" in p ? p.values : [0, 200, 400]));
+let settingCards: DemoCard[] | null = null;
+export const demoSettingCards = (): DemoCard[] => (settingCards ??= SETTING_RECIPES.flatMap((r) => settingChoices(r).map((v) => {
+  const recipe: RecipeStep = { kind: "recipe", id: r.id, params: { [Object.keys(r.params)[0]]: v } };
+  const cmd = recipeCommand(recipe) as Command;
+  const before = windowsRead(r), after = recipeWrites(recipe);
+  return { key: `setting:${r.id}:${v}` as const, ask: "", asks: /(?!)/, says: "", title: recipeDoes(recipe).replace(/\.$/, ""), cmd, recipe, read: "Not set", values: cmd.touches.map((_, i) => [before[i] ?? null, after[i] ?? before[i] ?? null]), after: String(v) };
+})));
+
+/** What the settings page reads on the demo PC: Windows as it comes, with the demo's own recipe changes that are still made. */
+export function demoSettingsRead(changes: { status: string; applied: { step: Step }[] }[]): SettingsRead {
+  const read: SettingsRead = new Map(SETTING_RECIPES.map((r) => [r.id, windowsRead(r)]));
+  for (const c of [...changes].reverse()) {
+    if (c.status !== "applied") continue;
+    for (const a of c.applied) {
+      const recipe = a.step.kind === "command" ? (demoCardByStep(a.step) as DemoCard | undefined)?.recipe : a.step.kind === "recipe" ? a.step : undefined;
+      if (!recipe) continue;
+      const now = read.get(recipe.id) ?? [];
+      read.set(recipe.id, recipeWrites(recipe).map((v, i) => v ?? now[i] ?? null));
+    }
+  }
+  return read;
+}
+
 const stepOf = (c: AnyDemoCard): HelperStep => ("cmd" in c ? { kind: "command", cmd: c.cmd } : { kind: "native", op: c.op });
 const touchesOf = (c: AnyDemoCard): Touch[] => ("cmd" in c ? c.cmd.touches : (nativeOps[c.op.name] as NativeRule<NativeOp>).touches?.(c.op) ?? []);
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, ...demoSettingCards()];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();

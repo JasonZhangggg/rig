@@ -22,7 +22,7 @@ import { loadSdk, sdkError } from "./sdk";
 import {
   PROBE_LIMITS, RECORD_DEFAULT_MINUTES, RECORD_MAX_MINUTES, RECORD_MIN_MINUTES, captureKinds, captures, catalog, checkProbe, checkRequest, describeCall,
   appLink, describeProbes, describeRecording, eventTitle, isActive, limitsOf, manualLink, stretchWords, probeKinds, probeMetrics, probeWhat, probeWhen, summarise, toRequest, validateCall,
-  appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, canonicalRecipe, checkRead, checkStep, commandShape, deviceCommand, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type PcRead, type PcReadResult, type PcReadSpec, type ReadNow, type Step, type Tier, type Touch,
+  appCommand, machineWord, manualKinds, pageActivity, readActivity, searchActivity, PROTECTIONS, REVERT_AFTER, DEFAULT_REVERT_AFTER, isLook, lookText, SCREEN_APPS, cardTier, canonicalNative, canonicalRecipe, recipeMisfit, memoryGbOf, checkRead, checkStep, commandShape, deviceCommand, RECIPES, recipeCommand, recipeDoes, takesEffectWords, GPU_SETTINGS, FIRMWARE_SETTINGS, driverCommand, firewallCommand, policyCommand, readTaints, readWhat, nativeRows, registryCommand, serviceCommand, stopCode, stepsTitle, READ_LIMITS, LOG_FILES, LOG_LEVELS, LOG_SOURCES, LOG_TOPICS, LOG_VENDORS, LOG_RULES, cleanLogAnswer, logFilesText, logTaints, topicsText, type ActionCall, type Command, type NativeOp, type PcRead, type PcReadResult, type PcReadSpec, type ReadNow, type Step, type Tier, type Touch,
   RECIPE_SETS,
   taskCommand, TASKS_TO_TURN_OFF,
   recipeOf,
@@ -385,7 +385,7 @@ const gpuSchema = {
   required: ["vendor", "setting", "value", "does"],
 };
 
-const recipeText = RECIPES.map((r) => `- ${r.id} (${r.title}): ${r.when}. params: ${Object.keys(r.params).length ? Object.entries(r.params).map(([k, p]) => `${k} (${"values" in p ? p.values.join(", ") : `${p.min} to ${p.max}`})`).join(", ") : "none ({})"}. ${takesEffectWords(r)}`).join("\n");
+const recipeText = RECIPES.map((r) => `- ${r.id} (${r.title}): ${r.when}. params: ${Object.keys(r.params).length ? Object.entries(r.params).map(([k, p]) => `${k} (${"values" in p ? p.values.join(", ") : `${p.min} to ${p.max}`})`).join(", ") : "none ({})"}. ${takesEffectWords(r)}${r.windows ? ` Windows comes with ${r.windows}.` : ""}${r.caution ? ` Before proposing ${r.windows ? "another value" : "it"}, tell the person: ${r.caution}` : ""}${r.fits ? ` Meant for: ${[r.fits.kind, r.fits.maxMemoryGb !== undefined ? `${r.fits.maxMemoryGb} GB of memory or less` : "", r.fits.note ?? ""].filter(Boolean).join("; ")}.` : ""}`).join("\n");
 const taskText = TASKS_TO_TURN_OFF.map((t) => `- ${t.path}: ${t.what}`).join("\n");
 const setText = RECIPE_SETS.map((x) => `- ${x.title}: when ${x.when}, propose these recipe steps together on one card: ${x.steps.map((st) => `${st.id} ${Object.values(st.params).join(" ")}`).join(", ")}. Leave out a step the person said to keep, or one already set that way.`).join("\n");
 
@@ -854,6 +854,8 @@ export function checkProposal(input: ProposeInput, ctx: ChatContext, tainted = f
         const recipe = canonicalRecipe(r.recipe);
         const cmd = typeof recipe === "string" ? recipe : recipeCommand(recipe);
         if (typeof recipe === "string" || typeof cmd === "string") return `Step ${i + 1}: recipe: ${cmd}`;
+        const misfit = recipeMisfit(recipe, { kind: ctx.view.kind, memoryGb: memoryGbOf(ctx.view) });
+        if (misfit) return `Step ${i + 1}: recipe: ${recipe.id} isn't meant for ${ctx.view.name} (${misfit.toLowerCase()}). Leave it out and tell the person why.`;
         step = ctx.recipeSteps ? recipe : { kind: "command", cmd };
       } else {
         const native = Object.hasOwn(natives, given[0]) ? natives[given[0]] : undefined;

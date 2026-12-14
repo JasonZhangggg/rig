@@ -473,7 +473,7 @@ describe("Rig's recipes", () => {
   });
 
   it("refuse a recipe Rig doesn't have or a value off its list, with plain words for Claude", async () => {
-    const t = await chatSetup([propose([{ recipe: { id: "mouseAcceleration", params: { state: "off" } } }]), propose([{ recipe: { id: "menuDelay", params: { ms: 99999 } } }]), { text: "." }]);
+    const t = await chatSetup([propose([{ recipe: { id: "hdr", params: { state: "off" } } }]), propose([{ recipe: { id: "menuDelay", params: { ms: 99999 } } }]), { text: "." }]);
     expect(of(await t.live(ask("Faster menus"), { recipes: true }), "proposal")).toHaveLength(0);
     expect(lastToolResults(t.seen[1])).toContain("Step 1: recipe: This isn't one of Rig's recipes");
     expect(lastToolResults(t.seen[2])).toContain("Step 1: recipe: ms must be a whole number from 0 to 4000");
