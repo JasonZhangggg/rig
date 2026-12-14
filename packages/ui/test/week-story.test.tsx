@@ -49,7 +49,7 @@ describe("The week as a story", () => {
         "Discord crashed",
         "Turned off NVIDIA Broadcast at startup",
       ]);
-      within(list).getByText(/^The graphics card was at \d+°C then, \d+° under its 88°C limit\.$/);
+      within(list).getByText(/^The graphics card was at \d+°C then, \d+° under its 90°C limit\.$/);
       within(list).getByText(/^The graphics card has rested at .*°C since/);
       // Nothing claims the change was the cause.
       expect(list.textContent).not.toMatch(/helped|because/i);

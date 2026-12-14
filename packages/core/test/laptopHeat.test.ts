@@ -106,7 +106,7 @@ describe("a gaming laptop at its limit", () => {
 
   it("keeps a desktop's own words", () => {
     const desk = structuredClone(fixtures.atlas.inv);
-    const gpu = heat(desk, reading({ cpu: 60, load: 50, gpu: 89, gpuLoad: 99 })).find((x) => x.id === "gpu-hot")!;
+    const gpu = heat(desk, reading({ cpu: 60, load: 50, gpu: 91, gpuLoad: 99 })).find((x) => x.id === "gpu-hot")!;
     expect(gpu.body).toMatch(/Dust on the intake filters is the usual cause\.$/);
     desk.cpu.name = "AMD Ryzen 9 7950X 16-Core Processor";
     expect(heat(desk, reading({ cpu: 95, load: 8 }))[0].body).toMatch(/Check that the cooler's fan spins\.$/);

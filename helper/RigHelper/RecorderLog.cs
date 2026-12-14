@@ -125,6 +125,43 @@ public static class LogSensors
     public static List<SensorDto> Pick(IEnumerable<SensorDto> all) => all.Where(s => Kept.Contains(s.Type) && (s.Hw != "storage" || s.Type == "temperature")).ToList();
 }
 
+/// Each temperature's highest reading between two written samples. The recorder reads every five seconds but writes a
+/// sample only every half minute, so without this a short heat peak between two samples never reached the log, and the
+/// log's hottest fell below the app's, whose history keeps each window's highest.
+public sealed class PeakHold
+{
+    double?[] peak = [];
+    bool[] temp = [];
+    int header = int.MinValue;
+
+    /// One round's readings, with the sensor list they were read with.
+    public void Add(int headerId, IReadOnlyList<SensorDto> kept, double?[] values)
+    {
+        if (headerId != header || peak.Length != values.Length || temp.Length != kept.Count)
+        {
+            header = headerId;
+            peak = new double?[values.Length];
+            temp = kept.Select(x => x.Type == "temperature").ToArray();
+        }
+        for (int i = 0; i < values.Length && i < temp.Length; i++)
+            if (temp[i] && values[i] is double v && (peak[i] is not double p || v > p)) peak[i] = v;
+    }
+
+    /// What to write now: these readings, with each temperature at its highest since the last write. Starts over after.
+    public double?[] Take(double?[] values)
+    {
+        var o = (double?[])values.Clone();
+        if (peak.Length == o.Length)
+            for (int i = 0; i < o.Length; i++)
+                if (peak[i] is double p && (o[i] is not double v || p > v)) o[i] = p;
+        Clear();
+        return o;
+    }
+
+    /// Forgets the highs held, as when the readings before now were just written one by one.
+    public void Clear() => Array.Clear(peak);
+}
+
 /// The key of the sensor list the recorder last saw, built again only when the list changes.
 /// The ids come from Sensors, which hands out the same string for a sensor every time, so most checks are reference compares.
 public sealed class SensorKey

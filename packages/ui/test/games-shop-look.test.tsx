@@ -139,8 +139,8 @@ describe("a game's heat", () => {
     expect(computed(heat, "--hq-hot")).toBe("var(--hot)");
     expect(computed(sessions.querySelector(".hq-hot")!, "background")).toBe("var(--hq-hot)");
     expect(computed(sessions.querySelector(".gm-heat-peak")!, "color")).toBe("var(--hot-text)");
-    // Over its limit is still a thing to look at.
-    const over = screen.getByText("2°", { selector: ".lede b.n" });
+    // At or over its limit is still a thing to look at: the demo card's hottest is right at its 90°C limit.
+    const over = screen.getByText(/^90°/, { selector: ".lede b.n" });
     expect(computed(over, "color")).toBe("var(--look-text)");
   });
 });

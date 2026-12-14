@@ -161,7 +161,7 @@ function ScreenRow({ s }: { s: ScreenOn }) {
 function Power({ p, pointed, fold }: { p: Ports; pointed: string | null; fold: FoldState }) {
   const ids = p.power.map((x) => x.id);
   const lit = pointed != null && ids.includes(pointed);
-  const sixteen = p.power.some((x) => x.kind === "16-pin");
+  const sixteen = p.power.some((x) => x.kind === "16-pin"), twelve = p.power.some((x) => x.kind === "12-pin");
   const many = p.power.length > 1;
   return (
     <Fold id="gp-power" title="Power" count={<span className="num bu-count">{many ? `${p.power.length} plugs` : "1 plug"}</span>} open={fold.isOpen("power")} onToggle={() => fold.toggle("power")} lit={lit}
@@ -181,7 +181,7 @@ function Power({ p, pointed, fold }: { p: Ports; pointed: string | null; fold: F
       }>
       <p className="bu-note">
         {`From the power supply. The card won't start without ${many ? "both" : "it"}.`}
-        {sixteen ? " Push the 16-pin plug in until it clicks and no gap shows." : many ? " Use a separate cable for each plug where you can." : ""}
+        {sixteen ? " Push the 16-pin plug in until it clicks and no gap shows." : twelve ? " Use the adapter that came with the card, or a 12-pin cable made for it." : many ? " Use a separate cable for each plug where you can." : ""}
       </p>
     </Fold>
   );

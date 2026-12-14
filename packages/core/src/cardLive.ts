@@ -24,8 +24,8 @@ export interface CardLive {
   link?: { words: string; slow: boolean; says?: string };
 }
 
-/** What each plug can give, by the PCIe and 12V-2x6 specs. The slot adds 75 W. */
-export const plugWatts: Record<PlugKind, number> = { "6-pin": 75, "8-pin": 150, "16-pin": 600 };
+/** What each plug can give, by the PCIe and 12V-2x6 specs. The slot adds 75 W. NVIDIA's 12-pin gives what its adapter's 8-pin cables give, which Rig can't see. */
+export const plugWatts: Partial<Record<PlugKind, number>> = { "6-pin": 75, "8-pin": 150, "16-pin": 600 };
 export const SLOT_WATTS = 75;
 
 const temps: { key: CardTemp["key"]; reading: string; short: string; limit: number }[] = [
@@ -51,7 +51,7 @@ export function cardLive(readings: readonly Reading[], o: { coreLimit?: number; 
   const fans = readings.filter((r) => r.part === "gpu" && r.type === "fan" && r.value != null).map((r) => Math.round(r.value!));
   const w = read.find((k) => k.label === "Power");
   const plugs = o.plugs ?? [];
-  const power = w ? { watts: Math.round(w.value), ...(plugs.length ? { limit: plugs.reduce((n, p) => n + plugWatts[p.kind], SLOT_WATTS) } : {}), plugs: plugs.map((p) => p.id) } : undefined;
+  const power = w ? { watts: Math.round(w.value), ...(plugs.length && plugs.every((p) => plugWatts[p.kind]) ? { limit: plugs.reduce((n, p) => n + plugWatts[p.kind]!, SLOT_WATTS) } : {}), plugs: plugs.map((p) => p.id) } : undefined;
   let link: CardLive["link"];
   const l = o.link;
   if (l && l.lanes > 0) {

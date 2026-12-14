@@ -9,11 +9,11 @@ const cores = (loads: number[], threads = false) => loads.flatMap((l, i) => [
 ]);
 
 describe("the processor as it runs now", () => {
-  it("gives each core's load and clock, the fastest clock now and the top speed", () => {
-    const live = cpuLive([...cores([64.4, 20, 10, 5], true), r("CPU Core Max", "load", 64), r("Core (Tctl/Tdie)", "temperature", 70)], { topMhz: 5050 });
+  it("gives each core's load and clock, the fastest clock now and the base speed", () => {
+    const live = cpuLive([...cores([64.4, 20, 10, 5], true), r("CPU Core Max", "load", 64), r("Core (Tctl/Tdie)", "temperature", 70)], { baseMhz: 5050 });
     expect(live.cores[0]).toEqual({ label: "Core 1", short: "1", load: 64, mhz: 4800 });
     expect(live.cores).toHaveLength(4);
-    expect([live.mhz, live.topMhz]).toEqual([4800, 5050]);
+    expect([live.mhz, live.baseMhz]).toEqual([4800, 5050]);
   });
 
   it("reads each core's temperature on chips that report one, and names hybrid cores apart", () => {
