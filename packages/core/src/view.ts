@@ -14,6 +14,7 @@ import type { ChargeRead } from "./chargeLimit";
 import { isSetting, sensorName } from "./sensors";
 import { solderedMemory } from "./shop";
 import { coolerSeen, type Picks } from "./build";
+import { cpuFanOf, dutyOf, fanSeen } from "./fanRole";
 import { bootSummary, cleanBoots } from "./boot";
 import { graphicsWord, machineWord } from "./machineWord";
 import { makerName } from "./manualParts";
@@ -112,7 +113,8 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const ct = cpuTemp(snap);
   const cpuLoad = findSensor(snap, "cpu", "load", /total/i);
   const cpuClock = maxOf(snap, (s) => s.hw === "cpu" && s.type === "clock" && /core/i.test(s.name));
-  const cpuFan = findSensor(snap, "board", "fan", /cpu|#1/i) ?? findSensor(snap, "cooler", "fan");
+  // Only a fan its name calls the processor's: a board's first input is often a case fan or a pump.
+  const cpuFan = cpuFanOf(snap);
   // A laptop's fans can report as a "cooler" too; only a desktop's processor cooler is drawn.
   const cooler = laptop ? undefined : coolerSeen(snap?.sensors);
   parts.cpu = {
@@ -207,16 +209,23 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     };
   }
 
-  // Fans
-  const fanSensors = snap?.sensors.filter((s) => s.type === "fan" && (s.value ?? 0) > 0) ?? [];
+  // Fans: every input with a fan on it, stopped ones included, so "1 of 2 spinning" can be said. An input that has
+  // never turned has nothing plugged in and isn't a fan.
+  const fanSensors = snap?.sensors.filter((s) => s.type === "fan" && s.value != null && fanSeen(s, dayMax[s.id])) ?? [];
   // A graphics card's fans are "Graphics", numbered when it has more than one so no two rows read alike.
   const cardFans = fanSensors.filter((s) => s.hw === "gpu");
-  const fans: FanReading[] = fanSensors.map((s) => ({
-    label: s.hw === "gpu" ? (cardFans.length > 1 ? `Graphics ${cardFans.indexOf(s) + 1}` : "Graphics") : s.name.replace(/^Fan #?/, "Fan "),
-    rpm: Math.round(s.value!), max: Math.max(2000, Math.round(s.max ?? 0)),
-  }));
+  const controls = snap?.sensors.filter((s) => s.type === "control") ?? [];
+  const fans: FanReading[] = fanSensors.map((s) => {
+    const duty = dutyOf(s, controls.filter((c) => c.hw === s.hw && c.hwName === s.hwName));
+    return {
+      label: s.hw === "gpu" ? (cardFans.length > 1 ? `Graphics ${cardFans.indexOf(s) + 1}` : "Graphics") : s.name.replace(/^Fan #?/, "Fan "),
+      rpm: Math.round(s.value!), max: Math.max(2000, Math.round(s.max ?? 0)),
+      ...(duty != null ? { duty } : {}), ...(s.hw === "gpu" ? { card: true as const } : {}),
+    };
+  });
   parts.fans = {
-    name: laptop ? "Laptop fans" : "Case fans", type: "Cooling", modelSource: "generic",
+    // Rig can't tell a case fan from a cooler's fan or a pump on a board's inputs, so they're just fans.
+    name: laptop ? "Laptop fans" : "Fans", type: "Cooling", modelSource: "generic",
     // The fastest fan, as Home and Logs count the fans, so the figure agrees wherever it shows.
     fan: fans.length ? Math.max(...fans.map((f) => f.rpm)) : undefined,
     specs: fans.length ? fans.map((f) => [f.label, `${f.rpm.toLocaleString("en-US")} rpm`] as [string, string]) : [["Fans", "No fan speeds reported"]],

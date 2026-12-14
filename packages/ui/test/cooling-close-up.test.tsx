@@ -39,7 +39,7 @@ describe("The fans page", { timeout: 15000 }, () => {
     const now = await openFans();
     const lines = within(within(now).getByRole("list", { name: "Fans" })).getAllByRole("listitem").map((li) => li.textContent);
     expect(lines.slice(0, 4)).toEqual([1, 2, 3, 4].map((n) => expect.stringMatching(new RegExp(`^Fan ${n}[\\d,]+ rpm$`))));
-    expect(lines.slice(4).every((l) => /^Graphics \d([\d,]+ rpm|Stopped)$/.test(l!))).toBe(true);
+    expect(lines.slice(4).every((l) => /^Graphics \d([\d,]+ rpm|Stopped)(, set to \d+%)?$/.test(l!))).toBe(true);
     expect(within(now).getByText(/^The board doesn't say which header each fan is on\./)).toBeTruthy();
   });
 
@@ -49,7 +49,7 @@ describe("The fans page", { timeout: 15000 }, () => {
     const evening = new Date(); evening.setHours(21, 0, 0, 0);
     vi.setSystemTime(evening);
     const now = await openFans();
-    expect(within(now).getAllByText(/^[\d,]+ rpm$/).length).toBe(6);
+    expect(within(now).getAllByText(/^[\d,]+ rpm(, set to \d+%)?$/).length).toBe(6);
     expect(document.querySelector("main")!.textContent!.match(/Graphics 1/g)).toHaveLength(1);
   });
 
@@ -70,6 +70,25 @@ describe("The fans page", { timeout: 15000 }, () => {
     expect(within(now).getAllByRole("listitem").length).toBeGreaterThan(0);
     expect(within(now).queryByText(/, on /)).toBeNull();
     expect(within(now).queryByText(/which header/)).toBeNull();
+  });
+
+  // A board fan fast while set low isn't following its control: a pump, or a header that gives it full power.
+  it("shows each fan's duty beside its speed, and says a fan fast while set low may be a pump", async () => {
+    const fixed = (pc: PC): PC => ({
+      ...pc,
+      readings: [
+        ...(pc.readings ?? []).map((r) => (r.type === "fan" && r.name === "Fan #1" ? { ...r, value: 2284 } : r)),
+        { id: "fan1-control", part: "fans", name: "Fan #1", type: "control", value: 13 },
+      ],
+    });
+    class Fixed extends DemoClient {
+      override async machines() { return (await super.machines()).map(fixed); }
+      override watch(id: string, cb: (pc: PC) => void) { return super.watch(id, (pc) => cb(fixed(pc))); }
+    }
+    const now = await openFans("demo-atlas", new Fixed());
+    const first = within(within(now).getByRole("list", { name: "Fans" })).getAllByRole("listitem")[0];
+    expect(first.textContent).toBe("Fan 12,284 rpm, set to 13%");
+    expect(within(now).getByText(/Fan 1 runs fast while set low, so it may be a pump or a fan on a header that runs at one speed\./)).toBeTruthy();
   });
 
   it("says nothing about missing fan speeds when every fan is listed as stopped", async () => {

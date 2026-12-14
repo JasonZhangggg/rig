@@ -7,6 +7,8 @@ import type { ActionCall } from "./actions";
 import type { HistoryPoint, Issue, PC, Route } from "./model";
 import type { ProcessUse } from "./recordings";
 import { graphicsWord, machineWord } from "./machineWord";
+import { ignoresDuty } from "./fanRole";
+import { fanCurve } from "./fansNow";
 
 /** What to do about a cause: an existing finding (its fix or its own action), a change to review, a place in Rig, or a question for the chat. */
 export type SlowLoudStep =
@@ -172,6 +174,11 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
   const fastest = fans.reduce<(typeof fans)[number] | null>((m, f) => (!m || f.rpm > m.rpm ? f : m), null);
   const loud = !!fastest && fastest.rpm >= SL_LOUD_RPM[laptop ? "laptop" : "tower"];
   const fanWords = fastest ? `${fastest.label === "Graphics" ? "graphics card fans" : "fans"} at ${rpm(fastest.rpm)}` : "";
+  // The fastest fan runs fast while the board sets it low: a pump or a fan on a fixed-speed header, not dust or settings.
+  const fixedSpeed = !!fastest && !fastest.card && ignoresDuty(fastest, laptop ? "laptop" : "tower");
+  // Or the board's fans held one speed over the last hour while the processor's heat moved: they don't follow the heat either.
+  const curve = fastest && !fastest.card ? fanCurve(recent) : undefined;
+  const heldFlat = !!curve?.flat && curve.to.temp - curve.from.temp >= 10;
 
   const out: Candidate[] = [];
   const add = (c: Candidate) => { if (!out.some((x) => x.id === c.id)) out.push(c); };
@@ -361,15 +368,26 @@ export function slowOrLoud({ pc, history = [], processes, now = Date.now() }: Sl
     });
   }
 
-  // Fans fast with nothing busy or hot: dust or the fan settings, likely.
+  // Fans fast with nothing busy or hot: dust or the fan settings, likely, unless the fan doesn't follow what it's set to.
   // A game on the built-in graphics is busy too, though the graphics card reads nothing.
   const busyAny = (cpuLoad ?? 0) >= 50 || (gpuLoad ?? 0) >= 50 || !!wrongChip;
-  if (loud && !busyAny && !out.some((c) => c.noisy)) {
+  if (loud && (fixedSpeed || heldFlat) && !busyAny && !out.some((c) => c.noisy)) {
+    add({
+      id: "fan-fixed-speed", score: 55, noisy: true, likely: true,
+      title: `${fastest!.label} runs fast at one speed`,
+      evidence: fixedSpeed
+        ? [`${fastest!.label} at ${rpm(fastest!.rpm)} while set to ${pctOf(fastest!.duty!)}`, cpuLoad != null && `processor ${pctOf(cpuLoad)} busy`].filter(Boolean).join(", ")
+        : `Near ${rpm(curve!.to.rpm)} with the processor anywhere from ${r(curve!.from.temp)}°C to ${r(curve!.to.temp)}°C in the last hour`,
+      why: `Its speed doesn't follow ${fixedSpeed ? "what it's set to" : "the processor's heat"}. That's how a liquid cooler's pump runs, or a fan on a header that runs at one speed.`,
+      step: { kind: "go", label: "See the fans", route: "pc", part: "fans" },
+    });
+  } else if (loud && !busyAny && !out.some((c) => c.noisy)) {
     add({
       id: "fans-fast", score: 55, noisy: true, likely: true,
       title: "Fans are fast while nothing is busy",
       evidence: [upper(fanWords), cpuLoad != null && `processor ${pctOf(cpuLoad)} busy`, gpuLoad != null && `graphics card ${pctOf(gpuLoad)}`].filter(Boolean).join(", "),
-      why: "With nothing busy or hot, dust in the fans or the fan settings are the likely cause.",
+      // Dust makes parts hot, and nothing is: the fans' settings fit, or a pump, which runs fast all the time.
+      why: "With nothing busy or hot, the fan settings are the likely cause. If it's a liquid cooler's pump, running fast all the time is normal.",
       step: { kind: "go", label: "See the fans", route: "pc", part: "fans" },
     });
   }

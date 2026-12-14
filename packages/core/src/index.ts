@@ -78,6 +78,7 @@ export * from "./cpuLive";
 export * from "./memorySticks";
 export * from "./drivesNow";
 export * from "./fansNow";
+export * from "./fanRole";
 export * from "./gpuPorts";
 export * from "./cables";
 export * from "./recorded";

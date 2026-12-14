@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { fanCurve, fansNow, type FanCurve } from "@rig/core";
+import { fanCurve, fansNow, ignoresDuty, type FanCurve } from "@rig/core";
 import { useApp, useHistory, useTemp } from "../../state";
 import { useBoardShape } from "../board/boardStage";
 
@@ -20,19 +20,22 @@ export function FansNow() {
   const curve = useMemo(() => (history ? fanCurve(history) : undefined), [history]);
   if (!fans.length) return null;
   const unnamed = headers.length > 0 && fans.some((f) => !f.card && !f.header);
+  // A fan running fast while set low isn't following the board: a pump, or a header that gives it full power.
+  const fixed = fans.filter((f) => !f.card && ignoresDuty(f, pc.kind === "laptop" ? "laptop" : "tower"));
   return (
     <section className="fan-now" aria-label="Fans now">
       <ul className="bu-items fan-list" aria-label="Fans">
         {fans.map((f, i) => (
           <li key={`${f.label}-${i}`} className={f.rpm === 0 ? "is-off" : undefined}>
             <b>{f.label}</b>
-            <span>{f.rpm === 0 ? "Stopped" : rpm(f.rpm)}{f.header ? <span className="faint">, on {f.header}</span> : null}</span>
+            <span>{f.rpm === 0 ? "Stopped" : rpm(f.rpm)}{f.duty != null && (f.duty > 0 || f.rpm > 0) ? <span className="faint">, set to {f.duty}%</span> : null}{f.header ? <span className="faint">, on {f.header}</span> : null}</span>
           </li>
         ))}
       </ul>
-      {(unnamed || fans.some((f) => f.card)) && (
+      {(unnamed || fixed.length > 0 || fans.some((f) => f.card)) && (
         <p className="bu-note">
           {unnamed && "The board doesn't say which header each fan is on. "}
+          {fixed.length > 0 && `${fixed.map((f) => f.label).join(" and ")} ${fixed.length === 1 ? "runs" : "run"} fast while set low, so ${fixed.length === 1 ? "it may be a pump or a fan" : "they may be pumps or fans"} on a header that runs at one speed. `}
           {fans.some((f) => f.card) && "The graphics card runs its own fans from its own heat."}
         </p>
       )}

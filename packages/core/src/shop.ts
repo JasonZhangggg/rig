@@ -372,7 +372,8 @@ export function gainOf(item: ShopItem, f: HardwareFacts): string | null {
 /** A part's state on this PC: what's in it now and how much room there is. Closed when it can't be changed. */
 export interface CategoryState { key: ShopCategory; label: string; open: boolean; have: string; room?: string }
 
-export function categoryState(key: ShopCategory, f: HardwareFacts, psuW?: number): CategoryState {
+/** `boardFans`: how many fans the board reads (FanReading without card), from the same readings the Cooling page lists. */
+export function categoryState(key: ShopCategory, f: HardwareFacts, psuW?: number, boardFans?: number): CategoryState {
   const label = shopCategories.find((c) => c.key === key)!.label;
   const m = f.memory;
   const closed = (have: string): CategoryState => ({ key, label, open: false, have });
@@ -390,7 +391,7 @@ export function categoryState(key: ShopCategory, f: HardwareFacts, psuW?: number
     case "gpu": return !f.gpu ? closed("Built into the processor") : f.laptop ? closed(`${f.gpu.short}, soldered`) : { key, label, open: true, have: f.gpu.short, room: f.gpu.vramGb ? `${f.gpu.vramGb} GB of video memory` : undefined };
     case "cpu": return f.laptop ? closed(`${f.cpu.short}, soldered`) : { key, label, open: true, have: f.cpu.name.replace(/^(AMD|Intel)\s+/i, ""), room: f.cpu.socket && `${f.cpu.socket} socket` };
     case "cooler": return f.laptop ? closed("Built in") : { key, label, open: true, have: "Windows can't see it" };
-    case "fans": return f.laptop ? closed("Built in") : { key, label, open: true, have: "Windows can't see them" };
+    case "fans": return f.laptop ? closed("Built in") : { key, label, open: true, have: boardFans ? `${boardFans} ${boardFans === 1 ? "fan" : "fans"} on the board` : "Windows can't see them" };
     case "psu": return f.laptop ? closed("The charger") : { key, label, open: true, have: psuW ? `${psuW} W` : "Windows can't see it", room: `About ${f.draw.total} W at full load` };
   }
 }
