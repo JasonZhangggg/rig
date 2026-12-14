@@ -5,6 +5,7 @@ import { applyAppearance } from "./appearance";
 import { getStage } from "./components/Stage";
 import { ReviewSheet, Toast, UpdateNotice, homeOf, navItems, navLabel } from "./components/Shell";
 import { CardAsk } from "./pages/gpu/CardPick";
+import { PartsAsk } from "./pages/PartsEditor";
 import { Sidebar } from "./components/Sidebar";
 import { AskPanel } from "./components/AskPanel";
 import { Palette } from "./components/Palette";
@@ -181,7 +182,8 @@ function SceneFeed() {
   const themeKey = JSON.stringify(sceneThemeFor(look));
   const theme = useMemo(() => JSON.parse(themeKey) as SceneTheme, [themeKey]);
   const built = useRef(theme);
-  const shape = `${pc.id}|${pc.kind}|${Object.keys(pc.parts ?? {}).join()}`;
+  // The cooler and case the person picked change what's drawn, so they're part of the shape.
+  const shape = `${pc.id}|${pc.kind}|${Object.keys(pc.parts ?? {}).join()}|${pc.picks?.cooler ?? ""}|${pc.picks?.case ?? ""}`;
   useEffect(() => { built.current = theme; scene.setPC(pc, theme); }, [shape]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (built.current !== theme) { built.current = theme; scene.setTheme(theme); } }, [theme, scene]);
   useEffect(() => { scene.update(pc); }, [pc, scene]);
@@ -279,6 +281,7 @@ function Root() {
       <StartupApps />
       <ReviewSheet />
       <CardAsk />
+      <PartsAsk />
       <ManualViewer />
       <NetCheck />
       <SlowLoudSheet />

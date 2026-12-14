@@ -4,6 +4,7 @@
 import type { ManualKind, ManualTarget } from "./manuals";
 import { manualKinds } from "./manuals";
 import type { StillPC } from "./model";
+import { addedKinds, editKind } from "./partKinds";
 
 /** A detected part to find a manual for. */
 export interface PartTarget extends ManualTarget {
@@ -69,16 +70,37 @@ export function manualTargets(pc: StillPC): PartTarget[] {
     add("chassis", "laptop", c?.maker, c?.model);
   } else {
     const b = parts.motherboard;
-    add("motherboard", "motherboard", b?.maker, b?.model);
+    // MSI's boards tell Windows "Z370-A PRO (MS-7B48)": the manual is looked up by the name on the box, with the code beside it.
+    const { model, code } = boardCode(b?.model ?? "");
+    add("motherboard", "motherboard", b?.maker, model, code ? { code } : {});
   }
   // A laptop's graphics chip is soldered to its board: the laptop's own manual covers it, and there's no card to name.
+  // Once the person named the card themselves, there's nothing to ask.
   const g = parts.gpu;
-  if (g && pc.kind !== "laptop" && !integratedGpu.test(g.name) && !pc.graphics?.find((x) => x.name === g.name)?.integrated) add("gpu", "gpu", g.maker, g.model ?? g.name, { askModel: true });
+  if (g && pc.kind !== "laptop" && !integratedGpu.test(g.name) && !pc.graphics?.find((x) => x.name === g.name)?.integrated) add("gpu", "gpu", g.maker, g.model ?? g.name, g.detected ? {} : { askModel: true });
   for (const [key, kind] of [["case", "case"], ["psu", "psu"], ["cooler", "cooler"]] as const) {
     const p = parts[key];
     if (p?.model) add(key, kind, p.maker, p.model);
   }
+  // A drive the person named, and the other parts they added.
+  for (const [key, p] of Object.entries(parts)) {
+    if (key === "ssd" && p.detected) add(key, "storage", p.maker, p.model);
+    if (!p.added || key in { case: 1, psu: 1, cooler: 1 }) continue;
+    add(key, addedKinds.find((k) => k.kind === editKind(key, pc.edits?.[key]))?.manual ?? "other", p.maker, p.model);
+  }
   return out;
+}
+
+/**
+ * The model on the box and the maker's board code, from what a board tells Windows: "Z370-A PRO (MS-7B48)" is the
+ * Z370-A PRO, code MS-7B48. A board that gives only its code ("MS-7B48") keeps it as the model, since that's all Rig has.
+ */
+export function boardCode(product: string): { model: string; code?: string } {
+  const p = product.replace(/\s+/g, " ").trim();
+  const m = /^(.*?)\s*\(\s*(MS-[0-9A-Z]{4,5})\s*\)$/i.exec(p);
+  if (m && m[1].trim()) return { model: m[1].trim(), code: m[2].toUpperCase() };
+  if (/^MS-[0-9A-Z]{4,5}$/i.test(p)) return { model: p.toUpperCase(), code: p.toUpperCase() };
+  return { model: p };
 }
 
 /** A key for a part only the person named, like "extra:psu-corsair-rm850x". */

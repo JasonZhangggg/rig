@@ -474,7 +474,7 @@ export class LocalClient implements RigClient {
     const upload = (all: boolean): MachineSync => {
       const out: MachineSync = {
         at: new Date(this.o.now()).toISOString(), view: this.view(), history,
-        identity: { name: this.identity.name, accent: this.identity.accent, cleanedAt: this.identity.cleanedAt, picks: this.identity.picks }, identityAt: this.identity.at,
+        identity: { name: this.identity.name, accent: this.identity.accent, cleanedAt: this.identity.cleanedAt, picks: this.identity.picks, edits: this.identity.edits }, identityAt: this.identity.at,
       };
       for (const k of syncParts) if (all || !this.partsOk || this.sentParts.get(k) !== json[k]) Object.assign(out, { [k]: parts[k] });
       return out;
@@ -551,7 +551,7 @@ export class LocalClient implements RigClient {
     return makeExport({
       account: null,
       machines: [{
-        id: this.id, view: this.view(), inventory: this.inv, facts: this.facts, identity: { name: this.identity.name, accent: this.identity.accent, cleanedAt: this.identity.cleanedAt, picks: this.identity.picks },
+        id: this.id, view: this.view(), inventory: this.inv, facts: this.facts, identity: { name: this.identity.name, accent: this.identity.accent, cleanedAt: this.identity.cleanedAt, picks: this.identity.picks, edits: this.identity.edits },
         changes: await this.changes(this.id), games: await this.games(this.id), history: await this.store.history(0),
         events: await this.events(this.id), recordings: [...await this.recorder.all(), ...this.bgRecs],
       }],
@@ -1216,6 +1216,12 @@ export class LocalClient implements RigClient {
     const cloud: RigClient | null = this.cloud;
     if (cloud?.findManual && (await this.signedIn())) return cloud.findManual(id, target);
     throw new Error("Sign in so Rig can look up manuals on the maker's site. You can still add a PDF you have.");
+  }
+
+  async addManualLink(id: string, target: ManualTarget, url: string): Promise<Manual> {
+    const cloud: RigClient | null = this.cloud;
+    if (cloud?.addManualLink && (await this.signedIn())) return cloud.addManualLink(id, target, url);
+    throw new Error("Sign in so Rig can get the manual from that address. You can still add a PDF you have.");
   }
 
   async addManualFile(id: string, target: ManualTarget, file: { name: string; bytes: number }): Promise<Manual> {

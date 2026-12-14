@@ -15,6 +15,7 @@ import type { ChargeRead } from "./chargeLimit";
 import { isSetting, sensorName } from "./sensors";
 import { solderedMemory } from "./shop";
 import { type Picks } from "./build";
+import { withPartEdits, type PartEdits } from "./partEdits";
 import { guessCooler } from "./coolerGuess";
 import { cpuFanOf, dutyOf, fanSeen } from "./fanRole";
 import { bootSummary, cleanBoots } from "./boot";
@@ -30,8 +31,11 @@ const lettersOn = (inv: Pick<Inventory, "volumes">, d: Disk) => {
   return l.length ? `, ${l.join(" ")}` : "";
 };
 
-/** What the person set for a PC in Rig: its name and color, the last dust clean, and the models they picked for parts Windows can't name. */
-export interface Identity { name?: string; accent?: string; cleanedAt?: string; picks?: Picks }
+/**
+ * What the person set for a PC in Rig: its name and color, the last dust clean, the models they picked for parts Windows
+ * can't name, and the names they gave parts and the parts they added (partEdits.ts).
+ */
+export interface Identity { name?: string; accent?: string; cleanedAt?: string; picks?: Picks; edits?: PartEdits }
 
 /** Highest value seen per sensor id since midnight. Kept by whoever owns the live feed. */
 export type DayMax = Record<string, number>;
@@ -296,7 +300,8 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
 
   // The maker the short way, as on its own site: "ASUS", not "ASUSTeK COMPUTER INC.".
   const maker = makerName(inv.machine.manufacturer);
-  return {
+  // The person's names for parts and the parts they added win over what Rig read.
+  return withPartEdits({
     id: inv.machine.id,
     name: id.name || prettyName(inv.machine.hostname, inv.machine.kind),
     kind: inv.machine.kind,
@@ -317,6 +322,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     security: facts?.security,
     cleanedAt: id.cleanedAt,
     picks: id.picks,
+    ...(id.edits ? { edits: id.edits } : {}),
     ...(cooler ? { cooler } : {}),
     readings,
     board: laptop ? undefined : {
@@ -336,5 +342,5 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     })),
     ...(battery ? { battery } : {}),
     findings: fs,
-  };
+  });
 }

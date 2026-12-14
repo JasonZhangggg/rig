@@ -59,6 +59,7 @@ export * from "./manuals";
 export * from "./appLink";
 export * from "./makers";
 export * from "./manualParts";
+export * from "./partEdits";
 export * from "./diagrams";
 export * from "./manualSearch";
 export * from "./manualText";

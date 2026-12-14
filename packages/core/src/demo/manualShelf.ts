@@ -3,10 +3,11 @@
 
 import type { ChatEvent, Source } from "../client";
 import { diagramLabels, findDiagrams } from "../diagrams";
+import { addressProblem } from "../makers";
 import { searchPages } from "../manualSearch";
 import { manualLink, type DiagramKind, type Manual, type ManualDiagram, type ManualHit, type ManualPage, type ManualTarget } from "../manuals";
 import type { ManualFacts } from "../manualFacts";
-import { render, sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, type SampleManual } from "./manuals";
+import { render, sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, samplePartGuide, type SampleManual } from "./manuals";
 
 interface Shelf { list: Manual[]; pages: Map<string, ManualPage[]> }
 interface Sample { bytes: Uint8Array; pages: ManualPage[]; title: string; board: boolean }
@@ -64,6 +65,18 @@ export class DemoManuals {
     return make ? structuredClone(this.found(pcId, t, make)) : null;
   }
 
+  /** A pasted address: checked against the maker like the real server, then kept. The demo has no internet, so it reads a sample in its place. */
+  async link(pcId: string, t: ManualTarget, url: string): Promise<Manual> {
+    await sleep(this.delay / 3);
+    const problem = addressProblem(t.maker, url.trim());
+    if (problem) throw new Error(problem);
+    const make = sampleFor(t) ?? (() => samplePartGuide(t.maker, t.model));
+    const s = this.shelf(pcId);
+    // One manual per part, as on the server: the new one takes the old one's place.
+    s.list = s.list.filter((m) => m.part !== t.part);
+    return structuredClone(Object.assign(this.found(pcId, t, make), { url: url.trim(), host: new URL(url.trim()).hostname }));
+  }
+
   async add(pcId: string, t: ManualTarget, file: { name: string; bytes: number }): Promise<Manual> {
     const m: Manual = {
       id: `demo-manual-${++this.seq}`, machineId: pcId, part: t.part, kind: t.kind, maker: t.maker, model: t.model,
@@ -76,7 +89,9 @@ export class DemoManuals {
   async file(pcId: string, id: string): Promise<ArrayBuffer> {
     const m = this.get(pcId, id);
     if (m.source === "added") throw new Error("This PDF was added from a file, so only the device it was added on has it.");
-    const bytes = this.samples.get(id)!.bytes;
+    const sample = this.samples.get(id);
+    if (!sample) throw new Error("The demo doesn't download from the web. In the Rig app, Rig gets it from the maker's site.");
+    const bytes = sample.bytes;
     return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
   }
 
