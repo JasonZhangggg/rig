@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MANUAL_MAX_BYTES, type FindManualReply, type Manual, type ManualHit, type ManualPage, type ManualTarget } from "@rig/core";
-import { checkPages, sourceKey, trimSnippet } from "../src/manuals";
+import { MSI_PROBE_MAX, checkPages, probeMsiManual, sourceKey, trimSnippet } from "../src/manuals";
 import type { Fetch } from "../src/manuals";
 import type { Env } from "../src/env";
 import { setup, syncPayload } from "./helpers";
@@ -178,6 +178,85 @@ describe("finding a manual", () => {
     const old = await t.call(`${t.base}/find`, { method: "POST", json: board, cookie: t.cookie });
     expect(old.status).toBe(400);
     expect(((await old.json()) as { message: string }).message).toMatch(/needs an update/);
+  });
+});
+
+describe("an MSI board's manual by its code", () => {
+  const MSI_DL = "https://download.msi.com/archive/mnu_exe/mb/";
+  const MSI_DL2 = "https://download-2.msi.com/archive/mnu_exe/mb/";
+  const z370: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "MSI", model: "Z370-A PRO", source: "detected", code: "MS-7B48" };
+  const pdfHead = () => new Response(null, { headers: { "content-type": "application/pdf", "content-length": "4096000" } });
+
+  /** MSI's download hosts: only the addresses given answer, everything else is 404. Records each request. */
+  function msiWeb(routes: Record<string, (init?: RequestInit) => Response>) {
+    const asked: { url: string; method: string }[] = [];
+    const fetch: Fetch = async (url, init) => {
+      asked.push({ url, method: init?.method ?? "GET" });
+      const r = routes[url];
+      return r ? r(init) : new Response(null, { status: 404 });
+    };
+    return { fetch, asked };
+  }
+
+  it("finds E7B48v1.2.pdf when only that one is there, and stops", async () => {
+    const web = msiWeb({ [`${MSI_DL}E7B48v1.2.pdf`]: pdfHead });
+    expect(await probeMsiManual(web.fetch, z370)).toBe(`${MSI_DL}E7B48v1.2.pdf`);
+    expect(web.asked.every((a) => a.method === "HEAD")).toBe(true);
+    expect(web.asked.map((a) => a.url)).toContain(`${MSI_DL2}E7B48v1.0.pdf`);
+    // v1.0 to v1.2 on both hosts, asked four at a time: nothing past the batch it was found in.
+    expect(web.asked.length).toBe(8);
+    expect(web.asked.some((a) => a.url.includes("v1.5") || a.url.includes("v2."))).toBe(false);
+  });
+
+  it("doesn't take a web page, a redirect or a file that isn't a PDF", async () => {
+    const web = msiWeb({
+      [`${MSI_DL}E7B48v1.0.pdf`]: () => new Response(null, { headers: { "content-type": "text/html" } }),
+      [`${MSI_DL2}E7B48v1.0.pdf`]: () => new Response(null, { status: 302, headers: { location: "https://files.evil.net/E7B48v1.0.pdf", "content-type": "application/pdf" } }),
+      [`${MSI_DL}E7B48v1.1.pdf`]: () => new Response(null, { status: 301, headers: { location: "https://www.msi.com/page-not-found", "content-type": "application/pdf" } }),
+      [`${MSI_DL2}E7B48v1.1.pdf`]: () => new Response(null, { headers: { "content-type": "application/octet-stream" } }),
+    });
+    expect(await probeMsiManual(web.fetch, z370)).toBeNull();
+    // It never follows a redirect, wherever it points.
+    expect(web.asked.some((a) => !a.url.startsWith(MSI_DL) && !a.url.startsWith(MSI_DL2))).toBe(false);
+  });
+
+  it("asks no more than its limit, and nothing at all for another maker or a board with no code", async () => {
+    const web = msiWeb({});
+    expect(await probeMsiManual(web.fetch, z370)).toBeNull();
+    expect(web.asked.length).toBe(MSI_PROBE_MAX);
+    const few = msiWeb({ [`${MSI_DL}E7B48v3.0.pdf`]: pdfHead });
+    expect(await probeMsiManual(few.fetch, z370, { max: 10 })).toBeNull();
+    expect(few.asked.length).toBe(10);
+    const none = msiWeb({});
+    await probeMsiManual(none.fetch, { ...z370, maker: "ASUS" });
+    await probeMsiManual(none.fetch, { ...z370, code: undefined });
+    expect(none.asked).toEqual([]);
+  });
+
+  it("asks for the first bytes when a host won't answer HEAD", async () => {
+    const at = `${MSI_DL}E7B48v1.0.pdf`;
+    const web = msiWeb({ [at]: (init) => init?.method === "HEAD" ? new Response(null, { status: 405 }) : new Response(PDF, { status: 206, headers: { "content-type": "application/pdf" } }) });
+    expect(await probeMsiManual(web.fetch, z370)).toBe(at);
+    expect(web.asked.filter((a) => a.url === at).map((a) => a.method)).toEqual(["HEAD", "GET"]);
+  });
+
+  it("adds the manual from MSI's download host when the AI finds nothing, and shares it", async () => {
+    const at = `${MSI_DL}E7B48v1.2.pdf`;
+    const t = await manualSetup({ [at]: pdfAt });
+    expect(await t.ask(z370)).toEqual({ manual: null, lookup: true });
+    expect((await t.ask(z370, null)).manual).toMatchObject({ part: "motherboard", url: at, host: "download.msi.com", source: "found", title: "MSI Z370-A PRO user manual" });
+    const other = await t.signUp("eve@example.com");
+    await t.call(`/api/machines/${t.id}/sync`, { method: "PUT", json: t.s, cookie: other });
+    expect((await t.ask(z370, undefined, other)).manual?.url).toBe(at);
+  });
+
+  it("uses it too when the AI's address can't be used, and says no manual when MSI hasn't one either", async () => {
+    const at = `${MSI_DL2}E7B48v2.0.pdf`;
+    const t = await manualSetup({ [at]: pdfAt });
+    expect((await t.ask(z370, { url: "https://manualslib.example.com/z370.pdf", title: "" })).manual?.url).toBe(at);
+    const x: ManualTarget = { ...z370, model: "B450 GAMING PLUS", code: "MS-7B86" };
+    expect(await t.ask(x, null)).toEqual({ manual: null });
+    expect(await t.ask(x, { url: "https://manualslib.example.com/b450.pdf", title: "" })).toEqual({ manual: null, problem: expect.stringMatching(/isn't MSI's own site/) });
   });
 });
 

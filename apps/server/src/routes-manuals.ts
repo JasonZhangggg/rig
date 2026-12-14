@@ -3,14 +3,14 @@
 
 import {
   MANUAL_MAX_BYTES, boardKey, readingProblem,
-  type AddManualRequest, type BoardLayoutReply, type FindManualReply, type FindManualRequest, type LayoutReading, type Manual, type ManualHit,
+  type AddManualRequest, type BoardLayoutReply, type FindManualReply, type FindManualRequest, type LayoutReading, type Manual, type ManualHit, type ManualTarget,
   type SaveLayoutRequest,
 } from "@rig/core";
 import { parseReading } from "@rig/ai";
 import type { AppHono, C } from "./app";
 import type { BoardLayoutRow, MachineParts } from "./db";
 import {
-  MISS_DAYS, checkManualAddress, checkPages, checkTarget, openPdf, pdfStream, sourceKey, trimSnippet,
+  MISS_DAYS, checkManualAddress, checkPages, checkTarget, openPdf, pdfStream, probeMsiManual, sourceKey, trimSnippet,
   type Fetch, type Found,
 } from "./manuals";
 
@@ -39,6 +39,13 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
   const { validId } = d;
   const base = "/api/machines/:id/manuals";
   const noManual = (c: C) => c.json({ message: "That manual isn't on this PC." }, 404);
+  /** An MSI board's manual from MSI's download hosts, by the board's code, checked like an address the AI found. */
+  const fromMsiCode = async (t: ManualTarget): Promise<Found | null> => {
+    const url = await probeMsiManual(d.fetch, t);
+    if (!url) return null;
+    const opened = await checkManualAddress(d.fetch, t.maker, url);
+    return typeof opened === "string" ? null : { ...opened, title: "" };
+  };
   const manualOf = async (c: C, m: { id: string }) => {
     const mid = c.req.param("mid")!;
     return validId(mid) ? c.get("store").manual(c.get("user").id, m.id, mid) : null;
@@ -89,8 +96,11 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
       if (cached && d.now().getTime() - cached.missedAt.getTime() < MISS_DAYS * 864e5) return c.json<FindManualReply>({ manual: null });
       return c.json<FindManualReply>({ manual: null, lookup: true });
     } else if (body.found === null) {
-      await store.saveManualSource(key, null, d.now());
-      return c.json<FindManualReply>({ manual: null });
+      // The AI found nothing. For an MSI board, MSI's download hosts may still have it under the board's code.
+      const guessed = await fromMsiCode(t);
+      await store.saveManualSource(key, guessed, d.now());
+      if (!guessed) return c.json<FindManualReply>({ manual: null });
+      found = guessed;
     } else {
       const f = body.found as { url?: unknown; title?: unknown };
       if (!f || typeof f !== "object" || typeof f.url !== "string" || f.url.length > 2000 || (f.title !== undefined && typeof f.title !== "string")) {
@@ -99,8 +109,11 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
       const opened = await checkManualAddress(d.fetch, t.maker, f.url);
       // The device's AI picked a wrong address. That isn't a miss for everyone: the next device may find the right one.
       // The reason goes back, so the screen can say what went wrong rather than that there's no manual.
-      if (typeof opened === "string") return c.json<FindManualReply>({ manual: null, problem: opened });
-      found = { ...opened, title: (f.title ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
+      if (typeof opened === "string") {
+        const guessed = await fromMsiCode(t);
+        if (!guessed) return c.json<FindManualReply>({ manual: null, problem: opened });
+        found = guessed;
+      } else found = { ...opened, title: (f.title ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
       await store.saveManualSource(key, found, d.now());
     }
     const manual = await store.putManual(user.id, m.id, {

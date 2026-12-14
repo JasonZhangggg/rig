@@ -6,7 +6,7 @@
 // only after these checks, and checked again before every download.
 
 import {
-  MANUAL_MAX_BYTES, MANUAL_MAX_PAGES, MANUAL_PAGE_CHARS, addressProblem, makerId, manualKinds,
+  MANUAL_MAX_BYTES, MANUAL_MAX_PAGES, MANUAL_PAGE_CHARS, addressProblem, isMsiManualAddress, makerId, manualKinds, msiManualAddresses,
   type DiagramKind, type ManualDiagram, type ManualKind, type ManualPage, type ManualTarget,
 } from "@rig/core";
 
@@ -127,7 +127,9 @@ export function checkTarget(input: unknown): ManualTarget | string {
   const model = clip(t.model, 120);
   if (!maker || !model) return "Rig needs the maker and the exact model.";
   if (t.source !== "detected" && t.source !== "added") return "source must be detected or added.";
-  return { part: t.part, kind: t.kind as ManualKind, maker, model, source: t.source };
+  // The maker's code for the model, like MSI's MS-7B48: MSI names its manuals after it.
+  const code = typeof t.code === "string" && /^[A-Za-z0-9.-]{1,40}$/.test(t.code.trim()) ? t.code.trim() : undefined;
+  return { part: t.part, kind: t.kind as ManualKind, maker, model, source: t.source, ...(code ? { code } : {}) };
 }
 
 /** "kind|maker|model", the same for every way of writing the same maker and model. */
@@ -190,4 +192,60 @@ export async function checkManualAddress(fetchFn: Fetch, maker: string, url: str
   if (!open.ok) return open.reason;
   await open.rest.cancel();
   return { url: open.url, host: open.host, bytes: open.bytes };
+}
+
+// ----- MSI's manuals by board code -----
+
+/** The most addresses one search asks MSI's download hosts about, however many versions there are to try. */
+export const MSI_PROBE_MAX = 36;
+const MSI_PROBE_AT_ONCE = 4;
+const MSI_PROBE_TIMEOUT_MS = 4000;
+/** The whole search gives up after this long, so a slow host can't hold the lookup up. */
+const MSI_PROBE_DEADLINE_MS = 20_000;
+
+const pdfType = (res: Response) => /^application\/(x-)?pdf\b/i.test(res.headers.get("content-type") ?? "");
+
+/**
+ * MSI's main site turns automatic readers away, so the AI often can't find an MSI board's manual. Its download hosts
+ * don't, and they name a board's manual after its code (MS-7B48 -> E7B48v1.2.pdf), so Rig asks them for each version in
+ * turn, a few at a time, and stops at the first that's there. Only a straight 200 with a PDF type counts: a redirect,
+ * a page or anything off those hosts doesn't. The address it gives still goes through checkManualAddress like a found one.
+ */
+export async function probeMsiManual(
+  fetchFn: Fetch, t: Pick<ManualTarget, "maker" | "kind" | "code">,
+  opts: { max?: number; atOnce?: number; timeoutMs?: number; deadlineMs?: number; now?: () => number } = {},
+): Promise<string | null> {
+  const max = opts.max ?? MSI_PROBE_MAX, atOnce = opts.atOnce ?? MSI_PROBE_AT_ONCE, timeoutMs = opts.timeoutMs ?? MSI_PROBE_TIMEOUT_MS;
+  const now = opts.now ?? Date.now;
+  const until = now() + (opts.deadlineMs ?? MSI_PROBE_DEADLINE_MS);
+  const queue = msiManualAddresses(t).filter(isMsiManualAddress);
+  let asked = 0;
+
+  const ask = async (url: string, init: RequestInit): Promise<Response | null> => {
+    if (asked >= max) return null;
+    asked++;
+    try { return await fetchFn(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(timeoutMs) }); } catch { return null; }
+  };
+  const isThere = async (url: string): Promise<boolean> => {
+    let res = await ask(url, { method: "HEAD", headers: { accept: "application/pdf" } });
+    // A host that won't answer HEAD gets the first bytes instead.
+    let ranged = false;
+    if (res && (res.status === 405 || res.status === 501)) {
+      await res.body?.cancel().catch(() => {});
+      res = await ask(url, { method: "GET", headers: { accept: "application/pdf", range: "bytes=0-1023" } });
+      ranged = true;
+    }
+    if (!res) return false;
+    await res.body?.cancel().catch(() => {});
+    const landed = res.url ? isMsiManualAddress(res.url) : true;
+    return (res.status === 200 || (ranged && res.status === 206)) && !res.redirected && landed && pdfType(res);
+  };
+
+  for (let at = 0; at < queue.length && asked < max && now() < until; at += atOnce) {
+    const batch = queue.slice(at, at + atOnce);
+    const there = await Promise.all(batch.map(isThere));
+    const hit = batch.find((_, i) => there[i]);
+    if (hit) return hit;
+  }
+  return null;
 }
