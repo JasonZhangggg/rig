@@ -14,7 +14,8 @@ import { batteryView, type PowerNow } from "./battery";
 import type { ChargeRead } from "./chargeLimit";
 import { isSetting, sensorName } from "./sensors";
 import { solderedMemory } from "./shop";
-import { coolerSeen, type Picks } from "./build";
+import { type Picks } from "./build";
+import { guessCooler } from "./coolerGuess";
 import { cpuFanOf, dutyOf, fanSeen } from "./fanRole";
 import { bootSummary, cleanBoots } from "./boot";
 import { graphicsWord, machineWord } from "./machineWord";
@@ -119,8 +120,8 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const cpuClock = maxOf(snap, (s) => s.hw === "cpu" && s.type === "clock" && /core/i.test(s.name));
   // Only a fan its name calls the processor's: a board's first input is often a case fan or a pump.
   const cpuFan = cpuFanOf(snap);
-  // A laptop's fans can report as a "cooler" too; only a desktop's processor cooler is drawn.
-  const cooler = laptop ? undefined : coolerSeen(snap?.sensors);
+  // A laptop's fans can report as a "cooler" too; only a desktop's processor cooler is drawn, liquid or air as guessCooler reads it.
+  const cooler = laptop ? undefined : guessCooler({ sensors: snap?.sensors });
   parts.cpu = {
     name: inv.cpu.name, type: laptop ? "Processor" : "Processor and cooler", modelSource: "generic",
     temp: round(ct?.value), tempMax: ct ? round(Math.max(dayMax[ct.id] ?? 0, ct.value ?? 0)) : undefined, limit: cpuLim,

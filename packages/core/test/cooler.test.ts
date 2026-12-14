@@ -62,7 +62,7 @@ describe("what the sensors show of the cooler", () => {
     const inv = structuredClone(fixtures.atlas.inv);
     const snap = simulate(inv, Date.UTC(2026, 11, 10, 14));
     snap.sensors.push(sensor("cooler", "Corsair H150i Elite", "fan", "Pump", 2400));
-    expect(buildPC(inv, snap, structuredClone(fixtures.atlas.facts)).cooler).toEqual({ name: "Corsair H150i Elite", liquid: true });
+    expect(buildPC(inv, snap, structuredClone(fixtures.atlas.facts)).cooler).toMatchObject({ name: "Corsair H150i Elite", liquid: true });
     const laptop = structuredClone(fixtures.comet.inv);
     expect(buildPC(laptop, simulate(laptop, Date.UTC(2026, 11, 10, 14)), structuredClone(fixtures.comet.facts)).cooler).toBeUndefined();
   });
