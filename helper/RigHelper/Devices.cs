@@ -1,5 +1,5 @@
 // The devices plugged into the PC, for My PC's Devices tab (packages/core/src/devices.ts): screens with their refresh
-// rate and HDR, then mice, keyboards, audio, game controllers, USB drives and Bluetooth devices from Windows' device
+// rate and HDR, then mice, keyboards, audio, cameras, game controllers, USB drives and Bluetooth devices from Windows' device
 // list, each with Device Manager's problem code, a USB drive's link speed and a Bluetooth device's battery where Windows
 // has them. Any other device shows only when Windows reports a problem with it. Read when the tab asks; only reads.
 
@@ -15,7 +15,9 @@ namespace Rig.Helper;
 public static class Devices
 {
     public record Usb(int Now, int Best);
-    public record Device(string Kind, string Name, string Id, int? Problem = null, int? BatteryPercent = null, Usb? Usb = null, int? RefreshHz = null, int? MaxRefreshHz = null, string? Hdr = null);
+    /// Maker: Windows' own name for who made it, when that isn't a stand-in like "(Standard system devices)"; core puts it in front of a bare name.
+    /// Container: Windows' id for the one physical thing a device is part of, so core can name a webcam's microphone after the webcam.
+    public record Device(string Kind, string Name, string Id, int? Problem = null, int? BatteryPercent = null, Usb? Usb = null, int? RefreshHz = null, int? MaxRefreshHz = null, string? Hdr = null, string? Maker = null, string? Container = null);
 
     /// A row of Win32_PnPEntity.
     record Entity(string Name, string Class, string Id, int Problem);
@@ -43,12 +45,16 @@ public static class Devices
             // One gaming mouse can be three "HID-compliant mouse" entries; it reads as one device.
             if (!seen.Add((kind, name, e.Problem))) continue;
             int? battery = kind == "bluetooth" && Address(e.Id) is string a && batteries.TryGetValue(a, out int pct) ? pct : null;
-            list.Add(new Device(kind, name, e.Id, e.Problem == 0 ? null : e.Problem, battery, usbDevice != null ? UsbLink(usbDevice) : null));
+            list.Add(new Device(kind, name, e.Id, e.Problem == 0 ? null : e.Problem, battery, usbDevice != null ? UsbLink(usbDevice) : null,
+                Maker: kind is "mouse" or "keyboard" or "camera" or "controller" or "usb" ? Maker(e.Id) : null,
+                Container: kind is "audio" or "camera" ? Container(e.Id) : null));
         }
         return list;
     }
 
     static readonly Regex GameController = new(@"game ?controller|gamepad|joystick", RegexOptions.IgnoreCase);
+    /// Older webcam drivers put cameras in the Image class, beside scanners.
+    static readonly Regex Webcam = new(@"cam\b|camera|webcam", RegexOptions.IgnoreCase);
 
     /// Which kind of device a row of Windows' device list is, or null to leave it out.
     public static string? KindOf(string cls, string id, string name, int problem, bool usbDisk)
@@ -59,6 +65,8 @@ public static class Devices
             "Mouse" => "mouse",
             "Keyboard" => "keyboard",
             "AudioEndpoint" => "audio",
+            "Camera" => "camera",
+            "Image" when Webcam.IsMatch(name) => "camera",
             "XnaComposite" or "XboxComposite" => "controller",
             "HIDClass" when GameController.IsMatch(name) => "controller",
             "Bluetooth" when Paired(id) || Radio(id) => "bluetooth",
@@ -167,7 +175,11 @@ public static class Devices
     static readonly DEVPROPKEY BatteryKey = new() { fmtid = new Guid("104EA319-6EE2-4701-BD47-8DDBF425BBE5"), pid = 2 };
     /// The product name the device itself reports, better than Windows' "HID-compliant mouse".
     static readonly DEVPROPKEY BusReportedName = new() { fmtid = new Guid("540B947E-8B40-45BC-A8A2-6A0B894CBDA2"), pid = 4 };
-    const uint DEVPROP_TYPE_BYTE = 0x03, DEVPROP_TYPE_STRING = 0x12, CM_DRP_ADDRESS = 0x1D, CR_SUCCESS = 0;
+    /// Who made the device, as its driver tells Windows (DEVPKEY_Device_Manufacturer).
+    static readonly DEVPROPKEY ManufacturerKey = new() { fmtid = new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), pid = 13 };
+    /// The physical device an entry belongs to (DEVPKEY_Device_ContainerId): a webcam's camera and microphone share one.
+    static readonly DEVPROPKEY ContainerKey = new() { fmtid = new Guid("8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C"), pid = 2 };
+    const uint DEVPROP_TYPE_BYTE = 0x03, DEVPROP_TYPE_GUID = 0x0D, DEVPROP_TYPE_STRING = 0x12, CM_DRP_ADDRESS = 0x1D, CR_SUCCESS = 0;
     static readonly Guid UsbHubInterface = new("F18A0E88-C30C-11D0-8815-00A0C906BED8");
 
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern uint CM_Locate_DevNodeW(out uint devInst, string deviceId, uint flags);
@@ -224,6 +236,28 @@ public static class Devices
         }
         return name;
     }
+
+    /// A maker name that's only Windows standing in for one: "(Standard system devices)", "Microsoft" for its own drivers, "Generic".
+    public static bool StandIn(string maker) => maker.Length == 0 || Regex.IsMatch(maker, @"^\(?(standard|generic|compatible|unknown)\b|^microsoft\b|^windows\b", RegexOptions.IgnoreCase);
+
+    /// The device's maker from it or the two entries above it with the same USB vendor id (never the hub it's plugged
+    /// into), or null when each only has a stand-in.
+    static string? Maker(string id)
+    {
+        if (Node(id) is not uint dev) return null;
+        string? vid = Regex.Match(id, @"VID_[0-9A-F]{4}", RegexOptions.IgnoreCase) is { Success: true } v ? v.Value : null;
+        for (int up = 0; up < 3; up++)
+        {
+            if (Property(dev, ManufacturerKey, DEVPROP_TYPE_STRING) is byte[] b && Encoding.Unicode.GetString(b).TrimEnd('\0').Trim() is { Length: > 0 } m && !StandIn(m)) return m;
+            if (vid == null || Parent(dev) is not uint p || IdOf(p) is not string pid || !pid.Contains(vid, StringComparison.OrdinalIgnoreCase)) break;
+            dev = p;
+        }
+        return null;
+    }
+
+    /// The device's container id, as "{guid}", or null when Windows has none.
+    static string? Container(string id) =>
+        Node(id) is uint dev && Property(dev, ContainerKey, DEVPROP_TYPE_GUID) is { Length: 16 } g ? new Guid(g).ToString("B") : null;
 
     /// The USB device a drive is on: USBSTOR's parent, or a UAS drive's (SCSI\DISK...) parent.
     static string? UsbAncestor(string id)
@@ -310,6 +344,9 @@ public static class Devices
             ("USB", @"USB\VID_0000&PID_0002\5&1", "Unknown USB Device (Device Descriptor Request Failed)", 43, false, "usb"),
             ("", @"ROOT\UNKNOWN\0000", "Unknown device", 28, false, "other"),
             ("Mouse", @"HID\VID_1532&PID_0084\7&1", "HID-compliant mouse", Unplugged, false, null),
+            ("Camera", @"USB\VID_12D1&PID_4321&MI_00\7&1", "UVC Camera", 0, false, "camera"),
+            ("Image", @"USB\VID_046D&PID_0825&MI_00\7&1", "Logitech HD Webcam C270", 0, false, "camera"),
+            ("Image", @"USB\VID_04B8&PID_1181\7&1", "EPSON ET-2810 Series", 0, false, null),
         };
         foreach (var k in kinds)
             if (KindOf(k.cls, k.id, k.name, k.problem, k.usbDisk) is var got && got != k.want)
@@ -319,6 +356,8 @@ public static class Devices
             yield return "reading a Bluetooth device's address from its id is off";
         if (CleanName("Samsung PSSD T7 SCSI Disk Device") != "Samsung PSSD T7" || CleanName("SanDisk Cruzer Blade USB Device") != "SanDisk Cruzer Blade")
             yield return "cleaning a drive's name is off";
+        if (!StandIn("(Standard system devices)") || !StandIn("Microsoft") || StandIn("Logitech"))
+            yield return "telling a real maker from Windows' stand-in is off";
         var started = Stopwatch.StartNew();
         var read = List();
         if (started.ElapsedMilliseconds > 1500) yield return $"the device read took {started.ElapsedMilliseconds} ms";

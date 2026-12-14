@@ -101,6 +101,26 @@ describe("the helper's device read", () => {
     expect(r.devices).toEqual([{ kind: "mouse", name: "G502", id: "HID\\1" }, { kind: "bluetooth", name: "Buds", id: "b" }]);
   });
 
+  // A Logitech LIGHTSPEED receiver showed as "USB Receiver", and a webcam's microphone as "Capture Input terminal (AC Interface)" with no webcam.
+  it("puts the maker in front of a bare name, lists cameras, and names a webcam's microphone after it", () => {
+    const cam = "{5d2c4a1e-1111-4c3b-9a7f-0123456789ab}";
+    const r = cleanDevices({ at: 5, devices: [
+      { kind: "mouse", name: "USB Receiver", id: "HID\\VID_046D&PID_C547&MI_01&COL01\\8&1", maker: "(Standard system devices)" },
+      { kind: "keyboard", name: "Razer BlackWidow V4", id: "HID\\VID_1532&PID_0287\\1" },
+      { kind: "keyboard", name: "K70 RGB", id: "HID\\VID_0000&PID_0001\\1", maker: "Corsair Components, Inc." },
+      { kind: "keyboard", name: "HID Keyboard Device", id: "HID\\VID_258A&PID_0049\\1", maker: "Microsoft" },
+      { kind: "camera", name: "UVC Camera", id: "USB\\VID_12D1&PID_4321&MI_00\\7&1", container: cam },
+      { kind: "audio", name: "Capture Input terminal (AC Interface)", id: "SWD\\MMDEVAPI\\{0.0.1.00000000}.{a1}", container: cam.toUpperCase() },
+      { kind: "audio", name: "Speakers (Realtek(R) Audio)", id: "SWD\\MMDEVAPI\\{0.0.0.00000000}.{a2}", container: "{00000000-0000-0000-ffff-ffffffffffff}" },
+      { kind: "audio", name: "Microphone (Realtek(R) Audio)", id: "SWD\\MMDEVAPI\\{0.0.1.00000000}.{a3}", container: "{00000000-0000-0000-ffff-ffffffffffff}" },
+    ] }, 9);
+    expect(r.devices.map((d) => d.name)).toEqual([
+      "Logitech USB Receiver", "Razer BlackWidow V4", "Corsair Components K70 RGB", "HID Keyboard Device",
+      "Huawei UVC Camera", "Huawei UVC Camera microphone", "Speakers (Realtek(R) Audio)", "Microphone (Realtek(R) Audio)",
+    ]);
+    expect(deviceGroups(r.devices).map((g) => g.label)).toEqual(["Mice", "Keyboards", "Audio", "Cameras"]);
+  });
+
   it("reads devices only on the PC itself, and says an older helper needs an update", async () => {
     const sim = new SimulatedLink(fixtures.atlas.inv, fixtures.atlas.facts);
     const base: HelperLink = { hello: () => sim.hello(), inventory: () => sim.inventory(), facts: () => sim.facts(), snapshot: () => sim.snapshot(), apply: (c) => sim.apply(c) };
