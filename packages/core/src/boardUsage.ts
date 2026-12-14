@@ -72,7 +72,10 @@ export function memoryIn(board: BoardShape, facts: BoardFacts, order = TYPICAL_O
   const placed = new Map<string, BoardFacts["memory"][number]>();
   let guessed = false;
   for (const m of facts.memory) {
-    const named = slotName(m.slot);
+    let named = slotName(m.slot);
+    // A board with one slot to a channel may print it as A2 where Windows counts it as the channel's first (A1).
+    const own = named ? names.filter((n) => n[0] === named![0]) : [];
+    if (named && !names.includes(named) && own.length === 1) named = own[0];
     if (named && names.includes(named) && !placed.has(named)) { placed.set(named, m); continue; }
     const next = fill.find((n) => !placed.has(n));
     if (next) { placed.set(next, m); guessed = true; }
@@ -110,10 +113,11 @@ export function boardUsage(board: BoardShape, facts: BoardFacts, fanRpm: Record<
   if (pcie.length) {
     const top = pcie.find((p) => p.id === "pcie1") ?? pcie[0];
     const slots = pcie.map((p) => p === top && facts.gpu ? slot(p, "used", facts.gpu.replace(/^(NVIDIA|AMD|Intel)(\(R\))?\s+(GeForce\s+)?/i, "")) : slot(p, "unknown"));
+    // A typical board's slots aren't yours, so neither their count nor the top one's printed name is said.
     out.push({
-      key: "pcie", title: "Expansion slots", slots, bySlot: true, used: facts.gpu ? 1 : undefined, total: pcie.length,
+      key: "pcie", title: "Expansion slots", slots, bySlot: true, used: facts.gpu ? 1 : undefined, total: typical ? undefined : pcie.length,
       note: facts.gpu
-        ? `The graphics card is almost always in ${top.name}. Rig can't see other cards, such as Wi-Fi or capture cards.`
+        ? `The graphics card is almost always in ${typical ? "the top long slot" : top.name}. Rig can't see other cards, such as Wi-Fi or capture cards.`
         : "No graphics card, so the processor's own graphics are in use. Rig can't see other cards.",
     });
   }
@@ -135,7 +139,7 @@ export function boardUsage(board: BoardShape, facts: BoardFacts, fanRpm: Record<
       ...extra.map((d) => ({ name: d.model, size: size(d.sizeGb) })),
     ];
     out.push({
-      key: "m2", title: "M.2 drives", slots, used: inSlot.size, total: t || undefined, bySlot: true, drives,
+      key: "m2", title: "M.2 drives", slots, used: inSlot.size, total: (!typical && t) || undefined, bySlot: true, drives,
       // The rows name each drive and its slot, so the note only says what they can't: which slot is a guess, and a drive past the slots.
       note: n === 0 ? "No NVMe drives."
         : [
@@ -178,7 +182,8 @@ export function boardUsage(board: BoardShape, facts: BoardFacts, fanRpm: Record<
       return rpm === undefined ? slot(h, "unknown") : slot(h, rpm > 0 ? "used" : "free", rpm > 0 ? `${Math.round(rpm).toLocaleString("en-US")} rpm` : undefined);
     });
     out.push({
-      key: "fan", title: "Fan headers", slots, used: spinning.length, total: headers.length || undefined, bySlot: all,
+      // A typical board's one header isn't how many yours has: the spinning fans are counted against the inputs the board reports.
+      key: "fan", title: "Fan headers", slots, used: spinning.length, total: (typical ? facts.fans.length : headers.length) || undefined, bySlot: all,
       note: !facts.fans.length ? "The board doesn't report fan speeds to Windows."
         : `${plural(spinning.length, "fan")} spinning on ${plural(facts.fans.length, "fan input")}.${all ? "" : " The board doesn't say which header each input is."}`,
     });

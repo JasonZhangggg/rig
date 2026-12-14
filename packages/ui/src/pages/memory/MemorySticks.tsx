@@ -14,10 +14,12 @@ export function MemorySticks({ board }: { board: BoardShape }) {
   const checks = useBoardChecks(board).filter((c) => c.group === "memory");
   if (!sticks.length) return null;
   const cl = sticks.find((s) => s.cl)?.cl;
+  // One kit's part number is said once, in the table above; sticks from different batches or kits each say their own.
+  const ownParts = new Set(sticks.map((s) => s.partNumber)).size > 1;
   return (
     <>
       <ul className="bu-items mem-sticks" aria-label="Memory sticks">
-        {sticks.map((s, i) => <li key={s.slotId ?? `${s.slot}-${i}`} className={s.slow ? "is-slow" : undefined}><b>{s.slot ?? `Stick ${i + 1}`}</b><span>{stickWords(s)}</span></li>)}
+        {sticks.map((s, i) => <li key={s.slotId ?? `${s.slot}-${i}`} className={s.slow ? "is-slow" : undefined}><b>{s.slot ?? `Stick ${i + 1}`}</b><span>{stickWords(s, ownParts)}</span></li>)}
       </ul>
       {checks.length > 0 && <ul className="bu-checks">{checks.map((c) => <li key={c.key}><b>{c.title}.</b> {c.says}</li>)}</ul>}
       {cl && <p className="bu-note">CL{cl} is how many clock ticks the memory waits before it answers. Rig reads it from the kit's part number.</p>}
@@ -25,10 +27,10 @@ export function MemorySticks({ board }: { board: BoardShape }) {
   );
 }
 
-function stickWords(s: StickNow) {
+function stickWords(s: StickNow, withPart: boolean) {
   const what = [`${s.gb} GB`, s.maker].filter(Boolean).join(" ");
   const speed = !s.mts ? null
     : s.slow ? <><b className="num">{s.mts}</b> of {s.ratedMts} MT/s</>
     : s.ratedMts ? `${s.mts} MT/s, its full speed` : `${s.mts} MT/s`;
-  return <>{what}{speed && <>, {speed}</>}{s.cl ? `, CL${s.cl}` : ""}</>;
+  return <>{what}{speed && <>, {speed}</>}{s.cl ? `, CL${s.cl}` : ""}{withPart && s.partNumber ? `, part ${s.partNumber}` : ""}</>;
 }

@@ -36,6 +36,17 @@ function driveTip(id: string, board: BoardShape): TipContent | null {
 /** What a header on the board is for, in a word, before the code printed beside it ("Front USB (JUSB3)"). */
 const headerWords: [RegExp, string][] = [[/USB/, "Front USB"], [/audio/i, "Audio"], [/RGB/, "Lights"], [/front panel/i, "Power button"], [/speaker/i, "Speaker"]];
 const kindWord = (label: string) => headerWords.find(([r]) => r.test(label))?.[1];
+/**
+ * A header's cell: its kind and the code printed beside it ("Front USB (JUSB3)"). A typical board's headers have no
+ * printed code, so they read by kind alone, with the USB version where the label gives it ("Front USB 3").
+ */
+function headerText(s: SlotUse) {
+  const kind = kindWord(s.label);
+  if (!kind) return s.name || s.label;
+  if (s.name) return `${kind} (${s.name})`;
+  const usb = kind === "Front USB" ? /USB (\d)/.exec(s.label)?.[1] : undefined;
+  return usb ? `${kind} ${usb}` : kind;
+}
 
 /** How near the drawing's positions are, in a person's words, from where Rig got them. */
 function whereFrom(from: string) {
@@ -154,7 +165,7 @@ function Group({ g, board, checks, pointed, open, onToggle }: { g: UsageGroup; b
                 onPointerDown={tip.onPointerDown}
                 onFocus={(e) => { boardStage.hover([s.id]); tip.onFocus(e); }} onBlur={() => { boardStage.hover([]); tip.onBlur(); }}
                 onClick={() => boardStage.focus(s.id)}>
-                {g.key === "headers" && kindWord(s.label) ? <>{kindWord(s.label)} ({s.name})</> : s.name || s.label}
+                {g.key === "headers" ? headerText(s) : s.name || s.label}
               </button>
             );
           })}

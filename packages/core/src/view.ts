@@ -9,7 +9,7 @@ import { cardChip, chipSensorName, gpuAsleep, gpuLimitKnown, gpuLoad, gpuSensor,
 import { driveMaps } from "./drives";
 import { driveName } from "./driveName";
 import { withDriveFacts } from "./smart";
-import { memoryMaker } from "./memoryMaker";
+import { memoryMaker, partNumberOf } from "./memoryMaker";
 import { batteryView, type PowerNow } from "./battery";
 import type { ChargeRead } from "./chargeLimit";
 import { isSetting, sensorName } from "./sensors";
@@ -18,6 +18,7 @@ import { coolerSeen, type Picks } from "./build";
 import { bootSummary, cleanBoots } from "./boot";
 import { graphicsWord, machineWord } from "./machineWord";
 import { makerName } from "./manualParts";
+import { boardTemp as boardTempOf, coolestPart, unplugged } from "./boardTemp";
 
 const sizeText = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb)} GB`);
 const mediaText: Record<Disk["media"], string> = { nvme: "NVMe SSD", ssd: "SATA SSD", hdd: "Hard drive", unknown: "Drive" };
@@ -153,7 +154,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   }
 
   // Board
-  const boardTemp = findSensor(snap, "board", "temperature", /system|motherboard|board/i) ?? findSensor(snap, "board", "temperature");
+  const boardTemp = boardTempOf(snap);
   const boardPart: Part = {
     name: madeBy(inv.board.manufacturer, inv.board.product), type: "Motherboard", modelSource: "generic",
     maker: inv.board.manufacturer || undefined, model: inv.board.product || undefined,
@@ -176,6 +177,8 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   // Only memory the modules themselves say is soldered gets the callout; a guess stays an upgrade idea to check.
   const onBoard = solderedMemory(inv);
   const soldered = !!onBoard;
+  // The part number the sticks give, once for a kit, each one where they differ.
+  const partNumbers = [...new Set(m.modules.map((x) => partNumberOf(x.partNumber)).filter((p): p is string => !!p))];
   parts.ram = {
     name: !soldered && m.modules.length > 1 && m.modules.every((x) => x.capacityMb === m.modules[0].capacityMb)
       ? `${m.modules.length} × ${gb(m.modules[0].capacityMb)} GB${memoryMaker(m.modules[0]) ? ` ${memoryMaker(m.modules[0])}` : ""}`
@@ -185,6 +188,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     specs: [
       ["Total", `${gb(m.totalMb)} GB`],
       ...(speed ? [["Speed", `${speed} MT/s`] as [string, string]] : []),
+      ...(partNumbers.length ? [[partNumbers.length > 1 ? "Part numbers" : "Part number", partNumbers.join(", ")] as [string, string]] : []),
       ...(m.slotsTotal && !soldered ? [["Slots used", `${m.modules.length} of ${m.slotsTotal}`] as [string, string]] : []),
       ...(inUse != null ? [["In use", `${inUse.toFixed(1)} GB`] as [string, string]] : []),
     ],
@@ -267,9 +271,11 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const sensorDrive = (hw: string) => driveName(inv.disks.find((d) => d.model.trim().toLowerCase() === hw.trim().toLowerCase()) ?? { model: hw, media: "unknown" });
   // The drive's own temperature leads its readings, so Logs follows the same sensor as Home and the drive's page.
   const sensors = st ? [st, ...(snap?.sensors ?? []).filter((x) => x !== st)] : snap?.sensors ?? [];
+  // A board input with nothing wired to it reads a fixed, impossible temperature, so it isn't listed as a reading.
+  const coolest = coolestPart(sensors);
   const readings: Reading[] = sensors.flatMap((x) => {
     const part = partOf(x, laptop, !dgpu ? undefined : chip == null ? true : chipSensorName(snap?.sensors, chip));
-    if (!part || !parts[part] || x.value == null || isSetting(x)) return [];
+    if (!part || !parts[part] || x.value == null || isSetting(x) || unplugged(x, coolest)) return [];
     const top = Math.max(x.max ?? -Infinity, dayMax[x.id] ?? -Infinity, x.value);
     return [{ id: x.id, part, name: x.hw === "storage" && drives.size > 1 ? `${sensorDrive(x.hwName)} ${x.name}` : sensorName(x), type: x.type, value: x.value, min: x.min ?? null, max: top }];
   });
@@ -304,7 +310,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     ...(cooler ? { cooler } : {}),
     readings,
     board: laptop ? undefined : {
-      memory: m.modules.map((x) => ({ slot: x.slot, gb: gb(x.capacityMb), mts: x.speedMhz, maker: memoryMaker(x), partNumber: x.partNumber })),
+      memory: m.modules.map((x) => ({ slot: x.slot, gb: gb(x.capacityMb), mts: x.speedMhz, maker: memoryMaker(x), partNumber: partNumberOf(x.partNumber) })),
       memorySlots: m.slotsTotal,
       drives: inv.disks.map((d) => ({ model: driveName(d), media: d.media, sizeGb: Math.round(d.sizeGb), ...(d === disk ? { system: true } : {}), ...(d.external ? { external: true } : {}) })),
       gpu: inv.gpus.find((g) => !g.integrated)?.name,

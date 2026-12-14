@@ -30,6 +30,23 @@ describe("the motherboard's slot usage", () => {
     expect(g.note).toMatch(/didn't say which slots/);
   });
 
+  it("reads the slots of boards that count each channel's slots from 0 (MSI's ChannelA-DIMM0 is DIMMA1)", () => {
+    const four = ["ChannelA-DIMM0", "ChannelA-DIMM1", "ChannelB-DIMM0", "ChannelB-DIMM1"].map((slot) => ({ slot, gb: 8, mts: 2400, maker: "Crucial" }));
+    const g = group(boardUsage(tomahawk, facts({ memory: four })), "memory");
+    expect(states([g], "memory")).toEqual({ A1: "used", A2: "used", B1: "used", B2: "used" });
+    expect(g.note).toBe("4 sticks, 32 GB in all.");
+    const two = group(boardUsage(tomahawk, facts({ memory: [{ slot: "Controller0-ChannelA-DIMM0", gb: 16 }, { slot: "Controller0-ChannelB-DIMM0", gb: 16 }] })), "memory");
+    expect(states([two], "memory")).toEqual({ A1: "used", A2: "free", B1: "used", B2: "free" });
+    expect(two.note).not.toMatch(/didn't say/);
+  });
+
+  it("puts a stick Windows counts as its channel's first in a mini-ITX board's one slot for that channel", () => {
+    const itx = resolveBuild({ board: { manufacturer: "ASUS", product: "ROG STRIX B650E-I GAMING WIFI" } }).board;
+    const g = group(boardUsage(itx, facts({ memory: [{ slot: "ChannelA-DIMM0", gb: 16 }, { slot: "ChannelB-DIMM0", gb: 16 }] })), "memory");
+    expect(g.slots.map((s) => s.state)).toEqual(["used", "used"]);
+    expect(g.note).not.toMatch(/didn't say/);
+  });
+
   it("fills unnamed sticks in the manual's slot order, and names its page", () => {
     const g = group(boardUsage(tomahawk, facts({ memory: [{ gb: 16 }, { gb: 16 }] }), {}, { value: ["A1", "B1", "A2", "B2"], page: 7 }), "memory");
     expect(states([g], "memory")).toEqual({ A1: "used", A2: "free", B1: "used", B2: "free" });
@@ -162,6 +179,20 @@ describe("the motherboard's slot usage", () => {
   it("says when the slots are a typical board's", () => {
     const typical = resolveBuild({ board: { manufacturer: "ASUS", product: "PRIME B650-PLUS" } }).board;
     expect(group(boardUsage(typical, facts()), "memory").note).toMatch(/typical board's/);
+  });
+
+  it("doesn't count a typical board's slots and headers as yours, or say which way its M.2 slot is wired", () => {
+    const typical = resolveBuild({ board: { manufacturer: "Micro-Star International Co., Ltd.", product: "Z370-A PRO (MS-7B48)" } }).board;
+    const six = [1, 2, 3, 4, 5, 6].map((n) => ({ id: `f${n}`, name: `Fan #${n}` }));
+    const gs = boardUsage(typical, facts({ fans: six, drives: [{ model: "NVMe SSD", media: "nvme", sizeGb: 960, system: true }] }), { f1: 1200 });
+    const pcie = group(gs, "pcie");
+    expect([pcie.used, pcie.total]).toEqual([1, undefined]);
+    expect(pcie.note).toMatch(/^The graphics card is almost always in the top long slot\./);
+    const fan = group(gs, "fan");
+    expect([fan.used, fan.total]).toEqual([1, 6]);
+    const m2 = group(gs, "m2");
+    expect([m2.used, m2.total]).toEqual([1, undefined]);
+    expect(m2.slots.map((s) => s.label)).toEqual(["M.2 slot"]);
   });
 
   it("shows both drives of a PC whose NVMe drive gives Windows a serial for its name and whose second drive doesn't say its kind", () => {

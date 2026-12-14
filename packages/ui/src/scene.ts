@@ -537,7 +537,9 @@ export function createScene(
   let spinPart = "fans";
   function buildTower(pc: PC, th: SceneTheme): Framing {
     // Every size and design comes from the PC's build (build.ts); without one, a typical tower.
-    const b = pc.build ?? resolveBuild({ cooler: pc.cooler, picks: pc.picks?.cooler ? { cooler: pc.picks.cooler } : undefined });
+    // The memory sticks Windows reports, in the slots it names, so the view draws as many as are in.
+    const memory = pc.board?.memory.length ? { slotsTotal: pc.board.memorySlots, modules: pc.board.memory.map((m) => ({ slot: m.slot, partNumber: m.partNumber })) } : undefined;
+    const b = pc.build ?? resolveBuild({ cooler: pc.cooler, memory, picks: pc.picks?.cooler ? { cooler: pc.picks.cooler } : undefined });
     const accent = th.accent ?? pc.accent;
     const kit: Kit = { M, spin: (r) => state.rotors.push({ rotor: r, partId: spinPart }), accent };
     const W = mm(b.case.w), H = mm(b.case.h), D = mm(b.case.d);

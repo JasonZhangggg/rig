@@ -264,7 +264,8 @@ function typicalItems(form: BoardShape["form"], maker?: string): BoardItem[] {
   ];
   if (form !== "itx") {
     items.push(
-      { id: "m2-1", name: "M2_1", label: "M.2 slot (processor)", kind: "m2", u: 48, v: 132, w: 80, h: 22 },
+      // Whether it's wired to the processor or the chipset differs from board to board, so a typical board doesn't say.
+      { id: "m2-1", name: "M2_1", label: "M.2 slot", kind: "m2", u: 48, v: 132, w: 80, h: 22 },
       { id: "chipset", name: "", label: "Chipset heatsink", kind: "chipset", u: 168, v: 196, w: 45, h: 45 },
       // The front headers sit along the bottom edge on nearly every board: audio at the rear, USB 2 in the middle,
       // the front panel at the front, and the 19-pin USB 3 header on the front edge where its cable reaches.
@@ -418,10 +419,17 @@ export function gpuPowerOptions(input: NonNullable<BuildInput["gpu"]>): { chip?:
   return { chip, maker, layouts };
 }
 
-/** "DIMM_A2", "A2", "DIMM A2" -> "A2". Other forms ("Controller0-ChannelA-DIMM1") aren't read yet. */
+/**
+ * "DIMM_A2", "A2", "DIMM A2" -> "A2". Many boards count from 0 within a channel instead: "ChannelA-DIMM0" is A1 and
+ * "ChannelB-DIMM1" is B2, with "Controller0-" before it on some. A second controller's channels aren't the board's
+ * B slots on every board, so those aren't read.
+ */
 export function slotName(locator?: string) {
-  const m = /^(?:DIMM)?[\s_-]*([AB])[\s_-]*([12])$/i.exec((locator ?? "").trim());
-  return m ? `${m[1].toUpperCase()}${m[2]}` : undefined;
+  const l = (locator ?? "").trim();
+  const m = /^(?:DIMM)?[\s_-]*([AB])[\s_-]*([12])$/i.exec(l);
+  if (m) return `${m[1].toUpperCase()}${m[2]}`;
+  const c = /^(?:Controller0[\s_-]*)?Channel[\s_-]*([AB])[\s_-]*DIMM[\s_-]*([01])$/i.exec(l);
+  return c ? `${c[1].toUpperCase()}${+c[2] + 1}` : undefined;
 }
 
 export function memoryFamily(partNumber?: string) {

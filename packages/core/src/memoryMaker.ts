@@ -39,3 +39,9 @@ export function memoryMaker(m: { manufacturer?: string | null; partNumber?: stri
   const part = (m.partNumber ?? "").trim().toUpperCase();
   return PARTS.find(([re]) => re.test(part))?.[1];
 }
+
+/** A stick's part number as printed on it: Windows pads it with spaces, and says "Unknown" or zeros when the stick doesn't say. */
+export function partNumberOf(raw?: string | null): string | undefined {
+  const p = (raw ?? "").trim();
+  return p && !/^(unknown|undefined|not available|n\/a|none|0+|partnum\d*|module ?part ?number\d*)$/i.test(p) ? p : undefined;
+}
