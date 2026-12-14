@@ -1,0 +1,21 @@
+{
+  "note": "Managed by JasonZhangggg/agent-skills (scripts/distribute.py). Change the list in that repo's projects.json, not here; edits to these folders are overwritten.",
+  "skills": [
+    "animate",
+    "animation-performance",
+    "animation-vocabulary",
+    "apple-design",
+    "break-ui",
+    "choreograph",
+    "emil-design-eng",
+    "find-animation-opportunities",
+    "fix-layout-shift",
+    "gestures",
+    "improve-animations",
+    "learn-taste",
+    "mobile-native",
+    "pick-ui-library",
+    "remove-animations",
+    "review-animations"
+  ]
+}
