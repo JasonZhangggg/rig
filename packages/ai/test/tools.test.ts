@@ -342,6 +342,24 @@ describe("the PC's log over time", () => {
     expect(lastToolResults(t.seen[2])).toContain("kinds must be some of");
   });
 
+  it("lets the answer cite an event it found further back, by the ref the timeline gave it", async () => {
+    const h = history();
+    const n = h.events.findIndex((e) => /SystemErrorReporting/.test(e.source));
+    expect(n).toBeGreaterThanOrEqual(20);
+    const t = await chatSetup([
+      { tool: { name: "read_timeline", input: { from: new Date(Date.now() - 25 * D).toISOString(), to: new Date(Date.now() - 2 * D).toISOString() } } },
+      { tool: { name: "cite", input: { events: [`e${n + 1}`], changes: ["chg-1"] } } },
+      { text: "It crashed with a hardware error." },
+    ], h);
+    const got = await t.web(ask("Why did it crash last month?"));
+    expect(lastToolResults(t.seen[1])).toContain(`\\"ref\\":\\"e${n + 1}\\"`);
+    const [{ sources }] = of(got, "sources");
+    expect(sources.flatMap((x) => (x.url ? [parseAppLink(x.url)] : []))).toEqual([
+      { kind: "event", t: h.events[n].t, source: h.events[n].source, id: h.events[n].id },
+      { kind: "change", id: "chg-1" },
+    ]);
+  });
+
   it("taints the chat only when it reads the events' messages", async () => {
     const plain = await chatSetup([{ tool: { name: "read_timeline", input: {} } }, propose, { text: "Review the card." }], history());
     expect(of(await plain.live(ask("Turn on virtualization")), "proposal")).toHaveLength(1);

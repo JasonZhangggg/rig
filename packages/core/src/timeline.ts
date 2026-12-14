@@ -105,7 +105,7 @@ const factLine = (e: PCEvent) => LOG_RULES.facts.find((f) => f.provider.toLowerC
 
 export function eventEntry(e: PCEvent, text = false): EventEntry {
   const stop = isBlueScreen(e) ? stopCode(e.message) : null;
-  const facts = { ...(stop && { stopCode: `0x${stop.toString(16).toUpperCase().padStart(8, "0")}` }), ...e.facts };
+  const facts = { ...(stop && { stopCode: `0x${stop.toString(16).padStart(8, "0")}` }), ...e.facts };
   return {
     t: e.t, kind: e.kind, source: e.source, id: e.id, level: e.level,
     // Rig's titles can take an app's name from the message, so without text they're worked out without it.

@@ -211,7 +211,7 @@ Custom logs:
 
 Sources:
 - Rig lists what an answer rests on under it, and each opens its place in Rig. Recordings and manual pages you read are listed by themselves.
-- When the answer points at a stretch of readings, a Windows event or a change Rig made, call cite once, after your other tools, with only those: a stretch with from and to on the person's clock with their UTC offset (like nowISO in the PC block) and the part it's about, events by their ref in windowsEvents, and changes by their id in rigChanges. Don't write the sources out yourself.`;
+- When the answer points at a stretch of readings, a Windows event or a change Rig made, call cite once, after your other tools, with only those: a stretch with from and to on the person's clock with their UTC offset (like nowISO in the PC block) and the part it's about, events by their ref in windowsEvents or read_timeline, and changes by their id in rigChanges or read_timeline. Don't write the sources out yourself.`;
 
 const callSchema = {
   type: "object",
@@ -648,8 +648,8 @@ export const toolDefinitions: Anthropic.Beta.BetaTool[] = [
             required: ["from", "to"],
           },
         },
-        events: { type: "array", maxItems: MAX_CITED, items: { type: "string" }, description: "Windows events by their ref in the PC block's windowsEvents, like e3." },
-        changes: { type: "array", maxItems: MAX_CITED, items: { type: "string" }, description: "Changes Rig made, by their id in the PC block's rigChanges." },
+        events: { type: "array", maxItems: MAX_CITED, items: { type: "string" }, description: "Windows events by their ref in the PC block's windowsEvents or in read_timeline, like e3." },
+        changes: { type: "array", maxItems: MAX_CITED, items: { type: "string" }, description: "Changes Rig made, by their id in the PC block's rigChanges or in read_timeline." },
       },
     },
   },
@@ -1184,7 +1184,9 @@ function readTimeline(input: Record<string, unknown>, ctx: ChatContext, now: Dat
   if (typeof q === "string") return failed(q);
   const events = ctx.events ?? [], changes = ctx.changes ?? [];
   const at = (t: number) => localTime(new Date(t), ctx.timeZone);
-  const timed = ({ t, ...rest }: TimelineEntry) => ({ at: at(t), ...rest });
+  // An event's ref is its place among all the events Rig kept, as in windowsEvents, so cite can name any event read here.
+  const refs = new Map(events.map((e, i) => [`${e.t}|${e.source}|${e.id}`, `e${i + 1}`]));
+  const timed = ({ t, ...rest }: TimelineEntry) => ({ ...(rest.kind !== "rig" && { ref: refs.get(`${t}|${rest.source}|${rest.id}`) }), at: at(t), ...rest });
   let data: object;
   if (q.incident) {
     const list = incidents(events);
@@ -1245,7 +1247,7 @@ function cite(input: Record<string, unknown>, ctx: ChatContext, s: ToolSession, 
     const url = appLink({ kind: "logs", from, to, ...(part ? { part } : {}), ...(at !== undefined ? { at } : {}) });
     s.sources.set(url, { label: `${ctx.view.name}'s readings, ${stretchWords(from, to, ctx.timeZone, t)}`, kind: "Your PC", url });
   }
-  const events = ctx.events?.slice(0, MAX_EVENTS) ?? [];
+  const events = ctx.events ?? [];
   for (const ref of strings(input.events)) {
     const e = /^e(\d+)$/.exec(ref.trim()) ? events[Number(ref.trim().slice(1)) - 1] : undefined;
     if (!e) { left.push(`no event ${ref}`); continue; }
@@ -1253,7 +1255,7 @@ function cite(input: Record<string, unknown>, ctx: ChatContext, s: ToolSession, 
     s.sources.set(url, { label: `${eventTitle(e)}, ${localTime(new Date(e.t), ctx.timeZone)}`, kind: "Your PC", url });
   }
   for (const id of strings(input.changes)) {
-    const c = ctx.changes?.slice(0, MAX_CHANGES).find((x) => x.id === id);
+    const c = ctx.changes?.find((x) => x.id === id);
     if (!c) { left.push(`no change ${id}`); continue; }
     const url = appLink({ kind: "change", id: c.id });
     s.sources.set(url, { label: `Change: ${c.title}`, kind: "Your PC", url });
