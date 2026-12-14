@@ -216,7 +216,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
         ...(sys ? [["Free", `${Math.round(sys.freeGb)} GB on ${sys.letter}`] as [string, string]] : []),
         // The part is the main drive, so the rest each get a line here; the Drives tab has each one in full.
         ...(others.length ? [["Drives in this PC", `${others.length + 1}`] as [string, string]] : []),
-        ...others.map((d, i) => [`Drive ${i + 2}`, `${driveName(d)}, ${sizeText(d.sizeGb)} ${mediaText[d.media].replace(/^Hard drive$|^Drive$/, (m) => m.toLowerCase())}${d.external ? " on USB" : ""}${lettersOn(inv, d)}`] as [string, string]),
+        ...others.map((d, i) => [`Drive ${i + 2}`, `${driveName(d, { size: false })}, ${sizeText(d.sizeGb)} ${mediaText[d.media].replace(/^Hard drive$|^Drive$/, (m) => m.toLowerCase())}${d.external ? " on USB" : ""}${lettersOn(inv, d)}`] as [string, string]),
       ],
       manual: [],
     };
@@ -321,7 +321,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     board: laptop ? undefined : {
       memory: m.modules.map((x) => ({ slot: x.slot, gb: gb(x.capacityMb), mts: x.speedMhz, maker: memoryMaker(x), partNumber: partNumberOf(x.partNumber) })),
       memorySlots: m.slotsTotal,
-      drives: inv.disks.map((d) => ({ model: driveName(d), media: d.media, sizeGb: Math.round(d.sizeGb), ...(d === disk ? { system: true } : {}), ...(d.external ? { external: true } : {}) })),
+      drives: inv.disks.map((d) => ({ model: driveName(d, { size: false }), media: d.media, sizeGb: Math.round(d.sizeGb), ...(d === disk ? { system: true } : {}), ...(d.external ? { external: true } : {}) })),
       gpu: inv.gpus.find((g) => !g.integrated)?.name,
       ...(inv.gpus.find((g) => !g.integrated)?.link ? { gpuLink: inv.gpus.find((g) => !g.integrated)!.link } : {}),
       fans: (snap?.sensors ?? []).filter((x) => x.hw === "board" && x.type === "fan").map((x) => ({ id: x.id, name: x.name })),

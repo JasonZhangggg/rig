@@ -1,9 +1,16 @@
-/* Storage: the drives as one ruled list, a drive to a line, then Free up space. Each line is asymmetric: the drive's
-   room as a sentence over its bar, wide, and its used, free and life as a quiet list in a narrow column at the right.
+/* Storage: each drive in its own box, its name over it, then Free up space. Inside a box: the drive's room as a
+   sentence over its bar, wide, and its used, free and life as a quiet list in a narrow column at the right.
    One bar per drive: the biggest share in the chart's blue, the rest in graphite steps, free left empty; amber only
-   once a drive is past 90% full. */
-.sm-drives { display: grid; margin: 0; padding: 0; list-style: none; }
-.sm-drive { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); align-items: start; gap: 16px 56px; padding: 22px 0 18px; border-bottom: 1px solid var(--line); }
+   once a drive is past 90% full. The box of the drive lit in the 3D view takes the highlight's color at its edge. */
+.sm-drives { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.sm-drive { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); align-items: start; gap: 12px 40px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); transition: border-color .15s var(--ease-out), box-shadow .15s var(--ease-out); }
+.sm-drive.is-lit { border-color: var(--hi); box-shadow: inset 0 0 0 1px var(--hi); }
+@media (prefers-reduced-motion: reduce) { .sm-drive { transition: none; } }
+/* Its temperature and link under the name, and anything worth a look about them. */
+.sm-live { margin: 3px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.4; }
+.sm-live.is-slow b { font-weight: 500; color: var(--hot-text); }
+.sm-checks { margin: 0; }
+.sm-guess { margin: 10px 0 0; }
 .sm-main { display: grid; gap: 12px; min-width: 0; }
 .sm-facts { margin-top: -9px; border-top: 0; }
 .sm-facts .fact:last-child { border-bottom: 0; }

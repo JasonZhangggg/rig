@@ -205,7 +205,7 @@ describe("the motherboard's slot usage", () => {
     const pc = buildPC(inv, null, null);
     const gs = boardUsage(tomahawk, pc.board!);
     expect(group(gs, "m2").drives).toEqual([{ name: "NVMe SSD", size: "960 GB", slot: "M2_1", id: "m2-1" }]);
-    expect(group(gs, "sata").drives).toEqual([{ name: "Samsung SSD 870 EVO 500GB", size: "500 GB" }]);
+    expect(group(gs, "sata").drives).toEqual([{ name: "Samsung 870 EVO", size: "500 GB" }]);
     expect(JSON.stringify(gs)).not.toContain("0X3311");
   });
 

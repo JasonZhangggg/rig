@@ -56,9 +56,9 @@ describe("the Storage page for a drive that reports only SMART", () => {
 
   it("shows life left, writes and hours, and stops saying the drive doesn't report them", () => {
     const [nvme, sata] = buildPC(inv(), null, null).drives!;
-    expect(nvme).toMatchObject({ model: "Seagate NVMe SSD", lifeLeft: 99, writtenTb: 7.6, readTb: 6.8, powerOnHours: 42_356 });
+    expect(nvme).toMatchObject({ model: "Seagate NVMe SSD 960 GB", lifeLeft: 99, writtenTb: 7.6, readTb: 6.8, powerOnHours: 42_356 });
     expect(nvme.unknown).toEqual([]);
-    expect(sata).toMatchObject({ model: "CT500MX500SSD1", lifeLeft: 55, writtenTb: 43.2, powerOnHours: 12_242, powerCycles: 10_305, unsafeShutdowns: 237, health: { sev: "ok", text: "Healthy" } });
+    expect(sata).toMatchObject({ model: "Crucial MX500 500 GB", lifeLeft: 55, writtenTb: 43.2, powerOnHours: 12_242, powerCycles: 10_305, unsafeShutdowns: 237, health: { sev: "ok", text: "Healthy" } });
     expect(sata.unknown).toEqual([]);
   });
 

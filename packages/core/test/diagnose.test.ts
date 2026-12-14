@@ -118,7 +118,7 @@ describe("drives", () => {
 
   it("passes on Windows' own verdict on the drive", () => {
     const f = find(drive({ status: "unhealthy" }), null, "disk-status-Samsung SSD 990 PRO 2TB")!;
-    expect(f).toMatchObject({ severity: "bad", title: "Windows says Samsung SSD 990 PRO 2TB is failing", confidence: "sure" });
+    expect(f).toMatchObject({ severity: "bad", title: "Windows says Samsung 990 PRO 2 TB is failing", confidence: "sure" });
     expect(ids(drive({ status: "healthy" }), null).filter((i) => i.startsWith("disk-"))).toEqual([]);
   });
 

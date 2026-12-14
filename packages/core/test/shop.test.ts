@@ -391,8 +391,8 @@ describe("storage room, said the same way everywhere", () => {
 
   it("names every drive inside, not just the first Windows lists", () => {
     const f = hardwareFacts(twoDrives());
-    expect(f.storage.drive).toBe("Seagate NVMe SSD and CT500MX500SSD1");
-    expect(categoryState("storage", f).have).toBe("Seagate NVMe SSD and CT500MX500SSD1");
+    expect(f.storage.drive).toBe("Seagate NVMe SSD 960 GB and Crucial MX500 500 GB");
+    expect(categoryState("storage", f).have).toBe("Seagate NVMe SSD 960 GB and Crucial MX500 500 GB");
   });
 
   it("suggests a SATA SSD, not another NVMe drive that may not fit, when Rig doesn't know of a free M.2 slot", () => {

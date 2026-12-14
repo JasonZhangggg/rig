@@ -41,7 +41,7 @@ describe("widgets for every part of Rig", () => {
     expect(await screen.findByText("Turned off NVIDIA Broadcast at startup")).toBeTruthy();
     expect(await screen.findByText("Crashes")).toBeTruthy();
     expect(await screen.findByText("Baldur's Gate 3")).toBeTruthy();
-    expect(await screen.findByText("Samsung SSD 990 PRO 2TB")).toBeTruthy();
+    expect(await screen.findByText("Samsung 990 PRO 2 TB")).toBeTruthy();
     expect(await screen.findByText(/^NVIDIA \d/)).toBeTruthy();
     expect(await screen.findByText(/^BIOS /)).toBeTruthy();
     expect(await screen.findByText("MSI MAG B650 TOMAHAWK WIFI")).toBeTruthy();

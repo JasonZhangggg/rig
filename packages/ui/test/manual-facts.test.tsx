@@ -82,7 +82,8 @@ describe("Facts from the board's manual", { timeout: 20000 }, () => {
     act(() => closeManual());
 
     fireEvent.click(rail().getByRole("button", { name: /Storage/ }));
-    const drive = row(/Samsung 990 PRO 2 TB/);
+    // The rail says the PC has a drive of the same name, so the shop's row is the one whose name starts with it.
+    const drive = row(/^Samsung 990 PRO 2 TB/);
     fireEvent.click(within(drive).getByRole("button", { expanded: false }));
     expect(within(drive).getByText("Goes in one of the 2 free M.2 slots.")).toBeTruthy();
     expect(within(drive).getByText(/^Your manual shows 3 M\.2 slots\./)).toBeTruthy();

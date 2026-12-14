@@ -34,6 +34,6 @@ describe("My PC's parts list", { timeout: 25000 }, () => {
     render(<RigApp client={new DemoClient()} />);
     const row = within(await screen.findByRole("button", { name: /^Storage/ }, { timeout: 10000 }));
     const count = row.getByText(`and ${atlas.disks.length - 1} more`);
-    expect(count.previousElementSibling?.textContent).toBe("Samsung SSD 990 PRO 2TB");
+    expect(count.previousElementSibling?.textContent).toBe("Samsung 990 PRO 2 TB");
   });
 });

@@ -61,7 +61,7 @@ describe("Storage", () => {
     expect(screen.getByRole("region", { name: "3D view" }).closest(".part-split")!.querySelector(".part-side [aria-label='Drives']")).toBeTruthy();
     expect(screen.getByText("2.6 TB free of 5.6 TB, both drives healthy")).toBeTruthy();
     const drives = within(screen.getByRole("list", { name: "Drives" }));
-    expect(drives.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Samsung SSD 990 PRO 2TB", "ST4000DM004-2U9104"]);
+    expect(drives.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Samsung 990 PRO 2 TB", "Seagate BarraCuda 4 TB"]);
     // The drive's temperature isn't a figure on the page: it waits in the drive's Details.
     expect(screen.queryByText(/39°C/)).toBeNull();
     const section = within(await screen.findByRole("region", { name: "Free up space" }));

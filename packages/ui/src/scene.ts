@@ -78,6 +78,8 @@ export interface PCScene {
   setTempUnit(unit: TempUnit): void;
   /** Lights a part up and keeps it lit, without showing it alone: a page's own pick, such as a pin or a ruler on Home. */
   mark(id: string | null): void;
+  /** Lights up one drive inside, by its place in the PC's drive list (pc.drives), even with the storage shown alone. */
+  markDrive(index: number | null): void;
   /**
    * Where each part's anchor is on the stage, every time the view is drawn, so a page can pin its own marks to the parts.
    * Returns a function that stops it.
@@ -338,7 +340,15 @@ export function createScene(
     labels: {} as Record<string, Label>,
     pulses: [] as THREE.Sprite[],
     tempUnit: "c" as TempUnit,
+    /** Each drive's own pieces, by its place in pc.drives, so one drive can light up on its own; the one lit. */
+    drives: new Map<number, THREE.Object3D[]>(),
+    drive: null as number | null,
   };
+  /** Keeps a drive's pieces apart from the other drives', under its place in pc.drives. */
+  function drawnDrive(pc: PC, d: object | undefined, o: THREE.Object3D) {
+    const i = d ? ((pc.drives ?? []) as object[]).indexOf(d) : -1;
+    if (i >= 0) state.drives.set(i, [...(state.drives.get(i) ?? []), o]);
+  }
   // Picking a part flies the camera in to it while the rest of the PC fades away; letting go fades the rest back in.
   // kept is the part that stays throughout, fadeT how far the others have gone (0 all there, 1 put away).
   const fade = { kept: null as string | null, t: 0 };
@@ -576,9 +586,11 @@ export function createScene(
       if (d.at.kind !== "m2") continue;
       const slot = d.at.slot, node = board.nodes.find((n) => n.item.id === slot.id);
       const p = mid(slot);
-      if (node) { board.group.remove(node.group); ssd.add(node.group); }
       // A slot the drawn board has no heatsink for: the drive's own plate, as long as an M.2 drive.
-      else ssd.add(span(p.x - mm(slot.w) / 2, p.x + mm(slot.w) / 2, p.y - mm(slot.h) / 2, p.y + mm(slot.h) / 2, 0, 0.04, M(th.heatsink, { metal: 0.8, rough: 0.35 })));
+      const own = node ? node.group : span(p.x - mm(slot.w) / 2, p.x + mm(slot.w) / 2, p.y - mm(slot.h) / 2, p.y + mm(slot.h) / 2, 0, 0.04, M(th.heatsink, { metal: 0.8, rough: 0.35 }));
+      if (node) board.group.remove(node.group);
+      ssd.add(own);
+      drawnDrive(pc, d.drive, own);
       if (d.main) ssdLabel = [p.x, p.y, 0.06];
     }
     add(mb, "motherboard", [0.4, 0, 0]);
@@ -599,6 +611,7 @@ export function createScene(
         if (dual) { drive.rotation.z = Math.PI / 2; drive.position.set(at + h / 2, s.w / 2 + 0.08, 0); }
         else drive.position.set(0, 0.08 + at + h / 2, 0);
         bay.add(drive);
+        drawnDrive(pc, d.drive, drive);
         if (d.main) { ssdAnchor = bay; ssdLabel = dual ? [at + h / 2, s.w + 0.1, 0] : [0, 0.08 + at + h, 0]; }
         at += h + 0.05 * fit;
       }
@@ -818,6 +831,7 @@ export function createScene(
       // Its controller and two flash chips.
       for (const [z, d] of [[-0.25, 0.14], [0, 0.2], [0.24, 0.2]]) stick.add(box(0.16, 0.006, d, M(th.chip), 0, 0.006, z));
       ssd.add(stick);
+      drawnDrive(pc, insideDrives(pc)[i], stick);
     }
     add(ssd, "ssd", [0.2, 0.62, 0.6]);
 
@@ -858,7 +872,7 @@ export function createScene(
     freeTree(root);
     root = new THREE.Group();
     scene.add(root);
-    state.entries = []; state.rotors = []; state.pickables = []; state.labels = {}; state.pulses = [];
+    state.entries = []; state.rotors = []; state.pickables = []; state.labels = {}; state.pulses = []; state.drives = new Map();
     refreshLabels();
     const th = theme();
     scene.background = th.transparent ? null : new THREE.Color(th.bg);
@@ -880,7 +894,8 @@ export function createScene(
     // Each part's pieces that never move on their own are joined into a few shapes, so a frame takes a few hundred
     // fewer draw calls.
     const pickable = new Set<THREE.Object3D>(state.pickables);
-    const moving = new Set(state.rotors.map((r) => r.rotor));
+    // A drive's pieces are joined within the drive, so each drive can still light up on its own.
+    const moving = new Set([...state.rotors.map((r) => r.rotor), ...[...state.drives.values()].flat()]);
     // (The board's pieces carry the id of the slot or header they belong to, which only the board's own close-up reads.)
     for (const e of state.entries) mergeStatic(e.obj, moving, pickable, ["id"]);
     state.pickables = [...pickable] as THREE.Mesh[];
@@ -1222,6 +1237,15 @@ export function createScene(
         m.transparent = op < 1 || k < 1 || !!m.userData.cutout || !!m.userData.blend;
         // Fading parts still fill the depth buffer, or the dark outline drawn behind each one would show through it.
         m.depthWrite = op >= 0.5 && !m.userData.cutout && !m.userData.blend;
+      });
+    }
+    // One drive pointed at in a list lights up among the others, also while the storage is shown alone.
+    for (const o of state.drive == null ? [] : state.drives.get(state.drive) ?? []) {
+      o.traverse((x) => {
+        const m = x instanceof THREE.Mesh ? (x.material as THREE.MeshStandardMaterial) : undefined;
+        if (!m?.userData || m.userData.baseEmissive === undefined || m.userData.glow) return;
+        m.emissive.set(theme().highlight);
+        m.emissiveIntensity = 0.5;
       });
     }
   }
@@ -1671,6 +1695,12 @@ export function createScene(
       const next = id && parts()[id] ? id : null;
       if (next === state.marked) return;
       state.marked = next;
+      applyHighlights();
+      invalidate();
+    },
+    markDrive(i) {
+      if (i === state.drive) return;
+      state.drive = i;
       applyHighlights();
       invalidate();
     },

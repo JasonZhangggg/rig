@@ -38,13 +38,13 @@ describe("Storage map", () => {
     expect(title.textContent).toBe("Storage");
     expect(document.querySelector(".part-kind")).toBeNull();
     const drives = within(screen.getByRole("list", { name: "Drives" }));
-    expect(drives.getAllByText("Samsung SSD 990 PRO 2TB")).toHaveLength(1);
-    expect(screen.getAllByText("Samsung SSD 990 PRO 2TB")).toHaveLength(1);
+    expect(drives.getAllByText("Samsung 990 PRO 2 TB")).toHaveLength(1);
+    expect(screen.getAllByText("Samsung 990 PRO 2 TB")).toHaveLength(1);
   });
 
   it("reads each share of a drive's bar with the arrow keys, its card under the bar", async () => {
     await openStorage();
-    const bar = await screen.findByRole("img", { name: /^Samsung SSD 990 PRO 2TB: / });
+    const bar = await screen.findByRole("img", { name: /^Samsung 990 PRO 2 TB: / });
     expect(bar.getAttribute("tabindex")).toBe("0");
     const card = () => document.querySelector(".tip")?.textContent;
     fireEvent.keyDown(bar, { key: "ArrowRight" });
@@ -74,7 +74,7 @@ describe("Storage map", () => {
     await openStorage();
     expect(screen.getByRole("tab", { name: "Drives", selected: true })).toBeTruthy();
     const drives = within(screen.getByRole("list", { name: "Drives" })).getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
-    expect(drives).toEqual(["Samsung SSD 990 PRO 2TB", "ST4000DM004-2U9104"]);
+    expect(drives).toEqual(["Samsung 990 PRO 2 TB", "Seagate BarraCuda 4 TB"]);
     openDetails();
     expect(screen.getByText(/Folders measured 3 hours ago/)).toBeTruthy();
   });
@@ -82,21 +82,21 @@ describe("Storage map", () => {
   it("splits each drive by what fills it, naming the biggest things", async () => {
     await openStorage();
     openDetails();
-    const c = within(screen.getByRole("list", { name: "What fills Samsung SSD 990 PRO 2TB" }));
+    const c = within(screen.getByRole("list", { name: "What fills Samsung 990 PRO 2 TB" }));
     expect(c.getAllByRole("listitem").map((li) => li.querySelector(".sm-fill-name")?.textContent)).toEqual(["Your files", "Games", "Apps", "Windows", "Page and sleep files", "Other"]);
     expect(c.getByText("Baldur's Gate 3, Counter-Strike 2, Rocket League")).toBeTruthy();
-    expect(screen.getByRole("img", { name: /^ST4000DM004-2U9104: Games 1\.7 TB, Your files 64 GB, Other 46 GB, Free 1\.9 TB$/ })).toBeTruthy();
+    expect(screen.getByRole("img", { name: /^Seagate BarraCuda 4 TB: Games 1\.7 TB, Your files 64 GB, Other 46 GB, Free 1\.9 TB$/ })).toBeTruthy();
   });
 
   it("shows each drive's health beside it, and says what Windows doesn't report", async () => {
     await openStorage();
     expect(screen.getAllByText("Healthy")).toHaveLength(2);
     openDetails();
-    const ssd = within(screen.getByRole("group", { name: "Health of Samsung SSD 990 PRO 2TB" }));
+    const ssd = within(screen.getByRole("group", { name: "Health of Samsung 990 PRO 2 TB" }));
     expect(within(screen.getByRole("list", { name: "Drives" })).getByText("98%")).toBeTruthy();
     expect(ssd.getByText("14.2 TB")).toBeTruthy();
     expect(ssd.getByText("3,120 hours, about 4 months")).toBeTruthy();
-    const hdd = within(screen.getByRole("list", { name: "What Windows doesn't tell Rig about ST4000DM004-2U9104" }));
+    const hdd = within(screen.getByRole("list", { name: "What Windows doesn't tell Rig about Seagate BarraCuda 4 TB" }));
     expect(hdd.getByText("Wear: hard drives don't count it")).toBeTruthy();
   });
 
@@ -111,13 +111,13 @@ describe("Storage map", () => {
     ];
     await openStorage(client);
     const list = within(screen.getByRole("list", { name: "Drives" }));
-    expect(list.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Seagate NVMe SSD", "CT500MX500SSD1"]);
+    expect(list.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Seagate NVMe SSD 960 GB", "Crucial MX500 500 GB"]);
     openDetails();
-    const nvme = within(screen.getByRole("group", { name: "Health of Seagate NVMe SSD" }));
+    const nvme = within(screen.getByRole("group", { name: "Health of Seagate NVMe SSD 960 GB" }));
     expect(nvme.getByText("7.6 TB")).toBeTruthy();
     expect(nvme.getByText("6.8 TB")).toBeTruthy();
     expect(nvme.getByText("42,356 hours, about 4 years 10 months")).toBeTruthy();
-    const sata = screen.getByRole("group", { name: "Health of CT500MX500SSD1" });
+    const sata = screen.getByRole("group", { name: "Health of Crucial MX500 500 GB" });
     expect([...sata.querySelectorAll("dt")].map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`)).toEqual([
       "Written so far: 43.2 TB",
       "Powered on: 12,242 hours, about 1 year 5 months",
@@ -132,7 +132,7 @@ describe("Storage map", () => {
   it("lists every drive beside them in 3D, the one Windows runs from first", async () => {
     await openStorage();
     const drives = within(screen.getByRole("list", { name: "Drives" }));
-    expect(drives.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Samsung SSD 990 PRO 2TB", "ST4000DM004-2U9104"]);
+    expect(drives.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Samsung 990 PRO 2 TB", "Seagate BarraCuda 4 TB"]);
     expect(drives.getAllByText("Healthy")).toHaveLength(2);
   });
 
