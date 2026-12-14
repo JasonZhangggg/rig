@@ -17,6 +17,7 @@ import { coolerSeen, type Picks } from "./build";
 import { bootSummary, cleanBoots } from "./boot";
 import { graphicsWord, machineWord } from "./machineWord";
 import { makerName } from "./manualParts";
+import { boardTemp as boardTempOf, coolestPart, unplugged } from "./boardTemp";
 
 const sizeText = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb)} GB`);
 const mediaText: Record<Disk["media"], string> = { nvme: "NVMe SSD", ssd: "SATA SSD", hdd: "Hard drive", unknown: "Drive" };
@@ -144,7 +145,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   }
 
   // Board
-  const boardTemp = findSensor(snap, "board", "temperature", /system|motherboard|board/i) ?? findSensor(snap, "board", "temperature");
+  const boardTemp = boardTempOf(snap);
   const boardPart: Part = {
     name: madeBy(inv.board.manufacturer, inv.board.product), type: "Motherboard", modelSource: "generic",
     maker: inv.board.manufacturer || undefined, model: inv.board.product || undefined,
@@ -258,9 +259,11 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const sensorDrive = (hw: string) => driveName(inv.disks.find((d) => d.model.trim().toLowerCase() === hw.trim().toLowerCase()) ?? { model: hw, media: "unknown" });
   // The drive's own temperature leads its readings, so Logs follows the same sensor as Home and the drive's page.
   const sensors = st ? [st, ...(snap?.sensors ?? []).filter((x) => x !== st)] : snap?.sensors ?? [];
+  // A board input with nothing wired to it reads a fixed, impossible temperature, so it isn't listed as a reading.
+  const coolest = coolestPart(sensors);
   const readings: Reading[] = sensors.flatMap((x) => {
     const part = partOf(x, laptop, !dgpu ? undefined : chip == null ? true : chipSensorName(snap?.sensors, chip));
-    if (!part || !parts[part] || x.value == null || isSetting(x)) return [];
+    if (!part || !parts[part] || x.value == null || isSetting(x) || unplugged(x, coolest)) return [];
     const top = Math.max(x.max ?? -Infinity, dayMax[x.id] ?? -Infinity, x.value);
     return [{ id: x.id, part, name: x.hw === "storage" && drives.size > 1 ? `${sensorDrive(x.hwName)} ${x.name}` : sensorName(x), type: x.type, value: x.value, min: x.min ?? null, max: top }];
   });
