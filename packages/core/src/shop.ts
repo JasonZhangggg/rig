@@ -4,6 +4,7 @@
 
 import type { Inventory } from "./telemetry";
 import { boardModel } from "./build";
+import { driveName } from "./driveName";
 import { andList, sharesWords, type ManualFacts, type ManualLine } from "./manualFacts";
 
 export type ShopCategory = "memory" | "storage" | "gpu" | "cpu" | "cooler" | "fans" | "psu";
@@ -195,7 +196,8 @@ export function hardwareFacts(inv: Inventory, manual?: ManualFacts | null): Hard
       nvme: inv.disks.filter((d) => d.media === "nvme").length,
       sata: inv.disks.filter((d) => d.media === "ssd" || d.media === "hdd").length,
       totalTb: inv.disks.reduce((n, d) => n + d.sizeGb, 0) / 1000,
-      drive: inv.disks[0]?.model,
+      // Every drive inside, by the names the other screens give them, not just the first Windows lists.
+      drive: andList(inv.disks.filter((d) => !d.external).map(driveName)) || undefined,
     },
     draw: { cpu: cpuW, gpu: gpuW, rest, total: cpuW + gpuW + rest },
     os: { name: inv.machine.os.name, build: inv.machine.os.build || undefined },

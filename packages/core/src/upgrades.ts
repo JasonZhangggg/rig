@@ -2,7 +2,7 @@
 // shop feed, and a made-up price is worse than none.
 
 import type { Upgrade } from "./model";
-import { builtInWords, solderedMemory } from "./shop";
+import { builtInWords, hardwareFacts, solderedMemory } from "./shop";
 import type { Inventory } from "./telemetry";
 
 export function suggestUpgrades(inv: Inventory): Upgrade[] {
@@ -32,14 +32,22 @@ export function suggestUpgrades(inv: Inventory): Upgrade[] {
   const total = inv.volumes.reduce((n, v) => n + v.sizeGb, 0);
   const free = inv.volumes.reduce((n, v) => n + v.freeGb, 0);
   if (total > 0) {
-    const freePct = free / total;
-    out.push({
-      part: "Storage", fit: laptop ? "check" : "fits",
-      title: laptop ? "Swap to a bigger NVMe SSD" : "Add another NVMe SSD",
-      detail: laptop ? "Most laptops have one M.2 slot, so this is a swap. Back up first; Rig can walk you through cloning." : "Check your board's manual for a free M.2 slot. Rig can look it up for you.",
-      gain: freePct < 0.25 ? `Only ${Math.round(free)} GB free now` : "More room for games and files",
-      price: "",
-    });
+    const gain = free / total < 0.25 ? `Only ${Math.round(free)} GB free now` : "More room for games and files";
+    // Another NVMe drive fits only where Rig knows of a free M.2 slot, the same count Upgrades and the board use.
+    const f = hardwareFacts(inv);
+    const freeM2 = f.board.m2Slots != null ? f.board.m2Slots - f.storage.nvme : undefined;
+    // A drive on a SATA port means the board has SATA ports, so a 2.5-inch SSD is the sure way to add one.
+    const sata = inv.disks.some((d) => !d.external && d.media !== "nvme");
+    const full = freeM2 != null && freeM2 <= 0 ? "Every M.2 slot is in use. " : "";
+    out.push(laptop
+      ? { part: "Storage", fit: "check", title: "Swap to a bigger NVMe SSD", detail: "Most laptops have one M.2 slot, so this is a swap. Back up first; Rig can walk you through cloning.", gain, price: "" }
+      : freeM2 != null && freeM2 > 0
+        ? { part: "Storage", fit: "fits", title: "Add another NVMe SSD", detail: `${freeM2 === 1 ? "One M.2 slot is" : `${freeM2} M.2 slots are`} free on your board.`, gain, price: "" }
+        : sata
+          ? { part: "Storage", fit: "check", title: "Add a 2.5-inch SATA SSD", detail: `${full}This PC already has a SATA drive, so its board has SATA ports. It needs a free 2.5-inch bay, a SATA cable and a power cable from the power supply.`, gain, price: "" }
+          : full
+            ? { part: "Storage", fit: "check", title: "Swap to a bigger NVMe SSD", detail: `${full}A bigger drive in place of one you have, or an adapter card, adds room. Back up first; Rig can walk you through cloning.`, gain, price: "" }
+            : { part: "Storage", fit: "check", title: "Add another NVMe SSD", detail: "Check your board's manual for a free M.2 slot. Rig can look it up for you.", gain, price: "" });
   }
 
   // Battery

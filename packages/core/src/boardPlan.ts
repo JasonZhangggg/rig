@@ -84,6 +84,13 @@ function planStorage(board: BoardShape, m2: UsageGroup | undefined, sata: UsageG
         says: `${m2?.slots.length ? "A SATA SSD on one of these ports is the way to add a drive. " : ""}It needs a SATA cable to the board and a power cable from the power supply.`,
       };
     }
+    // The layout shows no SATA ports, but a SATA drive is plugged into one, so the board has them.
+    if (sata?.used) {
+      return {
+        kind: "storage", items: [], title: m2?.slots.length ? "Every M.2 slot is in use" : "Add a SATA SSD",
+        says: `${m2?.slots.length ? "A 2.5-inch SATA SSD is the way to add a drive. " : ""}This PC already has a SATA drive, so the board has SATA ports. It needs a SATA cable to the board and a power cable from the power supply.`,
+      };
+    }
     return { kind: "storage", items: (m2?.slots ?? []).map((s) => s.id), title: "Every M.2 slot is in use", says: "More room means swapping one of these drives for a bigger one, or adding an adapter card." };
   }
   const items = new Map(board.items.map((i) => [i.id, i]));
