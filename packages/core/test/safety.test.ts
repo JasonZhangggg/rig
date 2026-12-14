@@ -32,12 +32,24 @@ describe("safe and up to date", () => {
     const rows = safetyRows(fine(), now);
     expect(rows.map((r) => [r.title, r.line, r.state, r.chip])).toEqual([
       ["Windows updates", "Last update 3 days ago", "ok", undefined],
-      ["Virus protection", "Microsoft Defender, on, updated today", "ok", undefined],
+      ["Virus protection", "Microsoft Defender, on, updated in the last day", "ok", undefined],
       ["Firewall", "On for every network", "ok", undefined],
       ["Backup", "OneDrive keeps Desktop and Documents", "ok", undefined],
     ]);
     expect(safetyFindings(fine(), now)).toEqual([]);
     expect(safetySummary(rows)).toBe("Nothing needs a look");
+  });
+
+  // Defender's definitions and quick scan were both yesterday afternoon, and Rig said "updated today" and "scanned today".
+  it("words Defender's update and scan by the calendar day they happened", () => {
+    const morning = new Date(2026, 11, 13, 9, 0).getTime();
+    const yesterday = (h: number, m: number) => new Date(2026, 11, 12, h, m).getTime();
+    const s = { ...fine(), readAt: morning, defender: { realTime: true, signatureAgeDays: 0, quickScanAgeDays: 0, signatureUpdatedAt: yesterday(15, 21), quickScanAt: yesterday(12, 23), mode: "Normal" } };
+    const r = safetyRows(s, morning).find((x) => x.id === "antivirus")!;
+    expect(r.line).toBe("Microsoft Defender, on, updated yesterday");
+    expect(r.why).toBe("Defender checks files as you open them, and last scanned the PC yesterday.");
+    const later = new Date(2026, 11, 13, 16, 0).getTime();
+    expect(safetyRows({ ...s, defender: { ...s.defender, signatureUpdatedAt: new Date(2026, 11, 13, 8, 0).getTime() } }, later).find((x) => x.id === "antivirus")!.line).toBe("Microsoft Defender, on, updated today");
   });
 
   it("never says something is fine that wasn't read", () => {

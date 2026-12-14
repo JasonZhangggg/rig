@@ -5,7 +5,7 @@
 
 import type { ActionCall } from "./actions";
 
-export type DeviceKind = "monitor" | "mouse" | "keyboard" | "audio" | "controller" | "usb" | "bluetooth" | "other";
+export type DeviceKind = "monitor" | "mouse" | "keyboard" | "audio" | "camera" | "controller" | "usb" | "bluetooth" | "other";
 
 export interface Device {
   kind: DeviceKind;
@@ -49,7 +49,7 @@ export interface DeviceFinding {
 }
 
 const KINDS: [DeviceKind, string][] = [
-  ["monitor", "Monitors"], ["mouse", "Mice"], ["keyboard", "Keyboards"], ["audio", "Audio"], ["controller", "Game controllers"],
+  ["monitor", "Monitors"], ["mouse", "Mice"], ["keyboard", "Keyboards"], ["audio", "Audio"], ["camera", "Cameras"], ["controller", "Game controllers"],
   ["usb", "USB"], ["bluetooth", "Bluetooth"], ["other", "Other devices"],
 ];
 
@@ -206,15 +206,55 @@ const text = (v: unknown, max = 120) => (typeof v === "string" ? v.replace(/\s+/
 const whole = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : undefined);
 const gen = (v: unknown) => (v === 2 || v === 3 ? v : undefined);
 
+// Makers of mice, keyboards, controllers, cameras and headsets, by the USB vendor id in a device's id. Chip makers
+// whose parts go into other brands' devices are left out, since their name isn't the device's maker.
+const USB_MAKERS: Record<string, string> = {
+  "046D": "Logitech", "1532": "Razer", "1B1C": "Corsair", "045E": "Microsoft", "054C": "Sony", "057E": "Nintendo",
+  "1038": "SteelSeries", "3434": "Keychron", "1E7D": "ROCCAT", "0B05": "ASUS", "413C": "Dell", "17EF": "Lenovo",
+  "046A": "Cherry", "05AC": "Apple", "2DC8": "8BitDo", "0738": "Mad Catz", "0E6F": "PDP", "0B0E": "Jabra",
+  "047F": "Poly", "1395": "EPOS", "1050": "Yubico", "12D1": "Huawei", "0FD9": "Elgato", "2833": "Meta", "28DE": "Valve",
+  "3297": "ZSA",
+};
+/** What Windows writes for a driver's maker when the device's own maker isn't known. */
+const NO_MAKER = /^\(?(standard|generic|compatible)\b|^microsoft\b|^windows\b|^\(?unknown/i;
+/** Kinds whose name Rig puts the maker in front of: a monitor's name comes from the inventory, an audio endpoint's and a Bluetooth device's are what Windows' own settings show. */
+const MAKER_KINDS = new Set<DeviceKind>(["mouse", "keyboard", "camera", "controller", "usb"]);
+
+/** The device's maker: Windows' own when it names one, or the USB vendor in its id. */
+export function deviceMaker(id: string, maker?: string): string | undefined {
+  if (maker && !NO_MAKER.test(maker)) return maker;
+  const vid = id.match(/VID[_&](?:02)?([0-9A-F]{4})(?![0-9A-F])/i)?.[1]?.toUpperCase();
+  return vid ? USB_MAKERS[vid] : undefined;
+}
+
+/** "USB Receiver" as "Logitech USB Receiver": the maker in front when the name doesn't already have it. */
+export function withMaker(name: string, maker?: string): string {
+  if (!maker) return name;
+  let m = maker.trim();
+  for (let was = ""; was !== m;) { was = m; m = m.replace(/,?\s+(inc|ltd|llc|corp|corporation|co|gmbh|technologies|technology)\.?,?$/i, "").trim(); }
+  return !m || name.toLowerCase().includes(m.toLowerCase()) ? name : `${m} ${name}`;
+}
+
+/** A capture endpoint's id: SWD\MMDEVAPI\{0.0.1.00000000}.{...}. Render endpoints are {0.0.0.…}. */
+const isMicrophone = (id: string) => /\\MMDEVAPI\\\{0\.0\.1\./i.test(id);
+/** The container Windows gives every built-in part: it groups nothing. */
+const PC_ITSELF = /^\{?0{8}-0{4}-0{4}-f{4}-f{12}\}?$/i;
+
 /** The helper's answer, read as outside data: unknown kinds, blank names and figures out of range are dropped. */
 export function cleanDevices(raw: unknown, now: number): DevicesRead {
   const r = (raw ?? {}) as { at?: unknown; devices?: unknown };
   const devices: Device[] = [];
+  // Each device's container (Windows' id for one physical thing), to name a webcam's microphone after the webcam.
+  const containers = new Map<Device, string>();
   for (const x of Array.isArray(r.devices) ? r.devices : []) {
     const o = (x ?? {}) as Record<string, unknown>;
-    const name = text(o.name), id = text(o.id, 400);
+    const id = text(o.id, 400);
+    let name = text(o.name);
     if (!isKind(o.kind) || !name || !id) continue;
+    if (MAKER_KINDS.has(o.kind)) name = withMaker(name, deviceMaker(id, text(o.maker, 60) || undefined));
     const d: Device = { kind: o.kind, name, id };
+    const container = text(o.container, 40);
+    if (container && !PC_ITSELF.test(container)) containers.set(d, container.toLowerCase());
     const problem = whole(o.problem, 1, 999);
     if (problem) d.problem = problem;
     const battery = whole(o.batteryPercent, 0, 100);
@@ -227,6 +267,13 @@ export function cleanDevices(raw: unknown, now: number): DevicesRead {
     if (hz && maxHz) d.maxRefreshHz = Math.max(hz, maxHz);
     if (o.hdr === "on" || o.hdr === "off") d.hdr = o.hdr;
     devices.push(d);
+  }
+  // Windows names a webcam's microphone after a part inside it ("Capture Input terminal (AC Interface)").
+  for (const d of devices) {
+    const c = containers.get(d);
+    if (d.kind !== "audio" || !c || !isMicrophone(d.id)) continue;
+    const cam = devices.find((x) => x.kind === "camera" && containers.get(x) === c);
+    if (cam) d.name = `${cam.name} microphone`;
   }
   return { at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : now, devices };
 }

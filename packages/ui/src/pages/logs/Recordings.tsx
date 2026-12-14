@@ -5,7 +5,7 @@ import { useActions, useData, useTempText } from "../../state";
 import { useOpenLog } from "../Logs";
 import { LogsHead } from "./Head";
 import { useNow } from "./RecordingCard";
-import { minutes, shortDay, stateWord } from "./words";
+import { customWord, minutes, shortDay, stateWord } from "./words";
 import { dateText } from "../../dateText";
 
 /** What a recording came to, in a sentence. */
@@ -61,7 +61,7 @@ export function Recordings() {
   known.current ??= new Set(recordings.map((r) => r.id));
   return (
     <ListSection title="Recordings" className="lg-recs"
-      empty={<p className="muted">No recordings yet. When the log can't explain a black screen or a stutter, pick Record to catch it next time.</p>}>
+      empty={<p className="muted">No recordings yet. When the log can't explain a black screen or a stutter, pick Record to catch it next time.{data.recordings.some((r) => r.background) && " Rig's own background logs are in Readings and Events."}</p>}>
       {recordings.map((r) => {
         const title = result(r, inUnit);
         // A recording under way or waiting says so in its title, so its line under is only what it's for.
@@ -86,7 +86,7 @@ export function CustomLogs() {
     <ListSection title="Custom logs" className="lg-bg">
       {custom.map((r) => {
         const c = r.custom!;
-        const state = c.state === "ended" ? "Ended" : c.state === "paused" ? "Paused" : c.state === "error" ? "Not working" : "Logging";
+        const state = customWord(c.state);
         return (
           <Row key={r.id} name={c.spec.label} title={c.spec.label}
             meta={`${state}, ${c.total.toLocaleString("en-US")} ${c.total === 1 ? "entry" : "entries"}. ${c.spec.by === "chat" ? "Set up in chat" : "Set up by you"} ${dateText(new Date(c.spec.createdAt), { month: "short", day: "numeric" })}`}

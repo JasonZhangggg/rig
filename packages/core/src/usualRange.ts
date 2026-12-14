@@ -4,6 +4,7 @@
 // desktop, the website and the demo agree.
 
 import { HOT_MARGIN } from "./insights";
+import { asPlayed } from "./history";
 import type { HistoryPoint } from "./model";
 
 /** The parts with a temperature limit whose history Rig keeps. */
@@ -59,7 +60,7 @@ export function usualBand(xs: readonly number[]): Band | null {
  * these lean to the warm side of the moment-to-moment temperature.
  */
 export function usualRange(points: readonly HistoryPoint[], part: RangePart, now = Date.now(), days = 7): UsualRange {
-  const span = points.filter((p) => p.t > now - days * DAY && p.t <= now && p[part] != null);
+  const span = points.filter((p) => p.t > now - days * DAY && p.t <= now && p[part] != null).map(asPlayed);
   const busy = span.filter((p) => p.busy);
   let peak: UsualRange["peak"] = null;
   for (const p of span) if (!peak || p[part]! > peak.temp) peak = { temp: Math.round(p[part]!), at: p.t, game: p.game ?? null };

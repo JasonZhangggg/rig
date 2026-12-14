@@ -258,6 +258,18 @@ describe("each part's readings", () => {
     expect(w.point()).toMatchObject({ game: null, busy: false });
   });
 
+  // Windows' screenshot overlay (ScreenClippingHost) fills the screen in front, and showed as half an hour of play.
+  it("records no game for a full-screen window that leaves the graphics card idle", () => {
+    const idle = simulate(atlas(), 0, { activity: { cpu: 0.05, gpu: 0.02, game: null } });
+    const tool = new HistoryWindow(0);
+    tool.add({ ...idle, game: "ScreenClippingHost" });
+    tool.add({ ...idle, game: "ScreenClippingHost" });
+    expect(tool.point()).toMatchObject({ game: null, busy: false });
+    const playing = new HistoryWindow(0);
+    playing.add(simulate(atlas(), 0, { activity: { cpu: 0.3, gpu: 0.6, game: "Balatro" } }));
+    expect(playing.point()).toMatchObject({ game: "Balatro", busy: true });
+  });
+
   it("reads the PC as it is now in the shape of a history point, for the live charts", () => {
     const pc = buildPC(atlas(), simulate(atlas(), at3am), facts());
     const p = livePoint(pc, 5);

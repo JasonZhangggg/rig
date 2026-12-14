@@ -45,7 +45,7 @@ const comet: Device[] = [
   { kind: "audio", name: "Speakers (Realtek(R) Audio)", id: "SWD\\MMDEVAPI\\{0.0.0.00000000}.{C1D2E3F4-0001}" },
   { kind: "controller", name: "Xbox Wireless Controller", id: "USB\\VID_045E&PID_0B12\\3039363431313739383135353630" },
   { kind: "bluetooth", name: "MediaTek Bluetooth Adapter", id: "USB\\VID_0E8D&PID_0717\\000000000" },
-  { kind: "usb", name: "Integrated Camera", id: "USB\\VID_13D3&PID_56FB&MI_00\\6&2A3B4C5D&0&0000", problem: 22 },
+  { kind: "camera", name: "Integrated Camera", id: "USB\\VID_13D3&PID_56FB&MI_00\\6&2A3B4C5D&0&0000", problem: 22 },
 ];
 
 export function demoDevices(inv: Inventory, now: number): DevicesRead {

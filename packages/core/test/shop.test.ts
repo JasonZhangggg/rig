@@ -43,6 +43,41 @@ describe("what fits", () => {
     expect(fitOf(item("c-9800x3d"), hardwareFacts(old)).verdict).toBe("check");
   });
 
+  it("processor: an older Intel desktop rules out parts for other sockets", () => {
+    const old = atlas();
+    old.cpu = { ...old.cpu, name: "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz" };
+    old.board = { ...old.board, manufacturer: "Micro-Star International Co., Ltd.", product: "Z370-A PRO (MS-7B48)" };
+    const o = hardwareFacts(old);
+    expect(o.cpu.socket).toBe("LGA1151");
+    expect(fitOf(item("c-9700x"), o)).toMatchObject({ verdict: "no", why: "Needs an AM5 board. Atlas has LGA1151." });
+    expect(fitOf(item("c-14700k"), o)).toMatchObject({ verdict: "no", why: "Needs an LGA1700 board. Atlas has LGA1151." });
+    expect(fitOf(item("k-lf3-360"), o)).toMatchObject({ verdict: "no", why: "Doesn't mount on LGA1151." });
+  });
+
+  it("processor: the board's chipset names the socket when the processor's name doesn't", () => {
+    const xeon = atlas();
+    xeon.cpu = { ...xeon.cpu, name: "Intel(R) Xeon(R) CPU E5-2680 v4 @ 2.40GHz" };
+    xeon.board = { ...xeon.board, product: "X99-A II" };
+    expect(hardwareFacts(xeon).cpu.socket).toBe("LGA2011-3");
+    for (const [product, socket] of [["ROG STRIX B550-F GAMING", "AM4"], ["TUF GAMING B550M-PLUS", "AM4"], ["X570S AORUS MASTER", "AM4"], ["PRIME Z390-A", "LGA1151"], ["B660M DS3H DDR4", "LGA1700"], ["0K3CM7", undefined]] as const) {
+      const pc = atlas();
+      pc.cpu = { ...pc.cpu, name: "Some Processor" };
+      pc.board = { ...pc.board, product };
+      expect(hardwareFacts(pc).cpu.socket).toBe(socket);
+    }
+  });
+
+  it("cooler: says the mount is unchecked when Rig can't tell the socket", () => {
+    const pc = atlas();
+    pc.cpu = { ...pc.cpu, name: "Some Processor" };
+    pc.board = { ...pc.board, product: "0K3CM7" };
+    const u = hardwareFacts(pc);
+    expect(u.cpu.socket).toBeUndefined();
+    const why = fitOf(item("k-lf3-360"), u).why;
+    expect(why).toMatch(/^Rig couldn't tell which socket Atlas's processor has, so check it is AM5, AM4, LGA1700 or LGA1851\./);
+    expect(why).not.toMatch(/Mounts on/);
+  });
+
   it("graphics card: checked against the power supply once Rig knows it", () => {
     const card = item("g-5080");
     expect(fitOf(card, f).verdict).toBe("check");

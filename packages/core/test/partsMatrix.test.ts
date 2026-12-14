@@ -55,6 +55,7 @@ describe("processors Windows names", () => {
   it.each(cpusMatrix)("fits $name to $socket", ({ name, socket }) => {
     const inv = atlas();
     inv.cpu = { ...inv.cpu, name };
+    inv.board = { ...inv.board, product: "" };
     expect(hardwareFacts(inv).cpu.socket).toBe(socket);
   });
 });

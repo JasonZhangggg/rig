@@ -151,4 +151,14 @@ describe("Ctrl K finds everything", () => {
     await screen.findByText("Answer to: whea");
     expect(c.sent.at(-1)!.at(-1)!.context).toBeUndefined();
   });
+
+  // The palette called a finished background log "Recording for 1 hour" while Logs > Recordings said there were none.
+  it("names the background log as a log, as Logs does, not as a recording", async () => {
+    const p = await openSearch();
+    type(p, "background log for");
+    // The demo makes Atlas's background logs after it opens.
+    const hit = (await p.findAllByRole("button", { name: /^Background log for/ }, { timeout: 15000 }))[0];
+    expect(hit.textContent).toMatch(/Background log, in Readings and Events/);
+    expect(hit.textContent).not.toMatch(/Recording for|Finished/);
+  }, 20000);
 });

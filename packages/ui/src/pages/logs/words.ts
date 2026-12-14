@@ -28,5 +28,8 @@ export function whenRan(r: RecordingInfo): string {
 
 export const stateWord: Record<RecordingInfo["state"], string> = { pending: "Waiting", recording: "Recording", done: "Finished", cancelled: "Stopped early", failed: "Didn't work" };
 
+/** A custom log's state, as Logs' Custom logs list words it. */
+export const customWord = (state: NonNullable<RecordingInfo["custom"]>["state"]) => (state === "ended" ? "Ended" : state === "paused" ? "Paused" : state === "error" ? "Not working" : "Logging");
+
 /** A phone-width screen, where charts draw shorter. */
 export const isPhone = () => typeof window !== "undefined" && !!window.matchMedia?.("(max-width: 760px)").matches;
