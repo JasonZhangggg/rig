@@ -128,3 +128,11 @@ export function checkChange(c: Change, events: readonly PCEvent[], now: number):
   if (until < now) return { status: "clear", text: "No trouble in Windows' logs while this change was in place.", lines };
   return { status: "watching", text: "No trouble in Windows' logs so far; Rig keeps checking for a week.", lines };
 }
+
+/** A change's check as the chat sees it: the status, and what Rig found when there's trouble. */
+export interface LogCheck { status: ChangeCheck["status"]; found?: string[] }
+
+export function changeLogCheck(c: Change, events: readonly PCEvent[], now: number): LogCheck {
+  const { status, lines } = checkChange(c, events, now);
+  return lines.length ? { status, found: lines } : { status };
+}

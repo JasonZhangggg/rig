@@ -30,6 +30,7 @@ export * from "./recovery";
 export * from "./limits";
 export * from "./diagnose";
 export * from "./incidents";
+export * from "./timeline";
 export * from "./history";
 export * from "./recordings";
 export * from "./recorder";

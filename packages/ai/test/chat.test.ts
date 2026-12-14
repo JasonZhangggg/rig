@@ -53,7 +53,7 @@ describe("what the chat knows about the PC", () => {
     const block = describePC({ view: pc(), facts: null, inventory: null, events, timeZone: "UTC" });
     const { incidents } = JSON.parse(block.split("\n")[1]);
     expect(incidents).toEqual([{
-      at: "Thu, Dec 10, 7:59 PM", kind: "blueScreen", events: 2,
+      ref: "i1", at: "Thu, Dec 10, 7:59 PM", kind: "blueScreen", events: 2,
       first: { source: "Microsoft-Windows-WER-SystemErrorReporting", id: 1001, stopCode: "0x00000124" },
       before: [{ source: "Microsoft-Windows-WHEA-Logger", id: 19, kind: "hardware", level: "warning", count: 2, facts: { errorSource: "1", bank: "5" } }],
     }]);
