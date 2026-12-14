@@ -28,7 +28,7 @@ import {
   recipeOf,
   type Change, type Manual, type ChatEvent, type ChatRequest, type DiffRow, type Inventory, type PC, type PCEvent, type Proposal, type Recording, type RecordingInfo,
   type ProbeStatus, type Reading, type RecordingRequest, type ScreenLook, type ScreenLookReply, type Source, type SystemFacts,
-  cleanAskContext, type AskContext, incidents, incidentKinds,
+  cleanAskContext, type AskContext, incidents, incidentKinds, checkChange,
 } from "@rig/core";
 import { excerpt, shortTitle, type PageMatch } from "./manuals";
 
@@ -145,6 +145,7 @@ Diagnosing:
 - Each part's limit in the block is that chip's own. Ryzen 7000 and 9000 chips (not X3D) and Intel's unlocked 13th and 14th gen and Core Ultra 200 chips run right up to their limit under a heavy load by design. That's only a problem at rest, or when the PC also slows down or crashes.
 - incidents in the PC block group each crash, graphics reset or sudden shutdown with the warnings, errors and installs in the 30 minutes before it. Start from them.
 - Tie events to readings before naming a cause. A shutdown with no blue screen while the PC was busy but cool points at the power supply; one near a limit points at heat. A blue screen's stop code narrows it: 0x124 is a hardware error (processor, memory or an overclock), 0x1A, 0x50 and 0x3B often memory, 0x116 and 0x117 the graphics card or its driver, 0x133 and 0x9F a driver, 0x7A and 0xF4 storage.
+- Each recent applied change in rigChanges has a logCheck: trouble Windows logged after it (its own failures, or serious incidents more often than the week before), or watching or clear. Trouble after a change is a lead, not proof; suggest undoing it as a test.
 - Updates and installs in the events (kind change) show what changed. When trouble started right after one, say so and suggest undoing it as a test. When many apps crash in the same file, that file (a graphics driver, an overlay, Windows itself) is the lead, not the apps.
 - One event is not a pattern. When the readings and events don't settle it, say what each likely cause would look like and record instead of guessing.
 - Rule out the cheap causes before calling a part faulty: a memory overclock (XMP or EXPO), an old BIOS or driver, dust, a loose cable.
@@ -673,6 +674,8 @@ export function compactReadings(readings: readonly Reading[] | undefined): strin
 
 const MAX_EVENTS = 20;
 const MAX_CHANGES = 10;
+/** Changes this recent get a check against Windows' logs, as far back as the events go. */
+const CHECK_FROM_MS = 30 * 864e5;
 
 /** What kind of step a change made, in Rig's own words: a change's title and reasons were written by an earlier answer. */
 const stepKind = (step: Change["applied"][number]["step"]) => (step.kind === "fix" ? step.call.kind : step.kind === "native" ? step.op.name : "command");
@@ -694,6 +697,12 @@ export function describePC(ctx: ChatContext): string {
     id, type: p.type, name: p.name, temp: p.temp, tempMax: p.tempMax, limit: p.limit, load: p.load, fan: p.fan, warn: p.warn,
     specs: p.specs, manual: p.manual, driver: p.driver,
   }));
+  const nowMs = (ctx.now ?? new Date()).getTime();
+  const logCheck = (c: Change) => {
+    if (!ctx.events || c.status !== "applied" || nowMs - Date.parse(c.at) > CHECK_FROM_MS) return {};
+    const { status, lines } = checkChange(c, ctx.events, nowMs);
+    return { logCheck: lines.length ? { status, found: lines } : { status } };
+  };
   const data = {
     name: view.name, kind: view.kind, os: view.os, health: view.health, summary: view.summary, online: view.online, lastSync: view.lastSync,
     parts, issues: view.issues?.map(({ title, body, severity, evidence, confidence }) => ({ title, body, severity, evidence, confidence })),
@@ -718,7 +727,7 @@ export function describePC(ctx: ChatContext): string {
         before: i.before.map((b) => ({ source: b.source, id: b.id, kind: b.kind, level: b.level, count: b.count, ...(b.facts && { facts: b.facts }) })),
       };
     }),
-    rigChanges: ctx.changes?.slice(0, MAX_CHANGES).map((c) => ({ id: c.id, at: at(Date.parse(c.at)), by: c.by, status: c.status, steps: c.applied.map((a) => stepKind(a.step)) })),
+    rigChanges: ctx.changes?.slice(0, MAX_CHANGES).map((c) => ({ id: c.id, at: at(Date.parse(c.at)), by: c.by, status: c.status, steps: c.applied.map((a) => stepKind(a.step)), ...logCheck(c) })),
     manuals: ctx.manuals?.map((m) => ({ id: m.id, part: m.part, kind: m.kind, pageCount: m.pageCount, indexed: m.indexed, diagrams: m.diagrams.map((d) => `${d.kind}, page ${d.page}`) })),
     recordings: ctx.recordings?.slice(0, 6).map((r) => ({ id: r.id, state: r.state, by: r.by, minutes: r.minutes, started: at(r.startedAt), ends: at(r.endsAt), problem: r.error })),
     customLogs: ctx.probes && describeProbes(ctx.probes).map((p) => { const { label: _label, ...rest } = p as { label?: string; ends: string }; return { ...rest, ends: at(Date.parse(rest.ends)) }; }),

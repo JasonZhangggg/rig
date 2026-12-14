@@ -67,7 +67,7 @@ const eventRules: EventRule[] = [
   { kind: "change", source: /^microsoft-windows-windowsupdateclient$/i, ids: [19, 20] },
   { kind: "change", source: /^(microsoft-windows-)?userpnp$/i, ids: [20001, 20003] },
   { kind: "change", source: /^msiinstaller$/i, ids: [11707, 1033, 1034] },
-  { kind: "change", source: /^service control manager$/i, ids: [7045] },
+  { kind: "change", source: /^service control manager$/i, ids: [7040, 7045] },
   { kind: "power", source: /^user32$/i, ids: [1074] },
   { kind: "shutdown", source: /^rig recorder$/i, ids: [RIG_EVENT.unclean] },
   { kind: "power", source: /^rig recorder$/i },
@@ -119,7 +119,7 @@ export function eventTitle(e: PCEvent): string {
     case "change": {
       if (/^msiinstaller$/i.test(e.source) && e.id === 1034) return "An app was removed";
       if (/windowsupdateclient/i.test(e.source) && e.id === 20) return "A Windows update didn't install";
-      if (/^service control manager$/i.test(e.source)) return "A service was installed";
+      if (/^service control manager$/i.test(e.source)) return e.id === 7040 ? "A service's start type changed" : "A service was installed";
       const c = describeChange(e);
       return c ? `Installed ${c.what}` : "Something was installed";
     }

@@ -31,7 +31,7 @@ describe("Windows events", () => {
     expect(kind("Ntfs", 55)).toBe("disk");
     expect(kind("Service Control Manager", 7031)).toBe("other");
     for (const [source, id] of [["Microsoft-Windows-UserPnp", 20001], ["Microsoft-Windows-UserPnp", 20003], ["Microsoft-Windows-WindowsUpdateClient", 19], ["Microsoft-Windows-WindowsUpdateClient", 20],
-      ["Service Control Manager", 7045], ["MsiInstaller", 1033], ["MsiInstaller", 1034]] as const) expect(kind(source, id), `${source} ${id}`).toBe("change");
+      ["Service Control Manager", 7040], ["Service Control Manager", 7045], ["MsiInstaller", 1033], ["MsiInstaller", 1034]] as const) expect(kind(source, id), `${source} ${id}`).toBe("change");
   });
 
   it("keeps only facts that fit, and none at all when nothing fits", () => {
