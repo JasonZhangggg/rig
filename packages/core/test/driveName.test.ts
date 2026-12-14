@@ -11,6 +11,17 @@ describe("a drive's name on screen", () => {
     expect(driveName({ model: "", media: "unknown" })).toBe("Drive");
   });
 
+  it("names the maker of such an NVMe drive from its controller, when the controller's maker makes the drive", () => {
+    const serial = "0X331111900329A0SEA000050000001T00025000";
+    expect(driveName({ model: serial, media: "nvme", pciVendor: "1bb1" })).toBe("Seagate NVMe SSD");
+    expect(driveName({ model: serial, media: "nvme", pciVendor: "144D" })).toBe("Samsung NVMe SSD");
+    // Phison's id is on many brands' drives, and Intel's on its RAID controllers, so neither names a maker.
+    expect(driveName({ model: serial, media: "nvme", pciVendor: "1987" })).toBe("NVMe SSD");
+    expect(driveName({ model: serial, media: "nvme", pciVendor: "8086" })).toBe("NVMe SSD");
+    // A real model keeps its own name.
+    expect(driveName({ model: "WD_BLACK SN850X 2000GB", media: "nvme", pciVendor: "15b7" })).toBe("WD_BLACK SN850X 2000GB");
+  });
+
   it("keeps a real model, short maker codes included", () => {
     expect(driveName({ model: "Samsung SSD 990 PRO 2TB", media: "nvme" })).toBe("Samsung SSD 990 PRO 2TB");
     expect(driveName({ model: "ST4000DM004", media: "hdd" })).toBe("ST4000DM004");

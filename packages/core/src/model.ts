@@ -121,7 +121,11 @@ export interface DriveMap {
   health: { sev: Severity; text: string };
   lifeLeft?: number;
   writtenTb?: number;
+  readTb?: number;
   powerOnHours?: number;
+  /** Times it was turned on, and times it lost power without shutting down, where the drive counts them. */
+  powerCycles?: number;
+  unsafeShutdowns?: number;
   errors?: number;
   temp?: number;
   /** What Windows couldn't tell Rig about this drive, one plain line each. */

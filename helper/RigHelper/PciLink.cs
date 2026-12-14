@@ -50,7 +50,17 @@ public static class PciLink
     /// The link of the PCI device a disk hangs off: an NVMe drive's PNPDeviceID is its disk ("SCSI\\DISK&VEN_NVME..."),
     /// whose parent, a step or two up, is the drive's own PCI controller. Null for SATA and USB drives, which have none
     /// of their own, and where Windows doesn't say.
-    public static object? OfDisk(string pnp)
+    public static object? OfDisk(string pnp) =>
+        Controller(pnp) is { } c ? Shape(Read(c.node, 10), Read(c.node, 12), Read(c.node, 9), Read(c.node, 11)) : null;
+
+    /// The PCI vendor id of the controller an NVMe drive hangs off, lower case ("1bb1"), which names the drive's maker
+    /// when its model string doesn't. Null where Windows doesn't say.
+    public static string? VendorOfDisk(string pnp) =>
+        Controller(pnp) is { } c && System.Text.RegularExpressions.Regex.Match(c.id, @"VEN_([0-9A-F]{4})", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } m
+            ? m.Groups[1].Value.ToLowerInvariant() : null;
+
+    /// The first PCI device above a disk, a step or two up, and its device instance id.
+    static (uint node, string id)? Controller(string pnp)
     {
         if (string.IsNullOrEmpty(pnp)) return null;
         try
@@ -63,7 +73,7 @@ public static class PciLink
                 var id = IdOf(node);
                 if (id == null) return null;
                 // Stop at the first PCI device: past it is the processor's or chipset's own bridge, not the drive.
-                if (id.StartsWith("PCI\\", StringComparison.OrdinalIgnoreCase)) return Shape(Read(node, 10), Read(node, 12), Read(node, 9), Read(node, 11));
+                if (id.StartsWith("PCI\\", StringComparison.OrdinalIgnoreCase)) return (node, id);
             }
             return null;
         }

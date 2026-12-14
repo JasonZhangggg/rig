@@ -38,6 +38,7 @@ import { suggestUpgrades } from "./upgrades";
 import { machineWord } from "./machineWord";
 import type { GameRequirements } from "./canItRun";
 import { shopFor } from "./shop";
+import { withDriveFacts } from "./smart";
 import { buildPC, type DayMax, type Identity } from "./view";
 import { SLOW_LOUD_APPS } from "./slowLoud";
 import { kvChats, type ChatStore } from "./chats";
@@ -268,7 +269,7 @@ export class LocalClient implements RigClient {
       const began = performance.now();
       this.o.log("info", "start: reading this PC");
       this.identity = await this.stage("opening Rig's saved data", async () => await this.store.get<Identity>("identity") ?? {});
-      this.inv = await this.stage("reading this PC's parts", () => this.link.inventory());
+      this.inv = withDriveFacts(await this.stage("reading this PC's parts", () => this.link.inventory()));
       this.invAt = this.o.now();
       // Settings aren't needed to show the PC, so a slow read doesn't hold it up: the next tick tries again.
       this.facts = await this.stage(`reading this ${this.word}'s settings`, () => this.link.facts()).catch(() => null);
@@ -350,7 +351,7 @@ export class LocalClient implements RigClient {
       const now = this.o.now();
       // Settings and parts only feed the screens too: while hidden they wait, and the first read after showing catches up.
       if (!this.quiet && now - this.factsAt > this.o.factsEveryMs) { this.facts = await this.link.facts().catch(() => this.facts); this.factsAt = now; await this.readPower(); await this.readCharge(); }
-      if (!this.quiet && now - this.invAt > this.o.inventoryEveryMs) { this.inv = await this.link.inventory(); this.invAt = now; }
+      if (!this.quiet && now - this.invAt > this.o.inventoryEveryMs) { this.inv = withDriveFacts(await this.link.inventory()); this.invAt = now; }
       this.snap = await this.link.snapshot();
       if (this.lastError) this.o.log("info", "sensors: reading again");
       this.lastError = null;

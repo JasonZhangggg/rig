@@ -13,11 +13,15 @@ const FULL = 0.9;
 /** Each share of a drive a step of graphite, darkest first; past the fifth they share the last. */
 const STEP = ["s0", "s1", "s2", "s3", "s4"];
 
-/** "3,120 hours, about 4 months": hours powered on, with a length people can picture. */
+const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : `${one}s`}`;
+
+/** "12,242 hours, about 1 year 5 months": hours powered on, with a length people can picture. */
 function hoursText(h: number) {
   const days = h / 24;
-  const about = days < 60 ? `${Math.round(days)} days` : days < 730 ? `${Math.round(days / 30.4)} months` : `${(days / 365).toFixed(1)} years`;
-  return `${h.toLocaleString()} hours, about ${about}`;
+  const months = Math.round(days / 30.44);
+  const about = months < 2 ? plural(Math.round(days), "day") : months < 12 ? plural(months, "month")
+    : [plural(Math.floor(months / 12), "year"), months % 12 ? plural(months % 12, "month") : ""].filter(Boolean).join(" ");
+  return `${h.toLocaleString("en-US")} hours, about ${about}`;
 }
 
 const freeOf = (d: DriveMap) => d.freeGb ?? d.fills.find((f) => f.kind === "free")?.gb ?? 0;
@@ -137,10 +141,13 @@ function Drive({ id, d, all, noAdmin, first, open, onToggle }: { id: string; d: 
             ))}
           </ul>
         )}
-        {(d.writtenTb != null || d.powerOnHours != null || d.temp != null || d.errors) && (
+        {(d.writtenTb != null || d.readTb != null || d.powerOnHours != null || d.powerCycles != null || d.unsafeShutdowns != null || d.temp != null || d.errors) && (
           <dl className="sm-health" role="group" aria-label={`Health of ${d.model}`}>
             {d.writtenTb != null && <div><dt>Written so far</dt><dd className="num">{d.writtenTb.toFixed(1)} TB</dd></div>}
+            {d.readTb != null && <div><dt>Read so far</dt><dd className="num">{d.readTb.toFixed(1)} TB</dd></div>}
             {d.powerOnHours != null && <div><dt>Powered on</dt><dd className="num">{hoursText(d.powerOnHours)}</dd></div>}
+            {d.powerCycles != null && <div><dt>Turned on</dt><dd className="num">{plural(d.powerCycles, "time")}</dd></div>}
+            {d.unsafeShutdowns != null && <div><dt>Lost power</dt><dd className="num">{d.unsafeShutdowns ? `${plural(d.unsafeShutdowns, "time")} without shutting down` : "Never without shutting down"}</dd></div>}
             {d.temp != null && <div><dt>Temperature</dt><dd className="num">{temp(d.temp)}</dd></div>}
             {d.errors ? <div><dt>Errors it couldn't fix</dt><dd className="num">{d.errors.toLocaleString()}</dd></div> : null}
           </dl>

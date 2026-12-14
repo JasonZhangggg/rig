@@ -180,16 +180,59 @@ public static class Inventory
         return new { totalMb = mods.Sum(m => m.capacityMb), slotsTotal = slots > 0 ? (long?)slots : null, modules = mods };
     }
 
-    /// Windows' reliability counters per disk number. They change slowly and the Storage provider can be slow, so they're read once an hour.
+    /// Windows' reliability counters per disk number. They change slowly and the Storage provider can be slow, so they're
+    /// read once an hour; when none came back (no admin rights yet, a provider that timed out) they're asked for again sooner.
     static (DateTime at, Dictionary<string, ManagementBaseObject> byDisk)? reliability;
-    static Dictionary<string, ManagementBaseObject> Reliability()
+    static Dictionary<string, ManagementBaseObject> Reliability(List<ManagementBaseObject> disks)
     {
-        if (reliability is { } r && DateTime.UtcNow - r.at < TimeSpan.FromHours(1)) return r.byDisk;
+        if (reliability is { } r && DateTime.UtcNow - r.at < (r.byDisk.Count > 0 ? TimeSpan.FromHours(1) : TimeSpan.FromMinutes(5))) return r.byDisk;
+        var byDisk = new Dictionary<string, ManagementBaseObject>();
+        // Windows hands the counters out per drive, through the drive's own link to them (what Get-StorageReliabilityCounter
+        // does); asking for the class on its own often returns nothing.
+        var options = new System.Management.EnumerationOptions { Timeout = QueryTimeout, ReturnImmediately = true, Rewindable = false };
+        foreach (var d in disks)
+        {
+            string id = Str(d, "DeviceId");
+            if (id.Length == 0 || byDisk.ContainsKey(id) || d is not ManagementObject disk) continue;
+            try
+            {
+                using var related = disk.GetRelated("MSFT_StorageReliabilityCounter", "MSFT_PhysicalDiskToStorageReliabilityCounter", null, null, null, null, false, options);
+                if (related.Cast<ManagementBaseObject>().FirstOrDefault() is { } c) byDisk[id] = c;
+            }
+            catch { }
+        }
         // Needs admin rights; without them the list is empty and the screens say what's missing.
-        var byDisk = Query("SELECT DeviceId, Wear, PowerOnHours, ReadErrorsUncorrected, WriteErrorsUncorrected FROM MSFT_StorageReliabilityCounter", @"root\Microsoft\Windows\Storage")
-            .GroupBy(x => Str(x, "DeviceId")).ToDictionary(g => g.Key, g => g.First());
+        if (byDisk.Count == 0)
+            foreach (var c in Query("SELECT DeviceId, Wear, PowerOnHours, ReadErrorsUncorrected, WriteErrorsUncorrected FROM MSFT_StorageReliabilityCounter", @"root\Microsoft\Windows\Storage"))
+                byDisk.TryAdd(Str(c, "DeviceId"), c);
         reliability = (DateTime.UtcNow, byDisk);
         return byDisk;
+    }
+
+    /// A SATA drive's own SMART attributes by its PNPDeviceID, sent raw for core to decode (Smart). Admin only; NVMe and
+    /// USB drives aren't in this list.
+    static Dictionary<string, List<object>> SmartData()
+    {
+        var map = new Dictionary<string, List<object>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var x in Query("SELECT InstanceName, VendorSpecific FROM MSStorageDriver_ATAPISmartData", @"root\WMI"))
+        {
+            if (x["VendorSpecific"] is not byte[] data) continue;
+            var list = Smart.Attributes(data);
+            string pnp = Smart.PnpOf(Str(x, "InstanceName"));
+            if (pnp.Length > 0 && list.Count > 0) map.TryAdd(pnp, list.Select(a => (object)new { id = a.Id, current = a.Current, worst = a.Worst, raw = a.Raw }).ToList());
+        }
+        return map;
+    }
+
+    /// Windows' disk numbers of the SSDs inside the PC (NVMe or SATA, not on USB), for the recorder, which logs their
+    /// temperatures but never touches a hard drive or a drive whose kind Windows didn't say.
+    public static HashSet<int> SolidDiskNumbers()
+    {
+        var storage = Query("SELECT DeviceId, FriendlyName, Size, MediaType, BusType FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage")
+            .Select(d => new DiskList.Storage(Str(d, "DeviceId"), Str(d, "FriendlyName"), Num(d, "Size"), Num(d, "MediaType"), Num(d, "BusType"))).ToList();
+        var drives = Query("SELECT Index, Model, Size, MediaType, InterfaceType, PNPDeviceID FROM Win32_DiskDrive")
+            .Select(d => new DiskList.Drive(Num(d, "Index"), Str(d, "Model"), Num(d, "Size"), Str(d, "MediaType"), Str(d, "InterfaceType"), Str(d, "PNPDeviceID"))).ToList();
+        return DiskList.Merge(storage, drives).Where(d => d.Media is "nvme" or "ssd" && !d.External && d.Number != null).Select(d => d.Number!.Value).ToHashSet();
     }
 
     static long? Opt(ManagementBaseObject? o, string p) { try { return o?[p] is null ? null : Convert.ToInt64(o[p]); } catch { return null; } }
@@ -197,8 +240,10 @@ public static class Inventory
     /// Every physical drive (DiskList), with health from LibreHardwareMonitor and Windows' own counters where they have it.
     static List<object> Disks(List<IHardware> lhm, out HashSet<int> numbers)
     {
-        var rel = Reliability();
-        var storage = Query("SELECT DeviceId, FriendlyName, Size, MediaType, BusType, HealthStatus FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage").ToList();
+        // ObjectId is the drive's key, so each row can find its own reliability counters.
+        var storage = Query("SELECT ObjectId, DeviceId, FriendlyName, Size, MediaType, BusType, HealthStatus FROM MSFT_PhysicalDisk", @"root\Microsoft\Windows\Storage").ToList();
+        var rel = Reliability(storage);
+        var smart = SmartData();
         var health = storage.GroupBy(d => Str(d, "DeviceId")).ToDictionary(g => g.Key, g => g.First());
         var drives = Query("SELECT Index, Model, Size, MediaType, InterfaceType, PNPDeviceID FROM Win32_DiskDrive")
             .Select(d => new DiskList.Drive(Num(d, "Index"), Str(d, "Model"), Num(d, "Size"), Str(d, "MediaType"), Str(d, "InterfaceType"), Str(d, "PNPDeviceID"))).ToList();
@@ -216,6 +261,7 @@ public static class Inventory
             double? used = h?.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Level && s.Name.Contains("Percentage Used", StringComparison.OrdinalIgnoreCase))?.Value;
             double? life = h?.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Level && s.Name.Contains("Remaining Life", StringComparison.OrdinalIgnoreCase))?.Value;
             double? writtenGb = h?.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Data && (s.Name.Contains("Data Written") || s.Name.Contains("Total Bytes Written")))?.Value;
+            double? readGb = h?.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Data && (s.Name.Contains("Data Read") || s.Name.Contains("Total Bytes Read")))?.Value;
             string id = disk.Number?.ToString() ?? "";
             var counters = rel.GetValueOrDefault(id);
             var d = disk.Storage != null ? health.GetValueOrDefault(disk.Storage.DeviceId) : null;
@@ -233,6 +279,11 @@ public static class Inventory
                 powerOnHours = Opt(counters, "PowerOnHours") is long hours and > 0 ? (long?)hours : null,
                 errors,
                 writtenTb = writtenGb is double w ? (double?)Math.Round(w / 1000, 1) : null,
+                readTb = readGb is double rg ? (double?)Math.Round(rg / 1000, 1) : null,
+                // A SATA drive's own counters, decoded in core (smart.ts); NVMe drives give theirs through LibreHardwareMonitor and Windows.
+                smart = kind != "nvme" && !disk.External && disk.Number is int sn && pnpOf.TryGetValue(sn, out var spnp) ? smart.GetValueOrDefault(Smart.PnpOf(spnp)) : null,
+                // The NVMe controller's maker, for a drive whose model string is a serial-like code.
+                pciVendor = kind == "nvme" && !disk.External && disk.Number is int vn && pnpOf.TryGetValue(vn, out var vpnp) ? PciLink.VendorOfDisk(vpnp) : null,
                 // Windows' own reading of the drive's self-test: 0 healthy, 1 warning, 2 unhealthy, 5 unknown.
                 external = disk.External ? (bool?)true : null,
                 link = kind == "nvme" && !disk.External && disk.Number is int no && pnpOf.TryGetValue(no, out var pnp) ? PciLink.OfDisk(pnp) : null,

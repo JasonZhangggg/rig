@@ -8,6 +8,7 @@ import { findSensor, ramSensor, type Disk, type Inventory, type Sensor, type Sna
 import { cardChip, chipSensorName, gpuAsleep, gpuLoad, gpuSensor, graphicsCard, mainDrive, mainDriveTemp } from "./limits";
 import { driveMaps } from "./drives";
 import { driveName } from "./driveName";
+import { withDriveFacts } from "./smart";
 import { memoryMaker } from "./memoryMaker";
 import { batteryView, type PowerNow } from "./battery";
 import type { ChargeRead } from "./chargeLimit";
@@ -101,6 +102,8 @@ function madeBy(maker: string | undefined, model: string | undefined): string {
 }
 
 export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFacts | null, id: Identity = {}, dayMax: DayMax = {}, more: Evidence = {}): PC & { findings: Finding[] } {
+  // What a SATA drive's own counters say, filled in where the helper had no figure (smart.ts).
+  inv = withDriveFacts(inv);
   const laptop = inv.machine.kind === "laptop";
   const parts: Record<string, Part> = {};
   const { scan, power, charge, ...evidence } = more;

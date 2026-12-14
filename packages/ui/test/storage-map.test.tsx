@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
+import type { Inventory } from "@rig/core";
 
 /** A sentence whose figures are set apart as numbers, found by its whole text. */
 const whole = (text: string) => (_: string, el: Element | null) => !!el && el.textContent === text && ![...el.children].some((c) => c.textContent === text);
@@ -97,6 +98,35 @@ describe("Storage map", () => {
     expect(ssd.getByText("3,120 hours, about 4 months")).toBeTruthy();
     const hdd = within(screen.getByRole("list", { name: "What Windows doesn't tell Rig about ST4000DM004-2U9104" }));
     expect(hdd.getByText("Wear: hard drives don't count it")).toBeTruthy();
+  });
+
+  it("names a drive's maker and shows every figure it reports with its unit, SMART-only SATA drives included", async () => {
+    const client = new DemoClient();
+    const a = (id: number, current: number, raw: number) => ({ id, current, worst: current, raw });
+    // The two drives of a real PC: a Seagate NVMe drive whose model is a serial, and a Crucial MX500 that reports only SMART.
+    (client as unknown as { pcs: Record<string, { inv: Inventory }> }).pcs["demo-atlas"].inv.disks = [
+      { model: "0X331111900329A0SEA000050000001T00025000", sizeGb: 960, media: "nvme", number: 0, pciVendor: "1bb1", healthPercent: 99, writtenTb: 7.6, readTb: 6.8, powerOnHours: 42_356, status: "healthy" },
+      { model: "CT500MX500SSD1", sizeGb: 500, media: "ssd", number: 1, status: "healthy",
+        smart: [a(9, 100, 12_242), a(12, 100, 10_305), a(173, 55, 676), a(174, 100, 237), a(180, 0, 45), a(202, 55, 45), a(246, 100, 84_291_015_625)] },
+    ];
+    await openStorage(client);
+    const list = within(screen.getByRole("list", { name: "Drives" }));
+    expect(list.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Seagate NVMe SSD", "CT500MX500SSD1"]);
+    openDetails();
+    const nvme = within(screen.getByRole("group", { name: "Health of Seagate NVMe SSD" }));
+    expect(nvme.getByText("7.6 TB")).toBeTruthy();
+    expect(nvme.getByText("6.8 TB")).toBeTruthy();
+    expect(nvme.getByText("42,356 hours, about 4 years 10 months")).toBeTruthy();
+    const sata = screen.getByRole("group", { name: "Health of CT500MX500SSD1" });
+    expect([...sata.querySelectorAll("dt")].map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`)).toEqual([
+      "Written so far: 43.2 TB",
+      "Powered on: 12,242 hours, about 1 year 5 months",
+      "Turned on: 10,305 times",
+      "Lost power: 237 times without shutting down",
+    ]);
+    expect(list.getByText("55%")).toBeTruthy();
+    // Nothing it reports is called missing any more.
+    expect(screen.queryByText(/Life left: this drive doesn't report it|Hours powered on: not reported/)).toBeNull();
   });
 
   it("lists every drive beside them in 3D, the one Windows runs from first", async () => {
