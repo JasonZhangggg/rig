@@ -554,6 +554,25 @@ describe("an ASUS board's manual from ASUS's list", () => {
     expect(w.asked).toEqual([list, um]);
   });
 
+  it("reads files in folders with spaces, as ASUS's newer boards have, and skips other languages' editions", async () => {
+    const x670: ManualTarget = { ...prime, model: "TUF GAMING B650-PLUS WIFI" };
+    const list = asusManualList(x670.model);
+    const dir = "https://dlcdnets.asus.com/pub/ASUS/mb/Socket AM5/TUF GAMING B650-PLUS WIFI/";
+    const um = "https://dlcdnets.asus.com/pub/ASUS/mb/Socket%20AM5/TUF%20GAMING%20B650-PLUS%20WIFI/G21902_TUF_GAMING_B650-PLUS_WIFI_UM_V3_WEB.pdf";
+    const full = asusJson([
+      { title: "TUF GAMING B650-PLUS WIFI 用戶手冊 (繁體中文)", url: `${dir}T20730_TUF_GAMING_B650-PLUS_WIFI_UM_v2_12P_WEB.pdf` },
+      { title: "TUF GAMING B650-PLUS WIFI User's Manual (English)", url: `${dir}G21902_TUF_GAMING_B650-PLUS_WIFI_UM_V3_WEB.pdf` },
+    ]);
+    const files = asusManualFiles(full);
+    expect(files.map((f) => f.url)).toContain(um);
+    expect([...files].sort((a, b) => asusFileScore(b) - asusFileScore(a))[0].url).toBe(um);
+    const w = web({ [list]: json(full), [um]: pdfHead });
+    expect(await probeAsusManual(w.fetch, x670)).toBe(um);
+    // With no titles to go on, a Traditional Chinese edition isn't taken for the manual; a G edition still can be.
+    expect(asusFileScore({ url: `${dir}T21225_ROG_STRIX_B760-I_GAMING_WIFI_UM_WEB_1219.pdf`, about: "" })).toBeLessThanOrEqual(0);
+    expect(asusFileScore({ url: `${dir}G20186_PRIME_X670-P_UM_WEB.pdf`, about: "" })).toBeGreaterThan(0);
+  });
+
   it("takes ASUS's FAIL answer, or an empty list, as no manual", async () => {
     for (const text of [
       JSON.stringify({ Status: "FAIL", Message: "找不到資料表", Result: null }),

@@ -37,4 +37,14 @@ describe("finding a manual's address", () => {
     // A board that gave Windows only its code: Rig says so, so Claude finds which board it is first.
     expect(manualQuestion({ part: "motherboard", kind: "motherboard", maker: "MSI", model: "MS-7B48", code: "MS-7B48", source: "detected" })).toContain("not its name on the box");
   });
+
+  it("tells Claude where a board maker keeps its manuals, so a search finds names Rig can't work out", () => {
+    const gb = manualQuestion({ part: "motherboard", kind: "motherboard", maker: "Gigabyte", model: "Z790 UD AX", source: "detected" });
+    expect(gb).toContain("download.gigabyte.com/FileList/Manual/");
+    expect(gb).toContain("series");
+    expect(manualQuestion({ part: "motherboard", kind: "motherboard", maker: "MSI", model: "Z370-A PRO", source: "detected" })).toContain("download.msi.com/archive/mnu_exe/mb/");
+    // Only for boards, and only for makers with such a folder.
+    expect(manualQuestion({ part: "gpu", kind: "gpu", maker: "Gigabyte", model: "RTX 4070 WINDFORCE", source: "detected" })).not.toContain("FileList");
+    expect(manualQuestion({ part: "motherboard", kind: "motherboard", maker: "Dell", model: "0K3CM7", source: "detected" })).not.toContain("keeps board manuals");
+  });
 });

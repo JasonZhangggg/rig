@@ -67,15 +67,19 @@ for (let major = 1; major <= 3; major++) for (let minor = 0; minor <= 5; minor++
 /**
  * MSI names a board's manual after its marketing name, upper case with the spaces taken out ("PRO B650M-P" ->
  * PROB650M-P.pdf, "MAG Z790 TOMAHAWK WIFI" -> MAGZ790TOMAHAWKWIFI.pdf), sometimes with _English or _EN after it
- * (MAGX870TOMAHAWKWIFI_English.pdf); older boards after the board code ("MS-7B86" -> E7B86v2.1.pdf). The name with its
- * dashes kept, then without them, then each with _English and _EN, since they need no code; then the code's versions.
+ * (MAGX870TOMAHAWKWIFI_English.pdf), or without the series in front; older boards after the board code ("MS-7B86" ->
+ * E7B86v2.1.pdf). The name with its dashes kept, then without them, then without the series, then each with _English
+ * and _EN, since they need no code; then the code's versions.
  */
 function msiNames(model: string, code?: string): string[] {
   const m = bareModel(/^msi\s+/i, model).toUpperCase();
   const names: string[] = [];
   if (m && !/^MS-[0-9A-Z]{4,5}$/.test(m)) {
-    const keepDash = m.replace(/\s+/g, "").replace(/[^A-Z0-9-]/g, "");
-    const forms = unique([keepDash, keepDash.replace(/-/g, "")]);
+    const squash = (n: string) => n.replace(/\s+/g, "").replace(/[^A-Z0-9-]/g, "");
+    const keepDash = squash(m);
+    // Some files leave out the series in front ("MAG B760M MORTAR WIFI" -> B760MMORTAR...).
+    const bare = /^(MAG|MPG|MEG|PRO)\s+\S/.test(m) ? squash(m.replace(/^\S+\s+/, "")) : "";
+    const forms = unique([keepDash, keepDash.replace(/-/g, ""), bare, bare.replace(/-/g, "")]);
     for (const end of ["", "_English", "_EN"]) for (const n of forms) names.push(`${n}${end}.pdf`);
   }
   const c = code && /^MS-([0-9A-Z]{4,5})$/i.exec(code.trim());
@@ -224,6 +228,24 @@ export const asusModelName = (model: string) => model.replace(/\s+/g, " ").trim(
  */
 export const asusManualList = (model: string) =>
   `https://www.asus.com/support/api/product.asmx/GetPDManual?website=global&model=${encodeURIComponent(asusModelName(model))}&pdhashedid=&systemCode=asus`;
+
+// ----- Where the AI should look -----
+
+/**
+ * Where each maker keeps board manuals and how it names them, for the AI's search when the names Rig tries miss. The
+ * download hosts answer plain requests where the makers' main sites don't, and search engines list their files, so
+ * a search for the folder and the model finds a file whose name Rig can't work out (Gigabyte's series and shortened
+ * names, dates on the end, several models in one file).
+ */
+const boardFileHints: Record<string, string> = {
+  msi: "MSI keeps board manuals as PDFs in download.msi.com/archive/mnu_exe/mb/ (the same files are on download-2.msi.com), named after the model with the spaces taken out (MAGB650TOMAHAWKWIFI.pdf), sometimes with _English after it or several models in one name (B760MMORTAR_WIFI_MAXWIFI.pdf), or after the board's code (E7B48v1.0.pdf). MSI's main site turns automatic readers away, so search for the file in that folder.",
+  gigabyte: "Gigabyte keeps board manuals as PDFs in download.gigabyte.com/FileList/Manual/, named mb_manual_ and the model in lower case with dashes, a revision and e for English (mb_manual_b650-aorus-elite-ax_1204_e.pdf). Many use a series or shortened name (mb_manual_z790-ud-series_1206_e.pdf, b850-aorus-elite-wf7) or end in a date, so search for that folder with the model rather than guessing. Other letters than e are other languages. Gigabyte's main site turns automatic readers away.",
+  asrock: "ASRock keeps board manuals in download.asrock.com/Manual/, named after the model (B650 Pro RS.pdf).",
+  asus: "ASUS keeps board manuals in dlcdnets.asus.com/pub/ASUS/mb/, named after a document number with _UM_ (E20425_PRIME_Z790-P_WIFI_UM_WEB.pdf). E marks the English edition, and some newer English ones use G; T, C, J, K and F are other languages.",
+};
+
+/** Where a maker keeps board manuals and how it names them, for the AI to search; null for another maker or part. */
+export const boardManualHint = (maker: string, kind: ManualKind) => (kind === "motherboard" ? boardFileHints[makerId(maker)] ?? null : null);
 
 // ----- Everything Rig would ask for a board -----
 

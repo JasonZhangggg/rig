@@ -33,7 +33,8 @@ describe("MSI's manuals on its download host", () => {
     expect(manualAddresses("MSI", "MEG Z790 ACE")[0]).toBe(`${MSI_DL}MEGZ790ACE.pdf`);
     expect(manualAddresses("MSI", "Z790M GAMING PLUS WIFI")).toContain(`${MSI_DL}Z790MGAMINGPLUSWIFI_English.pdf`);
     expect(manualAddresses("MSI", "MEG Z790 GODLIKE")).toContain(`${MSI_DL}MEGZ790GODLIKE_EN.pdf`);
-    expect(manualAddresses("MSI", "msi pro z790-a max wifi")).toContain(`${MSI_DL}PROZ790-AMAXWIFI.pdf`);
+    expect(manualAddresses("MSI", "msi pro z790-a max wifi")).toContain(`${MSI_DL}PROZ790-AMAXWIFI.pdf`);    // Some files leave the series out: MSI keeps "MAG B760M MORTAR WIFI" beside its MAX WIFI twin under B760MMORTAR....
+    expect(manualAddresses("MSI", "MAG B550M MORTAR").slice(0, 4)).toEqual([`${MSI_DL}MAGB550MMORTAR.pdf`, `${MSI_DL}B550MMORTAR.pdf`, `${MSI_DL}MAGB550MMORTAR_English.pdf`, `${MSI_DL}B550MMORTAR_English.pdf`]);
   });
 
   it("asks for every manual MSI was seen to keep within the first few names", () => {

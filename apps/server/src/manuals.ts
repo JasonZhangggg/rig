@@ -366,7 +366,13 @@ export function asusManualFiles(text: string): AsusFile[] {
   if (json !== undefined) {
     const walk = (v: unknown, around: string[], depth: number) => {
       if (depth > 12) return;
-      if (typeof v === "string") { for (const m of v.matchAll(FILE_IN_TEXT)) add(m[0], around.join(" ")); return; }
+      if (typeof v === "string") {
+        // A whole value that's one address may have spaces in its path ("Socket AM5/PRIME X670-P/..."), as ASUS's
+        // newer boards' folders do; within longer text an address ends at a space.
+        if (WHOLE_FILE.test(v.trim())) { add(v.trim(), around.join(" ")); return; }
+        for (const m of v.matchAll(FILE_IN_TEXT)) add(m[0], around.join(" "));
+        return;
+      }
       if (Array.isArray(v)) { for (const x of v) walk(x, around, depth + 1); return; }
       if (v && typeof v === "object") {
         const o = v as Record<string, unknown>;
@@ -382,6 +388,7 @@ export function asusManualFiles(text: string): AsusFile[] {
   return [...out].map(([url, about]) => ({ url, about }));
 }
 const FILE_IN_TEXT = /(?:https?:)?\/\/dlcdnets\.asus\.com\/[^\s"'<>\\]+?\.pdf\b/gi;
+const WHOLE_FILE = /^(?:https?:)?\/\/dlcdnets\.asus\.com\/[^"'<>\\]+\.pdf(?:[?#][^"'<>\\]*)?$/i;
 
 const OTHER_LANGUAGE = /\b(chinese|simplified|traditional|japanese|korean|french|german|spanish|italian|russian|polish|portuguese|turkish|czech|dutch|arabic|thai|vietnamese|indonesian|hungarian|ukrainian|swedish)\b|[぀-ヿ一-鿿가-힯]/i;
 const LANGUAGE_CODE = /_(cn|sc|tc|tw|jp|ja|kr|ko|fr|de|es|it|ru|pl|pt|tr|cz|nl|ar|th|vn|id|hu|ua)(_|\.pdf$)/i;
@@ -395,12 +402,18 @@ const LANGUAGE_CODE = /_(cn|sc|tc|tw|jp|ja|kr|ko|fr|de|es|it|ru|pl|pt|tr|cz|nl|a
 export function asusFileScore(f: AsusFile): number {
   const name = decodeURIComponent(f.url.slice(f.url.lastIndexOf("/") + 1));
   const words = `${f.about} ${name.replace(/[_-]/g, " ")}`;
-  let score = /^E\d{3,6}_.*_UM(_[A-Z0-9]+)*\.pdf$/i.test(name) ? 10 : 0;
-  if (/user'?s?\s*(manual|guide)|\bum\b/i.test(words) || /_UM(_WEB)?\.pdf$/i.test(name)) score += 4;
-  if (/_UM_WEB\.pdf$/i.test(name)) score += 1;
-  if (/\benglish\b/i.test(f.about)) score += 2;
+  const english = /\benglish\b/i.test(f.about);
+  const lettered = /^[A-Z]\d{3,6}_.*_UM(_[A-Z0-9]+)*\.pdf$/i.test(name);
+  // The letter before the document number is the edition: E is English; T, C, J, K, F and the like are other
+  // languages. Some newer boards' English manuals carry G instead (G20186_PRIME_X670-P_UM_WEB.pdf), so G counts for
+  // less than E but isn't ruled out; the list's own "(English)" beats the letter either way.
+  let score = lettered && (/^E/i.test(name) || english) ? 10 : 0;
+  if (/user'?s?\s*(manual|guide)|\bum\b/i.test(words) || /_UM(_[A-Z0-9]+)*\.pdf$/i.test(name)) score += 4;
+  if (/_UM(_V\d+)?_WEB\.pdf$/i.test(name)) score += 1;
+  if (english) score += 2;
   if (/^E\d{3,6}_/i.test(name)) score += 2;
-  if ((OTHER_LANGUAGE.test(f.about) && !/\benglish\b/i.test(f.about)) || LANGUAGE_CODE.test(name) || /^[A-DF-Z]\d{3,6}_/i.test(name)) score -= 3;
+  if (!english && ((OTHER_LANGUAGE.test(f.about) || LANGUAGE_CODE.test(name)) || /^[A-DFH-Z]\d{3,6}_/i.test(name))) score -= 6;
+  if (!english && /^G\d{3,6}_/i.test(name)) score -= 1;
   if (/quick\s*(start|installation)|\bq[si]g\b|bios\s*(manual|guide)|declaration|compliance|release\s*note|ce\s*doc/i.test(words)) score -= 3;
   return score;
 }
