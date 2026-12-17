@@ -60,7 +60,7 @@ function Score([string]$url, [string]$about) {
   if ($name -match '_UM(_V\d+)?_WEB\.pdf$') { $score += 1 }
   if ($english) { $score += 2 }
   if ($name -match '^E\d{3,6}_') { $score += 2 }
-  if (-not $english -and ($about -match '(?i)\b(chinese|simplified|traditional|japanese|korean|french|german|spanish|italian|russian)\b|[぀-ヿ一-鿿가-힯]' -or $name -match '^[A-DFH-Z]\d{3,6}_')) { $score -= 6 }
+  if (-not $english -and ($about -match '(?i)\b(chinese|simplified|traditional|japanese|korean|french|german|spanish|italian|russian)\b|[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]' -or $name -match '^[A-DFH-Z]\d{3,6}_')) { $score -= 6 }
   if (-not $english -and $name -match '^G\d{3,6}_') { $score -= 1 }
   if ("$about $name" -match '(?i)quick\s*(start|installation)|\bq[si]g\b|bios\s*(manual|guide)|declaration|compliance') { $score -= 3 }
   return $score
