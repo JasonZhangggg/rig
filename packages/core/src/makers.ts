@@ -98,9 +98,38 @@ export function addressProblem(maker: string, address: string): string | null {
   try { u = new URL(address); } catch { return "That isn't a web address."; }
   if (u.protocol !== "https:") return "The address has to start with https.";
   if (u.username || u.password || u.port) return "The address has a user name, password or port in it.";
+  if (u.hostname.toLowerCase() === SAVED_HOST) {
+    // The Internet Archive's copy of a file is the maker's own file, as the maker served it then.
+    const original = savedOriginal(address);
+    if (!original) return "That isn't the Internet Archive's copy of a file.";
+    const host = new URL(original).hostname;
+    return makerHost(maker, host) ? null : `That's a saved copy of a file on ${host}, which isn't ${maker}'s own site.`;
+  }
   if (!makerHost(maker, u.hostname)) {
     const domains = makerDomains(maker);
     return `${u.hostname} isn't ${maker}'s own site${domains ? ` (${domains.join(" or ")})` : ""}.`;
   }
   return null;
+}
+
+/** The Internet Archive, which keeps copies of files that have gone from a maker's site. */
+export const SAVED_HOST = "web.archive.org";
+
+/**
+ * The address a copy on the Internet Archive was saved from, made https, for a copy of the file itself
+ * (https://web.archive.org/web/20240101000000id_/https://download.gigabyte.com/...): the id_ form serves the file as
+ * the maker did, not inside the Archive's page. Null for any other address.
+ */
+export function savedOriginal(address: string): string | null {
+  let u: URL;
+  try { u = new URL(address); } catch { return null; }
+  if (u.protocol !== "https:" || u.hostname.toLowerCase() !== SAVED_HOST || u.port || u.username || u.password || u.hash) return null;
+  const m = /^\/web\/(\d{4,14})id_\/(https?:\/\/.+)$/i.exec(u.pathname + u.search);
+  if (!m) return null;
+  let o: URL;
+  try { o = new URL(m[2]); } catch { return null; }
+  if (o.username || o.password || (o.port && o.port !== "80" && o.port !== "443") || o.hash) return null;
+  o.protocol = "https:";
+  o.port = "";
+  return o.href;
 }

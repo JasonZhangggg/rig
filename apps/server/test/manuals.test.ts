@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MANUAL_MAX_BYTES, MANUAL_PROBE_BUDGET, asusManualList, probeShare, type FindManualReply, type Manual, type ManualHit, type ManualPage, type ManualTarget } from "@rig/core";
+import { MANUAL_MAX_BYTES, MANUAL_PROBE_BUDGET, asusManualList, probeShare, savedIndexQueries, type FindManualReply, type Manual, type ManualHit, type ManualPage, type ManualTarget } from "@rig/core";
 import {
-  asusFileScore, asusManualFiles, checkPages, firstManualThere, probeAsusManual, probeMakerManual, sourceKey, trimSnippet,
+  SAVED_INDEX_RESERVE, asusFileScore, asusManualFiles, checkManualAddress, checkPages, firstManualThere, probeAsusManual, probeMakerManual,
+  probeSavedManual, sourceKey, trimSnippet,
 } from "../src/manuals";
 import type { Fetch } from "../src/manuals";
 import type { Env } from "../src/env";
@@ -436,12 +437,19 @@ describe("a board's manual on its maker's download hosts", () => {
     expect(t.web.asked.length).toBeLessThanOrEqual(MANUAL_PROBE_BUDGET);
 
     // A search that finds the PDF late still has the request it keeps for opening it.
-    const late = `${MSI_DL}E7B48v3.5.pdf`;
+    // The maker's names keep a few requests back for the Archive's index of MSI's folder.
+    const late = `${MSI_DL}E7B48v3.1.pdf`;
     const u = await manualSetup({ [late]: pdfAt }, {}, (_url, init) => init?.method === "HEAD" ? new Response(null, { status: 405 }) : new Response(null, { status: 404 }));
     expect((await u.ask(z370)).manual?.url).toBe(late);
-    // Every request of the budget used, the last one to open the PDF, and no more.
-    expect(u.web.asked.length).toBe(MANUAL_PROBE_BUDGET);
+    // Within the names' share, the last request to open the PDF.
+    expect(u.web.asked.length).toBeGreaterThan(MANUAL_PROBE_BUDGET - SAVED_INDEX_RESERVE - 4);
+    expect(u.web.asked.length).toBeLessThanOrEqual(MANUAL_PROBE_BUDGET - SAVED_INDEX_RESERVE);
     expect(u.web.asked.at(-1)).toBe(late);
+    // Not found by name: the index is read with the requests kept for it, and the search still stays in its budget.
+    const miss = await manualSetup({}, {}, (_url, init) => init?.method === "HEAD" ? new Response(null, { status: 405 }) : new Response(null, { status: 404 }));
+    await miss.ask(z370);
+    expect(miss.web.asked.filter((a) => a.startsWith("https://web.archive.org/cdx/"))).toHaveLength(2);
+    expect(miss.web.asked.length).toBeLessThanOrEqual(MANUAL_PROBE_BUDGET);
   });
 
   it("takes a bigger budget from the MANUAL_PROBE_BUDGET setting, and ignores one that isn't a sensible number", async () => {
@@ -615,6 +623,57 @@ describe("an ASUS board's manual from ASUS's list", () => {
     expect(await u.ask(board)).toEqual({ manual: null, lookup: true });
     expect(await u.ask(board, null)).toEqual({ manual: null });
     expect(u.web.asked).toEqual([BOARD_LIST]);
+  });
+});
+
+describe("a board's manual by the Internet Archive's index of the maker's folder", () => {
+  const board: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "Gigabyte", model: "B850 AORUS ELITE WIFI7", source: "detected" };
+  const [MAIN, OLD] = savedIndexQueries(board.maker, board.model);
+  const FILE = "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wf7_1102_e.pdf";
+  const COPY = `https://web.archive.org/web/20250101000000id_/${FILE}`;
+  const index = [
+    "http://download.gigabyte.com:80/FileList/Manual/mb_manual_b850-aorus-elite-wf7_1102_e.pdf 20250101000000",
+    "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wf7_1102_sc.pdf 20250101000000",
+    "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wf7_1001_e.pdf 20240101000000",
+  ].join("\n");
+  const text = (t: string) => () => new Response(t, { headers: { "content-type": "text/plain" } });
+  const pdf = () => new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]), { headers: { "content-type": "application/pdf" } });
+  const pdfHead = () => new Response(null, { headers: { "content-type": "application/pdf" } });
+  function web(routes: Record<string, () => Response>) {
+    const asked: string[] = [];
+    const fetch: Fetch = async (url) => { asked.push(url); return routes[url]?.() ?? new Response(null, { status: 404 }); };
+    return { fetch, asked };
+  }
+
+  it("takes the file on the maker's host when it's still there", async () => {
+    const w = web({ [MAIN]: text(index), [OLD]: text(""), [FILE]: pdfHead });
+    expect(await probeSavedManual(w.fetch, board)).toBe(FILE);
+    expect(w.asked).toEqual([MAIN, OLD, FILE]);
+  });
+
+  it("takes the Archive's copy when the maker's host has the file no more, and opens it like the maker's own", async () => {
+    const w = web({ [MAIN]: text(index) });
+    expect(await probeSavedManual(w.fetch, board)).toBe(COPY);
+    // The Archive sends a copy to its nearest saved time: still the same file of Gigabyte's, so it's followed.
+    const NEAR = `https://web.archive.org/web/20250102030405id_/${FILE}`;
+    const open = web({ [COPY]: () => new Response(null, { status: 302, headers: { location: NEAR } }), [NEAR]: pdf });
+    expect(await checkManualAddress(open.fetch, board.maker, COPY)).toEqual({ url: NEAR, host: "web.archive.org", bytes: undefined });
+    // A redirect to a copy of another site's file isn't.
+    const off = web({ [COPY]: () => new Response(null, { status: 302, headers: { location: "https://web.archive.org/web/2025id_/https://evil.example/a.pdf" } }) });
+    expect(await checkManualAddress(off.fetch, board.maker, COPY)).toMatch(/isn't Gigabyte's own site/);
+  });
+
+  it("gives nothing when the Archive turns the request away or has no file for the board", async () => {
+    const away = web({ [MAIN]: () => new Response(null, { status: 429 }), [OLD]: () => new Response(null, { status: 503 }) });
+    expect(await probeSavedManual(away.fetch, board)).toBeNull();
+    expect(away.asked).toEqual([MAIN, OLD]);
+    const other = web({ [MAIN]: text("https://download.gigabyte.com/FileList/Manual/mb_manual_b850m-ds3h_1001_e.pdf 20250101000000") });
+    expect(await probeSavedManual(other.fetch, board)).toBeNull();
+    // Only boards, and only makers whose folders the index is read for.
+    const none = web({});
+    expect(await probeSavedManual(none.fetch, { ...board, kind: "gpu" })).toBeNull();
+    expect(await probeSavedManual(none.fetch, { ...board, maker: "ASRock" })).toBeNull();
+    expect(none.asked).toEqual([]);
   });
 });
 

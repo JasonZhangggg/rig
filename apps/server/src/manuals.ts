@@ -2,13 +2,14 @@
 // PDF safely, and checking the address the person's AI found for the official manual.
 //
 // A found address is trusted only when it's https, on the maker's own domain
-// (the table in packages/core/src/makers.ts) and starts with %PDF. It's kept
+// (the table in packages/core/src/makers.ts) or the Internet Archive's copy of a
+// file there, and starts with %PDF. It's kept
 // only after these checks, and checked again before every download.
 
 import {
   MANUAL_MAX_BYTES, MANUAL_MAX_PAGES, MANUAL_PAGE_CHARS, MANUAL_PROBE_BUDGET, addressProblem, asusManualList, asusModelName, downloadRedirect,
-  isDownloadAddress, mainDownloadAddress, makerId, manualAddresses, manualKinds, probeShare,
-  type DiagramKind, type ManualDiagram, type ManualKind, type ManualPage, type ManualTarget,
+  isDownloadAddress, mainDownloadAddress, makerId, manualAddresses, manualKinds, parseSavedIndex, pickSavedManual, probeShare, SAVED_HOST,
+  savedCopy, savedIndexQueries, type DiagramKind, type ManualDiagram, type ManualKind, type ManualPage, type ManualTarget, type SavedFile,
 } from "@rig/core";
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -454,24 +455,29 @@ export function asusListEmpty(text: string): boolean {
 }
 
 /** ASUS's list as text, or null when ASUS turns the request away, it isn't there, or it's too big. */
-async function readAsusList(fetchFn: Fetch, address: string, timeoutMs: number): Promise<string | null> {
+const readAsusList = (fetchFn: Fetch, address: string, timeoutMs: number) =>
+  readText(fetchFn, address, { host: ASUS_SITE, accept: "application/json", timeoutMs, maxBytes: ASUS_LIST_MAX_BYTES });
+
+/** A list as text from one host (redirects only within it), or null when it turns the request away, isn't there or is too big. */
+async function readText(fetchFn: Fetch, address: string, o: { host: string; accept: string; timeoutMs: number; maxBytes: number }): Promise<string | null> {
+  const { timeoutMs } = o;
   const signal = AbortSignal.timeout(timeoutMs);
   let url = address;
   for (let hop = 0; hop <= 2; hop++) {
     let res: Response;
-    try { res = await fetchFn(url, { redirect: "manual", headers: { accept: "application/json" }, signal }); } catch { return null; }
+    try { res = await fetchFn(url, { redirect: "manual", headers: { accept: o.accept }, signal }); } catch { return null; }
     const location = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
     if (location !== null) {
       await drop(res);
       let next: URL;
       try { next = new URL(location, url); } catch { return null; }
-      if (next.protocol !== "https:" || next.hostname.toLowerCase() !== ASUS_SITE || next.port) return null;
+      if (next.protocol !== "https:" || next.hostname.toLowerCase() !== o.host || next.port) return null;
       url = next.href;
       continue;
     }
     if (turnedAway(res) || !res.ok || !res.body) { await drop(res); return null; }
     const length = Number(res.headers.get("content-length"));
-    if (Number.isFinite(length) && length > ASUS_LIST_MAX_BYTES) { await drop(res); return null; }
+    if (Number.isFinite(length) && length > o.maxBytes) { await drop(res); return null; }
     try {
       const reader = res.body.getReader();
       const chunks: Uint8Array[] = [];
@@ -480,11 +486,45 @@ async function readAsusList(fetchFn: Fetch, address: string, timeoutMs: number):
         const { value, done } = await reader.read();
         if (done) break;
         have += value.length;
-        if (have > ASUS_LIST_MAX_BYTES) { await reader.cancel(); return null; }
+        if (have > o.maxBytes) { await reader.cancel(); return null; }
         chunks.push(value);
       }
       return new TextDecoder().decode(concat(chunks, have));
     } catch { return null; }
   }
   return null;
+}
+
+// ----- The Internet Archive's index of a maker's manual folder -----
+
+const SAVED_INDEX_TIMEOUT_MS = 8000;
+/** Requests a search keeps for the Archive's index after the maker's names: two folders, then the maker's host. */
+export const SAVED_INDEX_RESERVE = 4;
+const SAVED_INDEX_MAX_BYTES = 2 * 1024 * 1024;
+
+/**
+ * A board's manual by the Internet Archive's index of the maker's manual folder (savedIndexQueries in
+ * packages/core/src/archiveIndex.ts), for MSI and Gigabyte names Rig can't work out from the model. Rig reads the
+ * index, picks the board's file, and asks the maker's host for it first; when the maker's host has it no more, it gives
+ * the Archive's copy of the file, which checkManualAddress opens like the maker's own. If the Archive turns the request
+ * away, Rig stops there.
+ */
+export async function probeSavedManual(
+  fetchFn: Fetch, t: Pick<ManualTarget, "maker" | "model" | "kind" | "code">, opts: ProbeOptions & { indexTimeoutMs?: number } = {},
+): Promise<string | null> {
+  if (t.kind !== "motherboard") return null;
+  const queries = savedIndexQueries(t.maker, t.model);
+  if (!queries.length) return null;
+  const budget = budgeted(fetchFn, opts.max ?? probeShare(MANUAL_PROBE_BUDGET));
+  const files: SavedFile[] = [];
+  for (const q of queries) {
+    if (budget.left() <= 1) break;
+    const text = await readText(budget.fetch, q, { host: SAVED_HOST, accept: "text/plain", timeoutMs: opts.indexTimeoutMs ?? SAVED_INDEX_TIMEOUT_MS, maxBytes: SAVED_INDEX_MAX_BYTES })
+      .catch(() => null);
+    if (text !== null) files.push(...parseSavedIndex(t.maker, text));
+  }
+  const pick = pickSavedManual(t.maker, t.model, t.code, files);
+  if (!pick) return null;
+  const live = budget.left() > 0 ? await firstManualThere(fetchFn, t.maker, [pick.original], { ...opts, max: Math.min(budget.left(), 2) }) : null;
+  return live ?? savedCopy(pick);
 }

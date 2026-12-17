@@ -2,7 +2,7 @@
 // needs an account, and the PC must be on it, like recordings.
 
 import {
-  MANUAL_CHECK_RESERVE, MANUAL_MAX_BYTES, boardKey, hasDownloadSite, makerId, readingProblem,
+  MANUAL_CHECK_RESERVE, MANUAL_MAX_BYTES, savedIndexQueries, boardKey, hasDownloadSite, makerId, readingProblem,
   type AddManualRequest, type BoardLayoutReply, type FindManualReply, type FindManualRequest, type LayoutReading, type Manual, type ManualHit, type ManualTarget,
   type SaveLayoutRequest,
 } from "@rig/core";
@@ -10,7 +10,7 @@ import { parseReading } from "@rig/ai";
 import type { AppHono, C } from "./app";
 import type { BoardLayoutRow, MachineParts } from "./db";
 import {
-  MISS_DAYS, budgeted, checkManualAddress, checkPages, checkTarget, openPdf, pdfStream, probeAsusManual, probeBudget, probeMakerManual, sourceKey,
+  MISS_DAYS, budgeted, checkManualAddress, checkPages, checkTarget, openPdf, pdfStream, probeAsusManual, probeBudget, probeMakerManual, probeSavedManual, SAVED_INDEX_RESERVE, sourceKey,
   trimSnippet, type Budgeted, type Fetch, type Found,
 } from "./manuals";
 
@@ -43,13 +43,16 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
   const probeable = (t: ManualTarget) => t.kind === "motherboard" && (hasDownloadSite(t.maker) || makerId(t.maker) === "asus");
   /**
    * A board's manual from its maker's own hosts, by the maker's file names or, for ASUS, its list of the model's
-   * manuals, checked like an address the AI found. It asks with what's left of the search's budget, keeping one
-   * request for opening what it found.
+   * manuals, checked like an address the AI found. For MSI and Gigabyte, when no name Rig works out is there, the
+   * Internet Archive's index of the maker's folder gives the real name, on the maker's host or as the Archive's copy.
+   * It asks with what's left of the search's budget, keeping one request for opening what it found and a few for the index.
    */
   const fromMakerHosts = async (t: ManualTarget, net: Budgeted): Promise<Found | null> => {
     const max = net.left() - MANUAL_CHECK_RESERVE;
     if (max <= 0) return null;
-    const url = makerId(t.maker) === "asus" ? await probeAsusManual(net.fetch, t, { max }) : await probeMakerManual(net.fetch, t, { max });
+    const url = makerId(t.maker) === "asus" ? await probeAsusManual(net.fetch, t, { max })
+      : (await probeMakerManual(net.fetch, t, { max: savedIndexQueries(t.maker, t.model).length ? max - SAVED_INDEX_RESERVE : max }))
+        ?? (await probeSavedManual(net.fetch, t, { max: net.left() - MANUAL_CHECK_RESERVE }));
     if (!url) return null;
     const opened = await checkManualAddress(net.fetch, t.maker, url);
     return typeof opened === "string" ? null : { ...opened, title: "" };
