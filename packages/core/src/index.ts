@@ -60,6 +60,7 @@ export * from "./appLink";
 export * from "./makers";
 export * from "./makerPages";
 export * from "./archiveIndex";
+export * from "./msiList";
 export * from "./manualParts";
 export * from "./partEdits";
 export * from "./diagrams";

@@ -10,7 +10,7 @@ import { parseReading } from "@rig/ai";
 import type { AppHono, C } from "./app";
 import type { BoardLayoutRow, MachineParts } from "./db";
 import {
-  MISS_DAYS, budgeted, checkManualAddress, checkPages, checkTarget, openPdf, pdfStream, probeAsusManual, probeBudget, probeMakerManual, probeSavedManual, SAVED_INDEX_RESERVE, sourceKey,
+  MISS_DAYS, budgeted, checkManualAddress, checkPages, checkTarget, openPdf, pdfStream, probeAsusManual, probeBudget, probeMakerManual, probeMsiList, MSI_LIST_SHARE, probeSavedManual, SAVED_INDEX_RESERVE, sourceKey,
   trimSnippet, type Budgeted, type Fetch, type Found,
 } from "./manuals";
 
@@ -50,8 +50,10 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
   const fromMakerHosts = async (t: ManualTarget, net: Budgeted): Promise<Found | null> => {
     const max = net.left() - MANUAL_CHECK_RESERVE;
     if (max <= 0) return null;
+    // ASUS and MSI publish a list of each board's manuals; the names Rig works out and the Archive's index come after.
     const url = makerId(t.maker) === "asus" ? await probeAsusManual(net.fetch, t, { max })
-      : (await probeMakerManual(net.fetch, t, { max: savedIndexQueries(t.maker, t.model).length ? max - SAVED_INDEX_RESERVE : max }))
+      : (await probeMsiList(net.fetch, t, { max: Math.min(max, MSI_LIST_SHARE) }))
+        ?? (await probeMakerManual(net.fetch, t, { max: savedIndexQueries(t.maker, t.model).length ? net.left() - MANUAL_CHECK_RESERVE - SAVED_INDEX_RESERVE : net.left() - MANUAL_CHECK_RESERVE }))
         ?? (await probeSavedManual(net.fetch, t, { max: net.left() - MANUAL_CHECK_RESERVE }));
     if (!url) return null;
     const opened = await checkManualAddress(net.fetch, t.maker, url);

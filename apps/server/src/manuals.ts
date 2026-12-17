@@ -8,9 +8,11 @@
 
 import {
   MANUAL_MAX_BYTES, MANUAL_MAX_PAGES, MANUAL_PAGE_CHARS, MANUAL_PROBE_BUDGET, addressProblem, asusManualList, asusModelName, downloadRedirect,
-  isDownloadAddress, mainDownloadAddress, makerId, manualAddresses, manualKinds, parseSavedIndex, pickSavedManual, probeShare, SAVED_HOST,
+  isDownloadAddress, isMsiFileAddress, mainDownloadAddress, makerId, manualAddresses, manualKinds, MSI_LIST_HOST, msiManualFiles, msiManualList, parseSavedIndex, rankMsiFiles, pickSavedManual, probeShare, SAVED_HOST,
   savedCopy, savedIndexQueries, type DiagramKind, type ManualDiagram, type ManualKind, type ManualPage, type ManualTarget, type SavedFile,
 } from "@rig/core";
+
+import { isZip, pdfInZip } from "./zip";
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -37,7 +39,7 @@ export async function openPdf(fetchFn: Fetch, maker: string, address: string, si
     if (problem) return { ok: false, reason: problem, stale: true };
     let res: Response;
     try {
-      res = await fetchFn(url, { redirect: "manual", headers: { accept: "application/pdf" }, signal });
+      res = await fetchFn(url, { redirect: "manual", headers: { accept: "application/pdf, application/zip" }, signal });
     } catch {
       return { ok: false, reason: `${new URL(url).hostname} didn't answer.` };
     }
@@ -65,10 +67,34 @@ export async function openPdf(fetchFn: Fetch, maker: string, address: string, si
       have += value.length;
     }
     const head = concat(chunks, have);
+    const host = new URL(url).hostname.toLowerCase();
+    if (isZip(head)) return zippedPdf(url, host, chunks, have, rest);
     if (!PDF_MAGIC.every((b, i) => head[i] === b)) { await rest.cancel(); return { ok: false, reason: "That address isn't a PDF file.", stale: true }; }
-    return { ok: true, url, host: new URL(url).hostname.toLowerCase(), bytes, head, rest };
+    return { ok: true, url, host, bytes, head, rest };
   }
   return { ok: false, reason: "The address redirected too many times." };
+}
+
+/**
+ * A zipped manual (MSI keeps older boards' manuals as E7B48v1.0.zip): Rig reads the whole zip, up to MANUAL_MAX_BYTES,
+ * and opens the biggest PDF in it, so the rest of Rig sees the PDF as if the maker had served it.
+ */
+async function zippedPdf(url: string, host: string, chunks: Uint8Array[], have: number, rest: ReadableStreamDefaultReader<Uint8Array>): Promise<PdfOpen> {
+  try {
+    for (;;) {
+      const { value, done } = await rest.read();
+      if (done) break;
+      have += value.length;
+      if (have > MANUAL_MAX_BYTES) { await rest.cancel(); return { ok: false, reason: "The file is bigger than Rig downloads.", tooBig: true }; }
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: false, reason: `${host} stopped sending the file.` };
+  }
+  const pdf = await pdfInZip(concat(chunks, have), MANUAL_MAX_BYTES);
+  if (!pdf) return { ok: false, reason: "That zip file has no PDF manual in it.", stale: true };
+  const none = new ReadableStream<Uint8Array>({ start: (c) => c.close() }).getReader();
+  return { ok: true, url, host, bytes: pdf.length, head: pdf, rest: none };
 }
 
 function concat(chunks: Uint8Array[], length: number): Uint8Array {
@@ -241,6 +267,7 @@ const PROBE_DEADLINE_MS = 20_000;
 export interface ProbeOptions { max?: number; atOnce?: number; timeoutMs?: number; deadlineMs?: number; now?: () => number }
 
 const pdfType = (res: Response) => /^application\/(x-)?pdf\b/i.test(res.headers.get("content-type") ?? "");
+const zipType = (res: Response) => /^application\/(x-)?zip(-compressed)?\b/i.test(res.headers.get("content-type") ?? "");
 /** A host that turns plain requests away: refused, rate-limited, or a bot check in front of it. */
 const turnedAway = (res: Response) => res.status === 403 || res.status === 429 || res.headers.has("cf-mitigated") || res.headers.has("x-iinfo");
 const drop = async (res: Response | null) => { await res?.body?.cancel().catch(() => {}); };
@@ -255,7 +282,7 @@ const drop = async (res: Response | null) => { await res?.body?.cancel().catch((
  * checkManualAddress.
  */
 export async function firstManualThere(
-  fetchFn: Fetch, maker: string, urls: readonly string[], opts: ProbeOptions & { allowed?: (url: string) => boolean } = {},
+  fetchFn: Fetch, maker: string, urls: readonly string[], opts: ProbeOptions & { allowed?: (url: string) => boolean; zips?: boolean } = {},
 ): Promise<string | null> {
   const max = opts.max ?? probeShare(MANUAL_PROBE_BUDGET), atOnce = opts.atOnce ?? PROBE_AT_ONCE, timeoutMs = opts.timeoutMs ?? PROBE_TIMEOUT_MS;
   const allowed = opts.allowed ?? ((u: string) => isDownloadAddress(maker, u) || downloadRedirect(maker, u) !== null);
@@ -288,18 +315,20 @@ export async function firstManualThere(
     return moved && { res: moved, at: next };
   };
   const whereThere = async (url: string): Promise<string | null> => {
-    let got = await answer(url, { method: "HEAD", headers: { accept: "application/pdf" } });
+    const accept = opts.zips ? "application/pdf, application/zip" : "application/pdf";
+    let got = await answer(url, { method: "HEAD", headers: { accept } });
     let ranged = false;
     if (got && (got.res.status === 405 || got.res.status === 501)) {
       await drop(got.res);
-      got = await answer(url, { method: "GET", headers: { accept: "application/pdf", range: "bytes=0-0" } });
+      got = await answer(url, { method: "GET", headers: { accept, range: "bytes=0-0" } });
       ranged = true;
     }
     if (!got) return null;
     const { res, at } = got;
     await drop(res);
     const landed = res.url ? res.url === at || allowed(res.url) : true;
-    const ok = (res.status === 200 || (ranged && res.status === 206)) && !res.redirected && landed && pdfType(res) && allowed(at);
+    const typed = pdfType(res) || (opts.zips === true && /\.zip$/i.test(new URL(at).pathname) && zipType(res));
+    const ok = (res.status === 200 || (ranged && res.status === 206)) && !res.redirected && landed && typed && allowed(at);
     return ok ? at : null;
   };
 
@@ -396,26 +425,34 @@ const LANGUAGE_CODE = /_(cn|sc|tc|tw|jp|ja|kr|ko|fr|de|es|it|ru|pl|pt|tr|cz|nl|a
 
 /**
  * How likely a file in ASUS's list is the English user's manual, higher first. A name like E20425_..._UM_WEB.pdf,
- * E and the document number then _UM_, is ASUS's own name for it and beats everything else. Otherwise a user's manual
- * or user guide, or a file ending _UM or _UM_WEB, counts for most; English, or no other language, next; a quick start
- * guide, a BIOS manual or a declaration counts against it.
+ * E and the document number then _UM_ (or _EM_, as ASUS's newer boards have it), is ASUS's own name for it and beats
+ * everything else. Otherwise a user's manual or user guide, or a file ending _UM or _UM_WEB, counts for most; English,
+ * or no other language, next; the board's own name in the file next. A quick start guide, a BIOS manual, a
+ * declaration, or a guide ASUS shares across boards (a RAID or configuration guide, its shared 13MANUAL folder)
+ * counts against it.
  */
-export function asusFileScore(f: AsusFile): number {
+export function asusFileScore(f: AsusFile, model = ""): number {
   const name = decodeURIComponent(f.url.slice(f.url.lastIndexOf("/") + 1));
   const words = `${f.about} ${name.replace(/[_-]/g, " ")}`;
   const english = /\benglish\b/i.test(f.about);
-  const lettered = /^[A-Z]\d{3,6}_.*_UM(_[A-Z0-9]+)*\.pdf$/i.test(name);
+  const manual = /_[UE]M(_[A-Z0-9]+)*\.pdf$/i;
+  const shared = /raid|configuration\s*guide|\/13MANUAL\//i.test(`${words} ${f.url}`);
+  const lettered = /^[A-Z]\d{3,6}_/i.test(name) && manual.test(name) && !shared;
   // The letter before the document number is the edition: E is English; T, C, J, K, F and the like are other
   // languages. Some newer boards' English manuals carry G instead (G20186_PRIME_X670-P_UM_WEB.pdf), so G counts for
   // less than E but isn't ruled out; the list's own "(English)" beats the letter either way.
   let score = lettered && (/^E/i.test(name) || english) ? 10 : 0;
-  if (/user'?s?\s*(manual|guide)|\bum\b/i.test(words) || /_UM(_[A-Z0-9]+)*\.pdf$/i.test(name)) score += 4;
-  if (/_UM(_V\d+)?_WEB\.pdf$/i.test(name)) score += 1;
+  if (/user'?s?\s*(manual|guide)|\bum\b/i.test(words) || manual.test(name)) score += 4;
+  if (/_[UE]M(_V\d+)?_WEB\.pdf$/i.test(name)) score += 1;
   if (english) score += 2;
   if (/^E\d{3,6}_/i.test(name)) score += 2;
-  if (!english && ((OTHER_LANGUAGE.test(f.about) || LANGUAGE_CODE.test(name)) || /^[A-DFH-Z]\d{3,6}_/i.test(name))) score -= 6;
+  const squash = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const foreign = !english && (OTHER_LANGUAGE.test(f.about) || LANGUAGE_CODE.test(name) || /^[A-DFH-Z]\d{3,6}_/i.test(name));
+  if (model && !foreign && squash(name).includes(squash(asusModelName(model)))) score += 3;
+  if (foreign) score -= 6;
   if (!english && /^G\d{3,6}_/i.test(name)) score -= 1;
   if (/quick\s*(start|installation)|\bq[si]g\b|bios\s*(manual|guide)|declaration|compliance|release\s*note|ce\s*doc/i.test(words)) score -= 3;
+  if (shared) score -= 12;
   return score;
 }
 
@@ -432,7 +469,7 @@ export async function probeAsusManual(
   const budget = budgeted(fetchFn, opts.max ?? probeShare(MANUAL_PROBE_BUDGET));
   const text = await readAsusList(budget.fetch, asusManualList(t.model), opts.listTimeoutMs ?? ASUS_LIST_TIMEOUT_MS);
   if (text === null || asusListEmpty(text)) return null;
-  const ranked = asusManualFiles(text).map((f, i) => ({ f, i, score: asusFileScore(f) }))
+  const ranked = asusManualFiles(text).map((f, i) => ({ f, i, score: asusFileScore(f, t.model) }))
     .filter((r) => r.score > 0).sort((a, b) => b.score - a.score || a.i - b.i).slice(0, ASUS_TRIES);
   if (!ranked.length) return null;
   return firstManualThere(fetchFn, t.maker, ranked.map((r) => r.f.url), { atOnce: 1, ...opts, max: budget.left(), allowed: (u) => asusFile(u) === u });
@@ -452,6 +489,48 @@ export function asusListEmpty(text: string): boolean {
   if (key === undefined) return false;
   const result = o[key];
   return result === null || result === "" || (Array.isArray(result) ? !result.length : typeof result === "object" && !Object.keys(result).length);
+}
+
+// ----- MSI's own list of a board's manuals -----
+
+const MSI_LIST_TIMEOUT_MS = 8000;
+const MSI_LIST_MAX_BYTES = 1024 * 1024;
+/** How many of the best files in MSI's list Rig checks, in case the first is gone. */
+const MSI_TRIES = 2;
+/** Requests MSI's list may use in a search: the list, then each file and one redirect. */
+export const MSI_LIST_SHARE = 1 + MSI_TRIES * 2;
+
+/**
+ * MSI's main site turns automatic readers away, but MSI's China site answers the list of a board's manuals its support
+ * page reads (msiManualList in packages/core/src/msiList.ts), current and older boards alike. Rig reads that list once
+ * (no redirect off that host), picks the English manual (rankMsiFiles) and checks it on MSI's download host like a
+ * name it worked out (firstManualThere). Older boards' manuals are zips, which openPdf opens. If the list turns the
+ * request away or doesn't have the board, Rig goes on to the names it can work out.
+ */
+export async function probeMsiList(
+  fetchFn: Fetch, t: Pick<ManualTarget, "maker" | "model" | "kind">, opts: ProbeOptions & { listTimeoutMs?: number } = {},
+): Promise<string | null> {
+  if (t.kind !== "motherboard" || makerId(t.maker) !== "msi") return null;
+  const list = msiManualList(t.model);
+  if (!list) return null;
+  const budget = budgeted(fetchFn, opts.max ?? probeShare(MANUAL_PROBE_BUDGET));
+  const text = await readText(budget.fetch, list, { host: MSI_LIST_HOST, accept: "application/json", timeoutMs: opts.listTimeoutMs ?? MSI_LIST_TIMEOUT_MS, maxBytes: MSI_LIST_MAX_BYTES });
+  if (text === null) return null;
+  const files = rankMsiFiles(msiManualFiles(text)).slice(0, MSI_TRIES);
+  if (!files.length || budget.left() <= 0) return null;
+  return firstManualThere(fetchFn, t.maker, files.map((f) => f.url), { atOnce: 1, ...opts, max: budget.left(), allowed: isMsiFileAddress, zips: true });
+}
+
+/** The User-Agent Rig's server sends: who's asking and where to read about it. The Internet Archive refuses requests without one. */
+export const RIG_AGENT = "Rig/1.0 (+https://rigpc.app)";
+
+/** A fetch that names Rig in every request's User-Agent, unless the request names itself. */
+export function withAgent(fetchFn: Fetch): Fetch {
+  return (input, init) => {
+    const headers = new Headers(init?.headers);
+    if (!headers.has("user-agent")) headers.set("user-agent", RIG_AGENT);
+    return fetchFn(input, { ...init, headers });
+  };
 }
 
 /** ASUS's list as text, or null when ASUS turns the request away, it isn't there, or it's too big. */

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MANUAL_MAX_BYTES, MANUAL_PROBE_BUDGET, asusManualList, probeShare, savedIndexQueries, type FindManualReply, type Manual, type ManualHit, type ManualPage, type ManualTarget } from "@rig/core";
+import { deflateRawSync } from "node:zlib";
+import { MANUAL_MAX_BYTES, MANUAL_PROBE_BUDGET, asusManualList, msiManualList, probeShare, savedIndexQueries, type FindManualReply, type Manual, type ManualHit, type ManualPage, type ManualTarget } from "@rig/core";
 import {
-  SAVED_INDEX_RESERVE, asusFileScore, asusManualFiles, checkManualAddress, checkPages, firstManualThere, probeAsusManual, probeMakerManual,
-  probeSavedManual, sourceKey, trimSnippet,
+  RIG_AGENT, SAVED_INDEX_RESERVE, asusFileScore, asusManualFiles, checkManualAddress, checkPages, firstManualThere, probeAsusManual, probeMakerManual,
+  probeMsiList, probeSavedManual, sourceKey, trimSnippet,
 } from "../src/manuals";
 import type { Fetch } from "../src/manuals";
 import type { Env } from "../src/env";
@@ -581,6 +582,22 @@ describe("an ASUS board's manual from ASUS's list", () => {
     expect(asusFileScore({ url: `${dir}G20186_PRIME_X670-P_UM_WEB.pdf`, about: "" })).toBeGreaterThan(0);
   });
 
+  it("passes over a guide ASUS shares across boards, and takes a newer board's _EM_ manual", async () => {
+    const strix: ManualTarget = { ...prime, model: "ROG STRIX B760-I GAMING WIFI" };
+    const shared = "https://dlcdnets.asus.com/pub/ASUS/mb/13MANUAL/E21331_INTEL_RAID_Configuration_Guide_EM_V3_WEB.pdf";
+    const taiwan = "https://dlcdnets.asus.com/pub/ASUS/mb/LGA1700/ROG_STRIX_B760-I_GAMING_WIFI/T21225_ROG_STRIX_B760-I_GAMING_WIFI_UM_WEB_1219.pdf";
+    // ASUS's list for this board names a RAID guide every Intel board shares and the Traditional Chinese edition:
+    // neither is this board's English manual, so Rig leaves the lookup to the AI rather than add the wrong file.
+    const b760 = web({ [asusManualList(strix.model)]: json(asusJson([{ title: "User Manual", url: shared }, { title: "", url: taiwan }])), [shared]: pdfHead, [taiwan]: pdfHead });
+    expect(await probeAsusManual(b760.fetch, strix)).toBeNull();
+    expect(b760.asked).toEqual([asusManualList(strix.model)]);
+
+    const hero: ManualTarget = { ...prime, model: "ROG STRIX X870E-E GAMING WIFI" };
+    const em = "https://dlcdnets.asus.com/pub/ASUS/mb/SocketAM5/ROG_STRIX_X870E-E_GAMING_WIFI/E26676_ROG_STRIX_X870E-E_GAMING_WIFI_EM_V4_WEB.pdf";
+    const x870 = web({ [asusManualList(hero.model)]: json(asusJson([{ title: "User Manual", url: shared }, { title: "User Manual", url: em }])), [em]: pdfHead, [shared]: pdfHead });
+    expect(await probeAsusManual(x870.fetch, hero)).toBe(em);
+  });
+
   it("takes ASUS's FAIL answer, or an empty list, as no manual", async () => {
     for (const text of [
       JSON.stringify({ Status: "FAIL", Message: "找不到資料表", Result: null }),
@@ -623,6 +640,94 @@ describe("an ASUS board's manual from ASUS's list", () => {
     expect(await u.ask(board)).toEqual({ manual: null, lookup: true });
     expect(await u.ask(board, null)).toEqual({ manual: null });
     expect(u.web.asked).toEqual([BOARD_LIST]);
+  });
+});
+
+/** A zip like MSI's older manuals: the PDF deflated, and a text file beside it. */
+function zipOf(files: { name: string; data: Uint8Array; store?: boolean }[]): Uint8Array {
+  const parts: Uint8Array[] = [], central: Uint8Array[] = [];
+  let at = 0;
+  for (const f of files) {
+    const packed = f.store ? f.data : new Uint8Array(deflateRawSync(f.data));
+    const name = new TextEncoder().encode(f.name);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true); local.setUint16(8, f.store ? 0 : 8, true);
+    local.setUint32(18, packed.length, true); local.setUint32(22, f.data.length, true); local.setUint16(26, name.length, true);
+    const dir = new DataView(new ArrayBuffer(46));
+    dir.setUint32(0, 0x02014b50, true); dir.setUint16(10, f.store ? 0 : 8, true);
+    dir.setUint32(20, packed.length, true); dir.setUint32(24, f.data.length, true); dir.setUint16(28, name.length, true); dir.setUint32(42, at, true);
+    parts.push(new Uint8Array(local.buffer), name, packed);
+    central.push(new Uint8Array(dir.buffer), name);
+    at += 30 + name.length + packed.length;
+  }
+  const dirSize = central.reduce((n, c) => n + c.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, dirSize, true); end.setUint32(16, at, true);
+  const all = [...parts, ...central, new Uint8Array(end.buffer)];
+  const out = new Uint8Array(all.reduce((n, c) => n + c.length, 0));
+  let o = 0;
+  for (const c of all) { out.set(c, o); o += c.length; }
+  return out;
+}
+
+describe("an MSI board's manual from MSI's own list", () => {
+  const z370: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "MSI", model: "Z370-A PRO", source: "detected", code: "MS-7B48" };
+  const LIST = msiManualList(z370.model)!;
+  const ZIP = "https://download-2.msi.com/archive/mnu_exe/E7B48v1.0.zip";
+  // MSI's list for the board, cut to the fields around its files, as MSI's China site answered it on Dec 17 2026.
+  const list = JSON.stringify({ status: { code: 200 }, result: { title: "Z370-A PRO", downloads: { Manual: [
+    { download_url: "https:\/\/download.msi.cn\/archive\/mnu_exe\/M7B48v1.3_ASIA.zip", language_title: "Asia", download_version: "1.3" },
+    { download_url: "https://download.msi.cn/archive/mnu_exe/E7B48v1.0.zip", language_title: "English", download_version: "1.0" },
+    { download_url: "https://download.msi.cn/archive/mnu_exe/M7B48v1.0_SC.zip", language_title: "Simplified Chinese", download_version: "1.0" },
+  ] } } });
+  const MANUAL = new TextEncoder().encode(`%PDF-1.4\n${"Z370-A PRO user guide. JFP1 front panel header. ".repeat(200)}\n%%EOF\n`);
+  const zip = zipOf([{ name: "readme.txt", data: new TextEncoder().encode("Thank you for buying MSI.") }, { name: "E7B48v1.0/E7B48v1.0.pdf", data: MANUAL }]);
+  const json = (text: string) => () => new Response(text, { headers: { "content-type": "application/json" } });
+  const zipAt = () => new Response(zip, { headers: { "content-type": "application/zip", "content-length": String(zip.length) } });
+  function web(routes: Record<string, () => Response>) {
+    const asked: string[] = [];
+    const fetch: Fetch = async (url) => { asked.push(url); return routes[url]?.() ?? new Response(null, { status: 404 }); };
+    return { fetch, asked };
+  }
+
+  it("reads the board's list on MSI's China site and checks the English manual on MSI's download host", async () => {
+    const w = web({ [LIST]: json(list), [ZIP]: zipAt });
+    expect(await probeMsiList(w.fetch, z370)).toBe(ZIP);
+    expect(w.asked).toEqual([LIST, ZIP]);
+    // Turned away, or a board the list hasn't: nothing, after one request.
+    for (const answer of [() => new Response(null, { status: 403 }), json(JSON.stringify({ status: { code: 404 }, result: null }))]) {
+      const away = web({ [LIST]: answer });
+      expect(await probeMsiList(away.fetch, z370)).toBeNull();
+      expect(away.asked).toEqual([LIST]);
+    }
+    expect(await probeMsiList(w.fetch, { ...z370, maker: "ASRock" })).toBeNull();
+  });
+
+  it("adds an older MSI board's zipped manual and passes the PDF inside it through", async () => {
+    const t = await manualSetup({ [LIST]: json(list), [ZIP]: zipAt });
+    const m = (await t.ask(z370)).manual!;
+    expect(m).toMatchObject({ url: ZIP, host: "download-2.msi.com", source: "found" });
+    const res = await t.call(`${t.base}/${m.id}/pdf`, { cookie: t.cookie });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/pdf");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(MANUAL);
+  });
+
+  it("opens a zip only for the PDF in it", async () => {
+    const stored = zipOf([{ name: "E7B48v1.0.pdf", data: MANUAL, store: true }]);
+    const at = (z: Uint8Array) => web({ [ZIP]: () => new Response(z, { headers: { "content-type": "application/zip" } }) });
+    expect(await checkManualAddress(at(stored).fetch, "MSI", ZIP)).toEqual({ url: ZIP, host: "download-2.msi.com", bytes: MANUAL.length });
+    const noPdf = zipOf([{ name: "E7B48v1.0.exe", data: MANUAL }, { name: "notes.pdf", data: new TextEncoder().encode("not a pdf") }]);
+    expect(await checkManualAddress(at(noPdf).fetch, "MSI", ZIP)).toBe("That zip file has no PDF manual in it.");
+  });
+
+  it("names Rig in the User-Agent of every request it sends", async () => {
+    const agents: (string | null)[] = [];
+    const t = await manualSetup({}, {}, (_url, init) => { agents.push(new Headers(init?.headers).get("user-agent")); return new Response(null, { status: 404 }); });
+    await t.ask(z370);
+    expect(agents.length).toBeGreaterThan(1);
+    expect(new Set(agents)).toEqual(new Set([RIG_AGENT]));
   });
 });
 
