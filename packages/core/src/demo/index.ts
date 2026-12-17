@@ -58,7 +58,7 @@ export { DemoManuals } from "./manualShelf";
 export { demoScan } from "./storage";
 export { demoNetwork } from "./network";
 export { demoApply, demoCards, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
-export { sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, render as renderSampleManual } from "./manuals";
+export { sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, samplePartGuide, render as renderSampleManual } from "./manuals";
 export { writePdf, PdfPage } from "./pdf";
 export { demoRequirements, demoRequirementsFor } from "./requirements";
 export { createDemoAi, resetDemoAi, DEMO_CLAUDE_CODE_VERSION, DEMO_CLAUDE_CODE_PATH, DEMO_MCP_APP, type DemoAiOptions } from "./ai";

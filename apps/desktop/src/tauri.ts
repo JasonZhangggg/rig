@@ -70,6 +70,29 @@ export const tauriAutostart = {
 /** Opens the folder with Rig.log. */
 export const openLogs = () => invoke<void>("open_logs");
 
+let unlistenMakerSite: (() => void) | null = null;
+/** The maker's site in a window of its own (src-tauri/src/maker_site.rs). The PDF the person picks there comes back as an event. */
+export const tauriMakerSite = {
+  async open(href: string, domains: string[], title: string, onPdf: (url: string) => void): Promise<() => void> {
+    // Opening again replaces the window, so only the old listener goes here; closing it too could close the new one.
+    unlistenMakerSite?.();
+    const unlisten = await listen<{ url: string }>("maker-site-pdf", (e) => onPdf(e.payload.url));
+    unlistenMakerSite = unlisten;
+    try {
+      await invoke<void>("maker_site_open", { url: href, domains, title });
+    } catch (e) {
+      unlisten();
+      throw e;
+    }
+    return () => {
+      if (unlistenMakerSite !== unlisten) return;
+      unlisten();
+      unlistenMakerSite = null;
+      void invoke<void>("maker_site_close");
+    };
+  },
+};
+
 /** An AI app on Rig's MCP pipe, as the Rust side tells of it (src-tauri/src/mcp.rs). */
 interface PipePeer { peer: string; session: string | null; since: number }
 type McpEvent = (PipePeer & { kind: "peer"; connected: boolean }) | { kind: "message"; peer: string; message: unknown };

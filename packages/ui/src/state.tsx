@@ -26,6 +26,16 @@ export interface AppHost {
   updates?: UpdatesHost;
   /** Rig's AI, run the way the person picks on this device. Without it the screens use the client alone and never ask. */
   ai?: AiLink;
+  /** The maker's own site in a window inside Rig, for a manual Rig couldn't fetch by itself. */
+  makerSite?: MakerSiteHost;
+}
+
+/**
+ * Opens `href` in Rig's window for a maker's site, in place of any earlier one; only `domains` load there. Each PDF
+ * the person opens or downloads from those domains comes to `onPdf` instead. Returns a function that closes it.
+ */
+export interface MakerSiteHost {
+  open(href: string, domains: string[], title: string, onPdf: (url: string) => void): Promise<() => void>;
 }
 
 /** Where Rig's own update stands. */

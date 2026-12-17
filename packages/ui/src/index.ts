@@ -1,6 +1,6 @@
 import "./styles/index.css";
 export { RigApp, Splash, type RigAppProps } from "./App";
-export type { AppHost, UpdateState, UpdatesHost } from "./state";
+export type { AppHost, MakerSiteHost, UpdateState, UpdatesHost } from "./state";
 export type { AiLink } from "./ai/store";
 export { settingsSections, type SettingsSectionDef } from "./pages/settings/sections";
 export { NotificationSettings } from "./components/NotificationSettings";

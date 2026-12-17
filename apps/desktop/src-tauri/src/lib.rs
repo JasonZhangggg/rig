@@ -8,6 +8,7 @@
 mod claude;
 mod clipboard;
 mod helper;
+mod maker_site;
 pub mod mcp;
 mod recorder;
 mod secrets;
@@ -217,7 +218,8 @@ pub fn run() {
             helper_call, kv_get, kv_set, history_add, history_since, changes_list, change_put, token_get, token_set,
             ai_key_get, ai_key_set, claude_code_info, claude_code_sign_in, claude_code_install, claude_code_choose, claude_code_run, claude_code_cancel,
             mcp_launch, mcp_serve, mcp_send, mcp_add_to_claude_desktop,
-            recorder_status, recorder_read, recorder_set, recorder_read_custom, recorder_approve_script, command_approve, open_logs, clipboard_text
+            recorder_status, recorder_read, recorder_set, recorder_read_custom, recorder_approve_script, command_approve, open_logs, clipboard_text,
+            maker_site::maker_site_open, maker_site::maker_site_close
         ])
         .run(tauri::generate_context!())
         .expect("Rig couldn't start");
