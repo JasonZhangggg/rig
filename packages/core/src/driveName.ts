@@ -202,6 +202,11 @@ export function decodeDriveModel(model: string): DriveModel | undefined {
  * as "0X3311...25000"); those are named by their kind, "NVMe SSD", never by the string, with the maker in front when
  * the drive's controller names it ("Seagate NVMe SSD"). A model no rule reads stays as Windows gave it.
  */
+/** A drive's key in finding and alert ids: its model, with its disk number when another drive is the same model, so each keeps its own. */
+export function diskKey(disks: readonly Pick<Disk, "model" | "number">[], d: Pick<Disk, "model" | "number">): string {
+  return d.number != null && disks.filter((x) => x.model === d.model).length > 1 ? `${d.model}#${d.number}` : d.model;
+}
+
 export function driveName(d: Pick<Disk, "model" | "media" | "pciVendor"> & { sizeGb?: number }, o: { size?: boolean } = {}): string {
   const m = d.model.trim();
   const sized = (name: string, gb?: number) => (o.size !== false && gb && gb > 0 ? `${name} ${driveSize(gb)}` : name);

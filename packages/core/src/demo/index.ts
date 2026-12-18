@@ -345,7 +345,7 @@ export class DemoClient implements RigClient {
       let point = kept.get(from);
       if (!point) {
         const dust = p.dust * Math.max(0, 1 - (this.born - from) / rangeMs["30d"]);
-        const w = new HistoryWindow(from, cardChip(p.inv), mainDrive(p.inv)?.model);
+        const w = new HistoryWindow(from, cardChip(p.inv), mainDrive(p.inv)?.model, mainDrive(p.inv)?.number);
         for (const at of sampled(from)) w.add(simulate(p.inv, at, { dust }));
         if (w.onBattery) for (const at of sampled(from)) w.addApps(demoProcesses(p.inv, at));
         point = w.point();

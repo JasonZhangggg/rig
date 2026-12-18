@@ -75,8 +75,8 @@ export class HistoryWindow {
   private appUse = new Map<string, number>();
   private appReads = 0;
 
-  /** `drive`: the shown drive's model (mainDrive), so history follows the same drive and sensor as the drive's own page. */
-  constructor(readonly from: number, private readonly chip?: string, private readonly driveModel?: string) {}
+  /** `drive`: the shown drive's model and disk number (mainDrive), so history follows the same drive and sensor as the drive's own page. */
+  constructor(readonly from: number, private readonly chip?: string, private readonly driveModel?: string, private readonly driveNumber?: number) {}
 
   add(s: Snapshot) {
     this.cpu = max(this.cpu, cpuTemp(s)?.value ?? null);
@@ -87,7 +87,7 @@ export class HistoryWindow {
       this.fan = max(this.fan, x.value);
       if (x.hw !== "gpu") this.boardFan = max(this.boardFan, x.value);
     }
-    this.drive = max(this.drive, mainDriveTemp(s, this.driveModel)?.value ?? null);
+    this.drive = max(this.drive, mainDriveTemp(s, this.driveModel, this.driveNumber)?.value ?? null);
     this.board = max(this.board, boardTemp(s)?.value ?? null);
     this.loads.cpuLoad.add(findSensor(s, "cpu", "load", /total/i)?.value);
     this.loads.gpuLoad.add(gpuLoad(s, this.chip)?.value);

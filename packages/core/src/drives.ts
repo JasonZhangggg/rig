@@ -94,7 +94,7 @@ function unknownOf(d: Disk): string[] {
 
 /** The drive's own temperature now: its main sensor when it names one. */
 function tempOf(d: Disk, snap: Snapshot | null | undefined): number | undefined {
-  const s = driveTemp(snap, d.model);
+  const s = driveTemp(snap, d.model, d.number);
   return s?.value == null ? undefined : Math.round(s.value);
 }
 
