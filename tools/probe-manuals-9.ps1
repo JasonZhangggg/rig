@@ -94,17 +94,26 @@ function Kept([string]$label, [string]$prefix) {
   $kept[$prefix] = $k
   return $k
 }
-$raw = Get-Content $Boards -Raw | ConvertFrom-Json
-$boards = @($raw | Where-Object { $_.maker -eq 'Gigabyte' } | ForEach-Object { @{ maker = 'Gigabyte'; model = $_.model } }) +
-  @(@('MAG Z790 TOMAHAWK WIFI', 'PRO B550M-VC WIFI', 'MAG B760M MORTAR WIFI', 'MPG Z790 EDGE WIFI', 'B450 TOMAHAWK') | ForEach-Object { @{ maker = 'MSI'; model = $_ } })
+# Each board's index prefixes are worked out when the board is added, so nothing is added to a hashtable later.
+function Prefixes([string]$maker, [string]$model) {
+  if ($maker -eq 'MSI') { return @('download-2.msi.com/archive/mnu_exe/mb/', 'download.msi.com/archive/mnu_exe/mb/') }
+  $chip = ''; if ((GbSlug $model) -match '^([a-z]?\d{3,4})[a-z]*(-|$)') { $chip = $matches[1] }
+  return @("download.gigabyte.com/FileList/Manual/mb_manual_$chip", "download1.gigabyte.com/Files/Manual/mb_manual_$chip")
+}
+$raw = ConvertFrom-Json (Get-Content $Boards -Raw)
+$boards = New-Object System.Collections.ArrayList
+foreach ($r in @($raw)) {
+  if ("$($r.maker)" -ne 'Gigabyte') { continue }
+  $null = $boards.Add(@{ maker = 'Gigabyte'; model = "$($r.model)"; prefixes = (Prefixes 'Gigabyte' "$($r.model)") })
+}
+foreach ($m in @('MAG Z790 TOMAHAWK WIFI', 'PRO B550M-VC WIFI', 'MAG B760M MORTAR WIFI', 'MPG Z790 EDGE WIFI', 'B450 TOMAHAWK')) {
+  $null = $boards.Add(@{ maker = 'MSI'; model = $m; prefixes = (Prefixes 'MSI' $m) })
+}
+$need = @($boards | ForEach-Object { $_['prefixes'] } | Select-Object -Unique)
 
 '1. The Archive''s index answers the boards need, each read once (the server keeps these, refreshed hourly)'
-foreach ($b in $boards) {
-  if ($b.maker -eq 'MSI') { $b.prefixes = @('download-2.msi.com/archive/mnu_exe/mb/', 'download.msi.com/archive/mnu_exe/mb/') }
-  else { $chip = if ((GbSlug $b.model) -match '^([a-z]?\d{3,4})[a-z]*(-|$)') { $matches[1] } else { '' }
-    $b.prefixes = @("download.gigabyte.com/FileList/Manual/mb_manual_$chip", "download1.gigabyte.com/Files/Manual/mb_manual_$chip") }
-  foreach ($p in $b.prefixes) { $null = Kept $b.maker $p }
-}
+"   $($boards.Count) boards, $($need.Count) index answers to read"
+foreach ($b in $boards) { foreach ($p in $b['prefixes']) { $null = Kept $b['maker'] $p } }
 
 ''
 '2. Each board: the file picked from the kept answers, then one HEAD on the maker''s host or the Archive''s copy'
