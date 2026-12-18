@@ -420,7 +420,7 @@ describe("Upgrades", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Battery/ }));
     fireEvent.click(await screen.findByRole("tab", { name: "Upgrade" }));
     const idea = (await screen.findByRole("heading", { level: 3, name: "Battery replacement" })).closest("li")!;
-    expect(idea.querySelector("p.muted")!.textContent).toBe("Most people replace it around 70 to 75%.");
+    expect(idea.querySelector("p.muted")!.textContent).toBe("Most people replace it below 70%.");
     expect(within(idea).getByText("89% of original capacity.")).toBeTruthy();
     // Not needed yet, once: the chip, with no words beside it saying it again.
     expect(idea.textContent!.match(/not needed yet|no need/gi)).toEqual(["Not needed yet"]);
