@@ -451,7 +451,10 @@ describe("a board's manual on its maker's download hosts", () => {
     // Not found by name: the index is read with the requests kept for it, and the search still stays in its budget.
     const miss = await manualSetup({}, {}, (_url, init) => init?.method === "HEAD" ? new Response(null, { status: 405 }) : new Response(null, { status: 404 }));
     await miss.ask(z370);
-    expect(miss.web.asked.filter((a) => a.startsWith("https://web.archive.org/cdx/"))).toHaveLength(2);
+    // The board's names on both of MSI's hosts and its code's, within the requests kept for the index.
+    const index = miss.web.asked.filter((a) => a.startsWith("https://web.archive.org/cdx/"));
+    expect(index.length).toBeGreaterThanOrEqual(3);
+    expect(index.length).toBeLessThanOrEqual(SAVED_INDEX_RESERVE);
     expect(miss.web.asked.length).toBeLessThanOrEqual(MANUAL_PROBE_BUDGET);
   });
 
@@ -735,8 +738,9 @@ describe("an MSI board's manual from MSI's own list", () => {
 
 describe("a board's manual by the Internet Archive's index of the maker's folder", () => {
   const board: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "Gigabyte", model: "B850 AORUS ELITE WIFI7", source: "detected" };
-  const [MAIN, OLD] = savedIndexQueries(board.maker, board.model);
+  const [MAIN] = savedIndexQueries(board.maker, board.model);
   const FILE = "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wf7_1102_e.pdf";
+  const noPause = { pause: async () => {} };
   const COPY = `https://web.archive.org/web/20250101000000id_/${FILE}`;
   const index = [
     "http://download.gigabyte.com:80/FileList/Manual/mb_manual_b850-aorus-elite-wf7_1102_e.pdf 20250101000000",
@@ -753,9 +757,9 @@ describe("a board's manual by the Internet Archive's index of the maker's folder
   }
 
   it("takes the file on the maker's host when it's still there", async () => {
-    const w = web({ [MAIN]: text(index), [OLD]: text(""), [FILE]: pdfHead });
+    const w = web({ [MAIN]: text(index), [FILE]: pdfHead });
     expect(await probeSavedManual(w.fetch, board)).toBe(FILE);
-    expect(w.asked).toEqual([MAIN, OLD, FILE]);
+    expect(w.asked).toEqual([MAIN, FILE]);
   });
 
   it("takes the Archive's copy when the maker's host has the file no more, and opens it like the maker's own", async () => {
@@ -770,10 +774,19 @@ describe("a board's manual by the Internet Archive's index of the maker's folder
     expect(await checkManualAddress(off.fetch, board.maker, COPY)).toMatch(/isn't Gigabyte's own site/);
   });
 
-  it("gives nothing when the Archive turns the request away or has no file for the board", async () => {
-    const away = web({ [MAIN]: () => new Response(null, { status: 429 }), [OLD]: () => new Response(null, { status: 503 }) });
-    expect(await probeSavedManual(away.fetch, board)).toBeNull();
-    expect(away.asked).toEqual([MAIN, OLD]);
+  it("asks once more when the Archive turns the request away, since it often answers the next", async () => {
+    let tries = 0;
+    const pauses: number[] = [];
+    const w = web({ [MAIN]: () => (++tries === 1 ? new Response(null, { status: 503 }) : text(index)()), [FILE]: pdfHead });
+    expect(await probeSavedManual(w.fetch, board, { pause: async (ms) => { pauses.push(ms); } })).toBe(FILE);
+    expect(w.asked).toEqual([MAIN, MAIN, FILE]);
+    expect(pauses).toEqual([2000]);
+  });
+
+  it("gives nothing when the Archive turns the request away twice or has no file for the board", async () => {
+    const away = web({ [MAIN]: () => new Response(null, { status: 503 }) });
+    expect(await probeSavedManual(away.fetch, board, noPause)).toBeNull();
+    expect(away.asked).toEqual([MAIN, MAIN]);
     const other = web({ [MAIN]: text("https://download.gigabyte.com/FileList/Manual/mb_manual_b850m-ds3h_1001_e.pdf 20250101000000") });
     expect(await probeSavedManual(other.fetch, board)).toBeNull();
     // Only boards, and only makers whose folders the index is read for.
@@ -786,8 +799,9 @@ describe("a board's manual by the Internet Archive's index of the maker's folder
 
 describe("Rig's own copy of the Archive's index", () => {
   const board: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "Gigabyte", model: "B850 AORUS ELITE WIFI7", source: "detected" };
-  const [MAIN, OLD] = savedIndexQueries(board.maker, board.model);
+  const [MAIN] = savedIndexQueries(board.maker, board.model);
   const FILE = "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wf7_1102_e.pdf";
+  const noPause = { pause: async () => {} };
   const kept: SavedFile[] = [{ original: FILE, timestamp: "20250101000000" }];
   const NOW = Date.parse("2026-12-18T00:00:00Z");
   const DAY = 864e5;
@@ -809,7 +823,7 @@ describe("Rig's own copy of the Archive's index", () => {
   const pdfHead = () => new Response(null, { headers: { "content-type": "application/pdf" } });
 
   it("reads a recent copy and asks the Archive nothing, so the search doesn't wait on it", async () => {
-    const { c } = copies({ [MAIN]: { files: kept, at: NOW - 3 * DAY }, [OLD]: { files: [], at: NOW - 3 * DAY } });
+    const { c } = copies({ [MAIN]: { files: kept, at: NOW - 3 * DAY } });
     const w = web({ [FILE]: pdfHead });
     expect(await probeSavedManual(w.fetch, board, { copies: c, now: () => NOW })).toBe(FILE);
     expect(w.asked).toEqual([FILE]);
@@ -817,30 +831,36 @@ describe("Rig's own copy of the Archive's index", () => {
 
   it("keeps what it reads from the Archive, and uses an older copy when the Archive doesn't answer", async () => {
     const fresh = copies();
-    const w = web({ [MAIN]: text(`${FILE} 20250101000000`), [OLD]: text(""), [FILE]: pdfHead });
+    const w = web({ [MAIN]: text(`${FILE} 20250101000000`), [FILE]: pdfHead });
     expect(await probeSavedManual(w.fetch, board, { copies: fresh.c, now: () => NOW })).toBe(FILE);
     expect(fresh.rows.get(MAIN)).toEqual({ files: kept, at: new Date(NOW) });
-    expect(fresh.rows.get(OLD)).toEqual({ files: [], at: new Date(NOW) });
 
+    // With an older copy to fall back on, the search asks the Archive only once.
     const stale = copies({ [MAIN]: { files: kept, at: NOW - 40 * DAY } });
-    const down = web({ [MAIN]: () => new Response(null, { status: 503 }), [OLD]: () => new Response(null, { status: 503 }), [FILE]: pdfHead });
-    expect(await probeSavedManual(down.fetch, board, { copies: stale.c, now: () => NOW })).toBe(FILE);
-    expect(down.asked).toEqual([MAIN, OLD, FILE]);
+    const down = web({ [MAIN]: () => new Response(null, { status: 503 }), [FILE]: pdfHead });
+    expect(await probeSavedManual(down.fetch, board, { copies: stale.c, now: () => NOW, ...noPause })).toBe(FILE);
+    expect(down.asked).toEqual([MAIN, FILE]);
     expect(stale.rows.get(MAIN)!.at).toEqual(new Date(NOW - 40 * DAY));
   });
 
-  it("the hourly job reads the answers it has no copy of first, then the oldest, a few per run", async () => {
+  it("the hourly job reads the answers it has no copy of first, then the oldest, a few per run, a few seconds apart", async () => {
     const all = savedIndexWarmQueries().map((x) => x.query);
     const recent = Object.fromEntries(all.map((q) => [q, { files: [], at: NOW - DAY }]));
     const { c, rows } = copies({ ...recent, [all[5]]: { files: [], at: NOW - 30 * DAY }, [all[9]]: { files: [], at: NOW - 10 * DAY } });
     rows.delete(all[2]);
-    const w = web(Object.fromEntries(all.map((q) => [q, text("")])));
-    expect(await warmSavedIndex(w.fetch, c, { now: () => NOW, max: 3 })).toBe(3);
-    expect(w.asked).toEqual([all[2], all[5], all[9]]);
+    // The Archive turns the first request for all[5] away, and answers the one more try.
+    let turned = false;
+    const routes = Object.fromEntries(all.map((q) => [q, text("")]));
+    routes[all[5]] = () => (turned ? text("")() : ((turned = true), new Response(null, { status: 503 })));
+    const w = web(routes);
+    const pauses: number[] = [];
+    expect(await warmSavedIndex(w.fetch, c, { now: () => NOW, max: 3, pause: async (ms) => { pauses.push(ms); } })).toBe(3);
+    expect(w.asked).toEqual([all[2], all[5], all[5], all[9]]);
+    expect(pauses).toEqual([5000, 5000, 5000]);
     expect([all[2], all[5], all[9]].map((q) => rows.get(q)!.at)).toEqual([new Date(NOW), new Date(NOW), new Date(NOW)]);
     // Nothing is due when every copy is recent, and a copy stays when the Archive doesn't answer.
     const quiet = web({});
-    expect(await warmSavedIndex(quiet.fetch, c, { now: () => NOW, max: 3 })).toBe(0);
+    expect(await warmSavedIndex(quiet.fetch, c, { now: () => NOW, max: 3, ...noPause })).toBe(0);
     expect(quiet.asked).toEqual([]);
   });
 
@@ -850,11 +870,14 @@ describe("Rig's own copy of the Archive's index", () => {
     expect(await store.get(MAIN)).toBeNull();
     await store.put(MAIN, kept, new Date(NOW));
     expect(await store.get(MAIN)).toEqual({ files: kept, at: new Date(NOW) });
-    const w = web({ [savedIndexWarmQueries()[0].query]: text("https://download-2.msi.com/archive/mnu_exe/mb/MAGZ790TOMAHAWKWIFI.pdf 20240101000000") });
-    expect(await hourly({ WEB_ORIGIN: "", BETTER_AUTH_SECRET: "" }, { database: () => ({ db, close: async () => {} }), fetch: w.fetch, now: () => NOW })).toBe(1);
-    expect(w.asked.length).toBe(8);
+    const A320 = "https://download.gigabyte.com/FileList/Manual/mb_manual_a320m-s2h_1101_e.pdf";
+    const w = web({ [savedIndexWarmQueries()[0].query]: text(`${A320} 20240101000000`) });
+    const deps = { database: () => ({ db, close: async () => {} }), fetch: w.fetch, now: () => NOW, pause: async () => {} };
+    expect(await hourly({ WEB_ORIGIN: "", BETTER_AUTH_SECRET: "" }, deps)).toBe(1);
+    // Ten answers due; the nine the Archive turned away were each asked once more.
+    expect(w.asked.length).toBe(19);
     expect((await store.ages()).size).toBe(2);
-    expect((await store.get(savedIndexWarmQueries()[0].query))!.files).toEqual([{ original: "https://download-2.msi.com/archive/mnu_exe/mb/MAGZ790TOMAHAWKWIFI.pdf", timestamp: "20240101000000" }]);
+    expect((await store.get(savedIndexWarmQueries()[0].query))!.files).toEqual([{ original: A320, timestamp: "20240101000000" }]);
   });
 });
 

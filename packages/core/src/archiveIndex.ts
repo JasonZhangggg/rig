@@ -18,22 +18,40 @@ const slugOf = (model: string) => model.replace(/\s+/g, " ").trim().replace(/^gi
 
 const indexQuery = (prefix: string) => `https://${SAVED_HOST}/cdx/search/cdx?url=${encodeURIComponent(prefix)}&matchType=prefix`
   + `&fl=original,timestamp&filter=statuscode:200&collapse=urlkey&limit=${SAVED_INDEX_LIMIT}`;
-const MSI_FOLDERS = ["download-2.msi.com/archive/mnu_exe/mb/", "download.msi.com/archive/mnu_exe/mb/"];
-const gigabyteFolders = (chip: string) => [`download.gigabyte.com/FileList/Manual/mb_manual_${chip}`, `download1.gigabyte.com/Files/Manual/mb_manual_${chip}`];
+const MSI_HOSTS = ["download-2.msi.com", "download.msi.com"];
+// Only download.gigabyte.com's FileList: the index's answers for download1.gigabyte.com/Files/ were always empty.
+const gigabyteFolder = (chip: string) => `download.gigabyte.com/FileList/Manual/mb_manual_${chip}`;
 
 /**
- * The folders whose saved files Rig reads for a board, as the index's own addresses: MSI's manual folder on both its
- * hosts, and for Gigabyte only the names that start with the board's chipset (mb_manual_b650...), since Gigabyte's
- * folder holds thousands.
+ * The start of the names MSI gives a board's manual in its folder: the line and the chipset run together
+ * (MAG Z790 TOMAHAWK WIFI is MAGZ790..., PRO B550M-VC WIFI is PROB550M...), or the chipset alone (B450...).
+ * The whole folder holds thousands of files, and the index often gives up on it.
  */
-export function savedIndexQueries(maker: string, model: string): string[] {
+function msiStem(model: string): string {
+  const words = model.replace(/\s+/g, " ").trim().replace(/^msi\s+/i, "").replace(/\s*\(\s*MS-[0-9A-Z]{4,5}\s*\)\s*$/i, "").split(" ");
+  const lead = (w: string | undefined) => /^[A-Za-z0-9]*/.exec(w ?? "")![0];
+  const stem = /^(MAG|MPG|MEG|PRO)$/i.test(words[0] ?? "") && words[1] ? words[0] + lead(words[1]) : lead(words[0]);
+  return stem.length >= 4 ? stem.toUpperCase() : "";
+}
+
+/**
+ * The parts of a maker's manual folder whose saved files Rig reads for a board, as the index's own addresses: for MSI
+ * the names that start like the board's on both its hosts (and its code's, when Rig knows it), and for Gigabyte the names that start with the board's
+ * chipset (mb_manual_b650...), since each folder holds thousands.
+ */
+export function savedIndexQueries(maker: string, model: string, code?: string): string[] {
   const id = makerId(maker);
   let prefixes: string[] = [];
-  if (id === "msi") prefixes = MSI_FOLDERS;
-  else if (id === "gigabyte") {
+  if (id === "msi") {
+    const stem = msiStem(model);
+    if (stem) prefixes = MSI_HOSTS.map((h) => `${h}/archive/mnu_exe/mb/${stem}`);
+    // An older board's manual is named for its code (MS-7B48 is E7B48v1.1.pdf).
+    const c = code && /^MS-([0-9A-Z]{4,5})$/i.exec(code.trim());
+    if (c) prefixes.push(`${MSI_HOSTS[0]}/archive/mnu_exe/mb/E${c[1].toUpperCase()}`);
+  } else if (id === "gigabyte") {
     // The chipset's number alone (x570s and x570 boards share mb_manual_x570), so every board reads one kept answer.
     const chip = /^([a-z]?\d{3,4})[a-z]*$/.exec(slugOf(model).split("-")[0])?.[1];
-    if (chip) prefixes = gigabyteFolders(chip);
+    if (chip) prefixes = [gigabyteFolder(chip)];
   }
   return prefixes.map(indexQuery);
 }
@@ -50,12 +68,12 @@ export const GIGABYTE_CHIPSETS = [
   "x370", "x399", "x470", "x570", "x670", "x870", "x299", "z370", "z390", "z490", "z590", "z690", "z790", "z890",
 ] as const;
 
-/** Every index answer the hourly job keeps a copy of, with the maker whose files it lists. */
+/**
+ * Every index answer the hourly job keeps a copy of, with the maker whose files it lists: Gigabyte's, one a chipset.
+ * MSI's part of the folder follows each board's name, so a search reads it the first time and keeps it.
+ */
 export function savedIndexWarmQueries(): { maker: string; query: string }[] {
-  return [
-    ...MSI_FOLDERS.map((p) => ({ maker: "MSI", query: indexQuery(p) })),
-    ...GIGABYTE_CHIPSETS.flatMap((c) => gigabyteFolders(c).map((p) => ({ maker: "Gigabyte", query: indexQuery(p) }))),
-  ];
+  return GIGABYTE_CHIPSETS.map((c) => ({ maker: "Gigabyte", query: indexQuery(gigabyteFolder(c)) }));
 }
 
 /** The index's lines ("original timestamp"), each made https and kept only if it's in the maker's manual folder. */
@@ -101,10 +119,15 @@ function msiScore(file: string, model: string, code?: string): number {
 }
 
 const gbShort = (s: string) => s.replace(/wifi7/g, "wf7").replace(/wifi/g, "wf").replace(/gaming-x/g, "gx");
+// The chipset without its size letter: b660m-ds3h-ddr4 is in the b660-ds3h series.
+const gbChipOnly = (s: string) => s.replace(/^([a-z]?\d{3,4})[a-z]+(?=-|$)/, "$1");
+const inSeries = (series: string, slug: string) => slug === series || slug.startsWith(`${series}-`);
 
 /**
  * How well a Gigabyte file fits the board, English only: 4 its own name, 3 the name Gigabyte shortens (wifi7 to wf7),
- * 2 the series it's in (mb_manual_b650m-series_...), 1 one of the boards a shared file names
+ * 2 the series it's in (mb_manual_b650m-series_..., mb_manual_b760-gx-series_... for the B760 GAMING X AX),
+ * 1.5 the series of its chipset without the size letter (mb_manual_b660-ds3h-series_... for the B660M DS3H DDR4),
+ * 1 one of the boards a shared file names
  * (mb_manual_h610m-s2h_h_s2_v3_ddr4_1001_e.pdf also covers the H610M H and S2).
  */
 function gigabyteScore(file: string, model: string): number {
@@ -117,8 +140,9 @@ function gigabyteScore(file: string, model: string): number {
   if (!slug) return 0;
   if (first === slug) return 4;
   if (gbShort(first) === gbShort(slug)) return 3;
-  const series = /^(.+)-series$/.exec(first);
-  if (series && (slug === series[1] || slug.startsWith(`${series[1]}-`))) return 2;
+  const series = /^(.+)-series$/.exec(first)?.[1];
+  if (series && (inSeries(series, slug) || inSeries(gbShort(series), gbShort(slug)))) return 2;
+  if (series && inSeries(gbShort(series), gbChipOnly(gbShort(slug)))) return 1.5;
   const chip = first.split("-")[0];
   const extra = tokens.slice(1).filter((t) => !/^(\d+|e|n|c|sc|tc|j|k)$/.test(t));
   for (let i = 0; i < extra.length; i++) {

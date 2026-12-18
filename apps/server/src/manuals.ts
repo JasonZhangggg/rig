@@ -591,6 +591,11 @@ export interface SavedIndexCopies {
   ages(): Promise<Map<string, Date>>;
 }
 
+/** A failure this quick was the Archive turning the request away, not running out of time, so it's worth one more try. */
+const SAVED_INDEX_QUICK_FAIL_MS = 10_000;
+const SAVED_INDEX_RETRY_PAUSE_MS = 2000;
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
 /** One index answer as files, or null when the Archive didn't answer (slow, refused or broken). */
 async function readSavedIndex(fetchFn: Fetch, maker: string, query: string, timeoutMs: number): Promise<SavedFile[] | null> {
   const text = await readText(fetchFn, query, { host: SAVED_HOST, accept: "text/plain", timeoutMs, maxBytes: SAVED_INDEX_MAX_BYTES }).catch(() => null);
@@ -607,10 +612,10 @@ async function readSavedIndex(fetchFn: Fetch, maker: string, query: string, time
  */
 export async function probeSavedManual(
   fetchFn: Fetch, t: Pick<ManualTarget, "maker" | "model" | "kind" | "code">,
-  opts: ProbeOptions & { indexTimeoutMs?: number; copies?: SavedIndexCopies } = {},
+  opts: ProbeOptions & { indexTimeoutMs?: number; copies?: SavedIndexCopies; pause?: (ms: number) => Promise<void> } = {},
 ): Promise<string | null> {
   if (t.kind !== "motherboard") return null;
-  const queries = savedIndexQueries(t.maker, t.model);
+  const queries = savedIndexQueries(t.maker, t.model, t.code);
   if (!queries.length) return null;
   const now = opts.now ?? Date.now;
   const budget = budgeted(fetchFn, opts.max ?? probeShare(MANUAL_PROBE_BUDGET));
@@ -618,9 +623,14 @@ export async function probeSavedManual(
   for (const q of queries) {
     const kept = (await opts.copies?.get(q).catch(() => null)) ?? null;
     if (kept && now() - kept.at.getTime() < SAVED_INDEX_FRESH_DAYS * 864e5) { files.push(...kept.files); continue; }
-    const read = budget.left() > 1
-      ? await readSavedIndex(budget.fetch, t.maker, q, opts.indexTimeoutMs ?? (kept ? SAVED_INDEX_TIMEOUT_MS : SAVED_INDEX_FIRST_TIMEOUT_MS))
-      : null;
+    const timeoutMs = opts.indexTimeoutMs ?? (kept ? SAVED_INDEX_TIMEOUT_MS : SAVED_INDEX_FIRST_TIMEOUT_MS);
+    const started = now();
+    let read = budget.left() > 1 ? await readSavedIndex(budget.fetch, t.maker, q, timeoutMs) : null;
+    // The Archive often turns a request away within seconds (503) and answers the next; one more try when that happened.
+    if (!read && !kept && budget.left() > 1 && now() - started < SAVED_INDEX_QUICK_FAIL_MS) {
+      await (opts.pause ?? pause)(SAVED_INDEX_RETRY_PAUSE_MS);
+      read = await readSavedIndex(budget.fetch, t.maker, q, timeoutMs);
+    }
     if (read) await opts.copies?.put(q, read, new Date(now())).catch(() => {});
     files.push(...(read ?? kept?.files ?? []));
   }
@@ -630,19 +640,23 @@ export async function probeSavedManual(
   return live ?? savedCopy(pick);
 }
 
-/** Index answers the hourly job reads in one run: a few, one after another, well inside a Worker's request limit. */
-export const SAVED_INDEX_WARM_MAX = 8;
+/** Index answers the hourly job reads in one run: a few, one after another, well inside a scheduled Worker's 15 minutes. */
+export const SAVED_INDEX_WARM_MAX = 10;
 const SAVED_INDEX_WARM_TIMEOUT_MS = 60_000;
+/** The gap between the hourly job's requests, and before its one more try at an answer the Archive turned away. */
+const SAVED_INDEX_WARM_GAP_MS = 5000;
 
 /**
  * The hourly job: reads again the index answers Rig has no copy of, then the oldest copies past
- * SAVED_INDEX_REFRESH_DAYS, a few per run, so searches find a recent copy and don't wait on the Archive.
- * A copy stays when the Archive doesn't answer. Gives how many answers it kept.
+ * SAVED_INDEX_REFRESH_DAYS, a few per run, a few seconds apart, so searches find a recent copy and don't wait on the
+ * Archive. An answer the Archive turns away quickly gets one more try; a copy stays when the Archive doesn't answer. Gives how many answers it kept.
  */
 export async function warmSavedIndex(
-  fetchFn: Fetch, copies: SavedIndexCopies, opts: { now?: () => number; max?: number; timeoutMs?: number } = {},
+  fetchFn: Fetch, copies: SavedIndexCopies,
+  opts: { now?: () => number; max?: number; timeoutMs?: number; pause?: (ms: number) => Promise<void> } = {},
 ): Promise<number> {
   const now = opts.now ?? Date.now;
+  const wait = opts.pause ?? pause;
   const ages = await copies.ages();
   const due = savedIndexWarmQueries()
     .map((w) => ({ ...w, at: ages.get(w.query)?.getTime() ?? 0 }))
@@ -650,8 +664,15 @@ export async function warmSavedIndex(
     .sort((a, b) => a.at - b.at)
     .slice(0, opts.max ?? SAVED_INDEX_WARM_MAX);
   let kept = 0;
-  for (const w of due) {
-    const read = await readSavedIndex(fetchFn, w.maker, w.query, opts.timeoutMs ?? SAVED_INDEX_WARM_TIMEOUT_MS);
+  for (const [i, w] of due.entries()) {
+    if (i) await wait(SAVED_INDEX_WARM_GAP_MS);
+    const timeoutMs = opts.timeoutMs ?? SAVED_INDEX_WARM_TIMEOUT_MS;
+    const started = now();
+    let read = await readSavedIndex(fetchFn, w.maker, w.query, timeoutMs);
+    if (!read && now() - started < SAVED_INDEX_QUICK_FAIL_MS) {
+      await wait(SAVED_INDEX_WARM_GAP_MS);
+      read = await readSavedIndex(fetchFn, w.maker, w.query, timeoutMs);
+    }
     if (!read) continue;
     await copies.put(w.query, read, new Date(now()));
     kept++;

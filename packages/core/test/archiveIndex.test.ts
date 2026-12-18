@@ -21,19 +21,29 @@ const gigabyteIndex = [
   "https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-elite-wf7_1102_e.pdf 20250101000000",
   "https://download.gigabyte.com/FileList/Manual/mb_manual_h610m-s2h_h_s2_v3_ddr4_1001_e.pdf 20230101000000",
   "https://download.gigabyte.com/FileList/Manual/mb_manual_z790-ud-series_1205_e.pdf 20240101000000",
+  // As round 9 on a Windows PC read them, Dec 18 2026.
+  "https://download.gigabyte.com/FileList/Manual/mb_manual_b760-gx-series_1302_e.pdf 20240101000000",
+  "https://download.gigabyte.com/FileList/Manual/mb_manual_b660-ds3h-series_e_1101.pdf 20220101000000",
+  "https://download.gigabyte.com/FileList/Manual/mb_manual_b660m-gaming-x-ax-ddr4_1001_e.pdf 20220101000000",
+  "https://download.gigabyte.com/FileList/Manual/mb_manual_x570s-aorus-elite-ax_e_1101_n.pdf 20220101000000",
 ].join("\n");
 
 const pick = (maker: string, text: string, model: string, code?: string) => pickSavedManual(maker, model, code, parseSavedIndex(maker, text))?.original ?? null;
 
 describe("the Internet Archive's index of a maker's manual folder", () => {
-  it("reads MSI's whole folder on both hosts, and only the board's chipset's names in Gigabyte's", () => {
-    const msi = savedIndexQueries("MSI", "MAG B550M MORTAR");
+  it("reads only the names that start like the board's: MSI's on both its hosts, Gigabyte's by chipset", () => {
+    const msi = savedIndexQueries("MSI", "MAG Z790 TOMAHAWK WIFI").map(decodeURIComponent);
     expect(msi).toHaveLength(2);
-    expect(decodeURIComponent(msi[0])).toContain("url=download-2.msi.com/archive/mnu_exe/mb/&matchType=prefix");
+    expect(msi[0]).toContain("url=download-2.msi.com/archive/mnu_exe/mb/MAGZ790&matchType=prefix");
+    expect(msi[1]).toContain("url=download.msi.com/archive/mnu_exe/mb/MAGZ790&");
+    expect(decodeURIComponent(savedIndexQueries("MSI", "MSI PRO B550M-VC WIFI (MS-7C95)")[0])).toContain("/mb/PROB550M&");
+    expect(decodeURIComponent(savedIndexQueries("MSI", "B450 TOMAHAWK")[0])).toContain("/mb/B450&");
+    // And the code's names, when Rig knows the code.
+    expect(decodeURIComponent(savedIndexQueries("MSI", "Z370-A PRO", "MS-7B48")[2])).toContain("url=download-2.msi.com/archive/mnu_exe/mb/E7B48&");
     const gb = savedIndexQueries("Gigabyte", "B650M DS3H (rev. 1.0)").map(decodeURIComponent);
+    expect(gb).toHaveLength(1);
     expect(gb[0]).toContain("url=download.gigabyte.com/FileList/Manual/mb_manual_b650&");
-    expect(gb[1]).toContain("url=download1.gigabyte.com/Files/Manual/mb_manual_b650&");
-    expect(gb.every((q) => q.startsWith("https://web.archive.org/cdx/search/cdx?"))).toBe(true);
+    expect(gb[0].startsWith("https://web.archive.org/cdx/search/cdx?")).toBe(true);
     expect(savedIndexQueries("ASUS", "ROG STRIX B650-A GAMING WIFI")).toEqual([]);
   });
 
@@ -62,6 +72,14 @@ describe("the Internet Archive's index of a maker's manual folder", () => {
     expect(pick("Gigabyte", gigabyteIndex, "X870 AORUS ELITE WIFI7")).toBeNull();
   });
 
+  it("finds a Gigabyte series manual by the short name, or by the chipset without its size letter", () => {
+    expect(pick("Gigabyte", gigabyteIndex, "B760 GAMING X AX")).toMatch(/b760-gx-series_1302_e\.pdf$/);
+    expect(pick("Gigabyte", gigabyteIndex, "B660M DS3H DDR4")).toMatch(/b660-ds3h-series_e_1101\.pdf$/);
+    // A board's own manual still comes before its chipset's series.
+    expect(pick("Gigabyte", gigabyteIndex, "B660M GAMING X AX DDR4")).toMatch(/b660m-gaming-x-ax-ddr4_1001_e\.pdf$/);
+    expect(pick("Gigabyte", gigabyteIndex, "X570S AORUS ELITE AX (rev. 1.1)")).toMatch(/x570s-aorus-elite-ax_e_1101_n\.pdf$/);
+  });
+
   it("trusts the Archive's copy of a maker's file like the maker's own, and nothing else on the Archive", () => {
     const [f] = parseSavedIndex("Gigabyte", gigabyteIndex);
     const copy = savedCopy(f);
@@ -75,11 +93,12 @@ describe("the Internet Archive's index of a maker's manual folder", () => {
 });
 
 describe("the index answers the hourly job keeps a copy of", () => {
-  it("covers the answers a search for any MSI or Gigabyte board reads, once each", () => {
+  it("covers the answers a search for any Gigabyte board reads, once each", () => {
     const warm = savedIndexWarmQueries();
     const queries = warm.map((w) => w.query);
     expect(new Set(queries).size).toBe(queries.length);
-    for (const [maker, model] of [["MSI", "MAG Z790 TOMAHAWK WIFI"], ["Gigabyte", "B650 GAMING X AX"], ["Gigabyte", "Z890 AORUS ELITE WIFI7"], ["Gigabyte", "X570S AORUS ELITE AX (rev. 1.1)"]]) {
+    expect(warm.every((w) => w.maker === "Gigabyte")).toBe(true);
+    for (const [maker, model] of [["Gigabyte", "B650 GAMING X AX"], ["Gigabyte", "Z890 AORUS ELITE WIFI7"], ["Gigabyte", "X570S AORUS ELITE AX (rev. 1.1)"]]) {
       for (const q of savedIndexQueries(maker, model)) expect(warm).toContainEqual({ maker, query: q });
     }
   });
