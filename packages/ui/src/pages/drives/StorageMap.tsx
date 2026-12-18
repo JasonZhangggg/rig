@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { drivesNow, moveOne, roomFor, roomWords, type DriveMap, type DriveNow } from "@rig/core";
+import { drivesNow, moveOne, roomFor, roomWords, type DriveMap, type DriveNow, spaceText } from "@rig/core";
 import { Row, RowFigure, Rows } from "../../components/Rows";
 import { getStage } from "../../components/Stage";
 import { heatLevel } from "../../heat";
@@ -9,7 +9,6 @@ import { ago } from "../games/words";
 import { useMarks } from "../../components/Tip";
 import { Facts, Lede, numbered } from "../../components/Lede";
 
-const size = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb).toLocaleString()} GB`);
 /** How each kind of drive connects, which says where to look for it in the PC. */
 const kindName: Record<DriveMap["media"], string> = { nvme: "M.2 NVMe SSD", ssd: "SATA SSD", hdd: "SATA hard drive", unknown: "Drive" };
 /** A name that already ends in its size ("Crucial MX500 500 GB") doesn't need the size again under it. */
@@ -39,7 +38,7 @@ export function drivesLine(drives: DriveMap[]) {
   const sick = drives.filter((d) => d.health.sev !== "ok");
   const health = sick.length ? `${sick.length === 1 ? sick[0].model : `${sick.length} drives`} ${sick.length === 1 ? "needs" : "need"} a look`
     : drives.length === 1 ? "healthy" : drives.length === 2 ? "both drives healthy" : `all ${drives.length} drives healthy`;
-  return `${size(free)} free of ${size(total)}, ${health}`;
+  return `${spaceText(free)} free of ${spaceText(total)}, ${health}`;
 }
 
 /**
@@ -113,10 +112,10 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
   const one = room?.big ? "big game" : "game";
   const full = total > 0 && used / total > FULL;
   const share = (gb: number) => { const p = (gb / total) * 100; return p > 0 && p < 1 ? "Under 1%" : `${Math.round(p)}%`; };
-  const summary = d.fills.map((f) => `${f.label} ${size(f.gb)}`).join(", ");
+  const summary = d.fills.map((f) => `${f.label} ${spaceText(f.gb)}`).join(", ");
   // The bar's shares and its free space, one Tab stop; the card opens under the bar, clear of the drive's name above it.
   const parts = [...shares.map((f) => ({ label: f.label, gb: f.gb })), ...(free > 0 ? [{ label: "Free", gb: free }] : [])];
-  const m = useMarks({ n: parts.length, side: "below", tip: (k) => ({ title: parts[k].label, rows: [{ name: "Size", value: size(parts[k].gb) }, { name: "Share", value: share(parts[k].gb) }] }) });
+  const m = useMarks({ n: parts.length, side: "below", tip: (k) => ({ title: parts[k].label, rows: [{ name: "Size", value: spaceText(parts[k].gb) }, { name: "Share", value: share(parts[k].gb) }] }) });
   const name = useId();
   // How it connects and where it sits, then its letters and its size when the name doesn't say it.
   const where = d.external ? `USB ${d.media === "hdd" ? "hard drive" : d.media === "unknown" ? "drive" : "SSD"}` : now?.slot === "Drive bay" ? `${kindName[d.media]}, in the drive bay`
@@ -134,14 +133,14 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
       <div className="sm-title">
         <div>
           <h3 id={name}>{d.model}</h3>
-          <p className="sm-cap">{[where, d.volumes.join(", "), d.sizeGb && !SIZED.test(d.model) ? size(d.sizeGb) : null].filter(Boolean).join(" · ")}</p>
+          <p className="sm-cap">{[where, d.volumes.join(", "), d.sizeGb && !SIZED.test(d.model) ? spaceText(d.sizeGb) : null].filter(Boolean).join(" · ")}</p>
           {now && <LiveLine now={now} warm={warm} temp={temp} />}
         </div>
         <span className={`sm-health-word is-${d.health.sev}`}>{d.health.text}</span>
       </div>
       {checks.length > 0 && <ul className="bu-checks sm-checks">{checks.map((c) => <li key={c}>{c}</li>)}</ul>}
 
-      <Lede size="section" className="sm-room">{words ? numbered(words.headline, { bare: true, tone: full && "look" }) : d.scanning ? "Measuring…" : numbered(`${size(free)} free`)}</Lede>
+      <Lede size="section" className="sm-room">{words ? numbered(words.headline, { bare: true, tone: full && "look" }) : d.scanning ? "Measuring…" : numbered(`${spaceText(free)} free`)}</Lede>
 
       {total > 0 && (
         <div className={`sm-bar${full ? " is-full" : ""}${d.scanning && unscanned ? " is-scanning" : ""}`} role="img" aria-label={`${d.model}: ${summary}`} {...m.groupProps}>
@@ -159,7 +158,7 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
       {!unscanned && shares.length > 0 && (
         <p className={`sm-key${full ? " is-full" : ""}`} aria-hidden="true">
           {shares.map((f, i) => ({ f, i })).sort((a, b) => b.f.gb - a.f.gb).slice(0, 2).sort((a, b) => a.i - b.i).map(({ f, i }) => (
-            <span key={f.kind + f.label}><i className={`sm-step ${STEP[Math.min(i, 4)]}`} />{f.label} <span className="num">{size(f.gb)}</span></span>
+            <span key={f.kind + f.label}><i className={`sm-step ${STEP[Math.min(i, 4)]}`} />{f.label} <span className="num">{spaceText(f.gb)}</span></span>
           ))}
           {shares.length > 2 && <span className="faint">and {shares.length - 2} more</span>}
         </p>
@@ -174,7 +173,7 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
               <li key={f.kind}>
                 <i className={`sm-step ${STEP[Math.min(i, 4)]}`} aria-hidden="true" />
                 <span className="sm-fill-name">{f.label}</span>
-                <span className="num sm-fill-gb">{size(f.gb)}</span>
+                <span className="num sm-fill-gb">{spaceText(f.gb)}</span>
                 {f.top?.length ? <span className="sm-fill-top">{f.top.slice(0, 3).map((x) => x.name).join(", ") + (f.top.length > 3 ? ` and ${f.top.length - 3} more` : "")}</span> : null}
               </li>
             ))}
@@ -197,8 +196,8 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
             <Rows label={`Move one thing to ${move.to}`}>
               <Row name={move.game.name}
                 title={<>Move {move.game.name} to {move.to}</>}
-                meta={[size(move.game.gb), move.speed === "slower" ? "most likely loads slower from a hard drive" : move.speed === "faster" ? "most likely loads faster from an SSD" : null].filter(Boolean).join(", ")}
-                figure={move.gain > 0 ? <RowFigure value={`+${move.gain}`} word={move.gain === 1 ? one : `${one}s`} /> : <RowFigure value={`+${size(move.game.gb)}`} word="free" />}
+                meta={[spaceText(move.game.gb), move.speed === "slower" ? "most likely loads slower from a hard drive" : move.speed === "faster" ? "most likely loads faster from an SSD" : null].filter(Boolean).join(", ")}
+                figure={move.gain > 0 ? <RowFigure value={`+${move.gain}`} word={move.gain === 1 ? one : `${one}s`} /> : <RowFigure value={`+${spaceText(move.game.gb)}`} word="free" />}
                 details={<p>Move it from the launcher it came from, so the game still starts: Steam and the Xbox app have a Move button in the game's own settings. Dragging the folder yourself usually leaves the launcher looking in the old place.</p>} />
             </Rows>
           </div>
@@ -212,8 +211,8 @@ function Drive({ id, d, now, all, noAdmin, first, open, onToggle, lit, onPoint, 
       </div>
       </div>
       <Facts className="sm-facts" label={`${d.model}: space`} facts={[
-        { key: "used", label: "Used", value: size(used), tone: full && "look" },
-        { key: "free", label: "Free", value: size(free) },
+        { key: "used", label: "Used", value: spaceText(used), tone: full && "look" },
+        { key: "free", label: "Free", value: spaceText(free) },
         ...(d.lifeLeft != null ? [{ key: "life", label: "Life left", value: `${d.lifeLeft}%`, tone: d.lifeLeft < 20 && ("look" as const) }]
           : d.powerOnHours != null ? [{ key: "on", label: "Powered on", value: `${Math.round(d.powerOnHours / 24 / 365 * 10) / 10} yr` }] : []),
       ]} />

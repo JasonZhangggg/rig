@@ -6,6 +6,7 @@ export * from "./smart";
 export * from "./memoryMaker";
 export * from "./roomForGames";
 export * from "./freeSpace";
+export * from "./space";
 export * from "./actions";
 export * from "./startup";
 export * from "./boot";

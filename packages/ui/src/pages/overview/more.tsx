@@ -1,7 +1,7 @@
 // Home widgets for the rest of Rig: the live chart, drive health, Changes, Windows events, games, upgrades, drivers,
 // logs and manuals. Each is a list of hairline rows under a heading, opening its page when a row is pressed.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, recoveryRows, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity } from "@rig/core";
+import { eventKinds, graphicsWord, eventTitle, gameLibrary, insightContext, isActive, recoveryRows, safetyRows, safetySummary, type DriveMap, type Game, type HistoryPoint, type Manual, type PCEvent, type RecordingInfo, type Severity, spaceText } from "@rig/core";
 import { useActions, useApp, useData, useHistory, useMachineWord, useTemp } from "../../state";
 import { useEvents } from "../Logs";
 import { ago, hours } from "../games/words";
@@ -199,7 +199,6 @@ export function TrendWidget(props: WidgetProps) {
 
 // ----- Drive health -----
 
-const size = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb)} GB`);
 
 /** A life left bar's card: what wore it, since the share itself sits beside the bar. */
 function driveTip(d: DriveMap): TipContent {
@@ -219,7 +218,7 @@ export function DrivesWidget(props: WidgetProps) {
   const worst = drives.find((d) => d.health.sev === "bad") ?? drives.find((d) => d.health.sev === "warn");
   const lines: Line[] = drives.map((d) => {
     const bits = [d.health.text];
-    if (on(opts, "free") && d.freeGb != null) bits.push(`${size(d.freeGb)} free`);
+    if (on(opts, "free") && d.freeGb != null) bits.push(`${spaceText(d.freeGb)} free`);
     return {
       key: d.model + d.volumes.join(),
       title: d.model,

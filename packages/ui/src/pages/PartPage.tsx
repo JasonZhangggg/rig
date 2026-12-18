@@ -4,7 +4,7 @@
 // name to a line and what it is at the right. The board shows its slots and cables that way, the graphics card its
 // ports, the drives each drive, the rest their specs.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { HOT_MARGIN, chipDriverPages, formatTemp, manualLines, type Issue, type Part, type TempUnit } from "@rig/core";
+import { HOT_MARGIN, chipDriverPages, formatTemp, manualLines, type Issue, type Part, type TempUnit, spaceText } from "@rig/core";
 import { StageSlot, getStage, useWheelScrollsPage } from "../components/Stage";
 import { TypicalParts } from "../components/TypicalParts";
 import { arrowKeys } from "../components/modal";
@@ -711,7 +711,6 @@ function UpgradeIdea({ u, cat }: { u: NonNullable<PCUpgrades["list"]>[number]; c
   );
 }
 
-const size = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb)} GB`);
 
 /** How full the drives are, from an older helper that sends no map of each drive. */
 function Space() {
@@ -721,15 +720,15 @@ function Space() {
   if (!st) return <p className="muted">Reading drives…</p>;
   return (
     <div className="space">
-      <div className="space-head"><span className="label">Space</span><span className="faint">{size(st.totalGb)}</span></div>
+      <div className="space-head"><span className="label">Space</span><span className="faint">{spaceText(st.totalGb)}</span></div>
       <div className="space-bar" aria-hidden="true">
         {st.slices.map((x) => (
           <i key={x.label} className={x.label === "Free" ? "free" : undefined} style={{ flexGrow: x.gb }}
-            {...t.on({ title: x.label, rows: [{ name: "Size", value: size(x.gb) }, { name: "Share", value: `${Math.round((x.gb / st.totalGb) * 100)}%` }] })} />
+            {...t.on({ title: x.label, rows: [{ name: "Size", value: spaceText(x.gb) }, { name: "Share", value: `${Math.round((x.gb / st.totalGb) * 100)}%` }] })} />
         ))}
       </div>
       {t.node}
-      <table className="kv"><tbody>{st.slices.map((x) => <tr key={x.label}><th>{x.label}</th><td className="num">{size(x.gb)}</td></tr>)}</tbody></table>
+      <table className="kv"><tbody>{st.slices.map((x) => <tr key={x.label}><th>{x.label}</th><td className="num">{spaceText(x.gb)}</td></tr>)}</tbody></table>
     </div>
   );
 }

@@ -5,6 +5,7 @@
 import type { BoardFacts } from "./model";
 import { placeDrives, slotName, withDriveSlots, type BoardItem, type BoardShape } from "./build";
 import type { Paged } from "./manualFacts";
+import { driveSize } from "./driveName";
 
 /** used and free are what Windows shows; unknown is a slot Rig can't see into. */
 export type SlotState = "used" | "free" | "unknown";
@@ -49,7 +50,6 @@ export interface DriveRow {
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const size = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(gb % 1000 ? 1 : 0)} TB` : `${gb} GB`);
 const byKind = (b: BoardShape, ...kinds: BoardItem["kind"][]) => b.items.filter((i) => kinds.includes(i.kind));
 const slot = (it: BoardItem, state: SlotState, what?: string): SlotUse => ({ id: it.id, name: it.name, label: it.label, state, what });
 
@@ -104,7 +104,7 @@ export function boardUsage(board: BoardShape, facts: BoardFacts, fanRpm: Record<
     const used = slots.filter((s) => s.state === "used").length;
     out.push({
       key: "memory", title: "Memory", slots, used, total: dimms.length, bySlot: true,
-      note: guessed ? (memoryOrder ? `Windows didn't say which slots, so these are the ones your manual fills first (page ${memoryOrder.page}).` : "Windows didn't say which slots, so these are the ones boards fill first.") : used ? `${plural(used, "stick")}, ${size(facts.memory.reduce((n, m) => n + m.gb, 0))} in all.` : "No memory reported.",
+      note: guessed ? (memoryOrder ? `Windows didn't say which slots, so these are the ones your manual fills first (page ${memoryOrder.page}).` : "Windows didn't say which slots, so these are the ones boards fill first.") : used ? `${plural(used, "stick")}, ${facts.memory.reduce((n, m) => n + m.gb, 0)} GB in all.` : "No memory reported.",
     });
   }
 
@@ -131,12 +131,12 @@ export function boardUsage(board: BoardShape, facts: BoardFacts, fanRpm: Record<
     const ids = new Set(m2.map((it) => it.id));
     const inSlot = new Map<string, (typeof nvme)[number]>();
     for (const p of placeDrives(inside, board)) if (p.at.kind === "m2" && ids.has(p.at.slot.id)) inSlot.set(p.at.slot.id, p.drive);
-    const slots = m2.map((it) => { const d = inSlot.get(it.id); return d ? slot(it, "used", `${d.model}, ${size(d.sizeGb)}`) : slot(it, "free"); });
+    const slots = m2.map((it) => { const d = inSlot.get(it.id); return d ? slot(it, "used", `${d.model}, ${driveSize(d.sizeGb)}`) : slot(it, "free"); });
     const extra = nvme.filter((d) => ![...inSlot.values()].includes(d));
     const n = nvme.length, t = m2.length;
     const drives: DriveRow[] = [
-      ...m2.flatMap((it) => { const d = inSlot.get(it.id); return d ? [{ name: d.model, size: size(d.sizeGb), slot: it.name, id: it.id }] : []; }),
-      ...extra.map((d) => ({ name: d.model, size: size(d.sizeGb) })),
+      ...m2.flatMap((it) => { const d = inSlot.get(it.id); return d ? [{ name: d.model, size: driveSize(d.sizeGb), slot: it.name, id: it.id }] : []; }),
+      ...extra.map((d) => ({ name: d.model, size: driveSize(d.sizeGb) })),
     ];
     out.push({
       key: "m2", title: "M.2 drives", slots, used: inSlot.size, total: (!typical && t) || undefined, bySlot: true, drives,
@@ -158,7 +158,7 @@ export function boardUsage(board: BoardShape, facts: BoardFacts, fanRpm: Record<
     const unsure = sataDrives.filter((d) => d.media === "unknown");
     out.push({
       key: "sata", title: "SATA ports", slots: sata.map((s) => slot(s, sataDrives.length ? "used" : "free")), used: sataDrives.length, total: ports || undefined, bySlot: false,
-      drives: sataDrives.map((d) => ({ name: d.model, size: size(d.sizeGb) })),
+      drives: sataDrives.map((d) => ({ name: d.model, size: driveSize(d.sizeGb) })),
       note: !sataDrives.length ? "No SATA drives."
         : [
           sataDrives.length > 1 ? "Windows doesn't say which port each drive is on." : "Windows doesn't say which port it's on.",

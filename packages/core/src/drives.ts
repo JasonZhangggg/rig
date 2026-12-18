@@ -8,6 +8,7 @@ import type { Disk, FillKind, Inventory, Snapshot, StorageScan, Volume } from ".
 import { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
 import { driveTemp } from "./limits";
 import { driveName } from "./driveName";
+import { diskSpaceGb } from "./space";
 
 export const fillLabel: Record<DriveFill["kind"], string> = {
   windows: "Windows", apps: "Apps", games: "Games", files: "Your files", system: "Page and sleep files", other: "Other", free: "Free",
@@ -107,7 +108,8 @@ export function driveMaps(inv: Pick<Inventory, "disks" | "volumes">, scan: Stora
     return {
       model: disk ? driveName(disk) : "Other drives",
       media: disk?.media ?? "unknown",
-      sizeGb: Math.round(disk?.sizeGb ?? volumes.reduce((n, v) => n + v.sizeGb, 0)),
+      sizeGb: Math.round(disk ? diskSpaceGb(disk.sizeGb) : volumes.reduce((n, v) => n + v.sizeGb, 0)),
+      ...(disk ? { soldGb: disk.sizeGb } : {}),
       volumes: volumes.map(nameOf),
       system: winGb > 0 || volumes.some((v) => v.letter.toUpperCase() === "C:"),
       ...(hasVol ? { usedGb: Math.round(volumes.reduce((n, v) => n + usedOf(v), 0)), freeGb: Math.round(volumes.reduce((n, v) => n + v.freeGb, 0)) } : {}),

@@ -3,6 +3,7 @@
 // when that drive holds none), and a drive with a roomier neighbour gets one game it could move there.
 // Only games the folder scan found are used; without any, there's no count, not a guess.
 
+import { spaceText } from "./space";
 import type { DriveMap } from "./model";
 
 /** A game from the folder scan. `name` is null when its folder doesn't say which game it is. */
@@ -96,16 +97,15 @@ export function moveOne(d: DriveMap, all: DriveMap[]): MoveOne | null {
   return { game, to: letterOf(roomier), gain, ...(speed ? { speed } : {}) };
 }
 
-const gbText = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb).toLocaleString("en-US")} GB`);
 
 /** The drive's headline and the line under it, in plain words. "About" goes on the count, since games differ in size. */
 export function roomWords(r: Room): { headline: string; detail: string } {
   const what = r.big ? "big games" : r.ref.name ? `games like ${r.ref.name}` : "games";
   const one = r.big ? "big game" : r.ref.name ? `game like ${r.ref.name}` : "game";
   const the = r.ref.name ?? "your biggest game";
-  const free = `${gbText(r.freeGb)} free`;
-  if (r.count === 0) return { headline: `Not enough room for another ${one}`, detail: `${free}, less than ${the} takes (${gbText(r.ref.gb)}).` };
+  const free = `${spaceText(r.freeGb)} free`;
+  if (r.count === 0) return { headline: `Not enough room for another ${one}`, detail: `${free}, less than ${the} takes (${spaceText(r.ref.gb)}).` };
   const headline = r.count === 1 ? `Room for about one more ${one}` : `Room for about ${r.count.toLocaleString("en-US")} more ${what}`;
-  const installs = `${r.count.toLocaleString("en-US")} ${r.count === 1 ? "install" : "installs"} the size of ${the} (${gbText(r.ref.gb)})`;
-  return { headline, detail: `${free}: ${installs}${r.spareGb >= MIN_GB ? `, with ${gbText(r.spareGb)} to spare` : ""}.` };
+  const installs = `${r.count.toLocaleString("en-US")} ${r.count === 1 ? "install" : "installs"} the size of ${the} (${spaceText(r.ref.gb)})`;
+  return { headline, detail: `${free}: ${installs}${r.spareGb >= MIN_GB ? `, with ${spaceText(r.spareGb)} to spare` : ""}.` };
 }

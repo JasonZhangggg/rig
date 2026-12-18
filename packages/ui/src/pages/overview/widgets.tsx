@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { coveredIssues, shownAlerts, shownSummary, type HealthPart, type HistoryPoint, type Issue, type PC, type Stat } from "@rig/core";
+import { coveredIssues, shownAlerts, shownSummary, type HealthPart, type HistoryPoint, type Issue, type PC, type Stat, spaceText } from "@rig/core";
 import { StageSlot } from "../../components/Stage";
 import { TypicalParts } from "../../components/TypicalParts";
 import { useMarks, useTip, type TipContent } from "../../components/Tip";
@@ -403,7 +403,6 @@ export function AsksWidget({ style, opts, box }: WidgetProps) {
 
 // ----- Storage -----
 
-const size = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb)} GB`);
 
 export function StorageWidget({ style, opts, box }: WidgetProps) {
   const { pc } = useApp();
@@ -412,8 +411,8 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
   // With several drives, the list is one line per drive (what's free on each) rather than per letter.
   const perDrive = (pc.drives ?? []).filter((d) => d.model !== "Other drives");
   const rows = perDrive.length > 1
-    ? perDrive.map((d) => ({ key: `${d.model}-${d.volumes[0] ?? ""}`, label: [d.volumes.map((v) => v.split(" ")[0]).join(" "), d.model].filter(Boolean).join(" "), value: `${size(d.freeGb ?? 0)} free`, free: false, pct: d.sizeGb ? Math.min(100, Math.round(((d.usedGb ?? 0) / d.sizeGb) * 100)) : undefined }))
-    : (st?.slices ?? []).map((s) => ({ key: s.label, label: s.label, value: size(s.gb), free: s.label === "Free", pct: undefined as number | undefined }));
+    ? perDrive.map((d) => ({ key: `${d.model}-${d.volumes[0] ?? ""}`, label: [d.volumes.map((v) => v.split(" ")[0]).join(" "), d.model].filter(Boolean).join(" "), value: `${spaceText(d.freeGb ?? 0)} free`, free: false, pct: d.sizeGb ? Math.min(100, Math.round(((d.usedGb ?? 0) / d.sizeGb) * 100)) : undefined }))
+    : (st?.slices ?? []).map((s) => ({ key: s.label, label: s.label, value: spaceText(s.gb), free: s.label === "Free", pct: undefined as number | undefined }));
   const [drives, fits] = useFit<HTMLUListElement>(rows.length, { on: fixed(box), min: 0, watch: style });
   // The bar's segments: what fills the drives, then the free space. One Tab stop; a segment opens the drives' map.
   const free = (st?.slices ?? []).filter((s) => s.label === "Free").reduce((n, s) => n + s.gb, 0);
@@ -425,7 +424,7 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
   const shareOf = (gb: number) => `${Math.round((gb / (st?.totalGb || 1)) * 100)}%`;
   const m = useMarks({
     n: segs.length,
-    tip: (i) => ({ title: segs[i].label, rows: [{ name: segs[i].label === "Free" ? "Free" : "Used", value: size(segs[i].gb) }, { name: "Of all space", value: shareOf(segs[i].gb) }] }),
+    tip: (i) => ({ title: segs[i].label, rows: [{ name: segs[i].label === "Free" ? "Free" : "Used", value: spaceText(segs[i].gb) }, { name: "Of all space", value: shareOf(segs[i].gb) }] }),
     onPick: lead.drives,
   });
   if (!st || !st.totalGb) {
@@ -443,26 +442,26 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
   return (
     <section className="f-store" data-style={style}>
       <div className="pl-head">
-        <div><h2>Storage</h2>{style !== "number" && <span className="f-faint">{size(free)} free of {size(st.totalGb)}</span>}</div>
+        <div><h2>Storage</h2>{style !== "number" && <span className="f-faint">{spaceText(free)} free of {spaceText(st.totalGb)}</span>}</div>
         {style !== "number" && <div className="pl-figure"><b>{counted ?? pct}%</b><span>Used</span></div>}
       </div>
       {style === "ring" ? (
-        <div className="f-store-ring" role="img" aria-label={`${pct}% used, ${size(free)} free`} {...t.on({ title: "All drives", rows: [{ name: "Used", value: size(used) }, { name: "Free", value: size(free) }] })}>
+        <div className="f-store-ring" role="img" aria-label={`${pct}% used, ${spaceText(free)} free`} {...t.on({ title: "All drives", rows: [{ name: "Used", value: spaceText(used) }, { name: "Free", value: spaceText(free) }] })}>
           <svg viewBox="0 0 100 100" aria-hidden="true">
             <circle cx="50" cy="50" r="44" className="tr" />
             <circle cx="50" cy="50" r="44" className="vl" strokeDasharray={`${(c * pct) / 100} ${c}`} transform="rotate(-90 50 50)" />
           </svg>
-          <div aria-hidden="true"><b>{size(free)}</b><span>free</span></div>
+          <div aria-hidden="true"><b>{spaceText(free)}</b><span>free</span></div>
         </div>
       ) : style === "number" ? (
-        <div className="f-store-num"><b>{size(free)}</b><span>free of {size(st.totalGb)}</span></div>
+        <div className="f-store-num"><b>{spaceText(free)}</b><span>free of {spaceText(st.totalGb)}</span></div>
       ) : (
-        <div className="f-store-bar" role="img" aria-label={`${pct}% used, ${size(free)} free`} {...m.groupProps}>
+        <div className="f-store-bar" role="img" aria-label={`${pct}% used, ${spaceText(free)} free`} {...m.groupProps}>
           {segs.map((s, i) => <i key={s.label} className={s.label === "Free" ? "free" : undefined} data-n={s.label === "Free" ? undefined : i % 3} style={{ flexGrow: s.gb }} {...m.mark(i)} />)}
         </div>
       )}
       {m.node}
-      {style === "bar" && <div className="f-store-free" aria-hidden="true"><b>{size(free)}</b><span>free of {size(st.totalGb)}</span></div>}
+      {style === "bar" && <div className="f-store-free" aria-hidden="true"><b>{spaceText(free)}</b><span>free of {spaceText(st.totalGb)}</span></div>}
       {list && (
         <ul className="f-store-list" ref={drives}>
           {rows.slice(0, fits).map((r, i) => (

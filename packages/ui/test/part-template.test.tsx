@@ -59,7 +59,7 @@ describe("Storage", () => {
   it("lists the drives beside them in 3D, and what's safe to clear as one total and the top three", async () => {
     await openPart(/Storage/);
     expect(screen.getByRole("region", { name: "3D view" }).closest(".part-split")!.querySelector(".part-side [aria-label='Drives']")).toBeTruthy();
-    expect(screen.getByText("2.6 TB free of 5.6 TB, both drives healthy")).toBeTruthy();
+    expect(screen.getByText("2.6 TB free of 5.5 TB, both drives healthy")).toBeTruthy();
     const drives = within(screen.getByRole("list", { name: "Drives" }));
     expect(drives.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Samsung 990 PRO 2 TB", "Seagate BarraCuda 4 TB"]);
     // The drive's temperature isn't a figure on the page: it waits in the drive's Details.
