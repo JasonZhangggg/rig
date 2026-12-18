@@ -83,6 +83,23 @@ describe("the Internet Archive's index of a maker's manual folder", () => {
     expect(pick("Gigabyte", gigabyteIndex, "X570S AORUS ELITE AX (rev. 1.1)")).toMatch(/x570s-aorus-elite-ax_e_1101_n\.pdf$/);
   });
 
+  it("finds the boards round 11 on a Windows PC saw in the b650 and b450 parts of the index", () => {
+    // As the PC read them, Dec 18 2026, with other languages' copies of the same files beside them.
+    const index = [
+      "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-series_e_1401.pdf 20240101000000",
+      "https://download.gigabyte.com/FileList/Manual/mb_manual_b650-gaming-x-series_1502_e.pdf 20250101000000",
+      "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-gaming-x-ax_ds3h_1304_e.pdf 20240101000000",
+      "https://download.gigabyte.com/FileList/Manual/mb_manual_b650m-gaming-x-ax_ds3h_1304_sc.pdf 20240101000000",
+      "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_e_1101.pdf 20200101000000",
+      "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h_c_1101.pdf 20200101000000",
+      "https://download.gigabyte.com/FileList/Manual/mb_manual_b450m-ds3h-wifi_e_1501.pdf 20210101000000",
+    ].join("\n");
+    expect(pick("Gigabyte", index, "B650 GAMING X AX")).toMatch(/b650-gaming-x-series_1502_e\.pdf$/);
+    expect(pick("Gigabyte", index, "B650M DS3H")).toMatch(/b650m-gaming-x-ax_ds3h_1304_e\.pdf$/);
+    expect(pick("Gigabyte", index, "B450M DS3H")).toMatch(/b450m-ds3h_e_1101\.pdf$/);
+    expect(pick("Gigabyte", index, "B450M DS3H WIFI")).toMatch(/b450m-ds3h-wifi_e_1501\.pdf$/);
+  });
+
   it("trusts the Archive's copy of a maker's file like the maker's own, and nothing else on the Archive", () => {
     const [f] = parseSavedIndex("Gigabyte", gigabyteIndex);
     const copy = savedCopy(f);
