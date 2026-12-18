@@ -28,6 +28,11 @@ describe("a PC's fans", () => {
     expect(named.parts!.cpu.fan).toBe(2284);
   });
 
+  it("gives each fan the fastest it has turned, not a made-up top speed", () => {
+    // Fan 2 has gone no faster than 671 rpm, so nothing on screen or in the chat calls 2,000 rpm its top speed.
+    expect(pcOf(sample()).fans!.map((f) => [f.label, f.max])).toEqual([["Fan 1", 2308], ["Fan 2", 671]]);
+  });
+
   it("calls the Cooling part Fans, not case fans, since Rig can't tell which is which", () => {
     expect(pcOf(sample()).parts!.fans.name).toBe("Fans");
   });

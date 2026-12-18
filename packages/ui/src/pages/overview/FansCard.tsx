@@ -16,16 +16,18 @@ export interface FansOptions {
   compact?: boolean;
 }
 
-/** A fan past this share of its top speed is working hard enough to mark. */
+/** A fan past this share of its scale (see load) is working hard enough to mark. */
 const BUSY = 0.75;
 const ROWS = 6;
 
 interface Headline { fan: FanReading; dir?: "up"; tone: "warn" | "plain" }
 
-const load = (f: FanReading) => f.rpm / f.max;
+// A fan's own top speed isn't reported, so the dial and rings measure against the fastest it has gone, and never less
+// than 2,000 rpm, so a slow fan at its usual speed doesn't read as flat out.
+const load = (f: FanReading) => f.rpm / Math.max(2000, f.max);
 
 /**
- * The fastest fan now, as Logs counts it; a fan past BUSY of its own top speed is marked. The slowest isn't shown: which
+ * The fastest fan now, as Logs counts it; a fan past BUSY of its scale is marked. The slowest isn't shown: which
  * fan it is changes with every reading and says nothing about the week.
  */
 function headlines(fans: readonly FanReading[]): Headline[] {
@@ -186,7 +188,7 @@ function SliceBars({ trend }: { trend: FanTrend }) {
 }
 
 /**
- * A small card's dial: the fan working hardest against its own top speed, on an arc that opens at the bottom, with the
+ * A small card's dial: the fan working hardest against its scale, on an arc that opens at the bottom, with the
  * speed in the middle. The arc turns to the needs-a-look color once the fan is working hard.
  */
 function Dial({ fan, tone }: Headline) {
@@ -204,12 +206,12 @@ function Dial({ fan, tone }: Headline) {
         <b>{whole.format(Math.round(fan.rpm))}</b>
         <small>rpm</small>
       </div>
-      <span className="pl-dial-says">{fan.label}, fastest now<span className="sr-only">, {Math.round(share * 100)}% of its top speed</span></span>
+      <span className="pl-dial-says">{fan.label}, fastest now</span>
     </div>
   );
 }
 
-/** A ring per fan, filled to its share of its own top speed. */
+/** A ring per fan, filled to its share of its scale. */
 function Rings({ fans }: { fans: readonly FanReading[] }) {
   const t = useTip();
   const c = 2 * Math.PI * 30;
@@ -221,8 +223,7 @@ function Rings({ fans }: { fans: readonly FanReading[] }) {
         return (
           <li key={f.label} className={share > BUSY ? "warn" : undefined} {...t.on({
             title: f.label,
-            rows: [{ name: "Now", value: `${whole.format(f.rpm)} rpm` }, { name: "Top speed", value: `${whole.format(f.max)} rpm` }],
-            note: `${Math.round(load(f) * 100)}% of its top speed`,
+            rows: [{ name: "Now", value: `${whole.format(f.rpm)} rpm` }, { name: "Fastest seen", value: `${whole.format(f.max)} rpm` }],
           })}>
             <span className="pl-ring">
               <svg viewBox="0 0 72 72" aria-hidden="true">
@@ -231,7 +232,7 @@ function Rings({ fans }: { fans: readonly FanReading[] }) {
               </svg>
               <b>{value}{unit && <small>{unit}</small>}</b>
             </span>
-            <span>{f.label}<span className="sr-only">, {whole.format(f.rpm)} of {whole.format(f.max)} rpm</span></span>
+            <span>{f.label}<span className="sr-only">, {whole.format(f.rpm)} rpm, fastest seen {whole.format(f.max)} rpm</span></span>
           </li>
         );
       })}
@@ -248,7 +249,7 @@ export function FansCard({ fans, trend: full, style = "dots", days = 4, live = t
   const rings = style === "rings" && !compact;
   // While history loads the chart's room is kept, so the page doesn't grow under the reader when it arrives.
   const loading = !full && !rings && !compact;
-  const note = rings ? "Each fan against its top speed" : trend?.scale != null && !compact ? `Fastest fan every six hours, ${covered(trend)}` : undefined;
+  const note = rings ? "Each fan's speed now" : trend?.scale != null && !compact ? `Fastest fan every six hours, ${covered(trend)}` : undefined;
   const empty = <EmptyNote ghost={!!fans?.length}>{fans?.length ? "Rig is still learning how fast the fans run. Their week shows up here soon." : `This ${word} doesn't report fan speeds, so there's nothing to show here.`}</EmptyNote>;
   return (
     <section className={`f-pane bl-fans${compact ? " compact" : ""}`} aria-busy={loading || undefined}>

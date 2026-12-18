@@ -104,6 +104,18 @@ function madeBy(maker: string | undefined, model: string | undefined): string {
   return by && !m.toLowerCase().startsWith(by.toLowerCase()) ? `${by} ${m}`.trim() : m || by;
 }
 
+/** "Temperatures, storage and settings all look normal", naming only what Rig had readings for, so it never vouches for what it couldn't see. */
+function allGoodBody(snap: Snapshot | null, inv: Inventory, facts: SystemFacts | null): string {
+  const seen = [
+    snap?.sensors.some((x) => x.type === "temperature" && x.value != null) && "temperatures",
+    inv.volumes.length > 0 && "storage",
+    facts != null && "settings",
+  ].filter((x): x is string => !!x);
+  if (!seen.length) return "Rig doesn't have readings from this PC yet.";
+  const list = seen.length === 1 ? seen[0] : `${seen.slice(0, -1).join(", ")} and ${seen[seen.length - 1]}`;
+  return `${list[0].toUpperCase()}${list.slice(1)} ${seen.length === 1 && seen[0] === "storage" ? "looks" : "look"} normal.`;
+}
+
 export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFacts | null, id: Identity = {}, dayMax: DayMax = {}, more: Evidence = {}): PC & { findings: Finding[] } {
   // What a SATA drive's own counters say, filled in where the helper had no figure (smart.ts).
   inv = withDriveFacts(inv);
@@ -233,7 +245,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     const duty = dutyOf(s, controls.filter((c) => c.hw === s.hw && c.hwName === s.hwName));
     return {
       label: s.hw === "gpu" ? (cardFans.length > 1 ? `Graphics ${cardFans.indexOf(s) + 1}` : "Graphics") : s.name.replace(/^Fan #?/, "Fan "),
-      rpm: Math.round(s.value!), max: Math.max(2000, Math.round(s.max ?? 0)),
+      rpm: Math.round(s.value!), max: Math.round(Math.max(s.value!, s.max ?? 0, dayMax[s.id] ?? 0)),
       ...(duty != null ? { duty } : {}), ...(s.hw === "gpu" ? { card: true as const } : {}),
     };
   });
@@ -292,7 +304,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
 
   const { health, breakdown } = score(laptop, fs, more.events != null);
   const battery = batteryView(inv, snap, facts, { history: evidence.history, power, now: evidence.now, sleep: evidence.sleep, charge });
-  const issues: Issue[] = fs.length ? fs : [{ id: "all-good", severity: "ok", title: "Nothing needs a look", body: "Temperatures, storage and settings all look normal.", action: "Ask Rig anything", go: "chat" }];
+  const issues: Issue[] = fs.length ? fs : [{ id: "all-good", severity: "ok", title: "Nothing needs a look", body: allGoodBody(snap, inv, facts), action: "Ask Rig anything", go: "chat" }];
 
   // The maker the short way, as on its own site: "ASUS", not "ASUSTeK COMPUTER INC.".
   const maker = makerName(inv.machine.manufacturer);

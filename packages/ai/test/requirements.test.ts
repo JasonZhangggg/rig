@@ -27,6 +27,24 @@ describe("checking requirements against their page", () => {
   });
 });
 
+describe("requirements a page gives in MB", () => {
+  const OLD = `MINIMUM:
+OS: Windows XP
+Processor: 1.8 GHz
+Memory: 1024 MB RAM
+Graphics: 256 MB video card
+Storage: 4,096 MB available space`;
+
+  it("keeps them, as GB", () => {
+    const got = checkRequirements({ game: "Old Game", minimum: { memoryGb: 1, vramGb: 0.25, storageGb: 4 } }, URL_, OLD, "old game", now);
+    expect(got).toMatchObject({ minimum: { memoryGb: 1, vramGb: 0.25, storageGb: 4 } });
+  });
+
+  it("still turns down a number the page doesn't give", () => {
+    expect(checkRequirements({ minimum: { memoryGb: 2 } }, URL_, OLD, "old game", now)).toMatch(/minimum.memoryGb \(2 GB\) isn't on the page/);
+  });
+});
+
 describe("finding a game's requirements", () => {
   it("gives the requirements with the page they came from and every page Claude read", async () => {
     const fetched = (url: string, data: string) => ({ type: "web_fetch_tool_result", tool_use_id: "srvtoolu_1", content: { type: "web_fetch_result", url, content: { type: "document", source: { type: "text", media_type: "text/plain", data } } } });

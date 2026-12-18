@@ -142,7 +142,7 @@ How to answer:
 
 Diagnosing:
 - Each issue in the PC block comes with its evidence and how sure Rig is (sure, likely or possible). Build on it, and say how sure you are in plain words. Don't turn a "possible" into a fact.
-- Each part's limit in the block is that chip's own. Ryzen 7000 and 9000 chips (not X3D) and Intel's unlocked 13th and 14th gen and Core Ultra 200 chips run right up to their limit under a heavy load by design. That's only a problem at rest, or when the PC also slows down or crashes.
+- Each part's limit in the block is that chip's own, unless the part has limitGuess: then it's a usual figure for parts like it, so call it that ("cards like it usually slow down near 100°C"), not this part's limit. Ryzen 7000 and 9000 chips (not X3D) and Intel's unlocked 13th and 14th gen and Core Ultra 200 chips run right up to their limit under a heavy load by design. That's only a problem at rest, or when the PC also slows down or crashes.
 - Start from logSummary and incidents in the PC block: each incident groups a crash, graphics reset or sudden shutdown with the warnings, errors and installs in the 30 minutes before it. Before guessing, call read_timeline to look further back than the block's newest events, or into one incident by its ref.
 - Tie events to readings before naming a cause. A shutdown with no blue screen while the PC was busy but cool points at the power supply; one near a limit points at heat. A blue screen's stop code narrows it: 0x124 is a hardware error (processor, memory or an overclock), 0x1A, 0x50 and 0x3B often memory, 0x116 and 0x117 the graphics card or its driver, 0x133 and 0x9F a driver, 0x7A and 0xF4 storage.
 - Each recent applied change in rigChanges has a logCheck: trouble Windows logged after it (its own failures, or serious incidents more often than the week before), or watching or clear. Trouble after a change is a lead, not proof; suggest undoing it as a test.
@@ -683,10 +683,15 @@ export function compactReadings(readings: readonly Reading[] | undefined): strin
   const rank = (r: Reading) => { const i = FIRST.indexOf(r.type); return i < 0 ? FIRST.length : i; };
   // Voltages keep two decimals: a 12 V rail at 11.4 is the point, not a rounding detail.
   const round = (v: number, type: Reading["type"]) => (type === "voltage" || Math.abs(v) < 10 ? Math.round(v * 100) / 100 : Math.round(v));
-  return readings
-    .filter((r) => r.value != null && UNIT[r.type] != null)
+  const usable = readings.filter((r) => r.value != null && UNIT[r.type] != null);
+  // Past the cap, every part keeps some of each kind: its first temperature, fan, rail, load and power come before any
+  // part's twentieth core temperature, so a processor with many cores can't crowd out the graphics card's load.
+  const nth = new Map<Reading, number>(), seen = new Map<string, number>();
+  for (const r of usable) { const k = `${r.part}/${r.type}`; const n = seen.get(k) ?? 0; nth.set(r, n); seen.set(k, n + 1); }
+  const kept = new Set([...usable].sort((a, b) => nth.get(a)! - nth.get(b)! || rank(a) - rank(b)).slice(0, MAX_READINGS));
+  return usable
+    .filter((r) => kept.has(r))
     .sort((a, b) => rank(a) - rank(b))
-    .slice(0, MAX_READINGS)
     .map((r) => {
       const unit = UNIT[r.type]!;
       const max = r.max != null && r.max !== r.value ? ` (max ${round(r.max, r.type)})` : "";
@@ -713,7 +718,7 @@ export function describePC(ctx: ChatContext): string {
   const { view, facts, inventory } = ctx;
   const at = (t: number | undefined) => (t == null ? undefined : localTime(new Date(t), ctx.timeZone));
   const parts = Object.entries(view.parts ?? {}).map(([id, p]) => ({
-    id, type: p.type, name: p.name, temp: p.temp, tempMax: p.tempMax, limit: p.limit, load: p.load, fan: p.fan, warn: p.warn,
+    id, type: p.type, name: p.name, temp: p.temp, tempMax: p.tempMax, limit: p.limit, ...(p.limitGuess && { limitGuess: true }), load: p.load, fan: p.fan, warn: p.warn,
     specs: p.specs, manual: p.manual, driver: p.driver,
   }));
   const nowMs = (ctx.now ?? new Date()).getTime();
