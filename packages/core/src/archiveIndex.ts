@@ -120,14 +120,11 @@ function msiScore(file: string, model: string, code?: string): number {
 }
 
 const gbShort = (s: string) => s.replace(/wifi7/g, "wf7").replace(/wifi/g, "wf").replace(/gaming-x/g, "gx");
-// The chipset without its size letter: b660m-ds3h-ddr4 is in the b660-ds3h series.
-const gbChipOnly = (s: string) => s.replace(/^([a-z]?\d{3,4})[a-z]+(?=-|$)/, "$1");
 const inSeries = (series: string, slug: string) => slug === series || slug.startsWith(`${series}-`);
 
 /**
  * How well a Gigabyte file fits the board, English only: 4 its own name, 3 the name Gigabyte shortens (wifi7 to wf7),
  * 2 the series it's in (mb_manual_b650m-series_..., mb_manual_b760-gx-series_... for the B760 GAMING X AX),
- * 1.5 the series of its chipset without the size letter (mb_manual_b660-ds3h-series_... for the B660M DS3H DDR4),
  * 1 one of the boards a shared file names
  * (mb_manual_h610m-s2h_h_s2_v3_ddr4_1001_e.pdf also covers the H610M H and S2).
  */
@@ -143,7 +140,6 @@ function gigabyteScore(file: string, model: string): number {
   if (gbShort(first) === gbShort(slug)) return 3;
   const series = /^(.+)-series$/.exec(first)?.[1];
   if (series && (inSeries(series, slug) || inSeries(gbShort(series), gbShort(slug)))) return 2;
-  if (series && inSeries(gbShort(series), gbChipOnly(gbShort(slug)))) return 1.5;
   const chip = first.split("-")[0];
   const extra = tokens.slice(1).filter((t) => !/^(\d+|e|n|c|sc|tc|j|k)$/.test(t));
   for (let i = 0; i < extra.length; i++) {

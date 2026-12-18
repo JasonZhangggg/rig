@@ -51,11 +51,15 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
   const fromMakerHosts = async (t: ManualTarget, net: Budgeted, copies: SavedIndexCopies): Promise<Found | null> => {
     const max = net.left() - MANUAL_CHECK_RESERVE;
     if (max <= 0) return null;
-    // ASUS and MSI publish a list of each board's manuals; the names Rig works out and the Archive's index come after.
+    // ASUS and MSI publish a list of each board's manuals. Then the file Rig's kept copy of the Archive's index names,
+    // when the maker's host still has it (one or two requests), the names Rig works out (up to dozens), and last the
+    // Archive's index read now, or the Archive's copy of the file.
+    const now = () => d.now().getTime();
     const url = makerId(t.maker) === "asus" ? await probeAsusManual(net.fetch, t, { max })
       : (await probeMsiList(net.fetch, t, { max: Math.min(max, MSI_LIST_SHARE) }))
-        ?? (await probeMakerManual(net.fetch, t, { max: savedIndexQueries(t.maker, t.model).length ? net.left() - MANUAL_CHECK_RESERVE - SAVED_INDEX_RESERVE : net.left() - MANUAL_CHECK_RESERVE }))
-        ?? (await probeSavedManual(net.fetch, t, { max: net.left() - MANUAL_CHECK_RESERVE, copies, now: () => d.now().getTime() }));
+        ?? (await probeSavedManual(net.fetch, t, { max: Math.min(net.left() - MANUAL_CHECK_RESERVE, 2), copies, now, keptOnly: true }))
+        ?? (await probeMakerManual(net.fetch, t, { max: savedIndexQueries(t.maker, t.model, t.code).length ? net.left() - MANUAL_CHECK_RESERVE - SAVED_INDEX_RESERVE : net.left() - MANUAL_CHECK_RESERVE }))
+        ?? (await probeSavedManual(net.fetch, t, { max: net.left() - MANUAL_CHECK_RESERVE, copies, now }));
     if (!url) return null;
     const opened = await checkManualAddress(net.fetch, t.maker, url);
     return typeof opened === "string" ? null : { ...opened, title: "" };

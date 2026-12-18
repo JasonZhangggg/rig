@@ -829,6 +829,24 @@ describe("Rig's own copy of the Archive's index", () => {
     expect(w.asked).toEqual([FILE]);
   });
 
+  it("for a first quick look, uses only a recent copy and only a file the maker's host still has", async () => {
+    const quick = { now: () => NOW, keptOnly: true };
+    const recent = copies({ [MAIN]: { files: kept, at: NOW - 3 * DAY } });
+    const there = web({ [FILE]: pdfHead });
+    expect(await probeSavedManual(there.fetch, board, { copies: recent.c, ...quick })).toBe(FILE);
+    expect(there.asked).toEqual([FILE]);
+    // The file is gone from the maker's host: no Archive copy yet, so the names Rig works out still get their turn.
+    const gone = web({});
+    expect(await probeSavedManual(gone.fetch, board, { copies: recent.c, ...quick })).toBeNull();
+    expect(gone.asked).toEqual([FILE]);
+    // No copy, or only an old one: the Archive isn't asked.
+    for (const c of [copies().c, copies({ [MAIN]: { files: kept, at: NOW - 40 * DAY } }).c]) {
+      const w = web({ [MAIN]: text(`${FILE} 20250101000000`), [FILE]: pdfHead });
+      expect(await probeSavedManual(w.fetch, board, { copies: c, ...quick })).toBeNull();
+      expect(w.asked).toEqual([]);
+    }
+  });
+
   it("keeps what it reads from the Archive, and uses an older copy when the Archive doesn't answer", async () => {
     const fresh = copies();
     const w = web({ [MAIN]: text(`${FILE} 20250101000000`), [FILE]: pdfHead });

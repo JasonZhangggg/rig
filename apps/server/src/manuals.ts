@@ -609,10 +609,12 @@ async function readSavedIndex(fetchFn: Fetch, maker: string, query: string, time
  * otherwise it asks the Archive and keeps the answer, and falls back to an older copy when the Archive doesn't answer.
  * It picks the board's file, and asks the maker's host for it first; when the maker's host has it no more, it gives
  * the Archive's copy of the file, which checkManualAddress opens like the maker's own.
+ * With `keptOnly`, it reads only Rig's recent copies, asks the Archive nothing, and gives only a file the maker's host
+ * still has: a quick first look before the names Rig works out, which cost many more requests.
  */
 export async function probeSavedManual(
   fetchFn: Fetch, t: Pick<ManualTarget, "maker" | "model" | "kind" | "code">,
-  opts: ProbeOptions & { indexTimeoutMs?: number; copies?: SavedIndexCopies; pause?: (ms: number) => Promise<void> } = {},
+  opts: ProbeOptions & { indexTimeoutMs?: number; copies?: SavedIndexCopies; pause?: (ms: number) => Promise<void>; keptOnly?: boolean } = {},
 ): Promise<string | null> {
   if (t.kind !== "motherboard") return null;
   const queries = savedIndexQueries(t.maker, t.model, t.code);
@@ -623,6 +625,7 @@ export async function probeSavedManual(
   for (const q of queries) {
     const kept = (await opts.copies?.get(q).catch(() => null)) ?? null;
     if (kept && now() - kept.at.getTime() < SAVED_INDEX_FRESH_DAYS * 864e5) { files.push(...kept.files); continue; }
+    if (opts.keptOnly) continue;
     const timeoutMs = opts.indexTimeoutMs ?? (kept ? SAVED_INDEX_TIMEOUT_MS : SAVED_INDEX_FIRST_TIMEOUT_MS);
     const started = now();
     let read = budget.left() > 1 ? await readSavedIndex(budget.fetch, t.maker, q, timeoutMs) : null;
@@ -637,7 +640,7 @@ export async function probeSavedManual(
   const pick = pickSavedManual(t.maker, t.model, t.code, files);
   if (!pick) return null;
   const live = budget.left() > 0 ? await firstManualThere(fetchFn, t.maker, [pick.original], { ...opts, max: Math.min(budget.left(), 2) }) : null;
-  return live ?? savedCopy(pick);
+  return live ?? (opts.keptOnly ? null : savedCopy(pick));
 }
 
 /** Index answers the hourly job reads in one run: a few, one after another, well inside a scheduled Worker's 15 minutes. */

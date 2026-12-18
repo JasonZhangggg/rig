@@ -75,9 +75,10 @@ describe("the Internet Archive's index of a maker's manual folder", () => {
     expect(pick("Gigabyte", gigabyteIndex, "X870 AORUS ELITE WIFI7")).toBeNull();
   });
 
-  it("finds a Gigabyte series manual by the short name, or by the chipset without its size letter", () => {
+  it("finds a Gigabyte series manual by the short name, and not a full-size board's series for a smaller board", () => {
     expect(pick("Gigabyte", gigabyteIndex, "B760 GAMING X AX")).toMatch(/b760-gx-series_1302_e\.pdf$/);
-    expect(pick("Gigabyte", gigabyteIndex, "B660M DS3H DDR4")).toMatch(/b660-ds3h-series_e_1101\.pdf$/);
+    // The B660 DS3H series is full-size (ATX) boards; the B660M DS3H DDR4 is a smaller board with another layout.
+    expect(pick("Gigabyte", gigabyteIndex, "B660M DS3H DDR4")).toBeNull();
     // A board's own manual still comes before its chipset's series.
     expect(pick("Gigabyte", gigabyteIndex, "B660M GAMING X AX DDR4")).toMatch(/b660m-gaming-x-ax-ddr4_1001_e\.pdf$/);
     expect(pick("Gigabyte", gigabyteIndex, "X570S AORUS ELITE AX (rev. 1.1)")).toMatch(/x570s-aorus-elite-ax_e_1101_n\.pdf$/);
