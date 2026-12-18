@@ -7,7 +7,7 @@
 import { USUAL } from "./alerts";
 import type { HistoryPoint, PC } from "./model";
 import { machineWord } from "./machineWord";
-import { PINNED_PERCENT, RECORD_HOT_MARGIN, eventTitle, type EventKind, type Limits, type PCEvent, type Recording, type RecordingSample, type RecordingSummary } from "./recordings";
+import { PINNED_PERCENT, RECORD_HOT_MARGIN, eventTitle, limitPhrase, type EventKind, type Limits, type PCEvent, type Recording, type RecordingSample, type RecordingSummary } from "./recordings";
 
 const MIN = 60_000;
 const DAY = 864e5;
@@ -177,7 +177,7 @@ export function caughtProblem(rec: Pick<Recording, "samples" | "events" | "inter
   const summary = cause === "heat"
     ? (measure === "usual"
       ? `The ${name} had been above your normal for ${game} ${event.t - during!.from >= MIN ? `for ${mins(event.t - during!.from)}` : "for under a minute"} and was at ${at}°C when ${what}.`
-      : `The ${name} had been within ${RECORD_HOT_MARGIN}° of its ${limit}°C limit ${event.t - during!.from >= MIN ? `for ${mins(event.t - during!.from)}` : "for under a minute"} and was at ${at}°C when ${what}.`)
+      : `The ${name} had been within ${RECORD_HOT_MARGIN}° of ${limitPhrase(opts.limits ?? {}, part)} ${event.t - during!.from >= MIN ? `for ${mins(event.t - during!.from)}` : "for under a minute"} and was at ${at}°C when ${what}.`)
     + (checks.every((c) => c.ok) ? "" : ` ${checks.filter((c) => !c.ok).map((c) => c.title).join(". ")}.`)
     : [
       at != null ? `The ${name} was at ${at}°C${usualAt ? `, inside your normal for ${game},` : ""} when ${what}.` : `Rig has no ${name} reading from just before ${what}.`,
@@ -195,7 +195,7 @@ function checksOf(rec: Pick<Recording, "events" | "intervalMs">, samples: readon
   if (o.part === "gpu" && cpu) {
     const limit = o.limits.cpu;
     const pinned = sum.moments.find((m) => m.kind === "pinned" && /processor/i.test(m.title));
-    if (limit != null && cpu.max >= limit - RECORD_HOT_MARGIN) out.push({ id: "cpu", ok: false, title: "The processor ran hot too", detail: `Up to ${cpu.max}°C, against its ${limit}°C limit` });
+    if (limit != null && cpu.max >= limit - RECORD_HOT_MARGIN) out.push({ id: "cpu", ok: false, title: "The processor ran hot too", detail: `Up to ${cpu.max}°C, against ${limitPhrase(o.limits, "cpu")}` });
     else if (pinned) out.push({ id: "cpu", ok: false, title: pinned.title, detail: pinned.detail });
     else out.push({ id: "cpu", ok: true, title: "Not the processor", detail: limit != null ? `${cpu.max}°C at most, ${limit - cpu.max}° under its limit` : `${cpu.max}°C at most` });
   }

@@ -510,5 +510,7 @@ describe("My PC", () => {
     expect(partsSummary([hot], "Desk PC", true)).toBe("Graphics card needs a look. Open it to see why.");
     expect(partsSummary([hot, { ...hot, type: "Battery" }], "Desk PC", true)).toBe("2 parts need a look: graphics card, battery.");
     expect(partsSummary([{ ...hot, limit: 88 }], "Desk PC", true)).toBe("Graphics card is at 90°C, 2° over its 88°C limit.");
+    // A card whose maker publishes no limit gets the usual figure for cards like it, said as that.
+    expect(partsSummary([{ ...hot, limit: 88, limitGuess: true }], "Desk PC", true)).toBe("Graphics card is at 90°C, 2° over the 88°C where cards like it usually slow down.");
   });
 });

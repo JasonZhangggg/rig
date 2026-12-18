@@ -198,6 +198,11 @@ export function gpuLimit(vendor: string, name = ""): number {
   return (vendor === "nvidia" ? nvidiaMaxTemp(name) : undefined) ?? (vendor === "amd" ? 100 : vendor === "intel" ? 95 : 88);
 }
 
+/** A part's limit inside a sentence: "its 88°C limit", or "the 88°C where cards like it usually slow down" when the figure is only usual for parts like it. */
+export function limitText(limit: number, part: "cpu" | "gpu", guess?: boolean): string {
+  return guess ? `the ${limit}°C where ${part === "gpu" ? "cards" : "chips"} like it usually slow down` : `its ${limit}°C limit`;
+}
+
 /** True when gpuLimit is the chip maker's published figure for this chip, not a cautious figure for its maker's cards. */
 export function gpuLimitKnown(vendor: string, name = ""): boolean {
   return vendor === "nvidia" && nvidiaMaxTemp(name) !== undefined;

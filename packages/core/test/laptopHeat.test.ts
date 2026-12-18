@@ -104,6 +104,15 @@ describe("a gaming laptop at its limit", () => {
     expect(f.body).toBe("It's at 89°C and will lower its speed to cool off, which is called throttling. Dust in the fans or blocked vents is the usual cause. Keep it on a hard, flat surface.");
   });
 
+  it("says a guessed card limit is only usual for cards like it", () => {
+    const desk = structuredClone(fixtures.atlas.inv);
+    Object.assign(desk.gpus.find((g) => !g.integrated)!, { vendor: "amd", name: "AMD Radeon RX 7800 XT" });
+    expect(heat(desk, reading({ cpu: 60, load: 50, gpu: 100, gpuLoad: 99 })).find((x) => x.id === "gpu-hot")!.title).toBe("Graphics card is at the 100°C where cards like it usually slow down");
+    expect(heat(desk, reading({ cpu: 60, load: 50, gpu: 96, gpuLoad: 99 })).find((x) => x.id === "gpu-warm")!.body).toMatch(/^4° under where cards like it usually slow down\./);
+    // The maker's own figure is still the card's limit.
+    expect(heat(structuredClone(fixtures.atlas.inv), reading({ cpu: 60, load: 50, gpu: 91, gpuLoad: 99 })).find((x) => x.id === "gpu-hot")!.title).toMatch(/^Graphics card is at its \d+°C limit$/);
+  });
+
   it("keeps a desktop's own words", () => {
     const desk = structuredClone(fixtures.atlas.inv);
     const gpu = heat(desk, reading({ cpu: 60, load: 50, gpu: 91, gpuLoad: 99 })).find((x) => x.id === "gpu-hot")!;

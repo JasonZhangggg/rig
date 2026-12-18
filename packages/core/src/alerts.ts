@@ -12,7 +12,7 @@
 
 import { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
 import { cpuLimit, cpuTemp, gpuLimit, gpuTemp, limitByDesign, summaryLine } from "./health";
-import { cardChip, chipSensorName, throttlingHard } from "./limits";
+import { cardChip, chipSensorName, gpuLimitKnown, limitText, throttlingHard } from "./limits";
 import { driveName } from "./driveName";
 import { tempsInText, type TempUnit } from "./units";
 import { HISTORY_WINDOW_MS, type Alert, type AlertKind, type HistoryPoint, type PC, type Severity } from "./model";
@@ -53,13 +53,13 @@ const round = Math.round;
 /** At or above `on`, or above `off` while already holding: a problem starts at one line and ends below a lower one. */
 const over = (v: number, on: number, off: number, holding: boolean) => v >= (holding ? off : on);
 
-interface Watched { key: "cpu" | "gpu"; name: string; limit: number; temp: Sensor | undefined }
+interface Watched { key: "cpu" | "gpu"; name: string; limit: number; temp: Sensor | undefined; guess?: boolean }
 
 /** The parts with a known safe limit: the processor, and the graphics card when it isn't built into the processor. */
 function watched(inv: Inventory, snap: Snapshot | null): Watched[] {
   const out: Watched[] = [{ key: "cpu", name: "Processor", limit: cpuLimit(inv.cpu.name, snap), temp: cpuTemp(snap) }];
   const gpu = inv.gpus.find((g) => !g.integrated);
-  if (gpu) out.push({ key: "gpu", name: "Graphics card", limit: gpuLimit(gpu.vendor, gpu.name), temp: gpuTemp(snap, cardChip(inv)) });
+  if (gpu) out.push({ key: "gpu", name: "Graphics card", limit: gpuLimit(gpu.vendor, gpu.name), temp: gpuTemp(snap, cardChip(inv)), guess: !gpuLimitKnown(gpu.vendor, gpu.name) });
   return out;
 }
 
@@ -85,7 +85,7 @@ const tooHot: AlertRule = {
     const speed = slow ? ` It's down to ${(slow.now / 1000).toFixed(1)} GHz, from ${(slow.top / 1000).toFixed(1)} GHz.` : "";
     return [{
       id, part: p.key, severity: "bad",
-      title: `${p.name} is staying at its ${p.limit}°C limit`,
+      title: `${p.name} is staying at ${limitText(p.limit, p.key, p.guess)}`,
       detail: `It's at ${round(t)}°C, so it slows itself down to cool off, which is called throttling.${speed} ${cause}`,
       ask: `My ${p.name.toLowerCase()} has been at ${round(t)}°C for a while. What should I do?`,
       covers: [`${p.key}-hot`, `${p.key}-warm`],

@@ -65,6 +65,14 @@ describe("a part at its safe limit", () => {
     expect(last[0].detail).toMatch(/^It's at 91°C/);
   });
 
+  it("calls a card's limit what cards like it usually reach when its maker publishes none", () => {
+    const inv = atlas();
+    const card = inv.gpus.find((g) => !g.integrated)!;
+    Object.assign(card, { vendor: "amd", name: "AMD Radeon RX 7800 XT" });
+    const { last } = run(inv, steady(T0, 3 * MIN, snap({ gpu: 101 })));
+    expect(last[0].title).toBe("Graphics card is staying at the 100°C where cards like it usually slow down");
+  });
+
   it("uses the processor's own limit", () => {
     const { last } = run(atlas(), steady(T0, 3 * MIN, snap({ cpu: 90 })));
     expect(last[0].title).toBe("Processor is staying at its 89°C limit");
