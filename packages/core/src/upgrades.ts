@@ -1,6 +1,7 @@
 // Upgrade ideas worked out from the parts list. No prices yet: those need a
 // shop feed, and a made-up price is worse than none.
 
+import { transferRate } from "./diagnose";
 import type { Upgrade } from "./model";
 import { builtInWords, hardwareFacts, solderedMemory } from "./shop";
 import type { Inventory } from "./telemetry";
@@ -21,7 +22,7 @@ export function suggestUpgrades(inv: Inventory): Upgrade[] {
     const free = m.slotsTotal - m.modules.length;
     out.push({
       part: "Memory", fit: "fits",
-      title: `Add ${free} × ${gb(first?.capacityMb ?? 8192)} GB${first?.speedMhz ? ` at ${first.speedMhz} MT/s` : ""}`,
+      title: `Add ${free} × ${gb(first?.capacityMb ?? 8192)} GB${first?.speedMhz ? ` at ${transferRate(first.speedMhz, first.partNumber)} MT/s` : ""}`,
       detail: `${free} of ${m.slotsTotal} slots are free.${first?.partNumber ? ` Matching your current kit (${first.partNumber}) keeps it stable.` : ""}`,
       gain: gb(m.totalMb) < 32 ? "Helps with heavy multitasking and newer games" : "Only worth it for big projects or virtual machines",
       price: "",
