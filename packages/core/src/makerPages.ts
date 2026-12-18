@@ -87,25 +87,27 @@ function msiNames(model: string, code?: string): string[] {
   return names;
 }
 
-/** Revisions and document versions seen on Gigabyte's main host (1.0 version 03 is 1003), the likeliest names. */
-const GB_SEEN = ["1003", "1103", "1204", "1302", "1304", "1306", "1504"];
-/** The rest of revisions 1.0 to 1.3 with versions 01 to 04, newest version first, then 1.4 and 1.5, then 05 and 06. */
+/**
+ * Revisions and document versions (1.1 version 03 is 1103) seen in Gigabyte's manual names, on its hosts and in the
+ * Archive's index of them, likeliest first: newer boards mostly sit at 1.1 to 1.3.
+ */
+const GB_SEEN = ["1101", "1103", "1203", "1204", "1302", "1304", "1003", "1201", "1401", "1502", "1306", "1504", "1205", "1501"];
+/** The same in the other order Gigabyte uses, mb_manual_{model}_e_{revision}.pdf ("b450m-ds3h_e_1101"). */
+const GB_SEEN_E = ["1101", "1201", "1301", "1501", "1401"];
+/** The rest of revisions 1.0 to 1.5 with versions 01 to 06, newest version first. */
 const GB_MORE: string[] = [];
-const GB_RARE: string[] = [];
-const GB_LAST: string[] = [];
-for (const r of ["10", "11", "12", "13"]) for (const v of ["04", "03", "02", "01"]) GB_MORE.push(`${r}${v}`);
-for (const r of ["14", "15"]) for (const v of ["04", "03", "02", "01"]) GB_RARE.push(`${r}${v}`);
-for (const r of ["10", "11", "12", "13", "14", "15"]) for (const v of ["06", "05"]) GB_LAST.push(`${r}${v}`);
+for (const r of ["10", "11", "12", "13", "14", "15"]) for (const v of ["04", "03", "02", "01", "06", "05"]) if (!GB_SEEN.includes(`${r}${v}`)) GB_MORE.push(`${r}${v}`);
 
 /**
  * Gigabyte names a manual mb_manual_{model}_{revision}{version}_e.pdf, the model in lower case with dashes for spaces
- * and no "(rev. 1.1)" ("B850I AORUS PRO" -> mb_manual_b850i-aorus-pro_1103_e.pdf); older ones mb_manual_{model}_e.pdf
- * or _e_v1.pdf, kept on download1 alone. Some boards share one manual filed under a series name: the model with its
- * last word, or none, replaced by "series" ("B760M DS3H AX" -> mb_manual_b760m-ds3h-series_...,
+ * and no "(rev. 1.1)" ("B850I AORUS PRO" -> mb_manual_b850i-aorus-pro_1103_e.pdf), or mb_manual_{model}_e_{revision}.pdf;
+ * at times with the model shortened (wifi7 to wf7, gaming-x to gx: "b850-aorus-elite-wf7_1101_e"); older ones
+ * mb_manual_{model}_e.pdf or _e_v1.pdf, kept on download1 alone. Some boards share one manual filed under a series
+ * name: the model with its last word, or none, replaced by "series" ("B760M DS3H AX" -> mb_manual_b760m-ds3h-series_...,
  * "B550 AORUS ELITE V2" -> mb_manual_b550-aorus-elite-series_...). Likeliest first, since a search has a budget: the
- * board's own revision when the model gives one, the revisions and versions seen on the host, the older name, the
- * likeliest series with the seen ones, the board's other usual revisions, the older _v1 and _v2, the second series,
- * then the rarer revisions and versions.
+ * board's own revision when the model gives one, the seen revisions, the short names, the other order, the likeliest
+ * series with every seen revision, the second series, the older names, then the rest of the revisions. Older boards come last because Rig's
+ * kept copy of the Archive's index already names most of them; the names matter most for boards too new for it.
  */
 function gigabyteNames(model: string): string[] {
   const plain = bareModel(/^gigabyte\s+/i, model);
@@ -117,20 +119,22 @@ function gigabyteNames(model: string): string[] {
   const words = slug.split("-");
   const [seriesA, seriesB] = unique([1, 2, 0].map((drop) => words.length - drop >= 2 && words.at(-1) !== "series"
     ? `${words.slice(0, words.length - drop).join("-")}-series` : "")).slice(0, 2);
+  const shorten = (name: string) => name.replace(/(^|-)wifi(\d?)(?=-|$)/g, "$1wf$2").replace(/(^|-)gaming-x(?=-|$)/g, "$1gx");
+  const shortNames = unique([shorten(slug), seriesA ? shorten(seriesA) : ""]).filter((n) => n && n !== slug && n !== seriesA);
   const of = (name: string | undefined, rvs: string[]) => (name ? rvs.map((rv) => file(name, rv)) : []);
+  const top = GB_SEEN.slice(0, 6);
   return [
     ...of(slug, own),
     ...of(slug, GB_SEEN),
-    `mb_manual_${slug}_e.pdf`,
+    ...shortNames.flatMap((n) => of(n, top)),
+    ...GB_SEEN_E.map((rv) => `mb_manual_${slug}_e_${rv}.pdf`),
     ...of(seriesA, GB_SEEN),
+    ...of(seriesB, top),
+    `mb_manual_${slug}_e.pdf`, `mb_manual_${slug}_e_v1.pdf`, `mb_manual_${slug}_e_v2.pdf`,
     ...of(slug, GB_MORE),
-    `mb_manual_${slug}_e_v1.pdf`, `mb_manual_${slug}_e_v2.pdf`,
-    ...of(seriesB, GB_SEEN),
-    ...of(slug, GB_RARE),
-    ...of(slug, GB_LAST),
-    ...of(seriesA, [...GB_MORE, ...GB_RARE]),
     ...(seriesA ? [`mb_manual_${seriesA}_e.pdf`] : []),
-    ...of(seriesB, [...GB_MORE, ...GB_RARE]),
+    ...of(seriesA, GB_MORE),
+    ...of(seriesB, [...GB_SEEN.slice(6), ...GB_MORE]),
   ];
 }
 
