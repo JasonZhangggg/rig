@@ -4,6 +4,7 @@ import { addressProblem, parseSavedIndex, pickSavedManual, savedCopy, savedIndex
 // Names as the Archive's index listed them for MSI's and Gigabyte's manual folders, Dec 17 2026.
 const msiIndex = [
   "https://download-2.msi.com/archive/mnu_exe/mb/B760MMORTAR_WIFI_MAXWIFI.pdf 20240311000000",
+  "https://download-2.msi.com/archive/mnu_exe/mb/MAGB760MMORTARII_MAGB760MMORTARWIFIII_EN.pdf 20250311000000",
   "http://download.msi.com/archive/mnu_exe/mb/MAGX570STOMAHAWKMAXWIFI_TORPEDOMAX.pdf 20230101000000",
   "https://download-2.msi.com/archive/mnu_exe/mb/MAGB850TOMAHAWKMAXWIFI_English.pdf 20250601000000",
   "https://download-2.msi.com/archive/mnu_exe/mb/MAGB850TOMAHAWKMAXWIFI_Chinese.pdf 20250601000000",
@@ -31,15 +32,17 @@ const gigabyteIndex = [
 const pick = (maker: string, text: string, model: string, code?: string) => pickSavedManual(maker, model, code, parseSavedIndex(maker, text))?.original ?? null;
 
 describe("the Internet Archive's index of a maker's manual folder", () => {
-  it("reads only the names that start like the board's: MSI's on both its hosts, Gigabyte's by chipset", () => {
+  it("reads only the names that start like the board's: MSI's with and without its line, Gigabyte's by chipset", () => {
     const msi = savedIndexQueries("MSI", "MAG Z790 TOMAHAWK WIFI").map(decodeURIComponent);
     expect(msi).toHaveLength(2);
     expect(msi[0]).toContain("url=download-2.msi.com/archive/mnu_exe/mb/MAGZ790&matchType=prefix");
-    expect(msi[1]).toContain("url=download.msi.com/archive/mnu_exe/mb/MAGZ790&");
+    // Some files leave the line out: the MAG B760M MORTAR WIFI's is B760MMORTAR_WIFI_MAXWIFI.pdf.
+    expect(msi[1]).toContain("url=download-2.msi.com/archive/mnu_exe/mb/Z790&");
+    expect(decodeURIComponent(savedIndexQueries("MSI", "MSI MAG B760M MORTAR WIFI")[1])).toContain("/mb/B760M&");
     expect(decodeURIComponent(savedIndexQueries("MSI", "MSI PRO B550M-VC WIFI (MS-7C95)")[0])).toContain("/mb/PROB550M&");
-    expect(decodeURIComponent(savedIndexQueries("MSI", "B450 TOMAHAWK")[0])).toContain("/mb/B450&");
+    expect(savedIndexQueries("MSI", "B450 TOMAHAWK").map(decodeURIComponent)).toEqual([expect.stringContaining("/mb/B450&")]);
     // And the code's names, when Rig knows the code.
-    expect(decodeURIComponent(savedIndexQueries("MSI", "Z370-A PRO", "MS-7B48")[2])).toContain("url=download-2.msi.com/archive/mnu_exe/mb/E7B48&");
+    expect(decodeURIComponent(savedIndexQueries("MSI", "Z370-A PRO", "MS-7B48")[1])).toContain("url=download-2.msi.com/archive/mnu_exe/mb/E7B48&");
     const gb = savedIndexQueries("Gigabyte", "B650M DS3H (rev. 1.0)").map(decodeURIComponent);
     expect(gb).toHaveLength(1);
     expect(gb[0]).toContain("url=download.gigabyte.com/FileList/Manual/mb_manual_b650&");

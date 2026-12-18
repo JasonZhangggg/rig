@@ -18,36 +18,37 @@ const slugOf = (model: string) => model.replace(/\s+/g, " ").trim().replace(/^gi
 
 const indexQuery = (prefix: string) => `https://${SAVED_HOST}/cdx/search/cdx?url=${encodeURIComponent(prefix)}&matchType=prefix`
   + `&fl=original,timestamp&filter=statuscode:200&collapse=urlkey&limit=${SAVED_INDEX_LIMIT}`;
-const MSI_HOSTS = ["download-2.msi.com", "download.msi.com"];
+// download.msi.com only redirects to download-2.msi.com, and its index answers held nothing the other's didn't.
+const MSI_FOLDER = "download-2.msi.com/archive/mnu_exe/mb/";
 // Only download.gigabyte.com's FileList: the index's answers for download1.gigabyte.com/Files/ were always empty.
 const gigabyteFolder = (chip: string) => `download.gigabyte.com/FileList/Manual/mb_manual_${chip}`;
 
 /**
- * The start of the names MSI gives a board's manual in its folder: the line and the chipset run together
- * (MAG Z790 TOMAHAWK WIFI is MAGZ790..., PRO B550M-VC WIFI is PROB550M...), or the chipset alone (B450...).
- * The whole folder holds thousands of files, and the index often gives up on it.
+ * The starts of the names MSI gives a board's manual in its folder: the line and the chipset run together
+ * (MAG Z790 TOMAHAWK WIFI is MAGZ790..., PRO B550M-VC WIFI is PROB550M...), and the chipset alone, since some files
+ * leave the line out (the MAG B760M MORTAR WIFI is B760MMORTAR_WIFI_MAXWIFI.pdf). The whole folder holds thousands of
+ * files, and the index often gives up on it.
  */
-function msiStem(model: string): string {
+function msiStems(model: string): string[] {
   const words = model.replace(/\s+/g, " ").trim().replace(/^msi\s+/i, "").replace(/\s*\(\s*MS-[0-9A-Z]{4,5}\s*\)\s*$/i, "").split(" ");
-  const lead = (w: string | undefined) => /^[A-Za-z0-9]*/.exec(w ?? "")![0];
-  const stem = /^(MAG|MPG|MEG|PRO)$/i.test(words[0] ?? "") && words[1] ? words[0] + lead(words[1]) : lead(words[0]);
-  return stem.length >= 4 ? stem.toUpperCase() : "";
+  const lead = (w: string | undefined) => /^[A-Za-z0-9]*/.exec(w ?? "")![0].toUpperCase();
+  const stems = /^(MAG|MPG|MEG|PRO)$/i.test(words[0] ?? "") && words[1] ? [words[0].toUpperCase() + lead(words[1]), lead(words[1])] : [lead(words[0])];
+  return stems.filter((s) => s.length >= 4);
 }
 
 /**
  * The parts of a maker's manual folder whose saved files Rig reads for a board, as the index's own addresses: for MSI
- * the names that start like the board's on both its hosts (and its code's, when Rig knows it), and for Gigabyte the names that start with the board's
+ * the names that start like the board's (and its code's, when Rig knows it), and for Gigabyte the names that start with the board's
  * chipset (mb_manual_b650...), since each folder holds thousands.
  */
 export function savedIndexQueries(maker: string, model: string, code?: string): string[] {
   const id = makerId(maker);
   let prefixes: string[] = [];
   if (id === "msi") {
-    const stem = msiStem(model);
-    if (stem) prefixes = MSI_HOSTS.map((h) => `${h}/archive/mnu_exe/mb/${stem}`);
+    prefixes = msiStems(model).map((stem) => `${MSI_FOLDER}${stem}`);
     // An older board's manual is named for its code (MS-7B48 is E7B48v1.1.pdf).
     const c = code && /^MS-([0-9A-Z]{4,5})$/i.exec(code.trim());
-    if (c) prefixes.push(`${MSI_HOSTS[0]}/archive/mnu_exe/mb/E${c[1].toUpperCase()}`);
+    if (c) prefixes.push(`${MSI_FOLDER}E${c[1].toUpperCase()}`);
   } else if (id === "gigabyte") {
     // The chipset's number alone (x570s and x570 boards share mb_manual_x570), so every board reads one kept answer.
     const chip = /^([a-z]?\d{3,4})[a-z]*$/.exec(slugOf(model).split("-")[0])?.[1];
