@@ -236,7 +236,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     const duty = dutyOf(s, controls.filter((c) => c.hw === s.hw && c.hwName === s.hwName));
     return {
       label: s.hw === "gpu" ? (cardFans.length > 1 ? `Graphics ${cardFans.indexOf(s) + 1}` : "Graphics") : s.name.replace(/^Fan #?/, "Fan "),
-      rpm: Math.round(s.value!), max: Math.max(2000, Math.round(s.max ?? 0)),
+      rpm: Math.round(s.value!), max: Math.max(2000, Math.round(s.max ?? 0)), seen: Math.round(Math.max(s.max ?? 0, s.value!)),
       ...(duty != null ? { duty } : {}), ...(s.hw === "gpu" ? { card: true as const } : {}),
     };
   });
