@@ -165,7 +165,8 @@ export function ratedSpeed(partNumber: string | null | undefined): number | null
   let m: RegExpExecArray | null;
   if ((m = /^F[45]-(\d{4})/.exec(p))) return +m[1]; // G.Skill: F4-3600C16-8GTZNC, F5-6000J3038F16G
   if ((m = /^CM\w+?M\d[A-Z](\d{4})[A-Z]\d{2}/.exec(p))) return +m[1]; // Corsair: CMK32GX5M2B6000C30
-  if ((m = /^(?:KF|HX)(\d{3})C/.exec(p))) return +m[1] * 10; // Kingston Fury and HyperX: KF560C36BBE-16, HX436C17PB3/16
+  // Kingston Fury and HyperX: the generation, then the speed in hundreds (KF560C36BBE-16 is DDR5-6000, HX436C17PB3/16 DDR4-3600).
+  if ((m = /^(?:KF|HX)[345](\d{2})C/.exec(p))) return +m[1] * 100;
   if ((m = /^BL(?:\d+K)?\d+G(\d{2})C/.exec(p))) return +m[1] * 100; // Crucial Ballistix: BL2K16G36C16U4B
   if ((m = /(\d{4})HC\d{2}/.exec(p))) return +m[1]; // TeamGroup: TF3D416G3200HC16F01
   return null;
