@@ -9,7 +9,7 @@
 import {
   MANUAL_MAX_BYTES, MANUAL_MAX_PAGES, MANUAL_PAGE_CHARS, MANUAL_PROBE_BUDGET, addressProblem, asusManualList, asusModelName, downloadRedirect,
   isDownloadAddress, isMsiFileAddress, mainDownloadAddress, makerId, manualAddresses, manualKinds, MSI_LIST_HOST, msiManualFiles, msiManualList, parseSavedIndex, rankMsiFiles, pickSavedManual, probeShare, SAVED_HOST,
-  savedCopy, savedIndexQueries, type DiagramKind, type ManualDiagram, type ManualKind, type ManualPage, type ManualTarget, type SavedFile,
+  savedCopy, savedIndexQueries, savedIndexWarmQueries, SAVED_INDEX_FRESH_DAYS, SAVED_INDEX_REFRESH_DAYS, type DiagramKind, type ManualDiagram, type ManualKind, type ManualPage, type ManualTarget, type SavedFile,
 } from "@rig/core";
 
 import { isZip, pdfInZip } from "./zip";
@@ -577,33 +577,84 @@ async function readText(fetchFn: Fetch, address: string, o: { host: string; acce
 // ----- The Internet Archive's index of a maker's manual folder -----
 
 const SAVED_INDEX_TIMEOUT_MS = 8000;
+/** How long a search waits for an index answer Rig has no copy of yet: the Archive can take half a minute. */
+const SAVED_INDEX_FIRST_TIMEOUT_MS = 35_000;
 /** Requests a search keeps for the Archive's index after the maker's names: two folders, then the maker's host. */
 export const SAVED_INDEX_RESERVE = 4;
 const SAVED_INDEX_MAX_BYTES = 2 * 1024 * 1024;
 
+/** Rig's own copy of the Archive's index answers, one per index request (the saved_index table). */
+export interface SavedIndexCopies {
+  get(query: string): Promise<{ files: SavedFile[]; at: Date } | null>;
+  put(query: string, files: SavedFile[], at: Date): Promise<void>;
+  /** When each kept answer was read, for the hourly job. */
+  ages(): Promise<Map<string, Date>>;
+}
+
+/** One index answer as files, or null when the Archive didn't answer (slow, refused or broken). */
+async function readSavedIndex(fetchFn: Fetch, maker: string, query: string, timeoutMs: number): Promise<SavedFile[] | null> {
+  const text = await readText(fetchFn, query, { host: SAVED_HOST, accept: "text/plain", timeoutMs, maxBytes: SAVED_INDEX_MAX_BYTES }).catch(() => null);
+  return text === null ? null : parseSavedIndex(maker, text);
+}
+
 /**
  * A board's manual by the Internet Archive's index of the maker's manual folder (savedIndexQueries in
- * packages/core/src/archiveIndex.ts), for MSI and Gigabyte names Rig can't work out from the model. Rig reads the
- * index, picks the board's file, and asks the maker's host for it first; when the maker's host has it no more, it gives
- * the Archive's copy of the file, which checkManualAddress opens like the maker's own. If the Archive turns the request
- * away, Rig stops there.
+ * packages/core/src/archiveIndex.ts), for MSI and Gigabyte names Rig can't work out from the model. Rig reads its own
+ * copy of the index when it has a recent one, so a search doesn't wait on the Archive, which can take half a minute;
+ * otherwise it asks the Archive and keeps the answer, and falls back to an older copy when the Archive doesn't answer.
+ * It picks the board's file, and asks the maker's host for it first; when the maker's host has it no more, it gives
+ * the Archive's copy of the file, which checkManualAddress opens like the maker's own.
  */
 export async function probeSavedManual(
-  fetchFn: Fetch, t: Pick<ManualTarget, "maker" | "model" | "kind" | "code">, opts: ProbeOptions & { indexTimeoutMs?: number } = {},
+  fetchFn: Fetch, t: Pick<ManualTarget, "maker" | "model" | "kind" | "code">,
+  opts: ProbeOptions & { indexTimeoutMs?: number; copies?: SavedIndexCopies } = {},
 ): Promise<string | null> {
   if (t.kind !== "motherboard") return null;
   const queries = savedIndexQueries(t.maker, t.model);
   if (!queries.length) return null;
+  const now = opts.now ?? Date.now;
   const budget = budgeted(fetchFn, opts.max ?? probeShare(MANUAL_PROBE_BUDGET));
   const files: SavedFile[] = [];
   for (const q of queries) {
-    if (budget.left() <= 1) break;
-    const text = await readText(budget.fetch, q, { host: SAVED_HOST, accept: "text/plain", timeoutMs: opts.indexTimeoutMs ?? SAVED_INDEX_TIMEOUT_MS, maxBytes: SAVED_INDEX_MAX_BYTES })
-      .catch(() => null);
-    if (text !== null) files.push(...parseSavedIndex(t.maker, text));
+    const kept = (await opts.copies?.get(q).catch(() => null)) ?? null;
+    if (kept && now() - kept.at.getTime() < SAVED_INDEX_FRESH_DAYS * 864e5) { files.push(...kept.files); continue; }
+    const read = budget.left() > 1
+      ? await readSavedIndex(budget.fetch, t.maker, q, opts.indexTimeoutMs ?? (kept ? SAVED_INDEX_TIMEOUT_MS : SAVED_INDEX_FIRST_TIMEOUT_MS))
+      : null;
+    if (read) await opts.copies?.put(q, read, new Date(now())).catch(() => {});
+    files.push(...(read ?? kept?.files ?? []));
   }
   const pick = pickSavedManual(t.maker, t.model, t.code, files);
   if (!pick) return null;
   const live = budget.left() > 0 ? await firstManualThere(fetchFn, t.maker, [pick.original], { ...opts, max: Math.min(budget.left(), 2) }) : null;
   return live ?? savedCopy(pick);
+}
+
+/** Index answers the hourly job reads in one run: a few, one after another, well inside a Worker's request limit. */
+export const SAVED_INDEX_WARM_MAX = 8;
+const SAVED_INDEX_WARM_TIMEOUT_MS = 60_000;
+
+/**
+ * The hourly job: reads again the index answers Rig has no copy of, then the oldest copies past
+ * SAVED_INDEX_REFRESH_DAYS, a few per run, so searches find a recent copy and don't wait on the Archive.
+ * A copy stays when the Archive doesn't answer. Gives how many answers it kept.
+ */
+export async function warmSavedIndex(
+  fetchFn: Fetch, copies: SavedIndexCopies, opts: { now?: () => number; max?: number; timeoutMs?: number } = {},
+): Promise<number> {
+  const now = opts.now ?? Date.now;
+  const ages = await copies.ages();
+  const due = savedIndexWarmQueries()
+    .map((w) => ({ ...w, at: ages.get(w.query)?.getTime() ?? 0 }))
+    .filter((w) => now() - w.at >= SAVED_INDEX_REFRESH_DAYS * 864e5)
+    .sort((a, b) => a.at - b.at)
+    .slice(0, opts.max ?? SAVED_INDEX_WARM_MAX);
+  let kept = 0;
+  for (const w of due) {
+    const read = await readSavedIndex(fetchFn, w.maker, w.query, opts.timeoutMs ?? SAVED_INDEX_WARM_TIMEOUT_MS);
+    if (!read) continue;
+    await copies.put(w.query, read, new Date(now()));
+    kept++;
+  }
+  return kept;
 }

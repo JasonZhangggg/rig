@@ -16,6 +16,11 @@ export const SAVED_INDEX_LIMIT = 5000;
 const slugOf = (model: string) => model.replace(/\s+/g, " ").trim().replace(/^gigabyte\s+/i, "").replace(/\(\s*rev[^)]*\)/gi, " ")
   .toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
+const indexQuery = (prefix: string) => `https://${SAVED_HOST}/cdx/search/cdx?url=${encodeURIComponent(prefix)}&matchType=prefix`
+  + `&fl=original,timestamp&filter=statuscode:200&collapse=urlkey&limit=${SAVED_INDEX_LIMIT}`;
+const MSI_FOLDERS = ["download-2.msi.com/archive/mnu_exe/mb/", "download.msi.com/archive/mnu_exe/mb/"];
+const gigabyteFolders = (chip: string) => [`download.gigabyte.com/FileList/Manual/mb_manual_${chip}`, `download1.gigabyte.com/Files/Manual/mb_manual_${chip}`];
+
 /**
  * The folders whose saved files Rig reads for a board, as the index's own addresses: MSI's manual folder on both its
  * hosts, and for Gigabyte only the names that start with the board's chipset (mb_manual_b650...), since Gigabyte's
@@ -24,15 +29,33 @@ const slugOf = (model: string) => model.replace(/\s+/g, " ").trim().replace(/^gi
 export function savedIndexQueries(maker: string, model: string): string[] {
   const id = makerId(maker);
   let prefixes: string[] = [];
-  if (id === "msi") prefixes = ["download-2.msi.com/archive/mnu_exe/mb/", "download.msi.com/archive/mnu_exe/mb/"];
+  if (id === "msi") prefixes = MSI_FOLDERS;
   else if (id === "gigabyte") {
-    const chip = slugOf(model).split("-")[0];
-    if (/^[a-z]?\d{3,4}[a-z]*$/.test(chip)) {
-      prefixes = [`download.gigabyte.com/FileList/Manual/mb_manual_${chip}`, `download1.gigabyte.com/Files/Manual/mb_manual_${chip}`];
-    }
+    // The chipset's number alone (x570s and x570 boards share mb_manual_x570), so every board reads one kept answer.
+    const chip = /^([a-z]?\d{3,4})[a-z]*$/.exec(slugOf(model).split("-")[0])?.[1];
+    if (chip) prefixes = gigabyteFolders(chip);
   }
-  return prefixes.map((p) => `https://${SAVED_HOST}/cdx/search/cdx?url=${encodeURIComponent(p)}&matchType=prefix`
-    + `&fl=original,timestamp&filter=statuscode:200&collapse=urlkey&limit=${SAVED_INDEX_LIMIT}`);
+  return prefixes.map(indexQuery);
+}
+
+/** Days Rig reads its own copy of an index answer before it asks the Archive again during a search. */
+export const SAVED_INDEX_FRESH_DAYS = 14;
+/** Days after which the hourly job asks the Archive again, so a search finds a fresh copy. */
+export const SAVED_INDEX_REFRESH_DAYS = 7;
+
+/** Gigabyte's board chipsets, so the hourly job keeps a copy of each one's part of the folder before anyone asks. */
+export const GIGABYTE_CHIPSETS = [
+  "a320", "a520", "a620", "b250", "b360", "b365", "b450", "b460", "b550", "b560", "b650", "b660", "b760", "b840", "b850",
+  "h310", "h370", "h410", "h470", "h510", "h570", "h610", "h670", "h770", "h810", "w480", "w680", "w790",
+  "x370", "x399", "x470", "x570", "x670", "x870", "x299", "z370", "z390", "z490", "z590", "z690", "z790", "z890",
+] as const;
+
+/** Every index answer the hourly job keeps a copy of, with the maker whose files it lists. */
+export function savedIndexWarmQueries(): { maker: string; query: string }[] {
+  return [
+    ...MSI_FOLDERS.map((p) => ({ maker: "MSI", query: indexQuery(p) })),
+    ...GIGABYTE_CHIPSETS.flatMap((c) => gigabyteFolders(c).map((p) => ({ maker: "Gigabyte", query: indexQuery(p) }))),
+  ];
 }
 
 /** The index's lines ("original timestamp"), each made https and kept only if it's in the maker's manual folder. */

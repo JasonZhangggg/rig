@@ -6,10 +6,10 @@ import { sql, type Selectable } from "kysely";
 import {
   changeOf, cleanEvents, isActive, makeExport, newRecording, toInfo, toRequest, withPartEdits,
   type Change, type DataExport, type GameRequirements, type StoredChange, type Game, type HistoryPoint, type Identity, type Inventory, type MachineSync, type Manual, type ManualDiagram,
-  type ManualKind, type ManualPage, type PC, type PCEvent, type Recording, type RecordingInfo, type RecordingRequest, type SystemFacts,
+  type ManualKind, type ManualPage, type PC, type SavedFile, type PCEvent, type Recording, type RecordingInfo, type RecordingRequest, type SystemFacts,
 } from "@rig/core";
 import type { PageMatch } from "@rig/ai";
-import type { Found } from "./manuals";
+import type { Found, SavedIndexCopies } from "./manuals";
 import type { DB, RigTables } from "./sql";
 
 const HISTORY_DAYS = 30;
@@ -364,6 +364,29 @@ export class Store {
   /** Forgets a found address that turned out to be gone, so the next lookup searches again. */
   async forgetManualSource(key: string, url: string): Promise<void> {
     await this.db.deleteFrom("manual_sources").where("key", "=", key).where("url", "=", url).execute();
+  }
+
+  /** Rig's copy of one answer of the Archive's index (see probeSavedManual), shared by every account. */
+  async savedIndex(query: string): Promise<{ files: SavedFile[]; at: Date } | null> {
+    const r = await this.db.selectFrom("saved_index").select(["files", "fetched_at"]).where("query", "=", query).executeTakeFirst();
+    return r ? { files: r.files as SavedFile[], at: new Date(r.fetched_at) } : null;
+  }
+
+  async saveSavedIndex(query: string, files: SavedFile[], at: Date): Promise<void> {
+    const values = { files: JSON.stringify(files), fetched_at: at };
+    await this.db.insertInto("saved_index").values({ query, ...values })
+      .onConflict((oc) => oc.column("query").doUpdateSet(values)).execute();
+  }
+
+  /** When each kept answer was read. */
+  async savedIndexAges(): Promise<Map<string, Date>> {
+    const rows = await this.db.selectFrom("saved_index").select(["query", "fetched_at"]).execute();
+    return new Map(rows.map((r) => [r.query, new Date(r.fetched_at)]));
+  }
+
+  /** The kept answers as probeSavedManual and the hourly job use them. */
+  savedIndexCopies(): SavedIndexCopies {
+    return { get: (q) => this.savedIndex(q), put: (q, f, at) => this.saveSavedIndex(q, f, at), ages: () => this.savedIndexAges() };
   }
 
   /** A board model's shared layout record: done, being read, or failed. */

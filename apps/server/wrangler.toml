@@ -35,6 +35,11 @@ localConnectionString = "postgres://rig:rig@localhost:5432/rig"
 binding = "UPDATES"
 bucket_name = "rig-updates"
 
+# The hourly job (src/scheduled.ts): keeps Rig's copy of the Internet Archive's index of MSI's and Gigabyte's
+# manual folders recent, a few answers per run, so a manual search doesn't wait on the Archive.
+[triggers]
+crons = ["17 * * * *"]
+
 [vars]
 # The address people open. Change this to the real one before deploying.
 WEB_ORIGIN = "http://localhost:8787"

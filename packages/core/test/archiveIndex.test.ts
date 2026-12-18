@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressProblem, parseSavedIndex, pickSavedManual, savedCopy, savedIndexQueries, savedOriginal } from "../src";
+import { addressProblem, parseSavedIndex, pickSavedManual, savedCopy, savedIndexQueries, savedIndexWarmQueries, savedOriginal } from "../src";
 
 // Names as the Archive's index listed them for MSI's and Gigabyte's manual folders, Dec 17 2026.
 const msiIndex = [
@@ -31,8 +31,8 @@ describe("the Internet Archive's index of a maker's manual folder", () => {
     expect(msi).toHaveLength(2);
     expect(decodeURIComponent(msi[0])).toContain("url=download-2.msi.com/archive/mnu_exe/mb/&matchType=prefix");
     const gb = savedIndexQueries("Gigabyte", "B650M DS3H (rev. 1.0)").map(decodeURIComponent);
-    expect(gb[0]).toContain("url=download.gigabyte.com/FileList/Manual/mb_manual_b650m&");
-    expect(gb[1]).toContain("url=download1.gigabyte.com/Files/Manual/mb_manual_b650m&");
+    expect(gb[0]).toContain("url=download.gigabyte.com/FileList/Manual/mb_manual_b650&");
+    expect(gb[1]).toContain("url=download1.gigabyte.com/Files/Manual/mb_manual_b650&");
     expect(gb.every((q) => q.startsWith("https://web.archive.org/cdx/search/cdx?"))).toBe(true);
     expect(savedIndexQueries("ASUS", "ROG STRIX B650-A GAMING WIFI")).toEqual([]);
   });
@@ -71,5 +71,16 @@ describe("the Internet Archive's index of a maker's manual folder", () => {
     expect(addressProblem("MSI", copy)).toMatch(/saved copy of a file on download\.gigabyte\.com, which isn't MSI's own site/);
     expect(addressProblem("Gigabyte", "https://web.archive.org/web/20240101000000/https://download.gigabyte.com/a.pdf")).toMatch(/isn't the Internet Archive's copy/);
     expect(addressProblem("Gigabyte", "https://web.archive.org/web/20240101000000id_/https://evil.example/download.gigabyte.com/a.pdf")).toMatch(/isn't Gigabyte's own site/);
+  });
+});
+
+describe("the index answers the hourly job keeps a copy of", () => {
+  it("covers the answers a search for any MSI or Gigabyte board reads, once each", () => {
+    const warm = savedIndexWarmQueries();
+    const queries = warm.map((w) => w.query);
+    expect(new Set(queries).size).toBe(queries.length);
+    for (const [maker, model] of [["MSI", "MAG Z790 TOMAHAWK WIFI"], ["Gigabyte", "B650 GAMING X AX"], ["Gigabyte", "Z890 AORUS ELITE WIFI7"], ["Gigabyte", "X570S AORUS ELITE AX (rev. 1.1)"]]) {
+      for (const q of savedIndexQueries(maker, model)) expect(warm).toContainEqual({ maker, query: q });
+    }
   });
 });

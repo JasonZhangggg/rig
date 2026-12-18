@@ -11,7 +11,7 @@ import type { AppHono, C } from "./app";
 import type { BoardLayoutRow, MachineParts } from "./db";
 import {
   MISS_DAYS, budgeted, checkManualAddress, checkPages, checkTarget, openPdf, pdfStream, probeAsusManual, probeBudget, probeMakerManual, probeMsiList, MSI_LIST_SHARE, probeSavedManual, SAVED_INDEX_RESERVE, sourceKey,
-  trimSnippet, type Budgeted, type Fetch, type Found,
+  trimSnippet, type Budgeted, type Fetch, type Found, type SavedIndexCopies,
 } from "./manuals";
 
 /** A layout read that started this long ago and never finished is tried again. */
@@ -44,17 +44,18 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
   /**
    * A board's manual from its maker's own hosts, by the maker's file names or, for ASUS, its list of the model's
    * manuals, checked like an address the AI found. For MSI and Gigabyte, when no name Rig works out is there, the
-   * Internet Archive's index of the maker's folder gives the real name, on the maker's host or as the Archive's copy.
+   * Internet Archive's index of the maker's folder gives the real name, on the maker's host or as the Archive's copy;
+   * Rig reads its own recent copy of that index (the saved_index table) so a search doesn't wait on the Archive.
    * It asks with what's left of the search's budget, keeping one request for opening what it found and a few for the index.
    */
-  const fromMakerHosts = async (t: ManualTarget, net: Budgeted): Promise<Found | null> => {
+  const fromMakerHosts = async (t: ManualTarget, net: Budgeted, copies: SavedIndexCopies): Promise<Found | null> => {
     const max = net.left() - MANUAL_CHECK_RESERVE;
     if (max <= 0) return null;
     // ASUS and MSI publish a list of each board's manuals; the names Rig works out and the Archive's index come after.
     const url = makerId(t.maker) === "asus" ? await probeAsusManual(net.fetch, t, { max })
       : (await probeMsiList(net.fetch, t, { max: Math.min(max, MSI_LIST_SHARE) }))
         ?? (await probeMakerManual(net.fetch, t, { max: savedIndexQueries(t.maker, t.model).length ? net.left() - MANUAL_CHECK_RESERVE - SAVED_INDEX_RESERVE : net.left() - MANUAL_CHECK_RESERVE }))
-        ?? (await probeSavedManual(net.fetch, t, { max: net.left() - MANUAL_CHECK_RESERVE }));
+        ?? (await probeSavedManual(net.fetch, t, { max: net.left() - MANUAL_CHECK_RESERVE, copies, now: () => d.now().getTime() }));
     if (!url) return null;
     const opened = await checkManualAddress(net.fetch, t.maker, url);
     return typeof opened === "string" ? null : { ...opened, title: "" };
@@ -106,7 +107,7 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
     const probe = async (): Promise<Found | null> => {
       if (!probeable(t) || probed) return null;
       probed = true;
-      const guessed = await fromMakerHosts(t, net);
+      const guessed = await fromMakerHosts(t, net, store.savedIndexCopies());
       if (!guessed) await store.markManualProbed(key, d.now());
       return guessed;
     };
