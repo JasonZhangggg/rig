@@ -61,7 +61,7 @@ describe("the 3D view's cooler and its note", () => {
     const pc = pcWith([fan("CPU Fan", 1100), fan("AIO Pump", 0)]);
     expect(resolveBuild({ cooler: pc.cooler }).cooler).toMatchObject({ kind: "dual-tower", source: "generic" });
     expect(coolerLine(pc)).toBeNull();
-    expect(typicalPartsLine(typicalParts(pc))).toBe("The case, case fans, power supply and cooler are typical ones. Rig can't see them.");
+    expect(typicalPartsLine(typicalParts(pc))).toBe("The case, case fans, power supply, cooler and graphics card are typical ones. Rig can't see them.");
   });
 
   it("draws the person's choice over the guess, either way, with no note on the cooler", () => {

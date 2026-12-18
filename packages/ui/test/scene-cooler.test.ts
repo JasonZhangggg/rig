@@ -99,6 +99,38 @@ describe("the processor's cooler in the 3D PC", () => {
     expect(inside(c.box, c.caseBox)).toBe(true);
   });
 
+  it("keeps a 420 mm radiator inside a case Rig can't see, with its three 140 mm fans", () => {
+    const c = cooler({ ...unknown, cooler: { name: "Arctic Liquid Freezer III 420", liquid: true } });
+    expect(c.fans).toBe(3);
+    expect(inside(c.box, c.caseBox)).toBe(true);
+  });
+
+  it("puts the Fans label on a case fan, not on a radiator that takes the front panel", () => {
+    const view = createScene(host);
+    view.setPC({ ...unknown, cooler: { name: "Corsair H100i", liquid: true } }, sceneTheme);
+    advance(200);
+    const scene = seen.scene as ThreeModule.Scene;
+    scene.updateMatrixWorld(true);
+    const radiatorFans = new THREE.Box3();
+    scene.traverse((o) => {
+      if (o.userData.blades == null) return;
+      let part: string | undefined;
+      o.traverse((c) => { part ??= c.userData.part; });
+      if (part === "cpu") radiatorFans.union(new THREE.Box3().setFromObject(o));
+    });
+    // A label's anchor is an empty point added to the part it names; the Fans one sits on a case fan.
+    const anchors: ThreeModule.Vector3[] = [];
+    scene.traverse((o) => {
+      if (o.type !== "Object3D" || o.children.length || !o.parent) return;
+      let part: string | undefined;
+      o.parent.traverse((c) => { part ??= c.userData.part; });
+      if (part === "fans") anchors.push(o.getWorldPosition(new THREE.Vector3()));
+    });
+    view.dispose();
+    expect(anchors.length).toBeGreaterThan(0);
+    for (const a of anchors) expect(radiatorFans.clone().expandByScalar(0.1).containsPoint(a)).toBe(false);
+  });
+
   it("draws an air cooler, fins and fans on the processor, when nothing says it's liquid", () => {
     const c = cooler(unknown);
     expect(c.fins).toBe(true);
@@ -135,3 +167,20 @@ describe("the processor's cooler in the 3D PC", () => {
   });
 });
 
+
+describe("the parts the 3D PC draws from what Windows says", () => {
+  const gpuMeshes = (pc: PC) => {
+    const view = createScene(host);
+    view.setPC(pc, sceneTheme);
+    advance(200);
+    let n = 0;
+    (seen.scene as ThreeModule.Scene).traverse((o) => { if ((o as ThreeModule.Mesh).isMesh && o.userData.part === "gpu" && o.visible) n++; });
+    view.dispose();
+    return n;
+  };
+
+  it("draws no graphics card when only the processor's own graphics are in", () => {
+    expect(gpuMeshes(atlas)).toBeGreaterThan(0);
+    expect(gpuMeshes({ ...atlas, board: { ...atlas.board!, gpu: undefined } })).toBe(0);
+  });
+});

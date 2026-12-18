@@ -153,6 +153,14 @@ const announce = (key: string, l: BoardLayout | null) => { shown.set(key, l); li
  * Starts the on-screen PC's board layout read as soon as Rig knows the board,
  * signed in, and gives back the layout once there is one.
  */
+/** The PC's board layout once a read has it (useBoardLayout starts the read), so whatever describes the 3D PC matches it. */
+export function useShownLayout(): BoardLayout | null {
+  const pc = useStillPC();
+  const target = manualTargets(pc).find((t) => t.kind === "motherboard");
+  const key = target ? `${pc.id}|${boardKey(target.maker, target.model)}` : "";
+  return useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f); }; }, () => shown.get(key) ?? null, () => null);
+}
+
 export function useBoardLayout(): BoardLayout | null {
   const { client } = useActions();
   const pc = useStillPC();
