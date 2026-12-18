@@ -16,9 +16,11 @@ describe("the 3D view's shape of a PC", () => {
     expect(b.gpu).toMatchObject({ source: "estimated", length: 270 });
   });
 
-  it("uses the one card Rig knows from that maker, and asks when the maker makes several", () => {
-    const msi = resolveBuild({ gpu: { name: "NVIDIA GeForce RTX 4070 SUPER", subsysVendor: "1462" } });
-    expect(msi.gpu).toMatchObject({ source: "catalog", model: "MSI RTX 4070 SUPER Ventus 2X OC", length: 242 });
+  it("draws a card Rig can't name exactly at its chip's typical size, even when it knows one card from that maker", () => {
+    // MSI makes several 4070 SUPER cards (Ventus 2X and 3X, Gaming X Slim), so the one Rig knows may not be this one.
+    const msi = resolveBuild({ gpu: { name: "NVIDIA GeForce RTX 4070 SUPER", subsysVendor: "1462", subsysId: "5130" } });
+    expect(msi.gpu?.source).toBe("estimated");
+    expect(msi.gpu?.model).not.toMatch(/Ventus/i);
     const asus = resolveBuild({ gpu: { name: "NVIDIA GeForce RTX 4070 SUPER", subsysVendor: "1043" } });
     expect(asus.gpu?.source).toBe("estimated");
     const picked = resolveBuild({ gpu: { name: "NVIDIA GeForce RTX 4070 SUPER", subsysVendor: "1043" }, picks: { gpu: "asus-strix-4070s-oc" } });
@@ -26,7 +28,7 @@ describe("the 3D view's shape of a PC", () => {
   });
 
   it("draws the case and cooler the person picked, and counts how much of the PC is real", () => {
-    const b = resolveBuild({ board: tomahawk, memory: { modules: [vengeance("DIMM_A2")] }, gpu: { name: "RTX 4070 SUPER", subsysVendor: "1462" }, picks: { case: "fractal-north", cooler: "noctua-nh-d15" } });
+    const b = resolveBuild({ board: tomahawk, memory: { modules: [vengeance("DIMM_A2")] }, gpu: { name: "RTX 4070 SUPER", subsysVendor: "1462" }, picks: { case: "fractal-north", cooler: "noctua-nh-d15", gpu: "msi-ventus2x-4070s-oc" } });
     expect(b.case).toMatchObject({ model: "Fractal Design North", w: 215, h: 469, d: 447 });
     expect(b.cooler.height).toBe(165);
     expect(b.known).toBe(1);
@@ -71,5 +73,25 @@ describe("where the 3D view draws each drive", () => {
 
   it("puts the main label on the first NVMe drive when Windows' drive isn't known", () => {
     expect(where(placeDrives([sata("ST4000DM004", "hdd"), nvme("990 PRO")], atx))).toEqual(["990 PRO@M2_1*", "ST4000DM004@bay0:3.5"]);
+  });
+});
+
+describe("parts that fit the board they're drawn on", () => {
+  const box = (i: { u: number; v: number; w: number; h: number }) => i;
+  const overlap = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) => a.u < b.u + b.w && b.u < a.u + a.w && a.v < b.v + b.h && b.v < a.v + a.h;
+
+  it("draws two memory slots on a board Windows says has two, the ones four-slot boards fill first", () => {
+    const b = resolveBuild({ board: { manufacturer: "ASRock", product: "A620M-HDV/M.2" }, memory: { slotsTotal: 2, modules: [{}, {}] } }).board;
+    expect(b.items.filter((i) => i.kind === "dimm").map((i) => i.name)).toEqual(["A2", "B2"]);
+    expect(resolveBuild({ board: { manufacturer: "ASRock", product: "B650M Pro RS" }, memory: { slotsTotal: 4, modules: [] } }).board.items.filter((i) => i.kind === "dimm")).toHaveLength(4);
+  });
+
+  it("keeps a typical Mini-ITX board's drives and heatsink clear of its slots", () => {
+    const itx = resolveBuild({ board: { manufacturer: "ASUS", product: "ROG STRIX B650E-I GAMING WIFI" } }).board;
+    const placed = placeDrives([{ model: "990 PRO", media: "nvme", system: true }, { model: "SN850X", media: "nvme" }], itx);
+    const fixed = itx.items.filter((i) => i.kind !== "m2");
+    for (const p of placed) if (p.at.kind === "m2") for (const i of fixed) expect(overlap(p.at.slot, i), `${p.model} on ${i.id}`).toBe(false);
+    const top = itx.items.find((i) => i.id === "vrm-top")!;
+    for (const d of itx.items.filter((i) => i.kind === "dimm")) expect(overlap(top, d)).toBe(false);
   });
 });

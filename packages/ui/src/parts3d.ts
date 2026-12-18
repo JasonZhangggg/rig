@@ -722,6 +722,8 @@ interface TowerSpec {
   towers: number[]; tw: number; fw: number; z0: number; z1: number;
   fin: string; tip: string; saw: boolean; fan: FanLook; fanSize: number; fanW?: number; fanH?: number; fanAt: number[]; fanZ: number;
   pipesPerTower: number;
+  /** How far the memory beside the socket reaches up from the board: the fan over it slides up to clear it, as real dual-tower fans do. */
+  clear?: number;
 }
 
 function finShape(tw: number, fw: number, saw: boolean) {
@@ -770,12 +772,13 @@ function towerCooler(kit: Kit, sp: TowerSpec) {
     const unit = new THREE.Group();
     const f = makeFan(kit, sp.fanSize, 0.25, { ...sp.fan, w: sp.fanW, h: sp.fanH });
     f.rotation.y = Math.PI / 2;
-    f.position.set(fx, 0, sp.fanZ);
+    const fanZ = fx > 0 && sp.clear != null ? Math.max(sp.fanZ, sp.clear + (sp.fanW ?? sp.fanSize) / 2 + 0.01) : sp.fanZ;
+    f.position.set(fx, 0, fanZ);
     unit.add(f);
     const clip = kit.M("#c5c8cc", { metal: 1, rough: 0.3 });
     for (const sz of [-1, 1]) {
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, (sp.fanH ?? sp.fanSize) * 0.8, 8), clip);
-      c.position.set(fx + 0.04, 0, sp.fanZ + sz * ((sp.fanW ?? sp.fanSize) / 2 + 0.012));
+      c.position.set(fx + 0.04, 0, fanZ + sz * ((sp.fanW ?? sp.fanSize) / 2 + 0.012));
       unit.add(c);
     }
     g.add(opensBy(unit, 0, 0, lift));
@@ -925,7 +928,8 @@ function wraith(kit: Kit, h: number) {
 export interface CoolerParts { head: THREE.Group; radiator?: THREE.Group; hoses?: THREE.Vector3[] }
 
 /** The processor cooler in the board frame, centered on the socket at the board's surface. */
-export function makeCooler(kit: Kit, c: CoolerShape, fallbackFan: FanLook): CoolerParts {
+/** clear: how far the memory beside the socket reaches up from the board, when the memory is drawn there. */
+export function makeCooler(kit: Kit, c: CoolerShape, fallbackFan: FanLook, clear?: number): CoolerParts {
   const h = mm(c.height);
   if (c.kind === "aio") {
     const pump = c.look === "lf3" ? lf3Pump(kit) : pumpBlock(kit, c);
@@ -936,21 +940,21 @@ export function makeCooler(kit: Kit, c: CoolerShape, fallbackFan: FanLook): Cool
     return { head: towerCooler(kit, {
       towers: [-0.375, 0.375], tw: 0.5, fw: 1.5, z0: 0.36, z1: h - 0.08, fin: "#cdd1d6", tip: "#d6d8dc", saw: true,
       fan: { blades: 7, blade: "#6a3f2e", frame: "#d3c0a1", hub: "#6a3f2e", pads: "#6a3f2e", sticker: { text: "noctua", bg: "#6a3f2e", color: "#e9d8bb" }, sweep: -0.85, fill: 0.96 },
-      fanSize: 1.4, fanW: 1.4, fanH: 1.5, fanAt: [0, 0.75], fanZ: 0.97, pipesPerTower: 6,
+      fanSize: 1.4, fanW: 1.4, fanH: 1.5, fanAt: [0, 0.75], fanZ: 0.97, pipesPerTower: 6, clear,
     }) };
   }
   if (c.look === "pa120") {
     return { head: towerCooler(kit, {
       towers: [-0.3, 0.3], tw: 0.44, fw: 1.25, z0: 0.34, z1: h - 0.07, fin: c.color, tip: "#d6d8dc", saw: false,
       fan: { blades: 9, blade: "#1a1b1e", frame: c.fanColor ?? "#18191b", hub: "#18191b", sticker: { text: "Thermalright", bg: "#18191b", color: "#cfd2d6" }, sweep: -0.6, fill: 0.82 },
-      fanSize: 1.2, fanAt: [0, 0.645], fanZ: 0.86, pipesPerTower: 6,
+      fanSize: 1.2, fanAt: [0, 0.645], fanZ: 0.86, pipesPerTower: 6, clear,
     }) };
   }
   const dual = c.kind === "dual-tower";
   const fs = mm(c.fanMm);
   return { head: towerCooler(kit, {
     towers: dual ? [-0.3, 0.3] : [0], tw: dual ? 0.44 : 0.5, fw: fs + 0.05, z0: 0.34, z1: h - 0.07, fin: "#c9ccd0", tip: "#d6d8dc", saw: false,
-    fan: fallbackFan, fanSize: fs, fanAt: dual ? [0, 0.645] : [0.38], fanZ: h / 2 + 0.06, pipesPerTower: 4,
+    fan: fallbackFan, fanSize: fs, fanAt: dual ? [0, 0.645] : [0.38], fanZ: h / 2 + 0.06, pipesPerTower: 4, clear,
   }) };
 }
 

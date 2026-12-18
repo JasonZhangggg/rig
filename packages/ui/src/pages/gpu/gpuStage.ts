@@ -39,7 +39,8 @@ export function useGpuPointed() {
 /** The on-screen PC's graphics card: its shape and plugs, and which screen is on which kind of output. */
 export function useCard(): { shape: GpuShape; use: ReturnType<typeof cardUse>; options?: ReturnType<typeof gpuPowerOptions> } | null {
   const { pc } = useApp();
-  const name = pc.parts?.gpu?.name;
+  // Only a graphics card in a slot is drawn: a desktop with just the processor's own graphics has none.
+  const name = pc.board ? pc.board.gpu : pc.parts?.gpu?.name;
   return useMemo(() => {
     if (!name) return null;
     // Windows' subsystem ids name the exact card where Rig knows it; then its outputs and power plugs come with it.

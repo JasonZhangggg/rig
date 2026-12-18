@@ -175,8 +175,13 @@ function m2Art(name: string) {
   });
 }
 
+/** The words on the chipset heatsink: only the line Rig knows the board's heatsink prints, never another maker's. */
+export function chipsetWords(model: string): { name: string; line: string } {
+  return /TOMAHAWK/i.test(model) ? { name: "TOMAHAWK", line: "MAG SERIES" } : { name: "", line: "" };
+}
+
 function chipsetArt(model: string) {
-  const name = /TOMAHAWK/i.test(model) ? "TOMAHAWK" : model.split(" ").slice(-1)[0] ?? "";
+  const { name, line } = chipsetWords(model);
   return canvasTex(`chipset-${model}`, 512, 460, (g, w, h) => {
     g.fillStyle = "#3d4045"; g.fillRect(0, 0, w, h);
     const r = rng(9);
@@ -188,7 +193,7 @@ function chipsetArt(model: string) {
     g.fillStyle = "rgba(232,234,237,0.92)"; g.font = "italic 800 64px Arial, Helvetica, sans-serif"; g.textBaseline = "middle";
     g.fillText(name, 34, h * 0.24);
     g.fillStyle = "rgba(232,234,237,0.5)"; g.font = "700 30px Arial, Helvetica, sans-serif";
-    g.fillText("MAG SERIES", 36, h * 0.38);
+    g.fillText(line, 36, h * 0.38);
   });
 }
 

@@ -624,7 +624,8 @@ export function createScene(
     // which stands behind the front panel or lies under the top panel, wherever the case has room for it.
     spinPart = "cpu";
     const sock = mid(at("socket") ?? { u: 85, v: 52, w: 40, h: 40 });
-    const parts = makeCooler(kit, b.cooler, cs.fan);
+    // The memory stands 0.04 off the board in its slots (below); the cooler's fan over it slides up to clear it.
+    const parts = makeCooler(kit, b.cooler, cs.fan, b.memory.slots.length ? mm(b.memory.height) + 0.04 : undefined);
     const cool = onBoard();
     parts.head.position.copy(sock);
     cool.add(parts.head);
@@ -669,14 +670,16 @@ export function createScene(
       spinPart = "gpu";
       const slot = mid(at("pcie1") ?? { u: 42, v: 156, w: 89, h: 7 });
       const card = makeGpu(kit, b.gpu);
-      card.position.set(-D / 2 + 0.03 - cs.zBack, slot.y + 0.05, 0.02);
+      // The card's edge rests on top of its slot, which stands 11 mm off the board, so it clears the heatsinks under it.
+      const cardZ = 0.1;
+      card.position.set(-D / 2 + 0.03 - cs.zBack, slot.y + 0.05, cardZ);
       gpu = onBoard();
       gpu.add(card);
       const L = mm(b.gpu.length), T = mm(b.gpu.thick), Hc = mm(b.gpu.height);
-      gpuAnchor = [card.position.x + L * 0.62, card.position.y - T * 0.5, Hc + 0.02];
+      gpuAnchor = [card.position.x + L * 0.62, card.position.y - T * 0.5, Hc + cardZ];
       // The glow of a hot graphics card is always there and shown only while it's hot, so heat coming and going doesn't rebuild the PC.
       const heat = halo(th.heatHot, 2.4, 1.2, 0.35);
-      heat.position.set(card.position.x + L / 2, card.position.y - T, Hc / 2);
+      heat.position.set(card.position.x + L / 2, card.position.y - T, cardZ + Hc / 2);
       heat.userData.pulse = true;
       heat.visible = !!pc.parts?.gpu?.warn;
       gpu.add(heat);
