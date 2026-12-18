@@ -84,6 +84,33 @@ describe("the Internet Archive's index of a maker's manual folder", () => {
     expect(pick("Gigabyte", gigabyteIndex, "X570S AORUS ELITE AX (rev. 1.1)")).toMatch(/x570s-aorus-elite-ax_e_1101_n\.pdf$/);
   });
 
+  it("finds the manuals whose covers name boards their file names don't", () => {
+    // Files the PC saw in the index, Dec 18 2026; each manual's cover lists the board it's picked for here.
+    const G = "https://download.gigabyte.com/FileList/Manual/mb_manual_";
+    const index = [
+      `${G}b660-ds3h-series_e_1201.pdf 20230101000000`,
+      `${G}b660m-ds3h-ax-ddr4_e_1301.pdf 20230101000000`,
+      `${G}b660m-ds3h-ax-ddr4_e_1101_n.pdf 20220101000000`,
+      `${G}x670-aorus-elite-ax-v2_1304_e.pdf 20240101000000`,
+      `${G}x670-aorus-elite-ax-v2_1304_sc.pdf 20240101000000`,
+      `${G}z890-a-elite-wf7-series_1004_e.pdf 20250101000000`,
+      `${G}z890-aorus-elite-x-ice_1003_e.pdf 20250101000000`,
+    ].join("\n");
+    // The AX DDR4 manual covers its twin without Wi-Fi; the full-size B660 DS3H series doesn't.
+    expect(pick("Gigabyte", index, "B660M DS3H DDR4")).toMatch(/b660m-ds3h-ax-ddr4_e_1301\.pdf$/);
+    // Shared with the X670 GAMING X AX V2, hence the v2 in its name.
+    expect(pick("Gigabyte", index, "X670 AORUS ELITE AX")).toMatch(/x670-aorus-elite-ax-v2_1304_e\.pdf$/);
+    // a-elite is Gigabyte's short form of aorus-elite.
+    expect(pick("Gigabyte", index, "Z890 AORUS ELITE WIFI7")).toMatch(/z890-a-elite-wf7-series_1004_e\.pdf$/);
+    expect(pick("Gigabyte", index, "Z890 AORUS ELITE WIFI7 ICE")).toMatch(/z890-a-elite-wf7-series_1004_e\.pdf$/);
+    // A board's own file still comes first, and other boards aren't drawn in.
+    expect(pick("Gigabyte", `${index}\n${G}x670-aorus-elite-ax_1101_e.pdf 20230101000000`, "X670 AORUS ELITE AX")).toMatch(/x670-aorus-elite-ax_1101_e\.pdf$/);
+    expect(pick("Gigabyte", index, "B660M DS3H AX DDR4")).toMatch(/b660m-ds3h-ax-ddr4_e_1301\.pdf$/);
+    expect(pick("Gigabyte", index, "B660 DS3H DDR4")).toMatch(/b660-ds3h-series_e_1201\.pdf$/);
+    expect(pick("Gigabyte", index, "Z890 AORUS ELITE X ICE")).toMatch(/z890-aorus-elite-x-ice_1003_e\.pdf$/);
+    expect(pick("Gigabyte", index, "X670 GAMING X AX")).toBeNull();
+  });
+
   it("finds the boards round 11 on a Windows PC saw in the b650 and b450 parts of the index", () => {
     // As the PC read them, Dec 18 2026, with other languages' copies of the same files beside them.
     const index = [

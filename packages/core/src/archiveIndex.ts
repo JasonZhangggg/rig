@@ -119,14 +119,17 @@ function msiScore(file: string, model: string, code?: string): number {
   return forms.some((f) => keys.has(f)) ? 2 : 0;
 }
 
-const gbShort = (s: string) => s.replace(/wifi7/g, "wf7").replace(/wifi/g, "wf").replace(/gaming-x/g, "gx");
+const gbShort = (s: string) => s.replace(/wifi7/g, "wf7").replace(/wifi/g, "wf").replace(/gaming-x/g, "gx").replace(/aorus-elite/g, "a-elite");
 const inSeries = (series: string, slug: string) => slug === series || slug.startsWith(`${series}-`);
 
 /**
- * How well a Gigabyte file fits the board, English only: 4 its own name, 3 the name Gigabyte shortens (wifi7 to wf7),
- * 2 the series it's in (mb_manual_b650m-series_..., mb_manual_b760-gx-series_... for the B760 GAMING X AX),
- * 1 one of the boards a shared file names
- * (mb_manual_h610m-s2h_h_s2_v3_ddr4_1001_e.pdf also covers the H610M H and S2).
+ * How well a Gigabyte file fits the board, English only: 4 its own name, 3 the name Gigabyte shortens (wifi7 to wf7,
+ * aorus-elite to a-elite), 2 the series it's in (mb_manual_b650m-series_..., mb_manual_b760-gx-series_... for the
+ * B760 GAMING X AX, mb_manual_z890-a-elite-wf7-series_... for the Z890 AORUS ELITE WIFI7), 1 one of the boards a
+ * shared file names (mb_manual_h610m-s2h_h_s2_v3_ddr4_1001_e.pdf also covers the H610M H and S2) or the board's
+ * Wi-Fi twin (mb_manual_b660m-ds3h-ax-ddr4_... also covers the B660M DS3H DDR4), and last, 0.5, a V2 board's file,
+ * which may share the manual (mb_manual_x670-aorus-elite-ax-v2_... also covers the X670 AORUS ELITE AX). Each of
+ * these was read on the manual's own cover.
  */
 function gigabyteScore(file: string, model: string): number {
   const m = /^mb_manual_(.+)\.pdf$/i.exec(file);
@@ -145,6 +148,10 @@ function gigabyteScore(file: string, model: string): number {
   for (let i = 0; i < extra.length; i++) {
     if (`${chip}-${extra[i]}` === slug || `${chip}-${extra.slice(i).join("-")}` === slug) return 1;
   }
+  const words = first.split("-");
+  const ax = words.indexOf("ax");
+  if (ax > 0 && !slug.split("-").includes("ax") && [...words.slice(0, ax), ...words.slice(ax + 1)].join("-") === slug) return 1;
+  if (first === `${slug}-v2`) return 0.5;
   return 0;
 }
 
