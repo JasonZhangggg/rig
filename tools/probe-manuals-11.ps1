@@ -4,9 +4,9 @@
 #  2. Gigabyte, for boards the Archive lacks or wouldn't answer for:
 #     a. the Archive's index once more for b650, b450 and b660 (asking once more after 2 s if it turns the read away);
 #     b. Gigabyte's own host, asked by the names its manuals follow (mb_manual_<board>_<revision>_e.pdf), the board's
-#        name as is and shortened the way Gigabyte shortens it (wifi7 to wf7), revisions 1001 to 1301;
-#     c. Gigabyte's China site's support page for the board, one GET each, to see whether it lists the manual.
-#        Stops at the first refusal (403, 429 or a bot check) and asks that host nothing more.
+#        name as is and shortened the way Gigabyte shortens it (wifi7 to wf7), revisions 1001 to 1301.
+#     Gigabyte's main sites aren't asked: www.gigabyte.com turns Rig away, and asking its other domains would be a way
+#     around that. Stops asking any host that refuses (403, 429 or a bot check).
 # One second between requests to the Archive, a quarter second between requests to Gigabyte's download host.
 # Run: powershell -NoProfile -ExecutionPolicy Bypass -File probe-manuals-11.ps1
 $ErrorActionPreference = 'Stop'
@@ -92,18 +92,6 @@ foreach ($b in $boards) {
   }
   '  {0,-24} {1,-6} {2,6} ms, {3,2} requests  {4}' -f $b, $(if ($hit) { 'hit' } else { 'miss' }), $sw.ElapsedMilliseconds, $asked, $hit
   $out += [pscustomobject]@{ part = 'guess'; board = $b; found = $hit; note = "$asked requests, $($sw.ElapsedMilliseconds) ms" }
-}
-
-''
-'2c. Gigabyte''s China site: the board''s support page'
-foreach ($b in $boards) {
-  $page = 'https://www.gigabyte.cn/Motherboard/' + (($b.ToUpperInvariant() -replace '[^A-Z0-9]+', '-').Trim('-')) + '-rev-10/support'
-  $a = Ask $page 'GET' 15000 'text/html'
-  $files = @()
-  if ($a.status -eq 200) { $files = @([regex]::Matches("$($a.body)", '(?i)mb_manual_[a-z0-9_.\-]+?\.pdf') | ForEach-Object { $_.Value.ToLowerInvariant() } | Select-Object -Unique) }
-  '  {0,-24} {1} in {2,6} ms, {3} manual names{4}' -f $b, $a.status, $a.ms, $files.Count, $(if ($files.Count) { ': ' + (($files | Select-Object -First 4) -join ', ') } else { '' })
-  $out += [pscustomobject]@{ part = 'cn-page'; board = $b; found = ($files -join ' '); note = "$($a.status) in $($a.ms) ms, $page" }
-  if ("$($a.status)" -eq 'skip') { break }
 }
 
 $out | Export-Csv (Join-Path $D 'results.csv') -NoTypeInformation -Encoding UTF8
