@@ -180,7 +180,7 @@ export function caughtProblem(rec: Pick<Recording, "samples" | "events" | "inter
       : `The ${name} had been within ${RECORD_HOT_MARGIN}° of its ${limit}°C limit ${event.t - during!.from >= MIN ? `for ${mins(event.t - during!.from)}` : "for under a minute"} and was at ${at}°C when ${what}.`)
     + (checks.every((c) => c.ok) ? "" : ` ${checks.filter((c) => !c.ok).map((c) => c.title).join(". ")}.`)
     : [
-      at != null ? `The ${name} was at ${at}°C${usualAt ? `, inside your normal for ${game},` : ""} when ${what}.` : `Rig has no ${name} reading from just before ${what}.`,
+      at != null ? `The ${name} was at ${at}°C${!usualAt ? "" : at > usualAt.hi ? `, above your normal of ${usualAt.lo} to ${usualAt.hi}°C for ${game},` : at < usualAt.lo ? `, below your normal of ${usualAt.lo} to ${usualAt.hi}°C for ${game},` : `, inside your normal for ${game},`} when ${what}.` : `Rig has no ${name} reading from just before ${what}.`,
       checks.every((c) => c.ok) ? "Nothing else Rig watched was out of the ordinary either." : `${checks.filter((c) => !c.ok).map((c) => c.title).join(". ")}.`,
     ].join(" ");
   const headline = cause === "heat" ? "Heat most likely set it off" : checks.every((c) => c.ok) ? "Nothing in the readings explains it" : "Heat doesn't explain it";

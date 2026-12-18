@@ -45,7 +45,7 @@ export function readBattery(snap: Snapshot | null | undefined): BatteryNow | nul
 /** "3 h 10 min", "45 min": ten-minute steps over an hour, five under it. */
 export function hoursMinutes(minutes: number): string {
   if (minutes < 10) return "under 10 min";
-  if (minutes < 60) return `${Math.round(minutes / 5) * 5} min`;
+  if (Math.round(minutes / 5) * 5 < 60) return `${Math.round(minutes / 5) * 5} min`;
   const m = Math.round(minutes / 10) * 10;
   const h = Math.floor(m / 60), rest = m % 60;
   return rest ? `${h} h ${rest} min` : `${h} h`;

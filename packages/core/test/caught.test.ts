@@ -50,6 +50,12 @@ describe("what a recording caught", () => {
     expect(caught.earlier[0].t).toBeLessThan(rec.startedAt!);
   });
 
+  it("says a reading under the usual range was below it, not inside it", () => {
+    const rec = recOf(run(30, () => ({ gpu: 55 })), [reset(T0 + 20 * MIN)]);
+    const caught = caughtProblem(rec, summarise(rec, limits), { limits, history: usualHistory() })!;
+    expect(caught.summary).toMatch(/^The graphics card was at 55°C, below your normal of \d+ to \d+°C for Cyberpunk 2077, when the graphics driver reset\./);
+  });
+
   it("says heat doesn't explain it when the part stayed inside its usual range", () => {
     const samples = run(30, () => ({ gpu: 81 }));
     const rec = recOf(samples, [reset(T0 + 20 * MIN)]);
