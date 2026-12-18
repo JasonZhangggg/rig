@@ -278,7 +278,9 @@ export function canItRun(f: HardwareFacts, req: GameRequirements): RunAnswer {
     let m = cmp(mNeed), r = cmp(rNeed);
     if (part === "gpu" && f.gpu?.vramGb) {
       // Video memory the page asks for counts on its own: short of it is short, and it settles a card the page doesn't name.
-      const vram = (c: Cmp, need?: number): Cmp => (!need ? c : f.gpu!.vramGb! < need ? false : c ?? true);
+      // Memory settles a card the page doesn't name in a way Rig can place, but not yours when Rig couldn't place it:
+      // a card with enough memory can still be far slower than the one asked for.
+      const vram = (c: Cmp, need?: number): Cmp => (!need ? c : f.gpu!.vramGb! < need ? false : c ?? (yours ? true : null));
       m = vram(m, min?.vramGb);
       r = vram(r, rec?.vramGb);
     }
