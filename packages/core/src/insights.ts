@@ -23,19 +23,24 @@ export interface InsightContext {
   offset: UtcOffset;
   kind: PCKind;
   /** Safe limits in °C, which decide when a session ran hot. */
-  limits: { cpu: number; gpu: number };
+  limits: { cpu: number; gpu: number; cpuGuess?: boolean; gpuGuess?: boolean };
 }
 
 /** A session ran hot when a part came within this many °C of its safe limit. */
 export const HOT_MARGIN = 6;
 
 /** What the context needs from a PC: its kind and its parts' safe limits. A PC fits as it is. */
-export type InsightSubject = Pick<PC, "kind"> & { parts?: { cpu?: { limit?: number }; gpu?: { limit?: number } } };
+export type InsightSubject = Pick<PC, "kind"> & { parts?: { cpu?: { limit?: number; limitGuess?: boolean }; gpu?: { limit?: number; limitGuess?: boolean } } };
 
 export function insightContext(pc: InsightSubject, now = Date.now(), offset = viewerOffset): InsightContext {
   return {
     now, offset, kind: pc.kind,
-    limits: { cpu: pc.parts?.cpu?.limit ?? cpuLimit(""), gpu: pc.parts?.gpu?.limit ?? gpuLimit("") },
+    limits: {
+      cpu: pc.parts?.cpu?.limit ?? cpuLimit(""), gpu: pc.parts?.gpu?.limit ?? gpuLimit(""),
+      // A figure Rig fills in, or one that's only usual for parts like it, is said as that.
+      ...(pc.parts?.cpu?.limit == null || pc.parts.cpu.limitGuess ? { cpuGuess: true } : {}),
+      ...(pc.parts?.gpu?.limit == null || pc.parts.gpu.limitGuess ? { gpuGuess: true } : {}),
+    },
   };
 }
 
