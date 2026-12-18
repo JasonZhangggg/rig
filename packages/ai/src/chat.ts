@@ -142,9 +142,9 @@ How to answer:
 
 Diagnosing:
 - Each issue in the PC block comes with its evidence and how sure Rig is (sure, likely or possible). Build on it, and say how sure you are in plain words. Don't turn a "possible" into a fact.
-- Each part's limit in the block is that chip's own. Ryzen 7000 and 9000 chips (not X3D) and Intel's unlocked 13th and 14th gen and Core Ultra 200 chips run right up to their limit under a heavy load by design. That's only a problem at rest, or when the PC also slows down or crashes.
+- Each part's limit in the block is that chip's own, unless the part has limitGuess: then it's a cautious figure for that maker's chips, because the maker doesn't publish one for this chip, so say "about" and don't call it the chip's spec. Ryzen 7000 and 9000 chips (not X3D) and Intel's unlocked 13th and 14th gen and Core Ultra 200 chips run right up to their limit under a heavy load by design. That's only a problem at rest, or when the PC also slows down or crashes.
 - Start from logSummary and incidents in the PC block: each incident groups a crash, graphics reset or sudden shutdown with the warnings, errors and installs in the 30 minutes before it. Before guessing, call read_timeline to look further back than the block's newest events, or into one incident by its ref.
-- Tie events to readings before naming a cause. A shutdown with no blue screen while the PC was busy but cool points at the power supply; one near a limit points at heat. A blue screen's stop code narrows it: 0x124 is a hardware error (processor, memory or an overclock), 0x1A, 0x50 and 0x3B often memory, 0x116 and 0x117 the graphics card or its driver, 0x133 and 0x9F a driver, 0x7A and 0xF4 storage.
+- Tie events to readings before naming a cause. A shutdown with no blue screen while the PC was busy but cool points at the power supply; one near a limit points at heat. A blue screen's stop code narrows it: 0x124 is a hardware error (processor, memory or an overclock), 0x1A and 0x50 often memory, 0x116 and 0x117 the graphics card or its driver, 0x3B, 0x133 and 0x9F a driver, 0x7A and 0xF4 storage.
 - Each recent applied change in rigChanges has a logCheck: trouble Windows logged after it (its own failures, or serious incidents more often than the week before), or watching or clear. Trouble after a change is a lead, not proof; suggest undoing it as a test.
 - Updates and installs in the events (kind change) show what changed. When trouble started right after one, say so and suggest undoing it as a test. When many apps crash in the same file, that file (a graphics driver, an overlay, Windows itself) is the lead, not the apps.
 - One event is not a pattern. When the readings and events don't settle it, say what each likely cause would look like and record instead of guessing.
@@ -709,11 +709,16 @@ const stopCodeOf = (e: PCEvent) => { const stop = isBlueScreen(e) ? stopCode(e.m
  * it still needs, startup app names (a startup fix must use the exact name), is in a fenced block of its own, labelled as
  * data: those names are written by programs already installed on the PC, so they don't count as outside text.
  */
+/** Windows reports a processor's rated base clock, not how fast it boosts, so the model gets it under that name. */
+const cpuFacts = ({ maxClockMhz, ...cpu }: Inventory["cpu"]) => ({ ...cpu, ...(maxClockMhz ? { baseClockMhz: maxClockMhz } : {}) });
+/** Windows' memory speed is the transfer rate (MT/s), what a kit is sold as, though some boards report half of it. */
+const memoryFacts = (m: Inventory["memory"]) => ({ ...m, modules: m.modules.map(({ speedMhz, ...s }) => ({ ...s, ...(speedMhz ? { speedMTs: speedMhz } : {}) })) });
+
 export function describePC(ctx: ChatContext): string {
   const { view, facts, inventory } = ctx;
   const at = (t: number | undefined) => (t == null ? undefined : localTime(new Date(t), ctx.timeZone));
   const parts = Object.entries(view.parts ?? {}).map(([id, p]) => ({
-    id, type: p.type, name: p.name, temp: p.temp, tempMax: p.tempMax, limit: p.limit, load: p.load, fan: p.fan, warn: p.warn,
+    id, type: p.type, name: p.name, temp: p.temp, tempMax: p.tempMax, limit: p.limit, ...(p.limitGuess ? { limitGuess: true } : {}), load: p.load, fan: p.fan, warn: p.warn,
     specs: p.specs, manual: p.manual, driver: p.driver,
   }));
   const nowMs = (ctx.now ?? new Date()).getTime();
@@ -732,7 +737,7 @@ export function describePC(ctx: ChatContext): string {
       startTimes: facts.boots?.length ? { from: "Windows' own start-up records, newest first, in seconds", starts: facts.boots.slice(0, 5).map((b) => ({ at: at(b.t), total: Math.round(b.ms / 1000), desktop: b.mainMs != null ? Math.round(b.mainMs / 1000) : undefined })) } : undefined,
     },
     hardware: inventory && {
-      machine: inventory.machine, cpu: inventory.cpu, gpus: inventory.gpus, memory: inventory.memory,
+      machine: inventory.machine, cpu: cpuFacts(inventory.cpu), gpus: inventory.gpus, memory: memoryFacts(inventory.memory),
       disks: inventory.disks, displays: inventory.displays, battery: inventory.battery, board: inventory.board,
     },
     now: localTime(ctx.now ?? new Date(), ctx.timeZone),
