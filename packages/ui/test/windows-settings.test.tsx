@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { RECIPES, type Change } from "@rig/core";
 import { DemoClient } from "@rig/core/demo";
+import { computed } from "./cascade";
 
 vi.mock("../src/scene", () => ({
   createScene: (_el: HTMLElement, { onSelect }: { onSelect: (id: string | null) => void }) =>
@@ -62,6 +63,29 @@ describe("Windows settings", () => {
     for (const li of rows) expect(li.querySelectorAll(".ws-state")).toHaveLength(1);
     expect(screen.queryAllByText(/^now$/)).toHaveLength(0);
     for (const li of rows) expect(li.querySelector(".ws-state")!.textContent).not.toMatch(/now|as Windows comes|Set another way/i);
+  });
+
+  // A row with Details used to take a wider button column than one without, which pushed its state left, so the states,
+  // Details and Change sat at different places down the card.
+  it("keeps the state, Details and Change in the same columns on every row, with or without Details", async () => {
+    fast();
+    await show();
+    await waitFor(() => expect(stateOf("File extensions").textContent).toBe("Windows default"));
+    const rows = [...document.querySelectorAll(".ws-cols .rows > li")];
+    const details = (li: Element) => li.querySelector(".row-acts > [aria-expanded]");
+    const withDetails = rows.filter(details);
+    const without = rows.filter((li) => !details(li));
+    expect(withDetails.length).toBeGreaterThan(0);
+    expect(without.length).toBeGreaterThan(0);
+    const track = computed(rows[0], "grid-template-columns");
+    expect(track).not.toMatch(/auto/);
+    for (const li of rows) {
+      expect(computed(li, "grid-template-columns")).toBe(track);
+      const change = li.querySelector(".row-acts > :not([aria-expanded])");
+      if (change) expect(computed(change, "grid-column")).toBe("2");
+    }
+    for (const li of withDetails) expect(computed(details(li)!, "grid-column")).toBe("1");
+    expect(computed(rows[0].querySelector(".row-acts")!, "grid-template-columns")).toBe("5rem 5rem");
   });
 
   it("says a setting changed outside Rig in plain words", async () => {

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { coveredIssues, shownAlerts, shownSummary, type HealthPart, type HistoryPoint, type Issue, type PC, type Stat, spaceText } from "@rig/core";
 import { StageSlot } from "../../components/Stage";
-import { TypicalParts } from "../../components/TypicalParts";
 import { useMarks, useTip, type TipContent } from "../../components/Tip";
 import { Warm, useTween } from "../../components/common";
 import { useAlertKindsOff, useApp, useTemp, useTempText, type Ctx } from "../../state";
@@ -135,7 +134,6 @@ export function ModelWidget({ opts, editing, views }: Pick<WidgetProps, "style" 
           )}
           <a className="f-open" href="#pc" aria-label="Open 3D view"><Expand /><span aria-hidden="true">Open 3D view</span></a>
           {views.heat && <p className="f-heat-key"><i aria-hidden="true" />Green is cool for that part, orange is near where it slows down</p>}
-          <TypicalParts className="f-typical" />
         </div>
         <div className="f-stage">
           <StageSlot id="hero-stage" zoom={false} spin={on(opts, "spin")} interactive={!editing} />

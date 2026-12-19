@@ -6,7 +6,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { HOT_MARGIN, chipDriverPages, formatTemp, manualLines, type Issue, type Part, type TempUnit, spaceText } from "@rig/core";
 import { StageSlot, getStage, useWheelScrollsPage } from "../components/Stage";
-import { TypicalParts } from "../components/TypicalParts";
 import { arrowKeys } from "../components/modal";
 import { useTip } from "../components/Tip";
 import { reducedMotion } from "../appearance";
@@ -490,7 +489,7 @@ function Split({ stage, label, children }: { stage: "board" | "gpu" | "part"; la
           down.current = null;
           if (d && e.button === 0 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) store.pick();
         }}>
-        {stage === "board" ? <BoardView intro={intro} /> : stage === "gpu" ? <GpuView intro={intro} /> : <><StageSlot id="part-stage" /><TypicalParts /></>}
+        {stage === "board" ? <BoardView intro={intro} /> : stage === "gpu" ? <GpuView intro={intro} /> : <StageSlot id="part-stage" />}
         <div className="stage-tools" role="toolbar" aria-label="View">
           <button className="btn ghost sm" type="button" onClick={() => store.reset()}>Reset view</button>
         </div>

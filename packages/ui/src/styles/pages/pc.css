@@ -415,9 +415,6 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 .bios-spots .btn { flex: none; }
 @media (max-width: 560px) { .bios-spots li { flex-direction: column; align-items: flex-start; gap: 8px; } }
 
-/* Which parts the 3D view draws as typical ones (TypicalParts): a quiet line in the view's top left corner. */
-.stage-typical { position: absolute; z-index: 2; top: 12px; left: 14px; max-width: min(340px, calc(100% - 140px)); margin: 0; color: var(--text-3); font: 500 12px/1.35 var(--font); pointer-events: none; }
-
 /* Your parts (PartsEditor.tsx): one tight row per part, its kind in a narrow column, its name in a field, and its few
    links on the right, so the whole PC fits without scrolling on a laptop's screen. */
 .sheet.pe-sheet { width: min(620px, 100%); display: flex; flex-direction: column; overflow: hidden; }

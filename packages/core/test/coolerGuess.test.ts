@@ -1,7 +1,7 @@
 // Rig's guess at a desktop's cooler, liquid or air, from what it already reads: the 3D view draws it until the person
 // picks one under Customize, and the note over the view says what Rig went on.
 import { describe, expect, it } from "vitest";
-import { LocalClient, MemoryStore, boardItemFor, buildPC, coolerLine, guessCooler, resolveBuild, typicalParts, typicalPartsLine, type HelperLink, type HistoryPoint, type Sensor, type Snapshot } from "../src";
+import { LocalClient, MemoryStore, boardItemFor, buildPC, coolerLine, guessCooler, resolveBuild, typicalParts, type HelperLink, type HistoryPoint, type Sensor, type Snapshot } from "../src";
 import { SimulatedLink, fixtures } from "../src/demo";
 
 const fan = (name: string, value: number | null, hw: Sensor["hw"] = "board"): Sensor => ({ id: `/${hw}/fan/${name}`, hw, hwName: "MAG B650 TOMAHAWK WIFI", type: "fan", name, value });
@@ -160,7 +160,7 @@ describe("the 3D view's cooler and its note", () => {
     const pc = pcWith([fan("CPU Fan", 1100), fan("AIO Pump", 0)]);
     expect(resolveBuild({ cooler: pc.cooler }).cooler).toMatchObject({ kind: "dual-tower", source: "generic" });
     expect(coolerLine(pc)).toBeNull();
-    expect(typicalPartsLine(typicalParts(pc))).toBe("The case, case fans, power supply, cooler and graphics card are typical ones. Rig can't see them.");
+    expect(typicalParts(pc)).toContain("cooler");
   });
 
   it("draws the person's choice over the guess, either way, with no note on the cooler", () => {

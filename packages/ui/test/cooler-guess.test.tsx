@@ -62,11 +62,12 @@ const openCooling = async () => {
 };
 
 describe("the cooler Rig guesses", { timeout: 20000 }, () => {
-  it("draws a liquid cooler from a fan that runs like a pump, says so on the Cooling page, and the person's Air wins in both", async () => {
+  it("draws a liquid cooler from a fan that runs like a pump, says so on the Cooling page only, and the person's Air wins in both", async () => {
     const client = new Steady();
     const stage = await openPC(client);
     await vi.waitFor(() => expect(drawn()).toMatchObject({ kind: "aio", source: "estimated" }));
-    expect(within(stage).getByText(/The cooler is drawn as liquid cooled because a fan input runs fast and steady like a pump \(Fan #1\)\./)).toBeTruthy();
+    // The Cooling page says why; the 3D view carries no note.
+    expect(within(stage).queryByText(/is drawn as liquid cooled/)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Customize" }));
     const cooler = within(screen.getByRole("dialog", { name: "Customize" })).getByRole("group", { name: "Cooler" });
