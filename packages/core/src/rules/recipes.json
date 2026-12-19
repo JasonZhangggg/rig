@@ -466,10 +466,10 @@
       "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation", "name": "RealTimeIsUniversal", "type": "qword", "value": {"utc": 1, "local": 0}}]
     },
     {
-      "id": "hibernation", "group": "power", "windows": "on", "title": "Hibernation", "when": "hibernation and its file (hiberfil.sys), which is about as big as the memory. Off frees that disk space and turns off fast startup",
+      "id": "hibernation", "group": "power", "windows": "on", "title": "Hibernation", "when": "hibernation and its file (hiberfil.sys), which is usually about 40% of the memory or less (read its size before saying how much it frees). Off frees that disk space and turns off fast startup",
       "fits": {"kind": "desktop"}, "caution": "Turns off fast startup too, and Windows can't hibernate. It frees disk space, not memory, so it doesn't speed anything up.",
       "params": {"state": {"values": ["on", "off"]}},
-      "does": {"on": "Turns hibernation back on, with the file it needs and fast startup.", "off": "Turns off hibernation, so Windows deletes its file and frees about as much disk space as there is memory."},
+      "does": {"on": "Turns hibernation back on, with the file it needs and fast startup.", "off": "Turns off hibernation, so Windows deletes its file (hiberfil.sys) and frees the space it took."},
       "takesEffect": "restart",
       "registry": [{"key": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power", "name": "HibernateEnabled", "type": "dword", "value": {"on": 1, "off": 0}}]
     },

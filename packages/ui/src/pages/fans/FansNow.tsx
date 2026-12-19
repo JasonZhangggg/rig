@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { fanCurve, fansNow, ignoresDuty, type FanCurve } from "@rig/core";
+import { coolerLine, fanCurve, fansNow, ignoresDuty, type FanCurve } from "@rig/core";
 import { useApp, useHistory, useTemp } from "../../state";
 import { useBoardShape } from "../board/boardStage";
 
@@ -20,8 +20,11 @@ export function FansNow() {
   const curve = useMemo(() => (history ? fanCurve(history) : undefined), [history]);
   if (!fans.length) return null;
   const unnamed = headers.length > 0 && fans.some((f) => !f.card && !f.header);
+  // The fan Rig's cooler guess took for the pump (guessCooler), while the 3D view draws that guess: said as the view has it.
+  const pumpName = coolerLine(pc) ? pc.cooler?.pump : undefined;
+  const pump = pumpName ? fans.find((f) => !f.card && f.name === pumpName) : undefined;
   // A fan running fast while set low isn't following the board: a pump, or a header that gives it full power.
-  const fixed = fans.filter((f) => !f.card && ignoresDuty(f, pc.kind === "laptop" ? "laptop" : "tower"));
+  const fixed = fans.filter((f) => f !== pump && !f.card && ignoresDuty(f, pc.kind === "laptop" ? "laptop" : "tower"));
   return (
     <section className="fan-now" aria-label="Fans now">
       <ul className="bu-items fan-list" aria-label="Fans">
@@ -32,9 +35,10 @@ export function FansNow() {
           </li>
         ))}
       </ul>
-      {(unnamed || fixed.length > 0 || fans.some((f) => f.card)) && (
+      {(unnamed || pump || fixed.length > 0 || fans.some((f) => f.card)) && (
         <p className="bu-note">
           {unnamed && "The board doesn't say which header each fan is on. "}
+          {pump && `${pump.label} looks like a liquid cooler's pump, so the 3D view draws a liquid cooler. `}
           {fixed.length > 0 && `${fixed.map((f) => f.label).join(" and ")} ${fixed.length === 1 ? "runs" : "run"} fast while set low, so ${fixed.length === 1 ? "it may be a pump or a fan" : "they may be pumps or fans"} on a header that runs at one speed. `}
           {fans.some((f) => f.card) && "The graphics card runs its own fans from its own heat."}
         </p>

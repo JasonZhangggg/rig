@@ -61,6 +61,13 @@ describe("measuring a change", () => {
     expect(m.text).toBe("Since this change, the PC uses about 6% less of its memory when it's quiet and Windows takes about 11 seconds less to reach the desktop.");
   });
 
+  it("says to start, not to reach the desktop, when it compared whole starts", () => {
+    const whole = (t: number, ms: number): BootTime => ({ t, ms });
+    const boots = [whole(at - 3 * D, 60_000), whole(at - D, 62_000), whole(at + H, 50_000), whole(at + D, 51_000)];
+    const m = measureChange(c, [...before, ...windows(at + 2 * H, 10, 49, 8.5)], boots, at + 2 * D);
+    expect(m.text).toBe("Since this change, the PC uses about 6% less of its memory when it's quiet and Windows takes about 11 seconds less to start.");
+  });
+
   it("says laptop on a laptop", () => {
     const boots = [boot(at - 3 * D, 40_000), boot(at - D, 42_000), boot(at + H, 30_000), boot(at + D, 31_000)];
     const m = measureChange(c, [...before, ...windows(at + 2 * H, 10, 49, 8.5)], boots, at + 2 * D, "laptop");

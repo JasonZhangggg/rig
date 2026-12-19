@@ -258,7 +258,18 @@ export class CloudClient implements RigClient {
     const known = await ask({ target });
     if (!known.lookup) return known.manual;
     const found = await lookUp(this.opts.ai, (ai) => ai.findManual(target));
-    return (await ask({ target, found })).manual;
+    const reply = await ask({ target, found });
+    // Rig's AI found an address the server couldn't use: that's worth saying, not "no manual".
+    if (!reply.manual && reply.problem) throw new Error(`Rig found an address, but couldn't use it: ${reply.problem}`);
+    return reply.manual;
+  }
+
+  /** A manual at an address the person pasted, kept once the server has checked it's the maker's own PDF. */
+  async addManualLink(id: string, target: ManualTarget, url: string): Promise<Manual> {
+    const body: FindManualRequest = { target, found: { url, title: "" }, given: true };
+    const reply = await this.req<FindManualReply>(paths.manualFind(id), { method: "POST", body: JSON.stringify(body) });
+    if (!reply.manual) throw new Error(reply.problem ?? "Rig couldn't use that address.");
+    return reply.manual;
   }
 
   addManualFile(id: string, target: ManualTarget, file: { name: string; bytes: number }) {

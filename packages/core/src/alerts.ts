@@ -173,7 +173,7 @@ const driveFull: AlertRule = {
   }),
 };
 
-/** A drive is nearly worn out below WEAR_LOW of its life left, as the drive itself reports it, and critical below WEAR_CRITICAL. The PC's findings use the same lines. */
+/** A drive is wearing out below WEAR_LOW of its life left, as the drive itself reports it, and critical below WEAR_CRITICAL. The PC's findings use the same lines. */
 export { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
 
 const driveWearing: AlertRule = {
@@ -187,7 +187,7 @@ const driveWearing: AlertRule = {
     if (h == null || h >= (holding.has(id) ? WEAR_LOW + 2 : WEAR_LOW)) return [];
     return [{
       id, part: "ssd", severity: h < WEAR_CRITICAL ? "bad" : "warn",
-      title: `${driveName(d)} is nearly worn out`,
+      title: h < WEAR_CRITICAL ? `${driveName(d)} is nearly worn out` : `${driveName(d)} is wearing out`,
       detail: `It reports ${h}% of its life left. Back up anything important now and plan to replace it.`,
       ask: `My ${driveName(d)} reports ${h}% of its life left. How soon should I replace it?`,
       covers: [`disk-${diskKey(inv.disks, d)}`],

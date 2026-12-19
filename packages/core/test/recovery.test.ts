@@ -81,6 +81,9 @@ describe("backups and recovery", () => {
   it("says what a dead drive would cost with no backup, or with File History", () => {
     expect(row(sec(recovery(), { oneDrive: [] }), "drive")).toMatchObject({ state: "none", why: "Windows, apps and games can be put back, but nothing Rig saw keeps a copy of your files, so they'd be gone." });
     expect(row(sec(recovery(), { fileHistoryAt: now - 2 * DAY, oneDrive: [] }), "drive").why).toMatch(/File History copied your files 2 days ago, so you'd lose only what changed since\./);
+    // A copy from late last night is yesterday's, by the calendar, even under 24 hours ago.
+    const lateLastNight = new Date(now).setHours(0, 0, 0, 0) - 30 * 60_000;
+    expect(row(sec(recovery(), { fileHistoryAt: lateLastNight, oneDrive: [] }), "drive").why).toMatch(/File History copied your files yesterday/);
     // Before the folder scan, what's used on each drive.
     const unscanned = drives.map((d) => ({ ...d, fills: [] }));
     expect(row(sec(), "drive", unscanned).line).toBe("612 GB used on C: and 164 GB on D:");

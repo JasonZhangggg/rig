@@ -346,8 +346,12 @@ describe("your own Claude Code", () => {
     expect(await ai.findRequirements("forza horizon 5")).toMatchObject({ url: STEAM, requirements: { game: "Forza Horizon 5", minimum } });
     expect(fake.runs.map((r) => [r.builtIn, !!r.schema, !!r.rigTools])).toEqual([[["WebSearch", "WebFetch"], true, false], [["WebSearch", "WebFetch"], true, false]]);
 
+    // An address off the maker's site still goes to Rig's server, which refuses it without keeping the model as one with
+    // no manual: a found false here would stop every PC looking for a week.
     const off = claudeCode(() => result({ structured_output: { found: true, url: "https://manualslib.example.com/asus.pdf" } }));
-    expect(await (await claudeCodeAi(off)).ai.findManual(board)).toBeNull();
+    expect(await (await claudeCodeAi(off)).ai.findManual(board)).toMatchObject({ url: "https://manualslib.example.com/asus.pdf" });
+    const none = claudeCode(() => result({ structured_output: { found: false } }));
+    expect(await (await claudeCodeAi(none)).ai.findManual(board)).toBeNull();
   });
 });
 

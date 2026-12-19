@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import type { FoundCommand, Touch } from "@rig/core";
+import { readShown, type FoundCommand, type Touch } from "@rig/core";
 import { clip, commandSays, lines, saidText, touchKind, touchName, touchShort, touchWhere, value } from "./words";
 
 /** A labelled block on a change card. The label says whose words or reading it is. */
@@ -55,7 +55,10 @@ export function Pre({ text, labelledBy, className = "" }: { text: string; labell
 /** What a script printed, under a label that says which script and where. */
 export function Printed({ label, text }: { label: string; text: string }) {
   const id = useId();
-  return <Fact label={label} id={id}><Pre text={text.trim() || "Nothing was printed."} labelledBy={id} /></Fact>;
+  // A value, key or service that isn't there says so quietly, never with PowerShell's error.
+  const shown = readShown(text);
+  if (shown.absent) return <Fact label={label} id={id}><p className="cc-quiet">Not there</p></Fact>;
+  return <Fact label={label} id={id}><Pre text={shown.text.trim() || "Nothing was printed."} labelledBy={id} /></Fact>;
 }
 
 /** What the read script printed before and after, side by side. */

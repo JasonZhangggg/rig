@@ -196,7 +196,7 @@ export function sleepWhen(s: Pick<SleepView, "from">, now: number): string {
     // The evening it began, so a sleep that started after midnight still belongs to the night before.
     const evening = dayStart(h < 5 ? s.from - 6 * HOUR : s.from);
     const days = Math.round((dayStart(now) - evening) / (24 * HOUR));
-    return days <= 1 ? "Last night" : `${weekday(evening)} night`;
+    return days === 0 ? "This evening" : days === 1 ? "Last night" : `${weekday(evening)} night`;
   }
   return `${dayStart(s.from) === dayStart(now) ? "Today" : weekday(s.from)} ${clock(s.from)}`;
 }

@@ -28,6 +28,16 @@ async function show(client = new DemoClient(), pc = "demo-atlas") {
 }
 const group = (name: string) => within(screen.getByRole("region", { name: new RegExp(`^${name}`) }));
 const rowOf = (title: string) => within(screen.getByText(title, { selector: ".row-title span" }).closest("li")!);
+const dialog = (name: string) => within(screen.getByRole("dialog", { name }));
+const stateOf = (title: string) => screen.getByText(title, { selector: ".row-title span" }).closest("li")!.querySelector(".ws-state")!;
+const PS_MISSING = [
+  "Get-ItemPropertyValue : Property HideFileExt does not exist at path",
+  "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced.",
+  "At line:1 char:1",
+  "+ Get-ItemPropertyValue -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\Cu ...",
+  "    + CategoryInfo          : InvalidArgument: (HideFileExt:String) [Get-ItemPropertyValue], PSArgumentException",
+  "    + FullyQualifiedErrorId : System.Management.Automation.PSArgumentException,Microsoft.PowerShell.Commands.GetItemPropertyValueCommand",
+].join("\r\n");
 
 describe("Windows settings", () => {
   it("sits under Fix problems in the sidebar and opens from it", async () => {
@@ -38,25 +48,79 @@ describe("Windows settings", () => {
     expect(within(fix as HTMLElement).getByRole("link", { name: /^Windows settings/ }).getAttribute("href")).toBe("#windows");
   });
 
-  it("lists the settings by group and shows what each is now", async () => {
+  it("lists the settings by group, each with a plain state in one column and no 'now'", async () => {
     fast();
     await show();
     expect(group("Privacy and ads").getByText("Windows Copilot")).toBeTruthy();
     expect(group("File Explorer").getByText("File extensions")).toBeTruthy();
-    await waitFor(() => expect(rowOf("File extensions").getByText("As Windows comes")).toBeTruthy());
-    expect(rowOf("Hibernation").getByText("On, as Windows comes")).toBeTruthy();
-    expect(rowOf("SysMain (Superfetch)").getByText("On")).toBeTruthy();
+    await waitFor(() => expect(stateOf("File extensions").textContent).toBe("Windows default"));
+    expect(stateOf("Hibernation").textContent).toBe("Windows default");
+    expect(stateOf("SysMain (Superfetch)").textContent).toBe("On");
+    // Every row has its state in the same column, and none of them repeats "now" or the old "as Windows comes".
+    const rows = [...document.querySelectorAll(".ws-page section:not([aria-labelledby='ws-sets']):not([aria-labelledby='ws-clean']) .rows > li")];
+    expect(rows.length).toBeGreaterThan(20);
+    for (const li of rows) expect(li.querySelectorAll(".ws-state")).toHaveLength(1);
+    expect(screen.queryAllByText(/^now$/)).toHaveLength(0);
+    for (const li of rows) expect(li.querySelector(".ws-state")!.textContent).not.toMatch(/now|as Windows comes|Set another way/i);
   });
 
-  it("changes nothing until the card is approved, then shows the new value", async () => {
+  it("says a setting changed outside Rig in plain words", async () => {
+    fast();
+    const client = new DemoClient();
+    const full = await client.readSettings("demo-atlas");
+    Object.assign(client, { readSettings: async () => new Map([...full, ["fileExtensions", ["7"]]]) });
+    await show(client);
+    await waitFor(() => expect(stateOf("File extensions").textContent).toBe("Set outside Rig"));
+  });
+
+  it("opens a change in its own dialog: what it does, the risk and the undo first, the technical part closed", async () => {
+    fast();
+    await show();
+    const opener = rowOf("File extensions").getByRole("button", { name: "Change: File extensions" });
+    fireEvent.click(opener);
+    expect(screen.queryByRole("group", { name: /Change File extensions/ })).toBeNull();
+    const box = dialog("File extensions");
+    expect(box.getByText("Now: Windows default.")).toBeTruthy();
+    expect((box.getByRole("radio", { name: /^Show/ }) as HTMLInputElement).checked).toBe(true);
+    const card = box.getByRole("region", { name: "File extensions" });
+    await within(card).findByRole("button", { name: "Apply" });
+    const labels = [...card.querySelectorAll(".cc-sum dt")].map((d) => d.textContent);
+    expect(labels).toEqual(["What it does", "Risk", "Undo"]);
+    expect(within(card).getByText(/^Shows file extensions/)).toBeTruthy();
+    expect(within(card).getByText("Yes. Rig saves how it was first, and Undo puts it back.")).toBeTruthy();
+    const tech = within(card).getByText("Technical details").closest("details")!;
+    expect(tech.open).toBe(false);
+    // The summary comes before the technical part, and the paths and scripts are only inside it.
+    expect(card.querySelector(".cc-sum")!.compareDocumentPosition(tech) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const path of within(card).getAllByText(/HKCU|HideFileExt|Set-ItemProperty/)) expect(tech.contains(path)).toBe(true);
+    expect(card.querySelector(".cc-pre:not(details .cc-pre)")).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("says Not there for a value that isn't set, never PowerShell's error", async () => {
+    fast();
+    const client = new DemoClient();
+    const preview = client.previewStep.bind(client);
+    Object.assign(client, { previewStep: async (...a: Parameters<DemoClient["previewStep"]>) => ({ ...(await preview(...a)), read: PS_MISSING }) });
+    await show(client);
+    fireEvent.click(rowOf("File extensions").getByRole("button", { name: "Change: File extensions" }));
+    const box = dialog("File extensions");
+    await box.findByRole("button", { name: "Apply" });
+    expect(box.getByText("Not there")).toBeTruthy();
+    expect(box.queryByText(/does not exist|CategoryInfo|PSArgumentException/)).toBeNull();
+  });
+
+  it("changes nothing until the change is approved in its dialog, then shows the new value, and undoes it there too", async () => {
     fast();
     const client = await show();
     const applied = vi.spyOn(client, "applyStep");
     const before = changesOf(client).length;
     fireEvent.click(rowOf("File extensions").getByRole("button", { name: "Change: File extensions" }));
-    const change = within(screen.getByRole("group", { name: "Change File extensions" }));
-    fireEvent.click(change.getByRole("radio", { name: /^Show/ }));
-    const cardEl = within(change.getByRole("region", { name: "File extensions" }));
+    const box = dialog("File extensions");
+    fireEvent.click(box.getByRole("radio", { name: /^Show/ }));
+    const cardEl = within(box.getByRole("region", { name: "File extensions" }));
     const apply = await cardEl.findByRole("button", { name: "Apply" }) as HTMLButtonElement;
     await waitFor(() => expect(apply.disabled).toBe(false));
     expect(applied).not.toHaveBeenCalled();
@@ -64,7 +128,11 @@ describe("Windows settings", () => {
     fireEvent.click(apply);
     await waitFor(() => expect(changesOf(client)).toHaveLength(before + 1));
     expect(changesOf(client)[0].why).toBe("You chose this on the Windows settings page.");
-    await waitFor(() => expect(rowOf("File extensions").getByText("Show")).toBeTruthy());
+    await waitFor(() => expect(stateOf("File extensions").textContent).toBe("Show"));
+    const undo = await dialog("File extensions").findByRole("button", { name: "Undo" });
+    fireEvent.click(undo);
+    await waitFor(() => expect(changesOf(client)[0].status).toBe("undone"));
+    await waitFor(() => expect(stateOf("File extensions").textContent).toBe("Windows default"));
   });
 
   it("says what a change costs before it, and keeps a change that doesn't suit this laptop out of reach", async () => {
@@ -73,7 +141,7 @@ describe("Windows settings", () => {
     const hib = rowOf("Hibernation");
     expect(hib.getByText("Not for laptops")).toBeTruthy();
     fireEvent.click(hib.getByRole("button", { name: "Change: Hibernation" }));
-    const change = within(screen.getByRole("group", { name: "Change Hibernation" }));
+    const change = dialog("Hibernation");
     expect((change.getByRole("radio", { name: /^Off/ }) as HTMLInputElement).disabled).toBe(true);
     expect(change.getByText(/Not for laptops\./)).toBeTruthy();
     expect(rowOf("Update timing").getByText("Read first")).toBeTruthy();
@@ -104,11 +172,11 @@ describe("Windows settings", () => {
     const privacyOnly = new Map([...full].filter(([id]) => RECIPES.find((r) => r.id === id)?.group === "privacy"));
     Object.assign(client, { readSettings: (_id: string, onPart?: (r: typeof full) => void) => { onPart?.(privacyOnly); return new Promise(() => {}); } });
     await show(client);
-    await waitFor(() => expect(rowOf("Windows Copilot").getByText("now")).toBeTruthy());
+    await waitFor(() => expect(stateOf("Windows Copilot").textContent).not.toMatch(/Reading|Not read/));
     const waiting = rowOf("File extensions");
     expect(waiting.queryByText("Reading…")).toBeNull();
-    expect(waiting.queryByText("now")).toBeNull();
     expect(waiting.getByText("Reading").className).toBe("sr-only");
+    expect(screen.queryAllByText(/^now$/)).toHaveLength(0);
   });
 
   it("says Not read quietly, with one line about it, for settings a finished read couldn't get", async () => {
@@ -119,9 +187,8 @@ describe("Windows settings", () => {
     Object.assign(client, { readSettings: async () => privacyOnly });
     await show(client);
     await waitFor(() => expect(rowOf("File extensions").getByText("Not read")).toBeTruthy());
-    expect(rowOf("File extensions").queryByText("now")).toBeNull();
     expect(screen.getByText(/couldn't read some of these just now/)).toBeTruthy();
-    expect(rowOf("Windows Copilot").getByText("now")).toBeTruthy();
+    expect(stateOf("Windows Copilot").textContent).not.toBe("Not read");
   });
 
   it("lists the Store apps that come with Windows, offers Remove only for one that's installed, and removes it only once approved", async () => {
@@ -134,10 +201,11 @@ describe("Windows settings", () => {
     expect(rowOf("Microsoft Copilot").queryByRole("button", { name: /Remove/ })).toBeNull();
     const before = changesOf(client).length;
     fireEvent.click(rowOf("Microsoft Clipchamp").getByRole("button", { name: "Remove: Microsoft Clipchamp" }));
-    const remove = within(screen.getByRole("group", { name: "Remove Microsoft Clipchamp" }));
+    const remove = dialog("Remove Microsoft Clipchamp");
     expect(await remove.findByText(/Undo tries: it installs a fresh copy from the Store/)).toBeTruthy();
-    expect(remove.getByText("(Rig's own words)")).toBeTruthy();
+    expect(remove.getByText("What it does")).toBeTruthy();
     expect(remove.queryByText("Claude says")).toBeNull();
+    expect(remove.getByText("Technical details").closest("details")!.open).toBe(false);
     expect(remove.getByRole("region", { name: "Remove Microsoft Clipchamp" })).toBeTruthy();
     const typeIt = await remove.findByLabelText(/to turn on Apply/);
     const word = remove.getByText(/to turn on Apply/).querySelector("b")!.textContent!;
@@ -162,7 +230,7 @@ describe("Windows settings", () => {
     expect(clean.getByText(/haven't changed since before yesterday/)).toBeTruthy();
     const before = changesOf(client).length;
     fireEvent.click(row.getByRole("button", { name: "Review: Your temp files" }));
-    const card = within(screen.getByRole("group", { name: "Clear your temp files" }));
+    const card = dialog("Clear your temp files");
     expect(await card.findByText(/2\.31 GB in 4,812 files from before/)).toBeTruthy();
     expect(card.getByText("This deletes files, and Rig can't bring them back.")).toBeTruthy();
     expect(card.getByText("No. Deleted files can't come back.")).toBeTruthy();
@@ -197,14 +265,15 @@ describe("Windows settings", () => {
     expect(count).toBeGreaterThan(1);
     const before = changesOf(client).length;
     fireEvent.click(usual.getByRole("button", { name: "Review: The usual changes" }));
-    const cards = within(screen.getByRole("group", { name: "The usual changes" }));
+    const cards = within(dialog("The usual changes").getByRole("group", { name: "The usual changes" }));
     expect(cards.getAllByText(new RegExp(`^1 of ${count}$`)).length).toBe(1);
     expect(changesOf(client)).toHaveLength(before);
-    const apply = (await cards.findAllByRole("button", { name: "Apply" }))[0] as HTMLButtonElement;
+    const apply = (await cards.findAllByRole("button", { name: /^(Apply|Turn on|Turn off)$/ }))[0] as HTMLButtonElement;
     await waitFor(() => expect(apply.disabled).toBe(false));
     fireEvent.click(apply);
     await waitFor(() => expect(changesOf(client)).toHaveLength(before + 1));
     expect(changesOf(client)[0].why).toBe("You chose “The usual changes” on the Windows settings page.");
+    fireEvent.click(dialog("The usual changes").getByRole("button", { name: "Close" }));
     const undo = await usual.findByRole("button", { name: "Undo The usual changes" });
     fireEvent.click(undo);
     await waitFor(() => expect(changesOf(client)[0].status).toBe("undone"));
@@ -214,7 +283,7 @@ describe("Windows settings", () => {
     fast();
     const client = await show();
     fireEvent.click(rowOf("File extensions").getByRole("button", { name: "Change: File extensions" }));
-    const change = within(screen.getByRole("group", { name: "Change File extensions" }));
+    const change = dialog("File extensions");
     fireEvent.click(change.getByRole("radio", { name: /^Show/ }));
     const apply = await within(change.getByRole("region", { name: "File extensions" })).findByRole("button", { name: "Apply" }) as HTMLButtonElement;
     await waitFor(() => expect(apply.disabled).toBe(false));
@@ -227,7 +296,7 @@ describe("Windows settings", () => {
     const row = within(copy.closest("li")!);
     await waitFor(() => expect(row.getByText(/still to change: .*File extensions/)).toBeTruthy());
     fireEvent.click(row.getByRole("button", { name: `Review: Your settings from ${name}` }));
-    const cards = within(screen.getByRole("group", { name: `Your settings from ${name}` }));
+    const cards = dialog(`Your settings from ${name}`);
     expect(await cards.findByText(/Shows file extensions/)).toBeTruthy();
     expect(changesOf(client, "demo-pebble").some((c) => c.why.includes("Your settings from"))).toBe(false);
   }, 15000);

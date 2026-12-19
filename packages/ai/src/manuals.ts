@@ -68,7 +68,12 @@ const clip = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s
 export function manualQuestion(t: ManualTarget): string {
   const label = manualKinds.find((k) => k.kind === t.kind)?.label ?? t.kind;
   const domains = makerDomains(t.maker);
-  return `Part: ${label}\nMaker: ${t.maker}\nModel: ${t.model}\n${domains ? `The maker's site: ${domains.join(" or ")} (subdomains count)` : "Use the maker's own site."}`;
+  // The maker's code for the board: its support pages are often built by scripts a fetch can't run, but its manual's file
+  // name carries the code (MSI's MS-7B48 manual is E7B48v1.0.pdf, say), so searching for the code finds the PDF itself.
+  const code = t.code && t.code.toUpperCase() !== t.model.toUpperCase()
+    ? `\nThe maker's code for this model: ${t.code}. Its manuals and their file names use it, so search for it too.`
+    : t.code ? `\nThat's the maker's code for the model, not its name on the box. Find which model has it, then its manual.` : "";
+  return `Part: ${label}\nMaker: ${t.maker}\nModel: ${t.model}${code}\n${domains ? `The maker's site: ${domains.join(" or ")} (subdomains count)` : "Use the maker's own site."}`;
 }
 
 /**

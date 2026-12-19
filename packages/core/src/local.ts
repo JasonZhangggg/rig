@@ -34,7 +34,7 @@ import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, type PCEve
 import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
-import { cleanDevices, type DevicesReply } from "./devices";
+import { cleanDevices, type Device, type DevicesReply } from "./devices";
 import { suggestUpgrades } from "./upgrades";
 import { machineWord } from "./machineWord";
 import type { GameRequirements } from "./canItRun";
@@ -219,6 +219,8 @@ export class LocalClient implements RigClient {
   private scan: StorageScan | null = null;
   private scanAskedAt = -Infinity;
   private scanReading: Promise<void> | null = null;
+  /** The devices Windows listed the last time My PC's Devices tab read them, for the cooler guess. */
+  private deviceList: Device[] | undefined;
   /** Steps the helper previewed, by nonce: the step as it was checked and the helper's verdict. */
   private previewed = new Map<string, { step: HelperStep; verdict: Allowed; expiresAt: string }>();
   /** The looks the helper answered for the chat, by id, so a screen step is checked here against the look it names. */
@@ -418,7 +420,7 @@ export class LocalClient implements RigClient {
   /** The live view of this PC. */
   view(): PC {
     if (!this.inv) throw new Error("Rig hasn't read this PC yet.");
-    const { findings: _f, ...built } = buildPC(this.inv, this.snap, this.facts, this.identity, this.dayMax, { events: this.eventLog?.list, history: this.recent, now: this.o.now(), scan: this.scan, power: this.power, sleep: this.bg.sleep, charge: this.charge });
+    const { findings: _f, ...built } = buildPC(this.inv, this.snap, this.facts, this.identity, this.dayMax, { events: this.eventLog?.list, history: this.recent, now: this.o.now(), scan: this.scan, power: this.power, sleep: this.bg.sleep, charge: this.charge, devices: this.deviceList });
     const pc = withAlerts({ ...built, id: this.id }, this.alerts);
     if (this.lastError && !this.snap) pc.summary = `Rig can't read the sensors right now. ${this.lastError}`;
     return pc;
@@ -474,7 +476,7 @@ export class LocalClient implements RigClient {
     const upload = (all: boolean): MachineSync => {
       const out: MachineSync = {
         at: new Date(this.o.now()).toISOString(), view: this.view(), history,
-        identity: { name: this.identity.name, accent: this.identity.accent, cleanedAt: this.identity.cleanedAt, picks: this.identity.picks }, identityAt: this.identity.at,
+        identity: { name: this.identity.name, accent: this.identity.accent, cleanedAt: this.identity.cleanedAt, picks: this.identity.picks, edits: this.identity.edits }, identityAt: this.identity.at,
       };
       for (const k of syncParts) if (all || !this.partsOk || this.sentParts.get(k) !== json[k]) Object.assign(out, { [k]: parts[k] });
       return out;
@@ -551,7 +553,7 @@ export class LocalClient implements RigClient {
     return makeExport({
       account: null,
       machines: [{
-        id: this.id, view: this.view(), inventory: this.inv, facts: this.facts, identity: { name: this.identity.name, accent: this.identity.accent, cleanedAt: this.identity.cleanedAt, picks: this.identity.picks },
+        id: this.id, view: this.view(), inventory: this.inv, facts: this.facts, identity: { name: this.identity.name, accent: this.identity.accent, cleanedAt: this.identity.cleanedAt, picks: this.identity.picks, edits: this.identity.edits },
         changes: await this.changes(this.id), games: await this.games(this.id), history: await this.store.history(0),
         events: await this.events(this.id), recordings: [...await this.recorder.all(), ...this.bgRecs],
       }],
@@ -706,6 +708,9 @@ export class LocalClient implements RigClient {
     const began = performance.now();
     const read = cleanDevices(await this.link.devices(), this.o.now());
     this.o.log("info", `devices: read ${read.devices.length} in ${Math.round(performance.now() - began)} ms`);
+    // Kept for the cooler guess: a liquid cooler's USB controller among them draws a liquid cooler.
+    this.deviceList = read.devices;
+    this.emit();
     return { kind: "done", read };
   }
 
@@ -1216,6 +1221,12 @@ export class LocalClient implements RigClient {
     const cloud: RigClient | null = this.cloud;
     if (cloud?.findManual && (await this.signedIn())) return cloud.findManual(id, target);
     throw new Error("Sign in so Rig can look up manuals on the maker's site. You can still add a PDF you have.");
+  }
+
+  async addManualLink(id: string, target: ManualTarget, url: string): Promise<Manual> {
+    const cloud: RigClient | null = this.cloud;
+    if (cloud?.addManualLink && (await this.signedIn())) return cloud.addManualLink(id, target, url);
+    throw new Error("Sign in so Rig can get the manual from that address. You can still add a PDF you have.");
   }
 
   async addManualFile(id: string, target: ManualTarget, file: { name: string; bytes: number }): Promise<Manual> {

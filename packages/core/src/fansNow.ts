@@ -8,6 +8,8 @@ import type { HistoryPoint, Reading } from "./model";
 export interface FanNow {
   /** "Fan 1", "CPU fan", "Graphics 1". */
   label: string;
+  /** The input's own name, as its sensor gives it ("Fan #1"): what pc.cooler.pump names. */
+  name: string;
   /** The board header it's on ("CPU_FAN1"), when the board's name for it says. */
   header?: string;
   /** On the graphics card, which runs its own fans. */
@@ -35,7 +37,7 @@ export function fansNow(readings: readonly Reading[], headers: readonly BoardIte
     const label = onCard ? (card.length > 1 ? `Graphics ${card.indexOf(r) + 1}` : "Graphics")
       : r.name.replace(/^Fan #?(\d+)$/i, "Fan $1").replace(/^CPU Fan$/i, "CPU fan");
     const duty = dutyOf(r, controls.filter((c) => c.part === r.part));
-    return { label, ...(h ? { header: h.name } : {}), card: onCard, rpm: rpmOf(r), ...(duty != null ? { duty } : {}) };
+    return { label, name: r.name, ...(h ? { header: h.name } : {}), card: onCard, rpm: rpmOf(r), ...(duty != null ? { duty } : {}) };
   });
   return [...out.filter((f) => !f.card), ...out.filter((f) => f.card)];
 }

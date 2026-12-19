@@ -136,6 +136,16 @@ describe("weekEvenings", () => {
     expect(e.hours).toBe(2.5);
   });
 
+  it("doesn't call a session hot for a processor built to run at its limit, working as built", () => {
+    const pts = windows("2026-11-16T19:00", "2026-11-16T21:00", { ...game("Cyberpunk 2077", 70, 94), cpuLoad: 85 });
+    const kinds = (c: InsightContext) => weekEvenings(pts, c).days[5].sessions.map((s) => s.kind);
+    expect(kinds(ctx({ cpu: "AMD Ryzen 9 7950X 16-Core Processor" }))).toEqual(["played"]);
+    // A chip that isn't built to sit at its limit, or one Rig can't name, still ran hot.
+    expect(kinds(ctx({ cpu: "AMD Ryzen 7 7800X3D 8-Core Processor" }))).toEqual(["hot"]);
+    expect(kinds(ctx())).toEqual(["hot"]);
+    expect(insightContext({ kind: "tower", parts: { cpu: { limit: 95, name: "AMD Ryzen 9 7950X" } } }).cpu).toBe("AMD Ryzen 9 7950X");
+  });
+
   it("keeps a sitting hot when any part of it ran hot, and never joins two games", () => {
     const pts = [
       ...windows("2026-11-16T19:00", "2026-11-16T19:30", game("Cyberpunk 2077", 86)),
