@@ -21,6 +21,8 @@ const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
 /** Processor load at or under this, in percent, counts as at rest; at or over BUSY_LOAD as working hard. */
 export const REST_LOAD = 30;
 export const BUSY_LOAD = 60;
+/** A battery holding less than this share of its first charge, in percent, is worth replacing. Upgrades uses the same line. */
+export const BATTERY_REPLACE = 70;
 
 /**
  * At its limit as it's built to be: a processor that boosts to its limit (see
@@ -163,7 +165,7 @@ export function findings(input: HealthInput): Finding[] {
   if (b?.designWh && b.fullWh) {
     const wear = Math.min(100, pct(b.fullWh, b.designWh));
     // The replacement is on the battery's own Upgrade tab: the Upgrades page lists parts to buy, and a laptop's are only storage.
-    if (wear < 70) add({ id: "battery", category: "Battery", weight: 30, severity: "warn", confidence: "sure", evidence: [`Holds ${b.fullWh} Wh of its original ${b.designWh} Wh${b.cycles ? ` after ${b.cycles} charge cycles` : ""}`], title: `Battery holds ${wear}% of its original charge`, figure: { value: wear, unit: "%", at: "of its first charge" }, body: "Most people replace it around this point. Rig can find the right part for your model.", action: "See replacement", part: "battery", go: "pc", tab: "upgrade" });
+    if (wear < BATTERY_REPLACE) add({ id: "battery", category: "Battery", weight: 30, severity: "warn", confidence: "sure", evidence: [`Holds ${b.fullWh} Wh of its original ${b.designWh} Wh${b.cycles ? ` after ${b.cycles} charge cycles` : ""}`], title: `Battery holds ${wear}% of its original charge`, figure: { value: wear, unit: "%", at: "of its first charge" }, body: "Most people replace it around this point. Rig can find the right part for your model.", action: "See replacement", part: "battery", go: "pc", tab: "upgrade" });
   }
 
   // A sleep that used a lot of the battery, only when it clearly did: Battery life lists every sleep.

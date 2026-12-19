@@ -106,8 +106,10 @@ function graphics({ inv, snap }: HealthInput, add: Add) {
 export const WEAR_LOW = 20;
 export const WEAR_CRITICAL = 10;
 
-/** Where each kind of drive starts to slow itself down or wear faster, in °C. */
-export const DRIVE_WARM = { nvme: 75, ssd: 65, hdd: 55, unknown: 70 } as const;
+/** Where each kind of drive slows itself down (NVMe and SATA SSDs) or wears faster (hard drives), in °C. */
+export const DRIVE_SLOWS = { nvme: 80, ssd: 70, hdd: 60, unknown: 70 } as const;
+/** Where Rig starts to warn about a drive's heat: five degrees before it slows itself down. */
+export const DRIVE_WARM = { nvme: DRIVE_SLOWS.nvme - 5, ssd: DRIVE_SLOWS.ssd - 5, hdd: DRIVE_SLOWS.hdd - 5, unknown: DRIVE_SLOWS.unknown - 5 } as const;
 
 function drives({ inv, snap }: HealthInput, add: Add) {
   const laptop = inv.machine.kind === "laptop";

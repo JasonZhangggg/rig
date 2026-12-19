@@ -100,7 +100,7 @@ function demoChargeRead(p: DemoPC): ChargeRead | null {
   return { maker, now: on ? "on" : "off", canSet: true };
 }
 
-interface DemoPC { inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran a few points higher: Atlas before its kept Widgets change. */ heavierUntil?: number }
+interface DemoPC { inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number }
 
 /**
  * A busy moment the slow-or-loud check sets going, so it has something to find. `unplugged`: the laptop came off the
@@ -349,7 +349,7 @@ export class DemoClient implements RigClient {
         for (const at of sampled(from)) w.add(simulate(p.inv, at, { dust }));
         if (w.onBattery) for (const at of sampled(from)) w.addApps(demoProcesses(p.inv, at));
         point = w.point();
-        if (p.heavierUntil && from < p.heavierUntil && point.mem != null) point = { ...point, mem: point.mem + 4 };
+        if (p.heavierUntil && from < p.heavierUntil && point.mem != null) point = { ...point, mem: point.mem + 5 };
         kept.set(from, point);
       }
       out.push(point);
