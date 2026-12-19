@@ -664,6 +664,8 @@ export function createScene(
 
     // Graphics card in the first long slot, its bracket at the back of the case
     let gpu: THREE.Group | null = null, gpuAnchor: Vec3 = [0, 0, 0];
+    // Where the light under the card goes (case frame): in front of the lower board, or under the card where there is one.
+    const under = new THREE.Vector3(cs.surf - 0.7, cs.yTop - BH * 0.72, cs.zBack + BW * 0.5);
     if (b.gpu) {
       spinPart = "gpu";
       const slot = mid(at("pcie1") ?? { u: 42, v: 156, w: 89, h: 7 });
@@ -675,6 +677,8 @@ export function createScene(
       gpu.add(card);
       const L = mm(b.gpu.length), T = mm(b.gpu.thick), Hc = mm(b.gpu.height);
       gpuAnchor = [card.position.x + L * 0.62, card.position.y - T * 0.5, Hc + cardZ];
+      // Under the card, past halfway out from the board, a little below it, over the middle of its length.
+      under.set(cs.surf - cardZ - Hc * 0.6, cs.yTop + card.position.y - T - 0.3, cs.zBack + card.position.x + L * 0.5);
       // The glow of a hot graphics card is always there and shown only while it's hot, so heat coming and going doesn't rebuild the PC.
       const heat = halo(th.heatHot, 2.4, 1.2, 0.35);
       heat.position.set(card.position.x + L / 2, card.position.y - T, cardZ + Hc / 2);
@@ -687,13 +691,17 @@ export function createScene(
 
     // Light inside the case: a white fill so the board, card, cooler and memory keep their shape and stand off the case's
     // pale walls (lit as brightly as the studio lights the outside), and the PC's own glow
+    // A dark case takes a little more of it. Only a little: its inside is painted a step lighter (case3d) to stand its
+    // parts off, and a strong omni light greyed its black fans, card and cooler rather than showing them.
     const lift = darkCase ? th.darkCaseFill ?? 1 : 1;
     const fillIn = new THREE.PointLight("#ffffff", th.finish === "real" ? 12 * lift : 0, 7, 1.4);
     fillIn.position.set(-W / 2 + 0.5, H * 0.72, 0.8);
     root.add(fillIn);
     if (th.finish === "real") {
-      const fillLow = new THREE.PointLight("#ffffff", 7 * lift, 5, 1.4);
-      fillLow.position.set(-W / 2 + 0.4, H * 0.3, 0.6);
+      // A soft light under the card: the card hides the board below it from the key and the fill above, and in a real
+      // case the light bouncing off the shroud and walls still shows that board's slots, heatsinks and edges.
+      const fillLow = new THREE.PointLight("#ffffff", 4 * lift, 2.8, 2);
+      fillLow.position.copy(under);
       root.add(fillLow);
     }
     if (th.interior) {
