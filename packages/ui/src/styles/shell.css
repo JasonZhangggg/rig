@@ -254,7 +254,7 @@
 .splash-logo path { fill: var(--brand-text); stroke: var(--brand-text); stroke-width: 22; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
 /* The turning fan (fanOverlay.ts) is one canvas over the window, laid on the start screen's logo spot, in the brand
    blue; it moves on its own, so the spot never breathes. It slides when the next message moves the spot. Once Rig has
-   loaded, the ground covers the app while the fan finishes into the R in place, then the whole of it fades away. */
+   loaded, the ground covers the app while it gets ready and the fan finishes into the R in place, then it all fades. */
 .fan-overlay { position: fixed; inset: 0; z-index: 1100; pointer-events: none; }
 .fan-canvas { position: absolute; left: 0; top: 0; display: block; width: 40px; height: 40px; color: var(--brand-text); will-change: transform; }
 .fan-overlay.fan-finishing { background: var(--ground); }
