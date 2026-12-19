@@ -384,7 +384,7 @@ export class Store {
     return new Map(rows.map((r) => [r.query, new Date(r.fetched_at)]));
   }
 
-  /** The kept answers as probeSavedManual and the hourly job use them. */
+  /** The kept answers as probeSavedManual and the daily job use them. */
   savedIndexCopies(): SavedIndexCopies {
     return { get: (q) => this.savedIndex(q), put: (q, f, at) => this.saveSavedIndex(q, f, at), ages: () => this.savedIndexAges() };
   }
