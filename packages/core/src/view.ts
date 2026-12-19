@@ -2,6 +2,7 @@
 // readings. Runs on the desktop for the live view and on the server for the
 // web view, so both always agree.
 
+import { transferRate } from "./diagnose";
 import type { FanReading, HistoryPoint, Issue, Part, PC, Reading, Stat, StorageSlice } from "./model";
 import { cpuLimit, cpuTemp, findings, gpuLimit, gpuTemp, score, summaryLine, type Finding, type HealthInput } from "./health";
 import { findSensor, ramSensor, type Disk, type Inventory, type Sensor, type Snapshot, type StorageScan, type SystemFacts } from "./telemetry";
@@ -181,7 +182,9 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const memUsed = ramSensor(snap, "data", /^memory used$/i);
   const inUse = memUsed?.value != null && memUsed.value <= m.totalMb / 1024 ? memUsed.value : undefined;
   const memTemp = findSensor(snap, "memory", "temperature");
-  const speed = m.modules.find((x) => x.speedMhz)?.speedMhz;
+  const sped = m.modules.find((x) => x.speedMhz);
+  // In MT/s, as the sticks list and the board say it, also where the board reports the clock.
+  const speed = sped ? transferRate(sped.speedMhz!, sped.partNumber) : undefined;
   // Soldered memory is one amount: Windows can list it as several modules, but none of them is a stick.
   // Only memory the modules themselves say is soldered gets the callout; a guess stays an upgrade idea to check.
   const onBoard = solderedMemory(inv);
@@ -239,7 +242,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     const duty = dutyOf(s, controls.filter((c) => c.hw === s.hw && c.hwName === s.hwName));
     return {
       label: s.hw === "gpu" ? (cardFans.length > 1 ? `Graphics ${cardFans.indexOf(s) + 1}` : "Graphics") : s.name.replace(/^Fan #?/, "Fan "),
-      rpm: Math.round(s.value!), max: Math.max(2000, Math.round(s.max ?? 0)),
+      rpm: Math.round(s.value!), max: Math.max(2000, Math.round(s.max ?? 0)), seen: Math.round(Math.max(s.max ?? 0, s.value!)),
       ...(duty != null ? { duty } : {}), ...(s.hw === "gpu" ? { card: true as const } : {}),
     };
   });
@@ -259,7 +262,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       const wear = b.designWh && b.fullWh ? Math.round((b.fullWh / b.designWh) * 100) : undefined;
       parts.battery = {
         name: b.designWh ? `${Math.round(b.designWh)} Wh battery` : "Battery", type: "Battery", modelSource: "generic", warn: warnPart.has("battery"),
-        specs: [...(wear != null ? [["Capacity now", `${b.fullWh!.toFixed(1)} Wh (${wear}%)`] as [string, string]] : []), ...(b.cycles != null ? [["Cycles", String(b.cycles)] as [string, string]] : [])],
+        specs: [...(wear != null ? [["Capacity now", `${b.fullWh!.toFixed(1)} Wh of ${Math.round(b.designWh! * 10) / 10} Wh (${wear}%)`] as [string, string]] : []), ...(b.cycles != null ? [["Cycles", String(b.cycles)] as [string, string]] : [])],
         manual: [],
       };
     }

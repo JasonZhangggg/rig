@@ -27,8 +27,8 @@ export function batteryLede(b: BatteryView): PartLedeData {
 
 /** "66.8 Wh (89%)", the Capacity now row: what a full charge holds now, and that as a share of new. */
 export function capacityOf(part: Part) {
-  const m = /^([\d.]+) Wh \((\d+)%\)$/.exec(part.specs.find(([k]) => k === "Capacity now")?.[1] ?? "");
-  return m ? { wh: parseFloat(m[1]), share: Number(m[2]) } : null;
+  const m = /^([\d.]+) Wh(?: of ([\d.]+) Wh)? \((\d+)%\)$/.exec(part.specs.find(([k]) => k === "Capacity now")?.[1] ?? "");
+  return m ? { wh: parseFloat(m[1]), ...(m[2] ? { design: parseFloat(m[2]) } : {}), share: Number(m[3]) } : null;
 }
 
 /**
@@ -58,7 +58,8 @@ export function ChargeBar({ battery, part }: { battery: BatteryView; part: Part 
 export function BatteryHealth({ part }: { part: Part }) {
   const cap = capacityOf(part);
   if (!cap) return null;
-  const design = /^(\d+) Wh battery$/.exec(part.name)?.[1];
+  // When new, as exactly as the share is worked out from, so 66.8 of 74.6 reads as 90% and not as 66.8 of 75.
+  const design = cap.design ?? /^(\d+) Wh battery$/.exec(part.name)?.[1];
   return (
     <section className="batt-health" aria-label="Battery health">
       <p className="batt-health-said">

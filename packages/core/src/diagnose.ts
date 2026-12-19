@@ -14,6 +14,7 @@ import type { PCEvent } from "./recordings";
 import { describeChange, memoryTest, type PCChange } from "./changes";
 import { machineWord } from "./machineWord";
 import { driveName } from "./driveName";
+import { solderedMemory } from "./shop";
 import type { Inventory, Snapshot, SystemFacts } from "./telemetry";
 import { cardChip, cpuLimit, driveTemp, gpuHotSpot, gpuLimit, gpuLoad, gpuMemTemp, gpuTemp, hotSpotLimit } from "./limits";
 
@@ -37,6 +38,7 @@ export const STABILITY = "Crashes and errors";
 
 const MIN = 60_000;
 const DAY = 864e5;
+const HOUR = 36e5;
 const round = Math.round;
 
 type Add = (f: Omit<Finding, "id"> & { id: string }) => void;
@@ -106,8 +108,10 @@ function graphics({ inv, snap }: HealthInput, add: Add) {
 export const WEAR_LOW = 20;
 export const WEAR_CRITICAL = 10;
 
-/** Where each kind of drive starts to slow itself down or wear faster, in °C. */
-export const DRIVE_WARM = { nvme: 75, ssd: 65, hdd: 55, unknown: 70 } as const;
+/** Where each kind of drive slows itself down (NVMe and SATA SSDs) or wears faster (hard drives), in °C. */
+export const DRIVE_SLOWS = { nvme: 80, ssd: 70, hdd: 60, unknown: 70 } as const;
+/** Where Rig starts to warn about a drive's heat: five degrees before it slows itself down. */
+export const DRIVE_WARM = { nvme: DRIVE_SLOWS.nvme - 5, ssd: DRIVE_SLOWS.ssd - 5, hdd: DRIVE_SLOWS.hdd - 5, unknown: DRIVE_SLOWS.unknown - 5 } as const;
 
 function drives({ inv, snap }: HealthInput, add: Add) {
   const laptop = inv.machine.kind === "laptop";
@@ -144,8 +148,8 @@ function drives({ inv, snap }: HealthInput, add: Add) {
         id: `disk-hot-${name}`, category: "Temperatures", weight: 10, severity: temp >= warm + 10 ? "bad" : "warn", part: "ssd", confidence: "sure",
         title: `${shown} is at ${round(temp)}°C`,
         body: laptop
-          ? `${d.media === "hdd" ? "Hard drives wear faster above about 50°C." : "It slows itself down when it gets this hot."} Keep the vents clear and use the laptop on a hard, flat surface.`
-          : d.media === "hdd" ? "Hard drives wear faster above about 50°C. A case fan blowing across it fixes most of this." : "It slows itself down when it gets this hot. A heatsink or the board's drive cover, and some airflow over it, usually fixes it.",
+          ? `${d.media === "hdd" ? `Hard drives wear faster above about ${DRIVE_WARM.hdd}°C.` : "It slows itself down when it gets this hot."} Keep the vents clear and use the laptop on a hard, flat surface.`
+          : d.media === "hdd" ? `Hard drives wear faster above about ${DRIVE_WARM.hdd}°C. A case fan blowing across it fixes most of this.` : "It slows itself down when it gets this hot. A heatsink or the board's drive cover, and some airflow over it, usually fixes it.",
         evidence: [`Drive ${round(temp)}°C, ${{ nvme: "NVMe drives", ssd: "SATA SSDs", hdd: "hard drives", unknown: "drives" }[d.media]} start to slow or wear faster around ${warm}°C`],
         action: "Ask about it", go: "chat", ask: `My drive ${shown} is at ${round(temp)}°C. Is that too hot?`,
       });
@@ -191,6 +195,15 @@ export function slowMemory(inv: Inventory): { rated: number; running: number } |
   return speedGap(inv.memory.modules);
 }
 
+/**
+ * A stick's transfer rate in MT/s. Some boards report the memory clock instead, half the rate: a speed that's half
+ * the kit's rated one, give or take a little, is that clock, so it's doubled. Without a rated speed it's taken as given.
+ */
+export function transferRate(speed: number, partNumber: string | null | undefined): number {
+  const rated = ratedSpeed(partNumber);
+  return rated && Math.abs(speed * 2 - rated) <= rated * 0.06 ? speed * 2 : speed;
+}
+
 /** The same, for any list of sticks with the speed each runs at (MT/s, or the clock on some boards) and its part number. */
 export function speedGap(sticks: readonly { speedMhz?: number; partNumber?: string }[]): { rated: number; running: number } | null {
   const speeds = sticks.map((m) => m.speedMhz).filter((v): v is number => !!v);
@@ -202,8 +215,12 @@ export function speedGap(sticks: readonly { speedMhz?: number; partNumber?: stri
   return rated >= running * 1.12 ? { rated, running } : null;
 }
 
-/** The memory runs at its kit's rated (XMP or EXPO) speed, above the standard one. */
+/**
+ * The memory runs at its kit's rated (XMP or EXPO) speed, above the standard one. Memory soldered to the board runs at
+ * the speed its maker set (LPDDR5X at 7467 or 8533 is standard), so it never counts.
+ */
 export function memoryOverclocked(inv: Inventory): boolean {
+  if (solderedMemory(inv)) return false;
   const speeds = inv.memory.modules.map((m) => m.speedMhz).filter((v): v is number => !!v);
   if (!speeds.length) return false;
   const running = Math.min(...speeds);
@@ -404,7 +421,7 @@ function startedAfter(events: readonly PCEvent[], first: number | undefined, fit
 /** One sentence tying trouble to the change before it, and how to test that. */
 function afterChange(c: PCChange, first: number, one: boolean) {
   const gap = first - c.t;
-  const within = gap < DAY ? "hours" : gap < 2 * DAY ? "a day" : `${Math.round(gap / DAY)} days`;
+  const within = gap < HOUR ? "minutes" : gap < 2 * HOUR ? "an hour" : gap < DAY ? "hours" : gap < 2 * DAY ? "a day" : `${Math.round(gap / DAY)} days`;
   const undo = c.type === "update" ? "Uninstalling it (Settings, Windows Update, Update history) is a quick test." : c.type === "driver" ? "Going back to the previous driver is a quick test." : "Removing it for a few days is a quick test.";
   return {
     body: `${one ? "It came" : "They started"} ${within} after ${c.what} was installed on ${day(c.t)}. ${undo}`,

@@ -46,13 +46,13 @@ function useHeroViews() {
 function useWeekInsights(pc: PC, points: HistoryPoint[] | null) {
   // The PC object is replaced on every live reading, so the memo keys on the fields the charts read.
   const { kind } = pc;
-  const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit;
+  const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name;
   return useMemo(() => {
     if (!points) return null;
-    const ctx = insightContext({ kind, parts: { cpu: { limit: cpu }, gpu: { limit: gpu } } });
+    const ctx = insightContext({ kind, parts: { cpu: { limit: cpu, name: cpuName }, gpu: { limit: gpu } } });
     // The play widget counts the whole day from 6 AM, or only the evenings from 6 PM, as the person picks.
     return { recorded: points.length > 0, temps: weekTemps(points, ctx), evenings: weekEvenings(points, ctx), days: weekEvenings(points, ctx, 6), fans: fanTrend(points, ctx, 28) };
-  }, [points, kind, cpu, gpu]);
+  }, [points, kind, cpu, gpu, cpuName]);
 }
 
 /**

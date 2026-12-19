@@ -31,6 +31,8 @@ function stickWords(s: StickNow, withPart: boolean) {
   const what = [`${s.gb} GB`, s.maker].filter(Boolean).join(" ");
   const speed = !s.mts ? null
     : s.slow ? <><b className="num">{s.mts}</b> of {s.ratedMts} MT/s</>
+    // Full speed only within a few percent of its rating: a 6000 kit at 5600 is a little under, said plainly without the warning.
+    : s.ratedMts && s.mts < s.ratedMts * 0.97 ? `${s.mts} of ${s.ratedMts} MT/s`
     : s.ratedMts ? `${s.mts} MT/s, its full speed` : `${s.mts} MT/s`;
   return <>{what}{speed && <>, {speed}</>}{s.cl ? `, CL${s.cl}` : ""}{withPart && s.partNumber ? `, part ${s.partNumber}` : ""}</>;
 }

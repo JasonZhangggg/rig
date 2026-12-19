@@ -42,6 +42,8 @@ export type RecoveryRow = Omit<SafetyRow, "id"> & { id: RecoveryId };
 
 const DAY = 864e5;
 const dayWords = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+/** Whole days between two moments by the local calendar, so last night is yesterday, not today. */
+const calendarDays = (t: number, now: number) => Math.max(0, Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / DAY));
 const agoWords = (days: number) => (days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`);
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 const letter = (volume: string) => /^[A-Z]:/i.exec(volume)?.[0].toUpperCase();
@@ -149,7 +151,7 @@ function deadDrive(s: SecurityFacts | undefined, drives: DriveMap[] | undefined,
   const b = s?.backup;
   const kept: string[] = [];
   if (b?.oneDrive?.length) kept.push(`OneDrive keeps ${list(b.oneDrive)}, so those come back too.`);
-  if (b?.fileHistoryAt != null) kept.push(`File History copied your files ${agoWords(Math.max(0, Math.floor((now - b.fileHistoryAt) / DAY)))}, so you'd lose only what changed since.`);
+  if (b?.fileHistoryAt != null) kept.push(`File History copied your files ${agoWords(calendarDays(b.fileHistoryAt, now))}, so you'd lose only what changed since.`);
   const ask = `If a drive in my ${w} died, what would I lose? It has ${line}.`;
   if (!kept.length) {
     if (!b || (b.oneDrive == null && b.fileHistoryAt == null)) {

@@ -3,7 +3,7 @@
 import type { BoardFacts } from "./model";
 import { slotName, type BoardShape } from "./build";
 import { memoryIn } from "./boardUsage";
-import { ratedLatency, ratedSpeed } from "./diagnose";
+import { ratedLatency, ratedSpeed, transferRate } from "./diagnose";
 
 export interface StickNow {
   /** The slot's name on the board ("A2"), or as Windows gives it. */
@@ -32,8 +32,7 @@ export function memorySticks(board: BoardShape | undefined, facts: BoardFacts): 
   const now = (m: BoardFacts["memory"][number], slot?: string, slotId?: string): StickNow => {
     const rated = ratedSpeed(m.partNumber) ?? undefined;
     const cl = ratedLatency(m.partNumber) ?? undefined;
-    const halfClock = !!(rated && m.mts && Math.abs(m.mts * 2 - rated) <= rated * 0.06);
-    const mts = halfClock ? m.mts! * 2 : m.mts;
+    const mts = m.mts ? transferRate(m.mts, m.partNumber) : m.mts;
     return {
       ...(slot ? { slot } : {}), ...(slotId ? { slotId } : {}), gb: m.gb, ...(m.maker ? { maker: m.maker } : {}),
       ...(mts ? { mts } : {}), ...(rated ? { ratedMts: rated } : {}), ...(cl ? { cl } : {}), ...(m.partNumber ? { partNumber: m.partNumber } : {}),
