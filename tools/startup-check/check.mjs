@@ -23,7 +23,7 @@ await ctx.addInitScript(() => {
 const page = await ctx.newPage();
 const t0 = Date.now();
 await page.goto(url);
-await page.waitForTimeout(10000);
+await page.waitForTimeout(13000);
 const log = await page.evaluate(() => window.__log.sort((a, b) => a[0] - b[0]));
 console.log(`== ${label}`);
 for (const [t, what] of log) console.log(`${String(t).padStart(6)} ms  ${what}`);

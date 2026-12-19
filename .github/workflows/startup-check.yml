@@ -15,13 +15,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build after (this branch)
         shell: bash
-        run: pnpm --filter @rig/desktop build && mv apps/desktop/dist /c/after
+        run: node tools/startup-check/slow-helper.mjs && pnpm --filter @rig/desktop build && mv apps/desktop/dist /c/after && git checkout apps/desktop/src/main.tsx
       - name: Build before (main)
         shell: bash
         run: |
           cp -r tools/startup-check /c/check
           git checkout -q origin/main
           pnpm install --frozen-lockfile
+          node /c/check/slow-helper.mjs
           pnpm --filter @rig/desktop build && mv apps/desktop/dist /c/before
       - name: Record
         shell: bash
