@@ -1,3 +1,4 @@
+import { spaceText } from "@rig/core";
 import type { StillPC } from "@rig/core";
 
 /** How much room a part has left, read from what Rig found in the PC. */
@@ -14,7 +15,6 @@ export interface Room {
 }
 
 const spec = (pc: StillPC, part: string, name: string) => pc.parts?.[part]?.specs.find(([k]) => k === name)?.[1];
-const size = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb)} GB`);
 
 export function roomIn(pc: StillPC): Room[] {
   const out: Room[] = [];
@@ -36,7 +36,7 @@ export function roomIn(pc: StillPC): Room[] {
   const st = pc.storage;
   if (st && st.totalGb > 0) {
     const free = st.slices.find((s) => s.label === "Free")?.gb ?? 0;
-    out.push({ key: "ssd", label: "Storage", part: pc.parts?.ssd?.name ?? "Your drives", figure: size(free), unit: "free", note: `${size(st.totalGb - free)} of ${size(st.totalGb)} used.`, meter: { kind: "share", value: st.totalGb - free, of: st.totalGb } });
+    out.push({ key: "ssd", label: "Storage", part: pc.parts?.ssd?.name ?? "Your drives", figure: spaceText(free), unit: "free", note: `${spaceText(st.totalGb - free)} of ${spaceText(st.totalGb)} used.`, meter: { kind: "share", value: st.totalGb - free, of: st.totalGb } });
   }
 
   const charge = spec(pc, "battery", "Capacity now")?.match(/(\d+)%/);

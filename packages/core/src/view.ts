@@ -3,6 +3,7 @@
 // web view, so both always agree.
 
 import { transferRate } from "./diagnose";
+import { diskSpaceGb, spaceText } from "./space";
 import type { FanReading, HistoryPoint, Issue, Part, PC, Reading, Stat, StorageSlice } from "./model";
 import { cpuLimit, cpuTemp, findings, gpuLimit, gpuTemp, score, summaryLine, type Finding, type HealthInput } from "./health";
 import { findSensor, ramSensor, type Disk, type Inventory, type Sensor, type Snapshot, type StorageScan, type SystemFacts } from "./telemetry";
@@ -24,7 +25,6 @@ import { graphicsWord, machineWord } from "./machineWord";
 import { makerName } from "./manualParts";
 import { boardTemp as boardTempOf, coolestPart, unplugged } from "./boardTemp";
 
-const sizeText = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${Math.round(gb)} GB`);
 const mediaText: Record<Disk["media"], string> = { nvme: "NVMe SSD", ssd: "SATA SSD", hdd: "Hard drive", unknown: "Drive" };
 /** ", D: E:" for the letters on a drive, when Windows says which drive each is on. */
 const lettersOn = (inv: Pick<Inventory, "volumes">, d: Disk) => {
@@ -230,7 +230,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       name: driveName(disk), type: "Storage", modelSource: "generic", temp: round(st?.value), tempMax: st ? round(Math.max(dayMax[st.id] ?? 0, st.value ?? 0)) : undefined,
       warn: warnPart.has("ssd"),
       specs: [
-        ["Size", sizeText(disk.sizeGb)],
+        ["Size", spaceText(diskSpaceGb(disk.sizeGb))],
         ["Type", mediaText[disk.media]],
         ...(disk.healthPercent != null ? [["Life left", `${disk.healthPercent}%`] as [string, string]] : []),
         ...(disk.status ? [["Windows health check", { healthy: "Healthy", warning: "Warning", unhealthy: "Failing" }[disk.status]] as [string, string]] : []),
@@ -238,7 +238,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
         ...(sys ? [["Free", `${Math.round(sys.freeGb)} GB on ${sys.letter}`] as [string, string]] : []),
         // The part is the main drive, so the rest each get a line here; the Drives tab has each one in full.
         ...(others.length ? [["Drives in this PC", `${others.length + 1}`] as [string, string]] : []),
-        ...others.map((d, i) => [`Drive ${i + 2}`, `${driveName(d, { size: false })}, ${sizeText(d.sizeGb)} ${mediaText[d.media].replace(/^Hard drive$|^Drive$/, (m) => m.toLowerCase())}${d.external ? " on USB" : ""}${lettersOn(inv, d)}`] as [string, string]),
+        ...others.map((d, i) => [`Drive ${i + 2}`, `${driveName(d, { size: false })}, ${spaceText(diskSpaceGb(d.sizeGb))} ${mediaText[d.media].replace(/^Hard drive$|^Drive$/, (m) => m.toLowerCase())}${d.external ? " on USB" : ""}${lettersOn(inv, d)}`] as [string, string]),
       ],
       manual: [],
     };
@@ -291,7 +291,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   else if (parts.gpu?.temp != null) stats.push({ label: "GPU", value: parts.gpu.temp, unit: "°C", note: snap?.game ? `in ${snap.game}` : parts.gpu.load != null ? `${parts.gpu.load}% busy` : "", warn: parts.gpu.warn });
   const totalGb = inv.volumes.reduce((n, v) => n + v.sizeGb, 0);
   const freeGb = inv.volumes.reduce((n, v) => n + v.freeGb, 0);
-  if (totalGb > 0) stats.push({ label: "Storage", value: Math.round(((totalGb - freeGb) / totalGb) * 100), unit: "%", note: `${sizeText(totalGb - freeGb)} of ${sizeText(totalGb)} used` });
+  if (totalGb > 0) stats.push({ label: "Storage", value: Math.round(((totalGb - freeGb) / totalGb) * 100), unit: "%", note: `${spaceText(totalGb - freeGb)} of ${spaceText(totalGb)} used` });
   if (memLoad?.value != null) stats.push({ label: "Memory", value: Math.round(memLoad.value), unit: "%", note: inUse != null ? `${inUse.toFixed(1)} of ${gb(m.totalMb)} GB in use` : "" });
 
   const slices: StorageSlice[] = inv.volumes.map((v) => ({ label: v.label ? `${v.letter} ${v.label}` : v.letter, gb: Math.round(v.sizeGb - v.freeGb) }));

@@ -156,12 +156,12 @@ describe("a fan that stops", () => {
 });
 
 describe("drives", () => {
-  const withVolume = (freeGb: number, sizeGb = 1000) => { const inv = atlas(); inv.volumes = [{ letter: "C:", sizeGb, freeGb }]; return inv; };
+  const withVolume = (freeGb: number, sizeGb = 931.5) => { const inv = atlas(); inv.volumes = [{ letter: "C:", sizeGb, freeGb }]; return inv; };
 
   it("alerts at once when a drive is nearly full, covering the matching issue", () => {
     const { last } = run(withVolume(80), [{ at: T0, snap: snap() }]);
     expect(last).toEqual([expect.objectContaining({ id: "drive-full:C:", part: "ssd", severity: "warn", title: "Drive C: is nearly full", covers: ["vol-C:"] })]);
-    expect(last[0].detail).toBe("80 GB free of 1.0 TB. Windows slows down and updates can fail when a drive is this full.");
+    expect(last[0].detail).toBe("80 GB free of 932 GB. Windows slows down and updates can fail when a drive is this full.");
   });
 
   it("is serious when almost nothing is left, and quiet with room to spare", () => {

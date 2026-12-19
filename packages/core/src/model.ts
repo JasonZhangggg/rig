@@ -122,7 +122,10 @@ export interface DriveMap {
   /** The model Rig read, kept when the person renamed the drive (partEdits.ts). */
   detectedModel?: string;
   media: "nvme" | "ssd" | "hdd" | "unknown";
+  /** Its whole size in File Explorer's units (1024³ bytes), like usedGb and freeGb. */
   sizeGb: number;
+  /** The size on its box, in gigabytes of 10⁹ bytes, when Rig knows the drive. */
+  soldGb?: number;
   /** Its volumes as Windows names them ("C: Windows"). */
   volumes: string[];
   /** Windows is on it. */

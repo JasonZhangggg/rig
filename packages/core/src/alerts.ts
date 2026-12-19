@@ -10,6 +10,7 @@
 // and a difference between two as a bare "5°", so tempsInText (alertInUnit)
 // can show it in °F with differences scaled but not offset.
 
+import { spaceText } from "./space";
 import { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
 import { cpuLimit, cpuTemp, gpuLimit, gpuTemp, limitByDesign, summaryLine } from "./health";
 import { cardChip, chipSensorName, gpuLimitKnown, limitText, throttlingHard } from "./limits";
@@ -150,7 +151,6 @@ export const DRIVE_FULL = 0.1;
 export const DRIVE_CLEAR = 0.12;
 export const DRIVE_CRITICAL = 0.03;
 
-const gbText = (gb: number) => (gb >= 1000 ? `${(gb / 1000).toFixed(1)} TB` : `${round(gb)} GB`);
 
 const driveFull: AlertRule = {
   kind: "drive-full",
@@ -165,7 +165,7 @@ const driveFull: AlertRule = {
     return [{
       id, part: "ssd", severity: free < DRIVE_CRITICAL ? "bad" : "warn",
       title: `Drive ${v.letter} is nearly full`,
-      detail: `${gbText(v.freeGb)} free of ${gbText(v.sizeGb)}. Windows slows down and updates can fail when a drive is this full.`,
+      detail: `${spaceText(v.freeGb)} free of ${spaceText(v.sizeGb)}. Windows slows down and updates can fail when a drive is this full.`,
       ask: `Drive ${v.letter} only has ${round(v.freeGb)} GB free. What can I safely remove?`,
       covers: [`vol-${v.letter}`],
       figure: { value: round(v.freeGb), unit: "GB", at: `free on ${v.letter}`, than: { label: "of", value: round(v.sizeGb) } },

@@ -313,8 +313,9 @@ public static class Inventory
             {
                 letter = d.Name.TrimEnd('\\'),
                 label = string.IsNullOrWhiteSpace(d.VolumeLabel) ? null : d.VolumeLabel,
-                sizeGb = d.TotalSize / (1024L * 1024 * 1024),
-                freeGb = d.AvailableFreeSpace / (1024L * 1024 * 1024),
+                // Windows' gigabytes (1024³ bytes) to one decimal, as File Explorer shows them; whole numbers dropped up to 1 GB of free space.
+                sizeGb = Math.Round(d.TotalSize / (1024.0 * 1024 * 1024), 1),
+                freeGb = Math.Round(d.AvailableFreeSpace / (1024.0 * 1024 * 1024), 1),
                 disk = onDisk.GetValueOrDefault(char.ToUpperInvariant(d.Name[0])),
             }).ToList();
     }

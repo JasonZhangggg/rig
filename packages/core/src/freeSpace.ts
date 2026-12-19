@@ -14,6 +14,7 @@
 // follows in Windows' own tools, and the one change Rig offers is the Storage Sense
 // recipe: a registry value it snapshots and puts back on undo.
 
+import { spaceText } from "./space";
 import type { DriveMap, HistoryPoint } from "./model";
 import { gamesOn } from "./roomForGames";
 import type { RecipeStep } from "./shorthand";
@@ -286,12 +287,6 @@ export function freeUpSpace(read: CleanupRead, drives: DriveMap[], now: number):
   };
 }
 
-/** Sizes the way the storage map writes them, with a decimal under 10 GB. */
-export function spaceText(gb: number): string {
-  if (gb >= 1000) return `${(gb / 1000).toFixed(1)} TB`;
-  if (gb < 10) return `${(Math.round(gb * 10) / 10).toLocaleString("en-US")} GB`;
-  return `${Math.round(gb).toLocaleString("en-US")} GB`;
-}
 
 /** The section's headline and the line under it. "About", since files come and go. */
 export function freeSpaceWords(plan: FreeSpacePlan): { headline: string; detail: string } {

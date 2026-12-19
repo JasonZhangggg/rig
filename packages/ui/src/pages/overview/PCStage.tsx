@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { Issue, IssueFigure, PC, Severity } from "@rig/core";
+import { spaceText, type Issue, type IssueFigure, type PC, type Severity } from "@rig/core";
 import { getStage } from "../../components/Stage";
 import { useApp, useTemp, useTempText } from "../../state";
 import type { LabelPoint } from "../../sceneLabels";
@@ -48,7 +48,7 @@ function pinsOf(issues: Issue[], pc: PC) {
 export function useFigureText() {
   const temp = useTemp();
   return (value: number, unit: IssueFigure["unit"]) =>
-    unit === "°C" ? temp(value, { mark: "degree" }) : unit === "%" ? `${value}%` : value >= 1000 ? `${(value / 1000).toFixed(1)} TB` : `${value} GB`;
+    unit === "°C" ? temp(value, { mark: "degree" }) : unit === "%" ? `${value}%` : spaceText(value);
 }
 
 /** The reading an issue is about, in one line: "76° in Baldur's Gate 3, usually 71°", "120 GB free on C of 500 GB". */

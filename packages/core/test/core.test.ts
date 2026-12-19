@@ -210,7 +210,7 @@ describe("each part's readings", () => {
     const inv = atlas();
     inv.volumes = [{ ...inv.volumes[0], sizeGb: 2000, freeGb: 1400 }, { ...inv.volumes[0], letter: "D:", sizeGb: 3588, freeGb: 1240 }];
     const pc = buildPC(inv, simulate(inv, at3am), facts());
-    expect(pc.stats!.find((s) => s.label === "Storage")).toMatchObject({ value: 53, note: "2.9 TB of 5.6 TB used" });
+    expect(pc.stats!.find((s) => s.label === "Storage")).toMatchObject({ value: 53, note: "2.9 TB of 5.5 TB used" });
     inv.volumes = [{ ...inv.volumes[0], sizeGb: 500, freeGb: 300 }];
     expect(buildPC(inv, simulate(inv, at3am), facts()).stats!.find((s) => s.label === "Storage")!.note).toBe("200 GB of 500 GB used");
   });

@@ -4,7 +4,7 @@
 
 import { durationWords } from "./boot";
 import type { Change } from "./client";
-import { spaceText } from "./freeSpace";
+import { spaceText } from "./space";
 import { machineWord } from "./machineWord";
 import { measurable, type Measure, type MeasureLine } from "./measure";
 import type { DriveMap, PC, PCSettings } from "./model";

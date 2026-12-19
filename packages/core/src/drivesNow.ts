@@ -1,5 +1,6 @@
 // Each drive inside the PC as it is now, for the Storage close-up: where it sits, its temperature against the heat it
 // slows down at, its life left, and the PCI Express link an NVMe drive runs on against the best it can use.
+import { driveSize } from "./driveName";
 import { placeDrives, type BoardShape } from "./build";
 import { DRIVE_SLOWS } from "./diagnose";
 import type { DriveMap, PciLink } from "./model";
@@ -33,15 +34,14 @@ export interface DriveLink {
 const LIMIT: Record<DriveMap["media"], number> = DRIVE_SLOWS;
 
 const MAKERS = /^(samsung|western digital|wdc|wd|crucial|kingston|seagate|sk ?hynix|micron|sabrent|corsair|adata|xpg|teamgroup|team|toshiba|kioxia|intel|lexar|pny|solidigm|hp|msi|gigabyte|patriot|silicon power|sandisk|hgst|hitachi|transcend|netac|inland|apacer|verbatim|lenovo|acer|hikvision|fanxiang|kingspec)\b[\s_-]*/i;
-const gb = (n: number) => (n >= 1000 ? `${+(n / 1000).toFixed(1)} TB` : `${Math.round(n)} GB`);
 const kind: Record<DriveMap["media"], string> = { nvme: "NVMe SSD", ssd: "SSD", hdd: "hard drive", unknown: "drive" };
 
 /** A drive's name without its maker, the word SSD or its size; a bare model code becomes its size and kind. */
-export function shortDriveName(d: Pick<DriveMap, "model" | "sizeGb" | "media">) {
+export function shortDriveName(d: Pick<DriveMap, "model" | "soldGb" | "media">) {
   const rest = d.model.replace(MAKERS, "").replace(/\b(sata ssd|ssd|nvme|m\.2|hard drive|drive)\b/gi, "").replace(/\b\d+(\.\d+)?\s?(tb|gb)\b/gi, "").replace(/\s+/g, " ").trim();
   const code = !rest.includes(" ") && /\d/.test(rest) && rest.length >= 8;
-  if (!rest || code) return `${gb(d.sizeGb)} ${kind[d.media]}`;
-  return d.sizeGb ? `${rest} ${gb(d.sizeGb)}` : rest;
+  if (!rest || code) return `${driveSize(d.soldGb ?? 0)} ${kind[d.media]}`;
+  return d.soldGb ? `${rest} ${driveSize(d.soldGb)}` : rest;
 }
 
 const pcie = (gen: number) => `PCIe ${gen}.0`;
