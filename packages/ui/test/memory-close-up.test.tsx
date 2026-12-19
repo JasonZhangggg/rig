@@ -43,6 +43,13 @@ describe("The memory page", { timeout: 15000 }, () => {
     expect(lines(list)).toEqual(["A216 GB Corsair, 6000 MT/s, its full speed, CL30, part CMK32GX5M2B6000C30", "B216 GB Corsair, 6000 MT/s, its full speed, CL36, part CMK32GX5M2B6000C36"]);
   });
 
+  it("doesn't call a stick a little under its kit's speed its full speed", async () => {
+    const list = await openMemory(5600);
+    expect(lines(list)[0]).toBe("A216 GB Corsair, 5600 of 6000 MT/s, CL30");
+    // Close enough that no warning is raised.
+    expect(within(list).getAllByRole("listitem")[0].classList.contains("is-slow")).toBe(false);
+  });
+
   it("marks sticks running below their kit's speed and says how to run them at full speed", async () => {
     const list = await openMemory(4800);
     expect(lines(list)[0]).toBe("A216 GB Corsair, 4800 of 6000 MT/s, CL30");

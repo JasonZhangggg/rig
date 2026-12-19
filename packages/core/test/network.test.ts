@@ -68,7 +68,8 @@ describe("the connection check's answer", () => {
   it("blames a fair signal when the router answers badly over it", () => {
     const a = networkAnswer(wifi({ wifi: { signal: 52, band: "5 GHz" }, gateway: ping("192.168.1.1", 3, 85) }, 52));
     expect(a.verdict).toBe("wifi");
-    expect(a.sub).toBe("Your router lost 2 of 5 pings, which a weak signal explains.");
+    expect(a.headline).toBe("The Wi-Fi signal is only fair (52%), which is the likely cause");
+    expect(a.sub).toBe("Your router lost 2 of 5 pings, which a fair signal can explain.");
     expect(a.findings.map((f) => f.id)).toEqual(["router"]);
     expect(a.findings[0].next).toBe("A stronger signal should fix this");
   });
@@ -181,6 +182,20 @@ describe("the connection check's answer", () => {
     expect(networkAnswer(old).findings.map((f) => f.title)).toEqual(["Router lost 3 of 5 pings", "Network driver is from 2019"]);
     // An old driver on a link that's fine isn't worth a finding.
     expect(ids(wired({ adapter: { kind: "ethernet", name: "Ethernet", linkMbps: 1000, driverDate: "2019-05-02" } }))).toEqual([]);
+  });
+
+  it("calls a 40-59% signal fair, 6 GHz Wi-Fi 6 by its name, and a driver old only by its date", () => {
+    // 55% is under the fair line: not "good", even when everything answers.
+    expect(networkAnswer(wifi({}, 55)).sub).toMatch(/^Wi-Fi is fair \(55%\)/);
+    expect(networkAnswer(wifi({}, 65)).sub).toMatch(/^Wi-Fi is good \(65%\)/);
+    expect(wifiGeneration("802.11ax", "6 GHz")).toBe("Wi-Fi 6E");
+    expect(wifiGeneration("802.11ax", "5 GHz")).toBe("Wi-Fi 6");
+    // From December 2023, checked in January 2026: about two years, not three.
+    const lossy = { gateway: ping("192.168.0.1", 2, 3), at: new Date("2026-01-10T12:00:00").getTime() };
+    const recent = wired({ adapter: { kind: "ethernet", name: "Ethernet", linkMbps: 1000, driverDate: "2023-12-20" }, ...lossy });
+    expect(ids(recent)).not.toContain("driver");
+    const old = wired({ adapter: { kind: "ethernet", name: "Ethernet", linkMbps: 1000, driverDate: "2022-12-20" }, ...lossy });
+    expect(ids(old)).toContain("driver");
   });
 
   it("shows at most three findings, the cause first", () => {
