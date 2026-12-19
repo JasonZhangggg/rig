@@ -7,7 +7,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { endDragsOnRelease } from "./dragEnd";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
-import { formatTemp, placeDrives, resolveBuild, type CaseShape, type CoolerShape, type DrivePlace, type PC, type Part, type TempUnit } from "@rig/core";
+import { formatTemp, pcBuild, placeDrives, type CaseShape, type CoolerShape, type DrivePlace, type PC, type Part, type TempUnit } from "@rig/core";
 import { reducedMotion } from "./appearance";
 import { heatLevel } from "./heat";
 import { createSceneLabels, type LabelPoint } from "./sceneLabels";
@@ -169,7 +169,9 @@ export function radiatorMount(c: Pick<CaseShape, "w" | "h" | "d" | "layout">, co
   const frontRoom = frontTop - (cs.shroud + 0.05);
   const topRoom = D - 0.63;
   if (len <= frontRoom || len > topRoom) {
-    return { where: "front", at: [D - 0.5, frontTop - len / 2 - cs.yTop, cs.surf + 0.04], turn: -Math.PI / 2 };
+    // One too long for either place stands on the case floor rather than through it (a picked case too small for it).
+    const mid = Math.max(frontTop - len / 2, 0.06 + len / 2);
+    return { where: "front", at: [D - 0.5, mid - cs.yTop, cs.surf + 0.04], turn: -Math.PI / 2 };
   }
   // Top: from past the rear fan to short of the front fans, as close to the glass as it goes.
   return { where: "top", at: [Math.min(D - 0.43 - len / 2, Math.max(0.2 + len / 2, (D - 0.23) / 2)), topY, glassZ - wid / 2 - 0.04], turn: 0 };
@@ -546,10 +548,8 @@ export function createScene(
   // Which part a fan being built belongs to, so its speed follows that part's reading.
   let spinPart = "fans";
   function buildTower(pc: PC, th: SceneTheme): Framing {
-    // Every size and design comes from the PC's build (build.ts); without one, a typical tower.
-    // The memory sticks Windows reports, in the slots it names, so the view draws as many as are in.
-    const memory = pc.board?.memory.length ? { slotsTotal: pc.board.memorySlots, modules: pc.board.memory.map((m) => ({ slot: m.slot, partNumber: m.partNumber })) } : undefined;
-    const b = pc.build ?? resolveBuild({ cooler: pc.cooler, memory, picks: pc.picks?.cooler || pc.picks?.case ? { cooler: pc.picks.cooler, case: pc.picks.case } : undefined });
+    // Every size and design comes from the PC's build (pcBuild.ts): its card, board, memory and picks, typical where unknown.
+    const b = pcBuild(pc);
     const accent = th.accent ?? pc.accent;
     const kit: Kit = { M, spin: (r) => state.rotors.push({ rotor: r, partId: spinPart }), accent };
     const W = mm(b.case.w), H = mm(b.case.h), D = mm(b.case.d);
@@ -728,6 +728,7 @@ export function createScene(
     row(b.case.fans.side, (i, f) => { f.rotation.y = Math.PI / 2; f.position.set(cs.surf - 0.17, sideY[i], D / 2 - 0.3 - cf / 2); });
     if (mount?.where !== "top") row(b.case.fans.top, (i, f) => { f.rotation.x = Math.PI / 2; f.position.set(fanX, H - 0.17, D / 2 - 0.4 - cf / 2 - i * (cf + 0.06)); });
     add(fans, "fans", [0, 0, 1.0]);
+    let rearFan: THREE.Object3D | undefined;
     if (b.case.fans.rear) {
       const half = (cf + 0.05) / 2, x = rearFanX(cs.surf, W, cf), z = -D / 2 + 0.16, y0 = cs.yTop - cf / 2 - 0.08;
       const spot = new THREE.Box3(new THREE.Vector3(x - half, y0 - half, z - 0.125), new THREE.Vector3(x + half, y0 + half, z + 0.125));
@@ -736,6 +737,7 @@ export function createScene(
         const rear = makeFan(kit, cf, 0.25, { ...cs.fan, w: cf + 0.05, h: cf + 0.05 });
         rear.position.set(x, y, z);
         add(rear, "fans", [0, 0, -1.0]);
+        rearFan = rear;
       }
     }
 
@@ -747,7 +749,13 @@ export function createScene(
     if (placed.length) addLabel("ssd", ssdAnchor, ssdLabel);
     addLabel("psu", psu, [-0.3, 0.3, 0.6]);
     addLabel("motherboard", mb, [BW * 0.72, -BH * 0.88, 0.06]);
-    addLabel("fans", fans, [-0.04, H * 0.78, D / 2 - 0.1]);
+    // The Fans label goes on a case fan: the front ones, or where a radiator takes the front, the rear, top or bottom one.
+    const fansLabel: [THREE.Object3D, Vec3] = mount?.where !== "front" && b.case.fans.front ? [fans, [-0.04, H * 0.78, D / 2 - 0.1]]
+      : rearFan ? [rearFan, [0, 0, 0]]
+      : mount?.where !== "top" && b.case.fans.top ? [fans, [fanX, H - 0.17, D / 2 - 0.4 - cf / 2]]
+      : b.case.fans.bottom ? [fans, dual ? [fanX, 0.24, D / 2 - 0.3 - cf / 2] : [fanX - 0.05, cs.shroud + 0.2, D / 2 - 0.65]]
+      : [fans, [-0.04, H * 0.78, D / 2 - 0.1]];
+    addLabel("fans", ...fansLabel);
 
     const s = Math.max(H / 4.46, D / 4.64);
     return { target: new THREE.Vector3(0, H * 0.45, 0), cam: new THREE.Vector3(-8.9 * s, 4.5 * s, 9.9 * s), camExploded: new THREE.Vector3(-11 * s, 6.2 * s, 10.8 * s) };

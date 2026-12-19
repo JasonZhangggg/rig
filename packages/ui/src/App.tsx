@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { drawnCooler, type Account, type RigClient } from "@rig/core";
+import type { Account, RigClient } from "@rig/core";
+import { pcBuild, pcBuildInput } from "@rig/core";
 import { AppProvider, useApp, useAppearance, useMachineWord, useUI, type AppHost } from "./state";
 import { applyAppearance } from "./appearance";
 import { getStage } from "./components/Stage";
@@ -167,8 +168,8 @@ export function Splash({ text, detail, retry, logs }: { text: string; detail?: s
 function SceneFeed() {
   const { ui, pc, set, go } = useApp();
   const { scene } = getStage();
-  // The board's layout is read from its manual once Rig knows the board, without the person asking.
-  useBoardLayout();
+  // The board's layout is read from its manual once Rig knows the board, without the person asking, and drawn once read.
+  const layout = useBoardLayout();
 
   // Picking a part in any 3D view opens its page, where it's shown alone. The view also reports the part a link
   // already opened (a finding that opens the battery's Upgrade tab), and that keeps the tab the link asked for.
@@ -188,13 +189,14 @@ function SceneFeed() {
   const themeKey = JSON.stringify(sceneThemeFor(look));
   const theme = useMemo(() => JSON.parse(themeKey) as SceneTheme, [themeKey]);
   const built = useRef(theme);
-  // The cooler drawn is part of the shape: Rig's guess arrives with the readings, and the person's choice under Customize
-  // changes it. The case they picked changes what's drawn too.
-  const cooler = pc.kind === "laptop" ? undefined : drawnCooler(pc);
-  const shape = `${pc.id}|${pc.kind}|${Object.keys(pc.parts ?? {}).join()}|${cooler ? `${cooler.source}:${cooler.kind}:${cooler.model}:${cooler.radiator ?? ""}` : ""}|${pc.picks?.case ?? ""}:${pc.parts?.case?.name ?? ""}`;
-  useEffect(() => { built.current = theme; scene.setPC(pc, theme); }, [shape]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What the build is made from: the card, board, layout, memory and picks. A change to any of them redraws the PC.
+  const buildKey = pc.build ? "" : JSON.stringify(pcBuildInput(pc, layout));
+  const build = useMemo(() => pcBuild(pc, layout), [buildKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drawn = useMemo(() => ({ ...pc, build }), [pc, build]);
+  const shape = `${pc.id}|${pc.kind}|${Object.keys(pc.parts ?? {}).join()}|${buildKey}|${pc.parts?.case?.name ?? ""}`;
+  useEffect(() => { built.current = theme; scene.setPC(drawn, theme); }, [shape]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (built.current !== theme) { built.current = theme; scene.setTheme(theme); } }, [theme, scene]);
-  useEffect(() => { scene.update(pc); }, [pc, scene]);
+  useEffect(() => { scene.update(drawn); }, [drawn, scene]);
   useEffect(() => { scene.setTempUnit(ui.tempUnit); }, [ui.tempUnit, scene]);
   useEffect(() => {
     const onPC = ui.route === "pc";

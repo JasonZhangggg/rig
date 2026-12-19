@@ -444,7 +444,7 @@ export function memoryFamily(partNumber?: string) {
 
 export function resolveBuild(input: BuildInput): BuildShape {
   const picks = input.picks ?? {};
-  const c = picks.case && cases[picks.case] ? { ...cases[picks.case], source: "picked" as const } : genericCase;
+  let c: CaseShape = picks.case && cases[picks.case] ? { ...cases[picks.case], source: "picked" as const } : genericCase;
 
   // Board: a known layout by product name, or a typical one by size.
   const product = input.board?.product ?? "";
@@ -484,6 +484,8 @@ export function resolveBuild(input: BuildInput): BuildShape {
   }
 
   const cooler = resolveCooler(input.cooler, picks.cooler);
+  // A case Rig can't see is drawn as one that fits the cooler: a 420 mm radiator needs a case over 520 mm deep or tall.
+  if (c === genericCase && (cooler.radiator ?? 0) > 360) c = { ...genericCase, h: 530, d: 530 };
 
   // Memory: the family from the part number, the sticks from the slots they report.
   const mods = input.memory?.modules ?? [];

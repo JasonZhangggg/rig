@@ -69,6 +69,7 @@ export * from "./build";
 export * from "./coolerGuess";
 export * from "./typicalParts";
 export * from "./boardLayout";
+export * from "./pcBuild";
 export * from "./manualFacts";
 export * from "./headerPins";
 export * from "./boardNames";
