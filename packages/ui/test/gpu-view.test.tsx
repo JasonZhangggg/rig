@@ -31,7 +31,7 @@ const { gpus } = await import("@rig/core");
 // A card Rig can name from Windows' subsystem ids: MSI's Ventus 2X, one HDMI and three DisplayPort outputs. The id is
 // made up for the test, since Rig's list has no real ids yet.
 gpus["test-ventus"] = { ...gpus["msi-ventus2x-4070s-oc"], model: "Test Ventus", subsys: ["0001"] };
-type DemoPCs = { pcs: Record<string, { id: { picks?: object }; inv: { gpus: { name: string; subsysVendor?: string; subsysId?: string }[]; displays: { gpu?: string }[] } }> };
+type DemoPCs = { pcs: Record<string, { id: { picks?: object }; inv: { gpus: { name: string; subsysVendor?: string; subsysId?: string; integrated?: boolean }[]; displays: { gpu?: string }[] } }> };
 
 beforeEach(() => {
   location.hash = "";
@@ -266,5 +266,20 @@ describe("The graphics card on My PC", { timeout: 15000 }, () => {
     expect(core.getAttribute("aria-label")).toMatch(/^Core: \d+°F, /);
     // A graphics card's core in °F runs past 100; the Celsius number would stay under it.
     expect(Number(/(\d+)°/.exec(core.textContent!)![1])).toBeGreaterThan(100);
+  });
+});
+
+describe("a desktop with only the processor's own graphics", () => {
+  it("draws no graphics card and offers no Ports tab for it", async () => {
+    location.hash = "pc";
+    const client = new DemoClient();
+    const atlas = (client as unknown as DemoPCs).pcs["demo-atlas"];
+    delete atlas.id.picks;
+    atlas.inv.gpus = [{ name: "AMD Radeon(TM) Graphics", integrated: true }];
+    atlas.inv.displays.forEach((d) => { d.gpu = "AMD Radeon(TM) Graphics"; });
+    render(<RigApp client={client} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Graphics/ }, { timeout: 5000 }));
+    await screen.findByRole("tab", { name: "Specs" }, { timeout: 10000 });
+    expect(screen.queryByRole("tab", { name: "Ports" })).toBeNull();
   });
 });

@@ -188,7 +188,8 @@ function tabsFor(id: string, part: Part, pc: ReturnType<typeof useApp>["pc"], id
   const tower = pc.kind === "tower";
   const heat: [string, string][] = rangePart(id) && part.temp !== undefined && part.limit ? [["heat", "Heat"]] : [];
   const drivers: [string, string][] = part.driver ? [["drivers", part.driver.installed.startsWith("BIOS") ? "BIOS" : "Drivers"]] : [];
-  if (id === "gpu") return [...(tower ? [["ports", "Ports"] as [string, string]] : []), ...heat, ["specs", "Specs"], ["manual", "Manual"], ...up];
+  const card = pc.board ? !!pc.board.gpu : true;
+  if (id === "gpu") return [...(tower && card ? [["ports", "Ports"] as [string, string]] : []), ...heat, ["specs", "Specs"], ["manual", "Manual"], ...up];
   if (id === "cpu") return [["overview", "Overview"], ...heat, ["manual", "Manual"], ...drivers, ...up];
   if (id === "motherboard" && pc.board) return [["slots", "Slots"], ["cables", "Cables"], ["manual", "Manual"], ["bios", "BIOS"]];
   if (id === "ssd" && pc.drives?.length) return [["drives", "Drives"], ["manual", "Manual"], ...up];

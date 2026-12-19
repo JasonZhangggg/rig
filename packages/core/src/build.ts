@@ -252,16 +252,18 @@ export const boards: Record<string, Omit<BoardShape, "source">> = {
 const formSize = { atx: [244, 305], matx: [244, 244], itx: [170, 170], eatx: [277, 305] } as const;
 
 /** A typical ATX layout: where most boards put each thing, from the ATX spacing rules. */
-function typicalItems(form: BoardShape["form"], maker?: string): BoardItem[] {
+function typicalItems(form: BoardShape["form"], maker?: string, slots?: number): BoardItem[] {
   const [w, h] = formSize[form];
   const sk = { u: form === "itx" ? 85 : 105, v: form === "itx" ? 60 : 72 };
-  const dimmU = form === "itx" ? [132, 144] : [158, 168, 181, 191];
+  // A board with two memory slots has A2 and B2, the slots four-slot boards fill first.
+  const two = form === "itx" || slots === 2;
+  const dimmU = form === "itx" ? [132, 144] : two ? [168, 191] : [158, 168, 181, 191];
   const items: BoardItem[] = [
     { id: "io", name: "Rear I/O", label: "Rear ports", kind: "io", u: 0, v: 8, w: 22, h: 150 },
     { id: "socket", name: "CPU", label: "Processor socket", kind: "socket", u: sk.u - 20, v: sk.v - 20, w: 40, h: 40 },
-    { id: "vrm-top", name: "", label: "Power heatsink", kind: "heatsink", u: 52, v: 10, w: 90, h: 18 },
+    { id: "vrm-top", name: "", label: "Power heatsink", kind: "heatsink", u: 52, v: 10, w: form === "itx" ? 70 : 90, h: 18 },
     { id: "vrm-left", name: "", label: "Power heatsink", kind: "heatsink", u: 26, v: 28, w: 20, h: 95 },
-    ...dimmU.map((u, i) => ({ id: `dimm-${i}`, name: form === "itx" ? ["A2", "B2"][i] : ["A1", "A2", "B1", "B2"][i], label: "Memory slot", kind: "dimm" as const, u, v: 14, w: 6, h: 133 })),
+    ...dimmU.map((u, i) => ({ id: `dimm-${i}`, name: two ? ["A2", "B2"][i] : ["A1", "A2", "B1", "B2"][i], label: "Memory slot", kind: "dimm" as const, u, v: 14, w: 6, h: 133 })),
     { id: "atx24", name: "ATX_PWR1", label: "24-pin power", kind: "power", u: w - 10, v: 96, w: 8, h: 52, pins: { cols: 2, rows: 12 } },
     { id: "eps", name: "CPU_PWR1", label: "Processor power (8-pin)", kind: "power", u: 30, v: 2, w: 19, h: 9, pins: { cols: 4, rows: 2 } },
     { id: "cpu-fan", name: "CPU_FAN1", label: "Processor fan", kind: "fan", u: 150, v: 4, w: 10, h: 3, pins: headerPins("fan", { wide: true })! },
@@ -278,6 +280,9 @@ function typicalItems(form: BoardShape["form"], maker?: string): BoardItem[] {
       { id: "jusb1", name: "", label: "USB 2 front header", kind: "usb", u: 132, v: h - 10, w: 13, h: 5, pins: headerPins("usb2", { wide: true, edge: true })! },
       { id: "jusb3", name: "", label: "USB 3 front header (19-pin)", kind: "usb", u: w - 8, v: Math.min(186, h - 64), w: 6, h: 25, pins: { cols: 2, rows: 10, missing: [19] } },
     );
+  } else {
+    // Mini-ITX boards put their front M.2 slot between the socket and the graphics card slot.
+    items.push({ id: "m2-1", name: "M2_1", label: "M.2 slot", kind: "m2", u: 48, v: 108, w: 80, h: 22 });
   }
   // Every board has a front panel header, usually in its bottom front corner.
   const fp = frontPanelHeader(maker);
@@ -285,9 +290,9 @@ function typicalItems(form: BoardShape["form"], maker?: string): BoardItem[] {
   return items.filter((i) => i.v + i.h <= h + 1);
 }
 
-function typicalBoard(form: BoardShape["form"], model: string, source: ShapeSource, maker?: string): BoardShape {
+function typicalBoard(form: BoardShape["form"], model: string, source: ShapeSource, maker?: string, slots?: number): BoardShape {
   const [w, h] = formSize[form];
-  return { model, source, form, w, h, color: "#24262a", items: typicalItems(form, maker), layoutFrom: "A typical board this size" };
+  return { model, source, form, w, h, color: "#24262a", items: typicalItems(form, maker, slots), layoutFrom: "A typical board this size" };
 }
 
 const genericCase: CaseShape = { model: "Your case", source: "generic", w: 227, h: 446, d: 464, front: "mesh", layout: "standard", color: "#e9e9e6", fans: { front: 2, top: 0, rear: 1, side: 0, bottom: 0, size: 120 } };
@@ -451,7 +456,7 @@ export function resolveBuild(input: BuildInput): BuildShape {
   const known = boards[boardModel(product)];
   const form = formFromName(product);
   const fromManual = input.boardLayout;
-  const board: BoardShape = known ? { ...known, source: "detected" } : fromManual ? { ...fromManual, source: "detected" } : typicalBoard(form, product ? `${input.board?.manufacturer} ${product}` : "Motherboard", product ? "estimated" : "generic", input.board?.manufacturer);
+  const board: BoardShape = known ? { ...known, source: "detected" } : fromManual ? { ...fromManual, source: "detected" } : typicalBoard(form, product ? `${input.board?.manufacturer} ${product}` : "Motherboard", product ? "estimated" : "generic", input.board?.manufacturer, input.memory?.slotsTotal);
 
   // Graphics card: the person's pick, the card Windows' ids name, the one card Rig knows for this chip and maker,
   // or a typical card of the chip. Outputs and power plugs come only with the first two, where the model is certain.
@@ -479,7 +484,6 @@ export function resolveBuild(input: BuildInput): BuildShape {
       const drawn = found.find(([, g]) => g.maker === own.maker);
       gpu = drawn ? { ...card(drawn[1]), source: "detected" } : byName(own, "detected");
     }
-    else if (found.length === 1 && input.gpu.subsysVendor) gpu = { ...card(found[0][1]), ports: undefined, source: "catalog" };
     else gpu = { model: input.gpu.name, source: chip && chipTypical[chip] ? "estimated" : "generic", ...size, shroud: "#2f3033", backplate: true };
   }
 
@@ -613,6 +617,9 @@ const M2_STEP = 40;
  */
 type DriveIn = { model: string; media: DrivePlace["media"]; system?: boolean; external?: boolean };
 
+const overlaps = (a: Pick<BoardItem, "u" | "v" | "w" | "h">, b: Pick<BoardItem, "u" | "v" | "w" | "h">) =>
+  a.u < b.u + b.w && b.u < a.u + a.w && a.v < b.v + b.h && b.v < a.v + a.h;
+
 export function placeDrives<D extends DriveIn>(drives: readonly D[], board: BoardShape): (DrivePlace & { drive: D })[] {
   const inside = drives.filter((d) => !d.external);
   const main = inside.find((d) => d.system) ?? inside.find((d) => d.media === "nvme") ?? inside[0];
@@ -626,8 +633,10 @@ export function placeDrives<D extends DriveIn>(drives: readonly D[], board: Boar
       slot = slots[out.filter((p) => p.at.kind === "m2").length];
       const last = slots[slots.length - 1];
       const v = last ? last.v + M2_STEP : 132;
-      if (!slot && v + 22 <= board.h - 10) {
-        slot = { id: `m2-extra-${slots.length + 1}`, name: `M2_${slots.length + 1}`, label: "M.2 slot", kind: "m2", u: last?.u ?? 48, v, w: 80, h: 22 };
+      const extra: BoardItem = { id: `m2-extra-${slots.length + 1}`, name: `M2_${slots.length + 1}`, label: "M.2 slot", kind: "m2", u: last?.u ?? 48, v, w: 80, h: 22 };
+      // A slot Rig adds goes only where the board has room: never over the graphics card slot or a heatsink.
+      if (!slot && v + 22 <= board.h - 10 && !board.items.some((i) => overlaps(i, extra))) {
+        slot = extra;
         slots.push(slot);
       }
     }
