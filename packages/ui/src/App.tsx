@@ -15,6 +15,7 @@ import { SlowLoudSheet } from "./components/SlowLoud";
 import { CanItRunSheet } from "./components/CanItRun";
 import { StartupApps } from "./components/StartupApps";
 import { sceneThemeFor } from "./themes";
+import { whileShown } from "./whileShown";
 import type { SceneTheme } from "./scene";
 import { Overview } from "./pages/Overview";
 import { PCPage } from "./pages/PCPage";
@@ -100,7 +101,7 @@ export function RigApp({ client, requireAccount, host }: RigAppProps) {
 
 /**
  * A website account with no PC on it yet. It links to the download and says which account to sign in with on the PC,
- * then looks again every few seconds so the PC really does show up here on its own.
+ * then looks again every few seconds while the page shows, so the PC really does show up here on its own.
  */
 function NoPCsYet({ client, account, found }: { client: RigClient; account: Account | null | undefined; found: () => void }) {
   const onFound = useRef(found);
@@ -108,8 +109,8 @@ function NoPCsYet({ client, account, found }: { client: RigClient; account: Acco
   useEffect(() => {
     let live = true;
     const look = () => client.machines().then((pcs) => { if (live && pcs.some((p) => p.parts)) onFound.current(); }, () => {});
-    const timer = window.setInterval(look, LOOK_AGAIN_MS);
-    return () => { live = false; clearInterval(timer); };
+    const stop = whileShown(look, LOOK_AGAIN_MS);
+    return () => { live = false; stop(); };
   }, [client]);
   const signOut = () => client.signOut().then(() => { location.hash = "signin"; location.reload(); }, () => {});
   return (
