@@ -1,4 +1,5 @@
-// The 3D view draws a typical case, power supply and cooler where Rig can't see the real ones; the view says so.
+// The 3D view draws a typical case, power supply and cooler where Rig can't see the real ones. A note over the view used
+// to list them and why the cooler was drawn as it was; it read as clutter, so the view is the drawing alone.
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -32,45 +33,37 @@ class Pumped extends DemoClient {
 async function openPC(pc: string, client: DemoClient) {
   location.hash = "pc";
   localStorage.setItem("rig.pc", pc);
-  render(<RigApp client={client} />);
-  return screen.findByRole("region", { name: "3D view" }, { timeout: 10000 });
-}
+  const NOTE = /typical ones|Rig can't see|is drawn as (liquid|air) cooled/;
 
 describe("typical parts in the 3D view", { timeout: 20000 }, () => {
-  it("says the case, case fans, power supply and cooler drawn are typical ones when Rig can't see them", async () => {
+  it("puts no note over the view on My PC or a part's page", async () => {
     const stage = await openPC("demo-atlas", new NoCooler());
-    expect(within(stage).getByText("The case, case fans, power supply and cooler are typical ones. Rig can't see them.")).toBeTruthy();
-    // The processor's page draws the same PC, so it says the same.
+    expect(within(stage).queryByText(NOTE)).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: /^Processor/ }, { timeout: 10000 }));
     const part = await screen.findByRole("region", { name: "3D view" }, { timeout: 10000 });
-    expect(within(part).getByText(/cooler are typical ones\. Rig can't see them\.$/)).toBeTruthy();
+    expect(within(part).queryByText(NOTE)).toBeNull();
   });
 
-  // Atlas's owner told Rig which liquid cooler it has.
-  it("leaves out a cooler the person picked", async () => {
-    const stage = await openPC("demo-atlas", new DemoClient());
-    const line = within(stage).getByText(/are typical ones\. Rig can't see them\.$/);
-    expect(line.textContent).not.toMatch(/cooler/);
+  it("puts no note over the 3D view on the overview", async () => {
+    location.hash = "overview";
+    localStorage.setItem("rig.pc", "demo-atlas");
+    render(<RigApp client={new NoCooler()} />);
+    await screen.findByRole("link", { name: "Open 3D view" }, { timeout: 10000 });
+    expect(screen.queryByText(NOTE)).toBeNull();
   });
 
-  it("says what Rig went on when it draws a liquid cooler by default, and the person's choice under Customize wins", async () => {
+  it("leaves a guessed liquid cooler to Customize, where the person's choice wins", async () => {
     const client = new Pumped();
     // Atlas's owner hasn't said which cooler it is here.
     await client.rename("demo-atlas", { picks: { gpu: "msi-ventus2x-4070s-oc" } });
     const rename = vi.spyOn(client, "rename");
     const stage = await openPC("demo-atlas", client);
-    expect(within(stage).getByText("The case, case fans and power supply are typical ones. Rig can't see them. The cooler is drawn as liquid cooled because something is plugged into the board's pump header (AIO Pump). Change it under Customize on My PC.")).toBeTruthy();
+    expect(within(stage).queryByText(NOTE)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Customize" }));
     const cooler = within(screen.getByRole("dialog", { name: "Customize" })).getByRole("group", { name: "Cooler" });
     expect(within(cooler).getByRole("button", { name: "Rig's guess" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(within(cooler).getByRole("button", { name: "Air" }));
     expect(rename).toHaveBeenCalledWith("demo-atlas", { picks: { gpu: "msi-ventus2x-4070s-oc", cooler: "air" } });
-    expect(await within(stage).findByText("The case, case fans and power supply are typical ones. Rig can't see them.")).toBeTruthy();
     expect(within(cooler).getByRole("button", { name: "Air" }).getAttribute("aria-pressed")).toBe("true");
-  });
-
-  it("says nothing over a laptop, drawn from its own size", async () => {
-    const stage = await openPC("demo-pebble", new DemoClient());
-    expect(within(stage).queryByText(/typical ones/)).toBeNull();
   });
 });

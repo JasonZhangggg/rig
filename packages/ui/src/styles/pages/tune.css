@@ -28,6 +28,14 @@
 @media (prefers-reduced-motion: reduce) { .ws-state .row-wait { animation: none; } }
 :root[data-motion="reduce"] .ws-state .row-wait { animation: none; }
 @media (max-width: 560px) { .ws-page .ws-state { width: auto; } }
+/* Details and the row's button each keep a column of their own too, the same width on every row, so a row with Details
+   doesn't push its state left of the rest, and a row without one leaves the slot empty. */
+@media (min-width: 861px) {
+  .ws-cols .rows > .row { grid-template-columns: minmax(0, 1fr) calc(16px + 10rem + 6px - var(--hang)); }
+  .ws-cols .row-acts { display: grid; grid-template-columns: 5rem 5rem; justify-items: end; }
+  .ws-cols .row-acts > [aria-expanded] { grid-column: 1; }
+  .ws-cols .row-acts > :not([aria-expanded]) { grid-column: 2; }
+}
 
 /* A change in its dialog: the head with Close in its corner, the values to pick on one line, then the card, flat on
    the dialog rather than a card on a card. */
