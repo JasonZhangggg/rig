@@ -6,6 +6,8 @@ on:
 jobs:
   record:
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -35,5 +37,11 @@ jobs:
             node check.mjs http://127.0.0.1:4171/ /c/videos/before-$run "before (0.3.10) run $run"
             node check.mjs http://127.0.0.1:4172/ /c/videos/after-$run "after (fix) run $run"
           done
-      - uses: actions/upload-artifact@v4
-        with: { name: startup-videos, path: C:/videos }
+      # Artifacts can't be fetched from where the videos are looked at, so they go on a branch of their own.
+      - name: Keep the videos on a branch
+        shell: bash
+        run: |
+          mkdir /c/out && cd /c/out && git init -q && git checkout -q -b claude/startup-check-videos
+          i=0; for f in $(find /c/videos -name "*.webm"); do n=$(basename $(dirname $f)); cp "$f" "$n.webm"; done
+          git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm "Start screen recordings"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" claude/startup-check-videos
