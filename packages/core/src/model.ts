@@ -97,10 +97,8 @@ export interface HealthPart { label: string; value: number; note: string; sev: S
 
 export interface FanReading {
   label: string; rpm: number;
-  /** The scale its share is drawn against: the fastest seen, and never under 2,000 rpm, so a fan that has only idled isn't drawn flat out. */
+  /** The fastest Rig has seen it turn today, in rpm. Not its rated top speed, which a PC doesn't report. */
   max: number;
-  /** The fastest Rig has seen it spin since the helper started. Not its rated top speed, which Windows doesn't give. Missing from views built before it. */
-  seen?: number;
   /** The duty the board or card sets it to, in percent, when a control reading sits beside it. */
   duty?: number;
   /** On the graphics card, which runs its own fans. */

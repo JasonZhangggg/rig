@@ -14,13 +14,25 @@ export function shortTitle(m: { model: string; title: string }): string {
   return `${base} manual`;
 }
 
-/** About `max` characters of a page around the first word of the question it contains. */
+// Words too common to say where on a page the answer is.
+const COMMON = new Set("the and for with how what where which when why who does can are you your this that from into out not has have use using set get its it's about there their them then than any all will should would could".split(" "));
+
+/** About `max` characters of a page, placed where most of the question's words are close together. */
 export function excerpt(text: string, query: string, max = 1500): string {
   if (text.length <= max) return text;
   const lower = text.toLowerCase();
-  const words = query.toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter((w) => w.length > 2);
-  const at = words.map((w) => lower.indexOf(w)).filter((i) => i >= 0).sort((a, b) => a - b)[0] ?? 0;
-  const start = Math.max(0, Math.min(at - Math.floor(max / 3), text.length - max));
+  const words = [...new Set(query.toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter((w) => w.length > 2 && !COMMON.has(w)))];
+  const hits: { at: number; w: number }[] = [];
+  words.forEach((w, i) => { for (let at = lower.indexOf(w); at >= 0; at = lower.indexOf(w, at + 1)) hits.push({ at, w: i }); });
+  hits.sort((a, b) => a.at - b.at);
+  // The window of `max` characters starting at a hit that holds the most different words; the earliest wins a tie.
+  let best = 0, bestCount = 0;
+  for (let i = 0, j = 0; i < hits.length; i++) {
+    while (j < hits.length && hits[j].at - hits[i].at <= max * 0.6) j++;
+    const count = new Set(hits.slice(i, j).map((h) => h.w)).size;
+    if (count > bestCount) { bestCount = count; best = hits[i].at; }
+  }
+  const start = Math.max(0, Math.min(best - Math.floor(max / 3), text.length - max));
   return `${start > 0 ? "…" : ""}${text.slice(start, start + max)}${start + max < text.length ? "…" : ""}`;
 }
 

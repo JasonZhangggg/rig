@@ -18,7 +18,7 @@ export const REQUIREMENTS_RULES = `You find a PC game's system requirements for 
 - If a store page only shows an age check or doesn't list the requirements, try the publisher's own page for the game, or the store's news post where the publisher announced them.
 - Use the Windows requirements of the game itself (not a demo, an expansion or a bundle), for the newest version on PC.
 - Copy each line word for word as the page shows it: os, cpu and gpu are the text after "OS:", "Processor:" and "Graphics:". Leave a line out when the page doesn't give it. Never fill one in or guess.
-- memoryGb, vramGb and storageGb are the numbers the page gives in GB. vramGb only when the page asks for video memory separately. ssd only when the page asks for an SSD.`;
+- memoryGb, vramGb and storageGb are the numbers the page gives, in GB. Where the page gives MB, divide by 1024 (4096 MB is 4). vramGb only when the page asks for video memory separately. ssd only when the page asks for an SSD.`;
 
 const FINDER = `${REQUIREMENTS_RULES}
 - Call report_requirements exactly once: found true with the game's name as the page gives it, the page's address and the minimum and recommended lines, or found false if you can't find them. If Rig says something doesn't match the page, fix it and report again.`;
@@ -69,6 +69,13 @@ const sourceLabel = (host: string): string => {
   return h;
 };
 
+/** Whether the page gives `gb`, as GB or as the same amount in MB (older games write "4096 MB RAM" or "512 MB VRAM"). */
+function onPage(page: string, gb: number): boolean {
+  const num = (n: number) => String(n).replace(/\.0+$/, "").replace(".", "\\.");
+  const mb = [gb * 1024, gb * 1000].filter(Number.isInteger).map((n) => `${n}|${n.toLocaleString("en-US")}`);
+  return new RegExp(`(^|[^0-9.])${num(gb)} ?gb`).test(page) || (mb.length > 0 && new RegExp(`(^|[^0-9.,])(${mb.join("|")}) ?mb`).test(page));
+}
+
 /** Checks one level against the page's text. A string says what doesn't match. */
 function checkLevel(raw: unknown, name: string, page: string | null): SpecLevel | string | undefined {
   if (raw == null) return undefined;
@@ -86,8 +93,7 @@ function checkLevel(raw: unknown, name: string, page: string | null): SpecLevel 
     const v = r[k];
     if (v == null) continue;
     if (typeof v !== "number" || !Number.isFinite(v) || v <= 0 || v > 2000) return `${name}.${k} must be a number of GB.`;
-    const n = String(v).replace(/\.0+$/, "");
-    if (page !== null && !new RegExp(`(^|[^0-9.])${n.replace(".", "\\.")} ?gb`).test(page)) return `${name}.${k} (${v} GB) isn't on the page. Give the number the page gives, or leave it out.`;
+    if (page !== null && !onPage(page, v)) return `${name}.${k} (${v} GB) isn't on the page. Give the number the page gives, or leave it out.`;
     out[k] = v;
   }
   if (r.ssd === true) {

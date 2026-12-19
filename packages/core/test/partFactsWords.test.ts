@@ -31,9 +31,9 @@ describe("a laptop battery", () => {
 });
 
 describe("a fan", () => {
-  it("keeps the fastest Rig has seen it spin apart from the scale it's drawn against", () => {
+  it("gives the fastest Rig has seen it spin, not a made-up top speed", () => {
     const snap = { at: 0, elevated: true, game: null, sensors: [{ id: "/lpc/0/fan/0", hw: "board" as const, hwName: "board", type: "fan" as const, name: "Fan #1", value: 900, min: null, max: 1200 }] };
     const fan = buildPC(structuredClone(fixtures.atlas.inv), snap, null).fans![0];
-    expect(fan).toMatchObject({ rpm: 900, seen: 1200, max: 2000 });
+    expect(fan).toMatchObject({ rpm: 900, max: 1200 });
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ManualTarget } from "@rig/core";
-import { findManualAddress, manualQuestion } from "../src/manuals";
+import { excerpt, findManualAddress, manualQuestion } from "../src/manuals";
 import { fakeClaude } from "../src/testing";
 
 const board: ManualTarget = { part: "board", kind: "motherboard", maker: "ASUS", model: "ROG STRIX B650-A GAMING WIFI", source: "detected" };
@@ -36,5 +36,19 @@ describe("finding a manual's address", () => {
     expect(q).toContain("msi.com (subdomains count)");
     // A board that gave Windows only its code: Rig says so, so Claude finds which board it is first.
     expect(manualQuestion({ part: "motherboard", kind: "motherboard", maker: "MSI", model: "MS-7B48", code: "MS-7B48", source: "detected" })).toContain("not its name on the box");
+  });
+});
+
+describe("the page excerpt the chat quotes", () => {
+  const filler = (n: number) => "Lorem ipsum dolor sit amet. ".repeat(Math.ceil(n / 28)).slice(0, n);
+  const page = `This manual explains the board and how to install it. ${filler(300)} Connect the CPU fan to the CPU_FAN header. ${filler(2000)} Front panel header (F_PANEL): pin 1 is power LED+, pin 2 is HDD LED+. ${filler(1500)}`;
+
+  it("shows the part of the page that answers the question, not the first common word", () => {
+    const shown = excerpt(page, "How do I connect the front panel header?");
+    expect(shown).toContain("pin 1 is power LED+");
+  });
+
+  it("still starts at the top when the question's words are only there", () => {
+    expect(excerpt(page, "install the board")).toMatch(/^This manual explains/);
   });
 });
