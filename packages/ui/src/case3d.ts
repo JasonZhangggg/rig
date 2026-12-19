@@ -74,6 +74,8 @@ function glassPanel(kit: Kit, h: number, d: number, color: string, op: number, b
 
 // The case's small dark pieces share a few finishes, so they join into few shapes (merge3d).
 const RUBBER = "#141416", HOLE = "#040405", PORT_STEEL = "#9a9ca0";
+/** The grey a dark case's inside is drawn toward. */
+const INNER_LIFT = new THREE.Color("#7c7e83");
 
 /** A rubber grommet over a cable hole in a panel facing along x or up (`n`), centred on (x, y, z), w x h across. */
 function grommet(kit: Kit, n: "x" | "-x" | "y", x: number, y: number, z: number, w: number, h: number) {
@@ -143,10 +145,15 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
   const look = c.look ?? "generic";
   const dual = c.layout === "dual-chamber";
   const bodyColor = look === "generic" ? col.caseColor : c.color;
-  const light = new THREE.Color(bodyColor).getHSL({ h: 0, s: 0, l: 0 }).l > 0.5;
+  const lightness = new THREE.Color(bodyColor).getHSL({ h: 0, s: 0, l: 0 }).l, light = lightness > 0.5;
   // Painted steel is a satin paint over the metal, so it shades as paint; the O11's brushed aluminium stays metal.
   const body = kit.M(bodyColor, { metal: look === "o11-evo" ? 0.6 : 0.04, rough: look === "o11-evo" ? 0.38 : 0.42, roughMap: look === "o11-evo" ? brushed([2, 2]) : undefined });
-  const inner = kit.M(bodyColor, { metal: 0.02, rough: 0.58 });
+  // Inside, a dark case's steel is drawn a step lighter than outside: lit only through the glass, a black tray swallowed
+  // the light and the black card, cooler and fans sank into it; a grey one lets them stand off the wall, as the white
+  // walls of a pale case do, while the panels seen from outside keep the case's own black.
+  // The darker the case, the more: a black one most, a graphite one (the night theme's) a little.
+  const innerColor = "#" + new THREE.Color(bodyColor).lerp(INNER_LIFT, 0.7 * THREE.MathUtils.clamp((0.28 - lightness) / 0.16, 0, 1)).getHexString();
+  const inner = kit.M(innerColor, { metal: 0.02, rough: 0.58 });
   // Outer panels' edges are rolled, as bent steel is: wide enough to catch a line of light.
   const edgeR = t / 2 - 0.0005;
   const shell = new THREE.Group(), top = new THREE.Group(), front = new THREE.Group(), glass = new THREE.Group();
@@ -316,7 +323,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
   } else if (look === "north") {
     // Glass over the back 77%, solid steel over the front
     const split = northGlassSplit(D), z0 = -D / 2 + 0.06;
-    const pane = glassPanel(kit, H - 0.12, split - z0, "#3a3d42", 0.2, 0.08, bodyColor);
+    const pane = glassPanel(kit, H - 0.12, split - z0, "#3a3d42", 0.13, 0.08, bodyColor);
     pane.position.set(-W / 2 + 0.006, H / 2 + 0.02, (z0 + split) / 2);
     glass.add(pane);
     glass.add(span(-W / 2, -W / 2 + 0.012, 0.05, H, split, D / 2 - 0.04, body, 0.004));

@@ -79,11 +79,18 @@ export function mountHoles(board: BoardShape): [number, number][] {
   return out;
 }
 
+/** How light the solder mask's black is drawn, as a share of white (linear), like LOOK.blackLevel for plain colors. */
+const PCB_LIFT = 0.04;
+
 function pcbTexture(board: BoardShape, ppm: number) {
   return canvasTex(`pcb-${board.model}-${ppm}`, Math.round(board.w * ppm), Math.round(board.h * ppm), (g, W, H) => {
     const P = (mmv: number) => mmv * ppm;
     const r = rng(11);
-    g.fillStyle = board.color; g.fillRect(0, 0, W, H);
+    // A painted map keeps its own blacks (lookShader lifts only plain colors), so the solder mask is lifted here as
+    // every other near-black part is: black PCB reflects a few percent of the light, and with none its slots, edges and
+    // silkscreen sank into one black sheet wherever the card shades it.
+    g.fillStyle = "#" + new THREE.Color(board.color).multiplyScalar(1 - PCB_LIFT).addScalar(PCB_LIFT).getHexString();
+    g.fillRect(0, 0, W, H);
     // Weave of the board material, barely there
     for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.018})`; g.fillRect(r() * W, r() * H, P(0.6), P(0.6)); }
     const clear = (u: number, v: number, pad = 1.5) => !board.items.some((it) => inside(it, u, v, pad)) && u > 2 && v > 2 && u < board.w - 2 && v < board.h - 2;
