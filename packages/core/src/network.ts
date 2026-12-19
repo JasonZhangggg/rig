@@ -114,10 +114,11 @@ const ms = (n: number) => (n < 0.5 ? "under 1 ms" : `${Math.round(n)} ms`);
 const figureMs = (n: number) => (n < 0.5 ? "<1 ms" : `${Math.round(n)} ms`);
 const none = (p: PingResult | null) => !p || p.sent === 0 || p.received === 0;
 
-/** "Wi-Fi 6" from "802.11ax", so the radio reads the way routers are sold. */
-export function wifiGeneration(radio?: string): string | undefined {
+/** "Wi-Fi 6" from "802.11ax", so the radio reads the way routers are sold: on the 6 GHz band, 802.11ax is Wi-Fi 6E. */
+export function wifiGeneration(radio?: string, band?: string): string | undefined {
   const m = radio?.toLowerCase().match(/802\.11\s*(be|ax|ac|n|g|a|b)\b/);
   if (!m) return undefined;
+  if (m[1] === "ax" && band === "6 GHz") return "Wi-Fi 6E";
   return { be: "Wi-Fi 7", ax: "Wi-Fi 6", ac: "Wi-Fi 5", n: "Wi-Fi 4", g: "802.11g", a: "802.11a", b: "802.11b" }[m[1]];
 }
 
@@ -267,7 +268,10 @@ export function networkAnswer(r: NetworkReading, kind?: PC["kind"]): NetworkAnsw
     findings.push({ id: "cable", title: `The cable connects at ${linkSpeed(r.adapter.linkMbps)}`, next: "Try another cable or router port", why: "Most cables and ports connect at 1 Gbps or faster. A slower link usually means a worn cable, an old one, or a loose plug.", ask: `My network cable only connects at ${linkSpeed(r.adapter.linkMbps)}. How do I fix that?` });
   }
   const year = driverYear(r.adapter.driverDate);
-  if (year != null && new Date(r.at).getFullYear() - year >= OLD_DRIVER_YEARS && (verdict === "wifi" || verdict === "router")) {
+  // Older than OLD_DRIVER_YEARS by the date itself: a driver from December 2023 isn't 3 years old in January 2026.
+  const dated = r.adapter.driverDate ? Date.parse(r.adapter.driverDate.slice(0, 10)) : NaN;
+  const age = Number.isFinite(dated) ? (r.at - dated) / (365.25 * 864e5) : year != null ? new Date(r.at).getFullYear() - year : null;
+  if (year != null && age != null && age >= OLD_DRIVER_YEARS && (verdict === "wifi" || verdict === "router")) {
     findings.push({ id: "driver", title: `Network driver is from ${year}`, next: "Update the network driver", why: `${r.adapter.description ?? "The adapter"} runs a driver${r.adapter.driverVersion ? ` (${r.adapter.driverVersion})` : ""} from ${year}. Newer drivers often fix dropouts and slow links.`, ask: `How do I update the network driver on my ${w}? It's from ${year}.` });
   }
   return { verdict, headline, sub, findings: findings.slice(0, 3), facts };
@@ -281,7 +285,7 @@ function fineWords(r: NetworkReading, s: Read) {
   const router = s.routerSeen && r.gateway?.avgMs != null ? `your router answers in ${ms(r.gateway.avgMs)}` : null;
   const net = s.internetSeen && r.internet.avgMs != null ? `the internet ${router ? "in" : "answers in"} ${ms(r.internet.avgMs)}` : null;
   const said = [router, net].filter(Boolean).join(" and ");
-  const lead = s.wifi && s.signal != null ? `Wi-Fi is ${s.signal >= 75 ? "strong" : "good"} (${s.signal}%)${said ? `, ${said}` : ""}.`
+  const lead = s.wifi && s.signal != null ? `Wi-Fi is ${s.signal >= 75 ? "strong" : s.signal >= FAIR_SIGNAL ? "good" : "fair"} (${s.signal}%)${said ? `, ${said}` : ""}.`
     : r.adapter?.kind === "ethernet" ? (said ? `Over the cable, ${said}.` : "The cable is connected.")
     : said ? `${said.charAt(0).toUpperCase()}${said.slice(1)}.` : "";
   return `${lead ? `${lead} ` : ""}A slow website or your internet provider is the more likely cause.`;
@@ -292,7 +296,7 @@ export function networkFacts(r: NetworkReading): NetworkFact[] {
   const out: NetworkFact[] = [];
   const wifi = r.adapter?.kind === "wifi";
   if (wifi && r.wifi) {
-    out.push({ label: "Wi-Fi", value: `${r.wifi.signal}%`, sub: [r.wifi.band, wifiGeneration(r.wifi.radio)].filter(Boolean).join(", ") || "Signal", look: r.wifi.signal < WEAK_SIGNAL });
+    out.push({ label: "Wi-Fi", value: `${r.wifi.signal}%`, sub: [r.wifi.band, wifiGeneration(r.wifi.radio, r.wifi.band)].filter(Boolean).join(", ") || "Signal", look: r.wifi.signal < WEAK_SIGNAL });
   } else if (r.adapter?.kind === "ethernet") {
     out.push({ label: "Cable", value: r.adapter.linkMbps != null ? linkSpeed(r.adapter.linkMbps) : "Connected", sub: "Link speed", look: r.adapter.linkMbps != null && r.adapter.linkMbps < 1000 });
   }

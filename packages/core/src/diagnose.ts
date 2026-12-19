@@ -195,6 +195,15 @@ export function slowMemory(inv: Inventory): { rated: number; running: number } |
   return speedGap(inv.memory.modules);
 }
 
+/**
+ * A stick's transfer rate in MT/s. Some boards report the memory clock instead, half the rate: a speed that's half
+ * the kit's rated one, give or take a little, is that clock, so it's doubled. Without a rated speed it's taken as given.
+ */
+export function transferRate(speed: number, partNumber: string | null | undefined): number {
+  const rated = ratedSpeed(partNumber);
+  return rated && Math.abs(speed * 2 - rated) <= rated * 0.06 ? speed * 2 : speed;
+}
+
 /** The same, for any list of sticks with the speed each runs at (MT/s, or the clock on some boards) and its part number. */
 export function speedGap(sticks: readonly { speedMhz?: number; partNumber?: string }[]): { rated: number; running: number } | null {
   const speeds = sticks.map((m) => m.speedMhz).filter((v): v is number => !!v);
