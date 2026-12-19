@@ -16,13 +16,15 @@ export interface FansOptions {
   compact?: boolean;
 }
 
-/** A fan past this share of its top speed is working hard enough to mark. */
+/** A fan past this share of its scale (the fastest seen, at least 2,000 rpm) is working hard enough to mark. */
 const BUSY = 0.75;
 const ROWS = 6;
 
 interface Headline { fan: FanReading; dir?: "up"; tone: "warn" | "plain" }
 
 const load = (f: FanReading) => f.rpm / f.max;
+/** Its speed against the fastest Rig has seen it spin, said in words; Windows doesn't give a fan's rated top speed. */
+const ofSeen = (f: FanReading) => `${Math.round((f.rpm / Math.max(1, f.seen ?? f.max)) * 100)}% of the fastest Rig has seen`;
 
 /**
  * The fastest fan now, as Logs counts it; a fan past BUSY of its own top speed is marked. The slowest isn't shown: which
@@ -204,7 +206,7 @@ function Dial({ fan, tone }: Headline) {
         <b>{whole.format(Math.round(fan.rpm))}</b>
         <small>rpm</small>
       </div>
-      <span className="pl-dial-says">{fan.label}, fastest now<span className="sr-only">, {Math.round(share * 100)}% of its top speed</span></span>
+      <span className="pl-dial-says">{fan.label}, fastest now<span className="sr-only">, {ofSeen(fan)}</span></span>
     </div>
   );
 }
@@ -221,8 +223,8 @@ function Rings({ fans }: { fans: readonly FanReading[] }) {
         return (
           <li key={f.label} className={share > BUSY ? "warn" : undefined} {...t.on({
             title: f.label,
-            rows: [{ name: "Now", value: `${whole.format(f.rpm)} rpm` }, { name: "Top speed", value: `${whole.format(f.max)} rpm` }],
-            note: `${Math.round(load(f) * 100)}% of its top speed`,
+            rows: [{ name: "Now", value: `${whole.format(f.rpm)} rpm` }, { name: "Fastest seen", value: `${whole.format(f.seen ?? f.max)} rpm` }],
+            note: ofSeen(f),
           })}>
             <span className="pl-ring">
               <svg viewBox="0 0 72 72" aria-hidden="true">
@@ -231,7 +233,7 @@ function Rings({ fans }: { fans: readonly FanReading[] }) {
               </svg>
               <b>{value}{unit && <small>{unit}</small>}</b>
             </span>
-            <span>{f.label}<span className="sr-only">, {whole.format(f.rpm)} of {whole.format(f.max)} rpm</span></span>
+            <span>{f.label}<span className="sr-only">, {whole.format(f.rpm)} rpm, fastest seen {whole.format(f.seen ?? f.max)}</span></span>
           </li>
         );
       })}

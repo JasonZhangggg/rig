@@ -121,7 +121,7 @@ function updates(u: UpdateStatus | undefined, now: number, w: string): Check {
     return { state: "unknown", line: "Rig couldn't read Windows Update", why: "Windows didn't say when it last installed an update.", action, ask: `How do I check that Windows Update is working on my ${w}?` };
   }
   const last = u.lastInstalledAt != null ? daysSince(u.lastInstalledAt, now) : null;
-  const lastLine = last != null ? `Last update ${agoWords(last)}` : "Rig couldn't tell when the last update was";
+  const lastLine = last != null ? `Last update ${dayWords(u.lastInstalledAt!, now)}` : "Rig couldn't tell when the last update was";
   const waited = u.restartPending && u.restartSince != null ? daysSince(u.restartSince, now) : null;
   if (u.restartPending && waited != null && waited >= RESTART_LOOK_DAYS) {
     const since = `${waited} days`;
@@ -266,7 +266,7 @@ function backup(b: BackupStatus | undefined, now: number): Check {
   }
   const parts: string[] = [];
   if (b.oneDrive?.length) parts.push(`OneDrive keeps ${list(b.oneDrive)}`);
-  if (b.fileHistoryAt != null) parts.push(`File History copied ${agoWords(daysSince(b.fileHistoryAt, now))}`);
+  if (b.fileHistoryAt != null) parts.push(`File History copied ${dayWords(b.fileHistoryAt, now)}`);
   if (parts.length) {
     return { state: "ok", line: parts.join(", and "), why: "A copy of your files lives somewhere else, so a failed drive doesn't take them with it.", action, ask: "Is my backup enough if my drive fails?" };
   }

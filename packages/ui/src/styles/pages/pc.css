@@ -30,6 +30,7 @@
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text); }
 @media (pointer: coarse) { .swatch { width: 32px; height: 32px; } }
 .customize-note { font-size: 13px; }
+.customize-parts > .btn { align-self: flex-start; margin-left: -10px; }
 /* The numbered list along the view's foot steps aside while Customize is open, as the pins do. */
 .customize-foot { display: flex; justify-content: flex-end; }
 
@@ -416,3 +417,26 @@ div.part-status.is-look p, p.part-status.is-look { display: inline-flex; align-i
 
 /* Which parts the 3D view draws as typical ones (TypicalParts): a quiet line in the view's top left corner. */
 .stage-typical { position: absolute; z-index: 2; top: 12px; left: 14px; max-width: min(340px, calc(100% - 140px)); margin: 0; color: var(--text-3); font: 500 12px/1.35 var(--font); pointer-events: none; }
+
+/* Your parts (PartsEditor.tsx): one tight row per part, its kind in a narrow column, its name in a field, and its few
+   links on the right, so the whole PC fits without scrolling on a laptop's screen. */
+.sheet.pe-sheet { width: min(620px, 100%); display: flex; flex-direction: column; overflow: hidden; }
+.pe-list { flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0; padding: 0 var(--sheet-pad); list-style: none; }
+.pe-row { display: grid; grid-template-columns: 9.5em minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 5px 0; }
+.pe-row + .pe-row { border-top: 1px solid var(--line); }
+.pe-type { color: var(--text-2); font-size: 13px; }
+.pe-name { height: var(--ctl-sm); font-size: 14px; }
+.pe-acts { display: flex; gap: 10px; font-size: 13px; white-space: nowrap; }
+.pe-cooler, .pe-manual { grid-column: 2 / -1; }
+.pe-cooler { justify-self: start; margin-inline: -7px; }
+.pe-manual { display: grid; gap: 6px; padding: 2px 0 6px; font-size: 13px; }
+.pe-have { display: flex; gap: 10px; align-items: baseline; min-width: 0; }
+.pe-have > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pe-link { display: flex; flex-wrap: wrap; gap: 6px; }
+.pe-link > .input { flex: 1 1 14em; min-width: 0; height: var(--ctl-sm); font-size: 13px; }
+.pe-job.bad { color: var(--red-text); }
+.pe-add { display: grid; gap: 6px; margin: 10px var(--sheet-pad) 0; }
+.pe-add-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.pe-add-row > select { flex: 0 0 auto; width: auto; height: var(--ctl-sm); font-size: 13px; }
+.pe-add-row > .input:not(select) { flex: 1 1 12em; min-width: 0; height: var(--ctl-sm); font-size: 13px; }
+@media (max-width: 560px) { .pe-row { grid-template-columns: minmax(0, 1fr) auto; } .pe-type, .pe-cooler, .pe-manual { grid-column: 1 / -1; } }

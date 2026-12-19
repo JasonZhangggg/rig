@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { USUAL_MIN_WINDOWS, partByPart, usualRange, type HistoryPoint, type Part, type PC, type Reading } from "../src";
+import { USUAL_MIN_WINDOWS, drivesNow, partByPart, usualRange, type HistoryPoint, type Part, type PC, type Reading } from "../src";
 
 const NOW = Date.parse("2026-11-26T21:00:00Z");
 const HOUR = 36e5;
@@ -82,9 +82,13 @@ describe("partByPart", () => {
     expect(rows.fans.scale.max).toBeGreaterThanOrEqual(2200);
   });
 
-  it("takes a drive's slow-down point from the kind of drive Windows runs from", () => {
-    expect(partByPart(tower(), week, NOW).rows.find((r) => r.id === "ssd")!.limit).toBe(75);
-    expect(partByPart(tower({ media: "hdd" }), week, NOW).rows.find((r) => r.id === "ssd")!.limit).toBe(55);
+  it("takes a drive's slow-down point from the kind of drive Windows runs from, the one the Storage page gives", () => {
+    for (const media of ["nvme", "hdd"] as const) {
+      const pc = tower({ media });
+      expect(partByPart(pc, week, NOW).rows.find((r) => r.id === "ssd")!.limit).toBe(drivesNow(pc.drives!)[0].limit);
+    }
+    expect(partByPart(tower(), week, NOW).rows.find((r) => r.id === "ssd")!.limit).toBe(80);
+    expect(partByPart(tower({ media: "hdd" }), week, NOW).rows.find((r) => r.id === "ssd")!.limit).toBe(60);
   });
 
   it("says when a part is above its usual, close to where it slows down, or past it", () => {

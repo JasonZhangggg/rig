@@ -72,6 +72,8 @@ export interface CoolerSeen {
   liquid?: boolean;
   /** What Rig went on, in a few plain words that follow "because" ("something is plugged into the board's pump header (AIO Pump)"). From guessCooler. */
   because?: string;
+  /** The board's fan input guessCooler took for the pump, by its sensor name ("Fan #1"). */
+  pump?: string;
 }
 
 export interface MemoryShape {

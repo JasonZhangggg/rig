@@ -6,6 +6,7 @@ import { applyAppearance } from "./appearance";
 import { getStage } from "./components/Stage";
 import { ReviewSheet, Toast, UpdateNotice, homeOf, navItems, navLabel } from "./components/Shell";
 import { CardAsk } from "./pages/gpu/CardPick";
+import { PartsAsk } from "./pages/PartsEditor";
 import { Sidebar } from "./components/Sidebar";
 import { AskPanel } from "./components/AskPanel";
 import { Palette } from "./components/Palette";
@@ -129,6 +130,9 @@ const LOOK_AGAIN_MS = 10_000;
 const SPLASH_WAIT_MS = 250;
 let startedAt = 0;
 
+/** Rig's mark, the same path as --brand-mark in styles/tokens.css, drawn as an outline that fills while Rig starts. */
+export const RIG_MARK = { viewBox: "195 205 635 613", d: "M195 760V495A317 287 0 0 1 830 490C830 575 800 640 745 680Q735 688 737 702C740 735 752 765 768 788Q778 803 766 812Q758 818 748 817C690 812 640 790 612 748Q606 742 596 742H556C487 742 440 692 440 627C440 562 487 513 556 513H592C672 513 725 470 725 395C725 315 660 272 578 272C450 272 372 360 370 500V700C370 765 320 818 262 818H252Q195 818 195 760Z" };
+
 /** A whole-window message while Rig starts, or when it can't. With `logs`, a problem also offers Rig's log folder, which is what to send along when asking for help. */
 export function Splash({ text, detail, retry, logs }: { text: string; detail?: string; retry?: () => void; logs?: () => Promise<void> }) {
   const problem = !!(retry || logs);
@@ -141,7 +145,10 @@ export function Splash({ text, detail, retry, logs }: { text: string; detail?: s
   });
   return (
     <div className={`splash${wait ? " splash-wait" : ""}`} role={problem ? "alert" : "status"} style={wait ? ({ "--splash-wait": `${wait}ms` } as CSSProperties) : undefined}>
-      <span className="fp-logo" aria-hidden="true" />
+      {/* While it waits the mark draws itself in, then breathes softly (shell.css); with motion turned down it just sits there. */}
+      <span className="fp-logo splash-logo" aria-hidden="true">
+        <svg viewBox={RIG_MARK.viewBox} focusable="false"><path d={RIG_MARK.d} pathLength={1} /></svg>
+      </span>
       {/* A message with something to do or read under it is the window's heading, in the ink; a bare "Loading…" stays quiet. */}
       {problem || detail ? <h1 className="splash-title">{text}</h1> : <p><span className="shimmer">{text}</span></p>}
       {detail && <p className="splash-detail">{detail}</p>}
@@ -186,7 +193,7 @@ function SceneFeed() {
   const buildKey = pc.build ? "" : JSON.stringify(pcBuildInput(pc, layout));
   const build = useMemo(() => pcBuild(pc, layout), [buildKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const drawn = useMemo(() => ({ ...pc, build }), [pc, build]);
-  const shape = `${pc.id}|${pc.kind}|${Object.keys(pc.parts ?? {}).join()}|${buildKey}`;
+  const shape = `${pc.id}|${pc.kind}|${Object.keys(pc.parts ?? {}).join()}|${buildKey}|${pc.parts?.case?.name ?? ""}`;
   useEffect(() => { built.current = theme; scene.setPC(drawn, theme); }, [shape]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (built.current !== theme) { built.current = theme; scene.setTheme(theme); } }, [theme, scene]);
   useEffect(() => { scene.update(drawn); }, [drawn, scene]);
@@ -284,6 +291,7 @@ function Root() {
       <StartupApps />
       <ReviewSheet />
       <CardAsk />
+      <PartsAsk />
       <ManualViewer />
       <NetCheck />
       <SlowLoudSheet />

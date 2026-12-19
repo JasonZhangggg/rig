@@ -2,7 +2,7 @@
 // the highest it reached this week (a battery's lowest) and where it starts to slow itself down. Pure, from the PC and its recorded history,
 // so the desktop, the website and the demo agree.
 
-import { DRIVE_WARM } from "./diagnose";
+import { DRIVE_SLOWS } from "./diagnose";
 import { BUSY_LOAD, cpuLimitByDesign } from "./health";
 import { HOT_MARGIN } from "./insights";
 import type { HistoryKey, HistoryPoint, PC, ReadingUnit } from "./model";
@@ -82,12 +82,12 @@ function bandOf(points: readonly HistoryPoint[], key: HistoryKey | "batt") {
   return b && { lo: b.low, hi: b.high };
 }
 
-/** Where a drive slows itself down, from the kind of drive Windows runs from. */
+/** Where the drive shown slows itself down, from its kind: the same limit the Storage page gives it. */
 function driveLimit(pc: PC) {
   const sys = pc.drives?.find((d) => d.system) ?? pc.drives?.[0];
-  if (sys) return DRIVE_WARM[sys.media];
+  if (sys) return DRIVE_SLOWS[sys.media];
   const type = pc.parts?.ssd?.specs.find(([k]) => k === "Type")?.[1] ?? "";
-  return /nvme/i.test(type) ? DRIVE_WARM.nvme : /sata/i.test(type) ? DRIVE_WARM.ssd : /hard/i.test(type) ? DRIVE_WARM.hdd : DRIVE_WARM.unknown;
+  return /nvme/i.test(type) ? DRIVE_SLOWS.nvme : /sata/i.test(type) ? DRIVE_SLOWS.ssd : /hard/i.test(type) ? DRIVE_SLOWS.hdd : DRIVE_SLOWS.unknown;
 }
 
 const up = (v: number, step: number) => Math.ceil(v / step) * step;

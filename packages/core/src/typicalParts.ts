@@ -1,9 +1,19 @@
 // The parts the 3D view draws without knowing them. Windows doesn't report a desktop's case, power supply or (usually)
 // its cooler, so the view draws typical ones; the screens say so rather than let the drawing pass for what's inside.
 
+import type { CoolerShape } from "./build";
 import type { BoardLayout } from "./boardLayout";
 import { pcBuild, type BuildFacts } from "./pcBuild";
 import type { PC } from "./model";
+
+/**
+ * The processor cooler the 3D view draws (pcBuild): the PC's own build, else the person's pick under Customize, else
+ * Rig's guess (pc.cooler, from guessCooler), else a typical air cooler. The note over the view and the Cooling page go by
+ * the same, so they never say other than what's drawn.
+ */
+export function drawnCooler(pc: BuildFacts): CoolerShape {
+  return pcBuild(pc).cooler;
+}
 
 /**
  * The parts of a desktop the 3D view draws as typical ones, as a person names them, or none. The build is the one the view
@@ -40,7 +50,7 @@ export function typicalPartsLine(parts: readonly string[]): string | null {
  */
 export function coolerLine(pc: Pick<PC, "kind"> & BuildFacts): string | null {
   if (pc.kind === "laptop" || !pc.cooler?.because) return null;
-  const b = pcBuild(pc);
-  if (b.cooler.source === "picked" || b.cooler.source === "generic") return null;
-  return `The cooler is drawn as ${b.cooler.kind === "aio" ? "liquid" : "air"} cooled because ${pc.cooler.because}. Change it under Customize on My PC.`;
+  const c = drawnCooler(pc);
+  if (c.source === "picked" || c.source === "generic") return null;
+  return `The cooler is drawn as ${c.kind === "aio" ? "liquid" : "air"} cooled because ${pc.cooler.because}. Change it under Customize on My PC.`;
 }

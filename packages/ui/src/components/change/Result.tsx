@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { checkStep, type AppliedStep, type ApplyReply, type Command, type CommandStep, type FoundCommand, type HelperStep, type NativeStep, type ScreenLook, type StepOutcome, type UndoReply } from "@rig/core";
 import { ChangeList, nativeOf } from "./native";
 import { Claim, ClaudeSays, Fact, Printed, ReadCompare, Scripts, TouchList, Untied } from "./parts";
@@ -16,14 +17,26 @@ export function AlsoChanged({ items }: { items: string[] }) {
   );
 }
 
-function AppliedResult({ reply, pcName }: { reply: Applied; pcName: string }) {
-  return (
+function AppliedResult({ reply, pcName, tidy }: { reply: Applied; pcName: string; tidy?: boolean }) {
+  const read = (
     <>
       <ReadCompare before={reply.result.before} after={reply.result.after} pcName={pcName} />
       <Fact label="What changed" note="read by Rig before and after"><TouchList label="What changed" rows={reply.result.touches} /></Fact>
-      <AlsoChanged items={reply.result.alsoChanged} />
-      {reply.result.output.trim() && <Printed label="The change script printed" text={reply.result.output} />}
     </>
+  );
+  const printed = reply.result.output.trim() && <Printed label="The change script printed" text={reply.result.output} />;
+  // In a dialog of its own, what Rig read before and after waits under Technical details; what else changed stays out.
+  if (tidy) return <><AlsoChanged items={reply.result.alsoChanged} /><TechFold>{read}{printed}</TechFold></>;
+  return <>{read}<AlsoChanged items={reply.result.alsoChanged} />{printed}</>;
+}
+
+/** Technical details on a tidy card: closed until the person opens it. */
+export function TechFold({ open, children }: { open?: boolean; children: ReactNode }) {
+  return (
+    <details className="cc-tech" open={open}>
+      <summary>Technical details</summary>
+      <div className="cc-tech-body">{children}</div>
+    </details>
   );
 }
 
@@ -64,13 +77,13 @@ function RolledBackResult({ reply, native, word }: { reply: RolledBack; native: 
   );
 }
 
-function Undone({ undo, readLabel }: { undo: UndoReply; readLabel: string }) {
+function Undone({ undo, readLabel, tidy }: { undo: UndoReply; readLabel: string; tidy?: boolean }) {
   return (
     <div className="cc-undone" role="status">
       <p><b>{undoneLine(undo)}</b></p>
       {undo.outcome === "drifted" && undo.changed.length > 0 && <Fact label="Changed since"><ul className="cc-plain">{undo.changed.map((x) => <li key={x}>{x}</li>)}</ul></Fact>}
       {undo.outcome === "undone" && undo.left.length > 0 && <Fact label="Rig couldn't put back"><ul className="cc-plain">{undo.left.map((x) => <li key={x}>{x}</li>)}</ul></Fact>}
-      {undo.outcome === "undone" && <Printed label={readLabel} text={undo.printed} />}
+      {undo.outcome === "undone" && (tidy ? <TechFold><Printed label={readLabel} text={undo.printed} /></TechFold> : <Printed label={readLabel} text={undo.printed} />)}
     </div>
   );
 }
@@ -115,12 +128,14 @@ export interface ResultViewProps {
   /** The looks the proposal's screen steps came from. */
   looks?: ScreenLook[];
   busy?: boolean;
+  /** On a tidy card: what Rig read waits under Technical details. */
+  tidy?: boolean;
   /** `force` puts it back even though something else changed those places since. */
   onUndo: (force?: boolean) => void;
 }
 
 /** What happened after Apply: before and after, what else changed, a rollback, and Undo with what it can reach. */
-export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply, looks, busy, onUndo }: ResultViewProps) {
+export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply, looks, busy, tidy, onUndo }: ResultViewProps) {
   const a = outcome.apply;
   if (a.outcome === "expired") return <p className="cc-note">This card was too old to run, so nothing changed on {pcName}. Ask again and Rig will read the settings fresh.</p>;
   if (a.outcome === "refused") return <p className="cc-note"><b>Rig didn't run this, so nothing changed on {pcName}.</b> {a.verdict.refused}</p>;
@@ -135,8 +150,8 @@ export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply,
   const drifted = outcome.undo?.outcome === "drifted";
   return (
     <>
-      {step.kind === "command" ? <AppliedResult reply={a} pcName={pcName} /> : <NativeApplied step={step} reply={a} looks={looks} undone={outcome.undo?.outcome === "undone"} />}
-      {outcome.undo ? <Undone undo={outcome.undo} readLabel={step.kind === "command" ? "After undo, the read script printed" : "After undo, Rig read"} /> : null}
+      {step.kind === "command" ? <AppliedResult reply={a} pcName={pcName} tidy={tidy} /> : <NativeApplied step={step} reply={a} looks={looks} undone={outcome.undo?.outcome === "undone"} />}
+      {outcome.undo ? <Undone undo={outcome.undo} tidy={tidy} readLabel={step.kind === "command" ? "After undo, the read script printed" : "After undo, Rig read"} /> : null}
       {drifted && canApply && (
         <div className="cc-undo">
           <p className="faint">Putting it back anyway sets these to what Rig saved, over whatever changed them since.</p>

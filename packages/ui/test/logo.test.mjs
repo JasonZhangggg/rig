@@ -27,4 +27,27 @@ describe("Rig's logo", () => {
     expect(decls("shell.css", ".splash .fp-logo").background).toBeUndefined();
     expect(decls("shell.css", ".fp-logo::before").mask).toContain("var(--brand-mark)");
   });
+
+  it("draws itself in on the start screen and breathes while Rig waits, only where motion is on", () => {
+    const sheet = postcss.parse(readFileSync(join(styles, "shell.css"), "utf8"));
+    const moving = {}, still = {};
+    sheet.walkRules((r) => {
+      const into = r.parent?.type === "atrule" && /no-preference/.test(r.parent.params) ? moving : still;
+      for (const sel of r.selectors) { into[sel] ??= {}; for (const d of r.nodes) if (d.type === "decl") into[sel][d.prop] = d.value; }
+    });
+    const path = ':root:not([data-motion="reduce"]) .splash[role="status"] .splash-logo path';
+    expect(moving[path].animation).toMatch(/rig-draw .*, rig-fill /);
+    expect(moving[':root:not([data-motion="reduce"]) .splash[role="status"] .splash-logo'].animation).toMatch(/rig-pulse .* infinite/);
+    const frames = {};
+    sheet.walkAtRules("keyframes", (k) => { frames[k.params] = k.toString(); });
+    expect(frames["rig-draw"]).toContain("stroke-dashoffset: 1");
+    expect(frames["rig-fill"]).toContain("fill-opacity: 0");
+    // Outside the motion query nothing moves: the mark rests drawn and filled, so motion turned down never leaves it blank.
+    for (const [sel, d] of Object.entries(still)) if (sel.includes("splash-logo")) expect(d.animation).toBeUndefined();
+    const rest = still[".splash-logo path"];
+    expect(rest.fill).toBe("var(--brand-text)");
+    expect(rest["stroke-dashoffset"]).toBe("0");
+    expect(rest.opacity).toBeUndefined();
+    expect(rest["fill-opacity"]).toBeUndefined();
+  });
 });
