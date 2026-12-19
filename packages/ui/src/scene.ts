@@ -1143,7 +1143,9 @@ export function createScene(
   // A picked part pulls the camera in until it fills most of the view, from the side you were already looking at.
   const _sphere = new THREE.Sphere();
   function focusOn(id: string) {
-    if (!framing || id === "case" || id === "chassis") return;
+    // Picked in the whole PC, the case (or a laptop's body) is the PC itself, so the view stays as it is. Shown alone, on
+    // its own page, it's framed in that page's box like any other part.
+    if (!framing || ((id === "case" || id === "chassis") && state.solo !== id)) return;
     const mine = state.entries.filter((e) => e.partId === id && e.obj.visible);
     if (!mine.length) return;
     _box.makeEmpty();
