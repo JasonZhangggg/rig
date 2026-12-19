@@ -200,8 +200,8 @@ export function networkAnswer(r: NetworkReading, kind?: PC["kind"]): NetworkAnsw
     sub = weak ? `Nothing past the ${w} answered, and the signal is the likeliest reason.` : `Nothing past the ${w} answered: not the router, the internet or website lookups.`;
   } else if ((s.routerBad && fair) || weak) {
     verdict = "wifi";
-    headline = `The Wi-Fi signal is weak (${signal}%), which is the likely cause`;
-    sub = s.routerBad ? `Your router ${routerWords(g!)}, which a weak signal explains.` : "A weak signal slows everything down, even when the router answers.";
+    headline = weak ? `The Wi-Fi signal is weak (${signal}%), which is the likely cause` : `The Wi-Fi signal is only fair (${signal}%), which is the likely cause`;
+    sub = !weak ? `Your router ${routerWords(g!)}, which a fair signal can explain.` : s.routerBad ? `Your router ${routerWords(g!)}, which a weak signal explains.` : "A weak signal slows everything down, even when the router answers.";
   } else if (s.routerBad) {
     verdict = "router";
     headline = s.routerLossy ? `Your router isn't answering reliably: ${lossPct(g!)}% of pings lost` : `Your router is slow to answer: ${ms(g!.avgMs!)}`;

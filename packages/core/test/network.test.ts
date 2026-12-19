@@ -68,7 +68,8 @@ describe("the connection check's answer", () => {
   it("blames a fair signal when the router answers badly over it", () => {
     const a = networkAnswer(wifi({ wifi: { signal: 52, band: "5 GHz" }, gateway: ping("192.168.1.1", 3, 85) }, 52));
     expect(a.verdict).toBe("wifi");
-    expect(a.sub).toBe("Your router lost 2 of 5 pings, which a weak signal explains.");
+    expect(a.headline).toBe("The Wi-Fi signal is only fair (52%), which is the likely cause");
+    expect(a.sub).toBe("Your router lost 2 of 5 pings, which a fair signal can explain.");
     expect(a.findings.map((f) => f.id)).toEqual(["router"]);
     expect(a.findings[0].next).toBe("A stronger signal should fix this");
   });

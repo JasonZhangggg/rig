@@ -80,7 +80,9 @@ function revealWhenShown(id: string, tries = 60) {
 /** How often Rig suggests cleaning the dust out, in days. */
 export const CLEAN_EVERY = 90;
 
-export const daysSince = (iso?: string) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 864e5)) : null);
+/** Days since a moment by the local calendar, as sinceText counts them, so last night is a day ago. */
+export const daysSince = (iso?: string, now = Date.now()) =>
+  (iso ? Math.max(0, Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 864e5)) : null);
 
 /** A reminder in Things to look at once the last dust clean is overdue. */
 export function dustIssue(pc: PC): Issue | null {
