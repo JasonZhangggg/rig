@@ -85,8 +85,8 @@ export interface HardwareFacts {
     slotsPage?: number;
   };
   storage: { nvme: number; sata: number; totalTb: number; drive?: string };
-  /** Estimated draw at full load, from the parts' typical draw. */
-  draw: { cpu: number; gpu: number; rest: number; total: number };
+  /** Estimated draw at full load, from the parts' typical draw. gpuGuessed: Rig doesn't know the card's, so it's counted as 200 W. */
+  draw: { cpu: number; gpu: number; rest: number; total: number; gpuGuessed?: true };
   /** Windows as it names itself ("Windows 11 Pro") and its build. Missing from a server older than the game check. */
   os?: { name: string; build?: string };
   /** The processor's own graphics, when there's no card. */
@@ -107,9 +107,25 @@ export interface Shop {
 /** manual: the facts from the board's manual the verdict leans on, each with its page. */
 export interface Fit { verdict: "fits" | "check" | "no"; why: string; also: string[]; manual?: ManualLine[] }
 
-// Typical draw in watts, matched against the model name.
-const cpuWatts: [RegExp, number][] = [[/9950X3D/i, 170], [/X3D/i, 120], [/9950X/i, 170], [/7950X/i, 170], [/9700X|9600X/i, 65], [/7700X|7600X/i, 105], [/1[34]\d00K/i, 125], [/Ultra [579] 2\d\dK/i, 125]];
-const gpuWatts: [RegExp, number][] = [[/5090/, 575], [/5080/, 360], [/5070 Ti/i, 300], [/5070/, 250], [/4090/, 450], [/4080/, 320], [/4070 Ti/i, 285], [/4070 SUPER/i, 220], [/4070/, 200], [/4060 Ti/i, 160], [/4060/, 115], [/9070 XT/i, 304], [/9070/, 220], [/7900 XTX/i, 355], [/7800 XT/i, 263]];
+// Draw at full load in watts, matched against the model name, most specific first. AMD's figure is the chip's TDP.
+// Intel's unlocked chips run at their maximum turbo power under load, well past their base power, so that's the one used.
+const cpuWatts: [RegExp, number][] = [
+  [/9950X3D/i, 170], [/X3D/i, 120], [/9950X/i, 170], [/7950X/i, 170], [/9700X|9600X/i, 65], [/7700X|7600X/i, 105],
+  [/1[34][79]\d0K/i, 253], [/1[34]6\d0K/i, 181], [/12900K/i, 241], [/12700K/i, 190], [/12600K/i, 150],
+  [/Ultra [79] 2\d\dK/i, 250], [/Ultra 5 2\d\dK/i, 159],
+];
+// Graphics cards' total board power from their makers' spec pages. A card not here isn't guessed at: see gpuKnown.
+const gpuWatts: [RegExp, number][] = [
+  [/5090/, 575], [/5080/, 360], [/5070 Ti/i, 300], [/5070/, 250], [/5060 Ti/i, 180], [/5060/, 145],
+  [/4090/, 450], [/4080/, 320], [/4070 Ti/i, 285], [/4070 SUPER/i, 220], [/4070/, 200], [/4060 Ti/i, 160], [/4060/, 115],
+  [/3090 Ti/i, 450], [/3090/, 350], [/3080 Ti/i, 350], [/3080/, 320], [/3070 Ti/i, 290], [/3070/, 220], [/3060 Ti/i, 200], [/3060/, 170], [/3050/, 130],
+  [/2080 Ti/i, 250], [/2080/, 215], [/2070 SUPER/i, 215], [/2070/, 175], [/2060 SUPER/i, 175], [/2060/, 160],
+  [/1660|1650 SUPER/i, 125], [/1650/, 75], [/1080 Ti/i, 250], [/1080/, 180], [/1070/, 150], [/1060/, 120],
+  [/9070 XT/i, 304], [/9070/, 220], [/9060 XT/i, 160],
+  [/7900 XTX/i, 355], [/7900 XT\b/i, 315], [/7900 GRE/i, 260], [/7800 XT/i, 263], [/7700 XT/i, 245], [/7600 XT/i, 190], [/7600/, 165],
+  [/6950 XT/i, 335], [/6900 XT|6800 XT/i, 300], [/6800/, 250], [/6750 XT/i, 250], [/6700 XT/i, 230], [/6650 XT/i, 180], [/6600 XT/i, 160], [/6600/, 132], [/6500 XT/i, 107],
+  [/Arc.*A7[57]0/i, 225], [/Arc.*B580/i, 190], [/Arc.*B570/i, 150],
+];
 const wattsOf = (name: string, table: [RegExp, number][], fallback: number) => table.find(([r]) => r.test(name))?.[1] ?? fallback;
 
 /** Boards Rig knows the spec sheet of. Windows doesn't say how many M.2 slots a board has. */
@@ -171,6 +187,7 @@ export function hardwareFacts(inv: Inventory, manual?: ManualFacts | null): Hard
   const gpu = inv.gpus.find((g) => !g.integrated);
   const board = boards[boardModel(inv.board.product)];
   const cpuW = wattsOf(inv.cpu.name, cpuWatts, laptop ? 45 : 105);
+  const gpuKnown = !gpu || gpuWatts.some(([r]) => r.test(gpu.name));
   const gpuW = gpu ? wattsOf(gpu.name, gpuWatts, 200) : 0;
   const rest = laptop ? 20 : 75;
   return withManual({
@@ -185,13 +202,14 @@ export function hardwareFacts(inv: Inventory, manual?: ManualFacts | null): Hard
       soldered: solderedMemory(inv) ?? false,
     },
     storage: {
-      nvme: inv.disks.filter((d) => d.media === "nvme").length,
-      sata: inv.disks.filter((d) => d.media === "ssd" || d.media === "hdd").length,
-      totalTb: inv.disks.reduce((n, d) => n + d.sizeGb, 0) / 1000,
+      // Drives inside the PC only: a USB drive takes no slot and leaves with its cable.
+      nvme: inv.disks.filter((d) => !d.external && d.media === "nvme").length,
+      sata: inv.disks.filter((d) => !d.external && (d.media === "ssd" || d.media === "hdd")).length,
+      totalTb: inv.disks.filter((d) => !d.external).reduce((n, d) => n + d.sizeGb, 0) / 1000,
       // Every drive inside, by the names the other screens give them, not just the first Windows lists.
       drive: andList(inv.disks.filter((d) => !d.external).map((d) => driveName(d))) || undefined,
     },
-    draw: { cpu: cpuW, gpu: gpuW, rest, total: cpuW + gpuW + rest },
+    draw: { cpu: cpuW, gpu: gpuW, rest, total: cpuW + gpuW + rest, ...(gpuKnown ? {} : { gpuGuessed: true as const }) },
     os: { name: inv.machine.os.name, build: inv.machine.os.build || undefined },
     igpu: gpu ? undefined : inv.gpus.find((g) => g.integrated)?.name,
     volumes: inv.volumes.map((v) => {
@@ -267,7 +285,10 @@ export function fitOf(item: ShopItem, f: HardwareFacts, psuW?: number): Fit {
         if (m.partNumber && is.partNumber === m.partNumber) return fit("fits", `Same kit as yours, into ${into}.`, [slow, slower], [counted, said]);
         return fit("check", `Goes into ${into}, but it's a different kit from yours. Mixed kits sometimes won't run at full speed together.`, [slow, slower], [counted, said]);
       }
-      if (m.slotsTotal != null && sticks <= m.slotsTotal) return fit("fits", `Replaces your ${m.used} ${m.used === 1 ? "stick" : "sticks"}.`, [slow], [counted, said]);
+      if (m.slotsTotal != null && sticks <= m.slotsTotal) {
+        if (f.board.maxRamGb && kitGb > f.board.maxRamGb) return said ? fit("no", `${kitGb} GB is more than the board takes.`, [], [said]) : fit("no", `${kitGb} GB is more than the board takes (${f.board.maxRamGb} GB).`);
+        return fit("fits", `Replaces your ${m.used} ${m.used === 1 ? "stick" : "sticks"}.`, [slow], [counted, said]);
+      }
       return fit("check", `Check how many memory slots ${pc} has.`);
     }
     case "storage": {
@@ -299,7 +320,7 @@ export function fitOf(item: ShopItem, f: HardwareFacts, psuW?: number): Fit {
       const need = drawWith(item, f);
       const length = "Card length varies by maker, so check it against your case.";
       if (psuW == null) return fit("check", `Needs about ${need} W in all. Tell Rig your power supply's wattage to check it.`, [length]);
-      if (psuW >= psuFor(need)) return fit("fits", `Your ${psuW} W supply covers the ${need} W it needs.`, [length]);
+      if (psuW >= psuFor(need)) return fit(f.draw.gpuGuessed ? "check" : "fits", `Your ${psuW} W supply covers the ${need} W it needs.`, [length]);
       if (psuW >= need) return fit("check", `Tight on your ${psuW} W supply: it needs about ${need} W, and Rig would want ${psuFor(need)} W.`, [length]);
       return fit("no", `Needs about ${need} W, more than your ${psuW} W supply gives.`);
     }
@@ -338,6 +359,7 @@ export function fitOf(item: ShopItem, f: HardwareFacts, psuW?: number): Fit {
       const w = is.psuW ?? 0;
       if (w < f.draw.total) return fit("no", `Too small for ${pc}'s estimated ${f.draw.total} W.`);
       if (w < want) return fit("check", `Covers ${pc}'s estimated ${f.draw.total} W, with little to spare.`, ["Check it fits your case: most towers take ATX."]);
+      if (f.draw.gpuGuessed) return fit("check", `Covers ${pc}'s estimated ${f.draw.total} W, but Rig doesn't know how much your ${f.gpu?.short ?? "graphics card"} draws, so it counted 200 W. Check the card's own figure.`, ["Check it fits your case: most towers take ATX."]);
       return fit("fits", `Covers ${pc}'s estimated ${f.draw.total} W with room to spare.`, ["Check it fits your case: most towers take ATX."]);
     }
   }
@@ -356,6 +378,8 @@ export function gainOf(item: ShopItem, f: HardwareFacts): string | null {
     case "storage": {
       const now = +f.storage.totalTb.toFixed(1);
       if (f.laptop && is.m2) return is.tb === now ? `${now} TB, same as now` : `${is.tb} TB in all, ${is.tb! > now ? "up" : "down"} from ${now} TB`;
+      // With every M.2 slot in use, an M.2 drive replaces one, so the total can't simply add up.
+      if (is.m2 && f.board.m2Slots != null && f.board.m2Slots - f.storage.nvme <= 0) return `${is.tb} TB, in place of one of your drives`;
       return `${+(f.storage.totalTb + (is.tb ?? 0)).toFixed(1)} TB in all, up from ${now} TB`;
     }
     case "gpu": return f.gpu?.vramGb && is.vramGb ? `${is.vramGb} GB of video memory, yours has ${f.gpu.vramGb} GB` : null;
@@ -420,7 +444,7 @@ const base: Base[] = [
   { id: "c-9700x", category: "cpu", name: "AMD Ryzen 7 9700X", spec: "8 cores, AM5, 65 W", price: 299, watts: 65, is: { socket: "AM5", minBios: "2024-07", cores: 8 }, specs: [["Socket", "AM5"], ["Cores", "8 cores, 16 threads"], ["Typical power", "65 W"]] },
   { id: "c-9800x3d", category: "cpu", name: "AMD Ryzen 7 9800X3D", spec: "8 cores, AM5, 120 W", price: 449, watts: 120, is: { socket: "AM5", minBios: "2024-10", cores: 8 }, specs: [["Socket", "AM5"], ["Cores", "8 cores, 16 threads"], ["Typical power", "120 W"]] },
   { id: "c-9950x3d", category: "cpu", name: "AMD Ryzen 9 9950X3D", spec: "16 cores, AM5, 170 W", price: 649, watts: 170, is: { socket: "AM5", minBios: "2025-03", cores: 16 }, specs: [["Socket", "AM5"], ["Cores", "16 cores, 32 threads"], ["Typical power", "170 W"]] },
-  { id: "c-14700k", category: "cpu", name: "Intel Core i7-14700K", spec: "20 cores, LGA1700, 125 W", price: 339, watts: 125, is: { socket: "LGA1700", cores: 20 }, specs: [["Socket", "LGA1700"], ["Cores", "20 cores, 28 threads"], ["Typical power", "125 W"]] },
+  { id: "c-14700k", category: "cpu", name: "Intel Core i7-14700K", spec: "20 cores, LGA1700, up to 253 W", price: 339, watts: 253, is: { socket: "LGA1700", minBios: "2023-10", cores: 20 }, specs: [["Socket", "LGA1700"], ["Cores", "20 cores, 28 threads"], ["Power", "125 W base, up to 253 W"]] },
 
   { id: "k-pa120se", category: "cooler", name: "Thermalright Peerless Assassin 120 SE", spec: "Air, 155 mm tall", price: 35, is: { heightMm: 155, sockets: ["AM5", "AM4", "LGA1700", "LGA1851"] }, specs: [["Kind", "Air, two towers"], ["Height", "155 mm"], ["Sockets", "AM5, AM4, LGA1700, LGA1851"]] },
   { id: "k-nhd15g2", category: "cooler", name: "Noctua NH-D15 G2", spec: "Air, 168 mm tall", price: 149, is: { heightMm: 168, sockets: ["AM5", "AM4", "LGA1700", "LGA1851"] }, specs: [["Kind", "Air, two towers"], ["Height", "168 mm"], ["Sockets", "AM5, AM4, LGA1700, LGA1851"]] },

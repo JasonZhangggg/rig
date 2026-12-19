@@ -102,6 +102,15 @@ describe("can it run", () => {
     expect(odd.parts.find((p) => p.part === "gpu")).toMatchObject({ yours: "Matrox G200eW3", level: "unknown", why: "Rig couldn't place your graphics card against the game's." });
   });
 
+  it("doesn't pass a card Rig couldn't place on its video memory alone", () => {
+    const req = game({ minimum: { gpu: "NVIDIA GeForce GTX 970", vramGb: 4 }, recommended: { gpu: "NVIDIA GeForce RTX 3070", vramGb: 8 } });
+    const a = canItRun(atlas((i) => { i.gpus[0].name = "Matrox G200eW3"; i.gpus[0].vramMb = 16384; }), req);
+    expect(a.parts.find((p) => p.part === "gpu")).toMatchObject({ level: "unknown", why: "Rig couldn't place your graphics card against the game's." });
+    // Short of the memory the page asks for is still short.
+    const small = canItRun(atlas((i) => { i.gpus[0].name = "Matrox G200eW3"; i.gpus[0].vramMb = 2048; }), req);
+    expect(level(small, "gpu")).toBe("below");
+  });
+
   it("can't compare when the page names nothing Rig can place", () => {
     const a = canItRun(atlas(), game({ minimum: { cpu: "Quad-core, 2.5 GHz", gpu: "DirectX 12 compatible" } }));
     expect(a.verdict).toBe("unknown");

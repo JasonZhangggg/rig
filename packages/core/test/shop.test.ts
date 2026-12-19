@@ -87,6 +87,34 @@ describe("what fits", () => {
     expect(fitOf(card, f, 500).verdict).toBe("no");
   });
 
+  it("graphics card: counts a card from older series at its own draw", () => {
+    const old = atlas();
+    old.gpus = old.gpus.map((g) => (g.integrated ? g : { ...g, name: "NVIDIA GeForce RTX 3090 Ti" }));
+    const o = hardwareFacts(old);
+    expect(o.draw.gpu).toBe(450);
+    expect(o.draw.gpuGuessed).toBeUndefined();
+  });
+
+  it("graphics card: says to check the power supply when Rig doesn't know the card's draw", () => {
+    const odd = atlas();
+    odd.gpus = odd.gpus.map((g) => (g.integrated ? g : { ...g, name: "Matrox G200eW3" }));
+    const o = hardwareFacts(odd);
+    expect(o.draw.gpuGuessed).toBe(true);
+    expect(fitOf(item("p-rm850x"), o)).toMatchObject({ verdict: "check" });
+    expect(fitOf(item("p-rm850x"), o).why).toMatch(/Rig doesn't know how much your .* draws, so it counted 200 W/);
+    expect(fitOf(item("p-rm850x"), f).verdict).toBe("fits");
+  });
+
+  it("processor: counts an unlocked Intel chip at its turbo power and checks the BIOS", () => {
+    const intel = atlas();
+    intel.cpu = { ...intel.cpu, name: "Intel(R) Core(TM) i7-13700K" };
+    intel.board = { ...intel.board, product: "PRO Z690-A WIFI (MS-7D25)", biosDate: "Mar 2022" };
+    const i = hardwareFacts(intel);
+    expect(i.cpu.socket).toBe("LGA1700");
+    expect(i.draw.cpu).toBe(253);
+    expect(fitOf(item("c-14700k"), i)).toMatchObject({ verdict: "check", why: "Same LGA1700 socket, but it may need a BIOS update first." });
+  });
+
   it("storage: a free M.2 slot fits, a laptop swaps", () => {
     expect(fitOf(item("s-990pro-2"), f)).toMatchObject({ verdict: "fits", why: "Goes in one of the 2 free M.2 slots." });
     const p = hardwareFacts(pebble());
@@ -129,6 +157,14 @@ describe("what fits, with the board's manual", () => {
     expect(fits).toMatchObject({ verdict: "fits", why: "Same kit as yours, into the 2 free slots.", manual: [{ text: "Your manual says up to 192 GB.", page: 3 }] });
     const over = fitOf(sameKit, hardwareFacts(unknownBoard(), manual({ maxMemoryGb: { value: 128, page: 3 } })));
     expect(over).toMatchObject({ verdict: "no", why: "192 GB is more than the board takes.", manual: [{ text: "Your manual says up to 128 GB.", page: 3 }] });
+  });
+
+  it("a manual's max memory rules out a kit that would replace yours", () => {
+    const full = unknownBoard();
+    full.memory.modules = [...full.memory.modules, ...full.memory.modules];
+    full.memory.totalMb *= 2;
+    const over = fitOf(sameKit, hardwareFacts(full, manual({ maxMemoryGb: { value: 64, page: 3 } })));
+    expect(over).toMatchObject({ verdict: "no", why: "96 GB is more than the board takes.", manual: [{ text: "Your manual says up to 64 GB.", page: 3 }] });
   });
 
   it("a manual's slot order counts the slots Windows didn't report, and the count names its page", () => {
@@ -399,6 +435,18 @@ describe("storage room, said the same way everywhere", () => {
     const s = suggestUpgrades(twoDrives()).find((u) => u.part === "Storage")!;
     expect(s).toMatchObject({ fit: "check", title: "Add a 2.5-inch SATA SSD" });
     expect(s.detail).toBe("This PC already has a SATA drive, so its board has SATA ports. It needs a free 2.5-inch bay, a SATA cable and a power cable from the power supply.");
+  });
+
+  it("leaves USB drives out of the drive counts and the total", () => {
+    const inv = { ...twoDrives(), disks: [...twoDrives().disks, { model: "SanDisk Extreme 55AE", sizeGb: 2000, media: "ssd" as const, number: 2, external: true }] };
+    expect(hardwareFacts(inv).storage).toMatchObject({ nvme: 1, sata: 1, totalTb: 1.46 });
+  });
+
+  it("says an M.2 drive takes the place of one when every M.2 slot is full", () => {
+    const base = hardwareFacts(atlas());
+    const full = { ...base, storage: { ...base.storage, nvme: base.board.m2Slots! } };
+    expect(gainOf(item("s-990pro-2"), full)).toBe("2 TB, in place of one of your drives");
+    expect(gainOf(item("s-990pro-2"), base)).toMatch(/TB in all, up from/);
   });
 
   it("calls another NVMe drive a fit only with a free M.2 slot Rig knows of", () => {
