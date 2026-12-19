@@ -1,16 +1,126 @@
-// The soft room that every 3D view's metal and plastic reflect, and what brings a view back after the browser or
-// graphics driver throws its picture away.
+// The studio every 3D view's metal and plastic reflect, the lights that go with it, and what brings a view back after
+// the browser or graphics driver throws its picture away.
 import * as THREE from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-/** Bakes the room into a texture for scene.environment. The room is only needed to bake it, so it and the baking buffers are freed straight after. */
+/**
+ * A photo studio, baked once into a texture for scene.environment: a dim sweep (lighter overhead, dark underfoot), one
+ * big softbox overhead, a strip high behind, tall strips behind on both sides, cool cards low in front and a broad
+ * white card behind the camera. Being
+ * large and soft, they lay long satin highlights along every chamfer and rounded edge, and give black plastic a gradient
+ * to show its form, without a sharp reflection anywhere. It's all only needed to bake it, so it's freed straight after.
+ * Drawing with it costs the same as with any other baked room.
+ */
 export function bakeRoom(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const room = new THREE.Scene();
+  const geos: THREE.BufferGeometry[] = [], mats: THREE.Material[] = [];
+  // The sweep: a sphere shaded top to bottom.
+  const sky = new THREE.SphereGeometry(30, 32, 16);
+  const pos = sky.attributes.position, col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i) / 30;
+    // Brighter overhead than at the horizon, dark underfoot: light from above, a darker floor, as under a studio's lights.
+    const v = y > 0 ? STUDIO.horizon + (STUDIO.top - STUDIO.horizon) * Math.pow(y, 0.8) : STUDIO.horizon - (STUDIO.horizon - STUDIO.floor) * Math.pow(-y, 0.6);
+    col.set([v, v, v * 1.02], i * 3);
+  }
+  sky.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const skyMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
+  room.add(new THREE.Mesh(sky, skyMat));
+  geos.push(sky); mats.push(skyMat);
+  /** A glowing panel of w x h at p, facing the middle of the room. */
+  const panel = (w: number, h: number, p: [number, number, number], glow: number, tint = 0xffffff) => {
+    const g = new THREE.PlaneGeometry(w, h);
+    const m = new THREE.MeshBasicMaterial({ color: tint, side: THREE.DoubleSide });
+    m.color.multiplyScalar(glow);
+    const mesh = new THREE.Mesh(g, m);
+    mesh.position.set(...p);
+    mesh.lookAt(0, 0, 0);
+    room.add(mesh);
+    geos.push(g); mats.push(m);
+  };
+  // The same on the left as on the right, since a view may be lit from either side (aimRig).
+  panel(13, 7, [0, 15, 4], STUDIO.key);            // the big softbox overhead, a little to the front
+  panel(18, 2.4, [0, 9, -13], STUDIO.strip * 0.7);  // a long strip high behind: a line along top edges
+  panel(16, 6, [0, 4, 15], STUDIO.bounce);           // a broad white card behind the camera: front faces of metal stay bright
+  // A long strip high in front, over the camera: an edge between a top and the face toward the camera mirrors it, so
+  // chamfers and rounded edges carry a line of satin light that the faces either side don't.
+  panel(22, 4, [0, 12.5, 8], STUDIO.chamfer);
+  for (const sx of [-1, 1]) {
+    panel(2.6, 11, [sx * 13, 5, -6], STUDIO.strip); // tall strips behind on each side: the rim along the far edges
+    panel(6, 4, [sx * 11, 2.5, 9], STUDIO.fill, 0xdfe8ff); // cool cards low in front: fill
+  }
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  const texture = pmrem.fromScene(room, 0.04).texture;
-  room.dispose();
+  const texture = pmrem.fromScene(room, 0.035).texture;
   pmrem.dispose();
+  for (const g of geos) g.dispose();
+  for (const m of mats) m.dispose();
   return texture;
+}
+/** How bright the studio's sweep and panels are (linear; white paper under the key is about 1). */
+export const STUDIO = { top: 0.4, horizon: 0.2, floor: 0.04, key: 7, strip: 3.6, fill: 1.0, bounce: 0.45, chamfer: 7 };
+
+/** The lights of every 3D view of a part or the PC, matched to the studio above. */
+export interface Rig {
+  /** Sky over ground: what reaches the faces turned away from every other light. */
+  hemi: THREE.HemisphereLight;
+  /** The softbox: the one light that casts shadows. */
+  key: THREE.DirectionalLight;
+  /** From behind on the far side, so silhouettes stand off the backdrop. */
+  rim: THREE.DirectionalLight;
+  /** Low and cool from the front on the far side, so the side away from the key never goes flat black. */
+  fill: THREE.DirectionalLight;
+}
+
+export interface RigLevels { hemi: number; key: number; rim: number; fill?: number; rimColor?: string }
+
+/** The light rig, added to `scene`. Its strengths come from a theme (setRig). */
+export function lightRig(scene: THREE.Scene): Rig {
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x5c5f66, 0.4);
+  const key = new THREE.DirectionalLight(0xfffaf2, 2);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.012;
+  key.shadow.radius = 3;
+  const rim = new THREE.DirectionalLight(0xffffff, 0.6);
+  const fill = new THREE.DirectionalLight(0xdfe8ff, 0.35);
+  scene.add(hemi, key, key.target, rim, rim.target, fill, fill.target);
+  const rig = { hemi, key, rim, fill };
+  aimRig(rig, 1, new THREE.Sphere(new THREE.Vector3(), 8));
+  return rig;
+}
+
+/** Sets the lights' strengths from a theme. */
+export function setRig(rig: Rig, th: RigLevels) {
+  rig.hemi.intensity = th.hemi; rig.key.intensity = th.key; rig.rim.intensity = th.rim; rig.fill.intensity = th.fill ?? 0.35;
+  rig.rim.color.set(th.rimColor ?? "#ffffff");
+}
+
+/** Where the key comes from (x toward the camera's side, y up, z toward the camera): more from the side than the front. */
+export const KEY_FROM = [7, 13, 3.5] as const;
+
+/**
+ * Points the lights at what's on the stage, the key from the camera's side (`side`, +1 or -1 along x), and fits the
+ * key's shadow to it, so the shadow map's detail is spent on the parts and not on empty floor: parts then cast crisp,
+ * soft-edged shadows on the board and the case's floor. Shadows are drawn only when parts move, so this costs nothing
+ * per frame.
+ */
+export function aimRig(rig: Rig, side: number, on: THREE.Sphere, from: readonly [number, number, number] = KEY_FROM) {
+  const c = on.center, r = Math.max(on.radius, 0.5);
+  // More from the side the camera sees than from the front, so the two faces of a box seen at an angle part in tone.
+  // High, so tops part from sides as clearly as the two sides part from each other.
+  const dir = new THREE.Vector3(from[0] * side, from[1], from[2]).normalize();
+  rig.key.target.position.copy(c);
+  rig.key.position.copy(c).addScaledVector(dir, r + 6);
+  rig.key.target.updateMatrixWorld();
+  const cam = rig.key.shadow.camera;
+  cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r;
+  // Deep enough for a view that moves the key further off (the flat-lay).
+  cam.near = 0.5; cam.far = 2 * r + 30;
+  cam.updateProjectionMatrix();
+  rig.rim.position.set(c.x - 6 * side, c.y + 5, c.z - 6);
+  rig.rim.target.position.copy(c); rig.rim.target.updateMatrixWorld();
+  rig.fill.position.set(c.x - 7 * side, c.y + 3, c.z + 6);
+  rig.fill.target.position.copy(c); rig.fill.target.updateMatrixWorld();
 }
 
 /**

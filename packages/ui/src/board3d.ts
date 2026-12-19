@@ -6,7 +6,31 @@
 // Z up from the board's surface.
 import * as THREE from "three";
 import type { BoardItem, BoardShape } from "@rig/core";
-import { brushed, canvasTex, decal, rbox, rng, span, type Kit, type MatOpts } from "./parts3d";
+import { brushed, canvasTex, rng, span, type Kit, type MatOpts } from "./parts3d";
+import { Batch, chamferSlab, cutRect, makeCpu, planarUV } from "./drives3d";
+
+/** Shape (sx, sy) pressed out along sz, turned so sx runs along X, sy up Z and the press along -Y. */
+const PRESS_Y = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
+/** Shape (sx, sy) pressed out along sz, turned so sx runs along Y, sy up Z and the press along X. */
+const PRESS_X = new THREE.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1);
+const pts = (p: [number, number][]) => new THREE.Shape(p.map(([x, y]) => new THREE.Vector2(x, y)));
+/** A cross-section (across, up) pressed out along X over `len`, centered on X = 0. */
+function alongX(shape: THREE.Shape | THREE.Shape[], len: number, c = 0) {
+  const g = c > 0 ? chamferExtrude(shape, len, c) : new THREE.ExtrudeGeometry(shape, { depth: len, bevelEnabled: false, curveSegments: 3 });
+  g.applyMatrix4(PRESS_X);
+  return g.translate(-len / 2, 0, 0);
+}
+/** A cross-section (across, up) pressed out along Y over `len`, centered on Y = 0. */
+function alongY(shape: THREE.Shape | THREE.Shape[], len: number, c = 0) {
+  const g = c > 0 ? chamferExtrude(shape, len, c) : new THREE.ExtrudeGeometry(shape, { depth: len, bevelEnabled: false, curveSegments: 3 });
+  g.applyMatrix4(PRESS_Y);
+  return g.translate(0, len / 2, 0);
+}
+function chamferExtrude(shape: THREE.Shape | THREE.Shape[], depth: number, c: number) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth: depth - 2 * c, bevelEnabled: true, bevelSize: c, bevelThickness: c, bevelOffset: -c, bevelSegments: 1, curveSegments: 3 });
+  return g.translate(0, 0, c);
+}
+const screwGeo = (r: number) => new THREE.CylinderGeometry(r, r * 1.08, 0.012, 10).rotateX(Math.PI / 2);
 
 
 /**
@@ -162,16 +186,25 @@ function holeGrid(cols: number, rows: number, color: string) {
   });
 }
 
-/** Sockets on an SSD-style heatsink top: angled grooves and a label. */
+/** The slabs' walls take their map's outermost pixels (planarUV): a dark rim there makes each wall a tone darker than
+ *  the top it stands under, as a machined block's shadowed sides are. */
+const darkWalls = (g: CanvasRenderingContext2D, w: number, h: number) => { g.strokeStyle = "#1a1c1f"; g.lineWidth = 4; g.strokeRect(0, 0, w, h); };
+
+/** An M.2 heatsink's top as one map over its chamfered slab: brushed gunmetal, the slot's name and angled grooves. */
 function m2Art(name: string) {
-  return canvasTex(`m2-${name}`, 640, 180, (g, w, h) => {
-    g.fillStyle = "#7d8187"; g.fillRect(0, 0, w, h);
+  return canvasTex(`m2-${name}`, 640, 192, (g, w, h) => {
+    g.fillStyle = "#5f6369"; g.fillRect(0, 0, w, h);
     const r = rng(5);
-    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.06})`; g.fillRect(0, r() * h, w, 1); }
-    g.fillStyle = "rgba(20,21,23,0.75)";
-    for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(w * 0.52 + k * 34, h); g.lineTo(w * 0.6 + k * 34, 0); g.lineTo(w * 0.6 + k * 34 + 14, 0); g.lineTo(w * 0.52 + k * 34 + 14, h); g.fill(); }
-    g.fillStyle = "rgba(25,26,28,0.85)"; g.font = "800 58px Arial, Helvetica, sans-serif"; g.textBaseline = "middle";
-    g.fillText(name.replace("_", " "), 40, h / 2);
+    for (let i = 0; i < 500; i++) { const v = 120 + r() * 70; g.fillStyle = `rgba(${v},${v},${v},${r() * 0.12})`; g.fillRect(0, r() * h, w, 1); }
+    // Grooves cut at an angle, each with its lit and shaded wall
+    for (let k = 0; k < 5; k++) {
+      const x = w * 0.36 + k * 30;
+      g.fillStyle = "rgba(14,15,17,0.8)"; g.beginPath(); g.moveTo(x, h); g.lineTo(x + 46, 0); g.lineTo(x + 58, 0); g.lineTo(x + 12, h); g.fill();
+      g.fillStyle = "rgba(220,224,228,0.35)"; g.beginPath(); g.moveTo(x + 12, h); g.lineTo(x + 58, 0); g.lineTo(x + 61, 0); g.lineTo(x + 15, h); g.fill();
+    }
+    g.fillStyle = "rgba(230,232,235,0.75)"; g.font = "italic 800 46px Arial, Helvetica, sans-serif"; g.textBaseline = "middle";
+    g.fillText(name.replace("_", " "), 64, h / 2);
+    darkWalls(g, w, h);
   });
 }
 
@@ -180,20 +213,62 @@ export function chipsetWords(model: string): { name: string; line: string } {
   return /TOMAHAWK/i.test(model) ? { name: "TOMAHAWK", line: "MAG SERIES" } : { name: "", line: "" };
 }
 
-function chipsetArt(model: string) {
-  const { name, line } = chipsetWords(model);
-  return canvasTex(`chipset-${model}`, 512, 460, (g, w, h) => {
-    g.fillStyle = "#3d4045"; g.fillRect(0, 0, w, h);
+/** A heatsink cover's top: brushed gunmetal cut by grooves across it, each with a lit edge. Also its bump map. */
+function grooveArt() {
+  return canvasTex("vrm-grooves", 512, 64, (g, w, h) => {
+    g.fillStyle = "#8a8a8a"; g.fillRect(0, 0, w, h);
+    const r = rng(15);
+    for (let i = 0; i < 300; i++) { const v = 120 + r() * 50; g.fillStyle = `rgba(${v},${v},${v},0.5)`; g.fillRect(r() * w, 0, 1, h); }
+    for (let x = 30; x < w - 24; x += 22) { g.fillStyle = "#1e1e1e"; g.fillRect(x, 0, 7, h); g.fillStyle = "#d0d0d0"; g.fillRect(x + 7, 0, 2, h); }
+  });
+}
+
+/** The chipset heatsink's top: dark brushed metal with the maker's diagonal bands. */
+function chipsetArt() {
+  return canvasTex("chipset-body", 512, 460, (g, w, h) => {
+    g.fillStyle = "#3a3d42"; g.fillRect(0, 0, w, h);
     const r = rng(9);
-    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.05})`; g.fillRect(0, r() * h, w, 1); }
-    g.fillStyle = "#24262a";
-    g.beginPath(); g.moveTo(0, h * 0.62); g.lineTo(w, h * 0.3); g.lineTo(w, h * 0.5); g.lineTo(0, h * 0.82); g.fill();
-    g.fillStyle = "#8a8f96";
-    g.beginPath(); g.moveTo(0, h * 0.84); g.lineTo(w, h * 0.52); g.lineTo(w, h * 0.55); g.lineTo(0, h * 0.87); g.fill();
-    g.fillStyle = "rgba(232,234,237,0.92)"; g.font = "italic 800 64px Arial, Helvetica, sans-serif"; g.textBaseline = "middle";
-    g.fillText(name, 34, h * 0.24);
-    g.fillStyle = "rgba(232,234,237,0.5)"; g.font = "700 30px Arial, Helvetica, sans-serif";
-    g.fillText(line, 36, h * 0.38);
+    for (let i = 0; i < 600; i++) { const v = 110 + r() * 80; g.fillStyle = `rgba(${v},${v},${v},${r() * 0.1})`; g.fillRect(0, r() * h, w, 1); }
+    g.fillStyle = "#222428";
+    g.beginPath(); g.moveTo(0, h * 0.18); g.lineTo(w, h * 0.5); g.lineTo(w, h * 0.68); g.lineTo(0, h * 0.36); g.fill();
+    g.fillStyle = "#9095a0";
+    g.beginPath(); g.moveTo(0, h * 0.12); g.lineTo(w, h * 0.44); g.lineTo(w, h * 0.465); g.lineTo(0, h * 0.145); g.fill();
+    g.fillStyle = "rgba(200,204,210,0.5)";
+    for (let k = 0; k < 6; k++) g.fillRect(w * 0.08 + k * 16, h * 0.86, 8, 8);
+    darkWalls(g, w, h);
+  });
+}
+
+/** The raised plate on the chipset heatsink with the board's name, satin aluminium. */
+function nameplateArt(model: string) {
+  return canvasTex(`nameplate-${model}`, 512, 256, (g, w, h) => {
+    const grad = g.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, "#9da2a8"); grad.addColorStop(1, "#7c8187");
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    const r = rng(12);
+    for (let i = 0; i < 400; i++) { const v = 150 + r() * 90; g.fillStyle = `rgba(${v},${v},${v},${r() * 0.12})`; g.fillRect(0, r() * h, w, 1); }
+    g.fillStyle = "rgba(24,25,28,0.88)"; g.font = "italic 800 70px Arial, Helvetica, sans-serif"; g.textBaseline = "middle"; g.textAlign = "center";
+    g.fillText(chipsetWords(model).name, w / 2, h * 0.44);
+    g.font = "700 26px Arial, Helvetica, sans-serif"; g.fillStyle = "rgba(24,25,28,0.6)";
+    g.fillText(chipsetWords(model).line, w / 2, h * 0.7);
+    darkWalls(g, w, h);
+  });
+}
+
+/** The rear I/O shroud's top plate: satin metal with a dark band and the board's name running along it. */
+function ioArt(model: string) {
+  return canvasTex(`io-${model}`, 160, 900, (g, w, h) => {
+    const grad = g.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, "#8d9298"); grad.addColorStop(1, "#6f747a");
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    const r = rng(14);
+    for (let i = 0; i < 500; i++) { const v = 150 + r() * 80; g.fillStyle = `rgba(${v},${v},${v},${r() * 0.12})`; g.fillRect(r() * w, 0, 1, h); }
+    g.fillStyle = "#26282c";
+    g.beginPath(); g.moveTo(0, h * 0.8); g.lineTo(w, h * 0.72); g.lineTo(w, h * 0.78); g.lineTo(0, h * 0.86); g.fill();
+    g.save(); g.translate(w * 0.5, h * 0.62); g.rotate(-Math.PI / 2);
+    g.fillStyle = "rgba(22,23,26,0.9)"; g.font = "italic 800 74px Arial, Helvetica, sans-serif"; g.textBaseline = "middle"; g.textAlign = "left";
+    g.fillText(chipsetWords(model).name, 0, 0);
+    g.restore();
   });
 }
 
@@ -315,104 +390,160 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
     const black = () => M("#141517", { rough: 0.6 });
     switch (it.kind) {
       case "io": {
-        const shape = new THREE.Shape([[-W / 2, -H / 2], [W / 2, -H / 2 + 0.12], [W / 2, H / 2], [-W / 2, H / 2]].map(([x, y]) => new THREE.Vector2(x, y)));
-        const cover = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 2 }), M("#2c2e32", { metal: 0.55, rough: 0.42, roughMap: brushed([1, 3]) }));
+        // The shroud over the rear ports: a chamfered gunmetal body, a satin plate with the board's name on top
+        const slant = Math.min(0.12, H * 0.2);
+        const shape = pts([[-W / 2, -H / 2], [W / 2, -H / 2 + slant], [W / 2, H / 2], [-W / 2, H / 2]]);
+        const cover = new THREE.Mesh(chamferSlab(shape, 0.3, 0.022), M("#2c2e32", { metal: 0.55, rough: 0.45, roughMap: brushed([1, 3]) }));
         cover.castShadow = true;
         g.add(cover);
-        g.add(span(-W / 2 + 0.02, W / 2 - 0.02, -H / 2 + 0.2, H / 2 - 0.04, 0.3, 0.312, M("#8b9097", { metal: 0.9, rough: 0.3 }), 0.003));
-        const t = decal({ ...kit, M }, /TOMAHAWK/i.test(board.model) ? "TOMAHAWK" : "", 0.12, { color: "#1c1d20", weight: 800, italic: true, spacing: 0.08 });
-        t.rotation.z = Math.PI / 2;
-        t.position.set(0, 0.1, 0.314);
-        g.add(t);
+        const px0 = -W / 2 + 0.03, px1 = W / 2 - 0.022, py0 = -H / 2 + slant * 0.9, py1 = H / 2 - 0.035;
+        const plate = chamferSlab(pts([[px0, py0], [px1, py0 + slant * 0.75], [px1, py1], [px0, py1]]), 0.024, 0.011);
+        plate.translate(0, 0, 0.296);
+        const top = new THREE.Mesh(planarUV(plate, px0, px1, py0, py1), M("#ffffff", { map: ioArt(board.model), metal: 0.85, rough: 0.5, envI: 0.35 }));
+        top.castShadow = true;
+        g.add(top);
         // Rear ports sticking out past the board's edge
         const ports: [number, number, string][] = [[0.1, 0.2, "#d7d9dc"], [0.38, 0.14, "#2f6fd6"], [0.58, 0.14, "#d63a3a"], [0.78, 0.16, "#b9bcc0"], [1.0, 0.14, "#2f6fd6"], [1.24, 0.24, "#e2c35a"]];
-        for (const [y, h, c] of ports) g.add(span(-W / 2 - 0.08, -W / 2 + 0.02, H / 2 - y - h, H / 2 - y, 0.02, 0.18, M(c, { metal: c === "#e2c35a" ? 0.9 : 0.3, rough: 0.4 }), 0.004));
+        const pm = new Map<string, THREE.Material>(), pb = new Batch();
+        for (const [y, h, c] of ports) {
+          if (!pm.has(c)) pm.set(c, M(c, { metal: c === "#e2c35a" ? 0.9 : 0.3, rough: 0.45 }));
+          pb.box(-W / 2 - 0.08, -W / 2 + 0.02, H / 2 - y - h, H / 2 - y, 0.02, 0.18, pm.get(c)!);
+        }
+        pb.build(g);
         node.top = 0.32;
         break;
       }
       case "heatsink": {
-        const along = W >= H;
-        const body = M("#34373c", { metal: 0.75, rough: 0.38, roughMap: brushed([2, 1]) });
-        g.add(rbox(W, H, 0.12, body, 0, 0, 0.06, 0.01));
-        const fins: THREE.Vector3[] = [];
-        const len = along ? W : H, n = Math.floor((len - 0.04) / 0.032);
-        for (let k = 0; k < n; k++) { const p = -len / 2 + 0.03 + k * 0.032; fins.push(along ? new THREE.Vector3(p, 0, 0.185) : new THREE.Vector3(0, p, 0.185)); }
-        const fin = new THREE.BoxGeometry(along ? 0.012 : W - 0.02, along ? H - 0.02 : 0.012, 0.13);
-        const im = new THREE.InstancedMesh(fin, body, fins.length);
-        const mtx = new THREE.Matrix4();
-        fins.forEach((p, i) => im.setMatrixAt(i, mtx.makeTranslation(p.x, p.y, p.z)));
-        im.castShadow = true;
-        g.add(im);
-        g.add(span(along ? -W / 2 : -W / 2 - 0.003, along ? W / 2 : -W / 2 + 0.03, along ? H / 2 - 0.03 : -H / 2, along ? H / 2 + 0.003 : H / 2, 0.12, 0.255, M("#8b9097", { metal: 0.9, rough: 0.3 }), 0.004));
+        // A power stage heatsink: a fin comb over a chamfered base, a faceted cover along the board's edge, a trim strip
+        // and two screws. Built lying along X with its cover toward +Y, then turned for the one beside the ports.
+        const along = W >= H, L = along ? W : H, T = along ? H : W;
+        const body = M("#2e3136", { metal: 0.75, rough: 0.42, roughMap: brushed([2, 1]) });
+        const grooves = grooveArt();
+        const cap = M("#b9bec6", { metal: 0.8, rough: 0.45, map: grooves, bump: grooves, bumpScale: 2 });
+        const trim = satin(M("#9a9fa6", { metal: 0.9, rough: 0.55 }));
+        const b = new Batch(), turn = along ? null : new THREE.Matrix4().makeRotationZ(Math.PI / 2);
+        const put = (geo: THREE.BufferGeometry, mat: THREE.Material) => b.add(turn ? geo.applyMatrix4(turn) : geo, mat);
+        put(chamferSlab(cutRect(L, T), 0.05, 0.008), body);
+        const yc = -T * 0.08, z1 = 0.215, pitch = 0.03, ft = 0.013, ch = 0.0045;
+        const n = Math.floor((L - 0.03) / pitch), x0 = -((n - 1) * pitch + ft) / 2;
+        const comb: [number, number][] = [[-L / 2 + 0.01, 0.045]];
+        for (let k = 0; k < n; k++) {
+          const xa = x0 + k * pitch, xb = xa + ft;
+          comb.push([xa, 0.05], [xa, z1 - ch], [xa + ch, z1], [xb - ch, z1], [xb, z1 - ch], [xb, 0.05]);
+        }
+        comb.push([L / 2 - 0.01, 0.045]);
+        const fy0 = -T / 2 + 0.006, fy1 = yc - 0.004;
+        put(alongY(pts(comb), fy1 - fy0).translate(0, (fy0 + fy1) / 2, 0), body);
+        put(planarUV(alongX(pts([[yc, 0.045], [T / 2, 0.045], [T / 2, 0.19], [T / 2 - 0.025, 0.245], [yc + 0.035, 0.245], [yc, 0.222]]), L - 0.004, 0.006), -L / 2, L / 2, yc, T / 2), cap);
+        const sy = (yc + 0.035 + T / 2 - 0.025) / 2;
+        put(chamferSlab(cutRect(L - 0.13, 0.022, 0, 0, sy), 0.007, 0.0025).translate(0, 0, 0.242), trim);
+        for (const sx of [-1, 1]) put(screwGeo(0.013).translate(sx * (L / 2 - 0.035), sy, 0.249), trim);
+        b.build(g);
         node.top = 0.25;
         break;
       }
       case "socket": {
-        const frame = satin(M("#7c8085", { metal: 0.8, rough: 1, roughMap: brushed([1, 1]) }));
-        g.add(span(-W / 2, W / 2, -H / 2, -H / 2 + 0.05, 0, 0.03, frame, 0.004));
-        g.add(span(-W / 2, W / 2, H / 2 - 0.05, H / 2, 0, 0.03, frame, 0.004));
-        g.add(span(-W / 2, -W / 2 + 0.05, -H / 2, H / 2, 0, 0.03, frame, 0.004));
-        g.add(span(W / 2 - 0.05, W / 2, -H / 2, H / 2, 0, 0.03, frame, 0.004));
-        // The processor's heat spreader, with the notches on its sides
-        const s = new THREE.Shape();
-        const a = W / 2 - 0.05, b = H / 2 - 0.05, n = 0.025;
-        s.moveTo(-a, -b); s.lineTo(a, -b);
-        for (const y of [-0.1, 0.06]) { s.lineTo(a, y); s.lineTo(a - n, y); s.lineTo(a - n, y + 0.05); s.lineTo(a, y + 0.05); }
-        s.lineTo(a, b); s.lineTo(-a, b);
-        for (const y of [0.06, -0.1]) { s.lineTo(-a, y + 0.05); s.lineTo(-a + n, y + 0.05); s.lineTo(-a + n, y); s.lineTo(-a, y); }
-        const ihs = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2 }), satin(M("#858990", { metal: 0.8, rough: 1, roughMap: brushed([2, 2]) })));
-        ihs.position.z = 0.01;
-        ihs.castShadow = true;
-        g.add(ihs);
-        // Load lever along the left side
-        const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, H + 0.06, 8), frame);
-        lever.position.set(-W / 2 - 0.03, 0.02, 0.025);
-        g.add(lever);
-        g.add(span(-W / 2 - 0.05, -W / 2 - 0.01, H / 2 + 0.02, H / 2 + 0.06, 0.01, 0.04, frame, 0.004));
+        // The socket with a processor in it: black body, the processor, the steel load plate with its window, four
+        // screws, the hinge tabs and the bent load lever along one side.
+        const steel = satin(M("#a2a6ac", { metal: 0.85, rough: 0.8, roughMap: brushed([1, 1]) }));
+        const plastic = M("#1b1c1f", { rough: 0.65 });
+        // A processor is 40 mm square; a socket drawn larger (read from a manual, with its retention area) keeps it so.
+        const size = Math.min(0.4, Math.min(W, H) - 0.03), SW = Math.min(W, size + 0.1), SH = Math.min(H, size + 0.1);
+        const b = new Batch();
+        b.add(chamferSlab(cutRect(SW, SH, 0.01), 0.014, 0.003), plastic);
+        const cpu = makeCpu({ ...kit, M }, size);
+        cpu.position.z = 0.012;
+        g.add(cpu);
+        const win = size * 0.84 + 0.012;
+        const plate = cutRect(SW - 0.004, SH - 0.004, 0.014);
+        plate.holes.push(cutRect(win, win, 0.012));
+        b.add(chamferSlab(plate, 0.012, 0.003).translate(0, 0, 0.03), steel);
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) b.add(screwGeo(0.012).translate(sx * (SW / 2 - 0.022), sy * (SH / 2 - 0.022), 0.047), steel);
+        for (const sx of [-1, 1]) b.box(sx * SW * 0.29 - 0.03, sx * SW * 0.29 + 0.03, SH / 2 - 0.01, SH / 2 + 0.022, 0, 0.04, steel);
+        const rod = (len: number, x: number, y: number, alongX: boolean) =>
+          b.at(new THREE.CylinderGeometry(0.008, 0.008, len, 8), steel, x, y, 0.028, 0, 0, alongX ? Math.PI / 2 : 0);
+        rod(SH + 0.05, -SW / 2 - 0.03, 0, false);
+        rod(0.05, -SW / 2 - 0.006, SH / 2 + 0.025, true);
+        rod(0.06, -SW / 2 - 0.06, -SH / 2 - 0.025, true);
+        b.at(new THREE.SphereGeometry(0.012, 8, 6), steel, -SW / 2 - 0.09, -SH / 2 - 0.025, 0.028);
+        for (const sy of [-1, 1]) b.box(-SW / 2 - 0.045, -SW / 2 - 0.015, sy * (SH / 2 - 0.02) - 0.02, sy * (SH / 2 - 0.02) + 0.02, 0, 0.034, steel);
+        b.build(g);
         node.top = 0.06;
         break;
       }
       case "dimm": {
-        const body = black();
-        g.add(span(-W / 2, W / 2, -H / 2, H / 2, 0, 0.075, body, 0.004));
-        g.add(span(-0.009, 0.009, -H / 2 + 0.06, H / 2 - 0.06, 0.07, 0.0765, M("#050506", { rough: 0.9 }), 0));
-        g.add(span(-W / 2 - 0.006, W / 2 + 0.006, H / 2 - 0.02, H / 2 + 0.06, 0.0, 0.1, M("#2a2c2f", { rough: 0.5 }), 0.006));
-        g.add(span(-W / 2, W / 2, -H / 2 - 0.02, -H / 2 + 0.02, 0, 0.085, body, 0.004));
+        // A memory slot: a channel with its groove, the key, a fixed end and the latch that holds the stick
+        const body = black(), latch = M("#2a2c2f", { rough: 0.5 });
+        const wx = W / 2, gw = 0.009, top = 0.075, c = 0.006;
+        const b = new Batch();
+        b.add(alongY(pts([[-wx, 0], [wx, 0], [wx, top - c], [wx - c, top], [gw, top], [gw, 0.025], [-gw, 0.025], [-gw, top], [-wx + c, top], [-wx, top - c]]), H - 0.04), body);
+        const ky = -H / 2 + H * 0.45;
+        b.box(-gw, gw, ky - 0.008, ky + 0.008, 0.02, 0.062, body);
+        b.add(chamferSlab(cutRect(W + 0.006, 0.04, 0, 0, -H / 2), 0.085, 0.004), body);
+        const y0 = H / 2 - 0.02;
+        b.add(alongX(pts([[y0, 0], [y0 + 0.08, 0], [y0 + 0.08, 0.065], [y0 + 0.06, 0.1], [y0 + 0.012, 0.1], [y0, 0.09]]), W + 0.012, 0.003), latch);
+        b.build(g);
         node.top = 0.1;
         break;
       }
       case "pcie": {
+        // An expansion slot: a channel with its groove and key; the graphics card slot wears steel armor and a latch
         const long = W > 0.5;
-        g.add(span(-W / 2, W / 2, -H / 2, H / 2, 0, 0.11, black(), 0.004));
-        g.add(span(-W / 2 + 0.04, W / 2 - 0.04, -0.01, 0.01, 0.105, 0.112, M("#050506", { rough: 0.9 }), 0));
+        const body = black();
+        const hw = H / 2, gw = 0.008, top = 0.11, c = 0.006;
+        const b = new Batch();
+        b.add(alongX(pts([[-hw, 0], [hw, 0], [hw, top - c], [hw - c, top], [gw, top], [gw, 0.03], [-gw, 0.03], [-gw, top], [-hw + c, top], [-hw, top - c]]), W), body);
+        const kx = -W / 2 + 0.115;
+        b.box(kx - 0.009, kx + 0.009, -gw, gw, 0.025, 0.1, body);
         if (it.id === "pcie1" && long) {
-          // Steel armor round the graphics card slot
-          const steel = M("#c3c6cb", { metal: 1, rough: 0.3, roughMap: brushed([4, 1]) });
-          g.add(span(-W / 2 - 0.01, W / 2 + 0.01, H / 2 - 0.012, H / 2 + 0.006, 0, 0.12, steel, 0.003));
-          g.add(span(-W / 2 - 0.01, W / 2 + 0.01, -H / 2 - 0.006, -H / 2 + 0.012, 0, 0.12, steel, 0.003));
+          const steel = satin(M("#a4a8ae", { metal: 0.9, rough: 0.6, roughMap: brushed([4, 1]) }));
+          const o = hw + 0.007, i = hw - 0.0005, lip = gw + 0.003;
+          const left: [number, number][] = [[-o, 0.004], [-i, 0.004], [-i, top], [-lip, top], [-lip, top + 0.006], [-o + 0.003, top + 0.006], [-o, top + 0.003]];
+          const right = left.map(([x, y]) => [-x, y] as [number, number]).reverse();
+          b.add(alongX([pts(left), pts(right)], W + 0.02, 0.002), steel);
+          b.add(chamferSlab(cutRect(0.02, 2 * o, 0, -W / 2 - 0.01, 0), top + 0.006, 0.003), steel);
         }
-        if (long) g.add(span(W / 2 - 0.01, W / 2 + 0.07, -H / 2 - 0.01, H / 2 + 0.01, 0, 0.13, M("#2a2c2f", { rough: 0.5 }), 0.006));
-        node.top = 0.13;
+        if (long) {
+          const x0 = W / 2 - 0.01;
+          b.add(alongY(pts([[x0, 0], [x0 + 0.08, 0], [x0 + 0.08, 0.09], [x0 + 0.055, 0.135], [x0 + 0.015, 0.135], [x0, 0.12]]), H + 0.02, 0.003), M("#2a2c2f", { rough: 0.5 }));
+        }
+        b.build(g);
+        node.top = 0.135;
         break;
       }
       case "m2": {
-        const top = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.02, H - 0.02), M("#8a8e93", { map: m2Art(it.name), metal: 0.8, rough: 0.45 }));
-        g.add(rbox(W, H, 0.045, M("#5e6268", { metal: 0.85, rough: 0.35 }), 0, 0, 0.0225, 0.01));
-        top.position.z = 0.0458;
-        g.add(top);
-        for (const sx of [-1, 1]) {
-          const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.012, 16), satin(M("#7c8085", { metal: 0.85, rough: 0.6 })));
-          screw.rotation.x = Math.PI / 2; screw.position.set(sx * (W / 2 - 0.04), 0, 0.05);
-          g.add(screw);
-        }
-        node.top = 0.06;
+        // An M.2 heatsink: a chamfered slab with cut corners, its top painted with the slot's name and grooves, a
+        // raised satin plate with an angled end, and its two screws. Drawn along X, turned when the slot stands up.
+        const along = W >= H, L = along ? W : H, T = along ? H : W;
+        const turn = along ? null : new THREE.Matrix4().makeRotationZ(Math.PI / 2);
+        const k = Math.min(0.03, T * 0.15);
+        const slabGeo = planarUV(chamferSlab(cutRect(L, T, k), 0.05, Math.min(0.008, T * 0.2)), -L / 2, L / 2, -T / 2, T / 2);
+        const slab = new THREE.Mesh(turn ? slabGeo.applyMatrix4(turn) : slabGeo, M("#ffffff", { map: m2Art(it.name), metal: 0.8, rough: 0.5, envI: 0.35 }));
+        slab.castShadow = true;
+        g.add(slab);
+        const steel = satin(M("#6c7177", { metal: 0.85, rough: 0.7, roughMap: brushed([3, 1]) }));
+        const b = new Batch(), put = (geo: THREE.BufferGeometry) => b.add(turn ? geo.applyMatrix4(turn) : geo, steel);
+        const xa = L * 0.12, hy = T / 2 - 0.022;
+        if (L > 0.4 && T > 0.12) put(chamferSlab(pts([[xa, -hy], [L / 2 - 0.028, -hy], [L / 2 - 0.028, hy], [xa + 0.07, hy]]), 0.013, 0.005).translate(0, 0, 0.047));
+        put(screwGeo(0.016).translate(-L / 2 + 0.035, 0, 0.052));
+        put(screwGeo(0.016).translate(L / 2 - 0.06, 0, L > 0.4 && T > 0.12 ? 0.064 : 0.052));
+        b.build(g);
+        node.top = 0.066;
         break;
       }
       case "chipset": {
-        g.add(rbox(W, H, 0.09, M("#3d4045", { metal: 0.8, rough: 0.38 }), 0, 0, 0.045, 0.012));
-        const top = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.02, H - 0.02), M("#b2b6bb", { map: chipsetArt(board.model), metal: 0.8, rough: 0.42 }));
-        top.position.z = 0.0905;
-        g.add(top);
+        // The chipset heatsink: a chamfered slab with two corners cut, dark with the maker's bands, and a raised
+        // satin nameplate
+        const k = Math.min(0.06, W * 0.2, H * 0.2);
+        const body = chamferSlab(pts([[-W / 2, -H / 2 + k], [-W / 2 + k, -H / 2], [W / 2, -H / 2], [W / 2, H / 2 - k], [W / 2 - k, H / 2], [-W / 2, H / 2]]), 0.085, 0.014);
+        const slab = new THREE.Mesh(planarUV(body, -W / 2, W / 2, -H / 2, H / 2), M("#ffffff", { map: chipsetArt(), metal: 0.8, rough: 0.45, envI: 0.35 }));
+        slab.castShadow = true;
+        g.add(slab);
+        const pw = W * 0.62, ph = H * 0.34, pcx = -W * 0.1, pcy = H * 0.2;
+        const plate = chamferSlab(cutRect(pw, ph, 0.025, pcx, pcy), 0.019, 0.007).translate(0, 0, 0.08);
+        const name = new THREE.Mesh(planarUV(plate, pcx - pw / 2, pcx + pw / 2, pcy - ph / 2, pcy + ph / 2), M("#ffffff", { map: nameplateArt(board.model), metal: 0.85, rough: 0.55, envI: 0.35 }));
+        name.castShadow = true;
+        g.add(name);
         node.top = 0.1;
         break;
       }
@@ -488,11 +619,12 @@ export function makeBoard(kit: Kit, board: BoardShape, o: { pins?: boolean; ppm?
     im.castShadow = true;
     deco.add(im);
   };
-  put(chokes, new THREE.BoxGeometry(0.075, 0.075, 0.056), kit.M("#4b4e53", { metal: 0.6, rough: 0.5 }));
+  // Chokes: square ferrite blocks with chamfered edges, the light catching their tops.
+  put(chokes, chamferSlab(cutRect(0.075, 0.075, 0.008), 0.056, 0.006).translate(0, 0, -0.028), kit.M("#43464b", { metal: 0.5, rough: 0.55 }));
   // Solid capacitors: a dark sleeve under a brushed aluminium top, as on a real board.
   const capTop = satin(kit.M("#6f7378", { metal: 0.7, rough: 1, roughMap: brushed([1, 1]) }));
-  put(caps, new THREE.CylinderGeometry(0.026, 0.026, 0.07, 16), kit.M("#1c1d20", { metal: 0.25, rough: 0.55 }), Math.PI / 2);
-  put(caps.map((p) => p.clone().setZ(p.z + 0.0355)), new THREE.CylinderGeometry(0.0235, 0.0235, 0.002, 16), capTop, Math.PI / 2);
+  put(caps, new THREE.CylinderGeometry(0.026, 0.026, 0.07, 12), kit.M("#1c1d20", { metal: 0.25, rough: 0.55 }), Math.PI / 2);
+  put(caps.map((p) => p.clone().setZ(p.z + 0.0355)), new THREE.CylinderGeometry(0.0235, 0.0235, 0.002, 12), capTop, Math.PI / 2);
   const audio: THREE.Vector3[] = [];
   for (const [u, v] of [[12, 262], [22, 262], [32, 262], [12, 276], [22, 276], [32, 276]]) if (v < board.h - 10) audio.push(new THREE.Vector3(u / 100, -v / 100, 0.045));
   // Audio capacitors: a muted gold sleeve, not a coin's shine, under the same aluminium top.

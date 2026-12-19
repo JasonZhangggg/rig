@@ -32,7 +32,8 @@ describe("a part's still pieces joined into a few shapes", () => {
     const { part, rotors, pickable } = built((kit) => makeCooler(kit, d15, plainFan("#222222")).head);
     const before = meshes(part), was = box(part);
     mergeStatic(part, new Set(rotors), pickable);
-    expect(meshes(part)).toBeLessThan(before * 0.6);
+    // The cooler already joins each fan's frame, struts, pads and clips itself, so the merge has fewer pieces left to join.
+    expect(meshes(part)).toBeLessThan(before * 0.75);
     const now = box(part);
     for (const k of ["x", "y", "z"] as const) {
       expect(now.min[k]).toBeCloseTo(was.min[k], 4);
