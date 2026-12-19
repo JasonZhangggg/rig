@@ -12,9 +12,10 @@ import { reducedMotion } from "./appearance";
 import { heatLevel } from "./heat";
 import { createSceneLabels, type LabelPoint } from "./sceneLabels";
 import { mergeStatic } from "./merge3d";
-import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, openUp, radiatorHoseEnds, radiatorSize, realMaterial, span, type Kit, type MakeMat, type MatOpts } from "./parts3d";
+import { FAN_FPS, fanHitArea, fanSpeed, isSharedTexture, LOOK, lookShader, makeCooler, MATTE, matteRough, makeFan, makeGpu, makeRam, mm, openUp, radiatorHoseEnds, radiatorSize, realMaterial, sleevedHose, type Kit, type MakeMat, type MatOpts } from "./parts3d";
 import { makeBoard } from "./board3d";
-import { bakeRoom, redrawOnRestore } from "./room3d";
+import { makeM2Drive, makeSataDrive } from "./drives3d";
+import { aimRig, bakeRoom, lightRig, redrawOnRestore, setRig } from "./room3d";
 import { makeCase, makePsu } from "./case3d";
 import { BOARD, LAPTOP, makeLaptopBody } from "./laptop3d";
 import { makeTable, type TableTones } from "./table3d";
@@ -29,6 +30,15 @@ export interface SceneTheme {
   /** Light strips, fan rings and the turntable rim. Without it they take the PC's own accent. */
   accent?: string;
   hemi: number; key: number; rim: number; rimColor?: string; exposure?: number;
+  /** The cool fill from the front on the far side. */
+  fill?: number;
+  /** The ink finish's own light, drawn without the studio's reflections (it keeps the levels it was tuned with). */
+  inkLight?: { hemi: number; key: number; rim: number; fill?: number };
+  /**
+   * The PC view's own light on the app's page, over the studio levels above: a high-key product shot on a light page
+   * takes more sky and exposure than the same parts on a grey studio backdrop, so a white case reads white, not grey.
+   */
+  pageLight?: { hemi?: number; key?: number; fill?: number; exposure?: number };
   /**
    * A light along the silhouettes of dark parts, the way a studio lights a black product, so they stand off a dark page
    * (0 to 1; in rimColor). Light parts don't take it.
@@ -49,6 +59,8 @@ export interface SceneTheme {
   glow?: number; glowBlend?: "add" | "normal";
   /** Colored light inside the case, in the PC's accent color. */
   interior?: number;
+  /** How many times the white light inside a dark case is the light inside a pale one (1 if left out). */
+  darkCaseFill?: number;
   /** How dark the two shaded steps of the ink look are, 0 to 255 (white is unshaded). Near 255 the PC is a line drawing: flat fills, form carried by its outlines. */
   shade?: [number, number];
   /** The tabletop the PC stands on, in two flat tones. */
@@ -97,6 +109,11 @@ interface Label { anchor: THREE.Object3D; hidden: boolean }
 const FLAT = new Set(["PlaneGeometry", "CircleGeometry", "RingGeometry", "ShapeGeometry"]);
 /** The camera's vertical field of view on a landscape stage, in degrees. */
 const BASE_FOV = 32;
+/**
+ * Where the PC view's key comes from (room3d.ts aimRig): higher in front than the studio's, so the face toward the
+ * camera, the glass side and what's behind the glass are lit as well as the top, the way a product shot lights a case.
+ */
+const PC_KEY_FROM = [6, 10, 7] as const;
 
 /** How far the camera sits from a part shown alone so it fills the same share of the stage whatever its size: its bounds fit the narrower side of the view with a margin. */
 export function soloDistance(radius: number, fov: number, aspect: number, margin = 1.3) {
@@ -229,25 +246,15 @@ export function createScene(
   // A drag ends when the button comes up, even outside the window where WebView2 can lose the release.
   const stopDragWatch = endDragsOnRelease(renderer.domElement);
 
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8f99, 0.6);
-  scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xffffff, 1.6);
-  key.position.set(6, 10, 7);
-  key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  key.shadow.camera.left = -8; key.shadow.camera.right = 8;
-  key.shadow.camera.top = 8; key.shadow.camera.bottom = -8;
-  key.shadow.radius = 6;
-  key.shadow.bias = -0.0005;
-  scene.add(key);
-  const rim = new THREE.DirectionalLight(0xffffff, 0.5);
-  rim.position.set(-6, 5, -6);
-  scene.add(rim);
-  // Soft fill from the front left so the dark side never goes flat black
-  const fill = new THREE.DirectionalLight(0xdfe8ff, 0.45);
-  fill.position.set(-7, 3, 6);
-  scene.add(fill);
-
+  // The studio's lights (room3d.ts): sky and ground, a soft key that casts the shadows, a rim and a cool fill.
+  const rig = lightRig(scene);
+  // The case's darker corners (LOOK.ao*) belong to this view's PC alone, so they're set only while it draws: another
+  // view (a close-up of the card or the board) drawn with the same materials isn't darkened by this case.
+  const caseAo = { min: new THREE.Vector3(), max: new THREE.Vector3(), strength: 0 };
+  scene.onBeforeRender = () => {
+    LOOK.aoMin.value.copy(caseAo.min); LOOK.aoMax.value.copy(caseAo.max); LOOK.aoStrength.value = caseAo.strength;
+  };
+  scene.onAfterRender = () => { LOOK.aoStrength.value = 0; };
   const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 1 }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
@@ -373,38 +380,20 @@ export function createScene(
     t.needsUpdate = true;
     return t;
   })();
-  // The edge light (SceneTheme.edgeLight): one pair of values every material reads, in either finish, so a new theme needs no rebuild of
-  // the shaders. It lights only where a surface turns nearly edge-on to the camera (a rounded edge, a silhouette), not a
-  // face seen at a slant, and fades out on parts lighter than mid grey. The black level (SceneTheme.blackLevel) rides
-  // along in the same values.
-  const edgeU = { edgeColor: { value: new THREE.Color("#ffffff") }, edgeStrength: { value: 0 }, blackLevel: { value: 0 } };
-  function edgeLit(m: THREE.MeshToonMaterial | THREE.MeshStandardMaterial) {
-    m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, edgeU);
-      sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform vec3 edgeColor;\nuniform float edgeStrength;\nuniform float blackLevel;")
-        // A printed picture (a label, the laptop's screen) keeps its own blacks.
-        .replace("#include <color_fragment>", "#include <color_fragment>\n#ifndef USE_MAP\ndiffuseColor.rgb = mix(vec3(blackLevel), vec3(1.0), diffuseColor.rgb);\n#endif")
-        .replace("#include <opaque_fragment>", `{
-          float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-          float facing = saturate(dot(normal, normalize(vViewPosition)));
-          outgoingLight += edgeColor * edgeStrength * smoothstep(0.8, 1.0, 1.0 - facing) * (1.0 - smoothstep(0.04, 0.3, lum));
-        }
-        #include <opaque_fragment>`);
-    };
-    m.customProgramCacheKey = () => "rig-edge";
-  }
+  // Both finishes draw with the shared black level and edge light (LOOK, set from the theme in rebuild).
   function M(color: THREE.ColorRepresentation, o: MatOpts = {}): THREE.Material {
     const op = o.op ?? 1;
     let m: THREE.MeshStandardMaterial | THREE.MeshToonMaterial;
     if (theme().finish === "real") {
+      // Near-black parts keep their lift off black and the light along their edges (realMaterial draws with LOOK), or
+      // memory and fans vanish on a dark page.
       m = realMaterial(color, o);
-      // Near-black parts keep their lift off black and the light along their edges, or memory and fans vanish on a dark page.
-      edgeLit(m);
+      // Only the PC's own parts take the case's darker corners.
+      m.defines = { ...m.defines, RIG_CASE_AO: "" };
       m.userData.outlineParameters = { visible: false };
     } else {
       m = new THREE.MeshToonMaterial({ color, gradientMap: toonRamp, transparent: op < 1 || !!o.cutout, opacity: op, depthWrite: op >= 0.5 && !o.cutout, side: o.side ?? THREE.FrontSide });
-      edgeLit(m);
+      lookShader(m);
       if (o.map) m.map = o.map;
       if (o.alphaMap) { m.alphaMap = o.alphaMap; m.alphaTest = 0.5; m.transparent = false; m.depthWrite = true; }
       if (o.cutout) { m.alphaTest = 0.04; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; m.userData.cutout = true; }
@@ -562,6 +551,14 @@ export function createScene(
     add(cs.top, "case", [0, 1.2, 0]);
     add(cs.front, "case", [0, 0, 1.8], { noPick: true });
     add(cs.glass, "case", [-2.6, 0, 0], { noPick: true, fade: true });
+    // The case's corners and the board's face hold back some light (LOOK.ao*): parts get darker toward their feet.
+    caseAo.min.set(-W / 2, dual ? 0.075 : cs.shroud, -D / 2 + 0.02);
+    caseAo.max.set(cs.surf, H - 0.02, D / 2 - 0.04);
+    // A dark case's walls give back little of the light that gets in, so its parts are lit more from inside, and its
+    // corners hold back less, or a black case's board, card and cooler sink into its walls.
+    const caseBody = (b.case.look ?? "generic") === "generic" ? th.caseColor : b.case.color;
+    const darkCase = new THREE.Color(caseBody).getHSL({ h: 0, s: 0, l: 0 }).l < 0.35;
+    caseAo.strength = th.finish === "real" ? (darkCase ? 0.6 : 0.85) : 0;
 
     // Everything on the motherboard is placed in the board's own frame (parts3d.ts), turned to face the glass.
     const onBoard = () => {
@@ -587,7 +584,9 @@ export function createScene(
       const slot = d.at.slot, node = board.nodes.find((n) => n.item.id === slot.id);
       const p = mid(slot);
       // A slot the drawn board has no heatsink for: the drive's own plate, as long as an M.2 drive.
-      const own = node ? node.group : span(p.x - mm(slot.w) / 2, p.x + mm(slot.w) / 2, p.y - mm(slot.h) / 2, p.y + mm(slot.h) / 2, 0, 0.04, M(th.heatsink, { metal: 0.8, rough: 0.35 }));
+      let own: THREE.Object3D;
+      if (node) own = node.group;
+      else { own = makeM2Drive(kit, mm(slot.w), mm(slot.h)); own.position.set(p.x, p.y, 0); }
       if (node) board.group.remove(node.group);
       ssd.add(own);
       drawnDrive(pc, d.drive, own);
@@ -607,7 +606,7 @@ export function createScene(
       let at = 0;
       for (const d of bays) {
         const s = dims(d), h = s.h * fit;
-        const drive = roundBox(s.w, h, s.d, 0.015, M(d.at.kind === "bay" && d.at.size === "3.5" ? th.heatsink : th.ssd, { metal: 0.6, rough: 0.4 }));
+        const drive = d.at.kind === "bay" && d.at.size === "3.5" ? roundBox(s.w, h, s.d, 0.015, M(th.heatsink, { metal: 0.6, rough: 0.4 })) : makeSataDrive(kit, s.w, h, s.d);
         if (dual) { drive.rotation.z = Math.PI / 2; drive.position.set(at + h / 2, s.w / 2 + 0.08, 0); }
         else drive.position.set(0, 0.08 + at + h / 2, 0);
         bay.add(drive);
@@ -638,14 +637,13 @@ export function createScene(
       rad.rotation.z = mount.turn;
       cool.add(rad);
       rad.updateMatrix();
-      const hoseMat = M("#141516", { rough: 0.7 });
       radiatorHoseEnds(b.cooler).forEach((end, i) => {
         const from = (parts.hoses?.[i] ?? new THREE.Vector3(0, 0.4, 0.3)).clone().add(sock);
         const to = end.clone().applyMatrix4(rad.matrix);
         // Out of the end tank's fitting first, then the slack between, as a hose hangs.
         const out = end.clone().add(new THREE.Vector3(-0.14, 0, 0)).applyMatrix4(rad.matrix);
         const path = [from, from.clone().add(new THREE.Vector3(0, 0.24, 0.14)), from.clone().lerp(out, 0.5).add(new THREE.Vector3(0, 0.1, 0.2)), out, to];
-        cool.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, "centripetal"), 48, 0.045, 10, false), hoseMat));
+        cool.add(sleevedHose(kit, path, 0.045));
       });
       coolTop = 0.55;
       // In the case's frame, as the case's own fans are placed: the cooler isn't in the scene yet.
@@ -666,6 +664,8 @@ export function createScene(
 
     // Graphics card in the first long slot, its bracket at the back of the case
     let gpu: THREE.Group | null = null, gpuAnchor: Vec3 = [0, 0, 0];
+    // Where the light under the card goes (case frame): in front of the lower board, or under the card where there is one.
+    const under = new THREE.Vector3(cs.surf - 0.7, cs.yTop - BH * 0.72, cs.zBack + BW * 0.5);
     if (b.gpu) {
       spinPart = "gpu";
       const slot = mid(at("pcie1") ?? { u: 42, v: 156, w: 89, h: 7 });
@@ -677,6 +677,8 @@ export function createScene(
       gpu.add(card);
       const L = mm(b.gpu.length), T = mm(b.gpu.thick), Hc = mm(b.gpu.height);
       gpuAnchor = [card.position.x + L * 0.62, card.position.y - T * 0.5, Hc + cardZ];
+      // Under the card, past halfway out from the board, a little below it, over the middle of its length.
+      under.set(cs.surf - cardZ - Hc * 0.6, cs.yTop + card.position.y - T - 0.3, cs.zBack + card.position.x + L * 0.5);
       // The glow of a hot graphics card is always there and shown only while it's hot, so heat coming and going doesn't rebuild the PC.
       const heat = halo(th.heatHot, 2.4, 1.2, 0.35);
       heat.position.set(card.position.x + L / 2, card.position.y - T, cardZ + Hc / 2);
@@ -687,13 +689,19 @@ export function createScene(
       add(gpu, "gpu", [-2.4, -0.6, 1.2]);
     }
 
-    // Light inside the case: a soft white fill so dark parts keep their shape, and the PC's own glow
-    const fillIn = new THREE.PointLight("#ffffff", th.finish === "real" ? 5 : 0, 7, 1.4);
+    // Light inside the case: a white fill so the board, card, cooler and memory keep their shape and stand off the case's
+    // pale walls (lit as brightly as the studio lights the outside), and the PC's own glow
+    // A dark case takes a little more of it. Only a little: its inside is painted a step lighter (case3d) to stand its
+    // parts off, and a strong omni light greyed its black fans, card and cooler rather than showing them.
+    const lift = darkCase ? th.darkCaseFill ?? 1 : 1;
+    const fillIn = new THREE.PointLight("#ffffff", th.finish === "real" ? 12 * lift : 0, 7, 1.4);
     fillIn.position.set(-W / 2 + 0.5, H * 0.72, 0.8);
     root.add(fillIn);
     if (th.finish === "real") {
-      const fillLow = new THREE.PointLight("#ffffff", 2.5, 5, 1.4);
-      fillLow.position.set(-W / 2 + 0.4, H * 0.3, 0.6);
+      // A soft light under the card: the card hides the board below it from the key and the fill above, and in a real
+      // case the light bouncing off the shroud and walls still shows that board's slots, heatsinks and edges.
+      const fillLow = new THREE.PointLight("#ffffff", 4 * lift, 2.8, 2);
+      fillLow.position.copy(under);
       root.add(fillLow);
     }
     if (th.interior) {
@@ -885,21 +893,23 @@ export function createScene(
     scene.add(root);
     state.entries = []; state.rotors = []; state.pickables = []; state.labels = {}; state.pulses = []; state.drives = new Map();
     refreshLabels();
-    const th = theme();
+    const picked = theme();
+    const th = picked.finish === "real" && picked.pageLight ? { ...picked, ...picked.pageLight } : picked;
     scene.background = th.transparent ? null : new THREE.Color(th.bg);
     scene.fog = th.transparent ? null : new THREE.Fog(th.bg, 18, 38);
     floor.material.color.set(th.floor);
     floor.visible = !th.transparent;
     shadowFloor.visible = false;
-    hemi.intensity = th.hemi; key.intensity = th.key; rim.intensity = th.rim;
+    const real = th.finish === "real";
+    setRig(rig, real ? th : { ...th, fill: 0.45, ...th.inkLight });
     const [shadeLo, shadeMid] = th.shade ?? [96, 178];
     toonRamp.image.data.set([shadeLo, shadeMid, 255]);
     toonRamp.needsUpdate = true;
-    rim.color.set(th.rimColor ?? "#ffffff");
-    edgeU.edgeColor.value.set(th.rimColor ?? "#ffffff");
-    edgeU.edgeStrength.value = th.edgeLight ?? 0;
-    edgeU.blackLevel.value = th.blackLevel ?? 0;
-    renderer.toneMappingExposure = (th.exposure ?? 1) * (th.finish === "real" ? 1.15 : 1);
+    LOOK.edgeColor.value.set(th.rimColor ?? "#ffffff");
+    LOOK.edgeStrength.value = th.edgeLight ?? 0;
+    LOOK.blackLevel.value = th.blackLevel ?? 0;
+    caseAo.strength = 0;
+    renderer.toneMappingExposure = real ? th.exposure ?? 1 : 1;
     (shadowFloor.material as THREE.ShadowMaterial).opacity = (th.shadow ?? 0.3) * 0.55;
     framing = state.pc!.kind === "laptop" ? buildLaptop(state.pc!, th) : buildTower(state.pc!, th);
     // Each part's pieces that never move on their own are joined into a few shapes, so a frame takes a few hundred
@@ -912,7 +922,6 @@ export function createScene(
     state.pickables = [...pickable] as THREE.Mesh[];
     // Light from the side the camera looks from
     const side = Math.sign(framing.cam.x) || 1;
-    key.position.set(6 * side, 10, 7); rim.position.set(-6 * side, 5, -6); fill.position.set(-7 * side, 3, 6);
     const bb = new THREE.Box3().setFromObject(root);
     const size = bb.getSize(new THREE.Vector3()), mid = bb.getCenter(new THREE.Vector3());
     const ped = !!th.pedestal;
@@ -988,6 +997,8 @@ export function createScene(
     }
     box3.getBoundingSphere(model);
     panBox.copy(box3).union(apart).expandByScalar(0.25);
+    // The key's shadow covers the PC, shut or taken apart, and no more.
+    aimRig(rig, side, panBox.getBoundingSphere(new THREE.Sphere()), PC_KEY_FROM);
   }
 
   // ---------- framing ----------

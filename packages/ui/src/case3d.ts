@@ -5,7 +5,9 @@
 // y up from the floor, z toward the front. Looking through the glass, the front is on the right, as on a real PC.
 import * as THREE from "three";
 import type { CaseShape } from "@rig/core";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { brushed, canvasTex, decal, makeFan, mm, perforated, plainFan, rbox, rng, span, type FanLook, type Kit } from "./parts3d";
+import { Batch, chamferSlab, cutRect } from "./drives3d";
 
 export interface CaseColors { caseColor: string; glass: string; glassOpacity: number; trim: string; fanFrame: string }
 
@@ -46,19 +48,84 @@ function sheet(kit: Kit, w: number, h: number, color: string, holes: { key: stri
   return m;
 }
 
-/** Glass that keeps its reflections, framed by `border` (the printed black edge on many side panels). */
+/**
+ * Glass that keeps its reflections, framed by `border` (the printed black edge on many side panels, on the inside of the
+ * pane). Its cut edges show as a thin green-grey line, as tempered glass does, so the pane has a thickness.
+ */
 function glassPanel(kit: Kit, h: number, d: number, color: string, op: number, border = 0, borderColor = "#101113") {
   const g = new THREE.Group();
-  const pane = new THREE.Mesh(new THREE.BoxGeometry(0.012, h, d), kit.M(color, { op, glass: true }));
+  const T = 0.012;
+  const pane = new THREE.Mesh(new THREE.BoxGeometry(T, h, d), kit.M(color, { op, glass: true }));
   g.add(pane);
+  const edge = kit.M("#8fa39b", { op: 0.55, rough: 0.2 });
+  for (const sy of [-1, 1]) g.add(span(-T / 2, T / 2, sy * h / 2 - 0.0015, sy * h / 2 + 0.0015, -d / 2, d / 2, edge, 0));
+  for (const sz of [-1, 1]) g.add(span(-T / 2, T / 2, -h / 2, h / 2, sz * d / 2 - 0.0015, sz * d / 2 + 0.0015, edge, 0));
   if (border > 0) {
-    const b = kit.M(borderColor, { rough: 0.3, op: 0.97 });
-    g.add(span(-0.008, 0.008, h / 2 - border, h / 2, -d / 2, d / 2, b, 0));
-    g.add(span(-0.008, 0.008, -h / 2, -h / 2 + border, -d / 2, d / 2, b, 0));
-    g.add(span(-0.008, 0.008, -h / 2, h / 2, -d / 2, -d / 2 + border, b, 0));
-    g.add(span(-0.008, 0.008, -h / 2, h / 2, d / 2 - border, d / 2, b, 0));
+    // Printed on the inner face, inset a hair from the cut edge.
+    const b = kit.M(borderColor, { rough: 0.35 });
+    const x0 = T / 2 - 0.0005, x1 = T / 2 + 0.0015, e = 0.002;
+    g.add(span(x0, x1, h / 2 - border, h / 2 - e, -d / 2 + e, d / 2 - e, b, 0));
+    g.add(span(x0, x1, -h / 2 + e, -h / 2 + border, -d / 2 + e, d / 2 - e, b, 0));
+    g.add(span(x0, x1, -h / 2 + border, h / 2 - border, -d / 2 + e, -d / 2 + border, b, 0));
+    g.add(span(x0, x1, -h / 2 + border, h / 2 - border, d / 2 - border, d / 2 - e, b, 0));
   }
   return g;
+}
+
+// The case's small dark pieces share a few finishes, so they join into few shapes (merge3d).
+const RUBBER = "#141416", HOLE = "#040405", PORT_STEEL = "#9a9ca0";
+/** The grey a dark case's inside is drawn toward. */
+const INNER_LIFT = new THREE.Color("#7c7e83");
+
+/** A rubber grommet over a cable hole in a panel facing along x or up (`n`), centred on (x, y, z), w x h across. */
+function grommet(kit: Kit, n: "x" | "-x" | "y", x: number, y: number, z: number, w: number, h: number) {
+  const g = new THREE.Group();
+  const rubber = kit.M(RUBBER, { rough: 0.85 });
+  const hole = kit.M(HOLE, { rough: 1 });
+  // The lip stands 4 mm proud with a soft round edge; the slit in its middle shows the dark behind the panel.
+  g.add(rbox(0.008, h, w, rubber, 0, 0, 0, 0.0035));
+  g.add(rbox(0.009, h * 0.62, w - (h - h * 0.62), hole, -0.0006, 0, 0, 0.002));
+  if (n === "y") g.rotation.z = Math.PI / 2;
+  g.position.set(x, y, z);
+  return g;
+}
+
+/** The front I/O on top of the case, along x from x0 at depth z: power button, two USB-A, USB-C and a headset jack. */
+function topIo(kit: Kit, x0: number, y: number, z: number, look: string, light: boolean) {
+  const io = new THREE.Group();
+  const dark = kit.M(HOLE, { rough: 1 });
+  const steel = kit.M(PORT_STEEL, { metal: 0.8, rough: 0.4 });
+  const plate = kit.M(light ? "#dcdcd8" : RUBBER, { rough: 0.55 });
+  // A slightly sunken strip the ports sit in.
+  io.add(rbox(0.82, 0.006, 0.12, plate, x0 + 0.38, y - 0.002, z, 0.003));
+  // Power button: a ring and a domed cap
+  const btnMat = kit.M(look === "north" ? "#b39058" : light ? "#f4f4f2" : "#26272a", { metal: look === "north" ? 0.9 : 0.1, rough: 0.35 });
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.072, 0.012, 24), dark);
+  ring.position.set(x0, y + 0.003, z);
+  io.add(ring);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.06, 0.016, 24), btnMat);
+  cap.position.set(x0, y + 0.008, z);
+  io.add(cap);
+  // Two USB-A: a black slot with its tongue
+  const tongue = light ? btnMat : kit.M("#2b5bd7", { rough: 0.5 });
+  for (const px of [x0 + 0.19, x0 + 0.33]) {
+    io.add(span(px - 0.06, px + 0.06, y - 0.004, y + 0.002, z - 0.023, z + 0.023, steel, 0.002));
+    io.add(span(px - 0.054, px + 0.054, y - 0.003, y + 0.0028, z - 0.018, z + 0.018, dark, 0));
+    io.add(span(px - 0.048, px + 0.048, y - 0.002, y + 0.0032, z - 0.002, z + 0.009, tongue, 0));
+  }
+  // USB-C: a rounded slot
+  io.add(rbox(0.09, 0.006, 0.03, steel, x0 + 0.48, y - 0.001, z, 0.012));
+  io.add(rbox(0.078, 0.0065, 0.019, dark, x0 + 0.48, y - 0.001, z, 0.008));
+  // Headset jack
+  const jack = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.007, 16), steel);
+  jack.position.set(x0 + 0.62, y, z);
+  io.add(jack);
+  const jh = new THREE.Mesh(new THREE.CircleGeometry(0.012, 16), dark);
+  jh.rotation.x = -Math.PI / 2; jh.position.set(x0 + 0.62, y + 0.0037, z);
+  io.add(jh);
+  // Too small to cast a shadow worth drawing; all alike, so pieces of one finish join into one shape.
+  io.traverse((o) => { o.castShadow = false; });
+  return io;
 }
 
 /** The Fractal North's front, from Fractal's photos: 10 walnut bars, each as wide as the gap beside it,
@@ -74,25 +141,32 @@ export function northGlassSplit(D: number) { return -D / 2 + D * NORTH_GLASS_SHA
 
 export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
   const W = mm(c.w), H = mm(c.h), D = mm(c.d);
+  const t = 0.02;
   const look = c.look ?? "generic";
   const dual = c.layout === "dual-chamber";
   const bodyColor = look === "generic" ? col.caseColor : c.color;
-  const light = new THREE.Color(bodyColor).getHSL({ h: 0, s: 0, l: 0 }).l > 0.5;
-  const body = kit.M(bodyColor, { metal: look === "o11-evo" ? 0.6 : 0.25, rough: look === "o11-evo" ? 0.38 : 0.5, roughMap: look === "o11-evo" ? brushed([2, 2]) : undefined });
-  const inner = kit.M(bodyColor, { metal: 0.2, rough: 0.6 });
+  const lightness = new THREE.Color(bodyColor).getHSL({ h: 0, s: 0, l: 0 }).l, light = lightness > 0.5;
+  // Painted steel is a satin paint over the metal, so it shades as paint; the O11's brushed aluminium stays metal.
+  const body = kit.M(bodyColor, { metal: look === "o11-evo" ? 0.6 : 0.04, rough: look === "o11-evo" ? 0.38 : 0.42, roughMap: look === "o11-evo" ? brushed([2, 2]) : undefined });
+  // Inside, a dark case's steel is drawn a step lighter than outside: lit only through the glass, a black tray swallowed
+  // the light and the black card, cooler and fans sank into it; a grey one lets them stand off the wall, as the white
+  // walls of a pale case do, while the panels seen from outside keep the case's own black.
+  // The darker the case, the more: a black one most, a graphite one (the night theme's) a little.
+  const innerColor = "#" + new THREE.Color(bodyColor).lerp(INNER_LIFT, 0.7 * THREE.MathUtils.clamp((0.28 - lightness) / 0.16, 0, 1)).getHexString();
+  const inner = kit.M(innerColor, { metal: 0.02, rough: 0.58 });
+  // Outer panels' edges are rolled, as bent steel is: wide enough to catch a line of light.
+  const edgeR = t / 2 - 0.0005;
   const shell = new THREE.Group(), top = new THREE.Group(), front = new THREE.Group(), glass = new THREE.Group();
   const surf = dual ? W / 2 - 0.95 : W / 2 - 0.24;
   const yTop = H - (dual ? 0.72 : 0.26);
   const zBack = -D / 2 + 0.12;
-  const t = 0.02;
 
   // Steel: the right side, floor and back
-  shell.add(span(W / 2 - t, W / 2, t, H - t, -D / 2, D / 2, body, 0.004));
+  shell.add(span(W / 2 - t, W / 2, t, H - t, -D / 2, D / 2, body, edgeR));
   shell.add(span(-W / 2, W / 2, 0.05, 0.05 + t, -D / 2, D / 2, inner, 0.004));
   shell.add(span(-W / 2, W / 2, 0.05, H - t, -D / 2, -D / 2 + t, inner, 0.004));
   // Motherboard tray, with rubber grommets for the cables by the board's front edge
   shell.add(span(surf + 0.07, surf + 0.09, 0.05, H - t, -D / 2, D / 2 - 0.06, inner, 0.004));
-  const grom = kit.M("#0d0d0e", { rough: 0.9 });
   if (look === "h5-flow") {
     // The H5's wide cable cover beside the board, with the NZXT mark at its foot
     const z0 = zBack + 2.57, z1 = zBack + 3.1;
@@ -102,7 +176,9 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
     mark.position.set(surf - 0.112, 1.1, (z0 + z1) / 2);
     shell.add(mark);
   } else {
-    for (let i = 0; i < 3; i++) shell.add(span(surf + 0.065, surf + 0.072, yTop - 1.05 - i * 0.95, yTop - 0.4 - i * 0.95, zBack + 2.56, zBack + 2.74, grom, 0.01));
+    for (let i = 0; i < 3; i++) shell.add(grommet(kit, "-x", surf + 0.066, yTop - 0.725 - i * 0.95, zBack + 2.65, 0.18, 0.65));
+    // The cutout above the board for the processor's power cable, and the one behind the processor
+    shell.add(grommet(kit, "-x", surf + 0.066, yTop + 0.13, zBack + 0.35, 0.42, 0.11));
   }
   // Expansion slot covers on the back, below the rear ports
   const slotMat = kit.M(light ? "#e6e6e3" : "#2a2b2e", { metal: 0.6, rough: 0.45 });
@@ -115,8 +191,11 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
   let shroud = 0;
   if (!dual) {
     shroud = 0.95;
-    const sh = span(-W / 2 + 0.03, W / 2 - t, 0.05, shroud, -D / 2 + t, D / 2 - 0.08, look === "h5-flow" ? body : inner, 0.01);
+    const shroudMat = look === "h5-flow" ? body : inner;
+    const sh = span(-W / 2 + 0.03, W / 2 - t, 0.05, shroud, -D / 2 + t, D / 2 - 0.08, shroudMat, 0.018);
     shell.add(sh);
+    // The cutout with a grommet where cables come up to the card and the board's front edge.
+    shell.add(grommet(kit, "y", surf - 0.17, shroud + 0.002, D / 2 - 1.15, 0.5, 0.22));
     if (look === "h5-flow" || look === "generic") {
       const vent = sheet(kit, 1.1, 0.5, bodyColor, { key: "shroud", per: 30, size: 0.3 });
       vent.rotation.x = -Math.PI / 2;
@@ -163,11 +242,17 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
       shell.add(foot);
     }
   } else {
-    for (const [fx, fz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) shell.add(span(fx * (W / 2 - 0.3) - 0.15, fx * (W / 2 - 0.3) + 0.15, 0, 0.05, fz * (D / 2 - 0.42) - 0.2, fz * (D / 2 - 0.42) + 0.2, kit.M(light ? "#dcdcd8" : "#141416", { rough: 0.7 }), 0.02));
+    // Moulded feet with a rubber pad under each
+    const footMat = kit.M(light ? "#dcdcd8" : RUBBER, { rough: 0.55 }), pad = kit.M(RUBBER, { rough: 0.85 });
+    for (const [fx, fz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const x = fx * (W / 2 - 0.3), z = fz * (D / 2 - 0.42);
+      shell.add(span(x - 0.15, x + 0.15, 0.012, 0.05, z - 0.2, z + 0.2, footMat, 0.016));
+      shell.add(span(x - 0.13, x + 0.13, 0, 0.014, z - 0.18, z + 0.18, pad, 0.005));
+    }
   }
 
   // Top panel
-  top.add(span(-W / 2, W / 2, H - t, H, -D / 2, D / 2, body, 0.006));
+  top.add(span(-W / 2, W / 2, H - t, H, -D / 2, D / 2, body, edgeR));
   if (look === "o11-evo" || look === "north" || look === "h5-flow") {
     const len = look === "o11-evo" ? D - 0.5 : D * 0.62, z0 = look === "o11-evo" ? 0 : -D / 2 + 0.2 + len / 2;
     const vent = sheet(kit, W - 0.3, len, bodyColor, { key: `top-${look}`, per: look === "o11-evo" ? 34 : 26, size: 0.34 });
@@ -175,18 +260,17 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
     vent.position.set(0, H + 0.003, z0);
     top.add(vent);
     top.add(span(-W / 2 + 0.15, W / 2 - 0.15, H - 0.004, H + 0.001, z0 - len / 2, z0 + len / 2, kit.M("#060607", { rough: 1 }), 0));
+    // A shallow frame round the vent, so it reads as set into the panel
+    const rail = body;
+    const x0 = -(W - 0.3) / 2, x1 = (W - 0.3) / 2, za = z0 - len / 2, zb = z0 + len / 2, r = 0.022;
+    top.add(span(x0 - r, x1 + r, H, H + 0.006, za - r, za, rail, 0.003));
+    top.add(span(x0 - r, x1 + r, H, H + 0.006, zb, zb + r, rail, 0.003));
+    top.add(span(x0 - r, x0, H, H + 0.006, za, zb, rail, 0.003));
+    top.add(span(x1, x1 + r, H, H + 0.006, za, zb, rail, 0.003));
   }
   // Front I/O on the top front edge: power button and ports
   if (look !== "o11-evo") {
-    const io = new THREE.Group();
-    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 32), kit.M(look === "north" ? "#b39058" : light ? "#f0f0ee" : "#202124", { metal: look === "north" ? 0.9 : 0.2, rough: 0.3 }));
-    btn.position.set(-W / 2 + 0.3, H + 0.008, D / 2 - 0.2);
-    io.add(btn);
-    const port = kit.M("#0a0a0b", { rough: 0.8 });
-    io.add(span(-W / 2 + 0.5, -W / 2 + 0.62, H - 0.001, H + 0.003, D / 2 - 0.24, D / 2 - 0.18, port, 0));
-    io.add(span(-W / 2 + 0.7, -W / 2 + 0.82, H - 0.001, H + 0.003, D / 2 - 0.24, D / 2 - 0.18, port, 0));
-    io.add(span(-W / 2 + 0.9, -W / 2 + 0.98, H - 0.001, H + 0.003, D / 2 - 0.24, D / 2 - 0.18, port, 0));
-    top.add(io);
+    top.add(topIo(kit, -W / 2 + 0.3, H + 0.001, D / 2 - 0.2, look, light));
   } else {
     top.add(span(W / 2 - 0.15, W / 2 - 0.01, H - 0.4, H - 0.05, D / 2 - 0.06, D / 2, kit.M("#202124", { metal: 0.6, rough: 0.35 }), 0.01));
   }
@@ -239,7 +323,7 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
   } else if (look === "north") {
     // Glass over the back 77%, solid steel over the front
     const split = northGlassSplit(D), z0 = -D / 2 + 0.06;
-    const pane = glassPanel(kit, H - 0.12, split - z0, "#3a3d42", 0.28, 0.08, bodyColor);
+    const pane = glassPanel(kit, H - 0.12, split - z0, "#3a3d42", 0.13, 0.08, bodyColor);
     pane.position.set(-W / 2 + 0.006, H / 2 + 0.02, (z0 + split) / 2);
     glass.add(pane);
     glass.add(span(-W / 2, -W / 2 + 0.012, 0.05, H, split, D / 2 - 0.04, body, 0.004));
@@ -247,7 +331,8 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
     glass.add(span(-W / 2, -W / 2 + t, H - 0.04, H, -D / 2, split, body, 0.004));
     glass.add(span(-W / 2, -W / 2 + t, 0.05, H, -D / 2, -D / 2 + 0.05, body, 0.004));
   } else {
-    const pane = glassPanel(kit, H - 0.12, D - 0.12, col.glass, col.glassOpacity, 0, bodyColor);
+    // A narrow black print round the glass's edge hides the steel frame behind it, as on most glass side panels.
+    const pane = glassPanel(kit, H - 0.12, D - 0.12, col.glass, col.glassOpacity, 0.035);
     pane.position.set(-W / 2 + 0.006, H / 2 + 0.02, 0);
     glass.add(pane);
     // The steel edge round the glass
@@ -264,13 +349,163 @@ export function makeCase(kit: Kit, c: CaseShape, col: CaseColors): CaseParts {
 }
 
 /** A power supply: matte black with a fan grille underneath. */
-export function makePsu(kit: Kit, w: number, h: number, d: number) {
+/** Every printed face of the power supply in one painted map (fan grille, side label, top sticker, rear, front), so
+ *  its decals cost one draw call. Regions in canvas pixels: [x, y, w, h]. */
+const PSU_ATLAS = { W: 1024, H: 768, grille: [0, 0, 512, 512], label: [512, 0, 512, 256], sticker: [512, 256, 512, 256], rear: [0, 512, 512, 256], front: [512, 512, 512, 256] } as const;
+type Region = readonly [number, number, number, number];
+
+function psuAtlas() {
+  return canvasTex("psu-atlas", PSU_ATLAS.W, PSU_ATLAS.H, (g) => {
+    const font = (wt: number, px: number, it = false) => `${it ? "italic " : ""}${wt} ${px}px Arial, Helvetica, sans-serif`;
+    const r = rng(27);
+    // Fan grille: the fan's dark blades behind a guard of rings and spokes, the hub in the middle
+    {
+      const [x, y, s] = PSU_ATLAS.grille, cx = x + s / 2, cy = y + s / 2, R = s / 2 - 6;
+      g.fillStyle = "#18191b"; g.fillRect(x, y, s, s);
+      g.fillStyle = "#060607"; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#16171a";
+      for (let k = 0; k < 7; k++) {
+        const a = (k / 7) * Math.PI * 2;
+        g.beginPath(); g.moveTo(cx + Math.cos(a) * R * 0.3, cy + Math.sin(a) * R * 0.3);
+        g.quadraticCurveTo(cx + Math.cos(a + 0.5) * R * 0.75, cy + Math.sin(a + 0.5) * R * 0.75, cx + Math.cos(a + 0.75) * R * 0.95, cy + Math.sin(a + 0.75) * R * 0.95);
+        g.lineTo(cx + Math.cos(a + 0.35) * R * 0.95, cy + Math.sin(a + 0.35) * R * 0.95);
+        g.quadraticCurveTo(cx + Math.cos(a + 0.12) * R * 0.6, cy + Math.sin(a + 0.12) * R * 0.6, cx + Math.cos(a - 0.2) * R * 0.3, cy + Math.sin(a - 0.2) * R * 0.3);
+        g.fill();
+      }
+      g.lineCap = "round";
+      const wire = (w: number) => { g.lineWidth = w + 2; g.strokeStyle = "#0b0b0c"; g.stroke(); g.lineWidth = w; g.strokeStyle = "#45474c"; g.stroke(); };
+      for (let k = 1; k <= 6; k++) { g.beginPath(); g.arc(cx, cy, R * (0.3 + k * 0.115), 0, Math.PI * 2); wire(4); }
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + 0.2; g.beginPath(); g.moveTo(cx + Math.cos(a) * R * 0.3, cy + Math.sin(a) * R * 0.3); g.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); wire(5); }
+      g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); wire(9);
+      g.fillStyle = "#2b2d31"; g.beginPath(); g.arc(cx, cy, R * 0.3, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "#4b4e53"; g.lineWidth = 3; g.stroke();
+      g.fillStyle = "#c9a646"; g.font = font(800, 30); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("750W", cx, cy);
+    }
+    // Side label: maker, wattage, the efficiency badge and a small table, gold and white on black
+    {
+      const [x, y, w, h] = PSU_ATLAS.label;
+      g.fillStyle = "#141517"; g.fillRect(x, y, w, h);
+      g.strokeStyle = "#2a2b2e"; g.lineWidth = 3; g.strokeRect(x + 4, y + 4, w - 8, h - 8);
+      g.textAlign = "left"; g.textBaseline = "middle";
+      g.fillStyle = "#cfa94a"; g.font = font(800, 26, true); g.fillText("RIG POWER", x + 26, y + 58);
+      g.fillStyle = "#e7e5df"; g.font = font(800, 92); g.fillText("750W", x + 22, y + 150);
+      g.fillStyle = "#cfa94a"; g.font = font(700, 20); g.fillText("FULLY MODULAR  ·  ATX 3.1", x + 26, y + 214);
+      g.beginPath(); g.arc(x + 300, y + 76, 34, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#141517"; g.font = font(800, 13); g.textAlign = "center"; g.fillText("80 PLUS", x + 300, y + 68); g.fillText("GOLD", x + 300, y + 86);
+      g.strokeStyle = "rgba(231,229,223,0.75)"; g.lineWidth = 2;
+      g.strokeRect(x + 360, y + 100, 126, 112);
+      for (let k = 1; k < 5; k++) { g.beginPath(); g.moveTo(x + 360, y + 100 + k * 22.4); g.lineTo(x + 486, y + 100 + k * 22.4); g.stroke(); }
+      for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(x + 360 + k * 31.5, y + 100); g.lineTo(x + 360 + k * 31.5, y + 212); g.stroke(); }
+    }
+    // Top sticker: silver, with the input ratings and the output table
+    {
+      const [x, y, w, h] = PSU_ATLAS.sticker;
+      g.fillStyle = "#18191b"; g.fillRect(x, y, w, h);
+      const s = g.createLinearGradient(x, y, x + w, y + h); s.addColorStop(0, "#c4c6c9"); s.addColorStop(1, "#9c9fa3");
+      g.fillStyle = s; g.fillRect(x + 12, y + 12, w - 24, h - 24);
+      g.fillStyle = "#2a2c30"; g.textAlign = "left"; g.textBaseline = "middle";
+      g.font = font(800, 24); g.fillText("750W POWER SUPPLY", x + 30, y + 42);
+      g.font = font(600, 14); g.fillText("AC INPUT 100-240V~  10A  50-60Hz", x + 30, y + 72);
+      g.strokeStyle = "#2a2c30"; g.lineWidth = 1.5; g.strokeRect(x + 30, y + 92, w - 60, 90);
+      for (let k = 1; k < 3; k++) { g.beginPath(); g.moveTo(x + 30, y + 92 + k * 30); g.lineTo(x + w - 30, y + 92 + k * 30); g.stroke(); }
+      for (let k = 1; k < 6; k++) { g.beginPath(); g.moveTo(x + 30 + k * ((w - 60) / 6), y + 92); g.lineTo(x + 30 + k * ((w - 60) / 6), y + 182); g.stroke(); }
+      g.font = font(700, 13);
+      ["DC", "+3.3V", "+5V", "+12V", "-12V", "+5Vsb"].forEach((t, k) => g.fillText(t, x + 38 + k * ((w - 60) / 6), y + 107));
+      for (let k = 0; k < 5; k++) g.fillRect(x + 30 + k * 26, y + 198, 20, 20);
+      for (let bx = x + 300; bx < x + w - 40;) { const bw = 1 + Math.floor(r() * 3); g.fillRect(bx, y + 196, bw, 26); bx += bw + 1 + Math.floor(r() * 2); }
+    }
+    // Rear: the power inlet and switch on the left, a honeycomb vent over the rest
+    {
+      const [x, y, w, h] = PSU_ATLAS.rear;
+      g.fillStyle = "#2a2b2f"; g.fillRect(x, y, w, h);
+      const vx = x + w * 0.36;
+      g.fillStyle = "#020203";
+      const hr = 9, dx = hr * 1.8, dy = hr * 1.56;
+      for (let row = 0, yy = y + 16; yy < y + h - 10; row++, yy += dy) for (let xx = vx + (row % 2 ? dx / 2 : 0); xx < x + w - 12; xx += dx) {
+        g.beginPath();
+        for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + (k * Math.PI) / 3; g.lineTo(xx + Math.cos(a) * hr, yy + Math.sin(a) * hr); }
+        g.fill();
+      }
+      g.fillStyle = "#0b0b0c"; g.beginPath(); g.roundRect(x + 30, y + 70, 110, 80, 10); g.fill();
+      g.fillStyle = "#26272a"; g.beginPath(); g.roundRect(x + 42, y + 82, 86, 56, 8); g.fill();
+      g.fillStyle = "#0b0b0c"; for (const px of [58, 82, 106]) g.fillRect(x + px, y + 100, 6, 20);
+      g.fillStyle = "#0b0b0c"; g.fillRect(x + 50, y + 170, 70, 46);
+      g.fillStyle = "#2c2e31"; g.fillRect(x + 56, y + 176, 58, 34);
+      g.fillStyle = "#c9c9c9"; g.font = font(700, 18); g.textAlign = "center"; g.fillText("I   O", x + 85, y + 194);
+    }
+    // Front: the modular sockets in two rows, each with its pins and printed name
+    {
+      const [x, y, w, h] = PSU_ATLAS.front;
+      g.fillStyle = "#151618"; g.fillRect(x, y, w, h);
+      const sock = (sx: number, sy: number, cols: number, rows: number, name: string) => {
+        const cw = 13, sw = cols * cw + 10, sh = rows * cw + 10;
+        g.fillStyle = "#050506"; g.fillRect(sx, sy, sw, sh);
+        g.fillStyle = "#26282b";
+        for (let a = 0; a < cols; a++) for (let b = 0; b < rows; b++) g.fillRect(sx + 6 + a * cw, sy + 6 + b * cw, 9, 9);
+        g.fillStyle = "rgba(225,225,222,0.7)"; g.font = font(700, 11); g.textAlign = "left"; g.fillText(name, sx, sy + sh + 13);
+      };
+      [0, 1, 2, 3].forEach((k) => sock(x + 24 + k * 74, y + 30, 4, 2, k < 2 ? "CPU" : "PCIe"));
+      sock(x + 330, y + 30, 12, 2, "MB 24-PIN");
+      [0, 1, 2].forEach((k) => sock(x + 24 + k * 82, y + 140, 5, 1, k < 2 ? "SATA" : "PERIF"));
+      sock(x + 300, y + 132, 8, 2, "12V-2x6");
+    }
+  });
+}
+
+/** A plane w by h (a disc when round), its UVs moved onto one region of the power supply's painted map. */
+function psuDecal(w: number, h: number, reg: Region, round = false) {
+  const geo = round ? new THREE.CircleGeometry(w / 2, 48) : new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv;
+  const u0 = reg[0] / PSU_ATLAS.W, u1 = (reg[0] + reg[2]) / PSU_ATLAS.W, v0 = 1 - (reg[1] + reg[3]) / PSU_ATLAS.H, v1 = 1 - reg[1] / PSU_ATLAS.H;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
+  return geo;
+}
+
+/**
+ * A power supply in the tower frame, centered, w across (x), h tall (y), d long (z): a chamfered black housing, the
+ * fan's guard and hub on its fan face (the bottom, or the larger side when it stands on edge), the wattage label on both
+ * sides, the ratings sticker opposite the fan, the inlet, switch and honeycomb vent at the rear (-z) and the modular
+ * sockets at the front. fanUp prints the labels the other way up, for a supply shown lying with its fan up.
+ */
+export function makePsu(kit: Kit, w: number, h: number, d: number, o: { fanUp?: boolean } = {}) {
   const g = new THREE.Group();
-  g.add(rbox(w, h, d, kit.M("#17181a", { metal: 0.3, rough: 0.55 }), 0, 0, 0, 0.02));
-  const grille = new THREE.Mesh(new THREE.CircleGeometry(Math.min(w, d) * 0.42, 48), kit.M("#0b0b0c", { alphaMap: perforated("psu", [12, 12], 0.36, true), side: THREE.DoubleSide, metal: 0.6, rough: 0.4 }));
-  grille.rotation.x = Math.PI / 2;
-  grille.position.y = -h / 2 - 0.002;
-  g.add(grille);
+  // Drawn with the fan facing -y; a narrow one standing on edge is turned so its fan faces +x
+  const onEdge = h > w;
+  const A = onEdge ? h : w, B = onEdge ? w : h;
+  const body = new THREE.Group();
+  if (onEdge) body.rotation.z = Math.PI / 2;
+  g.add(body);
+  const shell = new THREE.Mesh(chamferSlab(cutRect(A, B, 0.03), d, 0.022).translate(0, 0, -d / 2), kit.M("#17181a", { metal: 0.35, rough: 0.62 }));
+  shell.castShadow = shell.receiveShadow = true;
+  body.add(shell);
+  const e = 0.0015, R = Math.min(A, d) * 0.42;
+  const flip = o.fanUp ? Math.PI : 0;
+  const q = (geo: THREE.BufferGeometry, rx: number, ry: number, x: number, y: number, z: number, rz = flip) =>
+    geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, "YXZ")), new THREE.Vector3(1, 1, 1)));
+  const lw = Math.min(d * 0.78, B * 1.9), lh = lw / 2;
+  const decals = [
+    q(psuDecal(R * 2, R * 2, PSU_ATLAS.grille, true), Math.PI / 2, 0, 0, -B / 2 - e, 0, 0),
+    q(psuDecal(lw, Math.min(lh, B - 0.12), PSU_ATLAS.label), 0, Math.PI / 2, A / 2 + e, 0, 0),
+    q(psuDecal(lw, Math.min(lh, B - 0.12), PSU_ATLAS.label), 0, -Math.PI / 2, -A / 2 - e, 0, 0),
+    q(psuDecal(Math.min(A - 0.2, d * 0.5) , Math.min(A - 0.2, d * 0.5) / 2, PSU_ATLAS.sticker), -Math.PI / 2, 0, 0, B / 2 + e, -d * 0.1, 0),
+    q(psuDecal(A - 0.08, Math.min((A - 0.08) / 2, B - 0.08), PSU_ATLAS.rear), 0, Math.PI, 0, 0, -d / 2 - e),
+    q(psuDecal(A - 0.08, Math.min((A - 0.08) / 2, B - 0.08), PSU_ATLAS.front), 0, 0, 0, 0, d / 2 + e),
+  ];
+  const atlas = psuAtlas();
+  const printed = new THREE.Mesh(mergeGeometries(decals, false), kit.M("#ffffff", { map: atlas, bump: atlas, bumpScale: 1.2, rough: 0.6, metal: 0.25 }));
+  decals.forEach((x) => x.dispose());
+  printed.receiveShadow = true;
+  body.add(printed);
+  // The guard's raised rim and the hub, and the rear's inlet and switch, standing proud of their faces
+  const b = new Batch(), dark = kit.M("#232427", { metal: 0.5, rough: 0.5 });
+  b.add(new THREE.TorusGeometry(R * 0.985, 0.012, 4, 48).rotateX(Math.PI / 2).translate(0, -B / 2 - 0.004, 0), dark);
+  b.add(new THREE.CylinderGeometry(R * 0.28, R * 0.29, 0.012, 24, 1, true).translate(0, -B / 2 - 0.006, 0), dark);
+  const rw = A - 0.08, rh = Math.min(rw / 2, B - 0.08), sx = rw / 512, sy = rh / 256;
+  // Inlet and switch frames, placed over their painted faces
+  const fl = o.fanUp ? -1 : 1, px = (cx: number) => fl * (rw / 2 - cx * sx), py = (cy: number) => fl * (rh / 2 - cy * sy);
+  const inlet = cutRect(110 * sx, 80 * sy, 0.006);
+  inlet.holes.push(cutRect(88 * sx, 58 * sy, 0.004));
+  b.add(chamferSlab(inlet, 0.012, 0.003).rotateY(Math.PI).translate(px(85), py(110), -d / 2 + 0.002), dark);
+  b.build(body);
   return g;
 }
 
