@@ -11,7 +11,7 @@ import { FanRun, paint, type FanContext } from "./fanPlayer";
 /** How long the finished R stays over the app as it fades, in ms. Matches .fan-overlay.fan-out in shell.css. */
 export const FAN_FADE_MS = 240;
 /** If the R never reports finished (a worker that died), the overlay goes after this long anyway. */
-const GIVE_UP_MS = 8000;
+const GIVE_UP_MS = 10000;
 
 interface Fan {
   el: HTMLDivElement;
@@ -122,7 +122,12 @@ export function fanSlotUnmounted(slot: HTMLElement) {
   queueMicrotask(() => { if (fan && !fan.slots.size && !fan.finishing) finish(); });
 }
 
-/** Rig has loaded: the fan finishes into the R in place, over the app, then fades. A start too quick to show it goes straight in. */
+/**
+ * Rig has loaded: the ground covers the app while it builds its first screen and 3D view, which keeps the window busy
+ * for a moment, and the fan keeps turning over it. Once the window is free again, the fan finishes into the R in place
+ * and fades, so the R plays without a stall and the app is ready to use as it appears. A start too quick to show the
+ * fan goes straight in.
+ */
 function finish() {
   const f = fan;
   if (!f) return;
@@ -130,11 +135,36 @@ function finish() {
   f.finishing = true;
   f.watch?.disconnect();
   f.el.classList.add("fan-finishing");
-  if (f.worker) {
-    f.worker.postMessage({ type: "color", color: colorOf(f.canvas) });
-    f.worker.postMessage({ type: "loaded" });
-  } else f.run?.loaded();
   f.giveUp = window.setTimeout(remove, GIVE_UP_MS);
+  whenFree(() => {
+    if (fan !== f) return;
+    if (f.worker) {
+      f.worker.postMessage({ type: "color", color: colorOf(f.canvas) });
+      f.worker.postMessage({ type: "loaded" });
+    } else f.run?.loaded();
+  });
+}
+
+/** How long the window must draw frames on time before it counts as free, and the longest the fan waits for that. */
+const FREE_FRAMES = 3, FREE_GAP_MS = 50, FREE_WAIT_MS = 4000;
+
+/** Runs `go` once the window has drawn a few frames on time in a row, or after FREE_WAIT_MS whatever happens. */
+function whenFree(go: () => void) {
+  let gone = false;
+  const once = () => { if (!gone) { gone = true; go(); } };
+  const start = performance.now();
+  let last = start, calm = 0;
+  const step = () => {
+    if (gone) return;
+    const now = performance.now();
+    calm = now - last < FREE_GAP_MS ? calm + 1 : 0;
+    last = now;
+    if (calm >= FREE_FRAMES || now - start > FREE_WAIT_MS) once();
+    else requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  // A window that draws no frames at all (hidden, say) still finishes.
+  window.setTimeout(once, FREE_WAIT_MS);
 }
 
 /** The R is finished: it fades away, leaving the app. */
