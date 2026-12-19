@@ -252,12 +252,19 @@
 .splash .splash-logo::before { content: none; }
 .splash-logo svg { width: 80%; height: 80%; overflow: visible; }
 .splash-logo path { fill: var(--brand-text); stroke: var(--brand-text); stroke-width: 22; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+/* The turning fan (App.tsx, fanSpin.ts) is drawn on a canvas in the brand blue; it moves on its own, so it never breathes. */
+.splash-fan { display: block; width: 100%; height: 100%; color: var(--brand-text); }
+/* Once Rig has loaded, the fan finishes into the R over the app, in the same place, then fades away. */
+.splash-finish { position: fixed; inset: 0; z-index: 1100; }
+.splash-finish .splash-keep { visibility: hidden; }
+.splash-finish.splash-out { opacity: 0; pointer-events: none; transition: opacity 240ms var(--ease-out); }
 @keyframes rig-draw { from { stroke-dashoffset: 1; } }
 @keyframes rig-fill { from { fill-opacity: 0; } }
 @keyframes rig-pulse { 50% { opacity: .6; transform: scale(.96); } }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduce"]) .splash[role="status"] .splash-logo path { animation: rig-draw 1.1s var(--ease-out) both, rig-fill 420ms ease-out 850ms both; }
   :root:not([data-motion="reduce"]) .splash[role="status"] .splash-logo { animation: rig-pulse 2s ease-in-out 1.4s infinite; }
+  :root:not([data-motion="reduce"]) .splash .splash-logo.splash-turning { animation: none; }
 }
 /* "Loading…" waits a moment before it shows, so a quick start never flashes it (App.tsx); a problem shows at once. */
 @keyframes splash-in { from { opacity: 0; } }
