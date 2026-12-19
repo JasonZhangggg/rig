@@ -26,7 +26,7 @@ jobs:
       - name: Record
         shell: bash
         run: |
-          cd /c/check && npm init -y > /dev/null && npm i --no-save --no-audit --no-fund playwright@1.49.1 > /dev/null
+          cd /c/check && npm init -y > /dev/null && npm i --no-save --no-audit --no-fund playwright@1.49.1 > /dev/null && npx playwright install ffmpeg
           npx --yes http-server /c/before -p 4171 -s &
           npx --yes http-server /c/after -p 4172 -s &
           sleep 8
