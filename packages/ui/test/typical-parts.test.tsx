@@ -33,7 +33,11 @@ class Pumped extends DemoClient {
 async function openPC(pc: string, client: DemoClient) {
   location.hash = "pc";
   localStorage.setItem("rig.pc", pc);
-  const NOTE = /typical ones|Rig can't see|is drawn as (liquid|air) cooled/;
+  render(<RigApp client={client} />);
+  return screen.findByRole("region", { name: "3D view" }, { timeout: 10000 });
+}
+
+const NOTE = /typical ones|Rig can't see|is drawn as (liquid|air) cooled/;
 
 describe("typical parts in the 3D view", { timeout: 20000 }, () => {
   it("puts no note over the view on My PC or a part's page", async () => {
