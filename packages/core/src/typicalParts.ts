@@ -1,5 +1,5 @@
 // The parts the 3D view draws without knowing them. Windows doesn't report a desktop's case, power supply or (usually)
-// its cooler, so the view draws typical ones; the screens say so rather than let the drawing pass for what's inside.
+// its cooler, so the view draws typical ones.
 
 import type { CoolerShape } from "./build";
 import type { BoardLayout } from "./boardLayout";
@@ -8,8 +8,8 @@ import type { PC } from "./model";
 
 /**
  * The processor cooler the 3D view draws (pcBuild): the PC's own build, else the person's pick under Customize, else
- * Rig's guess (pc.cooler, from guessCooler), else a typical air cooler. The note over the view and the Cooling page go by
- * the same, so they never say other than what's drawn.
+ * Rig's guess (pc.cooler, from guessCooler), else a typical air cooler. The Cooling page goes by the same, so it never
+ * says other than what's drawn.
  */
 export function drawnCooler(pc: BuildFacts): CoolerShape {
   return pcBuild(pc).cooler;
@@ -36,17 +36,10 @@ export function typicalParts(pc: Pick<PC, "kind"> & BuildFacts, layout?: BoardLa
   ];
 }
 
-/** The parts in a sentence: "The case, case fans, power supply and cooler are typical ones. Rig can't see them." */
-export function typicalPartsLine(parts: readonly string[]): string | null {
-  if (!parts.length) return null;
-  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
-  return `The ${list} ${parts.length === 1 ? "is a typical one" : "are typical ones"}. Rig can't see ${parts.length === 1 ? "it" : "them"}.`;
-}
-
 /**
  * Why the cooler is drawn as it is, when Rig guessed it from what it reads (guessCooler): "The cooler is drawn as liquid
  * cooled because something is plugged into the board's pump header (AIO Pump). Change it under Customize on My PC."
- * Null when the person picked it, when nothing was found (typicalPartsLine already calls it a typical one), and on a laptop.
+ * Null when the person picked it, when nothing was found, and on a laptop.
  */
 export function coolerLine(pc: Pick<PC, "kind"> & BuildFacts): string | null {
   if (pc.kind === "laptop" || !pc.cooler?.because) return null;

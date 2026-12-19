@@ -149,7 +149,7 @@ export function WindowsSettings() {
         )}
         {groups.length === 0 && apps.length === 0 && !clean && <p className="muted tn-empty">No setting matches “{search}”. Try another word, or ask Rig.</p>}
         {groups.map((g) => (
-          <section key={g.group} className="card tn-card" aria-labelledby={`ws-${g.group}`}>
+          <section key={g.group} className="card tn-card ws-cols" aria-labelledby={`ws-${g.group}`}>
             <div className="card-head"><h2 id={`ws-${g.group}`}>{g.title} <span className="faint num">{g.rows.length}</span></h2></div>
             <Rows>
               {g.rows.map((row) => (
@@ -159,7 +159,7 @@ export function WindowsSettings() {
           </section>
         ))}
         {apps.length > 0 && (
-          <section className="card tn-card" aria-labelledby="ws-store-apps">
+          <section className="card tn-card ws-cols" aria-labelledby="ws-store-apps">
             <div className="card-head"><h2 id="ws-store-apps">Store apps that come with Windows <span className="faint num">{apps.length}</span></h2></div>
             <p className="muted ws-note">Removing one takes Rig's strongest check. Undo installs a fresh copy from the Store, without the app's own data and settings.</p>
             <Rows>

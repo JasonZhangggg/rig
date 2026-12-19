@@ -1,6 +1,6 @@
-// The 3D view draws a case, power supply and cooler whether or not Rig can see them. Screens say which are typical ones.
+// The 3D view draws a case, power supply and cooler whether or not Rig can see them. Rig knows which are typical ones.
 import { describe, expect, it } from "vitest";
-import { buildPC, typicalParts, typicalPartsLine, type Snapshot } from "../src";
+import { buildPC, typicalParts, type Snapshot } from "../src";
 import { fixtures } from "../src/demo";
 
 const quiet: Snapshot = { at: 0, elevated: true, sensors: [] };
@@ -8,9 +8,7 @@ const pcOf = (name: "atlas" | "pebble", snap: Snapshot = quiet) => buildPC(struc
 
 describe("typical parts in the 3D view", () => {
   it("names the case, its fans, the power supply, the cooler and a card Rig can't name on a desktop", () => {
-    const parts = typicalParts(pcOf("atlas"));
-    expect(parts).toEqual(["case", "case fans", "power supply", "cooler", "graphics card"]);
-    expect(typicalPartsLine(parts)).toBe("The case, case fans, power supply, cooler and graphics card are typical ones. Rig can't see them.");
+    expect(typicalParts(pcOf("atlas"))).toEqual(["case", "case fans", "power supply", "cooler", "graphics card"]);
   });
 
   it("leaves out the card once the person picks it, and names a board drawn without its layout", () => {
@@ -29,6 +27,5 @@ describe("typical parts in the 3D view", () => {
 
   it("says nothing on a laptop, which is drawn from its own size", () => {
     expect(typicalParts(pcOf("pebble"))).toEqual([]);
-    expect(typicalPartsLine([])).toBeNull();
   });
 });
