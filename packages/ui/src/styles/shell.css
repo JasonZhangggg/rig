@@ -252,12 +252,16 @@
 .splash .splash-logo::before { content: none; }
 .splash-logo svg { width: 80%; height: 80%; overflow: visible; }
 .splash-logo path { fill: var(--brand-text); stroke: var(--brand-text); stroke-width: 22; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
-/* The turning fan (App.tsx, fanSpin.ts) is drawn on a canvas in the brand blue; it moves on its own, so it never breathes. */
-.splash-fan { display: block; width: 100%; height: 100%; color: var(--brand-text); }
-/* Once Rig has loaded, the fan finishes into the R over the app, in the same place, then fades away. */
-.splash-finish { position: fixed; inset: 0; z-index: 1100; }
-.splash-finish .splash-keep { visibility: hidden; }
-.splash-finish.splash-out { opacity: 0; pointer-events: none; transition: opacity 240ms var(--ease-out); }
+/* The turning fan (fanOverlay.ts) is one canvas over the window, laid on the start screen's logo spot, in the brand
+   blue; it moves on its own, so the spot never breathes. It slides when the next message moves the spot. Once Rig has
+   loaded, the ground covers the app while it gets ready and the fan finishes into the R in place, then it all fades. */
+.fan-overlay { position: fixed; inset: 0; z-index: 1100; pointer-events: none; }
+.fan-canvas { position: absolute; left: 0; top: 0; display: block; width: 40px; height: 40px; color: var(--brand-text); will-change: transform; }
+.fan-overlay.fan-finishing { background: var(--ground); }
+.fan-overlay.fan-out { opacity: 0; transition: opacity 240ms var(--ease-out); }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .fan-overlay:not(.fan-finishing) .fan-canvas { transition: transform 300ms var(--ease-out); }
+}
 @keyframes rig-draw { from { stroke-dashoffset: 1; } }
 @keyframes rig-fill { from { fill-opacity: 0; } }
 @keyframes rig-pulse { 50% { opacity: .6; transform: scale(.96); } }

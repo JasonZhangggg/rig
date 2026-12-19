@@ -3,7 +3,7 @@ import type { Account, RigClient } from "@rig/core";
 import { pcBuild, pcBuildInput } from "@rig/core";
 import { AppProvider, useApp, useAppearance, useMachineWord, useUI, type AppHost } from "./state";
 import { applyAppearance, reducedMotion } from "./appearance";
-import { BOX, FINISH, fanOutline, stopAt, type Pt } from "./fanSpin";
+import { fanSlotMounted, fanSlotUnmounted, stopFan } from "./fanOverlay";
 import { getStage } from "./components/Stage";
 import { ReviewSheet, Toast, UpdateNotice, homeOf, navItems, navLabel } from "./components/Shell";
 import { CardAsk } from "./pages/gpu/CardPick";
@@ -93,7 +93,6 @@ export function RigApp({ client, requireAccount, host }: RigAppProps) {
           ? <NoPCsYet client={client} account={account} found={retry} />
           : <Splash text={`Rig couldn't read this ${word}. Restart Rig, and if it keeps happening, reinstall it.`} logs={logs} />}>
       <Root />
-      <FanFinish />
     </AppProvider>
   );
 }
@@ -132,86 +131,9 @@ const LOOK_AGAIN_MS = 10_000;
 const SPLASH_WAIT_MS = 250;
 let startedAt = 0;
 
-// The start screen's fan (fanSpin.ts) keeps one clock from the first message Rig shows, so it carries on turning as one
-// message replaces another, and the screen that follows the last one can finish it into the R.
-/** When the fan started, in performance.now() time: as the first message shows, after its wait. */
-const fanStart = () => startedAt + SPLASH_WAIT_MS;
-/** The text under the fan when it last showed, so the finish keeps the mark where it was; and when it went away. */
-let fanText: string | null = null;
-let fanShowing = 0;
-let fanGoneAt = -Infinity;
-
 let canvasOk: boolean | undefined;
 /** Whether this window can draw on a canvas; where it can't, the still mark shows. */
 const canDraw = () => (canvasOk ??= (() => { try { return !!document.createElement("canvas").getContext("2d"); } catch { return false; } })());
-
-/** Draws the mark's outline, in the R's units, filling the canvas the way the still mark fills its box. */
-function drawMark(c: HTMLCanvasElement, ctx: CanvasRenderingContext2D, outline: Pt[]) {
-  const d = Math.min(3, window.devicePixelRatio || 1), size = c.clientWidth || 40;
-  if (c.width !== Math.round(size * d)) { c.width = Math.round(size * d); c.height = Math.round(size * d); }
-  // The same 80% of the box the still mark's SVG takes.
-  const s = (c.width * 0.8) / Math.max(BOX.w, BOX.h);
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, c.width, c.height);
-  if (!outline.length) return;
-  ctx.setTransform(s, 0, 0, s, c.width / 2 - (BOX.x + BOX.w / 2) * s, c.height / 2 - (BOX.y + BOX.h / 2) * s);
-  ctx.fillStyle = getComputedStyle(c).color;
-  ctx.beginPath();
-  outline.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.closePath();
-  ctx.fill();
-}
-
-/**
- * The moving mark: the fan, drawn every frame from the shared clock. `stop` is when it eases out of its spin (Infinity
- * while Rig loads); `onDone` runs once it has become the R.
- */
-function FanCanvas({ stop = Infinity, onDone }: { stop?: number; onDone?: () => void }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const done = useRef(onDone);
-  done.current = onDone;
-  useEffect(() => {
-    const c = ref.current, ctx = c?.getContext("2d");
-    if (!c || !ctx) return;
-    let frame = 0;
-    const tick = () => {
-      const t = Math.max(0, (performance.now() - fanStart()) / 1000);
-      drawMark(c, ctx, fanOutline(t, stop));
-      if (t >= stop + FINISH) { done.current?.(); return; }
-      frame = requestAnimationFrame(tick);
-    };
-    tick();
-    return () => cancelAnimationFrame(frame);
-  }, [stop]);
-  return <canvas ref={ref} className="splash-fan" />;
-}
-
-/**
- * Once Rig has loaded, the fan that turned while it loaded becomes the R over the app, then fades away. Only after a
- * moving fan was on screen: a quick start that never showed one, a problem, or motion turned down goes straight in.
- */
-function FanFinish() {
-  const [stop] = useState(() => {
-    const now = performance.now();
-    if (fanText == null || (!fanShowing && now - fanGoneAt > 400) || now < fanStart()) return null;
-    return stopAt((now - fanStart()) / 1000);
-  });
-  const [text] = useState(fanText);
-  const [phase, setPhase] = useState<"turning" | "fading" | "gone">(stop == null ? "gone" : "turning");
-  useEffect(() => { fanText = null; }, []);
-  useEffect(() => {
-    if (phase !== "fading") return;
-    const t = window.setTimeout(() => setPhase("gone"), 260);
-    return () => clearTimeout(t);
-  }, [phase]);
-  if (stop == null || phase === "gone") return null;
-  return (
-    <div className={`splash splash-finish${phase === "fading" ? " splash-out" : ""}`} aria-hidden="true">
-      <span className="fp-logo splash-logo splash-turning"><FanCanvas stop={stop} onDone={() => setPhase("fading")} /></span>
-      {text && <p className="splash-keep">{text}</p>}
-    </div>
-  );
-}
 
 /** Rig's mark, the same path as --brand-mark in styles/tokens.css, drawn as an outline that fills while Rig starts. */
 export const RIG_MARK = { viewBox: "195 205 635 613", d: "M195 760V495A317 287 0 0 1 830 490C830 575 800 640 745 680Q735 688 737 702C740 735 752 765 768 788Q778 803 766 812Q758 818 748 817C690 812 640 790 612 748Q606 742 596 742H556C487 742 440 692 440 627C440 562 487 513 556 513H592C672 513 725 470 725 395C725 315 660 272 578 272C450 272 372 360 370 500V700C370 765 320 818 262 818H252Q195 818 195 760Z" };
@@ -227,19 +149,22 @@ export function Splash({ text, detail, retry, logs }: { text: string; detail?: s
     return problem ? 0 : Math.round(Math.max(0, SPLASH_WAIT_MS - (now - startedAt)));
   });
   const [fan] = useState(() => !problem && !reducedMotion() && canDraw());
-  // While the fan turns, the screen that follows can finish it into the R.
-  useEffect(() => {
-    if (!fan) return;
-    fanText = text;
-    fanShowing++;
-    return () => { fanShowing--; fanGoneAt = performance.now(); };
-  }, [fan, text]);
+  // The fan turns on one canvas over the window (fanOverlay.ts), placed on this screen's logo spot. When Rig moves on to
+  // a screen without it, it finishes into the R there. A problem stops it, and the still mark shows.
+  const slot = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = slot.current;
+    if (!fan) { if (problem) stopFan(); return; }
+    if (!el) return;
+    fanSlotMounted(el, wait);
+    return () => fanSlotUnmounted(el);
+  }, [fan, problem, wait]);
   return (
     <div className={`splash${wait ? " splash-wait" : ""}`} role={problem ? "alert" : "status"} style={wait ? ({ "--splash-wait": `${wait}ms` } as CSSProperties) : undefined}>
-      {/* While Rig loads, a brushstroke draws a fan that turns until Rig is ready, then becomes the R (fanSpin.ts). With
+      {/* While Rig loads, a brushstroke draws a fan that turns until Rig is ready, then becomes the R (fanOverlay.ts). With
           motion turned down, a problem, or no canvas, the still mark draws itself in and breathes softly (shell.css). */}
-      <span className={`fp-logo splash-logo${fan ? " splash-turning" : ""}`} aria-hidden="true">
-        {fan ? <FanCanvas /> : <svg viewBox={RIG_MARK.viewBox} focusable="false"><path d={RIG_MARK.d} pathLength={1} /></svg>}
+      <span ref={slot} className={`fp-logo splash-logo${fan ? " splash-turning" : ""}`} aria-hidden="true">
+        {fan ? null : <svg viewBox={RIG_MARK.viewBox} focusable="false"><path d={RIG_MARK.d} pathLength={1} /></svg>}
       </span>
       {/* A message with something to do or read under it is the window's heading, in the ink; a bare "Loading…" stays quiet. */}
       {problem || detail ? <h1 className="splash-title">{text}</h1> : <p><span className="shimmer">{text}</span></p>}
