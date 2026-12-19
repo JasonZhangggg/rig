@@ -27,9 +27,9 @@ jobs:
         shell: bash
         run: |
           cd /c/check && npm init -y > /dev/null && npm i --no-save --no-audit --no-fund playwright@1.49.1 > /dev/null && npx playwright install ffmpeg
-          npx --yes http-server /c/before -p 4171 -s &
-          npx --yes http-server /c/after -p 4172 -s &
-          sleep 8
+          node serve.mjs /c/before 4171 &
+          node serve.mjs /c/after 4172 &
+          sleep 3
           for run in 1 2; do
             node check.mjs http://127.0.0.1:4171/ /c/videos/before-$run "before (0.3.10) run $run"
             node check.mjs http://127.0.0.1:4172/ /c/videos/after-$run "after (fix) run $run"
