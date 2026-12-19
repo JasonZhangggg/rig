@@ -250,6 +250,7 @@ describe("Manuals", () => {
     fireEvent.click(screen.getByRole("button", { name: "Find manual" }));
     const found = await card(/^Case:/);
     expect(await found.findByText(/Rig couldn't find this manual on Fractal Design's site\./)).toBeTruthy();
+    expect(found.getByText(/download it from Fractal Design's support page for this model and add it here/)).toBeTruthy();
   });
 
   it("adds a manual for something that isn't a part, like the monitor, on the Manuals tab", async () => {

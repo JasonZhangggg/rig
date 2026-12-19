@@ -6,13 +6,15 @@ import { helperStep, type HelperStep, type PreviewReply, type RecipeStep, type S
 import { StepCard } from "./StepCard";
 import { useActions, useAppSelector, useMachineWord } from "../../state";
 
-export function RecipeCard({ step, title, why, place, onClose, onChanged }: {
+export function RecipeCard({ step, title, why, place, tidy, onClose, onChanged }: {
   step: HelperStep | RecipeStep;
   /** The change's title in Changes. */
   title: string;
   /** Why, in Changes: what the person chose and where. */
   why: string;
   place?: string;
+  /** In a dialog of its own: the plain summary first, the rest under Technical details. */
+  tidy?: boolean;
   onClose: () => void;
   /** After it's made or undone, so the page can read again. */
   onChanged?: () => void;
@@ -34,7 +36,7 @@ export function RecipeCard({ step, title, why, place, onClose, onChanged }: {
   // Read once, as the card opens: reading changes nothing.
   useEffect(() => { void read(); }, [JSON.stringify(step)]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <StepCard step={step} byPerson rigBuilt={step.kind === "recipe" ? undefined : { title }} preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges} place={place}
+    <StepCard step={step} byPerson rigBuilt={step.kind === "recipe" ? undefined : { title }} preview={preview} outcome={outcome} pcName={pc.name} word={word} canApply={client.caps.applyChanges} place={place} tidy={tidy}
       onRead={read}
       onApply={() => run("make this change", async () => {
         if (preview?.outcome !== "ready") return;

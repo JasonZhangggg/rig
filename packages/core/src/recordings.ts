@@ -140,7 +140,8 @@ function powerTitle(e: PCEvent): string {
   if (e.id === 13) return "Windows shut down";
   // User32 1074: "The process C:\...\app.exe (PC) has initiated the restart of computer PC on behalf of user ..."
   const app = /process\s+(.+?\.exe)\b/i.exec(e.message)?.[1].split("\\").pop();
-  const what = /power off|shutdown/i.test(e.message) ? "shut down Windows" : "restarted Windows";
+  // The message names the shutdown program and ends "Shutdown Type: restart", so only the act itself decides.
+  const what = /initiated the (power off|shutdown)|shutdown type:\s*(power ?off|shutdown)/i.test(e.message) ? "shut down Windows" : "restarted Windows";
   return app ? `${app} ${what}` : `Something ${what}`;
 }
 

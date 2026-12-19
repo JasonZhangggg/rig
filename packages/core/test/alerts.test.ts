@@ -183,6 +183,9 @@ describe("drives", () => {
     const { last } = run(inv, [{ at: T0, snap: snap() }]);
     expect(last.map((a) => [a.id, a.severity])).toEqual([["drive-wearing:Dead SSD", "bad"], ["drive-wearing:Old SSD", "warn"]]);
     expect(last[1].covers).toEqual(["disk-Old SSD"]);
+    // Nearly worn out only once it's critical, as the PC's findings say it.
+    expect(last[0].title).toMatch(/is nearly worn out$/);
+    expect(last[1].title).toMatch(/is wearing out$/);
   });
 });
 

@@ -1,4 +1,7 @@
 // When the desktop app can't read the PC, the screen says so and offers the two things that help: trying again and the log folder.
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DemoClient } from "@rig/core/demo";
@@ -6,7 +9,7 @@ import { DemoClient } from "@rig/core/demo";
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
 
-const { RigApp, Splash } = await import("../src/App");
+const { RigApp, Splash, RIG_MARK } = await import("../src/App");
 
 class BrokenPC extends DemoClient {
   override machines(): ReturnType<DemoClient["machines"]> { return Promise.reject(new Error("The helper stopped answering.")); }
@@ -54,6 +57,28 @@ describe("start problems", () => {
   it("says only its words while it starts, not the logo", () => {
     render(<Splash text="Starting Rig…" />);
     expect(screen.getByRole("status").textContent).toBe("Starting Rig…");
+  });
+
+  it("shows Rig's own mark while it starts, drawn as one path, hidden from screen readers", () => {
+    const { container } = render(<Splash text="Starting Rig…" />);
+    const logo = container.querySelector(".splash .splash-logo")!;
+    expect(logo.getAttribute("aria-hidden")).toBe("true");
+    const path = logo.querySelector("svg path")!;
+    expect(path.getAttribute("d")).toBe(RIG_MARK.d);
+    expect(path.getAttribute("pathLength")).toBe("1");
+    // The same mark as the sidebar's: the path in the --brand-mark token.
+    const tokens = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/styles/tokens.css"), "utf8");
+    expect(tokens).toContain(`d='${RIG_MARK.d}'`);
+    expect(tokens).toContain(`viewBox='${RIG_MARK.viewBox}'`);
+  });
+
+  it("still shows the mark and its words with motion turned down", () => {
+    document.documentElement.dataset.motion = "reduce";
+    try {
+      const { container } = render(<Splash text="Starting Rig…" />);
+      expect(container.querySelector(".splash-logo svg path")).toBeTruthy();
+      expect(screen.getByRole("status").textContent).toBe("Starting Rig…");
+    } finally { delete document.documentElement.dataset.motion; }
   });
 
   it("starts the keyboard on Try again, and says where the log is when its folder won't open", async () => {

@@ -512,6 +512,7 @@ export class DemoClient implements RigClient {
   async manuals(id: string): Promise<Manual[]> { return this.shelf.list(id); }
   async findManual(id: string, target: ManualTarget): Promise<Manual | null> { return this.shelf.find(id, target); }
   /** The file itself stays with the screens (their copy on this device); the demo only records that it was added. */
+  async addManualLink(id: string, target: ManualTarget, url: string): Promise<Manual> { return this.shelf.link(id, target, url); }
   async addManualFile(id: string, target: ManualTarget, file: { name: string; bytes: number }): Promise<Manual> { return this.shelf.add(id, target, file); }
   async manualFile(id: string, mid: string): Promise<ArrayBuffer> { await sleep(300); return this.shelf.file(id, mid); }
   async saveManualPages(id: string, mid: string, pages: ManualPage[], diagrams: ManualDiagram[]): Promise<Manual> { return this.shelf.save(id, mid, pages, diagrams); }

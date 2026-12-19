@@ -164,6 +164,10 @@ export function cpuLimit(name: string, snap?: Snapshot | null): number {
     if (/X3D/i.test(name)) return /\b9\d{3}X3D/i.test(name) ? 95 : /\b5\d{3}X3D/i.test(name) ? 90 : 89;
     // Ryzen 5000 desktop chips with eight or more cores: 90°C. The 5600X and the 7000 and 9000 series: 95°C.
     if (/Ryzen \d+ 5[789]\d0X\b/i.test(name)) return 90;
+    // Laptop chips, from AMD's spec pages: 105°C for the 4000 and 5000 H series; 100°C for the 7040 and 8040 series,
+    // the 7045 and 9000 HX and every Ryzen AI. The 6000 series and the 7035 and 7030 refreshes stay at 95°C.
+    if (/Ryzen AI\b/i.test(name) || /Ryzen \d+ (PRO )?(7\d[45]\d|8\d[45]\d|9\d{3})(HX|HS|H|U)\b/i.test(name)) return 100;
+    if (/Ryzen \d+ (PRO )?[45]\d{3}(HX|HS|H)\b/i.test(name)) return 105;
     return 95;
   }
   if (/Core\(?T?M?\)? Ultra|Core Ultra/i.test(name)) {

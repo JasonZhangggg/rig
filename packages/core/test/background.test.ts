@@ -73,6 +73,20 @@ describe("Background log", () => {
     expect(eventTitle(log.cleanEvents().info[0])).toBe("svchost.exe restarted Windows");
   });
 
+  it("tells a restart from a shutdown when the message names shutdown.exe and its shutdown type", () => {
+    const title = (message: string) => {
+      const log = new BackgroundLog();
+      log.ingest([{ k: "e", t: T0, log: "System", source: "User32", id: 1074, level: "info", message }]);
+      return eventTitle(log.cleanEvents().info[0]);
+    };
+    expect(title("The process C:\\Windows\\system32\\shutdown.exe (PC) has initiated the restart of computer PC on behalf of user PC\\Kevin for the following reason: No title for this reason could be found  Reason Code: 0x800000ff  Shutdown Type: restart  Comment:"))
+      .toBe("shutdown.exe restarted Windows");
+    expect(title("The process C:\\Windows\\System32\\MoUsoCoreWorker.exe (PC) has initiated the restart of computer PC on behalf of user NT AUTHORITY\\SYSTEM for the following reason: Operating System: Service pack (Planned)  Reason Code: 0x80020010  Shutdown Type: restart  Comment:"))
+      .toBe("MoUsoCoreWorker.exe restarted Windows");
+    expect(title("The process C:\\Windows\\system32\\shutdown.exe (PC) has initiated the power off of computer PC on behalf of user PC\\Kevin for the following reason: Other (Unplanned)  Reason Code: 0x0  Shutdown Type: power off  Comment:"))
+      .toBe("shutdown.exe shut down Windows");
+  });
+
   it("makes a recording for each closer look, from a few minutes before it, and one per day", () => {
     const log = new BackgroundLog();
     const lines: unknown[] = [header(T0)];

@@ -76,6 +76,11 @@ describe("weekStory", () => {
     expect(m.t).toBe(at("2026-11-25T21:00"));
   });
 
+  it("gives a short hot session in minutes, never as a 0-hour session", () => {
+    const points = [...lastWeek, ...thisWeek, ...windows("2026-11-25T21:00", "2026-11-25T21:10", play("Cyberpunk 2077", 87))];
+    expect(weekStory({ points }, ctx).marks[0].detail).toBe("1° under its 88°C limit, in a 10-minute session.");
+  });
+
   it("counts a game that ran hot more than once, naming the day only once", () => {
     const hot = (d: string) => windows(`${d}T20:00`, `${d}T21:00`, play("Cyberpunk 2077", 85));
     const s = weekStory({ points: [...lastWeek, ...thisWeek, ...hot("2026-11-21"), ...hot("2026-11-23")] }, ctx);

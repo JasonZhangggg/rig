@@ -19,11 +19,29 @@
    Tune's cards and rows, one card per group, with a search over them and a list of values under the row being changed. */
 .ws-page .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .ws-search .input { width: 100%; max-width: 420px; }
-.ws-values { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.ws-values legend { font-weight: 600; padding: 0 0 6px; }
-.ws-value { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; line-height: 1.4; }
-.ws-value input { margin-top: 3px; }
+/* Each row's state sits in one column of its own, the same width on every row, so On, Off and Windows default line up
+   down the page. A state that needs a look (set outside Rig) takes the look colour; Windows default stays quiet. */
+.ws-page .ws-state { flex: none; width: 8.5rem; align-self: center; align-items: flex-start; text-align: left; color: var(--text); font-size: 13px; font-weight: 500; line-height: 1.35; }
+.ws-page .ws-state.quiet { color: var(--text-3); font-weight: 400; }
+.ws-page .ws-state.look { color: var(--look-text); }
+.ws-state .row-wait { width: 64px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--line) 0%, var(--line-strong) 50%, var(--line) 100%); background-size: 200% 100%; animation: row-wait 1.6s ease-in-out infinite; opacity: .7; }
+@media (prefers-reduced-motion: reduce) { .ws-state .row-wait { animation: none; } }
+:root[data-motion="reduce"] .ws-state .row-wait { animation: none; }
+@media (max-width: 560px) { .ws-page .ws-state { width: auto; } }
+
+/* A change in its dialog: the head with Close in its corner, the values to pick on one line, then the card, flat on
+   the dialog rather than a card on a card. */
+.sheet.ws-sheet { width: min(620px, 100%); }
+.ws-sheet-head { position: relative; padding-right: 56px; }
+.ws-x { position: absolute; top: calc(var(--sheet-pad) - 6px); right: calc(var(--sheet-pad) - 10px); width: 32px; padding: 0; }
+.ws-sheet-body { display: grid; gap: 14px; padding: 4px var(--sheet-pad) var(--sheet-pad); }
+.ws-sheet-body .step-card { padding: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.ws-sheet-body .tn-set { padding: 0; border-top: 0; gap: 18px; }
+.ws-sheet-body .tn-set > .step-card + .step-card { padding-top: 16px; }
+.ws-values { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.ws-values legend { float: left; width: 100%; padding: 0 0 4px; color: var(--text-3); font: var(--t-label); }
+.ws-value { display: flex; gap: 8px; align-items: baseline; cursor: pointer; line-height: 1.4; }
 .ws-value.off { cursor: default; opacity: 0.6; }
+.ws-none p, .ws-only { margin: 0; }
 .ws-note { margin: 0 0 8px; max-width: 70ch; }
 .ws-set-acts { display: inline-flex; gap: 8px; }
-.ws-cancel { align-self: flex-start; }

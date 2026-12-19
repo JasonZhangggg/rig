@@ -5,7 +5,7 @@
 // Days are the viewer's local days. The caller passes the clock and the time
 // zone, so the same history reads the same way in tests and in any zone.
 
-import { cpuLimit, gpuLimit } from "./health";
+import { BUSY_LOAD, cpuLimit, cpuLimitByDesign, gpuLimit } from "./health";
 import { asPlayed, mostCommon } from "./history";
 import { HISTORY_WINDOW_MS, type HistoryPoint, type PC } from "./model";
 import type { PCKind } from "./telemetry";
@@ -24,13 +24,15 @@ export interface InsightContext {
   kind: PCKind;
   /** Safe limits in °C, which decide when a session ran hot. */
   limits: { cpu: number; gpu: number; cpuGuess?: boolean; gpuGuess?: boolean };
+  /** The processor's name. A chip built to run at its limit under load (cpuLimitByDesign) didn't run hot when it did. */
+  cpu?: string;
 }
 
 /** A session ran hot when a part came within this many °C of its safe limit. */
 export const HOT_MARGIN = 6;
 
 /** What the context needs from a PC: its kind and its parts' safe limits. A PC fits as it is. */
-export type InsightSubject = Pick<PC, "kind"> & { parts?: { cpu?: { limit?: number; limitGuess?: boolean }; gpu?: { limit?: number; limitGuess?: boolean } } };
+export type InsightSubject = Pick<PC, "kind"> & { parts?: { cpu?: { limit?: number; limitGuess?: boolean; name?: string }; gpu?: { limit?: number; limitGuess?: boolean } } };
 
 export function insightContext(pc: InsightSubject, now = Date.now(), offset = viewerOffset): InsightContext {
   return {
@@ -41,6 +43,7 @@ export function insightContext(pc: InsightSubject, now = Date.now(), offset = vi
       ...(pc.parts?.cpu?.limit == null || pc.parts.cpu.limitGuess ? { cpuGuess: true } : {}),
       ...(pc.parts?.gpu?.limit == null || pc.parts.gpu.limitGuess ? { gpuGuess: true } : {}),
     },
+    ...(pc.parts?.cpu?.name ? { cpu: pc.parts.cpu.name } : {}),
   };
 }
 
@@ -193,12 +196,16 @@ export function windowRuns(points: readonly HistoryPoint[], keep: (p: HistoryPoi
   return runs;
 }
 
-/** The processor or graphics card came within HOT_MARGIN °C of its safe limit in any of the windows. */
-export const ranHot = (points: readonly HistoryPoint[], limits: InsightContext["limits"]) =>
-  points.some((p) => (p.gpu ?? -Infinity) >= limits.gpu - HOT_MARGIN || (p.cpu ?? -Infinity) >= limits.cpu - HOT_MARGIN);
+/**
+ * The processor or graphics card came within HOT_MARGIN °C of its safe limit in any of the windows. A processor built
+ * to run at its limit, working hard at the time, is running as built, as Part by part says, so it doesn't count.
+ */
+export const ranHot = (points: readonly HistoryPoint[], ctx: Pick<InsightContext, "limits" | "kind" | "cpu">) =>
+  points.some((p) => (p.gpu ?? -Infinity) >= ctx.limits.gpu - HOT_MARGIN
+    || ((p.cpu ?? -Infinity) >= ctx.limits.cpu - HOT_MARGIN && !(ctx.cpu && cpuLimitByDesign(ctx.cpu, ctx.kind, p.cpuLoad ?? (p.busy ? BUSY_LOAD : null)))));
 
-function sessionKind(points: readonly HistoryPoint[], game: string | null, limits: InsightContext["limits"]): SessionKind {
-  return ranHot(points, limits) ? "hot" : game ? "played" : "background";
+function sessionKind(points: readonly HistoryPoint[], game: string | null, ctx: InsightContext): SessionKind {
+  return ranHot(points, ctx) ? "hot" : game ? "played" : "background";
 }
 
 /**
@@ -232,7 +239,7 @@ export function weekEvenings(points: readonly HistoryPoint[], ctx: InsightContex
       if (b <= a) return [];
       const inside = run.filter((p) => p.t + HISTORY_WINDOW_MS > a && p.t < b);
       const game = mostCommon(inside.map((p) => p.game));
-      return [{ from, to, start: (a - open) / HOUR, hours: (b - a) / HOUR, game, kind: sessionKind(inside, game, ctx.limits) }];
+      return [{ from, to, start: (a - open) / HOUR, hours: (b - a) / HOUR, game, kind: sessionKind(inside, game, ctx) }];
     });
     return { day: fromWall(d * DAY, ctx.offset), sessions: sittings(sessions) };
   });

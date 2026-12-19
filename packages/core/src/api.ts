@@ -128,7 +128,8 @@ export const paths = {
  * - GET    manuals(id)                -> Manual[]
  * - POST   manualFind(id)             body FindManualRequest -> FindManualReply. Without `found`: a manual already known for
  *                                     the part, or `lookup`. With `found`: the server checks the address is the maker's own
- *                                     and really a PDF, then adds it (null when it isn't).
+ *                                     and really a PDF, then adds it (null and `problem` when it isn't). With `given`, the
+ *                                     address is one the person pasted, kept for this PC only.
  * - POST   manuals(id)                body AddManualRequest -> Manual (a file the person added; no PDF is sent)
  * - GET    manualPdf(id, mid)         -> the PDF bytes, fetched from the maker's address on the manual (404 for an added file)
  * - PUT    manualPages(id, mid)       body SaveManualPagesRequest -> Manual
@@ -144,8 +145,13 @@ export const paths = {
  */
 export interface GameRequirementsRequest { game: string; found?: { url: string; requirements: GameRequirements } | null }
 export interface GameRequirementsReply { requirements: GameRequirements | null; lookup?: true }
-export interface FindManualRequest { target: ManualTarget; found?: { url: string; title: string } | null }
-export interface FindManualReply { manual: Manual | null; lookup?: true }
+/**
+ * given: the person pasted `found` themselves. It's checked the same way (the maker's own site, really a PDF) and added for
+ * this PC even when another manual is known for the model, but it isn't shared with other accounts.
+ */
+export interface FindManualRequest { target: ManualTarget; found?: { url: string; title: string } | null; given?: true }
+/** problem: why the address in `found` couldn't be used, in words for the person. */
+export interface FindManualReply { manual: Manual | null; lookup?: true; problem?: string }
 export interface SaveLayoutRequest { page: number; reading?: LayoutReading | null }
 
 export interface AddManualRequest { target: ManualTarget; name: string; bytes: number }

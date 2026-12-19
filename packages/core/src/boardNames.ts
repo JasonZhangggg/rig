@@ -17,7 +17,8 @@ const usbVersion = /^USB[_-]\d$/i;
 const kindNames: [RegExp, BoardItem["kind"], RegExp?][] = [
   [/^(F_?PANEL\d?|PANEL\d?|JFP\d?)$/, "front-panel", /front panel/i],
   [/^CPU_?FAN\d?$/, "fan", /processor/i],
-  [/^(PUMP_?FAN\d?|AIO_?PUMP|W_?PUMP)$/, "fan", /pump/i],
+  // A pump header by each maker's name: MSI's PUMP_FAN1 and PUMP_SYS1, ASUS's AIO_PUMP and W_PUMP+, Gigabyte's SYS_FAN5_PUMP.
+  [/^(PUMP_?(FAN|SYS)\d?|AIO_?PUMP\d?|W_?PUMP\+?\d?|SYS_?FAN\d_?PUMP)$/, "fan", /pump/i],
   [/^(JAUD\d?|F_?AUDIO|AAFP|HD_?AUDIO)$/, "audio"],
   [/^(ATX_?PWR\d?|EATX_?PWR\d?)$/, "power", /24-pin/i],
 ];

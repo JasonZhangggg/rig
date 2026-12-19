@@ -34,6 +34,7 @@ import { gpuStage, useCard } from "./gpu/gpuStage";
 import { CardModel } from "./gpu/CardPick";
 import { DriveList, drivesLine } from "./drives/StorageMap";
 import { FansNow } from "./fans/FansNow";
+import { CoolerAsk } from "./fans/CoolerAsk";
 import { FreeSpace } from "./drives/FreeSpace";
 import { BatteryHealth, BatteryLife, ChargeBar, batteryLede, capacityOf } from "./battery/Battery";
 import { Lede, LedeBlock, N } from "../components/Lede";
@@ -619,6 +620,7 @@ function FansBody({ part, ideas }: { part: Part; ideas: NonNullable<PCUpgrades["
   return (
     <div className="bu">
       <FansNow />
+      <CoolerAsk />
       {rest.length > 0 && <PartTable label="Fans" rows={rest} />}
       <ManualFacts part="fans" />
       <section className="part-side-sec" aria-labelledby="dust-h"><h2 id="dust-h" className="part-side-h">Dust</h2><DustClean /></section>

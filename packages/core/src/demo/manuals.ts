@@ -437,3 +437,12 @@ export function sampleLaptopGuide(maker: string, model: string): SampleManual {
 export function render(m: SampleManual): { bytes: Uint8Array; pages: ManualPage[] } {
   return { bytes: writePdf(m.pages, m.title), pages: m.pages.map((p, i) => ({ n: i + 1, text: p.textContent() })) };
 }
+
+/** A one-page stand-in for any other part's manual, for a link pasted in the demo, which has no internet to download from. */
+export function samplePartGuide(maker: string, model: string): SampleManual {
+  const p = page(`${model} sample guide`, "Sample guide (demo)");
+  p.text(48, 130, `${maker} ${model}`.trim(), { size: 14, bold: true, color: grey });
+  p.para(48, 160, 499, "Rig made this sample for its demo, in place of the manual at the address you pasted. In the Rig app, Rig downloads the maker's own PDF from that address and reads it the same way.", { size: 11, color: ink, lead: 16 });
+  finish(p, 1);
+  return { title: `${model} sample guide`, pages: [p] };
+}

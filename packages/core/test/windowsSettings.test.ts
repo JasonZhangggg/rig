@@ -1,6 +1,6 @@
 // The Windows settings page's reads: every setting read at once by short read-only scripts, and each row's value now.
 import { describe, expect, it } from "vitest";
-import { RECIPES, STORE_APPS, checkScript, checkStep, parseSettingsRead, recipeOf, recipeWrites, settingGroups, settingNow, settingsReadScripts, SETTING_RECIPES, storeAppRows, storeAppStep, setRows, setWhy, copiedSet, recipeCommand, RECIPE_SETS, CLEAR_TEMP_STEP, clearTempShown, canonicalNative, nativeRows, windowsRead } from "../src";
+import { RECIPES, STORE_APPS, checkScript, checkStep, parseSettingsRead, recipeOf, recipeWrites, settingGroups, settingNow, settingsReadScripts, SETTING_RECIPES, storeAppRows, storeAppStep, setRows, setWhy, copiedSet, recipeCommand, RECIPE_SETS, CLEAR_TEMP_STEP, clearTempShown, canonicalNative, nativeRows, windowsRead, readShown, settingStateWords } from "../src";
 import vectors from "../src/rules/vectors.json";
 
 const r = (id: string) => recipeOf(id)!;
@@ -168,5 +168,46 @@ describe("the temp files cleaner", () => {
   it("is found by searching for what it does", () => {
     for (const q of ["", "temp", "temporary files", "clean up", "junk"]) expect(clearTempShown(q)).toBe(true);
     for (const q of ["dark mode", "copilot"]) expect(clearTempShown(q)).toBe(false);
+  });
+});
+
+describe("what the page and its dialog say", () => {
+  const winPS = [
+    "Get-ItemPropertyValue : Property HideFileExt does not exist at path",
+    "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced.",
+    "At C:\\Users\\sam\\AppData\\Local\\Temp\\rig\\a1-read.ps1:2 char:1",
+    "+ Get-ItemPropertyValue -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\Cu ...",
+    "+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "    + CategoryInfo          : InvalidArgument: (HideFileExt:String) [Get-ItemPropertyValue], PSArgumentException",
+    "    + FullyQualifiedErrorId : System.Management.Automation.PSArgumentException,Microsoft.PowerShell.Commands.GetItemPropertyValueCommand",
+    " ",
+  ].join("\r\n");
+
+  it("says Not there for a value, key or service that isn't there, never PowerShell's error", () => {
+    expect(readShown(winPS)).toEqual({ absent: true, text: "Not there" });
+    const key = "Get-ItemPropertyValue : Cannot find path 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot' because it does not exist.\nAt line:1 char:1\n+ Get-ItemPropertyValue -LiteralPath 'HKCU:\\Software\\Policies\\Micros ...\n    + CategoryInfo          : ObjectNotFound: (HKCU:\\Software\\...WindowsCopilot:String) [Get-ItemPropertyValue], ItemNotFoundException";
+    expect(readShown(key)).toEqual({ absent: true, text: "Not there" });
+    expect(readShown("Get-Service: Cannot find any service with service name 'SysMain'.")).toEqual({ absent: true, text: "Not there" });
+  });
+
+  it("keeps what was read, names each one that's missing, and keeps a real failure short and readable", () => {
+    const mixed = readShown(`1\n${winPS}`);
+    expect(mixed).toEqual({ absent: false, text: "1\nHideFileExt: Not there" });
+    const denied = readShown("Get-Service : Access is denied\nAt line:1 char:1\n+ Get-Service -Name 'WSearch'\n    + CategoryInfo          : PermissionDenied: (:) [Get-Service], InvalidOperationException");
+    expect(denied).toEqual({ absent: false, text: "Couldn't read this: Access is denied" });
+    expect(readShown("ShowSecondsInSystemClock : 0").text).toBe("ShowSecondsInSystemClock : 0");
+    expect(readShown("Wi-Fi : On").text).toBe("Wi-Fi : On");
+    expect(readShown("").text).toBe("");
+  });
+
+  it("puts each row's state in a word or two: the value, Windows default, or set outside Rig, never 'now'", () => {
+    const words = (id: string, values: (string | null)[]) => settingStateWords(r(id), settingNow(r(id), values), "laptop");
+    expect(words("fileExtensions", [null])).toBe("Windows default");
+    expect(words("fileExtensions", ["0"])).toBe("Show");
+    expect(words("hibernation", windowsRead(r("hibernation")))).toBe("Windows default");
+    const sys = r("sysMain");
+    expect(settingStateWords(sys, settingNow(sys, [null]), "laptop")).toBe("Not on this laptop");
+    expect(settingStateWords(sys, { kind: "other" })).toBe("Set outside Rig");
+    for (const rec of SETTING_RECIPES) for (const now of [{ kind: "windows" as const }, { kind: "other" as const }]) expect(settingStateWords(rec, now)).not.toMatch(/\bnow\b/i);
   });
 });

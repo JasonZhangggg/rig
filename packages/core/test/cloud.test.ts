@@ -210,6 +210,20 @@ describe("CloudClient lookups with the person's own AI", () => {
     await expect(client().findManual("pc", target)).rejects.toThrow("Choose how Rig's AI runs in Settings, then try again.");
   });
 
+  it("says why the server couldn't use the address the AI found, rather than that there's no manual", async () => {
+    serve((_url, body) => Response.json(body?.found ? { manual: null, problem: "files.example.com isn't ASUS's own site (asus.com)." } : { manual: null, lookup: true }));
+    const { ai } = fakeAi();
+    await expect(new CloudClient({ base: "/api", ai }).findManual("pc", target)).rejects.toThrow("Rig found an address, but couldn't use it: files.example.com isn't ASUS's own site (asus.com).");
+  });
+
+  it("adds a manual from a link the person pasted, and passes on why the server couldn't use one", async () => {
+    const seen = serve((_url, body) => Response.json((body?.found as { url: string }).url.includes("asus.com") ? { manual } : { manual: null, problem: "files.example.com isn't ASUS's own site (asus.com)." }));
+    const c = new CloudClient({ base: "/api" });
+    expect(await c.addManualLink("pc", target, "https://dlcdnets.asus.com/b650.pdf")).toEqual(manual);
+    expect(seen[0].body).toEqual({ target, found: { url: "https://dlcdnets.asus.com/b650.pdf", title: "" }, given: true });
+    await expect(c.addManualLink("pc", target, "https://files.example.com/b650.pdf")).rejects.toThrow(/isn't ASUS's own site/);
+  });
+
   it("looks up a game's requirements with the AI and keeps what the server checked", async () => {
     const seen = serve((_url, body) => Response.json(body?.found ? { requirements: requirements("Hades II") } : { requirements: null, lookup: true }));
     const { ai, asked } = fakeAi();

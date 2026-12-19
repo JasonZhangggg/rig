@@ -1,9 +1,11 @@
 // Upgrade ideas worked out from the parts list. No prices yet: those need a
 // shop feed, and a made-up price is worse than none.
 
+import { transferRate } from "./diagnose";
 import type { Upgrade } from "./model";
 import { builtInWords, hardwareFacts, solderedMemory } from "./shop";
 import type { Inventory } from "./telemetry";
+import { BATTERY_REPLACE } from "./health";
 
 export function suggestUpgrades(inv: Inventory): Upgrade[] {
   const out: Upgrade[] = [];
@@ -21,7 +23,7 @@ export function suggestUpgrades(inv: Inventory): Upgrade[] {
     const free = m.slotsTotal - m.modules.length;
     out.push({
       part: "Memory", fit: "fits",
-      title: `Add ${free} × ${gb(first?.capacityMb ?? 8192)} GB${first?.speedMhz ? ` at ${first.speedMhz} MT/s` : ""}`,
+      title: `Add ${free} × ${gb(first?.capacityMb ?? 8192)} GB${first?.speedMhz ? ` at ${transferRate(first.speedMhz, first.partNumber)} MT/s` : ""}`,
       detail: `${free} of ${m.slotsTotal} slots are free.${first?.partNumber ? ` Matching your current kit (${first.partNumber}) keeps it stable.` : ""}`,
       gain: gb(m.totalMb) < 32 ? "Helps with heavy multitasking and newer games" : "Only worth it for big projects or virtual machines",
       price: "",
@@ -53,10 +55,10 @@ export function suggestUpgrades(inv: Inventory): Upgrade[] {
   // Battery
   const b = inv.battery;
   if (b?.designWh && b.fullWh) {
-    const wear = Math.round((b.fullWh / b.designWh) * 100);
-    out.push(wear < 75
+    const wear = Math.min(100, Math.round((b.fullWh / b.designWh) * 100));
+    out.push(wear < BATTERY_REPLACE
       ? { part: "Battery", fit: "fits", title: "Replace the battery", detail: `It holds ${wear}% of its original charge.`, gain: "Back to full battery life", price: "" }
-      : { part: "Battery", fit: "later", title: "Battery replacement", detail: "Most people replace it around 70 to 75%.", gain: "", price: "" });
+      : { part: "Battery", fit: "later", title: "Battery replacement", detail: `Most people replace it below ${BATTERY_REPLACE}%.`, gain: "", price: "" });
   }
 
   // Cooling for towers with a warm GPU is suggested by the health check, not here.

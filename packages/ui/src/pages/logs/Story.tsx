@@ -34,10 +34,10 @@ export function WeekStory({ openDay }: { openDay?: (day: number) => (() => void)
   const temp = useTemp();
   const text = useTempText();
   const { go, openRecording } = useActions();
-  const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuGuess = pc.parts?.cpu?.limitGuess, gpuGuess = pc.parts?.gpu?.limitGuess;
+  const cpu = pc.parts?.cpu?.limit, gpu = pc.parts?.gpu?.limit, cpuName = pc.parts?.cpu?.name, cpuGuess = pc.parts?.cpu?.limitGuess, gpuGuess = pc.parts?.gpu?.limitGuess;
   const story = useMemo(() => history && events
-    ? weekStory({ points: history, events, changes, recordings }, insightContext({ kind: pc.kind, parts: { cpu: { limit: cpu, limitGuess: cpuGuess }, gpu: { limit: gpu, limitGuess: gpuGuess } } }, Date.now()))
-    : null, [history, events, changes, recordings, pc.kind, cpu, gpu, cpuGuess, gpuGuess]);
+    ? weekStory({ points: history, events, changes, recordings }, insightContext({ kind: pc.kind, parts: { cpu: { limit: cpu, limitGuess: cpuGuess, name: cpuName }, gpu: { limit: gpu, limitGuess: gpuGuess } } }, Date.now()))
+    : null, [history, events, changes, recordings, pc.kind, cpu, gpu, cpuName, cpuGuess, gpuGuess]);
 
   // A read that failed isn't a quiet week: it says so and offers to try again.
   if (read.failed || eventRead.failed) return <LoadFailed what="the week" onRetry={() => { if (read.failed) read.retry(); if (eventRead.failed) eventRead.retry(); }} />;

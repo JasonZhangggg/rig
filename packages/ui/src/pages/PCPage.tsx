@@ -14,6 +14,7 @@ import { DevicesTab } from "./devices/DevicesTab";
 import { UpgradesTab } from "./upgrades/Shop";
 import { Warm } from "../components/common";
 import { PartPage, limitWords } from "./PartPage";
+import { PartsEditor } from "./PartsEditor";
 import { PickContext, StageMarks, useLitPart, type HomePick } from "./overview/PCStage";
 import { ExplodeIcon, useHomeIssues, useMarkDone, useOpenIssue } from "./overview/widgets";
 
@@ -25,6 +26,8 @@ const pcViews: [Route, string][] = [["pc", "Parts"], ["upgrades", "Upgrades"], [
 export function PCPage() {
   const { ui, pc, set } = useApp();
   const [customize, setCustomize] = useState(false);
+  // Your parts opens from Customize and takes its place.
+  const [partsOpen, setPartsOpen] = useState(false);
   const customizeBtn = useRef<HTMLButtonElement>(null);
   const closeCustomize = () => { setCustomize(false); customizeBtn.current?.focus(); };
   // Escape closes the open panel: Customize first, then the part.
@@ -92,9 +95,10 @@ export function PCPage() {
         {view === "pc" && (
           <div className="pc-customize">
             <button ref={customizeBtn} className="btn ghost sm" type="button" onClick={() => setCustomize(!customize)} aria-expanded={customize}>Customize</button>
-            {customize && <Customize onDone={closeCustomize} />}
+            {customize && <Customize onDone={closeCustomize} onParts={() => { setCustomize(false); setPartsOpen(true); }} />}
           </div>
         )}
+        {partsOpen && <PartsEditor onClose={() => { setPartsOpen(false); customizeBtn.current?.focus(); }} />}
       </div>
       {view === "upgrades" ? <UpgradesTab ups={ups} said={sub} /> : view === "manuals" ? <ManualsTab /> : view === "safety" ? <SafetyTab /> : view === "devices" ? <DevicesTab /> : (
       <div className="pc-view" ref={viewRef}>
@@ -197,7 +201,7 @@ const accentName: Record<string, string> = {
   "#ea5a72": "Pink", "#e8692e": "Orange", "#3c7bf0": "Blue", "#2e9e6b": "Green", "#c2477a": "Berry", "#8a63d2": "Purple", "#c9a227": "Gold", "#5b6573": "Slate",
 };
 
-function Customize({ onDone }: { onDone: () => void }) {
+function Customize({ onDone, onParts }: { onDone: () => void; onParts: () => void }) {
   const { pc, client, toast } = useApp();
   const [name, setName] = useState(pc.name);
   // The name last sent, so leaving the field and then pressing Done saves it once.
@@ -218,6 +222,10 @@ function Customize({ onDone }: { onDone: () => void }) {
         </div>
       </div>
       <p className="faint customize-note">The accent marks this {machineWord(pc.kind)} in your list of PCs.</p>
+      <div className="field customize-parts">
+        <span className="label">Parts</span>
+        <button className="btn ghost sm" type="button" onClick={() => { saveName(); onParts(); }}>Fix names or add parts</button>
+      </div>
       {pc.kind !== "laptop" && (
         <div className="field">
           <span className="label" id="pc-cooler">Cooler</span>
