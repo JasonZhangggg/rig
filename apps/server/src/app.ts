@@ -7,7 +7,7 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie } from "hono/cookie";
 import { cors } from "hono/cors";
 import { streamSSE } from "hono/streaming";
-import { checkRequest, cleanRecording, DELETE_WORD, exportFileName, rangeMs, shopFor, suggestUpgrades, type ChatEvent, type DeleteAccountRequest, type HistoryPoint, type Identity, type MachineSync, type Range, type ServerConfig, SYNC_SEND_ALL } from "@rig/core";
+import { addedKinds, checkRequest, cleanRecording, DELETE_WORD, exportFileName, rangeMs, shopFor, suggestUpgrades, type AddedKind, type ChatEvent, type DeleteAccountRequest, type HistoryPoint, type Identity, type MachineSync, type Range, type ServerConfig, SYNC_SEND_ALL } from "@rig/core";
 import { manualRoutes } from "./routes-manuals";
 import { gameRequirementsRoute } from "./requirements";
 import { updateRoutes } from "./routes-updates";
@@ -136,7 +136,7 @@ export function createApp(deps: AppDeps = {}) {
   app.patch("/api/machines/:id", async (c) => {
     const body = await c.req.json().catch(() => null) as Record<string, unknown> | null;
     const patch = cleanIdentity(body);
-    if (!patch) return c.json({ message: "Name must be 1 to 40 characters, color a hex code, the clean date a date and picks Rig's own part ids." }, 400);
+    if (!patch) return c.json({ message: "Name must be 1 to 40 characters, color a hex code, the clean date a date, picks Rig's own part ids and part names 80 characters at most." }, 400);
     const ok = await c.get("store").rename(c.get("user").id, c.req.param("id"), patch, now());
     return ok ? c.body(null, 204) : notFound(c);
   });
@@ -285,6 +285,20 @@ function cleanIdentity(body: Record<string, unknown> | null): Identity | null {
       if (typeof v === "string") picks[k as keyof typeof picks] = v;
     }
     out.picks = picks;
+  }
+  // The person's names for parts and the parts they added (partEdits.ts): short words by part, at most 60 parts.
+  if (body.edits !== undefined) {
+    const e = body.edits as Record<string, unknown> | null;
+    if (!e || typeof e !== "object" || Array.isArray(e) || Object.keys(e).length > 60) return null;
+    const edits: NonNullable<Identity["edits"]> = {};
+    for (const [k, v] of Object.entries(e)) {
+      const { name, kind } = (v ?? {}) as Record<string, unknown>;
+      if (!/^[^\u0000-\u001f]{1,120}$/.test(k) || !v || typeof v !== "object") return null;
+      if (name !== undefined && (typeof name !== "string" || name.trim().length > 80)) return null;
+      if (kind !== undefined && !addedKinds.some((a) => a.kind === kind)) return null;
+      if (typeof name === "string" && name.trim()) edits[k] = { name: name.replace(/\s+/g, " ").trim(), ...(kind ? { kind: kind as AddedKind } : {}) };
+    }
+    out.edits = edits;
   }
   return out;
 }

@@ -146,6 +146,28 @@ describe("finding a manual", () => {
     expect(await t.ask(psu)).toEqual({ manual: null, lookup: true });
   });
 
+  it("says why an address the device found can't be used, so the screen doesn't say there's no manual", async () => {
+    const { ask } = await manualSetup();
+    expect(await ask(board, { url: "https://manualslib.example.com/asus.pdf", title: "ASUS manual" })).toEqual({ manual: null, problem: expect.stringMatching(/isn't ASUS's own site/) });
+  });
+
+  it("adds a manual from a link the person pasted, on the maker's site, for their PC alone", async () => {
+    // MSI's manuals download from download.msi.com, a part of msi.com.
+    const msi = "https://download.msi.com/archive/mnu_exe/mb/E7B48v1.0.pdf";
+    const z370: ManualTarget = { part: "motherboard", kind: "motherboard", maker: "MSI", model: "Z370-A PRO", source: "detected" };
+    const t = await manualSetup({ [msi]: pdfAt, [BOARD_URL]: pdfAt });
+    const paste = async (target: ManualTarget, url: string, who = t.cookie) => (await (await t.call(`${t.base}/find`, { method: "POST", json: { target, found: { url, title: "" }, given: true }, cookie: who })).json()) as FindManualReply;
+    expect((await paste(z370, msi)).manual).toMatchObject({ part: "motherboard", url: msi, host: "download.msi.com", source: "found", title: "MSI Z370-A PRO user manual" });
+    // Not shared: another account with the same board still looks for itself.
+    const other = await t.signUp("eve@example.com");
+    await t.call(`/api/machines/${t.id}/sync`, { method: "PUT", json: t.s, cookie: other });
+    expect(await t.ask(z370, undefined, other)).toEqual({ manual: null, lookup: true });
+    // A pasted link wins over the manual known for the model, and one off the maker's site says why.
+    await t.found();
+    expect((await paste(board, BOARD_URL)).manual?.url).toBe(BOARD_URL);
+    expect(await paste(z370, "https://manualslib.example.com/z370.pdf")).toEqual({ manual: null, problem: expect.stringMatching(/isn't MSI's own site/) });
+  });
+
   it("checks the part and the address's shape, and asks an older app to update", async () => {
     const t = await manualSetup();
     expect((await t.find({ ...board, kind: "toaster" as never })).status).toBe(400);

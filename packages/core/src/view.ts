@@ -15,6 +15,7 @@ import type { ChargeRead } from "./chargeLimit";
 import { isSetting, sensorName } from "./sensors";
 import { solderedMemory } from "./shop";
 import { type Picks } from "./build";
+import { withPartEdits, type PartEdits } from "./partEdits";
 import { guessCooler } from "./coolerGuess";
 import { cpuFanOf, dutyOf, fanSeen } from "./fanRole";
 import { bootSummary, cleanBoots } from "./boot";
@@ -30,8 +31,11 @@ const lettersOn = (inv: Pick<Inventory, "volumes">, d: Disk) => {
   return l.length ? `, ${l.join(" ")}` : "";
 };
 
-/** What the person set for a PC in Rig: its name and color, the last dust clean, and the models they picked for parts Windows can't name. */
-export interface Identity { name?: string; accent?: string; cleanedAt?: string; picks?: Picks }
+/**
+ * What the person set for a PC in Rig: its name and color, the last dust clean, the models they picked for parts Windows
+ * can't name, and the names they gave parts and the parts they added (partEdits.ts).
+ */
+export interface Identity { name?: string; accent?: string; cleanedAt?: string; picks?: Picks; edits?: PartEdits }
 
 /** Highest value seen per sensor id since midnight. Kept by whoever owns the live feed. */
 export type DayMax = Record<string, number>;
@@ -96,6 +100,8 @@ export type Evidence = Pick<HealthInput, "events" | "history" | "now" | "sleep">
   power?: PowerNow;
   /** A Dell or HP laptop's battery charge limit, from the helper's firmware read (chargeLimit.ts). */
   charge?: ChargeRead | null;
+  /** The devices Windows lists, from the last time Rig read them (devices.ts), for a liquid cooler's USB controller. */
+  devices?: readonly { name: string; id?: string }[];
 };
 
 /** A board or laptop by its maker as people write it: "ASUS GA403UV", not "ASUSTeK COMPUTER INC. GA403UV". */
@@ -109,7 +115,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   inv = withDriveFacts(inv);
   const laptop = inv.machine.kind === "laptop";
   const parts: Record<string, Part> = {};
-  const { scan, power, charge, ...evidence } = more;
+  const { scan, power, charge, devices, ...evidence } = more;
   const fs = findings({ inv, snap, facts, ...evidence });
   const cpuLim = cpuLimit(inv.cpu.name, snap);
   const warnPart = new Set(fs.filter((f) => f.severity === "warn" || f.severity === "bad").map((f) => f.part).filter(Boolean));
@@ -121,7 +127,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   // Only a fan its name calls the processor's: a board's first input is often a case fan or a pump.
   const cpuFan = cpuFanOf(snap);
   // A laptop's fans can report as a "cooler" too; only a desktop's processor cooler is drawn, liquid or air as guessCooler reads it.
-  const cooler = laptop ? undefined : guessCooler({ sensors: snap?.sensors });
+  const cooler = laptop ? undefined : guessCooler({ sensors: snap?.sensors, devices, apps: facts?.startupApps, history: evidence.history });
   parts.cpu = {
     name: inv.cpu.name, type: laptop ? "Processor" : "Processor and cooler", modelSource: "generic",
     temp: round(ct?.value), tempMax: ct ? round(Math.max(dayMax[ct.id] ?? 0, ct.value ?? 0)) : undefined, limit: cpuLim,
@@ -296,7 +302,8 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
 
   // The maker the short way, as on its own site: "ASUS", not "ASUSTeK COMPUTER INC.".
   const maker = makerName(inv.machine.manufacturer);
-  return {
+  // The person's names for parts and the parts they added win over what Rig read.
+  return withPartEdits({
     id: inv.machine.id,
     name: id.name || prettyName(inv.machine.hostname, inv.machine.kind),
     kind: inv.machine.kind,
@@ -317,6 +324,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     security: facts?.security,
     cleanedAt: id.cleanedAt,
     picks: id.picks,
+    ...(id.edits ? { edits: id.edits } : {}),
     ...(cooler ? { cooler } : {}),
     readings,
     board: laptop ? undefined : {
@@ -336,5 +344,5 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     })),
     ...(battery ? { battery } : {}),
     findings: fs,
-  };
+  });
 }

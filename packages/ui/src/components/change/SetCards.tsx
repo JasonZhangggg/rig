@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RecipeStep } from "@rig/core";
 import { RecipeCard } from "./RecipeCard";
 
-export function SetCards({ steps, label, why, titleOf, onClose, onChanged }: {
+export function SetCards({ steps, label, why, titleOf, tidy, onClose, onChanged }: {
   steps: RecipeStep[];
   /** The group's name, for screen readers. */
   label: string;
@@ -14,6 +14,8 @@ export function SetCards({ steps, label, why, titleOf, onClose, onChanged }: {
   why: string;
   /** Each change's title in Changes. */
   titleOf: (step: RecipeStep) => string;
+  /** In a dialog of its own: each card tidy. */
+  tidy?: boolean;
   onClose: () => void;
   onChanged?: () => void;
 }) {
@@ -24,7 +26,7 @@ export function SetCards({ steps, label, why, titleOf, onClose, onChanged }: {
   return (
     <div ref={box} tabIndex={-1} className="tn-set" role="group" aria-label={label}>
       {steps.map((s, i) => !away.has(s.id) && (
-        <RecipeCard key={s.id} step={s} title={titleOf(s)} why={why} place={steps.length > 1 ? `${i + 1} of ${steps.length}` : undefined}
+        <RecipeCard key={s.id} step={s} title={titleOf(s)} why={why} place={steps.length > 1 ? `${i + 1} of ${steps.length}` : undefined} tidy={tidy}
           onClose={() => setAway((a) => new Set(a).add(s.id))} onChanged={onChanged} />
       ))}
     </div>
