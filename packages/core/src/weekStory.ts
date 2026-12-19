@@ -10,6 +10,7 @@ import { describeChange } from "./changes";
 import { gameLibrary } from "./games";
 import { HOT_MARGIN, highest, median, tempSubject, values, type InsightContext, type TempSubject, type UtcOffset } from "./insights";
 import { HISTORY_WINDOW_MS, type HistoryPoint } from "./model";
+import { limitText } from "./limits";
 import { machineWord } from "./machineWord";
 import { eventTitle, type PCEvent, type RecordingInfo } from "./recordings";
 
@@ -159,7 +160,8 @@ export function weekStory(input: StoryInput, ctx: InsightContext): WeekStory {
   })).sort((a, b) => a.t - b.t);
 
   const at = (t: number) => past.find((p) => p.t <= t && t < p.t + HISTORY_WINDOW_MS) ?? null;
-  const limitWords = (v: number) => (v > limit ? `${v - limit}° over its ${limit}°C limit` : v === limit ? `right at its ${limit}°C limit` : `${limit - v}° under its ${limit}°C limit`);
+  const limitAt = limitText(limit, subject, ctx.limits[`${subject}Guess`]);
+  const limitWords = (v: number) => (v > limit ? `${v - limit}° over ${limitAt}` : v === limit ? `right at ${limitAt}` : `${limit - v}° under ${limitAt}`);
   const recordingAt = (t: number) => input.recordings?.find((r) => !r.id.startsWith("bg-d-") && !r.custom && r.startedAt != null && r.startedAt <= t && t <= (r.finishedAt ?? r.endsAt ?? r.startedAt))?.id;
   const events = (input.events ?? []).filter((e) => e.t >= from && e.t <= to);
   const resets = (input.events ?? []).filter((e) => e.kind === "driver");

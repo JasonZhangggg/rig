@@ -8,7 +8,7 @@
 import type { CustomInfo } from "./probes";
 import { describeChange, memoryTest } from "./changes";
 import { cpuTemp, gpuTemp } from "./health";
-import { gpuLoad, sameChip } from "./limits";
+import { gpuLoad, limitText, sameChip } from "./limits";
 import { findSensor, ramSensor, type Sensor, type Snapshot } from "./telemetry";
 import { cleanEventFacts } from "./logReads";
 
@@ -406,7 +406,15 @@ export const SUSTAINED_MS = 2 * 60_000;
 export const PINNED_PERCENT = 90;
 export const PINNED_MS = 60_000;
 
-export interface Limits { cpu?: number; gpu?: number }
+/** Safe limits in °C. A guess flag marks a figure that's usual for parts like it, not the maker's own. */
+export interface Limits { cpu?: number; gpu?: number; cpuGuess?: boolean; gpuGuess?: boolean }
+
+const likeIt = { cpu: "chips like it", gpu: "cards like it" } as const;
+
+/** A part's limit inside a sentence: "its 83°C limit", or "the 83°C where cards like it usually slow down" when it's a guess. */
+export function limitPhrase(limits: Limits, part: "cpu" | "gpu"): string {
+  return limitText(limits[part]!, part, limits[`${part}Guess`]);
+}
 type Metric = "cpu" | "gpu" | "cpuLoad" | "gpuLoad" | "mem" | "fan";
 export interface MetricStat { min: number; avg: number; max: number; maxAt: number }
 
@@ -464,7 +472,7 @@ function around(s: RecordingSample | null, limits: Limits): string {
     const t = s[part], load = s[`${part}Load`], limit = limits[part];
     if (t == null && load == null) continue;
     const hot = t != null && limit != null && t >= limit - RECORD_HOT_MARGIN;
-    bits.push(`the ${partNames[part]} was ${[t != null ? `at ${t}°C${hot ? `, close to its ${limit}°C limit` : ""}` : "", load != null ? `${t != null ? "and " : "at "}${load}% load` : ""].filter(Boolean).join(" ")}`);
+    bits.push(`the ${partNames[part]} was ${[t != null ? `at ${t}°C${hot ? `, close to ${limitPhrase(limits, part)}` : ""}` : "", load != null ? `${t != null ? "and " : "at "}${load}% load` : ""].filter(Boolean).join(" ")}`);
   }
   if (s.mem != null && s.mem >= PINNED_PERCENT) bits.push(`memory was ${s.mem}% full`);
   const top = s.top?.[0];
@@ -495,7 +503,7 @@ export function summarise(r: Pick<Recording, "samples" | "events" | "intervalMs"
       moments.push({
         t: from, until: to, kind: "heat", severity: hi >= limit ? "bad" : "warn",
         title: `${cap(partNames[part])} ran hot for ${mins(to - from)}`,
-        detail: `It stayed between ${lo}°C and ${hi}°C. Its safe limit is ${limit}°C.${run[0].game ? ` ${run[0].game} was in front.` : ""}`,
+        detail: `It stayed between ${lo}°C and ${hi}°C. ${limits[`${part}Guess`] ? `${cap(likeIt[part])} usually slow down near ${limit}°C.` : `Its safe limit is ${limit}°C.`}${run[0].game ? ` ${run[0].game} was in front.` : ""}`,
       });
     }
   }
@@ -577,7 +585,7 @@ export function describeRecording(r: Recording, s: RecordingSummary, opts: { tim
     `Recording ${r.id} (${r.state}${r.state === "cancelled" ? ", stopped early" : ""}). Started for: ${r.reason}${r.question ? ` The person asked: "${r.question}"` : ""}`,
     r.startedAt ? `Ran ${at(r.startedAt)} to ${at(r.finishedAt ?? r.endsAt ?? r.startedAt)}: ${s.samples} readings, one every ${Math.round(r.intervalMs / 1000)} s. Captured: ${r.capture.join(", ")}.` : "It never started.",
     r.error ? `Problem: ${r.error}` : "",
-    opts.limits?.cpu || opts.limits?.gpu ? `Safe limits: ${[opts.limits.cpu ? `processor ${opts.limits.cpu}°C` : "", opts.limits.gpu ? `graphics card ${opts.limits.gpu}°C` : ""].filter(Boolean).join(", ")}.` : "",
+    opts.limits?.cpu || opts.limits?.gpu ? `Safe limits: ${(["cpu", "gpu"] as const).filter((p) => opts.limits![p]).map((p) => `${partNames[p]} ${opts.limits![`${p}Guess`] ? `about ${opts.limits![p]}°C (usual for ${likeIt[p]}, not the maker's figure)` : `${opts.limits![p]}°C`}`).join(", ")}.` : "",
     s.games.length ? `In front: ${s.games.join(", ")}.` : "",
     "Readings (lowest / average / highest, when highest):",
     ...metrics.filter((m) => s.stats[m]).map((m) => { const x = s.stats[m]!; return `- ${units[m][0]}: ${x.min} / ${x.avg} / ${x.max}${units[m][1]} (${at(x.maxAt)})`; }),
@@ -590,7 +598,8 @@ export function describeRecording(r: Recording, s: RecordingSummary, opts: { tim
 }
 
 /** Limits for a PC's main parts, from its view. */
-export function limitsOf(pc: { parts?: Record<string, { limit?: number }> }): Limits {
-  return { cpu: pc.parts?.cpu?.limit, gpu: pc.parts?.gpu?.limit };
+export function limitsOf(pc: { parts?: Record<string, { limit?: number; limitGuess?: boolean }> }): Limits {
+  const cpu = pc.parts?.cpu, gpu = pc.parts?.gpu;
+  return { cpu: cpu?.limit, gpu: gpu?.limit, ...(cpu?.limit && cpu.limitGuess ? { cpuGuess: true } : {}), ...(gpu?.limit && gpu.limitGuess ? { gpuGuess: true } : {}) };
 }
 

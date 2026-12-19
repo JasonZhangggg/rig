@@ -192,6 +192,17 @@ describe("reading the busiest apps", () => {
     // Home shows the same game.
     expect(pc.parts?.gpu?.load).toBe(97);
   });
+
+  it("says a guessed card limit is only usual for cards like it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 17, 11, 0));
+    const demo = new DemoClient();
+    const procs = await demo.processes("demo-atlas");
+    const pc = structuredClone((await demo.machines()).find((p) => p.id === "demo-atlas")!);
+    pc.parts!.gpu!.limitGuess = true;
+    const titles = slowOrLoud({ pc, processes: procs, now: Date.now() }).causes.map((c) => c.title);
+    expect(titles).toContain("Graphics card is at the 90°C where cards like it usually slow down");
+  });
 });
 
 describe("why is my laptop slow: on battery, and a game on the built-in graphics", () => {
