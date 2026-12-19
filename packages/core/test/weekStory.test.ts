@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanEvents, fixedOffset, weekStory, type Change, type HistoryPoint, type InsightContext, type RawEvent, type RecordingInfo } from "../src";
+import { cleanEvents, fixedOffset, insightContext, weekStory, type Change, type HistoryPoint, type InsightContext, type RawEvent, type RecordingInfo } from "../src";
 
 // New York in November: five hours behind UTC.
 const ny = fixedOffset(-300);
@@ -30,6 +30,14 @@ const reset = (local: string) => event(local, { source: "Display", id: 4101, lev
 const discord = (local: string): RawEvent => ({ ...event(local, { source: "Application Error", id: 1000, level: "error", message: "Faulting application name: Discord.exe, version: 1.0" }), log: "Application" });
 
 describe("weekStory", () => {
+  it("says a guessed card limit is only where cards like it usually slow down", () => {
+    const hot = [...lastWeek, ...calm(dates(20, 6), 40), ...windows("2026-11-26T19:00", "2026-11-26T21:00", play("Cyberpunk 2077", 87))];
+    const m = weekStory({ points: hot }, { ...ctx, limits: { ...ctx.limits, gpuGuess: true } }).marks.find((x) => x.kind === "hot")!;
+    expect(m.detail).toMatch(/^1° under the 88°C where cards like it usually slow down/);
+    // The PC's own parts say which figure is a guess.
+    expect(insightContext({ kind: "tower", parts: { cpu: { limit: 95 }, gpu: { limit: 88, limitGuess: true } } }).limits).toEqual({ cpu: 95, gpu: 88, gpuGuess: true });
+  });
+
   // Rig started keeping readings an hour ago: that's no quiet week, and there's no week before to compare with.
   it("says where the readings start when they cover only part of the week", () => {
     const hour = windows("2026-11-26T22:00", "2026-11-26T23:00");

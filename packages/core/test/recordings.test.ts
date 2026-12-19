@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  LocalClient, MAX_SAMPLES, MemoryStore, Recorder, checkRequest, classifyEvent, cleanEvents, eventTitle, cleanRecording, describeRecording, intervalFor, newRecording, summarise,
+  LocalClient, MAX_SAMPLES, MemoryStore, Recorder, checkRequest, classifyEvent, cleanEvents, eventTitle, cleanRecording, describeRecording, intervalFor, limitsOf, newRecording, summarise,
   type PCEvent, type RawEvent, type Recording, type RecordingRequest, type RecordingSample,
 } from "../src";
 import { logTitle, recorded, type RecordingInfo, type RigAi } from "../src";
@@ -164,6 +164,19 @@ describe("what a recording shows", () => {
     expect(text).toContain("Cyberpunk2077.exe");
     expect(text).toContain("Safe limits: processor 89°C, graphics card 88°C");
     expect(text.length).toBeLessThan(4000);
+  });
+
+  it("says a graphics card limit is only usual for cards like it when the maker gives none", () => {
+    const r = demoRecording(fixtures.atlas.inv, new Date(2026, 10, 17, 21, 0).getTime());
+    const guess = limitsOf({ parts: { cpu: { limit: 89 }, gpu: { limit: 88, limitGuess: true } } });
+    const s = summarise(r, guess);
+    const text = describeRecording(r, s, { timeZone: "UTC", limits: guess });
+    expect(text).toContain("Safe limits: processor 89°C, graphics card about 88°C (usual for cards like it, not the maker's figure)");
+    const hot = s.moments.find((m) => m.kind === "heat" && /graphics card/i.test(m.title))!;
+    expect(hot.detail).toContain("Cards like it usually slow down near 88°C.");
+    expect(hot.detail).not.toContain("safe limit");
+    // The maker's own figure still reads as fact.
+    expect(summarise(r, limits).moments.find((m) => m.kind === "heat")!.detail).toContain("Its safe limit is 88°C.");
   });
 });
 

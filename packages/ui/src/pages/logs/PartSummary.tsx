@@ -24,6 +24,8 @@ export interface PartLine {
   first: number;
   usual: { lo: number; hi: number } | null;
   limit: number | null;
+  /** The limit is only usual for parts like it, not the maker's own figure. */
+  limitGuess?: boolean;
   scale: { min: number; max: number };
   /** "design": a processor at its limit under load, as it's built to run (Home's cpuLimitByDesign). */
   state: "slowing" | "hot" | "design" | "above" | "calm";
@@ -38,7 +40,7 @@ export interface CpuInfo { name: string; kind?: PCKind; hot?: boolean }
  * Each part's main reading over a stretch, beside its usual from the week and where it slows itself down. Fans read as
  * the fastest fan at each moment, as Home counts them.
  */
-export function partLines(r: Recorded, from: number, to: number, week: PartsView | null, limits: { cpu?: number; gpu?: number }, cpu?: CpuInfo): PartLine[] {
+export function partLines(r: Recorded, from: number, to: number, week: PartsView | null, limits: { cpu?: number; gpu?: number; cpuGuess?: boolean; gpuGuess?: boolean }, cpu?: CpuInfo): PartLine[] {
   // The processor's load at a moment, for whether its limit was reached as built.
   const cpuPart = r.parts.find((p) => p.id === "cpu");
   const loadIdx = cpuPart?.sensors.filter((i) => r.sensors[i].type === "load") ?? [];
@@ -67,11 +69,12 @@ export function partLines(r: Recorded, from: number, to: number, week: PartsView
     const usual = same ? row!.usual : null;
     const own = type === "temperature" ? (p.id === "cpu" ? limits.cpu : p.id === "gpu" ? limits.gpu : undefined) : undefined;
     const limit = own ?? (same ? row!.limit : null) ?? null;
+    const guess = own != null && (p.id === "cpu" ? limits.cpuGuess : limits.gpuGuess);
     const asBuilt = p.id === "cpu" && type === "temperature";
     const state: PartLine["state"] = limit != null && now >= limit - HOT_MARGIN && asBuilt && byDesign(nowAt) ? "design"
       : limit != null && now >= limit ? "slowing" : limit != null && now >= limit - HOT_MARGIN ? "hot" : usual && now > usual.hi ? "above" : "calm";
     const hiHot = limit != null && hi >= limit - HOT_MARGIN && !(asBuilt && byDesign(hiAt));
-    return [{ id: p.id, name: p.name, type, now, lo, hi, hiAt, loAt, first: first!, usual, limit, state, hiHot, scale: scaleOf(type, [lo, hi, usual?.lo, usual?.hi], limit, same ? row!.scale : null) }];
+    return [{ id: p.id, name: p.name, type, now, lo, hi, hiAt, loAt, first: first!, usual, limit, ...(guess ? { limitGuess: true } : {}), state, hiHot, scale: scaleOf(type, [lo, hi, usual?.lo, usual?.hi], limit, same ? row!.scale : null) }];
   });
 }
 
@@ -117,7 +120,7 @@ function stateWord(l: PartLine): { text: string; look?: boolean; quiet?: boolean
   if (l.state === "hot") return { text: "Running hot", look: true };
   if (l.state === "design") return { text: "At its limit, as built" };
   // A highest that came near the limit outranks "as usual", so the word agrees with the line under it.
-  if (l.hiHot && l.limit != null) return { text: "Came close to its limit" };
+  if (l.hiHot && l.limit != null) return { text: l.limitGuess ? "Came close to where cards like it slow down" : "Came close to its limit" };
   if (l.state === "above") return { text: l.type === "load" ? "Fuller than usual" : l.type === "fan" ? "Faster than usual" : "Warmer than usual" };
   // Calm says so, quietly, so the column always answers how it's doing.
   return { text: l.usual ? "As usual" : "Fine", quiet: true };
@@ -133,9 +136,11 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
   const when = (t: number) => momentText(t, span);
   const range = (l: PartLine, a: number, b: number) => (Math.round(a) === Math.round(b) ? said(l, b) : `${said(l, a)} to ${said(l, b)}`);
   const t = useTip();
-  const limitWords = (d: number) => {
+  const limitWords = (d: number, guess?: boolean) => {
     const by = temp(Math.abs(Math.round(d)), { delta: true, mark: "degree" });
-    return Math.round(d) > 0 ? `${by} under its limit` : Math.round(d) === 0 ? "at its limit" : `${by} past its limit`;
+    // A guessed limit is only where cards like it usually slow down, not the card's own.
+    const at = guess ? "where cards like it usually slow down" : "its limit";
+    return Math.round(d) > 0 ? `${by} under ${at}` : Math.round(d) === 0 ? `at ${guess ? at : "its limit"}` : `${by} past ${at}`;
   };
   /** The track's marks in figures: where it is, its stretch, its usual and where it slows down. */
   const trackTip = (l: PartLine): TipContent => ({
@@ -150,7 +155,7 @@ export function PartSummary({ lines, span, live, device, onPick }: { lines: Part
   /** How it's doing, in a word, and the line under it. A battery says whether it's on battery and its drain, or how low it ran. */
   const doing = (l: PartLine): { head: { text: string; look?: boolean }; line: string; look?: boolean } => {
     // A highest that came close to the limit says how close, so the rust has its reason in words.
-    if (l.id !== "battery") return { head: stateWord(l), line: `Highest ${said(l, l.hi)} at ${when(l.hiAt)}${l.hiHot && l.limit != null ? `, ${limitWords(l.limit - l.hi)}` : ""}`, look: l.hiHot };
+    if (l.id !== "battery") return { head: stateWord(l), line: `Highest ${said(l, l.hi)} at ${when(l.hiAt)}${l.hiHot && l.limit != null ? `, ${limitWords(l.limit - l.hi, l.limitGuess)}` : ""}`, look: l.hiHot };
     const b = live ? device?.battery : undefined;
     const lowest = `Lowest ${said(l, l.lo)} at ${when(l.loAt)}`;
     const head = b?.state ? batteryWord[b.state] : Math.round(l.now!) < Math.round(l.first) ? "Ran down" : Math.round(l.now!) > Math.round(l.first) ? "Charged up" : "Held steady";

@@ -168,13 +168,15 @@ function MemoryBar({ part }: { part: Part }) {
 /** What a load figure means, in a few words. */
 const loadWords = (load: number) => (load < 15 ? "Mostly resting" : load < 50 ? "Light work" : load < 85 ? "Busy" : "Working flat out");
 
-/** "8° under its 88°C limit", in the viewer's unit; the gap is a difference, so it's scaled but not offset. */
-export function limitWords(temp: number | undefined, limit: number | undefined, unit: TempUnit = "c") {
+/** "8° under its 88°C limit", in the viewer's unit (said as a guess when `guess`); the gap is a difference, so it's scaled but not offset. */
+export function limitWords(temp: number | undefined, limit: number | undefined, unit: TempUnit = "c", guess?: boolean) {
   if (temp == null || !limit) return "running warm";
   const d = Math.round(limit - temp);
   const gap = formatTemp(Math.abs(limit - temp), unit, { delta: true, mark: "degree" });
   const lim = formatTemp(limit, unit);
-  return d > 0 ? `${gap} under its ${lim} limit` : d < 0 ? `${gap} over its ${lim} limit` : `right at its ${lim} limit`;
+  // A guessed limit is only where cards like it usually slow down, so it isn't called the card's own.
+  const at = guess ? `the ${lim} where cards like it usually slow down` : `its ${lim} limit`;
+  return d > 0 ? `${gap} under ${at}` : d < 0 ? `${gap} over ${at}` : `right at ${at}`;
 }
 
 /** A spec row's value by its name. */
@@ -326,8 +328,8 @@ function PartStatus({ id, part, saysHere }: { id: string; part: Part; saysHere: 
   if (part.warn && part.temp !== undefined) {
     return (
       <div className="part-status is-look" role="status">
-        <p>{`${temp(part.temp)}, ${limitWords(part.temp, part.limit, unit)}`}</p>
-        <button type="button" className="btn primary sm" onClick={() => ask(`My ${part.type.toLowerCase()} is at ${temp(part.temp)}, ${limitWords(part.temp, part.limit, unit)}. What should I do?`, { fresh: true, about: [askAbout.part(id, part, true)] })}>Ask what to do</button>
+        <p>{`${temp(part.temp)}, ${limitWords(part.temp, part.limit, unit, part.limitGuess)}`}</p>
+        <button type="button" className="btn primary sm" onClick={() => ask(`My ${part.type.toLowerCase()} is at ${temp(part.temp)}, ${limitWords(part.temp, part.limit, unit, part.limitGuess)}. What should I do?`, { fresh: true, about: [askAbout.part(id, part, true)] })}>Ask what to do</button>
       </div>
     );
   }
@@ -418,7 +420,7 @@ function usePartLede(id: string, part: Part): PartLedeData {
   }
   // A part with no week of history: the reading against its limit, where it has one, and its hottest today.
   return {
-    say: <>{now} now{loadBit}{runs}{part.limit ? `, ${limitWords(part.temp, part.limit, unit)}` : ""}.{part.tempMax !== undefined && part.tempMax > part.temp && <> Its hottest today was <N>{temp(part.tempMax)}</N>.</>}</>,
+    say: <>{now} now{loadBit}{runs}{part.limit ? `, ${limitWords(part.temp, part.limit, unit, part.limitGuess)}` : ""}.{part.tempMax !== undefined && part.tempMax > part.temp && <> Its hottest today was <N>{temp(part.tempMax)}</N>.</>}</>,
   };
 }
 

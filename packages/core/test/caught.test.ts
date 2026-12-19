@@ -88,6 +88,14 @@ describe("what a recording caught", () => {
     expect(caught.checks.find((x) => x.id === "power")).toMatchObject({ ok: false, title: "The readings stopped for a while" });
   });
 
+  it("calls a guessed graphics card limit what cards like it usually reach, not the card's own limit", () => {
+    const rec = recOf(run(30, () => ({ gpu: 84 })), [reset(T0 + 20 * MIN)]);
+    const guess = { ...limits, gpuGuess: true };
+    const caught = caughtProblem(rec, summarise(rec, guess), { limits: guess })!;
+    expect(caught.summary).toMatch(/within 6° of the 88°C where cards like it usually slow down/);
+    expect(caught.summary).not.toMatch(/its 88°C limit/);
+  });
+
   it("is null for a recording that caught nothing serious", () => {
     const rec = recOf(run(10, () => ({ gpu: 70 })), []);
     expect(caughtProblem(rec, summarise(rec, limits), { limits })).toBeNull();

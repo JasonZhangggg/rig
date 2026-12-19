@@ -247,7 +247,7 @@ export function partsSummary(parts: Part[], name: string, online: boolean, unit:
   const hot = parts.filter((p) => p.warn);
   if (hot.length === 1) {
     const p = hot[0];
-    return p.temp != null && p.limit ? `${p.type} is at ${formatTemp(p.temp, unit)}, ${limitWords(p.temp, p.limit, unit)}.` : `${p.type} needs a look. Open it to see why.`;
+    return p.temp != null && p.limit ? `${p.type} is at ${formatTemp(p.temp, unit)}, ${limitWords(p.temp, p.limit, unit, p.limitGuess)}.` : `${p.type} needs a look. Open it to see why.`;
   }
   if (hot.length > 1) return `${hot.length} parts need a look: ${hot.map((p) => p.type.toLowerCase()).join(", ")}.`;
   if (open.length === 1) return `${open[0]}.`;
