@@ -69,11 +69,12 @@ function line(key: MeasureKey, before: number, after: number): MeasureLine {
 
 const pts = (n: number) => `${Math.round(Math.abs(n))}%`;
 
-function phrase(l: MeasureLine, word: string): string {
+function phrase(l: MeasureLine, word: string, desktop: boolean): string {
   const d = l.after - l.before;
   if (l.key === "memory") return `the ${word} uses about ${pts(d)} ${d < 0 ? "less" : "more"} of its memory when it's quiet`;
   if (l.key === "cpu") return `the processor works about ${pts(d)} ${d < 0 ? "less" : "more"} in the background`;
-  return `Windows takes about ${durationWords(Math.abs(d))} ${d < 0 ? "less" : "more"} to reach the desktop`;
+  // Whole starts are compared when a start on either side has no time to the desktop, so it says "to start" then.
+  return `Windows takes about ${durationWords(Math.abs(d))} ${d < 0 ? "less" : "more"} ${desktop ? "to reach the desktop" : "to start"}`;
 }
 
 const join = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
@@ -116,8 +117,8 @@ export function measureChange(c: Change, history: readonly HistoryPoint[], boots
   const less = lines.filter((l) => l.change === "less"), more = lines.filter((l) => l.change === "more");
   const verdict = less.length && more.length ? "mixed" : less.length ? "lighter" : more.length ? "heavier" : "same";
   const text = verdict === "same" ? "Rig sees no clear difference since this change."
-    : verdict === "lighter" ? `Since this change, ${join(less.map((l) => phrase(l, word)))}.`
-    : verdict === "heavier" ? `Since this change, ${join(more.map((l) => phrase(l, word)))}. Undo puts it back.`
-    : `Since this change, ${join(less.map((l) => phrase(l, word)))}, but ${join(more.map((l) => phrase(l, word)))}.`;
+    : verdict === "lighter" ? `Since this change, ${join(less.map((l) => phrase(l, word, both)))}.`
+    : verdict === "heavier" ? `Since this change, ${join(more.map((l) => phrase(l, word, both)))}. Undo puts it back.`
+    : `Since this change, ${join(less.map((l) => phrase(l, word, both)))}, but ${join(more.map((l) => phrase(l, word, both)))}.`;
   return { status: "done", verdict, lines, text };
 }

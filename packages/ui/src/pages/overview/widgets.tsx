@@ -411,7 +411,7 @@ export function StorageWidget({ style, opts, box }: WidgetProps) {
   // With several drives, the list is one line per drive (what's free on each) rather than per letter.
   const perDrive = (pc.drives ?? []).filter((d) => d.model !== "Other drives");
   const rows = perDrive.length > 1
-    ? perDrive.map((d) => ({ key: `${d.model}-${d.volumes[0] ?? ""}`, label: [d.volumes.map((v) => v.split(" ")[0]).join(" "), d.model].filter(Boolean).join(" "), value: `${spaceText(d.freeGb ?? 0)} free`, free: false, pct: d.sizeGb ? Math.min(100, Math.round(((d.usedGb ?? 0) / d.sizeGb) * 100)) : undefined }))
+    ? perDrive.map((d) => ({ key: `${d.model}-${d.volumes[0] ?? ""}`, label: [d.volumes.map((v) => v.split(" ")[0]).join(" "), d.model].filter(Boolean).join(" "), value: `${spaceText(d.freeGb ?? 0)} free`, free: false, pct: d.usedGb != null && d.freeGb != null && d.usedGb + d.freeGb > 0 ? Math.round((d.usedGb / (d.usedGb + d.freeGb)) * 100) : undefined }))
     : (st?.slices ?? []).map((s) => ({ key: s.label, label: s.label, value: spaceText(s.gb), free: s.label === "Free", pct: undefined as number | undefined }));
   const [drives, fits] = useFit<HTMLUListElement>(rows.length, { on: fixed(box), min: 0, watch: style });
   // The bar's segments: what fills the drives, then the free space. One Tab stop; a segment opens the drives' map.

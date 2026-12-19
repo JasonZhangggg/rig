@@ -2,7 +2,7 @@
 // reversible changes that would stretch it, as the battery page shows them.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
+import { hoursMinutes,
   batterySavers, batteryView, buildPC, drainStory, HistoryWindow, LocalClient, MemoryStore, readBattery, timeLeft,
   type HistoryPoint, type Sensor, type Snapshot, type SystemFacts,
 } from "../src";
@@ -190,5 +190,13 @@ describe("the battery in history and on the PC view", () => {
     await client.apply(client.id, [{ kind: "fix", call: sleep.fix[0] }], { by: "you" });
     expect(view().savers.map((s) => s.id)).toEqual(["boost", "screen"]);
     client.stop();
+  });
+});
+
+describe("time left in words", () => {
+  it("says an hour, not 60 minutes, once it rounds up to one", () => {
+    expect(hoursMinutes(55)).toBe("55 min");
+    expect(hoursMinutes(58)).toBe("1 h");
+    expect(hoursMinutes(70)).toBe("1 h 10 min");
   });
 });

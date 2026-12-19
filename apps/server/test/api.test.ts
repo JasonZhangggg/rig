@@ -1,6 +1,6 @@
 import { sql } from "kysely";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { desktopClientId, type DataExport, type MachineSync, type Recording, type RecordingInfo, type SyncReply } from "@rig/core";
+import { desktopClientId, type DataExport, type MachineSync, type PC, type Recording, type RecordingInfo, type SyncReply } from "@rig/core";
 import { demoEvents, demoRecording, fixtures } from "@rig/core/demo";
 import { Store } from "../src/db";
 import { ORIGIN, readEvents, setup, syncPayload } from "./helpers";
@@ -227,6 +227,28 @@ describe("PCs", () => {
     expect((await call(`/api/machines/${id}`, { method: "PATCH", json: { picks: { gpu: "rx6700xt-xfx-qick319" } }, cookie })).status).toBe(204);
     expect((await (await call(`/api/machines/${id}`, { cookie })).json() as { picks: unknown }).picks).toEqual({ gpu: "rx6700xt-xfx-qick319" });
     expect((await call(`/api/machines/${id}`, { method: "PATCH", json: { picks: { gpu: "unsure:RX 6700 XT" } }, cookie })).status).toBe(204);
+  });
+
+  it("keeps the names the person gave parts, shows them on the website and lets them be taken back", async () => {
+    const { call, signUp } = await setup();
+    const cookie = await signUp("ari@example.com");
+    const s = await syncPayload();
+    const id = s.inventory.machine.id;
+    await call(`/api/machines/${id}/sync`, { method: "PUT", json: s, cookie });
+    const get = async () => (await (await call(`/api/machines/${id}`, { cookie })).json()) as PC;
+    const before = (await get()).parts!.gpu.name;
+    const edits = { gpu: { name: "ASUS DUAL RTX 4070 SUPER" }, "added:fans-arctic": { name: "Arctic P12 PWM", kind: "fans" } };
+    expect((await call(`/api/machines/${id}`, { method: "PATCH", json: { edits }, cookie })).status).toBe(204);
+    const pc = await get();
+    expect(pc.parts!.gpu).toMatchObject({ name: "ASUS DUAL RTX 4070 SUPER", maker: "ASUS" });
+    expect(pc.parts!["added:fans-arctic"]).toMatchObject({ name: "Arctic P12 PWM", type: "Case fans" });
+    expect((await call(`/api/machines/${id}`, { method: "PATCH", json: { edits: {} }, cookie })).status).toBe(204);
+    expect((await get()).parts!.gpu.name).toBe(before);
+    expect((await get()).parts!["added:fans-arctic"]).toBeUndefined();
+    // Nothing but short names and Rig's own kinds of part.
+    expect((await call(`/api/machines/${id}`, { method: "PATCH", json: { edits: { gpu: { name: "x".repeat(81) } } }, cookie })).status).toBe(400);
+    expect((await call(`/api/machines/${id}`, { method: "PATCH", json: { edits: { x: { name: "A", kind: "toaster" } } }, cookie })).status).toBe(400);
+    expect((await call(`/api/machines/${id}`, { method: "PATCH", json: { edits: [] }, cookie })).status).toBe(400);
   });
 
   it("marks a PC offline when it hasn't synced for a while", async () => {

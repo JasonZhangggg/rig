@@ -652,6 +652,26 @@ body:has(.scrim:not([data-closing])) .toast { top: max(16px, env(safe-area-inset
 .cc-where { display: block; color: var(--text-3); font-size: 12px; line-height: 1.4; }
 .cc-untied { color: var(--text); font-weight: 500; }
 .cc-no { color: var(--red-text); font-weight: 500; }
+/* A tidy card (a change in a dialog of its own): what it does, the risk and the undo first, a label beside each, and
+   everything technical folded under one line below them. */
+.cc-sum { display: grid; gap: 10px; margin: 0 0 4px; }
+.cc-sum > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 4px 14px; align-items: baseline; }
+.cc-sum dt { color: var(--text-3); font: var(--t-label); }
+.cc-sum dd { margin: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.cc-sum + .callout { margin: 8px 0 0; }
+.cc-tech { margin-top: 12px; border-top: 1px solid var(--line); }
+.cc-tech > summary { min-height: 40px; display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; list-style: none; }
+.cc-tech > summary::-webkit-details-marker { display: none; }
+.cc-tech > summary::before { content: "›"; width: 12px; color: var(--text-3); font-size: 16px; line-height: 1; transition: transform .15s var(--ease-out); }
+.cc-tech[open] > summary::before { transform: rotate(90deg); }
+.cc-tech-body { display: grid; gap: 14px; min-width: 0; padding: 2px 0 12px; }
+.cc-tech-body .cc-folds { margin-top: 0; }
+@media (hover: hover) and (pointer: fine) { .cc-tech > summary:hover { color: var(--text); } }
+@media (prefers-reduced-motion: reduce) { .cc-tech > summary::before { transition: none; } }
+:root[data-motion="reduce"] .cc-tech > summary::before { transition: none; }
+/* A read that found nothing there says so in one quiet word, not in a grey box. */
+.cc-quiet { margin: 0; color: var(--text-3); font-size: 13px; }
+@media (max-width: 560px) { .cc-sum > div { grid-template-columns: minmax(0, 1fr); } }
 .cc-first { display: grid; gap: 4px; padding-left: 12px; border-left: 2px solid var(--red); color: var(--red-text); }
 .cc-first[role="status"] { display: block; border-left-color: var(--line-strong); color: var(--text); }
 .cc-folds { display: grid; margin-top: 12px; border-top: 1px solid var(--line); }

@@ -67,6 +67,14 @@ describe("health", () => {
     expect(ids).toEqual(expect.arrayContaining(["vol-C:", "win10"]));
   });
 
+  it("calls a drive nearly full below 10% free, not rounded up to 10%", () => {
+    const inv = atlas();
+    Object.assign(inv.volumes[0], { sizeGb: 1000, freeGb: 96 });
+    const vol = findings({ inv, snap: null, facts: null }).find((f) => f.id === "vol-C:")!;
+    expect(vol.title).toBe("Drive C: is nearly full");
+    expect(vol.severity).toBe("warn");
+  });
+
   it("asks for admin when sensors are limited", () => {
     const snap: Snapshot = { at: 0, sensors: [], elevated: false };
     expect(findings({ inv: atlas(), snap, facts: null })[0].title).toMatch(/can't read every temperature/);

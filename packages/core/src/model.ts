@@ -5,6 +5,7 @@ import type { BootSummary, BootTime } from "./boot";
 import type { ActionCall } from "./actions";
 import type { AppGpu, DisplayConnection, FillKind, PowerModeFacts, SensorType } from "./telemetry";
 import type { BuildShape, CoolerSeen, Picks } from "./build";
+import type { PartEdits } from "./partKinds";
 import type { BatteryView } from "./battery";
 import type { SecurityFacts } from "./safety";
 
@@ -47,6 +48,10 @@ export interface Part {
   specs: [string, string][];
   manual: [string, string][];
   driver?: Driver;
+  /** What Rig read, kept when the person renamed the part (partEdits.ts), so taking their name back shows it again. */
+  detected?: { name: string; maker?: string; model?: string };
+  /** A part only the person named: Rig doesn't read it. */
+  added?: true;
 }
 
 /**
@@ -91,7 +96,11 @@ export interface Stat { label: string; value: number; unit: string; note: string
 export interface HealthPart { label: string; value: number; note: string; sev: Severity }
 
 export interface FanReading {
-  label: string; rpm: number; max: number;
+  label: string; rpm: number;
+  /** The scale its share is drawn against: the fastest seen, and never under 2,000 rpm, so a fan that has only idled isn't drawn flat out. */
+  max: number;
+  /** The fastest Rig has seen it spin since the helper started. Not its rated top speed, which Windows doesn't give. Missing from views built before it. */
+  seen?: number;
   /** The duty the board or card sets it to, in percent, when a control reading sits beside it. */
   duty?: number;
   /** On the graphics card, which runs its own fans. */
@@ -110,8 +119,10 @@ export interface DriveFill {
 
 /** One physical drive for the storage map: what fills it and how healthy it is, from drives.ts. */
 export interface DriveMap {
-  /** The drive's model, or "Other drives" for volumes Rig couldn't place on a drive. */
+  /** The drive's model, or "Other drives" for volumes Rig couldn't place on a drive. The person's name for it once they gave one. */
   model: string;
+  /** The model Rig read, kept when the person renamed the drive (partEdits.ts). */
+  detectedModel?: string;
   media: "nvme" | "ssd" | "hdd" | "unknown";
   /** Its whole size in File Explorer's units (1024³ bytes), like usedGb and freeGb. */
   sizeGb: number;
@@ -177,6 +188,8 @@ export interface PC {
   cleanedAt?: string;
   /** The models the person picked for parts Windows can't name, like which graphics card it is (build.ts). */
   picks?: Picks;
+  /** The names the person gave parts and the parts they added (partEdits.ts), already applied to parts and drives. */
+  edits?: PartEdits;
   /** Problems that started while Rig was watching and are still going on, from alerts.ts. */
   alerts?: Alert[];
   /** Every sensor the parts report, as they read at seenAt. */

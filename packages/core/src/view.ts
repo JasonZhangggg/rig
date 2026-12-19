@@ -2,6 +2,7 @@
 // readings. Runs on the desktop for the live view and on the server for the
 // web view, so both always agree.
 
+import { transferRate } from "./diagnose";
 import { diskSpaceGb, spaceText } from "./space";
 import type { FanReading, HistoryPoint, Issue, Part, PC, Reading, Stat, StorageSlice } from "./model";
 import { cpuLimit, cpuTemp, findings, gpuLimit, gpuTemp, score, summaryLine, type Finding, type HealthInput } from "./health";
@@ -16,6 +17,7 @@ import type { ChargeRead } from "./chargeLimit";
 import { isSetting, sensorName } from "./sensors";
 import { solderedMemory } from "./shop";
 import { type Picks } from "./build";
+import { withPartEdits, type PartEdits } from "./partEdits";
 import { guessCooler } from "./coolerGuess";
 import { cpuFanOf, dutyOf, fanSeen } from "./fanRole";
 import { bootSummary, cleanBoots } from "./boot";
@@ -30,8 +32,11 @@ const lettersOn = (inv: Pick<Inventory, "volumes">, d: Disk) => {
   return l.length ? `, ${l.join(" ")}` : "";
 };
 
-/** What the person set for a PC in Rig: its name and color, the last dust clean, and the models they picked for parts Windows can't name. */
-export interface Identity { name?: string; accent?: string; cleanedAt?: string; picks?: Picks }
+/**
+ * What the person set for a PC in Rig: its name and color, the last dust clean, the models they picked for parts Windows
+ * can't name, and the names they gave parts and the parts they added (partEdits.ts).
+ */
+export interface Identity { name?: string; accent?: string; cleanedAt?: string; picks?: Picks; edits?: PartEdits }
 
 /** Highest value seen per sensor id since midnight. Kept by whoever owns the live feed. */
 export type DayMax = Record<string, number>;
@@ -96,6 +101,8 @@ export type Evidence = Pick<HealthInput, "events" | "history" | "now" | "sleep">
   power?: PowerNow;
   /** A Dell or HP laptop's battery charge limit, from the helper's firmware read (chargeLimit.ts). */
   charge?: ChargeRead | null;
+  /** The devices Windows lists, from the last time Rig read them (devices.ts), for a liquid cooler's USB controller. */
+  devices?: readonly { name: string; id?: string }[];
 };
 
 /** A board or laptop by its maker as people write it: "ASUS GA403UV", not "ASUSTeK COMPUTER INC. GA403UV". */
@@ -109,7 +116,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   inv = withDriveFacts(inv);
   const laptop = inv.machine.kind === "laptop";
   const parts: Record<string, Part> = {};
-  const { scan, power, charge, ...evidence } = more;
+  const { scan, power, charge, devices, ...evidence } = more;
   const fs = findings({ inv, snap, facts, ...evidence });
   const cpuLim = cpuLimit(inv.cpu.name, snap);
   const warnPart = new Set(fs.filter((f) => f.severity === "warn" || f.severity === "bad").map((f) => f.part).filter(Boolean));
@@ -121,7 +128,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   // Only a fan its name calls the processor's: a board's first input is often a case fan or a pump.
   const cpuFan = cpuFanOf(snap);
   // A laptop's fans can report as a "cooler" too; only a desktop's processor cooler is drawn, liquid or air as guessCooler reads it.
-  const cooler = laptop ? undefined : guessCooler({ sensors: snap?.sensors });
+  const cooler = laptop ? undefined : guessCooler({ sensors: snap?.sensors, devices, apps: facts?.startupApps, history: evidence.history });
   parts.cpu = {
     name: inv.cpu.name, type: laptop ? "Processor" : "Processor and cooler", modelSource: "generic",
     temp: round(ct?.value), tempMax: ct ? round(Math.max(dayMax[ct.id] ?? 0, ct.value ?? 0)) : undefined, limit: cpuLim,
@@ -175,7 +182,9 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   const memUsed = ramSensor(snap, "data", /^memory used$/i);
   const inUse = memUsed?.value != null && memUsed.value <= m.totalMb / 1024 ? memUsed.value : undefined;
   const memTemp = findSensor(snap, "memory", "temperature");
-  const speed = m.modules.find((x) => x.speedMhz)?.speedMhz;
+  const sped = m.modules.find((x) => x.speedMhz);
+  // In MT/s, as the sticks list and the board say it, also where the board reports the clock.
+  const speed = sped ? transferRate(sped.speedMhz!, sped.partNumber) : undefined;
   // Soldered memory is one amount: Windows can list it as several modules, but none of them is a stick.
   // Only memory the modules themselves say is soldered gets the callout; a guess stays an upgrade idea to check.
   const onBoard = solderedMemory(inv);
@@ -233,7 +242,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     const duty = dutyOf(s, controls.filter((c) => c.hw === s.hw && c.hwName === s.hwName));
     return {
       label: s.hw === "gpu" ? (cardFans.length > 1 ? `Graphics ${cardFans.indexOf(s) + 1}` : "Graphics") : s.name.replace(/^Fan #?/, "Fan "),
-      rpm: Math.round(s.value!), max: Math.max(2000, Math.round(s.max ?? 0)),
+      rpm: Math.round(s.value!), max: Math.max(2000, Math.round(s.max ?? 0)), seen: Math.round(Math.max(s.max ?? 0, s.value!)),
       ...(duty != null ? { duty } : {}), ...(s.hw === "gpu" ? { card: true as const } : {}),
     };
   });
@@ -253,7 +262,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
       const wear = b.designWh && b.fullWh ? Math.round((b.fullWh / b.designWh) * 100) : undefined;
       parts.battery = {
         name: b.designWh ? `${Math.round(b.designWh)} Wh battery` : "Battery", type: "Battery", modelSource: "generic", warn: warnPart.has("battery"),
-        specs: [...(wear != null ? [["Capacity now", `${b.fullWh!.toFixed(1)} Wh (${wear}%)`] as [string, string]] : []), ...(b.cycles != null ? [["Cycles", String(b.cycles)] as [string, string]] : [])],
+        specs: [...(wear != null ? [["Capacity now", `${b.fullWh!.toFixed(1)} Wh of ${Math.round(b.designWh! * 10) / 10} Wh (${wear}%)`] as [string, string]] : []), ...(b.cycles != null ? [["Cycles", String(b.cycles)] as [string, string]] : [])],
         manual: [],
       };
     }
@@ -296,7 +305,8 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
 
   // The maker the short way, as on its own site: "ASUS", not "ASUSTeK COMPUTER INC.".
   const maker = makerName(inv.machine.manufacturer);
-  return {
+  // The person's names for parts and the parts they added win over what Rig read.
+  return withPartEdits({
     id: inv.machine.id,
     name: id.name || prettyName(inv.machine.hostname, inv.machine.kind),
     kind: inv.machine.kind,
@@ -317,6 +327,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     security: facts?.security,
     cleanedAt: id.cleanedAt,
     picks: id.picks,
+    ...(id.edits ? { edits: id.edits } : {}),
     ...(cooler ? { cooler } : {}),
     readings,
     board: laptop ? undefined : {
@@ -336,5 +347,5 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
     })),
     ...(battery ? { battery } : {}),
     findings: fs,
-  };
+  });
 }

@@ -2,6 +2,7 @@
 // (PC.board) laid over the board's layout (BoardShape). Windows sees memory sticks with their slots,
 // drives by how they connect, the graphics card and the board's fan inputs. It can't see the front
 // panel, USB, audio or RGB headers, so those are shown as "Rig can't see this", never guessed.
+import { transferRate } from "./diagnose";
 import type { BoardFacts } from "./model";
 import { placeDrives, slotName, withDriveSlots, type BoardItem, type BoardShape } from "./build";
 import type { Paged } from "./manualFacts";
@@ -84,7 +85,7 @@ export function memoryIn(board: BoardShape, facts: BoardFacts, order = TYPICAL_O
 }
 
 function stick(m: BoardFacts["memory"][number]) {
-  return [`${m.gb} GB`, m.maker].filter(Boolean).join(" ") + (m.mts ? `, ${m.mts} MT/s` : "");
+  return [`${m.gb} GB`, m.maker].filter(Boolean).join(" ") + (m.mts ? `, ${transferRate(m.mts, m.partNumber)} MT/s` : "");
 }
 
 /**

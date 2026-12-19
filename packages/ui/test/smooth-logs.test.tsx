@@ -176,6 +176,20 @@ describe("Logs", () => {
     await waitFor(() => expect(screen.queryByLabelText("Recorder")).toBeNull());
   });
 
+  it("says a quiet recording had nothing stand out, without claiming every reading stayed in its usual range", async () => {
+    await start();
+    await go("logs");
+    await record();
+    fireEvent.click(await (await findLine()).findByRole("button", { name: /^\d+ min left$/ }));
+    await screen.findByText("What Rig found");
+    fireEvent.click(screen.getByRole("button", { name: "Stop recording" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Stop/ })).toBeNull());
+    const found = screen.getByRole("heading", { name: "What Rig found" }).closest("section")!;
+    // Rig looks for heat near a limit, parts flat out or full, crashes and errors; it never compares with the usual range.
+    expect(within(found).queryByText(/usual range/)).toBeNull();
+    expect(within(found).getByText("Nothing stood out: no heat near a limit, nothing flat out or full, and no crash or error.")).toBeTruthy();
+  });
+
   it("says Stopping… on a recording's own page, and keeps its readings if a later read fails", async () => {
     const client = await start();
     await go("logs");
