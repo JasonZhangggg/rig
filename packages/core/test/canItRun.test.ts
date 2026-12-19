@@ -3,6 +3,12 @@ import { canItRun, hardwareFacts, placeCpu, placeGpu, type GameRequirements, typ
 import { DemoClient, demoRequirementsFor, fixtures } from "../src/demo";
 
 const atlas = (edit?: (i: Inventory) => void): HardwareFacts => { const i = structuredClone(fixtures.atlas.inv); edit?.(i); return hardwareFacts(i); };
+it("gives the Ryzen 9 7950X3D its 120 W, not the 7950X's 170 W", () => {
+  expect(atlas((i) => { i.cpu.name = "AMD Ryzen 9 7950X3D 16-Core Processor"; }).cpu.watts).toBe(120);
+  expect(atlas((i) => { i.cpu.name = "AMD Ryzen 9 7950X 16-Core Processor"; }).cpu.watts).toBe(170);
+  expect(atlas((i) => { i.cpu.name = "AMD Ryzen 9 9950X3D 16-Core Processor"; }).cpu.watts).toBe(170);
+});
+
 const pebble = (): HardwareFacts => hardwareFacts(structuredClone(fixtures.pebble.inv));
 const sample = (name: string) => demoRequirementsFor(name)!;
 const source = { url: "https://store.example.com/game", label: "Store page" };
