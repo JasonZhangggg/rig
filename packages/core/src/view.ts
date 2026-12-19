@@ -222,7 +222,7 @@ export function buildPC(inv: Inventory, snap: Snapshot | null, facts: SystemFact
   // Storage: the system drive
   const disk = mainDrive(inv);
   // The drive shown, not whichever drive reported first, and its own temperature: the figure Home, Logs and history give it.
-  const st = mainDriveTemp(snap, disk?.model);
+  const st = mainDriveTemp(snap, disk?.model, disk?.number);
   if (disk) {
     const sys = inv.volumes.find((v) => v.letter.startsWith("C")) ?? inv.volumes[0];
     const others = inv.disks.filter((d) => d !== disk);

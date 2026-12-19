@@ -14,7 +14,7 @@ import { spaceText } from "./space";
 import { WEAR_CRITICAL, WEAR_LOW } from "./diagnose";
 import { cpuLimit, cpuTemp, gpuLimit, gpuTemp, limitByDesign, summaryLine } from "./health";
 import { cardChip, chipSensorName, gpuLimitKnown, limitText, throttlingHard } from "./limits";
-import { driveName } from "./driveName";
+import { diskKey, driveName } from "./driveName";
 import { tempsInText, type TempUnit } from "./units";
 import { HISTORY_WINDOW_MS, type Alert, type AlertKind, type HistoryPoint, type PC, type Severity } from "./model";
 import { findSensor, type Inventory, type Sensor, type Snapshot } from "./telemetry";
@@ -182,7 +182,7 @@ const driveWearing: AlertRule = {
   description: "Less than a fifth of its life is left.",
   holdMs: 0,
   check: ({ inv, holding }) => inv.disks.flatMap((d): AlertFinding[] => {
-    const id = `drive-wearing:${d.model}`;
+    const id = `drive-wearing:${diskKey(inv.disks, d)}`;
     const h = d.healthPercent;
     if (h == null || h >= (holding.has(id) ? WEAR_LOW + 2 : WEAR_LOW)) return [];
     return [{
@@ -190,7 +190,7 @@ const driveWearing: AlertRule = {
       title: h < WEAR_CRITICAL ? `${driveName(d)} is nearly worn out` : `${driveName(d)} is wearing out`,
       detail: `It reports ${h}% of its life left. Back up anything important now and plan to replace it.`,
       ask: `My ${driveName(d)} reports ${h}% of its life left. How soon should I replace it?`,
-      covers: [`disk-${d.model}`],
+      covers: [`disk-${diskKey(inv.disks, d)}`],
       figure: { value: h, unit: "%", at: "life left" },
     }];
   }),

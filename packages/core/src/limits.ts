@@ -80,21 +80,30 @@ export function mainDrive<D extends Inventory["disks"][number]>(inv: { disks: re
  * A drive's own temperature: the sensor the drive itself calls its temperature (an NVMe drive's composite, the one its
  * slow-down point is set against), else its first. Never the hottest of its sensors, which is often the controller's.
  */
-export function driveTemp(s: Snapshot | null | undefined, model: string): Sensor | undefined {
+export function driveTemp(s: Snapshot | null | undefined, model: string, number?: number): Sensor | undefined {
   const key = model.trim().toLowerCase();
-  const mine = (s?.sensors ?? []).filter((x) => x.hw === "storage" && x.type === "temperature" && x.value != null && x.hwName.trim().toLowerCase() === key);
+  let mine = (s?.sensors ?? []).filter((x) => x.hw === "storage" && x.type === "temperature" && x.value != null && x.hwName.trim().toLowerCase() === key);
+  // Two drives of the same model share a name, so each takes the sensors under its own disk number ("/nvme/1/temperature/0"), never the other's.
+  const numbers = new Set(mine.map(diskNumber).filter((n) => n != null));
+  if (numbers.size > 1) mine = number == null ? [] : mine.filter((x) => diskNumber(x) === number);
   return mine.find((x) => /^(composite |)temperature$/i.test(x.name)) ?? mine[0];
+}
+
+/** The Windows disk number in a drive sensor's id, as LibreHardwareMonitor writes it ("/nvme/1/temperature/0"). */
+function diskNumber(x: Pick<Sensor, "id">): number | undefined {
+  const m = /^\/[a-z]+\/(\d+)\//i.exec(x.id);
+  return m ? Number(m[1]) : undefined;
 }
 
 /**
  * The one temperature Rig gives the PC's drive, everywhere it gives one: Home, the drive's own page, Logs and the
  * recorded history. `model` is mainDrive's; when its sensors go by another name, the first drive that reports one.
  */
-export function mainDriveTemp(s: Snapshot | null | undefined, model: string | undefined): Sensor | undefined {
-  const own = model ? driveTemp(s, model) : undefined;
+export function mainDriveTemp(s: Snapshot | null | undefined, model: string | undefined, number?: number): Sensor | undefined {
+  const own = model ? driveTemp(s, model, number) : undefined;
   if (own) return own;
   const first = s?.sensors.find((x) => x.hw === "storage" && x.type === "temperature" && x.value != null);
-  return first && driveTemp(s, first.hwName);
+  return first && driveTemp(s, first.hwName, diskNumber(first));
 }
 
 /** The graphics card's temperature. With `chip` (cardChip), that chip's own; nothing when it has none, never another chip's. */

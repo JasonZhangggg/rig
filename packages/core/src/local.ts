@@ -263,7 +263,7 @@ export class LocalClient implements RigClient {
   /** The graphics card's name, so every graphics reading and each app's graphics share is the card's own. */
   private get chip() { return this.inv ? cardChip(this.inv) : undefined; }
   /** The shown drive's model, so history follows the drive its page shows (mainDrive). */
-  private get drive() { return this.inv ? mainDrive(this.inv)?.model : undefined; }
+  private get drive() { return this.inv ? mainDrive(this.inv) : undefined; }
 
   /** This PC's id, from the helper's inventory (a hash of Windows' machine id). */
   get id() { return this.inv?.machine.id ?? "this-pc"; }
@@ -388,7 +388,7 @@ export class LocalClient implements RigClient {
   }
 
   private async record(now: number) {
-    const w = this.window ??= new HistoryWindow(now, this.chip, this.drive);
+    const w = this.window ??= new HistoryWindow(now, this.chip, this.drive?.model, this.drive?.number);
     if (this.snap) w.add(this.snap);
     // On battery, what kept the processor busy, so the battery page can say what drained it. One read every couple of minutes.
     if (w.onBattery && this.link.processes && now - this.appsAt >= APPS_EVERY_MS) {
