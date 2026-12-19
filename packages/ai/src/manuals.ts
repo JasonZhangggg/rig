@@ -2,7 +2,7 @@
 
 import type Anthropic from "@anthropic-ai/sdk";
 import { loadSdk, sdkError } from "./sdk";
-import { addressProblem, makerDomains, manualKinds, type ManualTarget } from "@rig/core";
+import { addressProblem, boardManualHint, makerDomains, manualKinds, type ManualTarget } from "@rig/core";
 import { MODEL, type Streamer } from "./chat";
 
 /** One page of a read manual that matched a search, best first. */
@@ -85,7 +85,8 @@ export function manualQuestion(t: ManualTarget): string {
   const code = t.code && t.code.toUpperCase() !== t.model.toUpperCase()
     ? `\nThe maker's code for this model: ${t.code}. Its manuals and their file names use it, so search for it too.`
     : t.code ? `\nThat's the maker's code for the model, not its name on the box. Find which model has it, then its manual.` : "";
-  return `Part: ${label}\nMaker: ${t.maker}\nModel: ${t.model}${code}\n${domains ? `The maker's site: ${domains.join(" or ")} (subdomains count)` : "Use the maker's own site."}`;
+  const hint = boardManualHint(t.maker, t.kind);
+  return `Part: ${label}\nMaker: ${t.maker}\nModel: ${t.model}${code}\n${domains ? `The maker's site: ${domains.join(" or ")} (subdomains count)` : "Use the maker's own site."}${hint ? `\n${hint}` : ""}`;
 }
 
 /**

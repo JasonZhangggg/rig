@@ -6,10 +6,10 @@ import { sql, type Selectable } from "kysely";
 import {
   changeOf, cleanEvents, isActive, makeExport, newRecording, toInfo, toRequest, withPartEdits,
   type Change, type DataExport, type GameRequirements, type StoredChange, type Game, type HistoryPoint, type Identity, type Inventory, type MachineSync, type Manual, type ManualDiagram,
-  type ManualKind, type ManualPage, type PC, type PCEvent, type Recording, type RecordingInfo, type RecordingRequest, type SystemFacts,
+  type ManualKind, type ManualPage, type PC, type SavedFile, type PCEvent, type Recording, type RecordingInfo, type RecordingRequest, type SystemFacts,
 } from "@rig/core";
 import type { PageMatch } from "@rig/ai";
-import type { Found } from "./manuals";
+import type { Found, SavedIndexCopies } from "./manuals";
 import type { DB, RigTables } from "./sql";
 
 const HISTORY_DAYS = 30;
@@ -335,11 +335,21 @@ export class Store {
       .onConflict((oc) => oc.column("key").doUpdateSet(values)).execute();
   }
 
-  /** What the finder last found for a part ("kind|maker|model"), shared by every account. */
-  async manualSource(key: string): Promise<{ found: Found } | { missedAt: Date } | null> {
+  /**
+   * What the finder last found for a part ("kind|maker|model"), shared by every account: the manual, or when it last
+   * found nothing and when Rig last looked on the maker's download hosts (null when it hasn't).
+   */
+  async manualSource(key: string): Promise<{ found: Found } | { missedAt: Date | null; probedAt: Date | null } | null> {
     const r = await this.db.selectFrom("manual_sources").selectAll().where("key", "=", key).executeTakeFirst();
     if (r?.url) return { found: { url: r.url, title: r.title ?? "", host: r.host ?? new URL(r.url).hostname, ...(r.bytes != null ? { bytes: r.bytes } : {}) } };
-    return r?.missed_at ? { missedAt: new Date(r.missed_at) } : null;
+    if (!r || (!r.missed_at && !r.probed_at)) return null;
+    return { missedAt: r.missed_at ? new Date(r.missed_at) : null, probedAt: r.probed_at ? new Date(r.probed_at) : null };
+  }
+
+  /** Remembers that Rig looked on the maker's download hosts and found nothing, without counting it as the AI's miss. */
+  async markManualProbed(key: string, now = new Date()): Promise<void> {
+    await this.db.insertInto("manual_sources").values({ key, probed_at: now })
+      .onConflict((oc) => oc.column("key").doUpdateSet({ probed_at: now })).execute();
   }
 
   /** Remembers what the finder found, or that it found nothing (null). */
@@ -354,6 +364,29 @@ export class Store {
   /** Forgets a found address that turned out to be gone, so the next lookup searches again. */
   async forgetManualSource(key: string, url: string): Promise<void> {
     await this.db.deleteFrom("manual_sources").where("key", "=", key).where("url", "=", url).execute();
+  }
+
+  /** Rig's copy of one answer of the Archive's index (see probeSavedManual), shared by every account. */
+  async savedIndex(query: string): Promise<{ files: SavedFile[]; at: Date } | null> {
+    const r = await this.db.selectFrom("saved_index").select(["files", "fetched_at"]).where("query", "=", query).executeTakeFirst();
+    return r ? { files: r.files as SavedFile[], at: new Date(r.fetched_at) } : null;
+  }
+
+  async saveSavedIndex(query: string, files: SavedFile[], at: Date): Promise<void> {
+    const values = { files: JSON.stringify(files), fetched_at: at };
+    await this.db.insertInto("saved_index").values({ query, ...values })
+      .onConflict((oc) => oc.column("query").doUpdateSet(values)).execute();
+  }
+
+  /** When each kept answer was read. */
+  async savedIndexAges(): Promise<Map<string, Date>> {
+    const rows = await this.db.selectFrom("saved_index").select(["query", "fetched_at"]).execute();
+    return new Map(rows.map((r) => [r.query, new Date(r.fetched_at)]));
+  }
+
+  /** The kept answers as probeSavedManual and the hourly job use them. */
+  savedIndexCopies(): SavedIndexCopies {
+    return { get: (q) => this.savedIndex(q), put: (q, f, at) => this.saveSavedIndex(q, f, at), ages: () => this.savedIndexAges() };
   }
 
   /** A board model's shared layout record: done, being read, or failed. */

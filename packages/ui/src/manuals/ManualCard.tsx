@@ -1,10 +1,10 @@
 import { useRef, useState, type ReactNode } from "react";
-import type { DiagramKind, Manual, PartTarget } from "@rig/core";
+import { makerDomains, supportPage, type DiagramKind, type Manual, type PartTarget } from "@rig/core";
 import { useActions } from "../state";
 import { AiNeeded, useAiBlock } from "../ai/AiNeeded";
 import { MoreMenu } from "../components/MoreMenu";
 import { openManual } from "./viewerState";
-import { ManualSections, OpenManualIcon } from "./ManualOutline";
+import { ManualSections, OpenManualIcon, OpensOutside } from "./ManualOutline";
 import type { ManualStore } from "./useManuals";
 import { busy, jobText, modelName, pagesText, partName, type Row } from "./words";
 
@@ -52,7 +52,7 @@ export function ModelForm({ target, intro, cta = "Find manual", onFind, onCancel
  * the manual opens from its name or the icon beside it, and its sections fold open in groups.
  */
 export function ManualCard({ row, store, compact, prefer, outline }: { row: Row; store: ManualStore; compact?: boolean; prefer?: DiagramKind[]; outline?: boolean }) {
-  const { client } = useActions();
+  const { client, host } = useActions();
   const { target, manual: m, job } = row;
   const block = useAiBlock();
   const [form, setForm] = useState<null | "exact" | "again">(null);
@@ -63,6 +63,24 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
   const fileElsewhere = m?.source === "added" && !onDevice.includes(m.id);
   const maker = target.maker || "the maker";
   const [pickReplacement, replaceInput] = usePdfPicker((f) => add(f, m?.id));
+  // The maker's site in Rig's own window: the person finds the manual there, and the PDF they open comes back here.
+  const [site, setSite] = useState<"closed" | "open" | string>("closed");
+  const closeSite = useRef<(() => void) | null>(null);
+  const openSite = async (href: string, domains: string[]) => {
+    try {
+      closeSite.current = await host!.makerSite!.open(href, domains, `${maker}: ${modelName(target)}`, (url) => {
+        void store.addLink(target, url).then((why) => {
+          if (why) return;
+          closeSite.current?.();
+          closeSite.current = null;
+          setSite("closed");
+        });
+      });
+      setSite("open");
+    } catch (e) {
+      setSite(e instanceof Error && e.message ? e.message : `Rig couldn't open ${maker}'s site.`);
+    }
+  };
   let menu: ReactNode = null;
   let openable: Manual | null = null;
 
@@ -94,15 +112,27 @@ export function ManualCard({ row, store, compact, prefer, outline }: { row: Row;
       </div>
     );
   } else if (job?.step === "notfound" || job?.step === "error") {
+    // Where the person can get it themselves: the model's page on the maker's own site. In the desktop app it opens
+    // in Rig's own window, and the PDF they open there comes straight back; elsewhere, in their browser.
+    const page = job.step === "notfound" || !job.ai ? supportPage(target) : null;
+    const domains = makerDomains(target.maker);
+    const inRig = page && domains && host?.makerSite ? { href: page.href, domains } : null;
+    const support = job.step === "notfound" && !inRig ? page : null;
     if (job.step === "notfound") {
       line = `Rig couldn't find this manual on ${maker}'s site.`;
       // Some makers' sites turn automatic readers away, older models above all. The person's browser still gets in.
-      aside = <p className="mn-note">Some makers' sites block automatic lookups. You can download it from {maker}'s support page for this model and add it here.</p>;
+      aside = <p className="mn-note">{inRig
+        ? `Some makers' sites block automatic lookups. Find it on ${maker}'s page for this model, and Rig keeps the PDF you open there.`
+        : `Some makers' sites block automatic lookups. You can download it from ${maker}'s support page for this model and add it here.`}</p>;
     }
     else if (job.ai && block) aside = <AiNeeded block={block} what="find this manual" ask={`Use Rig to find the manual for my ${target.maker} ${target.model}.`} />;
     else aside = <p className="callout warn">{job.message}</p>;
+    if (inRig && site === "open") aside = <>{job.step === "error" && aside}<p className="mn-note" role="status">{maker}'s site is open in a window beside Rig. Open the manual's PDF there, and Rig adds it here.</p></>;
+    else if (inRig && site !== "closed") aside = <>{aside}<p className="callout warn">{site}</p></>;
     actions = (
       <>
+        {inRig && <button type="button" className="btn ghost sm" onClick={() => void openSite(inRig.href, inRig.domains)}>Find it on {maker}'s site</button>}
+        {support && <a className="btn ghost sm" href={support.href} target="_blank" rel="noreferrer">{support.label}<OpensOutside /></a>}
         {/* When Rig's AI needs setting up first, that's the one filled button; the PDF is the other way. */}
         <PickPdf className={compact && !(job.step === "error" && job.ai && block) ? "btn primary sm" : "btn ghost sm"} onPick={(f) => add(f, m?.id)}>Add a PDF you have</PickPdf>
         {job.step === "error" && job.ai ? null : job.step === "notfound" || !m ? <button type="button" className="btn ghost sm" onClick={() => setForm("again")}>Search again with a different model name</button>

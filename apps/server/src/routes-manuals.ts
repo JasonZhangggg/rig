@@ -2,16 +2,16 @@
 // needs an account, and the PC must be on it, like recordings.
 
 import {
-  MANUAL_MAX_BYTES, boardKey, readingProblem,
-  type AddManualRequest, type BoardLayoutReply, type FindManualReply, type FindManualRequest, type LayoutReading, type Manual, type ManualHit,
+  MANUAL_CHECK_RESERVE, MANUAL_MAX_BYTES, savedIndexQueries, boardKey, hasDownloadSite, makerId, readingProblem,
+  type AddManualRequest, type BoardLayoutReply, type FindManualReply, type FindManualRequest, type LayoutReading, type Manual, type ManualHit, type ManualTarget,
   type SaveLayoutRequest,
 } from "@rig/core";
 import { parseReading } from "@rig/ai";
 import type { AppHono, C } from "./app";
 import type { BoardLayoutRow, MachineParts } from "./db";
 import {
-  MISS_DAYS, checkManualAddress, checkPages, checkTarget, openPdf, pdfStream, sourceKey, trimSnippet,
-  type Fetch, type Found,
+  MISS_DAYS, budgeted, checkManualAddress, checkPages, checkTarget, openPdf, pdfStream, probeAsusManual, probeBudget, probeMakerManual, probeMsiList, MSI_LIST_SHARE, probeSavedManual, SAVED_INDEX_RESERVE, sourceKey,
+  trimSnippet, type Budgeted, type Fetch, type Found, type SavedIndexCopies,
 } from "./manuals";
 
 /** A layout read that started this long ago and never finished is tried again. */
@@ -39,6 +39,31 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
   const { validId } = d;
   const base = "/api/machines/:id/manuals";
   const noManual = (c: C) => c.json({ message: "That manual isn't on this PC." }, 404);
+  /** Whether Rig can look for this part's manual on its maker's own hosts: MSI, Gigabyte, ASRock and ASUS boards. */
+  const probeable = (t: ManualTarget) => t.kind === "motherboard" && (hasDownloadSite(t.maker) || makerId(t.maker) === "asus");
+  /**
+   * A board's manual from its maker's own hosts, by the maker's file names or, for ASUS, its list of the model's
+   * manuals, checked like an address the AI found. For MSI and Gigabyte, when no name Rig works out is there, the
+   * Internet Archive's index of the maker's folder gives the real name, on the maker's host or as the Archive's copy;
+   * Rig reads its own recent copy of that index (the saved_index table) so a search doesn't wait on the Archive.
+   * It asks with what's left of the search's budget, keeping one request for opening what it found and a few for the index.
+   */
+  const fromMakerHosts = async (t: ManualTarget, net: Budgeted, copies: SavedIndexCopies): Promise<Found | null> => {
+    const max = net.left() - MANUAL_CHECK_RESERVE;
+    if (max <= 0) return null;
+    // ASUS and MSI publish a list of each board's manuals. Then the file Rig's kept copy of the Archive's index names,
+    // when the maker's host still has it (one or two requests), the names Rig works out (up to dozens), and last the
+    // Archive's index read now, or the Archive's copy of the file.
+    const now = () => d.now().getTime();
+    const url = makerId(t.maker) === "asus" ? await probeAsusManual(net.fetch, t, { max })
+      : (await probeMsiList(net.fetch, t, { max: Math.min(max, MSI_LIST_SHARE) }))
+        ?? (await probeSavedManual(net.fetch, t, { max: Math.min(net.left() - MANUAL_CHECK_RESERVE, 2), copies, now, keptOnly: true }))
+        ?? (await probeMakerManual(net.fetch, t, { max: savedIndexQueries(t.maker, t.model, t.code).length ? net.left() - MANUAL_CHECK_RESERVE - SAVED_INDEX_RESERVE : net.left() - MANUAL_CHECK_RESERVE }))
+        ?? (await probeSavedManual(net.fetch, t, { max: net.left() - MANUAL_CHECK_RESERVE, copies, now }));
+    if (!url) return null;
+    const opened = await checkManualAddress(net.fetch, t.maker, url);
+    return typeof opened === "string" ? null : { ...opened, title: "" };
+  };
   const manualOf = async (c: C, m: { id: string }) => {
     const mid = c.req.param("mid")!;
     return validId(mid) ? c.get("store").manual(c.get("user").id, m.id, mid) : null;
@@ -74,33 +99,58 @@ export function manualRoutes(app: AppHono, d: ManualDeps) {
     const store = c.get("store");
     const user = c.get("user");
     const key = sourceKey(t);
+    // Every request this search sends to makers' sites, within the budget: a Worker may send only so many per request.
+    const net = budgeted(d.fetch, probeBudget(c.env.MANUAL_PROBE_BUDGET));
     const given = body.given === true;
     const cached = given ? null : await store.manualSource(key);
+    const fresh = (at: Date | null | undefined) => !!at && d.now().getTime() - at.getTime() < MISS_DAYS * 864e5;
+    const missed = cached && "missedAt" in cached ? cached : null;
+    // The maker's download hosts are asked once a week per board, before the AI or after it, whichever comes first.
+    // A miss cached before Rig asked them doesn't stop it asking.
+    let probed = fresh(missed?.probedAt);
+    const probe = async (): Promise<Found | null> => {
+      if (!probeable(t) || probed) return null;
+      probed = true;
+      const guessed = await fromMakerHosts(t, net, store.savedIndexCopies());
+      if (!guessed) await store.markManualProbed(key, d.now());
+      return guessed;
+    };
     let found: Found | null;
     if (given) {
       // An address the person pasted: checked like a found one, kept for this PC, not shared with every account.
       const f = body.found as { url?: unknown; title?: unknown } | null | undefined;
       if (!f || typeof f !== "object" || typeof f.url !== "string" || f.url.length > 2000) return c.json({ message: "Paste the address of the manual's PDF." }, 400);
-      const opened = await checkManualAddress(d.fetch, t.maker, f.url.trim());
+      const opened = await checkManualAddress(net.fetch, t.maker, f.url.trim());
       if (typeof opened === "string") return c.json<FindManualReply>({ manual: null, problem: opened });
       found = { ...opened, title: typeof f.title === "string" ? f.title.replace(/\s+/g, " ").trim().slice(0, 200) : "" };
     } else if (cached && "found" in cached) found = cached.found;
     else if (body.found === undefined) {
-      if (cached && d.now().getTime() - cached.missedAt.getTime() < MISS_DAYS * 864e5) return c.json<FindManualReply>({ manual: null });
-      return c.json<FindManualReply>({ manual: null, lookup: true });
+      // The maker's own hosts first (MSI's, Gigabyte's, ASRock's and ASUS's): quick, and they need no AI on the device.
+      const guessed = await probe();
+      if (guessed) {
+        await store.saveManualSource(key, guessed, d.now());
+        found = guessed;
+      } else if (fresh(missed?.missedAt)) return c.json<FindManualReply>({ manual: null });
+      else return c.json<FindManualReply>({ manual: null, lookup: true });
     } else if (body.found === null) {
-      await store.saveManualSource(key, null, d.now());
-      return c.json<FindManualReply>({ manual: null });
+      // The AI found nothing. The maker's download hosts may still have it, if they weren't asked already.
+      const guessed = await probe();
+      await store.saveManualSource(key, guessed, d.now());
+      if (!guessed) return c.json<FindManualReply>({ manual: null });
+      found = guessed;
     } else {
       const f = body.found as { url?: unknown; title?: unknown };
       if (!f || typeof f !== "object" || typeof f.url !== "string" || f.url.length > 2000 || (f.title !== undefined && typeof f.title !== "string")) {
         return c.json({ message: "found must be the manual's address and title." }, 400);
       }
-      const opened = await checkManualAddress(d.fetch, t.maker, f.url);
+      const opened = await checkManualAddress(net.fetch, t.maker, f.url);
       // The device's AI picked a wrong address. That isn't a miss for everyone: the next device may find the right one.
       // The reason goes back, so the screen can say what went wrong rather than that there's no manual.
-      if (typeof opened === "string") return c.json<FindManualReply>({ manual: null, problem: opened });
-      found = { ...opened, title: (f.title ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
+      if (typeof opened === "string") {
+        const guessed = await probe();
+        if (!guessed) return c.json<FindManualReply>({ manual: null, problem: opened });
+        found = guessed;
+      } else found = { ...opened, title: (f.title ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
       await store.saveManualSource(key, found, d.now());
     }
     const manual = await store.putManual(user.id, m.id, {

@@ -4,7 +4,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ManualPage } from "@rig/core";
-import { createDemoAi, DemoClient, renderSampleManual, sampleLaptopGuide } from "@rig/core/demo";
+import { createDemoAi, DemoClient, renderSampleManual, sampleLaptopGuide, samplePartGuide } from "@rig/core/demo";
 
 const read = vi.hoisted(() => ({ pages: [] as ManualPage[], widths: [] as number[] }));
 
@@ -251,6 +251,73 @@ describe("Manuals", () => {
     const found = await card(/^Case:/);
     expect(await found.findByText(/Rig couldn't find this manual on Fractal Design's site\./)).toBeTruthy();
     expect(found.getByText(/download it from Fractal Design's support page for this model and add it here/)).toBeTruthy();
+    // Rig has no support page for this maker, so it offers none.
+    expect(found.queryByRole("link", { name: /support page/ })).toBeNull();
+  });
+
+  it("opens the maker's support page for the model in the browser when Rig can't find the manual", async () => {
+    await partTab("Case");
+    fireEvent.change(await screen.findByLabelText("Maker"), { target: { value: "Gigabyte" } });
+    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "C301 GLASS" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find manual" }));
+    const found = await card(/^Case:/);
+    const link = await found.findByRole("link", { name: "Open Gigabyte's support page (opens in your browser)" });
+    expect(link.getAttribute("href")).toBe("https://www.gigabyte.com/Search?kw=C301%20GLASS");
+    // A link that leaves Rig opens in the person's own browser, like the maker's download links.
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noreferrer");
+    // Once it's downloaded, the PDF goes in right beside it.
+    expect(found.getByRole("button", { name: "Add a PDF you have" })).toBeTruthy();
+  });
+
+  it("finds a manual on the maker's site in Rig's own window, and keeps the PDF the person opens there", async () => {
+    const opened: { href: string; domains: string[]; title: string; onPdf: (url: string) => void }[] = [];
+    let closed = 0;
+    const makerSite = { open: async (href: string, domains: string[], title: string, onPdf: (url: string) => void) => { opened.push({ href, domains, title, onPdf }); return () => { closed++; }; } };
+    read.pages = renderSampleManual(samplePartGuide("Gigabyte", "C301 GLASS")).pages;
+    render(<RigApp client={demo()} host={{ makerSite }} />);
+    await screen.findByText(/Things to look at/i);
+    await open("pc");
+    fireEvent.click(await screen.findByRole("button", { name: /^Case/ }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Manual" }));
+    fireEvent.change(await screen.findByLabelText("Maker"), { target: { value: "Gigabyte" } });
+    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "C301 GLASS" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find manual" }));
+    const found = await card(/^Case:/);
+    expect(await found.findByText(/Find it on Gigabyte's page for this model, and Rig keeps the PDF you open there\./)).toBeTruthy();
+    // In the desktop app the maker's page opens inside Rig, not in the browser.
+    expect(found.queryByRole("link", { name: /support page/ })).toBeNull();
+    fireEvent.click(found.getByRole("button", { name: "Find it on Gigabyte's site" }));
+    expect(await found.findByText(/Gigabyte's site is open in a window beside Rig\. Open the manual's PDF there, and Rig adds it here\./)).toBeTruthy();
+    expect(opened).toHaveLength(1);
+    expect(opened[0].href).toBe("https://www.gigabyte.com/Search?kw=C301%20GLASS");
+    expect(opened[0].domains).toContain("gigabyte.com");
+    // The person opens the manual on Gigabyte's page: Rig fetches it like a pasted link, and the window closes.
+    await act(async () => { opened[0].onPdf("https://download.gigabyte.com/FileList/Manual/case_manual_c301_e.pdf"); });
+    expect(await found.findByText(/pages?, from download\.gigabyte\.com$/, {}, { timeout: 3000 })).toBeTruthy();
+    await waitFor(() => expect(closed).toBe(1));
+  });
+
+  it("says why when a PDF picked on the maker's site isn't the maker's, and keeps the window open", async () => {
+    const opened: ((url: string) => void)[] = [];
+    let closed = 0;
+    const makerSite = { open: async (_h: string, _d: string[], _t: string, onPdf: (url: string) => void) => { opened.push(onPdf); return () => { closed++; }; } };
+    render(<RigApp client={demo()} host={{ makerSite }} />);
+    await screen.findByText(/Things to look at/i);
+    await open("pc");
+    fireEvent.click(await screen.findByRole("button", { name: /^Case/ }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Manual" }));
+    fireEvent.change(await screen.findByLabelText("Maker"), { target: { value: "Gigabyte" } });
+    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "C301 GLASS" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find manual" }));
+    const found = await card(/^Case:/);
+    fireEvent.click(await found.findByRole("button", { name: "Find it on Gigabyte's site" }));
+    await found.findByText(/Gigabyte's site is open in a window beside Rig/);
+    await act(async () => { opened[0]("https://example.com/case.pdf"); });
+    expect(await found.findByText(/Gigabyte's site is open in a window beside Rig/)).toBeTruthy();
+    expect(found.getByRole("button", { name: "Find it on Gigabyte's site" })).toBeTruthy();
+    expect(closed).toBe(0);
+    expect(await found.findByText(/example\.com isn't Gigabyte's own site/)).toBeTruthy();
   });
 
   it("adds a manual for something that isn't a part, like the monitor, on the Manuals tab", async () => {

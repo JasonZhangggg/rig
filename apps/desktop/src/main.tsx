@@ -4,7 +4,7 @@ import { createRigAi } from "@rig/ai";
 import { CloudClient, LocalClient, MemoryStore, type AiData, type HelperLink } from "@rig/core";
 import { SimulatedLink, createDemoAi, fixtures } from "@rig/core/demo";
 import { applyStoredAppearance, RigApp, Splash } from "@rig/ui";
-import { approveStep, inTauri, openLogs, tauriAi, tauriAutostart, tauriLink, tauriRecorder, tauriStore, tauriToken } from "./tauri";
+import { approveStep, inTauri, openLogs, tauriAi, tauriAutostart, tauriLink, tauriMakerSite, tauriRecorder, tauriStore, tauriToken } from "./tauri";
 import { notifyAlerts, notifyRecording } from "./notify";
 import { quietWhenHidden } from "./quiet";
 import { tauriUpdates, watchForUpdates } from "./update";
@@ -47,7 +47,7 @@ function start() {
     // The background recorder only exists with the Windows helper, not with the pretend PC.
     const recorder = inTauri && link === tauriLink ? tauriRecorder : null;
     const client = new LocalClient(link, inTauri ? tauriStore : new MemoryStore(), cloud, inTauri ? { notify: notifyRecording, recorder, log, ai: ai.ai, ...(link === tauriLink ? { approveStep } : {}) } : { log, ai: ai.ai });
-    root.render(<RigApp client={client} host={inTauri ? { autostart: tauriAutostart, server: api, openLogs, updates: tauriUpdates, thisPC: () => client.id, closing: closeGuard(), ai, ...(recorder ? { recorder } : {}) } : { ai }} />);
+    root.render(<RigApp client={client} host={inTauri ? { autostart: tauriAutostart, server: api, openLogs, updates: tauriUpdates, thisPC: () => client.id, closing: closeGuard(), ai, makerSite: tauriMakerSite, ...(recorder ? { recorder } : {}) } : { ai }} />);
     if (inTauri) { quietWhenHidden(client); client.start().then(() => notifyAlerts(client), () => {}); }
   }).catch((e: unknown) => {
     // Trying again starts the helper afresh, with the Windows prompt again, so there's no need to quit Rig first.

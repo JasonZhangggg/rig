@@ -37,8 +37,9 @@ export interface RigTables {
   game_requirements: { key: string; data: ColumnType<unknown, string | null, string | null>; read_at: Time | null; missed_at: Time | null };
   manual_sources: {
     key: string; url: string | null; title: string | null; host: string | null; bytes: number | null;
-    found_at: Time | null; missed_at: Time | null;
+    found_at: Time | null; missed_at: Time | null; probed_at: Time | null;
   };
+  saved_index: { query: string; files: ColumnType<unknown, string, string>; fetched_at: Time };
   manuals: {
     id: string; user_id: string; machine_id: string; part: string; kind: string; maker: string; model: string; title: string;
     url: string | null; host: string | null; source: string; page_count: number | null; indexed: Generated<boolean>;

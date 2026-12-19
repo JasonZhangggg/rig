@@ -35,9 +35,17 @@ localConnectionString = "postgres://rig:rig@localhost:5432/rig"
 binding = "UPDATES"
 bucket_name = "rig-updates"
 
+# The hourly job (src/scheduled.ts): keeps Rig's copy of the Internet Archive's index of MSI's and Gigabyte's
+# manual folders recent, a few answers per run, so a manual search doesn't wait on the Archive.
+[triggers]
+crons = ["17 * * * *"]
+
 [vars]
 # The address people open. Change this to the real one before deploying.
 WEB_ORIGIN = "http://localhost:8787"
+# The most requests one manual search sends to makers' sites, everything counted. Unset, it's 45: the Workers
+# free plan allows 50 outbound requests per request. On a paid plan, raise it for more guesses per board.
+# MANUAL_PROBE_BUDGET = "45"
 
 # Secrets, set with `wrangler secret put NAME` (or in .dev.vars for local runs):
 #   BETTER_AUTH_SECRET   required, a long random string

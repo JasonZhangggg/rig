@@ -15,7 +15,7 @@ import { authOptions, desktopOrigins, makeAuth, type Auth } from "./auth";
 import { present, Store, type MachinePart } from "./db";
 import type { Env } from "./env";
 import { bestBuyFeed, type RetailFeed } from "./retail";
-import type { Fetch } from "./manuals";
+import { withAgent, type Fetch } from "./manuals";
 import { connect, type Connection } from "./sql";
 
 type User = { id: string; name: string; email: string };
@@ -231,7 +231,7 @@ export function createApp(deps: AppDeps = {}) {
     return ok ? c.body(null, 204) : c.json({ message: "That recording isn't on this PC." }, 404);
   });
 
-  const fetchFn = deps.fetch ?? ((input, init) => fetch(input, init));
+  const fetchFn = withAgent(deps.fetch ?? ((input, init) => fetch(input, init)));
   manualRoutes(app, { validId, machine, notFound, now, fetch: fetchFn });
   gameRequirementsRoute(app, { now, fetch: fetchFn });
 
