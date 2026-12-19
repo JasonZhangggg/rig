@@ -525,31 +525,88 @@ function wallStrip(outline: THREE.Vector2[], z0: number, z1: number) {
 }
 
 /**
- * A square fan frame as one shape, `thick` deep and centered on z = 0: a chamfered lip at the front and the back, a
- * waist set in between them all round, a flared opening for the blades and the four screw holes through the corners.
+ * How a fan frame's faces are toned, as vertex colors times the plastic's own color: a moulded frame shows a clear step
+ * between its flat face and its sides, and its chamfers and the flared mouth round the blades catch the light as a soft
+ * satin line. Dark plastic takes too little light to show that by itself, so the step is painted into the shape; light
+ * plastic gets a gentler one, or its sides would go grey.
  */
-function fanFrameGeometry(fw: number, fh: number, R: number, thick: number, size: number) {
-  const lip = Math.max(0.016, thick * 0.25), b = size * 0.009, cr = size * 0.075, c = size * 0.058, inset = size * 0.022;
-  // A chamfer grows the outline by `b` halfway through, so the outline is drawn that much smaller, and the holes larger.
+const FRAME_TONES = {
+  dark: { face: 1, edge: 1.9, side: 0.95, waist: 0.5, duct: 0.55 },
+  light: { face: 1, edge: 1.04, side: 0.97, waist: 0.82, duct: 0.8 },
+};
+type FrameTones = (typeof FRAME_TONES)["dark"];
+/** Colors a shape's vertices by which way they face: flat faces (along Z; those nearer the middle than `inner` face in
+ *  between the lips), chamfers and flares, outside walls, inside walls. */
+function toneByFacing(g: THREE.BufferGeometry, t: FrameTones | number, inner = 0) {
+  const p = g.attributes.position, n = g.attributes.normal, col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    let v: number;
+    if (typeof t === "number") v = t;
+    else {
+      const nz = Math.abs(n.getZ(i)), out = n.getX(i) * p.getX(i) + n.getY(i) * p.getY(i);
+      // Between face and wall the tone eases through the edge's, so a rounded chamfer reads as one soft highlight. A face
+      // turned in between the lips sits in the duct's shade.
+      const wall = out > 0 ? t.side : t.duct;
+      v = nz > 0.97 ? (Math.abs(p.getZ(i)) < inner ? t.waist : t.face) : nz < 0.15 ? wall : t.edge + (nz > 0.6 ? (t.face - t.edge) * ((nz - 0.6) / 0.37) ** 2 : (wall - t.edge) * ((0.6 - nz) / 0.45) ** 2);
+    }
+    col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = v;
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
+/**
+ * A square fan frame as one shape, `thick` deep and centered on z = 0, moulded as a real one is: a lip at the front and
+ * the back, each with a rounded chamfer round its outside and round its opening (a small bell mouth into the duct), and
+ * between the lips the round duct itself, its wall close to the sides at their middle and falling away toward the
+ * corners, where a post round each screw hole ties the lips together. Seen from the side, as the fans under a radiator
+ * are, the duct's curve and the posts show between the lips, so it reads as a fan's frame and not as a block. Toned by
+ * FRAME_TONES.
+ */
+function fanFrameGeometry(fw: number, fh: number, R: number, thick: number, size: number, tones: FrameTones) {
+  const lip = Math.max(0.016, thick * 0.25), cr = size * 0.075, c = size * 0.058;
+  // A 120 mm frame's opening nearly meets its sides, so the chamfers are as broad as the strip of face between them allows.
+  const half = Math.min(fw, fh) / 2, b = Math.min(size * 0.017, lip * 0.3, (half - R + size * 0.005) / 2);
+  // A chamfer grows the outline by `b` halfway through, and shrinks a hole by as much: the opening is round R at the face
+  // (or as near as the side allows) and a chamfer's width narrower inside, still clear of the blade tips.
+  const open = Math.min(R + b, half - b - size * 0.003), ductR = open - b;
   const s = roundRect(fw - 2 * b, fh - 2 * b, cr - b);
-  s.holes.push(circle(R + b, 0, 0, 44));
+  s.holes.push(circle(open, 0, 0, 48));
   for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) s.holes.push(circle(size * 0.021 + b, sx * (fw / 2 - c), sy * (fh / 2 - c), 10));
-  const front = new THREE.ExtrudeGeometry(s, { depth: lip - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 1, curveSegments: 6 });
+  const front = new THREE.ExtrudeGeometry(s, { depth: lip - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 2, curveSegments: 6 });
   const back = front.clone();
   front.translate(0, 0, thick / 2 - lip + b);
   back.translate(0, 0, -thick / 2 + b);
-  // Between the lips only the walls show: the waist outside and the duct inside
-  // They reach into the lips past their chamfers, where the lips' holes are straight, so no seam opens at the joint.
+  // Between the lips only walls: the duct's inside and outside, and the posts. They reach into the lips past their
+  // chamfers, where the lips' holes are straight, so no seam opens at the joint.
   const z0 = -thick / 2 + lip - 1.5 * b, z1 = thick / 2 - lip + 1.5 * b;
-  const waist = wallStrip(roundRect(fw - 2 * inset, fh - 2 * inset, cr - inset).getPoints(6), z0, z1);
-  const duct = wallStrip(circle(R, 0, 0, 44).getPoints(), z0, z1);
+  const duct = wallStrip(circle(ductR, 0, 0, 48).getPoints(), z0, z1);
+  const shell = wallStrip(circle(Math.min(ductR + size * 0.012, half - b - size * 0.004), 0, 0, 48).getPoints().reverse(), z0 + b, z1 - b);
+  // Each post fills its corner out to the outline, so nothing shows through the frame past the duct.
+  const pi = c + size * 0.042, pw = pi - b - size * 0.008;
+  const posts = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sy]) =>
+    wallStrip(roundRect(pw, pw, size * 0.0375, sx * (fw / 2 - pi + pw / 2), sy * (fh / 2 - pi + pw / 2)).getPoints(3), z0 + b, z1 - b));
   // A narrow ledge inside the duct behind the blade tips, so the gap round the tips shows the fan's own dark inside
-  const ledge = new THREE.RingGeometry(R - size * 0.03, R + 0.001, 44, 1);
+  const ledge = new THREE.RingGeometry(R - size * 0.03, ductR + 0.001, 48, 1);
   ledge.translate(0, 0, -thick / 2 + lip);
-  const frame = joined([ledge, front, waist, duct, back]);
-  // No picture goes on it, and without texture coordinates it joins the motor and struts behind it in one shape.
-  frame.deleteAttribute("uv");
-  return frame;
+  const parts = [front, back, duct, ...posts].map((g) => { g.deleteAttribute("uv"); return toneByFacing(g, tones, thick / 2 - lip * 0.5); });
+  for (const g of [ledge, shell]) g.deleteAttribute("uv");
+  // No picture goes on it, and without texture coordinates it joins the motor and struts behind it in one shape. The
+  // duct's outside is set back between the lips, in their shade, a step darker than their sides.
+  return joined([toneByFacing(ledge, tones.duct), toneByFacing(shell, tones.waist), ...parts]);
+}
+
+/**
+ * The plastic a fan frame is moulded in: near-black is lifted to a dark charcoal, as a product shot shows a black frame,
+ * so its faces have something to catch the light with; satin, not matte. Its color comes from its shape (vertexColors).
+ */
+function frameMaterial(kit: Kit, color: string) {
+  const c = new THREE.Color(color), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, floor = 0.042;
+  if (lum < 1e-4) c.setRGB(floor, floor, floor);
+  else if (lum < floor) c.multiplyScalar(floor / lum);
+  const m = kit.M(c, { rough: 0.22, metal: 0.05 });
+  m.vertexColors = true;
+  return { m, light: lum > 0.3 };
 }
 
 /**
@@ -561,8 +618,9 @@ export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
   const R = size * 0.47, hubR = size * (look.frame ? 0.17 : 0.2);
   if (look.frame) {
     const fw = look.w ?? size, fh = look.h ?? size, ft = Math.max(0.012, thick * 0.13);
-    const frameMat = kit.M(look.frame, { rough: 0.45, metal: 0.05 });
-    const frame = new THREE.Mesh(kept(`fan-frame|${fw}|${fh}|${thick}|${size}`, () => fanFrameGeometry(fw, fh, R, thick, size)), frameMat);
+    const { m: frameMat, light } = frameMaterial(kit, look.frame);
+    const tones = FRAME_TONES[light ? "light" : "dark"];
+    const frame = new THREE.Mesh(kept(`fan-frame|${fw}|${fh}|${thick}|${size}|${light}`, () => fanFrameGeometry(fw, fh, R, thick, size, tones)), frameMat);
     frame.castShadow = true; frame.receiveShadow = true;
     g.add(frame);
     if (look.pads) {
@@ -582,7 +640,7 @@ export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
     }
     // Motor housing at the back, with a turned rim, and the swept struts that hold it to the frame
     const zb = -thick / 2, mh = ft * 1.6;
-    const backGeo = kept(`fan-back|${size}|${thick}|${hubR}|${ft}`, () => {
+    const backGeo = kept(`fan-back|${size}|${thick}|${hubR}|${ft}|${light}`, () => {
       const parts: THREE.BufferGeometry[] = [turned([[0, zb], [hubR * 1.02, zb], [hubR * 1.04, zb + mh * 0.6], [hubR * 0.98, zb + mh], [hubR * 0.4, zb + mh], [0, zb + mh]], 28)];
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * Math.PI * 2 + Math.PI / 4, len = R - hubR + size * 0.01;
@@ -592,7 +650,8 @@ export function makeFan(kit: Kit, size: number, thick: number, look: FanLook) {
         st.translate(Math.cos(a) * (hubR + len / 2 - size * 0.005), Math.sin(a) * (hubR + len / 2 - size * 0.005), zb + ft / 2);
         parts.push(st);
       }
-      return joined(parts);
+      // The motor and struts sit back in the duct, a little darker than the frame's face.
+      return toneByFacing(joined(parts), tones.duct * 1.3);
     });
     const back = new THREE.Mesh(backGeo, frameMat);
     back.castShadow = true; back.receiveShadow = true;
@@ -1625,17 +1684,19 @@ function withNormals(m: THREE.Material, tex: THREE.Texture, scale: number) {
 }
 
 /**
- * A radiator's fin field, one tile 10 mm square, repeated: a flat tube along the top of the tile, rounded at its edges and
- * lighter than the rest, and below it the folded fin, four folds across. Each fold's top edge is a thin bright line, its
- * face falls away into the dark gap beside it, as fins seen from above do. The lines are fine and the tile repeats evenly,
- * so far off the fins average into a dark even tone and only the tubes stay as bands, with no moire.
+ * A radiator's fin field, one tile 8 mm square (one tube's pitch), repeated: a flat tube along the top of the tile,
+ * rounded at its edges and lighter than the rest, and below it the folded fin, six folds across (about 1.3 mm apart, as a
+ * real radiator's fins are). Each fold's top edge is a thin bright line, its face falls away into the dark gap beside it,
+ * as fins seen from above do. The tile is painted at 32 pixels a millimetre and its smaller copies (mipmaps) average the
+ * folds out, so up close the fins show one by one, further off they settle into a dark even tone between the tubes, and
+ * nothing beats into moire; only the tubes stay as bands.
  */
-const RAD_TILE = 128, RAD_TUBE = 26, RAD_FOLD = 32;
+const RAD_TILE = 256, RAD_TUBE = 56, RAD_FOLDS = 6, RAD_PITCH = 0.08;
 function radFold(x: number, y: number) {
   if (y < RAD_TUBE) { const t = ((y + 0.5) / RAD_TUBE) * 2 - 1; return { tube: Math.sqrt(Math.max(0, 1 - t ** 8)) * (1 - 0.25 * t * t), crest: 0, face: 0 }; }
-  const p = ((x + 0.5) % RAD_FOLD) / RAD_FOLD, d = (p - 0.5) / 0.055;
+  const p = (((x + 0.5) * RAD_FOLDS) / RAD_TILE) % 1, d = (p - 0.5) / 0.06;
   // Shadow under each tube's edge, where the fin meets it
-  const shade = Math.min(1, (y - RAD_TUBE) / 4, (RAD_TILE - y) / 3);
+  const shade = Math.min(1, (y - RAD_TUBE) / 9, (RAD_TILE - y) / 7);
   return { tube: 0, crest: Math.exp(-d * d) * shade, face: (p < 0.5 ? (p / 0.5) ** 2 : 0) * shade };
 }
 const radColor = () => pixelTex("rad-fins-color", RAD_TILE, RAD_TILE, (x, y) => {
@@ -1643,7 +1704,7 @@ const radColor = () => pixelTex("rad-fins-color", RAD_TILE, RAD_TILE, (x, y) => 
   if (f.tube) return 26 + 52 * f.tube;
   return 8 + 34 * f.face + 118 * f.crest;
 });
-const radNormal = () => normalTex("rad-fins", RAD_TILE, RAD_TILE, (x, y) => { const f = radFold(x, y); return f.tube ? 0.5 + 0.5 * f.tube : 0.25 * f.face + 0.35 * f.crest; }, 3);
+const radNormal = () => normalTex("rad-fins", RAD_TILE, RAD_TILE, (x, y) => { const f = radFold(x, y); return f.tube ? 0.5 + 0.5 * f.tube : 0.25 * f.face + 0.35 * f.crest; }, 5);
 const repeated = (t: THREE.Texture, repeat: [number, number]) => {
   const r = t.clone();
   r.wrapS = r.wrapT = THREE.RepeatWrapping;
@@ -1661,25 +1722,39 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
   const g = new THREE.Group();
   const { n, fan, len, wid, th } = radiatorSize(c);
   const arctic = c.look === "lf3";
+  // The core and its rails stop short of the end tanks' tops, so each tank stands proud of them as a block of its own.
+  const top = th - 0.028;
   // The core: tubes and folded fins, painted rather than built, between the side rails
   const coreLen = len - 0.4;
-  const rep: [number, number] = [Math.round(coreLen / 0.1), Math.round(wid / 0.1)];
+  const rep: [number, number] = [Math.round(coreLen / RAD_PITCH), Math.round(wid / RAD_PITCH)];
   const core = withNormals(kit.M("#ffffff", { map: repeated(radColor(), rep), rough: 0.55, metal: 0.4 }), repeated(radNormal(), rep), 0.8);
-  g.add(span(-coreLen / 2, coreLen / 2, 0.004, th - 0.004, -wid / 2, wid / 2, core, 0));
-  // Side rails: a wall down each long side with a flange over the core, top and bottom, drilled for the fan screws
-  const frame = kit.M(c.color, { rough: 0.5, metal: 0.25 });
-  const rail = kit.M(c.color, { rough: 0.45, metal: 0.3 });
-  const fl = 0.115, ft = 0.012;
+  g.add(span(-coreLen / 2, coreLen / 2, 0.004, top - 0.004, -wid / 2, wid / 2, core, 0));
+  // Side rails, in painted steel a shade lighter than the tanks and satin, so their edges catch the light: a wall down
+  // each long side pressed with a channel along its middle, and a flange over the core, top and bottom, drilled for the
+  // fan screws.
+  const base = new THREE.Color(c.color);
+  const rail = kit.M(base.clone().lerp(new THREE.Color("#9da1a8"), 0.32), { rough: 0.3, metal: 0.5 });
+  const channel = kit.M(base.clone().multiplyScalar(0.7), { rough: 0.55, metal: 0.3 });
+  const fl = 0.115, ft = 0.012, ch0 = top * 0.34, ch1 = top * 0.66;
   for (const s of [-1, 1]) {
-    g.add(cbox(coreLen, th, ft, 0.003, rail, 0, th / 2, s * (wid / 2 + ft / 2)));
-    for (const y of [ft / 2, th - ft / 2]) g.add(cbox(coreLen, ft, fl, 0.003, rail, 0, y, s * (wid / 2 + ft - fl / 2)));
+    const zo = s * (wid / 2 + ft / 2);
+    g.add(cbox(coreLen, ch0, ft, 0.0045, rail, 0, ch0 / 2, zo));
+    g.add(cbox(coreLen, top - ch1, ft, 0.0045, rail, 0, (top + ch1) / 2, zo));
+    g.add(span(-coreLen / 2, coreLen / 2, ch0 - 0.004, ch1 + 0.004, s * wid / 2, s * (wid / 2 + ft * 0.4), channel, 0));
+    for (const y of [ft / 2, top - ft / 2]) g.add(cbox(coreLen, ft, fl, 0.003, rail, 0, y, s * (wid / 2 + ft - fl / 2)));
+  }
+  if (arctic) {
+    // The model's name pressed into the channel on the side that faces out of the case
+    const label = decal(kit, "LIQUID FREEZER III", (ch1 - ch0) * 0.42, { color: "#a4a8ae", weight: 700, spacing: 0.22 });
+    label.position.set(coreLen * 0.18, (ch0 + ch1) / 2, wid / 2 + ft * 0.4 + 0.001);
+    g.add(label);
   }
   const hs = fan > 1.3 ? 1.25 : 1.05;
   const holeAt: THREE.Vector3[] = [], holeRot: THREE.Euler[] = [];
   for (let i = 0; i < n; i++) {
     const cx = (i - (n - 1) / 2) * (fan + 0.01);
     for (const dx of [-hs / 2, hs / 2]) for (const s of [-1, 1]) {
-      holeAt.push(new THREE.Vector3(cx + dx, th + 0.0008, s * hs / 2)); holeRot.push(new THREE.Euler(-Math.PI / 2, 0, 0));
+      holeAt.push(new THREE.Vector3(cx + dx, top + 0.0008, s * hs / 2)); holeRot.push(new THREE.Euler(-Math.PI / 2, 0, 0));
       holeAt.push(new THREE.Vector3(cx + dx, -0.0008, s * hs / 2)); holeRot.push(new THREE.Euler(Math.PI / 2, 0, 0));
     }
   }
@@ -1691,14 +1766,16 @@ export function makeRadiator(kit: Kit, c: CoolerShape, fallbackFan?: FanLook) {
     return d;
   }));
   g.add(new THREE.Mesh(placed(() => new THREE.CircleGeometry(0.016, 10)), kit.M("#030304", { rough: 0.9 })));
-  g.add(new THREE.Mesh(placed(() => new THREE.RingGeometry(0.016, 0.024, 10, 1)), kit.M("#55585e", { metal: 0.6, rough: 0.4 })));
-  // End tanks, chamfered all round, each with a seam where its cap meets it
+  g.add(new THREE.Mesh(placed(() => new THREE.RingGeometry(0.016, 0.024, 10, 1)), kit.M("#6a6d73", { metal: 0.6, rough: 0.35 })));
+  // End tanks: moulded blocks, wider and taller than the core, with broad chamfers all round that catch the light, and a
+  // dark seam where each one's cap meets it
   const tw = wid + 0.04, seam = kit.M("#0b0c0d", { rough: 0.8 });
+  const tank = kit.M(base.clone().lerp(new THREE.Color("#9da1a8"), 0.16), { rough: 0.3, metal: 0.2 });
   for (const s of [-1, 1]) {
     const xo = s * len / 2;
-    g.add(cbox(0.065, th, tw, 0.018, frame, xo - s * 0.0325, th / 2, 0));
-    g.add(cbox(0.13, th, tw, 0.012, frame, xo - s * 0.135, th / 2, 0));
-    g.add(span(xo - s * 0.065, xo - s * 0.07, 0.02, th - 0.02, -tw / 2 + 0.02, tw / 2 - 0.02, seam, 0));
+    g.add(cbox(0.065, th, tw, 0.02, tank, xo - s * 0.0325, th / 2, 0));
+    g.add(cbox(0.13, th, tw, 0.016, tank, xo - s * 0.135, th / 2, 0));
+    g.add(span(xo - s * 0.063, xo - s * 0.072, 0.012, th - 0.012, -tw / 2 + 0.012, tw / 2 - 0.012, seam, 0));
   }
   if (arctic) {
     const name = decal(kit, "ARCTIC", 0.08, { color: "#cfd2d6", weight: 700, spacing: 0.18 });
