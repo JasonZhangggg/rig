@@ -97,6 +97,22 @@ export class ManualStore {
     }
   }
 
+  /** Adds the manual at an address the person pasted, then downloads and reads it. Resolves to why it couldn't, or null. */
+  async addLink(t: ManualTarget, url: string): Promise<string | null> {
+    if (!this.client.addManualLink) return "Rig can't get manuals from an address here. Add a PDF you have instead.";
+    this.job(t.part, { step: "downloading" });
+    try {
+      const m = await this.client.addManualLink(this.pcId, t, url);
+      this.upsert(m);
+      await this.read(m);
+      return null;
+    } catch (e) {
+      const why = message(e, "Rig couldn't use that address.");
+      this.job(t.part, { step: "error", message: why });
+      return why;
+    }
+  }
+
   /** Adds a PDF the person picked, keeps it on this device and reads it. Replaces `replacing` once it's in. */
   async addFile(t: ManualTarget, file: { name: string; size: number; arrayBuffer(): Promise<ArrayBuffer> }, replacing?: string): Promise<void> {
     if (file.size > MANUAL_MAX_BYTES) { this.job(t.part, { step: "error", message: `That file is over ${Math.round(MANUAL_MAX_BYTES / 1048576)} MB, which is more than Rig reads.` }); return; }

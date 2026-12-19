@@ -119,11 +119,12 @@ describe("Home charts", () => {
     expect(container.textContent).not.toMatch(/last 4 days/);
   });
 
-  it("shows the fastest fan on a dial in a small card, with no top speed Rig can't know", () => {
-    const fans = [{ label: "Fan 1", rpm: 600, max: 2000 }, { label: "Fan 2", rpm: 900, max: 1200 }];
+  it("shows the fastest fan on a dial in a small card, against the fastest Rig has seen it spin", () => {
+    const fans = [{ label: "Fan 1", rpm: 600, max: 700 }, { label: "Fan 2", rpm: 900, max: 1200 }];
     const { container } = render(<FansCard fans={fans as never} trend={null} compact />);
     expect(screen.getByText("900")).toBeTruthy();
-    expect(screen.getByText(/^Fan 2, fastest now/).textContent).toBe("Fan 2, fastest now");
+    // Windows doesn't give a fan's rated top speed, so it isn't claimed: the share is of the fastest seen.
+    expect(screen.getByText(/^Fan 2, fastest now/).textContent).toMatch(/, 75% of the fastest Rig has seen$/);
     expect(container.textContent).not.toMatch(/top speed/i);
     expect(screen.queryByText(/Fan 1/)).toBeNull();
   });

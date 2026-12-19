@@ -108,7 +108,7 @@ export interface Shop {
 export interface Fit { verdict: "fits" | "check" | "no"; why: string; also: string[]; manual?: ManualLine[] }
 
 // Typical draw in watts, matched against the model name.
-const cpuWatts: [RegExp, number][] = [[/9950X3D/i, 170], [/9950X/i, 170], [/7950X/i, 170], [/X3D/i, 120], [/9700X|9600X/i, 65], [/7700X|7600X/i, 105], [/1[34]\d00K/i, 125], [/Ultra [579] 2\d\dK/i, 125]];
+const cpuWatts: [RegExp, number][] = [[/9950X3D/i, 170], [/X3D/i, 120], [/9950X/i, 170], [/7950X/i, 170], [/9700X|9600X/i, 65], [/7700X|7600X/i, 105], [/1[34]\d00K/i, 125], [/Ultra [579] 2\d\dK/i, 125]];
 const gpuWatts: [RegExp, number][] = [[/5090/, 575], [/5080/, 360], [/5070 Ti/i, 300], [/5070/, 250], [/4090/, 450], [/4080/, 320], [/4070 Ti/i, 285], [/4070 SUPER/i, 220], [/4070/, 200], [/4060 Ti/i, 160], [/4060/, 115], [/9070 XT/i, 304], [/9070/, 220], [/7900 XTX/i, 355], [/7800 XT/i, 263]];
 const wattsOf = (name: string, table: [RegExp, number][], fallback: number) => table.find(([r]) => r.test(name))?.[1] ?? fallback;
 

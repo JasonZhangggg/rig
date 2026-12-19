@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cleanEvents, serviceCommand, type Change, type Command, type Manual, type PC, type PCEvent, type SystemFacts } from "@rig/core";
-import { compactReadings, describePC, toMessages } from "../src/chat";
+import { SYSTEM, compactReadings, describePC, toMessages } from "../src/chat";
+import { fixtures } from "@rig/core/demo";
 import { conversationPrompt } from "../src/claudeCode";
 
 const pc = (o: Partial<PC> = {}): PC => ({
@@ -8,6 +9,26 @@ const pc = (o: Partial<PC> = {}): PC => ({
 });
 
 describe("what the chat knows about the PC", () => {
+  it("marks a graphics limit Rig guessed, and names Windows' clock as the base speed, not the top one", () => {
+    const inv = structuredClone(fixtures.atlas.inv);
+    inv.cpu.maxClockMhz = 3000;
+    inv.memory.modules = inv.memory.modules.map((m) => ({ ...m, speedMhz: 6000 }));
+    const block = describePC({
+      view: pc({ parts: { gpu: { type: "gpu", name: "NVIDIA GeForce RTX 4060 Laptop GPU", temp: 70, limit: 87, limitGuess: true } } as unknown as PC["parts"] }),
+      facts: null, inventory: inv,
+    });
+    expect(block).toContain('"limit":87,"limitGuess":true');
+    expect(block).toContain('"baseClockMhz":3000');
+    expect(block).not.toContain("maxClockMhz");
+    expect(block).toContain('"speedMTs":6000');
+    expect(SYSTEM).toMatch(/unless the part has limitGuess/);
+  });
+
+  it("tells the model what each blue screen code points at the same way the crash card does", () => {
+    expect(SYSTEM).toMatch(/0x3B, 0x133 and 0x9F a driver/);
+    expect(SYSTEM).not.toMatch(/0x3B often memory/);
+  });
+
   it("passes on each issue's evidence and how sure Rig is", () => {
     const block = describePC({
       view: pc({ issues: [{ id: "shutdowns-load", part: "psu", severity: "bad", title: "The PC shut off twice under load", body: "Points at the power supply.", evidence: ["Nov 18, 9:02 PM: graphics card 66°C at 97% load"], confidence: "likely", action: "", go: "chat" }] }),

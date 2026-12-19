@@ -149,7 +149,9 @@ describe("memory", () => {
     expect(ratedSpeed("CMK32GX5M2B6000C30")).toBe(6000);
     expect(ratedSpeed("CMK16GX4M2B3200C16")).toBe(3200);
     expect(ratedSpeed("F4-3600C16-8GTZNC")).toBe(3600);
-    expect(ratedSpeed("KF560C36BBE-16")).toBe(5600);
+    expect(ratedSpeed("KF560C36BBE-16")).toBe(6000);
+    expect(ratedSpeed("KF432C16BB/8")).toBe(3200);
+    expect(ratedSpeed("HX436C17PB3/16")).toBe(3600);
     expect(ratedSpeed("BL2K16G36C16U4B")).toBe(3600);
     expect(ratedSpeed("TF3D416G3200HC16F01")).toBe(3200);
     expect(ratedSpeed("M378A1K43EB2-CWE")).toBeNull();

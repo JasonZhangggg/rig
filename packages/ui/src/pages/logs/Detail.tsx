@@ -157,7 +157,7 @@ function RecordingDetail({ info, onBack }: { info: RecordingInfo; onBack: () => 
 
           {!onlyTitle && <section className="rc-found" aria-labelledby="rc-found-h">
             <h2 id="rc-found-h" className="lg-h">What Rig found</h2>
-            {sum.moments.length === 0 ? <p className="muted">{active ? "Anything unusual shows here as it happens." : "Every reading stayed in its usual range."}</p> : (
+            {sum.moments.length === 0 ? <p className="muted">{active ? "Anything unusual shows here as it happens." : "Nothing stood out: no heat near a limit, nothing flat out or full, and no crash or error."}</p> : (
               <ol className="rec-moments">
                 {sum.moments.map((m, i) => (
                   <li key={`${m.t}${m.title}`} className={m.severity}>

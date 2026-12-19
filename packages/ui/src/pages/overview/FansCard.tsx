@@ -25,6 +25,8 @@ interface Headline { fan: FanReading; dir?: "up"; tone: "warn" | "plain" }
 // A fan's own top speed isn't reported, so the dial and rings measure against the fastest it has gone, and never less
 // than 2,000 rpm, so a slow fan at its usual speed doesn't read as flat out.
 const load = (f: FanReading) => f.rpm / Math.max(2000, f.max);
+/** Its speed against the fastest Rig has seen it spin, said in words; Windows doesn't give a fan's rated top speed. */
+const ofSeen = (f: FanReading) => `${Math.round((f.rpm / Math.max(1, f.max)) * 100)}% of the fastest Rig has seen`;
 
 /**
  * The fastest fan now, as Logs counts it; a fan past BUSY of its scale is marked. The slowest isn't shown: which
@@ -206,7 +208,7 @@ function Dial({ fan, tone }: Headline) {
         <b>{whole.format(Math.round(fan.rpm))}</b>
         <small>rpm</small>
       </div>
-      <span className="pl-dial-says">{fan.label}, fastest now</span>
+      <span className="pl-dial-says">{fan.label}, fastest now<span className="sr-only">, {ofSeen(fan)}</span></span>
     </div>
   );
 }

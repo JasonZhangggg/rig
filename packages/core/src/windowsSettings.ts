@@ -141,7 +141,7 @@ export function settingNow(r: Recipe, read: (string | null)[] | undefined): Sett
   const service = places.findIndex((p) => p.kind === "service");
   if (service >= 0 && read[service] === null) return { kind: "absent" };
   const unset = regs.filter((i) => read[i] === null).length;
-  // Some of its registry values set and some not: set another way, or a change that didn't finish.
+  // Some of its registry values set and some not: set outside Rig, or a change that didn't finish.
   if (unset > 0 && unset < regs.length) return { kind: "other" };
   // None set and no service to read: Windows' own setting applies.
   if (unset === regs.length && service < 0) return { kind: "windows" };
@@ -304,4 +304,73 @@ export function clearTempShown(search: string): boolean {
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const said = `${CLEAR_TEMP_WORDS.title} ${CLEAR_TEMP_WORDS.does} temporary clean up clear junk free space delete`.toLowerCase();
   return words.every((w) => said.includes(w));
+}
+
+const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** A recipe value as a person reads it: its word, or a number with its unit. */
+export function recipeValueWords(r: Recipe, value: string | number): string {
+  if (typeof value === "number") return Object.keys(r.params)[0] === "ms" ? `${value} ms` : String(value);
+  return r.labels?.[value] ?? capFirst(value);
+}
+
+/**
+ * What a setting is, as its row says it in one column: the value's word (On, Off, Show), Windows default when nothing
+ * is set, or that it was set outside Rig. No "now" under it: a row only ever says what it is now.
+ */
+export function settingStateWords(r: Recipe, now: SettingNow, word = "PC"): string {
+  switch (now.kind) {
+    case "unread": return "Not read";
+    case "value": return recipeValueWords(r, now.value);
+    case "windows": return "Windows default";
+    case "other": return "Set outside Rig";
+    case "absent": return `Not on this ${word}`;
+  }
+}
+
+/** A read's printed text as a person sees it: `absent` when all it said is that the value, key or service isn't there. */
+export interface ReadShown { absent: boolean; text: string }
+
+/** The first line of a PowerShell error record, in Windows PowerShell's form (`Name : message`) or PowerShell 7's (`Name: message`). */
+const ERROR_START = /^((?:Get|Set|New|Remove|Test|Start|Stop|Restart|Invoke|Import|Select|ForEach|Where|Out|Write|Add|Clear|Copy|Move|Rename|Enable|Disable|Register|Unregister|Resolve|Join|Split|Measure|Sort|Format|ConvertTo|ConvertFrom)-[A-Z][A-Za-z]*) ?: (.*)$/;
+/** The lines Windows PowerShell puts under an error's message: where it happened and its category. */
+const ERROR_TAIL = /^(At (line:\d+|.+:\d+ char:\d+)|\s*\+ )/;
+const NOT_FOUND = /does not exist at path|Cannot find path .+ because it does not exist|Cannot find any service with service name|ItemNotFoundException|PathNotFound|NoServiceFoundForGivenName/i;
+
+function notFoundName(message: string): string | null {
+  return /Property (\S+) does not exist/i.exec(message)?.[1] ?? /service name '([^']+)'/i.exec(message)?.[1] ?? null;
+}
+
+/**
+ * Turns a read script's printed text into what a person can use. A value, key or service that isn't there is a plain
+ * "Not there" instead of PowerShell's error record; any other error keeps its message, cut short, without the lines
+ * about where it happened. Everything else stays as printed.
+ */
+export function readShown(printed: string): ReadShown {
+  const lines = printed.replace(/\r\n?/g, "\n").split("\n");
+  const out: { text: string; absent: boolean }[] = [];
+  const plain = (from: number, to: number) => { for (let j = from; j <= to; j++) if (lines[j].trim()) out.push({ text: lines[j], absent: false }); };
+  for (let i = 0; i < lines.length; i++) {
+    const start = ERROR_START.exec(lines[i]);
+    if (!start) { plain(i, i); continue; }
+    const first = i;
+    const said = [start[2]];
+    while (i + 1 < lines.length && lines[i + 1].trim() && !ERROR_TAIL.test(lines[i + 1])) said.push(lines[++i].trim());
+    let tail = "";
+    while (i + 1 < lines.length && (ERROR_TAIL.test(lines[i + 1]) || !lines[i + 1].trim())) tail += `${lines[++i]}\n`;
+    // With nothing under it (PowerShell 7's one-line errors), the record is its first line alone, and the lines after
+    // it are printed text again. A line that only looks like an error's first line is printed text too.
+    if (!tail.trim()) { i = first; said.length = 1; }
+    const message = said.join(" ").replace(/\s+/g, " ").trim();
+    if (!tail.trim() && !NOT_FOUND.test(message)) { plain(first, first); continue; }
+    if (NOT_FOUND.test(`${message}\n${tail}`)) {
+      const name = notFoundName(message);
+      out.push({ text: name ? `${name}: Not there` : "Not there", absent: true });
+    } else {
+      const short = message.length > 160 ? `${message.slice(0, 159).trimEnd()}…` : message;
+      out.push({ text: `Couldn't read this: ${short || "PowerShell gave an error."}`, absent: false });
+    }
+  }
+  if (out.length > 0 && out.every((l) => l.absent)) return { absent: true, text: out.length === 1 ? "Not there" : out.map((l) => l.text).join("\n") };
+  return { absent: false, text: out.map((l) => l.text).join("\n") };
 }

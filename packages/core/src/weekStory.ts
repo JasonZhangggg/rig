@@ -115,7 +115,12 @@ function shortDate(t: number, ctx: InsightContext): string {
 /** "31 minutes" or "about 2 hours". */
 const afterWords = (ms: number) => { const m = Math.round(ms / MIN); return m < 90 ? `${m} minute${m === 1 ? "" : "s"}` : `about ${Math.round(m / 30) / 2} hours`; };
 const times = (n: number) => (n === 2 ? "twice" : `${n} times`);
-const hoursWord = (h: number) => { const r = Math.round(h * 2) / 2; return r === 1 ? "1-hour" : `${r}-hour`; };
+/** "10-minute", "40-minute", "1-hour", "2.5-hour": minutes under an hour, so a short session is never "0-hour". */
+const hoursWord = (h: number) => {
+  if (h < 0.75) return `${Math.max(10, Math.round((h * 60) / 10) * 10)}-minute`;
+  const r = Math.round(h * 2) / 2;
+  return r === 1 ? "1-hour" : `${r}-hour`;
+};
 const partWord = (s: TempSubject) => (s === "gpu" ? "graphics card" : "processor");
 
 // ----- The story -----

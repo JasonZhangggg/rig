@@ -165,6 +165,13 @@ describe("The battery's page", () => {
     expect(stop.style.left).toBe("80%");
   });
 
+  it("says the size when new as exactly as the share is worked out from", async () => {
+    const { BatteryHealth } = await import("../src/pages/battery/Battery");
+    const part = { type: "Battery", name: "75 Wh battery", modelSource: "generic" as const, specs: [["Capacity now", "66.8 Wh of 74.6 Wh (90%)"]] as [string, string][], manual: [] };
+    render(<BatteryHealth part={part} />);
+    expect(screen.getByRole("region", { name: "Battery health" }).textContent).toBe("Holds 66.8 Wh of 74.6 Wh, 90% of new.");
+  });
+
   it("shows on Specs how much a full charge holds against new, as a bar over its rows", async () => {
     await openBattery("demo-pebble");
     fireEvent.click(screen.getByRole("tab", { name: "Specs" }));

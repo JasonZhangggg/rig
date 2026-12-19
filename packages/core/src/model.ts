@@ -5,6 +5,7 @@ import type { BootSummary, BootTime } from "./boot";
 import type { ActionCall } from "./actions";
 import type { AppGpu, DisplayConnection, FillKind, PowerModeFacts, SensorType } from "./telemetry";
 import type { BuildShape, CoolerSeen, Picks } from "./build";
+import type { PartEdits } from "./partKinds";
 import type { BatteryView } from "./battery";
 import type { SecurityFacts } from "./safety";
 
@@ -47,6 +48,10 @@ export interface Part {
   specs: [string, string][];
   manual: [string, string][];
   driver?: Driver;
+  /** What Rig read, kept when the person renamed the part (partEdits.ts), so taking their name back shows it again. */
+  detected?: { name: string; maker?: string; model?: string };
+  /** A part only the person named: Rig doesn't read it. */
+  added?: true;
 }
 
 /**
@@ -112,8 +117,10 @@ export interface DriveFill {
 
 /** One physical drive for the storage map: what fills it and how healthy it is, from drives.ts. */
 export interface DriveMap {
-  /** The drive's model, or "Other drives" for volumes Rig couldn't place on a drive. */
+  /** The drive's model, or "Other drives" for volumes Rig couldn't place on a drive. The person's name for it once they gave one. */
   model: string;
+  /** The model Rig read, kept when the person renamed the drive (partEdits.ts). */
+  detectedModel?: string;
   media: "nvme" | "ssd" | "hdd" | "unknown";
   sizeGb: number;
   /** Its volumes as Windows names them ("C: Windows"). */
@@ -176,6 +183,8 @@ export interface PC {
   cleanedAt?: string;
   /** The models the person picked for parts Windows can't name, like which graphics card it is (build.ts). */
   picks?: Picks;
+  /** The names the person gave parts and the parts they added (partEdits.ts), already applied to parts and drives. */
+  edits?: PartEdits;
   /** Problems that started while Rig was watching and are still going on, from alerts.ts. */
   alerts?: Alert[];
   /** Every sensor the parts report, as they read at seenAt. */

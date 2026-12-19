@@ -38,6 +38,8 @@ export interface ManualTarget {
   /** The exact model: "ROG STRIX B650-A GAMING WIFI". */
   model: string;
   source: "detected" | "added";
+  /** The maker's own code for the model, where it has one ("MS-7B48" for MSI's Z370-A PRO). Its manuals and file names use it. */
+  code?: string;
 }
 
 /** What a diagram page shows. Found from the page's words (see findDiagrams). */

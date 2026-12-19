@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ManualTarget } from "@rig/core";
-import { excerpt, findManualAddress } from "../src/manuals";
+import { excerpt, findManualAddress, manualQuestion } from "../src/manuals";
 import { fakeClaude } from "../src/testing";
 
 const board: ManualTarget = { part: "board", kind: "motherboard", maker: "ASUS", model: "ROG STRIX B650-A GAMING WIFI", source: "detected" };
@@ -27,6 +27,15 @@ describe("finding a manual's address", () => {
     expect(found).toBeNull();
     expect(asked).toEqual([URL_]);
     expect(JSON.stringify(claude.seen[1].messages)).toContain("Rig can't use that address: That address isn't a PDF file.");
+  });
+
+  it("asks for an MSI board by its name on the box, with MSI's code beside it to search for", () => {
+    const q = manualQuestion({ part: "motherboard", kind: "motherboard", maker: "MSI", model: "Z370-A PRO", code: "MS-7B48", source: "detected" });
+    expect(q).toContain("Model: Z370-A PRO\n");
+    expect(q).toContain("code for this model: MS-7B48");
+    expect(q).toContain("msi.com (subdomains count)");
+    // A board that gave Windows only its code: Rig says so, so Claude finds which board it is first.
+    expect(manualQuestion({ part: "motherboard", kind: "motherboard", maker: "MSI", model: "MS-7B48", code: "MS-7B48", source: "detected" })).toContain("not its name on the box");
   });
 });
 
