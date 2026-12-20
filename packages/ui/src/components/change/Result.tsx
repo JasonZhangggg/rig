@@ -145,7 +145,8 @@ export function ResultView({ step, outcome, runs, pcName, word = "PC", canApply,
   const native = step.kind === "native" ? nativeOf(step.op, looks) : null;
   const own = native?.part.red?.(native.op, word);
   const reach = step.kind === "command" ? undoReach(step.cmd, a.undo, runs) : nativeReach(a.undo, own?.words ? own : undefined, native?.part.back?.(native.op, native.look));
-  const button = native?.part.button;
+  const ownButton = native?.part.button;
+  const button = typeof ownButton === "function" ? ownButton(native!.op) : ownButton;
   const again = outcome.undo?.outcome === "failed";
   const drifted = outcome.undo?.outcome === "drifted";
   return (

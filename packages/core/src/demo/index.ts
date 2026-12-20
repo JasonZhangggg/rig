@@ -2,8 +2,9 @@ import type { Manual, ManualDiagram, ManualHit, ManualPage, ManualTarget } from 
 import type { ManualFacts } from "../manualFacts";
 import { describeCall } from "../actions";
 import { suggestedOff } from "../startup";
-import { appliedHelperStep, cardTier, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type Step, type UndoReply } from "../change";
-import { demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStep, demoUndo } from "./cards";
+import { appliedHelperStep, canonicalNative, cardTier, fixSteps, runRows, stepsTitle, type AppliedStep, type ApplyReply, type FixStep, type HelperStep, type PreviewReply, type Step, type UndoReply } from "../change";
+import { demoApply, demoCards, demoTuneCards, demoUndoRecord, demoCardByNonce, demoCardByStep, demoCardByUndo, demoCardFor, demoPreview, demoSettingsRead, demoProposal, demoStep, demoUndo, demoWindowsUpdateCard } from "./cards";
+import type { UpdateList, UpdatesCheck, WindowsUpdateOp } from "../windowsUpdate";
 import { rangeMs, type ApplyMeta, type Change, type ChatEvent, type ChatMessage, type RigClient, type Range } from "../client";
 import { HISTORY_WINDOW_MS, type DiffRow, type Game, type HistoryPoint, type PC } from "../model";
 import type { Inventory, Sensor, StorageScan, SystemFacts } from "../telemetry";
@@ -57,7 +58,7 @@ export { DEMO_RECORDING_ID, demoEvents, demoProcesses, demoRecording } from "./l
 export { DemoManuals } from "./manualShelf";
 export { demoScan } from "./storage";
 export { demoNetwork } from "./network";
-export { demoApply, demoCards, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
+export { demoApply, demoCards, demoWindowsUpdateCard, demoNativeCards, demoPreview, demoProposal, demoStep, demoTuneCards, demoUndo, demoUndoRecord, type AnyDemoCard, type DemoCard, type DemoNativeCard } from "./cards";
 export { sampleBoardFacts, sampleBoardManual, sampleLaptopGuide, samplePartGuide, render as renderSampleManual } from "./manuals";
 export { writePdf, PdfPage } from "./pdf";
 export { demoRequirements, demoRequirementsFor } from "./requirements";
@@ -73,7 +74,10 @@ export function freshSecurity(facts: SystemFacts, now: number): SystemFacts {
     ...(facts.boots ? { boots: facts.boots.map((b) => ({ ...b, t: b.t + by })) } : {}),
     security: {
       ...s, readAt: s.readAt + by,
-      updates: s.updates && { ...s.updates, lastInstalledAt: at(s.updates.lastInstalledAt), restartSince: at(s.updates.restartSince) },
+      updates: s.updates && {
+        ...s.updates, lastInstalledAt: at(s.updates.lastInstalledAt), restartSince: at(s.updates.restartSince),
+        ...(s.updates.list ? { list: { ...s.updates.list, checkedAt: s.updates.list.checkedAt + by, pausedUntil: at(s.updates.list.pausedUntil ?? undefined) ?? null, recent: s.updates.list.recent.map((u) => ({ ...u, at: u.at + by })) } } : {}),
+      },
       backup: s.backup && { ...s.backup, fileHistoryAt: at(s.backup.fileHistoryAt) },
       recovery: s.recovery && { ...s.recovery, restorePoints: s.recovery.restorePoints && { ...s.recovery.restorePoints, newestAt: at(s.recovery.restorePoints.newestAt) } },
     },
@@ -100,7 +104,7 @@ function demoChargeRead(p: DemoPC): ChargeRead | null {
   return { maker, now: on ? "on" : "off", canSet: true };
 }
 
-interface DemoPC { inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number }
+interface DemoPC { /** Windows Update's list before each applied update card, by its undo id, so Undo puts it back. */ updatesBefore?: Map<string, UpdateList>; /** While the demo's Check now runs, and whether it asks Microsoft. */ checkingUntil?: number; checkingOnline?: boolean; inv: Inventory; facts: SystemFacts; id: Identity; dust: number; dayMax: DayMax; seen?: Record<string, [number, number]>; changes: Change[]; alerts: AlertState; recent?: { at: number; points: HistoryPoint[] }; today?: { at: number; points: HistoryPoint[] }; windows?: Map<number, HistoryPoint>; recorder: Recorder; scene?: Scene; recListeners: Set<(list: RecordingInfo[]) => void>; scan: StorageScan; bg?: { at: number; recs: Recording[] }; making?: Promise<Recording[]>; /** Until then memory ran five points higher, about 1.6 GB on Atlas: before its kept Widgets change. With the day-to-day spread, Tune measures 4 to 6 points, always over a gigabyte. */ heavierUntil?: number }
 
 /**
  * A busy moment the slow-or-loud check sets going, so it has something to find. `unplugged`: the laptop came off the
@@ -255,6 +259,26 @@ export class DemoClient implements RigClient {
 
   /** Measures the demo drives again: running for a few seconds, then the same sizes, measured just now. */
   /** The demo's safe-to-clear places. Storage Sense reads as on once the demo's own card for it was applied and not undone. */
+  /**
+   * Windows Update's list on the demo PCs, from their safety readings. Check now takes a moment and then reads as just
+   * checked with Microsoft; nothing new turns up.
+   */
+  async windowsUpdates(machineId: string, start?: "local" | "online"): Promise<UpdatesCheck> {
+    const p = this.pcs[machineId];
+    if (!p) throw new Error("Open Rig on that PC to check its updates.");
+    await sleep(150 * DemoClient.pace);
+    const now = Date.now();
+    const u = p.facts.security?.updates;
+    if (start && !(p.checkingUntil && p.checkingUntil > now)) { p.checkingUntil = now + Math.max(2, 1200 * DemoClient.pace); p.checkingOnline = start === "online"; }
+    const running = !!p.checkingUntil && p.checkingUntil > now;
+    if (!running && p.checkingUntil && u?.list) {
+      p.checkingUntil = undefined;
+      u.list = { ...u.list, checkedAt: now, online: !!p.checkingOnline };
+      this.emit(machineId);
+    }
+    return { running, ...(u?.list ? { list: u.list } : {}) };
+  }
+
   async cleanupSizes(machineId: string): Promise<CleanupRead> {
     const p = this.pcs[machineId];
     if (!p) throw new Error("Open Rig on that PC to see what's safe to clear there.");
@@ -445,6 +469,12 @@ export class DemoClient implements RigClient {
 
   /** Reads the way the helper would for one of the demo's example changes. */
   async previewStep(id: string, step: HelperStep, tainted = false): Promise<PreviewReply> {
+    const op = step.kind === "native" ? canonicalNative(step.op) : null;
+    // A Windows Update card names the PC's own updates, so it's made for the op from the PC's list.
+    if (op && typeof op !== "string" && op.name === "windowsUpdate" && this.pcs[id]) {
+      await sleep(300 * DemoClient.pace);
+      return demoPreview(demoWindowsUpdateCard(op, this.pcs[id].facts.security?.updates?.list), tainted);
+    }
     const card = demoCardByStep(step);
     if (!this.pcs[id] || !card) throw new Error("The demo can only read its own example changes.");
     await sleep(300 * DemoClient.pace);
@@ -469,6 +499,7 @@ export class DemoClient implements RigClient {
     const reply = demoApply(card);
     if (reply.outcome !== "applied") return reply;
     const step = demoStep(card);
+    if (step.kind === "native" && step.op.name === "windowsUpdate") this.updateApplied(p, step.op, reply.undo.id);
     const rows = runRows(reply.result, step);
     const tier = cardTier([step]);
     p.changes.unshift({
@@ -485,9 +516,49 @@ export class DemoClient implements RigClient {
     if (!card || !c || c.status === "undone") return { outcome: "unknown" };
     await sleep(300 * DemoClient.pace);
     if (card.drifts && !force) return { outcome: "drifted", changed: card.drifts };
+    const before = this.pcs[id].updatesBefore?.get(undoId);
+    if (before && this.pcs[id].facts.security?.updates) this.pcs[id].facts.security!.updates!.list = before;
     c.status = "undone";
     this.emit(id);
     return demoUndo(card);
+  }
+
+  /** What an applied Windows Update card changes in the demo PC's list, as the helper would read it next. */
+  private updateApplied(p: DemoPC, op: WindowsUpdateOp, undoId: string) {
+    const u = p.facts.security?.updates;
+    const list = u?.list;
+    if (!u || !list) return;
+    (p.updatesBefore ??= new Map()).set(undoId, structuredClone(list));
+    const now = Date.now();
+    const ids = new Set(op.ids ?? []);
+    const next: UpdateList = structuredClone(list);
+    switch (op.action) {
+      case "install": {
+        const done = next.waiting.filter((w) => ids.has(w.id));
+        next.waiting = next.waiting.filter((w) => !ids.has(w.id));
+        next.recent = [...done.map((w) => ({ ...(w.kb ? { kb: w.kb } : {}), title: w.title, kind: w.kind, at: now, ok: true })), ...next.recent];
+        u.lastInstalledAt = now;
+        if (done.some((w) => w.restart)) { u.restartPending = true; u.restartSince ??= now; }
+        break;
+      }
+      case "hide":
+        next.hidden = [...next.waiting.filter((w) => ids.has(w.id)), ...next.hidden];
+        next.waiting = next.waiting.filter((w) => !ids.has(w.id));
+        break;
+      case "unhide":
+        next.waiting = [...next.waiting, ...next.hidden.filter((w) => ids.has(w.id))];
+        next.hidden = next.hidden.filter((w) => !ids.has(w.id));
+        break;
+      case "pause": next.pausedUntil = now + (op.weeks ?? 1) * 7 * DAY_MS; break;
+      case "resume": next.pausedUntil = null; break;
+      case "uninstall":
+        // Windows Update's history still lists the install; the helper marks it as removed, waiting for a restart.
+        next.recent = next.recent.map((r) => (r.kb === op.kb ? { ...r, removed: "restart" as const } : r));
+        u.restartPending = true;
+        u.restartSince ??= now;
+        break;
+    }
+    u.list = next;
   }
 
   async undo(id: string, changeId: string) {

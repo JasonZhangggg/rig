@@ -9,6 +9,7 @@ import type { ScreenLook } from "../screen";
 import { recipeCommand, recipeDoes, recipeOf, setSteps, STORE_APPS, type RecipeStep } from "../shorthand";
 import { recipeWrites, SETTING_RECIPES, storeAppStep, windowsRead, type SettingsRead } from "../windowsSettings";
 import { FIRMWARE_SETTINGS } from "../firmware";
+import { windowsUpdateTitle, type UpdateList, type WaitingUpdate, type WindowsUpdateOp } from "../windowsUpdate";
 
 interface DemoBase {
   /** A question that brings this card up in the demo chat. */
@@ -38,7 +39,7 @@ export interface DemoCard extends DemoBase {
   recipe?: RecipeStep;
 }
 /** A native op the demo can show, preview, apply and undo. */
-export interface DemoNativeCard extends DemoBase { key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp"; op: NativeOp; /** What the helper found in the app's window, for a screen step. */ look?: ScreenLook }
+export interface DemoNativeCard extends DemoBase { key: "gpu" | "fileEdit" | "screen" | "firmware" | "chargeLimit" | "restartToFirmware" | "clearTemp" | `windowsUpdate:${number}`; op: NativeOp; /** What the helper found in the app's window, for a screen step. */ look?: ScreenLook }
 export type AnyDemoCard = DemoCard | DemoNativeCard;
 
 const extensions: RecipeStep = { kind: "recipe", id: "fileExtensions", params: { state: "show" } };
@@ -207,6 +208,56 @@ export const demoClearTempCard: DemoNativeCard = {
   values: [], after: `Under 1 MB in 6 files from before ${yesterday()}`,
 };
 
+/** A local time as the helper writes it in a pause line: "2026-12-27 14:00". */
+const localStamp = (ms: number) => {
+  const d = new Date(ms), p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+const updateLine = (u: WaitingUpdate | undefined, id: string, state?: string) =>
+  u ? `${u.kb ? `KB${u.kb}` : u.title.slice(0, 60)}: ${state ?? (u.downloaded ? "downloaded" : "waiting")}` : `Update ${id.slice(0, 8)}: not offered`;
+const pauseLineOf = (until: number | null | undefined, now: number) => (until != null && until > now ? `Paused until ${localStamp(until)}` : "Not paused");
+
+/** The demo's Windows Update cards, made for each op the Safety tab asks about, since each names the PC's own updates. */
+const updateCards = new Map<string, DemoNativeCard>();
+
+/**
+ * A card for a Windows Update op on a demo PC, with the lines the helper would read before and after it (WindowsUpdate.cs
+ * Preview) from that PC's list.
+ */
+export function demoWindowsUpdateCard(op: WindowsUpdateOp, list: UpdateList | undefined, now = Date.now()): DemoNativeCard {
+  const find = (id: string) => list?.waiting.find((u) => u.id === id) ?? list?.hidden.find((u) => u.id === id);
+  const hidden = (id: string) => !!list?.hidden.some((u) => u.id === id);
+  const ids = op.ids ?? [];
+  let read = "", after = "";
+  switch (op.action) {
+    case "install":
+      read = ids.map((id) => updateLine(find(id), id, hidden(id) ? "hidden" : undefined)).join("\n");
+      after = ids.map((id) => updateLine(find(id), id, find(id)?.restart ? "installed, restart needed" : "installed")).join("\n");
+      break;
+    case "hide": case "unhide":
+      read = ids.map((id) => updateLine(find(id), id, hidden(id) ? "hidden" : undefined)).join("\n");
+      after = ids.map((id) => updateLine(find(id), id, op.action === "hide" ? "hidden" : undefined)).join("\n");
+      break;
+    case "pause":
+      read = pauseLineOf(list?.pausedUntil, now);
+      after = pauseLineOf(now + (op.weeks ?? 1) * 7 * 864e5, now);
+      break;
+    case "resume":
+      read = pauseLineOf(list?.pausedUntil, now);
+      after = "Not paused";
+      break;
+    case "uninstall":
+      read = `KB${op.kb}: installed`;
+      after = `KB${op.kb}: removed, restart needed`;
+      break;
+  }
+  const json = JSON.stringify(op);
+  const key = updateCards.get(json)?.key ?? (`windowsUpdate:${updateCards.size + 1}` as const);
+  const card: DemoNativeCard = { key, ask: "", asks: /(?!)/, says: "", title: windowsUpdateTitle(op), op, read, values: [], after };
+  updateCards.set(json, card);
+  return card;
+}
+
 /** Windows' own repair tools, offered from Safety, never from the chat. Each reads what it looks at and can't be undone. */
 const repair = (key: "resetWindowsUpdate" | "resetNetwork" | "repairWindowsStore" | "repairSystemFiles", read: string, after: string): DemoCard => {
   const recipe: RecipeStep = { kind: "recipe", id: key, params: {} };
@@ -273,7 +324,7 @@ export function demoSettingsRead(changes: { status: string; applied: { step: Ste
 
 const stepOf = (c: AnyDemoCard): HelperStep => ("cmd" in c ? { kind: "command", cmd: c.cmd } : { kind: "native", op: c.op });
 const touchesOf = (c: AnyDemoCard): Touch[] => ("cmd" in c ? c.cmd.touches : (nativeOps[c.op.name] as NativeRule<NativeOp>).touches?.(c.op) ?? []);
-const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...demoSettingCards(), ...demoStoreAppCards()];
+const all = (): AnyDemoCard[] => [...demoCards, ...demoNativeCards, ...demoPageCards, ...demoRepairCards, ...demoTuneCards, demoUltimateCard, demoClearTempCard, ...updateCards.values(), ...demoSettingCards(), ...demoStoreAppCards()];
 
 let reads = 0;
 const expires = () => new Date(Date.now() + 10 * 60_000).toISOString();

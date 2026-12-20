@@ -34,6 +34,7 @@ import { checkRequest, cleanEvents, cleanProcesses, limitsOf, toInfo, type PCEve
 import type { Inventory, Snapshot, StorageScan, SystemFacts } from "./telemetry";
 import { cleanSizes, playedFrom, type CleanupRead, type CleanupSizes } from "./freeSpace";
 import type { NetworkCheckReply, NetworkCheckState } from "./network";
+import type { UpdatesCheck } from "./windowsUpdate";
 import { cleanDevices, type Device, type DevicesReply } from "./devices";
 import { suggestUpgrades } from "./upgrades";
 import { machineWord } from "./machineWord";
@@ -74,6 +75,12 @@ export interface HelperLink {
    * Read-only; missing on helpers before the check.
    */
   network?(start: boolean): Promise<NetworkCheckState>;
+  /**
+   * Windows Update's list (WindowsUpdate.cs): `start` begins a read on the helper's own thread, unless one is running,
+   * and answers at once; later calls say whether it's still running, and give the last one finished. Read-only; missing
+   * on helpers before it.
+   */
+  updates?(start: false | "local" | "online"): Promise<UpdatesCheck>;
   /** The devices plugged in, by kind, with problem codes, USB link speed, Bluetooth battery and HDR (Devices.cs). Read-only; missing on older helpers. */
   devices?(): Promise<unknown>;
   /** One read the chat asked for: a registry key, CIM instances, or a command or script that checks as a read. Returns what it found as text. Missing on helpers before live reads. */
@@ -254,6 +261,7 @@ export class LocalClient implements RigClient {
     if (!cloud) (this as Partial<Record<"deleteAccount", unknown>>).deleteAccount = undefined;
     if (!link.storage) (this as Partial<Record<"measureDrives", unknown>>).measureDrives = undefined;
     if (!link.cleanupSizes) (this as Partial<Record<"cleanupSizes", unknown>>).cleanupSizes = undefined;
+    if (!link.updates) (this as Partial<Record<"windowsUpdates", unknown>>).windowsUpdates = undefined;
   }
 
   /** The background log as a recording sees it: on and writing, asked through the helper, read back from what's read of the log. */
@@ -743,6 +751,15 @@ export class LocalClient implements RigClient {
     const sizes = cleanSizes(await this.link.cleanupSizes!());
     // The whole history this PC keeps (90 days), so a game can be called unplayed only when the history reaches back that far.
     return { sizes, ...playedFrom(await this.store.history(0)) };
+  }
+
+  /** Windows Update's list, from the helper's own read of it. A read it starts runs on the helper's thread; this answers at once. */
+  async windowsUpdates(id: string, start?: "local" | "online"): Promise<UpdatesCheck> {
+    if (!(await this.isLocal(id))) throw new Error("Open Rig on that PC to check its updates.");
+    const reply = await this.link.updates!(start ?? false);
+    if (start) this.o.log("info", `updates: ${start === "online" ? "checking with Microsoft" : "reading Windows Update's list"}`);
+    else if (!reply.running && reply.error) this.o.log("warn", `updates: ${reply.error}`);
+    return reply;
   }
 
   /** Reads what the background recorder added since the last read, at most once a minute (on every call while its first read runs). */

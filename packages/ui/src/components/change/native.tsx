@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { atLabel, canonicalNative, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
+import { atLabel, canonicalNative, installOutcome, stateWords, WINDOWS_UPDATE_WHY, type WindowsUpdateOp, FIRMWARE_MAKER_NAMES, FIRMWARE_MAKERS, firmwareRows, firmwareSealed, firmwareSetting, GPU_SETTINGS, gpuValueSays, lookApp, lookControl, lookSteps, nativeRows, protectionRow, RESTART_WORDS, CLEAR_TEMP_WORDS, revertWords, type FileEditOp, type FirmwareOp, type GpuOp, type GpuSetting, type NativeOp, type ClearTempOp, type ProtectionKeepOp, type ProtectionOp, type RestartFirmwareOp, type RunResult, type ScreenLook, type ScreenOp, type SelftestOp } from "@rig/core";
 import { Claim, Printed } from "./parts";
 import { Countdown } from "./Revert";
 import { clip, type RedKind } from "./words";
@@ -30,8 +30,10 @@ interface NativePart<O extends NativeOp> {
   done?(op: O, result: RunResult, look?: ScreenLook, undone?: boolean): ReactNode;
   /** What Undo does once it ran, when it isn't putting back exactly what Rig read before. Says the same as `red.undo`. */
   back?(op: O, look?: ScreenLook): string;
-  /** The Undo button's own words, or "none" when the step has nothing to undo. */
-  button?: string | "none";
+  /** The Undo button's own words, or "none" when the step has nothing to undo; by the op, where that depends on it. */
+  button?: string | "none" | ((op: O) => string | "none" | undefined);
+  /** A tier 1 or 2 card's answer to "Can it be undone", when it isn't Rig's usual copy and Undo: like a scan, which changes nothing. */
+  undo?(op: O): string;
 }
 
 /**
@@ -210,8 +212,88 @@ const clearTemp: NativePart<ClearTempOp> = {
   button: "none",
 };
 
+const updatesWord = (n: number) => (n === 1 ? "1 Windows update" : `${n} Windows updates`);
+
+/**
+ * Windows Update from the Safety tab: installing the chosen updates, hiding or showing one, pausing or resuming, and
+ * uninstalling a recent one. An install and an uninstall have no undo; the rest put back what was there.
+ */
+const windowsUpdate: NativePart<WindowsUpdateOp> = {
+  does: (op) => {
+    switch (op.action) {
+      case "install": return "Downloads and installs the updates you ticked, the way Settings, Windows Update does.";
+      case "hide": return "Has Windows stop offering this update. It stays hidden until you show it again.";
+      case "unhide": return "Has Windows offer this hidden update again.";
+      case "pause": return `Pauses Windows Update for ${op.weeks === 1 ? "1 week" : `${op.weeks} weeks`}, the way Settings, Windows Update, Pause updates does.`;
+      case "resume": return "Ends the pause, so Windows installs updates by itself again.";
+      case "uninstall": return `Removes update KB${op.kb} from Windows, the way Settings' Uninstall updates does.`;
+    }
+  },
+  title: (op) => {
+    switch (op.action) {
+      case "install": return `Installs ${updatesWord(op.ids?.length ?? 0)}`;
+      case "hide": return "Hides a Windows update";
+      case "unhide": return "Shows a hidden Windows update again";
+      case "pause": return `Pauses Windows updates for ${op.weeks === 1 ? "1 week" : `${op.weeks} weeks`}`;
+      case "resume": return "Resumes Windows updates";
+      case "uninstall": return `Uninstalls update KB${op.kb}`;
+    }
+  },
+  // Each update is a row of its own under What changes, so only a setting or a KB number needs naming above them.
+  where: (op) => op.action === "uninstall" ? [{ label: "Update", value: `KB${op.kb}` }] : op.action === "pause" || op.action === "resume" ? [{ label: "Setting", value: "Pause updates", note: "Settings, Windows Update" }] : [],
+  changes: (op, before, after) => (nativeRows(op, before, after) ?? []).map(([place, was, to]) => ({ place, before: was, after: to })),
+  more: (op) => {
+    switch (op.action) {
+      case "install": return <p className="cc-note">Windows downloads and installs them the way Settings does. It can take 10 to 30 minutes, and the card waits for it. Rig makes a restore point first and never restarts your PC.</p>;
+      case "pause": return <p className="cc-note">Windows installs nothing while it's paused, security fixes included. When the pause ends, it catches up by itself.</p>;
+      case "uninstall": return <p className="cc-note">Windows removes it, and a restart finishes that. Rig won't restart your PC. Windows Update offers it again later: hide it to stop that.</p>;
+      default: return null;
+    }
+  },
+  red: (op) => op.action === "uninstall"
+    ? { kind: "none", words: { head: "This uninstalls a Windows update, and Rig can't put it back.", chip: "Uninstalls an update", word: "uninstall" }, undo: "No. Windows Update offers it again later, and you can install it then.", noUndo: true }
+    : op.action === "install"
+      ? { kind: "none", undo: "Not in one step.", noUndo: true }
+      : { kind: "lowers", undo: "Yes. Undo puts it back as it was.", noUndo: false },
+  undo: (op) => {
+    switch (op.action) {
+      case "install": return "Not in one step. Afterwards, an update with a KB number can be uninstalled from Recent updates. Drivers and Defender's definitions can't.";
+      case "hide": return "Yes. Undo shows it again.";
+      case "unhide": return "Yes. Undo hides it again.";
+      case "pause": return "Yes. Undo puts the pause back as it was.";
+      case "resume": return "Yes. Undo pauses updates again as before.";
+      default: return WINDOWS_UPDATE_WHY[op.action];
+    }
+  },
+  done: (op, result) => {
+    if (op.action === "install") {
+      const each = installOutcome(op, result.after);
+      const restart = each.some((e) => e.restart);
+      return (
+        <div className="wu-done" role="status">
+          <ul className="cc-plain" aria-label="Each update">
+            {each.map((e) => (
+              <li key={e.name} className={e.ok ? "wu-done-ok" : "wu-done-no"}>
+                <b>{e.name}</b> {e.ok ? (e.restart ? "installed, restart to finish" : "installed") : stateWords(e.state)}
+                {e.ok && <span className="faint"> · {e.uninstall ? "can be uninstalled from Recent updates" : "can't be uninstalled here"}</span>}
+              </li>
+            ))}
+          </ul>
+          {restart && <p className="cc-note">Restart to finish. Rig won't restart your PC: Windows does it outside your active hours, or restart when it suits you.</p>}
+        </div>
+      );
+    }
+    if (op.action === "uninstall") {
+      const restart = /restart needed/.test(result.after);
+      return <p className="cc-note" role="status">Windows removed KB{op.kb}.{restart ? " Restart to finish: Rig won't restart your PC." : ""}</p>;
+    }
+    return null;
+  },
+  button: (op) => (op.action === "install" || op.action === "uninstall" ? "none" : undefined),
+};
+
 /** One entry per kind of native op. A new op is one more entry here. */
-export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp };
+export const nativeParts: { [N in NativeOp["name"]]: NativePart<Extract<NativeOp, { name: N }>> } = { selftest, gpu, fileEdit, screen, firmware, restartToFirmware, protection, protectionKeep, clearTemp, windowsUpdate };
 
 /** The op's kind, when this copy of Rig knows it. A newer Rig may send kinds this one doesn't. */
 export const knownNative = (raw: unknown) => {

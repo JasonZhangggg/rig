@@ -78,6 +78,7 @@ public static class Program
             problems.AddRange(Security.SelfChecks());
             problems.AddRange(LogReads.SelfChecks(null));
             problems.AddRange(ClearTempStep.SelfChecks());
+            problems.AddRange(WindowsUpdateStep.SelfChecks());
             problems.AddRange(NetworkCheck.SelfChecks(all));
             var (gpuChecks, gpuProblems) = Gpu.SelfTest();
             all["gpu"] = gpuChecks;
@@ -505,6 +506,7 @@ public class Handler(Sensors hw, int? appPid = null)
         "storage" => StorageScan.Read(p?["fresh"] is JsonValue fresh && fresh.TryGetValue(out bool f) && f),
         "cleanup.sizes" => Cleanup.Sizes(owner),
         "network" => NetworkCheck.Read(p?["start"] is JsonValue start && start.TryGetValue(out bool s) && s),
+        "updates" => WindowsUpdates.Read(p?["start"] is JsonValue go && go.TryGetValue(out bool g) && g, p?["online"] is JsonValue on && on.TryGetValue(out bool o) && o),
         "devices" => Json.From(Devices.Read()),
         "fix.read" => Steps.Read(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),
         "apply" => Steps.Apply(p?["call"] as JsonObject ?? throw new RigException("No change was given.")),

@@ -686,7 +686,7 @@ public sealed class Commands(CommandStore store, int? appPid, bool restorePoints
         var watched = Sentinels.Allowed(touches, step is CommandStep { Cmd: var stepCmd } ? $"{stepCmd.Run}\n{stepCmd.Undo}" : null);
         var hits = Sentinels.Differences(guarded, guardedAfter, watched, moving);
         // What an installer is expected to add (the rules' `expects`) is listed on the result, not put back; any other hit rolls it back.
-        var expects = TestOnlyExpects ?? RunRules.Expects(verdict.Commands, "run");
+        var expects = TestOnlyExpects ?? (step is NativeOpStep expecting && NativeSteps.Find(expecting.Name, TestOnlyNativeOps) is IExpectsChanges own ? own.Expects(expecting.Op) : RunRules.Expects(verdict.Commands, "run"));
         bool installs = TestOnlyExpects != null || RunRules.Installs(verdict.Commands);
         var expected = hits.Where(h => expects.Contains(h.Sentinel)).ToList();
         hits = hits.Except(expected).ToList();

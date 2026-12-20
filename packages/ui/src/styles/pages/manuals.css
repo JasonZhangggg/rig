@@ -227,6 +227,98 @@
 .repairs-what .faint { font-size: 13px; }
 .repairs-item > :only-child { flex: 1; }
 
+/* Windows Update: the status as a chip beside the title, when it was checked under it, a restart or a pause as a line
+   with its drawing, then Waiting, Hidden and Recent updates. Each update is one line: a tick box, a short title and, in
+   grey, a coloured tag for its kind, its KB number, size and a restart mark. The kinds read at a glance: security in
+   amber, a feature update in the accent, the rest grey, optional ones as an outline. Recent updates lead with a strip of
+   the last 30 days, a tick for each update and a red dot for each crash, with an amber band over the week after an
+   update that came right before trouble; that update's row says so in amber too. */
+.wu-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.wu-top .mt-h { margin-bottom: 0; }
+.wu-checked { margin: 2px 0 10px; font-size: 13px; }
+.wu-line { margin: 0; font-size: 13px; }
+.wu-error { color: var(--look-text); }
+.wu-restart, .wu-paused { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; padding: 8px 12px; border-radius: 12px; font-size: 13px; }
+.wu-restart { background: var(--look-bg); }
+.wu-paused { background: var(--well); }
+.wu-restart > span, .wu-paused > span { flex: 1 1 260px; min-width: 0; }
+.wu-restart svg, .wu-paused svg { width: 18px; height: 18px; flex: none; color: var(--look-text); }
+.wu-paused svg { color: var(--text-2); }
+.wu-sub { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; }
+.wu-count { color: var(--text-3); font-weight: 500; font-variant-numeric: tabular-nums; }
+.wu-list, .wu-recent { display: grid; list-style: none; margin: 0; padding: 0; }
+.wu-item, .wu-past { position: relative; display: grid; align-items: start; gap: 2px 12px; padding-block: 8px; min-width: 0; }
+.wu-item { grid-template-columns: 20px minmax(0, 1fr) auto; }
+.wu-past { grid-template-columns: minmax(6.5em, max-content) minmax(0, 1fr) auto; }
+:is(.wu-item, .wu-past) + :is(.wu-item, .wu-past) { border-top: 1px solid var(--hair); }
+.wu-tick, .wu-tick-gap { width: 16px; height: 16px; margin: 3px 0 0; }
+.wu-tick { accent-color: var(--text); cursor: pointer; }
+.wu-main { display: grid; justify-items: start; gap: 3px; min-width: 0; }
+.wu-title { font-weight: 500; overflow-wrap: anywhere; }
+.wu-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.wu-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--r-pill); background: var(--sel); color: var(--text-2); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.wu-tag[data-kind="security"] { background: var(--look-bg); color: var(--look-text); font-weight: 600; }
+.wu-tag[data-kind="feature"] { background: var(--foam); color: var(--accent); }
+.wu-tag[data-kind="optional"] { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.wu-needs { display: inline-flex; align-items: center; gap: 3px; color: var(--text-2); }
+.wu-needs svg { width: 13px; height: 13px; }
+.wu-own { color: var(--text-2); }
+.wu-hide { align-self: start; }
+.wu-hide[aria-expanded="true"] { background: var(--sel); }
+.wu-more { margin-top: 4px; font-size: 13px; }
+.wu-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 10px 0 4px; }
+.wu-pause { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; }
+.wu-pause .seg { margin-inline: 0; }
+.wu-card, .wu-why { grid-column: 1 / -1; }
+.wu-card { margin: 8px 0 4px; }
+.wu-hidden { margin-top: 8px; font-size: 13px; }
+.wu-hidden .wu-list { margin-top: 4px; }
+.wu-hidden .wu-title { font-weight: 400; color: var(--text-2); }
+.wu-when { line-height: 21px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wu-past[data-ok="false"] .wu-title { color: var(--text-3); }
+.wu-trouble { display: grid; gap: 2px; list-style: none; margin: 2px 0 0; padding: 0 0 0 10px; border-left: 2px solid var(--look); color: var(--look-text); font-size: 13px; }
+.wu-why { margin-top: 8px; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
+.wu-facts { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.wu-fact { position: relative; padding-left: 16px; }
+.wu-fact::before { content: ""; position: absolute; top: 6px; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--h-gray); }
+.wu-fact.is-warn::before { background: var(--look); }
+.wu-fact.is-info::before { background: var(--accent); }
+.wu-strip { margin: 6px 0 4px; }
+.wu-track { position: relative; height: 28px; border-radius: 8px; background: var(--data-wash); }
+.wu-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line-strong); }
+.wu-week { position: absolute; top: 6px; bottom: 6px; width: 1px; background: var(--hair); }
+.wu-band { position: absolute; top: 0; bottom: 0; background: var(--look-bg); }
+.wu-tickmark { position: absolute; top: 6px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--data); }
+.wu-tickmark[data-kind="security"] { background: var(--text); }
+.wu-tickmark[data-kind="definition"] { height: 8px; top: 10px; background: var(--data-quiet); }
+.wu-tickmark[data-ok="false"] { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--data-quiet); }
+.wu-tickmark[data-trouble] { background: var(--look); box-shadow: 0 0 0 2px var(--surface); }
+.wu-crash { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--surface); }
+.wu-axis { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 12px; }
+.wu-key { display: inline-flex; align-items: center; gap: 4px 6px; }
+.wu-key-update, .wu-key-crash { display: inline-block; flex: none; }
+.wu-key-update { width: 3px; height: 11px; border-radius: 2px; background: var(--text); }
+.wu-key-crash { width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: var(--red); }
+.wu-working { display: grid; gap: 8px; margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: var(--card-well); }
+.wu-working-bar { position: relative; height: 6px; overflow: hidden; border-radius: var(--r-pill); background: var(--data-soft); }
+.wu-working-bar i { position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; border-radius: var(--r-pill); background: var(--data); animation: wu-move 1.6s ease-in-out infinite; }
+@keyframes wu-move { to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .wu-working-bar i { left: 0; width: 100%; opacity: .5; animation: none; } }
+:root[data-motion="reduce"] .wu-working-bar i { left: 0; width: 100%; opacity: .5; animation: none; }
+.wu-going { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.wu-note { margin: 12px 0 0; font-size: 13px; }
+.wu-done { display: grid; gap: 6px; margin: 0 0 14px; padding-left: 12px; border-left: 2px solid var(--good-mark); }
+.wu-done-ok, .wu-done-no { position: relative; padding-left: 14px; font-size: 13px; }
+.wu-done-ok::before, .wu-done-no::before { content: ""; position: absolute; top: 6px; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--good-mark); }
+.wu-done-no::before { background: var(--red); }
+/* On a phone the time sits over the title, and the row's button stays on the right. */
+@media (max-width: 760px) {
+  .wu-past { grid-template-columns: minmax(0, 1fr) auto; }
+  .wu-when, .wu-past .wu-main { grid-column: 1; }
+  .wu-past .wu-hide { grid-column: 2; grid-row: 1; }
+  .wu-acts { justify-content: flex-start; }
+}
+
 /* ---------- Manuals tab ----------
    The Manuals title and the search on one line; the pages that match open under them, above the list. */
 /* Search, then two lists that read like the Changes page: Manuals, then Drivers and BIOS. No boxes. */
