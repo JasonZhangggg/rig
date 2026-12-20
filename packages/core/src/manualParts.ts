@@ -119,8 +119,8 @@ export const chipDriverPages: Record<string, string> = {
 };
 
 /**
- * Laptop makers' support sites, where the drivers, BIOS and manual for a model are found by typing the model in.
- * Only landing pages, on the domains the server already trusts for each maker's manuals: a page deep inside a
+ * Makers' support sites, where the drivers, BIOS and manual for a laptop or motherboard are found by typing the model
+ * in. Only landing pages, on the domains the server already trusts for each maker's manuals: a page deep inside a
  * maker's site moves too often to keep.
  */
 export const laptopSupportPages: Record<string, string> = {
@@ -193,13 +193,16 @@ export function driverRows(pc: StillPC): DriverRow[] {
     if (!d) return [];
     const isBios = d.installed.startsWith("BIOS");
     const chip = Object.keys(chipDriverPages).find((k) => d.installed.startsWith(k) || p.name.includes(k));
+    // A desktop board's BIOS comes from the board maker's support site. A laptop's row for its maker's site comes first.
+    const boardMaker = isBios && !laptop ? makerName(p.maker) : "";
+    const support = boardMaker ? laptopSupportPages[boardMaker] : undefined;
     return [{
       id, name: p.name,
       what: isBios ? "BIOS" : laptop && id === "gpu" ? "Graphics driver" : `${p.type} driver`,
       installed: isBios ? d.installed.replace(/^BIOS\s*/, "") : d.installed,
       latest: d.latest,
       ask: { label: "Ask if there's a newer one", question: `Is there a newer ${isBios ? "BIOS" : "driver"} for my ${p.name}? I have ${d.installed}.` },
-      link: chip ? { label: `${chip} downloads`, href: chipDriverPages[chip] } : undefined,
+      link: support ? { label: `${boardMaker} support`, href: support } : chip ? { label: `${chip} downloads`, href: chipDriverPages[chip] } : undefined,
     }];
   });
   // The processor's own graphics, where Windows has it turned on beside the card (or on a laptop, beside nothing): no

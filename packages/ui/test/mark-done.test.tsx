@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { DemoClient } from "@rig/core/demo";
 import { markDone, settleDone, useDone } from "../src/pages/overview/done";
+import { animating } from "./toast-leaving";
 
 vi.mock("../src/scene", () => ({ createScene: () => new Proxy({}, { get: () => () => {} }) }));
 vi.mock("../src/styles/index.css", () => ({}));
@@ -16,7 +17,8 @@ const homeCount = () => screen.getByRole("navigation", { name: "Main" }).querySe
 
 describe("Marking a finding done", () => {
   beforeEach(() => { location.hash = ""; localStorage.clear(); window.scrollTo = () => {}; });
-  afterEach(() => cleanup());
+  let motion: ReturnType<typeof animating> | undefined;
+  afterEach(() => { cleanup(); motion?.stop(); motion = undefined; });
 
   it("takes it off the list and the sidebar's count, and Undo puts it back", async () => {
     render(<RigApp client={new DemoClient()} />);
@@ -32,6 +34,24 @@ describe("Marking a finding done", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(await titles()).toEqual(before);
     expect(Number(homeCount())).toBe(count);
+  });
+
+  // Undo brought the row back, but its toast stayed on screen for good, still offering an Undo that did nothing.
+  it("lets the toast go once Undo is pressed, though the pointer was on it", async () => {
+    motion = animating();
+    render(<RigApp client={new DemoClient()} />);
+    const title = "8 apps start with Windows";
+    fireEvent.click((await todo()).getByRole("button", { name: `Mark done: ${title}` }));
+    const card = screen.getByText(`Marked done: ${title}`).closest<HTMLElement>(".toast")!;
+    fireEvent.pointerEnter(card);
+    const undo = within(card).getByRole("button", { name: "Undo" });
+    act(() => undo.focus());
+    await act(async () => { fireEvent.click(undo); await Promise.resolve(); });
+    await motion.end();
+    expect(await titles()).toContain(title);
+    expect(screen.queryByText(`Marked done: ${title}`)).toBeNull();
+    expect(screen.queryAllByRole("button", { name: "Undo" })).toHaveLength(0);
+    expect(document.querySelectorAll(".toast")).toHaveLength(0);
   });
 
   // Asking marked it done at once, so Home said "Nothing needs a look" while the answer was still coming in.

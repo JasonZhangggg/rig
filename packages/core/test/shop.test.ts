@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPC, categoryState, cleanFacts, withManual, type FactsReading, type ManualFacts, demoCatalog, fitOf, gainOf, hardwareFacts, makerOf, makersIn, matchesQuery, priceOf, sameRetailPart, shopFor, suggestUpgrades, type Inventory, type Retail } from "../src";
+import { buildPC, categoryState, cleanFacts, isTheirs, withManual, withNamedParts, type FactsReading, type ManualFacts, demoCatalog, fitOf, gainOf, hardwareFacts, makerOf, makersIn, matchesQuery, priceOf, sameRetailPart, shopFor, suggestUpgrades, type Inventory, type Retail } from "../src";
 import { fixtures, sampleBoardFacts } from "../src/demo";
 
 const atlas = (): Inventory => structuredClone(fixtures.atlas.inv);
@@ -455,5 +455,37 @@ describe("storage room, said the same way everywhere", () => {
     expect(suggestUpgrades(inv).find((u) => u.part === "Storage")).toMatchObject({ fit: "fits", title: "Add another NVMe SSD" });
     const nvmeOnly = { ...twoDrives(), disks: [twoDrives().disks[0]] };
     expect(suggestUpgrades(nvmeOnly).find((u) => u.part === "Storage")).toMatchObject({ fit: "check", title: "Add another NVMe SSD", detail: "Check your board's manual for a free M.2 slot. Rig can look it up for you." });
+  });
+});
+
+describe("the cooler and power supply the person named", () => {
+  // Windows can't see either, so what the person typed in Your parts is what Upgrades goes by.
+  const named = (edits: Record<string, { name: string }>) => {
+    const pc = buildPC(fixtures.atlas.inv, null, fixtures.atlas.facts, { edits });
+    return withNamedParts(hardwareFacts(atlas()), pc, demoCatalog);
+  };
+
+  it("says which cooler the PC has and marks that cooler in the list as theirs", () => {
+    const f = named({ cooler: { name: "Arctic Liquid Freezer III 360" } });
+    expect(categoryState("cooler", f).have).toBe("Arctic Liquid Freezer III 360");
+    expect(isTheirs(item("k-lf3-360"), f)).toBe(true);
+    expect(isTheirs(item("k-nhd15g2"), f)).toBe(false);
+    // A model Rig doesn't list still names the cooler; nothing in the list is marked.
+    const other = named({ cooler: { name: "be quiet! Dark Rock Pro 5" } });
+    expect(categoryState("cooler", other).have).toBe("be quiet! Dark Rock Pro 5");
+    expect(demoCatalog.some((i) => isTheirs(i, other))).toBe(false);
+  });
+
+  it("takes a named power supply's wattage from the catalog, and checks a graphics card against it", () => {
+    const f = named({ psu: { name: "Corsair RM850x" } });
+    expect(categoryState("psu", f).have).toBe("Corsair RM850x, 850 W");
+    expect(isTheirs(item("p-rm850x"), f)).toBe(true);
+    expect(isTheirs(item("p-rm1000x"), f)).toBe(false);
+    expect(fitOf(item("g-5080"), f).why).toMatch(/Your 850 W supply covers/);
+    // The wattage the person typed from the label wins.
+    expect(categoryState("psu", f, 750).have).toBe("Corsair RM850x, 750 W");
+    // Not named: as before.
+    expect(categoryState("psu", named({})).have).toBe("Windows can't see it");
+    expect(categoryState("cooler", named({})).have).toBe("Windows can't see it");
   });
 });

@@ -104,8 +104,10 @@ describe("Windows settings", () => {
     fireEvent.click(opener);
     expect(screen.queryByRole("group", { name: /Change File extensions/ })).toBeNull();
     const box = dialog("File extensions");
-    expect(box.getByText("Now: Windows default.")).toBeTruthy();
-    expect((box.getByRole("radio", { name: /^Show/ }) as HTMLInputElement).checked).toBe(true);
+    // What it is now, not just whose setting applies: the dialog used to say only "Now: Windows default."
+    expect(box.getByText("Now: Hidden (Windows default).")).toBeTruthy();
+    expect((box.getByRole("radio", { name: /^Hidden/ }) as HTMLInputElement).disabled).toBe(true);
+    expect((box.getByRole("radio", { name: /^Shown/ }) as HTMLInputElement).checked).toBe(true);
     const card = box.getByRole("region", { name: "File extensions" });
     await within(card).findByRole("button", { name: "Apply" });
     const labels = [...card.querySelectorAll(".cc-sum dt")].map((d) => d.textContent);
@@ -152,11 +154,68 @@ describe("Windows settings", () => {
     fireEvent.click(apply);
     await waitFor(() => expect(changesOf(client)).toHaveLength(before + 1));
     expect(changesOf(client)[0].why).toBe("You chose this on the Windows settings page.");
-    await waitFor(() => expect(stateOf("File extensions").textContent).toBe("Show"));
+    await waitFor(() => expect(stateOf("File extensions").textContent).toBe("Shown"));
     const undo = await dialog("File extensions").findByRole("button", { name: "Undo" });
     fireEvent.click(undo);
     await waitFor(() => expect(changesOf(client)[0].status).toBe("undone"));
     await waitFor(() => expect(stateOf("File extensions").textContent).toBe("Windows default"));
+  });
+
+  // After Apply the first line read "HideFileExt 1 → 0", and after Undo the card had two Technical details.
+  it("says what changed in the setting's own words, keeps the registry under Technical details, and has one Technical details after Undo", async () => {
+    fast();
+    await show();
+    fireEvent.click(rowOf("File extensions").getByRole("button", { name: "Change: File extensions" }));
+    // The card is drawn again once applied and once undone, so it's found afresh each time.
+    const cardOf = () => dialog("File extensions").getByRole("region", { name: "File extensions" });
+    const apply = await within(cardOf()).findByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    fireEvent.click(apply);
+    await waitFor(() => within(cardOf()).getByRole("button", { name: "Undo" }));
+    let card = cardOf();
+    const back = card.querySelector(".cc-readback")!;
+    expect(back.querySelector(".cc-readback-pair")!.textContent).toBe("File extensionsHidden→ changed to Shown");
+    const tech = within(card).getByText("Technical details").closest("details")!;
+    for (const raw of within(card).getAllByText(/HideFileExt/)) expect(tech.contains(raw)).toBe(true);
+    fireEvent.click(within(card).getByRole("button", { name: "Undo" }));
+    await waitFor(() => within(cardOf()).getByText("Undone"));
+    card = cardOf();
+    await waitFor(() => expect(within(card).getAllByText("Technical details")).toHaveLength(1));
+    expect(within(card).getByText("Put back the way it was.")).toBeTruthy();
+    expect(card.querySelector(".cc-readback")).toBeNull();
+  });
+
+  // An undone Windows setting said only "Undone." in Changes, with no Redo, while power plan, startup and display changes had one.
+  it("redoes an undone setting from Changes on a card that reads it again and waits for approval", async () => {
+    fast();
+    const client = await show();
+    fireEvent.click(rowOf("File extensions").getByRole("button", { name: "Change: File extensions" }));
+    const cardOf = () => dialog("File extensions").getByRole("region", { name: "File extensions" });
+    const apply = await within(cardOf()).findByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    fireEvent.click(apply);
+    await waitFor(() => within(cardOf()).getByRole("button", { name: "Undo" }));
+    fireEvent.click(within(cardOf()).getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(changesOf(client)[0].status).toBe("undone"));
+    fireEvent.keyDown(document, { key: "Escape" });
+    await act(async () => { location.hash = "changes"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    const redo = await screen.findByRole("button", { name: "Redo: File extensions: Shown" });
+    const applied = vi.spyOn(client, "applyStep");
+    const before = changesOf(client).length;
+    fireEvent.click(redo);
+    const redoCard = () => dialog("File extensions: Shown").getByRole("region", { name: "File extensions" });
+    const go = await within(redoCard()).findByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    // Nothing changes until it's approved, as the first time.
+    expect(applied).not.toHaveBeenCalled();
+    expect(changesOf(client)).toHaveLength(before);
+    await waitFor(() => expect(go.disabled).toBe(false));
+    fireEvent.click(go);
+    await waitFor(() => expect(changesOf(client)).toHaveLength(before + 1));
+    expect(changesOf(client)[0]).toMatchObject({ status: "applied", title: "File extensions: Shown", why: "You chose Redo in Changes." });
+    await waitFor(() => within(redoCard()).getByRole("button", { name: "Undo" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    // Made again, so the undone one offers no second Redo.
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Redo: File extensions: Shown" })).toBeNull());
   });
 
   it("says what a change costs before it, and keeps a change that doesn't suit this laptop out of reach", async () => {
