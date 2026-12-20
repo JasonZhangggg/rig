@@ -1,18 +1,22 @@
 // pdf.js, loaded only when a manual is read or opened, so the app's first
 // screen doesn't carry it. Its worker comes from the package as a file Vite
 // serves (both the website and the desktop app build with Vite).
+// It's pdf.js's legacy build: the modern one calls newer built-ins (Uint8Array's
+// toHex, Map's getOrInsertComputed, Promise.try) that Safari before 18.2, iOS 17
+// and Chrome before 140 don't have, and pages never drew there. The legacy build
+// carries its own fill-ins for them, in the worker too.
 
 import { clampPages, joinTextItems, MANUAL_MAX_PAGES, type ManualPage } from "@rig/core";
-import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist/legacy/build/pdf.mjs";
 
-type PdfJs = typeof import("pdfjs-dist");
+type PdfJs = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
 
 let lib: Promise<PdfJs> | null = null;
 
 /** pdf.js with its worker set up. Fails plainly where it can't run (as in tests), and tries again next time. */
 export function loadPdfjs(): Promise<PdfJs> {
   lib ??= (async () => {
-    const [pdfjs, worker] = await Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?url")]);
+    const [pdfjs, worker] = await Promise.all([import("pdfjs-dist/legacy/build/pdf.mjs"), import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")]);
     pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
     return pdfjs;
   })();

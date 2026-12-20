@@ -177,6 +177,13 @@ describe("what a refusal says", () => {
     expect(checkScript("", "run")).toMatchObject({ status: "refused" });
   });
 
+  it("says how to ask for a network test it allows", () => {
+    expect(checkScript("ping -t 8.8.8.8", "read")).toMatchObject({ why: "refused", refused: "Rig won't run ping: it isn't a ping form Rig knows: give the address, with only -n (up to 10), -w, -4, -6 or -a." });
+    expect(checkScript("Test-Connection -ComputerName 8.8.8.8 -Source pc2", "read")).toMatchObject({ refused: "Rig won't run Test-Connection: it would make another computer send the test." });
+    expect(checkScript("Test-Connection -ComputerName 8.8.8.8", "read")).toMatchObject({ status: "allowed", tier: 0 });
+    expect(checkScript("$x = '/release'; ipconfig $x", "read")).toMatchObject({ status: "refused", refused: expect.stringContaining("ipconfig with an argument it can't see") });
+  });
+
   it("still lists the commands it found", () => {
     const got = checkScript("Get-Service -Name Spooler; iex $x", "run");
     expect(got.status).toBe("refused");

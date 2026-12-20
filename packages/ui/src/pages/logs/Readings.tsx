@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { historyRecorded, joinRecordings, limitsOf, liveRecorded, machineWord, partByPart, recorded, type Range as HistoryRange, type Recorded, type Recording, type RecordingInfo } from "@rig/core";
+import { historyRecorded, joinRecordings, limitsOf, liveRecorded, machineWord, partByPart, recorded, type Range as HistoryRange, type Recorded, type RecordedPoint, type Recording, type RecordingInfo } from "@rig/core";
 import { ChartNote } from "../../chart";
 import { Icon } from "../../components/common";
 import { useActions, useAppSelector, useData, useHistory, useHistoryRead, useStillPC, useUI } from "../../state";
@@ -49,17 +49,21 @@ export function lastNight(now: number): { from: number; to: number } {
 const DRAWN = 400;
 
 /**
- * Every reading for a short span; for a long one, the last reading of each slot, so a month isn't thousands of points a line.
- * Slots are fixed in time, so a reading stays drawn as the chart slides.
+ * Every reading for a short span; for a long one, each slot's highest reading of each sensor, so a month isn't thousands
+ * of points a line and a spike between two drawn points still shows at its height. A slot is drawn at its last reading's
+ * time, and slots are fixed in time, so a reading stays drawn as the chart slides.
  */
-export function thin<T extends { t: number }>(list: readonly T[], from: number, span: number): T[] {
+export function thin(list: readonly RecordedPoint[], from: number, span: number): RecordedPoint[] {
   const inRange = list.filter((p) => p.t >= from - span / 10);
   const step = span / DRAWN;
   if (inRange.length <= DRAWN * 1.5) return inRange;
-  const out: T[] = [];
+  const out: RecordedPoint[] = [];
+  let slot = NaN;
   for (const p of inRange) {
-    const slot = Math.floor(p.t / step);
-    if (out.length && Math.floor(out[out.length - 1].t / step) === slot) out[out.length - 1] = p; else out.push(p);
+    const k = Math.floor(p.t / step);
+    const last = out[out.length - 1];
+    if (last && k === slot) out[out.length - 1] = { t: p.t, v: p.v.map((x, i) => (x == null ? last.v[i] ?? null : last.v[i] == null ? x : Math.max(x, last.v[i]!))) };
+    else { out.push(p); slot = k; }
   }
   return out;
 }
@@ -148,8 +152,9 @@ function ReadingsView() {
     const marked = cited?.at != null ? `Marked at ${clock(cited.at)}` : "";
     if (isLive(span)) {
       const live = data.live;
-      const r = live.length > 1 ? liveRecorded(full.readings ?? [], thin(live, from, to - from), pc.kind) : null;
-      const whole = r ? liveRecorded(full.readings ?? [], live.filter((p) => p.t >= from), pc.kind) : null;
+      const allLive = live.length > 1 ? liveRecorded(full.readings ?? [], live, pc.kind) : null;
+      const r = allLive && { ...allLive, points: thin(allLive.points, from, to - from) };
+      const whole = allLive && { ...allLive, points: allLive.points.filter((p) => p.t >= from) };
       const last = live[live.length - 1];
       const every = live.length > 1 ? Math.max(1, Math.round((last.t - live[live.length - 2].t) / 1000)) : null;
       // Rig keeps readings from when it opened, so a long span may start partway.
@@ -180,9 +185,10 @@ function ReadingsView() {
     if (!history) return { r: null, from, to, title, source: "", empty: "Loading readings…", loading: true };
     if (read.failed) return { r: null, from, to, title, source: "", failed: read.retry };
     const points = history.filter((p) => p.t >= from && p.t <= to);
-    const r = points.length ? historyRecorded(thin(points, from, to - from), pc.kind) : null;
+    const whole = points.length ? historyRecorded(points, pc.kind) : null;
+    const r = whole && { ...whole, points: thin(whole.points, from, to - from) };
     return {
-      r, whole: r ? historyRecorded(points, pc.kind) : null, from, to, title: span === "stretch" || span === "night" || read.range !== historyRange(span, from, now) ? title : stretchTitle(title, from, points[0]?.t), source: marked || "Every 10 minutes while Rig was open",
+      r, whole, from, to, title: span === "stretch" || span === "night" || read.range !== historyRange(span, from, now) ? title : stretchTitle(title, from, points[0]?.t), source: marked || "Every 10 minutes while Rig was open",
       note: span !== "month" ? `Turn on the background log in Settings on this ${machineWord(pc.kind)} to keep every sensor every 30 seconds, even while Rig is closed.` : undefined,
       empty: span === "night" ? `Nothing logged on ${pc.name} last night.` : span === "stretch" ? `Nothing logged on ${pc.name} in this stretch.` : `Nothing logged on ${pc.name} in the last ${span === "month" ? "30 days" : span === "week" ? "7 days" : "24 hours"}.`,
     };
