@@ -100,7 +100,9 @@ export function ReadBack({ step, recipe, outcome, looks }: { step: HelperStep; r
   const native = step.kind === "native" ? nativeOf(step.op, looks) : null;
   // One of Rig's settings reads as the setting, Hidden → Shown; its registry values wait under Technical details.
   const setting = recipe && recipeChangeWords(recipe, a.result.touches);
-  const pairs = native
+  const short = native?.part.readBack?.(native.op, a.result.before, a.result.after);
+  const pairs = short ? [short]
+    : native
     ? native.part.changes(native.op, a.result.before, a.result.after, native.look).map((c) => ({ name: c.place.split("›").pop()!.replace(/:$/, "").trim(), before: c.before, after: c.after }))
     : setting ? [setting]
     : a.result.touches.map((t) => ({ name: touchShort(t.touch), before: value(t.before), after: value(t.after) }));
