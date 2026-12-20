@@ -363,7 +363,7 @@ describe("Logs", () => {
     screen.getByRole("button", { name: /^Logs Every sensor, live or back to the last month/ });
     expect(screen.queryByRole("button", { name: /^Performance/ })).toBeNull();
     fireEvent.change(search, { target: { value: "while you play" } });
-    fireEvent.click(await screen.findByRole("button", { name: /Watch temperatures, load and Windows events while you play/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Watch temperatures, load and Windows events while you play/ }));
     // A recording opened from anywhere has its own address under Recordings.
     await waitFor(() => expect(location.hash).toMatch(/^#recorded\/./));
     await act(async () => { window.dispatchEvent(new HashChangeEvent("hashchange")); });

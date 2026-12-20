@@ -4,7 +4,7 @@
 // every price on screen says so. Photos come only from that feed.
 
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent } from "react";
-import { categoryState, drawWith, fixSteps, fitOf, gainOf, makersIn, matchesQuery, photoOf, priceOf, psuFor, shopCategories, withManual, type Fit, type HardwareFacts, type Shop, type ShopCategory, type ShopItem } from "@rig/core";
+import { categoryState, drawWith, fixSteps, fitOf, gainOf, isTheirs, makersIn, matchesQuery, photoOf, priceOf, psuFor, shopCategories, supplyWatts, withManual, withNamedParts, type Fit, type HardwareFacts, type NamedPart, type Shop, type ShopCategory, type ShopItem } from "@rig/core";
 import { useActions, useAppSelector, useStillPC, useUI } from "../../state";
 import { partIcon, partOfShopCat } from "../shared";
 import { partOf, type PCUpgrades } from "./PCUpgrades";
@@ -45,6 +45,7 @@ const verdictRank = { fits: 0, check: 1, no: 2 };
  */
 function addsNothing(i: ShopItem, f: HardwareFacts) {
   const is = i.is;
+  if (isTheirs(i, f)) return true;
   if (i.category === "gpu") return !!(f.gpu?.vramGb && is.vramGb && is.vramGb <= f.gpu.vramGb);
   if (i.category === "memory" || i.category === "storage") return /same as now|down from/.test(gainOf(i, f) ?? "");
   return false;
@@ -148,7 +149,8 @@ export const UpgradesTab = memo(function UpgradesTab({ ups, said }: { ups: PCUpg
   const fans = useBoardFans();
   const got = useShop();
   const manual = useManualFacts();
-  const facts = useMemo(() => got?.shop && withManual(got.shop.facts, manual), [got, manual]);
+  // The cooler and power supply named in Your parts count as what the PC has.
+  const facts = useMemo(() => got?.shop && withNamedParts(withManual(got.shop.facts, manual), pc, got.shop.items), [got, manual, pc]);
   const store = usePrefs(pc.id);
   const { prefs } = store;
   const [q, setQ] = useState("");
@@ -441,25 +443,31 @@ function AddOwn({ cat, kind, name, store, onDone }: { cat: ShopCategory; kind: s
 
 /** What the PC has of this kind now, or what Rig can't see of it. */
 function headLine(cat: ShopCategory, f: HardwareFacts, have: string, room?: string) {
+  if (cat === "cooler" && f.cooler) return `${f.name} has the ${f.cooler.name}, as named in Your parts. ${f.cpu.socket ? `Rig checks each cooler fits the ${f.cpu.socket} socket, and its size is yours to check.` : "Rig couldn't tell its processor's socket, so the socket and the size are yours to check."}`;
   if (cat === "cooler") return f.cpu.socket
     ? `Windows can't see which cooler ${f.name} has. Rig checks each one fits the ${f.cpu.socket} socket, and its size is yours to check.`
     : `Windows can't see which cooler ${f.name} has, and Rig couldn't tell its processor's socket, so the socket and the size are yours to check.`;
   if (cat === "cpu" && !f.laptop && !f.cpu.socket) return `${f.name} has ${have}. Rig couldn't tell which socket its board has, so it can't say which processors fit.`;
   if (cat === "fans") return `Windows can't see ${f.name}'s free fan mounts, so each fan is yours to check against the case.`;
+  if (cat === "psu" && f.psu) return `${f.name} has the ${f.psu.name}, as named in Your parts. It draws about ${f.draw.total} W at full load, estimated from its processor, graphics card and the rest.`;
   if (cat === "psu") return `${f.name} draws about ${f.draw.total} W at full load, estimated from its processor, graphics card and the rest.`;
   return `${f.name} has ${have}${room ? `. ${room}` : ""}.`;
 }
 
-/** Windows can't see the power supply, so Rig asks for its wattage once. Without facts (the power supply's own page), it just keeps the number. */
-function PsuAsk({ facts, store }: { facts?: HardwareFacts; store: Store }) {
-  const w = store.prefs.psuW;
+/**
+ * Windows can't see the power supply, so Rig asks for its wattage once, unless the model named in Your parts is one Rig
+ * lists. Without facts (the power supply's own page), it just keeps the number.
+ */
+function PsuAsk({ facts, named = facts?.psu, store }: { facts?: HardwareFacts; named?: NamedPart; store: Store }) {
+  const typed = store.prefs.psuW;
+  const w = typed ?? named?.watts;
   const [val, setVal] = useState(w ? String(w) : "");
   const [editing, setEditing] = useState(!w);
   if (!editing && w) {
     const ok = facts && w >= psuFor(facts.draw.total);
     return (
       <div className="callout shop-psu">
-        <span>Your power supply: <b>{w} W</b>. {!facts ? "Upgrades checks each part against it." : ok ? `That covers ${facts.name}'s estimated ${facts.draw.total} W.` : `Rig would want ${psuFor(facts.draw.total)} W for ${facts.name}'s estimated ${facts.draw.total} W.`}</span>
+        <span>Your power supply: <b>{named ? `${named.name}, ${w} W` : `${w} W`}</b>. {!facts ? "Upgrades checks each part against it." : ok ? `That covers ${facts.name}'s estimated ${facts.draw.total} W.` : `Rig would want ${psuFor(facts.draw.total)} W for ${facts.name}'s estimated ${facts.draw.total} W.`}</span>
         <button type="button" className="btn ghost sm" onClick={() => setEditing(true)}>Change</button>
       </div>
     );
@@ -470,7 +478,7 @@ function PsuAsk({ facts, store }: { facts?: HardwareFacts; store: Store }) {
   const hint = val !== "" && !valid;
   return (
     <form className="callout shop-psu" onSubmit={(e) => { e.preventDefault(); if (valid) { store.setPsu(Math.round(n)); setEditing(false); } }}>
-      <label htmlFor="psu-w">{facts ? "Windows can't see the power supply. What wattage is yours?" : "What wattage is it?"} It's on the label on its side.</label>
+      <label htmlFor="psu-w">{named ? `What wattage is your ${named.name}?` : facts ? "Windows can't see the power supply. What wattage is yours?" : "What wattage is it?"} It's on the label on its side.</label>
       <span className="shop-psu-in">
         <input id="psu-w" className="input" inputMode="numeric" value={val} onChange={(e) => setVal(e.target.value.replace(/[^\d]/g, ""))} placeholder="750"
           aria-describedby={hint ? "psu-unit psu-hint" : "psu-unit"} aria-invalid={hint || undefined} />
@@ -488,13 +496,18 @@ function PsuAsk({ facts, store }: { facts?: HardwareFacts; store: Store }) {
 export function PsuWatts() {
   const pc = useStillPC();
   const store = usePrefs(pc.id);
-  return <PsuAsk store={store} />;
+  const got = useShop();
+  // The model named in Your parts, matched against the same catalog as on Upgrades, so both say the same wattage.
+  const named = got?.shop ? withNamedParts(got.shop.facts, pc, got.shop.items).psu : undefined;
+  return <PsuAsk key={named?.watts ?? 0} named={named} store={store} />;
 }
 
 function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { item: ShopItem; fit: Fit; facts: HardwareFacts; open: boolean; onToggle: () => void; inList: boolean; onList: () => void; demo: boolean }) {
   const { ask } = useActions();
   // What a part would add means nothing when it can't go in.
   const gain = fit.verdict === "no" ? null : gainOf(item, facts);
+  // The one the person told Rig the PC already has: said so, and not offered again.
+  const theirs = isTheirs(item, facts);
   const low = item.offers[0];
   const live = item.retail;
   const photo = photoOf(item);
@@ -506,12 +519,12 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
       <div className="shop-row">
         <button type="button" className="shop-row-main" aria-expanded={open} aria-controls={id} onClick={onToggle}>
           <PartPhoto cat={item.category} image={photo} />
-          <span className="shop-name"><b>{item.name}</b><span className="shop-meta"><FitWord fit={fit} /><span className="muted">{gain ?? item.spec}</span></span></span>
+          <span className="shop-name"><b>{item.name}</b><span className="shop-meta">{theirs ? <span className="shop-fitw ok">You have this</span> : <FitWord fit={fit} />}<span className="muted">{theirs ? item.spec : gain ?? item.spec}</span></span></span>
           <span className="shop-price"><b className="num">{money(priceOf(item))}</b><span className="faint">{live ? live.shop : demo ? "demo price" : low.shop}</span></span>
           <svg className="shop-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
         <button type="button" className="btn ghost sm shop-add" aria-pressed={inList} data-pop={pop || undefined}
-          onClick={(e) => { if (!inList && e.detail > 0) setPop(true); onList(); }} onAnimationEnd={() => setPop(false)} disabled={fit.verdict === "no" && !inList} aria-label={inList ? `Remove ${item.name} from your list` : `Add ${item.name} to your list`}>{inList ? "On your list" : "Add"}</button>
+          onClick={(e) => { if (!inList && e.detail > 0) setPop(true); onList(); }} onAnimationEnd={() => setPop(false)} disabled={(fit.verdict === "no" || theirs) && !inList} aria-label={inList ? `Remove ${item.name} from your list` : theirs ? `You have the ${item.name}` : `Add ${item.name} to your list`}>{inList ? "On your list" : "Add"}</button>
       </div>
       <Reveal open={open} id={id} className="shop-detail">
         <div className="shop-top">
@@ -520,6 +533,7 @@ function ItemRow({ item, fit, facts, open, onToggle, inList, onList, demo }: { i
             {photo && live && !item.image && <figcaption className="faint">Photo: {live.shop}</figcaption>}
           </figure>
           <div className="shop-fit">
+            {theirs && <p>{facts.name} has this one, as named in Your parts.</p>}
             <p>{fit.why}</p>
             {fit.also.map((a) => <p key={a} className="muted">{a}</p>)}
             {fit.manual?.map((l) => facts.board.manual && <ManualQuote key={l.text} line={l} manualId={facts.board.manual.manualId} />)}
@@ -629,7 +643,7 @@ function ListView({ items, own, facts, store, demo, from }: { items: ShopItem[];
   const cpu = items.find((i) => i.category === "cpu");
   const draw = facts.draw.total - (gpu ? facts.draw.gpu - (gpu.watts ?? 0) : 0) - (cpu ? facts.draw.cpu - (cpu.watts ?? 0) : 0);
   const newPsu = items.find((i) => i.category === "psu")?.is.psuW;
-  const supply = newPsu ?? psuW;
+  const supply = newPsu ?? supplyWatts(facts, psuW);
   const want = psuFor(draw);
   const power = supply == null ? `About ${draw} W at full load. Tell Rig your power supply's wattage under Power supply to check it.`
     : supply >= want ? `About ${draw} W at full load, well within ${newPsu ? "the new" : "your"} ${supply} W supply. Rig would want ${want} W.`

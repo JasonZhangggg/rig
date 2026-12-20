@@ -831,6 +831,7 @@
 .f-hpop li > i { color: var(--text); font: 500 13px var(--font); font-style: normal; font-variant-numeric: tabular-nums; }
 .f-hpop li:is(.warn, .bad) > i { color: var(--look-text); }
 .f-hpop > .f-link { justify-self: start; }
+.f-hpop > p.f-hpop-also { color: var(--text); }
 
 
 /* ---------- Home's cards ----------

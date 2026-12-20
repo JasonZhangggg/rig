@@ -22,6 +22,12 @@ describe("the person's names for parts", () => {
     expect(back.parts!.gpu.detected).toBeUndefined();
   });
 
+  it("reads a maker whose name takes more than one word, so its manual is looked up on the right site", () => {
+    const pc = buildPC(fixtures.atlas.inv, null, fixtures.atlas.facts, { edits: { case: { name: "Fractal Design North" }, psu: { name: "be quiet! Pure Power 12 M 750W" } } });
+    expect(pc.parts!.case).toMatchObject({ name: "Fractal Design North", maker: "Fractal Design", model: "North" });
+    expect(pc.parts!.psu).toMatchObject({ maker: "be quiet!", model: "Pure Power 12 M 750W" });
+  });
+
   it("keeps the maker Rig read when the new name leaves it off", () => {
     const pc = buildPC(fixtures.atlas.inv, null, fixtures.atlas.facts, { edits: { motherboard: { name: "MAG B650 TOMAHAWK WIFI (rev 1.1)" } } });
     expect(pc.parts!.motherboard).toMatchObject({ name: "MAG B650 TOMAHAWK WIFI (rev 1.1)", maker: "MSI", model: "MAG B650 TOMAHAWK WIFI (rev 1.1)" });
